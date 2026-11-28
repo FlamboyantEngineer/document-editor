@@ -60,6 +60,8 @@ export interface Session {
   projection: EditorState;
   /** How the last layout numbered its footnotes. */
   footnoteNumbering: ResolvedFootnoteSettings['numbering'];
+  /** Whether the applied layout used provisional math boxes past the math deadline. */
+  provisionalMath: boolean;
   /** The canonical document the projection shows: a layout's, then each change mirrored. */
   shown: ProseMirrorNode;
   map: ProjectionMap;
@@ -238,9 +240,9 @@ function tryLayout(session: Session): Transaction | 'pending' | 'failed' | null 
   session.cancelComposition = null;
   // Nothing is laid out while the engine loads; a projection without one fails below.
   if (pace.text && pace.ready.blocked()) return null;
-  const engine = readyEngine(session, () => requestLayout(session));
-  pace.waitingForEngine = engine === 'pending';
-  if (typeof engine === 'string') return engine;
+  const ready = readyEngine(session, () => requestLayout(session));
+  pace.waitingForEngine = ready === 'pending';
+  if (typeof ready === 'string') return ready;
   keepShownSelection(session);
   if (pace.changed) pace.passes = 0;
   else if (pace.passes >= LAYOUT_PASSES) {
@@ -249,7 +251,7 @@ function tryLayout(session: Session): Transaction | 'pending' | 'failed' | null 
   }
   pace.changed = false;
   const traced = traceLayout(trace, options.element.ownerDocument.defaultView);
-  const { tr, layouts, pages } = applyProjectionLayout(session, engine, take);
+  const { tr, layouts, pages } = applyProjectionLayout(session, ready, take);
   if (session.destroyed) return null;
   traced(() => ({ layouts, pages }));
   return tr;

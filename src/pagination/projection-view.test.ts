@@ -25,6 +25,7 @@ import { canonicalView } from './canonical-view.js';
 import { layoutNow } from './layout-latency.js';
 import { isPaginationTransaction, layoutStats, pageMetrics } from './layout-marks.js';
 import type { LayoutState } from './layout-readiness.js';
+import { MATH_WAIT_TIMEOUT } from './math-wait.js';
 import { pageMap } from './page-map.js';
 
 // Whether the projection's pages join into the canonical document.
@@ -619,6 +620,50 @@ describe('projection layouts', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     drain();
     expect(projection.stats().layouts).toBe(layouts + 1);
+  });
+
+  it('DOCE-PAGINATION-13.2 DOCE-PAGINATION-14.4 exports settled pages as provisional until late math is laid out', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const previous = deferred<void>();
+    const current = deferred<void>();
+    let currentReady = false;
+    const engine = stubEngine();
+    engine.mathPending = (doc) => {
+      if (!doc.textContent.includes('New math')) return previous.promise;
+      return currentReady ? null : current.promise;
+    };
+    const { projection, drain } = mount({ textEngine: heldEngine(engine) });
+    try {
+      const initial = projection.whenSettled();
+      await vi.advanceTimersByTimeAsync(MATH_WAIT_TIMEOUT);
+      drain();
+      await expect(Promise.race([initial, Promise.resolve('pending')])).resolves.toBe('settled');
+      expect(projection.pagesLayout()?.provisional).toBe(true);
+
+      edit(projection, (state) =>
+        layoutNow(state.tr.insertText('New math ', positionOf(state.doc, 'Alpha'))),
+      );
+      drain();
+      expect(projection.layoutState()).toBe('settled');
+      expect(projection.pagesLayout()?.provisional).toBe(true);
+
+      currentReady = true;
+      current.resolve();
+      await current.promise;
+      expect(projection.pagesLayout()?.provisional).toBe(true);
+      drain();
+      expect(projection.layoutState()).toBe('settled');
+      expect(projection.pagesLayout()?.provisional).toBe(false);
+
+      const { layouts } = projection.stats();
+      previous.resolve();
+      await previous.promise;
+      drain();
+      expect(projection.stats().layouts).toBe(layouts);
+    } finally {
+      projection.destroy();
+      vi.useRealTimers();
+    }
   });
 
   it('DOCE-PAGINATION-7.5 lays out a change that adds a page and numbers the pages again once, with no layout after it', () => {
