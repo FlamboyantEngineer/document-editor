@@ -140,7 +140,7 @@ On a page that holds nothing yet, code whose first line does not fit even there 
 A wrapped split using the engine's ordered lines shall reuse the whole block's line index through its continuations, finding each fragment's range by offset and checking the lines that can fit on the current page. Legacy line measurements supplied out of offset order shall retain their order when fitting.
 
 Implementation: `src/model/pagination/code-split.ts`, `src/model/pagination/text-line-split.ts`, `src/layout-engine/runs.ts`, `src/layout-engine/line-measurement.ts`, `src/model/pagination/fragments.ts`, `src/model/schema/code-nodes.ts`, `src/engine/code-drawing.ts`, `src/engine/code-gutter.ts`, `src/document/print-code.ts`
-Verification: `src/model/pagination/code-split.test.ts`, `src/model/pagination/text-split.test.ts`, `src/layout-engine/text-layout.test.ts`, `src/model/pagination/fragments.test.ts`, `src/engine/code-drawing.test.ts`, `src/pagination/layout-document.test.ts`, `e2e/code-split-captions.spec.ts`
+Verification: `src/model/pagination/code-split.test.ts`, `src/model/pagination/text-split.test.ts`, `src/layout-engine/text-layout.test.ts`, `src/model/pagination/fragments.test.ts`, `src/engine/code-drawing.test.ts`, `src/pagination/layout-document.test.ts`, `e2e/code-split-captions.spec.ts`, `e2e/inline-geometry.spec.ts`
 
 ### DOCE-PAGINATION-3.4 - Linked code
 
