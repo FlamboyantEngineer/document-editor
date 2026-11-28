@@ -129,6 +129,10 @@ export function readDrawnLines(
       return asked.map((at) => {
         const block = find(at);
         if (!block) return null;
+        // One read of the whole block first, discarded: under load the first rect read after a
+        // layout can be the block's place before it, a row above every later read.
+        range.selectNodeContents(block);
+        range.getClientRects();
         const lines: string[] = [];
         let line = '';
         // The lowest bottom of the line being read, and whether it holds a drawn character yet.
