@@ -236,6 +236,52 @@ test.describe('inline geometry on the engine’s lines', () => {
         .toContain(text.trim());
       await drawnAsPlanned(page);
     });
+
+    test('DOCE-PAGINATION-11.11 DOCE-PAGINATION-3.3 draws a deleted block after code that ends with a line feed on the rows the engine counts', async ({
+      page,
+    }) => {
+      await page.goto('regression.html?document=minimal-paragraph&layout=page&compare=markup');
+      await waitForLab(page);
+      const file = {
+        formatVersion: 1,
+        sections: [
+          {
+            name: null,
+            content: [
+              { type: 'paragraph', content: [{ type: 'text', text: 'Before.' }] },
+              {
+                type: 'codeBlock',
+                attrs: { language: 'plaintext', id: 'c0de1001' },
+                content: [{ type: 'text', text: 'a\n' }],
+              },
+              { type: 'paragraph', content: [{ type: 'text', text: 'Gone' }] },
+            ],
+          },
+        ],
+      } as DocumentFile;
+      await page.evaluate((stored) => {
+        window.regressionLab.load(stored);
+      }, file);
+      const code = page.locator('.pm-page-content pre[data-id="c0de1001"]');
+      await drawLoaded(page, '.pm-page-content pre[data-id="c0de1001"]');
+      // The code's own two rows: its line and the caret row after its line feed.
+      await expect(code).toHaveAttribute('data-lines', '2');
+      const row = ((await code.locator('code').boundingBox())?.height ?? 0) / 2;
+      expect(row).toBeGreaterThan(0);
+      // The last paragraph, deleted whole, shows after the code: its text on a row of its own
+      // after the empty row the line feed starts, and no caret row after it.
+      await page.locator('.pm-page-content p', { hasText: 'Gone' }).click();
+      await page.keyboard.press('End');
+      await page.keyboard.press('Shift+Home');
+      await page.keyboard.press('Shift+ArrowLeft');
+      await page.keyboard.press('Delete');
+      await expect(code).toHaveAttribute('data-diff-deletion', 'after');
+      await expect(code.locator('del[data-diff-block="true"]')).toHaveText('Gone');
+      await page.evaluate(() => window.regressionLab.drawAllLines(true));
+      await expect(code).toHaveAttribute('data-lines', '3');
+      const height = (await code.locator('code').boundingBox())?.height ?? 0;
+      expect(Math.abs(height - 3 * row)).toBeLessThan(0.5);
+    });
   });
   test.describe('inline embeds', () => {
     type Stored = DocumentFile['sections'][number]['content'][number];
