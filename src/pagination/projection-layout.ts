@@ -26,6 +26,7 @@ import { markLayout } from './layout-marks.js';
 import { followDocument } from './layout-source.js';
 import { createProjectionMap, type ProjectionMap } from './projection-map.js';
 import type { Session } from './projection-session.js';
+import type { ReadyLayoutEngine } from './ready-engine.js';
 import { nearAfter, projectionSelection } from './selection-mirror.js';
 import type { PagesTextEngine } from './text-engine-types.js';
 
@@ -101,7 +102,7 @@ function layOutProjection(
 /** Lays out the pages and publishes the matching map and numbering with their transaction. */
 export function applyProjectionLayout(
   session: Session,
-  engine: PagesTextEngine,
+  { engine, provisionalMath }: ReadyLayoutEngine,
   take: (session: Session, tr: Transaction) => void,
 ) {
   const { canonical, projection, options, rules, pace, view } = session;
@@ -127,8 +128,14 @@ export function applyProjectionLayout(
     map: session.map,
     shown: session.shown,
     footnoteNumbering: session.footnoteNumbering,
+    provisionalMath: session.provisionalMath,
   };
-  Object.assign(session, { map: laid.map, shown: session.canonical.doc, footnoteNumbering });
+  Object.assign(session, {
+    map: laid.map,
+    shown: session.canonical.doc,
+    footnoteNumbering,
+    provisionalMath,
+  });
   try {
     take(session, tr);
   } catch (error) {

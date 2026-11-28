@@ -24,14 +24,14 @@ export function typedPages(session: Session) {
 
 /** Hands over the pages as laid out, with the numbers they draw and how far they have settled. */
 export function projectionPagesLayout(session: Session): PagesLayout | null {
-  const { canonical, projection, pace, options, footnoteNumbering } = session;
+  const { canonical, projection, pace, options, footnoteNumbering, provisionalMath } = session;
   const state = pace.readiness.state();
   const settled = options.fontsPending
     ? state === 'settled' && !options.fontsPending()
     : layoutSettled(state, options.element);
   return pagesLayout(projection, {
     footnoteNumbering,
-    settled,
+    settled: settled && !provisionalMath,
     markup: options.textLayout?.markup?.() ?? 'all',
     typesetOf: (node) => typesetMathOf(canonical, node),
   });

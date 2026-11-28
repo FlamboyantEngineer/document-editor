@@ -334,6 +334,7 @@ function startSession(options: PagedProjectionOptions, session: () => Session): 
     canonical: options.state,
     projection: projectionState(options, session, { text, firstMap: map }),
     footnoteNumbering: options.footnoteNumbering ?? 'document',
+    provisionalMath: false,
     shown: options.state.doc,
     map,
     view: null,
