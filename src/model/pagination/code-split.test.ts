@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { planCodeSplit } from './code-split.js';
 import { joinFragments } from './fragments.js';
-import { layoutPages, PAGE_SAFETY_MARGIN_PX } from './page-layout.js';
+import { layoutPages } from './page-layout.js';
 
 const LINE = 10;
 const OVERHEAD = 6;
@@ -41,7 +41,7 @@ describe('code splits', () => {
       },
     };
     const height = rowsPerPage * LINE + OVERHEAD;
-    const pages = layoutPages([block], { pageHeight: height + PAGE_SAFETY_MARGIN_PX });
+    const pages = layoutPages([block], { pageHeight: height });
     const parts = pages.flat();
     expect(pages).toHaveLength(rows / rowsPerPage);
     expect(parts.map((part) => part.height)).toEqual(Array(pages.length).fill(height));

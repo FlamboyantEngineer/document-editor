@@ -10,7 +10,6 @@ import {
   BASE_TEMPLATE_ID,
   joinFragments,
   layoutPages,
-  PAGE_SAFETY_MARGIN_PX,
   projectDocument,
   readDocumentFile,
   resolveTemplateFile,
@@ -585,7 +584,7 @@ describe('code longer than a page', () => {
     const row = engine.lines(node, { scope: null });
     if (!row?.lines[0]) throw new Error('Code has no measured row');
     const height = row.overhead + row.lines[0].height;
-    const pages = layoutPages([block], { pageHeight: height + PAGE_SAFETY_MARGIN_PX });
+    const pages = layoutPages([block], { pageHeight: height });
     const parts = pages.flat().map((part) => ({
       text: part.node.textContent,
       number: part.node.attrs.codeLineStart,
@@ -614,7 +613,7 @@ describe('code longer than a page', () => {
     const row = engine.lines(node, { scope: null });
     if (!row?.lines[0]) throw new Error('Code has no measured row');
     const height = row.overhead + row.lines[0].height;
-    const pages = layoutPages([block], { pageHeight: height + PAGE_SAFETY_MARGIN_PX });
+    const pages = layoutPages([block], { pageHeight: height });
     engine.destroy();
     const [blank, next, wrapped] = pages.flat().map((part) => part.node);
     expect(blank?.textContent).toBe('');
@@ -632,9 +631,7 @@ describe('code longer than a page', () => {
     // The text before the last newline fits, but its caret row makes the whole block too tall.
     const lineHeight = row.lines[0].height;
     const height = row.overhead + 2 * lineHeight;
-    const pages = layoutPages([block], {
-      pageHeight: height + lineHeight + PAGE_SAFETY_MARGIN_PX,
-    });
+    const pages = layoutPages([block], { pageHeight: height + lineHeight });
     const parts = pages.flat();
     const drawn = parts.map((part) => engine.measureBlock(part.node, null).height);
     engine.destroy();

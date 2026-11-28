@@ -236,7 +236,7 @@ function tryLayout(session: Session): Transaction | 'pending' | 'failed' | null 
   }
   session.cancelComposition?.();
   session.cancelComposition = null;
-  // An optional readiness input cannot supply a missing engine.
+  // Nothing is laid out while the engine loads; a projection without one fails below.
   if (pace.text && pace.ready.blocked()) return null;
   const engine = readyEngine(session, () => requestLayout(session));
   pace.waitingForEngine = engine === 'pending';
