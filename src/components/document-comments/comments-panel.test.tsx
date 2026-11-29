@@ -1,13 +1,26 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { type Command, TextSelection } from 'prosemirror-state';
+import { EditorView } from 'prosemirror-view';
 import { createRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { Harness, host, PARAGRAPH, seen, text, thread } from '../../../test/comment-fixtures.js';
+import {
+  Harness,
+  host,
+  initial,
+  PARAGRAPH,
+  seen,
+  text,
+  thread,
+} from '../../../test/comment-fixtures.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
+import { countCommits } from '../../../test/render-counts.js';
 import { listCommentAnchors, listSuggestions } from '../../engine/index.js';
 import { createMemoryHost } from '../../host/index.js';
+import { createEditorContext } from '../document-editor/editor-context.js';
 import type { DocumentEditorHandle } from '../document-editor/editor-handle.js';
+import { DEFAULT_EDITOR_LABELS } from '../document-editor/editor-labels.js';
+import { DocumentCommentsPanel } from './comments-panel.js';
 
 installEditorDom();
 
@@ -46,6 +59,14 @@ const panel = () => screen.getByRole('region', { name: 'All comments' });
 // Types a word at the end of the document, away from every thread.
 const typeAtEnd: Command = (state, dispatch) => {
   dispatch?.(state.tr.insertText(' omega', TextSelection.atEnd(state.doc).head));
+  return true;
+};
+
+// Deletes the text of the document's one suggestion, which takes the suggestion away.
+const deleteSuggested: Command = (state, dispatch) => {
+  const [suggestion] = listSuggestions(state.doc);
+  if (!suggestion) return false;
+  dispatch?.(state.tr.delete(suggestion.from, suggestion.to));
   return true;
 };
 
@@ -183,10 +204,16 @@ describe('DocumentCommentsPanel', () => {
     await within(panel()).findAllByText('Ada Lovelace');
     await waitFor(() => expect(handle.current).not.toBeNull());
     const drawn = { margin: inMargin.mock.calls.length, panel: inPanel.mock.calls.length };
-    act(() => {
-      handle.current?.run(typeAtEnd);
+    const counts = await countCommits(async () => {
+      act(() => {
+        handle.current?.run(typeAtEnd);
+      });
+      await waitFor(() => expect(seen.state?.doc.textContent).toContain('omega'));
     });
-    await waitFor(() => expect(seen.state?.doc.textContent).toContain('omega'));
+    // Not even the margin's entries around the cards draw: the margin keeps its cards' renderer.
+    expect(counts.drawn['AnnotationCardEntry'] ?? 0).toBe(0);
+    // Nor the panel: its lists, counts and the card at the caret are as they were.
+    expect(counts.drawn['CommentsPanelList'] ?? 0).toBe(0);
     expect(inPanel).toHaveBeenCalledTimes(drawn.panel);
     expect(inMargin).toHaveBeenCalledTimes(drawn.margin);
     // The card the caret moves into is drawn again, as the active one.
@@ -196,6 +223,17 @@ describe('DocumentCommentsPanel', () => {
     const card = within(panel()).getByRole('group', { name: 'Comment thread' });
     await waitFor(() => expect(card).toHaveAttribute('data-selected', 'true'));
     expect(inPanel.mock.calls.length).toBeGreaterThan(drawn.panel);
+    // The document losing its suggestion takes its card and its count away, in the render after.
+    const open = within(panel()).getByRole('radio', { name: /Open/ });
+    const before = open.textContent;
+    expect(panel().querySelector('.de-comments-panel__suggestion')).toBeInTheDocument();
+    act(() => {
+      handle.current?.run(deleteSuggested);
+    });
+    await waitFor(() =>
+      expect(panel().querySelector('.de-comments-panel__suggestion')).not.toBeInTheDocument(),
+    );
+    await waitFor(() => expect(open).not.toHaveTextContent(before));
   });
 
   it('DOCE-COMMENTS-2.11 lists its cards as a list, and hands keyboard focus on when a card goes', async () => {
@@ -229,5 +267,27 @@ describe('DocumentCommentsPanel', () => {
     await user.click(show);
     const card = within(list).getByRole('group', { name: 'Comment thread' });
     await waitFor(() => expect(card).toHaveAttribute('data-selected', 'true'));
+  });
+
+  it('DOCE-COMMENTS-3.7 lists the threads of the editor whose context it is given, outside that editor', async () => {
+    const state = initial();
+    const view = new EditorView(document.createElement('div'), { state });
+    const context = createEditorContext(view, state, {
+      editable: true,
+      labels: DEFAULT_EDITOR_LABELS,
+    });
+    const { comments, identity } = host();
+    if (!comments) throw new Error('The host keeps no comments.');
+    render(
+      <DocumentCommentsPanel
+        context={context}
+        store={comments}
+        documentId="doc"
+        identity={identity}
+        anchoredAs="cards"
+      />,
+    );
+    expect(await screen.findByText('Is blue right?')).toBeVisible();
+    view.destroy();
   });
 });
