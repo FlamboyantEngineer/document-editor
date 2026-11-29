@@ -1,5 +1,4 @@
 import { DOMSerializer, type Node } from 'prosemirror-model';
-import { blockDirection } from '../../../../src/layout-engine/direction.js';
 import { requireValue, schema } from './fixtures.js';
 import type { LayoutIndex } from './protocol.js';
 import { applySettings, pageGap } from './settings.js';
@@ -11,11 +10,21 @@ function endsInLineBreak(node: Node): boolean {
   return code?.type.name === 'code_block' && code.textContent.endsWith('\n');
 }
 
-// A block drawn as the pages draw it: a text block with its direction from its first strong
-// letter, a part of a split block with the whole block's (DOCE-PAGINATION-9.12).
+// A block drawn for comparison with Chromium's lines: a text block in the direction Chromium reads
+// from its first strong letter, a part of a split block in the whole block's.
+function chromiumDirection(whole: Node): string {
+  const probe = document.createElement('p');
+  probe.dir = 'auto';
+  probe.textContent = whole.textContent;
+  document.body.append(probe);
+  const direction = getComputedStyle(probe).direction;
+  probe.remove();
+  return direction;
+}
+
 export function renderBlock(node: Node, whole: Node = node) {
   const element = serializer.serializeNode(node) as HTMLElement;
-  if (whole.isTextblock) element.dir = blockDirection(whole);
+  if (whole.isTextblock) element.dir = chromiumDirection(whole);
   // Apply constraints declared by the stored table, independently of predicted row heights.
   for (const table of element.querySelectorAll('table')) {
     const columns = [

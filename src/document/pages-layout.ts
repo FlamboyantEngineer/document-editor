@@ -126,6 +126,11 @@ export interface PagesLayout {
    */
   readonly language: string;
   /**
+   * `rtl` when the document's text runs right to left (DOCE-PAGINATION-9.12), the `dir` around
+   * its pages; absent when left to right.
+   */
+  readonly direction?: 'rtl' | undefined;
+  /**
    * The layout's recorded inputs besides the document, each as a short key
    * (DOCE-PAGINATION-13.12): the served faces, the shaper, Pretext, the math layouter, the
    * template, the language, the markup, the code line numbers and the runtime's segmentation data.

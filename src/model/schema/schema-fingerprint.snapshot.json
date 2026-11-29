@@ -10,6 +10,7 @@
       "flags": {},
       "attrs": {
         "language": { "default": null, "validate": "function" },
+        "direction": { "default": null, "validate": "function" },
         "values": { "default": null, "validate": "function" },
         "dataId": { "default": null },
         "dataAuthor": { "default": null },

@@ -16,9 +16,9 @@ import {
   trackTableHeaderCopies,
 } from '../model/pagination/table-header-copies.js';
 import { CAPTION_HOLDER_TYPES, isCaptionNode } from '../model/schema/caption-content.js';
-import { isContinued } from './block-directions.js';
 import { equationNumbers } from './equation-numbers.js';
 import type { ProjectionMap } from './projection-map.js';
+import { isContinued } from './split-parts.js';
 import type { PagesTextEngine } from './text-engine-types.js';
 
 /** A document's object numbers, found again in its pages by element id or position. */

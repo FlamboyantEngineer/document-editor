@@ -2,7 +2,6 @@
 // Each input is named, so a difference says which input it is.
 
 import type { FontFaceFile, FontFiles } from '../host/font-files.js';
-import { UNICODE_VERSION } from '../layout-engine/bidi-classes.js';
 import { REFUSED_TEXT_ATOMS } from '../layout-engine/text-atoms.js';
 import {
   documentLanguage,
@@ -46,9 +45,8 @@ export interface LayoutInputs {
   readonly markup: string;
   /** Which code shows a gutter of line numbers. */
   readonly codeLineNumbers: string;
-  /** The runtime's segmentation data (`segmentationFingerprint`) and the bidi data's Unicode. */
+  /** The runtime's segmentation data (`segmentationFingerprint`). */
   readonly segmentation: string;
-  readonly unicode: string;
   /**
    * The host's layout rules: the types they size, each with its rule's `sizeKey`, and those whose
    * rule keeps the block with a heading, ends the page or splits it.
@@ -62,7 +60,7 @@ export interface LayoutInputs {
 
 // The version of the library's own layout in the key's prefix: moved by hand whenever the same
 // inputs lay a document out on other pages, or the key is made otherwise.
-const LAYOUT_KEY_VERSION = 14;
+const LAYOUT_KEY_VERSION = 15;
 
 // FNV-1a, 32 bits, as eight hex digits, over text or bytes.
 function fnv(feed: (step: (unit: number) => void) => void, seed = 0x811c9dc5): string {
@@ -147,7 +145,6 @@ export function layoutInputs(input: {
     markup: input.markup,
     codeLineNumbers: input.codeLineNumbers ? 'on' : 'off',
     segmentation: segmentationFingerprint(),
-    unicode: UNICODE_VERSION,
     rules: rulesKey(input.rules),
     hostViews: namesKey(input.hostViews ?? []),
     refusedTextAtoms: namesKey((input.refusedTextAtoms ?? REFUSED_TEXT_ATOMS).keys()),

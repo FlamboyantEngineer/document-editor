@@ -252,6 +252,7 @@ export const TEMPLATE_SHAPE: SettingShape = {
     name: 'text',
     parent: 'text',
     language: 'text',
+    direction: { oneOf: ['ltr', 'rtl'] },
     page: PAGE_SHAPE,
     styles: STYLES_SHAPE,
     header: REGION,
