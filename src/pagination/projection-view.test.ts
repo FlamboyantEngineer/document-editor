@@ -440,6 +440,49 @@ describe('projection view', () => {
     ]);
   });
 
+  it('DOCE-PAGINATION-8.5 builds the hidden chrome of only the page a typed letter changed', () => {
+    const texts = Array.from({ length: 10 }, (_, index) => `Text ${String(index)}`);
+    const { projection, drain } = mount({ state: canonicalState([], texts) });
+    expect(pageCount(projection.view.state.doc)).toBe(5);
+    const node = vi.spyOn(Decoration, 'node');
+    edit(projection, (state) => state.tr.insertText('x', positionOf(state.doc, 'Text 5')));
+    drain();
+    const hiding = node.mock.calls.filter(([, , attrs]) => attrs['aria-hidden'] === 'true');
+    node.mockRestore();
+    expect(hiding).toHaveLength(2);
+  });
+
+  it('DOCE-PAGINATION-8.5 hides the chrome of a page a typed letter adds, numbered with the rest', () => {
+    const texts = TEXTS.concat('Sixth one');
+    const tall = (paragraph: ProseMirrorNode) => (paragraph.textContent.includes('Z') ? 1000 : 400);
+    const { projection, drain } = mount({ state: canonicalState([], texts) }, { paragraph: tall });
+    const { view } = projection;
+    expect(pageCount(view.state.doc)).toBe(3);
+    edit(projection, (state) => state.tr.insertText('Z', positionOf(state.doc, 'Alpha')));
+    drain();
+    expect(pageCount(view.state.doc)).toBe(4);
+    const pages = [...view.dom.querySelectorAll('.pm-page')];
+    expect(
+      pages.map((page) =>
+        [...page.querySelectorAll(':scope > .pm-page-header, :scope > .pm-page-footer')].map(
+          (region) => region.getAttribute('aria-hidden'),
+        ),
+      ),
+    ).toEqual([[null, null], ...Array.from({ length: 3 }, () => ['true', 'true'])]);
+    const numbers: unknown[] = [];
+    view.state.doc
+      .child(0)
+      .forEach((page) =>
+        numbers.push([page.firstChild?.attrs.pageNumber, page.firstChild?.attrs.totalPages]),
+      );
+    expect(numbers).toEqual([
+      [1, 4],
+      [2, 4],
+      [3, 4],
+      [4, 4],
+    ]);
+  });
+
   it("DOCE-PAGINATION-7.14 gives the chrome the pages' view as a view of the canonical state", () => {
     const sent: Transaction[] = [];
     const { projection } = mount();

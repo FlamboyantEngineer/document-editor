@@ -5,41 +5,39 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { Plugin } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
+import { makeSet, pagesSet } from './page-sets.js';
 
 const REPEATED = new Set(['page_header', 'page_footer']);
 const HIDDEN = { 'aria-hidden': 'true' };
 
-// The decorations of each projection document, made once.
+// The decorations of each projection document, and of each later page, made once.
 const drawn = new WeakMap<ProseMirrorNode, DecorationSet>();
 
-// Hides the header and footer of every page of a section after its first.
-function repeatedChrome(doc: ProseMirrorNode): DecorationSet {
+// A later page's set: its header and footer hidden.
+function hiddenChrome(page: ProseMirrorNode): DecorationSet {
   const decorations: Decoration[] = [];
-  doc.forEach((section, sectionPos) => {
-    section.forEach((page, pageOffset, pageIndex) => {
-      if (pageIndex === 0 || page.type.name !== 'page') return;
-      const pagePos = sectionPos + 1 + pageOffset;
-      page.forEach((region, regionOffset) => {
-        if (!REPEATED.has(region.type.name)) return;
-        const from = pagePos + 1 + regionOffset;
-        decorations.push(Decoration.node(from, from + region.nodeSize, HIDDEN));
-      });
-    });
+  page.forEach((region, offset) => {
+    if (REPEATED.has(region.type.name))
+      decorations.push(Decoration.node(offset, offset + region.nodeSize, HIDDEN));
   });
-  return DecorationSet.create(doc, decorations);
+  return new makeSet(decorations, []);
 }
+
+const keptOrMade = (node: ProseMirrorNode, make: (node: ProseMirrorNode) => DecorationSet) => {
+  const known = drawn.get(node);
+  if (known) return known;
+  const set = make(node);
+  drawn.set(node, set);
+  return set;
+};
+
+// Hides the header and footer of every page of a section after its first.
+const repeatedChrome = (doc: ProseMirrorNode) =>
+  pagesSet(doc, ({ node, inSection }) =>
+    inSection === 0 ? DecorationSet.empty : keptOrMade(node, hiddenChrome),
+  );
 
 /** A projection plugin hiding the header and footer each section repeats on its later pages. */
 export function pageChromeDecorations(): Plugin {
-  return new Plugin({
-    props: {
-      decorations(state) {
-        const known = drawn.get(state.doc);
-        if (known) return known;
-        const set = repeatedChrome(state.doc);
-        drawn.set(state.doc, set);
-        return set;
-      },
-    },
-  });
+  return new Plugin({ props: { decorations: (state) => keptOrMade(state.doc, repeatedChrome) } });
 }

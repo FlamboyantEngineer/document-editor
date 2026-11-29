@@ -28,7 +28,7 @@ function drawn(paragraphs: ReadonlyMap<number, ParagraphNumber>) {
   return {
     engine: {} as PagesTextEngine,
     doc,
-    numbers: new Map([[5, '1']]),
+    headings: new Map([[5, '1']]),
     paragraphs,
     continuing: new Set([20]),
   };
@@ -36,7 +36,7 @@ function drawn(paragraphs: ReadonlyMap<number, ParagraphNumber>) {
 
 function next(paragraphs: ReadonlyMap<number, ParagraphNumber>, continuing = new Set([20])) {
   return {
-    numbers: new Map([[5, '1']]),
+    headings: new Map([[5, '1']]),
     paragraphs,
     continuing,
   };

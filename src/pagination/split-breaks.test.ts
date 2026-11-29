@@ -2,6 +2,7 @@ import { EditorState } from 'prosemirror-state';
 import type { DecorationSet } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import { documentSchema, parseMarkup } from '../../test/document-markup.js';
+import { pagesVisited } from '../../test/page-visits.js';
 import { splitBreaksPlugin } from './split-breaks.js';
 
 const region = (name: string, inner = '') =>
@@ -61,5 +62,36 @@ describe('split breaks', () => {
       ),
     );
     expect(hidden(markup)).toEqual(['c', 'g']);
+  });
+
+  it('DOCE-PAGINATION-11.6 reads only the page a typed letter changed', () => {
+    const pages = Array.from({ length: 6 }, (_, index) =>
+      page(
+        `<p data-id="p${String(index)}" data-split-part-index="${String(index)}"><br>t${String(index)}</p>`,
+      ),
+    );
+    const doc = parseMarkup(section(...pages));
+    const plugin = splitBreaksPlugin();
+    const state = EditorState.create({ schema: documentSchema, doc, plugins: [plugin] });
+    let at = -1;
+    doc.descendants((node, pos) => {
+      if (node.isText && node.text === 't3') at = pos;
+      return at < 0;
+    });
+    let typed = state;
+    const visited = pagesVisited(() => {
+      typed = state.apply(state.tr.insertText('x', at + 1));
+    });
+    expect(visited).toBe(1);
+    const breaks = (set: DecorationSet) => set.find().map(({ from, to }) => [from, to]);
+    const fresh = EditorState.create({
+      schema: documentSchema,
+      doc: typed.doc,
+      plugins: [splitBreaksPlugin()],
+    });
+    expect(breaks(plugin.getState(typed) as DecorationSet)).toEqual(
+      breaks(fresh.plugins[0]?.getState(fresh) as DecorationSet),
+    );
+    expect(breaks(plugin.getState(typed) as DecorationSet)).toHaveLength(5);
   });
 });

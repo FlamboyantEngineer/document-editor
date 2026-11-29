@@ -19,23 +19,16 @@ import type { ParagraphNumber } from '../layout-engine/numbers.js';
 import type { TextDirection } from '../model/index.js';
 import { type ContinuingParts, isCaption } from './forced-blocks.js';
 import type { InsertedTexts } from './inserted-texts.js';
+import { makeSet } from './page-sets.js';
 import { partId } from './part-ids.js';
 import type { DrawnLines, PagesTextEngine } from './text-engine-types.js';
-
-type DecorationSetConstructor = new (
-  local: readonly Decoration[],
-  children: readonly (number | DecorationSet)[],
-) => DecorationSet;
-// The set's own constructor, which ProseMirror keeps internal: local decorations, then each
-// child's start, end and set. Building a container's set from its children's kept sets is what
-// lets the view skip every unchanged block.
-export const makeSet = DecorationSet as unknown as DecorationSetConstructor;
 
 /** What the sets are built with, and the sets kept from the last build. */
 export interface Builder {
   readonly engine: PagesTextEngine;
   readonly version: number;
-  readonly numbers: ReadonlyMap<number, string>;
+  /** Each heading's number, by position. */
+  readonly headings: ReadonlyMap<number, string>;
   /** Each numbered paragraph's number, by position. */
   readonly paragraphs: ReadonlyMap<number, ParagraphNumber>;
   /** The labels the pages' captions show, and all of them as one key. */

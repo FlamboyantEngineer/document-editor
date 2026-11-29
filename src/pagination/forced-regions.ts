@@ -8,11 +8,13 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import { DecorationSet } from 'prosemirror-view';
 import { documentDirection, type TextDirection } from '../model/index.js';
-import type { ForcedBlock } from './forced-blocks.js';
-import { forcedLinesKey, type ForcedLinesState, sectionScope } from './forced-lines.js';
-import { type Builder, containerSet, makeSet } from './forced-sets.js';
-import { NO_INSERTED } from './inserted-texts.js';
+import { documentPages } from '../model/pagination/document-pages.js';
+import { continuingParts, type ForcedBlock, forcedBlocksOf, NOT_LAID } from './forced-blocks.js';
+import { forcedLinesKey, type ForcedLinesState, isDrawn } from './forced-lines.js';
+import { type Builder, containerSet } from './forced-sets.js';
+import { type InsertedTexts, NO_INSERTED } from './inserted-texts.js';
 import { pageMetrics } from './layout-marks.js';
+import { makeSet, pagesSet } from './page-sets.js';
 import { pageVariablesKey, shownVariableText } from './page-variables.js';
 import type { PagesTextEngine } from './text-engine-types.js';
 
@@ -23,7 +25,7 @@ export type ForcedRegion = 'header' | 'footer' | 'footnotes';
 export const forcedRegionsKey = new PluginKey('forced-regions');
 
 /** The page regions whose text blocks are drawn on forced lines, by node type. */
-export const FORCED_REGIONS: ReadonlyMap<string, ForcedRegion> = new Map([
+const FORCED_REGIONS: ReadonlyMap<string, ForcedRegion> = new Map([
   ['page_header', 'header'],
   ['page_footer', 'footer'],
   ['page_footnotes', 'footnotes'],
@@ -63,7 +65,7 @@ function regionLinesOf(engine: PagesTextEngine, region: ProseMirrorNode, at: Reg
 }
 
 /** The forced blocks of a page's header or footer: its text blocks, with the lines laid out. */
-export function regionBlocksOf(
+function regionBlocksOf(
   engine: PagesTextEngine,
   region: ProseMirrorNode,
   at: RegionPlace,
@@ -74,11 +76,48 @@ export function regionBlocksOf(
     if (!node.isTextblock) return true;
     const table = lines.get(node) ?? null;
     const pos = at.pos + 1 + offset;
-    const reason = table ? {} : { reason: 'not laid out by the engine' };
-    blocks.push({ node, pos, table, ...reason, nested: true });
+    blocks.push({ node, pos, table, ...(table ? {} : NOT_LAID), nested: true });
     return false;
   });
   return blocks;
+}
+
+/** A forced block of a page, with the region it is in, if not the page's content. */
+interface PageBlock {
+  readonly block: ForcedBlock;
+  readonly region?: ForcedRegion | undefined;
+}
+
+/**
+ * Every page's forced blocks, page by page, its regions' in order, laid out with the words other
+ * plugins insert (`inserted`) and the variable values the view draws.
+ */
+export function pagesForcedBlocks(
+  state: EditorState,
+  engine: PagesTextEngine,
+  inserted: InsertedTexts,
+): PageBlock[][] {
+  const { headings, paragraphs, labelOf } = engine.numbering(state.doc);
+  const continuing = continuingParts(state.doc);
+  const drawing = { headings, paragraphs, inserted, labelOf, continuing };
+  const shown = pageVariablesKey.getState(state);
+  return documentPages(state.doc).map(({ node, pos: pagePos, section: { scope } }) => {
+    const blocks: PageBlock[] = [];
+    node.forEach((child, offset) => {
+      const pos = pagePos + 1 + offset;
+      const region = FORCED_REGIONS.get(child.type.name);
+      if (region) {
+        for (const block of regionBlocksOf(engine, child, { pos, scope, shown }))
+          blocks.push({ block, region });
+      }
+      if (child.type.name !== 'page_content') return;
+      child.forEach((top, at) => {
+        for (const block of forcedBlocksOf(engine, top, { pos: pos + 1 + at, scope, drawing }))
+          blocks.push({ block });
+      });
+    });
+    return blocks;
+  });
 }
 
 interface RegionsAt {
@@ -105,26 +144,12 @@ function pageSet(
 }
 
 // The document's set: the regions of the pages drawn on forced lines, in their sections.
-function documentSet(builder: Builder, doc: ProseMirrorNode, at: RegionsAt): DecorationSet {
-  const { drawn, caret } = at.forced;
-  let index = 0;
-  const sections: (number | DecorationSet)[] = [];
-  doc.forEach((section, sectionOffset) => {
-    const pages: (number | DecorationSet)[] = [];
-    const scope = sectionScope(section);
-    section.forEach((page, offset) => {
-      if (page.type.name !== 'page') return;
-      const shown = drawn === null || drawn.has(index) || caret === index;
-      index += 1;
-      if (!shown) return;
-      const set = pageSet(builder, page, { ...at, scope, pos: sectionOffset + 1 + offset });
-      if (set !== DecorationSet.empty) pages.push(offset, offset + page.nodeSize, set);
-    });
-    if (pages.length)
-      sections.push(sectionOffset, sectionOffset + section.nodeSize, new makeSet([], pages));
-  });
-  return sections.length ? new makeSet([], sections) : DecorationSet.empty;
-}
+const documentSet = (builder: Builder, doc: ProseMirrorNode, at: RegionsAt) =>
+  pagesSet(doc, ({ node, pos, index, section }) =>
+    isDrawn(at.forced, index)
+      ? pageSet(builder, node, { ...at, scope: section.scope, pos })
+      : DecorationSet.empty,
+  );
 
 const builderFor = (
   engine: PagesTextEngine,
@@ -133,7 +158,7 @@ const builderFor = (
   engine,
   version,
   direction,
-  numbers: new Map(),
+  headings: new Map(),
   paragraphs: new Map(),
   continuing: Object.assign(new Map(), { hasBetween: () => false }),
   blocks: new WeakMap(),

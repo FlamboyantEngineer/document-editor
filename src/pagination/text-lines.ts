@@ -8,9 +8,9 @@ import type { LineTable } from '../layout-engine/line-table.js';
 import { shownRanges } from '../layout-engine/line-visibility.js';
 import { splitPartOf } from '../model/pagination/split-part.js';
 import { countPrefix } from '../utils/count-prefix.js';
-import { continuingParts, type ForcedBlock, forcedBlocksOf } from './forced-blocks.js';
-import { forcedLinesKey, type ForcedLinesState, sectionScope } from './forced-lines.js';
-import { FORCED_REGIONS, type ForcedRegion, regionBlocksOf } from './forced-regions.js';
+import type { ForcedBlock } from './forced-blocks.js';
+import { forcedLinesKey, type ForcedLinesState } from './forced-lines.js';
+import { type ForcedRegion, pagesForcedBlocks } from './forced-regions.js';
 import { insertedTexts } from './inserted-texts.js';
 import { pageVariablesKey, shownVariableWords, type ShownWord } from './page-variables.js';
 
@@ -200,7 +200,6 @@ function ownText(node: ProseMirrorNode, at: TextBetween): string {
 export function pageTextLines(state: EditorState): PageTextLines[] {
   const engine = (forcedLinesKey.getState(state) as ForcedLinesState | undefined)?.engine;
   if (!engine) return [];
-  const { headings, paragraphs, labelOf } = engine.numbering(state.doc);
   const numbers = footnoteNumbersKey.getState(state)?.set;
   const markerAt = (pos: number) => {
     const number = numbers
@@ -220,27 +219,7 @@ export function pageTextLines(state: EditorState): PageTextLines[] {
   };
   const inserted = insertedTexts(state, [forcedLinesKey]);
   const reading: Reading = { before: new Map(), markerAt, variableAt };
-  const continuing = continuingParts(state.doc);
-  const pages: PageTextLines[] = [];
-  let scope: string | null = null;
-  let blocks: BlockTextLines[] = [];
-  state.doc.descendants((node, pos, parent) => {
-    const name = node.type.name;
-    if (name === 'page_section') scope = sectionScope(node);
-    if (name === 'page') {
-      blocks = [];
-      pages.push({ blocks });
-    }
-    const region = FORCED_REGIONS.get(name);
-    if (region) {
-      for (const block of regionBlocksOf(engine, node, { pos, scope, shown }))
-        blocks.push(blockOf(reading, block, region));
-      return false;
-    }
-    if (parent?.type.name !== 'page_content') return true;
-    const place = { pos, scope, headings, numbered: paragraphs, inserted, labelOf, continuing };
-    for (const block of forcedBlocksOf(engine, node, place)) blocks.push(blockOf(reading, block));
-    return false;
-  });
-  return pages;
+  return pagesForcedBlocks(state, engine, inserted).map((blocks) => ({
+    blocks: blocks.map(({ block, region }) => blockOf(reading, block, region)),
+  }));
 }

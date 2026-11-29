@@ -3,6 +3,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { LayoutBlock } from '../model/index.js';
+import { documentPages } from '../model/pagination/document-pages.js';
 
 // The footnotes each block cites, by the suggestion mark the markup hides, which a citation under it
 // does not count.
@@ -57,24 +58,16 @@ interface SectionPlace {
 
 /** Where each section's page content and footnote area start in a whole document. */
 export function sectionPlaces(doc: ProseMirrorNode): SectionPlace[] {
-  const places: SectionPlace[] = [];
-  doc.forEach((section, offset) => {
-    const page = section.type.name === 'page_section' ? section.firstChild : null;
-    if (!page) return;
+  return documentPages(doc).flatMap(({ node, pos, inSection, section }) => {
+    if (inSection > 0) return [];
     const at: Record<string, number> = {};
-    page.forEach((region, regionOffset) => {
-      at[region.type.name] = offset + 2 + regionOffset;
+    node.forEach((region, offset) => {
+      at[region.type.name] = pos + 1 + offset;
     });
     const content = at.page_content;
-    if (content === undefined) return;
+    if (content === undefined) return [];
     const [footnotes, header, footer] = [at.page_footnotes, at.page_header, at.page_footer];
-    places.push({
-      section,
-      content,
-      footnotes: footnotes ?? null,
-      header: header ?? null,
-      footer: footer ?? null,
-    });
+    const place = { content, footnotes: footnotes ?? null, header: header ?? null };
+    return [{ section: section.node, ...place, footer: footer ?? null }];
   });
-  return places;
 }

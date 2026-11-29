@@ -2,6 +2,7 @@
 // test or a host's telemetry can tell a layout that laid out and rebuilt little from one that did it all.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { documentPages } from '../model/pagination/document-pages.js';
 import type { SectionReport } from './layout-document.js';
 
 /** What a projection's layouts did since it was made (`PagedProjection.stats`). */
@@ -41,18 +42,6 @@ type LayoutCounts = Pick<
   | 'unsettled'
 >;
 
-// The pages of a paged document, each section's in order.
-function pagesOf(doc: ProseMirrorNode): ProseMirrorNode[] {
-  const pages: ProseMirrorNode[] = [];
-  doc.forEach((section) => {
-    if (section.type.name !== 'page_section') return;
-    section.forEach((page) => {
-      if (page.type.name === 'page') pages.push(page);
-    });
-  });
-  return pages;
-}
-
 /** Counts what a projection's layouts do, beside the blocks its layout engine has laid out (`laid`). */
 export function createPaginationCounter(laid: () => number) {
   const counts: { -readonly [Key in keyof LayoutCounts]: number } = {
@@ -87,9 +76,9 @@ export function createPaginationCounter(laid: () => number) {
     /** Counts a layout that moved the editor from one document's pages onto another's. */
     layout(before: ProseMirrorNode, after: ProseMirrorNode) {
       counts.layouts += 1;
-      const kept = new Set(pagesOf(before));
-      for (const page of pagesOf(after)) {
-        if (kept.has(page)) counts.pagesReused += 1;
+      const kept = new Set(documentPages(before).map(({ node }) => node));
+      for (const { node } of documentPages(after)) {
+        if (kept.has(node)) counts.pagesReused += 1;
         else counts.pagesRebuilt += 1;
       }
     },

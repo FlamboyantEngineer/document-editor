@@ -8,8 +8,9 @@
 import type { EditorState } from 'prosemirror-state';
 import { Decoration, type DecorationSet, type EditorView } from 'prosemirror-view';
 import type { ReservedBox } from '../layout-engine/reserved-boxes.js';
+import { sectionScope } from '../model/pagination/document-pages.js';
 import { isElement } from '../utils/is-element.js';
-import { forcedLinesKey, sectionScope } from './forced-lines.js';
+import { forcedLinesKey } from './forced-lines.js';
 import type { PagesTextEngine } from './text-engine-types.js';
 
 /**

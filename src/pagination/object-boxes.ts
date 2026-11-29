@@ -5,9 +5,10 @@
 import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { ObjectBox } from '../layout-engine/blocks/types.js';
+import { sectionScope } from '../model/pagination/document-pages.js';
 import { regionAt } from '../model/schema/document-structure.js';
 import { sectionContentWidth } from './content-width.js';
-import { forcedLinesKey, sectionScope } from './forced-lines.js';
+import { forcedLinesKey } from './forced-lines.js';
 import { insertedTexts } from './inserted-texts.js';
 
 /**

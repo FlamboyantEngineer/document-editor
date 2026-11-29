@@ -9,6 +9,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { linkedCodeFigure } from '../layout-engine/blocks/linked-code.js';
 import type { ParagraphNumber } from '../layout-engine/numbers.js';
+import { documentPages } from '../model/pagination/document-pages.js';
 import { isContinuationPlaceholder } from '../model/pagination/fragments.js';
 import { countPrefix } from '../utils/count-prefix.js';
 import type { InsertedTexts } from './inserted-texts.js';
@@ -42,6 +43,9 @@ const NESTED_TYPES: ReadonlySet<string> = new Set([
   'code_figure',
 ]);
 
+/** Why the browser draws a forced block on its own lines: the engine gave it none. */
+export const NOT_LAID = { reason: 'not laid out by the engine' } as const;
+
 /** A text block of a page and the lines it is drawn on, or why the browser draws it. */
 export interface ForcedBlock {
   readonly node: ProseMirrorNode;
@@ -68,20 +72,25 @@ export interface ForcedBlock {
   readonly holder?: ProseMirrorNode | undefined;
 }
 
-/** Where a page content's child is, and the numbers the pages draw. */
+/** Where a page content's child is, and what the pages draw it with. */
 interface ForcedPlace {
   /** Its position in the pages' document. */
   readonly pos: number;
   readonly scope: string | null;
+  readonly drawing: PagesDrawing;
+}
+
+/** What a drawing of the pages knows of their document, which a forced block's place reads. */
+interface PagesDrawing {
   readonly headings: ReadonlyMap<number, string>;
   /** Each numbered paragraph's number, by position. */
-  readonly numbered: ReadonlyMap<number, ParagraphNumber>;
+  readonly paragraphs: ReadonlyMap<number, ParagraphNumber>;
   /** The words other plugins insert in the blocks, such as a comparison's deleted words. */
   readonly inserted: InsertedTexts;
   /** The labels the pages' captions show, a split part's copy's among them. */
   readonly labelOf?: ((caption: ProseMirrorNode) => string | undefined) | undefined;
   /** The parts of split blocks that a later part continues, by position (`continuingParts`). */
-  readonly continuing?: ContinuingParts | undefined;
+  readonly continuing: ContinuingParts;
 }
 
 /** A split text block's parts that a later part continues, by position, each with that part. */
@@ -137,20 +146,27 @@ function indexPositions(byPos: Map<number, ProseMirrorNode>): ContinuingParts {
   });
 }
 
-function continuingOf(doc: ProseMirrorNode): Continuing {
-  const found = continuingKept.get(doc);
-  if (found) return found;
-  const parts = new Map<string, number>();
-  const nodes = new Map<string, ProseMirrorNode>();
-  const continued = new Map<string, ProseMirrorNode>();
-  doc.descendants((node, pos) => {
+// A page's split parts, by part key, each at its offset in the page, and the parts they are
+// continued by, by the key of the part each continues.
+interface PageParts {
+  readonly parts: readonly (readonly [string, number, ProseMirrorNode])[];
+  readonly continued: readonly (readonly [string, ProseMirrorNode])[];
+}
+
+const pageParts = new WeakMap<ProseMirrorNode, PageParts>();
+
+function partsOf(page: ProseMirrorNode): PageParts {
+  const known = pageParts.get(page);
+  if (known) return known;
+  const parts: [string, number, ProseMirrorNode][] = [];
+  const continued: [string, ProseMirrorNode][] = [];
+  page.descendants((node, offset) => {
     if (!node.isTextblock) return true;
     // A block no split made has no part to continue, nor is one: no key is made for it.
     if (node.attrs.splitPartIndex === null || node.attrs.splitPartIndex === undefined) return false;
     const key = partKey(node);
     if (!key) return false;
-    parts.set(key, pos);
-    nodes.set(key, node);
+    parts.push([key, offset, node]);
     const part = Number(node.attrs.splitPartIndex ?? 0);
     // A code part continues its line before it only where the split cut that line
     // (`codeLineContinued`); otherwise the line before it ended at its line feed.
@@ -159,14 +175,29 @@ function continuingOf(doc: ProseMirrorNode): Continuing {
       part > 0 &&
       (code ? node.attrs.codeLineContinued === true : node.firstChild?.type.name !== 'hard_break')
     )
-      continued.set(`${String(node.attrs.dataId)}#${String(part - 1)}`, node);
+      continued.push([`${String(node.attrs.dataId)}#${String(part - 1)}`, node]);
     return false;
   });
+  const found = { parts, continued };
+  pageParts.set(page, found);
+  return found;
+}
+
+// The document's parts, from each page's, kept by page node.
+function continuingOf(doc: ProseMirrorNode): Continuing {
+  const found = continuingKept.get(doc);
+  if (found) return found;
+  const parts = new Map<string, readonly [number, ProseMirrorNode]>();
+  const continued = new Map<string, ProseMirrorNode>();
+  for (const page of documentPages(doc)) {
+    const own = partsOf(page.node);
+    for (const [key, offset, node] of own.parts) parts.set(key, [page.pos + 1 + offset, node]);
+    for (const [key, node] of own.continued) continued.set(key, node);
+  }
   const byPos = new Map<number, ProseMirrorNode>();
   const byPart = new Map<ProseMirrorNode, ProseMirrorNode>();
   for (const [key, next] of continued) {
-    const pos = parts.get(key);
-    const part = nodes.get(key);
+    const [pos, part] = parts.get(key) ?? [];
     if (pos === undefined || !part) continue;
     byPos.set(pos, next);
     byPart.set(part, next);
@@ -182,9 +213,9 @@ function continuingOf(doc: ProseMirrorNode): Continuing {
  */
 function nestedNextParts(
   container: ProseMirrorNode,
-  { pos, continuing }: { readonly pos: number; readonly continuing?: ContinuingParts | undefined },
+  { pos, drawing: { continuing } }: ForcedPlace,
 ): ReadonlyMap<ProseMirrorNode, ProseMirrorNode> | undefined {
-  if (!continuing?.hasBetween(pos, pos + container.nodeSize)) return undefined;
+  if (!continuing.hasBetween(pos, pos + container.nodeSize)) return undefined;
   const next = new Map<ProseMirrorNode, ProseMirrorNode>();
   container.descendants((node, offset) => {
     const part = node.isTextblock ? continuing.get(pos + 1 + offset) : undefined;
@@ -195,18 +226,18 @@ function nestedNextParts(
 }
 
 function topLevel(engine: PagesTextEngine, node: ProseMirrorNode, at: ForcedPlace): ForcedBlock {
-  const { pos } = at;
+  const { pos, drawing } = at;
   const prefix =
-    node.type.name !== 'heading' || isContinued(node) ? undefined : at.headings.get(pos);
+    node.type.name !== 'heading' || isContinued(node) ? undefined : drawing.headings.get(pos);
   // A numbered paragraph's number is drawn before its first line, in the box the engine gave it.
-  const number = at.numbered.get(pos);
-  const inserted = at.inserted.byBlock.get(node);
+  const number = drawing.paragraphs.get(pos);
+  const inserted = drawing.inserted.byBlock.get(node);
   // A part a later part continues is laid out with it, on the whole block's lines: its last line
   // ends at the page break, where the whole block wraps it, justified and hyphenated as a wrapped
   // line (DOCE-PAGINATION-3.7).
-  const next = at.continuing?.get(pos);
+  const next = drawing.continuing.get(pos);
   const table = engine.lines(node, { scope: at.scope, prefix, number, inserted, next });
-  if (!table) return { node, pos, table, reason: 'not laid out by the engine', nested: false };
+  if (!table) return { node, pos, table, ...NOT_LAID, nested: false };
   return { node, pos, table, prefix, prefixed: Boolean(prefix ?? number), nested: false };
 }
 
@@ -236,8 +267,7 @@ function caption(
   if (hiddenCaption(node, holder)) return null;
   const table = lines.get(node);
   const held = holder ? { holder } : {};
-  if (!table)
-    return { node, pos, table: null, reason: 'not laid out by the engine', nested: true, ...held };
+  if (!table) return { node, pos, table: null, ...NOT_LAID, nested: true, ...held };
   return { node, pos, table, prefixed: true, nested: true, ...held };
 }
 
@@ -254,15 +284,14 @@ function linkedCode(
   if (!code) return null;
   const nested = Boolean(at.nested);
   const table = (at.nested ? at.nested.get(code) : engine.lines(code, { scope: at.scope })) ?? null;
-  const reason = table ? {} : { reason: 'not laid out by the engine' };
-  return { node: code, owner, pos: at.pos, table, nested, ...reason };
+  return { node: code, owner, pos: at.pos, table, nested, ...(table ? {} : NOT_LAID) };
 }
 
 function inside(engine: PagesTextEngine, container: ProseMirrorNode, at: ForcedPlace) {
   const next = nestedNextParts(container, at);
   const lines = engine.nestedLines(container, at.scope, {
-    labelOf: at.labelOf,
-    inserted: at.inserted,
+    labelOf: at.drawing.labelOf,
+    inserted: at.drawing.inserted,
     ...(next ? { next } : {}),
   });
   const blocks: ForcedBlock[] = [];
@@ -284,26 +313,10 @@ function inside(engine: PagesTextEngine, container: ProseMirrorNode, at: ForcedP
     const pos = at.pos + 1 + offset;
     // A part a later part continues is laid out with it, at any depth, as a top-level one is.
     const table = lines.get(node) ?? null;
-    const reason = table ? {} : { reason: 'not laid out by the engine' };
-    blocks.push({ node, pos, table, ...reason, nested: true });
+    blocks.push({ node, pos, table, ...(table ? {} : NOT_LAID), nested: true });
     return false;
   });
   return blocks;
-}
-
-/** What a drawing of the pages knows of their document, which a forced block's place reads. */
-interface PagesNumbers {
-  readonly numbers: ReadonlyMap<number, string>;
-  readonly paragraphs: ReadonlyMap<number, ParagraphNumber>;
-  readonly inserted: InsertedTexts;
-  readonly labelOf?: ((caption: ProseMirrorNode) => string | undefined) | undefined;
-  readonly continuing: ContinuingParts;
-}
-
-/** The place of a child of a page's content at `pos`. */
-export function forcedPlace(drawing: PagesNumbers, pos: number, scope: string | null): ForcedPlace {
-  const { numbers, paragraphs, inserted, labelOf, continuing } = drawing;
-  return { pos, scope, headings: numbers, numbered: paragraphs, inserted, labelOf, continuing };
 }
 
 /** The forced blocks of a child of a page's content: itself, or the text blocks inside it. */

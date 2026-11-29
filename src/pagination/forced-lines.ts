@@ -20,9 +20,10 @@ import {
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import { hasContents } from '../engine/contents-presence.js';
 import { documentDirection } from '../model/index.js';
+import { pageHolding } from '../model/pagination/document-pages.js';
 import { drawnHeads, type Heads, headsOf, keptNested, sameHeads } from './drawn-heads.js';
 import { type DrawnPages, watchDrawnPages } from './drawn-pages.js';
-import { continuingParts, forcedBlocksOf, forcedPlace } from './forced-blocks.js';
+import { continuingParts, forcedBlocksOf } from './forced-blocks.js';
 import { keepForcedCaret } from './forced-caret.js';
 import { numberingFor, sameNumbers } from './forced-numbering.js';
 import {
@@ -33,11 +34,11 @@ import {
   type ContentsInput,
   findKeptPage,
   type KeptPage,
-  makeSet,
   topLevelBlockKey,
 } from './forced-sets.js';
 import { type InsertedTexts, insertedTexts, NO_INSERTED, sameInserted } from './inserted-texts.js';
 import { isPaginationTransaction } from './layout-marks.js';
+import { makeSet, pagesSet } from './page-sets.js';
 import type { PagesTextEngine } from './text-engine-types.js';
 
 /** What the forced lines drew a state's pages with. */
@@ -89,7 +90,11 @@ function contentSet(
       if (drawn) locals.push(Decoration.node(offset, end, {}, { contentsDrawn: drawn }));
       return;
     }
-    const forced = forcedBlocksOf(builder.engine, child, forcedPlace(builder, pos, at.scope));
+    const forced = forcedBlocksOf(builder.engine, child, {
+      pos,
+      scope: at.scope,
+      drawing: builder,
+    });
     const heads = headsOf(forced, builder.continuing, at.heads);
     const [first] = forced;
     if (first?.nested) {
@@ -136,25 +141,12 @@ function pageSet(builder: ContentBuilder, page: ProseMirrorNode, at: BlockPlace)
 }
 
 // The document's set: the kept sets of the pages drawn, in their sections (DOCE-PAGINATION-11.6).
-function documentSet(builder: ContentBuilder, doc: ProseMirrorNode, drawn: Drawn): DecorationSet {
-  let index = 0;
-  const sections: (number | DecorationSet)[] = [];
-  doc.forEach((section, sectionOffset) => {
-    const pages: (number | DecorationSet)[] = [];
-    const scope = sectionScope(section);
-    section.forEach((page, offset) => {
-      if (page.type.name !== 'page') return;
-      const shown = drawn.drawn === null || drawn.drawn.has(index) || drawn.caret === index;
-      index += 1;
-      if (!shown) return;
-      const set = pageSet(builder, page, { pos: sectionOffset + 1 + offset, scope });
-      if (set !== DecorationSet.empty) pages.push(offset, offset + page.nodeSize, set);
-    });
-    if (pages.length)
-      sections.push(sectionOffset, sectionOffset + section.nodeSize, new makeSet([], pages));
-  });
-  return sections.length ? new makeSet([], sections) : DecorationSet.empty;
-}
+const documentSet = (builder: ContentBuilder, doc: ProseMirrorNode, drawn: Drawn) =>
+  pagesSet(doc, ({ node, pos, index, section }) =>
+    isDrawn(drawn, index)
+      ? pageSet(builder, node, { pos, scope: section.scope })
+      : DecorationSet.empty,
+  );
 
 // Which pages are drawn on forced lines: those near the screen, or all until they are known, and
 // the one the caret is on.
@@ -163,24 +155,15 @@ interface Drawn {
   readonly caret: number;
 }
 
-// The index of the page that holds a position, or -1.
-function pageAt(doc: ProseMirrorNode, pos: number): number {
-  let index = 0;
-  let found = -1;
-  doc.forEach((section, sectionOffset) => {
-    section.forEach((page, offset) => {
-      if (page.type.name !== 'page') return;
-      const from = sectionOffset + 1 + offset;
-      if (found < 0 && pos > from && pos < from + page.nodeSize) found = index;
-      index += 1;
-    });
-  });
-  return found;
-}
+/** Whether a page, by index, is drawn on forced lines. */
+export const isDrawn = ({ drawn, caret }: Drawn, index: number) =>
+  drawn === null || drawn.has(index) || caret === index;
 
-/** The template section a page section is laid out in. */
-export const sectionScope = (section: ProseMirrorNode) =>
-  (section.attrs.sectionName as string | null | undefined) ?? null;
+// The index of the page that holds a position inside its node, or -1.
+function pageAt(doc: ProseMirrorNode, pos: number): number {
+  const page = pageHolding(doc, pos);
+  return page && page.pos < pos ? page.index : -1;
+}
 
 /** What the forced lines read: the engine, once loaded, and a count that moves when it forgets. */
 interface ForcedLinesSource {
@@ -224,7 +207,7 @@ function decorate(
   const engine = source.engine();
   if (!engine) return { builder: null, decorations: DecorationSet.empty };
   const numbering = numberingFor(engine, state, previous);
-  const numbers = numbering.headings;
+  const { headings } = numbering;
   const direction = documentDirection(doc, engine.template);
   const continuing = continuingParts(doc);
   const footnotes = numbersOf(engine);
@@ -236,10 +219,10 @@ function decorate(
     previous.values === values &&
     previous.labels === numbering.labelsKey &&
     previous.direction === direction &&
-    sameNumbers(previous, { numbers, paragraphs: numbering.paragraphs, continuing }, state);
+    sameNumbers(previous, { headings, paragraphs: numbering.paragraphs, continuing }, state);
   const builder: ContentBuilder = {
     engine,
-    numbers,
+    headings,
     version: source.version(),
     doc,
     footnotes,
