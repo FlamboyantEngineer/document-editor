@@ -169,17 +169,36 @@ function useViewportFrames(view: EditorView | null, measure: () => void) {
   }, [view, latest]);
 }
 
-/** The page in view and the pages on screen, following scrolling and each new layout. */
-export function useDocumentViewport(view: EditorView | null): DocumentViewport {
-  const [viewport, setViewport] = useState(NO_PAGES);
+/** The page in view and how many pages the document is laid out on, as a frame last measured them. */
+interface PagesInView {
+  /** The page taking up most of the visible document, from 1; null before it is laid out. */
+  readonly page: number | null;
+  /** The pages laid out; null before a frame counted them. */
+  readonly pages: number | null;
+}
+
+const NOT_MEASURED: PagesInView = { page: null, pages: null };
+
+/**
+ * The page in view, and the pages `countPages` counts, following scrolling and each new layout,
+ * which leaves the state as it was. The caller draws again only when one of them changed.
+ */
+export function usePagesInView(
+  view: EditorView | null,
+  countPages: () => number | null,
+): PagesInView {
+  const [shown, setShown] = useState(NOT_MEASURED);
+  // Compared with the last value set rather than in an updater, which commits even when it keeps
+  // the state it had.
+  const last = useRef(shown);
   useViewportFrames(view, () => {
     if (!view) return;
-    const next = measureViewport(view);
-    setViewport((current) =>
-      current.page === next.page && current.pages.join() === next.pages.join() ? current : next,
-    );
+    const next = { page: measureViewport(view).page, pages: countPages() };
+    if (next.page === last.current.page && next.pages === last.current.pages) return;
+    last.current = next;
+    setShown(next);
   });
-  return viewport;
+  return shown;
 }
 
 /**

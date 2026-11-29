@@ -323,7 +323,7 @@ export function insertItems(
     {
       kind: 'custom',
       id: 'symbol',
-      render: (context) => <SymbolButton context={context} symbols={features.symbols} />,
+      control: <SymbolButton symbols={features.symbols} />,
     },
     imageAssetItem(features),
   ];

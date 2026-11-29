@@ -124,6 +124,8 @@ export type HostProps<Props extends { state: EditorState }> = Omit<Props, 'state
  * the parts that take them draw again only when the host gives another (DOCE-EDITOR-1.7).
  */
 export function useHostProps<Props extends { state: EditorState }>(props: Props): HostProps<Props> {
+  // Taken during render: a render React drops can leave its props held, but the held props are
+  // returned only while each member equals the one given, so no render sees props it was not given.
   const [held] = useState(createHeldProps<Props>);
   return held.take(props);
 }

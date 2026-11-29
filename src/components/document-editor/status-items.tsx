@@ -1,6 +1,7 @@
 // The status bar's parts, which a host may also place in its own chrome inside the editor: the page
-// in view, the words, the proofing status and menu and the editing mode. Each reads the editor it is in and counts the state React defers, so typing in a
-// long document never waits on it.
+// in view, the words, the proofing status and menu and the editing mode. Each selects what it shows
+// from the editor it is in and draws again only when that changed, in the render after the one that
+// draws the document, so a letter typed inside a word draws none of them (DOCE-EDITOR-5.1).
 
 import { useAnnounce } from '@flamboyantengineer/ui-components/announcer';
 import { Button } from '@flamboyantengineer/ui-components/button';
@@ -8,29 +9,31 @@ import { GlobeGlyph } from '@flamboyantengineer/ui-components/core';
 import { DropdownMenu } from '@flamboyantengineer/ui-components/dropdown-menu';
 import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { memo, useDeferredValue, useEffect, useMemo, useRef } from 'react';
+import { memo, useContext, useEffect, useRef } from 'react';
 import {
   contentLimitOf,
   documentCounts,
   documentStatistics,
   hasAbbreviationHealth,
   isProofingPending,
-  listDocumentIssues,
   proofingLanguages,
   proofingState,
   selectNextProofingIssue,
   setProofingLanguage,
 } from '../../engine/index.js';
 import type { ProofingStatus } from '../../engine/proofing.js';
-import { revealSelectedProofingIssue } from '../../engine/proofing-commands.js';
+import {
+  countDocumentIssues,
+  revealSelectedProofingIssue,
+} from '../../engine/proofing-commands.js';
 import { pageMap } from '../../pagination/index.js';
 import { createHooks } from '../../utils/hooks.js';
 import type { EditorContext } from './editor-context.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
-import { useDocumentEditor } from './editor-store.js';
+import { DocumentEditorStoreContext, useEditorPart } from './editor-store.js';
 import { PageJump } from './status-controls.js';
 import { runCommand } from './table-actions.js';
-import { useDocumentViewport } from './visible-elements.js';
+import { usePagesInView } from './visible-elements.js';
 
 const hooks = createHooks('document-editor', ['proofing-status', 'proofing-language']);
 
@@ -41,55 +44,67 @@ const MODE_LABELS = {
   read: 'readingMode',
 } as const;
 
-// The editor the part is in, with the state React defers.
-function useDeferredEditor(): { editor: EditorContext; deferred: EditorContext['state'] } | null {
-  const editor = useDocumentEditor();
-  const deferred = useDeferredValue(editor?.state);
-  return editor && deferred ? { editor, deferred } : null;
+// Whether two objects hold the same values, each compared with `Object.is`.
+function sameFields<T extends object>(a: T, b: T): boolean {
+  const keys = Object.keys(a) as (keyof T)[];
+  return keys.length === Object.keys(b).length && keys.every((key) => Object.is(a[key], b[key]));
 }
 
-// The document's statistics on the deferred state, read from the pages its layout gives.
-function useStatistics(shown: ReturnType<typeof useDeferredEditor>) {
-  const deferred = shown?.deferred;
-  // The pages a projection shows the state on change as it lays them out, the state unchanged.
-  const pages = deferred ? pageMap(deferred, shown?.editor.view) : null;
-  return useMemo(
-    () => (deferred && pages ? documentStatistics(deferred, pages) : null),
-    [deferred, pages],
-  );
-}
+// The document's statistics on a state, read from the pages its layout gives. The words are
+// counted once for each document (`documentStatistics`), so the parts reading them share the pass.
+const statisticsOf = ({ state, view }: EditorContext) =>
+  documentStatistics(state, pageMap(state, view));
+
+// What the page status shows on a state: the page holding the caret and the pages, until a frame
+// measures the page in view and the pages laid out.
+const selectPageStatus = (editor: EditorContext) => {
+  const { view, labels, layout } = editor;
+  if (layout !== 'page') return { view, labels, paged: false, page: 1, pages: 1 };
+  const { page, pages } = statisticsOf(editor);
+  return { view, labels, paged: true, page, pages };
+};
 
 /**
  * On pages, the page in view among the pages (D17), which opens a field to go to a page by its
- * number; nothing in the web layout.
+ * number; nothing in the web layout. It follows each layout of the pages, which leaves the state as
+ * it was, as well as each state (DOCE-EDITOR-5.4).
  */
 export function DocumentPageStatus() {
-  const shown = useDeferredEditor();
-  const statistics = useStatistics(shown);
-  const viewport = useDocumentViewport(shown?.editor.view ?? null);
-  if (!shown || !statistics || shown.editor.layout !== 'page') return null;
-  const { view, labels } = shown.editor;
-  const page = Math.min(viewport.page ?? statistics.page, statistics.pages);
-  return <PageJump view={view} labels={labels} page={page} pages={statistics.pages} />;
+  const shown = useEditorPart(selectPageStatus, sameFields);
+  const store = useContext(DocumentEditorStoreContext);
+  const inView = usePagesInView(shown?.paged ? shown.view : null, () => {
+    const editor = store?.get();
+    return editor ? pageMap(editor.state, editor.view).pages().length : null;
+  });
+  if (!shown?.paged) return null;
+  const pages = Math.max(inView.pages ?? shown.pages, 1);
+  const page = Math.min(inView.page ?? shown.page, pages);
+  return <PageJump view={shown.view} labels={shown.labels} page={page} pages={pages} />;
 }
+
+// What the words status shows on a state: its text, and whether the words or characters are past
+// the editing's limit while it keeps one.
+const selectWordStatus = (editor: EditorContext) => {
+  const { state, labels } = editor;
+  const limit = contentLimitOf(state);
+  const unit = limit?.words !== undefined ? 'words' : 'characters';
+  const most = limit?.[unit];
+  if (most === undefined) {
+    const { words, selectedWords } = statisticsOf(editor);
+    return { text: labels.wordStatus(words, selectedWords), over: undefined };
+  }
+  const used = unit === 'words' ? statisticsOf(editor).words : documentCounts(state.doc).characters;
+  return { text: labels.limitStatus(used, most, unit), over: used > most };
+};
 
 /**
  * The document's words, or the selection's among them; while the editing keeps a limit, the words
  * or characters against it, marked once past it (DOCE-EDITOR-5.6).
  */
 export function DocumentWordStatus() {
-  const shown = useDeferredEditor();
-  const statistics = useStatistics(shown);
-  if (!shown || !statistics) return null;
-  const { labels } = shown.editor;
-  const limit = contentLimitOf(shown.deferred);
-  const unit = limit?.words !== undefined ? 'words' : 'characters';
-  const most = limit?.[unit];
-  if (most === undefined) {
-    return <span>{labels.wordStatus(statistics.words, statistics.selectedWords)}</span>;
-  }
-  const used = unit === 'words' ? statistics.words : documentCounts(shown.deferred.doc).characters;
-  return <span data-over={used > most}>{labels.limitStatus(used, most, unit)}</span>;
+  const shown = useEditorPart(selectWordStatus, sameFields);
+  if (!shown) return null;
+  return <span data-over={shown.over}>{shown.text}</span>;
 }
 
 // Calls `announce` each time the settled issue count changes after the first, so a screen reader
@@ -114,6 +129,22 @@ function isChecked(state: EditorState) {
   return proofing ? proofing.enabled : hasAbbreviationHealth(state);
 }
 
+// What the proofing status shows on a state; null while the document is not checked. The issues
+// are counted without listing them (`countDocumentIssues`).
+const selectProofingStatus = ({ state, view, labels }: EditorContext) =>
+  isChecked(state)
+    ? {
+        view,
+        labels,
+        status: proofingState(state)?.status ?? ('ready' as ProofingStatus),
+        issues: countDocumentIssues(state),
+        pending: isProofingPending(state),
+      }
+    : null;
+
+const sameOrNone = <T extends object>(a: T | null, b: T | null) =>
+  a === null || b === null ? a === b : sameFields(a, b);
+
 /**
  * The proofing status, when the document is proofed or its abbreviations checked: a button
  * selecting, centring and flashing the next issue, announced, or saying the proofers do not
@@ -122,26 +153,13 @@ function isChecked(state: EditorState) {
  * shows nothing.
  */
 export function DocumentProofingStatus() {
-  const shown = useDeferredEditor();
+  const shown = useEditorPart(selectProofingStatus, sameOrNone);
   const announce = useAnnounce();
-  const checked = shown ? isChecked(shown.deferred) : false;
-  const issues = checked && shown ? listDocumentIssues(shown.deferred).length : null;
-  const pending = checked && shown ? isProofingPending(shown.deferred) : true;
-  useSettledAnnouncement(pending ? null : issues, (count) =>
-    shown ? announce(shown.editor.labels.proofingStatus(count, false)) : undefined,
+  useSettledAnnouncement(shown && !shown.pending ? shown.issues : null, (count) =>
+    shown ? announce(shown.labels.proofingStatus(count, false)) : undefined,
   );
-  if (!shown || !checked || issues === null) return null;
-  const { view, labels } = shown.editor;
-  return (
-    <ProofingStatusButton
-      view={view}
-      labels={labels}
-      status={proofingState(shown.deferred)?.status ?? 'ready'}
-      issues={issues}
-      pending={pending}
-      announce={announce}
-    />
-  );
+  if (!shown) return null;
+  return <ProofingStatusButton {...shown} announce={announce} />;
 }
 
 // The status's text: the known count stays beside a notice that the proofers do not all answer.
@@ -207,18 +225,26 @@ const ProofingStatusButton = memo(function ProofingStatusButton({
  * those the proofers offer.
  */
 export function DocumentProofingLanguage() {
-  const editor = useDocumentEditor();
-  const proofing = editor ? proofingState(editor.state) : null;
-  if (!editor || !proofing) return null;
-  return (
-    <ProofingLanguageMenu
-      view={editor.view}
-      labels={editor.labels}
-      languages={proofingLanguages(editor.state)}
-      language={proofing.language}
-    />
-  );
+  const shown = useEditorPart(selectProofingLanguage, sameMenuOrNone);
+  return shown ? <ProofingLanguageMenu {...shown} /> : null;
 }
+
+// What the proofing menu shows on a state; null while the document is not proofed.
+function selectProofingLanguage({
+  state,
+  view,
+  labels,
+}: EditorContext): ProofingLanguageMenuProps | null {
+  const proofing = proofingState(state);
+  return proofing
+    ? { view, labels, languages: proofingLanguages(state), language: proofing.language }
+    : null;
+}
+
+const sameMenuOrNone = (
+  a: ProofingLanguageMenuProps | null,
+  b: ProofingLanguageMenuProps | null,
+) => (a === null || b === null ? a === b : sameMenu(a, b));
 
 interface ProofingLanguageMenuProps {
   view: EditorView | null;
@@ -272,9 +298,10 @@ const ProofingLanguageMenu = memo(function ProofingLanguageMenu({
   );
 }, sameMenu);
 
+const selectMode = ({ labels, mode }: EditorContext) => labels[MODE_LABELS[mode]];
+
 /** Whether the writer is editing, suggesting, commenting or reading. */
 export function DocumentModeStatus() {
-  const editor = useDocumentEditor();
-  if (!editor) return null;
-  return <span>{editor.labels[MODE_LABELS[editor.mode]]}</span>;
+  const shown = useEditorPart(selectMode);
+  return shown === null ? null : <span>{shown}</span>;
 }

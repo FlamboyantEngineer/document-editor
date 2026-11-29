@@ -20,7 +20,7 @@ import {
 import { DocumentToolbar, type ToolbarMenus } from './document-toolbar.js';
 import { contextOptionsOf, type EditorContext, type ObjectDialog } from './editor-context.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
-import { useEditorPages, useEditorPart, useFollowingValue } from './editor-store.js';
+import { useEditorPart, useFollowingValue } from './editor-store.js';
 import { figurePasteOptions } from './figure-paste.js';
 import { useInsertFeatures } from './insert-features.js';
 import { DocumentMentionMenu, isMentionTyped } from './mention-menu.js';
@@ -44,10 +44,6 @@ const NO_STATUS_BAR_OPTIONS: DocumentStatusBarOptions = {};
 const NO_SELECTION_OPTIONS: SelectionToolbarOptions = {};
 const NO_SLASH_OPTIONS: SlashMenuOptions = {};
 const URGENT = { urgent: true };
-
-// The whole editor context, which draws its reader for every state; the parts that read it pass it
-// down to their controls (DOCE-EDITOR-4.20).
-const wholeContext = (editor: EditorContext) => editor;
 
 /** What the chrome reads. */
 export interface ChromeProps {
@@ -104,7 +100,11 @@ const ShownBottomChrome = memo(function ShownBottomChrome({
   return <BottomChrome {...chrome} />;
 });
 
-/** The toolbar and the find bar above the document. */
+/**
+ * The toolbar, the menubar and the find bar above the document. Each reads what it shows from the
+ * editor's store and takes props that keep their identity while the host's do, so a state draws
+ * only the parts whose look it changes (DOCE-EDITOR-1.7).
+ */
 function TopChrome({
   props,
   templateStyle,
@@ -115,45 +115,46 @@ function TopChrome({
   exports,
   toolbarMenus,
 }: TopChromeProps) {
-  const context = useEditorPart(wholeContext);
   const features = useInsertFeatures(props);
   const { onModeChange, modeReasons, onMarkupChange, markupReasons, modes } = props;
   const shell = useMemo<ShellFeatures>(
     () => ({ onModeChange, modeReasons, onMarkupChange, markupReasons, modes }),
     [onModeChange, modeReasons, onMarkupChange, markupReasons, modes],
   );
-  const { template, scriptRunner, session, onSave } = props;
+  const { template, scriptRunner, session, onSave, glossary, variables } = props;
   const documentMenu = useMemo<DocumentMenuFeatures>(() => {
     // The toolbar's Save does what the save key does (DOCE-SESSION-9.2).
     const save = session ? () => void session.save().catch(() => undefined) : onSave;
     return { template, scriptRunner, exports, save };
   }, [template, scriptRunner, exports, session, onSave]);
-  if (!context) return null;
+  const zoom = useEditorZoom(props);
+  const menubarMenus = useMemo(
+    () => ({
+      view,
+      openFind: openFind ? () => openFind('find') : null,
+      zoom,
+      scriptRunner,
+      glossary,
+      variables,
+      template,
+      shell,
+      exports,
+    }),
+    [view, openFind, zoom, scriptRunner, glossary, variables, template, shell, exports],
+  );
   return (
     <>
       {props.menubar ? (
         <DocumentMenubar
-          context={context}
           templateStyle={templateStyle}
           features={features}
           options={props.menubar === true ? NO_MENUBAR_OPTIONS : props.menubar}
-          menus={{
-            view,
-            openFind: openFind ? () => openFind('find') : null,
-            zoom: editorZoom(props),
-            scriptRunner: props.scriptRunner,
-            glossary: props.glossary,
-            variables: props.variables,
-            template: props.template,
-            shell,
-            exports,
-          }}
+          menus={menubarMenus}
         />
       ) : null}
       {props.toolbar ? (
         <DocumentToolbar
           {...hooks.slot('toolbar')}
-          context={context}
           options={props.toolbar === true ? NO_TOOLBAR_OPTIONS : props.toolbar}
           templateStyle={templateStyle}
           features={features}
@@ -163,12 +164,7 @@ function TopChrome({
         />
       ) : null}
       {findRequest ? (
-        <DocumentFindBar
-          {...hooks.slot('find')}
-          context={context}
-          request={findRequest}
-          onClose={onFindClose}
-        />
+        <DocumentFindBar {...hooks.slot('find')} request={findRequest} onClose={onFindClose} />
       ) : null}
     </>
   );
@@ -176,12 +172,8 @@ function TopChrome({
 
 /** The status bar below the document, and the toolbar over selected text. */
 function BottomChrome({ props, labels, view, startCommentRef }: BottomChromeProps) {
-  const context = useEditorPart(wholeContext);
-  // The pages' state, so the status bar follows each layout as well as each state.
-  const pages = useEditorPages();
   const { layout = 'page' } = props;
   const zoom = useEditorZoom(props);
-  if (!context) return null;
   return (
     <>
       {props.statusBar ? (
@@ -193,12 +185,10 @@ function BottomChrome({ props, labels, view, startCommentRef }: BottomChromeProp
           session={props.session}
           zoom={zoom}
           onLayoutChange={props.onLayoutChange}
-          pages={pages}
         />
       ) : null}
       {props.selectionToolbar ? (
         <DocumentSelectionToolbar
-          context={context}
           view={view}
           startCommentRef={startCommentRef}
           options={props.selectionToolbar === true ? NO_SELECTION_OPTIONS : props.selectionToolbar}

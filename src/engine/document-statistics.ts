@@ -50,6 +50,23 @@ function wordsOf(block: Node): number {
 
 const BODY_REGIONS: ReadonlySet<RegionKind> = new Set(['content', 'footnotes']);
 
+const documentWords = new WeakMap<Node, number>();
+
+// The words of a document's body and footnotes, counted in one pass over its blocks once for each
+// document, so the parts that report them on one state share the pass.
+function wordsIn(doc: Node): number {
+  const known = documentWords.get(doc);
+  if (known !== undefined) return known;
+  let words = 0;
+  for (const region of documentRegions(doc, BODY_REGIONS)) {
+    region.node.forEach((block) => {
+      words += wordsOf(block);
+    });
+  }
+  documentWords.set(doc, words);
+  return words;
+}
+
 /**
  * The document's pages and words, and where the selection is among them; the pages those of
  * `pages`, the state's layout by default (`pageMap`).
@@ -59,12 +76,7 @@ export function documentStatistics(
   pages: PageMap = pageMap(state),
 ): DocumentStatistics {
   const { doc, selection } = state;
-  let words = 0;
-  for (const region of documentRegions(doc, BODY_REGIONS)) {
-    region.node.forEach((block) => {
-      words += wordsOf(block);
-    });
-  }
+  const words = wordsIn(doc);
   const count = pages.pages().length;
   const page = pages.pageAt(selection.head)?.number ?? 1;
   const selected = selection.empty

@@ -19,9 +19,9 @@ import {
   FollowingTopChrome,
   type TopChromeProps,
 } from './editor-chrome.js';
-import type { EditorContext, ObjectDialog } from './editor-context.js';
+import type { ObjectDialog } from './editor-context.js';
 import { type DocumentOverviewOptions, useDocumentOverview } from './editor-overview.js';
-import { Following, useEditorPart } from './editor-store.js';
+import { Following } from './editor-store.js';
 import { type FirstLayout, FirstLayoutCover } from './first-layout.js';
 import { debugParts } from './root-data.js';
 
@@ -112,14 +112,10 @@ function EditorBanners({
   missingFonts,
   pagesUnavailable,
 }: Pick<EditorSurfaceProps, 'chrome' | 'root' | 'missingFonts' | 'pagesUnavailable'>) {
-  // The banners follow each state after the pages show it, as the rest of the chrome.
-  const state = useEditorPart(editorState);
-  if (!state) return null;
   return (
     <DocumentBanners
       root={root}
       view={view}
-      state={state}
       template={props.template}
       // A suggesting writer cannot bring the template's sections back, so no drift shows.
       editable={(props.editable ?? true) && !(props.suggesting ?? false)}
@@ -131,8 +127,6 @@ function EditorBanners({
     />
   );
 }
-
-const editorState = (editor: EditorContext) => editor.state;
 
 /**
  * The chrome, the banners and the document, in its frame while the editor scrolls it. Its props
