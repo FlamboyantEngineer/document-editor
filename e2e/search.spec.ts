@@ -157,6 +157,37 @@ test.describe('find bar and search pane', () => {
     await expect(paneBox).toHaveValue('Maintenance');
   });
 
+  test('DOCE-SEARCH-3.2 searches a query typed as the editor opens and keeps it in the box until the results show', async ({
+    page,
+  }) => {
+    // The lab is not waited for: the pane takes a query before it has the editor's view.
+    await page.goto('full-editor.html');
+    const pane = page.getByRole('region', { name: 'Navigation' });
+    await pane.getByRole('tab', { name: 'Search' }).click();
+    const paneBox = pane.getByRole('searchbox').or(pane.getByRole('textbox')).first();
+    await paneBox.fill('Maintenance');
+    await expect(pane.getByRole('option').first()).toBeVisible();
+    await expect(paneBox).toHaveValue('Maintenance');
+
+    // Every frame between a later search and its results shows the query typed, never the one
+    // before it.
+    await paneBox.evaluate((box: HTMLInputElement) => {
+      const shown = [box.value];
+      Object.assign(window, { shownQueries: shown });
+      const watch = () => {
+        if (box.value !== shown.at(-1)) shown.push(box.value);
+        requestAnimationFrame(watch);
+      };
+      requestAnimationFrame(watch);
+    });
+    await paneBox.fill('Power');
+    await expect(content(page).locator('[data-search-result]').first()).toHaveText('Power');
+    await expect(paneBox).toHaveValue('Power');
+    expect(await page.evaluate(() => (window as { shownQueries?: string[] }).shownQueries)).toEqual(
+      ['Maintenance', 'Power'],
+    );
+  });
+
   test('DOCE-SEARCH-2.2 seeds the find bar with the selection and opens at the replacement with Mod-H', async ({
     lab,
     page,
