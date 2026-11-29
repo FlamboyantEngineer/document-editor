@@ -73,7 +73,7 @@
     "!labs/shadcn.css"
   ],
   "scripts": {
-    "build": "node scripts/clean.mjs dist && tsc -p tsconfig.build.json",
+    "build": "node scripts/clean.mjs && tsc -p tsconfig.build.json",
     "build:package": "npm run build",
     "prepare": "node scripts/prepare.mjs",
     "lint": "node --max-old-space-size=6144 node_modules/eslint/bin/eslint.js . --max-warnings=0",

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { documentSchema, findNode, parseMarkup } from '../../test/document-markup.js';
 import type { TemplateFile } from '../model/format/template-format.js';
 import { BASE_TEMPLATE } from '../model/templates/base-template.js';
+import { keptTypography } from './kept-typography.js';
 import { resolveLength, resolveSize } from './template-lengths.js';
 import { blockTypography, fontString, markedFont } from './typography.js';
 
@@ -27,6 +28,41 @@ function first(markup: string, type: string): ProseMirrorNode {
 }
 
 describe('typography', () => {
+  it('DOCE-PAGINATION-9.2 keeps a block typography that equals the one worked out afresh', () => {
+    // blockTypography reads the template, the font stacks and the scope, which the kept one is
+    // made from or keyed by, and of the node its type, title flag, level and custom style.
+    const fontStacks = { Georgia: 'Georgia, serif' };
+    const kept = keptTypography({ template, fontStacks });
+    const types = [
+      'paragraph',
+      'heading',
+      'code_block',
+      'footnote_entry',
+      'figure_caption',
+      'table_caption',
+      'code_caption',
+    ];
+    let state = 5;
+    const pick = <T>(values: readonly T[]): T => {
+      state = (state * 1664525 + 1013904223) >>> 0;
+      return values[state % values.length] as T;
+    };
+    for (let round = 0; round < 600; round += 1) {
+      const type = documentSchema.nodes[pick(types)];
+      const attrs = {
+        ...(type?.spec.attrs?.level ? { level: pick([1, 2, 3, 4, 5, 6]) } : {}),
+        ...(type?.spec.attrs?.docTitle ? { docTitle: pick([true, false]) } : {}),
+        ...(type?.spec.attrs?.className
+          ? { className: pick(['', 'Quote', 'Other', 'Quote ']) }
+          : {}),
+      };
+      const node = type?.create(attrs);
+      if (!node) throw new Error('no node type');
+      const scope = pick([null, undefined, '', 'annex', 'missing']);
+      expect(kept(node, scope)).toEqual(blockTypography(node, { template, fontStacks, scope }));
+    }
+  });
+
   it('DOCE-PAGINATION-9.2 takes a paragraph, a heading and the title from the template', () => {
     const paragraph = blockTypography(first('<p>a</p>', 'paragraph'), { template });
     expect(paragraph).toMatchObject({

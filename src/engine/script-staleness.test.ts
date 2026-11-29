@@ -1,6 +1,7 @@
-import { EditorState } from 'prosemirror-state';
+import { EditorState, Plugin } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
+import { deferred } from '../../test/deferred.js';
 import { documentSchema } from '../../test/document-markup.js';
 import type { ScriptRunnerAdapter } from '../host/index.js';
 import { readDocumentFile, writeDocumentFile } from '../model/index.js';
@@ -97,6 +98,53 @@ describe('stale script output', () => {
     await runScripts(view, runner, { ids: ['a0000002'] });
     expect([...scriptsState(view.state).stale]).toEqual([]);
     expect(listScriptBlocks(view.state.doc)[1]?.node.attrs.provenance).toEqual({ inputs: 'k2' });
+    view.destroy();
+  });
+
+  it('DOCE-OBJECTS-4.7 preserves stale status when a plugin rejects the output transaction', async () => {
+    const view = new EditorView(document.createElement('div'), {
+      state: EditorState.create({
+        doc: docWith(['old']),
+        plugins: [createScripts(), new Plugin({ filterTransaction: (tr) => !tr.docChanged })],
+      }),
+    });
+    const runner = keyedRunner({ s1: 'current' });
+    await checkStaleScripts(view, runner);
+    const before = view.state.doc;
+    await runScripts(view, runner);
+    expect(view.state.doc).toBe(before);
+    expect([...scriptsState(view.state).stale]).toEqual(['a0000001']);
+    view.destroy();
+  });
+
+  it('DOCE-OBJECTS-4.7 preserves stale status when a run is cancelled', async () => {
+    const view = new EditorView(document.createElement('div'), {
+      state: EditorState.create({ doc: docWith(['old']), plugins: [createScripts()] }),
+    });
+    const runner = keyedRunner({ s1: 'current' });
+    await checkStaleScripts(view, runner);
+    const controller = new AbortController();
+    const started = runScripts(view, runner, { signal: controller.signal });
+    controller.abort(new Error('Stopped'));
+    await expect(started).rejects.toThrow('Stopped');
+    expect([...scriptsState(view.state).stale]).toEqual(['a0000001']);
+    view.destroy();
+  });
+
+  it('DOCE-OBJECTS-4.7 ignores an older stale check that finishes after a successful run', async () => {
+    const view = new EditorView(document.createElement('div'), {
+      state: EditorState.create({ doc: docWith(['old']), plugins: [createScripts()] }),
+    });
+    const runner = keyedRunner({ s1: 'current' });
+    const key = deferred<string>();
+    const pending = checkStaleScripts(view, {
+      ...runner,
+      inputsKey: async () => ({ ok: true, value: await key.promise }),
+    });
+    await runScripts(view, runner);
+    key.resolve('current');
+    await pending;
+    expect([...scriptsState(view.state).stale]).toEqual([]);
     view.destroy();
   });
 

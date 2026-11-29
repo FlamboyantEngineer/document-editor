@@ -8,7 +8,8 @@ import {
   type StoredNode,
   type StoredSection,
 } from '../model/index.js';
-import { storedElementId, storedMarkRuns, walkStoredFile } from './stored-walk.js';
+import { stableKey } from '../utils/stable-key.js';
+import { nextPath, storedElementId, storedMarkRuns, walkStoredFile } from './stored-walk.js';
 
 /** A stored element and where it is. */
 export interface StoredElement {
@@ -128,56 +129,70 @@ export function storedEmbeds(file: DocumentFile): StoredEmbed[] {
   return embeds;
 }
 
+interface ThreadQuote {
+  state: StoredThreadAnchor['state'];
+  marks: Set<ThreadMarkType>;
+  ids: Set<string>;
+  text: string;
+  /** The next sibling and the marks whose ranges can continue there. */
+  next: string;
+  keys: Set<string>;
+}
+
+// The thread quotes covering one node, each with all its marks at that node.
+function coveringThreads(
+  marks: NonNullable<StoredNode['marks']>,
+  found: Map<string, ThreadQuote>,
+  parentId: string | null,
+): Map<ThreadQuote, Set<string>> {
+  const here = new Map<ThreadQuote, Set<string>>();
+  for (const type of THREAD_MARKS) {
+    for (const mark of marks) {
+      const thread = mark.type === type ? stringOf(mark.attrs?.thread) : null;
+      if (!thread) continue;
+      const entry: ThreadQuote = found.get(thread) ?? {
+        state: 'open',
+        marks: new Set(),
+        ids: new Set(),
+        text: '',
+        next: '',
+        keys: new Set(),
+      };
+      entry.marks.add(type);
+      const state = mark.attrs?.state;
+      if (type === 'comment' && (state === 'resolved' || state === 'deleted')) entry.state = state;
+      if (parentId) entry.ids.add(parentId);
+      found.set(thread, entry);
+      const keys = here.get(entry) ?? new Set<string>();
+      keys.add(stableKey(mark));
+      here.set(entry, keys);
+    }
+  }
+  return here;
+}
+
 /**
  * The comment threads a stored document's text is anchored to, in the order they start: one per
  * thread, with every run its comment anchor and the suggestions it discusses mark.
  */
 export function threadAnchors(file: DocumentFile): StoredThreadAnchor[] {
-  const found = new Map<
-    string,
-    {
-      state: StoredThreadAnchor['state'];
-      marks: Set<ThreadMarkType>;
-      runs: Map<string, string>;
-      ids: Set<string>;
+  const found = new Map<string, ThreadQuote>();
+  walkStoredFile(file, ({ node, path, parentId }) => {
+    if (!node.marks?.length) return undefined;
+    for (const [entry, keys] of coveringThreads(node.marks, found, parentId)) {
+      const joined = entry.next === path && [...keys].some((key) => entry.keys.has(key));
+      if (entry.next && !joined) entry.text += ' ';
+      entry.text += node.text ?? '';
+      entry.next = nextPath(path);
+      entry.keys = keys;
     }
-  >();
-  const runs = THREAD_MARKS.flatMap((type) =>
-    storedMarkRuns(file, type).map((run) => ({ ...run, type })),
-  ).sort((left, right) => comparePaths(left.path, right.path));
-  for (const { mark, text, path, parentId, type } of runs) {
-    const thread = stringOf(mark.attrs?.thread);
-    if (!thread) continue;
-    const entry = found.get(thread) ?? {
-      state: 'open',
-      marks: new Set(),
-      runs: new Map(),
-      ids: new Set(),
-    };
-    const state = mark.attrs?.state;
-    if (type === 'comment' && (state === 'resolved' || state === 'deleted')) entry.state = state;
-    entry.marks.add(type);
-    // A comment and a suggestion of one thread on the same text quote it once.
-    if (!entry.runs.has(path)) entry.runs.set(path, text);
-    if (parentId) entry.ids.add(parentId);
-    found.set(thread, entry);
-  }
-  return [...found].map(([thread, { state, marks, runs: texts, ids }]) => ({
+    return undefined;
+  });
+  return [...found].map(([thread, { state, marks, text, ids }]) => ({
     thread,
     state,
     marks: THREAD_MARKS.filter((type) => marks.has(type)),
-    text: [...texts.values()].join(' '),
+    text,
     elementIds: [...ids],
   }));
-}
-
-// Orders two stored paths in reading order, comparing their indexes in turn.
-function comparePaths(left: string, right: string): number {
-  const indexes = (path: string) => [...path.matchAll(/\d+/g)].map((match) => Number(match[0]));
-  const [a, b] = [indexes(left), indexes(right)];
-  for (let at = 0; at < Math.min(a.length, b.length); at += 1) {
-    const step = (a[at] ?? 0) - (b[at] ?? 0);
-    if (step) return step;
-  }
-  return a.length - b.length;
 }

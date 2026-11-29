@@ -25,7 +25,7 @@ import {
   type DocumentEditorHandle,
 } from '../../src/components/index.js';
 import type { Suggestion } from '../../src/document/index.js';
-import { assignElementIds, createDocumentEditing, createPresence } from '../../src/engine/index.js';
+import { createDocumentEditing, createPresence, withElementIds } from '../../src/engine/index.js';
 import { createMemoryHost, type MentionsAdapter } from '../../src/host/index.js';
 import {
   BASE_TEMPLATE,
@@ -140,17 +140,13 @@ function initialState(): EditorState {
     },
     schema,
   ).doc;
-  const state = EditorState.create({
-    doc,
+  return EditorState.create({
+    doc: withElementIds(doc),
     plugins: [
       createPresence(),
       ...createDocumentEditing(schema, { template: () => TEMPLATE, author: () => 'ada' }),
     ],
   });
-  const tr = state.tr;
-  assignElementIds(tr, {});
-  // The ids a document opens with are no edit of the writer's to undo.
-  return state.apply(tr.setMeta('addToHistory', false));
 }
 
 // The people, a group and an assistant comments may mention, in the default token format.

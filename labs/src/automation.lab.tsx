@@ -39,7 +39,7 @@ import {
   threadAnchors,
   validateRequiredSections,
 } from '../../src/document/index.js';
-import { assignElementIds, createDocumentEditing } from '../../src/engine/index.js';
+import { createDocumentEditing, withElementIds } from '../../src/engine/index.js';
 import { createMemoryHost, type StoredDocument } from '../../src/host/index.js';
 import {
   BASE_TEMPLATE,
@@ -146,10 +146,7 @@ function initialContent(): DocumentFile {
       },
     ],
   };
-  const state = EditorState.create({ doc: read(file) });
-  const tr = state.tr;
-  assignElementIds(tr, {});
-  const stored = writeDocumentFile(tr.doc, { template: TEMPLATE });
+  const stored = writeDocumentFile(withElementIds(read(file)), { template: TEMPLATE });
   // A citation of the Timing heading, which the readers list.
   const body = stored.sections[1]?.content ?? [];
   const timing = body.find(

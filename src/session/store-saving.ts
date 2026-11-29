@@ -2,8 +2,7 @@
 // at a time against the revision they were edited from, and automatic saves after a pause.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import { EditorState } from 'prosemirror-state';
-import { assignElementIds } from '../engine/element-ids.js';
+import { withElementIds } from '../engine/element-ids.js';
 import type { EditorHost, StoredDocument } from '../host/adapters.js';
 import type { DocumentFile } from '../model/format/document-format.js';
 import { writeDocumentFile } from '../model/format/document-format-write.js';
@@ -64,7 +63,7 @@ interface StoreSavingContext {
 
 /** Whether a document has an element without a valid id of its own, which a repair would give. */
 function needsIdRepair(doc: ProseMirrorNode): boolean {
-  return assignElementIds(EditorState.create({ doc }).tr, {});
+  return withElementIds(doc) !== doc;
 }
 
 /** Whether a document holds no content: no text and no object, only empty blocks. */
@@ -107,10 +106,15 @@ const changedSince = (
   contentKey(doc) !== baseline.key ||
   (baseline.repairDue && !needsIdRepair(doc));
 
+// An automatic save may preserve an empty document, but only the writer may clear a stored one.
+const wouldEmpty = (baseline: StoreBaseline, doc: ProseMirrorNode) =>
+  !baseline.empty && isEmptyDocument(doc);
+
 // One save of what the document holds now; a change made meanwhile stays to save.
-async function saveOnce({ context, state, schedule }: Saver) {
+async function saveOnce({ context, state, schedule }: Saver, automatic: boolean) {
   const current = context.current();
   if (!current || !state.dirty || state.closed || state.held) return;
+  if (automatic && wouldEmpty(state.baseline, current.doc)) return;
   // A document changed back to what the store holds has nothing to save.
   if (!changedSince(state.baseline, current)) {
     state.dirty = false;
@@ -164,7 +168,7 @@ function remeasure({ context, state, schedule }: Saver) {
 export function createStoreSaving(context: StoreSavingContext, initial: StoreBaseline) {
   const state: SavingState = { baseline: initial, dirty: false, closed: false, held: false };
   let saving: Promise<void> | null = null;
-  const pause = createTrailingTimer(context.autosaveDelay, () => void saveAutomatically());
+  const pause = createTrailingTimer(context.autosaveDelay, () => void save(true));
   const cancelTimer = pause.cancel;
   const saver: Saver = {
     context,
@@ -174,23 +178,16 @@ export function createStoreSaving(context: StoreSavingContext, initial: StoreBas
     },
   };
 
-  const save = (): Promise<void> => {
+  const save = (automatic: boolean): Promise<void> => {
     cancelTimer();
     // A save waits for the one in flight, then saves what changed meanwhile.
-    const run = saving ? saving.then(() => saveOnce(saver)) : saveOnce(saver);
+    const run = saving ? saving.then(() => saveOnce(saver, automatic)) : saveOnce(saver, automatic);
     const tracked = run.finally(() => {
       if (saving === tracked) saving = null;
     });
     saving = tracked;
     return tracked;
   };
-
-  // An automatic save, which never empties a document the store holds content for.
-  async function saveAutomatically() {
-    const current = context.current();
-    if (current && isEmptyDocument(current.doc) && !state.baseline.empty) return;
-    await save();
-  }
 
   return {
     /** What the store holds, as the session last read or saved it. */
@@ -220,14 +217,16 @@ export function createStoreSaving(context: StoreSavingContext, initial: StoreBas
       }
       if (!state.held) saver.schedule();
     },
-    save,
+    save: () => save(false),
     flush: async () => {
+      // A held field can be the only change. Reading it commits it before the dirty check.
+      if (!state.dirty && !state.closed) context.current();
       cancelTimer();
       // A save the store refuses for another writer's is merged into theirs and left to save. The
       // flush saves that merge too, once for each save it meets, rather than report it unsaved.
       for (let attempt = 0; attempt < flushAttempts && state.dirty && !state.held; attempt += 1) {
         const { revision } = state.baseline;
-        await saveAutomatically();
+        await save(true);
         if (state.baseline.revision === revision) break;
       }
       if (saving) await saving;

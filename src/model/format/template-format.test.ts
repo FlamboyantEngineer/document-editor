@@ -168,6 +168,23 @@ describe('stored template format', () => {
     ]);
   });
 
+  it('DOCE-FORMAT-2.3 reports a missing section without interrupting asset validation', () => {
+    expect(validateTemplateFile({ ...TEMPLATE, sections: [null] })).toContain(
+      'template.sections[0].name must use lower-case letters, digits or underscores',
+    );
+  });
+
+  it('DOCE-FORMAT-2.4 checks only recognizable images when no schema was supplied', () => {
+    expect(
+      validateTemplateFile({
+        ...TEMPLATE,
+        header: {
+          content: [null, { type: 'future', content: {} }, { type: 'image', attrs: {} }],
+        },
+      }),
+    ).toEqual(['template.header.content[2]: a template image must name its asset (assetId)']);
+  });
+
   it('DOCE-FORMAT-2.4 reports content a page header or footer cannot hold', () => {
     const columns = {
       type: 'columns',

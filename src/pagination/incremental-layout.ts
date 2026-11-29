@@ -6,7 +6,7 @@
 import { headingLevel, type LayoutBlock } from '../model/index.js';
 
 /** A page laid out, with where it started, so a later layout can reuse it or start from it. */
-interface PageRecord {
+interface PageRecord<Kept> {
   readonly blocks: readonly LayoutBlock[];
   /** The index of the first of the section's blocks it holds whole or from its start. */
   readonly start: number;
@@ -16,36 +16,41 @@ interface PageRecord {
   readonly state: string;
   /** The room its measured header and footer take. */
   readonly geometry: string;
+  /** What the caller read from it, given back when it is reused. */
+  readonly kept: Kept;
 }
 
 /** A section as it was laid out, for the next layout of it. */
-export interface SectionLayout {
+export interface SectionLayout<Kept = unknown> {
   /** What else its pages depended on besides its blocks, such as its page height. */
   readonly key: string;
   readonly blocks: readonly LayoutBlock[];
-  readonly pages: readonly PageRecord[];
+  readonly pages: readonly PageRecord<Kept>[];
 }
 
 /** How a section is laid out page by page, and what it was before. */
-interface IncrementalSection {
+interface IncrementalSection<Kept> {
   readonly blocks: readonly LayoutBlock[];
   /** What else its pages depend on; a different key lays every page out again. */
   readonly key: string;
-  readonly previous?: SectionLayout | undefined;
+  readonly previous?: SectionLayout<Kept> | undefined;
   /** Lays one page out from the front of the queue, removing what it places. */
   readonly next: (queue: LayoutBlock[], pageIndex: number) => LayoutBlock[];
   /** The caller's state before the next page, which a reused page must start in. */
   readonly state: () => string;
   /** The measured header and footer on a page of a given index. */
   readonly geometry?: (index: number) => string;
-  /** Tells the caller of each page, laid out or reused, in order. */
-  readonly page: (blocks: readonly LayoutBlock[]) => void;
+  /**
+   * Tells the caller of each page, laid out or reused, in order, with what it read from the page
+   * when it was laid out, if reused; what it returns is kept with the page.
+   */
+  readonly page: (blocks: readonly LayoutBlock[], kept: Kept | undefined) => Kept;
 }
 
 /** A section laid out: its pages, the record for its next layout, and how many pages were new. */
-export interface IncrementalResult {
+export interface IncrementalResult<Kept> {
   readonly pages: readonly (readonly LayoutBlock[])[];
-  readonly layout: SectionLayout;
+  readonly layout: SectionLayout<Kept>;
   readonly pagesLaidOut: number;
 }
 
@@ -87,7 +92,7 @@ function queueStart(queue: readonly LayoutBlock[], blocks: readonly LayoutBlock[
 }
 
 // The pages a new layout keeps from the start: those that read no changed block.
-function keptPrefix(previous: SectionLayout, first: number): number {
+function keptPrefix(previous: SectionLayout<unknown>, first: number): number {
   const { pages, blocks } = previous;
   let kept = 0;
   while (kept < pages.length) {
@@ -100,7 +105,7 @@ function keptPrefix(previous: SectionLayout, first: number): number {
 
 // Where a new layout starts: the pages it keeps from the previous one, the queue after them, and
 // where the blocks the change left alike at the end start, in the new blocks and from the old.
-function resume(previous: SectionLayout | undefined, blocks: readonly LayoutBlock[]) {
+function resume<Kept>(previous: SectionLayout<Kept> | undefined, blocks: readonly LayoutBlock[]) {
   if (!previous) return { kept: [], queue: [...blocks], shift: 0, suffixFrom: blocks.length };
   const range = changedRange(previous.blocks, blocks);
   const unchanged = range.first === blocks.length && blocks.length === previous.blocks.length;
@@ -115,18 +120,18 @@ function resume(previous: SectionLayout | undefined, blocks: readonly LayoutBloc
 }
 
 /** The old pages, and those a page laid out after the change may meet, by where they start. */
-interface OldPages {
-  readonly pages: readonly PageRecord[];
+interface OldPages<Kept> {
+  readonly pages: readonly PageRecord<Kept>[];
   readonly starts: ReadonlyMap<number, readonly number[]>;
 }
 
 // The old pages that start at a block the change left alike, whole or with fragments of the alike
 // block before it, by where that block now is, so a page laid out after the change can meet one
 // whatever its index.
-function oldStarts(
-  previous: SectionLayout | undefined,
+function oldStarts<Kept>(
+  previous: SectionLayout<Kept> | undefined,
   place: { readonly shift: number; readonly suffixFrom: number },
-): OldPages {
+): OldPages<Kept> {
   const starts = new Map<number, number[]>();
   previous?.pages.forEach((old, index) => {
     const start = old.start + place.shift;
@@ -152,11 +157,11 @@ function sameHead(old: readonly LayoutBlock[], next: readonly LayoutBlock[]): bo
 // block, in the blocks the change left alike, with the same fragments before it, in the same state,
 // and every one from there with the header and footer it would have at its new index, so each is
 // the page a layout from there gives. None when it meets no old page.
-function meetsOld(
-  { pages, starts }: OldPages,
+function meetsOld<Kept>(
+  { pages, starts }: OldPages<Kept>,
   next: { readonly head: readonly LayoutBlock[]; readonly start: number; readonly state: string },
   at: { readonly index: number; readonly geometry: (index: number) => string },
-): readonly PageRecord[] | null {
+): readonly PageRecord<Kept>[] | null {
   const from = starts.get(next.start)?.find((index) => {
     const old = pages[index];
     return old !== undefined && old.state === next.state && sameHead(old.head, next.head);
@@ -168,7 +173,9 @@ function meetsOld(
 }
 
 /** Lays a section out, reusing the pages of its previous layout that the change leaves alike. */
-export function layoutSectionIncrementally(section: IncrementalSection): IncrementalResult {
+export function layoutSectionIncrementally<Kept>(
+  section: IncrementalSection<Kept>,
+): IncrementalResult<Kept> {
   const { blocks, key } = section;
   const { previous: before } = section;
   const geometry = (index: number) => section.geometry?.(index) ?? '';
@@ -177,10 +184,9 @@ export function layoutSectionIncrementally(section: IncrementalSection): Increme
     before.pages[0]?.state === section.state() &&
     before.pages.every((record, index) => record.geometry === geometry(index));
   const previous = matches ? before : undefined;
-  const records: PageRecord[] = [];
-  const reuse = (record: PageRecord, start: number) => {
-    records.push({ ...record, start });
-    section.page(record.blocks);
+  const records: PageRecord<Kept>[] = [];
+  const reuse = (record: PageRecord<Kept>, start: number) => {
+    records.push({ ...record, start, kept: section.page(record.blocks, record.kept) });
   };
   const place = resume(previous, blocks);
   for (const record of place.kept) reuse(record, record.start);
@@ -196,8 +202,8 @@ export function layoutSectionIncrementally(section: IncrementalSection): Increme
       break;
     }
     const page = queue.length ? section.next(queue, records.length) : [];
-    records.push({ blocks: page, ...next, geometry: geometry(records.length) });
-    section.page(page);
+    const kept = section.page(page, undefined);
+    records.push({ blocks: page, ...next, geometry: geometry(records.length), kept });
     laidOut += 1;
   }
   return {

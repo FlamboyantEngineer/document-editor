@@ -62,7 +62,7 @@ Verification: `src/engine/reference-places.test.ts`
 
 ### DOCE-REFERENCES-1.9 - Citations out of reach and asked again
 
-A reference whose citation the host resolves as `no-access` (DOCE-HOST-1.9) shall be marked `no-access`, and takes no update. `refreshReferenceStatus` shall ask the host again for every citation, also when nothing was resolved before, as when the host knows its documents changed, keeping each reference's status until the host answers, and keeping it when the host fails. `updateReference` shall cite the target as the host names it now (`targetId`), so a citation whose target moved follows it.
+A reference whose citation the host resolves as `no-access` (DOCE-HOST-1.9) shall be marked `no-access`, and takes no update. `refreshReferenceStatus` shall ask the host again for every citation, also when nothing was resolved before, as when the host knows its documents changed, discarding replies to lookups made before the refresh, keeping each reference's status until the host answers, and keeping it when the host fails. `updateReference` shall cite the target as the host names it now (`targetId`), so a citation whose target moved follows it.
 
 Implementation: `src/engine/reference-status.ts`
 Verification: `src/engine/references.test.ts`
@@ -127,7 +127,7 @@ Verification: `src/model/glossary.test.ts`
 
 ### DOCE-REFERENCES-2.5 - Refreshing abbreviations a writer adds
 
-`createAbbreviationRefresh({ glossary, enabled })` shall, after each of the writer's own changes that puts in an abbreviation (inserting, pasting, undoing a deletion), resolve the entries those abbreviations cite through the glossary and bring the abbreviations whose entry reads otherwise now up to date (`refreshAbbreviations`), as one change marked `ABBREVIATION_CACHE_REFRESH_META` that undo does not take back and suggestion tracking leaves; an abbreviation that changed while the glossary was asked is left as it is. Remote, derived and system changes and its own refreshes ask nothing, nor does a writer who cannot edit or who suggests (`enabled`). The document editor installs it while the host gives a `glossary`, for a writer who edits directly.
+`createAbbreviationRefresh({ glossary, enabled })` shall, after each of the writer's own changes that puts in an abbreviation (inserting, pasting, undoing a deletion), resolve the entries those abbreviations cite through the glossary and bring the abbreviations whose entry reads otherwise now up to date (`refreshAbbreviations`), as one change marked `ABBREVIATION_CACHE_REFRESH_META` that undo does not take back and suggestion tracking leaves; an abbreviation that changed while the glossary was asked is left as it is, and a reply that arrives after the writer stops editing directly changes nothing. Remote, derived and system changes and its own refreshes ask nothing, nor does a writer who cannot edit or who suggests (`enabled`). The document editor installs it while the host gives a `glossary`, for a writer who edits directly.
 
 Implementation: `src/engine/abbreviation-refresh.ts`, `src/components/document-editor/layout-own-plugins.ts`
 Verification: `src/engine/abbreviation-refresh.test.ts`, `e2e/references.spec.ts`

@@ -307,6 +307,31 @@ describe('projection view', () => {
     field.remove();
   });
 
+  it('DOCE-PAGINATION-7.12 mirrors root settings when the host supplies a state without its transaction', () => {
+    const { projection, drain } = mount();
+    try {
+      const state = projection.state;
+      const values = { 'document.title': 'Updated' };
+      projection.update(
+        state.apply(state.tr.setDocAttribute('direction', 'rtl').setDocAttribute('values', values)),
+      );
+      expect(projection.view.state.doc.attrs).toMatchObject({ direction: 'rtl', values });
+      expect(projection.pagesLayout()?.direction).toBe('rtl');
+      drain();
+      const updated = projection.state;
+      const tr = updated.tr.setDocAttribute('direction', null).setDocAttribute('values', null);
+      tr.insertText('Changed ', positionOf(tr.doc, 'Alpha'));
+      projection.update(updated.apply(tr));
+      expect(projection.view.state.doc.attrs).toMatchObject({ direction: null, values: null });
+      const projected = projection.view.state.doc;
+      expect(projected.textBetween(0, projected.content.size)).toContain('Changed Alpha');
+      drain();
+      expect(inSync(projection)).toBe(true);
+    } finally {
+      projection.destroy();
+    }
+  });
+
   it('DOCE-PAGINATION-7.12 takes back the state the host made from its own transaction without mirroring it again', () => {
     const sent: Transaction[] = [];
     const { projection } = mount({

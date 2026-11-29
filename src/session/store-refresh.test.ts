@@ -464,6 +464,23 @@ it('DOCE-SESSION-1.5 DOCE-SESSION-7.1 follows the template a remote save pinned'
 });
 
 describe('store-mode refresh', () => {
+  it('DOCE-SESSION-7.1 applies a metadata-only save without writing the old values back', async () => {
+    const host = createMemoryHost({ documents: [{ id: 'doc', content: DOCUMENT }] });
+    const session = open(host);
+    await session.ready;
+    const metadata = { language: 'fr', direction: 'rtl' as const, values: { title: 'Premier' } };
+    await host.documents.save('doc', {
+      baseRevision: 'rev-1',
+      content: { ...DOCUMENT, ...metadata },
+    });
+    await vi.waitFor(() => expect(shownDoc(session).attrs).toMatchObject(metadata));
+    expect(session.hasUnsavedChanges()).toBe(false);
+    expect(await session.flush()).toBe(true);
+    const stored = await host.documents.load('doc');
+    expect(stored).toMatchObject({ value: { revision: 'rev-2', content: metadata } });
+    session.close();
+  });
+
   it('DOCE-SESSION-7.1 shows another writer’s save while the reader has no changes', async () => {
     const host = createMemoryHost({ documents: [{ id: 'doc', content: DOCUMENT }] });
     const session = open(host);

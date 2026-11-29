@@ -114,12 +114,11 @@ export function proofingView(view: EditorView, options: ProofingOptions): Plugin
 
   // The first check waits for the host, or as long as one after a change, so it does not slow the
   // editor's start. Until the host runs it, changes, such as the pages laid out, wait for it too.
-  let waitingForHost = false;
+  let waitingForHost = Boolean(options.scheduleFirstCheck);
   const cancelFirst = options.scheduleFirstCheck?.(() => {
     waitingForHost = false;
     void run();
   });
-  waitingForHost = Boolean(cancelFirst);
   if (!cancelFirst) schedule(options.delay ?? 500);
   if (!enabled) publishEnabled(view, enabled);
   return {

@@ -26,10 +26,10 @@ import {
   withRegionChange,
 } from '../../src/components/index.js';
 import {
-  assignElementIds,
   createContents,
   createDocumentEditing,
   createProofing,
+  withElementIds,
 } from '../../src/engine/index.js';
 import { createWordListProofer } from '../../src/host/index.js';
 import {
@@ -84,17 +84,14 @@ function initialState(file?: DocumentFile): EditorState {
     file.sections[0]?.content.unshift({ type: 'contents', attrs: { kind: 'toc', depth: 2 } });
   }
   const template = () => current.template;
-  const state = EditorState.create({
-    doc: readDocumentFile(file, schema).doc,
+  return EditorState.create({
+    doc: withElementIds(readDocumentFile(file, schema).doc),
     plugins: [
       createContents({ template }),
       createProofing({ proofer: PROOFER, delay: 200, language: 'en-US' }),
       ...createDocumentEditing(schema, { template, author: () => 'lab' }),
     ],
   });
-  const tr = state.tr;
-  assignElementIds(tr, {});
-  return state.apply(tr.setMeta('addToHistory', false));
 }
 
 // The element id of the first block of the named section, which revealing the section shows.

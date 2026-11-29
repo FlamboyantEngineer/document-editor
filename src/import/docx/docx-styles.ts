@@ -6,6 +6,10 @@
 
 import { childElement, childElements, childValue, type XmlElement } from '../xml-read.js';
 
+/** Whether a Word on/off property is enabled, including a toggle with no explicit value. */
+export const isOn = (element: XmlElement | null) =>
+  !!element && !['0', 'false', 'off', 'none'].includes(element.attrs['w:val'] ?? 'true');
+
 /** What a paragraph style makes a paragraph. */
 export type ParagraphRole =
   /** A heading; `clamped` when the document had it deeper than the sixth level. */

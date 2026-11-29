@@ -4,6 +4,7 @@
 // that is not valid shows why and is never committed, and an emptied field inherits again.
 
 import { Combobox } from '@flamboyantengineer/ui-components/combobox';
+import { isComposingKey } from '@flamboyantengineer/ui-components/core';
 import { SelectField } from '@flamboyantengineer/ui-components/select-field';
 import { TextField } from '@flamboyantengineer/ui-components/text-field';
 import { type CSSProperties, useEffect, useRef } from 'react';
@@ -123,7 +124,7 @@ function useComboboxDraft(
       // An open list takes Escape, which closes it, and Enter on an option, which picks it.
       const isOpen = element.getAttribute('aria-expanded') === 'true';
       const isOnOption = isOpen && element.hasAttribute('aria-activedescendant');
-      if (event.isComposing || event.defaultPrevented) return;
+      if (isComposingKey(event) || event.defaultPrevented) return;
       const now = latest.current;
       if (event.key === 'Enter' && !isOnOption) now.draft.commit(now.draft.text);
       if (event.key === 'Escape' && !isOpen) now.revert();

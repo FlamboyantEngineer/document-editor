@@ -170,3 +170,191 @@ describe('the blocks of a section kept by its content', () => {
     engine.destroy();
   });
 });
+
+// A small seeded generator, so a failing case can be run again.
+function random(seed: number) {
+  let value = seed;
+  return () => {
+    value = (value * 1103515245 + 12345) % 2147483648;
+    return value / 2147483648;
+  };
+}
+
+const deleted = (value: string): StoredNode => ({
+  type: 'text',
+  text: value,
+  marks: [{ type: 'deletion', attrs: { id: 's1' } }],
+});
+const noted = (id: string): StoredNode => ({
+  type: 'footnote',
+  attrs: { id },
+  content: [text(`Note ${id}`)],
+});
+
+// Two named sections of headings and paragraphs, some holding a footnote or a suggestion.
+function mixedState(): EditorState {
+  const body = (name: string): StoredNode[] =>
+    Array.from({ length: 12 }, (_, index): StoredNode => {
+      if (index % 5 === 0) return heading(`${name} heading ${String(index)}`);
+      const words = text(`${name} paragraph ${String(index)} with a few words in it `);
+      if (index % 4 === 1) return { type: 'paragraph', content: [words, noted(`${name}${index}`)] };
+      if (index % 4 === 3) return { type: 'paragraph', content: [words, deleted('gone ')] };
+      return { type: 'paragraph', content: [words] };
+    });
+  const { doc } = readDocumentFile(
+    {
+      formatVersion: 1,
+      sections: [
+        { name: 'One', content: body('One') },
+        { name: 'Two', content: body('Two') },
+      ],
+    },
+    documentSchema,
+  );
+  return EditorState.create({ doc: setPageRegions(new Transform(doc), BASE_TEMPLATE).doc });
+}
+
+// The positions of the nodes of a type, in order.
+function positionsOf(doc: ProseMirrorNode, name: string): number[] {
+  const found: number[] = [];
+  doc.descendants((node, pos) => {
+    if (node.type.name === name) found.push(pos);
+  });
+  return found;
+}
+
+// One random edit: a letter typed, a heading inserted, a footnote marker added, a section renamed
+// or the markup switched.
+function randomEdit(state: EditorState, next: () => number, markup: { value: SuggestionMarkup }) {
+  const pick = <T>(items: readonly T[]): T => items[Math.floor(next() * items.length)] as T;
+  const kind = Math.floor(next() * 5);
+  const paragraphs = positionsOf(state.doc, 'paragraph');
+  const at = pick(paragraphs) + 1;
+  if (kind === 0) return state.apply(state.tr.insertText('x', at));
+  if (kind === 1)
+    return state.apply(
+      state.tr.insert(
+        at - 1,
+        documentSchema.node('heading', { level: 1 }, documentSchema.text('H')),
+      ),
+    );
+  if (kind === 2) {
+    const marker = documentSchema.node('footnote_reference', { footnoteId: `n${String(next())}` });
+    return state.apply(state.tr.insert(at, marker));
+  }
+  if (kind === 3) {
+    const section = pick(positionsOf(state.doc, 'page_section'));
+    const name = state.doc.nodeAt(section)?.attrs.sectionName === 'One' ? 'Two' : 'One';
+    return state.apply(state.tr.setNodeAttribute(section, 'sectionName', name));
+  }
+  markup.value = markup.value === 'all' ? 'final' : 'all';
+  return state;
+}
+
+describe('the blocks kept without their keys', () => {
+  it('DOCE-PAGINATION-11.15 gives each block the one its full key gives, after random edits', () => {
+    let state = mixedState();
+    const markup = { value: 'all' as SuggestionMarkup };
+    const engine = createPagesTextEngine({ template: BASE_TEMPLATE, markup: () => markup.value });
+    const memory = createLayoutMemory();
+    const next = random(7);
+    for (let edit = 0; edit < 60; edit += 1) {
+      state = randomEdit(state, next, markup);
+      layoutDocument(state, { pageHeight: 300, engine, memory });
+      state.doc.forEach((section) => {
+        const scope = (section.attrs.sectionName as string | null) ?? null;
+        section.descendants((content) => {
+          if (content.type.name !== 'page_content') return true;
+          const blocks = engine.measureContent(content, scope);
+          content.forEach((node, _, index) => {
+            expect(engine.measureBlock(node, scope)).toBe(blocks[index]);
+          });
+          return false;
+        });
+      });
+    }
+    engine.destroy();
+  });
+
+  it('DOCE-PAGINATION-5.5 gives the metrics of the pages a layout reuses as a fresh layout does', () => {
+    let state = mixedState();
+    const markup = { value: 'all' as SuggestionMarkup };
+    const engine = createPagesTextEngine({ template: BASE_TEMPLATE, markup: () => markup.value });
+    const memory = createLayoutMemory();
+    const next = random(11);
+    for (let edit = 0; edit < 30; edit += 1) {
+      state = randomEdit(state, next, markup);
+      const kept: unknown[] = [];
+      layoutDocument(state, { pageHeight: 300, engine, memory, onPage: (page) => kept.push(page) });
+      const fresh = createPagesTextEngine({ template: BASE_TEMPLATE, markup: () => markup.value });
+      const laid: unknown[] = [];
+      layoutDocument(state, { pageHeight: 300, engine: fresh, onPage: (page) => laid.push(page) });
+      fresh.destroy();
+      expect(kept).toEqual(laid);
+    }
+    engine.destroy();
+  });
+});
+
+// A copy of a node: equal to it, another object, as the pages' copy of a typed paragraph is.
+const twinOf = (node: ProseMirrorNode) => documentSchema.nodeFromJSON(node.toJSON());
+
+const firstParagraph = (doc: ProseMirrorNode) => {
+  const at = positionsOf(doc, 'paragraph')[0] ?? 0;
+  return doc.nodeAt(at) as ProseMirrorNode;
+};
+
+describe('a typed paragraph laid out once', () => {
+  it('DOCE-PAGINATION-11.16 measures a paragraph from the lines drawn for an equal one', () => {
+    const engine = createPagesTextEngine({ template: BASE_TEMPLATE });
+    const node = firstParagraph(sectionsState([section('One', 1)]).doc);
+    const drawn = engine.lines(twinOf(node), { scope: null });
+    const { measurement } = engine.measureBlock(node, null) as { measurement: unknown };
+    expect((measurement as { lines: { lines: unknown } }).lines.lines).toBe(drawn?.lines);
+    // Drawn again from the node measured, the lines are those it was measured with.
+    expect(engine.lines(node, { scope: null })?.lines).toBe(drawn?.lines);
+    engine.destroy();
+  });
+
+  it('DOCE-PAGINATION-11.16 gives an equal paragraph the lines a fresh engine gives it', () => {
+    const markup = { value: 'all' as SuggestionMarkup };
+    const options = { template: BASE_TEMPLATE, markup: () => markup.value };
+    const engine = createPagesTextEngine(options);
+    const next = random(5);
+    const words = ['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta', 'eta'];
+    for (let round = 0; round < 80; round += 1) {
+      const pieces = Array.from({ length: 4 + Math.floor(next() * 30) }, () => {
+        const word = `${words[Math.floor(next() * words.length)] ?? 'a'} `;
+        const mark = Math.floor(next() * 4);
+        if (mark === 0) return deleted(word);
+        if (mark === 1) return { ...text(word), marks: [{ type: 'strong' }] };
+        return text(word);
+      });
+      const kind = next() < 0.3 ? heading('') : paragraph('');
+      const stored = { ...kind, content: pieces };
+      const node = firstOf(stored);
+      const scope = next() < 0.5 ? null : 'One';
+      const prefix = kind.type === 'heading' && next() < 0.5 ? '1.2 ' : undefined;
+      engine.lines(twinOf(node), { scope, prefix });
+      // The markup may change between drawing the copy and measuring the node.
+      if (next() < 0.3) markup.value = markup.value === 'all' ? 'final' : 'all';
+      const fresh = createPagesTextEngine(options);
+      expect(laidOf(engine, node, scope)).toEqual(laidOf(fresh, node, scope));
+      expect(engine.lines(node, { scope, prefix })).toEqual(fresh.lines(node, { scope, prefix }));
+      fresh.destroy();
+    }
+    engine.destroy();
+  });
+});
+
+// A block's height, margins and line table as an engine measures it.
+function laidOf(engine: PagesTextEngine, node: ProseMirrorNode, scope: string | null) {
+  const { height, marginTop, marginBottom, measurement } = engine.measureBlock(node, scope);
+  return { height, marginTop, marginBottom, lines: (measurement as { lines: unknown }).lines };
+}
+
+// The first block of a section holding one stored block.
+function firstOf(stored: StoredNode): ProseMirrorNode {
+  const [content] = contentsOf(sectionsState([[stored]]).doc);
+  return content?.firstChild as ProseMirrorNode;
+}

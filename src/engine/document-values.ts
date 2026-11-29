@@ -82,13 +82,13 @@ export function refreshedValues(
 ): DocumentValues {
   const stored = storedValues(doc);
   const locale = source.locale ?? documentLanguage(doc, source.template);
-  const next: Record<string, string> = refresh === 'missing' ? { ...stored } : {};
+  const next = new Map(refresh === 'missing' ? Object.entries(stored) : []);
   for (const key of documentValueKeys(doc, source.template)) {
-    if (refresh === 'missing' && key in stored) continue;
+    if (refresh === 'missing' && next.has(key)) continue;
     const text = textNow(key, source, locale);
-    if (text !== null) next[key] = text;
+    if (text !== null) next.set(key, text);
   }
-  return next;
+  return Object.fromEntries(next);
 }
 
 const sameValues = (one: DocumentValues, other: DocumentValues) => {

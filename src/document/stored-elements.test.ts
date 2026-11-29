@@ -95,7 +95,9 @@ describe('stored-file readers on the stored JSON', () => {
                 text('See '),
                 text('the '),
                 text('station', [{ type: 'bold' }, reference]),
-                text(' log', [reference]),
+                text(' log', [
+                  { ...reference, attrs: { target: 'x-1', referenceType: 'catalogue' } },
+                ]),
                 {
                   type: 'footnote',
                   attrs: { id: 'n1', elementId: 'a0000002' },
@@ -196,6 +198,32 @@ describe('stored-file readers on the stored JSON', () => {
         elementIds: ['a0000001', 'a0000002'],
       },
     ]);
+  });
+
+  it('DOCE-FORMAT-9.6 quotes the union of partially overlapping anchors once', () => {
+    const comment = { type: 'comment', attrs: { thread: 't' } };
+    const insertion = { type: 'insertion', attrs: { thread: 't' } };
+    const file: DocumentFile = {
+      formatVersion: 1,
+      sections: [
+        {
+          content: [
+            {
+              type: 'paragraph',
+              content: [
+                text('sea', [comment, insertion]),
+                text('side', [insertion]),
+                text(' or '),
+                text('hill', [comment]),
+                text('top', [comment, insertion]),
+                text('s', [insertion]),
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    expect(threadAnchors(file).map((anchor) => anchor.text)).toEqual(['seaside hilltops']);
   });
 
   it('DOCE-FORMAT-9.9 lists the embeds of a stored document read through the schema', () => {

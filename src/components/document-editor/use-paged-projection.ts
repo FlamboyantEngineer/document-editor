@@ -12,7 +12,7 @@ import type {
 } from '@flamboyantengineer/ui-components/rich-text-editor';
 import { type EditorState, Selection, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { type RefObject, useEffect, useMemo, useRef } from 'react';
+import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import type { CanonicalChange, CanonicalTaken, PagedProjection } from '../../pagination/index.js';
 import type { EngineViewEvents } from './use-editor-engine.js';
 
@@ -267,7 +267,8 @@ export function usePagedView(
     () => (projection && view ? projection.canonicalView(view) : view),
     [projection, view],
   );
-  useEffect(() => {
+  // Opening effects in the editor body can send canonical edits on this same commit.
+  useLayoutEffect(() => {
     targetRef.current = { projection, host: state, view: projection ? chrome : null };
   });
   useEffect(() => {

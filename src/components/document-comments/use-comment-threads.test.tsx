@@ -68,6 +68,71 @@ describe('useCommentThreads', () => {
     expect([...result.current.threads.keys()]).toEqual(['t1']);
   });
 
+  it.each(['success', 'failure'])(
+    'DOCE-COMMENTS-2.15 keeps a previous document’s reply %s out of the new document',
+    async (outcome) => {
+      const { store, identity } = host();
+      const listing = held<HostResult<CommentThread[]>>();
+      const reply = held<HostResult<CommentThread>>();
+      const slow: CommentStoreAdapter = {
+        ...store,
+        list: (id) => (id === 'doc' ? store.list(id) : listing.promise),
+        reply: () => reply.promise,
+        subscribe: undefined,
+      };
+      const { result, rerender } = renderHook(
+        (documentId) =>
+          useCommentThreads({ store: slow, documentId, identity, failed: 'Offline.' }),
+        { initialProps: 'doc' },
+      );
+      await waitFor(() => expect(result.current.threads.has('t1')).toBe(true));
+      let posted: Promise<CommentThread | null> = Promise.resolve(null);
+      act(() => {
+        posted = result.current.reply('t1', 'First document');
+      });
+      rerender('other');
+      expect(result.current.listed).toBe(false);
+      expect(result.current.threads.size).toBe(0);
+      expect(result.current.activity.size).toBe(0);
+      await act(async () => listing.resolve({ ok: true, value: [thread('t1', 'Other document')] }));
+      await act(async () => {
+        reply.resolve(
+          outcome === 'success'
+            ? { ok: true, value: thread('t1', 'First document') }
+            : { ok: false, error: { kind: 'unavailable' } },
+        );
+        await posted;
+      });
+      expect(result.current.threads.get('t1')?.entries[0]?.text).toBe('Other document');
+      expect(result.current.activity.size).toBe(0);
+    },
+  );
+
+  it.each(['success', 'failure', 'rejection'])(
+    'DOCE-COMMENTS-2.16 keeps a subscription update when the earlier listing settles with %s',
+    async (outcome) => {
+      const { store, identity } = host([]);
+      const listing = held<void>();
+      const slow: CommentStoreAdapter = {
+        ...store,
+        list: async () => {
+          await listing.promise;
+          if (outcome === 'rejection') throw new Error('Disconnected');
+          if (outcome === 'failure') return { ok: false, error: { kind: 'unavailable' } };
+          return { ok: true, value: [thread('old')] };
+        },
+      };
+      const { result } = renderHook(() => useThreads(slow, identity));
+      await act(() => store.create('doc', { id: 'new', quote: 'blue', text: 'First' }));
+      expect([...result.current.threads.keys()]).toEqual(['new']);
+      await act(async () => listing.resolve());
+      expect([...result.current.threads.keys()]).toEqual(['new']);
+      expect(result.current.error).toBeNull();
+      await act(() => store.remove('doc', 'new'));
+      expect(result.current.threads.size).toBe(0);
+    },
+  );
+
   it('DOCE-COMMENTS-2.16 keeps a thread the reader started after a listing was asked for', async () => {
     const { store, identity } = host([]);
     const listing = held<HostResult<CommentThread[]>>();

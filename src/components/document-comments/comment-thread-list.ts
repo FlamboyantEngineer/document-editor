@@ -2,8 +2,9 @@
 // changes: a listing that was asked for before one of them keeps the thread as that change left it,
 // and a listing that fails keeps the threads already shown.
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import type { CommentStoreAdapter, CommentThread } from '../../host/index.js';
+import { useCommentDocumentState } from './use-comment-document-state.js';
 
 type Threads = ReadonlyMap<string, CommentThread>;
 
@@ -53,65 +54,90 @@ function mergeListed(
   return next;
 }
 
+const emptyList = (): Pick<ThreadList, 'threads' | 'error' | 'listed'> => ({
+  threads: new Map(),
+  error: null,
+  listed: false,
+});
+
+// A pending listing keeps changes started since its request. A subscription keeps changes its
+// document's store has yet to answer.
+function trackWrites(documentId: string) {
+  let count = 0;
+  const at = new Map<string, number>();
+  const open = new Set<string>();
+  return {
+    documentId,
+    open,
+    count: () => count,
+    since: (from: number) => new Set([...at].flatMap(([id, when]) => (when > from ? [id] : []))),
+    write: (id: string) => {
+      at.set(id, ++count);
+      open.add(id);
+    },
+  };
+}
+
 /** Lists a document's threads from the store and follows its changes. */
 export function useThreadList(
   store: CommentStoreAdapter,
   { documentId, failed }: { documentId: string; failed: string },
 ): ThreadList {
-  const [threads, setThreads] = useState<Threads>(new Map());
-  const [error, setError] = useState<string | null>(null);
-  const [listed, setListed] = useState(false);
-  // Each thread the reader changed, by the count of changes when it was last changed, and the
-  // threads whose changes the store has not answered yet.
-  const writes = useRef({ count: 0, at: new Map<string, number>(), open: new Set<string>() });
+  const [list, update] = useCommentDocumentState(documentId, emptyList);
+  const writes = useMemo(() => trackWrites(documentId), [documentId]);
   useEffect(() => {
+    let watching = true;
     const controller = new AbortController();
-    const since = writes.current.count;
-    const keptSince = (from: number) =>
-      new Set([...writes.current.at].flatMap(([id, at]) => (at > from ? [id] : [])));
-    store.list(documentId, controller.signal).then(
+    const since = writes.count();
+    store.list(writes.documentId, controller.signal).then(
       (result) => {
         if (controller.signal.aborted) return;
         if (!result.ok) {
-          setError(result.error.message ?? failed);
+          update((current) => ({ ...current, error: result.error.message ?? failed }));
           return;
         }
-        setError(null);
-        setListed(true);
-        setThreads((current) => mergeListed(current, result.value, keptSince(since)));
+        update((current) => ({
+          threads: mergeListed(current.threads, result.value, writes.since(since)),
+          listed: true,
+          error: null,
+        }));
       },
       // A store that throws instead of answering has failed all the same.
       () => {
-        if (!controller.signal.aborted) setError(failed);
+        if (!controller.signal.aborted) update((current) => ({ ...current, error: failed }));
       },
     );
     // A store that tells of changes keeps the threads current, whoever changes them; it tells of
     // the state after every change it has taken, so only changes it has not answered are kept.
-    const stop = store.subscribe?.(documentId, (listed) => {
-      if (controller.signal.aborted) return;
-      setListed(true);
-      setThreads((current) => mergeListed(current, listed, new Set(writes.current.open)));
+    const stop = store.subscribe?.(writes.documentId, (listed) => {
+      if (!watching) return;
+      // A full report supersedes any earlier listing, including its failure.
+      controller.abort();
+      update((current) => ({
+        error: null,
+        listed: true,
+        threads: mergeListed(current.threads, listed, writes.open),
+      }));
     });
     return () => {
+      watching = false;
       controller.abort();
       stop?.();
     };
-  }, [store, documentId, failed]);
-  const write = useCallback((threadId: string) => {
-    writes.current.count += 1;
-    writes.current.at.set(threadId, writes.current.count);
-    writes.current.open.add(threadId);
-  }, []);
-  const settle = useCallback((threadId: string, thread: CommentThread | null | undefined) => {
-    writes.current.open.delete(threadId);
-    if (thread === undefined) return;
-    setThreads((current) => {
-      const next = new Map(current);
-      const shown = thread && shownThread(thread);
-      if (shown) next.set(threadId, shown);
-      else next.delete(threadId);
-      return next;
-    });
-  }, []);
-  return { threads, listed, error, write, settle };
+  }, [store, writes, failed, update]);
+  const settle = useCallback(
+    (threadId: string, thread: CommentThread | null | undefined) => {
+      writes.open.delete(threadId);
+      if (thread === undefined) return;
+      update((current) => {
+        const next = new Map(current.threads);
+        const shown = thread && shownThread(thread);
+        if (shown) next.set(threadId, shown);
+        else next.delete(threadId);
+        return { ...current, threads: next };
+      });
+    },
+    [writes, update],
+  );
+  return { ...list, write: writes.write, settle };
 }

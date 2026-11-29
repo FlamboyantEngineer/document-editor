@@ -4,11 +4,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { firstRowColumnWidths } from '../schema/object-layout.js';
-import {
-  type ChildLayout,
-  type ContainerMeasurement,
-  isContainerMeasurement,
-} from './container-split.js';
+import type { ChildLayout, ContainerMeasurement } from './container-split.js';
 import { continuedCaptionOf, splitHeldWith } from './held-split.js';
 import type { LayoutBlock, SplitBlock, SplitContext } from './page-layout.js';
 import { splitPartOf } from './split-part.js';
@@ -70,8 +66,9 @@ interface Fit {
   readonly emptyPage: boolean;
 }
 
-const measuredHeaders = (table: ProseMirrorNode, measurement: ContainerMeasurement) =>
-  measurement.tableHeaderRows ?? leadingHeaderRows(table);
+// The header rows a part opens with: as its split recorded them, else as measured or counted.
+const headerCountOf = (table: ProseMirrorNode, measurement: ContainerMeasurement) =>
+  projectedHeaderRows(table) ?? measurement.tableHeaderRows ?? leadingHeaderRows(table);
 
 /**
  * A table split after its last body row that fits and no cell spans past, the second part
@@ -81,12 +78,12 @@ const measuredHeaders = (table: ProseMirrorNode, measurement: ContainerMeasureme
  */
 export function splitTableWith(repeatHeader: boolean) {
   return (block: LayoutBlock, fitting: number, context?: SplitContext): SplitBlock | null => {
-    const { node } = block;
+    const { node, measurement } = block;
     const rows = node.children;
-    if (!isContainerMeasurement(block.measurement)) return null;
-    const layouts = block.measurement.children;
+    if (measurement?.kind !== 'container') return null;
+    const layouts = measurement.children;
     const projected = projectedHeaderRows(node);
-    const headerCount = projected ?? measuredHeaders(node, block.measurement);
+    const headerCount = headerCountOf(node, measurement);
     if (layouts.length !== rows.length || rows.length - headerCount <= 1) return null;
     const span = layouts.at(-1)?.bottom ?? 0;
     const overhead = Math.max(0, block.height - span);
@@ -122,7 +119,7 @@ export function splitTableWith(repeatHeader: boolean) {
         ...block,
         node: create(part, projected, rows.slice(0, last + 1)),
         height: overhead + (layouts[last]?.bottom ?? 0),
-        measurement: { ...block.measurement, children: layouts.slice(0, last + 1) },
+        measurement: { ...measurement, children: layouts.slice(0, last + 1) },
       },
       tail: [
         {
@@ -131,6 +128,7 @@ export function splitTableWith(repeatHeader: boolean) {
           height: overhead + headerSpan + span - next.top,
           breakBefore: true,
           measurement: {
+            kind: 'container',
             children: [...headerLayouts, ...shift(layouts.slice(last + 1), next.top - headerSpan)],
             tableHeaderRows: repeatedHeaderCount,
           },
@@ -142,7 +140,7 @@ export function splitTableWith(repeatHeader: boolean) {
 
 function hideUnrepeatedCaption(part: LayoutBlock, height: number): LayoutBlock {
   const { node, measurement } = part;
-  if (!isContainerMeasurement(measurement) || measurement.tableHeaderRows !== 0) return part;
+  if (measurement?.kind !== 'container' || measurement.tableHeaderRows !== 0) return part;
   const caption = node.firstChild;
   const table = node.lastChild;
   if (!caption || !table) return part;
@@ -166,9 +164,10 @@ export const splitTableFigureWith = (repeatHeader: boolean) => {
     if (!result) return null;
     const measured = block.measurement;
     // The caption a later part shows, with the continued suffix.
-    const caption = isContainerMeasurement(measured)
-      ? Math.max(0, (measured.caption ?? 0) + continuedCaptionOf(measured))
-      : 0;
+    const caption =
+      measured?.kind === 'container'
+        ? Math.max(0, (measured.caption ?? 0) + continuedCaptionOf(measured))
+        : 0;
     return { ...result, tail: result.tail.map((part) => hideUnrepeatedCaption(part, caption)) };
   };
 };

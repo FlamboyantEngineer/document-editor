@@ -26,7 +26,7 @@ import {
   TemplateWorkspace,
   type TemplateWorkspaceParts,
 } from '../../src/components/index.js';
-import { assignElementIds, createContents, createDocumentEditing } from '../../src/engine/index.js';
+import { createContents, createDocumentEditing, withElementIds } from '../../src/engine/index.js';
 import { type AssetAdapter, createMemoryHost, type TemplateSummary } from '../../src/host/index.js';
 import {
   createDocumentSchema,
@@ -116,16 +116,13 @@ async function readFolders() {
 // The preview document of the template shown, with the editing that keeps the template's styles.
 function hostPreviewState(read: () => TemplateFile) {
   const schema = createDocumentSchema();
-  const state = EditorState.create({
-    doc: readDocumentFile(templatePreviewDocument(read()), schema).doc,
+  return EditorState.create({
+    doc: withElementIds(readDocumentFile(templatePreviewDocument(read()), schema).doc),
     plugins: [
       createContents({ template: read }),
       ...createDocumentEditing(schema, { template: read, author: () => 'lab' }),
     ],
   });
-  const tr = state.tr;
-  assignElementIds(tr, {});
-  return state.apply(tr.setMeta('addToHistory', false));
 }
 
 // The template the preview's plugins read, kept up with the one shown.

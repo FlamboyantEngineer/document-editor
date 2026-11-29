@@ -5,24 +5,13 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { BlockGeometry, BlockPlace } from '../layout-engine/blocks/types.js';
 import { blockInsertedKey, type holdInsertedTexts, NO_INSERTED } from './inserted-texts.js';
+import type { LineRecording } from './numbered-text.js';
 import { partId } from './part-ids.js';
 import type { DrawnLines, NestedLinesPlace } from './text-engine-types.js';
 
-/**
- * Where block geometry's text blocks are written down while a container is laid out for the lines
- * its text blocks are drawn on; null at any other time.
- */
-export interface LinesRecorder {
-  lines: Map<ProseMirrorNode, DrawnLines> | null;
-  /** The labels the container's captions show while it is laid out; the numbers' by default. */
-  labelOf?: ((caption: ProseMirrorNode) => string | undefined) | null | undefined;
-  /** The parts that continue the container's split text blocks, by part, while it is laid out. */
-  next?: ReadonlyMap<ProseMirrorNode, ProseMirrorNode> | null | undefined;
-}
-
 interface NestedSource {
   readonly geometry: { layoutBlock(node: ProseMirrorNode, place: BlockPlace): BlockGeometry };
-  readonly recorder: LinesRecorder;
+  readonly recording: LineRecording;
   readonly words: ReturnType<typeof holdInsertedTexts>;
   readonly widthOf: (scope: string | null) => number;
   /** A footnote marker's or entry's number, which its width follows. */
@@ -87,23 +76,16 @@ export function createNestedLines(source: NestedSource) {
       const key = `${scope ?? ''}|${footnoteNumbersKey(container, source.footnoteOf)}|${source.markupKey(container)}${source.variablesKey?.(container) ?? ''}|${shown}|${insertedKey}|${parts}`;
       const found = kept.get(container);
       if (found?.key === key) return found.lines;
-      const { geometry, recorder, words } = source;
-      const recorded = new Map<ProseMirrorNode, DrawnLines>();
-      recorder.lines = recorded;
-      recorder.labelOf = labelOf ?? null;
-      recorder.next = next ?? null;
-      try {
-        const result = words.with(inserted, () =>
-          geometry.layoutBlock(container, { width: source.widthOf(scope), scope }),
-        );
-        const lines: ReadonlyMap<ProseMirrorNode, DrawnLines> = result.ok ? recorded : new Map();
-        kept.set(container, { key, lines });
-        return lines;
-      } finally {
-        recorder.labelOf = null;
-        recorder.next = null;
-        recorder.lines = null;
-      }
+      const { laid, lines: recorded } = source.recording.record(
+        () =>
+          source.words.with(inserted, () =>
+            source.geometry.layoutBlock(container, { width: source.widthOf(scope), scope }),
+          ),
+        { labelOf, next },
+      );
+      const lines: ReadonlyMap<ProseMirrorNode, DrawnLines> = laid.ok ? recorded : new Map();
+      kept.set(container, { key, lines });
+      return lines;
     },
     forget() {
       kept = new WeakMap();

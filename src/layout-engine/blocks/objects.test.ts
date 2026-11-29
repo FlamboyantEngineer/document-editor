@@ -5,7 +5,7 @@ import {
   standInBlockLayout,
   standInTextLayout,
 } from '../../../test/layout-engine-fixtures.js';
-import { isTextMeasurement, type LayoutBlock } from '../../model/index.js';
+import type { LayoutBlock } from '../../model/index.js';
 import { createDocumentSchema } from '../../model/schema/document-schema.js';
 import { fixedImageBox } from './objects.js';
 import type { BlockGeometry, BlockTextLayout } from './types.js';
@@ -131,8 +131,8 @@ describe('linked code', () => {
     });
     const block = blockOf(layout.layoutBlock(linked, place));
     expect(block).toMatchObject({ node: linked, height: 16 + 9 + 45 + 16, marginTop: 10 });
-    expect(isTextMeasurement(block.measurement)).toBe(true);
-    if (!isTextMeasurement(block.measurement)) return;
+    expect(block.measurement?.kind).toBe('text');
+    if (block.measurement?.kind !== 'text') return;
     expect(block.measurement.measure(0, 97)).toEqual({ height: 15, lines: 1 });
   });
 });

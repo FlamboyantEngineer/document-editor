@@ -21,9 +21,9 @@ import {
   createLayoutMemory,
   type DocumentLayoutOptions,
   layoutDocument,
-  type PageMetric,
   type SectionReport,
 } from './layout-document.js';
+import type { PageMetric } from './page-metric.js';
 import { createPageVariables } from './page-variables.js';
 import { createPagesTextEngine } from './text-engine.js';
 import type { PagesTextEngine, RegionRoom } from './text-engine-types.js';
@@ -106,6 +106,7 @@ describe('footnote room', () => {
         marginTop: 0,
         marginBottom: 0,
         measurement: {
+          kind: 'text',
           offset: 0,
           lines: { lines: Array.from({ length: 8 }, (_, from) => ({ from, height: 10 })) },
           measure: () => ({ height: 80, lines: 8 }),

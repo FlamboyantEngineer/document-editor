@@ -58,6 +58,38 @@ describe('streaming text', () => {
       view.destroy();
     },
   );
+  it.each(['finish', 'cancel'] as const)(
+    'DOCE-AUTOMATION-2.2 never removes another copy after %s',
+    (end) => {
+      const view = viewOf([paragraph('a1a1a1a1', 'same')]);
+      const stream = streamText(
+        view,
+        { elementId: 'a1a1a1a1', from: 0 },
+        { actor: AGENT, mode: 'direct' },
+      );
+      expect(stream.append('same')).toBe(true);
+      stream[end]();
+      stream.cancel();
+      expect(textOf(view)).toBe(end === 'finish' ? 'samesame' : 'same');
+      view.destroy();
+    },
+  );
+
+  it('DOCE-AUTOMATION-2.2 detects a refused piece even if the document already had the same text', () => {
+    const view = viewOf(
+      [paragraph('a1a1a1a1', 'same')],
+      [new Plugin({ filterTransaction: (tr) => !tr.docChanged })],
+    );
+    const stream = streamText(
+      view,
+      { elementId: 'a1a1a1a1', from: 0 },
+      { actor: AGENT, mode: 'direct' },
+    );
+    expect(stream.append('same')).toBe(false);
+    expect(textOf(view)).toBe('same');
+    view.destroy();
+  });
+
   it('DOCE-AUTOMATION-2.2 stops at the first piece that does not go in', () => {
     const embed: StoredNode = {
       type: 'embed',

@@ -47,7 +47,7 @@ function grid(node: StoredNode, writing: Writing, blocks: BlocksWriter): string[
 /** A table as a GitHub table, its first row the header, with its caption above. */
 export function tableOf(node: StoredNode, writing: Writing, blocks: BlocksWriter): string {
   const rows = grid(node, writing, blocks);
-  const width = Math.max(1, ...rows.map((row) => row.length));
+  const width = rows.reduce((max, row) => Math.max(max, row.length), 1);
   const line = (cells: readonly string[]) =>
     `| ${Array.from({ length: width }, (_, index) => cells[index] ?? '').join(' | ')} |`;
   const [head = [], ...body] = rows;

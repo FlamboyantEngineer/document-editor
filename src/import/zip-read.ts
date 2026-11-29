@@ -44,7 +44,11 @@ const LOCAL_HEADER = 0x04034b50;
 // The offset of the end-of-central-directory record, searched from the end past any comment.
 function endOfDirectory(view: DataView): number {
   for (let at = view.byteLength - 22; at >= Math.max(0, view.byteLength - 22 - 0xffff); at -= 1) {
-    if (view.getUint32(at, true) === END_OF_DIRECTORY) return at;
+    if (
+      view.getUint32(at, true) === END_OF_DIRECTORY &&
+      at + 22 + view.getUint16(at + 20, true) === view.byteLength
+    )
+      return at;
   }
   throw importError('unreadable', 'The file is not a zip archive.');
 }

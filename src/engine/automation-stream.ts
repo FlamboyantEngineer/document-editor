@@ -58,9 +58,13 @@ export function streamText(view: EditorView, at: EditAddress, options: StreamOpt
         open = false;
         return false;
       }
+      const before = view.state.doc;
       view.dispatch(result.tr);
       // A plugin may drop the change: a piece that did not go in ends the stream.
-      if (!holds(view, { elementId: at.elementId, from }, written + text)) {
+      if (
+        view.state.doc === before ||
+        !holds(view, { elementId: at.elementId, from }, written + text)
+      ) {
         open = false;
         return false;
       }
@@ -69,11 +73,14 @@ export function streamText(view: EditorView, at: EditAddress, options: StreamOpt
     },
     finish() {
       open = false;
+      written = '';
     },
     cancel() {
       open = false;
-      if (!written || !holds(view, { elementId: at.elementId, from }, written)) return;
-      const range = { elementId: at.elementId, from, to: from + written.length, expect: written };
+      const expect = written;
+      written = '';
+      if (!expect) return;
+      const range = { elementId: at.elementId, from, to: from + expect.length, expect };
       const result = applyEdits(view.state, [{ op: 'deleteText', at: range }], {
         ...options,
         mode: 'direct',

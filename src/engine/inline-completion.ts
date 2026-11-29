@@ -278,14 +278,13 @@ function asker(view: EditorView, options: InlineCompletionOptions) {
   };
 }
 
-// Clears the question and the offer, while there is either, returning false so the event goes on.
-function dismissAll(view: EditorView): false {
+// Clears the question and the offer, while there is either.
+function dismissAll(view: EditorView) {
   const value = stateOf(view.state);
   if (value && (value.asking !== null || value.offer !== null)) {
     const meta: CompletionMeta = { clear: true };
     view.dispatch(view.state.tr.setMeta(completionKey, meta));
   }
-  return false;
 }
 
 // The view's part: asking after the writer's typing, and following the provider's availability.
@@ -295,6 +294,12 @@ function completionView(
   keys: { typed: boolean },
 ) {
   const asking = asker(view, options);
+  const dismiss = () => {
+    asking.cancel();
+    dismissAll(view);
+  };
+  view.dom.addEventListener('blur', dismiss);
+  view.dom.addEventListener('contextmenu', dismiss);
   const { provider } = options;
   const unsubscribe = provider.subscribe?.(() => {
     const meta: CompletionMeta = { availability: provider.availability?.() ?? AVAILABLE };
@@ -303,7 +308,7 @@ function completionView(
   return {
     update(current: EditorView, previous: EditorState) {
       // A document the writer cannot edit any more, as on switching to reading, keeps no offer.
-      if (!current.editable) dismissAll(current);
+      if (!current.editable) dismiss();
       const now = stateOf(current.state);
       const before = stateOf(previous);
       if (!now || !before || now === before) return;
@@ -317,6 +322,8 @@ function completionView(
       }
     },
     destroy() {
+      view.dom.removeEventListener('blur', dismiss);
+      view.dom.removeEventListener('contextmenu', dismiss);
       asking.cancel();
       unsubscribe?.();
     },
@@ -358,12 +365,6 @@ export function createInlineCompletion(options: InlineCompletionOptions): Plugin
           return acceptCompletion(view.state, view.dispatch);
         if (event.key === 'Escape') return dismissCompletion(view.state, view.dispatch);
         return false;
-      },
-      // Focus leaving the document, as into a menu, a comment or another control, takes the offer
-      // and the question with it.
-      handleDOMEvents: {
-        blur: (view) => dismissAll(view),
-        contextmenu: (view) => dismissAll(view),
       },
     },
   });

@@ -59,6 +59,7 @@ const words = (rng: Random, count: number) =>
 
 // Text laid out twelve characters to a line, ten pixels a line.
 const textMeasurement = (offset = 0): TextMeasurement => ({
+  kind: 'text',
   offset,
   measure: (from, to) => {
     const lines = Math.max(1, Math.ceil((to - from) / CHARS_PER_LINE));
@@ -91,6 +92,7 @@ function generate(rng: Random): Generated {
       const caption = create('table_caption', { dataId: `c${String(index)}` }, `Cap ${id}`);
       const node = create('table_figure', null, [caption, table]);
       const measurement: ContainerMeasurement = {
+        kind: 'container',
         children: Array.from({ length: rows + 1 }, (_, at) => ({
           top: at * 20,
           bottom: at * 20 + 20,
@@ -176,8 +178,8 @@ function canonicalEdit(rng: Random, canonical: Node): Transform | null {
   if (kind < 0.5) tr.insert(pos, documentSchema.text(`${rng.pick(WORDS)} `));
   else if (kind < 0.8) tr.delete(pos, end);
   else {
-    const bold = documentSchema.marks.bold;
-    if (!bold) return null;
+    const bold = documentSchema.marks.strong;
+    if (!bold) throw new Error('The document schema needs a bold mark');
     tr.addMark(pos, end, bold.create());
   }
   return tr;
@@ -269,6 +271,7 @@ function repeatedHeaderPages(
       marginTop: 0,
       marginBottom: 0,
       measurement: {
+        kind: 'container',
         children: rows.map((_, index) => ({ top: index * 10, bottom: (index + 1) * 10 })),
       },
     },
@@ -307,6 +310,45 @@ function secondHeader(doc: Node, text: string): number {
 // The property tests walk every character of generated documents after each edit: under a second
 // each here, but several times slower on CI's runners beside the other test files, so they get 30 s.
 describe('projection map', { timeout: 30_000 }, () => {
+  it.each(['add', 'remove'] as const)(
+    'DOCE-PAGINATION-7.9 mirrors a mark %s across split text without changing other regions',
+    (action) => {
+      const bold = documentSchema.marks.strong?.create();
+      if (!bold) throw new Error('The document schema needs a bold mark');
+      const marked = (text: string) => documentSchema.text(text, action === 'remove' ? [bold] : []);
+      const region = (name: string) =>
+        create(name, null, [create('paragraph', null, [marked(name)])]);
+      const pages = ['ABCD', 'EFGH'].map((text, index) =>
+        create('page', null, [
+          region('page_header'),
+          create('page_content', null, [
+            create('paragraph', { dataId: 'split', splitPartIndex: index }, [marked(text)]),
+          ]),
+          create('page_footnotes', null, [
+            create('footnote_entry', { footnoteId: String(index) }, [marked('Note')]),
+          ]),
+          region('page_footer'),
+        ]),
+      );
+      const doc = create('doc', null, [create('page_section', null, pages)]);
+      const map = createProjectionMap(doc);
+      const change = new Transform(map.canonical);
+      const from = positionOf(map.canonical, 'C');
+      const to = positionOf(map.canonical, 'G');
+      if (action === 'add') change.addMark(from, to, bold);
+      else change.removeMark(from, to, bold);
+      const step = change.steps[0];
+      if (!step) throw new Error('The canonical mark should change');
+      const result = map.mirror(step, change.doc);
+      if (!result) throw new Error('The mark should mirror');
+      result.projection.child(0).forEach((page, _offset, index) => {
+        for (const region of [0, 2, 3])
+          expect(page.child(region).eq(doc.child(0).child(index).child(region))).toBe(true);
+      });
+      expect(joinDocumentPages(result.projection).doc.eq(change.doc)).toBe(true);
+    },
+  );
+
   it.each(['inside the replacement', 'after the replacement'] as const)(
     'DOCE-PAGINATION-7.9 preserves the browser selection %s when an edit echoes across a page break',
     (where) => {
@@ -510,6 +552,7 @@ describe('projection map', { timeout: 30_000 }, () => {
         marginTop: 0,
         marginBottom: 0,
         measurement: {
+          kind: 'container',
           children: Array.from({ length: 5 }, (_, i) => ({ top: i * 20, bottom: (i + 1) * 20 })),
         },
       },

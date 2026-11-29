@@ -87,12 +87,6 @@ function paragraphs(text: string, look: CellLook): StoredNode[] {
   }));
 }
 
-interface SpannedCell extends CellLook {
-  text: string;
-  colspan: number;
-  rowspan: number;
-}
-
 // The colors of a cell that are plain CSS colors, which a stored cell may hold.
 function colors({ color, background }: CellLook) {
   return {
@@ -101,8 +95,8 @@ function colors({ color, background }: CellLook) {
   };
 }
 
-function storedCell(cell: SpannedCell): StoredNode {
-  const { text, colspan, rowspan } = cell;
+function storedCell(cell: TableRowCell, rowspan: number): StoredNode {
+  const { text, colspan = 1 } = cell;
   const attrs = {
     ...(colspan > 1 ? { colspan } : {}),
     ...(rowspan > 1 ? { rowspan } : {}),
@@ -115,30 +109,6 @@ function storedCell(cell: SpannedCell): StoredNode {
   };
 }
 
-// The rows that hold a cell of their own. A row whose cells all start above it, as a merge down a
-// single column leaves it, is dropped, and the cells that spanned it span one row less.
-function ownRows(rows: readonly (readonly TableRowCell[])[]): SpannedCell[][] {
-  const kept: SpannedCell[][] = [];
-  // The last row, as given, that each kept cell spans.
-  const reach = new Map<SpannedCell, number>();
-  rows.forEach((row, index) => {
-    const cells = row.map((cell) => {
-      const { bold, italic, strike, color, background } = cell;
-      const spanned = {
-        text: cell.text,
-        colspan: span(cell.colspan, 'colspan'),
-        rowspan: span(cell.rowspan, 'rowspan'),
-        ...{ bold, italic, strike, color, background },
-      };
-      reach.set(spanned, index + spanned.rowspan - 1);
-      return spanned;
-    });
-    if (cells.length > 0) kept.push(cells);
-    else kept.flat().forEach((cell) => (reach.get(cell) ?? -1) >= index && (cell.rowspan -= 1));
-  });
-  return kept;
-}
-
 /**
  * A stored table of `rows`, each a list of the cells that start in it; a cell another cell's span
  * covers is left out of its row. The table carries no element ids: the editor and the stored-edit
@@ -147,13 +117,22 @@ function ownRows(rows: readonly (readonly TableRowCell[])[]): SpannedCell[][] {
  */
 export function tableFromRows(rows: readonly (readonly TableRowCell[])[]): StoredNode {
   validateGrid(rows);
-  const cells = ownRows(rows);
-  if (cells.length === 0) throw new RangeError('A table needs at least one cell.');
-  return {
-    type: 'table',
-    content: [
-      storedCaption(''),
-      ...cells.map((row) => ({ type: 'tableRow', content: row.map(storedCell) })),
-    ],
-  };
+  if (!rows.length) throw new RangeError('A table needs at least one cell.');
+  // A cell spans exactly the retained rows between its original start and end.
+  const kept = [0];
+  let count = 0;
+  for (const row of rows) {
+    if (row.length) count += 1;
+    kept.push(count);
+  }
+  const content = [storedCaption('')];
+  rows.forEach((row, index) => {
+    if (!row.length) return;
+    const cells = row.map((cell) => {
+      const end = index + (cell.rowspan ?? 1);
+      return storedCell(cell, (kept[end] ?? count) - (kept[index] ?? 0));
+    });
+    content.push({ type: 'tableRow', content: cells });
+  });
+  return { type: 'table', content };
 }

@@ -101,7 +101,10 @@ describe('engine numbers', () => {
           height: 30,
           marginTop: 0,
           marginBottom: 0,
-          measurement: { children: [0, 10, 20].map((top) => ({ top, bottom: top + 10 })) },
+          measurement: {
+            kind: 'container',
+            children: [0, 10, 20].map((top) => ({ top, bottom: top + 10 })),
+          },
         },
         20,
       );
@@ -157,7 +160,10 @@ describe('engine numbers', () => {
         height: 40,
         marginTop: 0,
         marginBottom: 0,
-        measurement: { children: [0, 10, 20, 30].map((top) => ({ top, bottom: top + 10 })) },
+        measurement: {
+          kind: 'container',
+          children: [0, 10, 20, 30].map((top) => ({ top, bottom: top + 10 })),
+        },
       },
       20,
     );

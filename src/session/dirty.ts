@@ -72,14 +72,15 @@ const valuesKey = (values: DocumentFile['values']) =>
   values ? Object.entries(values).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)) : null;
 
 /**
- * The content of a stored document as text two documents compare by: its sections, its language
+ * The content of a stored document as text two documents compare by: its sections, language, direction
  * and the texts its variables show (DOCE-FORMAT-1.7).
  */
 export function storedContentKey(
-  file: Pick<DocumentFile, 'sections' | 'language' | 'values'>,
+  file: Pick<DocumentFile, 'sections' | 'language' | 'direction' | 'values'>,
 ): string {
   return JSON.stringify({
     language: file.language ?? null,
+    direction: file.direction ?? null,
     values: valuesKey(file.values),
     sections: file.sections.map(sectionKey),
   });

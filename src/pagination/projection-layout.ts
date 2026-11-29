@@ -17,13 +17,13 @@ import { rememberMovedCaret } from './caret.js';
 import {
   layoutDocument,
   type LayoutMemory,
-  type PageMetric,
   type SectionLayoutRules,
   type SectionPageHeight,
   type SectionReport,
 } from './layout-document.js';
 import { markLayout } from './layout-marks.js';
 import { followDocument } from './layout-source.js';
+import type { PageMetric } from './page-metric.js';
 import { createProjectionMap, type ProjectionMap } from './projection-map.js';
 import type { Session } from './projection-session.js';
 import type { ReadyLayoutEngine } from './ready-engine.js';

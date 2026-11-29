@@ -3,7 +3,7 @@
 // color faces. A cluster no face draws whole is drawn by the browser from a system font, so it
 // takes a reserved width (DOCE-PAGINATION-12.4).
 
-import { type ReserveCluster, UNSERVED_CLUSTER_EMS } from '../reserved-boxes.js';
+import { isLoneCluster, type ReserveCluster, UNSERVED_CLUSTER_EMS } from '../reserved-boxes.js';
 import { type FaceSet, type MatchedFace, parseFont } from './faces.js';
 
 /** Default ignorables Blink gives no width (Character::TreatAsZeroWidthSpace). */
@@ -80,13 +80,14 @@ export function faceFor(cluster: string, faces: readonly MatchedFace[], missing:
 /**
  * What the measurer cannot measure over a face set: a cluster no served face draws whole, which
  * takes `UNSERVED_CLUSTER_EMS` of its font size. The contexts measure such a cluster so, and the
- * layout engine finds the same clusters with it.
+ * layout engine finds the same clusters with it. Its `none` answers a text of lone clusters
+ * (`isLoneCluster`) from what each code unit was answered before, without segmenting it.
  */
 export function reserveUnserved(faceSet: FaceSet): ReserveCluster {
   let version = faceSet.version;
-  const fonts = new Map<string, { faces: readonly MatchedFace[]; size: number } | null>();
+  const fonts = new Map<string, Served | null>();
   const answers = new Map<string, boolean>();
-  return (cluster, font) => {
+  const servedIn = (font: string) => {
     // Faces added since, such as a family served later, may draw what none drew before.
     if (version !== faceSet.version) {
       version = faceSet.version;
@@ -96,9 +97,15 @@ export function reserveUnserved(faceSet: FaceSet): ReserveCluster {
     let matched = fonts.get(font);
     if (matched === undefined) {
       const request = parseFont(font);
-      matched = request ? { faces: faceSet.facesFor(request), size: request.size } : null;
+      matched = request
+        ? { faces: faceSet.facesFor(request), size: request.size, plain: new Uint8Array(0x10000) }
+        : null;
       fonts.set(font, matched);
     }
+    return matched;
+  };
+  const reserve = (cluster: string, font: string) => {
+    const matched = servedIn(font);
     // A line feed or a tab is white space the line lays out, not a glyph a face draws.
     if (!matched?.faces.length || CONTROL.test(cluster)) return null;
     const key = `${font}\u0000${cluster}`;
@@ -109,4 +116,23 @@ export function reserveUnserved(faceSet: FaceSet): ReserveCluster {
     }
     return reserved ? matched.size * UNSERVED_CLUSTER_EMS : null;
   };
+  const none = (text: string, font: string) => {
+    const plain = servedIn(font)?.plain;
+    for (let index = 0; plain && index < text.length; index += 1) {
+      const code = text.charCodeAt(index);
+      // 0 not asked yet, 1 a lone cluster that takes no box, 2 another.
+      if (plain[code] === 0)
+        plain[code] = isLoneCluster(code) && reserve(text.charAt(index), font) === null ? 1 : 2;
+      if (plain[code] === 2) return false;
+    }
+    return true;
+  };
+  return Object.assign(reserve, { none });
+}
+
+interface Served {
+  readonly faces: readonly MatchedFace[];
+  readonly size: number;
+  /** What `none` knows of each code unit in this font. */
+  readonly plain: Uint8Array;
 }

@@ -13,11 +13,11 @@ import {
   inlineCompletionItem,
 } from '../../../src/components/index.js';
 import {
-  assignElementIds,
   createContents,
   createDocumentEditing,
   createInlineCompletion,
   createProofing,
+  withElementIds,
 } from '../../../src/engine/index.js';
 import {
   type CommentThread,
@@ -118,8 +118,8 @@ function stateOf(
   completion: boolean,
 ): EditorState {
   const schema = createDocumentSchema();
-  const state = EditorState.create({
-    doc: readDocumentFile(file, schema).doc,
+  return EditorState.create({
+    doc: withElementIds(readDocumentFile(file, schema).doc),
     plugins: [
       ...(more?.() ?? []),
       createContents({ template: () => TEMPLATE }),
@@ -128,10 +128,6 @@ function stateOf(
       ...createDocumentEditing(schema, { template: () => TEMPLATE, author: () => 'lab' }),
     ],
   });
-  const tr = state.tr;
-  assignElementIds(tr, {});
-  // The ids a document opens with are no edit of the writer's to undo.
-  return state.apply(tr.setMeta('addToHistory', false));
 }
 
 // The time the pages took to settle (`whenSettled`): from the start, and from the latest edit.

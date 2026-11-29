@@ -10,7 +10,6 @@ import { splitPartOf } from './split-part.js';
 import { canSplitAt, measuredLineRange, snapSplitHeight } from './text-line-split.js';
 import {
   contentText,
-  isTextMeasurement,
   memoize,
   splitBlock,
   splitTextNode,
@@ -178,8 +177,8 @@ export function splitCode(
   fitting: number,
   context?: SplitContext,
 ): SplitBlock | null {
-  if (!isTextMeasurement(block.measurement)) return null;
-  const { node } = block;
+  const { node, measurement } = block;
+  if (measurement?.kind !== 'text') return null;
   const linked = node.type.name === 'linked_code_block';
   const code = linked ? String(node.attrs.code ?? '') : null;
   const breaks = codeBreaks.get(node) ?? {
@@ -192,14 +191,14 @@ export function splitCode(
       length: code?.length ?? node.content.size,
       height: block.height,
       fitting,
-      measurement: block.measurement,
+      measurement,
       wrapAtStart: context !== undefined && context.remainingHeight >= context.pageHeight,
     },
     breaks,
   );
   if (!plan) return null;
   const split = splitBlock(
-    block,
+    { ...block, measurement },
     plan,
     linked ? splitLinkedCode(node, plan) : splitCodeNode(node, plan),
   );

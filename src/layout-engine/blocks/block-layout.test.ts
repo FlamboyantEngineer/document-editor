@@ -6,13 +6,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import { standInBlockLayout } from '../../../test/layout-engine-fixtures.js';
 import { readRegressionDocument, readRegressionTemplate } from '../../../test/stored-fixtures.js';
-import {
-  type ChildLayout,
-  isContainerMeasurement,
-  isTextMeasurement,
-  type LayoutBlock,
-  readDocumentFile,
-} from '../../model/index.js';
+import { type ChildLayout, type LayoutBlock, readDocumentFile } from '../../model/index.js';
 import { createDocumentSchema } from '../../model/schema/document-schema.js';
 import { templatePageMetrics } from '../../model/templates/template-properties.js';
 import { findTemplateSection } from '../../model/templates/template-sections.js';
@@ -42,8 +36,8 @@ function expectSound(block: LayoutBlock) {
     expect(Number.isFinite(value) && value >= 0).toBe(true);
   }
   const { measurement } = block;
-  if (isContainerMeasurement(measurement)) expectChildrenInside(measurement.children, block.height);
-  if (isTextMeasurement(measurement)) {
+  if (measurement?.kind === 'container') expectChildrenInside(measurement.children, block.height);
+  if (measurement?.kind === 'text') {
     // An empty block's one line is the line its start is on.
     const all = measurement.measure(0, Number.POSITIVE_INFINITY).lines;
     expect(all || measurement.measure(0, 0).lines).toBeGreaterThan(0);

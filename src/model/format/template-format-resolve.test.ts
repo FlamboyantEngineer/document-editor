@@ -51,6 +51,31 @@ describe('template inheritance', () => {
     expect(merged.page).not.toBe(BASE.page);
   });
 
+  it('DOCE-FORMAT-3.1 merges host extension records by their own keys and replaces their lists', () => {
+    const parent = template('p', {
+      extensions: {
+        fields: {
+          header: { label: 'Old' },
+          levels: ['First', 'Second'],
+          constructor: 'Kept',
+        },
+      },
+    });
+    const child = template('c', {
+      extensions: {
+        fields: {
+          header: { label: 'New', inherit: true },
+          levels: ['Only'],
+        },
+      },
+    });
+    expect(extensionRecord(mergeTemplateFiles(parent, child), 'fields')).toEqual({
+      header: { label: 'New', inherit: true },
+      levels: ['Only'],
+      constructor: 'Kept',
+    });
+  });
+
   it('DOCE-FORMAT-3.1 leaves a blank reference format to the parent', () => {
     const parent = template('base', {
       references: {

@@ -12,6 +12,7 @@
 // `--average`, each time is the mean of the recorded one and the new one, which evens out a run
 // whose heavy tests happened to share a runner.
 
+import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -45,14 +46,15 @@ function plan(values, projectArgs) {
   writeFileSync(values.out, `${[...new Set(shard.names)].join('\n')}\n`);
   // Playwright passes over a line that names no test and selects every test a line's titles begin,
   // so the list must select exactly the tests planned for it.
-  const selected = listTests([...projectArgs, '--test-list', values.out]).length;
-  if (selected !== shard.names.length)
-    throw new Error(
-      `${values.out} selects ${String(selected)} tests, not ${String(shard.names.length)}`,
-    );
+  const selected = listTests([...projectArgs, '--test-list', values.out]);
+  assert.deepEqual(
+    selected.sort(),
+    [...shard.names].sort(),
+    `${values.out} selects a different set of tests`,
+  );
   const planned = shards.map(({ seconds }) => Math.round(seconds)).join(', ');
   console.log(
-    `shard ${String(index)} of ${String(count)}: ${String(selected)} tests; planned seconds ${planned}`,
+    `shard ${String(index)} of ${String(count)}: ${String(selected.length)} tests; planned seconds ${planned}`,
   );
 }
 

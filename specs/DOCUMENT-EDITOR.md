@@ -292,7 +292,7 @@ Verification: `src/components/document-editor/editor-surface.test.tsx`, `e2e/doc
 
 ### DOCE-EDITOR-4.20 - A part of the editor's state
 
-`useDocumentEditorState(selector, isEqual?)` shall give a component inside the editor the part of the editor context `selector` reads, and draw it again only when that part changes by `isEqual` (by default `Object.is`), not on every state the editor shows; it reads the context the editor shows last, and returns null outside an editor.
+`useDocumentEditorState(selector, isEqual?)` shall give a component inside the editor the part of the editor context `selector` reads, and draw it again only when that part changes by `isEqual` (by default `Object.is`), not on every state the editor shows; it reads the context the editor shows last, follows a changed selector even while the editor stays still, and returns null outside an editor.
 
 Implementation: `src/components/document-editor/editor-store.ts`, `src/components/document-editor/editor-scope.tsx`
 Verification: `src/components/document-editor/editor-store.test.tsx`
@@ -314,6 +314,8 @@ Verification: `src/components/document-editor/slash-menu.test.tsx`, `e2e/documen
 ### DOCE-EDITOR-4.23 - Mentions
 
 `mentions` shall open the typed menu (`de-document-editor__mention-menu`, named by the `mentionMenu` label) below an `@` the writer types at the start of a text block or after whitespace, while they can edit there and the schema has mentions, its query holding single spaces between words (DOCE-EDITING-9.1). It shall ask `mentions.find` (a mentions adapter's, DOCE-HOST-1.21) for the targets matching the query once it rests for 120 ms, cancelling the request before through its abort signal, and show the people among them, each with their avatar (their picture, or their initials), by name with their second line, since the document's mentions name a person; it keeps those found last while the next are on their way; the `noPeople` label shows while the host finds nobody. Choosing a person, by the keys or a pointer as in the slash menu (DOCE-EDITOR-4.22), shall replace the typed text with a mention of them (their id and name) and a space after it, and tell `mentions.onMention` of them.
+
+The typed menus leave keys belonging to input method composition to the input method, including a candidate-confirming Enter reported with key code 229.
 
 Implementation: `src/components/document-editor/mention-menu.tsx`, `src/components/document-editor/trigger-menu.tsx`
 Verification: `src/components/document-editor/mention-menu.test.tsx`, `e2e/document-editor.spec.ts`
@@ -485,10 +487,10 @@ Verification: `src/engine/snapshot.test.ts`, `e2e/full-editor.spec.ts`
 
 ### DOCE-EDITOR-6.10 - Suggestions
 
-`onSuggestionsChange` shall receive the document's suggestions (`listSuggestions`) whenever they change: one is added, decided, edited or linked to a thread.
+`onSuggestionsChange` shall receive the document's suggestions (`listSuggestions`) whenever they change: one is added, decided, edited, moved by an edit elsewhere or linked to a thread.
 
 Implementation: `src/components/document-editor/use-change-notifications.ts`
-Verification: `e2e/full-editor.spec.ts`
+Verification: `src/components/document-editor/use-change-notifications.test.ts`, `e2e/full-editor.spec.ts`
 
 ### DOCE-EDITOR-6.11 - Change bars
 
@@ -608,7 +610,7 @@ Verification: `src/engine/snapshot-ready.test.ts`, `src/document/headless-print.
 
 ### DOCE-EDITOR-6.27 - A static render of a stored document
 
-`renderPrintPage(file, template, options)`, from the server-safe `./document` entry, shall render a stored document as a standalone HTML page without an editor or a DOM, for a server's preview, an email or a print that needs no editor: the document as its schema renders it (`kit`, the host's schema choices and extensions), with the template's headers and footers and its footnotes numbered through the document as the editor numbers them (`numberFootnoteParts`, DOCE-FOOTNOTES-2.1), on the hooks its view draws, inside the editor root's hooks in reading mode (`data-print="true"`, `data-markup`), in the template's properties, and styled by the host's stylesheets (`styles`, `stylesheets`). It shall keep what a print snapshot keeps: the anchors, links and footnote links (DOCE-EDITOR-6.21, `citationHref`), the static numbers (DOCE-EDITOR-6.22), the allow-list, with signatures drawn from their vectors (DOCE-EDITOR-6.23), the images loaded at once from `resolveImage`'s address (DOCE-EDITOR-6.25), and the suggestions as `markup` shows them (DOCE-EDITOR-6.16, `all` by default). Nothing is laid out on pages: each section prints on its template sheet with the template's margins, from a new sheet, the browser breaking its pages, and its header and footer show once, at its start and end. A document laid out with the text layout engine prints page by page from its layout instead (`renderLayoutPrintPage`, DOCE-PAGINATION-13.4).
+`renderPrintPage(file, template, options)`, from the server-safe `./document` entry, shall render a stored document as a standalone HTML page without an editor or a DOM, for a server's preview, an email or a print that needs no editor: the document as its schema renders it (`kit`, the host's schema choices and extensions), with the template's headers and footers and its footnotes numbered through the document as the editor numbers them (`numberFootnoteParts`, DOCE-FOOTNOTES-2.1), on the hooks its view draws, inside the editor root's hooks in reading mode (`data-print="true"`, `data-markup`), in the template's properties, and styled by the host's stylesheets (`styles`, `stylesheets`). It shall keep what a print snapshot keeps: the anchors, links and footnote links (DOCE-EDITOR-6.21, `citationHref`), the static numbers (DOCE-EDITOR-6.22), the allow-list, with signatures drawn from their vectors (DOCE-EDITOR-6.23), the images loaded at once from `resolveImage`'s address (DOCE-EDITOR-6.25), and the suggestions as `markup` shows them (DOCE-EDITOR-6.16, `all` by default). Its root element shall carry the document’s resolved text direction (DOCE-PAGINATION-9.12). Nothing is laid out on pages: each section prints on its template sheet with the template's margins, from a new sheet, the browser breaking its pages, and its header and footer show once, at its start and end. A document laid out with the text layout engine prints page by page from its layout instead (`renderLayoutPrintPage`, DOCE-PAGINATION-13.4).
 
 Implementation: `src/document/print.ts`, `src/document/print-tree.ts`, `src/document/html-output.ts`
 Verification: `src/document/print.test.ts`, `src/document/html-output.test.ts`
