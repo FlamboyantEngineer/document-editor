@@ -88,80 +88,78 @@ describe('caption labels', () => {
 });
 
 describe('line widths', () => {
-  it('DOCE-PAGINATION-9.1 leaves the spaces that end a block out of its last line’s width, as a wrapped line’s', () => {
-    const right = {
-      ...BASE_TEMPLATE,
-      styles: {
-        ...BASE_TEMPLATE.styles,
-        paragraph: { ...BASE_TEMPLATE.styles?.paragraph, alignment: 'right' as const },
-      },
+  // A block's last line is the line it would be before a hard break: Chromium counts the spaces
+  // and tabs that end it in both cases, hanging only those past the room.
+  const atEnd = (
+    children: ProseMirrorNode[],
+    place: { width?: number; align?: 'left' | 'center' | 'right' } = {},
+  ) => {
+    const layout = createTextLayout({ template: BASE_TEMPLATE });
+    const lines = (content: ProseMirrorNode[]) => {
+      const result = layout.layoutText(create('paragraph', content), {
+        width: place.width ?? 400,
+        align: place.align ?? 'center',
+      });
+      if (!result.ok) throw new Error(result.reason);
+      return result.table.lines;
     };
-    const line = (text: string) => {
-      const first = laid(create('paragraph', [documentSchema.text(text)]), { template: right })
-        .lines[0];
-      return [first?.width, first?.left];
+    const ending = lines(children);
+    const broken = lines([...children, create('hard_break', []), documentSchema.text('x')]);
+    const line = ending.at(-1);
+    const before = broken.at(-2);
+    return {
+      ending: [line?.from, line?.width, line?.left, line?.end],
+      broken: [before?.from, before?.width, before?.left, 'end'],
     };
-    // At the block's end, the line sits at the right edge.
-    expect(line('aaa bbb ')).toEqual(line('aaa bbb'));
-    expect(line('aaa bbb   ')).toEqual(line('aaa bbb'));
-    // Spaces before a hard break hang only where they do not fit, so they are kept.
-    const broken = laid(
-      create('paragraph', [documentSchema.text('aaa '), create('hard_break', [])]),
-      {
-        template: right,
-      },
-    );
-    // `aaa ` is 21px with the fake Canvas.
-    expect(broken.lines[0]?.width).toBe(21);
+  };
+
+  it('DOCE-PAGINATION-9.4 counts the spaces that end a block, as before a hard break', () => {
+    const plain = (text: string) => documentSchema.text(text);
+    for (const align of ['left', 'center', 'right'] as const) {
+      const { ending, broken } = atEnd([plain('aaa bbb   ')], { align });
+      expect(ending).toEqual(broken);
+    }
+    // `aaa bbb ` is 42px with the fake Canvas, `aaa bbb` 39px.
+    expect(atEnd([plain('aaa bbb ')], { align: 'right' }).ending).toEqual([0, 42, 358, 'end']);
+    // Spaces past the room hang: the line takes the room and no more.
+    expect(atEnd([plain('abc   ')], { width: 20 }).ending).toEqual([0, 20, 0, 'end']);
+    expect(atEnd([plain('abc   ')], { width: 20 }).broken).toEqual([0, 20, 0, 'end']);
   });
 
-  it('DOCE-PAGINATION-9.1 leaves out spaces that end a block across elements in other fonts', () => {
-    const width = (...children: ProseMirrorNode[]) =>
-      laid(create('paragraph', children), {}).lines.at(-1)?.width;
+  it('DOCE-PAGINATION-9.4 counts the spaces that end a block across elements in other fonts', () => {
     const bold = (text: string) => documentSchema.text(text, [mark('strong')]);
     const italic = (text: string) => documentSchema.text(text, [mark('em')]);
     const plain = (text: string) => documentSchema.text(text);
-    const word = width(bold('word'));
-    expect(width(bold('word '), plain(' '))).toBe(word);
-    expect(width(plain('word '), bold(' '))).toBe(width(plain('word')));
-    expect(width(plain('word '), italic('  '))).toBe(width(plain('word')));
+    for (const children of [
+      [bold('word '), plain(' ')],
+      [plain('word '), bold(' ')],
+      [plain('word '), italic('  ')],
+    ]) {
+      const { ending, broken } = atEnd(children);
+      expect(ending).toEqual(broken);
+    }
   });
 
-  it('DOCE-PAGINATION-9.1 aligns a line without the tabs that end the block', () => {
-    const layout = createTextLayout({ template: BASE_TEMPLATE });
-    const lastLine = (width: number, ...children: ProseMirrorNode[]) => {
-      const result = layout.layoutText(create('paragraph', children), { width, align: 'center' });
-      if (!result.ok) throw new Error(result.reason);
-      const line = result.table.lines.at(-1);
-      return [line?.from, line?.width, line?.left];
-    };
+  it('DOCE-PAGINATION-9.4 counts the tabs that end a block, as before a hard break', () => {
     const plain = (text: string) => documentSchema.text(text);
     const bold = (text: string) => documentSchema.text(text, [mark('strong')]);
     const code = (text: string) => documentSchema.text(text, [mark('code')]);
-    expect(lastLine(400, plain('abc'))).toEqual([0, 18, 191]);
-    expect(lastLine(400, plain('abc \t\t '))).toEqual([0, 18, 191]);
-    expect(lastLine(400, plain('abc\tdef\t'))).toEqual([0, 42, 179]);
-    expect(lastLine(400, plain('abc '), bold('\t '), plain('\t'))).toEqual([0, 18, 191]);
-    expect(lastLine(20, plain('abc\t'))).toEqual([0, 18, 1]);
-    expect(lastLine(25, plain('abcdef\t'))).toEqual([4, 12, 6.5]);
-    expect(lastLine(400, code('abc\t'))).toEqual(lastLine(400, code('abc')));
-    expect(lastLine(400, plain('abc'), code('\t'))).toEqual([0, 24, 188]);
-
     const mention = create('mention', [], { userId: 'u1', label: 'A' });
-    expect(lastLine(400, mention, plain('\t'))).toEqual(lastLine(400, mention));
-  });
-
-  it('DOCE-PAGINATION-9.1 keeps the tab advance before a hard break', () => {
-    const layout = createTextLayout({ template: BASE_TEMPLATE });
-    const firstLine = (...children: ProseMirrorNode[]) => {
-      const result = layout.layoutText(create('paragraph', children), { width: 60 });
-      if (!result.ok) throw new Error(result.reason);
-      return result.table.lines[0];
-    };
-    const tabbed = documentSchema.text('abc\t');
-    expect(firstLine(tabbed)).toMatchObject({ width: 18, end: 'end' });
+    for (const [children, width] of [
+      [[plain('abc \t\t ')], 400],
+      [[plain('abc\tdef\t')], 400],
+      [[plain('abc '), bold('\t '), plain('\t')], 400],
+      [[plain('abc\t')], 20],
+      [[plain('abcdef\t')], 25],
+      [[code('abc\t')], 400],
+      [[plain('abc'), code('\t')], 400],
+      [[mention, plain('\t')], 400],
+    ] as const) {
+      const { ending, broken } = atEnd([...children], { width });
+      expect(ending).toEqual(broken);
+    }
     // The fake Canvas' 3px space places the first tab stop at 24px.
-    expect(firstLine(tabbed, create('hard_break', []))).toMatchObject({ width: 24, end: 'break' });
+    expect(atEnd([plain('abc\t')], { width: 60, align: 'left' }).ending).toEqual([0, 24, 0, 'end']);
   });
 
   it('DOCE-PAGINATION-9.1 counts the spaces a label ends an empty caption with', () => {

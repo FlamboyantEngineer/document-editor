@@ -19,7 +19,14 @@ interface DrawnNumbers {
   readonly labelOf?: ((caption: ProseMirrorNode) => string | undefined) | undefined;
   readonly labels?: string | undefined;
   readonly directions: ReadonlyMap<number, unknown>;
-  readonly continuing: ReadonlySet<number>;
+  readonly continuing: Positions;
+}
+
+/** Positions, as a set or a map's keys. */
+interface Positions {
+  readonly size: number;
+  has(pos: number): boolean;
+  keys(): Iterable<number>;
 }
 
 /** A document, and the transaction that made it from the one drawn before, if any. */
@@ -69,10 +76,10 @@ function sameAt<T>(
   return true;
 }
 
-// Whether two sets of positions hold the same ones, the first's mapped into the second's document.
-function sameSet(a: ReadonlySet<number>, b: ReadonlySet<number>, map: (pos: number) => number) {
+// Whether two collections hold the same positions, the first's mapped into the second's document.
+function samePositions(a: Positions, b: Positions, map: (pos: number) => number) {
   if (a.size !== b.size) return false;
-  for (const pos of a) if (!b.has(map(pos))) return false;
+  for (const pos of a.keys()) if (!b.has(map(pos))) return false;
   return true;
 }
 
@@ -92,7 +99,7 @@ export function sameNumbers(
     numbers: ReadonlyMap<number, string>;
     paragraphs: ReadonlyMap<number, ParagraphNumber>;
     directions: ReadonlyMap<number, unknown>;
-    continuing: ReadonlySet<number>;
+    continuing: Positions;
   },
   { doc, tr }: Drawing,
 ): boolean {
@@ -103,6 +110,6 @@ export function sameNumbers(
     sameAt(previous.numbers, next.numbers, { map }) &&
     sameAt(previous.paragraphs, next.paragraphs, { map, equal: sameShown }) &&
     sameAt(previous.directions, next.directions, { map }) &&
-    sameSet(previous.continuing, next.continuing, map)
+    samePositions(previous.continuing, next.continuing, map)
   );
 }

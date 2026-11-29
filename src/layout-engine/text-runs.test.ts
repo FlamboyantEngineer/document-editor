@@ -180,3 +180,29 @@ describe('inline code boxes', () => {
     expect(result.table.lines[0]?.width).toBe(one + 6 + 6);
   });
 });
+
+describe('a later part’s moved break', () => {
+  it('DOCE-PAGINATION-3.6 starts no line with the break a later part starts with, after a lead or prefix too', () => {
+    const engine = createTextLayout({ template: BASE_TEMPLATE });
+    const brk = documentSchema.nodes.hard_break?.create();
+    const continued = brk
+      ? documentSchema.nodes.paragraph?.create({ splitPartIndex: 1 }, [
+          brk,
+          documentSchema.text('more'),
+        ])
+      : undefined;
+    if (!continued) throw new Error('schema lacks a hard break');
+    for (const lead of [{}, { prefix: '1 ' }, { lead: 12 }]) {
+      const runs = buildRuns({
+        node: continued,
+        typography: engine.typography(continued),
+        ...lead,
+      });
+      if (!runs.ok) throw new Error(runs.reason);
+      expect(runs.runs.map(({ start, end, endsWithBreak }) => [start, end, endsWithBreak])).toEqual(
+        [[1, 5, false]],
+      );
+      expect(runs.runs[0]?.offsets.at(-1)).toBe(1);
+    }
+  });
+});

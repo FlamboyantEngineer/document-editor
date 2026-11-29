@@ -6,7 +6,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { countPrefix } from '../../utils/count-prefix.js';
 import type { LayoutBlock, SplitBlock, SplitContext } from './page-layout.js';
 import { splitPartOf } from './split-part.js';
-import { measuredLineRange, snapSplitHeight } from './text-line-split.js';
+import { canSplitAt, measuredLineRange, snapSplitHeight } from './text-line-split.js';
 import {
   contentText,
   isTextMeasurement,
@@ -23,8 +23,9 @@ interface CodeSplitInput extends TextSplitInput {
   readonly wrapAtStart?: boolean | undefined;
 }
 
-// Where a code line longer than a page splits: at the start of the last wrapped line that fits, so
-// each part keeps at least one; nothing is dropped, and the second part goes on with the line.
+// Where a code line longer than a page splits: at the start of the last wrapped line that fits and
+// can start a part, as a paragraph's (`canSplitAt`), so each part keeps at least one; nothing is
+// dropped, and the second part goes on with the line.
 function planWrappedCodeSplit(
   input: Omit<CodeSplitInput, 'text'> & { length: number },
   overhead: number,
@@ -44,6 +45,11 @@ function planWrappedCodeSplit(
     height = nextHeight;
     index += 1;
   }
+  // A line that starts among or inside words inserted at one offset cannot start a part.
+  const end = offset + input.length;
+  const fitted = index;
+  while (index > first && !canSplitAt(lines, index, { offset, end })) index -= 1;
+  for (let back = index; back < fitted; back += 1) height -= lines[back]?.height ?? 0;
   const next = lines[index]?.from;
   if (index === first || next === undefined || next <= offset) return null;
   const headHeight = snapSplitHeight(height);
