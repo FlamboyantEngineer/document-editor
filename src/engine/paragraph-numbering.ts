@@ -233,16 +233,28 @@ export function numberedParagraphs(
   return found;
 }
 
+/** The hooks the editor and static pages use to draw a paragraph's number and gutter. */
+export function paragraphNumberHooks({
+  level,
+  text,
+  style,
+  continued,
+}: Omit<NumberedParagraph, 'pos' | 'levelStyle'>) {
+  return {
+    'data-paragraph-number': text,
+    'data-paragraph-level': String(level),
+    ...(continued ? { 'data-paragraph-continued': 'true' } : {}),
+    style,
+  };
+}
+
 function decorate(doc: ProseMirrorNode, template: TemplateFile): DecorationSet {
-  const numbered = numberedParagraphs(doc, template);
-  const decorations = numbered.map(({ pos, level, text, style, continued }) => {
+  const decorations = numberedParagraphs(doc, template).map((number) => {
+    const { pos, text, continued } = number;
     const node = doc.nodeAt(pos);
-    const attrs: Record<string, string> = {
-      'data-paragraph-number': continued ? '' : text,
-      'data-paragraph-level': String(level),
-    };
-    if (continued) attrs['data-paragraph-continued'] = 'true';
-    if (style) attrs.style = style;
+    // A state that numbers its own split parts gives a tail an empty label. The paged projection
+    // copies the canonical paragraph's label and marks the tail as continued separately.
+    const attrs = paragraphNumberHooks({ ...number, text: continued ? '' : text });
     return Decoration.node(pos, pos + (node?.nodeSize ?? 0), attrs);
   });
   return DecorationSet.create(doc, decorations);

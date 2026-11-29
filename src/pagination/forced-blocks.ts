@@ -10,6 +10,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { linkedCodeFigure } from '../layout-engine/blocks/linked-code.js';
 import type { ParagraphNumber } from '../layout-engine/numbers.js';
 import { isContinuationPlaceholder } from '../model/pagination/fragments.js';
+import { countPrefix } from '../utils/count-prefix.js';
 import type { InsertedTexts } from './inserted-texts.js';
 import { isContinued } from './split-parts.js';
 import type { DrawnLines, PagesTextEngine } from './text-engine-types.js';
@@ -84,7 +85,10 @@ interface ForcedPlace {
 }
 
 /** A split text block's parts that a later part continues, by position, each with that part. */
-export type ContinuingParts = ReadonlyMap<number, ProseMirrorNode>;
+export interface ContinuingParts extends ReadonlyMap<number, ProseMirrorNode> {
+  /** Whether a part starts strictly between the given document positions. */
+  hasBetween(from: number, to: number): boolean;
+}
 
 interface Continuing {
   readonly byPos: ContinuingParts;
@@ -117,6 +121,20 @@ export function continuingByPart(
   doc: ProseMirrorNode,
 ): ReadonlyMap<ProseMirrorNode, ProseMirrorNode> {
   return continuingOf(doc).byPart;
+}
+
+function indexPositions(byPos: Map<number, ProseMirrorNode>): ContinuingParts {
+  // Parts are paired in continuation order, which may differ from their starts' document order.
+  const positions = [...byPos.keys()].sort((a, b) => a - b);
+  return Object.assign(byPos, {
+    hasBetween(from: number, to: number): boolean {
+      const first = countPrefix(
+        positions.length,
+        (index) => (positions[index] ?? Infinity) <= from,
+      );
+      return (positions[first] ?? Infinity) < to;
+    },
+  });
 }
 
 function continuingOf(doc: ProseMirrorNode): Continuing {
@@ -153,7 +171,7 @@ function continuingOf(doc: ProseMirrorNode): Continuing {
     byPos.set(pos, next);
     byPart.set(part, next);
   }
-  const continuing = { byPos, byPart };
+  const continuing = { byPos: indexPositions(byPos), byPart };
   continuingKept.set(doc, continuing);
   return continuing;
 }
@@ -166,8 +184,7 @@ function nestedNextParts(
   container: ProseMirrorNode,
   { pos, continuing }: { readonly pos: number; readonly continuing?: ContinuingParts | undefined },
 ): ReadonlyMap<ProseMirrorNode, ProseMirrorNode> | undefined {
-  const end = pos + container.nodeSize;
-  if (!continuing || ![...continuing.keys()].some((at) => at > pos && at < end)) return undefined;
+  if (!continuing?.hasBetween(pos, pos + container.nodeSize)) return undefined;
   const next = new Map<ProseMirrorNode, ProseMirrorNode>();
   container.descendants((node, offset) => {
     const part = node.isTextblock ? continuing.get(pos + 1 + offset) : undefined;

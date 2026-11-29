@@ -39,6 +39,7 @@ export interface FragmentRule {
 export type FragmentRules = Readonly<Record<string, FragmentRule>>;
 
 const PART = { splitPartIndex: null } as const;
+const codeWhole = { codeBlockContinued: false, codeLineContinued: false, codeGutterDigits: null };
 
 function ruleFor(rules: FragmentRules, name: string): FragmentRule | undefined {
   return Object.hasOwn(rules, name) ? rules[name] : undefined;
@@ -369,13 +370,10 @@ function continuesContents(previous: ProseMirrorNode, next: ProseMirrorNode): bo
 export const FRAGMENT_RULES: FragmentRules = Object.freeze({
   paragraph: { whole: { ...PART, continuationPlaceholder: false } },
   code_block: {
-    whole: { ...PART, codeBlockContinued: false, codeLineContinued: false, codeLineStart: 1 },
+    whole: { ...PART, ...codeWhole, codeLineStart: 1 },
     join: joinCodeBlocks,
   },
-  linked_code_block: {
-    whole: { ...PART, codeBlockContinued: false, codeLineContinued: false },
-    join: joinLinkedCode,
-  },
+  linked_code_block: { whole: { ...PART, ...codeWhole }, join: joinLinkedCode },
   table: {
     whole: { ...PART, projectedColumnWidths: null, projectedHeaderRows: null },
     join: joinTables,

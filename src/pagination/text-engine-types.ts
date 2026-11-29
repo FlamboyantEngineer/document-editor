@@ -20,6 +20,7 @@ import type {
   ResolvedFootnoteSettings,
   TemplateFile,
 } from '../model/index.js';
+import type { CodeLineNumbers } from '../model/pagination/code-lines.js';
 import type { InsertedTexts } from './inserted-texts.js';
 import type { LayoutInputs } from './layout-inputs.js';
 
@@ -36,8 +37,8 @@ export interface TextEngineOptions {
   readonly missing?: ((text: string) => void) | undefined;
   /** The served faces the widths come from, which every drawing of the pages draws with. */
   readonly fonts?: (() => FontFiles) | undefined;
-  /** Whether code blocks are drawn with a gutter of line numbers, which takes their width. */
-  readonly codeLineNumbers?: boolean | undefined;
+  /** Which code is drawn with a gutter of line numbers, which takes its width. */
+  readonly codeLineNumbers?: CodeLineNumbers | undefined;
   /**
    * The language the pages are drawn in, which lines break and text is shaped by
    * (DOCE-PAGINATION-9.7): the document's own, else its template's (DOCE-PAGINATION-9.16); the

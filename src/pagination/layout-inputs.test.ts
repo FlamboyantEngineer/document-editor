@@ -164,6 +164,13 @@ describe('layout inputs', () => {
     }
   });
 
+  it('DOCE-PAGINATION-13.12 keys linked-only line numbers separately from all or none', () => {
+    const modes = [true, 'linked', false] as const;
+    const inputs = modes.map((codeLineNumbers) => layoutInputs({ ...base, codeLineNumbers }));
+    expect(inputs.map((input) => input.codeLineNumbers)).toEqual(['on', 'linked', 'off']);
+    expect(new Set(inputs.map(layoutInputsKey)).size).toBe(modes.length);
+  });
+
   it('DOCE-PAGINATION-13.12 keys the rules that move blocks between pages, and the host views in any order', () => {
     const rules = (rule: object) => layoutInputs({ ...base, rules: { note: rule } }).rules;
     expect(rules({ keepsWithHeading: true })).not.toBe(rules({}));

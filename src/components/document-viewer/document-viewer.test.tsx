@@ -565,7 +565,7 @@ describe('DocumentViewer', () => {
       styles: {
         ...BASE_TEMPLATE.styles,
         paragraph: { font: 'serif, Healthy' },
-        heading1: { font: 'Healthy, Reading' },
+        heading1: { font: 'Healthy, Unserved Middle, Reading' },
         heading2: { font: 'Reading' },
       },
     };

@@ -48,24 +48,38 @@ describe('resolveServedTemplate', () => {
 
   it('DOCE-PAGINATION-12.5 falls back to the first face of the body font stack', () => {
     const { template: drawn } = resolveServedTemplate(
-      { ...template, styles: { ...template.styles, paragraph: { font: 'lab serif, Arial' } } },
+      {
+        ...template,
+        styles: {
+          ...template.styles,
+          paragraph: { font: 'lab serif, Arial' },
+          heading1: { font: 'Arial, Lab Mono' },
+        },
+      },
       { faces: [face('Lab Mono'), face('Lab Serif')] },
     );
-    expect(drawn.styles?.paragraph?.font).toBe('lab serif, Arial');
+    expect(drawn.styles?.paragraph?.font).toBe('lab serif');
     expect(drawn.styles?.heading1?.font).toBe('lab serif');
     expect(drawn.styles?.codeBlock?.font).toBe('lab serif');
   });
 
-  it('DOCE-PAGINATION-12.5 DOCE-PAGINATION-12.8 resolves and aliases families within a stack in order', () => {
-    const styles = { paragraph: { font: 'A Family, "Another, Face", serif' } };
+  it('DOCE-PAGINATION-12.5 DOCE-PAGINATION-12.8 aliases only served families within a stack, in order', () => {
+    const styles = {
+      paragraph: { font: 'A Family, Missing Middle, "Another, Face", serif, monospace, system-ui' },
+    };
     const { template: portable } = resolveServedTemplate(
       { ...template, styles },
-      { faces: [face('A Family'), face('Lab Serif')], generics: { serif: 'Lab Serif' } },
+      {
+        faces: [face('A Family'), face('Another, Face'), face('Lab Serif'), face('Lab Mono')],
+        generics: { serif: 'Lab Serif', monospace: 'Lab Mono' },
+      },
     );
     const aliased = renameTemplateFonts(portable, (font) =>
       font === 'A Family' ? 'A Family de-2' : font,
     );
-    expect(aliased.styles?.paragraph?.font).toBe('A Family de-2, "Another, Face", Lab Serif');
+    expect(aliased.styles?.paragraph?.font).toBe(
+      'A Family de-2, "Another, Face", Lab Serif, Lab Mono',
+    );
   });
 
   it('DOCE-PAGINATION-12.5 keeps the original template without served faces', () => {

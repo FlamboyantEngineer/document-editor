@@ -934,14 +934,31 @@ describe('forcedLines', () => {
     const tail = paragraph('ee ff', { dataId: 'p1', splitPartIndex: 1 });
     const inQuote = paragraph('gggg hhhh', { dataId: 'p2', splitPartIndex: 0 });
     const quoteTail = paragraph('ii', { dataId: 'p2', splitPartIndex: 1 });
+    const inColumn = paragraph('jjjj kkkk', { dataId: 'p3', splitPartIndex: 0 });
+    const columnTail = paragraph('ll', { dataId: 'p3', splitPartIndex: 1 });
     const quote = (part: number, child: Node) =>
       create('blockquote', { dataId: 'q1', splitPartIndex: part }, [child]);
+    const section = (part: number, child: Node) =>
+      create('layout_section', { preset: 'halves', splitPartIndex: part }, [
+        create('layout_column', null, [child]),
+        create('layout_column', null, [paragraph('')]),
+      ]);
     const { engine, calls } = stubEngine();
-    stateWith(pagesDoc([[head], [tail, quote(0, inQuote)], [quote(1, quoteTail)]]), engine);
+    stateWith(
+      pagesDoc([
+        [head, quote(0, inQuote), section(0, inColumn)],
+        [tail, section(1, columnTail), quote(1, quoteTail)],
+      ]),
+      engine,
+    );
     expect(calls.map(({ text, next }) => `${text}>${next ?? ''}`)).toEqual([
       'aaaa bbbb cccc dd>ee ff',
-      'ee ff>',
       'gggg hhhh>ii',
+      'jjjj kkkk>ll',
+      '>',
+      'ee ff>',
+      'll>',
+      '>',
       'ii>',
     ]);
   });
@@ -1358,6 +1375,39 @@ describe('pageTextLines', () => {
     ]);
   });
 
+  it('DOCE-PAGINATION-11.3 reads the repeated table header from the start on each page', () => {
+    const row = (cellType: string, text: string, id: string) =>
+      create('table_row', null, [create(cellType, null, [paragraph(text, { dataId: id })])]);
+    const header = row('table_header', 'Column', 'header');
+    const table = (part: number, text: string) =>
+      create('table', { splitPartIndex: part, projectedHeaderRows: part === 0 ? null : 1 }, [
+        header,
+        row('table_cell', text, `body-${String(part)}`),
+      ]);
+    const doc = pagesDoc([[table(0, 'First')], [table(1, 'Second')], [table(2, 'Third')]]);
+    const headers = pageTextLines(stateWith(doc, stubEngine().engine)).map((page) =>
+      page.blocks.find((block) => block.elementId === 'header'),
+    );
+    for (const block of headers) {
+      expect(block).toMatchObject({
+        nested: true,
+        part: 0,
+        start: 0,
+        lines: [{ from: 0, to: 6, text: 'Column' }],
+      });
+    }
+  });
+
+  it('DOCE-PAGINATION-11.3 extends a nested fragment only from the preceding part', () => {
+    const quote = (text: string, splitPartIndex: number) =>
+      create('blockquote', null, [paragraph(text, { dataId: 'quoted', splitPartIndex })]);
+    const doc = pagesDoc([[quote('first', 0)], [quote('third', 2)], [quote('fourth', 3)]]);
+    const blocks = pageTextLines(stateWith(doc, stubEngine().engine)).flatMap(
+      (page) => page.blocks,
+    );
+    expect(blocks.map(({ start }) => start)).toEqual([0, 0, 5]);
+  });
+
   it("DOCE-PAGINATION-11.3 leaves inline atoms out of a line's text, as the writer did not type it", () => {
     const math = create('math_inline', null, [documentSchema.text('x^2')]);
     const block = create('paragraph', { dataId: 'p1' }, [
@@ -1388,10 +1438,15 @@ describe('pageTextLines', () => {
   });
 
   it.each(['code_block', 'linked_code_block'] as const)(
-    'DOCE-PAGINATION-11.3 counts the whole %s newline before a continuation',
+    'DOCE-PAGINATION-11.3 counts a %s newline only when the split drops it',
     (type) => {
-      const block = (text: string, part: number) => {
-        const attrs = { dataId: 'code-1', splitPartIndex: part, codeBlockContinued: part > 0 };
+      const block = (text: string, part: number, codeLineContinued = false) => {
+        const attrs = {
+          dataId: 'code-1',
+          splitPartIndex: part,
+          codeBlockContinued: part > 0,
+          codeLineContinued,
+        };
         if (type === 'linked_code_block') return create(type, { ...attrs, code: text });
         return create('code_figure', null, [
           create('code_caption', null, [documentSchema.text('Listing')]),
@@ -1399,12 +1454,16 @@ describe('pageTextLines', () => {
         ]);
       };
       const { engine } = stubEngine();
-      const doc = pagesDoc([[block('AA', 0)], [block('BB', 1)]]);
-      const continuation = pageTextLines(stateWith(doc, engine))[1]?.blocks.find(
-        (each) => each.elementId === 'code-1',
+      const doc = pagesDoc([[block('AA', 0)], [block('BB', 1)], [block('CC', 2, true)]]);
+      const parts = pageTextLines(stateWith(doc, engine)).map((page) =>
+        page.blocks.find((each) => each.elementId === 'code-1'),
       );
-      expect(continuation?.start).toBe(3);
-      expect(continuation?.lines).toEqual([{ from: 3, to: 5, text: 'BB' }]);
+      expect(parts.map((part) => part?.start)).toEqual([0, 3, 5]);
+      expect(parts.map((part) => part?.lines)).toEqual([
+        [{ from: 0, to: 2, text: 'AA' }],
+        [{ from: 3, to: 5, text: 'BB' }],
+        [{ from: 5, to: 7, text: 'CC' }],
+      ]);
     },
   );
 
