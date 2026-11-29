@@ -133,6 +133,26 @@ describe('reading word processing documents', () => {
     await expect(readDocx(damaged)).resolves.toMatchObject({ ok: false, failure: 'damaged' });
   });
 
+  it('DOCE-IMPORT-2.2 reads field boundaries between children of the same run', async () => {
+    const result = await read({
+      body: paragraph(
+        '<w:r><w:fldChar w:fldCharType="begin"/><w:instrText>HYPERLINK "https://example.com"</w:instrText>' +
+          '<w:fldChar w:fldCharType="separate"/><w:t>Site</w:t><w:fldChar w:fldCharType="end"/><w:t> here</w:t></w:r>',
+      ),
+    });
+    expect(blocks(result)).toEqual([
+      para(
+        {
+          type: 'text',
+          text: 'Site',
+          marks: [{ type: 'link', attrs: { href: 'https://example.com' } }],
+        },
+        text(' here'),
+      ),
+    ]);
+    expect(result.warnings).toEqual([]);
+  });
+
   it('DOCE-IMPORT-2.2 reads a link written as a field, warning only about an unsafe address', async () => {
     const field = (instruction: string, shown: string) =>
       `<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve">${instruction}</w:instrText></w:r>` +
@@ -556,6 +576,35 @@ describe('reading word processing documents', () => {
       },
       expect.objectContaining({ id: 'comment-00000003', state: 'open', quote: 'open' }),
     ]);
+  });
+
+  it('DOCE-IMPORT-2.7 preserves a deep reply chain received in reverse order', async () => {
+    const ids = Array.from({ length: 55 }, (_, index) => index).reverse();
+    const result = await read(
+      {
+        body: paragraph(
+          '<w:commentRangeStart w:id="54"/>' + run('Quoted') + '<w:commentRangeEnd w:id="54"/>',
+        ),
+        comments: ids
+          .map((id) => {
+            const date = new Date(Date.UTC(2020, 0, id + 1)).toISOString();
+            return `<w:comment w:id="${String(id)}" w:date="${date}"><w:p w14:paraId="p${String(id)}">${run(String(id))}</w:p></w:comment>`;
+          })
+          .join(''),
+        commentsExtended: ids
+          .map(
+            (id) =>
+              `<w15:commentEx w15:paraId="p${String(id)}" ${id ? `w15:paraIdParent="p${String(id - 1)}"` : 'w15:done="true"'}/>`,
+          )
+          .join(''),
+      },
+      { review: 'keep' },
+    );
+    expect(result.comments).toHaveLength(1);
+    expect(result.comments[0]).toMatchObject({ state: 'resolved', quote: 'Quoted' });
+    expect(result.comments[0]?.entries.map((entry) => entry.text)).toEqual(
+      ids.reverse().map(String),
+    );
   });
 
   it('DOCE-IMPORT-2.7 gives the threads of two documents read different ids', async () => {

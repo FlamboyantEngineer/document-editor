@@ -428,6 +428,19 @@ describe('asking the provider', () => {
     view.destroy();
   });
 
+  it.each(['blur', 'contextmenu'])(
+    'DOCE-AUTOMATION-3.2 cancels a scheduled request on %s',
+    async (event) => {
+      vi.useFakeTimers();
+      const { view, complete } = asking();
+      type(view, ' one');
+      view.dom.dispatchEvent(new Event(event));
+      await vi.advanceTimersByTimeAsync(600);
+      expect(complete).not.toHaveBeenCalled();
+      view.destroy();
+    },
+  );
+
   it('DOCE-AUTOMATION-3.2 drops the offer when focus leaves the document or it turns read-only', async () => {
     vi.useFakeTimers();
     const { view, answer } = asking();

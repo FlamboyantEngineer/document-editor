@@ -2,6 +2,7 @@ import { undo } from 'prosemirror-history';
 import { EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
+import { deferred } from '../../test/deferred.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { createMemoryHost, type ScriptRunRequest } from '../host/index.js';
 import { readDocumentFile, type StoredContent, writeDocumentFile } from '../model/index.js';
@@ -223,6 +224,35 @@ describe('script blocks', () => {
     release();
     await swapped;
     expect(outputText(view)).toBe('');
+    other.destroy();
+    view.destroy();
+  });
+
+  it('DOCE-OBJECTS-4.2 keeps a new document’s run when the old run finishes with the same block ids', async () => {
+    const first = deferred<void>();
+    const next = deferred<void>();
+    const view = viewWith('one');
+    const original = runScripts(view, {
+      run: async () => {
+        await first.promise;
+        return runner.run({ source: 'old' });
+      },
+    });
+    const other = viewWith('one');
+    view.updateState(other.state);
+    const replacement = runScripts(view, {
+      run: async () => {
+        await next.promise;
+        return runner.run({ source: 'new' });
+      },
+    });
+    first.resolve();
+    await original;
+    expect(outputText(view)).toBe('');
+    expect([...scriptsState(view.state).running]).toEqual(['a0000001']);
+    next.resolve();
+    await replacement;
+    expect(outputText(view)).toBe('Ran new');
     other.destroy();
     view.destroy();
   });

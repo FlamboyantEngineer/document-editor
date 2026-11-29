@@ -102,6 +102,22 @@ describe('the editor state for a host component', () => {
     expect(draws.length).toBe(settled + 1);
   });
 
+  it('DOCE-EDITOR-4.20 reads the current selector when the editor stays still', async () => {
+    const user = userEvent.setup();
+    function HostControl() {
+      const [property, show] = useState<'layout' | 'mode'>('layout');
+      const value = useDocumentEditorState((editor) => editor[property]);
+      return <button onClick={() => show('mode')}>{value}</button>;
+    }
+    render(
+      <DocumentEditor state={initial()} onStateChange={() => {}} template={TEMPLATE} layout="web">
+        <HostControl />
+      </DocumentEditor>,
+    );
+    await user.click(await screen.findByRole('button', { name: 'web' }));
+    expect(screen.getByRole('button', { name: 'edit' })).toBeInTheDocument();
+  });
+
   it('DOCE-EDITOR-4.20 reads null outside an editor', () => {
     function Outside() {
       const value = useDocumentEditorState(() => 'inside');

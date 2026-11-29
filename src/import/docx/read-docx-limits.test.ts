@@ -22,6 +22,18 @@ function packageParts(files: Record<string, string>, main = 'word/document.xml')
 const pack = (files: Record<string, string>, main?: string) => writeZip(packageParts(files, main));
 
 describe('limits and refusals of the word processing reader', () => {
+  it('DOCE-IMPORT-2.1 reads an archive whose comment contains the directory signature', async () => {
+    const zip = pack({});
+    const comment = new TextEncoder().encode(
+      'note PK\x05\x06 followed by enough text to look like a record',
+    );
+    const bytes = new Uint8Array(zip.length + comment.length);
+    bytes.set(zip);
+    new DataView(bytes.buffer).setUint16(zip.length - 2, comment.length, true);
+    bytes.set(comment, zip.length);
+    await expect(readDocx(bytes)).resolves.toMatchObject({ ok: true });
+  });
+
   it('DOCE-IMPORT-2.14 refuses documents with macros, by part, content type or relationship', async () => {
     const refused = { ok: false, failure: 'refused' };
     await expect(readDocx(pack({ 'word/vbaProject.bin': 'x' }))).resolves.toMatchObject(refused);

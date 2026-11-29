@@ -20,7 +20,12 @@ export function settleEdits(
 ) {
   const settle = options.settle ?? 150;
   const owner = options.element.ownerDocument.defaultView;
-  const edits = { first: 0, last: 0, timer: null as number | null, pressed: false };
+  const edits = {
+    first: null as number | null,
+    last: 0,
+    timer: null as number | null,
+    pressed: false,
+  };
   const now = () => owner?.performance.now() ?? 0;
   const press = () => {
     edits.pressed = true;
@@ -28,14 +33,15 @@ export function settleEdits(
   const release = () => {
     if (!edits.pressed) return;
     edits.pressed = false;
-    if (edits.timer === null && edits.first > 0) check();
+    if (edits.timer === null && edits.first !== null) check();
   };
   function check() {
+    if (edits.first === null) return;
     const at = now();
     const quiet = at - edits.last >= settle || at - edits.first >= settle * 4;
     if (!quiet) wait(Math.min(settle - (at - edits.last), settle * 4 - (at - edits.first)));
     else if (!edits.pressed) {
-      edits.first = 0;
+      edits.first = null;
       request();
     }
   }
@@ -48,7 +54,7 @@ export function settleEdits(
   }
   const cancel = () => {
     if (edits.timer !== null) owner?.clearTimeout(edits.timer);
-    Object.assign(edits, { first: 0, timer: null });
+    Object.assign(edits, { first: null, timer: null });
   };
   return {
     /** Starts following the pointer on the editor; returns how to stop. */
@@ -62,21 +68,22 @@ export function settleEdits(
         for (const event of RELEASES) owner?.removeEventListener(event, release);
         edits.pressed = false;
         // A detached view no longer holds a press. Resume after the view has been unbound.
-        if (edits.timer === null && edits.first > 0) wait(0);
+        if (edits.timer === null && edits.first !== null) wait(0);
       };
     },
     request() {
-      if (settle <= 0 || !owner) {
+      if (!owner) {
         request();
         return;
       }
       edits.last = now();
-      if (edits.first === 0) edits.first = edits.last;
-      if (edits.timer === null) wait(settle);
+      edits.first ??= edits.last;
+      if (settle <= 0) check();
+      else if (edits.timer === null) wait(settle);
     },
     cancel,
     /** Whether an edit waits for its layout. */
-    waiting: () => edits.first > 0,
+    waiting: () => edits.first !== null,
   };
 }
 

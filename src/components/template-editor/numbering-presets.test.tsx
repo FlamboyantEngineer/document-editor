@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
@@ -45,6 +45,8 @@ describe('numbering formats', () => {
     await user.type(field, 'Ab.1x');
     // A format keeps only what numbers, and a typed one waits for Enter.
     expect(field).toHaveValue('A.1');
+    // eslint-disable-next-line testing-library/prefer-user-event -- an IME confirmation after compositionend has key code 229
+    fireEvent.keyDown(field, { key: 'Enter', keyCode: 229 });
     expect(changes.at(-1)).toBe('I.');
     await user.keyboard('{Enter}');
     expect(changes.at(-1)).toBe('A.1');

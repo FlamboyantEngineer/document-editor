@@ -1,6 +1,7 @@
 // What inline completion asks a provider and what it takes from the answer: the text around the
 // caret, where the caret may be completed at all, and the answer made into text that fits there.
 
+import { isComposingKey } from '@flamboyantengineer/ui-components/core';
 import type { Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import type { CompletionContext } from '../host/index.js';
@@ -94,8 +95,4 @@ export function normalizeCompletion(answer: string, request: CompletionContext):
 
 /** Whether a key types text: a character, not in a composition and with no command modifier. */
 export const typesText = (event: KeyboardEvent) =>
-  event.key.length === 1 &&
-  !event.isComposing &&
-  event.keyCode !== 229 &&
-  !event.ctrlKey &&
-  !event.metaKey;
+  event.key.length === 1 && !isComposingKey(event) && !event.ctrlKey && !event.metaKey;

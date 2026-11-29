@@ -54,6 +54,13 @@ describe('writing then reading Markdown', () => {
     expect(written(back)).toBe(written(content));
   });
 
+  it('DOCE-FORMAT-4.4 preserves the exact spaces in inline code, including all-space spans', () => {
+    for (const value of [' ', '  ', '   ', ' a ', ' a', 'a ']) {
+      const content = [paragraph(text('before '), text(value, 'code'), text(' after'))];
+      expect(readBack(content)).toEqual(content);
+    }
+  });
+
   it('DOCE-FORMAT-4.4 reads back a quote of several blocks as one quote', () => {
     const content = [
       {

@@ -7,8 +7,6 @@
 import { type Command, type EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { type AbbreviationIssue, listAbbreviationIssues } from './abbreviation-health.js';
-import { isEditRangeLocked } from './edit-lock.js';
-import { isHostContentAt } from './host-content.js';
 import {
   PROOFING_ISSUE_ATTR,
   type ProofingIssueAt,
@@ -18,6 +16,7 @@ import {
 } from './proofing.js';
 import { issueFromDecoration } from './proofing-ranges.js';
 import { replaceMarkedText } from './replace-text.js';
+import { isMatchReplaceable } from './search-text.js';
 
 /** The proofing state, or null when the document is not proofed. */
 export function proofingState(state: EditorState): ProofingState | null {
@@ -91,10 +90,6 @@ const proofingMeta =
     return true;
   };
 
-function canReplaceRange(state: EditorState, issue: ProofingIssueAt, doc = state.doc): boolean {
-  return !isEditRangeLocked(state, issue, doc) && !isHostContentAt(doc, issue.from);
-}
-
 /** Puts a suggestion in place of an issue's text, when the text is still there. */
 export function replaceProofingIssue(issue: ProofingIssueAt, replacement: string): Command {
   return (state, dispatch) => {
@@ -103,7 +98,7 @@ export function replaceProofingIssue(issue: ProofingIssueAt, replacement: string
       issue.from >= issue.to ||
       issue.to > state.doc.content.size ||
       state.doc.textBetween(issue.from, issue.to) !== issue.text ||
-      !canReplaceRange(state, issue)
+      !isMatchReplaceable(state, issue)
     )
       return false;
     if (dispatch) {
@@ -146,13 +141,13 @@ export function countAlikeIssues(state: EditorState, issue: ProofingIssueAt): nu
 /** Puts a suggestion in place of every editable issue like one, as one change. */
 export function replaceAllProofingIssues(issue: ProofingIssueAt, replacement: string): Command {
   return (state, dispatch) => {
-    const issues = alikeRanges(state, issue, (other) => canReplaceRange(state, other));
+    const issues = alikeRanges(state, issue, (other) => isMatchReplaceable(state, other));
     if (issues.length === 0) return false;
     if (dispatch) {
       const tr = state.tr;
       // Later issues first, so the earlier ones' positions stay put.
       for (const each of issues.reverse()) {
-        if (tr.doc === state.doc || canReplaceRange(state, each, tr.doc))
+        if (tr.doc === state.doc || isMatchReplaceable(state, each, tr.doc))
           replaceMarkedText(tr, each, replacement);
       }
       dispatch(tr.scrollIntoView());

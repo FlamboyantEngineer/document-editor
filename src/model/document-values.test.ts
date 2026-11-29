@@ -64,6 +64,12 @@ describe('document values', () => {
     );
     expect(storedValue(valued, 'document.name')).toBe('Interface notes');
     expect(storedValue(valued, 'document.owner')).toBe('');
+    expect(storedValue(doc, 'constructor')).toBe('');
+    expect(storedValue(valued, 'toString')).toBe('');
+    const named = new Transform(doc).setDocAttribute('values', {
+      constructor: 'Document value',
+    }).doc;
+    expect(storedValue(named, 'constructor')).toBe('Document value');
     expect(storedValues(doc)).toEqual({});
   });
 });

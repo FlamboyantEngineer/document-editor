@@ -4,6 +4,7 @@
 
 import { Mark, type Node as ProseMirrorNode } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
+import { copyDocumentAttrs } from '../document-attrs.js';
 import { FRAGMENT_RULES, type FragmentRules } from './fragments.js';
 import { invertPageJoin } from './page-moves.js';
 import { joinSectionPages } from './page-transform.js';
@@ -132,6 +133,7 @@ export function repaginate(
   target: ProseMirrorNode,
   rules: FragmentRules = FRAGMENT_RULES,
 ): void {
+  if (!tr.doc.sameMarkup(target)) copyDocumentAttrs(tr, target);
   if (tr.doc.childCount !== target.childCount) {
     tr.replaceWith(0, tr.doc.content.size, target.content);
     return;

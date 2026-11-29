@@ -17,7 +17,7 @@ import { captionOf, type CaptionPiece, isLabel, plainText } from './docx-caption
 export type { CaptionPiece };
 import { type DocxReading, readInlineContent } from './docx-inline.js';
 import { numberingOf, type NumberingRole } from './docx-numbering.js';
-import type { ParagraphRole } from './docx-styles.js';
+import { isOn, type ParagraphRole } from './docx-styles.js';
 
 /** A piece of a paragraph, before lists, quotes and captions are put together. */
 export type Piece =
@@ -216,7 +216,7 @@ function pieceOf(content: StoredNode[], shape: ParagraphShape): Piece {
 // its section's properties, which the writer adds for an empty section or one ending in a table,
 // and a rule when its only border is the bottom one.
 function emptyPieces(pPr: XmlElement | null): Piece[] | null {
-  if (childElement(pPr, 'w:pageBreakBefore')) return null;
+  if (isOn(childElement(pPr, 'w:pageBreakBefore'))) return null;
   if (childElement(pPr, 'w:sectPr')) return [];
   const borders = childElements(childElement(pPr, 'w:pBdr'));
   if (borders.length === 1 && borders[0]?.name === 'w:bottom')
@@ -279,7 +279,7 @@ export function readParagraph(p: XmlElement, reading: ParagraphReading): Piece[]
   const empty = content.length ? null : emptyPieces(pPr);
   if (empty) return empty;
   const appendix = reading.styles.namesOf(styleId).some((name) => /appendix|annex/.test(name));
-  const pieces: Piece[] = childElement(pPr, 'w:pageBreakBefore')
+  const pieces: Piece[] = isOn(childElement(pPr, 'w:pageBreakBefore'))
     ? [{ kind: 'block', node: { type: 'pageBreak' } }]
     : [];
   const parts = splitAtPageBreaks(content);

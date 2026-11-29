@@ -2,6 +2,7 @@
 // inches on another page and in pixels for the web layout, or a contents list's padding, in points. Each side holds the scope's own value
 // and shows the one it inherits while it has none.
 
+import { isComposingKey } from '@flamboyantengineer/ui-components/core';
 import {
   type BoxSide,
   FourSidePropertyStrip,
@@ -83,7 +84,7 @@ function SideInput({
       onChange={(event) => setText(event.currentTarget.value)}
       onBlur={commit}
       onKeyDown={(event) => {
-        if (event.nativeEvent.isComposing) return;
+        if (isComposingKey(event.nativeEvent)) return;
         if (event.key === 'Enter') commit();
         if (event.key === 'Escape' && text !== external) {
           event.preventDefault();

@@ -33,14 +33,17 @@ function areaOf(
 ): FootnoteArea {
   const entries = new Map<string, number>();
   const last = new Map<string, number>();
+  const [first, second] = placed;
+  // The source's last entry can come before another one on a page that cites them in a new order.
+  const spacing = first && second ? second.top - first.bottom : 0;
   placed.forEach((entry, index) => {
     const next = placed[index + 1];
-    const height = (next ? next.top : entry.bottom) - entry.top;
+    const height = next ? next.top - entry.top : entry.bottom - entry.top + spacing;
     if (entries.has(entry.id)) return;
     entries.set(entry.id, Math.max(0, height));
     last.set(entry.id, Math.max(0, entry.bottom - entry.top));
   });
-  const [first, end] = [placed[0], placed.at(-1)];
+  const end = placed.at(-1);
   if (!first || !end) return { overhead: 0, entries, last };
   return { overhead: Math.max(0, overhead(first, end)), entries, last };
 }

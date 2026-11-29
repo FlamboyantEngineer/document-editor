@@ -1,5 +1,6 @@
 import type { EditorState } from 'prosemirror-state';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { deferred } from '../../test/deferred.js';
 import { repairElementIds } from '../engine/element-ids.js';
 import type { EditorHost, SavedState } from '../host/adapters.js';
 import { FULL_CAPABILITIES, READ_ONLY_CAPABILITIES } from '../host/capabilities.js';
@@ -362,6 +363,62 @@ describe('store-mode saving', () => {
     typeText(session, 'Uh ');
     expect(await session.flush()).toBe(true);
     expect(await storedText(host)).toContain('HUh Oh ello');
+  });
+
+  it('DOCE-SESSION-2.1 persists a direction-only edit and a return to the template direction', async () => {
+    const host = hostWith();
+    const session = open(host);
+    await session.ready;
+    session.update((state) => state.apply(state.tr.setDocAttribute('direction', 'rtl')));
+    expect(session.hasUnsavedChanges()).toBe(true);
+    expect(await session.flush()).toBe(true);
+    session.close();
+
+    const again = open(host);
+    await again.ready;
+    expect(shown(again).state.doc.attrs.direction).toBe('rtl');
+    again.update((state) => state.apply(state.tr.setDocAttribute('direction', null)));
+    expect(await again.flush()).toBe(true);
+    const stored = await host.documents.load('doc');
+    expect(stored.ok && stored.value.content.direction).toBeUndefined();
+    again.close();
+  });
+
+  it('DOCE-SESSION-2.6 flushes a held field even when the document starts clean', async () => {
+    const host = hostWith();
+    const session = open(host);
+    await session.ready;
+    const release = session.holdPendingEdits(() => {
+      release();
+      typeText(session, 'Field');
+    });
+    expect(await session.flush()).toBe(true);
+    expect(await storedText(host)).toContain('HFieldello');
+    session.close();
+  });
+
+  it('DOCE-SESSION-2.4 checks the content of a queued flush when its turn to save comes', async () => {
+    const host = hostWith();
+    const session = open(host, 60_000);
+    await session.ready;
+    const finish = deferred<void>();
+    const save = host.documents.save;
+    vi.spyOn(host.documents, 'save').mockImplementationOnce(async (...args) => {
+      await finish.promise;
+      return save(...args);
+    });
+    typeText(session, 'X');
+    const saving = session.save();
+    const flushing = session.flush();
+    session.update((state) => {
+      const from = afterFirst(state) - 1;
+      return state.apply(state.tr.delete(from, from + 'HXello'.length));
+    });
+    finish.resolve();
+    await saving;
+    expect(await flushing).toBe(false);
+    expect(await storedText(host)).toContain('HXello');
+    session.close();
   });
 
   it('DOCE-SESSION-2.2 reports a failed save and keeps the change to retry', async () => {

@@ -396,6 +396,19 @@ describe('createMemoryHost', () => {
     ).toEqual([heading, 'broken']);
   });
 
+  it('DOCE-HOST-3.8 adds and withdraws reactions for every host reaction name', async () => {
+    const { comments } = createMemoryHost({ person: { id: 'p1', name: 'Ada' } });
+    if (!comments?.react) throw new Error('The host should react to comments.');
+    await comments.create('doc', { id: 't1', quote: 'blue', text: 'Why?' });
+    for (const emoji of ['constructor', '__proto__', 'toString']) {
+      const reaction = { threadId: 't1', emoji };
+      const added = await comments.react('doc', { ...reaction, reacted: true });
+      expect(added.ok && Object.entries(added.value.reactions ?? {})).toEqual([[emoji, ['p1']]]);
+      const removed = await comments.react('doc', { ...reaction, reacted: false });
+      expect(removed.ok && Object.entries(removed.value.reactions ?? {})).toEqual([]);
+    }
+  });
+
   it('DOCE-HOST-1.10 DOCE-HOST-3.8 edits, deletes and reacts to comments, telling subscribers', async () => {
     const { comments } = createMemoryHost({
       person: { id: 'p1', name: 'Ada' },

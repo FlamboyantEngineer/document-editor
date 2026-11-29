@@ -47,9 +47,9 @@ function pagesOf(doc: ProseMirrorNode): Map<number, Place> {
 
 // A variable's value drawn word by word (`variablePieces`), each word a widget of its own, so the
 // forced lines can draw a line's break between two of them (DOCE-PAGINATION-9.5).
-function widgets(pos: number, text: string, key: string): Decoration[] {
-  return variablePieces(text).map((piece) =>
-    Decoration.widget(
+function* widgets(pos: number, text: string, key: string): Iterable<Decoration> {
+  for (const piece of variablePieces(text)) {
+    yield Decoration.widget(
       pos,
       (view) => {
         const span = view.dom.ownerDocument.createElement('span');
@@ -63,8 +63,8 @@ function widgets(pos: number, text: string, key: string): Decoration[] {
         side: piece.side,
         text: piece.text,
       },
-    ),
-  );
+    );
+  }
 }
 
 // The variables in a block, by offset in it and key: found once for each block node, which an

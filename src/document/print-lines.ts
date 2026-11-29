@@ -188,6 +188,13 @@ export function shownTrees({ label, text, unread = false }: ShownText): PrintTre
   return trees;
 }
 
+// Accumulate marks in drawing order without copying earlier marks at the same position.
+function addMark(groups: Map<number, LineMark[]>, position: number, mark: LineMark): void {
+  const group = groups.get(position);
+  if (group) group.push(mark);
+  else groups.set(position, [mark]);
+}
+
 /** Where the forced lines break inside each variable's value: their marks, by position inside it. */
 export function valueBreaks(
   blocks: readonly { readonly pos: number; readonly marks: readonly LineMark[] }[],
@@ -197,9 +204,7 @@ export function valueBreaks(
     for (const mark of block.marks) {
       if (mark.side === undefined) continue;
       const at = block.pos + 1 + mark.from;
-      const own = found.get(at);
-      if (own) own.push(mark);
-      else found.set(at, [mark]);
+      addMark(found, at, mark);
     }
   return found;
 }
@@ -241,9 +246,7 @@ export function valueTrees(value: string, breaks: readonly LineMark[] = []): Pri
       after.push(emptyMarkTree(mark));
       continue;
     }
-    const own = before.get(side);
-    if (own) own.push(mark);
-    else before.set(side, [mark]);
+    addMark(before, side, mark);
   }
   const trees: PrintTree[] = [];
   for (let index = 0; index < pieces.length; index += 1) {

@@ -28,7 +28,7 @@ import {
 } from './docx-fields.js';
 import type { DocxNumbering } from './docx-numbering.js';
 import type { DocxPart } from './docx-package.js';
-import type { DocxStyles } from './docx-styles.js';
+import { type DocxStyles, isOn } from './docx-styles.js';
 
 /** What reading a part needs: the part, the document's styles and notes, and the state that runs on from one paragraph to the next. */
 export interface DocxReading {
@@ -53,9 +53,6 @@ export interface DocxReading {
 
 const MONOSPACE =
   /^(courier( new)?|consolas|menlo|monaco|lucida console|source code pro|monospace)$/i;
-
-const isOn = (element: XmlElement | null) =>
-  !!element && !['0', 'false', 'off', 'none'].includes(element.attrs['w:val'] ?? 'true');
 
 // The run properties that turn a mark on, and the character styles that mean the same.
 const TOGGLES: readonly (readonly [string, readonly string[], string | null])[] = [
@@ -104,10 +101,9 @@ type RunChildReader = (
   marks: StoredMark[],
 ) => StoredNode[];
 
-const text: RunChildReader = (element, reading, marks) =>
-  inHiddenField(reading)
-    ? []
-    : [textNode(element.children.filter((child) => typeof child === 'string').join(''), marks)];
+const text: RunChildReader = (element, _reading, marks) => [
+  textNode(element.children.filter((child) => typeof child === 'string').join(''), marks),
+];
 
 const breakOf: RunChildReader = (element) => {
   if (element.attrs['w:type'] === 'page') return [{ type: 'pageBreak' }];
@@ -179,7 +175,17 @@ const RUN_CHILDREN: ReadonlyMap<string, RunChildReader> = new Map(
 
 // One child of a run.
 function runChild(element: XmlElement, reading: DocxReading, marks: StoredMark[]): StoredNode[] {
-  return RUN_CHILDREN.get(element.name)?.(element, reading, marks) ?? [];
+  const read = RUN_CHILDREN.get(element.name);
+  if (!read) return [];
+  if (element.name === 'w:fldChar' || element.name === 'w:instrText')
+    return read(element, reading, marks);
+  if (inHiddenField(reading)) return [];
+  // Field boundaries can occur between any two children of this run.
+  for (const field of reading.open.fields) {
+    const link = field.result ? fieldMark(field, reading) : null;
+    if (link) marks = withMark(marks, link);
+  }
+  return read(element, reading, marks);
 }
 
 // Alternative content: its first choice, or its fallback when the choice shows nothing but a
@@ -211,10 +217,6 @@ function readRun(run: XmlElement, reading: DocxReading, around: StoredMark[]): S
   for (const id of reading.open.comments) {
     const mark = reading.commentMark(id);
     if (mark) marks = withMark(marks, mark);
-  }
-  for (const field of reading.open.fields) {
-    const link = field.result ? fieldMark(field, reading) : null;
-    if (link) marks = withMark(marks, link);
   }
   return readRunContent(run, reading, marks);
 }

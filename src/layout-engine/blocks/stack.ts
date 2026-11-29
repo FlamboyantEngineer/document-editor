@@ -27,47 +27,30 @@ interface StackedContainer {
   readonly overhead: number;
 }
 
-// A block of no height, whose margins collapse through it with those either side.
-const isEmpty = (block: LayoutBlock) => !(block.height > 0);
-
 /**
  * Where each child's box sits from the first one's top, with the margins between them collapsed,
  * through any block of no height too, which sits where its top margin alone puts it.
  */
-export function stackBoxes(blocks: readonly LayoutBlock[]): ChildLayout[] {
-  const layouts: ChildLayout[] = [];
-  let bottom = 0;
-  // The margin collapsed since the last block with a height; null before the first.
-  let pending: number | null = null;
+export function stackBoxes(blocks: readonly LayoutBlock[]) {
+  const children: ChildLayout[] = [];
+  let span = 0;
+  let marginTop = 0;
+  // The margin below the last block with height, including subsequent empty blocks.
+  let marginBottom: number | null = null;
   for (const block of blocks) {
-    const top = pending === null ? 0 : bottom + Math.max(pending, block.marginTop, 0);
-    if (isEmpty(block)) {
-      layouts.push({ top, bottom: top, measurement: block.measurement });
-      if (pending !== null) pending = Math.max(pending, block.marginTop, block.marginBottom, 0);
-      continue;
+    const top = marginBottom === null ? 0 : span + Math.max(marginBottom, block.marginTop, 0);
+    if (marginBottom === null) marginTop = Math.max(marginTop, block.marginTop);
+    if (block.height > 0) {
+      span = top + block.height;
+      marginBottom = block.marginBottom;
+      children.push({ top, bottom: span, measurement: block.measurement });
+    } else {
+      children.push({ top, bottom: top, measurement: block.measurement });
+      if (marginBottom === null) marginTop = Math.max(marginTop, block.marginBottom);
+      else marginBottom = Math.max(marginBottom, block.marginTop, block.marginBottom, 0);
     }
-    bottom = top + block.height;
-    pending = block.marginBottom;
-    layouts.push({ top, bottom, measurement: block.measurement });
   }
-  return layouts;
-}
-
-// The margins at a container's edges, through the blocks of no height at each end: at the top the
-// empty first blocks' and the first block's top margin, at the bottom the last block's bottom
-// margin and the empty last blocks'. When every block is empty their margins collapse into one,
-// taken at the top.
-function edgeMargins(blocks: readonly LayoutBlock[]): { top: number; bottom: number } {
-  const first = blocks.findIndex((block) => !isEmpty(block));
-  const both = (block: LayoutBlock) => Math.max(block.marginTop, block.marginBottom);
-  if (first < 0) return { top: Math.max(0, ...blocks.map(both)), bottom: 0 };
-  const last = blocks.findLastIndex((block) => !isEmpty(block));
-  const lead = blocks.slice(0, first).map(both);
-  const trail = blocks.slice(last + 1).map(both);
-  return {
-    top: Math.max(blocks[first]?.marginTop ?? 0, ...lead),
-    bottom: Math.max(blocks[last]?.marginBottom ?? 0, ...trail),
-  };
+  return { children, span, marginTop, marginBottom: marginBottom ?? 0 };
 }
 
 /** A container's height, margins and child layouts from its children and its own box. */
@@ -75,16 +58,9 @@ export function stackContainer(
   blocks: readonly LayoutBlock[],
   box: ContainerBox,
 ): StackedContainer {
-  const children = stackBoxes(blocks);
-  // The children's boxes end at the last one with a height: an empty block after it sits in the
-  // margin below it.
-  const span = Math.max(
-    0,
-    ...blocks.flatMap((block, index) => (isEmpty(block) ? [] : [children[index]?.bottom ?? 0])),
-  );
-  const margins = edgeMargins(blocks);
-  const top = edge(box.top, margins.top, box);
-  const bottom = edge(box.bottom, margins.bottom, box);
+  const { children, span, marginTop, marginBottom } = stackBoxes(blocks);
+  const top = edge(box.top, marginTop, box);
+  const bottom = edge(box.bottom, marginBottom, box);
   const above = box.top + top.inside;
   const below = bottom.inside + box.bottom;
   return {

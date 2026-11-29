@@ -10,6 +10,7 @@ import { EditorState } from 'prosemirror-state';
 import { elementNumbers } from '../engine/print-links.js';
 import {
   createDocumentSchema,
+  documentDirection,
   type DocumentFile,
   type DocumentKitOptions,
   findTemplateSection,
@@ -99,6 +100,7 @@ export function renderPrintPage(
     ...options,
     template,
     bodyClass: 'de-static',
+    direction: documentDirection(doc, template),
     rules: [
       sheetRules(doc, template),
       '.de-static a[data-print-link] { color: inherit; text-decoration: inherit; }',

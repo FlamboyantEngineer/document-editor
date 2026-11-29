@@ -5,6 +5,7 @@
 
 import { Fragment, type Node as ProseMirrorNode, Slice } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
+import { copyDocumentAttrs } from '../model/document-attrs.js';
 import { regionKind } from '../model/schema/document-structure.js';
 import { diffFragments } from '../utils/fragment-diff.js';
 import { commonSubsequence } from './common-subsequence.js';
@@ -74,9 +75,12 @@ function offsetsOf(node: ProseMirrorNode): number[] {
 
 // Replaces the old children from `a` to `aEnd` with the new ones from `b` to `bEnd`, when either
 // side has any.
-function gapChange(pair: Pair, range: { a: number; aEnd: number; b: number; bEnd: number }) {
+function gapChange(
+  pair: Pair,
+  offsets: readonly number[],
+  range: { a: number; aEnd: number; b: number; bEnd: number },
+) {
   if (range.a === range.aEnd && range.b === range.bEnd) return null;
-  const offsets = offsetsOf(pair.old);
   const children: ProseMirrorNode[] = [];
   for (let index = range.b; index < range.bEnd; index += 1) children.push(pair.next.child(index));
   const from = pair.start + (offsets[range.a] ?? 0);
@@ -112,7 +116,7 @@ function contentChanges(pair: Pair): Change[] {
   let a = 0;
   let b = 0;
   for (const [i, j] of [...matches, [old.childCount, next.childCount] as [number, number]]) {
-    const gap = gapChange(pair, { a, aEnd: i, b, bEnd: j });
+    const gap = gapChange(pair, offsets, { a, aEnd: i, b, bEnd: j });
     if (gap) changes.push(gap);
     if (i < old.childCount && j < next.childCount) {
       const childStart = start + (offsets[i] ?? 0) + 1;
@@ -134,6 +138,7 @@ const changeAt = (change: Change) => (change.kind === 'replace' ? change.from : 
  */
 export function replaceDocumentContent(state: EditorState, doc: ProseMirrorNode): Transaction {
   const tr = state.tr;
+  if (!state.doc.sameMarkup(doc)) copyDocumentAttrs(tr, doc);
   const changes = contentChanges({ old: state.doc, next: doc, start: 0 });
   // From the end back, so each change's positions still hold when it is made; at one position, a
   // child's own change before the children inserted in front of it.

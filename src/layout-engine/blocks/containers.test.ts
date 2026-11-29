@@ -197,7 +197,7 @@ describe('margins through empty blocks', () => {
     marginBottom,
   });
   const spans = (blocks: readonly LayoutBlock[]) =>
-    stackBoxes(blocks).map(({ top, bottom }) => [top, bottom]);
+    stackBoxes(blocks).children.map(({ top, bottom }) => [top, bottom]);
 
   it('DOCE-PAGINATION-10.3 collapses the margins either side of a block of no height into one', () => {
     // 8 below the first, an empty block with margins of 4 and 12, 10 above the last: one margin of
@@ -218,6 +218,17 @@ describe('margins through empty blocks', () => {
     expect(spans([box(20, 0, 8), box(0, 0, 14), box(0, 0, 0), box(30, 10, 0)]).at(-1)).toEqual([
       34, 64,
     ]);
+  });
+
+  it('DOCE-PAGINATION-10.3 stacks long containers with populated or empty children', () => {
+    const padded = { marginTop: 0, marginBottom: 0, top: 1, bottom: 1 };
+    const count = 150_000;
+    for (const height of [1, 0]) {
+      const blocks = Array<LayoutBlock>(count).fill(box(height, 2, 3));
+      const stacked = stackContainer(blocks, padded);
+      expect(stacked.children).toHaveLength(count);
+      expect(stacked.height).toBe(height ? count * 4 + 4 : 5);
+    }
   });
 
   it('DOCE-PAGINATION-10.3 passes an empty first or last block’s margins to the container’s edge', () => {

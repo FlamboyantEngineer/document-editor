@@ -82,18 +82,27 @@ export function setScriptSource(script: string): Command {
   };
 }
 
+// The output change clears stale status only when the view accepts it.
+function outputTransaction(
+  state: EditorState,
+  outputs: ReadonlyMap<string, ScriptOutput>,
+  renderedAt: string,
+) {
+  const tr = state.tr;
+  const current = putScriptOutputs(tr, listScriptBlocks(state.doc), { outputs, renderedAt });
+  const meta: ScriptsMeta = { outputs: current };
+  return tr.setMeta(scriptsKey, meta).setMeta(suggestionsKey, 'script');
+}
+
 /** The outputs a run produced, by block id, put in as one change. */
 export function applyScriptOutputs(
   outputs: ReadonlyMap<string, ScriptOutput>,
   renderedAt: string,
 ): Command {
   return (state, dispatch) => {
-    const tr = state.tr;
-    putScriptOutputs(tr, listScriptBlocks(state.doc), { outputs, renderedAt });
+    const tr = outputTransaction(state, outputs, renderedAt);
     if (!tr.docChanged) return false;
-    const meta: ScriptsMeta = { outputs: true };
-    // The output is the script's, not the writer's: it is never recorded as a suggestion.
-    dispatch?.(tr.setMeta(scriptsKey, meta).setMeta(suggestionsKey, 'script'));
+    dispatch?.(tr);
     return true;
   };
 }
@@ -196,9 +205,9 @@ async function produce(
 }
 
 // Whether the run's answers may still go in: the view is editable and shows the document the run
-// started on, which a state of another document, holding none of the run's blocks, would not.
-const mayPutIn = (view: EditorView, run: readonly string[]) =>
-  !view.isDestroyed && view.editable && run.every((id) => scriptsState(view.state).running.has(id));
+// started on. Each run has a distinct set even when its block ids match another document's.
+const mayPutIn = (view: EditorView, run: ReadonlySet<string>) =>
+  !view.isDestroyed && view.editable && scriptsState(view.state).running === run;
 
 /**
  * Runs the scripts of the view's document, or the ones with the ids given, one at a time in
@@ -217,7 +226,7 @@ export async function runScripts(
   const { ids, signal, now = () => new Date() } = options;
   if (scriptsState(view.state).running.size > 0) throw busyError();
   const wanted = listScriptBlocks(view.state.doc).filter((block) => !ids || ids.includes(block.id));
-  const run = wanted.map((block) => block.id);
+  const run = new Set(wanted.map((block) => block.id));
   const outputs = new Map<string, ScriptOutput>();
   const failed = new Map<string, string>();
   const tell = (meta: ScriptsMeta) => {
@@ -233,12 +242,11 @@ export async function runScripts(
       if (produced.ok) outputs.set(block.id, produced.output);
       else failed.set(block.id, produced.message);
     }
-    if (mayPutIn(view, run)) {
-      const current = await stillCurrent(view, { runner, outputs, signal });
-      signal?.throwIfAborted();
-      if (mayPutIn(view, run)) {
-        applyScriptOutputs(current, now().toISOString())(view.state, view.dispatch);
-      }
+    const kept = mayPutIn(view, run) ? await stillCurrent(view, { runner, outputs, signal }) : null;
+    signal?.throwIfAborted();
+    if (kept && mayPutIn(view, run)) {
+      const tr = outputTransaction(view.state, kept, now().toISOString());
+      if (tr.docChanged || scriptsState(view.state).stale.size) view.dispatch(tr);
     }
   } finally {
     // Whatever stopped the run, its blocks no longer show as running.
@@ -258,7 +266,7 @@ export async function checkStaleScripts(
 ): Promise<string[]> {
   const { doc } = view.state;
   const stale = await findStaleScripts(doc, runner, { document: writeDocumentFile(doc), signal });
-  if (!view.isDestroyed) {
+  if (!view.isDestroyed && view.state.doc === doc) {
     const meta: ScriptsMeta = { stale };
     view.dispatch(view.state.tr.setMeta(scriptsKey, meta).setMeta('addToHistory', false));
   }

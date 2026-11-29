@@ -87,6 +87,25 @@ describe('authoredContent', () => {
     expect(authoredContent(changedTwo, { headings: ['a0000001'] }).content).toBe(one.content);
   });
 
+  it('DOCE-FORMAT-9.12 ignores discussion changes in section headers and footers', () => {
+    const withRegions = (content: StoredNode[]): DocumentFile => ({
+      formatVersion: 1,
+      sections: [{ content: [], header: { content }, footer: { content, height: '12pt' } }],
+    });
+    const original = withRegions([paragraph('a0000001', [text('North gate')])]);
+    const reviewed = withRegions([
+      paragraph(
+        'a0000001',
+        [text('North ', [{ type: 'comment', attrs: { thread: 't' } }]), text('gate')],
+        { author: 'Ada' },
+      ),
+    ]);
+    expect(authoredContent(reviewed)).toEqual(authoredContent(original));
+    expect(authoredContent(withRegions([paragraph('a0000001', [text('South gate')])]))).not.toEqual(
+      authoredContent(original),
+    );
+  });
+
   it('DOCE-FORMAT-9.12 leaves out the attributes and script output it is told to', () => {
     const script = (output: string, state: string): DocumentFile =>
       fileOf(paragraph('a0000001', [text('Body.')], { state }), {

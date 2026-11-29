@@ -143,6 +143,7 @@ function* contentsOf(template: TemplateFile): Generator<readonly [string, Stored
   };
   yield* regions('template', template);
   for (const [index, section] of (template.sections ?? []).entries()) {
+    if (!section) continue;
     const path = `template.sections[${String(index)}]`;
     if (section.content) yield [`${path}.content`, section.content] as const;
     if (section.placeholder) yield [`${path}.placeholder`, section.placeholder] as const;
@@ -154,8 +155,9 @@ function* contentsOf(template: TemplateFile): Generator<readonly [string, Stored
 function* imagesOf(content: StoredContent, path: string): Generator<readonly [string, StoredNode]> {
   for (const [index, node] of content.entries()) {
     const at = `${path}[${String(index)}]`;
+    if (!node) continue;
     if (IMAGE_TYPES.has(node.type)) yield [at, node] as const;
-    if (node.content) yield* imagesOf(node.content, `${at}.content`);
+    if (Array.isArray(node.content)) yield* imagesOf(node.content, `${at}.content`);
   }
 }
 

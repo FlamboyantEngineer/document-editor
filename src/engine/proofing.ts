@@ -189,7 +189,7 @@ function issuesOf(doc: ProseMirrorNode, value: ProofingState) {
       const last = block.offsets[issue.to - 1];
       if (first === undefined || last === undefined || issue.to <= issue.from) continue;
       // An issue wholly in an inline atom's text, which the writer cannot edit there.
-      if (first === last && issue.to - issue.from > 1) continue;
+      if (first === last && !doc.nodeAt(block.start + first)?.isText) continue;
       const text = block.text.slice(issue.from, issue.to);
       const located = {
         ...issue,
