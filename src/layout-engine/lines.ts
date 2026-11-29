@@ -10,17 +10,9 @@ import {
   type PreparedRichInline,
   prepareRichInline,
   type RichInlineCursor,
-  type RichInlineFragment,
 } from '@chenglou/pretext/rich-inline';
 import { lineHeight } from './line-height.js';
 import type { LineTable, TextLine } from './line-table.js';
-import {
-  findTabTail,
-  prepareTabPrefix,
-  type Trailing,
-  trailingOf,
-  widthBeforeTabTail,
-} from './line-whitespace.js';
 import type { Strut } from './metrics.js';
 import type { TextRun } from './runs.js';
 import type { TextAlign } from './typography.js';
@@ -33,11 +25,6 @@ interface RunLine {
   /** The items the line holds, first to last. */
   readonly firstItem: number;
   readonly lastItem: number;
-  /**
-   * The white space the run's last line ends with, which Pretext counts in it: each item's, last
-   * first, back to the first that holds more than white space.
-   */
-  readonly trailing: readonly Trailing[];
 }
 
 /** Prepared runs and their lines, kept between layouts. */
@@ -101,21 +88,12 @@ export function selectTextLanguage(language: string | undefined): void {
 
 const toEnd: RichInlineCursor = { itemIndex: 0, segmentIndex: 0, graphemeIndex: 0 };
 
-function walk(
-  prepared: PreparedRichInline,
-  widths: LineWidths,
-  {
-    items,
-    tabPrefix,
-  }: {
-    readonly items: TextRun['items'];
-    readonly tabPrefix: TabPrefix | undefined;
-  },
-): RunLine[] {
+// A run's lines. Pretext hangs the spaces and tabs a wrapped line ends with and counts those a
+// run's last line ends with, up to the room, as Chromium does before a hard break and at the
+// block's end alike (DOCE-PAGINATION-9.4).
+function walk(prepared: PreparedRichInline, widths: LineWidths): RunLine[] {
   const lines: RunLine[] = [];
   let cursor: RichInlineCursor = toEnd;
-  let lastStart = toEnd;
-  let lastFragments: readonly RichInlineFragment[] = [];
   for (;;) {
     const width = Math.max(1, lines.length ? widths.rest : widths.first);
     const range = layoutNextRichInlineLineRange(prepared, width, cursor);
@@ -123,44 +101,21 @@ function walk(
     const { fragments } = materializeRichInlineLineRange(prepared, range);
     const first = fragments[0];
     const last = fragments.at(-1);
-    lastStart = cursor;
-    lastFragments = fragments;
     lines.push({
       item: first?.itemIndex ?? 0,
       sourceStart: first?.sourceStart ?? 0,
       width: range.width,
       firstItem: first?.itemIndex ?? 0,
       lastItem: last?.itemIndex ?? 0,
-      trailing: [],
     });
     cursor = range.end;
   }
-  // A wrapped line already hangs its trailing white space. The terminal line can count it.
-  const end = lines.at(-1);
-  if (end) {
-    lines[lines.length - 1] = tabPrefix
-      ? {
-          ...end,
-          width: widthBeforeTabTail(tabPrefix.prepared, tabPrefix.tail, {
-            items,
-            fragments: lastFragments,
-            start: lastStart,
-          }),
-        }
-      : { ...end, trailing: trailingOf(items, lastFragments) };
-  }
   return lines;
-}
-
-interface TabPrefix {
-  readonly prepared: PreparedRichInline;
-  readonly tail: NonNullable<ReturnType<typeof findTabTail>>;
 }
 
 interface Prepared {
   readonly run: PreparedRichInline;
   readonly widths: Map<string, RunLine[]>;
-  tabPrefixes?: Map<string, TabPrefix>;
 }
 
 /** A cache of prepared runs for one language, laid out in Pretext's pre-wrap white space. */
@@ -196,21 +151,10 @@ export function createLineCache(language: string | undefined): LineCache {
       }
       own.set(key, entry);
       remember(key, entry);
-      const tail = findTabTail(run);
-      const tailKey = tail ? `${String(tail.item)}:${String(tail.offset)}` : '';
-      const widthKey = `${String(widths.first)} ${String(widths.rest)} ${tailKey}`;
+      const widthKey = `${String(widths.first)} ${String(widths.rest)}`;
       let lines = entry.widths.get(widthKey);
       if (!lines) {
-        let tabPrefix: TabPrefix | undefined;
-        if (tail) {
-          const prefixes = (entry.tabPrefixes ??= new Map());
-          tabPrefix = prefixes.get(tailKey);
-          if (!tabPrefix) {
-            tabPrefix = { prepared: prepareTabPrefix(run.items, tail), tail };
-            prefixes.set(tailKey, tabPrefix);
-          }
-        }
-        lines = walk(entry.run, widths, { items: run.items, tabPrefix });
+        lines = walk(entry.run, widths);
         entry.widths.set(widthKey, lines);
       }
       return lines;
@@ -260,27 +204,13 @@ function runLines(
       from,
       side,
       inWord,
-      width: shownWidth(run, line),
+      width: line.width,
       height: lineHeight(run, line, input.strut),
       start: index === 0 ? opening : restStart,
       lastOfRun: index === lines.length - 1,
       run,
     };
   });
-}
-
-// A line's width: the spaces that end the block hang. Before a hard break they hang only where
-// they do not fit, so they count. Only a run's last line needs this correction.
-// Content text alone ends the block: after a label or an inserted word the editor draws a trailing
-// break, before which the spaces count.
-function shownWidth(run: TextRun, line: RunLine): number {
-  if (run.endsWithBreak) return line.width;
-  let hanging = 0;
-  for (const { item, width } of line.trailing) {
-    if ((run.offsets[item] ?? -1) < 0 || (run.sides[item] ?? null) !== null) break;
-    hanging += width;
-  }
-  return Math.max(0, line.width - hanging);
 }
 
 // Where a run's line starts: its content offset, and its side among the elements there.

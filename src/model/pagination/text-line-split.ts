@@ -88,8 +88,11 @@ export function measuredLineRange(
   return { lines, first, last, heights };
 }
 
-// A split must advance through the block's content and leave the widgets at one offset together.
-function canSplitAt(
+/**
+ * Whether a part can start at a line: one that advances through the block's content and leaves
+ * the widgets at one offset, such as a comparison's inserted words, together.
+ */
+export function canSplitAt(
   lines: readonly MeasuredLine[],
   index: number,
   { offset, end }: { offset: number; end: number },

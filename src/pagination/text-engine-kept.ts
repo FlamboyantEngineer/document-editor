@@ -12,6 +12,7 @@ import type { ContentsLists } from './contents-lists.js';
 import { refusedAsDrawn, reportUnplacedWords } from './host-rules.js';
 import { blockInsertedKey, type InsertedTexts } from './inserted-texts.js';
 import { markerKey, type NodeNumbers } from './node-numbers.js';
+import { partId } from './part-ids.js';
 import type { DrawnLines, PagesTextEngine } from './text-engine-types.js';
 
 interface KeptBlock {
@@ -62,16 +63,25 @@ export function keptLines(text: ReturnType<typeof createTextLayout>, inputs: Kep
     lines(node: ProseMirrorNode, place: Parameters<PagesTextEngine['lines']>[1]) {
       const markers = markerKey(node, numbers().footnoteOf);
       const words = insertedKey(place.inserted);
-      const key = `${place.scope ?? ''}|${place.prefix ?? ''}|${place.number?.label ?? ''}|${markers}|${words}|${markupKey(node)}${variablesKey(node)}`;
+      const next = place.next ? `|${String(partId(place.next))}` : '';
+      const key = `${place.scope ?? ''}|${place.prefix ?? ''}|${place.number?.label ?? ''}|${markers}|${words}|${markupKey(node)}${variablesKey(node)}${next}`;
       const kept = words ? withWords : plain;
       const found = kept.get(node);
       if (found?.key === key) return found.table;
       const width = widthOf(place.scope);
       const { scope, prefix, number, inserted } = place;
+      const continued = place.next ? { next: place.next } : {};
       return keptUnlessProvisional(kept, node, {
         provisional,
         lay: () => {
-          const result = text.layoutText(node, { width, scope, prefix, number, inserted });
+          const result = text.layoutText(node, {
+            width,
+            scope,
+            prefix,
+            number,
+            inserted,
+            ...continued,
+          });
           const justify = text.typography(node, place.scope).align === 'justify';
           return { key, table: result.ok ? { ...result.table, justify } : null };
         },

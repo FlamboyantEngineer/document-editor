@@ -7,8 +7,8 @@
 //
 // The decorations are drawn on the pages' own view and kept by node: a keystroke builds the sets of
 // the nodes on the path to the block it changed, and every other block keeps its set, which the
-// view compares by identity. A split block's part starts at a computed line start, so laying the
-// part out alone gives the whole block's lines from there.
+// view compares by identity. A split block's part is drawn on the whole block's lines
+// (DOCE-PAGINATION-3.7).
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import {
@@ -21,8 +21,9 @@ import {
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import { hasContents } from '../engine/contents-presence.js';
 import { continuedDirections, drawnDirection } from './block-directions.js';
+import { drawnHeads, type Heads, headsOf, keptNested, sameHeads } from './drawn-heads.js';
 import { type DrawnPages, watchDrawnPages } from './drawn-pages.js';
-import { continuingParts, forcedBlocksOf } from './forced-blocks.js';
+import { continuingParts, forcedBlocksOf, forcedPlace } from './forced-blocks.js';
 import { keepForcedCaret } from './forced-caret.js';
 import { numberingFor, sameNumbers } from './forced-numbering.js';
 import {
@@ -65,18 +66,18 @@ interface BlockPlace {
 
 // A page's content: each forced block marked, with its lines inside it.
 function contentSet(
-  builder: Builder,
+  builder: Builder & { readonly doc: ProseMirrorNode },
   content: ProseMirrorNode,
-  at: BlockPlace & { lists: ContentsInput[] },
+  at: BlockPlace & { lists: ContentsInput[]; heads: Heads },
 ) {
   const locals: Decoration[] = [];
   const children: (number | DecorationSet)[] = [];
   content.forEach((child, offset) => {
     const pos = at.pos + 1 + offset;
     const end = offset + child.nodeSize;
-    const kept = builder.nested.get(child);
-    if (kept?.scope === at.scope) {
-      if (kept.set !== DecorationSet.empty) children.push(offset, end, kept.set);
+    const kept = keptNested(builder, child, at);
+    if (kept) {
+      if (kept !== DecorationSet.empty) children.push(offset, end, kept);
       return;
     }
     // A list of contents is drawn by its node view, on the rows the engine laid out.
@@ -86,18 +87,11 @@ function contentSet(
       if (drawn) locals.push(Decoration.node(offset, end, {}, { contentsDrawn: drawn }));
       return;
     }
-    const place = {
-      pos,
-      scope: at.scope,
-      headings: builder.numbers,
-      numbered: builder.paragraphs,
-      inserted: builder.inserted,
-      labelOf: builder.labelOf,
-      continuing: builder.continuing,
-    };
-    const forced = forcedBlocksOf(builder.engine, child, place);
+    const forced = forcedBlocksOf(builder.engine, child, forcedPlace(builder, pos, at.scope));
+    const heads = headsOf(forced, builder.continuing, at.heads);
     const [first] = forced;
     if (first?.nested) {
+      drawnHeads.set(child, heads);
       const lines = new Map(
         forced.flatMap(({ node, owner, table }) => (table ? [[owner ?? node, table]] : [])),
       );
@@ -125,12 +119,15 @@ function contentSet(
 // A page's set, kept while its scope and the measured inputs of its lists are the same.
 function pageSet(builder: ContentBuilder, page: ProseMirrorNode, at: BlockPlace): DecorationSet {
   const kept = findKeptPage(builder.pages.get(page), at.scope, builder.engine);
-  if (kept) return kept;
+  if (kept && sameHeads(page, builder.doc)) return kept;
   const children: (number | DecorationSet)[] = [];
   const lists: ContentsInput[] = [];
+  const heads: Heads = [];
+  drawnHeads.set(page, heads);
   page.forEach((child, offset) => {
     if (child.type.name !== 'page_content') return;
-    const set = contentSet(builder, child, { pos: at.pos + 1 + offset, scope: at.scope, lists });
+    const pos = at.pos + 1 + offset;
+    const set = contentSet(builder, child, { pos, scope: at.scope, lists, heads });
     if (set !== DecorationSet.empty) children.push(offset, offset + child.nodeSize, set);
   });
   const set = children.length ? new makeSet([], children) : DecorationSet.empty;

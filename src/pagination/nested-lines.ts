@@ -5,6 +5,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { BlockGeometry, BlockPlace } from '../layout-engine/blocks/types.js';
 import { blockInsertedKey, type holdInsertedTexts, NO_INSERTED } from './inserted-texts.js';
+import { partId } from './part-ids.js';
 import type { DrawnLines, NestedLinesPlace } from './text-engine-types.js';
 
 /**
@@ -15,6 +16,8 @@ export interface LinesRecorder {
   lines: Map<ProseMirrorNode, DrawnLines> | null;
   /** The labels the container's captions show while it is laid out; the numbers' by default. */
   labelOf?: ((caption: ProseMirrorNode) => string | undefined) | null | undefined;
+  /** The parts that continue the container's split text blocks, by part, while it is laid out. */
+  next?: ReadonlyMap<ProseMirrorNode, ProseMirrorNode> | null | undefined;
 }
 
 interface NestedSource {
@@ -75,18 +78,20 @@ export function createNestedLines(source: NestedSource) {
     lines(
       container: ProseMirrorNode,
       scope: string | null,
-      { labelOf, inserted = NO_INSERTED }: NestedLinesPlace = {},
+      { labelOf, inserted = NO_INSERTED, next }: NestedLinesPlace = {},
     ): ReadonlyMap<ProseMirrorNode, DrawnLines> {
       const labels = labelOf ?? source.labelOf;
       const shown = labels ? labelsKey(container, labels) : '';
       const insertedKey = blockInsertedKey(container, inserted);
-      const key = `${scope ?? ''}|${footnoteNumbersKey(container, source.footnoteOf)}|${source.markupKey(container)}${source.variablesKey?.(container) ?? ''}|${shown}|${insertedKey}`;
+      const parts = next ? [...next.values()].map((part) => String(partId(part))).join(',') : '';
+      const key = `${scope ?? ''}|${footnoteNumbersKey(container, source.footnoteOf)}|${source.markupKey(container)}${source.variablesKey?.(container) ?? ''}|${shown}|${insertedKey}|${parts}`;
       const found = kept.get(container);
       if (found?.key === key) return found.lines;
       const { geometry, recorder, words } = source;
       const recorded = new Map<ProseMirrorNode, DrawnLines>();
       recorder.lines = recorded;
       recorder.labelOf = labelOf ?? null;
+      recorder.next = next ?? null;
       try {
         const result = words.with(inserted, () =>
           geometry.layoutBlock(container, { width: source.widthOf(scope), scope }),
@@ -96,6 +101,7 @@ export function createNestedLines(source: NestedSource) {
         return lines;
       } finally {
         recorder.labelOf = null;
+        recorder.next = null;
         recorder.lines = null;
       }
     },

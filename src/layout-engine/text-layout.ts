@@ -16,6 +16,7 @@ import { type CacheStats, createLineCache, layoutLines } from './lines.js';
 import type { MathRecorder } from './math-atoms.js';
 import { createStruts, keptWidths, type MetricsContext, textWidth } from './metrics.js';
 import { type ParagraphNumber, placeNumber } from './numbers.js';
+import { layoutPart } from './part-lines.js';
 import { type ReserveCluster, type ReservedBox, reservedBoxes } from './reserved-boxes.js';
 import { buildRuns, type MeasureAtom, type TextRun, type VariableTexts } from './runs.js';
 import type { TextAtomSource } from './text-atoms.js';
@@ -112,6 +113,11 @@ export interface TextBlockPlace {
   readonly label?: string | undefined;
   /** The alignment its object gives it in place of its own, as a figure its caption. */
   readonly align?: TextAlign | undefined;
+  /**
+   * The part of a split block that goes on from this one on the next page, continuing its last
+   * line: this part is laid out on the whole block's lines before the split (`part-lines.ts`).
+   */
+  readonly next?: ProseMirrorNode | undefined;
 }
 
 /** A block's line table, or why the engine cannot lay it out. */
@@ -278,6 +284,16 @@ function laidExtras({
   };
 }
 
+/** What laying a text block out reads, made once per engine. */
+interface Laying {
+  readonly options: TextLayoutOptions;
+  readonly cache: ReturnType<typeof createLineCache>;
+  readonly strutOf: ReturnType<typeof createStruts>;
+  readonly boxOf: ReturnType<typeof fontBoxes>;
+  readonly width: ReturnType<typeof keptWidths>;
+  readonly typography: TextLayout['typography'];
+}
+
 /** A text layout engine. Prepared text is kept between calls, so laying a block out again is cheap. */
 export function createTextLayout(options: TextLayoutOptions): TextLayout {
   const cache = createLineCache(options.language);
@@ -286,76 +302,100 @@ export function createTextLayout(options: TextLayoutOptions): TextLayout {
     scale: options.scale,
     hinted: options.hinted,
   });
-  const boxOf = fontBoxes(strutOf);
   const width = keptWidths();
   const typography = (node: ProseMirrorNode, scope?: string | null) =>
     blockTypography(node, { template: options.template, fontStacks: options.fontStacks, scope });
+  const laying: Laying = { options, cache, strutOf, boxOf: fontBoxes(strutOf), width, typography };
   return {
     typography,
     insertedReserved: insertedReservedIn(typography, options.reserve),
     textWidth: (text, node, scope) => width(text, fontString(typography(node, scope).font)),
     stats: cache.stats,
     ...createContentsLayout({ ...options, cache, strutOf }),
-    layoutText(given, place) {
-      if (!TEXT_BLOCKS.has(given.type.name))
-        return { ok: false, reason: `not a text block: ${given.type.name}` };
-      const continued = continuedCaption(given, { template: options.template, scope: place.scope });
-      const node = continued?.node ?? given;
-      const style = typography(node, place.scope);
-      const marker = leadingItem(node, style, { options, place });
-      const unserved = unservedFamily(node, style, {
-        isFontServed: options.isFontServed,
-        marker: marker?.family,
-      });
-      if (unserved) return { ok: false, reason: `font not served: ${unserved}` };
-      const font = fontString(style.font);
-      const starts = lineStarts(node, {
-        style,
-        place,
-        codeLineNumbers: options.codeLineNumbers,
-        width,
-      });
-      const lineWidth = Math.max(1, place.width - 2 * style.padding);
-      const runs = buildRuns({
-        node,
-        typography: style,
-        prefix: marker?.item ?? place.prefix,
-        lead: starts.lead,
-        sizeAtom: options.sizeAtom,
-        measureAtom: options.measureAtom,
-        lineWidth,
-        onMath: options.onMath,
-        scope: place.scope,
-        textAtoms: options.textAtoms,
-        variables: place.variables,
-        bodyVariables: place.inRegion ? undefined : options.bodyVariables,
-        boxOf: boxOf(style),
-        inserted: place.inserted,
-        hidden: options.hidden?.(),
-        reserve: options.reserve,
-      });
-      if (!runs.ok) return runs;
-      const boxes = leadReserved(place, { marker, font, reserve: options.reserve });
-      const label = labelInput(place, { marker, boxes, lead: starts.lead });
-      const table = layoutLines(cache, {
-        runs: runs.runs,
-        width: lineWidth,
-        leading: style.leading,
-        strut: strutOf(font, style.font.size, style.leading),
-        align: place.align ?? style.align,
-        padding: style.padding,
-        firstStart: starts.firstStart,
-        restStart: starts.restStart,
-        block: node,
-        ...label,
-      });
-      const laid = withLabelBoxes(
-        { ...table, ...laidExtras({ starts, hidden: runs.hidden, continued }) },
-        { boxes, label: label.label?.text },
-      );
-      return { ok: true, table: withReserved(laid, runs, options.reserve) };
-    },
+    layoutText: (node, place) =>
+      place.next
+        ? layoutPart(
+            (block, holder) => layOut({ ...laying, holder }, block, place),
+            node,
+            place.next,
+          )
+        : layOut(laying, node, place),
   };
+}
+
+// A text block's lines, its prepared runs kept with `holder`, the block itself by default.
+function layOut(
+  {
+    options,
+    cache,
+    strutOf,
+    boxOf,
+    width,
+    typography,
+    holder,
+  }: Laying & {
+    readonly holder?: ProseMirrorNode;
+  },
+  given: ProseMirrorNode,
+  place: TextBlockPlace,
+): TextBlockLayout {
+  if (!TEXT_BLOCKS.has(given.type.name))
+    return { ok: false, reason: `not a text block: ${given.type.name}` };
+  const continued = continuedCaption(given, { template: options.template, scope: place.scope });
+  const node = continued?.node ?? given;
+  const style = typography(node, place.scope);
+  const marker = leadingItem(node, style, { options, place });
+  const unserved = unservedFamily(node, style, {
+    isFontServed: options.isFontServed,
+    marker: marker?.family,
+  });
+  if (unserved) return { ok: false, reason: `font not served: ${unserved}` };
+  const font = fontString(style.font);
+  const starts = lineStarts(node, {
+    style,
+    place,
+    codeLineNumbers: options.codeLineNumbers,
+    width,
+  });
+  const lineWidth = Math.max(1, place.width - 2 * style.padding);
+  const runs = buildRuns({
+    node,
+    typography: style,
+    prefix: marker?.item ?? place.prefix,
+    lead: starts.lead,
+    sizeAtom: options.sizeAtom,
+    measureAtom: options.measureAtom,
+    lineWidth,
+    onMath: options.onMath,
+    scope: place.scope,
+    textAtoms: options.textAtoms,
+    variables: place.variables,
+    bodyVariables: place.inRegion ? undefined : options.bodyVariables,
+    boxOf: boxOf(style),
+    inserted: place.inserted,
+    hidden: options.hidden?.(),
+    reserve: options.reserve,
+  });
+  if (!runs.ok) return runs;
+  const boxes = leadReserved(place, { marker, font, reserve: options.reserve });
+  const label = labelInput(place, { marker, boxes, lead: starts.lead });
+  const table = layoutLines(cache, {
+    runs: runs.runs,
+    width: lineWidth,
+    leading: style.leading,
+    strut: strutOf(font, style.font.size, style.leading),
+    align: place.align ?? style.align,
+    padding: style.padding,
+    firstStart: starts.firstStart,
+    restStart: starts.restStart,
+    block: holder ?? given,
+    ...label,
+  });
+  const laid = withLabelBoxes(
+    { ...table, ...laidExtras({ starts, hidden: runs.hidden, continued }) },
+    { boxes, label: label.label?.text },
+  );
+  return { ok: true, table: withReserved(laid, runs, options.reserve) };
 }
 
 export { lineTableMeasurement } from './line-measurement.js';

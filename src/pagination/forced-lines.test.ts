@@ -63,6 +63,7 @@ function stubEngine(options: StubOptions = {}) {
     scope: string | null;
     prefix: string | undefined;
     number?: string;
+    next?: string;
   }[] = [];
   const perLine = options.perLine ?? 10;
   const engine: PagesTextEngine = {
@@ -82,7 +83,7 @@ function stubEngine(options: StubOptions = {}) {
     insertedReserved: () => [],
     regionLines: () => new Map(),
     objectBoxes: () => new Map(),
-    nestedLines(container, scope) {
+    nestedLines(container, scope, place) {
       const found = new Map<Node, DrawnLines>();
       container.descendants((child) => {
         // Linked code is laid out as the code block of its figure, as its layout records it.
@@ -93,7 +94,7 @@ function stubEngine(options: StubOptions = {}) {
           return false;
         }
         if (!child.isTextblock) return true;
-        const table = this.lines(child, { scope });
+        const table = this.lines(child, { scope, next: place?.next?.get(child) });
         if (table) found.set(child, table);
         return false;
       });
@@ -101,12 +102,21 @@ function stubEngine(options: StubOptions = {}) {
     },
     lines(node, place) {
       const number = place.number ? { number: place.number.label } : {};
-      calls.push({ text: node.textContent, scope: place.scope, prefix: place.prefix, ...number });
+      const next = place.next ? { next: place.next.textContent } : {};
+      calls.push({
+        text: node.textContent,
+        scope: place.scope,
+        prefix: place.prefix,
+        ...number,
+        ...next,
+      });
       const size = node.content.size;
       const lines: TextLine[] = [];
       for (let from = 0; from < size || lines.length === 0; from += perLine) {
         const to = Math.min(size, from + perLine);
-        const end = to < size ? 'wrap' : 'end';
+        // A part laid out with the part that continues it ends on a wrapped line, as the
+        // engine's does (DOCE-PAGINATION-3.7).
+        const end = to < size || place.next ? 'wrap' : 'end';
         lines.push({ from, to, width: 10, left: options.left ?? 0, top: 0, height: 20, end });
       }
       const table: DrawnLines = {
@@ -820,7 +830,7 @@ describe('forcedLines', () => {
       [code('c1', 0, 'one'), code('c2', 0, 'three')],
       [code('c1', 1, 'two'), code('c2', 1, 'four', true)],
     ]);
-    expect([...continuingParts(doc)]).toEqual([positionOf(doc, 'three')]);
+    expect([...continuingParts(doc).keys()]).toEqual([positionOf(doc, 'three')]);
   });
 
   it('DOCE-PAGINATION-11.2 marks each paragraph in a quote', () => {
@@ -974,6 +984,55 @@ describe('forcedLines', () => {
     // And taken out again, it wraps on into the next part.
     const joined = broken.apply(broken.tr.delete(tailAt + 1, tailAt + 2));
     expect(lastLine(joined)).toEqual(['de-forced-lines__justified', 'de-forced-lines__end']);
+  });
+
+  it('DOCE-PAGINATION-3.7 lays a part out with the part that continues it, at any depth', () => {
+    const head = paragraph('aaaa bbbb cccc dd', { dataId: 'p1', splitPartIndex: 0 });
+    const tail = paragraph('ee ff', { dataId: 'p1', splitPartIndex: 1 });
+    const inQuote = paragraph('gggg hhhh', { dataId: 'p2', splitPartIndex: 0 });
+    const quoteTail = paragraph('ii', { dataId: 'p2', splitPartIndex: 1 });
+    const quote = (part: number, child: Node) =>
+      create('blockquote', { dataId: 'q1', splitPartIndex: part }, [child]);
+    const { engine, calls } = stubEngine();
+    stateWith(pagesDoc([[head], [tail, quote(0, inQuote)], [quote(1, quoteTail)]]), engine);
+    expect(calls.map(({ text, next }) => `${text}>${next ?? ''}`)).toEqual([
+      'aaaa bbbb cccc dd>ee ff',
+      'ee ff>',
+      'gggg hhhh>ii',
+      'ii>',
+    ]);
+  });
+
+  it('DOCE-PAGINATION-3.7 draws a kept page again when the part that continues its last part changes', () => {
+    const head = paragraph('aaaa bbbb cccc dd', { dataId: 'p1', splitPartIndex: 0 });
+    const tail = paragraph('ee ff', { dataId: 'p1', splitPartIndex: 1 });
+    const inQuote = paragraph('gggg hhhh', { dataId: 'p2', splitPartIndex: 0 });
+    const quoteTail = paragraph('ii', { dataId: 'p2', splitPartIndex: 1 });
+    const quote = (part: number, child: Node) =>
+      create('blockquote', { dataId: 'q1', splitPartIndex: part }, [child]);
+    const doc = pagesDoc([
+      [head, quote(0, inQuote)],
+      [tail, quote(1, quoteTail)],
+    ]);
+    const { engine, calls } = stubEngine();
+    const state = stateWith(doc, engine);
+    calls.length = 0;
+    // Typing at the top of the next page leaves the head's page node as it was: the head is drawn
+    // again with the changed part, the quote's first part on the same page is kept.
+    const typed = state.apply(state.tr.insertText('x', positionOf(doc, 'ee ff') + 1));
+    expect(calls.map(({ text, next }) => `${text}>${next ?? ''}`)).toEqual([
+      'aaaa bbbb cccc dd>xee ff',
+      'xee ff>',
+    ]);
+    calls.length = 0;
+    // Typing in the quote's later part draws the quote's first part again, inside its kept page.
+    typed.apply(typed.tr.insertText('y', positionOf(typed.doc, 'ii') + 1));
+    expect(calls.map(({ text, next }) => `${text}>${next ?? ''}`)).toEqual([
+      'aaaa bbbb cccc dd>xee ff',
+      'gggg hhhh>yii',
+      'xee ff>',
+      'yii>',
+    ]);
   });
 
   it("DOCE-PAGINATION-11.2 gives a heading's first part the engine's number, and a numbered paragraph its number", () => {

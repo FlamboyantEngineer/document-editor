@@ -19,7 +19,7 @@ interface DrawnNumbers {
   readonly labelOf?: ((caption: ProseMirrorNode) => string | undefined) | undefined;
   readonly labels?: string | undefined;
   readonly directions: ReadonlyMap<number, unknown>;
-  readonly continuing: ReadonlySet<number>;
+  readonly continuing: ReadonlyMap<number, unknown>;
 }
 
 /** A document, and the transaction that made it from the one drawn before, if any. */
@@ -73,14 +73,15 @@ export function sameNumbers(
     numbers: ReadonlyMap<number, string>;
     paragraphs: ReadonlyMap<number, ParagraphNumber>;
     directions: ReadonlyMap<number, unknown>;
-    continuing: ReadonlySet<number>;
+    continuing: ReadonlyMap<number, unknown>;
   },
   { doc, tr }: Drawing,
 ): boolean {
   const mapped = previous.doc === doc ? null : tr?.before === previous.doc ? tr.mapping : undefined;
   if (mapped === undefined) return false;
   const map = (pos: number) => (mapped ? mapped.map(pos) : pos);
-  const marked = (set: ReadonlySet<number>) => new Map([...set].map((pos) => [pos, true]));
+  const marked = (parts: ReadonlyMap<number, unknown>) =>
+    new Map([...parts.keys()].map((pos) => [pos, true]));
   // A number is the same when it shows the same label at the same level, on a first part or not.
   const shown = (numbers: ReadonlyMap<number, ParagraphNumber>) =>
     new Map(

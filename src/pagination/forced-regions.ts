@@ -128,7 +128,7 @@ const builderFor = (engine: PagesTextEngine, version: number): Builder => ({
   numbers: new Map(),
   paragraphs: new Map(),
   directions: new Map(),
-  continuing: new Set(),
+  continuing: new Map(),
   blocks: new WeakMap(),
   inserted: NO_INSERTED,
   nested: new WeakMap(),

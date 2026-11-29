@@ -86,12 +86,19 @@ interface LinesPlace {
   readonly number?: ParagraphNumber | undefined;
   /** Words drawn in it that are not its content, such as a comparison's deleted words. */
   readonly inserted?: readonly InsertedText[] | undefined;
+  /**
+   * For a split block's part that a later part continues on the next line, that part: this one
+   * is laid out on the whole block's lines before the split (DOCE-PAGINATION-3.7).
+   */
+  readonly next?: ProseMirrorNode | undefined;
 }
 
 /** Inputs to a container layout that come from the pages' document. */
 export interface NestedLinesPlace {
   readonly labelOf?: ((caption: ProseMirrorNode) => string | undefined) | undefined;
   readonly inserted?: InsertedTexts | undefined;
+  /** The parts that continue the container's split text blocks (`LinesPlace.next`), by part. */
+  readonly next?: ReadonlyMap<ProseMirrorNode, ProseMirrorNode> | undefined;
 }
 
 /** A text block's lines as the pages draw them, and whether it justifies them. */
