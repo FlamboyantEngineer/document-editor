@@ -5,8 +5,14 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { createBlockLayout } from '../layout-engine/blocks/block-layout.js';
 import { noRoom } from '../layout-engine/blocks/context.js';
+import { suggestionKey, type SuggestionMarkup } from '../layout-engine/hidden-suggestions.js';
 import { insertedKey } from '../layout-engine/inserted-text.js';
-import type { createTextLayout } from '../layout-engine/text-layout.js';
+import type {
+  createTextLayout,
+  TextBlockLayout,
+  TextBlockPlace,
+  TextLayout,
+} from '../layout-engine/text-layout.js';
 import type { LayoutBlock } from '../model/index.js';
 import type { ContentsLists } from './contents-lists.js';
 import { refusedAsDrawn, reportUnplacedWords } from './host-rules.js';
@@ -18,6 +24,8 @@ import type { DrawnLines, PagesTextEngine } from './text-engine-types.js';
 interface KeptBlock {
   readonly key: string;
   readonly block: LayoutBlock;
+  /** The numbers and scope it was laid out under, with no inserted words; null with some. */
+  readonly plain: { readonly counted: object; readonly scope: string | null } | null;
 }
 
 interface KeptLines {
@@ -46,6 +54,46 @@ function keptUnlessProvisional<Kept>(
   if (provisional() === before) kept.set(node, laid);
   else kept.delete(node);
   return laid;
+}
+
+// What a plain text block's lines depend on beside its content, as a key: null for a block holding
+// anything but text, or laid out with a label, a footnote number, variables, an alignment or the
+// part that continues it, whose lines read more than the block.
+function twinKey(
+  node: ProseMirrorNode,
+  place: TextBlockPlace,
+  markup: (() => SuggestionMarkup) | undefined,
+): string | null {
+  const { label, footnoteNumber, variables, inRegion, align, next, number } = place;
+  const more = [label, footnoteNumber, variables, inRegion, align, next];
+  if (more.some((value) => value !== undefined)) return null;
+  let text = true;
+  node.forEach((child) => (text &&= child.isText));
+  if (!text) return null;
+  const numbered = number ? `${number.continued ? '+' : ''}${number.label}` : '';
+  return `${String(place.width)}|${place.scope ?? ''}|${place.prefix ?? ''}|${numbered}|${insertedKey(place.inserted)}|${suggestionKey(node, markup)}`;
+}
+
+/**
+ * The text layout giving a plain text block the lines laid out last for an equal block in the same
+ * place (DOCE-PAGINATION-11.16): the pages draw a typed paragraph from their own copy of it, and
+ * measure the source's, two nodes with the same content, so a keystroke lays it out once.
+ */
+export function sharingTwins(text: TextLayout, markup: (() => SuggestionMarkup) | undefined) {
+  let last: { key: string; node: ProseMirrorNode; laid: TextBlockLayout } | null = null;
+  const layoutText: TextLayout['layoutText'] = (node, place) => {
+    const key = twinKey(node, place, markup);
+    if (key !== null && last?.key === key && last.node.eq(node)) return last.laid;
+    const laid = text.layoutText(node, place);
+    if (key !== null) last = { key, node, laid };
+    return laid;
+  };
+  return {
+    text: { ...text, layoutText },
+    forget() {
+      last = null;
+    },
+  };
 }
 
 /** Each text block's lines as the pages draw them, kept by node until what they depend on changes. */
@@ -157,9 +205,14 @@ export function keptBlocks(inputs: BlockInputs) {
       const before = inputs.provisional();
       const blocks: LayoutBlock[] = [];
       let keep = plain;
+      // A block alone kept under the same numbers and scope, with no inserted words, has the key it
+      // was kept with, so it needs none built. Host views that change forget every kept block.
       content.forEach((node) => {
-        blocks.push(measure(node, scope, inserted));
-        keep &&= isAlone(node);
+        const alone = isAlone(node);
+        const found = plain && alone ? kept.get(node) : undefined;
+        const same = found?.plain?.counted === counted && found.plain.scope === scope;
+        blocks.push(found && same ? found.block : measure(node, scope, inserted));
+        keep &&= alone;
       });
       if (keep && inputs.provisional() === before && inputs.hostViews() === hostViews)
         contents.set(content, { scope, counted, hostViews, blocks });
@@ -179,13 +232,15 @@ function measuring(inputs: BlockInputs, keptOf: () => WeakMap<ProseMirrorNode, K
     const listed = contents.keyOf(node, numbers().doc) + variablesKey(node);
     // Words inserted outside its text blocks take no room, but are reported when it is laid out.
     const outside = inserted.outside.has(node) ? '!' : '';
-    const key = `${scope ?? ''}|${numbers().keyOf(node)}|${blockInsertedKey(node, inserted)}${outside}|${inputs.markupKey(node)}${listed}`;
+    const words = blockInsertedKey(node, inserted) + outside;
+    const key = `${scope ?? ''}|${numbers().keyOf(node)}|${words}|${inputs.markupKey(node)}${listed}`;
     const found = kept.get(node);
     if (found?.key === key) return found.block;
+    const plain = words ? null : { counted: numbers().counted, scope };
     // A block that cannot be laid out is kept as one too, and counted once (DOCE-PAGINATION-14.6).
     const refused = (at: ProseMirrorNode, reason: string) => {
       refuse(at, reason);
-      return { key, block: noRoom(node) };
+      return { key, block: noRoom(node), plain };
     };
     return keptUnlessProvisional(kept, node, {
       provisional: inputs.provisional,
@@ -198,7 +253,7 @@ function measuring(inputs: BlockInputs, keptOf: () => WeakMap<ProseMirrorNode, K
         );
         if (!result.ok) return refused(result.node, result.reason);
         inputs.laid();
-        return { key, block: result.block };
+        return { key, block: result.block, plain };
       },
     }).block;
   };

@@ -36,7 +36,7 @@ import {
   provisionalMath,
 } from './text-engine-atoms.js';
 import { createCounts, createRefusals, unsized } from './text-engine-counts.js';
-import { keptBlocks, keptLines } from './text-engine-kept.js';
+import { keptBlocks, keptLines, sharingTwins } from './text-engine-kept.js';
 import type { PagesTextEngine, TextEngineOptions } from './text-engine-types.js';
 
 /** What the engine's layouts read and tell. */
@@ -104,7 +104,7 @@ function engineLayouts(
   const atoms = createAtomCache({ measure: atomMeasurer(options, { typography }), provisional });
   // The nodes the layout rules size, before the engine's own sizes.
   const sizes = hostRuleSizes(options, textNow, language);
-  const text = createTextLayout({
+  const laidText = createTextLayout({
     template,
     hidden: () => hiddenSuggestion(options.markup?.() ?? 'all'),
     bodyVariables: body,
@@ -119,6 +119,8 @@ function engineLayouts(
     onMath: math.record,
     textAtoms: textAtomsOf(options, numbers),
   });
+  const twins = sharingTwins(laidText, options.markup);
+  const { text } = twins;
   const objects = createObjectRecorder();
   const geometry = createBlockLayout({
     text: numberedText(text, { numbers, inserted: words.current, recorder }),
@@ -137,6 +139,7 @@ function engineLayouts(
   laying = text;
   return {
     text,
+    twins,
     geometry,
     // Block geometry that records each layout's figure and table boxes, kept with its block.
     recording: recordingBoxes(geometry, objects),
@@ -311,6 +314,7 @@ export function createPagesTextEngine(options: TextEngineOptions): PagesTextEngi
   const forget = () => {
     blocks.forget();
     drawings.forget();
+    layouts.twins.forget();
   };
   return {
     ...engineSources(options),

@@ -21,9 +21,9 @@ import {
   createLayoutMemory,
   type DocumentLayoutOptions,
   layoutDocument,
-  type PageMetric,
   type SectionReport,
 } from './layout-document.js';
+import type { PageMetric } from './page-metric.js';
 import { createPageVariables } from './page-variables.js';
 import { createPagesTextEngine } from './text-engine.js';
 import type { PagesTextEngine, RegionRoom } from './text-engine-types.js';

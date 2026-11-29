@@ -4,7 +4,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type EditorState, PluginKey, type Transaction } from 'prosemirror-state';
-import type { PageMetric } from './layout-document.js';
+import type { PageMetric } from './page-metric.js';
 import type { PaginationStats } from './pagination-stats.js';
 
 /** Marks the transactions that move a projection onto new pages. */
