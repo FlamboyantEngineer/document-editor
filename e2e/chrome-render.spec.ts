@@ -1,3 +1,4 @@
+import { appendFileSync } from 'node:fs';
 import { type ChromeRenders, measureChromeRenders, SIZE } from './budgets.js';
 import { expect, test } from './fixtures.js';
 
@@ -14,6 +15,8 @@ test.describe.configure({ timeout: 240_000 });
  * 5.2 commits, 181.25 to 181.95 drawn, 30.65 contexts; host 8.05 to 8.15, 1079.7 to 1082.1, 230.15
  * to 231.6, of thirteen runs), with room for about two more commits over the twenty keys than the
  * highest, as one now and then adds 29 context values and 48 components on the host's chrome.
+ * They hold for the labs as CI builds them: the readable build (`build-labs.mjs --profile`) draws
+ * more (stress about 191, host about 1225), so readings are compared build with build.
  */
 const CEILINGS = {
   stress: { commits: 5.3, drawn: 186, contexts: 33 },
@@ -27,8 +30,9 @@ function record(variant: string, name: string, renders: ChromeRenders) {
     .join(', ');
   const reading = `${String(renders.commits)} commits, ${String(renders.drawn)} drawn, ${String(renders.contexts)} contexts per key (${top})`;
   test.info().annotations.push({ type: name, description: reading });
-  // On CI the readings show as notices in the run's annotations.
-  if (process.env.CI) console.log(`::notice title=DOCE-LABS-2.8 ${variant}, ${name}::${reading}`);
+  // On CI, into the file each labs job prints as its last step, where the log's tail shows them.
+  const readings = process.env.TIMING_READINGS;
+  if (readings) appendFileSync(readings, `DOCE-LABS-2.8 ${variant}, ${name}: ${reading}\n`);
 }
 
 for (const [variant, chrome] of [
