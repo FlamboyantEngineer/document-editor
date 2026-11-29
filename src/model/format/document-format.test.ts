@@ -1,4 +1,5 @@
 import { Fragment, type Node } from 'prosemirror-model';
+import { Transform } from 'prosemirror-transform';
 import { describe, expect, it } from 'vitest';
 import { documentSchema, findNode } from '../../../test/document-markup.js';
 import {
@@ -7,6 +8,7 @@ import {
   readDocumentFile,
   writeDocumentFile,
 } from '../index.js';
+import { joinSectionPages } from '../pagination/page-transform.js';
 
 const FILE: DocumentFile = {
   formatVersion: 1,
@@ -129,6 +131,30 @@ describe('stored document format', () => {
     expect(findNode(doc, 'math_inline')?.textContent).toBe('x^2');
   });
 
+  it('DOCE-FORMAT-1.1 detaches table widths from the input and each written file', () => {
+    const cell = (width: number[]) => ({
+      type: 'tableCell',
+      attrs: { colwidth: width },
+      content: [{ type: 'paragraph' }],
+    });
+    const widths = [80];
+    const file: DocumentFile = {
+      formatVersion: 1,
+      sections: [
+        { content: [{ type: 'table', content: [{ type: 'tableRow', content: [cell(widths)] }] }] },
+      ],
+    };
+    const { doc } = readDocumentFile(file, documentSchema);
+    const saved = () =>
+      writeDocumentFile(doc).sections[0]?.content[0]?.content?.[1]?.content?.[0]?.attrs?.colwidth;
+    widths[0] = 160;
+    expect(saved()).toEqual([80]);
+    const output = saved();
+    if (!Array.isArray(output)) throw new Error('Missing written column widths');
+    output[0] = 200;
+    expect(saved()).toEqual([80]);
+  });
+
   it('DOCE-FORMAT-1.3 stores content only, without layout attributes or rendered text', () => {
     const { nodes } = documentSchema;
     const create = (name: string, attrs: Record<string, unknown> | null, content?: Node[]) => {
@@ -184,6 +210,20 @@ describe('stored document format', () => {
     ]);
   });
 
+  it('DOCE-FORMAT-1.3 writes repeated footnote entries as a joined section would', () => {
+    const doc = readDocumentFile(FILE, documentSchema).doc;
+    const section = doc.child(0);
+    const page = section.child(0);
+    const notes = page.child(2);
+    const stale = notes.child(0).copy(Fragment.from(documentSchema.text('Old copy')));
+    const later = page.copy(page.content.replaceChild(2, notes.copy(Fragment.from(stale))));
+    const paged = doc.copy(Fragment.from(section.copy(Fragment.from([page, later]))));
+    const joined = new Transform(paged);
+    joinSectionPages(joined, 0);
+    expect(findNode(joined.doc, 'footnote_entry')?.textContent).toBe('A note.');
+    expect(writeDocumentFile(paged)).toEqual(writeDocumentFile(joined.doc));
+  });
+
   it('DOCE-FORMAT-1.4 names where a stored document cannot be read', () => {
     const read = (file: unknown) => () => readDocumentFile(file, documentSchema).doc;
     expect(read({ ...FILE, formatVersion: 2 })).toThrow('formatVersion: must be 1');
@@ -234,6 +274,16 @@ describe('stored sections', () => {
       pageFooter: { inherit: true },
     });
     expect(writeDocumentFile(doc, { template: { id: 'report' } })).toEqual(file);
+  });
+
+  it('DOCE-FORMAT-1.6 keeps a section override whose content explicitly inherits', () => {
+    const footer = { content: null, height: '24px' };
+    const input = { ...file, sections: [{ name: 'body', content: [], footer }] };
+    for (const unknown of ['throw', 'drop', 'keep'] as const) {
+      const { doc, problems } = readDocumentFile(input, documentSchema, { unknown });
+      expect(problems).toEqual([]);
+      expect(writeDocumentFile(doc).sections).toEqual(input.sections);
+    }
   });
 
   it('DOCE-FORMAT-1.6 refuses a section setting of the wrong kind, or leaves it out when lenient', () => {

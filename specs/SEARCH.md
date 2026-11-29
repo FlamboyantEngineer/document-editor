@@ -41,7 +41,7 @@ Verification: `src/engine/search.test.ts`, `e2e/search.spec.ts`
 
 ### DOCE-SEARCH-1.6 - Inline nodes
 
-An inline node shall be searched as the text it shows: its `leafText`, the text it holds, such as a template variable's value, or the text its rendering writes, such as a mention's `@` and name; one object character when it shows none. A match that covers any part of an inline node covers all of it. Text hits mapping to the same range count as one result and receive one highlight. `replaceMatch` refuses a match covering an inline node (`isMatchReplaceable`), and `replaceAllMatches` leaves it.
+An inline node shall be searched as the text it shows: its `leafText`, the text it holds, such as a template variable's value, or the text its rendering writes, such as a mention's `@` and name; one object character when it shows none. A match that covers any part of an inline node covers all of it. Text hits mapping to the same range count as one result and receive one highlight. `replaceMatch` refuses a match covering an inline node (`isMatchReplaceable`), and `replaceAllMatches` leaves it. For a fixed variable, the document’s stored value takes precedence over older text in the node. A search, its seed and its result previews use the same value.
 
 Implementation: `src/engine/search-text.ts`
 Verification: `src/engine/search.test.ts`

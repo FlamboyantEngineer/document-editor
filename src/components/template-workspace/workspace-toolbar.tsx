@@ -64,6 +64,7 @@ export function WorkspaceToolbar(props: WorkspaceToolbarProps) {
   const [feedback, setFeedback] = useSaveFeedback();
   const { open } = workspace;
   const viewing = workspace.viewing !== null;
+  const target = `${workspace.generation}-${workspace.viewing?.version.revision ?? ''}`;
   const leave = (then: () => void) => {
     const signal = workspace.beginNavigation();
     void confirmLeave({ signal }).then((left) => {
@@ -98,6 +99,7 @@ export function WorkspaceToolbar(props: WorkspaceToolbarProps) {
         isDisabled={false}
       />
       <SaveAsDialog
+        key={`copy-${target}`}
         workspace={workspace}
         labels={labels}
         fields={props.saveAsFields}
@@ -114,7 +116,12 @@ export function WorkspaceToolbar(props: WorkspaceToolbarProps) {
         onPress={save}
       />
       {props.canDelete ? (
-        <RemoveDialog workspace={workspace} labels={labels} isDisabled={!open?.saved || viewing} />
+        <RemoveDialog
+          key={`remove-${target}`}
+          workspace={workspace}
+          labels={labels}
+          isDisabled={!open?.saved || viewing}
+        />
       ) : null}
     </div>
   );

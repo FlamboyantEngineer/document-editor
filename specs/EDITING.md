@@ -6,7 +6,7 @@ A document is edited through the plugins `createDocumentEditing(schema, options)
 
 ### DOCE-EDITING-1.1 - Unique ids
 
-After a local change that adds or moves elements, every element of the content shall hold an id of eight hexadecimal digits that no earlier element holds (`assignElementIds`): an element without one, with one of another form, or with one an earlier element holds gets a fresh one. The parts a split element is laid out in shall share its id, and page chrome (sections, pages, headers, footers and footnote areas) shall get none. An inline atom, such as a mention or an equation, is an element too: a change that inserts one gives it an id, while a change that inserts only text gives none (DOCE-EDITING-1.3).
+After a local change that adds or moves elements, every element of the content shall hold an id of eight hexadecimal digits that no earlier element holds (`assignElementIds`): an element without one, with one of another form, or with one an earlier element holds gets a fresh one. An id already held anywhere in the document is reserved, even when the allocator offers it for an element before its original. Bulk assignment (`withElementIds`) and transaction assignment follow the same allocation order. The parts a split element is laid out in shall share its id, and page chrome (sections, pages, headers, footers and footnote areas) shall get none. An inline atom, such as a mention or an equation, is an element too: a change that inserts one gives it an id, while a change that inserts only text gives none (DOCE-EDITING-1.3).
 
 Implementation: `src/engine/element-ids.ts`, `src/model/element-id.ts`
 Verification: `src/engine/document-editing.test.ts`, `src/engine/element-ids.test.ts`
@@ -204,7 +204,7 @@ Verification: `src/engine/clipboard.test.ts`, `src/engine/embeds.test.ts`
 
 ### DOCE-EDITING-5.2 - Pasted copies
 
-A pasted copy shall leave out the nodes whose type's spec says `pastable: false`, which a signature's does, so a paste never shows an approval nobody gave there. It shall leave out text and inline nodes a suggestion deletes, take the comment and suggested-insertion marks and the record of a suggested formatting change off the rest, keeping the formatting itself, so a copy never shares a comment's anchor or a suggestion's id with its original, and make its elements new (DOCE-EDITING-1.5). It shall leave out a kept node (DOCE-FORMAT-1.5) unless this editor copied, cut or dragged out one with the same stored node, so a placeholder from elsewhere, whose stored node would be written back as it came, never brings in content or another writer's suggestions under the paster's name. A suggestion made while pasting marks the copy as the paster's own insertion.
+A pasted copy shall leave out the nodes whose type's spec says `pastable: false`, which a signature's does, so a paste never shows an approval nobody gave there. It shall leave out text and inline nodes a suggestion deletes, take the comment and suggested-insertion marks and the record of a suggested formatting change off the rest, keeping the formatting itself, so a copy never shares a comment's anchor or a suggestion's id with its original, and make its elements new (DOCE-EDITING-1.5). It shall leave out a kept node (DOCE-FORMAT-1.5) unless this editor copied, cut or dragged out one with the same stored node, so a placeholder from elsewhere, whose stored node would be written back as it came, never brings in content or another writer's suggestions under the paster's name. A suggestion made while pasting marks the copy as the paster's own insertion. A whole block suggested for deletion, including the original block of a tracked split, is left out with its contents. Surviving split halves paste as ordinary blocks.
 
 Implementation: `src/engine/clipboard-copies.ts`, `src/model/schema/inline-atom-nodes.ts`
 Verification: `src/engine/clipboard.test.ts`
@@ -218,7 +218,7 @@ Verification: `src/engine/clipboard.test.ts`
 
 ### DOCE-EDITING-5.4 - Copied text
 
-The plain text a copy writes shall be the text alone for a selection within one block, such as a word, and otherwise one line for each block the selection touches, with the numbers the reader sees and the document's text does not hold: a heading copied from its start is led by its number as the template numbers it, the first block of a list item by its number (`3.`) or bullet (`•`), indented by a tab for each list around its list, and a list of contents is copied as its rows, each `number text`, then a tab standing for the leader and the page where the list shows pages. Content dragged out as a node writes the default text.
+The plain text a copy writes shall be the text alone for a selection within one block, such as a word, and otherwise one line for each block the selection touches, with the numbers the reader sees and the document's text does not hold: a heading copied from its start is led by its number as the template numbers it, the first block of a list item by its number (`3.`) or bullet (`•`), indented by a tab for each list around its list, and a list of contents is copied as its rows, each `number text`, then a tab standing for the leader and the page where the list shows pages. Content dragged out as a node writes the default text. A rectangular table selection copies each selected cell in document order. An ordered list that starts at zero keeps its numbering.
 
 Implementation: `src/engine/clipboard-text.ts`, `src/engine/contents.ts`
 Verification: `src/engine/clipboard.test.ts`
@@ -241,14 +241,14 @@ Verification: `src/components/document-editor/plain-paste.test.ts`, `e2e/documen
 
 ### DOCE-EDITING-6.1 - Blocks
 
-Typed at the start of a paragraph, `#` to `######` and a space shall make it a heading of that level, ` ``` ` and a space a code block, with its empty caption before it, `>` and a space a quote, `-`, `+` or `*` and a space a bulleted list, `[ ]` or `[x]` and a space a checklist item, clear or ticked (the plain list item it starts, or else a new bulleted list), and a number, a full stop and a space a numbered list starting at that number, joining a numbered list just before it whose count it carries on. `---` or `___` alone in a paragraph shall make a horizontal rule with an empty paragraph after it, the caret in that paragraph. A heading, a code block or any text block other than a paragraph shall keep what is typed, and so shall a place the new block may not stand, such as a page header.
+Typed at the start of a paragraph, `#` to `######` and a space shall make it a heading of that level, ` ``` ` and a space a code block, with its empty caption before it, `>` and a space a quote, `-`, `+` or `*` and a space a bulleted list, `[ ]` or `[x]` and a space a checklist item, clear or ticked (the plain list item it starts, or else a new bulleted list), and a number, a full stop and a space a numbered list starting at that number, joining a numbered list just before it whose count it carries on. `---` or `___` alone in a paragraph shall make a horizontal rule with an empty paragraph after it, the caret in that paragraph. A heading, a code block or any text block other than a paragraph shall keep what is typed, and so shall a place the new block may not stand, such as a page header. A paragraph converted to a heading by typing keeps its element identity and writer as in DOCE-EDITING-2.1.
 
 Implementation: `src/engine/typing-rules.ts`
 Verification: `src/engine/typing-rules.test.ts`
 
 ### DOCE-EDITING-6.2 - Marks
 
-Text typed between `**` or `__` shall become strong, between `*` or `_` emphasised, between `~~` struck through and between backticks code, once the closing delimiter is typed, the delimiters removed. Delimiters with a space just inside them, and `_` inside a word, as in `snake_case`, shall stay as typed.
+Text typed between `**` or `__` shall become strong, between `*` or `_` emphasised, between `~~` struck through and between backticks code, once the closing delimiter is typed, the delimiters removed. Delimiters with a space just inside them, and `_` inside a word, as in `snake_case`, shall stay as typed. The enclosed text keeps its other compatible marks and inline nodes, including links and embeds.
 
 Implementation: `src/engine/typing-rules.ts`
 Verification: `src/engine/typing-rules.test.ts`
@@ -262,7 +262,7 @@ Verification: `src/engine/typing-rules.test.ts`
 
 ### DOCE-EDITING-6.4 - Taking a shortcut back
 
-Backspace right after a shortcut, before any other change or move, shall take it back to the text as typed, with the changes other plugins made with it, such as a new block's element id (`undoTypingRule`, the state in `typingRulesKey`).
+Backspace right after a shortcut, before any other change or move, shall take it back to the text as typed, with the changes other plugins made with it, such as a new block's element id (`undoTypingRule`, the state in `typingRulesKey`). This includes a shortcut applied as an input method finishes composing text already in the document.
 
 Implementation: `src/engine/typing-rules.ts`
 Verification: `src/engine/typing-rules.test.ts`

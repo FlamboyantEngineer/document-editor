@@ -28,6 +28,26 @@ describe('template content', () => {
     expect(list?.attrs.tocType).toBe('toc');
   });
 
+  it('DOCE-TEMPLATES-8.1 keeps inline equations and the formatting and review marks of variable tokens', () => {
+    const marks = [{ type: 'bold' }, { type: 'comment', attrs: { thread: 'thread-1' } }];
+    const [equation, template] = readTemplateContent(
+      [
+        {
+          type: 'paragraph',
+          content: [{ type: 'math', attrs: { source: '{{table_of_contents}}' } }],
+        },
+        { type: 'paragraph', content: [{ type: 'text', text: 'By {{author}}.', marks }] },
+      ],
+      documentSchema,
+    );
+    expect(equation?.type.name).toBe('paragraph');
+    expect(equation?.firstChild?.type.name).toBe('math_inline');
+    expect(equation?.textContent).toBe('{{table_of_contents}}');
+    const variable = template?.child(1);
+    expect(variable?.type.name).toBe('template_variable');
+    expect(variable?.marks).toEqual(template?.firstChild?.marks);
+  });
+
   it("DOCE-TEMPLATES-8.1 reads the reference and abbreviation list tokens and a host's own", () => {
     const lists = (tokens?: Record<string, string>) =>
       readTemplateContent(

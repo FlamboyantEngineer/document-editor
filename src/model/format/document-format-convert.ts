@@ -11,19 +11,16 @@ import {
   type DocumentRead,
   type DocumentReadOptions,
 } from './document-format.js';
+import { allowedChildren, isRead, isRecord, readContent } from './document-format-nodes.js';
 import {
-  allowedChildren,
   formatError,
-  isRead,
-  isRecord,
   type Located,
-  readContent,
   type ReadContext,
   report,
-} from './document-format-nodes.js';
+} from './document-format-read-context.js';
 import { createFootnoteIds } from './stored-footnote-ids.js';
 
-export { type DocumentFormatError, isDocumentFormatError } from './document-format-nodes.js';
+export { type DocumentFormatError, isDocumentFormatError } from './document-format-read-context.js';
 
 type Attrs = Record<string, unknown>;
 
@@ -118,7 +115,7 @@ function readSectionAttrs(stored: Attrs, at: Located): Attrs {
     return null;
   };
   const region = (value: unknown) =>
-    isRecord(value) && (value.content === undefined || Array.isArray(value.content));
+    isRecord(value) && (value.content == null || Array.isArray(value.content));
   for (const key of Object.keys(stored))
     if (!SECTION_KEYS.has(key))
       report({ ...at, path: `${at.path}.${key}` }, `unknown setting ${key}`);

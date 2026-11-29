@@ -59,7 +59,7 @@ function threadChanges(
       }),
     update: (documentId, threadId, fields) =>
       change(documentId, threadId, (thread) => {
-        Object.assign(thread, fields);
+        Object.assign(thread, structuredClone(fields));
         return null;
       }),
   };
@@ -130,6 +130,16 @@ function threadRemoval(
   };
 }
 
+// Keep allocated ids distinct from ids the host seeded or a caller supplied in the same thread.
+function entryId(next: () => string, entries: CommentEntry[], requested?: string) {
+  let id = next();
+  if (requested !== undefined) return requested;
+  if (!entries.some((entry) => entry.id === id)) return id;
+  const occupied = new Set(entries.map((entry) => entry.id));
+  while (occupied.has(id)) id = next();
+  return id;
+}
+
 /**
  * A comment store that keeps threads in memory, attributing comments to the reader, and tells each
  * subscriber of a document about every change to its threads.
@@ -147,10 +157,10 @@ export function createMemoryComments(
   const listeners = new Map<string, Set<(threads: CommentThread[]) => void>>();
   const me = () => identity.currentPerson().id;
   let entries = 0;
-  const entry = (text: string, id?: string): CommentEntry => {
-    entries += 1;
+  const nextId = () => `comment-${String(++entries)}`;
+  const entry = (text: string, id?: string, existing: CommentEntry[] = []): CommentEntry => {
     return {
-      id: id ?? `comment-${String(entries)}`,
+      id: entryId(nextId, existing, id),
       author: me(),
       text,
       createdAt: now().toISOString(),
@@ -169,8 +179,8 @@ export function createMemoryComments(
     const thread = threadsOf(documentId).get(threadId);
     // A deleted thread is a record of it, which nothing changes.
     if (!thread || thread.state === 'deleted') return Promise.resolve(missing(threadId));
-    const refused = apply(thread);
-    if (refused) return Promise.resolve(refused);
+    const unchanged = apply(thread);
+    if (unchanged) return Promise.resolve(unchanged);
     thread.updatedAt = now().toISOString();
     notify(documentId);
     return Promise.resolve({ ok: true, value: structuredClone(thread) });
@@ -184,7 +194,7 @@ export function createMemoryComments(
       if (list.has(fields.id)) return Promise.resolve({ ok: false, error: { kind: 'conflict' } });
       const at = now().toISOString();
       const thread: CommentThread = {
-        ...fields,
+        ...structuredClone(fields),
         state: 'open',
         suggestion,
         entries: text ? [entry(text)] : [],
@@ -199,7 +209,9 @@ export function createMemoryComments(
     reply: (documentId, { threadId, text, id }) =>
       change(documentId, threadId, (thread) => {
         // A retry of a reply the store already holds adds nothing.
-        if (!thread.entries.some((each) => each.id === id)) thread.entries.push(entry(text, id));
+        if (id !== undefined && thread.entries.some((each) => each.id === id))
+          return { ok: true, value: structuredClone(thread) };
+        thread.entries.push(entry(text, id, thread.entries));
         return null;
       }),
     remove: threadRemoval(change, { me, now, moderates }),

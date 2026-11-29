@@ -20,7 +20,7 @@ Verification: `src/session/document-session.test.ts`
 
 ### DOCE-SESSION-1.3 - Closing
 
-Aborting the session's `signal`, or `close()`, shall abort what it is loading, stop its automatic saves and stop following the host; `ready` then resolves false if the document had not loaded. A session made with a signal aborted already shall open nothing, its `ready` resolving false, and closing shall remove the listener it put on the signal.
+Aborting the session's `signal`, or `close()`, shall abort what it is loading, stop its automatic saves and stop following the host; `ready` then resolves false if the document had not loaded. A session made with a signal aborted already shall open nothing, its `ready` resolving false, and closing shall remove the listener it put on the signal. Closing while a room draft is being read shall cancel the pending connection. A completed first sync shall release its abort listener.
 
 Implementation: `src/session/store-session.ts`, `src/session/room-session.ts`, `src/session/store-saving.ts`
 Verification: `src/session/document-session.test.ts`, `src/session/room-session.test.ts`
@@ -59,7 +59,7 @@ Verification: `src/session/dirty.test.ts`, `src/session/document-session.test.ts
 
 ### DOCE-SESSION-2.2 - Saving
 
-`save()` shall write the document in the stored format with its template pin and save it against the revision it was edited from, one save at a time, the save status going `saving` and then `saved`. A change made during a save stays to save. A refused save shall set the status to `error` with the host's error and keep the change to save again; a save refused as `conflict` is then merged (DOCE-SESSION-4).
+`save()` shall write the document in the stored format with its template pin and save it against the revision it was edited from, one save at a time, the save status going `saving` and then `saved`. A change made during a save stays to save. A refused save shall set the status to `error` with the host's error and keep the change to save again; a save refused as `conflict` is then merged (DOCE-SESSION-4). A rejected save request shall report an unavailable host and leave the original revision available for retry.
 
 Implementation: `src/session/store-saving.ts`
 Verification: `src/session/document-session.test.ts`, `e2e/session.spec.ts`
@@ -110,7 +110,7 @@ Verification: `src/session/room-session.test.ts`, `src/session/room-reload.test.
 
 ### DOCE-SESSION-3.3 - The room's status
 
-A room-mode session's save status shall follow the connection's state: `offline` while disconnected, `saving` while the room has not confirmed a local change or is storing, `dirty` while the room holds changes it has not stored, `saved` once it stored them, and `idle` before it says; a refusal shall make it `error`, a room of another generation as a `conflict`. The document is dirty, and `hasUnsavedChanges()` true, while the room has not confirmed a local change. `save()` and `flush()` shall wait until the room has stored every change made so far, or the connection is lost, and `flush()` resolve whether nothing is left unconfirmed.
+A room-mode session's save status shall follow the connection's state: `offline` while disconnected, `saving` while the room has not confirmed a local change or is storing, `dirty` while the room holds changes it has not stored, `saved` once it stored them, and `idle` before it says; a refusal shall make it `error`, a room of another generation as a `conflict`. The document is dirty, and `hasUnsavedChanges()` true, while the room has not confirmed a local change. `save()` and `flush()` shall wait until the room has stored every change made so far, or the connection is lost, and `flush()` resolve whether nothing is left unconfirmed. If the receipt request fails, flush shall resolve false. A settled flush shall release its state subscription, including when the connection reports a disconnect immediately upon subscribing.
 
 Implementation: `src/session/room-status.ts`, `src/session/room-session.ts`, `src/session/room-open.ts`
 Verification: `src/session/room-status.test.ts`, `src/session/room-session.test.ts`
@@ -159,9 +159,9 @@ Verification: `src/session/room-session.test.ts`
 
 ### DOCE-SESSION-3.10 - Stepping away from the room
 
-`suspend()` shall keep what the session has unsaved, as `flush` does, and then, in room mode, leave the shared room: the connection closes, so the binding stops, the reader's presence leaves the others' views and no pending write is left there; the document stays as it was and the connection store reads `connecting` with nothing editable. `resume()` shall, after a `suspend`, reload the document from its shared room and join it again, as opening does, and resolve false when that fails; a `resume` while the changes are still being kept keeps the room joined. In store mode `suspend` keeps what is unsaved and `resume` does nothing. A historical view uses them (DOCE-VERSIONS-5.1).
+`suspend()` shall keep what the session has unsaved, as `flush` does, and then, in room mode, leave the shared room: the connection closes, so the binding stops, the reader's presence leaves the others' views and no pending write is left there; the document stays as it was and the connection store reads `connecting` with nothing editable. `resume()` shall, after a `suspend`, reload the document from its shared room and join it again, as opening does, and resolve false when that fails; a `resume` while the changes are still being kept keeps the room joined. In store mode `suspend` keeps what is unsaved and `resume` does nothing. A historical view uses them (DOCE-VERSIONS-5.1). Concurrent resumes shall share the outcome of the pending rejoin. A failed rejoin may be retried. Suspending during a rejoin shall leave the room once that rejoin settles.
 
-Implementation: `src/session/room-session.ts`, `src/session/store-session.ts`, `src/session/document-session.ts`
+Implementation: `src/session/room-session.ts`, `src/session/store-session.ts`, `src/session/document-session.ts`, `src/session/room-pause.ts`
 Verification: `src/session/room-session.test.ts`
 
 ### DOCE-SESSION-3.11 - Reloading after a refused change
@@ -225,7 +225,7 @@ Verification: `src/session/drafts.test.ts`, `src/utils/trailing-timer.test.ts`, 
 
 ### DOCE-SESSION-6.2 - Offering a draft
 
-When a document opens and the `drafts` adapter holds a draft for it, the session's `draft` store shall offer it (`savedAt`, `outdated`) until it is restored or discarded, and no later change replaces the offered draft meanwhile. `restoreDraft()` shall show the draft's content and template in place of the stored ones, as a change to save.
+When a document opens and the `drafts` adapter holds a draft for it, the session's `draft` store shall offer it (`savedAt`, `outdated`) until it is restored or discarded, and no later change replaces the offered draft meanwhile. `restoreDraft()` shall show the draft's content and template in place of the stored ones, as a change to save. The draft body and resolved template shall be published together. Closing the session or discarding the offer during preparation shall leave its document and template intact.
 
 Implementation: `src/session/drafts.ts`, `src/session/store-session.ts`
 Verification: `src/session/drafts.test.ts`, `e2e/offline.spec.ts`
@@ -239,7 +239,7 @@ Verification: `src/session/drafts.test.ts`
 
 ### DOCE-SESSION-6.4 - Drafts from an older revision
 
-A draft edited from an older revision than the store holds shall be offered as `outdated`. Once restored, it shall be saved against the revision it was edited from, with that revision's content (`versions.load`) as its base, so the store refuses it as a `conflict` and the session merges it into the newer save (DOCE-SESSION-4) rather than losing either; blocks both changed wait for the reader. When the host cannot give that revision, having no `versions` adapter or failing to load it, the base shall be an empty document, so every block the draft and the newer save hold differently waits for the reader.
+A draft edited from an older revision than the store holds shall be offered as `outdated`. Once restored, it shall be saved against the revision it was edited from, with that revision's content (`versions.load`) as its base, so the store refuses it as a `conflict` and the session merges it into the newer save (DOCE-SESSION-4) rather than losing either; blocks both changed wait for the reader. When the host cannot give that revision, having no `versions` adapter or failing to load it, the base shall be an empty document, so every block the draft and the newer save hold differently waits for the reader. If the baseline advances during a template load, the restored draft shall still merge from its original revision. A local body or pin edit made while restore is pending shall keep the offer available for another decision.
 
 Implementation: `src/session/drafts.ts`
 Verification: `src/session/drafts.test.ts`

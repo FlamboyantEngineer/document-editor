@@ -1,7 +1,7 @@
 import { history, undo } from 'prosemirror-history';
 import type { Node } from 'prosemirror-model';
 import { EditorState, TextSelection, type Transaction } from 'prosemirror-state';
-import { Transform } from 'prosemirror-transform';
+import { AddMarkStep, Transform } from 'prosemirror-transform';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { positionOf, textOf } from '../../test/projection-fixtures.js';
@@ -310,9 +310,14 @@ function secondHeader(doc: Node, text: string): number {
 // The property tests walk every character of generated documents after each edit: under a second
 // each here, but several times slower on CI's runners beside the other test files, so they get 30 s.
 describe('projection map', { timeout: 30_000 }, () => {
-  it.each(['add', 'remove'] as const)(
-    'DOCE-PAGINATION-7.9 mirrors a mark %s across split text without changing other regions',
-    (action) => {
+  it.each([
+    ['add', true],
+    ['remove', true],
+    ['add', false],
+    ['remove', false],
+  ] as const)(
+    'DOCE-PAGINATION-7.9 mirrors a mark %s across a page break (same paragraph %s) without changing other regions',
+    (action, split) => {
       const bold = documentSchema.marks.strong?.create();
       if (!bold) throw new Error('The document schema needs a bold mark');
       const marked = (text: string) => documentSchema.text(text, action === 'remove' ? [bold] : []);
@@ -322,7 +327,9 @@ describe('projection map', { timeout: 30_000 }, () => {
         create('page', null, [
           region('page_header'),
           create('page_content', null, [
-            create('paragraph', { dataId: 'split', splitPartIndex: index }, [marked(text)]),
+            create('paragraph', split ? { dataId: 'split', splitPartIndex: index } : null, [
+              marked(text),
+            ]),
           ]),
           create('page_footnotes', null, [
             create('footnote_entry', { footnoteId: String(index) }, [marked('Note')]),
@@ -335,8 +342,9 @@ describe('projection map', { timeout: 30_000 }, () => {
       const change = new Transform(map.canonical);
       const from = positionOf(map.canonical, 'C');
       const to = positionOf(map.canonical, 'G');
-      if (action === 'add') change.addMark(from, to, bold);
-      else change.removeMark(from, to, bold);
+      if (action === 'remove') change.removeMark(from, to, bold);
+      else if (split) change.addMark(from, to, bold);
+      else change.step(new AddMarkStep(from, to, bold));
       const step = change.steps[0];
       if (!step) throw new Error('The canonical mark should change');
       const result = map.mirror(step, change.doc);
@@ -348,6 +356,33 @@ describe('projection map', { timeout: 30_000 }, () => {
       expect(joinDocumentPages(result.projection).doc.eq(change.doc)).toBe(true);
     },
   );
+
+  it('DOCE-PAGINATION-7.9 undoes a multi-paragraph formatting step with a split first paragraph', () => {
+    const bold = documentSchema.marks.strong?.create();
+    if (!bold) throw new Error('No strong mark');
+    const marked = (text: string) => documentSchema.text(text, [bold]);
+    const pages = ['ABC', 'DEF'].map((text, index) => {
+      const part = create('paragraph', { dataId: 'split', splitPartIndex: index }, [marked(text)]);
+      const end = create('paragraph', null, [marked('GHI')]);
+      return create('page', null, [
+        create('page_header', null, [create('paragraph', null, 'Header')]),
+        create('page_content', null, index ? [part, end] : [part]),
+        create('page_footnotes', null),
+        create('page_footer', null, [create('paragraph', null, 'Footer')]),
+      ]);
+    });
+    const doc = create('doc', null, [create('page_section', null, pages)]);
+    const map = createProjectionMap(doc);
+    const from = positionOf(map.canonical, 'B');
+    const to = positionOf(map.canonical, 'GHI') + 2;
+    const change = new Transform(map.canonical).removeMark(from, to, bold);
+    const step = change.steps[0];
+    if (!step) throw new Error('No formatting step');
+    const mirrored = map.mirror(step, change.doc);
+    if (!mirrored) throw new Error('Formatting did not mirror');
+    const undone = mirrored.map.mirror(step.invert(map.canonical), map.canonical);
+    expect(undone?.projection.eq(doc)).toBe(true);
+  });
 
   it.each(['inside the replacement', 'after the replacement'] as const)(
     'DOCE-PAGINATION-7.9 preserves the browser selection %s when an edit echoes across a page break',

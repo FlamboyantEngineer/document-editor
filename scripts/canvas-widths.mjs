@@ -47,7 +47,7 @@ async function measure(dpr, faces) {
     args: [`--force-device-scale-factor=${String(dpr)}`],
   });
   try {
-    const page = await browser.newPage();
+    const page = await browser.newPage({ deviceScaleFactor: dpr });
     await page.setContent('<!doctype html><html><body></body></html>');
     return await page.evaluate(
       async ({ faces, sizes, texts, words }) => {
@@ -142,6 +142,8 @@ const faces = fontFaces();
 const runs = [];
 for (const dpr of DPRS) {
   const run = await measure(dpr, faces);
+  if (Math.abs(run.devicePixelRatio - dpr) > 0.000001)
+    throw new Error(`Requested dpr ${String(dpr)}, measured ${String(run.devicePixelRatio)}`);
   runs.push({ dpr, ...run });
   for (const [kind, modes] of /** @type {[string, Record<string, object>][]} */ ([
     ['canvas', run.canvas],

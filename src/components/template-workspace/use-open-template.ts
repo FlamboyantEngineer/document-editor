@@ -7,6 +7,7 @@ import type { OpenTemplate } from './template-requests.js';
 
 /** How the workspace changes the open template and tags its requests. */
 export interface OpenTemplateActions {
+  readonly generation: number;
   /** The open template as it is now, for a request that comes back. */
   current: () => OpenTemplate | null;
   /** Changes the open template, keeping the requests made for it. */
@@ -17,7 +18,7 @@ export interface OpenTemplateActions {
   tag: () => () => boolean;
   /** Supersedes earlier navigation intents, even before the open template changes. */
   navigate: () => AbortSignal;
-  cancelNavigation: () => void;
+  dispose: () => void;
 }
 
 function createActions(setOpen: (open: OpenTemplate | null) => void): OpenTemplateActions {
@@ -29,6 +30,9 @@ function createActions(setOpen: (open: OpenTemplate | null) => void): OpenTempla
     setOpen(open);
   };
   return {
+    get generation() {
+      return opened;
+    },
     current: () => latest,
     update: (update) => show(update(latest)),
     replace: (open) => {
@@ -44,7 +48,10 @@ function createActions(setOpen: (open: OpenTemplate | null) => void): OpenTempla
       navigation = new AbortController();
       return navigation.signal;
     },
-    cancelNavigation: () => navigation?.abort(),
+    dispose: () => {
+      opened += 1;
+      navigation?.abort();
+    },
   };
 }
 
@@ -52,6 +59,6 @@ function createActions(setOpen: (open: OpenTemplate | null) => void): OpenTempla
 export function useOpenTemplate() {
   const [open, setOpen] = useState<OpenTemplate | null>(null);
   const [actions] = useState(() => createActions(setOpen));
-  useEffect(() => actions.cancelNavigation, [actions]);
+  useEffect(() => actions.dispose, [actions]);
   return [open, actions] as const;
 }

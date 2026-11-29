@@ -66,6 +66,41 @@ describe('lenient reading', () => {
     );
   });
 
+  it('DOCE-FORMAT-1.5 reports extra figure children and preserves them under keep', () => {
+    const caption = { type: 'caption', content: [{ type: 'text', text: 'Cat' }] };
+    const figure = {
+      type: 'figure',
+      attrs: { src: 'cat.png', width: 40, height: 30 },
+      content: [caption, { type: 'paragraph' }],
+    };
+    const file = { formatVersion: 1, sections: [{ content: [figure] }] };
+    expect(() => readDocumentFile(file, documentSchema)).toThrow(
+      'sections[0].content[0].content[1]: figure does not allow paragraph',
+    );
+    const dropped = readDocumentFile(file, documentSchema, { unknown: 'drop' });
+    expect(dropped.problems).toMatchObject([
+      { path: 'sections[0].content[0].content[1]', kept: false },
+    ]);
+    expect(writeDocumentFile(dropped.doc).sections[0]?.content[0]?.content).toEqual([caption]);
+    const kept = readDocumentFile(file, documentSchema, { unknown: 'keep' });
+    expect(kept.problems.at(-1)?.kept).toBe(true);
+    expect(writeDocumentFile(kept.doc).sections[0]?.content).toEqual([figure]);
+  });
+
+  it('DOCE-FORMAT-1.4 locates caption errors and table children by their stored indices', () => {
+    const read = (content: StoredNode[]) =>
+      readDocumentFile(
+        { formatVersion: 1, sections: [{ content: [{ type: 'table', content }] }] },
+        documentSchema,
+      );
+    expect(() => read([{ type: 'caption', marks: [{ type: 'glow' }] }])).toThrow(
+      'sections[0].content[0].content[0].marks[0]',
+    );
+    expect(() => read([{ type: 'caption' }, POSTER])).toThrow(
+      'sections[0].content[0].content[1]: unknown node poster',
+    );
+  });
+
   it('DOCE-FORMAT-1.5 drops what it cannot read and lists each problem', () => {
     const { doc, problems } = readDocumentFile(FILE, documentSchema, { unknown: 'drop' });
     expect(problems).toEqual([

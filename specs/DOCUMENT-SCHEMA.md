@@ -172,7 +172,7 @@ Verification: `src/model/reference-format.test.ts`, `src/model/schema/marks.test
 
 ### DOCE-SCHEMA-4.2 - Recorded citation data
 
-`readReferenceBaseline` shall read the citation data a reference recorded, from an object or JSON text, and return none for anything that is not version 1 with its text fields and, when present, a complete target. A recorded revision without a major part shall read as none.
+`readReferenceBaseline` shall read the citation data a reference recorded, from an object or JSON text, and return none for anything that is not version 1 with its text fields and, when present, a complete target. Optional revision identifiers and the bibliography label shall be text when present. A recorded revision without a major part shall read as none.
 
 Implementation: `src/model/reference-format.ts`
 Verification: `src/model/reference-format.test.ts`

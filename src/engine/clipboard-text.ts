@@ -48,7 +48,7 @@ function listMarker($block: ResolvedPos): string {
   const box = typeof checked === 'boolean' ? (checked ? '\u2612' : '\u2610') : null;
   const marker =
     list.type.name === 'ordered_list'
-      ? `${String((Number(list.attrs.order) || 1) + index)}.`
+      ? `${String(Number(list.attrs.order ?? 1) + index)}.`
       : (box ?? bullet);
   return `${'\t'.repeat(nesting)}${marker} `;
 }
@@ -65,12 +65,23 @@ interface CopiedTextOptions {
  * of contents as its rows, each `number text<tab>page`.
  */
 export function copiedText(state: EditorState, options: CopiedTextOptions = {}): string {
-  const { from, to, $from, $to } = state.selection;
+  const { $from, $to, ranges: selected } = state.selection;
   // Text copied from within one block, such as a word, is only that text.
-  if ($from.sameParent($to) && $from.parent.isTextblock) {
+  if (selected.length === 1 && $from.sameParent($to) && $from.parent.isTextblock) {
     return $from.parent.textBetween($from.parentOffset, $to.parentOffset, '');
   }
   const headings = headingNumbers(state, options.template);
+  const ranges = [...selected].sort((one, other) => one.$from.pos - other.$from.pos);
+  return ranges.flatMap((range) => copiedLines(state, range, headings)).join('\n');
+}
+
+function copiedLines(
+  state: EditorState,
+  { $from, $to }: { $from: ResolvedPos; $to: ResolvedPos },
+  headings: ReadonlyMap<number, string>,
+): string[] {
+  const from = $from.pos;
+  const to = $to.pos;
   const lines: string[] = [];
   state.doc.nodesBetween(from, to, (node, pos) => {
     if (node.type.name === 'toc_block') {
@@ -87,7 +98,7 @@ export function copiedText(state: EditorState, options: CopiedTextOptions = {}):
     lines.push(prefix + text);
     return false;
   });
-  return lines.join('\n');
+  return lines;
 }
 
 // Whether the text being pasted is a plain paste the writer asked for, which takes no marks.

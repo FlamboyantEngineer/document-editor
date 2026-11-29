@@ -108,7 +108,10 @@ export function readReferenceBaseline(value: unknown): ReferenceBaseline | null 
   const record = data as Record<string, unknown>;
   if (record.version !== 1 || typeof record.documentId !== 'string') return null;
   if (!hasStringKeys(record, ['numbering', 'title', 'revisionLabel', 'defaultLabel'])) return null;
-  if (record.target && !isTargetBaseline(record.target)) return null;
+  const optionalText = ['revisionId', 'revisionRootId', 'bibliographyLabel'];
+  if (optionalText.some((key) => record[key] !== undefined && typeof record[key] !== 'string'))
+    return null;
+  if (record.target != null && !isTargetBaseline(record.target)) return null;
   return {
     ...(record as unknown as ReferenceBaseline),
     revision: normalizeStructuredRevision(record.revision),
@@ -172,9 +175,11 @@ export interface FormatReferenceInput {
 export function formatReference(input: FormatReferenceInput): string {
   const { baseline } = input;
   const target = input.wholeDocument ? null : baseline.target;
-  const format = input.formats?.[referenceFormatKey(input.refType, target)];
+  const key = referenceFormatKey(input.refType, target);
+  const format =
+    input.formats && Object.hasOwn(input.formats, key) ? input.formats[key] : undefined;
   const fallback = input.fallback ?? baseline.defaultLabel;
-  if (!format?.trim() || referenceFormatError(format)) return fallback;
+  if (typeof format !== 'string' || !format.trim() || referenceFormatError(format)) return fallback;
   const values: Record<string, string> = {
     'ref.numbering': target?.numbering ?? baseline.numbering,
     'ref.title': target?.title ?? baseline.title,

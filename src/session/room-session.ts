@@ -10,11 +10,10 @@ import { createDocumentSchema } from '../model/schema/document-schema.js';
 import type {
   DocumentSession,
   DocumentSessionOptions,
-  SessionConnection,
   SessionDocument,
 } from './document-session.js';
 import type { DraftOffer } from './drafts.js';
-import { loadPinnedTemplate, samePin } from './open-document.js';
+import { hostResult, loadPinnedTemplate, samePin } from './open-document.js';
 import type { RoomBinding } from './room-binding.js';
 import { createRoomDrafts } from './room-drafts.js';
 import { followConnection, readConnection } from './room-follow.js';
@@ -26,18 +25,13 @@ import {
   roomFailure,
   whenKept,
 } from './room-open.js';
+import { CONNECTING, createRoomPause } from './room-pause.js';
 import { reloadRoom } from './room-reload.js';
 import { keepRoomSelection } from './room-selection.js';
 import { followSession, withCapabilities } from './session-follow.js';
 import { createSessionStores, defaultState, type SessionStores } from './store-session.js';
 import { changeTemplate, type TemplateCommit } from './template-change.js';
 import { createValueStore } from './value-store.js';
-
-// Where a room session's connection is before it connects.
-const CONNECTING: SessionConnection = {
-  phase: 'connecting',
-  gate: { editable: false, locked: false },
-};
 
 // Room mode opens on its draft by itself, so it offers none to restore.
 const NO_DRAFT_OFFER: Pick<DocumentSession, 'draft' | 'restoreDraft' | 'discardDraft'> = {
@@ -56,7 +50,7 @@ async function readRoom(
   if (room.binding.shared !== shared) room.binding = room.rebind(shared);
   const { binding } = room;
   const pin = binding.pin();
-  const template = await loadPinnedTemplate(options.host, pin, options.signal);
+  const template = await hostResult(() => loadPinnedTemplate(options.host, pin, options.signal));
   if (!options.signal.aborted && (shared !== connection.doc || !samePin(pin, binding.pin()))) {
     return readRoom(room, options);
   }
@@ -154,10 +148,8 @@ async function loadRoom(run: RoomRun, merged: RoomDraft | null = null): Promise<
   const { status } = stores;
   const syncing = () => status.set({ ...status.get(), load: 'syncing' });
   const skipDraft = merged !== null;
-  const opened = await openRoom(
-    host,
-    { documentId, schema, signal, skipDraft, fieldKey: options.fieldKey },
-    syncing,
+  const opened = await hostResult(() =>
+    openRoom(host, { documentId, schema, signal, skipDraft, fieldKey: options.fieldKey }, syncing),
   );
   const opening = { ...options, stores, signal };
   let read = opened.ok ? await readRoom(opened.value, opening) : opened;
@@ -203,31 +195,6 @@ function roomUpdate(run: RoomRun): DocumentSession['update'] {
     if (state === shown.state) return;
     if (state.doc !== held.doc && (!whole || held === shown.state)) binding?.write(state);
     document.set({ ...shown, state });
-  };
-}
-
-// Leaving the room while a historical version shows, and joining it again after (DOCE-SESSION-3.10).
-function createRoomPause(
-  run: RoomRun,
-  flush: () => Promise<boolean>,
-): Pick<DocumentSession, 'suspend' | 'resume'> {
-  let suspended = false;
-  return {
-    suspend: async () => {
-      if (suspended || run.signal.aborted) return;
-      suspended = true;
-      await flush();
-      // A resume that came while the changes were being kept wins: the room stays joined.
-      if (!suspended || run.signal.aborted) return;
-      leaveRoom(run);
-      run.stores.connection.set(CONNECTING);
-    },
-    resume: async () => {
-      if (!suspended || run.signal.aborted) return !run.signal.aborted;
-      suspended = false;
-      if (run.current.room) return true;
-      return loadRoom(run);
-    },
   };
 }
 
@@ -295,7 +262,7 @@ export function createRoomSession(options: DocumentSessionOptions): DocumentSess
     current: { room: null, stops: [], stopPin: () => undefined },
   };
   const room = () => run.current.room;
-  const pause = createRoomPause(run, flush);
+  const pause = createRoomPause(run, flush, { join: loadRoom, leave: leaveRoom });
   const close = () => {
     options.signal?.removeEventListener('abort', close);
     if (!signal.aborted) stores.pending.commit();

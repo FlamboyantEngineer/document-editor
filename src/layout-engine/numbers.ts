@@ -21,6 +21,19 @@ export interface ParagraphNumber {
   readonly continued?: boolean | undefined;
 }
 
+// Only these inputs influence the label's box and where a numbered paragraph's lines start.
+export function paragraphPlacementKey(number: ParagraphNumber | undefined): string {
+  if (!number) return '';
+  const { label, level, continued, levelStyle } = number;
+  return JSON.stringify([
+    label,
+    level,
+    Boolean(continued),
+    levelStyle.numberIndent,
+    levelStyle.textIndent,
+  ]);
+}
+
 /** A document's heading numbers and paragraph numbers, by the position of their block. */
 interface DocumentNumbers {
   /** Each numbered heading's number with the space after it. */

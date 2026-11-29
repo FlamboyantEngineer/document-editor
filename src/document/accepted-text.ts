@@ -3,6 +3,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { idOf } from '../engine/footnote-model.js';
 import { shownText } from '../engine/search-text.js';
+import { type DocumentValues, storedValues } from '../model/document-values.js';
 import { isCaptionNode } from '../model/schema/caption-content.js';
 
 // The character search reads an inline object that shows no text as.
@@ -10,9 +11,10 @@ const OBJECT = '\uFFFC';
 
 // An inline node's text as search reads it (`shownText`), a line break as one, and an object
 // that shows no text as nothing.
-function inlineText(node: ProseMirrorNode): string {
+function inlineText(node: ProseMirrorNode, values: DocumentValues): string {
   if (node.type.name === 'hard_break') return '\n';
-  return shownText(node).replaceAll(OBJECT, '');
+  const text = shownText(node, values);
+  return !node.isText && text === OBJECT ? '' : text;
 }
 
 // The code a linked code block holds, a line per line.
@@ -54,6 +56,7 @@ function acceptedFootnotes(doc: ProseMirrorNode): ReadonlySet<string> {
 /** The content and cited note bodies a reader sees with suggestions accepted. */
 export function acceptedDocumentText(doc: ProseMirrorNode): string {
   const notes = acceptedFootnotes(doc);
+  const values = storedValues(doc);
   const lines: string[] = [];
   doc.descendants((node, _pos, parent) => {
     if (isDeleted(node) || isHiddenCaption(node, parent)) return false;
@@ -62,7 +65,7 @@ export function acceptedDocumentText(doc: ProseMirrorNode): string {
     if (!node.isTextblock) return true;
     let line = '';
     node.forEach((child) => {
-      if (!isDeleted(child)) line += inlineText(child);
+      if (!isDeleted(child)) line += inlineText(child, values);
     });
     if (line.trim()) lines.push(line);
     return false;

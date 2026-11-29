@@ -8,11 +8,13 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 import { elementNumbers } from '../engine/print-links.js';
+import { storedValues } from '../model/document-values.js';
 import {
   createDocumentSchema,
   documentDirection,
   type DocumentFile,
   type DocumentKitOptions,
+  documentLanguage,
   findTemplateSection,
   readDocumentFile,
   setPageRegions,
@@ -86,7 +88,16 @@ export function renderPrintPage(
     template,
   );
   const trees: PrintTree[] = [];
-  doc.forEach((node, offset) => trees.push(...nodeTree(node, { draw: drawNode }, { at: offset })));
+  const values = storedValues(doc);
+  const drawing = {
+    draw: drawNode,
+    content(node: ProseMirrorNode) {
+      if (node.type.name !== 'template_variable') return null;
+      const key = String(node.attrs.variableKey ?? '');
+      return Object.hasOwn(values, key) ? [{ text: values[key] ?? '' }] : null;
+    },
+  };
+  doc.forEach((node, offset) => trees.push(...nodeTree(node, drawing, { at: offset })));
   numberFootnotes(trees, doc);
   addLinks(trees, elementNumbers(doc, template), options);
   drawImages(trees, options.resolveImage);
@@ -101,6 +112,7 @@ export function renderPrintPage(
     template,
     bodyClass: 'de-static',
     direction: documentDirection(doc, template),
+    language: documentLanguage(doc, template),
     rules: [
       sheetRules(doc, template),
       '.de-static a[data-print-link] { color: inherit; text-decoration: inherit; }',

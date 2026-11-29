@@ -89,10 +89,12 @@ function piecesOf(doc: ProseMirrorNode): Piece[] {
 function joinParts(pieces: readonly Piece[]): (key: string) => string {
   const parent = new Map<string, string>();
   const find = (key: string): string => {
-    const up = parent.get(key);
-    if (up === undefined || up === key) return key;
-    const root = find(up);
-    parent.set(key, root);
+    let root = key;
+    for (let up = parent.get(root); up !== undefined; up = parent.get(root)) {
+      const next = parent.get(up) ?? up;
+      parent.set(root, next);
+      root = next;
+    }
     return root;
   };
   for (const piece of pieces) {

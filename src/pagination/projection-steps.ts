@@ -30,16 +30,29 @@ interface StepPlacement {
   readonly through: Mapping;
 }
 
-type RangeStep = ReplaceStep | AddMarkStep | RemoveMarkStep;
+type MarkStep = AddMarkStep | RemoveMarkStep;
+type RangeStep = ReplaceStep | MarkStep;
 
-const isRangeStep = (step: Step): step is RangeStep =>
-  step instanceof ReplaceStep || step instanceof AddMarkStep || step instanceof RemoveMarkStep;
+const isMark = (step: unknown): step is MarkStep =>
+  step instanceof AddMarkStep || step instanceof RemoveMarkStep;
+
+const isRangeStep = (step: Step): step is RangeStep => step instanceof ReplaceStep || isMark(step);
+
+// ProseMirror uses an unexported markSet step to undo a range whose runs need different marks.
+function marksOf(step: Step): readonly MarkStep[] | null {
+  if (isMark(step)) return [step];
+  if (!('steps' in step) || !Array.isArray(step.steps) || !step.steps.every(isMark)) return null;
+  const json = step.toJSON() as { readonly stepType: string };
+  return json.stepType === 'markSet' ? step.steps : null;
+}
 
 // The fields a replace step keeps to itself.
 const replaceParts = (step: ReplaceStep) =>
   step as unknown as { readonly slice: Slice; readonly structure: boolean };
 
 // The step with its range moved to `from`..`to`.
+function placed(step: MarkStep, from: number, to: number): MarkStep;
+function placed(step: RangeStep, from: number, to: number): Step;
 function placed(step: RangeStep, from: number, to: number): Step {
   if (step instanceof ReplaceStep) {
     const { slice, structure } = replaceParts(step);
@@ -93,22 +106,58 @@ function textPieces(map: ProjectionMap, step: RangeStep): Piece[] | null {
   return pieces;
 }
 
-// A mark changes no positions. Apply it to the pieces of the textblock, preserving the regions
-// between them and the existing position map.
-function markAcrossBreaks(
+// A mark can cover several textblocks in one step (Transform.removeMark does this). Each has
+// its own projection ranges, including any repeated table rows or footnote entries.
+function markRanges(doc: ProseMirrorNode, step: MarkStep): Piece[] {
+  const start = doc.resolve(step.from);
+  if (start.parent.isTextblock && start.sameParent(doc.resolve(step.to))) return [step];
+  const ranges: Piece[] = [];
+  doc.nodesBetween(step.from, step.to, (node, pos) => {
+    if (!node.isTextblock) return true;
+    const from = Math.max(step.from, pos + 1);
+    const to = Math.min(step.to, pos + 1 + node.content.size);
+    if (from < to) ranges.push({ from, to });
+    return false;
+  });
+  return ranges;
+}
+
+// Marks move no positions, so every piece and copy can use the original map.
+function projectedMarks(map: ProjectionMap, step: MarkStep): Step[] | null {
+  const steps: Step[] = [];
+  for (const { from, to } of markRanges(map.canonical, step)) {
+    const mark = placed(step, from, to);
+    const pieces = textPieces(map, mark);
+    if (pieces) {
+      for (const piece of pieces) steps.push(placed(mark, piece.from, piece.to));
+    } else {
+      const primary = map.mapStep(mark, 'toProjection');
+      if (!primary) return null;
+      steps.push(primary);
+      for (const copy of repeatedCopies(primary, map, map.projection)) steps.push(copy);
+    }
+  }
+  return steps;
+}
+
+function mirrorMarks(
   map: ProjectionMap,
-  edit: { readonly step: AddMarkStep | RemoveMarkStep; readonly canonical: ProseMirrorNode },
-  pieces: readonly Piece[],
+  edit: { readonly step: Step; readonly canonical: ProseMirrorNode },
+  marks: readonly MarkStep[],
 ): Mirrored | null {
-  const { step, canonical } = edit;
-  const steps = pieces.map(({ from, to }) => placed(step, from, to));
+  const steps: Step[] = [];
+  for (const mark of marks) {
+    const ranges = projectedMarks(map, mark);
+    if (!ranges) return null;
+    for (const range of ranges) steps.push(range);
+  }
   let projection = map.projection;
   for (const mark of steps) {
     const { doc } = mark.apply(projection);
     if (!doc) return null;
     projection = doc;
   }
-  return { steps, projection, map: map.advanceCanonical(step, canonical).on(projection) };
+  return { steps, projection, map: map.advanceCanonical(edit.step, edit.canonical).on(projection) };
 }
 
 // Mirrors a replacement that crosses page breaks: each piece of its range deleted on its own page,
@@ -239,13 +288,11 @@ export function mirrorStep(
   edit: { readonly step: Step; readonly canonical: ProseMirrorNode },
 ): Mirrored | null {
   const { step } = edit;
-  if (isRangeStep(step)) {
+  const marks = marksOf(step);
+  if (marks) return mirrorMarks(map, edit, marks);
+  if (step instanceof ReplaceStep) {
     const pieces = textPieces(map, step);
-    if (pieces) {
-      return step instanceof ReplaceStep
-        ? mirrorAcrossBreaks(map, { ...edit, step }, pieces)
-        : markAcrossBreaks(map, { ...edit, step }, pieces);
-    }
+    if (pieces) return mirrorAcrossBreaks(map, { ...edit, step }, pieces);
   }
   const primary = map.mapStep(step, 'toProjection');
   const applied = primary?.apply(map.projection);

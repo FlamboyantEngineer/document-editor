@@ -434,6 +434,30 @@ describe('store-mode saving', () => {
     expect(session.status.get()).toMatchObject({ save: 'saved', error: null });
   });
 
+  it('DOCE-SESSION-2.2 reports a rejected save and permits a retry against its original revision', async () => {
+    const host = hostWith();
+    const session = open(host);
+    await session.ready;
+    const save = vi.spyOn(host.documents, 'save').mockRejectedValueOnce(new Error('offline'));
+    typeText(session, 'Oh ');
+    try {
+      await expect(session.flush()).resolves.toBe(false);
+      expect(session.status.get()).toMatchObject({
+        save: 'error',
+        dirty: true,
+        error: { kind: 'unavailable', message: 'offline' },
+      });
+      expect(await session.flush()).toBe(true);
+      expect(save.mock.calls.map(([, { baseRevision }]) => baseRevision)).toEqual([
+        'rev-1',
+        'rev-1',
+      ]);
+      expect(await storedText(host)).toContain('HOh ello');
+    } finally {
+      session.close();
+    }
+  });
+
   it('DOCE-SESSION-1.2 shows nothing of a document the host refuses to load', async () => {
     const host = hostWith();
     const versions = vi.spyOn(host.versions ?? { list: () => undefined }, 'list');

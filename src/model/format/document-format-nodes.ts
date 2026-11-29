@@ -12,38 +12,23 @@ import {
 import { cloneJson } from '../clone-json.js';
 import { compareMarks } from '../schema/mark-order.js';
 import {
-  type DocumentReadPolicy,
-  type DocumentReadProblem,
   schemaAttrName,
   STORED_MARK_TYPES,
   STORED_NODE_TYPES,
   type StoredTypeMapping,
   type StoredTypeSpec,
 } from './document-format.js';
-import { kindProblem, lacksRequiredAttrs, unreadableMessage } from './document-format-attrs.js';
+import {
+  copyAttribute,
+  kindProblem,
+  lacksRequiredAttrs,
+  unreadableMessage,
+} from './document-format-attrs.js';
+import { formatError, type Located, report } from './document-format-read-context.js';
 import { readFormatRecords } from './format-records.js';
-import type { FootnoteIds } from './stored-footnote-ids.js';
 import { holderAttrsOf } from './stored-table-suggestion.js';
 
 type Attrs = Record<string, unknown>;
-
-/** A stored document that cannot be read, with the path of the first problem. */
-export interface DocumentFormatError extends Error {
-  name: 'DocumentFormatError';
-  path: string;
-}
-
-/** The error of a stored document that cannot be read, naming where. */
-export function formatError(path: string, message: string): DocumentFormatError {
-  return Object.assign(new Error(`${path}: ${message}`), {
-    name: 'DocumentFormatError' as const,
-    path,
-  });
-}
-
-/** Whether an error is a stored document that cannot be read. */
-export const isDocumentFormatError = (error: unknown): error is DocumentFormatError =>
-  error instanceof Error && error.name === 'DocumentFormatError';
 
 const PAGE_TYPES = new Set([
   'page',
@@ -66,21 +51,6 @@ const SCHEMA_MARK_NAMES = new Map(
 export const isRecord = (value: unknown): value is Attrs =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
-/** What a read carries: the schema, the policy and the problems and footnotes found so far. */
-export interface ReadContext {
-  schema: Schema;
-  policy: DocumentReadPolicy;
-  problems: DocumentReadProblem[];
-  footnotes: ProseMirrorNode[];
-  footnoteIds: FootnoteIds;
-}
-
-// Records a problem, or throws it under the strict policy; the caller then drops or keeps.
-export function report({ context, path }: Located, message: string, kept = false): void {
-  if (context.policy === 'throw') throw formatError(path, message);
-  context.problems.push({ path, message, kept });
-}
-
 interface ReadTarget {
   type: { name: string; spec: StoredTypeSpec };
   mappings: Readonly<Record<string, StoredTypeMapping>>;
@@ -102,7 +72,7 @@ function readAttrs(stored: unknown, target: ReadTarget, at: Located): Attrs {
     if (!name) report(at, `unknown attribute ${storedName}`);
     // Left out, the attribute takes its default.
     else if (problem) report(at, `attribute ${storedName} cannot be read: ${problem}`);
-    else attrs[name] = value;
+    else attrs[name] = copyAttribute(value);
   }
   return readFormatRecords(attrs, at.context.schema, {
     readMark: (each) => readMark(each, at),
@@ -114,11 +84,7 @@ type Read = ProseMirrorNode | null;
 
 export const isRead = (node: Read): node is ProseMirrorNode => node !== null;
 
-/** Where a read is in the stored document, with what it carries. */
-export interface Located {
-  path: string;
-  context: ReadContext;
-}
+type ContentLocation = Located & { firstIndex?: number };
 
 function readMark(stored: unknown, at: Located): Mark | null {
   const { schema } = at.context;
@@ -179,15 +145,20 @@ function readText(stored: Attrs, at: Located): ProseMirrorNode | null {
   return at.context.schema.text(stored.text, readMarks(stored, at));
 }
 
-// Each stored child read in place, null where it could not be, so a later problem names its index.
-export function readContent(stored: unknown, at: Located, inline: boolean): Read[] {
+function childArray(stored: unknown, at: Located): unknown[] {
   if (stored === undefined) return [];
   if (!Array.isArray(stored)) {
     report(at, 'content must be an array');
     return [];
   }
-  return stored.map((node, index) =>
-    readNode(node, { ...at, path: `${at.path}[${String(index)}]` }, inline),
+  return stored;
+}
+
+// Each stored child read in place, null where it could not be, so a later problem names its index.
+export function readContent(stored: unknown, at: ContentLocation, inline: boolean): Read[] {
+  const { context, path, firstIndex = 0 } = at;
+  return childArray(stored, at).map((node, index) =>
+    readNode(node, { context, path: `${path}[${String(index + firstIndex)}]` }, inline),
   );
 }
 
@@ -203,13 +174,13 @@ function nodeType(stored: Attrs, schema: Schema) {
 export function allowedChildren(
   type: NodeType,
   children: readonly Read[],
-  at: Located,
+  at: ContentLocation,
 ): ProseMirrorNode[] {
   const allowed: ProseMirrorNode[] = [];
   let match: ContentMatch | null = type.contentMatch;
   children.forEach((child, index) => {
     if (!child) return;
-    const path = `${at.path}.content[${String(index)}]`;
+    const path = `${at.path}.content[${String(index + (at.firstIndex ?? 0))}]`;
     const next = match?.matchType(child.type) ?? null;
     if (!next) {
       report({ ...at, path }, `${type.name} does not allow ${child.type.name}`);
@@ -231,7 +202,7 @@ export function allowedChildren(
 function createNode(
   type: NodeType,
   attrs: Attrs,
-  { content, at }: { content: readonly Read[]; at: Located },
+  { content, at }: { content: readonly Read[]; at: ContentLocation },
 ): ProseMirrorNode | null {
   const { policy } = at.context;
   if (lacksRequiredAttrs(type, attrs)) return null;
@@ -240,6 +211,7 @@ function createNode(
     return type.createChecked(attrs, content.filter(isRead));
   } catch (error) {
     if (policy === 'keep') return null;
+    allowedChildren(type, content, at);
     throw formatError(at.path, error instanceof Error ? error.message : 'invalid content');
   }
 }
@@ -315,18 +287,21 @@ function readNode(stored: unknown, at: Located, inline: boolean): ProseMirrorNod
 function readCaption(
   stored: Attrs,
   { type, at }: { type: NodeType; at: Located },
-): { caption: ProseMirrorNode | null; rest: unknown[] } {
-  const children = Array.isArray(stored.content) ? (stored.content as unknown[]) : [];
+): { caption: ProseMirrorNode | null; rest: unknown[]; firstIndex: number } {
+  const children = childArray(stored.content, { ...at, path: `${at.path}.content` });
   const first = children[0];
   const has = isRecord(first) && first.type === 'caption';
-  const path = `${at.path}.content[0]`;
-  const attrs = has ? readAttrs(first.attrs, { type, mappings: STORED_NODE_TYPES }, at) : {};
-  const content = has ? readContent(first.content, { ...at, path: `${path}.content` }, true) : [];
-  const caption = createNode(type, attrs, { content, at: { ...at, path } });
-  const marks = has ? readMarks(first, at) : [];
+  const location = { ...at, path: `${at.path}.content[0]` };
+  const attrs = has ? readAttrs(first.attrs, { type, mappings: STORED_NODE_TYPES }, location) : {};
+  const content = has
+    ? readContent(first.content, { ...at, path: `${location.path}.content` }, true)
+    : [];
+  const caption = createNode(type, attrs, { content, at: location });
+  const marks = has ? readMarks(first, location) : [];
   return {
     caption: caption && marks.length ? caption.mark(marks) : caption,
     rest: has ? children.slice(1) : children,
+    firstIndex: has ? 1 : 0,
   };
 }
 
@@ -345,15 +320,22 @@ function readCaptioned(stored: Attrs, type: NodeType, at: Located): ProseMirrorN
   const captionType = names && at.context.schema.nodes[names.caption];
   const holder = names?.holder ? at.context.schema.nodes[names.holder] : null;
   if (!captionType || holder === undefined) return null;
-  const { caption, rest } = readCaption(stored, { type: captionType, at });
+  const { caption, rest, firstIndex } = readCaption(stored, { type: captionType, at });
   // A table suggested whole keeps the suggestion on its holder.
   const { holder: whole, table: own } =
     type.name === 'table' ? holderAttrsOf(stored.attrs) : { holder: {}, table: stored.attrs };
   const attrs = readAttrs(own, { type, mappings: STORED_NODE_TYPES }, at);
   if (!caption) return null;
-  if (!holder) return createNode(type, attrs, { content: [caption], at });
-  const content = readContent(rest, { ...at, path: `${at.path}.content` }, type.inlineContent);
-  const object = createNode(type, attrs, { content, at });
+  const bodyAt = { ...at, firstIndex };
+  const content = readContent(rest, { ...bodyAt, path: `${at.path}.content` }, type.inlineContent);
+  if (!holder) {
+    // With an inferred caption at the front, the remaining children still name their stored indices.
+    return createNode(type, attrs, {
+      content: [caption, ...content],
+      at: { ...at, firstIndex: firstIndex - 1 },
+    });
+  }
+  const object = createNode(type, attrs, { content, at: bodyAt });
   return object && createNode(holder, whole, { content: [caption, object], at });
 }
 

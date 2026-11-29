@@ -27,6 +27,10 @@ afterEach(() => {
 function checkout(files: Record<string, number>) {
   const fixture = mkdtempSync(join(tmpdir(), 'de-lab-start-'));
   fixtures.push(fixture);
+  const spikes = join(fixture, 'labs', 'src', 'spikes');
+  mkdirSync(spikes, { recursive: true });
+  utimesSync(spikes, 1, 1);
+  utimesSync(dirname(spikes), 1, 1);
   mkdirSync(join(fixture, 'scripts', 'lib'), { recursive: true });
   // The scripts date from before every file, so the lab library among them is no newer than a build.
   const scripts = ['start-labs.mjs', 'serve-labs.mjs', 'lib/labs.mjs'];
@@ -59,6 +63,12 @@ const upToDate = {
   'src/editor.ts': 100,
   'labs/src/editing.lab.ts': 100,
   'labs/build/document-editor.js': 300,
+  'labs/build/editing.js': 300,
+  'labs/build/boot.js': 300,
+  'labs/build/chrome.js': 300,
+  'labs/build/pretext-pagination-worker.js': 300,
+  'labs/build/reference.css': 300,
+  'labs/build/shadcn.css': 300,
 };
 
 describe('lab start', () => {
@@ -71,6 +81,19 @@ describe('lab start', () => {
 
   it('DOCE-LABS-1.1 does nothing while the install and the build are current', () => {
     expect(dryRun(checkout(upToDate))).toEqual(['The labs are up to date.']);
+  });
+
+  it('DOCE-LABS-1.1 rebuilds when an independently emitted entry is missing', () => {
+    for (const output of [
+      'boot.js',
+      'pretext-pagination-worker.js',
+      'editing.js',
+      'reference.css',
+    ]) {
+      const fixture = checkout(upToDate);
+      rmSync(join(fixture, 'labs', 'build', output));
+      expect(dryRun(fixture)).toEqual([`npm run build:labs: labs/build/${output} is missing`]);
+    }
   });
 
   it('DOCE-LABS-1.1 reinstalls and rebuilds after the lockfile changes', () => {
