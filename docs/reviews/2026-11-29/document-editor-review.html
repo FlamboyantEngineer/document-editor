@@ -478,14 +478,19 @@
         <p class="lede">
           The highest-impact fixes protect unsaved text, preserve revision metadata and keep delayed
           edits out of the wrong document. Formatting could also cross a page break into an
-          unselected header, and large tables and print runs repeated work for each row or word.
+          unselected header. Large table imports and comment lists repeated work for each row or
+          thread.
         </p>
         <div class="branch" id="pr-status">
           <span>Review branch <code>codex/repository-review-20261129</code></span
-          ><span>Target <code>dev</code></span><!-- PR_STATUS_START --><a
-            href="https://github.com/FlamboyantEngineer/document-editor/compare/dev...codex/repository-review-20261129"
-            >Branch comparison</a
-          ><!-- PR_STATUS_END --><a
+          ><span>Target <code>dev</code></span><!-- PR_STATUS_START -->
+          <a href="https://github.com/FlamboyantEngineer/document-editor/pull/521"
+            >Open pull request #521</a
+          >
+          <a href="https://github.com/FlamboyantEngineer/document-editor/pull/521/checks"
+            >View checks</a
+          >
+          <!-- PR_STATUS_END --><a
             download="document-editor-review.html"
             href="document-editor-review.html"
             >Download HTML</a
@@ -548,11 +553,13 @@
             <div class="measure">
               <div>
                 <span class="metric">1,313 → 33 ms</span
-                ><span class="unit">print mark grouping and drawing</span>
+                ><span class="unit">print mark grouping before upstream PR #519</span>
               </div>
               <p>
                 A 6,000-word variable had 6,000 justified-line gap marks. Grouping and drawing the
-                marks produced identical print trees.
+                marks produced identical print trees. During the review, upstream PR #519
+                independently landed the same improvement. The merged branch uses its drawing
+                implementation.
               </p>
             </div>
             <div class="measure">
@@ -583,23 +590,27 @@
                 Separate fixtures covered 150,000 container children, 150,000 words in one variable
                 and a Markdown table with 150,000 one-cell rows. Each previously exceeded a
                 JavaScript call or argument limit. The table export produced 750,008 characters. The
-                variable fixture retained every word in drawing order.
+                variable fixture retained every word in drawing order. Upstream #519 now also covers
+                a 200,000-word value.
               </p>
             </div>
             <div class="measure">
               <div>
-                <span class="metric">&lt; 5,120</span><span class="unit">line-offset reads</span>
+                <span class="metric">&lt; 5,120</span
+                ><span class="unit">line-offset reads before upstream PR #519</span>
               </div>
               <p>
                 Assigning 512 words across 256 lines now assigns each word to a line in a single
                 pass. In a separate 512-word, 512-wrap layout, binary search reduced word-start
-                reads from 131,327 to 5,111, with the same starts and widget positions.
+                reads from 131,327 to 5,111, with the same starts and widget positions. Upstream
+                #519 now supplies both algorithms. The review retains additional operation-count
+                tests.
               </p>
             </div>
           </div>
           <p class="note">
             Elapsed times are medians of five warm Node 24 runs for the two named operations.
-            Directory reads, line-offset reads and stress-case sizes are structural measurements.
+            Directory reads, offset reads and stress-case sizes are structural measurements.
           </p>
         </section>
         <section id="sessions" class="findings">
@@ -664,6 +675,29 @@
                 ><a
                   href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/session/versions.test.ts"
                   >History tests</a
+                ></span
+              >
+            </article>
+            <article>
+              <h3>Opening a paged editor could lose resolved header values</h3>
+              <p>
+                The mounted editor filled the document’s variables before its parent registered the
+                callback that commits edits to the host. The page could briefly show the right
+                values while the host still held an empty record. Registering the callback in a
+                layout effect keeps the stored document and the header in sync on opening and after
+                host updates. The existing header, spreadsheet and math scenarios exposed this
+                ordering bug.
+              </p>
+              <span class="sources"
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/components/document-editor/use-paged-projection.ts"
+                  >Paged editor</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/components/document-editor/use-paged-projection.test.ts"
+                  >Opening regression</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/e2e/host-services.spec.ts"
+                  >Browser scenarios</a
                 ></span
               >
             </article>
@@ -867,7 +901,7 @@
                 A page citing footnotes in a different order from their source lost the gap
                 following the original last entry. In the regression fixture, reserving the gap
                 increases the allocation from 45 to 53 CSS pixels. The cache key advances from
-                version 15 to 16 so pages measured with the old spacing are recomputed.
+                version 16 to 17 so pages measured with the old spacing are recomputed.
               </p>
               <span class="sources"
                 ><a
@@ -904,9 +938,9 @@
               <p>
                 A container with 150,000 populated or empty children exceeded the JavaScript
                 argument limit during geometry calculation. One pass now computes stacked bounds and
-                collapsed margins. Variable layout now handles 150,000 words without spreading them
-                into one function call, and assigns words to lines in one forward pass. Print output
-                groups line marks by position before drawing each word.
+                collapsed margins. Upstream #519 fixed the related word-limit and line-assignment
+                problems during review. The branch keeps that implementation and streams widgets
+                without first allocating an array of decorations per variable.
               </p>
               <span class="sources"
                 ><a
@@ -1246,14 +1280,16 @@
         <section id="verification" class="verification">
           <h2>Verification and scope</h2>
           <p>
-            The branch includes the upstream text-engine change from PR #513 and the
-            document-direction change from PR #514, at <code>dev</code> commit
-            <code>e13f79fb</code>. Six subagents reviewed the model and utilities, editing engine,
-            collaboration and persistence, import and whole-document operations, pagination and
-            measurement, and React components. The integration review covered the package entry
-            points, scripts, fixture inputs and CI test selection. Cross-review added cases for a
-            filtered script transaction, fractional column widths and references in section
-            overrides.
+            The branch incorporates the text-engine and direction changes from PRs #513 and #514,
+            the range mapping change from #515 and the layout and drawing changes from #519. The
+            integrated <code>dev</code> commit is <code>db261aa4</code>. Six subagents reviewed the
+            model and utilities, editing engine, collaboration and persistence, import and
+            whole-document operations, pagination and measurement, and React components. The
+            integration review covered the package entry points, scripts, fixture inputs and CI test
+            selection. Cross-review added cases for a filtered script transaction, fractional column
+            widths and references in section overrides. The first hosted browser run exposed a
+            mount-order bug. It was reproduced against the branch, fixed, and checked against the
+            existing host-services scenarios.
           </p>
           <!-- VERIFICATION_START -->
           <table>
