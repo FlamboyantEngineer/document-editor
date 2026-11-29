@@ -687,8 +687,13 @@ async function countTyping(page: Page, typing: () => Promise<number>) {
   return perKey(counts, keys);
 }
 
+// Types `text` a key at a time, the page settled after each key, so each key's renders finish
+// before the next and the count does not depend on how keys and frames interleave on the machine.
 const typed = (page: Page, text: string) => async () => {
-  await page.keyboard.type(text, { delay: 60 });
+  for (const key of text) {
+    await page.keyboard.type(key);
+    await settle(page);
+  }
   return text.length;
 };
 
@@ -700,7 +705,7 @@ export async function openCounted(lab: LabFixture, page: Page, size: number, chr
 
 /**
  * React's work per key typed, on the scale lab's document of `size`: 20 letters typed inside a
- * word at 60 ms apart, which change nothing the chrome shows (enforced); and, recorded, a space
+ * word, each settled before the next, which change nothing the chrome shows (enforced); and, recorded, a space
  * that finishes a word, an Enter that adds a page, and a letter typed in a heading.
  */
 export async function measureChromeRenders(

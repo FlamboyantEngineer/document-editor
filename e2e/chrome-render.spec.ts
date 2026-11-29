@@ -10,24 +10,25 @@ test.describe.configure({ timeout: 240_000 });
 
 /**
  * The most commits, components drawn and context values changed per letter typed in a word. Set on
- * 29 November 2026 from three runs on `dev` (stress 2.65 to 2.8 commits, 137 to 145 drawn, 28 to 30
- * contexts; host 5.35 to 5.75, 995 to 1016, 199 to 208), about a tenth above the highest: the
- * scroll frame's empty commit comes on about half the keys, not on each.
+ * 29 November 2026 on `dev` with each key settled before the next (stress 5.1 to
+ * 5.2 commits, 181.25 to 181.95 drawn, 30.65 contexts; host 8.05 to 8.15, 1079.7 to 1082.1, 230.15
+ * to 231.6, of thirteen runs), with room for about two more commits over the twenty keys than the
+ * highest, as one now and then adds 29 context values and 48 components on the host's chrome.
  */
 const CEILINGS = {
-  stress: { commits: 3.1, drawn: 160, contexts: 33 },
-  host: { commits: 6.3, drawn: 1100, contexts: 225 },
+  stress: { commits: 5.3, drawn: 186, contexts: 33 },
+  host: { commits: 8.3, drawn: 1090, contexts: 234 },
 } as const;
 
-function record(name: string, renders: ChromeRenders) {
+function record(variant: string, name: string, renders: ChromeRenders) {
   const top = renders.byName
     .slice(0, 8)
     .map(([component, count]) => `${component} ${String(count)}`)
     .join(', ');
-  test.info().annotations.push({
-    type: name,
-    description: `${String(renders.commits)} commits, ${String(renders.drawn)} drawn, ${String(renders.contexts)} contexts per key (${top})`,
-  });
+  const reading = `${String(renders.commits)} commits, ${String(renders.drawn)} drawn, ${String(renders.contexts)} contexts per key (${top})`;
+  test.info().annotations.push({ type: name, description: reading });
+  // On CI the readings show as notices in the run's annotations.
+  if (process.env.CI) console.log(`::notice title=DOCE-LABS-2.8 ${variant}, ${name}::${reading}`);
 }
 
 for (const [variant, chrome] of [
@@ -44,10 +45,10 @@ for (const [variant, chrome] of [
       SIZE.pages300,
       chrome,
     );
-    record('letter inside a word', letters);
-    record('space ending a word (recorded)', wordEnd);
-    record('Enter adding a page (recorded)', pageAdded);
-    record('letter in a heading (recorded)', inHeading);
+    record(variant, 'letter inside a word', letters);
+    record(variant, 'space ending a word (recorded)', wordEnd);
+    record(variant, 'Enter adding a page (recorded)', pageAdded);
+    record(variant, 'letter in a heading (recorded)', inHeading);
     const ceiling = CEILINGS[variant];
     expect(letters.commits, 'commits per letter').toBeLessThanOrEqual(ceiling.commits);
     expect(letters.drawn, 'components drawn per letter').toBeLessThanOrEqual(ceiling.drawn);
