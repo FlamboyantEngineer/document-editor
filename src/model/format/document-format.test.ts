@@ -287,6 +287,26 @@ describe('stored sections', () => {
     ]);
   });
 
+  it('DOCE-FORMAT-1.7 keeps the document direction, left out when unset', () => {
+    const stored = {
+      formatVersion: 1,
+      template: null,
+      direction: 'rtl',
+      sections: [{ name: null, content: [] }],
+    } as const;
+    const { doc } = readDocumentFile(stored, documentSchema);
+    expect(doc.attrs.direction).toBe('rtl');
+    expect(writeDocumentFile(doc)).toEqual(stored);
+    const wrong = { ...stored, direction: 'auto' };
+    expect(() => readDocumentFile(wrong, documentSchema)).toThrow(
+      'direction: direction has the wrong kind of value',
+    );
+    const lenient = readDocumentFile(wrong, documentSchema, { unknown: 'drop' });
+    expect(lenient.problems.map((problem) => problem.path)).toEqual(['direction']);
+    expect(lenient.doc.attrs.direction).toBeNull();
+    expect(writeDocumentFile(lenient.doc)).not.toHaveProperty('direction');
+  });
+
   it('DOCE-FORMAT-1.7 refuses a language or values of the wrong kind, or leaves them out when lenient', () => {
     const sections = [{ name: null, content: [] }];
     const wrong = { formatVersion: 1, language: 'en_GB!', values: { a: 1 }, sections };

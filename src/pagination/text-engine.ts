@@ -6,6 +6,7 @@ import {
   type MeasureContext,
   setEngine,
   setLayoutScale,
+  setLocale,
   setMeasureContext,
 } from '@chenglou/pretext';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
@@ -13,7 +14,6 @@ import { createAtomCache } from '../layout-engine/atoms.js';
 import { createBlockLayout } from '../layout-engine/blocks/block-layout.js';
 import { blockMetrics } from '../layout-engine/blocks/metrics.js';
 import { hiddenSuggestion } from '../layout-engine/hidden-suggestions.js';
-import { selectTextLanguage } from '../layout-engine/lines.js';
 import { createTextLayout, type TextLayout } from '../layout-engine/text-layout.js';
 import { documentLanguage } from '../model/index.js';
 import { bodyVariablesKey, bodyVariablesOf } from './body-variables.js';
@@ -59,23 +59,15 @@ function unhintedContext(): MeasureContext {
   return context;
 }
 
-// Pretext shares its settings across a module. Each editor selects its own widths and language
-// before laying anything out, including widths measured before the first line is prepared.
-let measuring: (() => MeasureContext) | null = null;
-
-// Pages use Blink's line breaking at scale 1 on every device (DOCE-PAGINATION-11.1). The engine is
-// named on every turn, whatever else on the page set another: naming the engine already named keeps
-// every width Pretext holds (the fork's 1.0.0-fe.9), so an engine made again measures nothing it
-// measured before (DOCE-PAGINATION-12.6).
+// Pretext shares its settings with other consumers of the module. Each engine selects Blink at
+// scale 1, its width source and its language before measuring (DOCE-PAGINATION-11.1, 12.6). The
+// fork keeps widths by factory and language, and naming the same engine keeps them (1.0.0-fe.9).
 function measuringWith(context: () => MeasureContext, language: string) {
   return () => {
     setEngine('blink');
-    if (measuring !== context) {
-      setMeasureContext(context);
-      setLayoutScale(1);
-      measuring = context;
-    }
-    selectTextLanguage(language);
+    setMeasureContext(context);
+    setLayoutScale(1);
+    setLocale(language);
   };
 }
 
@@ -142,7 +134,6 @@ function engineLayouts(
     geometry,
     objects,
     select,
-    measureContext,
     variablesKey,
     math,
     sizes,
@@ -244,7 +235,7 @@ export function createPagesTextEngine(options: TextEngineOptions): PagesTextEngi
     refused: refusals.refuse,
     provisional: waiting.note,
   });
-  const { select: selectPretext, measureContext, variablesKey } = layouts;
+  const { select: selectPretext, variablesKey } = layouts;
   // The errors of the nodes of the document numbered last, the one being laid out.
   const counts = createCounts(
     () => layouts.sizes.errors(numbers.current().doc ?? undefined),
@@ -298,9 +289,6 @@ export function createPagesTextEngine(options: TextEngineOptions): PagesTextEngi
     hiddenSuggestion: () => hiddenSuggestion(options.markup?.() ?? 'all'),
     ...layouts.math.reading(counts.stats),
     ...sizedReading(layouts.sizes),
-    destroy() {
-      layouts.math.forget();
-      if (measuring === measureContext) measuring = null;
-    },
+    destroy: layouts.math.forget,
   };
 }

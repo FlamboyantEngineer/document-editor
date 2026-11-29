@@ -6,7 +6,6 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import { shownTrees } from '../document/print-lines.js';
 import { printNodes, type PrintTree } from '../document/print-tree.js';
-import { blockDirection, type TextDirection } from '../layout-engine/direction.js';
 import { insertedKey } from '../layout-engine/inserted-text.js';
 import {
   drawnBlock,
@@ -17,7 +16,7 @@ import {
   lineMarks,
 } from '../layout-engine/line-marks.js';
 import type { ParagraphNumber } from '../layout-engine/numbers.js';
-import { drawnDirection } from './block-directions.js';
+import type { TextDirection } from '../model/index.js';
 import { type ContinuingParts, isCaption } from './forced-blocks.js';
 import type { InsertedTexts } from './inserted-texts.js';
 import { partId } from './part-ids.js';
@@ -42,8 +41,8 @@ export interface Builder {
   /** The labels the pages' captions show, and all of them as one key. */
   readonly labelOf?: ((caption: ProseMirrorNode) => string | undefined) | undefined;
   readonly labels?: string | undefined;
-  /** The direction of each part of a split block, by position. */
-  readonly directions: ReadonlyMap<number, TextDirection>;
+  /** The document's direction, every forced block's (DOCE-PAGINATION-9.12). */
+  readonly direction: TextDirection;
   /** The parts of split blocks that a later part continues, by position, each with that part. */
   readonly continuing: ContinuingParts;
   readonly blocks: WeakMap<ProseMirrorNode, { key: string; set: DecorationSet }>;
@@ -176,7 +175,8 @@ export function blockSet(
   const atoms = atomEnds(node);
   // A break inside a node, as among a variable's words, is drawn in the node's own set.
   const inside: Decoration[][] = [];
-  const own = content.flatMap(({ from, to, inner, side, ...attrs }, index) => {
+  const own = content.flatMap(({ from, to, inner, side, valueBox, ...attrs }, index) => {
+    if (valueBox) return []; // The page variables draw this row from the block's table.
     if (side !== undefined) {
       const holder = holderOf(atoms, from);
       if (holder === null) return [breakWidget(from, { side, ...attrs })];
@@ -245,7 +245,8 @@ function linesKey(table: DrawnLines): string {
     (line) =>
       `${String(line.from)}-${String(line.to)}:${String(line.width)}@${String(line.left)}${line.end}:${String(line.side ?? '')}`,
   );
-  const reserved = table.reserved ? JSON.stringify(table.reserved) : '';
+  const reserved =
+    table.reserved || table.valueBoxes ? JSON.stringify([table.reserved, table.valueBoxes]) : '';
   // What a caption shows that it does not hold, its label's parts and a later part's text.
   const shown = `${table.label ?? ''}|${table.text ?? ''}`;
   return `${String(table.width)}${table.justify ? 'j' : ''}|${lines.join(',')}|${reserved}|${shown}`;
@@ -272,11 +273,8 @@ export function containerSet(
     const table = forced.get(child);
     const at = pos < 0 ? -1 : pos + 1 + offset;
     if (table) {
-      // Each part of a split block is drawn in the whole block's direction (DOCE-PAGINATION-9.12).
-      const dir =
-        at < 0
-          ? blockDirection(child)
-          : drawnDirection(builder.directions, { node: child, pos: at });
+      // Every block is drawn in the document's direction (DOCE-PAGINATION-9.12).
+      const dir = builder.direction;
       const key = `${JSON.stringify(scope)}|${linesKey(table)}|${dir}`;
       keys.push(key);
       // A caption is drawn after its label.

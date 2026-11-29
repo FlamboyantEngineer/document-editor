@@ -30,7 +30,6 @@ function drawn(paragraphs: ReadonlyMap<number, ParagraphNumber>) {
     doc,
     numbers: new Map([[5, '1']]),
     paragraphs,
-    directions: new Map<number, unknown>([[10, 'rtl']]),
     continuing: new Set([20]),
   };
 }
@@ -39,7 +38,6 @@ function next(paragraphs: ReadonlyMap<number, ParagraphNumber>, continuing = new
   return {
     numbers: new Map([[5, '1']]),
     paragraphs,
-    directions: new Map<number, unknown>([[10, 'rtl']]),
     continuing,
   };
 }

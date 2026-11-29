@@ -8,7 +8,7 @@ import type {
 import type { Node as ProseMirrorNode, NodeSpec } from 'prosemirror-model';
 import { nodes as basicNodes } from 'prosemirror-schema-basic';
 import { bulletList, listItem, orderedList } from 'prosemirror-schema-list';
-import { canonicalLanguage, isDocumentValues } from '../document-values.js';
+import { canonicalLanguage, isDocumentValues, isTextDirection } from '../document-values.js';
 import { CUSTOM_STYLE_NAME } from '../format/template-format-values.js';
 import { DOCUMENT_NODE_ORDER } from './node-order.js';
 
@@ -121,7 +121,7 @@ function placed(name: keyof typeof DOCUMENT_NODE_ORDER, spec: NodeSpec): RichTex
 }
 
 // The top node keeps what the document stores beside its content (DOCE-FORMAT-1.7): its language,
-// a canonical tag, and its variables' texts, a record of strings.
+// a canonical tag, its direction, and its variables' texts, a record of strings.
 const doc: NodeSpec = {
   ...basicNodes.doc,
   content: '(page_section | block | layout)+',
@@ -131,6 +131,13 @@ const doc: NodeSpec = {
       validate: (value: unknown) => {
         if (value !== null && canonicalLanguage(value) !== value)
           throw new RangeError('A document language is a canonical language tag');
+      },
+    },
+    direction: {
+      default: null,
+      validate: (value: unknown) => {
+        if (value !== null && !isTextDirection(value))
+          throw new RangeError('A document direction is ltr or rtl');
       },
     },
     values: {

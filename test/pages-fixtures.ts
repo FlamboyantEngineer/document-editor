@@ -86,7 +86,6 @@ export const STUB_INPUTS: LayoutInputs = {
   markup: 'all',
   codeLineNumbers: 'off',
   segmentation: '',
-  unicode: '',
   rules: '',
   hostViews: '',
   refusedTextAtoms: '',

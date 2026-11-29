@@ -54,6 +54,7 @@ interface StubOptions {
   readonly justify?: boolean;
   readonly headings?: ReadonlyMap<number, string>;
   readonly paragraphs?: ReadonlyMap<number, ParagraphNumber>;
+  readonly template?: PagesTextEngine['template'];
 }
 
 // An engine that breaks a block's text every `perLine` characters, each line 10px wide in 100px.
@@ -67,7 +68,7 @@ function stubEngine(options: StubOptions = {}) {
   }[] = [];
   const perLine = options.perLine ?? 10;
   const engine: PagesTextEngine = {
-    template: {} as PagesTextEngine['template'],
+    template: options.template ?? ({} as PagesTextEngine['template']),
     ...ENGINE_DEFAULTS,
     inputs: () => STUB_INPUTS,
     number: () => undefined,
@@ -246,99 +247,37 @@ describe('forcedLines', () => {
     },
   );
 
-  it('DOCE-PAGINATION-9.12 draws a block right to left from its text, and a later part as its first', () => {
+  it('DOCE-PAGINATION-9.12 draws every block in the document direction, whatever its text', () => {
     const doc = pagesDoc([
       [paragraph('שלום world', { dataId: 'h' }), paragraph('hello مرحبا', { dataId: 'l' })],
       [paragraph('later part', { dataId: 'h', splitPartIndex: 1 })],
     ]);
-    const state = stateWith(doc, stubEngine().engine);
-    const directions = drawn(state)
-      .filter((each) => each.class === 'de-forced-lines')
-      .map((each) => each.dir);
-    expect(directions).toEqual(['rtl', 'ltr', 'rtl']);
-  });
-
-  it('DOCE-PAGINATION-9.12 DOCE-PAGINATION-13.2 draws each split part in the direction of the first strong text, even on a later page', () => {
-    const first = create('paragraph', { dataId: 'p', splitPartIndex: 0 }, [
-      create('hard_break', null),
-    ]);
-    const neutral = paragraph('123', { dataId: 'p', splitPartIndex: 1 });
-    const rtl = paragraph('אבג', { dataId: 'p', splitPartIndex: 2 });
-    const ltr = paragraph('hello', { dataId: 'p', splitPartIndex: 3 });
-    const last = paragraph('שלום', { dataId: 'p', splitPartIndex: 4 });
-    const doc = pagesDoc([[first], [neutral], [rtl], [ltr], [last]]);
-    const state = stateWith(doc, stubEngine().engine);
     const directions = (current: EditorState) =>
       drawn(current)
         .filter((each) => each.class === 'de-forced-lines')
         .map((each) => each.dir);
-    expect(directions(state)).toEqual(['rtl', 'rtl', 'rtl', 'rtl', 'rtl']);
-    expect(pagesLayout(state)?.blocks.map(({ direction }) => direction)).toEqual([
-      'rtl',
-      'rtl',
-      'rtl',
-      'rtl',
-      'rtl',
-    ]);
-
-    const at = positionOf(doc, 'אבג') + 1;
-    const edited = state.apply(state.tr.insertText('....', at, at + 3));
-    expect(edited.doc.firstChild?.firstChild).toBe(doc.firstChild?.firstChild);
-    expect(edited.doc.firstChild?.lastChild).toBe(doc.firstChild?.lastChild);
-    expect(directions(edited)).toEqual(['ltr', 'ltr', 'ltr', 'ltr', 'ltr']);
-    expect(pagesLayout(edited)?.blocks.map(({ direction }) => direction ?? 'ltr')).toEqual([
-      'ltr',
-      'ltr',
-      'ltr',
-      'ltr',
-      'ltr',
-    ]);
-  });
-
-  it('DOCE-PAGINATION-9.12 draws a block, and its later part, in its first strong character’s Bidi_Class', () => {
-    const doc = pagesDoc([
-      [paragraph('\u2162 שלום', { dataId: 'n' }), paragraph('\u0640abc', { dataId: 't' })],
-      [paragraph('שלום again', { dataId: 'n', splitPartIndex: 1 })],
-    ]);
+    // Left to right when neither the document nor its template sets a direction.
     const state = stateWith(doc, stubEngine().engine);
-    const directions = drawn(state)
-      .filter((each) => each.class === 'de-forced-lines')
-      .map((each) => each.dir);
-    expect(directions).toEqual(['ltr', 'rtl', 'ltr']);
-  });
-
-  it('DOCE-PAGINATION-9.12 keeps a block’s direction from its content, whatever words are deleted in it', () => {
-    const doc = pagesDoc([[paragraph('שלום world', { dataId: 'h' })]]);
-    const at = positionOf(doc, 'שלום world') + 1;
-    // A comparison's deleted Latin words drawn before the Hebrew content (DOCE-PAGINATION-11.11).
-    const words = new Plugin({
-      props: {
-        decorations: (state) =>
-          DecorationSet.create(state.doc, [
-            Decoration.widget(at, () => document.createElement('del'), {
-              insertedText: 'old ',
-              insertedGroup: 'g',
-              side: -4,
-            }),
-            Decoration.widget(at, () => document.createElement('del'), {
-              insertedText: 'words ',
-              insertedGroup: 'g',
-              side: -2,
-            }),
-          ]),
-      },
-    });
-    const source = { engine: () => stubEngine().engine, version: () => 0 };
-    const plugin = forcedLines(source);
-    const state = EditorState.create({ doc, plugins: [plugin, words] });
-    // The decorations the pages draw, laid out with the deleted words.
-    const set = plugin.props.decorations?.call(plugin, state);
-    const attrs = (set instanceof DecorationSet ? set.find() : []).map(
-      (each) => (each as unknown as { type: { attrs?: Record<string, string> } }).type.attrs ?? {},
-    );
-    expect(
-      attrs.filter((each) => each.class === 'de-forced-lines').map((each) => each.dir),
-    ).toEqual(['rtl']);
+    expect(directions(state)).toEqual(['ltr', 'ltr', 'ltr']);
+    expect(pagesLayout(state)?.direction).toBeUndefined();
+    // The template's, when the document sets none.
+    const template = { direction: 'rtl' } as PagesTextEngine['template'];
+    const rtl = stateWith(doc, stubEngine({ template }).engine);
+    expect(directions(rtl)).toEqual(['rtl', 'rtl', 'rtl']);
+    expect(pagesLayout(rtl)?.blocks.map(({ direction }) => direction)).toEqual([
+      'rtl',
+      'rtl',
+      'rtl',
+    ]);
+    expect(pagesLayout(rtl)?.direction).toBe('rtl');
+    // The document's own over its template's, every page drawn again when it changes.
+    const own = rtl.apply(rtl.tr.setDocAttribute('direction', 'ltr'));
+    expect(directions(own)).toEqual(['ltr', 'ltr', 'ltr']);
+    expect(pagesLayout(own)?.blocks.map(({ direction }) => direction ?? 'ltr')).toEqual([
+      'ltr',
+      'ltr',
+      'ltr',
+    ]);
   });
 
   it("DOCE-PAGINATION-11.11 draws a cell's paragraph with deleted words on the lines its table was laid out with them", () => {
@@ -416,14 +355,17 @@ describe('forcedLines', () => {
     });
   });
 
-  it("DOCE-PAGINATION-9.12 draws a split paragraph's later part in a list in its first part's direction", () => {
+  it('DOCE-PAGINATION-9.12 draws the parts of a split paragraph in a list in the document direction', () => {
     const item = (text: string, part: number) =>
       create('bullet_list', null, [
         create('list_item', null, [paragraph(text, { dataId: 'p1', splitPartIndex: part })]),
       ]);
-    // The first part starts right to left; the later part, on the next page, with Latin text.
-    const doc = pagesDoc([[item('שלום עולם', 0)], [item('world again', 1)]]);
-    const state = stateWith(doc, stubEngine().engine);
+    // A right-to-left document whose text is Latin.
+    const doc = pagesDoc([[item('hello world', 0)], [item('world again', 1)]]);
+    const state = stateWith(
+      doc.type.create({ direction: 'rtl' }, doc.content),
+      stubEngine().engine,
+    );
     const dirs = drawn(state)
       .filter((each) => each.class === 'de-forced-lines')
       .map((each) => each.dir);
@@ -992,14 +934,31 @@ describe('forcedLines', () => {
     const tail = paragraph('ee ff', { dataId: 'p1', splitPartIndex: 1 });
     const inQuote = paragraph('gggg hhhh', { dataId: 'p2', splitPartIndex: 0 });
     const quoteTail = paragraph('ii', { dataId: 'p2', splitPartIndex: 1 });
+    const inColumn = paragraph('jjjj kkkk', { dataId: 'p3', splitPartIndex: 0 });
+    const columnTail = paragraph('ll', { dataId: 'p3', splitPartIndex: 1 });
     const quote = (part: number, child: Node) =>
       create('blockquote', { dataId: 'q1', splitPartIndex: part }, [child]);
+    const section = (part: number, child: Node) =>
+      create('layout_section', { preset: 'halves', splitPartIndex: part }, [
+        create('layout_column', null, [child]),
+        create('layout_column', null, [paragraph('')]),
+      ]);
     const { engine, calls } = stubEngine();
-    stateWith(pagesDoc([[head], [tail, quote(0, inQuote)], [quote(1, quoteTail)]]), engine);
+    stateWith(
+      pagesDoc([
+        [head, quote(0, inQuote), section(0, inColumn)],
+        [tail, section(1, columnTail), quote(1, quoteTail)],
+      ]),
+      engine,
+    );
     expect(calls.map(({ text, next }) => `${text}>${next ?? ''}`)).toEqual([
       'aaaa bbbb cccc dd>ee ff',
-      'ee ff>',
       'gggg hhhh>ii',
+      'jjjj kkkk>ll',
+      '>',
+      'ee ff>',
+      'll>',
+      '>',
       'ii>',
     ]);
   });
@@ -1416,6 +1375,39 @@ describe('pageTextLines', () => {
     ]);
   });
 
+  it('DOCE-PAGINATION-11.3 reads the repeated table header from the start on each page', () => {
+    const row = (cellType: string, text: string, id: string) =>
+      create('table_row', null, [create(cellType, null, [paragraph(text, { dataId: id })])]);
+    const header = row('table_header', 'Column', 'header');
+    const table = (part: number, text: string) =>
+      create('table', { splitPartIndex: part, projectedHeaderRows: part === 0 ? null : 1 }, [
+        header,
+        row('table_cell', text, `body-${String(part)}`),
+      ]);
+    const doc = pagesDoc([[table(0, 'First')], [table(1, 'Second')], [table(2, 'Third')]]);
+    const headers = pageTextLines(stateWith(doc, stubEngine().engine)).map((page) =>
+      page.blocks.find((block) => block.elementId === 'header'),
+    );
+    for (const block of headers) {
+      expect(block).toMatchObject({
+        nested: true,
+        part: 0,
+        start: 0,
+        lines: [{ from: 0, to: 6, text: 'Column' }],
+      });
+    }
+  });
+
+  it('DOCE-PAGINATION-11.3 extends a nested fragment only from the preceding part', () => {
+    const quote = (text: string, splitPartIndex: number) =>
+      create('blockquote', null, [paragraph(text, { dataId: 'quoted', splitPartIndex })]);
+    const doc = pagesDoc([[quote('first', 0)], [quote('third', 2)], [quote('fourth', 3)]]);
+    const blocks = pageTextLines(stateWith(doc, stubEngine().engine)).flatMap(
+      (page) => page.blocks,
+    );
+    expect(blocks.map(({ start }) => start)).toEqual([0, 0, 5]);
+  });
+
   it("DOCE-PAGINATION-11.3 leaves inline atoms out of a line's text, as the writer did not type it", () => {
     const math = create('math_inline', null, [documentSchema.text('x^2')]);
     const block = create('paragraph', { dataId: 'p1' }, [
@@ -1446,10 +1438,15 @@ describe('pageTextLines', () => {
   });
 
   it.each(['code_block', 'linked_code_block'] as const)(
-    'DOCE-PAGINATION-11.3 counts the whole %s newline before a continuation',
+    'DOCE-PAGINATION-11.3 counts a %s newline only when the split drops it',
     (type) => {
-      const block = (text: string, part: number) => {
-        const attrs = { dataId: 'code-1', splitPartIndex: part, codeBlockContinued: part > 0 };
+      const block = (text: string, part: number, codeLineContinued = false) => {
+        const attrs = {
+          dataId: 'code-1',
+          splitPartIndex: part,
+          codeBlockContinued: part > 0,
+          codeLineContinued,
+        };
         if (type === 'linked_code_block') return create(type, { ...attrs, code: text });
         return create('code_figure', null, [
           create('code_caption', null, [documentSchema.text('Listing')]),
@@ -1457,12 +1454,16 @@ describe('pageTextLines', () => {
         ]);
       };
       const { engine } = stubEngine();
-      const doc = pagesDoc([[block('AA', 0)], [block('BB', 1)]]);
-      const continuation = pageTextLines(stateWith(doc, engine))[1]?.blocks.find(
-        (each) => each.elementId === 'code-1',
+      const doc = pagesDoc([[block('AA', 0)], [block('BB', 1)], [block('CC', 2, true)]]);
+      const parts = pageTextLines(stateWith(doc, engine)).map((page) =>
+        page.blocks.find((each) => each.elementId === 'code-1'),
       );
-      expect(continuation?.start).toBe(3);
-      expect(continuation?.lines).toEqual([{ from: 3, to: 5, text: 'BB' }]);
+      expect(parts.map((part) => part?.start)).toEqual([0, 3, 5]);
+      expect(parts.map((part) => part?.lines)).toEqual([
+        [{ from: 0, to: 2, text: 'AA' }],
+        [{ from: 3, to: 5, text: 'BB' }],
+        [{ from: 5, to: 7, text: 'CC' }],
+      ]);
     },
   );
 

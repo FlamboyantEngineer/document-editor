@@ -5,8 +5,9 @@
 // after every plugin's state is known, and the sets are kept by node and lines as the content's are.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import { type EditorState, Plugin } from 'prosemirror-state';
+import { type EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import { DecorationSet } from 'prosemirror-view';
+import { documentDirection, type TextDirection } from '../model/index.js';
 import type { ForcedBlock } from './forced-blocks.js';
 import { forcedLinesKey, type ForcedLinesState, sectionScope } from './forced-lines.js';
 import { type Builder, containerSet, makeSet } from './forced-sets.js';
@@ -17,6 +18,9 @@ import type { PagesTextEngine } from './text-engine-types.js';
 
 /** A page region whose text blocks are drawn on forced lines. */
 export type ForcedRegion = 'header' | 'footer' | 'footnotes';
+
+/** Finds the region drawing whose measured rows the page variables share. */
+export const forcedRegionsKey = new PluginKey('forced-regions');
 
 /** The page regions whose text blocks are drawn on forced lines, by node type. */
 export const FORCED_REGIONS: ReadonlyMap<string, ForcedRegion> = new Map([
@@ -122,13 +126,16 @@ function documentSet(builder: Builder, doc: ProseMirrorNode, at: RegionsAt): Dec
   return sections.length ? new makeSet([], sections) : DecorationSet.empty;
 }
 
-const builderFor = (engine: PagesTextEngine, version: number): Builder => ({
+const builderFor = (
+  engine: PagesTextEngine,
+  { version, direction }: { version: number; direction: TextDirection },
+): Builder => ({
   engine,
   version,
+  direction,
   numbers: new Map(),
   paragraphs: new Map(),
-  directions: new Map(),
-  continuing: new Map(),
+  continuing: Object.assign(new Map(), { hasBetween: () => false }),
   blocks: new WeakMap(),
   inserted: NO_INSERTED,
   nested: new WeakMap(),
@@ -161,11 +168,16 @@ export function forcedRegions(): Plugin {
       last.metrics === metrics
     )
       return last.set;
-    if (builder?.engine !== engine || builder.version !== forced.version)
-      builder = builderFor(engine, forced.version);
+    const direction = documentDirection(state.doc, engine.template);
+    if (
+      builder?.engine !== engine ||
+      builder.version !== forced.version ||
+      builder.direction !== direction
+    )
+      builder = builderFor(engine, { version: forced.version, direction });
     const set = documentSet(builder, state.doc, { forced, shown });
     last = { doc: state.doc, forced, shown, metrics, set };
     return set;
   };
-  return new Plugin({ props: { decorations } });
+  return new Plugin({ key: forcedRegionsKey, props: { decorations } });
 }

@@ -14,6 +14,7 @@ import {
   useState,
 } from 'react';
 import { matchesShortcut, shortcutsOf } from '../../engine/index.js';
+import { documentDirection } from '../../model/index.js';
 import { keepInputAfterFocus } from '../../utils/dom-selection.js';
 import { createHooks } from '../../utils/hooks.js';
 import { DocumentComments } from '../document-comments/document-comments.js';
@@ -119,6 +120,8 @@ function useBodyViewProps({
   const host = useHostViewProps(props);
   const decorations = useWritingDecorations(props, labels, held);
   const [plain] = useState(plainPaste);
+  // One direction for the whole document, its own, else its template's (DOCE-PAGINATION-9.12).
+  const dir = documentDirection(props.state.doc, props.template);
   return useMemo(() => {
     const figures = figurePasteHandlers(figurePasteOptions({ assets, feedback }, labels));
     return {
@@ -130,7 +133,7 @@ function useBodyViewProps({
       // Always given, so helpers turned off take their decorations off the pages too.
       decorations: decorations ?? noDecorations,
       // The host's proofer checks the text; the browser's own spelling check stays off.
-      attributes: { spellcheck: 'false' },
+      attributes: { spellcheck: 'false', dir },
       handleKeyDown: (view: EditorView, event: KeyboardEvent) => {
         plain.keydown(view, event);
         if (menuTakesKey(menuKeys, event)) return true;
@@ -172,6 +175,7 @@ function useBodyViewProps({
     decorations,
     onCopyLink,
     plain,
+    dir,
   ]);
 }
 

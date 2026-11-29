@@ -19,7 +19,7 @@ import {
 } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import { hasContents } from '../engine/contents-presence.js';
-import { continuedDirections, drawnDirection } from './block-directions.js';
+import { documentDirection } from '../model/index.js';
 import { drawnHeads, type Heads, headsOf, keptNested, sameHeads } from './drawn-heads.js';
 import { type DrawnPages, watchDrawnPages } from './drawn-pages.js';
 import { continuingParts, forcedBlocksOf, forcedPlace } from './forced-blocks.js';
@@ -103,14 +103,12 @@ function contentSet(
     }
     const table = first?.table;
     if (!first || !table) return;
-    const dir = drawnDirection(builder.directions, { node: child, pos });
+    const dir = builder.direction;
+    const { prefix, prefixed, owner } = first;
+    const attrs = blockAttrs(table, { prefix, prefixed, dir });
+    locals.push(Decoration.node(offset, end, attrs, { forcedLines: table }));
     // Linked code's view draws its code on the lines it is handed.
-    if (first.owner) {
-      locals.push(Decoration.node(offset, end, blockAttrs(table, { dir }), { forcedLines: table }));
-      return;
-    }
-    const { prefix, prefixed } = first;
-    locals.push(Decoration.node(offset, end, blockAttrs(table, { prefix, prefixed, dir })));
+    if (owner) return;
     const key = topLevelBlockKey(builder, child, { pos, scope: at.scope, prefix });
     const set = blockSet(builder, child, { table, key, prefixed: Boolean(prefixed) });
     if (set !== DecorationSet.empty) children.push(offset, end, set);
@@ -227,7 +225,7 @@ function decorate(
   if (!engine) return { builder: null, decorations: DecorationSet.empty };
   const numbering = numberingFor(engine, state, previous);
   const numbers = numbering.headings;
-  const directions = continuedDirections(doc);
+  const direction = documentDirection(doc, engine.template);
   const continuing = continuingParts(doc);
   const footnotes = numbersOf(engine);
   const values: unknown = doc.attrs.values;
@@ -237,11 +235,8 @@ function decorate(
     previous.footnotes === footnotes &&
     previous.values === values &&
     previous.labels === numbering.labelsKey &&
-    sameNumbers(
-      previous,
-      { numbers, paragraphs: numbering.paragraphs, directions, continuing },
-      state,
-    );
+    previous.direction === direction &&
+    sameNumbers(previous, { numbers, paragraphs: numbering.paragraphs, continuing }, state);
   const builder: ContentBuilder = {
     engine,
     numbers,
@@ -252,7 +247,7 @@ function decorate(
     paragraphs: numbering.paragraphs,
     labelOf: numbering.labelOf,
     labels: numbering.labelsKey,
-    directions,
+    direction,
     continuing,
     blocks: same ? previous.blocks : new WeakMap(),
     pages: same && previous.inserted === state.inserted ? previous.pages : new WeakMap(),

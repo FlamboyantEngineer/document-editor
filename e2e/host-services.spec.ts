@@ -138,20 +138,22 @@ test.describe('host services', () => {
   }) => {
     await lab.open('host-services');
     // No font the lab serves draws Hebrew, so the value takes one reserved box, as wide as its text.
-    await page.getByLabel('Name in the header').fill('דוח בדיקות מערכת');
+    const value = 'דוח בדיקות מערכת';
+    await page.getByLabel('Name in the header').fill(value);
     const block = content(page).locator('.pm-page-header').first().locator('p').first();
     const variable = block.locator('[data-template-variable="document.name"]');
-    await expect(variable).toHaveClass(/de-forced-lines__reserved/u);
-    await expect(variable.locator(':scope > *')).toHaveCount(3);
+    const reserved = variable.locator('.de-forced-lines__reserved');
+    await expect(reserved).toHaveCount(1);
+    await expect(reserved).toHaveText(value);
     const drawn = () =>
-      variable.evaluate((element) => ({
+      reserved.evaluate((element) => ({
         box: Math.round(
           parseFloat(getComputedStyle(element).getPropertyValue('--de-reserved-width')),
         ),
         width: Math.round(element.getBoundingClientRect().width),
         rows: element.getClientRects().length,
       }));
-    // The variable is drawn as that one box, its words inside it, on one row.
+    // The words share one box with the measured width on one row.
     await expect
       .poll(async () => {
         const { box, width, rows } = await drawn();
