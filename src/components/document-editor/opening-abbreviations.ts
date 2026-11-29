@@ -19,31 +19,23 @@ interface OpeningAbbreviationsOptions {
   readonly enabled: boolean;
 }
 
-/** Whether the view's document cites every entry of `ids`, as the document given does. */
-function citesAll(view: EditorView, ids: readonly string[]): boolean {
-  const cited = new Set(documentAbbreviations(view.state.doc).map((entry) => entry.id));
-  return ids.every((id) => cited.has(id));
-}
-
 // Brings the abbreviations of the document given up to date with the glossary now, in the view once
-// it shows it: `gone` when the view went before the glossary answered, so the next view asks
-// again, and `stale` when the view does not show the document yet (a view about to be replaced by
-// the one that will), so the next view does.
+// it shows it; false when the view went, or still showed another document, when the glossary
+// answered, so the next view asks again.
 async function refreshOnce(
   view: EditorView,
-  doc: ProseMirrorNode,
+  { doc, document }: { doc: ProseMirrorNode; document: Plugin | undefined },
   glossary: GlossaryAdapter,
-): Promise<'done' | 'gone' | 'stale'> {
+): Promise<boolean> {
   const ids = [...new Set(documentAbbreviations(doc).map((entry) => entry.id))];
-  if (ids.length === 0) return 'done';
+  if (ids.length === 0) return true;
   const resolved = await glossary.resolve(ids).catch(() => null);
-  if (view.isDestroyed) return 'gone';
-  if (!resolved?.ok || !view.editable) return 'done';
-  if (!citesAll(view, ids)) return 'stale';
+  if (view.isDestroyed || view.state.plugins[0] !== document) return false;
+  if (!resolved?.ok || !view.editable) return true;
   refreshAbbreviations(resolved.value)(view.state, (tr) =>
     view.dispatch(tr.setMeta(ABBREVIATION_CACHE_REFRESH_META, true).setMeta('addToHistory', false)),
   );
-  return 'done';
+  return true;
 }
 
 /**
@@ -66,11 +58,11 @@ export function useOpeningAbbreviations(
     const { glossary: source, doc: given } = latest.current;
     if (!view || !source || !enabled || opened.current === document) return;
     opened.current = document;
-    void refreshOnce(view, given, source).then((outcome) => {
-      if (outcome === 'done' || opened.current !== document) return;
+    void refreshOnce(view, { doc: given, document }, source).then((done) => {
+      if (done || opened.current !== document) return;
       opened.current = null;
-      // A stale view is replaced by the one showing the document, whose arrival asks again.
-      if (outcome === 'gone') setRetries((count) => count + 1);
+      // The view that replaces this one, as the pages show the new document, asks again.
+      if (view.isDestroyed) setRetries((count) => count + 1);
     });
   }, [view, document, enabled, retries]);
 }
