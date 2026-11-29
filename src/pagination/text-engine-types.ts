@@ -1,5 +1,5 @@
 // What the pages read from their text layout engine (`text-engine.ts`), which loads only when the
-// editor's `textLayout: 'pretext'` option is on, so the types live apart from it.
+// pages are first laid out, so the types live apart from it.
 
 import type { MeasureContext } from '@chenglou/pretext';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
@@ -28,7 +28,7 @@ export interface TextEngineOptions {
   readonly template: TemplateFile;
   /** Where text widths come from; by default a Canvas measuring unhinted (geometricPrecision). */
   readonly measureContext?: (() => MeasureContext) | undefined;
-  /** Whether a family has served faces; a block in another family is left to the DOM. */
+  /** Whether a family has served faces; a block in another family is refused. */
   readonly isFontServed?: ((family: string) => boolean) | undefined;
   /** The width a cluster the width source cannot measure takes, such as the font-file measurer's. */
   readonly reserve?: ReserveCluster | undefined;
@@ -59,8 +59,6 @@ export interface TextEngineOptions {
    * `size` is laid out at that size (DOCE-PAGINATION-14.1).
    */
   readonly layoutRules?: (() => LayoutRules | undefined) | undefined;
-  /** The text atoms not laid out as text, with why; `REFUSED_TEXT_ATOMS` by default. */
-  readonly refusedTextAtoms?: ReadonlyMap<string, string> | undefined;
   /**
    * How the pages show suggestions now: the suggestions the markup hides take no room
    * (DOCE-PAGINATION-11.12). All shown when absent.
@@ -152,10 +150,10 @@ export interface RegionRoom {
 /** The pages' text layout engine for one template. */
 export interface PagesTextEngine {
   readonly template: TemplateFile;
-  /** The served faces the engine measured with (DOCE-HOST-1.14.1); none with another width source. */
-  readonly fonts?: (() => FontFiles) | undefined;
+  /** The served faces the engine measured with (DOCE-HOST-1.14.1); null with another width source. */
+  fonts(): FontFiles | null;
   /** The language the engine was made to lay the pages out in (DOCE-PAGINATION-9.7). */
-  readonly language?: string | undefined;
+  readonly language: string;
   /** The layout inputs the engine records (DOCE-PAGINATION-13.12). */
   inputs(): LayoutInputs;
   /** Counts the measured document's numbers, with the template's footnote numbering when omitted. */
@@ -168,10 +166,10 @@ export interface PagesTextEngine {
    */
   pageDigits(count: number): number;
   /** The digits each page box keeps room for now, as `pageDigits` last set them. */
-  digits?(): number;
+  digits(): number;
   /** The measured rows and reserved page digits a kept list of contents drawing must match. */
-  contentsKeyOf?(node: ProseMirrorNode): string;
-  /** How the pages draw a list of contents block; null when the engine left it to the DOM. */
+  contentsKeyOf(node: ProseMirrorNode): string;
+  /** How the pages draw a list of contents block; null when the engine could not lay it out. */
   contentsDrawn(
     node: ProseMirrorNode,
     scope: string | null,
@@ -254,29 +252,29 @@ export interface PagesTextEngine {
    * an edit renumbers them, so what was drawn with the old numbers is drawn again
    * (DOCE-PAGINATION-10.7).
    */
-  numbersVersion?(): number;
+  numbersVersion(): number;
   /** A count that moves whenever a math node is placed anew or the placements are forgotten. */
-  mathVersion?(): number;
+  mathVersion(): number;
   /**
    * A count that moves once math the engine gave a provisional reserved box, before its typeset
    * answer or while its glyphs loaded, can be laid out from its layout; the engine then forgets
    * what it kept laid out with it, and what drew it draws it again (DOCE-PAGINATION-12.13).
    */
-  atomsVersion?(): number;
+  atomsVersion(): number;
   /**
    * The suggestion mark the markup the engine lays the pages out in hides, as `hiddenSuggestion`
    * gives it; null when it shows them all (DOCE-PAGINATION-11.12).
    */
-  hiddenSuggestion?(): string | null;
+  hiddenSuggestion(): string | null;
   /** Whether a host's layout rule sizes a node's type (DOCE-PAGINATION-14.1). */
-  sizedType?(node: ProseMirrorNode): boolean;
+  sizedType(node: ProseMirrorNode): boolean;
   /**
    * The box a node a host's rule sized was laid out at, which it is drawn in
    * (DOCE-PAGINATION-14.2); null for any other node and one not laid out yet.
    */
-  objectOf?(node: ProseMirrorNode): SizedBox | null;
+  objectOf(node: ProseMirrorNode): SizedBox | null;
   /** A count that moves whenever a sized node is laid out at another box. */
-  objectsVersion?(): number;
+  objectsVersion(): number;
   stats(): TextEngineStats;
   destroy(): void;
 }

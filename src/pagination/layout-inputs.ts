@@ -3,7 +3,6 @@
 
 import type { FontFaceFile, FontFiles } from '../host/font-files.js';
 import { UNICODE_VERSION } from '../layout-engine/bidi-classes.js';
-import { REFUSED_TEXT_ATOMS } from '../layout-engine/text-atoms.js';
 import {
   documentLanguage,
   LAYOUT_RULES,
@@ -13,7 +12,7 @@ import {
 } from '../model/index.js';
 import { familyKey, fontFaceKey, uniqueFontFaces } from '../utils/font-keys.js';
 import { segmentationFingerprint } from '../utils/segmentation.js';
-import { stableKey } from '../utils/stable-key.js';
+import { fnv, stableKey } from '../utils/stable-key.js';
 import { portableTemplateOf } from './served-template.js';
 import type { TextEngineOptions } from './text-engine-types.js';
 
@@ -56,7 +55,10 @@ export interface LayoutInputs {
   readonly rules: string;
   /** The node types the host draws with views of its own, which take no room unless sized. */
   readonly hostViews: string;
-  /** The text atoms not laid out as text. */
+  /**
+   * The text atoms not laid out as text: none since every one is (DOCE-PAGINATION-9.5), so always
+   * empty, kept so the keys recorded before stay equal.
+   */
   readonly refusedTextAtoms: string;
 }
 
@@ -64,21 +66,12 @@ export interface LayoutInputs {
 // inputs lay a document out on other pages, or the key is made otherwise.
 const LAYOUT_KEY_VERSION = 14;
 
-// FNV-1a, 32 bits, as eight hex digits, over text or bytes.
-function fnv(feed: (step: (unit: number) => void) => void, seed = 0x811c9dc5): string {
-  let hash = seed;
-  feed((unit) => {
-    hash = Math.imul(hash ^ unit, 0x01000193) >>> 0;
-  });
-  return hash.toString(16).padStart(8, '0');
-}
+// FNV-1a, 32 bits, as eight hex digits.
+const hashText = (text: string, seed?: number) => fnv(text, seed).toString(16).padStart(8, '0');
 
-const hashText = (text: string) =>
-  fnv((step) => {
-    for (let index = 0; index < text.length; index += 1) step(text.charCodeAt(index));
-  });
-
-// A template is hashed once for as long as it is kept, however many layouts read it.
+// A template is hashed once for as long as it is kept, however many layouts read it. Its portable
+// form is hashed, unlike the engine holder's `templateKey`, which keeps an engine only for an equal
+// template, font names and all, and so compares the whole text, not a hash.
 const templateHashes = new WeakMap<TemplateFile, string>();
 
 function templateHash(template: TemplateFile): string {
@@ -131,7 +124,6 @@ export function layoutInputs(input: {
   readonly math: string | null;
   readonly rules?: LayoutRules | undefined;
   readonly hostViews?: readonly string[] | undefined;
-  readonly refusedTextAtoms?: ReadonlyMap<string, string> | undefined;
 }): LayoutInputs {
   const generics = Object.entries(input.fonts?.generics ?? {})
     .map(([keyword, family]): [string, string] => [keyword, familyKey(family)])
@@ -150,7 +142,7 @@ export function layoutInputs(input: {
     unicode: UNICODE_VERSION,
     rules: rulesKey(input.rules),
     hostViews: namesKey(input.hostViews ?? []),
-    refusedTextAtoms: namesKey((input.refusedTextAtoms ?? REFUSED_TEXT_ATOMS).keys()),
+    refusedTextAtoms: '',
   };
 }
 
@@ -158,10 +150,7 @@ export function layoutInputs(input: {
 export function layoutInputsKey(inputs: LayoutInputs): string {
   const names = Object.keys(inputs).sort() as (keyof LayoutInputs)[];
   const text = names.map((name) => `${name}=${inputs[name]}`).join('\n');
-  const feed = (step: (unit: number) => void) => {
-    for (let index = 0; index < text.length; index += 1) step(text.charCodeAt(index));
-  };
-  return `${String(LAYOUT_KEY_VERSION)}-${fnv(feed)}${fnv(feed, 0x050c5d1f)}`;
+  return `${String(LAYOUT_KEY_VERSION)}-${hashText(text)}${hashText(text, 0x050c5d1f)}`;
 }
 
 /** The layout rules the engine sizes nodes by: the host's, else the library's own (`LAYOUT_RULES`). */
@@ -170,19 +159,23 @@ export function rulesOf(options: TextEngineOptions): () => LayoutRules {
 }
 
 /** An engine's template and fonts, and what its layout depends on besides the document. */
-export const engineSources = (options: TextEngineOptions) => ({
-  template: options.template,
-  fonts: options.fonts,
-  inputs: () =>
-    layoutInputs({
-      fonts: options.fonts?.() ?? null,
-      template: options.template,
-      language: options.language ?? documentLanguage(null, options.template),
-      markup: options.markup?.() ?? 'all',
-      codeLineNumbers: options.codeLineNumbers ?? false,
-      math: options.mathLayouter?.()?.key ?? null,
-      rules: rulesOf(options)(),
-      hostViews: options.hostViews,
-      refusedTextAtoms: options.refusedTextAtoms,
-    }),
-});
+export function engineSources(options: TextEngineOptions) {
+  const { template, language = documentLanguage(null, template) } = options;
+  const fonts = () => options.fonts?.() ?? null;
+  return {
+    template,
+    fonts,
+    language,
+    inputs: () =>
+      layoutInputs({
+        fonts: fonts(),
+        template,
+        language,
+        markup: options.markup?.() ?? 'all',
+        codeLineNumbers: options.codeLineNumbers ?? false,
+        math: options.mathLayouter?.()?.key ?? null,
+        rules: rulesOf(options)(),
+        hostViews: options.hostViews,
+      }),
+  };
+}

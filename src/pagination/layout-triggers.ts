@@ -111,10 +111,11 @@ export function awaitReady(
 
 /** Waits for the layout engine still loading, which can fail. */
 export function awaitLayoutInputs(
-  text: TextEngineHolder | null,
+  text: TextEngineHolder,
   { settled, failed }: { settled: () => void; failed: () => void },
 ) {
-  if (!text) return { blocked: () => true, failed: () => true };
+  // A projection with no engine is laid out once, which fails (DOCE-PAGINATION-12.5).
+  if (text.failure() !== null) return { blocked: () => false, failed: () => true };
   const engine =
     text.engine() === null
       ? text.loaded.then(() => {
@@ -128,23 +129,6 @@ export function awaitLayoutInputs(
     failed();
   });
   return { blocked: () => unavailable || waiting.waiting(), failed: () => unavailable };
-}
-
-/**
- * Runs before the window an element is in next paints, in a microtask, and returns how to cancel
- * it: the schedule for a first layout, so the first paint already shows the pages.
- */
-export function beforePaintIn(container: HTMLElement): (run: () => void) => () => void {
-  const owner = container.ownerDocument.defaultView;
-  return (run) => {
-    let cancelled = false;
-    owner?.queueMicrotask(() => {
-      if (!cancelled) run();
-    });
-    return () => {
-      cancelled = true;
-    };
-  };
 }
 
 /**

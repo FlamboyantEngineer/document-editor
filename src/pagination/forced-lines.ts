@@ -1,5 +1,4 @@
-// Forced lines (DOCE-PAGINATION-11.2): behind the `textLayout: 'pretext'` option, the pages draw
-// each top-level paragraph and heading on the lines the text layout engine computed, so the
+// Forced lines (DOCE-PAGINATION-11.2): the pages draw each top-level paragraph and heading on the lines the text layout engine computed, so the
 // browser never chooses a line break in them. A line ends at its last character, whose `::after`
 // the stylesheet draws as a line feed, so no element of the editor's stands between two lines and
 // the caret moves as in any text. Centred and right-aligned lines start after the room the engine
@@ -85,7 +84,7 @@ function contentSet(
     }
     // A list of contents is drawn by its node view, on the rows the engine laid out.
     if (child.type.name === 'toc_block') {
-      at.lists.push({ node: child, key: builder.engine.contentsKeyOf?.(child) });
+      at.lists.push({ node: child, key: builder.engine.contentsKeyOf(child) });
       const drawn = builder.engine.contentsDrawn(child, at.scope, builder.inserted);
       if (drawn) locals.push(Decoration.node(offset, end, {}, { contentsDrawn: drawn }));
       return;
@@ -196,7 +195,7 @@ interface ForcedLinesSource {
 // How often an engine's footnotes were numbered otherwise, and the digits its page boxes keep room
 // for, which a body page variable's box widens with past 999 pages (DOCE-PAGINATION-11.13).
 const numbersOf = (engine: PagesTextEngine | null) =>
-  `${String(engine?.numbersVersion?.() ?? 0)}|${String(engine?.digits?.() ?? '')}`;
+  `${String(engine?.numbersVersion() ?? 0)}|${String(engine?.digits() ?? '')}`;
 
 /**
  * A builder and what its kept sets were drawn with besides the nodes: how often the engine's

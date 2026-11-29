@@ -73,6 +73,7 @@ import { projectionPagesLayout, recheckFonts, typedPages } from './session-hooks
 import { splitBreaksPlugin } from './split-breaks.js';
 import {
   holdTextEngine,
+  NO_TEXT_ENGINE,
   type TextEngineHolder,
   type TextLayoutSetting,
 } from './text-engine-holder.js';
@@ -166,7 +167,7 @@ export interface ProjectionStats extends PaginationStats {
   readonly refused: number;
   /** Canonical changes that could not be mirrored, after which the pages were laid out at once. */
   readonly relaid: number;
-  /** With `textLayout`, the blocks the engine laid out and those it left to the DOM, and why. */
+  /** The blocks the engine laid out and those it could not, and why; none without an engine. */
   readonly textLayout?: TextEngineStats | undefined;
 }
 
@@ -245,7 +246,7 @@ function sourceOf(session: () => Session): CanonicalPluginsSource {
 function projectionState(
   options: PagedProjectionOptions,
   session: () => Session,
-  { text, firstMap }: { text: TextEngineHolder | null; firstMap: ProjectionMap },
+  { text, firstMap }: { text: TextEngineHolder; firstMap: ProjectionMap },
 ): EditorState {
   const source = sourceOf(session);
   // A plugin made with an engine already held reads the map as the state is made, before the
@@ -268,12 +269,10 @@ function projectionState(
       }),
       pageChromeDecorations(),
       splitBreaksPlugin(),
-      ...(text
-        ? textLayoutPlugins(text, {
-            map,
-            redraw: () => take(session(), session().projection.tr.setMeta(forcedLinesKey, true)),
-          })
-        : []),
+      ...textLayoutPlugins(text, {
+        map,
+        redraw: () => take(session(), session().projection.tr.setMeta(forcedLinesKey, true)),
+      }),
       checkDrawnPages(() => session().pace.draws, takeCaretBefore),
       ...(options.resizeColumns === false ? [] : [columnResizing({ View: null })]),
       // The pages number their own footnotes, through the document or on each page.
@@ -292,7 +291,9 @@ function startSession(options: PagedProjectionOptions, session: () => Session): 
   const holding = { changed: () => requestLayout(session()), state: () => session().source };
   const text =
     options.textEngine ??
-    (options.textLayout ? holdTextEngine({ setting: options.textLayout, ...holding }) : null);
+    (options.textLayout
+      ? holdTextEngine({ setting: options.textLayout, ...holding })
+      : NO_TEXT_ENGINE);
   const source = EditorState.create({
     doc: options.state.doc,
     // Footnotes numbered through the document: the measured document has no pages to number by.
@@ -314,7 +315,7 @@ function startSession(options: PagedProjectionOptions, session: () => Session): 
       schedule: options.schedule,
     }),
     pace: {
-      counter: createPaginationCounter(() => session().pace.text?.engine()?.stats().laid ?? 0),
+      counter: createPaginationCounter(() => session().pace.text.engine()?.stats().laid ?? 0),
       readiness: createLayoutReadiness({ schedule, onChange: options.onLayoutStateChange }),
       changed: true,
       passes: 0,
@@ -387,7 +388,7 @@ export function createPagedProjection(options: PagedProjectionOptions): PagedPro
       take(live, tr);
     },
     drawAllLines(all) {
-      if (live.pace.text) take(live, live.projection.tr.setMeta(forcedLinesKey, { drawAll: all }));
+      take(live, live.projection.tr.setMeta(forcedLinesKey, { drawAll: all }));
     },
     refresh: ({ remeasure = false } = {}) => refreshLayout(live, remeasure),
     fontsChanged: () => recheckFonts(live),
@@ -396,11 +397,11 @@ export function createPagedProjection(options: PagedProjectionOptions): PagedPro
     stats: () => ({
       ...live.pace.counter.stats(),
       ...live.counts,
-      ...(live.pace.text ? { textLayout: live.pace.text.engine()?.stats() } : {}),
+      textLayout: live.pace.text.engine()?.stats(),
     }),
     textLines: () => pageTextLines(live.projection),
     pagesLayout: () => projectionPagesLayout(live),
-    servedFonts: () => live.pace.text?.engine()?.fonts?.() ?? null,
+    servedFonts: () => live.pace.text.engine()?.fonts() ?? null,
     destroy() {
       if (live.destroyed) return;
       live.destroyed = true;
@@ -411,7 +412,7 @@ export function createPagedProjection(options: PagedProjectionOptions): PagedPro
       live.edits.cancel();
       live.probe.stop();
       // Only the engine the projection loaded itself; one handed over is its caller's.
-      if (!options.textEngine) live.pace.text?.destroy();
+      if (!options.textEngine) live.pace.text.destroy();
     },
   };
 }

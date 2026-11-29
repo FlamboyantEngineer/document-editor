@@ -5,6 +5,7 @@
 import type { Node as ProseMirrorNode, Schema } from 'prosemirror-model';
 import { type AtomMeasurer, createAtomCache } from '../src/layout-engine/atoms.js';
 import { createBlockLayout } from '../src/layout-engine/blocks/block-layout.js';
+import { PAGE_DIGITS } from '../src/layout-engine/blocks/contents.js';
 import { blockMetrics } from '../src/layout-engine/blocks/metrics.js';
 import type { BlockTextLayout } from '../src/layout-engine/blocks/types.js';
 import type { LineTable } from '../src/layout-engine/line-table.js';
@@ -81,6 +82,10 @@ export function standInTextLayout(refuse: readonly string[] = []): BlockTextLayo
           },
     // Ten pixels a character.
     textWidth: (text) => text.length * 10,
+    contentsTextWidth: (text) => text.length * 10,
+    // Lists of contents are not laid out by the stand-in.
+    layoutContentsRow: () => ({ ok: false, reason: 'a list of contents row is not supported' }),
+    layoutContentsText: () => ({ ok: false, reason: 'a list of contents text is not supported' }),
   };
 }
 
@@ -126,6 +131,9 @@ export function standInBlockLayout({
     text,
     atoms,
     metrics: (scope) => blockMetrics(template, scope),
+    // The stand-in shows no list of contents.
+    contentsOf: () => undefined,
+    pageDigits: () => PAGE_DIGITS,
     labelOf,
     footnoteOf,
     onMath,

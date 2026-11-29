@@ -17,10 +17,10 @@ const engineObjectsKey = new PluginKey<PlacementsState>('engine-objects');
 export const engineObjects = (source: PlacementsSource) =>
   placementsPlugin(source, {
     key: engineObjectsKey,
-    holds: (node, engine) => engine?.sizedType?.(node) ?? false,
+    holds: (node, engine) => engine?.sizedType(node) ?? false,
     decorate(node, engine) {
-      const box = engine.objectOf?.(node);
+      const box = engine.objectOf(node);
       return box ? { attrs: objectBoxHooks(box), spec: { objectBox: box } } : null;
     },
-    placed: (engine) => engine?.objectsVersion?.() ?? 0,
+    placed: (engine) => engine?.objectsVersion() ?? 0,
   });

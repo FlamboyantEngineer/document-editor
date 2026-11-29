@@ -11,8 +11,8 @@ import type { ContentsLists } from './contents-lists.js';
 const LEVELS = [1, 2, 3, 4, 5, 6];
 
 /**
- * A list block's drawing, read from the layout the engine kept for it; null when the engine left it
- * to the DOM.
+ * A list block's drawing, read from the layout the engine kept for it; null when the engine could
+ * not lay it out.
  */
 export function drawnContents(
   node: ProseMirrorNode,

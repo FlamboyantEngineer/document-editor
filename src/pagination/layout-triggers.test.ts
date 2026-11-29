@@ -1,6 +1,6 @@
 import type { EditorView } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
-import { awaitReady, beforePaintIn, settleEdits } from './layout-triggers.js';
+import { awaitReady, frameIn, settleEdits } from './layout-triggers.js';
 
 describe('what the layout waits for', () => {
   it('DOCE-PAGINATION-5.6 waits for what the measurements wait for, loaded or failed', async () => {
@@ -15,16 +15,18 @@ describe('what the layout waits for', () => {
   });
 });
 
-describe('first layout schedule', () => {
-  it('DOCE-PAGINATION-5.12 runs before the next paint, in a microtask, unless cancelled', async () => {
-    const schedule = beforePaintIn(document.createElement('div'));
-    const ran: string[] = [];
-    schedule(() => ran.push('first'));
-    const cancel = schedule(() => ran.push('cancelled'));
-    cancel();
-    expect(ran).toEqual([]);
-    await Promise.resolve();
-    expect(ran).toEqual(['first']);
+describe('layout schedule', () => {
+  it("DOCE-PAGINATION-5.12 lays out on the next frame of the element's window, unless cancelled", () => {
+    const frame = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(7);
+    const cancelled = vi.spyOn(window, 'cancelAnimationFrame').mockReturnValue();
+    try {
+      const run = () => undefined;
+      frameIn(document.createElement('div'))(run)();
+      expect(frame).toHaveBeenCalledWith(run);
+      expect(cancelled).toHaveBeenCalledWith(7);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });
 

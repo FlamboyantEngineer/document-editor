@@ -16,13 +16,13 @@ export interface LayoutProgress {
   whenSettled(): Promise<LayoutState>;
   /** What the layouts did since the pages were first laid out; null in the web layout. */
   stats(): PaginationStats | null;
-  /** The lines the layout engine drew the pages' text on (`textLayout: 'pretext'`); none else. */
+  /** The lines the layout engine drew the pages' text on; none in the web layout. */
   textLines(): PageTextLines[];
-  /** The pages' layout as data (`textLayout: 'pretext'`); null else. */
+  /** The pages' layout as data; null in the web layout. */
   pagesLayout(): PagesLayout | null;
   /** Runs `take` and tells it whether the pages could be laid out in the requested markup. */
   inMarkup<T>(markup: SuggestionMarkup, take: (available: boolean) => T): T;
-  /** The served faces the pages are measured and drawn with (`textLayout: 'pretext'`); null else. */
+  /** The served faces the pages are measured and drawn with; null in the web layout. */
   servedFonts(): FontFiles | null;
   /**
    * The served faces as `servedFonts` gives them, and again under each family the pages draw under
