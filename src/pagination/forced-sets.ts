@@ -18,8 +18,9 @@ import {
 } from '../layout-engine/line-marks.js';
 import type { ParagraphNumber } from '../layout-engine/numbers.js';
 import { drawnDirection } from './block-directions.js';
-import { isCaption } from './forced-blocks.js';
+import { type ContinuingParts, isCaption } from './forced-blocks.js';
 import type { InsertedTexts } from './inserted-texts.js';
+import { partId } from './part-ids.js';
 import type { DrawnLines, PagesTextEngine } from './text-engine-types.js';
 
 type DecorationSetConstructor = new (
@@ -43,8 +44,8 @@ export interface Builder {
   readonly labels?: string | undefined;
   /** The direction of each part of a split block, by position. */
   readonly directions: ReadonlyMap<number, TextDirection>;
-  /** The top-level parts of split blocks that a later part continues, by position. */
-  readonly continuing: ReadonlySet<number>;
+  /** The parts of split blocks that a later part continues, by position, each with that part. */
+  readonly continuing: ContinuingParts;
   readonly blocks: WeakMap<ProseMirrorNode, { key: string; set: DecorationSet }>;
   readonly inserted: InsertedTexts;
   /** The sets of the containers holding nested forced blocks, by the lines drawn in them. */
@@ -89,7 +90,9 @@ export function topLevelBlockKey(
   node: ProseMirrorNode,
   { pos, scope, prefix }: { pos: number; scope: string | null; prefix: string | undefined },
 ): string {
-  const continued = builder.continuing.has(pos) ? 'c' : '';
+  // A part a later part continues is laid out with that part (DOCE-PAGINATION-3.7).
+  const next = builder.continuing.get(pos);
+  const continued = next ? `c${String(partId(next))}` : '';
   const numbered = builder.paragraphs.get(pos);
   const number = numbered ? `${numbered.continued ? '+' : ''}${numbered.label}` : '';
   return `${JSON.stringify(scope)}|${prefix ?? ''}|${number}|${continued}|${insertedKey(builder.inserted.byBlock.get(node))}`;

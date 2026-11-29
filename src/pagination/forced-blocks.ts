@@ -79,11 +79,19 @@ interface ForcedPlace {
   readonly inserted: InsertedTexts;
   /** The labels the pages' captions show, a split part's copy's among them. */
   readonly labelOf?: ((caption: ProseMirrorNode) => string | undefined) | undefined;
-  /** The top-level parts of split blocks that a later part continues, by position. */
-  readonly continuing?: ReadonlySet<number> | undefined;
+  /** The parts of split blocks that a later part continues, by position (`continuingParts`). */
+  readonly continuing?: ContinuingParts | undefined;
 }
 
-const continuingKept = new WeakMap<ProseMirrorNode, ReadonlySet<number>>();
+/** A split text block's parts that a later part continues, by position, each with that part. */
+export type ContinuingParts = ReadonlyMap<number, ProseMirrorNode>;
+
+interface Continuing {
+  readonly byPos: ContinuingParts;
+  readonly byPart: ReadonlyMap<ProseMirrorNode, ProseMirrorNode>;
+}
+
+const continuingKept = new WeakMap<ProseMirrorNode, Continuing>();
 
 // A split block's part, by its element id and part index.
 const partKey = (node: ProseMirrorNode) => {
@@ -94,16 +102,29 @@ const partKey = (node: ProseMirrorNode) => {
 };
 
 /**
- * The positions of the parts of split text blocks in a pages' document, at any depth, that a later part
- * continues on the next line (DOCE-PAGINATION-11.2): the part with the same element id and the next
- * part index, unless that part starts at the hard break the split moved to it, which ended this
- * part's last line.
+ * The positions of the parts of split text blocks in a pages' document, at any depth, that a later
+ * part continues on the next line (DOCE-PAGINATION-11.2), each with that part: the part with the
+ * same element id and the next part index, unless that part starts at the hard break the split
+ * moved to it, which ended this part's last line. Each is laid out with the part that continues it
+ * (DOCE-PAGINATION-3.7).
  */
-export function continuingParts(doc: ProseMirrorNode): ReadonlySet<number> {
+export function continuingParts(doc: ProseMirrorNode): ContinuingParts {
+  return continuingOf(doc).byPos;
+}
+
+/** The parts that continue the split text blocks of a pages' document, by the part they continue. */
+export function continuingByPart(
+  doc: ProseMirrorNode,
+): ReadonlyMap<ProseMirrorNode, ProseMirrorNode> {
+  return continuingOf(doc).byPart;
+}
+
+function continuingOf(doc: ProseMirrorNode): Continuing {
   const found = continuingKept.get(doc);
   if (found) return found;
   const parts = new Map<string, number>();
-  const continued = new Set<string>();
+  const nodes = new Map<string, ProseMirrorNode>();
+  const continued = new Map<string, ProseMirrorNode>();
   doc.descendants((node, pos) => {
     if (!node.isTextblock) return true;
     // A block no split made has no part to continue, nor is one: no key is made for it.
@@ -111,6 +132,7 @@ export function continuingParts(doc: ProseMirrorNode): ReadonlySet<number> {
     const key = partKey(node);
     if (!key) return false;
     parts.set(key, pos);
+    nodes.set(key, node);
     const part = Number(node.attrs.splitPartIndex ?? 0);
     // A code part continues its line before it only where the split cut that line
     // (`codeLineContinued`); otherwise the line before it ended at its line feed.
@@ -119,26 +141,40 @@ export function continuingParts(doc: ProseMirrorNode): ReadonlySet<number> {
       part > 0 &&
       (code ? node.attrs.codeLineContinued === true : node.firstChild?.type.name !== 'hard_break')
     )
-      continued.add(`${String(node.attrs.dataId)}#${String(part - 1)}`);
+      continued.set(`${String(node.attrs.dataId)}#${String(part - 1)}`, node);
     return false;
   });
-  const continuing = new Set([...continued].flatMap((key) => parts.get(key) ?? []));
+  const byPos = new Map<number, ProseMirrorNode>();
+  const byPart = new Map<ProseMirrorNode, ProseMirrorNode>();
+  for (const [key, next] of continued) {
+    const pos = parts.get(key);
+    const part = nodes.get(key);
+    if (pos === undefined || !part) continue;
+    byPos.set(pos, next);
+    byPart.set(part, next);
+  }
+  const continuing = { byPos, byPart };
   continuingKept.set(doc, continuing);
   return continuing;
 }
 
-const wrappedKept = new WeakMap<DrawnLines, DrawnLines>();
-
-// A part's lines with its last line wrapping, as it does in the whole block, kept by its lines.
-function wrappedAtEnd(table: DrawnLines): DrawnLines {
-  const last = table.lines.at(-1);
-  if (last?.end !== 'end') return table;
-  let wrapped = wrappedKept.get(table);
-  if (!wrapped) {
-    wrapped = { ...table, lines: [...table.lines.slice(0, -1), { ...last, end: 'wrap' }] };
-    wrappedKept.set(table, wrapped);
-  }
-  return wrapped;
+/**
+ * The parts that continue the split text blocks inside a container at `pos`, by part: each is
+ * laid out with the part after it, as a top-level part is.
+ */
+function nestedNextParts(
+  container: ProseMirrorNode,
+  { pos, continuing }: { readonly pos: number; readonly continuing?: ContinuingParts | undefined },
+): ReadonlyMap<ProseMirrorNode, ProseMirrorNode> | undefined {
+  const end = pos + container.nodeSize;
+  if (!continuing || ![...continuing.keys()].some((at) => at > pos && at < end)) return undefined;
+  const next = new Map<ProseMirrorNode, ProseMirrorNode>();
+  container.descendants((node, offset) => {
+    const part = node.isTextblock ? continuing.get(pos + 1 + offset) : undefined;
+    if (part) next.set(node, part);
+    return !node.isTextblock;
+  });
+  return next;
 }
 
 function topLevel(engine: PagesTextEngine, node: ProseMirrorNode, at: ForcedPlace): ForcedBlock {
@@ -148,11 +184,12 @@ function topLevel(engine: PagesTextEngine, node: ProseMirrorNode, at: ForcedPlac
   // A numbered paragraph's number is drawn before its first line, in the box the engine gave it.
   const number = at.numbered.get(pos);
   const inserted = at.inserted.byBlock.get(node);
-  const laid = engine.lines(node, { scope: at.scope, prefix, number, inserted });
-  if (!laid) return { node, pos, table: laid, reason: 'not laid out by the engine', nested: false };
-  // A part a later part continues ends its last line at the page break, where the whole block
-  // wraps it: justified and hyphenated as a wrapped line, its height the same.
-  const table = at.continuing?.has(pos) ? wrappedAtEnd(laid) : laid;
+  // A part a later part continues is laid out with it, on the whole block's lines: its last line
+  // ends at the page break, where the whole block wraps it, justified and hyphenated as a wrapped
+  // line (DOCE-PAGINATION-3.7).
+  const next = at.continuing?.get(pos);
+  const table = engine.lines(node, { scope: at.scope, prefix, number, inserted, next });
+  if (!table) return { node, pos, table, reason: 'not laid out by the engine', nested: false };
   return { node, pos, table, prefix, prefixed: Boolean(prefix ?? number), nested: false };
 }
 
@@ -205,9 +242,11 @@ function linkedCode(
 }
 
 function inside(engine: PagesTextEngine, container: ProseMirrorNode, at: ForcedPlace) {
+  const next = nestedNextParts(container, at);
   const lines = engine.nestedLines(container, at.scope, {
     labelOf: at.labelOf,
     inserted: at.inserted,
+    ...(next ? { next } : {}),
   });
   const blocks: ForcedBlock[] = [];
   container.descendants((node, offset, parent) => {
@@ -226,14 +265,28 @@ function inside(engine: PagesTextEngine, container: ProseMirrorNode, at: ForcedP
     // A split's empty placeholder takes no room on the page (DOCE-PAGINATION-4.3).
     if (isContinuationPlaceholder(node)) return false;
     const pos = at.pos + 1 + offset;
-    const laid = lines.get(node) ?? null;
-    // A part a later part continues ends its last line where the whole block wraps it, at any depth.
-    const table = laid && at.continuing?.has(pos) ? wrappedAtEnd(laid) : laid;
+    // A part a later part continues is laid out with it, at any depth, as a top-level one is.
+    const table = lines.get(node) ?? null;
     const reason = table ? {} : { reason: 'not laid out by the engine' };
     blocks.push({ node, pos, table, ...reason, nested: true });
     return false;
   });
   return blocks;
+}
+
+/** What a drawing of the pages knows of their document, which a forced block's place reads. */
+interface PagesNumbers {
+  readonly numbers: ReadonlyMap<number, string>;
+  readonly paragraphs: ReadonlyMap<number, ParagraphNumber>;
+  readonly inserted: InsertedTexts;
+  readonly labelOf?: ((caption: ProseMirrorNode) => string | undefined) | undefined;
+  readonly continuing: ContinuingParts;
+}
+
+/** The place of a child of a page's content at `pos`. */
+export function forcedPlace(drawing: PagesNumbers, pos: number, scope: string | null): ForcedPlace {
+  const { numbers, paragraphs, inserted, labelOf, continuing } = drawing;
+  return { pos, scope, headings: numbers, numbered: paragraphs, inserted, labelOf, continuing };
 }
 
 /** The forced blocks of a child of a page's content: itself, or the text blocks inside it. */

@@ -25,6 +25,24 @@ function quoteState(): EditorState {
   return EditorState.create({ doc });
 }
 
+// Paragraphs of one line each, as many as `count`.
+function linesState(count: number): EditorState {
+  const { doc } = readDocumentFile(
+    {
+      formatVersion: 1,
+      sections: [
+        {
+          content: Array.from({ length: count }, (_, index) =>
+            line(`Line ${String(index)} of text that stays on one line`),
+          ),
+        },
+      ],
+    },
+    documentSchema,
+  );
+  return EditorState.create({ doc });
+}
+
 describe('typing in a block split across pages', () => {
   beforeEach(() => {
     installFakeCanvas();
@@ -64,6 +82,49 @@ describe('typing in a block split across pages', () => {
     drain();
     expect(projection.stats().layouts).toBe(layouts + 1);
     expect(engine.stats().laid - laid).toBe(1);
+    engine.destroy();
+  });
+
+  it('DOCE-PAGINATION-5.17 measures each typed block once on a frame, however many keystrokes reached it', async () => {
+    const engine = createPagesTextEngine({ template: BASE_TEMPLATE });
+    const { projection, drain } = mount({
+      textEngine: heldEngine(engine),
+      state: linesState(40),
+      pageHeight: 900,
+      settle: 5,
+    });
+    drain();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    drain();
+    const layouts = projection.stats().layouts;
+    const measured = vi.spyOn(engine, 'measureBlock');
+    // A writer correcting a text: one letter replaced by another of the same line count in twenty
+    // paragraphs in turn, pausing every 50 keystrokes, so no layout runs and nothing is forgotten.
+    const keystroke = (index: number) => {
+      edit(projection, (state) => {
+        const at = positionOf(state.doc, ` ${String(10 + (index % 20))} of text`) - 1;
+        const letter = index % 2 ? 'i' : 'l';
+        return state.tr
+          .setSelection(TextSelection.create(state.doc, at))
+          .insertText(letter, at, at + 1);
+      });
+    };
+    for (let index = 0; index < 299; index += 1) {
+      keystroke(index);
+      drain();
+      if (index % 50 === 49) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        drain();
+      }
+    }
+    expect(projection.stats().layouts).toBe(layouts);
+    measured.mockClear();
+    keystroke(299);
+    drain();
+    // The 300th keystroke's frame measures the twenty paragraphs typed in, once each.
+    expect(measured.mock.calls.length).toBeGreaterThan(0);
+    expect(measured.mock.calls.length).toBeLessThanOrEqual(20);
+    projection.destroy();
     engine.destroy();
   });
 });

@@ -50,6 +50,33 @@ describe('code splits', () => {
     expect(reads).toBeLessThan(20_000);
   });
 
+  it('DOCE-PAGINATION-3.3 starts a part of a long code line only where a paragraph could start one', () => {
+    // A comparison inserts words at offset 16 and 24: a line starting among them (`side`) or
+    // inside one (`inWord`) cannot start a part, since a part boundary cannot divide them.
+    const plan = (marked: { side?: number; inWord?: true }) =>
+      planCodeSplit({
+        text: 'x'.repeat(40),
+        height: 5 * LINE + OVERHEAD,
+        fitting: 3 * LINE + OVERHEAD,
+        wrapAtStart: true,
+        measurement: {
+          offset: 0,
+          overhead: OVERHEAD,
+          lines: {
+            lines: [0, 8, 16, 24, 32].map((from) => ({
+              from,
+              height: LINE,
+              ...(from === 24 ? marked : {}),
+            })),
+          },
+          measure: () => ({ lines: 5, height: 5 * LINE }),
+        },
+      });
+    expect(plan({})).toMatchObject({ end: 24, next: 24, headHeight: 3 * LINE + OVERHEAD });
+    for (const marked of [{ side: 0 }, { inWord: true as const }])
+      expect(plan(marked)).toMatchObject({ end: 16, next: 16, headHeight: 2 * LINE + OVERHEAD });
+  });
+
   it('DOCE-PAGINATION-3.3 preserves the order of legacy wrapped line measurements', () => {
     const lines = [0, 24, 8, 16, 32].map((from) => ({ from, height: LINE }));
     const plan = planCodeSplit({

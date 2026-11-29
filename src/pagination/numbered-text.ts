@@ -38,11 +38,15 @@ export function numberedText(
       const prefix = place.prefix ?? prefixOf(node);
       const number = paragraphOf(node);
       const words = inserted().byBlock.get(node);
+      // While a container is laid out for its drawn lines, a part a later part continues is laid
+      // out with it (DOCE-PAGINATION-3.7).
+      const next = recorder.lines ? recorder.next?.get(node) : undefined;
       const result = text.layoutText(node, {
         ...place,
         ...(prefix ? { prefix } : {}),
         number,
         ...(words ? { inserted: words } : {}),
+        ...(next ? { next } : {}),
       });
       if (result.ok && recorder.lines) {
         const justify = (place.align ?? text.typography(node, place.scope).align) === 'justify';

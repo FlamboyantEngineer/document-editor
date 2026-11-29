@@ -358,9 +358,10 @@ export function buildRuns(input: RunInput): TextRuns {
     }
     if (child.type.name === 'hard_break') {
       // A fragment that continues a split paragraph starts with the break the line before it
-      // ended on; the stylesheet hides it, so it starts no line (DOCE-PAGINATION-4.13).
-      if (offset === 0 && !run.items.length && isContinued(node)) {
-        run = startRun(child.nodeSize);
+      // ended on; the stylesheet hides it, so it starts no line (DOCE-PAGINATION-3.6), even after
+      // a lead or prefix the run holds already.
+      if (offset === 0 && isContinued(node)) {
+        run.start = child.nodeSize;
         return;
       }
       insert(run, offset);
