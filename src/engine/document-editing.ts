@@ -12,7 +12,6 @@ import {
   newlineInCode,
 } from 'prosemirror-commands';
 import { gapCursor } from 'prosemirror-gapcursor';
-import { history } from 'prosemirror-history';
 import { keymap } from 'prosemirror-keymap';
 import type { Node as ProseMirrorNode, Schema } from 'prosemirror-model';
 import { liftListItem, sinkListItem } from 'prosemirror-schema-list';
@@ -39,6 +38,7 @@ import { createListJoins } from './list-joins.js';
 import type { InvalidMathText } from './math-views.js';
 import { type EditingMathOptions, objectPlugins } from './object-plugins.js';
 import { createParagraphNumbering } from './paragraph-numbering.js';
+import { createDocumentHistory as history } from './search-history.js';
 import { boundKeys } from './shortcut-commands.js';
 import {
   createShortcuts,

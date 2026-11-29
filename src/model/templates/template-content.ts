@@ -41,6 +41,12 @@ export interface TemplateContentOptions {
   readonly contentsTokens?: Readonly<Record<string, string>> | undefined;
 }
 
+/** Whether text shows one of the given live variable tokens, with its optional inner whitespace. */
+export function hasTemplateVariable(text: string, keys: ReadonlySet<string>): boolean {
+  for (const match of text.matchAll(TOKEN)) if (keys.has(match[1] ?? '')) return true;
+  return false;
+}
+
 // A text node with its tokens as variables beside the text around them.
 function expandText(node: ProseMirrorNode, schema: Schema): ProseMirrorNode[] {
   const variable = schema.nodes.template_variable;

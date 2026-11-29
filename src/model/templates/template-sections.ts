@@ -19,6 +19,7 @@ import {
   storedContentsTokens,
   type TemplateContentOptions,
 } from './template-content.js';
+import { showsTitle, withoutTitle } from './template-import-title.js';
 import { templatePageMetrics } from './template-properties.js';
 
 /** The template's section with a name, or null. */
@@ -123,35 +124,6 @@ function contentWidth(template: TemplateFile, name: string | null | undefined): 
   return width - margins.left - margins.right;
 }
 
-// Whether stored content shows the document's title: a title heading, or a variable or `{{key}}`
-// token of one of the title variables.
-function showsTitle(sections: readonly StoredSection[], variables: readonly string[]): boolean {
-  const tokens = variables.map((key) => `{{${key}}}`);
-  const shows = (node: StoredNode): boolean =>
-    (node.type === 'heading' && node.attrs?.title === true) ||
-    (node.type === 'variable' && variables.includes(String(node.attrs?.key))) ||
-    (node.type === 'text' && tokens.some((token) => node.text?.includes(token) === true)) ||
-    (node.content ?? []).some(shows);
-  return sections.some((section) => section.content.some(shows));
-}
-
-const isEmptyBlock = (node: StoredNode) =>
-  node.type === 'pageBreak' ||
-  (node.type === 'paragraph' &&
-    (node.content ?? []).every((child) => child.type === 'text' && !child.text?.trim()));
-
-// Content without its title heading; when the title leads it, past empty paragraphs and page
-// breaks, those go too up to the first other block, so no empty title page is left.
-function withoutTitle(content: readonly StoredNode[]): StoredNode[] {
-  const at = content.findIndex((node) => node.type === 'heading' && node.attrs?.title === true);
-  if (at < 0) return [...content];
-  const leads = content.slice(0, at).every(isEmptyBlock);
-  if (!leads) return content.filter((_, index) => index !== at);
-  let end = at + 1;
-  while (end < content.length && isEmptyBlock(content[end] as StoredNode)) end += 1;
-  return content.slice(end);
-}
-
 /**
  * A new document of a template: its required sections in order, each with the template's content
  * (a locked one as the template has it), each element with a fresh element id, or one empty
@@ -232,11 +204,22 @@ export function composeDocumentFile(
     sections.filter((section) => section !== target),
     options.titleVariables ?? [],
   );
-  const kept = shown ? withoutTitle(rest) : rest;
-  if (target && kept.length) {
-    target.content = [...(filled.has(target) ? target.content : []), ...kept];
-  } else if (kept.length) sections.push({ content: kept });
+  fillTarget(sections, target, { filled, rest, shown });
   return withIds({ ...created, sections: sections.map((each) => fitted(each, options)) }, options);
+}
+
+// Named source content and unassigned content fill the same destination. Remove its duplicate
+// title after combining them, retaining the starter when neither source contributes anything.
+function fillTarget(
+  sections: StoredSection[],
+  target: StoredSection | undefined,
+  { filled, rest, shown }: { filled: Set<StoredSection>; rest: StoredNode[]; shown: boolean },
+): void {
+  const namedTarget = target && filled.has(target);
+  const imported = namedTarget ? [...target.content, ...rest] : rest;
+  const kept = shown ? withoutTitle(imported) : imported;
+  if (target && (namedTarget || kept.length)) target.content = kept;
+  else if (kept.length) sections.push({ content: kept });
 }
 
 // A section with its tables fitted to its pages' content width, less the inset; a locked one as

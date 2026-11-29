@@ -171,7 +171,7 @@ function TopChrome({
           menus={toolbarMenus}
         />
       ) : null}
-      {props.find && findRequest ? (
+      {findRequest ? (
         <DocumentFindBar
           {...hooks.slot('find')}
           context={context}

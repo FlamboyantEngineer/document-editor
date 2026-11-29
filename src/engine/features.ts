@@ -185,6 +185,7 @@ export {
   selectPreviousMatch,
   setSearch,
 } from './search.js';
+export { createDocumentHistory } from './search-history.js';
 export type { SearchResult, SearchResultsOptions } from './search-results.js';
 export { searchResults } from './search-results.js';
 export type {

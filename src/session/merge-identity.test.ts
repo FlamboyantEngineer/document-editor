@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DocumentFile, StoredNode } from '../model/format/document-format.js';
 import { mergeDocuments } from './merge.js';
 import { resolveMergeConflict } from './merge-conflicts.js';
+import { identifyBlocks } from './merge-identity.js';
 
 // A paragraph as a host that gives no element ids stores it, or as an editor identified it.
 const paragraph = (text: string, attrs?: StoredNode['attrs']): StoredNode => ({
@@ -40,6 +41,19 @@ function counter() {
 }
 
 describe('mergeDocuments on blocks without element ids', () => {
+  it('DOCE-SESSION-4.1 pairs repeated legacy paragraphs in document order after a skipped run', () => {
+    const repeated = (count: number, text: string) =>
+      Array.from({ length: count }, () => paragraph(text));
+    const base = file(...repeated(1000, 'A'), paragraph('Separator'), ...repeated(1000, 'A'));
+    const mine = file(paragraph('Separator'), ...repeated(1000, 'A'));
+    const theirs = file(
+      ...blocks(base).map((node, i) => ({ ...node, attrs: { id: `r${String(i)}` } })),
+    );
+    const identified = identifyBlocks({ base, mine, theirs });
+    expect(ids(identified.base)).toEqual(ids(theirs));
+    expect(ids(identified.mine)).toEqual(ids(theirs).slice(1000));
+  });
+
   it('DOCE-SESSION-4.1 takes each side’s changes to blocks that have no id', () => {
     const base = file(paragraph('One'), paragraph('Two'), paragraph('Three'));
     const mine = file(paragraph('One, mine'), paragraph('Two'), paragraph('Three'));

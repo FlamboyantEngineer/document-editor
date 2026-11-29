@@ -34,28 +34,36 @@ export function DocumentOutline(props: DocumentOutlineProps) {
   // The headings are found again only when the document changes, not as the caret moves.
   const doc = state?.doc ?? null;
   const entries = useMemo(
-    () =>
-      doc
-        ? documentOutline(EditorState.create({ doc }), template).filter(
-            (entry) => entry.elementId !== null && (include?.(entry) ?? true),
-          )
-        : [],
-    [doc, template, include],
+    () => (doc ? documentOutline(EditorState.create({ doc }), template) : []),
+    [doc, template],
   );
   const head = state?.selection.head ?? 0;
+  const filterActive = include ? entries.findLast((entry) => entry.pos <= head + 1) : undefined;
+  const headings = useMemo(
+    () =>
+      entries.flatMap((entry) => {
+        if (!entry.elementId || (include && !include({ ...entry, active: entry === filterActive })))
+          return [];
+        return [
+          {
+            id: entry.elementId,
+            label: [entry.number, entry.text].filter(Boolean).join(' '),
+            level: entry.level,
+            pos: entry.pos,
+          },
+        ];
+      }),
+    [entries, include, filterActive],
+  );
   if (!context) return null;
-  // The heading the caret is under: the last that starts before it.
-  const active = entries.findLast((entry) => entry.pos <= head + 1);
+  // The last visible heading at or before the caret, including when the host hides the nearest one.
+  const active = headings.findLast((heading) => heading.pos <= head + 1);
   return (
     <Outline
       className={props.className}
       aria-label={props['aria-label'] ?? context.labels.outline}
-      headings={entries.map((entry) => ({
-        id: entry.elementId ?? '',
-        label: [entry.number, entry.text].filter(Boolean).join(' '),
-        level: entry.level,
-      }))}
-      currentKey={active?.elementId ?? null}
+      headings={headings}
+      currentKey={active?.id ?? null}
       collapseBelowLevel={props.collapseBelowLevel}
       onNavigate={(id) => {
         if (context.view) revealElement(context.view, id);

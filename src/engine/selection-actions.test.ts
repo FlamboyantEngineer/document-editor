@@ -142,6 +142,31 @@ describe('actions on the selected text', () => {
     expect(textOf(view.state)).toBe('Zero One two|Three');
   });
 
+  it('DOCE-AUTOMATION-5.3 keeps a rejected provider request inside the host result contract', async () => {
+    const view = viewOf(0, 0);
+    const adapter: SelectionActionsAdapter = {
+      agent: 'agent-1',
+      run: () => Promise.reject(new Error('Provider offline')),
+    };
+    await expect(runSelectionAction(view, adapter, { action: 'review' })).resolves.toEqual({
+      ok: false,
+      reason: 'host',
+      error: { kind: 'unavailable', message: 'Provider offline' },
+    });
+    expect(textOf(view.state)).toBe('One two|Three');
+  });
+
+  it('DOCE-AUTOMATION-5.3 omits a cancelled request before sending any selected text', async () => {
+    const view = viewOf(0, 0);
+    const calls: SelectionActionRequest[] = [];
+    const result = await runSelectionAction(view, provider({}, calls), {
+      action: 'review',
+      signal: AbortSignal.abort(),
+    });
+    expect(result).toEqual({ ok: false, reason: 'aborted' });
+    expect(calls).toEqual([]);
+  });
+
   it('DOCE-AUTOMATION-5.3 refuses changes outside the passages, a failed provider and an abort', async () => {
     const outside = selectionActionEdits(
       [{ elementId: 'a1a1a1a1', from: 4, to: 7, text: 'two', blockType: 'paragraph' }],

@@ -12,9 +12,11 @@ import { createElementId } from '../engine/element-ids.js';
 import { replaceDocumentContent } from '../engine/replace-document-content.js';
 import type { EditorHost } from '../host/adapters.js';
 import type { RoomConnection, RoomState } from '../host/session-adapters.js';
+import type { DocumentFile } from '../model/format/document-format.js';
 import { writeDocumentFile } from '../model/format/document-format-write.js';
 import { accessDrafts } from './draft-access.js';
-import { type MergeChoice, resolveMergeConflict } from './merge-conflicts.js';
+import { type MergeConflict, mergeDocuments } from './merge.js';
+import { findConflictVersion, type MergeChoice, resolveMergeConflict } from './merge-conflicts.js';
 import { readStored } from './open-document.js';
 import type { OpenedRoom, RoomDraft } from './room-open.js';
 import { roomRefusal } from './room-status.js';
@@ -79,10 +81,36 @@ async function refusedDraft(
   return draft;
 }
 
+// The room shows its own side of an unresolved edit. If that side deleted the block, restore
+// just its insertion from the merge, retaining any later room edits and other pending choices.
+function settleDraftConflict(
+  content: DocumentFile,
+  leftover: MergeConflict,
+  { choice, placements }: { choice: MergeChoice; placements: DocumentFile | null },
+) {
+  const swapped = { ...leftover, mine: leftover.theirs, theirs: leftover.mine };
+  const resolved = resolveMergeConflict(content, swapped, {
+    choice: SWAPPED[choice],
+    newId: createElementId,
+  });
+  if (resolved !== content || !placements || leftover.theirs !== null || choice !== 'mine')
+    return resolved;
+  const base = resolveMergeConflict(placements, leftover, {
+    choice: 'theirs',
+    newId: createElementId,
+  });
+  if (base === placements) return content;
+  const merged = mergeDocuments({ base, mine: content, theirs: placements });
+  return !merged.conflicts.length && findConflictVersion(merged.content, leftover)
+    ? merged.content
+    : content;
+}
+
 /** A room session's drafts, for one room connection after another. */
 export function createRoomDrafts(context: RoomDraftsContext) {
   const { schema, stores } = context;
   const { document, conflicts } = stores;
+  let placements: DocumentFile | null = null;
   const keeping: Keeping = { stop: () => undefined, keeper: null, closed: false };
   const keep = (room: OpenedRoom) => keepDraft(context, keeping, room);
 
@@ -105,7 +133,13 @@ export function createRoomDrafts(context: RoomDraftsContext) {
         const { mergeRoomDraft, sendRoomDocument } = await loadOffline();
         const shown = document.get();
         if (!shown || keeping.closed) return;
-        const merge = mergeRoomDraft(shown.state, merged, { schema });
+        placements = null;
+        const merge = mergeRoomDraft(shown.state, merged, {
+          schema,
+          onDeletedPlacements: (content) => {
+            placements = content;
+          },
+        });
         if (merge.transaction) show(room, shown.state.apply(merge.transaction), sendRoomDocument);
         conflicts.set(merge.leftovers);
       }
@@ -136,13 +170,7 @@ export function createRoomDrafts(context: RoomDraftsContext) {
       const shown = document.get();
       if (!leftover || !shown || !room) return;
       const content = writeDocumentFile(shown.state.doc, { template: shown.pin });
-      // The document holds the room's version where store mode's holds the reader's: settle the
-      // leftover with the sides swapped.
-      const swapped = { ...leftover, mine: leftover.theirs, theirs: leftover.mine };
-      const resolved = resolveMergeConflict(content, swapped, {
-        choice: SWAPPED[choice],
-        newId: createElementId,
-      });
+      const resolved = settleDraftConflict(content, leftover, { choice, placements });
       if (resolved === content) return;
       const read = readStored(resolved, schema);
       if (!read.ok) return;
@@ -153,11 +181,13 @@ export function createRoomDrafts(context: RoomDraftsContext) {
       if (change.docChanged && !transactions.length) return;
       show(room, state, sendRoomDocument);
       conflicts.set(conflicts.get().filter((each) => each !== leftover));
+      if (!conflicts.get().length) placements = null;
       void keep(room);
     },
     /** Stops keeping the draft of the current connection. */
     stop: () => keeping.stop(),
     close: () => {
+      placements = null;
       keeping.closed = true;
       keeping.stop();
     },

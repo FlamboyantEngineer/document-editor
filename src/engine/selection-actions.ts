@@ -6,6 +6,7 @@
 
 import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { hostResult } from '../host/host-result.js';
 import type {
   HostError,
   SelectionActionAnswer,
@@ -37,10 +38,9 @@ export function selectionPassages(state: EditorState): SelectionPassage[] {
       if (!node.isTextblock) return true;
       const elementId = node.attrs.dataId as unknown;
       if (typeof elementId !== 'string') return false;
-      const { text, positions } = textOf({ node, pos });
-      const offset = (at: number) => positions.filter((each) => each < at).length;
-      const start = selection.empty ? 0 : offset(from);
-      const end = selection.empty ? text.length : offset(to);
+      const { text, offsetAt } = textOf({ node, pos });
+      const start = selection.empty ? 0 : offsetAt(from);
+      const end = selection.empty ? text.length : offsetAt(to);
       if (end > start) {
         const blockType = node.type.name;
         passages.push({ elementId, from: start, to: end, text: text.slice(start, end), blockType });
@@ -132,10 +132,11 @@ export async function runSelectionAction(
   adapter: SelectionActionsAdapter,
   options: SelectionActionOptions,
 ): Promise<SelectionActionResult> {
+  const { action, instruction, signal } = options;
+  if (signal?.aborted || view.isDestroyed) return { ok: false, reason: 'aborted' };
   const passages = selectionPassages(view.state);
   if (passages.length === 0) return { ok: false, reason: 'empty' };
-  const { action, instruction, signal } = options;
-  const answered = await adapter.run({ action, instruction, passages, signal });
+  const answered = await hostResult(() => adapter.run({ action, instruction, passages, signal }));
   if (signal?.aborted || view.isDestroyed) return { ok: false, reason: 'aborted' };
   if (!answered.ok) return { ok: false, reason: 'host', error: answered.error };
   const edits = selectionActionEdits(passages, answered.value);

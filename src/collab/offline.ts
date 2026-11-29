@@ -200,7 +200,10 @@ const EMPTY_DOCUMENT: DocumentFile = { formatVersion: 1, sections: [] };
 export function mergeRoomDraft(
   state: EditorState,
   draft: RoomDraft,
-  options: RoomReadOptions,
+  options: RoomReadOptions & {
+    /** Retains the merged locations of edited blocks the new generation deleted, for settlement. */
+    onDeletedPlacements?: (content: DocumentFile) => void;
+  },
 ): RoomDraftMerge {
   options = { ...options, scope: options.scope ?? getCollabSync(state)?.scope };
   const cached = restoredDoc(draft);
@@ -217,6 +220,8 @@ export function mergeRoomDraft(
   );
   const read = readDocumentFile(content, options.schema, { unknown: 'keep' });
   const transaction = replaceDocumentContent(state, read.doc);
+  if (options.onDeletedPlacements && merge.conflicts.some((each) => each.theirs === null))
+    options.onDeletedPlacements(merge.content);
   return { transaction: transaction.docChanged ? transaction : null, leftovers: merge.conflicts };
 }
 

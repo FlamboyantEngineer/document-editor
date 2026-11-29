@@ -22,8 +22,12 @@ export function createRoomPause(
   const suspend = async (asked: number) => {
     if (joining) await joining;
     if (asked !== request || signal.aborted) return;
-    await flush();
+    const kept = await flush();
     if (asked !== request || signal.aborted) return;
+    if (!kept) {
+      suspended = false;
+      throw new Error('The room could not keep pending changes.');
+    }
     leave(run);
     stores.connection.set(CONNECTING);
   };

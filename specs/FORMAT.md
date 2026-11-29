@@ -217,10 +217,10 @@ Verification: `src/model/format/left-out.test.ts`, `src/model/format/docx.test.t
 
 ### DOCE-FORMAT-5.4 - Template styles in a word processing document
 
-The template's styles shall become the document's styles, by ids a reader shares: the paragraph style as `Normal`, the title as `Title`, heading levels as `Heading1` to `Heading6` with their outline levels, paragraph levels 2 to 6 as `ParagraphLevel2` to `ParagraphLevel6`, each custom style as `Custom_<key>` named by its key, and the list, quote, code, caption, table header and footnote styles, a figure's caption in Word's `Caption` and a table's and a code block's in `TableCaption` and `CodeCaption`, based on it, their labels in `CaptionLabel`, `TableCaptionLabel` and `CodeCaptionLabel`, each with its font, size, weight, italics, underline, color, line height, alignment, spacing and background. A heading or paragraph in a custom style takes that style, a heading keeping its outline level.
+The template's styles shall become the document's styles, by ids a reader shares: the paragraph style as `Normal`, the title as `Title`, heading levels as `Heading1` to `Heading6` with their outline levels, paragraph levels 2 to 6 as `ParagraphLevel2` to `ParagraphLevel6`, each custom style as `Custom_<key>` named by its key, and the list, quote, code, caption, table header and footnote styles, a figure's caption in Word's `Caption` and a table's and a code block's in `TableCaption` and `CodeCaption`, based on it, their labels in `CaptionLabel`, `TableCaptionLabel` and `CodeCaptionLabel`, each with its font, size, weight, italics, underline, color, line height, alignment, spacing and background. A heading or paragraph in a custom style takes that style, a heading keeping its outline level. The quote and table header styles shall apply inside their own containers. Each nested table styles its own cells.
 
 Implementation: `src/model/format/docx/styles.ts`, `src/model/format/docx/word-properties.ts`, `src/model/format/docx/word-xml.ts`, `src/model/format/docx/paragraphs.ts`
-Verification: `src/model/format/docx/styles.test.ts`, `src/model/format/docx-regression.test.ts`
+Verification: `src/model/format/docx/styles.test.ts`, `src/model/format/docx-regression.test.ts`, `src/model/format/docx.test.ts`
 
 ### DOCE-FORMAT-5.5 - Numbering in a word processing document
 
@@ -261,7 +261,7 @@ Verification: `src/model/format/html.test.ts`
 
 ### DOCE-FORMAT-6.2 - Word processor HTML
 
-HTML from a word processor (`isWordHtml`) shall be cleaned of the word processor's own markup before it is read or pasted (`cleanWordHtml`, which the clipboard runs, DOCE-EDITING-5.1): conditional comments, Office elements, its style sheets, its class names and the styles they carry are dropped, other styles kept, and runs of its list paragraphs become nested bulleted or numbered lists, a paragraph of another list, of another instance of a list (one numbered again from its start) or of the other kind starting a list of its own. Its tracked changes read as accepted, so deleted runs are dropped and inserted runs keep their text, and its comments' references, ranges and texts are dropped: none of them becomes a suggestion or a comment (D12).
+HTML from a word processor (`isWordHtml`) shall be cleaned of the word processor's own markup before it is read or pasted (`cleanWordHtml`, which the clipboard runs, DOCE-EDITING-5.1): conditional comments, Office elements, its style sheets, its class names and the styles they carry are dropped, other styles kept, and runs of its list paragraphs become nested bulleted or numbered lists, a paragraph of another list, of another instance of a list (one numbered again from its start) or of the other kind starting a list of its own. Its tracked changes read as accepted, so deleted runs are dropped and inserted runs keep their text, and its comments' references, ranges and texts are dropped: none of them becomes a suggestion or a comment (D12). Rebuilt list paragraphs keep their non-Office attributes and inline formatting. A decimal list fragment starts at its first visible number at each level.
 
 Implementation: `src/model/format/html.ts`, `src/engine/clipboard.ts`
 Verification: `src/model/format/html.test.ts`, `src/engine/clipboard.test.ts`, `e2e/full-editor.spec.ts`

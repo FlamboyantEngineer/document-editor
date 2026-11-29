@@ -189,6 +189,17 @@ describe('template properties', () => {
     });
   });
 
+  it('DOCE-TEMPLATES-5.3 keeps whole Unicode characters around equation numbers', () => {
+    const wrapped = (wrapper: string, prefix: string, suffix = '') =>
+      templateProperties({
+        ...BASE_TEMPLATE,
+        styles: { equation: { wrapper, numbering: { format: '1', prefix, suffix } } },
+      })['--doc-equation-counter-content'];
+    expect(wrapped('🙶🙷', 'Eq. ')).toBe('"🙶Eq. " counter(equation, decimal) "🙷" " "');
+    expect(wrapped('🙶🙷', '🙶Eq. ', '🙷')).toBe(wrapped('🙶🙷', 'Eq. '));
+    expect(wrapped('🔹', 'Eq. ')).toBe('"🔹Eq. " counter(equation, decimal) " "');
+  });
+
   it('DOCE-TEMPLATES-5.3 writes numbering as counter content and restarts objects by heading', () => {
     const base = templateProperties(BASE_TEMPLATE);
     expect(base['--doc-heading-2-counter-content']).toBe(

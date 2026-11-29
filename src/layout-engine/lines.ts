@@ -212,7 +212,10 @@ function lineStart(run: TextRun, line: RunLine, index: number) {
   const inserted = (run.sides[line.item] ?? null) !== null;
   const inWord = word === undefined && index > 0 && line.sourceStart > 0 && inserted;
   // A run's first line starts at the run, before any hidden content its first item follows.
-  const at = inWord || word !== undefined ? 0 : line.sourceStart;
+  // Pretext can start inside a text atom's label, after its collapsed space. Its single
+  // document node still starts at its own offset.
+  const atom = run.nodes[line.item] != null;
+  const at = inWord || word !== undefined || atom ? 0 : line.sourceStart;
   return {
     from: offset < 0 || index === 0 ? run.start : offset + at,
     side: word ?? (inWord ? undefined : insertedSide(run, line)),

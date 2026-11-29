@@ -71,10 +71,6 @@ export function sameOutputContent(a: Fragment, b: Fragment): boolean {
   return true;
 }
 
-// Whether two recorded JSON values are the same, none being null.
-const sameRecord = (a: unknown, b: unknown) =>
-  JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-
 // The inputs key a provenance records, or null.
 const inputsOf = (provenance: unknown) => (provenance as ScriptProvenance | null)?.inputs ?? null;
 
@@ -137,8 +133,8 @@ export function putScriptOutputs(
     const signatures = output.signatures ? [...output.signatures] : null;
     const sameContent = sameOutputContent(block.node.content, output.content);
     const sameRecords =
-      sameRecord(block.node.attrs.signatures, signatures) &&
-      sameRecord(inputsOf(block.node.attrs.provenance), inputsOf(provenance));
+      inputsOf(block.node.attrs.provenance) === inputsOf(provenance) &&
+      block.node.hasMarkup(block.node.type, { ...block.node.attrs, signatures }, block.node.marks);
     if (sameContent && sameRecords) continue;
     if (!sameContent) {
       const content = identifyOutput(block.id, output.content);

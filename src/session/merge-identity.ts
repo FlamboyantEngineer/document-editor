@@ -67,10 +67,14 @@ function matchContent(base: readonly StoredNode[], side: readonly StoredNode[]) 
     if (held) held.push(index);
     else places.set(key, [index]);
   });
+  // Pop candidates in document order. Positions at or before the last match can never match again.
+  for (const candidates of places.values()) candidates.reverse();
   const matches: (readonly [number, number])[] = [];
   let last = -1;
   side.forEach((node, index) => {
-    const at = places.get(storedNodeKey(node))?.find((place) => place > last);
+    const candidates = places.get(storedNodeKey(node));
+    let at = candidates?.pop();
+    while (at !== undefined && at <= last) at = candidates?.pop();
     if (at === undefined) return;
     last = at;
     matches.push([at, index]);
