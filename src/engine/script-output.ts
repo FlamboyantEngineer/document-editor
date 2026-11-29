@@ -120,17 +120,19 @@ export function identifyOutput(blockId: string, content: Fragment): Fragment {
  * where it came from and its signatures, and when it was produced. A block whose script changed
  * meanwhile, or whose content, signatures and inputs key (`provenance.inputs`) are the same, is
  * left as it is, keeping the rest of the provenance it records even when the output's differs, as
- * a new run id would.
+ * a new run id would. Returns every block whose result was current, including identical outputs.
  */
 export function putScriptOutputs(
   tr: Transform,
   blocks: readonly ScriptBlockAt[],
   { outputs, renderedAt }: { outputs: ReadonlyMap<string, ScriptOutput>; renderedAt: string },
-): void {
+): Set<string> {
+  const current = new Set<string>();
   for (const block of [...blocks].reverse()) {
     const output = outputs.get(block.id);
     if (!output || output.script !== block.node.attrs.script) continue;
     if (!block.node.type.validContent(output.content)) continue;
+    current.add(block.id);
     const provenance = output.provenance ?? null;
     const signatures = output.signatures ? [...output.signatures] : null;
     const sameContent = sameOutputContent(block.node.content, output.content);
@@ -145,4 +147,5 @@ export function putScriptOutputs(
     const attrs = { ...block.node.attrs, renderedAt, provenance, signatures };
     tr.setNodeMarkup(block.pos, undefined, attrs);
   }
+  return current;
 }

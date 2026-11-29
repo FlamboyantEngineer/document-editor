@@ -199,18 +199,24 @@ function applyAnchors(tr: Transaction, value: AnchorsState): AnchorsState {
 
 const listed = new WeakMap<AnchorsState, CommentAnchor[]>();
 
-function listOf(value: AnchorsState): CommentAnchor[] {
-  const known = listed.get(value);
-  if (known) return known;
-  const placed = [...value.placed].filter(([thread]) => !value.marks.has(thread));
-  const anchors = [...value.marks, ...placed].map(([thread, ranges]) => ({
+function indexedAnchor(thread: string, ranges: readonly IndexedRange[]): CommentAnchor {
+  return {
     thread,
     state: ranges[0]?.state ?? 'open',
     from: ranges[0]?.from ?? 0,
     to: ranges.at(-1)?.to ?? 0,
     ranges: ranges.map(({ from, to }) => ({ from, to })),
     text: ranges.map((range) => range.text).join(' '),
-  }));
+  };
+}
+
+function listOf(value: AnchorsState): CommentAnchor[] {
+  const known = listed.get(value);
+  if (known) return known;
+  const placed = [...value.placed].filter(([thread]) => !value.marks.has(thread));
+  const anchors = [...value.marks, ...placed].map(([thread, ranges]) =>
+    indexedAnchor(thread, ranges),
+  );
   anchors.sort(compareAnchors);
   listed.set(value, anchors);
   return anchors;
@@ -224,6 +230,24 @@ function listOf(value: AnchorsState): CommentAnchor[] {
 export function commentAnchors(state: EditorState): CommentAnchor[] {
   const value = anchorsKey.getState(state);
   return value ? listOf(value) : listCommentAnchors(state.doc);
+}
+
+// Without the plugin every anchor comes from marks in the immutable document.
+const unindexed = new WeakMap<ProseMirrorNode, ReadonlyMap<string, CommentAnchor>>();
+
+/** Looks up one thread without building or searching the list of anchors in reading order. */
+export function commentAnchorByThread(state: EditorState, thread: string): CommentAnchor | null {
+  const value = anchorsKey.getState(state);
+  if (value) {
+    const ranges = value.marks.get(thread) ?? value.placed.get(thread);
+    return ranges ? indexedAnchor(thread, ranges) : null;
+  }
+  let byThread = unindexed.get(state.doc);
+  if (!byThread) {
+    byThread = new Map(listCommentAnchors(state.doc).map((anchor) => [anchor.thread, anchor]));
+    unindexed.set(state.doc, byThread);
+  }
+  return byThread.get(thread) ?? null;
 }
 
 /** The ranges of the anchors placed by threads' targets (`placeCommentAnchors`), by thread. */

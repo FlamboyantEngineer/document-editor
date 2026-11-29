@@ -28,6 +28,8 @@ describe('column widths', () => {
   });
 
   it('DOCE-IMPORT-3.3 fills a width exactly, in proportion and in whole pixels', () => {
+    expect(fillColumns([40, 1000, 1000], 401)).toEqual([32, 185, 184]);
+    expect(fillColumns([10.5, 100], 100)).toEqual([11, 89]);
     expect(fillColumns([100, 300], 600)).toEqual([150, 450]);
     expect(fillColumns([1, 1, 1], 100.7)).toEqual([34, 33, 33]);
     expect(fillColumns([100, 300], 50)).toEqual(scaleColumns([100, 300], 50));

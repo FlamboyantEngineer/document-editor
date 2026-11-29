@@ -65,9 +65,9 @@ interface Piece {
   readonly to: number;
 }
 
-// A replacement inside one canonical textblock whose range crosses a page break in the
+// An edit inside one canonical textblock whose range crosses a page break in the
 // projection: the projection ranges of its text on each side, in order; null for any other step.
-function textPieces(map: ProjectionMap, step: ReplaceStep): Piece[] | null {
+function textPieces(map: ProjectionMap, step: RangeStep): Piece[] | null {
   const { from, to } = step;
   if (from === to) return null;
   const $from = map.canonical.resolve(from);
@@ -91,6 +91,24 @@ function textPieces(map: ProjectionMap, step: ReplaceStep): Piece[] | null {
     return false;
   });
   return pieces;
+}
+
+// A mark changes no positions. Apply it to the pieces of the textblock, preserving the regions
+// between them and the existing position map.
+function markAcrossBreaks(
+  map: ProjectionMap,
+  edit: { readonly step: AddMarkStep | RemoveMarkStep; readonly canonical: ProseMirrorNode },
+  pieces: readonly Piece[],
+): Mirrored | null {
+  const { step, canonical } = edit;
+  const steps = pieces.map(({ from, to }) => placed(step, from, to));
+  let projection = map.projection;
+  for (const mark of steps) {
+    const { doc } = mark.apply(projection);
+    if (!doc) return null;
+    projection = doc;
+  }
+  return { steps, projection, map: map.advanceCanonical(step, canonical).on(projection) };
 }
 
 // Mirrors a replacement that crosses page breaks: each piece of its range deleted on its own page,
@@ -221,9 +239,14 @@ export function mirrorStep(
   edit: { readonly step: Step; readonly canonical: ProseMirrorNode },
 ): Mirrored | null {
   const { step } = edit;
-  const pieces = step instanceof ReplaceStep ? textPieces(map, step) : null;
-  if (pieces && step instanceof ReplaceStep)
-    return mirrorAcrossBreaks(map, { ...edit, step }, pieces);
+  if (isRangeStep(step)) {
+    const pieces = textPieces(map, step);
+    if (pieces) {
+      return step instanceof ReplaceStep
+        ? mirrorAcrossBreaks(map, { ...edit, step }, pieces)
+        : markAcrossBreaks(map, { ...edit, step }, pieces);
+    }
+  }
   const primary = map.mapStep(step, 'toProjection');
   const applied = primary?.apply(map.projection);
   if (!primary || !applied?.doc) return null;

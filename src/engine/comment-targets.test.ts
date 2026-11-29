@@ -1,7 +1,7 @@
 import type { Node } from 'prosemirror-model';
 import { type Command, EditorState, type Plugin, TextSelection } from 'prosemirror-state';
 import type { DecorationSet } from 'prosemirror-view';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import type { CommentTarget } from '../host/index.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
@@ -72,6 +72,24 @@ describe('portable comment targets', () => {
       ranges: anchor?.ranges,
       exact: true,
     });
+  });
+
+  it('DOCE-COMMENTS-1.10 reads thread targets with one document walk without the anchor plugin', () => {
+    const state = EditorState.create({ doc: anchored().doc });
+    const walk = vi.spyOn(state.doc, 'descendants');
+    try {
+      expect(describeCommentTarget(state, 't1')).toEqual(TARGET);
+      const movedCaret = state.apply(
+        state.tr.setSelection(TextSelection.create(state.doc, positionOf(DOC, 'blue'))),
+      );
+      expect(describeCommentTarget(movedCaret, 'missing')).toBeNull();
+      expect(describeCommentTarget(movedCaret, 't1')).toEqual(TARGET);
+      expect(walk).toHaveBeenCalledTimes(1);
+      const removed = run(state, removeCommentAnchor('t1'));
+      expect(removed && describeCommentTarget(removed, 't1')).toBeNull();
+    } finally {
+      walk.mockRestore();
+    }
   });
 
   it('DOCE-COMMENTS-1.10 describes the thread being started as its anchor would be', () => {
@@ -146,6 +164,8 @@ describe('portable comment targets', () => {
       ]),
     );
     expect(placed?.doc.eq(state.doc)).toBe(true);
+    expect(describeCommentTarget(state, 't1')).toBeNull();
+    expect(placed && describeCommentTarget(placed, 't1')).toEqual(TARGET);
     expect(placed && commentAnchors(placed)).toEqual([
       expect.objectContaining({ thread: 't1', text: 'blue sky Gamma' }),
     ]);

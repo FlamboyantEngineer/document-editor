@@ -37,9 +37,8 @@ export function layHeaderOrFooter(
   if (!region.childCount) return EMPTY;
   const stacked = stackedRegion(region, lay);
   if (isGeometry(stacked)) return stacked;
-  const children = stackBoxes(stacked.blocks);
+  const { children, span } = stackBoxes(stacked.blocks);
   const own = region.type.name === 'page_header' ? context.metrics.header : context.metrics.footer;
-  const span = children.at(-1)?.bottom ?? 0;
   return {
     ok: true,
     height: Math.max(own.minHeight, span),

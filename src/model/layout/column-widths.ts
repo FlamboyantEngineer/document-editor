@@ -40,14 +40,8 @@ export function fitColumns(
   return fitted;
 }
 
-/**
- * The column widths that fit a width, each shrunk in proportion to its own width and rounded down
- * to whole pixels, never below the narrowest a column may be; unchanged when the table fits.
- */
-export function scaleColumns(widths: readonly number[], max: number): number[] {
-  const total = sum(widths);
-  if (total <= max || total <= 0) return [...widths];
-  const floor = Math.min(DEFAULT_TABLE_CELL_MIN_WIDTH, ...widths);
+// The unrounded shares after reserving the minimum for columns that would be narrower.
+function fittedShares(widths: readonly number[], max: number, floor: number): number[] {
   // Columns held at the minimum take their share out of what the others may have.
   let fixed = new Set<number>();
   for (;;) {
@@ -58,12 +52,21 @@ export function scaleColumns(widths: readonly number[], max: number): number[] {
       widths.flatMap((width, index) => (fixed.has(index) || width * scale >= floor ? [] : [index])),
     );
     if (next.size === 0) {
-      return widths.map((width, index) =>
-        fixed.has(index) ? floor : Math.max(floor, Math.floor(width * scale)),
-      );
+      return widths.map((width, index) => (fixed.has(index) ? floor : width * scale));
     }
     fixed = new Set([...fixed, ...next]);
   }
+}
+
+/**
+ * The column widths that fit a width, each shrunk in proportion to its own width and rounded down
+ * to whole pixels, never below the narrowest a column may be; unchanged when the table fits.
+ */
+export function scaleColumns(widths: readonly number[], max: number): number[] {
+  const total = sum(widths);
+  if (total <= max || total <= 0) return [...widths];
+  const floor = Math.min(DEFAULT_TABLE_CELL_MIN_WIDTH, ...widths);
+  return fittedShares(widths, max, floor).map((share) => Math.max(floor, Math.floor(share)));
 }
 
 /**
@@ -74,9 +77,9 @@ export function scaleColumns(widths: readonly number[], max: number): number[] {
 export function fillColumns(widths: readonly number[], available: number): number[] {
   const width = Math.floor(available);
   const total = sum(widths);
-  const floor = Math.min(DEFAULT_TABLE_CELL_MIN_WIDTH, ...widths);
+  const floor = Math.ceil(Math.min(DEFAULT_TABLE_CELL_MIN_WIDTH, ...widths));
   if (total <= 0 || width < widths.length * floor) return scaleColumns(widths, width);
-  const exact = widths.map((each) => (each * width) / total);
+  const exact = fittedShares(widths, width, floor);
   const filled = exact.map((each) => Math.max(floor, Math.floor(each)));
   const order = exact
     .map((each, index) => ({ index, lost: each - Math.floor(each) }))
@@ -85,5 +88,5 @@ export function fillColumns(widths: readonly number[], available: number): numbe
     const index = order[at % order.length]?.index ?? 0;
     filled[index] = (filled[index] ?? 0) + 1;
   }
-  return sum(filled) > width ? scaleColumns(widths, width) : filled;
+  return filled;
 }

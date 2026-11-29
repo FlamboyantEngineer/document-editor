@@ -292,7 +292,7 @@ Verification: `src/host/memory-host.test.ts`
 
 ### DOCE-HOST-3.8 - In-memory comment changes
 
-The in-memory comment store shall edit and delete only the reader's own comments, refusing another's with a `denied` error, keep each comment's reactions by emoji as the people who reacted, and tell each subscriber of a document its threads after every change.
+The in-memory comment store shall edit and delete only the reader's own comments, refusing another's with a `denied` error, keep each comment's reactions by emoji as the people who reacted, treating every host reaction name as an ordinary key, and tell each subscriber of a document its threads after every change.
 
 Implementation: `src/host/memory-comments.ts`
 Verification: `src/host/memory-host.test.ts`

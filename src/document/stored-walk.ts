@@ -2,6 +2,7 @@
 // readers: each node with where it is and the element that holds it.
 
 import type { DocumentFile, StoredMark, StoredNode, StoredSection } from '../model/index.js';
+import { stableKey } from '../utils/stable-key.js';
 
 /** A node of a stored document, where it is and the element holding it. */
 interface StoredPlace {
@@ -66,7 +67,7 @@ export function storedMarkRuns(file: DocumentFile, type: string): StoredMarkRun[
   walkStoredFile(file, ({ node, path, section, parentId }) => {
     for (const mark of node.marks ?? []) {
       if (mark.type !== type) continue;
-      const key = JSON.stringify(mark.attrs ?? {});
+      const key = stableKey(mark.attrs ?? {});
       const text = node.text ?? '';
       const open = last.get(key);
       if (open?.next === path) {
@@ -84,6 +85,6 @@ export function storedMarkRuns(file: DocumentFile, type: string): StoredMarkRun[
 }
 
 // The path of the node after the one at a path, in the same parent.
-function nextPath(path: string): string {
+export function nextPath(path: string): string {
   return path.replace(/\[(\d+)\]$/, (_, index: string) => `[${String(Number(index) + 1)}]`);
 }

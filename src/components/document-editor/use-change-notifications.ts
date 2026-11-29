@@ -28,14 +28,6 @@ export interface ChangeBar {
   readonly height: number;
 }
 
-// What a list of suggestions reads as, for telling whether it changed.
-const suggestionsKey = (suggestions: readonly Suggestion[]) =>
-  suggestions
-    .map(({ id, author, thread, inserted, deleted }) =>
-      [id, author, thread, inserted, deleted].join('\u0001'),
-    )
-    .join('\u0002');
-
 /** Calls the host with the document's suggestions whenever they change. */
 function useSuggestionsNotification(
   state: EditorState,
@@ -46,7 +38,7 @@ function useSuggestionsNotification(
   useEffect(() => {
     if (!onSuggestionsChange) return;
     const suggestions = listSuggestions(doc);
-    const key = suggestionsKey(suggestions);
+    const key = JSON.stringify(suggestions);
     if (key === last.current) return;
     last.current = key;
     onSuggestionsChange(suggestions);

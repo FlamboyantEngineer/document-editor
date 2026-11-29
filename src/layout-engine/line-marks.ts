@@ -112,15 +112,25 @@ const endsAmongInserted = (next: TextLine | undefined) =>
 
 // The words of the values on each line (`LineTable.valueWords`): a word is on the last line that
 // starts before its variable, or inside it before the word's own element.
-function valueWordsByLine(table: LineTable): (readonly ValueWordAt[])[] {
-  const byLine: ValueWordAt[][] = table.lines.map(() => []);
-  for (const word of table.valueWords ?? []) {
-    const index = table.lines.findLastIndex(
-      (line) =>
-        line.from < word.at ||
-        (line.from === word.at && line.side !== undefined && line.side < word.side),
-    );
-    byLine[index]?.push(word);
+function valueWordsByLine(table: JustifiedLines): (readonly ValueWordAt[])[] {
+  const words = table.valueWords;
+  if (!table.justify || !words?.length) return [];
+  const byLine: (readonly ValueWordAt[])[] = [];
+  // Each line takes the remaining words after its start. Working back from the last line
+  // also handles several starts inside one variable at increasing widget sides.
+  let end = words.length;
+  for (let index = table.lines.length - 1; index >= 0 && end; index -= 1) {
+    const line = table.lines[index];
+    if (!line) continue;
+    let start = end;
+    while (start > 0) {
+      const word = words[start - 1];
+      if (!word || line.from > word.at) break;
+      if (line.from === word.at && (line.side === undefined || line.side >= word.side)) break;
+      start -= 1;
+    }
+    if (start < end) byLine[index] = words.slice(start, end);
+    end = start;
   }
   return byLine;
 }

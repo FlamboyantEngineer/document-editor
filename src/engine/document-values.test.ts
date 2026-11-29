@@ -101,6 +101,21 @@ describe('document values', () => {
     });
   });
 
+  it('DOCE-PAGINATION-8.8 refreshes ordinary variable keys that also name object members', () => {
+    const keys = ['constructor', 'toString', '__proto__'];
+    const { doc } = readDocumentFile(
+      {
+        formatVersion: 1,
+        sections: [{ content: [{ type: 'paragraph', content: keys.map(variable) }] }],
+      },
+      documentSchema,
+    );
+    for (const mode of ['missing', 'all'] as const)
+      expect(Object.entries(refreshedValues(doc, { value: (key) => key }, mode))).toEqual(
+        keys.map((key) => [key, key]),
+      );
+  });
+
   it('DOCE-PAGINATION-8.8 stores the text of a variable a writer adds, in the same change', () => {
     const plugin = createDocumentValues(() => source);
     let state = EditorState.create({ doc: documentOf(), plugins: [plugin] });

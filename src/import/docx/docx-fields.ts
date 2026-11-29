@@ -93,7 +93,7 @@ export function endField(reading: DocxReading): StoredNode[] {
   const field = reading.open.fields.pop();
   const name = fieldName(field);
   const key = PAGE_FIELDS.get(name);
-  if (key) return [{ type: 'variable', attrs: { key } }];
+  if (key) return inHiddenField(reading) ? [] : [{ type: 'variable', attrs: { key } }];
   if (field && isContents(field)) {
     reading.open.contents = true;
     return [];

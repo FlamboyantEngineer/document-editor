@@ -38,11 +38,11 @@ function insertedEntries(tr: Transaction, into: Set<string>) {
 async function refresh(
   view: EditorView,
   glossary: Pick<GlossaryAdapter, 'resolve'>,
-  ids: string[],
+  { ids, enabled }: { ids: string[]; enabled: () => boolean },
 ) {
   const asRead = abbreviationReadings(view.state.doc).filter((each) => ids.includes(each.id));
   const result = await glossary.resolve(ids).catch(() => null);
-  if (view.isDestroyed || !result?.ok || !view.editable) return;
+  if (view.isDestroyed || !result?.ok || !view.editable || !enabled()) return;
   refreshAbbreviations(result.value, asRead)(view.state, (tr) =>
     view.dispatch(tr.setMeta(ABBREVIATION_CACHE_REFRESH_META, true).setMeta('addToHistory', false)),
   );
@@ -73,7 +73,7 @@ export function createAbbreviationRefresh({
         const ids = [...added];
         added.clear();
         const source = glossary();
-        if (source && enabled() && view.editable) void refresh(view, source, ids);
+        if (source && enabled() && view.editable) void refresh(view, source, { ids, enabled });
       },
     }),
   });

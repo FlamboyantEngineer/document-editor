@@ -111,6 +111,12 @@ describe('math input rules', () => {
     expect(mathEditingAt(shown.state)).toBeNull();
   });
 
+  it('DOCE-OBJECTS-1.8 leaves a composition-confirming Enter out of display math conversion', () => {
+    const shown = viewOf(['$$a + b$$']);
+    press(shown, 'Enter', { keyCode: 229 });
+    expect(findNode(shown.state.doc, 'math_display')).toBeUndefined();
+  });
+
   it('DOCE-OBJECTS-1.8 turns a paragraph of $$ into empty display math, edited in place', () => {
     const shown = viewOf(['$$']);
     expect(press(shown, 'Enter')).toBe(true);

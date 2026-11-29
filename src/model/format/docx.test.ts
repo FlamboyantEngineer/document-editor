@@ -239,6 +239,29 @@ describe('writeDocx', () => {
     expect(rejected).not.toContain(' draft');
   });
 
+  it('DOCE-FORMAT-5.6 writes ordinary variable keys as named content controls', () => {
+    const keys = ['constructor', 'toString', 'page.current'];
+    const files = readZipParts(
+      writeDocx({
+        formatVersion: 1,
+        sections: [
+          {
+            content: [
+              {
+                type: 'paragraph',
+                content: keys.map((key) => ({ type: 'variable', attrs: { key } })),
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    const xml = files.get('word/document.xml');
+    expect(xml).toContain('w:val="variable:constructor"');
+    expect(xml).toContain('w:val="variable:toString"');
+    expect(xml).toContain('w:instr=" PAGE "');
+  });
+
   it('DOCE-FORMAT-5.2 gives a link in a footnote a relationship of the footnotes part', () => {
     const linked = (href: string): StoredNode => ({
       type: 'text',

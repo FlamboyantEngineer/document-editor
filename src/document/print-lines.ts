@@ -174,6 +174,13 @@ export function shownTrees({ label, text, unread = false }: ShownText): PrintTre
   return trees;
 }
 
+// Accumulate marks in drawing order without copying earlier marks at the same position.
+function addMark(groups: Map<number, LineMark[]>, position: number, mark: LineMark): void {
+  const group = groups.get(position);
+  if (group) group.push(mark);
+  else groups.set(position, [mark]);
+}
+
 /** Where the forced lines break inside each variable's value: their marks, by position inside it. */
 export function valueBreaks(
   blocks: readonly { readonly pos: number; readonly marks: readonly LineMark[] }[],
@@ -183,7 +190,7 @@ export function valueBreaks(
     for (const mark of block.marks) {
       if (mark.side === undefined) continue;
       const at = block.pos + 1 + mark.from;
-      found.set(at, [...(found.get(at) ?? []), mark]);
+      addMark(found, at, mark);
     }
   return found;
 }
@@ -201,12 +208,19 @@ export function valueTrees(value: string, breaks: readonly LineMark[] = []): Pri
       printElement('span', { class: mark.class, ...(mark.style ? { style: mark.style } : {}) }),
     );
   const last = pieces.at(-1)?.side ?? -1;
+  const beforeWord = new Map<number, LineMark[]>();
+  const afterValue: LineMark[] = [];
+  for (const mark of breaks) {
+    if (mark.side === undefined) continue;
+    if (mark.side > last) afterValue.push(mark);
+    else addMark(beforeWord, mark.side, mark);
+  }
   return [
     ...pieces.flatMap((piece) => [
-      ...drawn(breaks.filter((mark) => mark.side === piece.side - 1)),
+      ...drawn(beforeWord.get(piece.side - 1) ?? []),
       printElement('span', {}, [{ text: piece.text }]),
     ]),
     // A gap after the last word, before the text that follows the variable on its line.
-    ...drawn(breaks.filter((mark) => (mark.side ?? -1) > last)),
+    ...drawn(afterValue),
   ];
 }

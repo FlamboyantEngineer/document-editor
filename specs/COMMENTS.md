@@ -220,12 +220,14 @@ Verification: `src/components/document-comments/document-comments.test.tsx`
 
 A change the comment store refuses shall show on its thread, on a suggestion's card too, as an error row (the base library's `CommentThread` activity) with the store's message, or the `failed` label, until the reader dismisses it, and leave the thread as it was. A refused reply resolves with nothing and offers Retry, which posts it again; every other refused change also rejects, so its caller leaves the document's anchors as they were, and a refused decision offers Retry each time it is refused. A reply written for the reader that the store could not cancel or retry (`settleEntry`) shows as a refused change. A thread the store refuses to start shows no row: the card that started it keeps the text typed in its composer and shows the store's message under it until it is submitted again, so the thread made on a later try starts without one. A listing that fails gives its message, the `failed` label when the store throws instead of answering, and keeps the threads listed before. No refusal is left as a rejection nobody handles.
 
+Opening a different document id starts its own list and activity. Replies from the previous document can finish without replacing a thread or showing a retry in the new document.
+
 Implementation: `src/components/document-comments/use-thread-activity.ts`, `src/components/document-comments/comment-thread-actions.ts`, `src/components/document-comments/comment-thread-list.ts`, `src/components/document-comments/comment-activity-rows.ts`, `src/components/document-comments/comment-cards.tsx`, `src/components/document-comments/suggestion-card.tsx`, `src/components/document-comments/new-thread-cards.tsx`
 Verification: `src/components/document-comments/use-comment-threads.test.tsx`, `src/components/document-comments/document-comments.test.tsx`, `src/components/document-comments/comment-review-states.test.tsx`
 
 ### DOCE-COMMENTS-2.16 - Stale listings
 
-A listing asked for before the reader changed a thread shall keep that thread as the change left it, and a store's report of its threads shall keep the threads whose changes it has not answered yet, so a thread the reader just started or answered does not vanish.
+A listing asked for before the reader changed a thread shall keep that thread as the change left it, and a store's report of its threads shall keep the threads whose changes it has not answered yet, so a thread the reader just started or answered does not vanish. A subscription’s full thread list supersedes a listing already in flight and clears any listing error. The subscription continues to deliver later changes.
 
 Implementation: `src/components/document-comments/comment-thread-list.ts`
 Verification: `src/components/document-comments/use-comment-threads.test.tsx`

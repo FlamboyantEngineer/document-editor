@@ -12,6 +12,13 @@ import { valueLines, variablePieces, variableText } from './variable-pieces.js';
 const texts = (value: string) => variablePieces(value).map(({ text }) => text);
 
 describe('variablePieces', () => {
+  it('DOCE-PAGINATION-9.5 keeps every word of a long value in drawing order', () => {
+    const count = 150_000;
+    const pieces = variablePieces('a '.repeat(count));
+    expect(pieces).toHaveLength(count);
+    expect(pieces.at(-1)).toEqual({ text: 'a ', side: 2 * (count - 1) });
+  });
+
   it('DOCE-PAGINATION-9.5 cuts a value into its words, each with the white space after it', () => {
     expect(variablePieces('A long  title ')).toEqual([
       { text: 'A ', side: 0 },

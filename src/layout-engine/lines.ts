@@ -11,6 +11,7 @@ import {
   prepareRichInline,
   type RichInlineCursor,
 } from '@chenglou/pretext/rich-inline';
+import { countPrefix } from '../utils/count-prefix.js';
 import { lineHeight } from './line-height.js';
 import type { LineTable, TextLine } from './line-table.js';
 import type { Strut } from './metrics.js';
@@ -233,8 +234,14 @@ function lineStart(run: TextRun, line: RunLine, index: number) {
 // The side a line that starts at a word of a variable's value inside its item breaks before, as
 // its first word's element; undefined for any other line, as one inside a word.
 function valueWordAt(run: TextRun, line: RunLine): number | undefined {
-  const word = run.words?.[line.item]?.find((each) => each.start === line.sourceStart);
-  return word === undefined ? undefined : word.side - 1;
+  const words = run.words?.[line.item];
+  if (!words?.length) return undefined;
+  const index = countPrefix(
+    words.length,
+    (at) => (words[at]?.start ?? Infinity) < line.sourceStart,
+  );
+  const word = words[index];
+  return word?.start === line.sourceStart ? word.side - 1 : undefined;
 }
 
 // Where a line that starts among inserted text breaks from the line before: before its first

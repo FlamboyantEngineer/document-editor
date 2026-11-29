@@ -1,6 +1,7 @@
 // Captions in Markdown as the library's writer places them: an all-italic paragraph after a figure
 // or before a table, its italics taken off and its formats and footnotes kept.
 
+import { joinText } from '../../import/stored-inline.js';
 import { storedBodyOf, storedCaption, storedCaptionText } from '../schema/caption-content.js';
 import type { StoredNode } from './document-format.js';
 
@@ -24,22 +25,6 @@ function withoutItalics(node: StoredNode): StoredNode {
   const { marks: _, ...bare } = node;
   return marks.length ? { ...bare, marks } : bare;
 }
-
-// Inline content with each text joined to the text before it with the same marks, as the italics
-// parted them.
-function joinText(content: readonly StoredNode[]): StoredNode[] {
-  const joined: StoredNode[] = [];
-  for (const next of content) {
-    const last = joined[joined.length - 1];
-    if (last?.type === 'text' && next.type === 'text' && sameMarks(last, next))
-      joined[joined.length - 1] = { ...last, text: `${last.text ?? ''}${next.text ?? ''}` };
-    else joined.push(next);
-  }
-  return joined;
-}
-
-const sameMarks = (a: StoredNode, b: StoredNode) =>
-  JSON.stringify(a.marks ?? []) === JSON.stringify(b.marks ?? []);
 
 // The block after `last` with a caption paragraph taken in: into a figure or code block before it,
 // or into the table after it; null when it takes none.

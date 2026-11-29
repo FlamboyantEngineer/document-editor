@@ -304,6 +304,31 @@ describe('writeMarkdown', () => {
     );
   });
 
+  it('DOCE-FORMAT-4.10 lists only the abbreviations the chosen suggestions mode keeps', () => {
+    const abbreviation = (entry: string) => ({
+      type: 'abbreviation',
+      attrs: { entry, abbreviation: entry, expansion: entry, display: 'short' },
+    });
+    const file: DocumentFile = {
+      formatVersion: 1,
+      sections: [
+        {
+          content: [
+            { type: 'contents', attrs: { kind: 'abbreviations' } },
+            { ...paragraph(abbreviation('Added')), attrs: { suggestionKind: 'insertion' } },
+            paragraph({ ...abbreviation('Removed'), marks: [{ type: 'deletion' }] }),
+          ],
+        },
+      ],
+    };
+    for (const suggestions of ['accepted', 'rejected'] as const) {
+      const visible = suggestions === 'accepted' ? 'Added' : 'Removed';
+      expect(writeMarkdown(file, { suggestions })).toBe(
+        `| Abbreviation | Expansion |\n| --- | --- |\n| ${visible} | ${visible} |\n\n${visible}\n`,
+      );
+    }
+  });
+
   it('DOCE-FORMAT-4.10 writes a list of abbreviations as a two-column table of those cited', () => {
     const abbreviation = (entry: string, short: string, expansion: string): StoredNode => ({
       type: 'abbreviation',

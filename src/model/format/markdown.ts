@@ -7,7 +7,7 @@
 
 import type { DocumentFile } from './document-format.js';
 import type { SuggestionsMode } from './left-out.js';
-import { citedAbbreviations } from './markdown/abbreviations.js';
+import { type CitedAbbreviation, citedAbbreviations } from './markdown/abbreviations.js';
 import {
   type MarkdownThread,
   type PersonName,
@@ -44,11 +44,13 @@ export interface MarkdownOptions {
 /** A stored document as Markdown, its footnotes defined at the end. */
 export function writeMarkdown(file: DocumentFile, options: MarkdownOptions = {}): string {
   const content = file.sections.flatMap((section) => section.content);
+  const suggestionsMode = options.suggestions ?? 'accepted';
+  let abbreviations: readonly CitedAbbreviation[] | undefined;
   const writing: Writing = {
-    suggestions: options.suggestions ?? 'accepted',
+    suggestions: suggestionsMode,
     values: options.values ?? {},
     footnotes: [],
-    abbreviations: citedAbbreviations(content),
+    abbreviations: () => (abbreviations ??= citedAbbreviations(content, suggestionsMode)),
   };
   const frontMatter = options.frontMatter ? frontMatterOf(options.frontMatter) : null;
   const title = options.title?.trim()

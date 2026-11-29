@@ -91,6 +91,15 @@ describe('renderPrintPage', () => {
     expect(typeof document).toBe('undefined');
   });
 
+  it('DOCE-EDITOR-6.27 uses the document direction before the template direction on the standalone page', () => {
+    const rtl = { ...BASE_TEMPLATE, direction: 'rtl' as const };
+    expect(renderPrintPage(FILE, rtl)).toMatch(/<html\b[^>]*\bdir="rtl"/);
+    expect(renderPrintPage({ ...FILE, direction: 'ltr' }, rtl)).toMatch(/<html\b[^>]*\bdir="ltr"/);
+    expect(renderPrintPage({ ...FILE, direction: 'rtl' }, BASE_TEMPLATE)).toMatch(
+      /<html\b[^>]*\bdir="rtl"/,
+    );
+  });
+
   it('DOCE-EDITOR-6.27 keeps the anchors, numbers and links print keeps', () => {
     const view = pageOf({
       citationHref: ({ baseline }) => `https://example.test/${baseline.documentId}`,

@@ -16,7 +16,7 @@ interface VariablePiece {
   readonly side: number;
 }
 
-const WORDS = /\s*\S+\s*/gu;
+const WORDS = /\s*\S+\s*|\s+/gu;
 
 /**
  * A value with each CR LF and lone CR read as a line feed, as the browser draws them: done where a
@@ -31,19 +31,18 @@ const withLineFeeds = (value: string) => value.replace(/\r\n?/gu, '\n');
  * as the browser would draw them only before other text. A CR LF or a lone CR is a line feed.
  */
 export function variablePieces(value: string): VariablePiece[] {
-  const texts: string[] = [];
+  const pieces: VariablePiece[] = [];
   const lines = withLineFeeds(value).replace(/\n+$/u, '').split('\n');
   lines.forEach((line, index) => {
-    const words = line.match(WORDS) ?? (line ? [line] : []);
+    const words: string[] = line.match(WORDS) ?? [];
     const feed = index < lines.length - 1;
-    if (!words.length) {
-      if (feed) texts.push('\n');
-      return;
-    }
-    // White space before the line's first word belongs to it.
-    texts.push(...words.slice(0, -1), `${words.at(-1) ?? ''}${feed ? '\n' : ''}`);
+    if (feed && !words.length) words.push('');
+    words.forEach((word, at) => {
+      const text = feed && at === words.length - 1 ? word + '\n' : word;
+      pieces.push({ text, side: 2 * pieces.length });
+    });
   });
-  return texts.map((text, index) => ({ text, side: 2 * index }));
+  return pieces;
 }
 
 /** A word of a variable's value in its line's item: where it starts in the text, and its side. */

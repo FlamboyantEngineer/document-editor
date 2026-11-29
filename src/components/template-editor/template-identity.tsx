@@ -173,7 +173,11 @@ function NameRow(props: TemplateIdentityProps) {
         isReadOnly={props.isNameReadOnly}
         description={isRefused ? labels.nameCharacters : undefined}
         onChange={(typed) => {
-          const kept = typed.replace(NOT_IN_NAME, '').slice(0, NAME_LENGTH);
+          // The stored limit counts UTF-16 units. Drop a high surrogate cut off from its pair.
+          const kept = typed
+            .replace(NOT_IN_NAME, '')
+            .slice(0, NAME_LENGTH)
+            .replace(/[\uD800-\uDBFF]$/u, '');
           setRefused(kept !== typed);
           setText(kept);
         }}
