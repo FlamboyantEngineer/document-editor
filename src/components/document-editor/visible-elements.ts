@@ -136,9 +136,11 @@ export function measureVisiblePages(view: EditorView): readonly VisiblePage[] {
   });
 }
 
-// Calls `measure` once a frame while anything scrolls, the window resizes or the view's elements
-// change, as when its pages are laid out again.
-function useViewportFrames(view: EditorView | null, measure: () => void) {
+/**
+ * Calls `measure` once a frame while anything scrolls, the window resizes or the view's elements
+ * change, as when its pages are laid out again.
+ */
+export function useViewportFrames(view: EditorView | null, measure: () => void) {
   const latest = useRef(measure);
   useEffect(() => {
     latest.current = measure;

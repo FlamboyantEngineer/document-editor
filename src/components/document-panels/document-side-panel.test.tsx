@@ -144,7 +144,7 @@ describe('DocumentSidePanel', () => {
   it('DOCE-EDITOR-8.4 counts the pages the document is shown on, as its layout gives them', async () => {
     const handle = createRef<DocumentEditorHandle>();
     const panel = { panes: ['properties' as const], defaultSelectedPane: 'properties' as const };
-    const { rerender } = render(<Harness handleRef={handle} panel={panel} />);
+    render(<Harness handleRef={handle} panel={panel} />);
     const pages = () => within(details()).getByText('Pages').closest('[role="row"], div, dt');
     await waitFor(() => expect(pages()?.parentElement).toHaveTextContent('1'));
     const view = handle.current?.view();
@@ -164,7 +164,10 @@ describe('DocumentSidePanel', () => {
     const scope = createPageMapScope();
     scope.show(doc, { pages: shown, rules: FRAGMENT_RULES });
     const unbind = bindPageMaps(view, scope.read);
-    rerender(<Harness handleRef={handle} panel={{ ...panel }} />);
+    // The pages change as they are laid out again, which the pane counts in the next frame.
+    act(() => {
+      view.dom.append(document.createElement('span'));
+    });
     await waitFor(() => expect(pages()?.parentElement).toHaveTextContent('3'));
     unbind();
   });

@@ -50,33 +50,66 @@ function authoredRuns(doc: ProseMirrorNode) {
   return runs;
 }
 
+// The characters each writer wrote inside a node, by writer in the order their text first comes,
+// and whether some of its text has no writer, kept by node, so a new document counts again only
+// the blocks it changed and the nodes around them.
+interface Written {
+  readonly characters: ReadonlyMap<string, number>;
+  readonly unattributed: boolean;
+}
+const writtenInside = new WeakMap<ProseMirrorNode, Written>();
+
+function textblockWritten(node: ProseMirrorNode): Written {
+  const characters = new Map<string, number>();
+  let unattributed = false;
+  const block = named(node.attrs.dataAuthor);
+  node.forEach((child) => {
+    if (!child.isText) return;
+    const author = writerOf(child, block);
+    if (author) characters.set(author, (characters.get(author) ?? 0) + child.nodeSize);
+    else if (child.text) unattributed = true;
+  });
+  return { characters, unattributed };
+}
+
+function writtenIn(node: ProseMirrorNode): Written {
+  const kept = writtenInside.get(node);
+  if (kept) return kept;
+  let written: Written;
+  if (node.isTextblock) written = textblockWritten(node);
+  else {
+    const characters = new Map<string, number>();
+    let unattributed = false;
+    node.forEach((child) => {
+      const inner = writtenIn(child);
+      unattributed ||= inner.unattributed;
+      for (const [author, count] of inner.characters) {
+        characters.set(author, (characters.get(author) ?? 0) + count);
+      }
+    });
+    written = { characters, unattributed };
+  }
+  writtenInside.set(node, written);
+  return written;
+}
+
 /**
  * Whether some of the document's text has no writer: no contributor mark, suggestion writer or
  * block writer, as text read in from elsewhere without them.
  */
 export function hasUnattributedText(doc: ProseMirrorNode): boolean {
-  let found = false;
-  doc.descendants((node) => {
-    if (found) return false;
-    if (!node.isTextblock) return true;
-    const block = named(node.attrs.dataAuthor);
-    node.forEach((child) => {
-      if (child.isText && child.text && !writerOf(child, block)) found = true;
-    });
-    return false;
-  });
-  return found;
+  return writtenIn(doc).unattributed;
 }
 
-/** The document's writers, the most text first, each with their colour slot of `slots`. */
+/**
+ * The document's writers, the most text first, each with their colour slot of `slots`. The text
+ * each writer wrote is kept for each block, so it is cheap on each state the editor takes.
+ */
 export function documentAuthors(
   doc: ProseMirrorNode,
   slots: number = PRESENCE_COLOR_SLOTS,
 ): DocumentAuthor[] {
-  const counts = new Map<string, number>();
-  for (const run of authoredRuns(doc)) {
-    counts.set(run.author, (counts.get(run.author) ?? 0) + run.to - run.from);
-  }
+  const counts = writtenIn(doc).characters;
   return placePeers(
     [...counts.keys()].map((id) => ({ id, name: id })),
     slots,

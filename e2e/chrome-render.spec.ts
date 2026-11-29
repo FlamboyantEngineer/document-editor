@@ -32,12 +32,14 @@ test.describe.configure({ timeout: 240_000 });
  * The toolbar, menubar, find bar and selection toolbar reading their parts (DOCE-EDITOR-1.7) then
  * lowered them (three runs): stress 5.05 to 5.1 commits, 78.3 to 78.6 drawn, 2.65 contexts; host
  * 6.05, 732.9, 105.65.
+ * The side panels drawing only what changed (DOCE-EDITOR-8.5) then lowered the host's chrome
+ * (two local runs): 5.65 to 5.7 commits, 158.2 to 158.55 drawn, 28.65 contexts; stress unchanged.
  * They hold for the labs as CI builds them: the readable build (`build-labs.mjs --profile`) draws
  * more (stress about 191, host about 1225), so readings are compared build with build.
  */
 const CEILINGS = {
   stress: { commits: 5.3, drawn: 81, contexts: 4 },
-  host: { commits: 6.3, drawn: 741, contexts: 109 },
+  host: { commits: 5.9, drawn: 165, contexts: 31 },
 } as const;
 
 function record(variant: string, name: string, renders: ChromeRenders) {

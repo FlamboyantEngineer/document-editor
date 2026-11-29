@@ -1,5 +1,6 @@
+import { Node } from 'prosemirror-model';
 import { EditorState, TextSelection } from 'prosemirror-state';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { node, page, pagesDocument } from '../../test/pages-fixtures.js';
 import {
@@ -8,7 +9,7 @@ import {
   readDocumentFile,
   type StoredNode,
 } from '../model/index.js';
-import { documentOutline, headingSectionSpan } from './outline.js';
+import { documentOutline, headingSectionSpan, outlineHeadings } from './outline.js';
 
 const heading = (id: string, level: number, value: string): StoredNode => ({
   type: 'heading',
@@ -178,5 +179,51 @@ describe('outline', () => {
     expect(documentOutline(state, undefined, { highlights }).map((each) => each.highlight)).toEqual(
       ['in-review', 'in-review', null],
     );
+  });
+});
+
+// A document of many paragraphs under a few headings, and the same with one letter typed.
+function manyBlocks() {
+  const content: StoredNode[] = [];
+  for (let index = 0; index < 50; index += 1) {
+    content.push(
+      heading(`h${String(index).padStart(7, '0')}`, 1 + (index % 2), `Part ${String(index)}`),
+    );
+    for (let line = 0; line < 4; line += 1)
+      content.push(paragraph(`Line ${String(line)} of ${String(index)}`));
+  }
+  const { doc } = readDocumentFile(
+    { formatVersion: 1, sections: [{ name: null, content }] },
+    documentSchema,
+  );
+  const state = EditorState.create({ doc });
+  const typed = state.apply(state.tr.insertText('x', 30)).doc;
+  return { doc, typed };
+}
+
+describe('outline headings kept by block', () => {
+  it('DOCE-OUTLINE-1.5 finds the headings again only around the block a letter changed, without an editor state', () => {
+    const { doc, typed } = manyBlocks();
+    expect(outlineHeadings(doc, BASE_TEMPLATE)).toHaveLength(50);
+    const walked = vi.spyOn(Node.prototype, 'forEach');
+    const create = vi.spyOn(EditorState, 'create');
+    const again = outlineHeadings(typed, BASE_TEMPLATE);
+    // The nodes around the block alone: the document, its section, its page and the page's
+    // content; not one of the 250 blocks.
+    expect(walked.mock.contexts.map((node) => (node as Node).type.name)).toEqual([
+      'doc',
+      'page_section',
+      'page',
+      'page_content',
+    ]);
+    expect(create).not.toHaveBeenCalled();
+    walked.mockRestore();
+    create.mockRestore();
+    expect(again.map((entry) => entry.number)).toEqual(
+      documentOutline(EditorState.create({ doc: typed }), BASE_TEMPLATE).map(
+        (entry) => entry.number,
+      ),
+    );
+    expect(again[0]?.number).not.toBe('');
   });
 });
