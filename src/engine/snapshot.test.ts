@@ -90,6 +90,7 @@ function parse(html: string) {
   return {
     body: document.importNode(parsed.body, true),
     language: parsed.documentElement.lang,
+    direction: parsed.documentElement.dir,
     style: parsed.head.querySelector('style')?.textContent ?? '',
   };
 }
@@ -300,7 +301,7 @@ describe('documentSnapshot', () => {
     view.destroy();
   });
 
-  it('DOCE-EDITOR-6.19 prints without the text style or language of the page around the editor', () => {
+  it('DOCE-EDITOR-6.19 DOCE-PAGINATION-9.12 prints without the text style, language or direction of the page around the editor', () => {
     const { view, template: sectioned } = sectionedView();
     const around = view.dom.parentElement;
     // Only an element in the document has a computed style, as in a browser.
@@ -315,6 +316,11 @@ describe('documentSnapshot', () => {
     expect(snapshot.language).toBe('en');
     view.dispatch(view.state.tr.setDocAttribute('language', 'de-CH'));
     expect(parse(documentSnapshot(view, { template: sectioned })).language).toBe('de-CH');
+    // And its one direction (DOCE-PAGINATION-9.12), never the page's.
+    around?.setAttribute('dir', 'rtl');
+    expect(snapshot.direction).toBe('ltr');
+    view.dispatch(view.state.tr.setDocAttribute('direction', 'rtl'));
+    expect(parse(documentSnapshot(view, { template: sectioned })).direction).toBe('rtl');
     view.destroy();
     around?.remove();
   });

@@ -120,7 +120,7 @@ describe('TEMPLATE_SECTIONS', () => {
   it('DOCE-TEMPLATE-EDITOR-1.9 orders the sections from the page setup to the change bars', () => {
     expect(TEMPLATE_SECTIONS.map((section) => section.title)).toEqual([
       'Page setup',
-      'Language',
+      'Language and direction',
       'Paragraph numbering',
       'Header & footer',
       'References',

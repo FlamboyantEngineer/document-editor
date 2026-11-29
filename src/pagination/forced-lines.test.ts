@@ -54,6 +54,7 @@ interface StubOptions {
   readonly justify?: boolean;
   readonly headings?: ReadonlyMap<number, string>;
   readonly paragraphs?: ReadonlyMap<number, ParagraphNumber>;
+  readonly template?: PagesTextEngine['template'];
 }
 
 // An engine that breaks a block's text every `perLine` characters, each line 10px wide in 100px.
@@ -67,7 +68,7 @@ function stubEngine(options: StubOptions = {}) {
   }[] = [];
   const perLine = options.perLine ?? 10;
   const engine: PagesTextEngine = {
-    template: {} as PagesTextEngine['template'],
+    template: options.template ?? ({} as PagesTextEngine['template']),
     ...ENGINE_DEFAULTS,
     inputs: () => STUB_INPUTS,
     number: () => undefined,
@@ -246,99 +247,37 @@ describe('forcedLines', () => {
     },
   );
 
-  it('DOCE-PAGINATION-9.12 draws a block right to left from its text, and a later part as its first', () => {
+  it('DOCE-PAGINATION-9.12 draws every block in the document direction, whatever its text', () => {
     const doc = pagesDoc([
       [paragraph('שלום world', { dataId: 'h' }), paragraph('hello مرحبا', { dataId: 'l' })],
       [paragraph('later part', { dataId: 'h', splitPartIndex: 1 })],
     ]);
-    const state = stateWith(doc, stubEngine().engine);
-    const directions = drawn(state)
-      .filter((each) => each.class === 'de-forced-lines')
-      .map((each) => each.dir);
-    expect(directions).toEqual(['rtl', 'ltr', 'rtl']);
-  });
-
-  it('DOCE-PAGINATION-9.12 DOCE-PAGINATION-13.2 draws each split part in the direction of the first strong text, even on a later page', () => {
-    const first = create('paragraph', { dataId: 'p', splitPartIndex: 0 }, [
-      create('hard_break', null),
-    ]);
-    const neutral = paragraph('123', { dataId: 'p', splitPartIndex: 1 });
-    const rtl = paragraph('אבג', { dataId: 'p', splitPartIndex: 2 });
-    const ltr = paragraph('hello', { dataId: 'p', splitPartIndex: 3 });
-    const last = paragraph('שלום', { dataId: 'p', splitPartIndex: 4 });
-    const doc = pagesDoc([[first], [neutral], [rtl], [ltr], [last]]);
-    const state = stateWith(doc, stubEngine().engine);
     const directions = (current: EditorState) =>
       drawn(current)
         .filter((each) => each.class === 'de-forced-lines')
         .map((each) => each.dir);
-    expect(directions(state)).toEqual(['rtl', 'rtl', 'rtl', 'rtl', 'rtl']);
-    expect(pagesLayout(state)?.blocks.map(({ direction }) => direction)).toEqual([
-      'rtl',
-      'rtl',
-      'rtl',
-      'rtl',
-      'rtl',
-    ]);
-
-    const at = positionOf(doc, 'אבג') + 1;
-    const edited = state.apply(state.tr.insertText('....', at, at + 3));
-    expect(edited.doc.firstChild?.firstChild).toBe(doc.firstChild?.firstChild);
-    expect(edited.doc.firstChild?.lastChild).toBe(doc.firstChild?.lastChild);
-    expect(directions(edited)).toEqual(['ltr', 'ltr', 'ltr', 'ltr', 'ltr']);
-    expect(pagesLayout(edited)?.blocks.map(({ direction }) => direction ?? 'ltr')).toEqual([
-      'ltr',
-      'ltr',
-      'ltr',
-      'ltr',
-      'ltr',
-    ]);
-  });
-
-  it('DOCE-PAGINATION-9.12 draws a block, and its later part, in its first strong character’s Bidi_Class', () => {
-    const doc = pagesDoc([
-      [paragraph('\u2162 שלום', { dataId: 'n' }), paragraph('\u0640abc', { dataId: 't' })],
-      [paragraph('שלום again', { dataId: 'n', splitPartIndex: 1 })],
-    ]);
+    // Left to right when neither the document nor its template sets a direction.
     const state = stateWith(doc, stubEngine().engine);
-    const directions = drawn(state)
-      .filter((each) => each.class === 'de-forced-lines')
-      .map((each) => each.dir);
-    expect(directions).toEqual(['ltr', 'rtl', 'ltr']);
-  });
-
-  it('DOCE-PAGINATION-9.12 keeps a block’s direction from its content, whatever words are deleted in it', () => {
-    const doc = pagesDoc([[paragraph('שלום world', { dataId: 'h' })]]);
-    const at = positionOf(doc, 'שלום world') + 1;
-    // A comparison's deleted Latin words drawn before the Hebrew content (DOCE-PAGINATION-11.11).
-    const words = new Plugin({
-      props: {
-        decorations: (state) =>
-          DecorationSet.create(state.doc, [
-            Decoration.widget(at, () => document.createElement('del'), {
-              insertedText: 'old ',
-              insertedGroup: 'g',
-              side: -4,
-            }),
-            Decoration.widget(at, () => document.createElement('del'), {
-              insertedText: 'words ',
-              insertedGroup: 'g',
-              side: -2,
-            }),
-          ]),
-      },
-    });
-    const source = { engine: () => stubEngine().engine, version: () => 0 };
-    const plugin = forcedLines(source);
-    const state = EditorState.create({ doc, plugins: [plugin, words] });
-    // The decorations the pages draw, laid out with the deleted words.
-    const set = plugin.props.decorations?.call(plugin, state);
-    const attrs = (set instanceof DecorationSet ? set.find() : []).map(
-      (each) => (each as unknown as { type: { attrs?: Record<string, string> } }).type.attrs ?? {},
-    );
-    expect(
-      attrs.filter((each) => each.class === 'de-forced-lines').map((each) => each.dir),
-    ).toEqual(['rtl']);
+    expect(directions(state)).toEqual(['ltr', 'ltr', 'ltr']);
+    expect(pagesLayout(state)?.direction).toBeUndefined();
+    // The template's, when the document sets none.
+    const template = { direction: 'rtl' } as PagesTextEngine['template'];
+    const rtl = stateWith(doc, stubEngine({ template }).engine);
+    expect(directions(rtl)).toEqual(['rtl', 'rtl', 'rtl']);
+    expect(pagesLayout(rtl)?.blocks.map(({ direction }) => direction)).toEqual([
+      'rtl',
+      'rtl',
+      'rtl',
+    ]);
+    expect(pagesLayout(rtl)?.direction).toBe('rtl');
+    // The document's own over its template's, every page drawn again when it changes.
+    const own = rtl.apply(rtl.tr.setDocAttribute('direction', 'ltr'));
+    expect(directions(own)).toEqual(['ltr', 'ltr', 'ltr']);
+    expect(pagesLayout(own)?.blocks.map(({ direction }) => direction ?? 'ltr')).toEqual([
+      'ltr',
+      'ltr',
+      'ltr',
+    ]);
   });
 
   it("DOCE-PAGINATION-11.11 draws a cell's paragraph with deleted words on the lines its table was laid out with them", () => {
@@ -416,14 +355,17 @@ describe('forcedLines', () => {
     });
   });
 
-  it("DOCE-PAGINATION-9.12 draws a split paragraph's later part in a list in its first part's direction", () => {
+  it('DOCE-PAGINATION-9.12 draws the parts of a split paragraph in a list in the document direction', () => {
     const item = (text: string, part: number) =>
       create('bullet_list', null, [
         create('list_item', null, [paragraph(text, { dataId: 'p1', splitPartIndex: part })]),
       ]);
-    // The first part starts right to left; the later part, on the next page, with Latin text.
-    const doc = pagesDoc([[item('שלום עולם', 0)], [item('world again', 1)]]);
-    const state = stateWith(doc, stubEngine().engine);
+    // A right-to-left document whose text is Latin.
+    const doc = pagesDoc([[item('hello world', 0)], [item('world again', 1)]]);
+    const state = stateWith(
+      doc.type.create({ direction: 'rtl' }, doc.content),
+      stubEngine().engine,
+    );
     const dirs = drawn(state)
       .filter((each) => each.class === 'de-forced-lines')
       .map((each) => each.dir);

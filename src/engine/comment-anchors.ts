@@ -9,13 +9,13 @@ import {
   AddMarkStep,
   AttrStep,
   DocAttrStep,
-  type Mapping,
   RemoveMarkStep,
   ReplaceAroundStep,
   ReplaceStep,
   type Step,
 } from 'prosemirror-transform';
 import { Decoration, DecorationSet } from 'prosemirror-view';
+import { changedRanges, stepSpan } from '../utils/changed-ranges.js';
 import { keepCommentsTyped } from './comment-typing.js';
 import {
   type CommentAnchor,
@@ -89,30 +89,21 @@ function buildIndex(doc: ProseMirrorNode): AnchorIndex {
   return index;
 }
 
-// Where a step changed the document it made, in the document the transaction ends with; null for
-// a step the index does not know, which rebuilds it.
-function changedRanges(step: Step, after: Mapping): CommentRange[] | null {
-  if (step instanceof AttrStep || step instanceof DocAttrStep) return [];
-  const span = (from: number, to: number) => ({
-    from: after.map(from, -1),
-    to: Math.max(after.map(from, -1), after.map(to, 1)),
-  });
-  if (step instanceof AddMarkStep || step instanceof RemoveMarkStep) {
-    return [span(step.from, step.to)];
-  }
-  if (!(step instanceof ReplaceStep || step instanceof ReplaceAroundStep)) return null;
-  const map = step.getMap();
-  return [span(map.map(step.from, -1), map.map(step.to, 1))];
-}
+// The steps whose changes the index follows; any other rebuilds it.
+const KNOWN_STEPS = [
+  AttrStep,
+  DocAttrStep,
+  AddMarkStep,
+  RemoveMarkStep,
+  ReplaceStep,
+  ReplaceAroundStep,
+];
+const isKnown = (step: Step) => KNOWN_STEPS.some((type) => step instanceof type);
 
 // The index after a change: every stretch mapped, and the blocks the change touched scanned again.
 function updateIndex(index: AnchorIndex, tr: Transaction): AnchorIndex {
-  const touched: CommentRange[] = [];
-  for (const [i, step] of tr.steps.entries()) {
-    const ranges = changedRanges(step, tr.mapping.slice(i + 1));
-    if (!ranges) return buildIndex(tr.doc);
-    touched.push(...ranges);
-  }
+  if (!tr.steps.every(isKnown)) return buildIndex(tr.doc);
+  const touched = changedRanges([tr], stepSpan);
   const blocks = new Map<number, ProseMirrorNode>();
   for (const range of touched) {
     for (const [at, block] of blocksIn(tr.doc, range)) blocks.set(at, block);

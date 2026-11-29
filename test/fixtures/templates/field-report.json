@@ -4,6 +4,7 @@
   "name": "Field report",
   "parent": "base",
   "language": "en-GB",
+  "direction": "ltr",
   "page": {
     "size": "A4",
     "orientation": "portrait",

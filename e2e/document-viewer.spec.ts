@@ -342,14 +342,11 @@ test.describe('the read-only viewer', () => {
       const target = last?.elementId ?? '';
       expect(target, 'a paragraph on the last page').not.toBe('');
       if (rtl) {
-        // Its first strong letter becomes Hebrew: the paragraph turns right to left (9.12).
-        const paragraph = page
-          .locator(`.de-document-editor__content [data-id="${target}"]`)
-          .first();
-        await paragraph.evaluate((element) => element.scrollIntoView({ block: 'center' }));
-        await expect(paragraph).toBeInViewport();
-        await paragraph.click({ position: { x: 1, y: 4 } });
-        await page.keyboard.type('שלום עולם ');
+        // The document set right to left: every paragraph runs right to left (9.12).
+        await page.evaluate(() => {
+          const stored = window.regressionLab.stored();
+          if (stored) window.regressionLab.load({ ...stored, direction: 'rtl' });
+        });
         await page.evaluate(async () => {
           await new Promise((resolve) => setTimeout(resolve, 100));
           return window.stressLab.whenSettled();
@@ -372,7 +369,10 @@ test.describe('the read-only viewer', () => {
       await expect(page.locator(SHEETS).nth(at)).toHaveAttribute('data-drawn', 'true');
       const anchor = page.locator(`${VIEWER} [id="${target}"]`);
       await expect(anchor).toBeInViewport();
-      if (rtl) await expect(anchor).toHaveAttribute('dir', 'rtl');
+      if (rtl) {
+        await expect(anchor).toHaveAttribute('dir', 'rtl');
+        await expect(page.locator(VIEWER).first()).toHaveAttribute('dir', 'rtl');
+      }
       expect(new URL(page.url()).hash).toBe('');
     });
   }

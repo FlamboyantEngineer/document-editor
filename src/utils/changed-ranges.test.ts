@@ -1,9 +1,17 @@
-import { EditorState } from 'prosemirror-state';
-import { StepMap } from 'prosemirror-transform';
+import { EditorState, type Transaction } from 'prosemirror-state';
+import {
+  AddMarkStep,
+  type Mapping,
+  RemoveMarkStep,
+  ReplaceAroundStep,
+  ReplaceStep,
+  type Step,
+  StepMap,
+} from 'prosemirror-transform';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile } from '../model/index.js';
-import { changedRanges } from './changed-ranges.js';
+import { changedRanges, replacedEnds, stepSpan } from './changed-ranges.js';
 
 const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
 
@@ -61,5 +69,108 @@ describe('changedRanges', () => {
     // the attribute step's node with them.
     tr.insertText('xy', first + 1, first + 2);
     expect(changedRanges([tr])[0]).toEqual({ from: second + 1, to: second + 2 });
+  });
+});
+
+// The quadratic mappings `changedRanges` replaced, kept here to compare with it. The list joins'
+// positions: each step's replaced ranges, mapped through every later step.
+function joinPositions(transactions: readonly Transaction[]): number[] {
+  const positions: number[] = [];
+  transactions.forEach((tr, index) => {
+    const later = transactions.slice(index + 1);
+    const map = (pos: number) => later.reduce((at, next) => next.mapping.map(at), pos);
+    tr.mapping.maps.forEach((stepMap, step) => {
+      stepMap.forEach((...range) => {
+        const [, , start, end] = range;
+        const rest = tr.mapping.slice(step + 1);
+        positions.push(map(rest.map(start, -1)), map(rest.map(end, 1)));
+      });
+    });
+  });
+  return positions;
+}
+
+// The comment anchors' ranges: each replacing or marking step's span, mapped through every later
+// step.
+function anchorRanges(tr: Transaction) {
+  const spanOf = (step: Step, after: Mapping) => {
+    const span = (from: number, to: number) => ({
+      from: after.map(from, -1),
+      to: Math.max(after.map(from, -1), after.map(to, 1)),
+    });
+    if (step instanceof AddMarkStep || step instanceof RemoveMarkStep) {
+      return [span(step.from, step.to)];
+    }
+    if (!(step instanceof ReplaceStep || step instanceof ReplaceAroundStep)) return [];
+    const map = step.getMap();
+    return [span(map.map(step.from, -1), map.map(step.to, 1))];
+  };
+  return tr.steps.flatMap((step, index) => spanOf(step, tr.mapping.slice(index + 1)));
+}
+
+// A seeded random number generator, so a failing run can be repeated.
+function randomOf(seed: number) {
+  let value = seed;
+  return () => {
+    value = (value * 1103515245 + 12345) % 2147483648;
+    return value / 2147483648;
+  };
+}
+
+// A random edit: typing, deleting within or across blocks, a mark added or removed, a block's
+// markup or attribute changed, or a block split.
+function randomEdit(tr: Transaction, random: () => number) {
+  const blocks = paragraphs(EditorState.create({ doc: tr.doc }));
+  const pick = () => blocks[Math.floor(random() * blocks.length)] ?? 0;
+  const at = pick();
+  const strong = documentSchema.marks.strong;
+  if (!strong) throw new Error('The schema has strong');
+  const edits = [
+    () => tr.insertText('ab', at + 1),
+    () => tr.delete(at + 1, at + 3),
+    () => tr.delete(at + 2, Math.max(at + 2, pick() + 2)),
+    () => tr.addMark(at + 1, at + 4, strong.create()),
+    () => tr.removeMark(at + 1, at + 3, strong),
+    () => tr.setNodeMarkup(at, undefined, { dataId: null }),
+    () => tr.setNodeAttribute(at, 'dataId', null),
+    () => tr.split(at + 2),
+  ];
+  edits[Math.floor(random() * edits.length)]?.();
+}
+
+describe('changedRanges for the list joins and the comment anchors', () => {
+  it('DOCE-EDITING-2.2 DOCE-COMMENTS-1.8 gives the ranges every later step would map to', () => {
+    for (let seed = 1; seed <= 60; seed += 1) {
+      const random = randomOf(seed);
+      let state = stateOf(12);
+      const transactions: Transaction[] = [];
+      for (let count = 0; count < 3; count += 1) {
+        const tr = state.tr;
+        for (let step = 0; step < 1 + Math.floor(random() * 8); step += 1) randomEdit(tr, random);
+        transactions.push(tr);
+        state = state.apply(tr);
+      }
+      expect(replacedEnds(transactions), `seed ${String(seed)}`).toEqual(
+        joinPositions(transactions),
+      );
+      for (const tr of transactions) {
+        expect(changedRanges([tr], stepSpan), `seed ${String(seed)}`).toEqual(anchorRanges(tr));
+      }
+    }
+  });
+
+  it('DOCE-EDITING-2.2 DOCE-COMMENTS-1.8 maps a transaction of N markup steps about N times', () => {
+    const state = stateOf(200);
+    const tr = state.tr;
+    for (const pos of paragraphs(state)) tr.setNodeMarkup(pos, undefined, { dataId: null });
+    const mapped = vi.spyOn(StepMap.prototype as unknown as { _map: () => number }, '_map');
+    replacedEnds([tr]);
+    changedRanges([tr], stepSpan);
+    // One map of each step's own span; none through the later steps, which move nothing.
+    expect(mapped.mock.calls.length).toBeLessThanOrEqual(2 * 200);
+    mapped.mockClear();
+    joinPositions([tr]);
+    anchorRanges(tr);
+    expect(mapped.mock.calls.length).toBeGreaterThan(200 * 200);
   });
 });
