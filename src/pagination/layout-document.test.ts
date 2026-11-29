@@ -106,6 +106,7 @@ describe('footnote room', () => {
         marginTop: 0,
         marginBottom: 0,
         measurement: {
+          kind: 'text',
           offset: 0,
           lines: { lines: Array.from({ length: 8 }, (_, from) => ({ from, height: 10 })) },
           measure: () => ({ height: 80, lines: 8 }),

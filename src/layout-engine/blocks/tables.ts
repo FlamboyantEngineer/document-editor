@@ -4,7 +4,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { TableMap } from 'prosemirror-tables';
-import { isContainerMeasurement, type LayoutBlock } from '../../model/index.js';
+import type { BlockMeasurement, LayoutBlock } from '../../model/index.js';
 import type { TextAlign } from '../typography.js';
 import { type BlockContext, isLaid, type Laid, laid, layChildren, notLaid } from './context.js';
 import { stackContainer } from './stack.js';
@@ -121,7 +121,7 @@ function layTable(context: BlockContext, table: ProseMirrorNode): Laid {
     height: top + borders.horizontal,
     marginTop: 0,
     marginBottom: 0,
-    measurement: { children: rows },
+    measurement: { kind: 'container', children: rows },
   };
   return laid(block);
 }
@@ -136,10 +136,10 @@ function tableWidth(context: BlockContext, table: ProseMirrorNode): number {
 // A table's rows with its caption's box, which a later part opening with a body row does not show,
 // and how much taller a later part's caption is.
 function withCaption(
-  measurement: unknown,
+  measurement: BlockMeasurement | undefined,
   { caption, continuedCaption }: { caption: number; continuedCaption: number },
-): unknown {
-  if (caption <= 0 || !isContainerMeasurement(measurement)) return measurement;
+): BlockMeasurement | undefined {
+  if (caption <= 0 || measurement?.kind !== 'container') return measurement;
   return { ...measurement, caption, ...(continuedCaption ? { continuedCaption } : {}) };
 }
 

@@ -24,6 +24,7 @@ export interface TextMeasure {
 
 /** What the editor measured a text block's layout from. */
 export interface TextMeasurement {
+  readonly kind: 'text';
   /** Where the fragment starts in the whole block: a content offset, or a character of linked code. */
   readonly offset: number;
   /** The rendered height and lines of the whole block's text between two offsets. */
@@ -41,12 +42,6 @@ export interface TextMeasurement {
 }
 
 const OBJECT_REPLACEMENT = '￼';
-
-/** Whether a layout block carries a text measurement. */
-export function isTextMeasurement(value: unknown): value is TextMeasurement {
-  const candidate = value as Partial<TextMeasurement> | null;
-  return typeof candidate?.offset === 'number' && typeof candidate.measure === 'function';
-}
 
 /**
  * A text block's content as a string indexed by content offset: inline nodes that are not text
@@ -165,11 +160,11 @@ export function splitTextNode(
 }
 
 export function splitBlock(
-  block: LayoutBlock,
+  block: LayoutBlock & { readonly measurement: TextMeasurement },
   plan: TextSplitPlan,
   nodes: [ProseMirrorNode, ProseMirrorNode],
 ): SplitBlock {
-  const measurement = block.measurement as TextMeasurement;
+  const { measurement } = block;
   return {
     head: { ...block, node: nodes[0], height: plan.headHeight },
     tail: [
@@ -204,20 +199,21 @@ function breakToTail(node: ProseMirrorNode, plan: TextSplitPlan): TextSplitPlan 
 /** A paragraph split whose second fragment keeps at least the given rendered lines. */
 export function splitParagraphWith(minimumTrailingLines: number) {
   return (block: LayoutBlock, fitting: number): SplitBlock | null => {
-    if (!isTextMeasurement(block.measurement)) return null;
+    const { measurement } = block;
+    if (measurement?.kind !== 'text') return null;
     const input = {
       height: block.height,
       fitting,
-      measurement: block.measurement,
+      measurement,
       minimumTrailingLines,
       hiddenStart: movedBreak(block.node) ? 1 : 0,
     };
-    const { lines } = input.measurement;
+    const { lines } = measurement;
     const plan = lines
       ? planLineSplit({ ...input, length: block.node.content.size }, lines)
       : planWordSplit({ ...input, text: contentText(block.node) });
     const at = plan && breakToTail(block.node, plan);
-    return at ? splitBlock(block, at, splitTextNode(block.node, at)) : null;
+    return at ? splitBlock({ ...block, measurement }, at, splitTextNode(block.node, at)) : null;
   };
 }
 

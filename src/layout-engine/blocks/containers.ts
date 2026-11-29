@@ -32,7 +32,7 @@ function container(
     height: stacked.height,
     marginTop: stacked.marginTop,
     marginBottom: stacked.marginBottom,
-    measurement: { children: stacked.children, overhead: stacked.overhead },
+    measurement: { kind: 'container', children: stacked.children, overhead: stacked.overhead },
   };
 }
 
@@ -177,6 +177,7 @@ export function layLayoutSection(context: BlockContext, node: ProseMirrorNode): 
     marginTop: 0,
     marginBottom: after,
     measurement: {
+      kind: 'container',
       children: columns.map((column) => ({
         top: 0,
         bottom: height,

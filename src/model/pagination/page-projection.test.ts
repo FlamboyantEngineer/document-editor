@@ -126,6 +126,7 @@ describe('page projection', () => {
       marginTop: 0,
       marginBottom: 0,
       measurement: {
+        kind: 'rows' as const,
         rows: [
           { top: 0, bottom: 20 },
           { top: 20, bottom: 40 },

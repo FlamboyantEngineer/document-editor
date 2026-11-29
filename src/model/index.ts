@@ -85,6 +85,7 @@ export {
 } from './pagination/fragments.js';
 export { splitLayoutSection } from './pagination/layout-section-split.js';
 export type {
+  BlockMeasurement,
   LayoutBlock,
   LayoutRule,
   LayoutRuleOptions,
@@ -123,7 +124,6 @@ export type {
 } from './pagination/text-split.js';
 export {
   contentText,
-  isTextMeasurement,
   MINIMUM_SPLIT_LINES,
   planParagraphSplit,
   splitParagraph,

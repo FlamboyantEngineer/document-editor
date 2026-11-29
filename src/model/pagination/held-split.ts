@@ -4,7 +4,7 @@
 // later part is as much taller as that caption is (`continuedCaption`).
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import type { LayoutBlock, SplitBlock, SplitContext } from './page-layout.js';
+import type { BlockMeasurement, LayoutBlock, SplitBlock, SplitContext } from './page-layout.js';
 
 type Split = (block: LayoutBlock, fitting: number, context?: SplitContext) => SplitBlock | null;
 
@@ -23,24 +23,20 @@ export function repeatedCaptionOf(caption: ProseMirrorNode): ProseMirrorNode | u
  * How much taller a later part's caption is than the first part's (`continuedCaption` of the
  * holder's measurement); 0 when the measurement does not say.
  */
-export function continuedCaptionOf(measurement: unknown): number {
-  const growth = (measurement as { continuedCaption?: unknown } | null)?.continuedCaption;
-  return typeof growth === 'number' && Number.isFinite(growth) ? growth : 0;
+export function continuedCaptionOf(measurement: BlockMeasurement | undefined): number {
+  const growth = (measurement?.kind !== 'rows' && measurement?.continuedCaption) || 0;
+  return Number.isFinite(growth) ? growth : 0;
 }
 
 // A later part with the room its caption takes beyond the first part's: in its height, and in the
 // overhead each of its own later parts repeats, whose captions are already the same.
 function grownBy(part: LayoutBlock, growth: number): LayoutBlock {
   if (!growth) return part;
-  const measured = part.measurement as { overhead?: unknown; continuedCaption?: unknown } | null;
-  if (!measured || typeof measured !== 'object') return { ...part, height: part.height + growth };
-  const overhead =
-    typeof measured.overhead === 'number' ? { overhead: measured.overhead + growth } : {};
-  return {
-    ...part,
-    height: part.height + growth,
-    measurement: { ...measured, ...overhead, continuedCaption: 0 },
-  };
+  const height = part.height + growth;
+  const measured = part.measurement;
+  if (!measured || measured.kind === 'rows') return { ...part, height };
+  const overhead = measured.overhead === undefined ? {} : { overhead: measured.overhead + growth };
+  return { ...part, height, measurement: { ...measured, ...overhead, continuedCaption: 0 } };
 }
 
 /** A holder split as its object splits, the holder measured by its object. */

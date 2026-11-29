@@ -29,7 +29,7 @@ Verification: `src/model/pagination/fragments.test.ts`
 
 ### DOCE-PAGINATION-1.4 - Tables
 
-A table's fragments shall join their rows in order, without the leading header rows a continuation repeats from the first fragment, so they appear once. Each new continuation shall record the number of rows it repeats (`projectedHeaderRows`), including zero. An independent body row with the same content shall be kept. Older bare continuations without a count shall remove matching leading header rows. Older captioned continuations without a count shall remove matching leading header rows when their captions carry repeated text, including an empty string. The count shall remain on the projection alone.
+A table's fragments shall join their rows in order, without the leading header rows a continuation repeats from the first fragment, so they appear once. Each new continuation shall record the number of rows it repeats (`projectedHeaderRows`), including zero. An independent body row with the same content shall be kept. A continuation without a count, as pasted HTML holds one since the count is not written to the DOM, shall remove matching leading header rows; a captioned one only when its caption carries repeated text, including an empty string. The count shall remain on the projection alone.
 
 Implementation: `src/model/pagination/fragments.ts`, `src/model/pagination/table-headers.ts`, `src/model/schema/table-nodes.ts`, `src/model/format/document-format.ts`
 Verification: `src/model/pagination/fragments.test.ts`, `src/model/pagination/container-split.test.ts`, `src/model/pagination/page-projection.test.ts`, `src/engine/suggested-tables.test.ts`
@@ -229,7 +229,7 @@ Verification: `src/model/pagination/container-split.test.ts`, `e2e/layout-rules.
 
 ### DOCE-PAGINATION-5.1 - Blocks laid out by the engine
 
-`layoutDocument(state, { engine })` shall lay out each top-level block of a section's page content with the layout engine (`PagesTextEngine.measureBlock`, DOCE-PAGINATION-11.1): its height and margins; a text block's lines as a `TextMeasurement`; linked code's code by its lines; and where each child of a list, list item, quote or table sits, as a `ContainerMeasurement`, with the children laid out the same way. The engine is required: nothing is measured in the DOM, and the pages are not laid out until the engine has loaded. Laid out with these measurements, every page's blocks shall fit its height.
+`layoutDocument(state, { engine })` shall lay out each top-level block of a section's page content with the layout engine (`PagesTextEngine.measureBlock`, DOCE-PAGINATION-11.1): its height and margins, and its `measurement`, a `BlockMeasurement` a split tells apart by its `kind`: a text block's lines as a `TextMeasurement` (`text`); linked code's code by its lines; where each child of a list, list item, quote or table sits, as a `ContainerMeasurement` (`container`), with the children laid out the same way; and where each row of a list of contents sits (`rows`). The engine is required: nothing is measured in the DOM, and the pages are not laid out until the engine has loaded. Laid out with these measurements, every page's blocks shall fit its height.
 
 Implementation: `src/pagination/layout-document.ts`, `src/pagination/text-engine.ts`
 Verification: `src/pagination/layout-document.test.ts`, `e2e/pagination.spec.ts`

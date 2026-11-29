@@ -43,11 +43,18 @@ const rows = (count: number, height: number, from = 0): ChildLayout[] =>
   }));
 
 function measured(block: Node, height: number, children: ChildLayout[]): LayoutBlock {
-  return { node: block, height, marginTop: 0, marginBottom: 0, measurement: { children } };
+  return {
+    node: block,
+    height,
+    marginTop: 0,
+    marginBottom: 0,
+    measurement: { kind: 'container' as const, children },
+  };
 }
 
 // Two words to a ten-pixel line, as in the text split tests.
 const lines = (offset = 0): TextMeasurement => ({
+  kind: 'text',
   offset,
   measure: (from, to) => {
     const count = Math.max(1, Math.ceil((to - from) / 8));
@@ -70,7 +77,11 @@ describe('container splits', () => {
     expect(split?.head.node.childCount).toBe(2);
     expect(split?.tail[0]).toMatchObject({ height: 40, breakBefore: true });
     expect(split?.tail[0]?.node.attrs).toMatchObject({ order: 3, splitPartIndex: 1 });
-    expect(split?.tail[0]?.measurement).toEqual({ children: rows(2, 20), overhead: 0 });
+    expect(split?.tail[0]?.measurement).toEqual({
+      kind: 'container',
+      children: rows(2, 20),
+      overhead: 0,
+    });
     expect(splitList(measured(list, 80, rows(4, 20)), 90, context)).toBeNull();
   });
 
@@ -80,7 +91,10 @@ describe('container splits', () => {
       item('i1', [paragraph('One')]),
       item('i2', [paragraph(text, { dataId: 'p2' })]),
     ]);
-    const itemMeasurement = { children: [{ top: 0, bottom: 50, measurement: lines() }] };
+    const itemMeasurement = {
+      kind: 'container' as const,
+      children: [{ top: 0, bottom: 50, measurement: lines() }],
+    };
     const block = measured(list, 70, [
       { top: 0, bottom: 20 },
       { top: 20, bottom: 70, measurement: itemMeasurement },
@@ -105,7 +119,10 @@ describe('container splits', () => {
       item('i1', [paragraph('One')]),
       item('i2', [paragraph(words(4), { dataId: 'p2' })]),
     ]);
-    const itemMeasurement = { children: [{ top: 0, bottom: 20, measurement: lines() }] };
+    const itemMeasurement = {
+      kind: 'container' as const,
+      children: [{ top: 0, bottom: 20, measurement: lines() }],
+    };
     const block = measured(list, 50, [
       { top: 0, bottom: 30 },
       { top: 30, bottom: 50, measurement: itemMeasurement },
@@ -256,7 +273,7 @@ describe('container splits', () => {
     ]);
     const block = {
       ...measured(figure, 92, rows(4, 20)),
-      measurement: { children: rows(4, 20), caption: 12 },
+      measurement: { kind: 'container' as const, children: rows(4, 20), caption: 12 },
     };
     const split = splitTableFigureWith(true)(block, 52);
     const head = split?.head.node;
@@ -340,7 +357,7 @@ describe('container splits', () => {
     const layouts = [{ top: 0, bottom: 10 }, ...rows(3, 20, 10)];
     const block = {
       ...measured(figure, 87, layouts),
-      measurement: { children: layouts, caption: 12 },
+      measurement: { kind: 'container' as const, children: layouts, caption: 12 },
     };
     // The part repeating its header rows shows the caption; one opening with a body row does not.
     expect(splitTableFigureWith(true)(block, 52)?.tail[0]?.height).toBe(17 + 10 + 40);
@@ -368,7 +385,12 @@ describe('container splits', () => {
     // A 12px caption, whose later part's copy wraps to 20px more.
     const block = {
       ...measured(figure, 87, layouts),
-      measurement: { children: layouts, caption: 12, continuedCaption: 20 },
+      measurement: {
+        kind: 'container' as const,
+        children: layouts,
+        caption: 12,
+        continuedCaption: 20,
+      },
     };
     const split = splitTableFigureWith(true)(block, 52);
     expect(split?.head.height).toBe(17 + 30);
@@ -415,7 +437,11 @@ describe('container splits', () => {
       const quote = node('blockquote', null, [paragraph('Lead'), figure]);
       const block = measured(quote, 30 + 3 * rowHeight, [
         { top: 0, bottom: 30 },
-        { top: 30, bottom: 30 + 3 * rowHeight, measurement: { children: rows(3, rowHeight) } },
+        {
+          top: 30,
+          bottom: 30 + 3 * rowHeight,
+          measurement: { kind: 'container' as const, children: rows(3, rowHeight) },
+        },
       ]);
       const pages = layoutPages([block], { pageHeight: 52 });
 
@@ -455,6 +481,7 @@ describe('script block and layout section splits', () => {
         { top: 20, bottom: 70, measurement: lines() },
       ]),
       measurement: {
+        kind: 'container' as const,
         children: [
           { top: 0, bottom: 20 },
           { top: 20, bottom: 70, measurement: lines() },
@@ -488,7 +515,7 @@ describe('script block and layout section splits', () => {
     const columnLayout = (count: number) => ({
       top: 0,
       bottom: count * 20 + 10,
-      measurement: { children: rows(count, 20), overhead: 10 },
+      measurement: { kind: 'container' as const, children: rows(count, 20), overhead: 10 },
     });
     const block = measured(section, 90, [columnLayout(2), columnLayout(4)]);
     const split = splitLayoutSection(block, 55, context);
@@ -515,9 +542,12 @@ describe('script block and layout section splits', () => {
       {
         top: 0,
         bottom: 50,
-        measurement: { children: [{ top: 0, bottom: 50, measurement: lines() }] },
+        measurement: {
+          kind: 'container' as const,
+          children: [{ top: 0, bottom: 50, measurement: lines() }],
+        },
       },
-      { top: 0, bottom: 20, measurement: { children: rows(1, 20) } },
+      { top: 0, bottom: 20, measurement: { kind: 'container' as const, children: rows(1, 20) } },
     ]);
     const split = splitLayoutSection(block, 32, context);
     expect(split?.head.node.child(0).textContent).toBe('w00 w01 w02 w03 w04 w05 ');
@@ -531,8 +561,8 @@ describe('script block and layout section splits', () => {
       column('c2', [node('heading', { dataId: 'h1', level: 2 }, [documentSchema.text('Tall')])]),
     ]);
     const block = measured(section, 500, [
-      { top: 0, bottom: 20, measurement: { children: rows(1, 20) } },
-      { top: 0, bottom: 500, measurement: { children: rows(1, 500) } },
+      { top: 0, bottom: 20, measurement: { kind: 'container' as const, children: rows(1, 20) } },
+      { top: 0, bottom: 500, measurement: { kind: 'container' as const, children: rows(1, 500) } },
     ]);
     // A layout that kept splitting off the empty paragraphs would never end, so two pages are
     // laid out by hand.

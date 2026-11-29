@@ -59,6 +59,7 @@ const words = (rng: Random, count: number) =>
 
 // Text laid out twelve characters to a line, ten pixels a line.
 const textMeasurement = (offset = 0): TextMeasurement => ({
+  kind: 'text',
   offset,
   measure: (from, to) => {
     const lines = Math.max(1, Math.ceil((to - from) / CHARS_PER_LINE));
@@ -91,6 +92,7 @@ function generate(rng: Random): Generated {
       const caption = create('table_caption', { dataId: `c${String(index)}` }, `Cap ${id}`);
       const node = create('table_figure', null, [caption, table]);
       const measurement: ContainerMeasurement = {
+        kind: 'container',
         children: Array.from({ length: rows + 1 }, (_, at) => ({
           top: at * 20,
           bottom: at * 20 + 20,
@@ -269,6 +271,7 @@ function repeatedHeaderPages(
       marginTop: 0,
       marginBottom: 0,
       measurement: {
+        kind: 'container',
         children: rows.map((_, index) => ({ top: index * 10, bottom: (index + 1) * 10 })),
       },
     },
@@ -510,6 +513,7 @@ describe('projection map', { timeout: 30_000 }, () => {
         marginTop: 0,
         marginBottom: 0,
         measurement: {
+          kind: 'container',
           children: Array.from({ length: 5 }, (_, i) => ({ top: i * 20, bottom: (i + 1) * 20 })),
         },
       },

@@ -10,8 +10,12 @@ import {
 } from '../index.js';
 import { createTableFigure } from '../schema/caption-content.js';
 
-function block(name: string, height: number, extra: Partial<LayoutBlock> = {}): LayoutBlock {
-  const attrs = name === 'heading' ? { level: Number(extra.measurement ?? 1) } : null;
+function block(
+  name: string,
+  height: number,
+  { level = 1, ...extra }: Partial<LayoutBlock> & { level?: number } = {},
+): LayoutBlock {
+  const attrs = name === 'heading' ? { level } : null;
   const type = documentSchema.nodes[name];
   const node = type?.isTextblock
     ? type.create(attrs, documentSchema.text(name))
@@ -22,9 +26,10 @@ function block(name: string, height: number, extra: Partial<LayoutBlock> = {}): 
 
 const paragraph = (height: number, extra: Partial<LayoutBlock> = {}) =>
   block('paragraph', height, extra);
-const heading = (level: number, height = 20) => block('heading', height, { measurement: level });
+const heading = (level: number, height = 20) => block('heading', height, { level });
 // Two words to a ten-pixel line.
 const lines = (): TextMeasurement => ({
+  kind: 'text',
   offset: 0,
   measure: (from, to) => {
     const count = Math.max(1, Math.ceil((to - from) / 8));
@@ -50,6 +55,7 @@ function paragraphWithNotes(notes: Readonly<Record<number, string>>): LayoutBloc
     ...paragraph(80),
     node: documentSchema.node('paragraph', null, content),
     measurement: {
+      kind: 'text' as const,
       offset: 0,
       lines: { lines: content.map((_, from) => ({ from, height: 10 })) },
       measure: () => ({ height: 80, lines: 8 }),
@@ -222,7 +228,7 @@ describe('page layout', () => {
     const captioned = {
       ...block('table_figure', 95),
       node: table,
-      measurement: { children: layouts },
+      measurement: { kind: 'container' as const, children: layouts },
     };
     expect(
       heights(layoutPages([paragraph(123), heading(1), captioned], { pageHeight: 200 })),
@@ -233,9 +239,9 @@ describe('page layout', () => {
   });
 
   it('DOCE-PAGINATION-2.6 asks the page height for the blocks that would be on the page', () => {
-    const noted = paragraph(40, { measurement: 'footnote' });
+    const noted = { ...paragraph(40), footnote: true };
     const pageHeight = (blocks: readonly LayoutBlock[]) =>
-      blocks.some((entry) => entry.measurement === 'footnote') ? 60 : 100;
+      blocks.some((entry) => 'footnote' in entry) ? 60 : 100;
     expect(heights(layoutPages([paragraph(40), noted, paragraph(40)], { pageHeight }))).toEqual([
       [40],
       [40],
@@ -250,9 +256,10 @@ describe('page layout', () => {
       readonly at: number;
       readonly height: number;
     }
-    // A heading's measurement is its level, so only a list is a paragraph's notes.
+    // The layout carries a block's own properties with it, as the notes here.
+    const withNotes = (entry: LayoutBlock, notes: readonly Note[]) => ({ ...entry, notes });
     const notesOf = (entry: LayoutBlock): readonly Note[] =>
-      Array.isArray(entry.measurement) ? (entry.measurement as Note[]) : [];
+      'notes' in entry ? (entry.notes as readonly Note[]) : [];
     const noted: LayoutRules = {
       ...LAYOUT_RULES,
       paragraph: {
@@ -263,14 +270,15 @@ describe('page layout', () => {
           const notes = notesOf(entry);
           const tail = notes.filter((note) => note.at >= cut);
           return {
-            head: { ...entry, height: cut, measurement: notes.filter((note) => note.at < cut) },
+            head: withNotes(
+              { ...entry, height: cut },
+              notes.filter((note) => note.at < cut),
+            ),
             tail: [
-              {
-                ...entry,
-                height: entry.height - cut,
-                breakBefore: true,
-                measurement: tail.map((note) => ({ ...note, at: note.at - cut })),
-              },
+              withNotes(
+                { ...entry, height: entry.height - cut, breakBefore: true },
+                tail.map((note) => ({ ...note, at: note.at - cut })),
+              ),
             ],
           };
         },
@@ -279,8 +287,8 @@ describe('page layout', () => {
     const pageHeight = (blocks: readonly LayoutBlock[]) =>
       198 - blocks.flatMap(notesOf).reduce((sum, note) => sum + note.height, 0);
     const pagesOf = (height: number, notes: Note[]) =>
-      layoutPages([paragraph(height, { measurement: notes })], { pageHeight, rules: noted }).map(
-        (page) => page.map((entry) => [entry.height, notesOf(entry).length]),
+      layoutPages([withNotes(paragraph(height), notes)], { pageHeight, rules: noted }).map((page) =>
+        page.map((entry) => [entry.height, notesOf(entry).length]),
       );
 
     it('leaves no room on a page for a footnote its tail holds', () => {
@@ -323,14 +331,11 @@ describe('page layout', () => {
         { at: 20, height: 18 },
         { at: 70, height: 18 },
       ];
-      const pages = layoutPages(
-        [paragraph(10), heading(2, 10), paragraph(80, { measurement: notes })],
-        {
-          pageHeight: (blocks) =>
-            52 - blocks.flatMap(notesOf).reduce((sum, note) => sum + note.height, 0),
-          rules: twoLines,
-        },
-      );
+      const pages = layoutPages([paragraph(10), heading(2, 10), withNotes(paragraph(80), notes)], {
+        pageHeight: (blocks) =>
+          52 - blocks.flatMap(notesOf).reduce((sum, note) => sum + note.height, 0),
+        rules: twoLines,
+      });
       expect(pages.map((page) => page.map((entry) => entry.height))).toEqual([
         [10, 10, 20],
         [30],

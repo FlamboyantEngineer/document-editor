@@ -4,21 +4,16 @@
 // measures where each column's blocks sit; this module only decides, so it reads no DOM.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import {
-  type ChildLayout,
-  containerOverhead,
-  isContainerMeasurement,
-  splitContainer,
-} from './container-split.js';
+import { type ChildLayout, containerOverhead, splitContainer } from './container-split.js';
 import { continuationPlaceholder, isContinuationPlaceholder } from './fragments.js';
-import type { LayoutBlock, SplitBlock, SplitContext } from './page-layout.js';
+import type { BlockMeasurement, LayoutBlock, SplitBlock, SplitContext } from './page-layout.js';
 import { splitPartOf } from './split-part.js';
 
 // One side of a split column: its blocks, and where they sit.
 interface ColumnPart {
   readonly content: readonly ProseMirrorNode[];
   readonly height: number;
-  readonly measurement: unknown;
+  readonly measurement: BlockMeasurement | undefined;
 }
 
 interface ColumnSplit {
@@ -30,7 +25,7 @@ interface ColumnSplit {
 // A column's own height: its blocks' span and its padding, not the height a grid stretched it to
 // beside a taller column.
 function columnHeight({ top, bottom, measurement }: ChildLayout): number {
-  if (!isContainerMeasurement(measurement)) return bottom - top;
+  if (measurement?.kind !== 'container') return bottom - top;
   return (measurement.children.at(-1)?.bottom ?? 0) + containerOverhead(measurement);
 }
 
@@ -70,8 +65,7 @@ function holdsBlock(side: ColumnPart | null): boolean {
 
 // A column holding only the empty paragraph takes its padding, as the other side measured it.
 function placeholderHeight(other: ColumnPart | null): number {
-  const measured = other?.measurement;
-  return isContainerMeasurement(measured) ? containerOverhead(measured) : 0;
+  return containerOverhead(other?.measurement);
 }
 
 function columnNode(column: ProseMirrorNode, content: readonly ProseMirrorNode[] | undefined) {
@@ -83,16 +77,15 @@ function columnNode(column: ProseMirrorNode, content: readonly ProseMirrorNode[]
 type Side = 'head' | 'tail';
 
 // One fragment of the section: its columns' parts on that side, as tall as its tallest column.
-function sectionPart(block: LayoutBlock, splits: readonly ColumnSplit[], side: Side) {
+function sectionPart(block: LayoutBlock, splits: readonly ColumnSplit[], side: Side): LayoutBlock {
   const { node } = block;
-  const overhead = isContainerMeasurement(block.measurement)
-    ? containerOverhead(block.measurement)
-    : 0;
+  const overhead = containerOverhead(block.measurement);
   const layouts: ChildLayout[] = splits.map((split) => {
     const own = split[side];
     const other = split[side === 'head' ? 'tail' : 'head'];
     const height = own?.height ?? placeholderHeight(other);
     const measurement = own?.measurement ?? {
+      kind: 'container' as const,
       children: [{ top: 0, bottom: 0 }],
       overhead: height,
     };
@@ -104,7 +97,7 @@ function sectionPart(block: LayoutBlock, splits: readonly ColumnSplit[], side: S
     ...block,
     node: node.type.create({ ...node.attrs, splitPartIndex: index }, content, node.marks),
     height: Math.max(1, Math.max(0, ...layouts.map((layout) => layout.bottom)) + overhead),
-    measurement: { children: layouts, overhead },
+    measurement: { kind: 'container', children: layouts, overhead },
   };
 }
 
@@ -119,7 +112,7 @@ export function splitLayoutSection(
   context: SplitContext,
 ): SplitBlock | null {
   const { node, measurement } = block;
-  if (!isContainerMeasurement(measurement)) return null;
+  if (measurement?.kind !== 'container') return null;
   const columns = node.children;
   if (!columns.length || measurement.children.length !== columns.length) return null;
   const room = fitting - containerOverhead(measurement);
