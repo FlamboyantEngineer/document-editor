@@ -7,9 +7,10 @@
 import type { RichTextEngineEvents } from '@flamboyantengineer/ui-components/rich-text-editor';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import { type DirectEditorProps, EditorView } from 'prosemirror-view';
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { drawKeepingSelection, readDomSelection } from '../../utils/dom-selection.js';
 import { canvasPageView, type DocumentRendering } from './canvas-page-view.js';
+import type { DocumentEditorProps } from './document-editor.js';
 import { type HostNodeViews, useHostNodeViews } from './host-node-views.js';
 import { hideFromSelectionRead } from './selection-read.js';
 import { insertTypedText } from './typed-text.js';
@@ -86,6 +87,78 @@ function mountView(element: HTMLElement, props: DirectEditorProps) {
   };
 }
 
+// Shows a state on the pages, and tells the events of it as the engine host would.
+function showState(
+  view: EditorView,
+  state: EditorState,
+  { byTransaction, events }: { byTransaction: boolean; events: PagesViewProps['events'] },
+) {
+  const before = view.state;
+  if (before === state) return;
+  // A state the writer did not make keeps a click's caret the view has not read yet.
+  if (byTransaction) view.updateState(state);
+  else drawKeepingSelection(view, () => view.updateState(state));
+  events.afterCommit?.(view);
+  if (!byTransaction) return;
+  if (!state.selection.eq(before.selection)) events.onSelectionChange?.(state.selection, view);
+  events.onUpdated?.(view, before);
+}
+
+/**
+ * The document element's attributes on the pages view, as the engine's content element has them,
+ * with the editor's hook class of it.
+ */
+export function useContentAttributes(
+  props: Pick<DocumentEditorProps, 'editable' | 'aria-label' | 'aria-labelledby'>,
+  hook: string | undefined,
+): Readonly<Record<string, string>> {
+  const { editable = true } = props;
+  const label = props['aria-label'];
+  const labelledBy = props['aria-labelledby'];
+  return useMemo(
+    () => ({
+      class: `${CONTENT_CLASS} ${hook ?? ''}`,
+      role: 'textbox',
+      'aria-multiline': 'true',
+      ...(editable ? {} : { 'aria-readonly': 'true' }),
+      ...(label ? { 'aria-label': label } : {}),
+      ...(labelledBy ? { 'aria-labelledby': labelledBy } : {}),
+    }),
+    [editable, label, labelledBy, hook],
+  );
+}
+
+// The engine's own class on its content element, which the pages view keeps.
+const CONTENT_CLASS = 'ui-rich-text-engine-content';
+
+// Shows each projection state the pages take as they take it, outside React, and the latest
+// when the pages start.
+function useShownStates(
+  paged: PagedEditor,
+  {
+    viewRef,
+    show,
+    receiving,
+  }: {
+    viewRef: RefObject<EditorView | null>;
+    show: (view: EditorView, state: EditorState, byTransaction: boolean) => void;
+    receiving: RefObject<boolean>;
+  },
+) {
+  // A state the pages are told of may be one they have since moved past, as when the view read a
+  // key's caret meanwhile: drawing that state would put the older caret back, and the next key
+  // would act there (DOCE-PAGINATION-7.25). The pages show the projection's latest state, which
+  // holds every selection the view has sent it.
+  useLayoutEffect(() => {
+    const view = viewRef.current;
+    if (view) show(view, paged.projection.projection, false);
+    return paged.onState(() => {
+      const shown = viewRef.current;
+      if (shown && !receiving.current) show(shown, paged.projection.projection, false);
+    });
+  }, [paged, show, viewRef, receiving]);
+}
+
 /** The projection's pages in a plain view, the host's node views drawn by React into it. */
 export function PagesView(props: PagesViewProps) {
   const { paged } = props;
@@ -103,23 +176,20 @@ export function PagesView(props: PagesViewProps) {
   useLayoutEffect(() => {
     latest.current = props;
   });
-  // Shows a state, and tells the events of it as the engine host would.
-  const show = useRef((view: EditorView, state: EditorState, byTransaction: boolean) => {
-    const before = view.state;
-    if (before === state) return;
-    // A state the writer did not make keeps a click's caret the view has not read yet.
-    if (byTransaction) view.updateState(state);
-    else drawKeepingSelection(view, () => view.updateState(state));
-    const { events } = latest.current;
-    events.afterCommit?.(view);
-    if (!byTransaction) return;
-    if (!state.selection.eq(before.selection)) events.onSelectionChange?.(state.selection, view);
-    events.onUpdated?.(view, before);
-  }).current;
+  const show = useRef((view: EditorView, state: EditorState, byTransaction: boolean) =>
+    showState(view, state, { byTransaction, events: latest.current.events }),
+  ).current;
+  // While the view's own transaction is received, which shows its state after.
+  const receiving = useRef(false);
   const dispatch = useRef(function dispatch(this: EditorView, tr: Transaction) {
     const { paged: current, events } = latest.current;
     events.onTransaction?.(tr, this);
-    current.projection.receive(tr);
+    receiving.current = true;
+    try {
+      current.projection.receive(tr);
+    } finally {
+      receiving.current = false;
+    }
     show(this, current.projection.projection, true);
   }).current;
   const ties = useRef<ViewTies>({
@@ -162,14 +232,7 @@ export function PagesView(props: PagesViewProps) {
   useLayoutEffect(() => {
     viewRef.current?.setProps(directProps({ viewProps, attributes }, shownViews, ties));
   }, [viewProps, attributes, shownViews, ties]);
-  // React may commit a render of a projection state the pages have since moved past, as when the
-  // view read a key's caret while the render was under way: drawing that state would put the
-  // older caret back, and the next key would act there (DOCE-PAGINATION-7.25). The pages show
-  // the projection's latest state, which holds every selection the view has sent it.
-  useLayoutEffect(() => {
-    const view = viewRef.current;
-    if (view) show(view, paged.projection.projection, false);
-  }, [paged, show]);
+  useShownStates(paged, { viewRef, show, receiving });
   return (
     <>
       <div ref={mount} />

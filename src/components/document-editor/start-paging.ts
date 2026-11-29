@@ -3,7 +3,7 @@
 
 import { withoutReactKeys } from '@flamboyantengineer/ui-components/rich-text-editor';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import type { Plugin, PluginKey } from 'prosemirror-state';
+import type { EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import type { RefObject } from 'react';
 import { proofingKey, searchKey, searchPaneKey } from '../../engine/index.js';
 import { codeLineNumbers } from '../../engine/object-views.js';
@@ -293,6 +293,41 @@ function startProjectionOf(
   };
 }
 
+/**
+ * Each projection state, told to the pages and the chrome that follow it, outside React. While a
+ * host state is handed in, the states the projection passes through on the way are held back, and
+ * the one it ends on is told once (DOCE-EDITOR-1.7).
+ */
+export function projectionStates() {
+  const listeners = new Set<(state: EditorState) => void>();
+  const tell = (state: EditorState) => {
+    for (const listener of [...listeners]) listener(state);
+  };
+  const handing = { now: false, passed: false };
+  return {
+    onState(listener: (state: EditorState) => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    take(state: EditorState) {
+      if (handing.now) handing.passed = true;
+      else tell(state);
+    },
+    handing: (projection: PagedProjection) => (state: EditorState) => {
+      handing.now = true;
+      try {
+        projection.update(state);
+      } finally {
+        handing.now = false;
+        if (handing.passed) {
+          handing.passed = false;
+          tell(projection.projection);
+        }
+      }
+    },
+  };
+}
+
 // A projection of the state on pages: laid out from a state with the plugins that take room, the
 // plugins that read the pages run on them, and the editor renders each projection state.
 function startProjection(
@@ -305,6 +340,7 @@ function startProjection(
   }: { own: readonly Plugin[]; pages: readonly Plugin[]; setPaged: SetPaged },
 ): PagedProjection {
   let made: PagedProjection | null = null;
+  const states = projectionStates();
   // The host loads the template's faces, and reports any it lacks, but nothing waits on it: the
   // pages measure and draw only the served font files (DOCE-PAGINATION-5.6).
   void loadTemplateFonts(latest.current.fonts, latest.current.template);
@@ -323,12 +359,12 @@ function startProjection(
     resizeColumns: false,
     dispatch: (tr, change) => latest.current.onCanonical?.(tr, change),
     onProjection: (state) => {
-      if (made) setPaged({ projection: made, state });
+      if (made) states.take(state);
     },
     onLayout: (tr) => latest.current.onLayout?.(tr),
   });
   made = projection;
-  setPaged({ projection, state: projection.projection });
+  setPaged({ projection, onState: states.onState, update: states.handing(projection) });
   setup.onLayoutStateChange?.(projection.layoutState());
   return projection;
 }

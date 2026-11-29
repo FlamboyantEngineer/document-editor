@@ -34,7 +34,7 @@ import { refuseInFootnote } from './footnote-keys.js';
 import { useHeldSelection } from './held-selection.js';
 import { ObjectEditors } from './object-editors.js';
 import { useOpeningAbbreviations } from './opening-abbreviations.js';
-import { PagesView } from './pages-view.js';
+import { PagesView, useContentAttributes } from './pages-view.js';
 import { plainPaste, plainPasteCancels } from './plain-paste.js';
 import { debugParts } from './root-data.js';
 import { useStaleScripts } from './script-entries.js';
@@ -77,12 +77,12 @@ const noDecorations = () => DecorationSet.empty;
 // The body's slots, in the editor's hooks.
 const hooks = createHooks('document-editor', ['body', 'content']);
 
-/** What the editor body reads. */
 // Saves the session now, as when a suggestion names its new thread, so a reload keeps both; a
 // failure shows in the session's status.
 const saveNow = (session: DocumentEditorProps['session']) =>
   session ? () => void session.save().catch(() => undefined) : undefined;
 
+/** What the editor body reads. */
 interface EditorBodyProps {
   props: DocumentEditorProps;
   /** Opens one of the editor's dialogs, while the writer can edit. */
@@ -220,34 +220,14 @@ function useEngineProps(
   return {
     ...events,
     dispatchTransaction,
-    state: paged ? paged.state : props.state,
+    state: props.state,
+    drawn: paged ? null : props.state,
     onStateChange: paged ? keepProjection : props.onStateChange,
     props: shownProps,
     // The engine takes the decorations apart from the other view props.
     ...(viewProps.decorations ? { decorations: viewProps.decorations } : {}),
   };
 }
-
-// The document element's attributes on the pages view, as the engine's content element has them.
-function useContentAttributes(props: DocumentEditorProps): Readonly<Record<string, string>> {
-  const { editable = true } = props;
-  const label = props['aria-label'];
-  const labelledBy = props['aria-labelledby'];
-  return useMemo(
-    () => ({
-      class: `${CONTENT_CLASS} ${hooks.slot('content').className ?? ''}`,
-      role: 'textbox',
-      'aria-multiline': 'true',
-      ...(editable ? {} : { 'aria-readonly': 'true' }),
-      ...(label ? { 'aria-label': label } : {}),
-      ...(labelledBy ? { 'aria-labelledby': labelledBy } : {}),
-    }),
-    [editable, label, labelledBy],
-  );
-}
-
-// The engine's own class on its content element, which the pages view keeps.
-const CONTENT_CLASS = 'ui-rich-text-engine-content';
 
 // What opening a document changes, for a writer who edits directly: the scripts that run on
 // opening, the texts of variables it stores none for, and, when the host asks, the abbreviations
@@ -288,7 +268,7 @@ export function EditorBody({
   const { held, handlers: bodyHandlers } = useBodyHandlers(commentPointerRef);
   const viewProps = useBodyViewProps({ props, labels, startCommentRef, onDialog, menuKeys, held });
   const engineProps = useEngineProps(props, { engine, paged, viewProps });
-  const attributes = useContentAttributes(props);
+  const attributes = useContentAttributes(props, hooks.slot('content').className);
   useOpeningChanges(view, props);
   // With the comments in a pane, a thread started or opened shows that pane; focus stays put.
   const panes = useEditorPanesContext();
@@ -322,7 +302,7 @@ export function EditorBody({
       inert={isBlocked}
       aria-busy={isBlocked || undefined}
     >
-      <SelectionFirst view={engine.view} state={engineProps.state} />
+      <SelectionFirst view={engine.view} state={engineProps.drawn} />
       {props.comments ? (
         <DocumentComments
           {...props.comments}

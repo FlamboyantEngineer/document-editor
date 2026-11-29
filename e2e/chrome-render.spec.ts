@@ -35,12 +35,14 @@ test.describe.configure({ timeout: 240_000 });
  * The editor drawing the document alone, with the lab's props kept the same from one state to the
  * next (DOCE-EDITOR-1.7), then lowered them (three runs): stress 2.1 commits, 17.1 drawn, 2.65
  * contexts; host 4.05 to 4.1, 663.5 to 663.85, 105.65.
+ * Layouts and the pages' own states committing nothing in React (DOCE-EDITOR-1.7) then lowered them
+ * (three runs): stress 1.1 commits, 10.1 drawn, 1.65 contexts; host 3.5 to 3.55, 648.5, 104.65.
  * They hold for the labs as CI builds them: the readable build (`build-labs.mjs --profile`) draws
  * more (stress about 191, host about 1225), so readings are compared build with build.
  */
 const CEILINGS = {
-  stress: { commits: 2.25, drawn: 22, contexts: 4 },
-  host: { commits: 4.25, drawn: 669, contexts: 109 },
+  stress: { commits: 1.25, drawn: 15, contexts: 4 },
+  host: { commits: 3.7, drawn: 654, contexts: 108 },
 } as const;
 
 function record(variant: string, name: string, renders: ChromeRenders) {

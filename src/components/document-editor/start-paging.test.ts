@@ -1,3 +1,4 @@
+import { EditorState } from 'prosemirror-state';
 import type { RefObject } from 'react';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
@@ -7,7 +8,8 @@ import {
   signatureSize,
   type TemplateFile,
 } from '../../model/index.js';
-import { engineRules, sameRules, sectionRules } from './start-paging.js';
+import type { PagedProjection } from '../../pagination/index.js';
+import { engineRules, projectionStates, sameRules, sectionRules } from './start-paging.js';
 import type { DocumentLayoutOptions } from './use-document-layout.js';
 
 const section = (sectionName: string) => {
@@ -74,5 +76,36 @@ describe('the layout rules of each section', () => {
     // One without a size replaces the library's whole: signatures are then measured as drawn.
     host = { signature: { keepsWithHeading: true } };
     expect(rules().signature).toEqual({ keepsWithHeading: true });
+  });
+});
+
+describe('the projection states told to the pages', () => {
+  it('DOCE-EDITOR-1.7 tells each state the pages take, and a host state handed in once, as it ends', () => {
+    const opened = EditorState.create({ schema: documentSchema });
+    const replugged = opened.reconfigure({ plugins: [] });
+    const shown = replugged.apply(replugged.tr.insertText('Shown'));
+    const states = projectionStates();
+    const told: EditorState[] = [];
+    const stop = states.onState((state) => told.push(state));
+    states.take(opened);
+    expect(told).toEqual([opened]);
+    // The projection takes the host's plugins, then the pages of its document.
+    let latest = opened;
+    const projection = {
+      get projection() {
+        return latest;
+      },
+      update: () => {
+        for (const state of [replugged, shown]) {
+          latest = state;
+          states.take(state);
+        }
+      },
+    } as unknown as PagedProjection;
+    states.handing(projection)(shown);
+    expect(told).toEqual([opened, shown]);
+    stop();
+    states.take(opened);
+    expect(told).toHaveLength(2);
   });
 });

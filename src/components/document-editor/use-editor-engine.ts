@@ -169,14 +169,15 @@ export function useEngineView(
  * Renders nothing; placed before the engine, it has the view take the selection the browser shows
  * and has not reported yet before the engine draws a render that keeps the state, such as one for
  * the pages settling: the engine would draw the state's selection back over one a key extended a
- * moment before (DOCE-EDITOR-1.4). A render with a new state draws that state's selection.
+ * moment before (DOCE-EDITOR-1.4). A render with a new state draws that state's selection. While
+ * the pages draw themselves (`state` null), every render keeps the state the pages show.
  */
 export function SelectionFirst({
   view,
   state,
 }: {
   readonly view: EditorView | null;
-  readonly state: EditorState;
+  readonly state: EditorState | null;
 }): null {
   const drawn = useRef(state);
   useLayoutEffect(() => {
