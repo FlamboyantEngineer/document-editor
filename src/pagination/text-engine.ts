@@ -324,6 +324,7 @@ export function createPagesTextEngine(options: TextEngineOptions): PagesTextEngi
     numbersVersion: numbers.version,
     numbering: numbers.numbering,
     pageDigits: (count) => contents.pageDigits(count),
+    digits: () => contents.digits(),
     contentsKeyOf: (node) => contents.keyOf(node, numbers.current().doc),
     ...drawings.reading,
     ...keptReadings(blocks, layouts, { contents, numbers: numbers.current, select }),
