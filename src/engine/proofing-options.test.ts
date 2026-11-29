@@ -20,6 +20,7 @@ import {
 } from './proofing.js';
 import {
   countAlikeIssues,
+  countDocumentIssues,
   disableProofingRule,
   ignoreProofingIssue,
   ignoreProofingOnce,
@@ -29,6 +30,7 @@ import {
   replaceProofingIssue,
   revealSelectedProofingIssue,
   selectNextProofingIssue,
+  setProofingLanguage,
 } from './proofing-commands.js';
 import { proofingTextKey } from './proofing-text.js';
 import { isTechnicalToken } from './proofing-tokens.js';
@@ -207,6 +209,52 @@ describe('proofing options', () => {
     expect(signals[0]?.aborted).toBe(true);
     await new Promise((resolve) => setTimeout(resolve, 350));
     expect(proofingKey.getState(view.state)?.results.size).toBe(0);
+  });
+
+  it('DOCE-PROOFING-1.9 honors the host’s first-check schedule through enable and language changes', async () => {
+    const { proofer, checks } = recordingProofer(() => []);
+    let start = () => {};
+    let enabled = false;
+    const view = viewOf(docOf(paragraph(text('first check'))), {
+      proofer,
+      isEnabled: () => enabled,
+      scheduleFirstCheck: (run) => {
+        start = run;
+        return () => {};
+      },
+    });
+    enabled = true;
+    view.setProps({});
+    setProofingLanguage('fr')(view.state, view.dispatch);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(checks).toEqual([]);
+    start();
+    await vi.waitFor(() =>
+      expect(checks.flat()).toEqual([{ text: 'first check', language: 'fr' }]),
+    );
+  });
+
+  it('DOCE-PROOFING-1.1 omits displayed values of inline atoms in code or deletion marks', async () => {
+    const { proofer, checks } = recordingProofer(() => []);
+    const atom = (word: string, marks?: StoredNode['marks']): StoredNode => ({
+      type: 'abbreviation',
+      attrs: { entry: word, abbreviation: word, expansion: '', display: 'short' },
+      ...(marks ? { marks } : {}),
+    });
+    viewOf(
+      docOf(
+        paragraph(
+          atom('CODE', [{ type: 'code' }]),
+          text('/'),
+          atom('GONE', [{ type: 'deletion', attrs: { id: 's1', author: 'lab' } }]),
+          text('/'),
+          atom('KEEP'),
+        ),
+      ),
+      { proofer },
+    );
+    await vi.waitFor(() => expect(checks.flat()).toHaveLength(1));
+    expect(checks.flat()[0]?.text).toMatch(/^ +\/ +\/KEEP$/);
   });
 
   it('DOCE-PROOFING-1.9 waits for the host to start the first check, and cancels it on destroy', async () => {
@@ -571,6 +619,22 @@ describe('the next issue', () => {
       'abbreviation-missing',
       'spelling',
     ]);
+    // The status counts them without the list (DOCE-EDITOR-5.3).
+    expect(countDocumentIssues(view.state)).toBe(2);
+    // An issue whose text the writer changed is not counted, as it is not listed.
+    let at = -1;
+    view.state.doc.descendants((node, pos) => {
+      if (at < 0 && node.isText && node.text?.includes('teh')) at = pos + node.text.indexOf('teh');
+    });
+    const edited = view.state.apply(view.state.tr.insertText('x', at + 1));
+    expect(countDocumentIssues(edited)).toBe(1);
+    expect(listDocumentIssues(edited)).toHaveLength(1);
+    // Nor one whose text the writer has just made code, before the next check drops its mark.
+    const code = view.state.schema.marks.code;
+    if (!code) throw new Error('no code mark');
+    const coded = view.state.apply(view.state.tr.addMark(at, at + 3, code.create()));
+    expect(countDocumentIssues(coded)).toBe(1);
+    expect(listDocumentIssues(coded)).toHaveLength(1);
     view.dispatch(view.state.tr.setSelection(TextSelection.atStart(view.state.doc)));
     selectNextProofingIssue(view.state, view.dispatch);
     expect(view.state.selection).toBeInstanceOf(NodeSelection);

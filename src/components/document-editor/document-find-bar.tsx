@@ -62,6 +62,15 @@ export function useFindBar(
   { find, panes }: { find: boolean | 'pane' | undefined; panes: EditorPanes },
 ) {
   const [request, setRequest] = useState<FindRequest | null>(null);
+  const opened = useRef(false);
+  if (find !== true && request) setRequest(null);
+  useEffect(() => {
+    if (find === true || !opened.current) return;
+    opened.current = false;
+    if (view && !view.isDestroyed && searchState(view.state)?.query) {
+      setSearch('')(view.state, view.dispatch, view);
+    }
+  }, [find, view]);
   const open = useMemo(() => {
     if (!find) return null;
     const scope = find === 'pane' ? 'pane' : 'find';
@@ -73,12 +82,18 @@ export function useFindBar(
         const options = searchState(view.state, scope)?.options;
         setSearch(seed, options, scope)(view.state, view.dispatch, view);
       }
-      if (scope === 'find') setRequest({ mode });
+      if (scope === 'find') {
+        opened.current = true;
+        setRequest({ mode });
+      }
       return true;
     };
   }, [find, panes, view]);
   useFindShortcuts(rootRef, view, open);
-  const close = useCallback(() => setRequest(null), []);
+  const close = useCallback(() => {
+    opened.current = false;
+    setRequest(null);
+  }, []);
   return { request, open, close };
 }
 

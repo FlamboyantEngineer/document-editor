@@ -151,7 +151,8 @@ export interface DocumentSession {
   /**
    * Steps away from the live document, as a historical view does: keeps what is unsaved, then in
    * room mode leaves the shared room, so no binding, presence or pending write is left there. The
-   * document stays as it was until `resume`.
+   * document stays as it was until `resume`. A room that cannot keep pending changes stays joined
+   * and rejects the suspension so the reader can retry.
    */
   suspend(): Promise<void>;
   /**

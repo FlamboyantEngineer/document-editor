@@ -5,7 +5,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type EditorState, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { type EditAddress, textOf, textRange } from './automation-address.js';
+import { type EditAddress, textOf, textRange, wholeElement } from './automation-address.js';
 
 /** How `revealElement` takes the reader to an element. */
 export interface RevealOptions {
@@ -17,23 +17,9 @@ export interface RevealOptions {
   readonly select?: boolean | undefined;
 }
 
-// The first part of the element with an id, and its position.
-function elementOf(
-  doc: ProseMirrorNode,
-  id: string,
-): { node: ProseMirrorNode; pos: number } | null {
-  let found: { node: ProseMirrorNode; pos: number } | null = null;
-  doc.descendants((node, pos) => {
-    if (found) return false;
-    if (node.attrs.dataId === id) found = { node, pos };
-    return !found;
-  });
-  return found;
-}
-
 /** Scrolls an element into view by its id; false when the document has no such element. */
 export function revealElement(view: EditorView, id: string, options: RevealOptions = {}): boolean {
-  const found = elementOf(view.state.doc, id);
+  const found = wholeElement(view.state.doc, id);
   if (!found) return false;
   const dom = view.nodeDOM(found.pos);
   if (dom && 'scrollIntoView' in dom) {
@@ -50,13 +36,6 @@ export function revealElement(view: EditorView, id: string, options: RevealOptio
   return true;
 }
 
-// The offset in a text block's text of a position in it.
-function offsetOf(block: { node: ProseMirrorNode; pos: number }, pos: number): number {
-  const { text, positions } = textOf(block);
-  const index = positions.findIndex((each) => each >= pos);
-  return index < 0 ? text.length : index;
-}
-
 const idOf = (node: ProseMirrorNode) =>
   typeof node.attrs.dataId === 'string' && node.attrs.dataId ? node.attrs.dataId : null;
 
@@ -70,8 +49,8 @@ export function selectionAddress(state: EditorState): EditAddress | null {
   const block = $from.parent;
   const id = idOf(block);
   if ($from.sameParent($to) && block.isTextblock && id) {
-    const found = { node: block, pos: $from.before() };
-    return { elementId: id, from: offsetOf(found, from), to: offsetOf(found, to) };
+    const { offsetAt } = textOf({ node: block, pos: $from.before() });
+    return { elementId: id, from: offsetAt(from), to: offsetAt(to) };
   }
   for (let depth = $from.sharedDepth(to); depth > 0; depth -= 1) {
     const shared = idOf($from.node(depth));
@@ -89,7 +68,7 @@ export function revealRange(
   address: EditAddress,
   options: RevealOptions = {},
 ): boolean {
-  const found = elementOf(view.state.doc, address.elementId);
+  const found = wholeElement(view.state.doc, address.elementId);
   if (!found) return false;
   const range = found.node.isTextblock
     ? textRange(found, address)

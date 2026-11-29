@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   composeDocumentFile,
+  type DocumentFile,
   findAppendixSection,
   type StoredNode,
   type TemplateFile,
@@ -179,5 +180,37 @@ describe('composing imported documents', () => {
       type: 'contents',
       attrs: { kind: 'tables' },
     });
+  });
+
+  it('DOCE-IMPORT-3.5 removes a named destination’s imported title when the cover shows a spaced title token', () => {
+    const content: DocumentFile = {
+      formatVersion: 1,
+      sections: [{ name: 'main', content: [title('Imported'), paragraph('Body')] }],
+    };
+    const template = TEMPLATE([paragraph('Report {{  doc.name  }}')]);
+    for (const input of [content, content.sections[0]?.content ?? []]) {
+      const made = composeDocumentFile(input, {
+        template,
+        titleVariables: ['doc.name'],
+        newId: counter(),
+      });
+      expect(texts(made.sections[1]?.content)).toEqual(['paragraph:Body']);
+    }
+    const named = composeDocumentFile(content, {
+      template: TEMPLATE([title('Cover')]),
+      newId: counter(),
+    });
+    expect(texts(named.sections[1]?.content)).toEqual(['paragraph:Body']);
+  });
+
+  it('DOCE-IMPORT-3.5 keeps the imported title when the only title token is a literal code example', () => {
+    const made = composeDocumentFile([title('Imported'), paragraph('Body')], {
+      template: TEMPLATE([
+        { type: 'codeBlock', content: [{ type: 'text', text: 'print("{{doc.name}}")' }] },
+      ]),
+      titleVariables: ['doc.name'],
+      newId: counter(),
+    });
+    expect(texts(made.sections[1]?.content)).toEqual(['heading:Imported', 'paragraph:Body']);
   });
 });

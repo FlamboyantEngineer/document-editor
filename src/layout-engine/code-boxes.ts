@@ -77,10 +77,12 @@ export function joinCode(
   const next = items[after];
   // The element's first shown item keeps its start padding, though a hidden part comes before it.
   if (before === null || !next?.extraWidth) return;
-  items[after] = withPadding(next, 0, INLINE_CODE_PADDING);
+  // A text atom can also keep a drawn space at either edge in its extra width.
+  const end = next.extraWidthEnd ?? 0;
+  items[after] = withPadding(next, next.extraWidth - end - INLINE_CODE_PADDING, end);
   const last = items[before];
   if (last?.extraWidth) {
     const start = last.extraWidth - (last.extraWidthEnd ?? 0);
-    items[before] = withPadding(last, start, 0);
+    items[before] = withPadding(last, start, (last.extraWidthEnd ?? 0) - INLINE_CODE_PADDING);
   }
 }

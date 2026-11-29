@@ -66,7 +66,7 @@ function placeItem(assembly: Assembly, piece: Extract<Piece, { kind: 'item' }>):
     content: [item],
   };
   const parent = lists[lists.length - 1]?.node.content.at(-1);
-  if (parent) parent.content = [...(parent.content ?? []), node];
+  if (parent) (parent.content ??= []).push(node);
   else assembly.out.push(node);
   assembly.lists = [...lists, { node, depth, ordered, list: numbering }];
 }
@@ -78,7 +78,7 @@ function place(assembly: Assembly, piece: Piece, reading: BlockReading): void {
   }
   const item = assembly.lists.at(-1)?.node.content.at(-1);
   if (piece.kind === 'more' && item) {
-    item.content = [...(item.content ?? []), piece.node];
+    (item.content ??= []).push(piece.node);
     return;
   }
   assembly.lists = [];
@@ -95,18 +95,18 @@ function place(assembly: Assembly, piece: Piece, reading: BlockReading): void {
 function placeQuote(out: Entry[], paragraph: StoredNode): void {
   const last = out[out.length - 1] ?? null;
   if (isNode(last) && last.type === 'blockquote') {
-    out[out.length - 1] = { ...last, content: [...(last.content ?? []), paragraph] };
+    (last.content ??= []).push(paragraph);
   } else out.push({ type: 'blockquote', content: [paragraph] });
 }
 
-// A table's header cells without bold, in place, since the template's table style sets their weight.
-function dropHeaderBold(node: StoredNode, header = false): void {
-  const inHeader = header || node.type === 'tableHeader';
-  if (node.type === 'text' && inHeader && node.marks) {
+// A header cell without the bold its own table style supplies. Nested tables style their own cells.
+function dropHeaderBold(node: StoredNode): void {
+  if (node.type === 'table') return;
+  if (node.type === 'text' && node.marks) {
     node.marks = node.marks.filter((mark) => mark.type !== 'bold');
     if (!node.marks.length) delete node.marks;
   }
-  for (const child of node.content ?? []) dropHeaderBold(child, inHeader);
+  node.content?.forEach(dropHeaderBold);
 }
 
 // Whether a content control is a table of contents Word built.
@@ -124,8 +124,11 @@ function piecesOf(element: XmlElement, reading: BlockReading): Piece[] {
     case 'w:tbl': {
       reading.warnings.add('table-style-applied');
       const inTable = { ...reading, inTable: true };
-      const table = readTable(element, (tc) => readBlocks(tc, inTable));
-      dropHeaderBold(table);
+      const table = readTable(element, (tc, header) => {
+        const blocks = readBlocks(tc, inTable);
+        if (header) blocks.forEach(dropHeaderBold);
+        return blocks;
+      });
       return [{ kind: 'block', node: table }];
     }
     case 'w:sdt':

@@ -1,5 +1,11 @@
 import { appendFileSync } from 'node:fs';
-import { type ChromeRenders, measureChromeRenders, SIZE } from './budgets.js';
+import {
+  caretAtEnd,
+  type ChromeRenders,
+  measureChromeRenders,
+  openCounted,
+  SIZE,
+} from './budgets.js';
 import { expect, test } from './fixtures.js';
 
 // React's work per key around the pages (specs/LABS.md DOCE-LABS-2.8), counted, not timed, so it
@@ -20,15 +26,18 @@ test.describe.configure({ timeout: 240_000 });
  * contexts, of six runs; stress unchanged at 5.05 to 5.2, 181.25 to 181.95, 30.65).
  * The editor's store (DOCE-EDITOR-4.20) then lowered them (three runs): stress 5.1 to 5.2 commits,
  * 181.25 to 181.95 drawn, 26.65 contexts; host 6.1 to 6.15, 903.85 to 906.25, 187.65 to 189.1.
+ * The status bar's parts and the banners selecting what they show (DOCE-EDITOR-5.1) then lowered
+ * the components drawn (three runs): stress 172.25 to 172.6, host 894.85; commits and contexts
+ * unchanged, as the parts drew in the toolbar's commit.
  * The toolbar, menubar, find bar and selection toolbar reading their parts (DOCE-EDITOR-1.7) then
- * lowered them (three runs): stress 5.1 commits, 87.3 drawn, 2.65 contexts; host 6.1, 741.6 to
- * 741.9, 105.65.
+ * lowered them (three runs): stress 5.05 to 5.1 commits, 78.3 to 78.6 drawn, 2.65 contexts; host
+ * 6.05, 732.9, 105.65.
  * They hold for the labs as CI builds them: the readable build (`build-labs.mjs --profile`) draws
  * more (stress about 191, host about 1225), so readings are compared build with build.
  */
 const CEILINGS = {
-  stress: { commits: 5.3, drawn: 90, contexts: 4 },
-  host: { commits: 6.3, drawn: 750, contexts: 109 },
+  stress: { commits: 5.3, drawn: 81, contexts: 4 },
+  host: { commits: 6.3, drawn: 741, contexts: 109 },
 } as const;
 
 function record(variant: string, name: string, renders: ChromeRenders) {
@@ -69,3 +78,41 @@ for (const [variant, chrome] of [
     );
   });
 }
+
+test("DOCE-EDITOR-1.10 reads none of the document's nodes in a commit while the document has focus", async ({
+  lab,
+  page,
+}) => {
+  await openCounted(lab, page, SIZE.pages24, 'host');
+  await caretAtEnd(page, 3);
+  const reads = await page.evaluate(() => {
+    const focused = document.activeElement;
+    if (!focused?.closest('.de-document-editor__content')) return null;
+    const read = Object.getOwnPropertyDescriptor(Node.prototype, 'firstChild')?.get;
+    const counted = { reads: 0 };
+    Object.defineProperty(focused, 'firstChild', {
+      configurable: true,
+      get(this: Node) {
+        counted.reads += 1;
+        return read?.call(this) as ChildNode | null;
+      },
+    });
+    Object.assign(window, { firstChildReads: counted });
+    window.commitCounter?.start();
+    return counted.reads;
+  });
+  expect(reads, 'the document has focus').toBe(0);
+  // Hovering a menubar menu is a commit of the chrome's own, with the document still focused.
+  await page.getByRole('menubar').getByRole('menuitem').first().hover();
+  await expect(page.getByRole('menubar').getByRole('menuitem').first()).toHaveAttribute(
+    'data-hovered',
+    'true',
+  );
+  const { commits, after } = await page.evaluate(() => ({
+    commits: window.commitCounter?.stop().commits ?? 0,
+    after: (window as unknown as { firstChildReads: { reads: number } }).firstChildReads.reads,
+  }));
+  expect(commits).toBeGreaterThan(0);
+  expect(after).toBe(0);
+  await expect(page.locator('.de-document-editor__content[contenteditable="true"]')).toBeFocused();
+});

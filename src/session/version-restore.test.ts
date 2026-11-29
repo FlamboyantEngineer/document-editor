@@ -138,6 +138,28 @@ describe('authoritative room version restore', () => {
     }
   });
 
+  it('DOCE-VERSIONS-4.5 reports an unconfirmed fallback restore in a disconnected room', async () => {
+    const opened = await openRoom(({ restore: _, ...versions }) => versions);
+    try {
+      opened.rooms.providerOf('reader')?.disconnect();
+      await expect(opened.versions.restore('rev-1')).resolves.toMatchObject({
+        ok: false,
+        error: { kind: 'unavailable' },
+      });
+      expect(textOf(opened.session)).toBe('Historical');
+      const handle = await opened.rooms.server.openRoom('doc');
+      try {
+        expect(
+          JSON.stringify(yjsToDocument(handle.snapshot(), { schema: documentSchema })),
+        ).toContain('Current');
+      } finally {
+        handle.release();
+      }
+    } finally {
+      await opened.close();
+    }
+  });
+
   it('DOCE-VERSIONS-4.5 retains the editable fallback when the room host has no restore route', async () => {
     const opened = await openRoom(({ restore: _, ...versions }) => versions);
     try {
