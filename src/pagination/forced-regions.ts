@@ -22,7 +22,7 @@ import type { PagesTextEngine } from './text-engine-types.js';
 export type ForcedRegion = 'header' | 'footer' | 'footnotes';
 
 /** The page regions whose text blocks are drawn on forced lines, by node type. */
-export const FORCED_REGIONS: ReadonlyMap<string, ForcedRegion> = new Map([
+const FORCED_REGIONS: ReadonlyMap<string, ForcedRegion> = new Map([
   ['page_header', 'header'],
   ['page_footer', 'footer'],
   ['page_footnotes', 'footnotes'],
@@ -62,7 +62,7 @@ function regionLinesOf(engine: PagesTextEngine, region: ProseMirrorNode, at: Reg
 }
 
 /** The forced blocks of a page's header or footer: its text blocks, with the lines laid out. */
-export function regionBlocksOf(
+function regionBlocksOf(
   engine: PagesTextEngine,
   region: ProseMirrorNode,
   at: RegionPlace,
@@ -80,7 +80,7 @@ export function regionBlocksOf(
 }
 
 /** A forced block of a page, with the region it is in, if not the page's content. */
-export interface PageBlock {
+interface PageBlock {
   readonly block: ForcedBlock;
   readonly region?: ForcedRegion | undefined;
 }

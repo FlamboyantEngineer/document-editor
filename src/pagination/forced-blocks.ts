@@ -80,7 +80,7 @@ interface ForcedPlace {
 }
 
 /** What a drawing of the pages knows of their document, which a forced block's place reads. */
-export interface PagesDrawing {
+interface PagesDrawing {
   readonly headings: ReadonlyMap<number, string>;
   /** Each numbered paragraph's number, by position. */
   readonly paragraphs: ReadonlyMap<number, ParagraphNumber>;

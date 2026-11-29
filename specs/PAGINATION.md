@@ -914,8 +914,10 @@ Only the pages near the screen, within half a screen above and below the editor'
 
 When a text edit leaves heading, paragraph and caption numbering unchanged, the forced lines shall keep that numbering and move its positions. Typing shall not read the document's blocks to count their numbers again.
 
-Implementation: `src/pagination/drawn-pages.ts`, `src/pagination/forced-lines.ts`, `src/pagination/selection-pages.ts`, `src/pagination/layout-validation.ts`, `src/pagination/projection.ts`, `src/components/document-editor/editor-handle.ts`, `src/components/document-editor/all-lines.ts`, `src/components/document-editor/use-document-layout.ts`, `labs/reference/document.css`
-Verification: `src/pagination/forced-lines.test.ts`, `src/pagination/selection-pages.test.ts`, `src/pagination/layout-validation.test.ts`, `src/components/document-editor/all-lines.test.ts`, `e2e/text-layout.spec.ts`, `e2e/linked-code-fragments.spec.ts`
+The pages of a document shall be walked once for each document (`documentPages`), and what is read from a page alone shall be kept by its node, so a keystroke reads again only the page it changed: the split parts that continue on another page (`continuingParts`, DOCE-PAGINATION-3.7), the breaks a later fragment starts with (DOCE-PAGINATION-3.6) and the hidden header and footer of a section's later pages (DOCE-PAGINATION-8.5). A document's decoration set is built from its pages' sets (`pagesSet`), so the view skips each page whose set it already drew.
+
+Implementation: `src/pagination/drawn-pages.ts`, `src/pagination/forced-lines.ts`, `src/model/pagination/document-pages.ts`, `src/pagination/page-sets.ts`, `src/pagination/forced-blocks.ts`, `src/pagination/split-breaks.ts`, `src/pagination/page-chrome.ts`, `src/pagination/selection-pages.ts`, `src/pagination/layout-validation.ts`, `src/pagination/projection.ts`, `src/components/document-editor/editor-handle.ts`, `src/components/document-editor/all-lines.ts`, `src/components/document-editor/use-document-layout.ts`, `labs/reference/document.css`
+Verification: `src/pagination/forced-lines.test.ts`, `src/pagination/split-breaks.test.ts`, `src/pagination/projection-view.test.ts`, `src/pagination/selection-pages.test.ts`, `src/pagination/layout-validation.test.ts`, `src/components/document-editor/all-lines.test.ts`, `e2e/text-layout.spec.ts`, `e2e/linked-code-fragments.spec.ts`
 
 ### DOCE-PAGINATION-11.7 - The caret at a forced line's start
 
