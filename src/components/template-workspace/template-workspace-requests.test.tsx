@@ -47,6 +47,21 @@ function holdBack(store: Store, method: Method) {
 installEditorDom();
 
 describe('TemplateWorkspace requests', () => {
+  it('DOCE-TEMPLATE-EDITOR-3.5 finishes showing history when the store has no versions service', async () => {
+    const store = storeOf(REPORT);
+    delete store.versions;
+    render(
+      <TemplateWorkspace
+        store={store}
+        defaultTemplateId="report"
+        renderLayout={({ history }) => history}
+      />,
+    );
+    const history = await screen.findByRole('grid', { name: 'History' }, LOADED);
+    expect(history.closest('.de-revision-list')).not.toHaveAttribute('data-loading', 'true');
+    expect(within(history).getByText('No versions')).toBeVisible();
+  });
+
   it(
     'DOCE-TEMPLATE-EDITOR-3.2 keeps changes made while a save is on its way, unsaved',
     async () => {

@@ -96,7 +96,7 @@ Verification: `src/engine/table-format.test.ts`, `e2e/captions.spec.ts`
 
 ### DOCE-TABLES-3.2 - Equal columns
 
-`distributeColumns` shall give the columns of the table at the selection equal widths that keep the table's width, on the whole table when the pages split it; it is refused while a column has no width or the widths are already equal. The context menu in a cell offers it.
+`distributeColumns` shall give the columns of the table at the selection equal widths that keep the table's width, on the whole table when the pages split it; it is refused while a column has no width or the widths are already equal. The context menu in a cell offers it. For whole-pixel widths, any remainder is distributed one pixel per column from the first column, including columns covered by merged cells. Repeating the command on those widths changes nothing.
 
 Implementation: `src/engine/table-format.ts`, `src/components/document-editor/table-actions.ts`
 Verification: `src/engine/table-format.test.ts`

@@ -117,6 +117,51 @@ describe('the pages engine and its inputs', () => {
     engine.destroy();
   });
 
+  it('DOCE-PAGINATION-11.1 rewraps unchanged numbered text when a heading changes its indentation', () => {
+    const styles = BASE_TEMPLATE.styles;
+    const template = {
+      ...BASE_TEMPLATE,
+      styles: {
+        ...styles,
+        paragraph: {
+          ...styles?.paragraph,
+          numbering: { ...styles?.paragraph?.numbering, enabled: true },
+        },
+      },
+    };
+    const doc = read([paragraph(text('Variable width text. '.repeat(24)))]);
+    const block = blocksOf(doc)[0];
+    if (!block) throw new Error('no paragraph');
+    const from = positionOf(doc, block);
+    const heading = documentSchema.node(
+      'heading',
+      { level: 1, numbered: false },
+      documentSchema.text('A'),
+    );
+    const changed = EditorState.create({ doc }).tr.insert(from, heading).doc;
+    const warm = createPagesTextEngine({ template });
+    const fresh = createPagesTextEngine({ template });
+    const measure = (engine: typeof warm, document: ProseMirrorNode) => {
+      engine.number(document);
+      const number = engine.numbering(document).paragraphs.get(positionOf(document, block));
+      const placed = tableOf(engine.measureBlock(block, null))?.lines;
+      const drawn = engine.lines(block, { scope: null, number })?.lines;
+      return { number, placed, drawn };
+    };
+    try {
+      const first = measure(warm, doc);
+      const expected = measure(fresh, changed);
+      expect(first.number?.label).toBe('1.');
+      expect(expected.number?.label).toBe(first.number?.label);
+      expect(expected.number?.levelStyle.textIndent).not.toBe(first.number?.levelStyle.textIndent);
+      expect(expected.placed).not.toEqual(first.placed);
+      expect(measure(warm, changed)).toEqual(expected);
+    } finally {
+      warm.destroy();
+      fresh.destroy();
+    }
+  });
+
   it("DOCE-PAGINATION-11.1 DOCE-NUMBERING-6.1 lays a split paragraph's later part out on its whole's lines, with no number, when the label is wider than its gutter", () => {
     const words = Array.from({ length: 80 }, (_, index) => `word${String(index)}`).join(' ');
     const doc = read([paragraph(text(words))]);

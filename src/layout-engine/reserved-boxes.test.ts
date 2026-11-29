@@ -28,6 +28,18 @@ function rng(seed: number) {
 }
 
 describe('DOCE-PAGINATION-12.4 reserved boxes of plain text', () => {
+  it('classifies an unseen code unit in one segmentation and reuses the answer', () => {
+    const segment = vi.spyOn(graphemeSegmenter(), 'segment');
+    try {
+      const code = '·'.charCodeAt(0);
+      expect(isLoneCluster(code)).toBe(true);
+      expect(isLoneCluster(code)).toBe(true);
+      expect(segment).toHaveBeenCalledTimes(1);
+    } finally {
+      segment.mockRestore();
+    }
+  });
+
   it('tells the code units that are clusters of their own beside any other such unit', () => {
     for (const unit of ['a', 'Z', ' ', '.', '\t', '\n', 'é', 'ж', 'क', '한', '漢', '☃'])
       expect(isLoneCluster(unit.charCodeAt(0))).toBe(true);

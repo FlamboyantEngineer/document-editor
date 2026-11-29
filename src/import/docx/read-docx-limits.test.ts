@@ -22,6 +22,14 @@ function packageParts(files: Record<string, string>, main = 'word/document.xml')
 const pack = (files: Record<string, string>, main?: string) => writeZip(packageParts(files, main));
 
 describe('limits and refusals of the word processing reader', () => {
+  it('DOCE-IMPORT-2.1 reports damaged stored text even when it is still valid XML', async () => {
+    const bytes = buildDocx({ body: paragraph(run('Report 2030')), stored: true });
+    const at = Buffer.from(bytes).indexOf('Report 2030');
+    expect(at).toBeGreaterThan(0);
+    bytes[at + 'Report 203'.length] = '1'.charCodeAt(0);
+    await expect(readDocx(bytes)).resolves.toMatchObject({ ok: false, failure: 'damaged' });
+  });
+
   it('DOCE-IMPORT-2.1 reads an archive whose comment contains the directory signature', async () => {
     const zip = pack({});
     const comment = new TextEncoder().encode(

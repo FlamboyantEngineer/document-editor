@@ -22,7 +22,7 @@ import type {
   SessionStateContext,
   SessionStateUpdate,
 } from './document-session.js';
-import { failure } from './open-document.js';
+import { failure, hostResult } from './open-document.js';
 import { openVersion } from './open-version.js';
 import { prepareVersion } from './prepare-version.js';
 import { createValueStore, type ValueStore } from './value-store.js';
@@ -153,8 +153,9 @@ function followVersionList(
       list.set({ ...list.get(), status: 'failed', error: unsupported('list') });
       return;
     }
-    const listed = await store.list(documentId, controller.signal);
+    const response = await hostResult(() => store.list(documentId, controller.signal));
     if (controller.signal.aborted || request !== requested) return;
+    const listed = isDenied() ? denied('list') : response;
     const { value } = listed.ok ? listed : { value: null };
     list.set(
       value
@@ -241,12 +242,13 @@ export function createDocumentVersions<R>(options: DocumentVersionsOptions): Doc
   // What the reader may do, as the session's live capabilities say; nothing until it loads.
   const may = (capability: keyof EditorCapabilities) =>
     session.document.get()?.capabilities[capability] ?? false;
-  const open = (revision: string): Promise<HostResult<OpenedVersion>> => {
+  const open = async (revision: string): Promise<HostResult<OpenedVersion>> => {
     const version = findVersion(list.get(), revision);
-    if (!may('history')) return Promise.resolve(denied('open'));
-    if (!store) return Promise.resolve({ ok: false, error: unsupported('open') });
-    if (!version) return Promise.resolve({ ok: false, error: failure('not-found') });
-    return openVersion({ ...options, schema: schemaOf(), store }, version);
+    if (!may('history')) return denied('open');
+    if (!store) return { ok: false, error: unsupported('open') };
+    if (!version) return { ok: false, error: failure('not-found') };
+    const opened = await openVersion({ ...options, schema: schemaOf(), store }, version);
+    return may('history') ? opened : denied('open');
   };
   return {
     session,
@@ -260,6 +262,7 @@ export function createDocumentVersions<R>(options: DocumentVersionsOptions): Doc
       const made = await prepareVersion(options, label);
       if (!made.ok) return made;
       if (!made.value) return { ok: false, error: failure('denied', 'No version was saved.') };
+      if (!may('saveVersion')) return denied('save');
       const saved = await store.create(documentId, made.value);
       if (saved.ok) await refresh();
       return saved;

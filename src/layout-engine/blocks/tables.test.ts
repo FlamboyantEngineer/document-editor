@@ -1,4 +1,5 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { TableMap } from 'prosemirror-tables';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { installFakeCanvas } from '../../../test/canvas-fixtures.js';
 import {
@@ -119,6 +120,28 @@ describe('table rows', () => {
     ]);
     // The empty caption still shows its label line above: 16 + 2 + 2.
     expect(block).toMatchObject({ height: 20 + 107, marginTop: 0, marginBottom: 8 });
+  });
+
+  it('DOCE-PAGINATION-10.5 measures a large table in one walk of its grid', () => {
+    const wide = row(...Array.from({ length: 16 }, () => cell(1)));
+    const inner = table({ captionEnabled: false }, ...Array.from({ length: 32 }, () => wide));
+    const grid = TableMap.get(inner);
+    const slots = grid.map;
+    let reads = 0;
+    grid.map = new Proxy(slots, {
+      get(target, key, receiver) {
+        if (typeof key === 'string' && /^\d+$/.test(key)) reads += 1;
+        return Reflect.get(target, key, receiver) as unknown;
+      },
+    });
+    try {
+      const block = blockOf(layout.layoutBlock(figure(inner), place));
+      expect(rowsOf(block)).toHaveLength(32);
+      expect(block.height).toBe(32 * 35 + 1);
+      expect(reads).toBe(slots.length);
+    } finally {
+      grid.map = slots;
+    }
   });
 
   it('DOCE-PAGINATION-10.5 grows the rows a tall cell spans as Chromium does, and honours a row height', () => {

@@ -2,7 +2,6 @@
 // each change, so a reload or a crash does not lose it, and offered again on the next open.
 
 import type { Node as ProseMirrorNode, Schema } from 'prosemirror-model';
-import type { EditorState } from 'prosemirror-state';
 import type { EditorHost, StoredDocument } from '../host/adapters.js';
 import type { DocumentDraft } from '../host/session-adapters.js';
 import type { DocumentFile } from '../model/format/document-format.js';
@@ -135,13 +134,22 @@ interface SessionDraftsContext {
   document: WritableStore<SessionDocument | null>;
   status: ValueStore<SessionStatus>;
   pending: PendingEdits;
-  createState: (doc: ProseMirrorNode) => EditorState;
-  setTemplate: (pin: TemplatePin | null) => Promise<boolean>;
+  /** Publishes the restored body and pin together while the offer is current. */
+  applyDraft(
+    doc: ProseMirrorNode,
+    pin: TemplatePin | null,
+    current: () => boolean,
+  ): Promise<boolean>;
   /** The session's saving, once the document is loaded. */
   saving: () => Pick<StoreSaving, 'baseline' | 'rebase' | 'changed' | 'hasUnsavedChanges'> | null;
 }
 
 type StoreSaving = ReturnType<typeof createStoreSaving>;
+
+function readBase(content: DocumentFile, schema: Schema) {
+  const read = readStored(content, schema);
+  return read.ok ? { content, doc: read.value.doc } : null;
+}
 
 /**
  * The document as stored at the revision a draft was edited from, through the host's versions,
@@ -150,8 +158,7 @@ type StoreSaving = ReturnType<typeof createStoreSaving>;
 async function draftBase(context: SessionDraftsContext, draft: StoreDraft) {
   const loaded = await context.host.versions?.load(context.documentId, draft.baseRevision);
   if (!loaded?.ok) return null;
-  const read = readStored(loaded.value, context.schema);
-  return read.ok ? { content: loaded.value, doc: read.value.doc } : null;
+  return readBase(loaded.value, context.schema);
 }
 
 // The base of a draft whose revision the host cannot give: an empty document. Merged from it,
@@ -164,8 +171,8 @@ function unknownBase(schema: Schema) {
 
 // The base of a draft from an older revision than the one stored: that revision when the host
 // gives it, and the unknown base otherwise.
-async function outdatedBase(context: SessionDraftsContext, draft: StoreDraft, pinned: boolean) {
-  const loaded = pinned ? await draftBase(context, draft) : null;
+async function outdatedBase(context: SessionDraftsContext, draft: StoreDraft) {
+  const loaded = await draftBase(context, draft);
   return loaded ?? unknownBase(context.schema);
 }
 
@@ -192,20 +199,33 @@ async function showDraft(
   draft: StoreDraft,
   current: () => boolean,
 ): Promise<boolean> {
-  const { document, saving } = context;
+  const saver = context.saving();
   const read = readStored(draft.content, context.schema);
-  if (!read.ok) return false;
+  if (!read.ok || !saver) return false;
   const pin = draft.content.template ?? null;
-  const pinned = samePin(document.get()?.pin ?? null, pin) || (await context.setTemplate(pin));
-  const outdated = saving()?.baseline().revision !== draft.baseRevision;
-  const base = outdated ? await outdatedBase(context, draft, pinned) : null;
-  const shown = document.get();
-  const saver = saving();
-  if (!pinned || !shown || !saver || !current() || (outdated && !base)) return false;
-  const state = context.createState(read.value.doc);
-  document.set({ ...shown, state });
-  if (base) rebaseOnDraft(saver, { ...draft, documentId: context.documentId }, base);
-  saver.changed(state.doc, pin);
+  const initial = saver.baseline();
+  const original = context.document.get();
+  const outdated = initial.revision !== draft.baseRevision;
+  const base = outdated ? await outdatedBase(context, draft) : null;
+  if (outdated && !base) return false;
+  const mayApply = () => {
+    const shown = context.document.get();
+    return (
+      current() &&
+      (!saver.hasUnsavedChanges() ||
+        (shown?.state.doc === original?.state.doc &&
+          samePin(shown?.pin ?? null, original?.pin ?? null)))
+    );
+  };
+  if (!(await context.applyDraft(read.value.doc, pin, mayApply))) return false;
+  // A store notification can arrive while a new template loads. Save against the original
+  // revision so changes made to the same block go through the ordinary conflict resolution.
+  if (saver.baseline().revision !== draft.baseRevision) {
+    const originalBase = base ?? readBase(initial.content, context.schema);
+    if (originalBase)
+      rebaseOnDraft(saver, { ...draft, documentId: context.documentId }, originalBase);
+  }
+  saver.changed(read.value.doc, pin);
   return true;
 }
 
@@ -276,6 +296,7 @@ export function createSessionDrafts(context: SessionDraftsContext) {
       offer.set(read?.offer ?? null);
     },
     close: () => {
+      offered = null;
       keepNow();
       for (const stop of stops) stop();
       kept.close();

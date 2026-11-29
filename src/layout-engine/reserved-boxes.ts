@@ -43,10 +43,6 @@ export function reservedBoxes(
   return boxes;
 }
 
-// The units a code unit is tried beside: a letter, a line feed and a Hangul syllable. An extending
-// or prepended mark joins the letter, CR the line feed and a jamo the syllable.
-const BEFORE = ['a', '\uac00'];
-const AFTER = ['a', '\n', '\uac00'];
 // Per code unit: 0 unknown, 1 a cluster of its own beside any other such unit, 2 not.
 const alone = new Uint8Array(0x10000);
 
@@ -56,14 +52,16 @@ const alone = new Uint8Array(0x10000);
  * neighbours. A text of such units has one cluster per unit.
  */
 export function isLoneCluster(code: number): boolean {
+  if (code >= 0xd800 && code <= 0xdfff) return false;
   if (alone[code] === 0) {
     const unit = String.fromCharCode(code);
-    const apart = (pair: string) => [...graphemeSegmenter().segment(pair)].length === 2;
-    const surrogate = code >= 0xd800 && code <= 0xdfff;
-    const lone =
-      !surrogate &&
-      BEFORE.every((last) => apart(last + unit)) &&
-      AFTER.every((next) => apart(unit + next));
+    // NUL forces a grapheme boundary on either side, so the five pairs can share one
+    // segmentation. A mark can join a letter, CR a line feed, and a jamo a Hangul syllable.
+    const sample = `a${unit}\0가${unit}\0${unit}a\0${unit}\n\0${unit}가`;
+    const segments = graphemeSegmenter().segment(sample);
+    let lone = true;
+    for (let boundary = 1; lone && boundary < sample.length; boundary += 3)
+      lone = segments.containing(boundary)?.index === boundary;
     alone[code] = lone ? 1 : 2;
   }
   return alone[code] === 1;

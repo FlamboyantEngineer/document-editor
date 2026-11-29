@@ -8,6 +8,7 @@ import { noRoom } from '../layout-engine/blocks/context.js';
 import type { ObjectBox } from '../layout-engine/blocks/types.js';
 import { suggestionKey, type SuggestionMarkup } from '../layout-engine/hidden-suggestions.js';
 import { insertedKey } from '../layout-engine/inserted-text.js';
+import { paragraphPlacementKey } from '../layout-engine/numbers.js';
 import type {
   createTextLayout,
   TextBlockLayout,
@@ -77,8 +78,7 @@ function twinKey(
   let text = true;
   node.forEach((child) => (text &&= child.isText));
   if (!text) return null;
-  const numbered = number ? `${number.continued ? '+' : ''}${number.label}` : '';
-  return `${String(place.width)}|${place.scope ?? ''}|${place.prefix ?? ''}|${numbered}|${insertedKey(place.inserted)}|${suggestionKey(node, markup)}`;
+  return `${String(place.width)}|${place.scope ?? ''}|${place.prefix ?? ''}|${paragraphPlacementKey(number)}|${insertedKey(place.inserted)}|${suggestionKey(node, markup)}`;
 }
 
 /**
@@ -122,7 +122,7 @@ export function keptLines(text: ReturnType<typeof createTextLayout>, inputs: Kep
       const markers = markerKey(node, numbers().footnoteOf);
       const words = insertedKey(place.inserted);
       const next = place.next ? `|${String(partId(place.next))}` : '';
-      const key = `${place.scope ?? ''}|${place.prefix ?? ''}|${place.number?.label ?? ''}|${markers}|${words}|${markupKey(node)}${variablesKey(node)}${next}`;
+      const key = `${place.scope ?? ''}|${place.prefix ?? ''}|${paragraphPlacementKey(place.number)}|${markers}|${words}|${markupKey(node)}${variablesKey(node)}${next}`;
       const kept = words ? withWords : plain;
       const found = kept.get(node);
       if (found?.key === key) return found.table;

@@ -106,6 +106,65 @@ describe('createMemoryHost', () => {
     expect(again.ok && again.value.entries.map((entry) => entry.id)).toEqual(['comment-1', 'r1']);
   });
 
+  it('DOCE-HOST-1.5 keeps a replayed reply unchanged for version snapshots and subscribers', async () => {
+    let time = 0;
+    const { comments } = createMemoryHost({ comments: { now: () => new Date(time++) } });
+    if (!comments) throw new Error('The host should keep comments.');
+    await comments.create('doc', { id: 't1', quote: 'blue', text: 'Why?' });
+    const reply = { threadId: 't1', text: 'Because.', id: 'r1' };
+    const first = await comments.reply('doc', reply);
+    const listener = vi.fn();
+    comments.subscribe?.('doc', listener);
+    expect(await comments.reply('doc', reply)).toEqual(first);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('DOCE-HOST-1.5 keeps generated reply ids distinct from stored entries', async () => {
+    const { comments } = createMemoryHost({
+      comments: {
+        threads: {
+          doc: [
+            {
+              id: 't1',
+              state: 'open',
+              quote: '',
+              suggestion: null,
+              entries: [
+                { id: 'comment-1', author: 'author', text: 'Existing', createdAt: '2026-01-01' },
+              ],
+            },
+          ],
+        },
+      },
+    });
+    if (!comments) throw new Error('The host should keep comments.');
+    const result = await comments.reply('doc', { threadId: 't1', text: 'New reply' });
+    expect(result.ok && new Set(result.value.entries.map(({ id }) => id)).size).toBe(2);
+  });
+
+  it.each(['create', 'update'] as const)(
+    'DOCE-HOST-3.2 isolates caller-owned comment targets after %s',
+    async (operation) => {
+      const { comments } = createMemoryHost();
+      if (!comments?.update) throw new Error('The host should keep comment targets.');
+      const target = {
+        ranges: [{ element: 'p-1', start: 2, end: 6, text: 'blue' }],
+        quote: 'blue',
+      };
+      await comments.create('doc', {
+        id: 't1',
+        quote: 'blue',
+        text: 'Why?',
+        target: operation === 'create' ? target : undefined,
+      });
+      if (operation === 'update') await comments.update('doc', 't1', { target });
+      target.ranges.splice(0, 1);
+      await expect(comments.list('doc')).resolves.toMatchObject({
+        value: [{ target: { ranges: [{ text: 'blue' }] } }],
+      });
+    },
+  );
+
   it('DOCE-HOST-1.5 DOCE-HOST-3.4 keeps comment threads, attributed to the reader', async () => {
     const { comments } = createMemoryHost({
       person: { id: 'p1', name: 'Ada' },

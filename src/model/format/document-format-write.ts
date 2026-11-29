@@ -20,6 +20,7 @@ import {
   type StoredTypeMapping,
   type StoredTypeSpec,
 } from './document-format.js';
+import { copyAttribute } from './document-format-attrs.js';
 import { convertBlockRecord, writeRecordedMarks } from './format-records.js';
 import { withTableSuggestion } from './stored-table-suggestion.js';
 import type { RegionSettings, TemplatePin } from './template-format.js';
@@ -44,7 +45,7 @@ function sameValue(left: unknown, right: unknown): boolean {
 }
 
 function storedValue(name: string, value: unknown): unknown {
-  if (name !== 'referenceBaseline' || typeof value !== 'string') return value;
+  if (name !== 'referenceBaseline' || typeof value !== 'string') return copyAttribute(value);
   try {
     return JSON.parse(value) as unknown;
   } catch {
@@ -150,7 +151,8 @@ function sectionContent(section: ProseMirrorNode, footnotes: Map<string, ProseMi
   section.descendants((node) => {
     if (node.type.name === 'page_content') node.forEach((block) => blocks.push(block));
     if (node.type.name === 'footnote_entry') {
-      footnotes.set(String(node.attrs.footnoteId as string), node);
+      const id = String(node.attrs.footnoteId as string);
+      if (!footnotes.has(id)) footnotes.set(id, node);
     }
     return node.type.name === 'page' || node.type.name === 'page_footnotes';
   });

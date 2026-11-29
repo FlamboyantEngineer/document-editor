@@ -166,7 +166,7 @@ Verification: `e2e/versions.spec.ts`
 
 ### DOCE-VERSIONS-4.1 - Following the versions
 
-`createDocumentVersions({ host, session })`, or `useDocumentVersions` for as long as a component shows it, shall list the open document's versions through the host's `versions` adapter, newest first, and list them again whenever the host tells of a change (`versions.subscribe`), until it is closed. If requests overlap, only the latest request may update the list. A list that fails, or a host without versions, shall be reported as failed with the host's reason.
+`createDocumentVersions({ host, session })`, or `useDocumentVersions` for as long as a component shows it, shall list the open document's versions through the host's `versions` adapter, newest first, and list them again whenever the host tells of a change (`versions.subscribe`), until it is closed. If requests overlap, only the latest request may update the list. A list that fails, or a host without versions, shall be reported as failed with the host's reason. A rejected list request shall report the host as unavailable and retain the previous list for retry.
 
 Implementation: `src/session/versions.ts`, `src/components/document-panels/document-history.tsx`
 Verification: `src/session/versions.test.ts`, `src/components/document-panels/document-history.test.tsx`
@@ -200,7 +200,7 @@ Verification: `src/components/document-panels/revision-list.test.tsx`, `src/sess
 
 The pane shall confirm a restore in a modal before invoking it. A returned promise keeps the action pending; a failure remains visible and can be retried. The current revision offers no restore action.
 
-An open revision action shall resolve its target from the latest collection. Removing the target or its callback closes the dialog; making the target current also closes restoration. A closed stale action shall not reopen if its target returns, and submission shall recheck current target and callback availability before invoking the host.
+An open revision action shall resolve its target from the latest collection. Removing the target or its callback closes the dialog; making the target current also closes restoration. A closed stale action shall not reopen if its target returns, and submission shall recheck current target and callback availability before invoking the host. A change of document session closes its open revision dialogs and clears its selections even when the next session has matching document and revision ids.
 
 Implementation: `src/components/document-panels/revision-actions.ts`, `src/components/document-panels/revision-dialog.tsx`, `src/session/versions.ts`, `src/session/version-restore.ts`
 Verification: `src/components/document-panels/revision-list.test.tsx`, `src/session/versions.test.ts`, `src/session/version-restore.test.ts`, `e2e/history.spec.ts`
@@ -216,7 +216,7 @@ Verification: `src/components/document-panels/revision-list.test.tsx`, `src/comp
 
 ### DOCE-VERSIONS-4.7 - What the reader may do
 
-The versions shall follow the session's live capabilities: saving and naming a version shall be refused (`denied`) without `saveVersion`, restoring one without `edit`, and listing and viewing versions without `history`. The history pane shall read the session's capabilities unless it is given its own.
+The versions shall follow the session's live capabilities: saving and naming a version shall be refused (`denied`) without `saveVersion`, restoring one without `edit`, and listing and viewing versions without `history`. The history pane shall read the session's capabilities unless it is given its own. Pending reads shall check the live history grant before exposing results, and pending writes shall check the live grant before submitting a prepared version or applying a restore.
 
 Implementation: `src/session/versions.ts`, `src/components/document-panels/document-history.tsx`
 Verification: `src/session/versions.test.ts`, `src/components/document-panels/document-history.test.tsx`

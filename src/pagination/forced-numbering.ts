@@ -78,11 +78,13 @@ function samePositions(a: Positions, b: Positions, map: (pos: number) => number)
   return true;
 }
 
-// A number shows the same when it has the same label at the same level, on a first part or not.
+// Every part of the placement matters: a different heading depth may change the indents alone.
 const sameShown = (one: ParagraphNumber, other: ParagraphNumber) =>
   one.label === other.label &&
   one.level === other.level &&
-  Boolean(one.continued) === Boolean(other.continued);
+  Boolean(one.continued) === Boolean(other.continued) &&
+  one.levelStyle.numberIndent === other.levelStyle.numberIndent &&
+  one.levelStyle.textIndent === other.levelStyle.textIndent;
 
 // Whether the blocks of a document show the numbers they did in the builder's, and
 // the same parts run on into a next part: by position, so a heading whose number another heading

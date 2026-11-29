@@ -85,7 +85,7 @@ Verification: `src/engine/suggestions.test.ts`
 
 ### DOCE-SUGGESTIONS-2.4 - Parts grouped by thread
 
-A suggestion's parts discussed in the same comment thread (`commentId`) shall be one suggestion, whatever their ids, named by the first part's id. A part with no id of its own shall belong to its thread's suggestion, named by the thread's id, and parts of different threads shall stay apart. Deciding the suggestion shall decide every part.
+A suggestion's parts discussed in the same comment thread (`commentId`) shall be one suggestion, whatever their ids, named by the first part's id. A part with no id of its own shall belong to its thread's suggestion, named by the thread's id, and parts of different threads shall stay apart. Deciding the suggestion shall decide every part. Grouping must support long discussions without consuming a call frame for every part.
 
 Implementation: `src/engine/suggestion-decisions.ts`
 Verification: `src/engine/suggestions.test.ts`

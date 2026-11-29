@@ -5,7 +5,6 @@
 
 import { Banner } from '@flamboyantengineer/ui-components/banner';
 import { Button } from '@flamboyantengineer/ui-components/button';
-import type { Key } from '@flamboyantengineer/ui-components/core';
 import { Dialog } from '@flamboyantengineer/ui-components/dialog';
 import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
 import { TextField } from '@flamboyantengineer/ui-components/text-field';
@@ -35,6 +34,7 @@ import { useSessionValue } from '../document-session/document-session.js';
 import { DEFAULT_HISTORY_LABELS, type DocumentHistoryLabels } from './history-labels.js';
 import { REVISION_NAME_MAX_LENGTH, type RevisionItem, revisionTime } from './revision-item.js';
 import { RevisionList, useRevisionTimeFormat } from './revision-list.js';
+import { useVersionPicks } from './use-version-picks.js';
 import { rowActionsOf, type VersionActionTarget } from './version-actions.js';
 
 export interface DocumentHistoryProps<R> {
@@ -116,10 +116,6 @@ async function orThrow<T>(result: Promise<HostResult<T>>) {
   if (!settled.ok) throw new Error(settled.error.message ?? settled.error.kind);
 }
 
-// The people who saved the versions, by id.
-const authorsOf = (versions: readonly DocumentVersion[]) =>
-  versions.flatMap((version) => version.author ?? []);
-
 type People = ReadonlyMap<string, EditorPerson>;
 
 const toRow = (
@@ -144,13 +140,6 @@ const toRows = (
     ...toRow(version, context),
     children: folded.length ? folded.map((each) => toRow(each, context)) : undefined,
   }));
-
-// The versions a historical view shows, as the history's selection.
-const viewKeys = (view: HistoricalView<unknown> | null): Key[] => {
-  if (!view) return [];
-  const shown = view.version.version.revision;
-  return view.previous ? [view.previous.version.revision, shown] : [shown];
-};
 
 // Names and saves a new version.
 function SaveVersion<R>({
@@ -194,57 +183,30 @@ function SaveVersion<R>({
   );
 }
 
-// The capabilities given, or else the session's live ones; none until the document loads.
-function useReaderCapabilities<R>(
-  versions: DocumentVersions<R>,
-  given: EditorCapabilities | undefined,
-): EditorCapabilities {
-  const document = useSessionValue(versions.session.document);
-  return given ?? document?.capabilities ?? READ_ONLY_CAPABILITIES;
-}
-
-// The rows the reader picked and what picking does: views the version at once with `viewOnPick`,
-// or else only marks it for comparing, its row actions viewing it; two picked compare.
-function useVersionPicks<R>(options: {
-  viewOnPick: boolean;
-  current: string | null;
-  view: HistoricalView<R> | null;
-  show: (revision: string, compareWith?: string) => void;
-  leave: () => void;
-}) {
-  const { viewOnPick, current, show, leave } = options;
-  const [picked, setPicked] = useState<ReadonlySet<Key>>(new Set());
-  const open = (revision: string | undefined) => {
-    if (revision === undefined || revision === current) leave();
-    else show(revision);
-  };
-  return {
-    selectedKeys:
-      picked.size === 2 || (!viewOnPick && picked.size > 0) ? picked : viewKeys(options.view),
-    onSelectionChange: (keys: Set<Key>) => {
-      const [first, second] = [...keys].map(String);
-      setPicked(second === undefined && viewOnPick ? new Set() : keys);
-      if (second === undefined && viewOnPick) open(first);
-    },
-    onView: (key: Key) => {
-      setPicked(new Set());
-      open(String(key));
-    },
-    onCompare: ([older, newer]: [Key, Key]) => {
-      setPicked(new Set());
-      show(String(newer), String(older));
-    },
-  };
-}
-
 /** A document's versions, to save, name, view, compare and restore (DOCE-VERSIONS-4). */
 export function DocumentHistory<R>(props: DocumentHistoryProps<R>) {
+  const { session } = props.versions;
+  const [source, setSource] = useState({ session, key: 0 });
+  if (source.session !== session) setSource({ session, key: source.key + 1 });
+  return <SessionHistory key={source.key} {...props} />;
+}
+
+function useReaderCapabilities<R>({ versions, capabilities }: DocumentHistoryProps<R>) {
+  const document = useSessionValue(versions.session.document);
+  return capabilities ?? document?.capabilities ?? READ_ONLY_CAPABILITIES;
+}
+
+// A revision id, an outstanding request and a confirmation all belong to one session.
+function SessionHistory<R>(props: DocumentHistoryProps<R>) {
   const { versions, returnTo, onReturn, viewOnPick = false } = props;
-  const capabilities = useReaderCapabilities(versions, props.capabilities);
+  const capabilities = useReaderCapabilities(props);
   const labels = { ...DEFAULT_HISTORY_LABELS, ...props.labels };
   const list = useSessionValue(versions.list);
   const view = useSessionValue(versions.view);
-  const people = usePeople(props.identity, authorsOf(list.versions));
+  const people = usePeople(
+    props.identity,
+    list.versions.flatMap((version) => version.author ?? []),
+  );
   const [error, setError] = useState<string | null>(null);
   const current = list.versions[0]?.revision ?? null;
   // Only the reader's latest pick says why it could not be shown.

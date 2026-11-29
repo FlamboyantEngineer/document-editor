@@ -1,5 +1,6 @@
 import { Fragment, type Node as ProseMirrorNode, Slice } from 'prosemirror-model';
 import { EditorState, type Plugin, TextSelection } from 'prosemirror-state';
+import { CellSelection } from 'prosemirror-tables';
 import { EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import { documentSchema, parseMarkup } from '../../test/document-markup.js';
@@ -134,6 +135,19 @@ describe('the paste pipeline', () => {
       if (node.type.name === 'signature' || node.attrs.dataAuthor === 'ada') kept.push(node.attrs);
     });
     expect(kept).toEqual([]);
+    view.destroy();
+  });
+
+  it('DOCE-EDITING-5.2 pastes the surviving halves of a tracked split', () => {
+    const view = viewOf(read(paragraph(text('Target'))), [createClipboard()], 'Target');
+    const split = 'data-suggestion-split-id="s1"';
+    pasteHtml(
+      view,
+      `<p ${split} data-suggestion-split-kind="deletion"><del data-id="s1">Old text</del></p>` +
+        `<p ${split} data-suggestion-split-kind="insertion">Old </p>` +
+        `<p ${split} data-suggestion-split-kind="insertion">text</p>`,
+    );
+    expect(blocks(view.state.doc)).toEqual(['paragraph:Old', 'paragraph:textTarget']);
     view.destroy();
   });
 
@@ -301,6 +315,52 @@ describe('copied text', () => {
       'ope\nBody',
     );
     expect(copiedText(select(at(doc, 'Third'), at(doc, 'Third', 5)), { template })).toBe('Third');
+  });
+
+  it('DOCE-EDITING-5.4 copies an ordered list beginning with zero', () => {
+    const list = read({
+      type: 'orderedList',
+      attrs: { start: 0 },
+      content: [item('First'), item('Second')],
+    });
+    const view = viewOf(list, [createClipboard()], 'First');
+    view.dispatch(
+      view.state.tr.setSelection(
+        TextSelection.create(list, at(list, 'First'), at(list, 'Second', 6)),
+      ),
+    );
+    expect(view.serializeForClipboard(view.state.selection.content()).text).toBe(
+      '0. First\n1. Second',
+    );
+    view.destroy();
+  });
+
+  it('DOCE-EDITING-5.4 copies all rectangular selection cells in document order without their neighbours', () => {
+    const table = read({
+      type: 'table',
+      content: [
+        ['a1', 'b1', 'c1'],
+        ['a2', 'b2', 'c2'],
+      ].map((cells) => ({
+        type: 'tableRow',
+        content: cells.map((value) => ({ type: 'tableCell', content: [paragraph(text(value))] })),
+      })),
+    });
+    const view = viewOf(table, [createClipboard()], 'a1');
+    for (const [first, last] of [
+      ['b1', 'c2'],
+      ['c2', 'b1'],
+    ] as const) {
+      view.dispatch(
+        view.state.tr.setSelection(
+          CellSelection.create(table, at(table, first) - 2, at(table, last) - 2),
+        ),
+      );
+      expect(view.serializeForClipboard(view.state.selection.content()).text).toBe(
+        'b1\nc1\nb2\nc2',
+      );
+    }
+    view.destroy();
   });
 
   it('DOCE-EDITING-5.4 copies a list of contents as its rows, leaders as a tab', () => {

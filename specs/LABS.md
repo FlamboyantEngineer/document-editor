@@ -8,6 +8,8 @@ Labs are static demo pages that show each area of the editor with neutral sample
 
 `npm run labs` shall bring a checkout's labs up to date before serving them with the supplied server, passing its server options through: it runs `npm ci` when the dependencies are missing or `package-lock.json` changed since the last install, and `npm run build:labs` after an install, when the labs are not built, or when a lab source (the library and lab sources, the fixtures, fonts and shared helpers under `test/`, the lab stylesheets `labs/reference.css`, `labs/shadcn.css`, `labs/lab-pages.css`, `labs/reference/`, `labs/shadcn/` and the package's `shadcn.css`, the installed dependencies, the package and TypeScript configuration and the labs build scripts) changed, was added or was removed since the last build. It leaves a `node_modules` linked from another checkout alone. `--dry-run` prints the steps it would run, or that the labs are up to date, without running them or serving.
 
+An existing main bundle shall only be served as current when the lab entries, shared chrome, boot script, worker and both built stylesheets are present.
+
 Both lab launchers shall use the shared lab server to try successively higher ports when the starting port is busy and print the bound URL. An explicit `--port` sets the starting port. Playwright shall use `--strict-port` to require the configured address.
 
 Implementation: `scripts/start-labs.mjs`, `scripts/serve-labs.mjs`, `playwright.config.ts`, `package.json`
@@ -90,7 +92,7 @@ Verification: `e2e/stress.spec.ts`
 | Load, 24 pages                                      | `whenSettled` time from navigation over five loads: median, p95                                                                                                                                  | ≤ 6 s; ≤ 12 s                            |
 | Workload load, 18 and 40 pages                      | `whenSettled` time from navigation, median of five loads with the cache cleared (cold) and of five reloads                                                                                       | ≤ 2.6 s and ≤ 2.2 s; ≤ 4.5 s and ≤ 4.0 s |
 
-A text-only change shall walk no section it does not change, through every editing plugin: a plugin that follows changes reads only the nodes they reached (`changedNodes`), each changed range mapped only through the later steps that move positions, so a transaction of many attribute or markup steps, such as giving every element of a long document its id, is not mapped once per pair of steps, and paragraph numbering keeps its numbers, moved with the change, when typing leaves every paragraph with or without its numbering content. A unit test fails on any walk of an untouched section's children, descendants or a range of them.
+A text-only change shall walk no section it does not change, through every editing plugin: a plugin that follows changes reads only the nodes they reached (`changedNodes`), each changed range mapped only through the later steps that move positions, so a transaction of many attribute or markup steps, such as giving every element of a long document its id, is not mapped once per pair of steps, and paragraph numbering keeps its numbers, moved with the change, when typing leaves every paragraph with or without its numbering content. When changed ranges overlap, a traversal shall visit each node once and honor its original decision to descend into or skip that node. A unit test fails on any walk of an untouched section's children, descendants or a range of them.
 
 Implementation: `e2e/budgets.ts`, `e2e/performance.spec.ts`, `labs/src/stress/stress-probe.ts`, `playwright.config.ts`, `package.json`, `src/utils/changed-ranges.ts`, `src/engine/paragraph-numbering.ts`, `src/engine/scripts.ts`, `src/engine/table-width.ts`
 Verification: `e2e/performance.spec.ts`, `src/engine/text-change-locality.test.ts`, `src/engine/paragraph-numbering.test.ts`, `src/utils/changed-ranges.test.ts`
@@ -379,8 +381,10 @@ Verification: `e2e/performance.spec.ts`
 
 The font-widths lab shall measure a fixed reference text (55 strings at five sizes in each served face: Geist regular, bold, italic and bold italic, Geist Mono, and the KaTeX main and sans faces) from the served font files, shaped with HarfBuzz in WebAssembly, and with the browser's Canvas, and show both fingerprints, the fingerprint of Pretext's line breaks for seeded paragraphs through each, and every string whose widths differ. The font-file widths and line breaks shall equal recorded fingerprints on every machine, in a page and in a worker alike, and the characters no served face has shall be reported. On Linux Chromium the font-file widths shall equal Canvas's, within the last bit of a float32 sum, wherever a served face has the glyphs. The measurer is the library's (DOCE-PAGINATION-11).
 
-Implementation: `labs/font-widths.html`, `labs/src/font-widths.lab.ts`, `src/layout-engine/font-files/`, `test/font-files-reference.ts`, `test/font-files-lines.ts`, `scripts/build-labs.mjs`, `scripts/font-widths.mjs`, `scripts/font-widths-coverage.mjs`
-Verification: `e2e/font-widths.spec.ts`
+The Canvas diagnostic shall measure each requested device pixel ratio in a browser page reporting that ratio. Width comparisons shall match runs by device ratio and rendering mode, count samples missing from either side, and compute maximum differences across pairs of measured widths.
+
+Implementation: `labs/font-widths.html`, `labs/src/font-widths.lab.ts`, `src/layout-engine/font-files/`, `test/font-files-reference.ts`, `test/font-files-lines.ts`, `scripts/build-labs.mjs`, `scripts/font-widths.mjs`, `scripts/font-widths-coverage.mjs`, `scripts/canvas-widths.mjs`, `scripts/canvas-widths-compare.mjs`, `scripts/font-widths-compare.mjs`, `scripts/lib/width-reports.mjs`
+Verification: `e2e/font-widths.spec.ts`, `test/width-reports.test.ts`
 
 ### DOCE-LABS-7.2 - Closeness with font-file widths
 

@@ -5,49 +5,54 @@
 
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
+import { compareWidths } from './lib/width-reports.mjs';
 
 const reports = process.argv.slice(2).map((file) => ({
   name: basename(file, '.json'),
   ...JSON.parse(readFileSync(file, 'utf8')),
 }));
-const [base] = reports;
-if (!base) throw new Error('No reports');
+if (!reports.length) throw new Error('No reports');
 for (const report of reports)
   console.log(`${report.name}: ${report.os}, Chromium ${report.chromium}`);
 
-const modes = (run) => [
-  ...Object.entries(run.canvas).map(([mode, widths]) => [`canvas ${mode}`, widths]),
-  ...Object.entries(run.dom).map(([mode, widths]) => [`dom ${mode}`, widths]),
-];
+/** @param {Record<string, Record<string, number>>} values @returns {[string, Record<string, number>][]} */
+function namedModes(kind, values) {
+  return Object.entries(values).map(([mode, widths]) => [`${kind} ${mode}`, widths]);
+}
 
-// The font of a width's key: "<weight> <size>px "<family>"|<text>", without the size.
-const fontOf = (key) => key.split('|')[0].replace(/ [\d.]+px /u, ' ');
+const modes = (run) => [...namedModes('canvas', run.canvas), ...namedModes('dom', run.dom)];
 
-for (const [index, baseRun] of base.runs.entries()) {
-  for (const [mode, baseWidths] of modes(baseRun)) {
-    const keys = Object.keys(baseWidths);
-    const fonts = [...new Set(keys.map(fontOf))];
+// Index each report by what it measured. Reports may omit a run or list them in another order.
+const ratios = new Map();
+const byReport = reports.map((report) => {
+  const widths = new Map();
+  for (const run of report.runs) {
+    if (Math.abs(run.devicePixelRatio - run.dpr) > 0.000001) {
+      console.log(
+        `${report.name}: omitting requested dpr ${String(run.dpr)}, measured ${String(run.devicePixelRatio)}`,
+      );
+      continue;
+    }
+    const measured = new Map(modes(run));
+    widths.set(run.dpr, measured);
+    const known = ratios.get(run.dpr) ?? new Set();
+    for (const mode of measured.keys()) known.add(mode);
+    ratios.set(run.dpr, known);
+  }
+  return { name: report.name, widths };
+});
+
+for (const [dpr, measured] of ratios) {
+  for (const mode of measured) {
     const row = [];
-    for (const [at, left] of reports.entries()) {
-      for (const right of reports.slice(at + 1)) {
-        const a = Object.fromEntries(modes(left.runs[index]))[mode] ?? {};
-        const b = Object.fromEntries(modes(right.runs[index]))[mode] ?? {};
-        const byFont = fonts.map((font) => {
-          let differ = 0;
-          let most = 0;
-          const own = keys.filter((key) => fontOf(key) === font);
-          for (const key of own) {
-            const gap = Math.abs((a[key] ?? Number.NaN) - (b[key] ?? Number.NaN));
-            if (gap !== 0) differ += 1;
-            if (!(gap <= most)) most = gap;
-          }
-          return differ
-            ? `${font} ${String(differ)}/${String(own.length)} max ${most.toFixed(4)}`
-            : `${font} same`;
-        });
-        row.push(`${left.name} vs ${right.name}: ${byFont.join('; ')}`);
+    for (const [at, left] of byReport.entries()) {
+      for (const right of byReport.slice(at + 1)) {
+        const a = left.widths.get(dpr)?.get(mode) ?? {};
+        const b = right.widths.get(dpr)?.get(mode) ?? {};
+        const summary = compareWidths(a, b, true).join('; ') || 'no measurements';
+        row.push(`${left.name} vs ${right.name}: ${summary}`);
       }
     }
-    console.log(`dpr ${String(baseRun.dpr)} ${mode}:\n  ${row.join('\n  ')}`);
+    console.log(`dpr ${String(dpr)} ${mode}:\n  ${row.join('\n  ')}`);
   }
 }

@@ -77,10 +77,10 @@ function warnFormatting(rPr: XmlElement | null, reading: DocxReading): void {
 // The marks a run's properties give.
 function runMarks(rPr: XmlElement | null, reading: DocxReading): StoredMark[] {
   const style = childValue(rPr, 'w:rStyle');
-  const marks: StoredMark[] = TOGGLES.filter(
-    ([, names, named]) =>
-      names.some((name) => isOn(childElement(rPr, name))) || (!!named && style === named),
-  ).map(([type]) => ({ type }));
+  const marks: StoredMark[] = TOGGLES.filter(([, names, named]) => {
+    const direct = names.map((name) => childElement(rPr, name));
+    return direct.some(Boolean) ? direct.some(isOn) : !!named && style === named;
+  }).map(([type]) => ({ type }));
   const align = childValue(rPr, 'w:vertAlign');
   if (align === 'superscript' || align === 'subscript') marks.push({ type: align });
   const font = childValue(rPr, 'w:rFonts', 'w:ascii');
@@ -105,9 +105,17 @@ const text: RunChildReader = (element, _reading, marks) => [
   textNode(element.children.filter((child) => typeof child === 'string').join(''), marks),
 ];
 
-const breakOf: RunChildReader = (element) => {
+// A review range applies to the run's non-text content just as it does to its text.
+const reviewAttrs = (marks: readonly StoredMark[]) => {
+  const review = marks.filter(
+    ({ type }) => type === 'comment' || type === 'deletion' || type === 'insertion',
+  );
+  return review.length ? { marks: review } : {};
+};
+
+const breakOf: RunChildReader = (element, _reading, marks) => {
   if (element.attrs['w:type'] === 'page') return [{ type: 'pageBreak' }];
-  return element.attrs['w:type'] === 'column' ? [] : [{ type: 'lineBreak' }];
+  return element.attrs['w:type'] === 'column' ? [] : [{ type: 'lineBreak', ...reviewAttrs(marks) }];
 };
 
 // A symbol by its character code; a code no character has gives nothing.
@@ -118,10 +126,12 @@ const symbol: RunChildReader = (element, _reading, marks) => {
     : [];
 };
 
-const noteReference: RunChildReader = (element, reading) => {
+const noteReference: RunChildReader = (element, reading, marks) => {
   const kind = element.name === 'w:footnoteReference' ? 'footnote' : 'endnote';
   const content = reading.note(kind, element.attrs['w:id'] ?? '');
-  return content ? [{ type: 'footnote', ...(content.length ? { content } : {}) }] : [];
+  return content
+    ? [{ type: 'footnote', ...reviewAttrs(marks), ...(content.length ? { content } : {}) }]
+    : [];
 };
 
 // A drawing: its picture; else a text box's text, its paragraphs parted by line breaks; else a
@@ -151,7 +161,7 @@ const RUN_CHILDREN: ReadonlyMap<string, RunChildReader> = new Map(
     },
     'w:fldChar': (element, reading) => fieldChar(element, reading),
     'w:br': breakOf,
-    'w:cr': () => [{ type: 'lineBreak' }],
+    'w:cr': breakOf,
     'w:sym': symbol,
     'w:footnoteReference': noteReference,
     'w:endnoteReference': noteReference,
@@ -222,8 +232,13 @@ function readRun(run: XmlElement, reading: DocxReading, around: StoredMark[]): S
 }
 
 function hyperlinkMark(element: XmlElement, reading: DocxReading): StoredMark | null {
-  const relationship = reading.part.relationships.get(element.attrs['r:id'] ?? '');
-  return relationship?.external ? linkMark(relationship.target, reading) : null;
+  const id = element.attrs['r:id'];
+  if (id) {
+    const relationship = reading.part.relationships.get(id);
+    return relationship?.external ? linkMark(relationship.target, reading) : null;
+  }
+  const anchor = element.attrs['w:anchor'];
+  return anchor ? linkMark(`#${anchor}`, reading) : null;
 }
 
 // A content control: a variable the writer tagged, or the content it holds.

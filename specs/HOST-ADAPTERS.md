@@ -250,7 +250,7 @@ Verification: `src/host/memory-host.test.ts`
 
 ### DOCE-HOST-3.2 - Isolated values
 
-The in-memory stores shall return copies, so a caller that mutates a loaded document, template or thread does not change what is stored, and two hosts shall share nothing.
+The in-memory stores shall return copies, so a caller that mutates a loaded document, template or thread does not change what is stored, and two hosts shall share nothing. Thread creation and updates shall also detach their stored data from the request.
 
 Implementation: `src/host/memory-host.ts`
 Verification: `src/host/memory-host.test.ts`
@@ -264,7 +264,7 @@ Verification: `src/host/memory-host.test.ts`
 
 ### DOCE-HOST-3.4 - In-memory comments
 
-`createMemoryComments(identity, options)`, which the in-memory host uses, shall keep threads by document, starting with `options.threads`, attribute comments to the identity's reader at `options.now`, refuse a thread id already used with a `conflict` error, and answer a missing thread with a `not-found` error.
+`createMemoryComments(identity, options)`, which the in-memory host uses, shall keep threads by document, starting with `options.threads`, attribute comments to the identity's reader at `options.now`, refuse a thread id already used with a `conflict` error, and answer a missing thread with a `not-found` error. Generated reply ids shall be distinct within the thread, including seeded entries. Retrying a reply by its id shall retain the original timestamp and leave subscribers undisturbed.
 
 Implementation: `src/host/memory-comments.ts`, `src/host/memory-host.ts`
 Verification: `src/host/memory-host.test.ts`

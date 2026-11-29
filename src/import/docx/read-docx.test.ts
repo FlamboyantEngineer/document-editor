@@ -18,6 +18,7 @@ import {
   TABLES,
   WRITER_SHAPES,
 } from '../../../test/fixtures/docx/fixtures.js';
+import { decideStoredSuggestions } from '../../document/stored-suggestions.js';
 import {
   acceptAllSuggestions,
   listSuggestions,
@@ -151,6 +152,39 @@ describe('reading word processing documents', () => {
       ),
     ]);
     expect(result.warnings).toEqual([]);
+  });
+
+  it('DOCE-IMPORT-2.2 reads a native hyperlink bookmark and gives a specified relationship precedence', async () => {
+    const result = await read({
+      body: paragraph(
+        `<w:hyperlink w:anchor="section1">${run('Here')}</w:hyperlink>` +
+          `<w:hyperlink r:id="other" w:anchor="section2">${run('There')}</w:hyperlink>`,
+      ),
+      links: { other: 'https://example.test/other' },
+    });
+    expect(blocks(result)).toEqual([
+      para(
+        { type: 'text', text: 'Here', marks: [{ type: 'link', attrs: { href: '#section1' } }] },
+        {
+          type: 'text',
+          text: 'There',
+          marks: [{ type: 'link', attrs: { href: 'https://example.test/other' } }],
+        },
+      ),
+    ]);
+  });
+
+  it('DOCE-IMPORT-2.2 honors direct formatting that turns off a character style on a run', async () => {
+    const result = await read({
+      body: paragraph(
+        run('plain', '<w:rStyle w:val="Strong"/><w:b w:val="false"/>') +
+          run('italic', '<w:rStyle w:val="Emphasis"/>') +
+          run('plain again', '<w:rStyle w:val="Emphasis"/><w:i w:val="0"/>'),
+      ),
+    });
+    expect(blocks(result)).toEqual([
+      para(text('plain'), text('italic', 'italic'), text('plain again')),
+    ]);
   });
 
   it('DOCE-IMPORT-2.2 reads a link written as a field, warning only about an unsafe address', async () => {
@@ -605,6 +639,34 @@ describe('reading word processing documents', () => {
     expect(result.comments[0]?.entries.map((entry) => entry.text)).toEqual(
       ids.reverse().map(String),
     );
+  });
+
+  it('DOCE-IMPORT-2.7 accepting a tracked deletion removes its line breaks and footnote references', async () => {
+    const fixture = {
+      footnotes: `<w:footnote w:id="1">${paragraph(run('Hidden note'))}</w:footnote>`,
+      body: paragraph(
+        run('Kept') +
+          '<w:del w:id="8" w:author="Ada"><w:r><w:br/><w:footnoteReference w:id="1"/><w:cr/></w:r></w:del>' +
+          run(' text'),
+      ),
+    };
+    const { file } = await read(fixture, { review: 'keep' });
+    const accepted = decideStoredSuggestions(file, {
+      schema: createDocumentSchema(),
+      decision: 'accept',
+    });
+    expect(accepted.file.sections[0]?.content).toEqual(blocks(await read(fixture)));
+    const rejected = decideStoredSuggestions(file, {
+      schema: createDocumentSchema(),
+      decision: 'reject',
+    });
+    expect(rejected.file.sections[0]?.content[0]?.content?.map((node) => node.type)).toEqual([
+      'text',
+      'lineBreak',
+      'footnote',
+      'lineBreak',
+      'text',
+    ]);
   });
 
   it('DOCE-IMPORT-2.7 gives the threads of two documents read different ids', async () => {

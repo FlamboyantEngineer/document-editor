@@ -29,7 +29,11 @@ interface WorkspaceAssembly {
   readonly onScopeChange: (scope: TemplateScope) => void;
   readonly layout: DocumentLayout;
   /** The state of the settings fields' drafts, and what hears it change. */
-  readonly drafts: { state: TemplateDraftState; onChange: (state: TemplateDraftState) => void };
+  readonly drafts: {
+    state: TemplateDraftState;
+    reset: number;
+    onChange: (state: TemplateDraftState) => void;
+  };
   readonly save: () => Promise<unknown>;
   readonly saveError: { id?: string; parent?: string };
   readonly idInput: Ref<HTMLInputElement>;
@@ -50,6 +54,7 @@ function bandParts({
   return {
     tabs: listed ? (
       <TemplateSectionTabs
+        key={`tabs-${workspace.generation}-${workspace.viewing?.version.revision ?? ''}`}
         template={listed}
         onChange={workspace.change}
         onScopeChange={rest.onScopeChange}
@@ -97,6 +102,7 @@ export function workspacePartsOf(assembly: WorkspaceAssembly): TemplateWorkspace
     ),
     properties: (
       <WorkspaceProperties
+        key={`properties-${assembly.drafts.reset}`}
         {...parts}
         scope={scope}
         onScopeChange={assembly.onScopeChange}
@@ -115,7 +121,8 @@ export function workspacePartsOf(assembly: WorkspaceAssembly): TemplateWorkspace
     ),
     history: (
       <TemplateHistory
-        store={props.store}
+        key={`history-${workspace.generation}`}
+        store={workspace.open?.store ?? props.store}
         {...parts}
         personOf={props.personOf}
         onRestore={assembly.onRestore}

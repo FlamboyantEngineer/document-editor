@@ -11,7 +11,7 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile } from '../model/index.js';
-import { changedRanges, replacedEnds, stepSpan } from './changed-ranges.js';
+import { changedNodes, changedRanges, replacedEnds, stepSpan } from './changed-ranges.js';
 
 const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
 
@@ -33,6 +33,20 @@ function paragraphs(state: EditorState): number[] {
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+describe('changedNodes', () => {
+  it('DOCE-LABS-2.3 honors a pruned container across every changed range', () => {
+    const state = stateOf(2);
+    const tr = state.tr;
+    for (const pos of paragraphs(state)) tr.setNodeAttribute(pos, 'className', 'changed');
+    const visited: string[] = [];
+    changedNodes(tr.doc, [tr], (node) => {
+      visited.push(node.type.name);
+      return node.type.name !== 'page_content';
+    });
+    expect(visited).toEqual(['page_section', 'page', 'page_content']);
+  });
 });
 
 describe('changedRanges', () => {

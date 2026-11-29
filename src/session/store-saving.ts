@@ -9,7 +9,7 @@ import { writeDocumentFile } from '../model/format/document-format-write.js';
 import type { TemplatePin } from '../model/format/template-format.js';
 import { createTrailingTimer } from '../utils/trailing-timer.js';
 import { contentKey, storedContentKey } from './dirty.js';
-import { samePin } from './open-document.js';
+import { hostResult, samePin } from './open-document.js';
 import type { SessionStatus } from './status.js';
 import type { WritableStore } from './value-store.js';
 
@@ -124,10 +124,12 @@ async function saveOnce({ context, state, schedule }: Saver, automatic: boolean)
   const { doc, pin } = current;
   patchStatus(context, { save: 'saving', error: null });
   const content = writeDocumentFile(doc, { template: pin });
-  const result = await context.host.documents.save(context.documentId, {
-    content,
-    baseRevision: state.baseline.revision,
-  });
+  const result = await hostResult(() =>
+    context.host.documents.save(context.documentId, {
+      content,
+      baseRevision: state.baseline.revision,
+    }),
+  );
   if (state.closed) return;
   if (!result.ok) {
     patchStatus(context, { save: 'error', error: result.error });

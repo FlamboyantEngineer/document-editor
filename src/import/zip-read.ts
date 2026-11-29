@@ -31,6 +31,7 @@ export interface ZipArchive {
 }
 
 interface Entry {
+  readonly crc: number;
   readonly method: number;
   readonly compressed: number;
   readonly size: number;
@@ -70,6 +71,7 @@ function entriesOf(bytes: Uint8Array, limits: ZipLimits): Map<string, Entry> {
     const skip = nameLength + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
     const name = decoder.decode(bytes.subarray(at + 46, at + 46 + nameLength));
     entries.set(name, {
+      crc: view.getUint32(at + 16, true),
       method: view.getUint16(at + 10, true),
       compressed: view.getUint32(at + 20, true),
       size: view.getUint32(at + 24, true),
@@ -161,6 +163,22 @@ async function readEntry(bytes: Uint8Array, entry: Entry, budget: Budget): Promi
   );
 }
 
+// ZIP stores the CRC-32 of each part's uncompressed bytes (the reflected IEEE polynomial).
+const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, byte) => {
+  let crc = byte;
+  for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+  return crc;
+});
+
+function checksum(bytes: Uint8Array): number {
+  let crc = 0xffffffff;
+  for (let at = 0; at < bytes.length; at += 1) {
+    const index = (crc ^ (bytes[at] ?? 0)) & 0xff;
+    crc = (crc >>> 8) ^ (CRC_TABLE[index] ?? 0);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
 /**
  * The files of a zip archive (DOCE-IMPORT-2.1): stored or deflated, read when asked for. Throws an
  * `ImportError` for bytes that are not an archive, a damaged directory or header, an unknown
@@ -174,7 +192,11 @@ export function readZip(bytes: Uint8Array, limits: ZipLimits = DEFAULT_ZIP_LIMIT
     paths: [...entries.keys()],
     read: async (path) => {
       const entry = entries.get(path);
-      return entry ? readEntry(bytes, entry, budget) : null;
+      if (!entry) return null;
+      const data = await readEntry(bytes, entry, budget);
+      if (data.length !== entry.size || checksum(data) !== entry.crc)
+        throw importError('damaged', 'A file in the archive is damaged.');
+      return data;
     },
   };
 }

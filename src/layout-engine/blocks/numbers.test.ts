@@ -46,9 +46,13 @@ describe('caption labels', () => {
     const figure = (captionEnabled: boolean): StoredNode => ({
       type: 'figure',
       attrs: { src: 'https://example.org/a.png', captionEnabled, width: 40, height: 30 },
-      content: [{ type: 'figure_caption', content: [text('A view')] }],
+      content: [{ type: 'caption', content: [text('A view')] }],
     });
     const doc = documentOf([figure(true), figure(false), figure(true)]);
+    const captions = shown(doc, (node) =>
+      node.type.name === 'figure_caption' ? node.textContent : undefined,
+    );
+    expect(captions).toEqual(['A view', 'A view', 'A view']);
     const numbers = captionNumbers(doc, BASE_TEMPLATE);
     expect(shown(doc, numbers.labelOf)).toEqual(['Figure 1 - ', 'Figure 2 - ']);
   });

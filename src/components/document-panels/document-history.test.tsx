@@ -178,6 +178,24 @@ describe('DocumentHistory', () => {
     expect(screen.getByText('Shown Three')).toBeVisible();
   });
 
+  it('DOCE-VERSIONS-4.5 drops a pending restore and comparison picks when the session changes', async () => {
+    const first = await openHistory();
+    const second = await openHistory();
+    await second.versions.refresh();
+    const { rerender } = render(<Host versions={first.versions} />);
+    const user = userEvent.setup();
+    const draft = await row(/Draft/);
+    await user.click(draft);
+    await user.click(within(draft).getByRole('button', { name: 'Version actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Restore version' }));
+    expect(await screen.findByRole('alertdialog')).toBeVisible();
+
+    // Both stores use the same document id and revision ids.
+    rerender(<Host versions={second.versions} />);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(await row(/Draft/)).toHaveAttribute('aria-selected', 'false');
+  });
+
   it('DOCE-VERSIONS-4.6 offers only what the reader may do', async () => {
     const { versions } = await openHistory();
     const { rerender } = render(

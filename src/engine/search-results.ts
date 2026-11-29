@@ -2,7 +2,7 @@
 // heading it is under, and whether the writer may replace it.
 
 import type { EditorState } from 'prosemirror-state';
-import type { TemplateFile } from '../model/index.js';
+import { type DocumentValues, storedValues, type TemplateFile } from '../model/index.js';
 import { documentOutline } from './outline.js';
 import { isMatchReplaceable, type SearchScope, searchState } from './search.js';
 import { searchedText, type SearchMatch } from './search-text.js';
@@ -27,10 +27,10 @@ export interface SearchResultsOptions {
   readonly template?: TemplateFile | undefined;
 }
 
-function resultBlock(state: EditorState, pos: number) {
+function resultBlock(state: EditorState, pos: number, values: DocumentValues) {
   const $pos = state.doc.resolve(pos);
   return {
-    ...searchedText($pos.parent, $pos.before()),
+    ...searchedText($pos.parent, $pos.before(), values),
     limit: $pos.end(),
     start: 0,
     end: 0,
@@ -59,6 +59,7 @@ export function searchResults(
 ): SearchResult[] {
   const search = searchState(state, scope);
   if (!search || search.matches.length === 0) return [];
+  const values = storedValues(state.doc);
   const headings = documentOutline(state, template);
   let next = 0;
   let heading: string | null = null;
@@ -68,7 +69,7 @@ export function searchResults(
       heading = [at.number, at.text].filter(Boolean).join(' ');
       next += 1;
     }
-    if (!block || match.to > block.limit) block = resultBlock(state, match.from);
+    if (!block || match.to > block.limit) block = resultBlock(state, match.from, values);
     advanceOffsets(block, match);
     return {
       index,
