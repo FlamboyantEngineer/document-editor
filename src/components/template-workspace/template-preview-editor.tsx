@@ -8,10 +8,10 @@
 import { EditorState } from 'prosemirror-state';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  assignElementIds,
   createContents,
   createDocumentEditing,
   templatePreviewLockOf,
+  withElementIds,
 } from '../../engine/index.js';
 import type {
   AssetAdapter,
@@ -90,8 +90,8 @@ function previewState(
   const schema = createDocumentSchema();
   const file = templatePreviewDocument(template, undefined, { parts: true, scope });
   const editable = () => withEditableSections(read()[0]);
-  const state = EditorState.create({
-    doc: readDocumentFile(file, schema).doc,
+  return EditorState.create({
+    doc: withElementIds(readDocumentFile(file, schema).doc),
     plugins: [
       createContents({ template: () => read()[0] }),
       ...createDocumentEditing(schema, {
@@ -104,9 +104,6 @@ function previewState(
       }),
     ],
   });
-  const tr = state.tr;
-  assignElementIds(tr, {});
-  return state.apply(tr.setMeta('addToHistory', false));
 }
 
 // The template the preview's plugins read, kept up with the one shown, and the one as written.
