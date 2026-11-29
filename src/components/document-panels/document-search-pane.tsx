@@ -3,7 +3,8 @@
 // under the heading it is in, and replacing them while the writer can edit. It searches once the
 // reader pauses typing, takes the reader to a match without moving the caret, and announces how
 // many matches Replace all replaced. It sits beside the document, inside the editor, and draws
-// again only when its search, its results or what may be replaced change.
+// again only when its search, its results or what may be replaced change. It sits beside the
+// document, inside the editor or given the editor's context.
 
 import { Announcer, useAnnounce } from '@flamboyantengineer/ui-components/announcer';
 import type { Key } from '@flamboyantengineer/ui-components/core';
@@ -23,9 +24,12 @@ import type { TemplateFile } from '../../model/index.js';
 import { searchControlState, searchOptionsOf } from '../../utils/search-options.js';
 import { type EditorContext, useEditorPart } from '../document-editor/document-editor.js';
 import { useEditorPanesContext } from './document-panels.js';
+import { GivenEditor } from './given-editor.js';
 
 /** What the search pane searches. */
 export interface DocumentSearchPaneProps {
+  /** The editor searched; the editor holding the pane by default. */
+  readonly context?: EditorContext | null | undefined;
   /** The template the headings the results are under are numbered by. */
   readonly template?: TemplateFile | undefined;
   /**
@@ -197,6 +201,14 @@ function SearchPaneBody({ shown, ...props }: DocumentSearchPaneProps & { shown: 
 
 /** Searches the document and lists the matches, replacing them while the writer can edit. */
 export function DocumentSearchPane(props: DocumentSearchPaneProps) {
+  return (
+    <GivenEditor context={props.context}>
+      <SearchPaneOfEditor {...props} />
+    </GivenEditor>
+  );
+}
+
+function SearchPaneOfEditor(props: DocumentSearchPaneProps) {
   const { template } = props;
   const select = useCallback((editor: EditorContext) => searchShown(editor, template), [template]);
   const shown = useEditorPart(select, sameSearch);

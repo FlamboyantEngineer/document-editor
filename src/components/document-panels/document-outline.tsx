@@ -1,9 +1,10 @@
 // The outline panel: the base library's Outline over the document's headings, numbered as the
 // template numbers them, the one the selection is under current; choosing one takes the reader to
-// it without moving the selection. It sits beside the document, inside the editor.
+// it without moving the selection. It sits beside the document, inside the editor or given the
+// editor's context.
 
 import { Outline } from '@flamboyantengineer/ui-components/outline';
-import { useMemo } from 'react';
+import { useContext, useMemo } from 'react';
 import {
   type OutlineEntry,
   type OutlineHeading,
@@ -12,13 +13,16 @@ import {
 } from '../../engine/index.js';
 import type { TemplateFile } from '../../model/index.js';
 import {
+  DocumentEditorStoreContext,
   type EditorContext,
   useEditorPart,
-  useEditorReader,
 } from '../document-editor/document-editor.js';
+import { GivenEditor } from './given-editor.js';
 
 /** What the outline shows. */
 export interface DocumentOutlineProps {
+  /** The editor outlined; the editor holding the outline by default. */
+  readonly context?: EditorContext | null | undefined;
   /** The template the headings are numbered by. */
   readonly template?: TemplateFile | undefined;
   /** Whether a heading is in the outline, such as to leave out a title; every one by default. */
@@ -93,10 +97,18 @@ const sameOutline = (a: ShownOutline, b: ShownOutline) =>
  * (DOCE-OUTLINE-1.4).
  */
 export function DocumentOutline(props: DocumentOutlineProps) {
+  return (
+    <GivenEditor context={props.context}>
+      <OutlineBody {...props} />
+    </GivenEditor>
+  );
+}
+
+function OutlineBody(props: DocumentOutlineProps) {
   const { template, include } = props;
   const select = useMemo(() => outlineReader(template, include), [template, include]);
   const shown = useEditorPart(select, sameOutline);
-  const read = useEditorReader();
+  const store = useContext(DocumentEditorStoreContext);
   if (!shown) return null;
   return (
     <Outline
@@ -106,7 +118,7 @@ export function DocumentOutline(props: DocumentOutlineProps) {
       currentKey={shown.current}
       collapseBelowLevel={props.collapseBelowLevel}
       onNavigate={(id) => {
-        const view = read()?.view;
+        const view = store?.get()?.view;
         if (view) revealElement(view, id);
       }}
     />

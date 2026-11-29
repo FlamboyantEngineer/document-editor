@@ -12,7 +12,6 @@ import { DocumentEditor } from '../document-editor/document-editor.js';
 import { createEditorContext } from '../document-editor/editor-context.js';
 import type { DocumentEditorHandle } from '../document-editor/editor-handle.js';
 import { DEFAULT_EDITOR_LABELS } from '../document-editor/editor-labels.js';
-import { DocumentEditorStoreContext } from '../document-editor/editor-store.js';
 import { DocumentSearchPane } from './document-search-pane.js';
 
 const TEMPLATE: TemplateFile = { formatVersion: 1, id: 'article' };
@@ -82,7 +81,7 @@ describe('DocumentSearchPane', () => {
     expect(view && searchState(view.state, 'pane')?.query).toBe('cat');
   });
 
-  it('DOCE-SEARCH-3.2 cancels pending input when the editor holding the pane changes', async () => {
+  it('DOCE-SEARCH-3.2 cancels pending input when an external search pane changes editors', async () => {
     const makeView = () =>
       new EditorView(document.createElement('div'), {
         state: EditorState.create({ doc: initial().doc, plugins: [createSearch('pane')] }),
@@ -94,21 +93,11 @@ describe('DocumentSearchPane', () => {
         editable: true,
         labels: DEFAULT_EDITOR_LABELS,
       });
-    // The store of an editor showing one context, as the editor gives the parts inside it.
-    const held = (view: EditorView) => {
-      const shown = context(view);
-      return { get: () => shown, drawn: () => shown, subscribe: () => () => undefined };
-    };
-    const pane = (view: EditorView) => (
-      <DocumentEditorStoreContext value={held(view)}>
-        <DocumentSearchPane />
-      </DocumentEditorStoreContext>
-    );
-    const { rerender, unmount } = render(pane(first));
+    const { rerender, unmount } = render(<DocumentSearchPane context={context(first)} />);
     try {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       await user.type(screen.getByRole('searchbox'), 'cat');
-      rerender(pane(second));
+      rerender(<DocumentSearchPane context={context(second)} />);
       expect(screen.getByRole('searchbox')).toHaveValue('');
       act(() => {
         vi.advanceTimersByTime(300);

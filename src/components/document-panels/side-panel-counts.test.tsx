@@ -19,6 +19,11 @@ const PANEL_PARTS = new Set([
   'DockPanel',
   'DockPanelPane',
   'DocumentOutline',
+  'OutlineBody',
+  'GivenEditor',
+  'SearchPaneOfEditor',
+  'PropertiesOfEditor',
+  'ContributorsOfEditor',
   'Outline',
   'OutlineItem',
   'DocumentSearchPane',
@@ -152,7 +157,7 @@ describe('the side panels as the writer types', () => {
     render(<Editor end="properties" />);
     await panelsDrawnBy(typeAfter('Detai', ''));
     const drawn = await panelsDrawnBy(typeAfter('Detai', 'x'));
-    expect(drawn.DocumentOutline).toBe(1);
+    expect(drawn.OutlineBody).toBe(1);
     expect(drawn.DocumentProperties).toBeUndefined();
     expect(within(panel('Navigation')).getByRole('link', { name: 'Detaixl' })).toBeInTheDocument();
   });

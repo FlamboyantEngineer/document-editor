@@ -25,9 +25,9 @@ import {
   DocumentEditorStoreContext,
   type EditorContext,
   useEditorPart,
-  useEditorReader,
   useViewportFrames,
 } from '../document-editor/document-editor.js';
+import { GivenEditor } from './given-editor.js';
 import { DEFAULT_PANELS_LABELS, type DocumentPanelsLabels } from './panel-labels.js';
 
 /** A built-in section of the properties pane, by its id. */
@@ -55,6 +55,8 @@ export interface PropertiesSectionExtension {
 
 /** What the properties pane shows. */
 export interface DocumentPropertiesProps {
+  /** The editor described; the editor holding the pane by default. */
+  readonly context?: EditorContext | null | undefined;
   /** The template the document and its sections take their pages from. */
   readonly template?: TemplateFile | undefined;
   /** Its sections, in order: built-in ones by id and the host's; the three built-in ones by default. */
@@ -103,12 +105,12 @@ const selectView = ({ view }: EditorContext) => view;
 // The pages the layout shows the document on, counted again in a frame after each layout, which
 // leaves the state as it was; null until counted.
 function useLaidOutPages(view: EditorContext['view'] | null) {
-  const read = useEditorReader();
+  const store = useContext(DocumentEditorStoreContext);
   const [pages, setPages] = useState<number | null>(null);
   // Compared with the last count set, so a frame that counts the same draws nothing.
   const last = useRef(pages);
   useViewportFrames(view, () => {
-    const editor = read();
+    const editor = store?.get();
     const next = editor
       ? documentStatistics(editor.state, pageMap(editor.state, editor.view)).pages
       : null;
@@ -214,6 +216,14 @@ const BUILT_IN_ROWS = { document: DocumentRows, section: SectionRows, selection:
  * the host's rows, actions and sections.
  */
 export function DocumentProperties(props: DocumentPropertiesProps) {
+  return (
+    <GivenEditor context={props.context}>
+      <PropertiesOfEditor {...props} />
+    </GivenEditor>
+  );
+}
+
+function PropertiesOfEditor(props: DocumentPropertiesProps) {
   const store = useContext(DocumentEditorStoreContext);
   if (!store) return null;
   const labels = { ...DEFAULT_PANELS_LABELS, ...props.labels };
