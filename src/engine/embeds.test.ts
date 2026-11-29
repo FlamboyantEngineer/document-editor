@@ -510,6 +510,7 @@ describe('embed pagination', () => {
     const content = embedOf(state).node;
     const paragraph = defined(state.doc.nodeAt(textPos(state.doc, 'Before') - 1));
     const table = {
+      kind: 'container' as const,
       children: [
         { top: 0, bottom: 20 },
         { top: 20, bottom: 40 },
@@ -522,7 +523,7 @@ describe('embed pagination', () => {
         height: 40,
         marginTop: 0,
         marginBottom: 0,
-        measurement: { children: [{ top: 0, bottom: 40, measurement: table }] },
+        measurement: { kind: 'container', children: [{ top: 0, bottom: 40, measurement: table }] },
       },
     ];
     const pages = layoutPages(blocks, { pageHeight: 90, rules: LAYOUT_RULES });

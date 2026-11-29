@@ -206,6 +206,7 @@ describe('split block fragments', () => {
             marginTop: 0,
             marginBottom: 0,
             measurement: {
+              kind: 'rows',
               rows: [
                 { top: 0, bottom: 20 },
                 { top: 20, bottom: 40 },

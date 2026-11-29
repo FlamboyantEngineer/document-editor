@@ -74,6 +74,24 @@ const codes = (result: Read) =>
   result.warnings.map(({ code, count, group }) => `${group} ${code} ${String(count)}`);
 
 describe('reading the structure of word processing documents', () => {
+  it('DOCE-IMPORT-2.2 DOCE-IMPORT-2.4 honors disabled page breaks and table headers', async () => {
+    const result = await read([
+      paragraph(run('First'), '<w:pageBreakBefore w:val="false"/>'),
+      paragraph(run('Second'), '<w:pageBreakBefore/>'),
+      `<w:tbl><w:tr><w:trPr><w:tblHeader w:val="0"/></w:trPr><w:tc>${paragraph(run('Value', '<w:b/>'))}</w:tc></w:tr></w:tbl>`,
+    ]);
+    expect(summary(result)).toEqual([
+      'paragraph:First',
+      'pageBreak:',
+      'paragraph:Second',
+      'table:-',
+    ]);
+    expect(blocks(result)[3]?.content?.[1]?.content?.[0]).toMatchObject({
+      type: 'tableCell',
+      content: [{ content: [{ text: 'Value', marks: [{ type: 'bold' }] }] }],
+    });
+  });
+
   it('DOCE-IMPORT-2.10 joins Word captions to the figure above and the table below, label and number taken off', async () => {
     const result = await read([
       figure,

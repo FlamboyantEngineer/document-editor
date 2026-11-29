@@ -12,11 +12,7 @@ import { EditorState } from 'prosemirror-state';
 import { useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { DocumentEditor } from '../../src/components/index.js';
-import {
-  assignElementIds,
-  createDocumentEditing,
-  createElementId,
-} from '../../src/engine/index.js';
+import { createDocumentEditing, createElementId, withElementIds } from '../../src/engine/index.js';
 import type { CommentThread } from '../../src/host/index.js';
 import {
   composeDocumentFile,
@@ -176,13 +172,10 @@ const SAMPLE_THREADS: CommentThread[] = [
 const PEOPLE: Record<string, string> = { grace: 'Grace Hopper', ada: 'Ada Lovelace' };
 
 function stateOf(file: DocumentFile): EditorState {
-  const state = EditorState.create({
-    doc: readDocumentFile(file, SCHEMA, { unknown: 'keep' }).doc,
+  return EditorState.create({
+    doc: withElementIds(readDocumentFile(file, SCHEMA, { unknown: 'keep' }).doc),
     plugins: createDocumentEditing(SCHEMA, { template: () => TEMPLATE, author: () => 'ada' }),
   });
-  const tr = state.tr;
-  assignElementIds(tr, {});
-  return state.apply(tr.setMeta('addToHistory', false));
 }
 
 interface Opened {

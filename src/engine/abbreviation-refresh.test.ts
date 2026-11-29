@@ -135,6 +135,17 @@ describe('abbreviations a writer adds', () => {
     expect(expansions(view)).toEqual(['Edited meanwhile']);
   });
 
+  it('DOCE-REFERENCES-2.5 discards a glossary reply when the writer switches to suggesting', async () => {
+    const glossary = glossaryOf();
+    let direct = true;
+    const view = viewOf(glossary, () => direct);
+    view.dispatch(paste(view));
+    direct = false;
+    glossary.asked[0]?.answer([NOW]);
+    await settle();
+    expect(expansions(view)).toEqual(['Ground equipment']);
+  });
+
   it('DOCE-REFERENCES-2.5 asks nothing for system changes, refreshes, or a writer who suggests', () => {
     const glossary = glossaryOf();
     let direct = true;

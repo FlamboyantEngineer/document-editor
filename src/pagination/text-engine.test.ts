@@ -429,7 +429,7 @@ describe('the engine on page regions', () => {
     pages.destroy();
   });
 
-  it('DOCE-PAGINATION-11.10 gives a footnote area the shape measured footnotes take', () => {
+  it('DOCE-PAGINATION-7.2 DOCE-PAGINATION-11.10 leaves room between entries in page citation order', () => {
     const pages = engine();
     const entry = (id: string) =>
       type('footnote_entry').create({ footnoteId: id }, text(`Note ${id}`));
@@ -443,6 +443,10 @@ describe('the engine on page regions', () => {
     expect(measured.last?.get('b')).toBeCloseTo(second.bottom - second.top);
     expect(measured.overhead).toBeCloseTo(room.height - (second.bottom - first.top));
     expect(footnoteAreaHeight(measured, ['a', 'b'])).toBeCloseTo(room.height);
+    expect(footnoteAreaHeight(measured, ['b', 'a'])).toBeCloseTo(room.height);
+    expect(footnoteAreaHeight(measured, ['b'])).toBeCloseTo(
+      measured.overhead + second.bottom - second.top,
+    );
     pages.destroy();
   });
 });

@@ -126,6 +126,7 @@ describe('page projection', () => {
       marginTop: 0,
       marginBottom: 0,
       measurement: {
+        kind: 'rows' as const,
         rows: [
           { top: 0, bottom: 20 },
           { top: 20, bottom: 40 },
@@ -390,6 +391,17 @@ describe('page projection', () => {
     expect(textAfter(tr.doc, tr.mapping.map(positionOf(current, 'cross')))).toBe('cros');
     expect(textAfter(tr.doc, tr.mapping.map(positionOf(current, 'here')))).toBe('here');
     expect(tr.doc.child(0).child(0)).toBe(current.child(0).child(0));
+  });
+
+  it('DOCE-PAGINATION-6.3 copies root settings across repagination and section replacements', () => {
+    const body = section(page([paragraph(null, 'Text')]));
+    const before = doc(body);
+    for (const target of [doc(body), doc(body, body)]) {
+      const next = target.type.create({ direction: 'rtl', language: 'ar' }, target.content);
+      const tr = new Transform(before);
+      repaginate(tr, next);
+      expect(tr.doc.eq(next)).toBe(true);
+    }
   });
 
   it('DOCE-PAGINATION-6.4 adds and removes pages, and replaces what does not match', () => {

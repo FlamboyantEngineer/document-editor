@@ -31,6 +31,7 @@ function splitParagraph() {
     marginTop: 0,
     marginBottom: 0,
     measurement: {
+      kind: 'text' as const,
       offset: 0,
       measure: (from: number, to: number) => {
         const lines = Math.max(1, Math.ceil((to - from) / 12));

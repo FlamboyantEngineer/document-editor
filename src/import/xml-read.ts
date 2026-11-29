@@ -257,7 +257,11 @@ export function childElement(
   element: XmlElement | null | undefined,
   name: string,
 ): XmlElement | null {
-  return childElements(element, name)[0] ?? null;
+  return (
+    element?.children.find(
+      (child): child is XmlElement => typeof child !== 'string' && (!name || child.name === name),
+    ) ?? null
+  );
 }
 
 /** The first descendant element of a name, depth first, or null. */

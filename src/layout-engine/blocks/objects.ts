@@ -5,7 +5,6 @@
 // (DOCE-PAGINATION-10.4, 12.10, 14.6).
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import { isTextMeasurement } from '../../model/pagination/text-split.js';
 import { parseObjectLayout } from '../../model/schema/object-layout.js';
 import { type MathLayouts, placeMath } from '../math-atoms.js';
 import type { TextAlign } from '../typography.js';
@@ -105,7 +104,7 @@ export function layCodeFigure(context: BlockContext, figure: ProseMirrorNode): L
     ...body.block,
     node: figure,
     height: above + body.block.height,
-    ...(isTextMeasurement(measurement)
+    ...(measurement?.kind === 'text'
       ? {
           measurement: {
             ...measurement,

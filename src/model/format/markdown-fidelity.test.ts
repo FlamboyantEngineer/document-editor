@@ -97,6 +97,18 @@ describe('writeMarkdown fidelity', () => {
     );
   });
 
+  it('DOCE-FORMAT-4.4 writes a tall table without passing one argument per row', () => {
+    const count = 150_000;
+    const empty = row({ type: 'tableCell', content: [{ type: 'paragraph' }] });
+    const table: StoredNode = {
+      type: 'table',
+      content: Array.from({ length: count }, () => empty),
+    };
+    const result = written([table]);
+    expect(result.startsWith('|  |\n| --- |\n')).toBe(true);
+    expect(result.split('\n')).toHaveLength(count + 2);
+  });
+
   it('DOCE-FORMAT-4.4 writes a cell of several paragraphs or a line break on its one line', () => {
     const table: StoredNode = {
       type: 'table',
@@ -176,6 +188,18 @@ describe('writeMarkdown fidelity', () => {
         '',
       ].join('\n'),
     );
+  });
+
+  it('DOCE-FORMAT-4.5 restores the original link address when a suggested link edit is rejected', () => {
+    const link = (href: string) => ({ type: 'link', attrs: { href } });
+    const changed = (before: readonly ReturnType<typeof link>[]) =>
+      paragraph({
+        type: 'text',
+        text: 'text',
+        marks: [link('#new'), { type: 'formatChange', attrs: { before } }],
+      });
+    expect(written([changed([link('#old')])], { suggestions: 'rejected' })).toBe('[text](#old)\n');
+    expect(written([changed([])], { suggestions: 'rejected' })).toBe('text\n');
   });
 
   it('DOCE-FORMAT-4.5 writes a format change as it was before when the suggestions are rejected', () => {

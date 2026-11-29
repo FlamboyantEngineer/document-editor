@@ -1,4 +1,4 @@
-import type { Node, Slice } from 'prosemirror-model';
+import { DOMParser, DOMSerializer, type Node, type Slice } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { contentSlice } from '../index.js';
@@ -75,6 +75,26 @@ describe('a slice of pages', () => {
     );
     expect(slice.content.child(1).attrs.splitPartIndex).toBeNull();
     expect([slice.openStart, slice.openEnd]).toEqual([0, 0]);
+  });
+
+  it('DOCE-PAGINATION-1.4 keeps a pasted split table header once, which HTML gives no count', () => {
+    const row = (cell: string, text: string) =>
+      create('table_row', null, [create(cell, null, [paragraph(text)])]);
+    const part = (index: number, text: string) =>
+      create('table_figure', { splitPartIndex: index }, [
+        create('table_caption', index ? { continuedText: 'Totals' } : null, index ? [] : 'Totals'),
+        create(
+          'table',
+          { dataId: 't1', splitPartIndex: index, projectedHeaderRows: index || null },
+          [row('table_header', 'Name'), row('table_cell', text)],
+        ),
+      ]);
+    const pages = paged(page([part(0, 'One')]), page([part(1, 'Two')]));
+    const html = document.createElement('div');
+    html.append(DOMSerializer.fromSchema(documentSchema).serializeFragment(pages.content));
+    const pasted = DOMParser.fromSchema(documentSchema).parseSlice(html);
+    const slice = contentSlice(pasted);
+    expect(slice.content.textBetween(0, slice.content.size)).toBe('TotalsNameOneTwo');
   });
 
   it('DOCE-PAGINATION-7.11 leaves a slice of one page a section as it is', () => {

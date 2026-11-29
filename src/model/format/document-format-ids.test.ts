@@ -63,6 +63,65 @@ describe('stored element ids', () => {
     expect(once.sections[0]?.content[1]?.attrs).toEqual({ id: '00000000' });
   });
 
+  it('DOCE-EDITING-1.6 keeps forward internal references pointing into the copy, even when ids collide', () => {
+    const target = '00000001';
+    const marks = [
+      { type: 'reference', attrs: { target } },
+      { type: 'reference', attrs: { referenceType: 'internal-figure', target } },
+      { type: 'reference', attrs: { referenceType: 'external-document', target } },
+      { type: 'reference', attrs: { target: '00000004' } },
+      { type: 'reference', attrs: {} },
+    ];
+    const file: DocumentFile = {
+      formatVersion: 1,
+      sections: [
+        {
+          footer: {
+            content: [
+              {
+                type: 'paragraph',
+                content: [
+                  {
+                    type: 'text',
+                    text: 'see',
+                    marks: [
+                      { type: 'comment', attrs: { thread: 'thread' } },
+                      { type: 'reference', attrs: { target } },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+          content: [
+            {
+              type: 'paragraph',
+              content: marks.map((mark) => ({ type: 'text', text: 'see', marks: [mark] })),
+            },
+            { type: 'heading', attrs: { id: target } },
+            { type: 'heading', attrs: { id: target } },
+          ],
+        },
+      ],
+    };
+    let next = 1;
+    const copy = copyDocumentFile(file, { newId: () => (next++).toString(16).padStart(8, '0') });
+    const [paragraph, heading, duplicate] = copy.sections[0]?.content ?? [];
+    expect(duplicate?.attrs?.id).toBe('00000005');
+    expect(heading?.attrs?.id).toBe('00000003');
+    expect(paragraph?.content?.map((node) => node.marks?.[0]?.attrs?.target)).toEqual([
+      '00000003',
+      '00000003',
+      target,
+      '00000004',
+      undefined,
+    ]);
+    expect(copy.sections[0]?.footer?.content?.[0]?.content?.[0]?.marks).toEqual([
+      { type: 'reference', attrs: { target: '00000003' } },
+    ]);
+    expect(marks[0]?.attrs.target).toBe(target);
+  });
+
   it('DOCE-EDITING-1.6 copies a document as a new one, with fresh ids and no comment highlights', () => {
     const commented: DocumentFile = {
       formatVersion: 1,

@@ -9,11 +9,11 @@ import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { DocumentEditor } from '../../src/components/index.js';
 import {
-  assignElementIds,
   createDocumentEditing,
   insertDocumentSection,
   insertPageBreak,
   joinDocumentSectionBackward,
+  withElementIds,
 } from '../../src/engine/index.js';
 import {
   BASE_TEMPLATE,
@@ -78,14 +78,10 @@ function sample(): DocumentFile {
 
 function initialState(): EditorState {
   const schema = createDocumentSchema();
-  const state = EditorState.create({
-    doc: readDocumentFile(sample(), schema).doc,
+  return EditorState.create({
+    doc: withElementIds(readDocumentFile(sample(), schema).doc),
     plugins: createDocumentEditing(schema, { template: () => TEMPLATE, author: () => 'lab' }),
   });
-  const tr = state.tr;
-  assignElementIds(tr, {});
-  // The ids a document opens with are no edit of the writer's to undo.
-  return state.apply(tr.setMeta('addToHistory', false));
 }
 
 const COMMANDS: readonly (readonly [string, Command])[] = [

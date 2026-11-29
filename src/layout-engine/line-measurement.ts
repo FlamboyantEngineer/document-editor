@@ -48,6 +48,7 @@ export function lineTableMeasurement(
     code !== null && to <= code.content.size && code.textBetween(to - 1, to) === '\n';
   let canSearch: boolean | undefined;
   return {
+    kind: 'text',
     offset,
     overhead: table.overhead,
     lines: table,

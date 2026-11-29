@@ -10,6 +10,7 @@ import type { MathJaxStix2Font } from '@mathjax/mathjax-stix2-font/js/svg.js';
 import type { SVG as SvgOutput } from '@mathjax/src/js/output/svg.js';
 import type { MathTree } from '../../engine/math-typeset.js';
 import { askBefore } from '../../utils/ask-before.js';
+import { ceilUnit } from '../layout-units.js';
 import {
   type LaidMath,
   MATH_DRAWING_ATTRIBUTES,
@@ -175,8 +176,6 @@ function emLayout(container: LiteNode): EmLayout | null {
   };
 }
 
-const upTo64th = (length: number) => Math.ceil(length * 64 - 1e-9) / 64;
-
 interface Converter {
   convert(markup: string, display: boolean): LiteNode;
   convertLoading(markup: string, display: boolean): Promise<LiteNode>;
@@ -316,9 +315,9 @@ function convertingWith(converter: Converter) {
       const layout = tryConvert(markupOf(tree), display);
       if (!layout) return null;
       return {
-        width: upTo64th(layout.width * sizePx),
-        ascent: upTo64th(layout.ascent * sizePx),
-        descent: upTo64th(layout.descent * sizePx),
+        width: ceilUnit(layout.width * sizePx),
+        ascent: ceilUnit(layout.ascent * sizePx),
+        descent: ceilUnit(layout.descent * sizePx),
         svg: layout.svg,
         missing: layout.missing,
       };

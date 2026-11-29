@@ -2,6 +2,7 @@
 // reviewed content changed: discussion, authorship and bookkeeping are left out, so a comment, a
 // resolved thread or a re-run signature never reads as a change to what was reviewed.
 
+import type { RegionSettings } from '../model/format/template-format.js';
 import type { DocumentFile, StoredMark, StoredNode } from '../model/index.js';
 import { stableKey } from '../utils/stable-key.js';
 import { storedElementId } from './stored-walk.js';
@@ -118,8 +119,12 @@ export function authoredContent(
     const { spans, missing } = headingSpans(file, headings);
     return { content: stableKey(project(spans)), missing };
   }
-  const sections = file.sections.map(({ content, ...section }) => ({
+  const projectRegion = (region: RegionSettings | null | undefined) =>
+    region?.content ? { ...region, content: project(region.content) } : region;
+  const sections = file.sections.map(({ content, header, footer, ...section }) => ({
     ...section,
+    header: projectRegion(header),
+    footer: projectRegion(footer),
     content: project(content),
   }));
   return { content: stableKey(sections), missing: [] };

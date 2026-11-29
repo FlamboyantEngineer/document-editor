@@ -25,7 +25,7 @@ export function TemplateImagePicker({
       search={load}
       onCancel={onCancel}
       onSelect={(item) => {
-        const asset = found(String(item.id));
+        const asset = found(item);
         if (asset) onChoose(asset);
         else onCancel();
       }}

@@ -1,5 +1,6 @@
 import type { EditorState } from 'prosemirror-state';
 import { describe, expect, it, vi } from 'vitest';
+import { deferred } from '../../test/deferred.js';
 import type { DocumentVersion, EditorHost } from '../host/adapters.js';
 import { FULL_CAPABILITIES } from '../host/capabilities.js';
 import { createMemoryHost } from '../host/memory-host.js';
@@ -112,6 +113,25 @@ describe('createDocumentVersions', () => {
     expect(versions.list.get().versions).toHaveLength(2);
   });
 
+  it('DOCE-VERSIONS-4.1 keeps a newer listing when an older request finishes last', async () => {
+    const { host, versions } = await openWithVersions();
+    const store = host.versions;
+    if (!store) throw new Error('The host should keep versions.');
+    const earlier = await store.list('doc');
+    const pending = deferred<typeof earlier>();
+    vi.spyOn(store, 'list').mockReturnValueOnce(pending.promise);
+    const refresh = versions.refresh();
+    await host.documents.save('doc', { content: paragraph('Second'), baseRevision: 'rev-1' });
+    await vi.waitFor(() => expect(versions.list.get().versions[0]?.revision).toBe('rev-2'));
+    pending.resolve(earlier);
+    await refresh;
+    expect(versions.list.get().versions.map(({ revision }) => revision)).toEqual([
+      'rev-2',
+      'rev-1',
+    ]);
+    versions.close();
+  });
+
   it('DOCE-VERSIONS-4.1 reports a list that fails', async () => {
     const host = hostWith();
     host.memory.failNext('versions.list', { kind: 'unavailable', message: 'Offline' });
@@ -188,7 +208,18 @@ describe('createDocumentVersions', () => {
   it('DOCE-VERSIONS-4.5 restores as an edit, with its template, without a host restore', async () => {
     const memory = createMemoryHost({
       templates: [TEMPLATE],
-      documents: [{ id: 'doc', content: { ...paragraph('First'), template: { id: 'report' } } }],
+      documents: [
+        {
+          id: 'doc',
+          content: {
+            ...paragraph('First'),
+            template: { id: 'report' },
+            language: 'fr',
+            direction: 'rtl',
+            values: { title: 'Premier' },
+          },
+        },
+      ],
     });
     if (!memory.versions) throw new Error('The in-memory host keeps versions.');
     const { restore: _, ...versionStore } = memory.versions;
@@ -196,13 +227,26 @@ describe('createDocumentVersions', () => {
     const { session, versions } = await openWithVersions(host);
     typeText(session, 'X');
     await session.setTemplate(null);
+    session.update((state) =>
+      state.apply(
+        state.tr
+          .setDocAttribute('language', 'en')
+          .setDocAttribute('direction', null)
+          .setDocAttribute('values', null),
+      ),
+    );
     await session.save();
     await expect(versions.restore('rev-1')).resolves.toMatchObject({ ok: true });
     const shown = session.document.get();
     expect(shown && textOf(shown.state)).toBe('First');
     expect(shown?.pin).toEqual({ id: 'report' });
     const loaded = await host.documents.load('doc');
-    expect(loaded.ok && loaded.value.content.template).toEqual({ id: 'report' });
+    expect(loaded.ok && loaded.value.content).toMatchObject({
+      template: { id: 'report' },
+      language: 'fr',
+      direction: 'rtl',
+      values: { title: 'Premier' },
+    });
   });
 
   it('DOCE-VERSIONS-4.7 refuses what the session’s capabilities do not allow', async () => {

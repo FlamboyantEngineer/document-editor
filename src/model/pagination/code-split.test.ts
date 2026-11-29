@@ -31,6 +31,7 @@ describe('code splits', () => {
       marginTop: 0,
       marginBottom: 0,
       measurement: {
+        kind: 'text' as const,
         offset: 0,
         overhead: OVERHEAD,
         lines: { lines },
@@ -60,6 +61,7 @@ describe('code splits', () => {
         fitting: 3 * LINE + OVERHEAD,
         wrapAtStart: true,
         measurement: {
+          kind: 'text' as const,
           offset: 0,
           overhead: OVERHEAD,
           lines: {
@@ -85,6 +87,7 @@ describe('code splits', () => {
       fitting: 2 * LINE + OVERHEAD,
       wrapAtStart: true,
       measurement: {
+        kind: 'text' as const,
         offset: 8,
         overhead: OVERHEAD,
         lines: { lines },

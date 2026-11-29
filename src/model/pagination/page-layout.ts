@@ -4,15 +4,23 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { splitCode } from './code-split.js';
-import { splitContainer, splitList, splitListItem } from './container-split.js';
-import { splitContents } from './contents-split.js';
+import {
+  type ContainerMeasurement,
+  splitContainer,
+  splitList,
+  splitListItem,
+} from './container-split.js';
+import { type RowsMeasurement, splitContents } from './contents-split.js';
 import { splitHeldWith } from './held-split.js';
 import { imageBox } from './image-box.js';
 import { splitLayoutSection } from './layout-section-split.js';
 import { signatureSize } from './signature-size.js';
 import { searchSplit } from './split-search.js';
 import { splitTableFigureWith, splitTableWith } from './table-split.js';
-import { splitParagraph } from './text-split.js';
+import { splitParagraph, type TextMeasurement } from './text-split.js';
+
+/** What the layout engine laid a block out as, by its `kind`, for its split to read. */
+export type BlockMeasurement = TextMeasurement | ContainerMeasurement | RowsMeasurement;
 
 /** A block with the measurements its page layout needs, in CSS pixels. */
 export interface LayoutBlock {
@@ -23,8 +31,7 @@ export interface LayoutBlock {
   readonly marginBottom: number;
   /** Whether it starts a new page, as the fragments after a split's first do. */
   readonly breakBefore?: boolean | undefined;
-  /** What the layout engine laid it out as, for its split to read. */
-  readonly measurement?: unknown;
+  readonly measurement?: BlockMeasurement | undefined;
 }
 
 /**

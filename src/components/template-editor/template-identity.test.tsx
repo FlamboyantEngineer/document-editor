@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import type { TemplateFile } from '../../model/index.js';
 import { TemplateEditor } from './template-editor.js';
+import { DEFAULT_TEMPLATE_IDENTITY_LABELS, TemplateIdentity } from './template-identity.js';
 
 const SLOW = 20_000;
 
@@ -57,6 +58,25 @@ describe('the name', () => {
     },
     SLOW,
   );
+
+  it('DOCE-TEMPLATE-EDITOR-2.6 never splits a character at the template name limit', async () => {
+    const user = userEvent.setup();
+    const written: TemplateFile[] = [];
+    render(
+      <TemplateIdentity
+        template={{ formatVersion: 1, id: 'memo' }}
+        labels={DEFAULT_TEMPLATE_IDENTITY_LABELS}
+        onChange={(next) => written.push(next)}
+      />,
+    );
+    const name = screen.getByRole('textbox', { name: 'Name' });
+    await user.click(name);
+    const prefix = 'a'.repeat(119);
+    await user.paste(prefix + '😀');
+    expect(name).toHaveValue(prefix);
+    await user.keyboard('{Enter}');
+    expect(written.at(-1)?.name).toBe(prefix);
+  });
 
   it(
     'DOCE-TEMPLATE-EDITOR-2.6 refuses characters a name may not hold, saying what it may',

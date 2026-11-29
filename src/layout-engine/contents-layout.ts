@@ -2,7 +2,6 @@
 // line cache and struts as the engine's blocks (DOCE-PAGINATION-9.13, 9.14).
 
 import {
-  ceilUnit,
   type ContentsRow,
   type ContentsRowPlace,
   type ContentsRowTable,
@@ -14,6 +13,7 @@ import {
   contentsTextTypography,
   contentsTypography,
 } from './contents-typography.js';
+import { ceilUnit } from './layout-units.js';
 import type { LineTable } from './line-table.js';
 import type { LineCache } from './lines.js';
 import { type createStruts, textWidth } from './metrics.js';

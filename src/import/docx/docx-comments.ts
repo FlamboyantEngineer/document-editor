@@ -64,6 +64,12 @@ function quotes(file: DocumentFile): Map<string, string> {
   return found;
 }
 
+// Entries without a date retain their package order after the dated replies.
+function timeOf(entry: CommentEntry): number {
+  const time = Date.parse(entry.createdAt);
+  return Number.isNaN(time) ? Infinity : time;
+}
+
 /**
  * The comments of a document's comments part and its extended part (DOCE-IMPORT-2.7), each thread
  * named after its opening comment's entry id, which `newId` makes.
@@ -82,18 +88,23 @@ export function readComments(
       element.attrs['w15:paraId'] ?? '',
       {
         parent: element.attrs['w15:paraIdParent'] ?? null,
-        done: element.attrs['w15:done'] === '1',
+        done: ['1', 'true', 'on'].includes(element.attrs['w15:done'] ?? ''),
       },
     ]),
   );
+  const openings = new Map<Comment, Comment>();
   const rootOf = (comment: Comment): Comment => {
+    const path = new Set<Comment>();
     let at = comment;
-    for (let depth = 0; depth < 50; depth += 1) {
+    while (!openings.has(at) && !path.has(at)) {
+      path.add(at);
       const parent = byPara.get(info.get(at.paraId ?? '')?.parent ?? '');
-      if (!parent || parent === at) break;
+      if (!parent) break;
       at = parent;
     }
-    return at;
+    const opening = openings.get(at) ?? at;
+    for (const member of path) openings.set(member, opening);
+    return opening;
   };
   const byId = new Map(comments.map((comment) => [comment.id, comment]));
   const isResolved = (opening: Comment) => info.get(opening.paraId ?? '')?.done === true;
@@ -113,14 +124,16 @@ export function readComments(
       const threads = new Map<Comment, CommentEntry[]>();
       for (const comment of comments) {
         const opening = rootOf(comment);
-        threads.set(opening, [...(threads.get(opening) ?? []), comment.entry]);
+        const replies = threads.get(opening) ?? [];
+        if (comment !== opening) replies.push(comment.entry);
+        threads.set(opening, replies);
       }
-      return [...threads].map(([opening, entries]) => ({
+      return [...threads].map(([opening, replies]) => ({
         id: opening.entry.id,
         state: isResolved(opening) ? 'resolved' : 'open',
         quote: quoted.get(opening.entry.id) ?? '',
         suggestion: null,
-        entries,
+        entries: [opening.entry, ...replies.sort((a, b) => timeOf(a) - timeOf(b))],
         author: opening.entry.author,
         ...(opening.entry.createdAt ? { createdAt: opening.entry.createdAt } : {}),
       }));

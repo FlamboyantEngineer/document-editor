@@ -11,11 +11,8 @@ export interface RowLayout {
 
 /** What the editor measured a list of contents from: one layout per entry row it shows. */
 export interface RowsMeasurement {
+  readonly kind: 'rows';
   readonly rows: readonly RowLayout[];
-}
-
-function isRowsMeasurement(value: unknown): value is RowsMeasurement {
-  return Array.isArray((value as Partial<RowsMeasurement> | null)?.rows);
 }
 
 /**
@@ -23,7 +20,7 @@ function isRowsMeasurement(value: unknown): value is RowsMeasurement {
  * every row fits.
  */
 export function splitContents(block: LayoutBlock, fitting: number): SplitBlock | null {
-  if (!isRowsMeasurement(block.measurement)) return null;
+  if (block.measurement?.kind !== 'rows') return null;
   const { rows } = block.measurement;
   let fit = 0;
   while (fit < rows.length && (rows[fit]?.bottom ?? Number.POSITIVE_INFINITY) <= fitting) fit += 1;
@@ -38,7 +35,7 @@ export function splitContents(block: LayoutBlock, fitting: number): SplitBlock |
       ...block,
       node: node.type.create({ ...node.attrs, entryEnd: split }, null, node.marks),
       height: last.bottom,
-      measurement: { rows: rows.slice(0, fit) },
+      measurement: { kind: 'rows', rows: rows.slice(0, fit) },
     },
     tail: [
       {
@@ -51,6 +48,7 @@ export function splitContents(block: LayoutBlock, fitting: number): SplitBlock |
         height: Math.max(1, block.height - next.top),
         breakBefore: true,
         measurement: {
+          kind: 'rows',
           rows: rows
             .slice(fit)
             .map((row) => ({ top: row.top - next.top, bottom: row.bottom - next.top })),

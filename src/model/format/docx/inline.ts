@@ -4,7 +4,7 @@
 
 import { safeHref } from '../../schema/dom-attributes.js';
 import { type StoredMark, storedMathSource, type StoredNode } from '../document-format.js';
-import { isLeftOut, type SuggestionsMode } from '../left-out.js';
+import { isLeftOut, writtenFormats } from '../left-out.js';
 import { variableText } from '../writer-values.js';
 import { commentEnds, commentStarts } from './comments.js';
 import { escapeXml } from './word-xml.js';
@@ -40,22 +40,9 @@ function markProperties(marks: readonly StoredMark[], style = ''): string {
   return (style ? `<w:rStyle w:val="${style}"/>` : '') + kept.join('');
 }
 
-const isStoredMark = (value: unknown): value is StoredMark =>
-  typeof value === 'object' && value !== null && 'type' in value && typeof value.type === 'string';
-
-function marksOf(node: StoredNode, suggestions: SuggestionsMode): readonly StoredMark[] {
-  const marks = node.marks ?? [];
-  if (suggestions === 'accepted') return marks;
-  const change = marks.find((mark) => mark.type === 'formatChange');
-  if (!change) return marks;
-  // Review and reference marks live on the node itself. Only run formats use the original marks.
-  const before = change.attrs?.before;
-  return Array.isArray(before) ? before.filter(isStoredMark) : [];
-}
-
 // A text node's run, in a hyperlink when it links to an address a link may hold.
 function textRun(node: StoredNode, writing: Writing): string {
-  const marks = marksOf(node, writing.suggestions);
+  const marks = writtenFormats(node, writing.suggestions);
   const href = safeHref(marks.find((mark) => mark.type === 'link')?.attrs?.href);
   if (href === null) return run(text(node.text), markProperties(marks));
   writing.links.push(href);
@@ -75,7 +62,7 @@ const PAGE_FIELDS: Readonly<Record<string, string>> = {
 // tagged with its key, so a reader finds the variable again.
 function variableRun(node: StoredNode, writing: Writing): string {
   const key = text(node.attrs?.key);
-  const page = PAGE_FIELDS[key];
+  const page = Object.hasOwn(PAGE_FIELDS, key) ? PAGE_FIELDS[key] : undefined;
   if (page) return field(page, '1');
   const tag = `<w:sdtPr><w:tag w:val="${escapeXml(`variable:${key}`)}"/></w:sdtPr>`;
   return `<w:sdt>${tag}<w:sdtContent>${run(variableText(node, writing.values))}</w:sdtContent></w:sdt>`;

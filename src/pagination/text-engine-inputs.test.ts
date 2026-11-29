@@ -9,12 +9,7 @@ import { documentSchema } from '../../test/document-markup.js';
 import { note, paragraph, text } from '../../test/footnote-fixtures.js';
 import { readRegressionDocument, readRegressionTemplate } from '../../test/stored-fixtures.js';
 import type { LineTable } from '../layout-engine/line-table.js';
-import {
-  isTextMeasurement,
-  type LayoutBlock,
-  readDocumentFile,
-  type StoredNode,
-} from '../model/index.js';
+import { type LayoutBlock, readDocumentFile, type StoredNode } from '../model/index.js';
 import { BASE_TEMPLATE } from '../model/templates/base-template.js';
 import { routeDomChange } from './projection-input.js';
 import { createProjectionMap } from './projection-map.js';
@@ -75,7 +70,7 @@ function engineOfEquations() {
 // The line table a block was laid out with, which the engine keeps in its measurement.
 function tableOf(block: LayoutBlock | null | undefined): LineTable | undefined {
   const measurement = block?.measurement;
-  return isTextMeasurement(measurement) ? (measurement.lines as LineTable | undefined) : undefined;
+  return measurement?.kind === 'text' ? (measurement.lines as LineTable | undefined) : undefined;
 }
 
 const notes = (count: number) =>

@@ -44,41 +44,16 @@ export function createProjectionView(options: ProjectionViewOptions): Projection
   });
   view = shown;
   const detach = projection.attach(shown);
-  return {
+  const { destroy } = projection;
+  return Object.assign(projection, {
     view: shown,
-    get state() {
-      return projection.state;
-    },
-    get projection() {
-      return projection.projection;
-    },
-    get map() {
-      return projection.map;
-    },
-    attach: projection.attach,
-    receive: projection.receive,
-    update: projection.update,
-    run: projection.run,
-    dispatch: projection.dispatch,
-    canonicalView: projection.canonicalView,
-    layout: projection.layout,
-    redraw: projection.redraw,
-    drawAllLines: projection.drawAllLines,
-    refresh: projection.refresh,
-    fontsChanged: projection.fontsChanged,
-    layoutState: projection.layoutState,
-    whenSettled: projection.whenSettled,
-    stats: projection.stats,
-    textLines: projection.textLines,
-    pagesLayout: projection.pagesLayout,
-    servedFonts: projection.servedFonts,
     destroy() {
       detach();
       try {
         shown.destroy();
       } finally {
-        projection.destroy();
+        destroy();
       }
     },
-  };
+  });
 }
