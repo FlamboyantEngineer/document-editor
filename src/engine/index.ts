@@ -139,6 +139,7 @@ export {
   ELEMENT_ID_PATTERN,
   ELEMENT_IDS_REPAIR,
   repairElementIds,
+  withElementIds,
 } from './element-ids.js';
 export { clearCopiedIdentity } from './element-ids.js';
 export * from './features.js';

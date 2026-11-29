@@ -11,12 +11,12 @@ import { DocumentEditor } from '../../src/components/index.js';
 import {
   acceptAllSuggestions,
   acceptSuggestion,
-  assignElementIds,
   createContents,
   createDocumentEditing,
   listSuggestions,
   rejectAllSuggestions,
   rejectSuggestion,
+  withElementIds,
 } from '../../src/engine/index.js';
 import {
   BASE_TEMPLATE,
@@ -73,17 +73,13 @@ function initialState(): EditorState {
     },
     schema,
   ).doc;
-  const state = EditorState.create({
-    doc,
+  return EditorState.create({
+    doc: withElementIds(doc),
     plugins: [
       ...createDocumentEditing(schema, { template: () => TEMPLATE, author: () => 'lab' }),
       createContents({ template: () => TEMPLATE }),
     ],
   });
-  const tr = state.tr;
-  assignElementIds(tr, {});
-  // The ids a document opens with are no edit of the writer's to undo.
-  return state.apply(tr.setMeta('addToHistory', false));
 }
 
 function Lab() {

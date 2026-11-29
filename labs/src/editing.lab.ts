@@ -4,7 +4,7 @@
 // whole document is the editing state; its pages are a read-only projection of it.
 
 import { EditorState } from 'prosemirror-state';
-import { assignElementIds, createDocumentEditing } from '../../src/engine/index.js';
+import { createDocumentEditing, withElementIds } from '../../src/engine/index.js';
 import {
   BASE_TEMPLATE,
   BASE_TEMPLATE_ID,
@@ -59,15 +59,13 @@ function render(): void {
   if (!mounts || !blockId) return;
   applyTemplate(TEMPLATE, []);
   const schema = createDocumentSchema();
+  // The sample is written without ids, as a stored document from elsewhere may be.
   const loaded = EditorState.create({
-    doc: readDocumentFile(SAMPLE, schema).doc,
+    doc: withElementIds(readDocumentFile(SAMPLE, schema).doc),
     plugins: createDocumentEditing(schema, { template: () => TEMPLATE, author: () => 'lab' }),
   });
-  // The sample is written without ids, as a stored document from elsewhere may be.
-  const identified = loaded.tr;
-  assignElementIds(identified, {});
   const pages = showOnPages(mounts, {
-    state: loaded.apply(identified),
+    state: loaded,
     pageHeight: () => bodyHeight(TEMPLATE),
     template: () => TEMPLATE,
     dispatch: () => {

@@ -17,7 +17,7 @@ import {
   DocumentSearchPane,
   DocumentSidePanel,
 } from '../../src/components/index.js';
-import { assignElementIds, createDocumentEditing } from '../../src/engine/index.js';
+import { createDocumentEditing, withElementIds } from '../../src/engine/index.js';
 import { BASE_TEMPLATE, createDocumentSchema, readDocumentFile } from '../../src/model/index.js';
 import { heading, sampleDocument } from './lab-document.js';
 import { markReadyWhenSettled } from './lab-ready.js';
@@ -44,13 +44,10 @@ function initialState(): EditorState {
   file.sections[0]?.content.unshift(heading(1, TITLE));
   // A nested heading longer than the widest panel, which the outline clips on one line.
   file.sections[0]?.content.push(heading(3, LONG_HEADING));
-  const state = EditorState.create({
-    doc: readDocumentFile(file, schema).doc,
+  return EditorState.create({
+    doc: withElementIds(readDocumentFile(file, schema).doc),
     plugins: createDocumentEditing(schema, { template: () => BASE_TEMPLATE, author: () => 'lab' }),
   });
-  const tr = state.tr;
-  assignElementIds(tr, {});
-  return state.apply(tr.setMeta('addToHistory', false));
 }
 
 function Lab() {
