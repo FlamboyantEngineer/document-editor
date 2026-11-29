@@ -61,8 +61,8 @@ export interface ChromeProps {
   /** Opens the find bar, or the search pane, at a box, while the editor has one. */
   openFind?: ((mode?: FindBarMode) => boolean) | null | undefined;
   /**
-   * The pages' state while they are a projection of the editor's state, so the chrome follows each
-   * layout as well as each state, such as the status bar's page count.
+   * The pages' state while they are a projection of the editor's state, for the debug pane, which
+   * follows each layout as well as each state.
    */
   pages?: EditorState | null | undefined;
   /** The host's exports, for File > Export. */
@@ -179,7 +179,7 @@ function TopChrome({
 }
 
 /** The status bar below the document, and the toolbar over selected text. */
-function BottomChrome({ props, labels, pages, view, startCommentRef }: BottomChromeProps) {
+function BottomChrome({ props, labels, view, startCommentRef }: BottomChromeProps) {
   const context = useEditorPart(wholeContext);
   const { layout = 'page' } = props;
   const zoom = useEditorZoom(props);
@@ -195,7 +195,6 @@ function BottomChrome({ props, labels, pages, view, startCommentRef }: BottomChr
           session={props.session}
           zoom={zoom}
           onLayoutChange={props.onLayoutChange}
-          pages={pages}
         />
       ) : null}
       {props.selectionToolbar ? (

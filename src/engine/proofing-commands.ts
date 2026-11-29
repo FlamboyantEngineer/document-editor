@@ -81,6 +81,26 @@ export function listDocumentIssues(state: EditorState): ProofingIssueAt[] {
   return [...listProofingIssues(state), ...abbreviations].sort(inOrder);
 }
 
+/**
+ * How many issues `listDocumentIssues` lists, for the status, without building, merging or sorting
+ * the list.
+ */
+export function countDocumentIssues(state: EditorState): number {
+  const proofing = proofingKey.getState(state);
+  const marked = proofing?.enabled
+    ? proofing.decorations
+        .find()
+        .filter(({ from, to, spec }) =>
+          proofingRangeMatches(
+            state.doc.resolve(from),
+            to,
+            (spec as { issue: ProofingIssueAt }).issue.text,
+          ),
+        ).length
+    : 0;
+  return marked + listAbbreviationIssues(state).length;
+}
+
 /** The issue at a position, or null. */
 export function proofingIssueAt(state: EditorState, pos: number): ProofingIssueAt | null {
   return markedIssues(state, pos)[0] ?? null;
