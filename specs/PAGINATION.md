@@ -1037,7 +1037,7 @@ Verification: `src/pagination/served-fonts.test.ts`, `src/pagination/served-temp
 
 ### DOCE-PAGINATION-12.6 - Engines with different fonts on one page
 
-Pretext keeps one width source for the whole page, so every way into an engine that measures (a block's height, a block's lines, a header's, footer's or footnote area's room) shall first set Pretext's width source to the engine's own. Two engines on one page measuring different files under one family name, in any order and interleaved, shall measure and keep every header, footer and body block as each does alone.
+Pretext keeps one width source for the whole page, so every way into an engine that measures (a block's height, a block's lines, a header's, footer's or footnote area's room) shall first set Pretext's width source to the engine's own. Two engines on one page measuring different files under one family name, in any order and interleaved, shall measure and keep every header, footer and body block as each does alone. Taking turns shall cost no more width reads than each engine laying out alone: Pretext keeps the widths of each width source and language (the fork's 1.0.0-fe.8), so an engine taking its turn again measures only text it has not measured. An engine's width source is the same function from turn to turn, which is what Pretext keeps the widths by.
 
 Implementation: `src/pagination/text-engine.ts`
 Verification: `src/pagination/text-engine-fonts.test.ts`
