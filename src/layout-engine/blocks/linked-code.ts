@@ -4,6 +4,7 @@
 // (DOCE-PAGINATION-11.2).
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { firstCodeLine } from '../../model/pagination/code-lines.js';
 import { deriveLinkedCodeBlockCaption } from '../../model/schema/caption-text.js';
 
 /** Linked code as the code figure it is laid out as: its caption, then its code. */
@@ -14,11 +15,15 @@ interface LinkedCodeFigure {
 }
 
 const figures = new WeakMap<ProseMirrorNode, LinkedCodeFigure | null>();
-const linkedTexts = new WeakSet<ProseMirrorNode>();
+const linkedSources = new WeakMap<ProseMirrorNode, ProseMirrorNode>();
 
 /** Whether this code block is drawn with the editable text's trailing caret line. */
 export const hasCodeCaretLine = (node: ProseMirrorNode): boolean =>
-  node.type.name === 'code_block' && !linkedTexts.has(node);
+  node.type.name === 'code_block' && !linkedSources.has(node);
+
+/** The code a text block draws, which supplies its line numbers and gutter width. */
+export const sourceCode = (node: ProseMirrorNode): ProseMirrorNode =>
+  linkedSources.get(node) ?? node;
 
 // A node of a type with the text given, or none when the text is empty.
 const withText = (node: ProseMirrorNode, text: string) =>
@@ -35,16 +40,15 @@ function figureOf(node: ProseMirrorNode): LinkedCodeFigure | null {
     null,
     withText(node, deriveLinkedCodeBlockCaption(node.attrs.url)),
   );
-  const start = Number(node.attrs.startLine);
   const code = codeType.create(
     {
       language: node.attrs.language,
-      codeLineStart: Number.isInteger(start) && start > 0 ? start : 1,
+      codeLineStart: firstCodeLine(node),
       codeLineContinued: node.attrs.codeLineContinued === true,
     },
     withText(node, String(node.attrs.code ?? '')),
   );
-  linkedTexts.add(code);
+  linkedSources.set(code, node);
   return { figure: figureType.create(null, [caption, code]), caption, code };
 }
 

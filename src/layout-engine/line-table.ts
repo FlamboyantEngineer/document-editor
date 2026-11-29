@@ -87,6 +87,17 @@ export interface LineTable {
    * absent when it shows none.
    */
   readonly valueWords?: readonly ValueWordAt[] | undefined;
+  /** The logical value rows drawn as measured boxes, by position and widget sides. */
+  readonly valueBoxes?: readonly ValueBoxAt[] | undefined;
+}
+
+/** A value row with an unserved cluster, drawn as one box with the explicit break outside it. */
+export interface ValueBoxAt {
+  readonly at: number;
+  /** The side of the value's first and last words on this row, inclusive. */
+  readonly side: number;
+  readonly through: number;
+  readonly width: number;
 }
 
 /** A word of a template variable's value as laid out: where, and how many spaces it holds. */

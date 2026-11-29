@@ -4,17 +4,13 @@
 // broken where those lines wrap the code.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { type CodeTree, codeTrees, gutterTree, wrapsOfMarks } from '../engine/code-drawing.js';
 import {
-  type CodeTree,
-  codeTrees,
   continuesCodeLine,
   firstCodeLine,
   gutterDigits,
-  gutterRows,
   gutterText,
-  gutterTree,
-  wrapsOfMarks,
-} from '../engine/code-drawing.js';
+} from '../model/pagination/code-lines.js';
 import type { PagesLayoutBlock } from './pages-layout.js';
 import { isPrintElement, type PrintElement, printElement, type PrintTree } from './print-tree.js';
 
@@ -65,7 +61,7 @@ export function drawCodeParts(
   const continued = continuesCodeLine(node);
   const [gutter] = printTrees([gutterTree(text, { first, wraps, continued })]);
   if (gutter) pre.children.splice(pre.children.indexOf(code), 0, gutter);
-  const digits = gutterDigits(first, gutterRows(text, null).length);
+  const digits = gutterDigits(node);
   const style = pre.attrs.get('style');
   const declaration = `--de-code-gutter-digits: ${String(digits)}`;
   pre.attrs.set('style', style ? `${style}; ${declaration}` : declaration);

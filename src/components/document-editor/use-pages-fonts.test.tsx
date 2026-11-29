@@ -63,13 +63,13 @@ const adapter: FontsAdapter = {
 
 const PAGE: 'page' | 'web' = 'page';
 
-function renderFonts() {
+function renderFonts(initialProps = template) {
   const element = document.createElement('div');
   const measureIn = { current: element };
   return renderHook(
     (shown: TemplateFile) =>
       useShownFonts({ template: shown, fonts: adapter, layout: PAGE }, measureIn),
-    { initialProps: template },
+    { initialProps },
   );
 }
 
@@ -171,13 +171,29 @@ describe('useShownFonts', () => {
     const families = ['Lab Serif'];
     const served = servedFonts(families);
     load.mockResolvedValueOnce(served);
-    const { result } = renderFonts();
+    const { result } = renderFonts({
+      ...template,
+      styles: {
+        ...template.styles,
+        paragraph: { font: 'Lab Serif, Unserved Middle, Lab Display' },
+      },
+    });
     await flush();
+    expect(load.mock.calls[0]?.[1]).toEqual([
+      'Lab Serif',
+      'Unserved Middle',
+      'Lab Display',
+      'serif',
+      'sans-serif',
+      'monospace',
+    ]);
     expect(result.current.props.template.styles?.heading1?.font).toBe('Lab Serif');
+    expect(result.current.props.template.styles?.paragraph?.font).toBe('Lab Serif');
     const [, , options] = load.mock.calls[0] as [unknown, unknown, { retried: () => void }];
     families.push('Lab Display');
     act(() => options.retried());
     expect(result.current.props.template.styles?.heading1?.font).toBe('Lab Display');
+    expect(result.current.props.template.styles?.paragraph?.font).toBe('Lab Serif, Lab Display');
   });
 
   it('DOCE-PAGINATION-12.5 stops retrying when the editor goes', async () => {

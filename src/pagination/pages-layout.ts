@@ -12,6 +12,7 @@ import type {
   PagesLayoutMath,
   PagesLayoutNumber,
   PagesLayoutObject,
+  PagesLayoutParagraphNumber,
   PagesLayoutVariable,
 } from '../document/pages-layout.js';
 import { isMath, type TypesetMath } from '../engine/math-typeset.js';
@@ -29,6 +30,7 @@ import {
   type ResolvedFootnoteSettings,
   resolveFootnoteSettings,
 } from '../model/index.js';
+import { paragraphNumberingIndentationStyle } from '../model/numbering/paragraph-numbering.js';
 import { engineNumbersKey } from './engine-numbers.js';
 import { continuingParts, forcedBlocksOf } from './forced-blocks.js';
 import { forcedLinesKey, sectionScope } from './forced-lines.js';
@@ -62,8 +64,11 @@ function shownLabel(table: Parameters<typeof labelParts>[0]): { label?: LabelPar
 
 // Each forced block of the pages, with the marks that draw its lines, whether the view draws them
 // now or not: every page of the layout is drawn on its lines.
-function forcedBlocks(state: EditorState, engine: PagesTextEngine): PagesLayoutBlock[] {
-  const { headings, paragraphs, labelOf } = engine.numbering(state.doc);
+function forcedBlocks(
+  state: EditorState,
+  engine: PagesTextEngine,
+  { headings, paragraphs, labelOf }: ReturnType<PagesTextEngine['numbering']>,
+): PagesLayoutBlock[] {
   const blocks: PagesLayoutBlock[] = [];
   const rtl = documentDirection(state.doc, engine.template) === 'rtl';
   const continuing = continuingParts(state.doc);
@@ -139,6 +144,18 @@ function drawnNumbers(state: EditorState): PagesLayoutNumber[] {
   });
 }
 
+function drawnParagraphNumbers(
+  paragraphs: ReturnType<PagesTextEngine['numbering']>['paragraphs'],
+): PagesLayoutParagraphNumber[] {
+  return [...paragraphs].map(([pos, { label, level, levelStyle, continued }]) => ({
+    pos,
+    text: label,
+    level,
+    style: paragraphNumberingIndentationStyle(levelStyle, { level, label }),
+    ...(continued ? { continued: true as const } : {}),
+  }));
+}
+
 // Each math node's typeset MathML, or what it shows when invalid, and where the engine placed its
 // layout (DOCE-PAGINATION-12.11), read from the engine as it laid these pages out.
 function drawnMath(
@@ -200,14 +217,17 @@ export function pagesLayout(
   const templateNumbering = resolveFootnoteSettings(engine.template).numbering;
   const footnoteNumbering = options.footnoteNumbering ?? templateNumbering;
   const inputs = engine.inputs();
+  const numbering = engine.numbering(state.doc);
+  const paragraphNumbers = drawnParagraphNumbers(numbering.paragraphs);
   return {
     formatVersion: 1,
     doc: state.doc.toJSON() as Record<string, unknown>,
     footnoteNumbering,
     markup: options.markup ?? 'all',
-    blocks: forcedBlocks(state, engine),
+    blocks: forcedBlocks(state, engine, numbering),
     variables: drawnVariables(state),
     numbers: drawnNumbers(state),
+    ...(paragraphNumbers.length ? { paragraphNumbers } : {}),
     math: drawnMath(state, {
       typesetOf: options.typesetOf ?? ((node) => typesetMathOf(state, node)),
       engine,

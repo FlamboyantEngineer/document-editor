@@ -6,19 +6,14 @@ import { harfBuzzWasm, referenceFaces } from '../../test/font-files-node.js';
 import { BASE_TEMPLATE } from '../model/templates/base-template.js';
 import { createFontFileMeasurer } from './font-files/measurer.js';
 import { lineMarks } from './line-marks.js';
+import { createLineCache, layoutLines } from './lines.js';
+import { buildRuns } from './runs.js';
 import { createTextLayout } from './text-layout.js';
-import { valueLines, variablePieces, variableText } from './variable-pieces.js';
+import { valueLines, variablePieces, variableText, withValueWords } from './variable-pieces.js';
 
 const texts = (value: string) => variablePieces(value).map(({ text }) => text);
 
 describe('variablePieces', () => {
-  it('DOCE-PAGINATION-9.5 keeps every word of a long value in drawing order', () => {
-    const count = 150_000;
-    const pieces = variablePieces('a '.repeat(count));
-    expect(pieces).toHaveLength(count);
-    expect(pieces.at(-1)).toEqual({ text: 'a ', side: 2 * (count - 1) });
-  });
-
   it('DOCE-PAGINATION-9.5 cuts a value into its words, each with the white space after it', () => {
     expect(variablePieces('A long  title ')).toEqual([
       { text: 'A ', side: 0 },
@@ -36,6 +31,19 @@ describe('variablePieces', () => {
     expect(texts('a\n\nb')).toEqual(['a\n', '\n', 'b']);
     // Line feeds that end the value are left out.
     expect(texts('a\n\n')).toEqual(['a']);
+  });
+
+  it('DOCE-PAGINATION-9.5 cuts a long value without a word or white-space limit', () => {
+    const blanks = ' '.repeat(50_000);
+    const pieces = variablePieces(`${blanks}\r\n${'a '.repeat(200_000)}\n\nb\n`);
+    expect(pieces).toHaveLength(200_003);
+    expect(pieces[0]).toEqual({ text: `${blanks}\n`, side: 0 });
+    expect(pieces[1]).toEqual({ text: 'a ', side: 2 });
+    expect(pieces.slice(-3)).toEqual([
+      { text: 'a \n', side: 400_000 },
+      { text: '\n', side: 400_002 },
+      { text: 'b', side: 400_004 },
+    ]);
   });
 
   it('DOCE-PAGINATION-9.5 joins a value’s words into one line between its line feeds', () => {
@@ -113,6 +121,81 @@ describe('line ends in a value', () => {
 });
 
 describe('justified values', () => {
+  it('DOCE-PAGINATION-9.5 DOCE-PAGINATION-11.2 bounds line and word reads for a long variable value', () => {
+    installFakeCanvas();
+    const variable = documentSchema.node('template_variable', { variableKey: 'title' });
+    const node = documentSchema.node('paragraph', null, [variable]);
+    const engine = createTextLayout({ template: BASE_TEMPLATE });
+    const words = 'aaaa bbbb cccc dddd '.repeat(96);
+    const built = buildRuns({
+      node,
+      typography: engine.typography(node),
+      variables: new Map([['title', `${words}${'x'.repeat(30)}\r\n\r\n${words}`]]),
+    });
+    if (!built.ok) throw new Error(built.reason);
+    let wordStarts = 0;
+    const runs = built.runs.map((run) => ({
+      ...run,
+      words: run.words?.map((words) =>
+        words
+          ? words.map(({ start, side }) => ({
+              side,
+              get start() {
+                wordStarts += 1;
+                return start;
+              },
+            }))
+          : null,
+      ),
+    }));
+    const laid = layoutLines(createLineCache(undefined), {
+      runs,
+      width: 70,
+      leading: 20,
+      strut: { ascent: 15, descent: 5 },
+      align: 'left',
+      padding: 0,
+      firstStart: 0,
+      restStart: 0,
+      block: node,
+    });
+    expect(laid.lines.length).toBeGreaterThan(100);
+    expect(laid.lines.some((line) => line.inWord)).toBe(true);
+    expect(laid.lines.filter((line) => line.end === 'break')).toHaveLength(2);
+    expect(wordStarts).toBeLessThan(laid.lines.length * 16);
+
+    const indexed = withValueWords(laid, built.runs);
+    let lineStarts = 0;
+    const drawn = {
+      ...indexed,
+      lines: indexed.lines.map(({ from, ...line }) => ({
+        ...line,
+        get from() {
+          lineStarts += 1;
+          return from;
+        },
+      })),
+    };
+    const aligned = lineMarks(node, { ...drawn, justify: true });
+    const breaks = (marks: ReturnType<typeof lineMarks>) =>
+      marks.filter((mark) => mark.class === 'de-forced-lines__break');
+    expect(aligned.filter((mark) => mark.class === 'de-forced-lines__gap').length).toBeGreaterThan(
+      100,
+    );
+    expect(lineStarts).toBeLessThan(laid.lines.length * 16);
+    let wordLists = 0;
+    const left = lineMarks(node, {
+      ...drawn,
+      justify: false,
+      get valueWords() {
+        wordLists += 1;
+        return indexed.valueWords;
+      },
+    });
+    expect(breaks(left)).toEqual(breaks(aligned));
+    expect(wordLists).toBe(0);
+  });
+
   it('DOCE-PAGINATION-11.2 stretches the spaces of a value’s words on a justified line, inner lines too', () => {
     installFakeCanvas();
     const variable = documentSchema.nodes.template_variable?.create({ variableKey: 'title' });

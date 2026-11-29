@@ -76,17 +76,6 @@ interface LineLayoutInput {
  */
 const RECENT_LIMIT = 4000;
 
-// The language Pretext was last told, module-wide as Pretext's is. Pretext keeps widths by
-// language, so telling it costs nothing measured; it is still told only when the language changes.
-let toldLocale: { readonly language: string | undefined } | null = null;
-
-/** Selects the text's language before preparing or measuring it. */
-export function selectTextLanguage(language: string | undefined): void {
-  if (toldLocale?.language === language) return;
-  setLocale(language);
-  toldLocale = { language };
-}
-
 const toEnd: RichInlineCursor = { itemIndex: 0, segmentIndex: 0, graphemeIndex: 0 };
 
 // A run's lines. Pretext hangs the spaces and tabs a wrapped line ends with and counts those a
@@ -133,7 +122,6 @@ export function createLineCache(language: string | undefined): LineCache {
   return {
     stats: () => ({ hits, misses }),
     lines(run, widths, block) {
-      selectTextLanguage(language);
       const key = JSON.stringify(run.items);
       let own = byBlock.get(block);
       if (!own) {
@@ -145,6 +133,7 @@ export function createLineCache(language: string | undefined): LineCache {
         hits += 1;
       } else {
         misses += 1;
+        setLocale(language);
         entry = {
           run: prepareRichInline([...run.items], { whiteSpace: 'pre-wrap' }),
           widths: new Map(),
@@ -235,7 +224,7 @@ function lineStart(run: TextRun, line: RunLine, index: number) {
 // its first word's element; undefined for any other line, as one inside a word.
 function valueWordAt(run: TextRun, line: RunLine): number | undefined {
   const words = run.words?.[line.item];
-  if (!words?.length) return undefined;
+  if (!words) return undefined;
   const index = countPrefix(
     words.length,
     (at) => (words[at]?.start ?? Infinity) < line.sourceStart,

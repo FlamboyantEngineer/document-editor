@@ -128,9 +128,12 @@ export function resolveServedTemplate(
   const unserved = new Set<string>();
   const drawn = replaceFonts(template, (stack) => {
     const resolved = availableStack(stack);
-    const family = firstFamily(resolved);
+    const families = splitFontFamilies(resolved);
+    const family = families[0] ?? '';
     const requested = firstFamily(stack);
-    if (served.has(familyKey(family)) || (!family && !requested)) return resolved;
+    if (served.has(familyKey(family)))
+      return families.filter((token) => served.has(familyKey(token))).join(', ');
+    if (!family && !requested) return resolved;
     unserved.add(requested);
     return fallback;
   }) as TemplateFile;

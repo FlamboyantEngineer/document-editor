@@ -82,6 +82,7 @@ const codeBlock: NodeSpec = {
     codeBlockContinued: { default: false },
     codeLineContinued: { default: false },
     codeLineStart: { default: 1 },
+    codeGutterDigits: { default: null },
   },
   parseDOM: [
     {
@@ -147,6 +148,7 @@ const linkedCodeBlock: NodeSpec = {
     startLine: { default: 1 },
     codeBlockContinued: { default: false },
     codeLineContinued: { default: false },
+    codeGutterDigits: { default: null },
   },
   parseDOM: [
     {
