@@ -83,4 +83,3 @@ interface BannerDismissal {
   readonly dismissed: ReadonlySet<string>;
   readonly dismiss: (key: string) => () => void;
 }
-
