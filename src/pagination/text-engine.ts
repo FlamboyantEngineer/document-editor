@@ -3,7 +3,6 @@
 // kept by node, so a keystroke lays out only the block it changed (DOCE-PAGINATION-11).
 
 import {
-  clearCache,
   type MeasureContext,
   setEngine,
   setLayoutScale,
@@ -65,10 +64,13 @@ function unhintedContext(): MeasureContext {
 // before laying anything out, including widths measured before the first line is prepared.
 let measuring: (() => MeasureContext) | null = null;
 
-// Pages use Blink's line breaking at scale 1 on every device (DOCE-PAGINATION-11.1).
+// Pages use Blink's line breaking at scale 1 on every device (DOCE-PAGINATION-11.1). The engine is
+// named on every turn, whatever else on the page set another: naming the engine already named keeps
+// every width Pretext holds (the fork's 1.0.0-fe.9), so an engine made again measures nothing it
+// measured before (DOCE-PAGINATION-12.6).
 function measuringWith(context: () => MeasureContext, language: string) {
   return () => {
-    if (!measuring) setEngine('blink');
+    setEngine('blink');
     if (measuring !== context) {
       setMeasureContext(context);
       setLayoutScale(1);
@@ -76,11 +78,6 @@ function measuringWith(context: () => MeasureContext, language: string) {
     }
     selectTextLanguage(language);
   };
-}
-
-/** Forgets the widths the layout engine measured, as after font faces load. */
-export function forgetFontWidths(): void {
-  clearCache();
 }
 
 // The text layout and block geometry the engine lays out with, reading the document's numbers.
