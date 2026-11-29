@@ -68,13 +68,13 @@ function Workspace({
   const held = Boolean(panels?.start) || Boolean(end) || debug.isShown;
   return (
     <div {...hooks.slot('workspace', { panels: held })}>
-      <Following>{panels?.start}</Following>
+      {panels?.start ? <Following>{panels.start}</Following> : null}
       <div {...hooks.slot('center')}>
         {banners}
         {children}
       </div>
       {debug.pane}
-      <Following>{end}</Following>
+      {end ? <Following>{end}</Following> : null}
     </div>
   );
 }

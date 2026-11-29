@@ -341,7 +341,7 @@ export function EditorBody({
       ) : (
         content
       )}
-      <Following>{props.children}</Following>
+      {props.children ? <Following>{props.children}</Following> : null}
       <DebugTooltip
         view={view}
         isShown={debugParts(props.debug).blocks ?? false}
