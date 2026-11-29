@@ -86,7 +86,10 @@ function twinKey(
  * place (DOCE-PAGINATION-11.16): the pages draw a typed paragraph from their own copy of it, and
  * measure the source's, two nodes with the same content, so a keystroke lays it out once.
  */
-export function sharingTwins(text: TextLayout, markup: (() => SuggestionMarkup) | undefined) {
+export function sharingTwins(
+  text: TextLayout,
+  markup: (() => SuggestionMarkup) | undefined,
+): { readonly text: TextLayout; forget(): void } {
   let last: { key: string; node: ProseMirrorNode; laid: TextBlockLayout } | null = null;
   const layoutText: TextLayout['layoutText'] = (node, place) => {
     const key = twinKey(node, place, markup);
