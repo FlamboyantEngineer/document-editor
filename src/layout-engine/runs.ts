@@ -242,8 +242,6 @@ function addInline(run: Builder, at: InlinePlace): string | null {
 // Adds an inline atom as text or a measured box, or returns why it could not be laid out.
 function addAtom(run: Builder, { child, offset, input }: InlinePlace): string | null {
   const name = child.type.name;
-  const refused = input.textAtoms?.refused?.get(name);
-  if (refused !== undefined) return refused;
   const atom = (input.textAtoms?.types ?? TEXT_ATOMS).has(name)
     ? textAtom(child, input)
     : measuredAtom(child, input);

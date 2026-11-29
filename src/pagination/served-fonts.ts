@@ -1,8 +1,7 @@
-// The fonts an editor's pages are laid out and drawn with under `textLayout: 'pretext'`
-// (DOCE-HOST-1.14.1): every width from the font files the host serves, shaped by its HarfBuzz, and
+// The fonts an editor's pages are laid out and drawn with (DOCE-HOST-1.14.1): every width from the font files the host serves, shaped by its HarfBuzz, and
 // the same files drawn on the pages, added to the editor's document as faces of those families and
-// taken out again when the editor goes. Without a shaper or the files, the pages keep the browser's
-// own layout, and the reason says why; no other width source is used.
+// taken out again when the editor goes. Without a shaper or the files, the document is shown in the
+// web layout, and the reason says why; no other width source is used.
 
 import type { MeasureContext } from '@chenglou/pretext';
 import type { FontsAdapter } from '../host/adapters.js';
@@ -13,7 +12,7 @@ import { askBefore } from '../utils/ask-before.js';
 import { familyKey } from '../utils/font-keys.js';
 import { createServedFaces, type ServedFontDrawing } from './served-faces.js';
 
-/** Why the pages keep the browser's layout under `textLayout: 'pretext'`. */
+/** Why the document is shown in the web layout, with the browser's own lines. */
 export type BrowserLayoutReason =
   'no-shaper' | 'no-files' | 'shaper-failed' | 'files-failed' | 'timed-out' | 'no-faces';
 
@@ -50,7 +49,7 @@ export interface ServedFonts {
   destroy(): void;
 }
 
-/** The pages' fonts under `textLayout: 'pretext'`, or why the browser lays them out. */
+/** The pages' fonts, or why the browser lays the document out. */
 export type PagesFonts =
   | ServedFonts
   | {
@@ -323,7 +322,7 @@ export async function loadPagesFonts(
     retried,
   }: { doc: Document; signal?: AbortSignal | undefined; retried?: (() => void) | undefined },
 ): Promise<PagesFonts> {
-  // The shaper and its measurer load only with the option on, as the engine does.
+  // The shaper and its measurer load only with the pages, as the engine does.
   const { loadHostFonts } = await import('../layout-engine/font-files/host-fonts.js');
   const initial = uniqueFamilies(families);
   const loaded = await loadHostFonts(fonts, [...initial.values()], {

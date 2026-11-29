@@ -177,7 +177,7 @@ function layoutSection(
   options: DocumentLayoutOptions,
 ): { result: IncrementalResult; metrics: PageMetric[] } {
   const perPage = options.footnoteNumbering === 'page';
-  const hidden = options.engine.hiddenSuggestion?.() ?? null;
+  const hidden = options.engine.hiddenSuggestion();
   const { area, regions } = fill;
   const { shown } = start;
   const rooms: ReturnType<typeof roomsFor>[] = [];

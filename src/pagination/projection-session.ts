@@ -239,7 +239,7 @@ function tryLayout(session: Session): Transaction | 'pending' | 'failed' | null 
   session.cancelComposition?.();
   session.cancelComposition = null;
   // Nothing is laid out while the engine loads; a projection without one fails below.
-  if (pace.text && pace.ready.blocked()) return null;
+  if (pace.ready.blocked()) return null;
   const ready = readyEngine(session, () => requestLayout(session));
   pace.waitingForEngine = ready === 'pending';
   if (typeof ready === 'string') return ready;

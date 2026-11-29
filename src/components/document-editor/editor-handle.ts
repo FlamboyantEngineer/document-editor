@@ -132,21 +132,20 @@ export interface DocumentEditorHandle {
   /** What the page layouts have done (`PaginationStats`); null in the web layout. */
   layoutStats(): PaginationStats | null;
   /**
-   * With `textLayout: 'pretext'`, the lines the layout engine computed for each page's top-level
-   * paragraphs and headings, which the pages draw them on (DOCE-PAGINATION-11.3); none otherwise.
+   * The lines the layout engine computed for each page's top-level paragraphs and headings, which
+   * the pages draw them on (DOCE-PAGINATION-11.3); none in the web layout.
    */
   textLines(): PageTextLines[];
   /**
-   * With `textLayout: 'pretext'`, the pages' layout as data: the pages' document, each forced
-   * block's line marks and the variables as shown, which `renderPrintPage` and a viewer draw
-   * without measuring (DOCE-PAGINATION-13.2); null otherwise. Laid out in the editor's markup, or
+   * The pages' layout as data: the pages' document, each forced block's line marks and the
+   * variables as shown, which `renderPrintPage` and a viewer draw without measuring
+   * (DOCE-PAGINATION-13.2); null in the web layout. Laid out in the editor's markup, or
    * in `markup`, the suggestions it hides taking no room (DOCE-PAGINATION-11.12). Returns null
    * if a requested change of markup cannot be laid out immediately.
    */
   pagesLayout(options?: PagesLayoutRequest): PagesLayout | null;
   /**
-   * With `textLayout: 'pretext'`, draws every page on the layout engine's lines, as for printing or
-   * checking every page, or, given false, only the pages near the screen again
+   * Draws every page on the layout engine's lines, as for printing or checking every page, or, given false, only the pages near the screen again
    * (DOCE-PAGINATION-11.6).
    */
   drawAllLines(all: boolean): void;

@@ -16,18 +16,10 @@ export const TEXT_ATOMS: ReadonlySet<string> = new Set([
   'embed_inline',
 ]);
 
-/**
- * The text atoms the pages' engine still leaves to the DOM, with why: none, since a footnote
- * marker's `sup` no longer raises its line (DOCE-PAGINATION-9.3).
- */
-export const REFUSED_TEXT_ATOMS: ReadonlyMap<string, string> = new Map<string, string>();
-
 /** What a text atom's text comes from. */
 export interface TextAtomSource {
   /** A footnote marker's number (`numbersByNode`); a marker without one draws nothing. */
   readonly footnoteOf?: ((marker: ProseMirrorNode) => string | undefined) | undefined;
-  /** Text atoms not laid out, with why (`REFUSED_TEXT_ATOMS`); none by default. */
-  readonly refused?: ReadonlyMap<string, string> | undefined;
 }
 
 /**
