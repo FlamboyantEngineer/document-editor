@@ -162,4 +162,44 @@ describe('refreshing abbreviations on opening', () => {
     await waitFor(() => expect(expansionOf(view)).toBe('Ground support equipment'));
     expect(changes).toHaveLength(1);
   });
+
+  it('DOCE-REFERENCES-3.3 refreshes in the view that shows the document, when an earlier one did not yet', async () => {
+    const shown = viewCiting('Ground support');
+    const given = shown.view.state;
+    // The first view still shows an earlier document when the glossary answers, and gives way to
+    // a view of the document given.
+    const stale = viewCiting('Ground support');
+    const plain = readDocumentFile(
+      {
+        formatVersion: 1,
+        sections: [
+          {
+            name: null,
+            content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Plain' }] }],
+          },
+        ],
+      },
+      documentSchema,
+    ).doc;
+    stale.view.updateState(
+      EditorState.create({ doc: plain, plugins: createDocumentEditing(documentSchema) }),
+    );
+    const source = glossary();
+    const { rerender } = renderHook(
+      ({ view }) =>
+        useOpeningAbbreviations(view, {
+          plugins: given.plugins,
+          doc: given.doc,
+          glossary: source,
+          enabled: true,
+        }),
+      { initialProps: { view: stale.view } },
+    );
+    await waitFor(() => expect(source.resolve).toHaveBeenCalledTimes(1));
+    await Promise.resolve();
+    expect(stale.changes).toEqual([]);
+    rerender({ view: shown.view });
+    await waitFor(() => expect(expansionOf(shown.view)).toBe('Ground support equipment'));
+    expect(shown.changes).toHaveLength(1);
+  });
 });
