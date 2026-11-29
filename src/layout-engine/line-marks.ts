@@ -29,6 +29,8 @@ export interface LineMark {
    * no content: the side it is drawn at among the inserted elements there.
    */
   readonly side?: number | undefined;
+  /** For a reserved value row, the last word's side and the width of the row's box. */
+  readonly valueBox?: { readonly through: number; readonly width: number } | undefined;
 }
 
 /** A block's lines as drawn, and whether its alignment justifies them. */
@@ -110,17 +112,24 @@ function startMark(node: ProseMirrorNode, table: JustifiedLines, line: TextLine)
 const endsAmongInserted = (next: TextLine | undefined) =>
   next !== undefined && (next.side !== undefined || next.inWord === true);
 
-// The words of the values on each line (`LineTable.valueWords`): a word is on the last line that
-// starts before its variable, or inside it before the word's own element.
-function valueWordsByLine(table: LineTable): (readonly ValueWordAt[])[] {
-  const byLine: ValueWordAt[][] = table.lines.map(() => []);
-  for (const word of table.valueWords ?? []) {
-    const index = table.lines.findLastIndex(
-      (line) =>
-        line.from < word.at ||
-        (line.from === word.at && line.side !== undefined && line.side < word.side),
-    );
-    byLine[index]?.push(word);
+// Visit starts and words together in drawing order. At a value's offset, only a start between
+// its elements can take the word; a start inside a word still counts at a later offset.
+function valueWordsByLine({ lines, valueWords }: LineTable): ValueWordAt[][] {
+  const byLine: ValueWordAt[][] = [];
+  let at: number | undefined;
+  let next = 0;
+  let index = -1;
+  for (const word of valueWords ?? []) {
+    if (word.at !== at) {
+      at = word.at;
+      index = next - 1;
+    }
+    for (let line = lines[next]; line; line = lines[++next]) {
+      const { from, side } = line;
+      if (from > at || (from === at && side !== undefined && side >= word.side)) break;
+      if (from < at || side !== undefined) index = next;
+    }
+    if (index >= 0) (byLine[index] ??= []).push(word);
   }
   return byLine;
 }
@@ -147,12 +156,14 @@ function justifiedMarks(
   table: JustifiedLines,
   { line, text, values }: { line: TextLine; text: string; values: readonly ValueWordAt[] },
 ): LineMark[] {
+  if (!table.justify) return [];
   const { room, words } = justifiedRoom(node, table, { line, values });
-  const spaces = spacesIn(text) + words.reduce((sum, word) => sum + word.spaces, 0);
-  if (!table.justify || spaces === 0 || room <= 0) return [];
+  const textSpaces = spacesIn(text);
+  const spaces = textSpaces + words.reduce((sum, word) => sum + word.spaces, 0);
+  if (spaces === 0 || room <= 0) return [];
   const each = room / spaces;
   const marks: LineMark[] = [];
-  if (line.to > line.from && spacesIn(text) > 0) {
+  if (line.to > line.from && textSpaces > 0) {
     const end = line.to - (text.length - text.trimEnd().length);
     const style = `--de-word-spacing: ${px(each)}`;
     marks.push({ from: line.from, to: end, class: 'de-forced-lines__justified', style });
@@ -277,7 +288,7 @@ export function lineMarks(
   const boxes = table.reserved ?? [];
   // The lines that start in a caption's label start with its part (`labelParts`), not the content.
   const labelled = labelPartTexts(table)?.length ?? 1;
-  const values = valueWordsByLine(table);
+  const values = table.justify ? valueWordsByLine(table) : [];
   const marks = table.lines.flatMap((line, index) => {
     const own = marksOfLine(node, table, {
       line,
@@ -292,7 +303,14 @@ export function lineMarks(
   });
   const edges = [...new Set(boxes.flatMap(({ from, to }) => [from, to]))].sort((a, b) => a - b);
   const split = edges.length ? marks.flatMap((mark) => cutAt(mark, edges)) : marks;
-  return [...split, ...boxes.map(reservedMark)].sort(
+  const valueBoxes: LineMark[] = (table.valueBoxes ?? []).map(({ at, side, through, width }) => ({
+    from: at,
+    to: at,
+    side,
+    class: 'de-forced-lines__reserved',
+    valueBox: { through, width },
+  }));
+  return [...split, ...boxes.map(reservedMark), ...valueBoxes].sort(
     (a, b) => a.from - b.from || a.to - b.to || Number(!!b.inner) - Number(!!a.inner),
   );
 }

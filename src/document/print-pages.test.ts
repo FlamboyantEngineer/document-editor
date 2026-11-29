@@ -1,17 +1,23 @@
 import type { Node } from 'prosemirror-model';
+import { EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { installFakeCanvas } from '../../test/canvas-fixtures.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { mathOf, standInMathLayouter } from '../../test/math-layout-fixtures.js';
 import { node, page, pagesDocument, pagesState, stubEngine } from '../../test/pages-fixtures.js';
+import { createObjectViews } from '../engine/object-views.js';
+import { createParagraphNumbering } from '../engine/paragraph-numbering.js';
 import type { TextLine } from '../layout-engine/line-table.js';
 import { placeMath } from '../layout-engine/math-atoms.js';
 import { BASE_TEMPLATE, type TemplateFile } from '../model/index.js';
+import { canonicalDecorations } from '../pagination/canonical-decorations.js';
 import { engineMath } from '../pagination/engine-math.js';
 import { engineNumbers } from '../pagination/engine-numbers.js';
 import { engineObjects } from '../pagination/engine-objects.js';
 import { pagesLayout } from '../pagination/pages-layout.js';
 import { createProjectionMap } from '../pagination/projection-map.js';
+import { createPagesTextEngine } from '../pagination/text-engine.js';
 import type { DrawnLines } from '../pagination/text-engine-types.js';
 import { linesContent } from './print-lines.js';
 import { drawLayoutPages, renderLayoutPrintPage } from './print-pages.js';
@@ -273,7 +279,7 @@ describe('renderLayoutPrintPage', () => {
         node('linked_code_block', {
           dataId: 'l1',
           code: 'return value;\n',
-          startLine: 998,
+          startLine: 999,
           language: 'typescript',
         }),
       ]),
@@ -291,7 +297,7 @@ describe('renderLayoutPrintPage', () => {
       [...(pre?.querySelectorAll('.de-code-gutter__number') ?? [])].map((each) => each.textContent);
     expect(numbers(code)).toEqual(['9', '10']);
     // Linked code's last line feed starts no line, and its text is drawn from its attributes.
-    expect(numbers(linked)).toEqual(['998']);
+    expect(numbers(linked)).toEqual(['999']);
     expect(linked?.querySelector('code')?.textContent).toBe('return value;\n');
     expect(linked?.getAttribute('style')).toContain('--de-code-gutter-digits: 3');
     expect(code?.querySelectorAll('.de-code-gutter__text br').length).toBeGreaterThan(0);
@@ -299,6 +305,44 @@ describe('renderLayoutPrintPage', () => {
     const plain = bothDrawings(doc, stubEngine({ perLine: 7 })).printed;
     expect(plain.querySelector('.de-code-gutter')).toBeNull();
     expect(plain.querySelectorAll('pre .de-code-token').length).toBeGreaterThan(0);
+  });
+
+  it('DOCE-PAGINATION-13.3 keeps the whole gutter width in a saved layout of split code', () => {
+    const parts = { splitPartIndex: 0, codeGutterDigits: 4 };
+    const code = node('code_figure', { splitPartIndex: 0 }, [
+      node('code_caption', null),
+      node('code_block', { ...parts, codeLineStart: 998 }, [text('ABCDEFGHIJKL')]),
+    ]);
+    const linked = node('linked_code_block', { ...parts, startLine: 998, code: 'ABCDEFGHIJKL' });
+    const state = pagesState(
+      pagesDocument([page([code, linked])]),
+      stubEngine({ perLine: 11, inset: 34 }),
+      [createObjectViews({ lineNumbers: 'all' })],
+    );
+    const view = new EditorView(document.createElement('div'), { state, editable: () => false });
+    views.push(view);
+    const layout = pagesLayout(state);
+    if (!layout) throw new Error('no layout');
+    const print = (snapshot: typeof layout) =>
+      new DOMParser().parseFromString(renderLayoutPrintPage(snapshot, BASE_TEMPLATE), 'text/html');
+    const gutters = (root: ParentNode) =>
+      [...root.querySelectorAll<HTMLElement>('pre')].map((pre) => ({
+        digits: pre.style.getPropertyValue('--de-code-gutter-digits'),
+        number: pre.querySelector('.de-code-gutter__number')?.textContent,
+        wraps: pre.querySelectorAll('.de-code-gutter__text br').length,
+      }));
+    expect(gutters(view.dom)).toEqual([
+      { digits: '4', number: '998', wraps: 1 },
+      { digits: '4', number: '998', wraps: 1 },
+    ]);
+    const saved = JSON.parse(JSON.stringify(layout)) as typeof layout;
+    expect(gutters(print(saved))).toEqual(gutters(view.dom));
+    const old = JSON.parse(
+      JSON.stringify(layout, (key, value: unknown) =>
+        key === 'codeGutterDigits' ? undefined : value,
+      ),
+    ) as typeof layout;
+    expect(gutters(print(old)).map(({ digits }) => digits)).toEqual(['3', '3']);
   });
 
   it('DOCE-PAGINATION-11.13 draws a page variable in the text in its box, with its line end, as the view does', () => {
@@ -323,6 +367,53 @@ describe('renderLayoutPrintPage', () => {
       ['de-forced-lines__reserved', '--de-reserved-width: 24.000px;', '1'],
     ]);
     expect(hooks(printed)).toEqual(hooks(view));
+  });
+
+  it('DOCE-PAGINATION-9.5 DOCE-PAGINATION-13.3 draws a projected reserved row and its indents in the editor and print', () => {
+    const variable = node('template_variable', { variableKey: 'document.title' });
+    const laid = pagesDocument([page([paragraph([variable], { dataId: 'p1' })])]);
+    const doc = laid.type.create(
+      { values: { 'document.title': 'alpha\nאב  ב\nomega' } },
+      laid.content,
+    );
+    const engine = stubEngine();
+    engine.lines = () => ({
+      width: 100,
+      lines: [
+        { from: 0, to: 1, width: 30, left: 35, top: 0, height: 20, end: 'break', side: -1 },
+        { from: 1, to: 1, width: 42, left: 29, top: 20, height: 20, end: 'break', side: 1 },
+        { from: 1, to: 2, width: 30, left: 35, top: 40, height: 20, end: 'end', side: 5 },
+      ],
+      height: 60,
+      overhead: 0,
+      justify: false,
+      valueBoxes: [{ at: 1, side: 2, through: 4, width: 42 }],
+    });
+    const { view, printed } = bothDrawings(doc, engine);
+    const details = (root: ParentNode) => {
+      const block = root.querySelector('p[data-id=p1]');
+      const value = block?.querySelector('[data-template-variable]');
+      const box = value?.querySelector<HTMLElement>('.de-forced-lines__reserved');
+      return {
+        indent: value?.previousElementSibling?.getAttribute('style'),
+        rowIndents: [...(value?.querySelectorAll('.de-forced-lines__indent') ?? [])].map((indent) =>
+          indent.getAttribute('style'),
+        ),
+        value: value?.textContent,
+        width: box?.style.getPropertyValue('--de-reserved-width'),
+        reserved: box?.textContent,
+        feed: box?.nextSibling?.textContent,
+      };
+    };
+    expect(details(view)).toEqual({
+      indent: '--de-line-indent: 35.000px',
+      rowIndents: ['--de-line-indent: 29.000px', '--de-line-indent: 35.000px'],
+      value: 'alpha\nאב  ב\nomega',
+      width: '42.000px',
+      reserved: 'אב  ב',
+      feed: '\n',
+    });
+    expect(details(printed)).toEqual(details(view));
   });
 
   it('DOCE-PAGINATION-9.5 draws a variable’s value word by word with the breaks among its words, as the view does', () => {
@@ -477,6 +568,86 @@ describe('drawLayoutPages', () => {
 });
 
 describe("the engine's numbers in static pages", () => {
+  it('DOCE-PAGINATION-13.7 draws paragraph numbers and measured indents in print and individually drawn pages', () => {
+    installFakeCanvas();
+    const template = {
+      ...BASE_TEMPLATE,
+      styles: {
+        ...BASE_TEMPLATE.styles,
+        paragraph: {
+          ...BASE_TEMPLATE.styles?.paragraph,
+          numbering: {
+            format: '1.1.',
+            levels: [{}, { numberIndent: '12pt', textIndent: '30pt' }],
+          },
+        },
+      },
+    } satisfies TemplateFile;
+    const head = paragraph([text('First part ')], {
+      dataId: 'split',
+      splitPartIndex: 0,
+      paragraphLevel: 2,
+    });
+    const tail = paragraph([text('and its continuation.')], {
+      dataId: 'split',
+      splitPartIndex: 1,
+      paragraphLevel: 2,
+    });
+    const next = paragraph([text('Next paragraph.')]);
+    const unnumbered = node('blockquote', null, [paragraph([text('Nested paragraph.')])]);
+    const doc = pagesDocument([page([head]), page([tail, next, unnumbered])]);
+    const engine = createPagesTextEngine({ template });
+    try {
+      const map = createProjectionMap(doc);
+      const canonical = EditorState.create({
+        doc: map.canonical,
+        plugins: [createParagraphNumbering({ template: () => template })],
+      });
+      engine.number(canonical.doc);
+      const state = pagesState(doc, engine, [
+        canonicalDecorations({ canonical: () => canonical, map: () => map }),
+        engineNumbers({ engine: () => engine, map: () => map }),
+      ]);
+      const view = new EditorView(document.createElement('div'), { state, editable: () => false });
+      views.push(view);
+      const layout = pagesLayout(state);
+      if (!layout) throw new Error('no layout');
+      const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html');
+      const printed = parse(renderLayoutPrintPage(layout, template));
+      const viewed = drawLayoutPages(layout, template).sections[0]?.pages[1];
+      if (!viewed) throw new Error('no second page');
+      const hooks = (root: ParentNode) =>
+        [...root.querySelectorAll('p')].map((each) => ({
+          label: each.dataset.paragraphNumber,
+          continued: each.dataset.paragraphContinued,
+          level: each.dataset.paragraphLevel,
+          first: each.style.getPropertyValue('--de-first-indent'),
+          text: each.style.getPropertyValue('--doc-paragraph-text-indent'),
+        }));
+      const expected = hooks(view.dom);
+      expect(hooks(printed)).toEqual(expected);
+      expect(hooks(parse(viewed.html()))).toEqual(expected.slice(1));
+      expect(expected[0]).toEqual({
+        label: '1.1.',
+        continued: undefined,
+        level: '2',
+        first: '16.000px',
+        text: '30pt',
+      });
+      expect(expected[1]).toMatchObject({ label: '1.1.', continued: 'true', first: '40.000px' });
+      expect(expected[2]?.label).toBe('2.');
+      expect(expected[3]?.label).toBeUndefined();
+      const legacy = parse(
+        renderLayoutPrintPage({ ...layout, paragraphNumbers: undefined }, template),
+      );
+      expect(legacy.querySelector('p[data-paragraph-number]')).toBeNull();
+      expect(legacy.querySelector('p.de-forced-lines')).not.toBeNull();
+    } finally {
+      engine.destroy();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("DOCE-PAGINATION-13.3 draws a later part's caption and a label in parts as the pages view draws them", () => {
     const later = node('code_caption', { continuedText: 'Listing' });
     const code = node('code_figure', null, [
@@ -601,7 +772,12 @@ describe('served faces in static pages', () => {
   it('DOCE-PAGINATION-12.5 DOCE-PAGINATION-13.8 prints the layout in the served faces the engine measured with', () => {
     const bytes = new Uint8Array([0x77, 0x4f, 0x46, 0x46]);
     const fonts = {
-      faces: [{ family: 'Tinos', weight: 400, style: 'normal' as const, bytes }],
+      faces: ['Tinos', 'Cousine'].map((family) => ({
+        family,
+        weight: 400,
+        style: 'normal' as const,
+        bytes,
+      })),
       generics: { serif: 'Tinos' },
     };
     const engine = { ...stubEngine(), fonts: () => fonts };
@@ -614,7 +790,7 @@ describe('served faces in static pages', () => {
       ...BASE_TEMPLATE,
       styles: {
         ...styles,
-        paragraph: { ...styles.paragraph, font: 'Serif' },
+        paragraph: { ...styles.paragraph, font: 'Serif, Unserved Middle, Cousine' },
         heading1: { ...styles.heading1, font: 'Unserved Heading' },
       },
       sections: [{ name: 'notes', styles: { paragraph: { font: 'Unserved Notes' } } }],
@@ -627,7 +803,7 @@ describe('served faces in static pages', () => {
     expect(rules).toContain(
       `@font-face { font-family: "Tinos"; src: url(data:font/woff;base64,${btoa('wOFF')});`,
     );
-    expect(rules).toContain('--doc-paragraph-font-family: Tinos');
+    expect(rules).toContain('--doc-paragraph-font-family: Tinos, Cousine');
     expect(rules).toContain('--doc-heading-1-font-family: Tinos');
     expect(rules).not.toContain('Unserved Heading');
     const section = printed.querySelector<HTMLElement>('.pm-section');

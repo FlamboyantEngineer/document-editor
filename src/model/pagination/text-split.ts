@@ -149,15 +149,16 @@ function planWordSplit(input: TextSplitInput): TextSplitPlan | null {
 export function splitTextNode(
   node: ProseMirrorNode,
   plan: TextSplitPlan,
+  attrs?: Readonly<Record<string, unknown>>,
 ): [ProseMirrorNode, ProseMirrorNode] {
   const part = splitPartOf(node) ?? 0;
   const head = node.type.create(
-    { ...node.attrs, splitPartIndex: part },
+    { ...node.attrs, ...attrs, splitPartIndex: part },
     node.content.cut(0, plan.end),
     node.marks,
   );
   const tail = node.type.create(
-    { ...node.attrs, splitPartIndex: part + 1 },
+    { ...node.attrs, ...attrs, splitPartIndex: part + 1 },
     node.content.cut(plan.next),
     node.marks,
   );

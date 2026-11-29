@@ -20,7 +20,7 @@ Verification: `src/model/format/document-format.test.ts`, `src/model/format/docu
 
 ### DOCE-FORMAT-1.3 - Content only
 
-`writeDocumentFile(doc, { template, fragmentRules })` shall store each block split across pages as one whole block (DOCE-PAGINATION-1). It shall leave out pages, page headers and footers, a section's generated styles and copies of its template regions, the part an element is of a split one, the nodes that hold a table or a code block and its caption in the editor (`table_figure`, `code_figure`, each stored as the object with its caption first), the caption a later part of a split table or code block repeats, continued markers, the entry range a table of contents' part shows, rendered text such as a variable's value, and other layout state.
+`writeDocumentFile(doc, { template, fragmentRules })` shall store each block split across pages as one whole block (DOCE-PAGINATION-1). It shall leave out pages, page headers and footers, a section's generated styles and copies of its template regions, the part an element is of a split one, the nodes that hold a table or a code block and its caption in the editor (`table_figure`, `code_figure`, each stored as the object with its caption first), the caption a later part of a split table or code block repeats, continued markers, the projected code gutter digit count, the entry range a table of contents' part shows, rendered text such as a variable's value, and other layout state.
 
 Implementation: `src/model/format/document-format.ts`, `src/model/format/document-format-write.ts`
 Verification: `src/model/format/document-format.test.ts`

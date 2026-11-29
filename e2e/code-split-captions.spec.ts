@@ -60,7 +60,7 @@ test.describe('a split code block', () => {
 });
 
 test.describe('a code line longer than a page', () => {
-  test('DOCE-PAGINATION-3.3 splits at a wrapped line, each part inside its page, the later gutters blank at first', async ({
+  test('DOCE-PAGINATION-3.3 DOCE-PAGINATION-11.3 splits a wrapped line without dropping text, drawing each part inside its page', async ({
     page,
   }) => {
     await page.goto('regression.html?document=minimal-paragraph&layout=page');
@@ -104,11 +104,25 @@ test.describe('a code line longer than a page', () => {
       }),
     );
     expect(parts.length).toBeGreaterThanOrEqual(2);
-    expect(parts.map((part) => part.text).join('')).toBe(`${code}\nend`);
+    const source = `${code}\nend`;
+    expect(parts.map((part) => part.text).join('')).toBe(source);
+    const computed = await page.evaluate(() =>
+      window.regressionLab
+        .textLines()
+        .flatMap(({ blocks }) => blocks.filter(({ elementId }) => elementId === 'c0de1000')),
+    );
+    expect(computed).toHaveLength(parts.length);
+    let start = 0;
     for (const [index, part] of parts.entries()) {
       expect(part.inside).toBe(true);
       expect(part.continued).toBe(index > 0);
       expect(part.first).toBe(index > 0 ? '' : '1');
+      const block = computed[index];
+      expect(block).toMatchObject({ part: index, start });
+      expect(block?.lines?.[0]?.from).toBe(start);
+      for (const { from, to, text } of block?.lines ?? [])
+        expect(text).toBe(source.slice(from, to));
+      start += part.text.length;
     }
   });
 });

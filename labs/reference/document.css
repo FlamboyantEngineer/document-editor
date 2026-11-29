@@ -724,12 +724,10 @@ div.de-host-view {
   white-space: pre;
 }
 
-/* A page's number or the page count in the text, and a value of several words holding a cluster
-   the engine cannot measure, which is laid out whole (DOCE-PAGINATION-9.5), take one box over the
-   variable: the variable is that box, with its words inline in it, centred as a reserved cluster
-   is, and a page's number drawn in it at the right, its digits all as wide (DOCE-PAGINATION-11.13).
-   Where its line ends or starts in from the edge at the variable, the variable stays inline, so
-   the line end or indent is drawn outside the box, and a page's number takes the box inside it. */
+/* A body page number or page count takes one box over the variable and draws its digits at the
+   right (DOCE-PAGINATION-11.13). At a forced end or indented start its value takes the box inside
+   the inline variable, leaving the line end or indent outside. A projected text value takes its
+   reserved row boxes inside the variable too, each followed by its own explicit break. */
 .de-document-editor [data-template-variable].de-forced-lines__reserved {
   display: inline-block;
   width: var(--de-reserved-width);
@@ -738,7 +736,12 @@ div.de-host-view {
   white-space: pre;
 }
 
-.de-document-editor [data-template-variable].de-forced-lines__reserved > :only-child {
+.de-document-editor
+  :is(
+    [data-template-variable='page.current'],
+    [data-template-variable='page.total']
+  ).de-forced-lines__reserved
+  > :only-child {
   display: block;
   text-align: right;
   font-variant-numeric: tabular-nums;

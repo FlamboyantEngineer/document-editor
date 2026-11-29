@@ -4,6 +4,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { TemplateFile } from '../model/format/template-format.js';
+import type { CodeLineNumbers } from '../model/pagination/code-lines.js';
 import type { FontStacks } from '../model/templates/template-text-properties.js';
 import { labelInput, leadingItem, leadReserved, withLabelBoxes } from './block-lead.js';
 import type { BodyVariables } from './body-variables.js';
@@ -70,10 +71,10 @@ export interface TextLayoutOptions {
    */
   readonly reserve?: ReserveCluster | undefined;
   /**
-   * Whether code blocks show a gutter of line numbers, as the object views draw them by default;
+   * Which code blocks show a gutter of line numbers, as the object views draw them;
    * the gutter takes the code's width in from its left.
    */
-  readonly codeLineNumbers?: boolean | undefined;
+  readonly codeLineNumbers?: CodeLineNumbers | undefined;
   /**
    * The suggestion mark the pages' markup hides now (`hiddenSuggestion`), whose content takes no
    * room (DOCE-PAGINATION-11.12); none hidden when absent.
@@ -182,7 +183,7 @@ function unservedFamily(
 
 // The clusters of a block's text items that take a reserved width, a citation's identifiers
 // included; inserted words are not the block's content, so they are left out: an inserted word's
-// element draws its own boxes (`insertedReserved`, DOCE-PAGINATION-12.4). A text atom or variable
+// element draws its own boxes (`insertedReserved`, DOCE-PAGINATION-12.4). A text atom or stored variable
 // that holds such a cluster is drawn in one element the page cannot reach inside, so the box is
 // the whole node, at the width its text takes.
 function reservedOf(runs: readonly TextRun[], reserve: ReserveCluster): ReservedBox[] {
@@ -201,16 +202,16 @@ function reservedOf(runs: readonly TextRun[], reserve: ReserveCluster): Reserved
   return boxes;
 }
 
-// A line table with the reserved clusters of its runs, when the measurer reserves any.
-// A line table with the boxes its page variables are drawn in, too (DOCE-PAGINATION-11.13).
+// A line table with its reserved clusters, page number boxes and projected variable row boxes.
 function withReserved(
   table: LineTable,
-  { runs, boxes }: { runs: readonly TextRun[]; boxes: readonly ReservedBox[] },
+  { runs, boxes, valueBoxes }: Extract<ReturnType<typeof buildRuns>, { ok: true }>,
   reserve: ReserveCluster | undefined,
 ): LineTable {
   const clusters = reserve ? reservedOf(runs, reserve) : [];
   const reserved = [...boxes, ...clusters].sort((a, b) => a.from - b.from);
-  return reserved.length ? { ...table, reserved } : table;
+  const values = valueBoxes.length ? { ...table, valueBoxes } : table;
+  return reserved.length ? { ...values, reserved } : values;
 }
 
 // Where a block's lines start from its left content edge: a numbered paragraph's first line at its
@@ -220,7 +221,7 @@ function lineStarts(
   input: {
     style: BlockTypography;
     place: TextBlockPlace;
-    codeLineNumbers: boolean | undefined;
+    codeLineNumbers: CodeLineNumbers | undefined;
     width: typeof textWidth;
   },
 ): { firstStart: number; restStart: number; lead?: number | undefined; inset?: number } {
@@ -235,10 +236,7 @@ function lineStarts(
     });
     return { firstStart: numbered.firstStart, restStart: numbered.restStart, lead: numbered.box };
   }
-  const gutter =
-    input.codeLineNumbers && node.type.name === 'code_block'
-      ? codeGutterWidth(node, font, input.width)
-      : 0;
+  const gutter = codeGutterWidth(node, font, input);
   return { firstStart: gutter, restStart: gutter, inset: gutter };
 }
 
@@ -303,7 +301,7 @@ export function createTextLayout(options: TextLayoutOptions): TextLayout {
     scale: options.scale,
     hinted: options.hinted,
   });
-  const width = keptWidths();
+  const width = keptWidths(options.language);
   const typography = (node: ProseMirrorNode, scope?: string | null) =>
     blockTypography(node, { template: options.template, fontStacks: options.fontStacks, scope });
   const laying: Laying = { options, cache, strutOf, boxOf: fontBoxes(strutOf), width, typography };
@@ -376,6 +374,7 @@ function layOut(
     inserted: place.inserted,
     hidden: options.hidden?.(),
     reserve: options.reserve,
+    valueWidth: width,
   });
   if (!runs.ok) return runs;
   const boxes = leadReserved(place, { marker, font, reserve: options.reserve });
