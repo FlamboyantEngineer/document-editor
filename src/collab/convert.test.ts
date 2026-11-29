@@ -367,6 +367,19 @@ describe('room updates', () => {
       return found;
     };
 
+    it('DOCE-COLLAB-6.5 keeps derived headers when a server transmits the same pin in another key order', () => {
+      const { doc, editor } = writer(two, () => named);
+      const before = headers(editor.state);
+      updateRoomDocument(
+        doc,
+        { ...two, template: { revision: '3', id: 'report' } },
+        { schema, origin: 'server' },
+      );
+      editor.runScheduled();
+      expect(headers(editor.state)).toEqual(before);
+      editor.destroy();
+    });
+
     it('DOCE-COLLAB-6.5 takes a renamed section’s header from the template', () => {
       const { doc, editor } = writer(two, () => named);
       expect(headers(editor.state)).toEqual([

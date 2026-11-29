@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import * as Y from '@y/y';
 import type { Node } from 'prosemirror-model';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { headlessEditor, readFixture, undoManagerOf } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
 import type { CommentThread } from '../host/comment-adapters.js';
@@ -11,7 +11,7 @@ import { createRoomCommentStore } from './comment-store.js';
 import { documentToYjs, readRoomDocument, writeRoomDocument, yjsToDocument } from './convert.js';
 import { mergeRoomDraft } from './offline.js';
 import { fromRelativeJSON, toRelativeJSON } from './relative-positions.js';
-import { createRoomScope } from './room-scope.js';
+import { createRoomScope, resolveRoomScope } from './room-scope.js';
 
 const textOf = (node: Node) => node.textContent;
 
@@ -152,4 +152,21 @@ it('DOCE-COLLAB-7.1 merges only the selected field from a whole-room offline dra
   editor.destroy();
   cached.destroy();
   current.destroy();
+});
+
+it('DOCE-COLLAB-7.1 resolves standard handles in a restored room without walking unrelated fields', () => {
+  const source = new Y.Doc();
+  const restored = new Y.Doc();
+  const scopes = Array.from({ length: 240 }, (_, i) =>
+    createRoomScope(source, `field-${String(i)}`),
+  );
+  const scan = vi.spyOn(source.share, Symbol.iterator);
+  for (const scope of scopes) {
+    const next = resolveRoomScope(restored, scope);
+    expect(next.content).toBe(createRoomScope(restored, scope.key).content);
+    expect(next.presence).toBe(scope.presence);
+  }
+  expect(scan).not.toHaveBeenCalled();
+  source.destroy();
+  restored.destroy();
 });

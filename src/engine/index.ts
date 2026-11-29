@@ -44,6 +44,8 @@ export {
 } from './block-commands.js';
 export { canInsertBlock } from './block-place.js';
 export { setTextblockType } from './block-type.js';
+export type { BodySelection } from './body-selection.js';
+export { createBodySelection, isBodySelection } from './body-selection.js';
 export type { CaptionedObject } from './captions.js';
 export {
   CAPTIONED_TYPES,
@@ -237,6 +239,7 @@ export {
   type SectionInsertPoint,
   templateSectionInsertPoints,
 } from './section-insertion.js';
+export { selectDocumentContent } from './shortcut-commands.js';
 export type { ShortcutId, ShortcutOverrides, ShortcutTable } from './shortcuts.js';
 export {
   createShortcuts,

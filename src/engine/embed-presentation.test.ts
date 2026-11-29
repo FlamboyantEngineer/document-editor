@@ -85,6 +85,85 @@ function inCell(state: EditorState, value: string): EditorState {
 }
 
 describe('tables an embed holds', () => {
+  it('DOCE-EMBEDS-3.2 preserves a nested table’s widths and caption when a list refreshes', () => {
+    const inList = (value: string, edited: boolean): StoredContent => [
+      {
+        type: 'bulletList',
+        content: [
+          {
+            type: 'listItem',
+            content: [
+              { type: 'paragraph' },
+              {
+                type: 'table',
+                content: [
+                  { type: 'caption', content: [text(edited ? 'My caption' : 'Host caption')] },
+                  {
+                    type: 'tableRow',
+                    content: [
+                      { ...cell(value), ...(edited ? { attrs: { colwidth: [140] } } : {}) },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ];
+    const state = stateWith(inList('Old', true));
+    const next = run(
+      state,
+      applyEmbedUpdate(embedOf(state).pos, {
+        snapshot: 'r2',
+        label: 'Set 7',
+        content: inList('New', false),
+      }),
+    );
+    const { node } = embedOf(next);
+    expect(node.textBetween(0, node.content.size)).toBe('My captionNew');
+    expect(cells(node, 'colwidth')).toEqual([[140]]);
+  });
+
+  it.each([true, false])(
+    'DOCE-EMBEDS-3.2 keeps outer captions when a refresh changes an inner table (original nested %s)',
+    (nested) => {
+      const withCaption = (name: string, children: StoredContent = []): StoredNode => ({
+        type: 'table',
+        content: [
+          { type: 'caption', content: [text(name)] },
+          {
+            type: 'tableRow',
+            content: [{ type: 'tableCell', content: [{ type: 'paragraph' }, ...children] }],
+          },
+        ],
+      });
+      const make = (hasInner: boolean, prefix: string) => [
+        withCaption(prefix + ' first', hasInner ? [withCaption(prefix + ' inner')] : []),
+        withCaption(prefix + ' second'),
+      ];
+      const state = stateWith(make(nested, 'Writer'));
+      const next = run(
+        state,
+        applyEmbedUpdate(embedOf(state).pos, {
+          snapshot: 'r2',
+          label: 'Set 7',
+          content: make(!nested, 'Host'),
+        }),
+      );
+      const captions: string[] = [];
+      embedOf(next).node.descendants((node) => {
+        if (node.type.name === 'table_caption')
+          captions.push(node.textBetween(0, node.content.size));
+      });
+      expect(captions).toEqual([
+        'Writer first',
+        ...(!nested ? ['Host inner'] : []),
+        'Writer second',
+      ]);
+    },
+  );
+
   it('DOCE-EMBEDS-2.3 lets the writer resize, align and set header cells of an embedded table', () => {
     const state = stateWith(table(['Pump', '4'], ['Valve', '2']));
     const { pos } = tableOf(state);

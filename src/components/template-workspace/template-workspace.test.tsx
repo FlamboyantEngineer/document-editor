@@ -80,11 +80,15 @@ describe('TemplateWorkspace', () => {
       render(<TemplateWorkspace store={store} defaultTemplateId="report" defaultPanelExpanded />);
       await rename(user, 'Annual report');
       const save = saveButton();
+      // The label lasts two seconds. Observe the button before pressing it so the preview's
+      // render can take as long as it needs without hiding the result from this assertion.
+      const saveAndSee = (name: string | RegExp) =>
+        Promise.all([
+          waitFor(() => expect(save).toHaveAccessibleName(name), { ...LOADED, container: save }),
+          user.click(save),
+        ]);
       expect(root()).toHaveAttribute('data-dirty', 'true');
-      await user.click(save);
-      // Save says for a moment that it saved, through its name and icon. It is disabled while it
-      // saves too, so wait for the name rather than for the disabled state.
-      await waitFor(() => expect(save).toHaveAccessibleName('Saved'), LOADED);
+      await saveAndSee('Saved');
       expect(save).toBeDisabled();
       await expect(store.load('report')).resolves.toMatchObject({
         value: { revision: 'rev-2', template: { name: 'Annual report' } },
@@ -95,11 +99,10 @@ describe('TemplateWorkspace', () => {
         baseRevision: 'rev-2',
       });
       await rename(user, 'Mine');
-      await user.click(save);
+      await saveAndSee(/^Not saved/);
       expect(
         await screen.findByText(/Someone else saved this template/, {}, LOADED),
       ).toBeInTheDocument();
-      expect(save).toHaveAccessibleName(/^Not saved/);
       await user.click(screen.getByRole('button', { name: 'Keep my changes' }));
       await waitFor(
         () => expect(screen.queryByText(/Someone else saved/)).not.toBeInTheDocument(),

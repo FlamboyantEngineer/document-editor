@@ -1,6 +1,6 @@
 import { act, render, waitFor } from '@testing-library/react';
 import { createRef } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Harness, host } from '../../../test/comment-fixtures.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
 import type { DocumentEditorHandle } from '../document-editor/editor-handle.js';
@@ -41,6 +41,61 @@ describe('Targets written back', () => {
         { element: 'p1', start: 11, end: 15, text: 'blue' },
       ]),
     );
+  });
+
+  it('DOCE-COMMENTS-1.14 writes matching thread targets to each store independently', async () => {
+    const first = host();
+    const second = host();
+    const { rerender } = render(<Harness host={first} />);
+    await waitFor(async () => expect(await storedTarget(first)).toBeDefined(), { timeout: 3000 });
+    rerender(<Harness host={second} />);
+    await waitFor(async () => expect(await storedTarget(second)).toBeDefined(), { timeout: 3000 });
+  });
+
+  it('DOCE-COMMENTS-1.14 retries a refused target after the text returns to its stored position and moves again', async () => {
+    const store = host();
+    const original = store.comments;
+    if (!original?.update) throw new Error('No update service.');
+    const save = original.update.bind(original);
+    let refuse = false;
+    const update = vi.fn<typeof save>((id, threadId, fields) =>
+      refuse
+        ? Promise.resolve({ ok: false, error: { kind: 'unavailable' } })
+        : save(id, threadId, fields),
+    );
+    const handle = createRef<DocumentEditorHandle>();
+    vi.useFakeTimers();
+    try {
+      render(<Harness host={{ ...store, comments: { ...original, update } }} handleRef={handle} />);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      const pause = () =>
+        act(async () => {
+          await vi.advanceTimersByTimeAsync(850);
+        });
+      await pause();
+      expect(await storedTarget(store)).toBeDefined();
+      refuse = true;
+      update.mockClear();
+      const prefix = (add: boolean) =>
+        act(() => {
+          handle.current?.run((state, dispatch) => {
+            const pos = state.selection.from;
+            dispatch?.(add ? state.tr.insertText('!', pos) : state.tr.delete(pos - 1, pos));
+            return true;
+          });
+        });
+      prefix(true);
+      await pause();
+      prefix(false);
+      await pause();
+      prefix(true);
+      await pause();
+      expect(update.mock.calls.filter(([, id]) => id === 'open')).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('DOCE-COMMENTS-1.14 writes nothing back for a reader who may not edit', async () => {

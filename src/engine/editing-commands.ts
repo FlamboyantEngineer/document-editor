@@ -4,21 +4,12 @@
 import { autoJoin, splitBlock } from 'prosemirror-commands';
 import type { Node as ProseMirrorNode, NodeType, ResolvedPos } from 'prosemirror-model';
 import { wrapInList } from 'prosemirror-schema-list';
+import { type Command, Selection, TextSelection, type Transaction } from 'prosemirror-state';
 import {
-  type Command,
-  type EditorState,
-  Selection,
-  TextSelection,
-  type Transaction,
-} from 'prosemirror-state';
-import {
-  documentRegions,
   findTemplateSection,
-  isSectionNode,
   MAX_PARAGRAPH_LEVEL,
   normalizeParagraphLevel,
   regionAt,
-  type RegionKind,
   regionKind,
   resolveParagraphNumberingConfig,
   sectionAt,
@@ -26,12 +17,17 @@ import {
   templateScopeStyles,
 } from '../model/index.js';
 import { isBodyParent, topLevelBlockEnd } from './block-place.js';
-
-const CONTENT: ReadonlySet<RegionKind> = new Set(['content']);
+import { wrapBodyLists } from './body-list.js';
+import { createBodySelection, isBodySelection } from './body-selection.js';
+import { sameList } from './list-joins.js';
+import { visitSelectedNodes } from './selected-nodes.js';
 
 /** Wraps the selection in a list, joined with a list of the same kind just before or after it. */
 export function wrapInListAndJoin(listType: NodeType): Command {
-  return autoJoin(wrapInList(listType), (before, after) => before.type === after.type);
+  const wrap = autoJoin(wrapInList(listType), sameList);
+  const body = wrapBodyLists(listType);
+  return (state, dispatch, view) =>
+    (isBodySelection(state.selection) ? body : wrap)(state, dispatch, view);
 }
 
 /** Backspace at the start of an empty list item removes the item. */
@@ -39,7 +35,8 @@ export const deleteEmptyListItem: Command = (state, dispatch) => {
   const { $from, empty } = state.selection;
   if (!empty || $from.parentOffset !== 0 || $from.depth < 2) return false;
   const item = $from.node(-1);
-  if (item.type.name !== 'list_item' || item.textContent.length > 0) return false;
+  if (item.type.name !== 'list_item' || item.childCount !== 1 || $from.parent.content.size !== 0)
+    return false;
   if (dispatch) {
     const start = $from.before(-1);
     const list = $from.node(-2);
@@ -68,27 +65,33 @@ function numbersParagraphs(template: TemplateFile, $pos: ResolvedPos): boolean {
 export function changeParagraphLevel(direction: 1 | -1, template: () => TemplateFile): Command {
   return (state, dispatch) => {
     const resolved = template();
-    const levels = new Map<unknown, number>();
+    const levels = new Map<number, number>();
+    const parts = new Map<string, number>();
     let applies = false;
-    state.doc.nodesBetween(state.selection.from, state.selection.to, (node, pos, parent) => {
+    visitSelectedNodes(state, (node, pos, parent) => {
       if (node.type.name !== 'paragraph' || !isBodyParent(parent)) return true;
       if (!numbersParagraphs(resolved, state.doc.resolve(pos))) return false;
       applies = true;
       const level = normalizeParagraphLevel(node.attrs.paragraphLevel);
       const next = Math.max(1, Math.min(MAX_PARAGRAPH_LEVEL, level + direction));
-      if (next !== level) levels.set(node.attrs.dataId ?? pos, next);
+      if (next !== level) {
+        levels.set(pos, next);
+        if (node.attrs.splitPartIndex != null && typeof node.attrs.dataId === 'string')
+          parts.set(node.attrs.dataId, next);
+      }
       return false;
     });
     if (!applies) return false;
     if (dispatch && levels.size) {
       const tr = state.tr;
-      state.doc.descendants((node, pos) => {
-        if (node.type.name !== 'paragraph') return true;
-        const next = levels.get(node.attrs.dataId ?? pos);
-        if (next !== undefined)
-          tr.setNodeMarkup(pos, null, { ...node.attrs, paragraphLevel: next });
-        return false;
-      });
+      if (parts.size)
+        state.doc.descendants((node, pos, parent) => {
+          if (node.type.name !== 'paragraph' || !isBodyParent(parent)) return true;
+          const next = parts.get(node.attrs.dataId as string);
+          if (node.attrs.splitPartIndex != null && next !== undefined) levels.set(pos, next);
+          return false;
+        });
+      for (const [pos, next] of levels) tr.setNodeAttribute(pos, 'paragraphLevel', next);
       dispatch(tr.scrollIntoView());
     }
     return true;
@@ -124,31 +127,25 @@ function textblocksIn(node: ProseMirrorNode, at: number): { pos: number; node: P
   return blocks;
 }
 
-// The text blocks Select All takes: the region holding the selection when it is a header, footer
-// or footnote area, else the body of every page.
-function selectedTextblocks(state: EditorState): { pos: number; node: ProseMirrorNode }[] {
-  const region = regionAt(state.selection.$from);
-  if (region && region.kind !== 'content') return textblocksIn(region.node, region.pos + 1);
-  return documentRegions(state.doc, CONTENT).flatMap((content) =>
-    textblocksIn(content.node, content.pos + 1),
-  );
-}
-
-/**
- * Selects the body of every page, from its first text block to its last, so neither the page
- * chrome nor a footnote area is taken in; in a header, footer or footnote area, that region's text
- * alone. A document without pages selects everything.
- */
+/** Selects the active header, footer or footnote area, or every page's body. */
 export const selectBody: Command = (state, dispatch) => {
-  const blocks = selectedTextblocks(state);
-  const first = blocks[0];
-  const last = blocks[blocks.length - 1];
-  if (!first || !last || !state.doc.firstChild || !isSectionNode(state.doc.firstChild))
-    return false;
-  if (dispatch) {
-    const to = last.pos + 1 + last.node.content.size;
-    dispatch(state.tr.setSelection(TextSelection.create(state.doc, first.pos + 1, to)));
+  const region = regionAt(state.selection.$from);
+  if (region && region.kind !== 'content') {
+    const blocks = textblocksIn(region.node, region.pos + 1);
+    const first = blocks[0];
+    const last = blocks.at(-1);
+    if (!first || !last) return true;
+    if (dispatch)
+      dispatch(
+        state.tr.setSelection(
+          TextSelection.create(state.doc, first.pos + 1, last.pos + 1 + last.node.content.size),
+        ),
+      );
+    return true;
   }
+  const selection = createBodySelection(state.doc);
+  if (!selection) return false;
+  if (dispatch) dispatch(state.tr.setSelection(selection));
   return true;
 };
 

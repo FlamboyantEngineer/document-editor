@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { FULL_CAPABILITIES } from '../host/capabilities.js';
 import type { RoomState } from '../host/session-adapters.js';
 import { connectionGate, connectionPhase, gateCapabilities } from './connection.js';
+import { roomConnection, type RoomProviderLike } from './room-connection.js';
 
 const SYNCED: RoomState = {
   status: 'connected',
@@ -12,6 +13,41 @@ const SYNCED: RoomState = {
   roomGeneration: null,
   saveStatus: 'saved',
 };
+
+describe('room provider lifetime', () => {
+  it.each([true, false])(
+    'DOCE-SESSION-3.7 releases the first-sync subscription once when the initial callback is synchronous (%s)',
+    async (immediate) => {
+      const stop = vi.fn();
+      const close = vi.fn();
+      let notify = (_state: RoomState) => {};
+      const provider: RoomProviderLike<null, null> = {
+        doc: null,
+        awareness: null,
+        getState: () => ({ ...SYNCED, synced: false }),
+        subscribe: (listener) => {
+          notify = listener;
+          if (immediate) listener(SYNCED);
+          return stop;
+        },
+        whenStored: () => Promise.resolve(true),
+        getUnconfirmedUpdates: () => [],
+        onReload: () => () => {},
+        isRemoteOrigin: () => false,
+        destroy: close,
+      };
+      const connection = roomConnection(provider);
+      if (!immediate) notify(SYNCED);
+      await connection.whenSynced;
+      expect(stop).toHaveBeenCalledTimes(1);
+      connection.close();
+      connection.close();
+      await Promise.resolve();
+      expect(stop).toHaveBeenCalledTimes(1);
+      expect(close).toHaveBeenCalledTimes(1);
+    },
+  );
+});
 
 describe('connection phases', () => {
   it('DOCE-COLLAB-5.1 reads the phase from the room connection’s state', () => {

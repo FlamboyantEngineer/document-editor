@@ -9,7 +9,7 @@ import { type EditorState, Plugin, type PluginView, type Transaction } from 'pro
 import { tableEditingKey } from 'prosemirror-tables';
 import type { EditorProps, EditorView } from 'prosemirror-view';
 import type { FragmentRules } from '../model/index.js';
-import { canonicalClipboard } from './canonical-clipboard.js';
+import { canonicalClipboard, copySelectedCells } from './canonical-clipboard.js';
 import {
   canonicalAttributes,
   canonicalDrop,
@@ -204,7 +204,9 @@ function domEvents(source: CanonicalPluginsSource): NonNullable<Props['handleDOM
             return handler?.call(plugin, canonical, event);
           },
           input: false,
-        }),
+        }) ||
+        ((name === 'copy' || name === 'cut') &&
+          copySelectedCells(source, view, event as ClipboardEvent)),
     ]),
   );
 }

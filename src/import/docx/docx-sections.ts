@@ -15,8 +15,7 @@ export interface ImportedPage extends PageSettings {
 const TWIPS_PER_POINT = 20;
 const TWIPS_PER_PIXEL = 15;
 
-const points = (twips: string | undefined) =>
-  `${String(Math.round(Number(twips ?? 0) / TWIPS_PER_POINT))}pt`;
+const points = (twips: string | undefined) => `${String(Number(twips ?? 0) / TWIPS_PER_POINT)}pt`;
 
 // The named page size within a few pixels of a portrait width and height, or null.
 function sizeName(width: number, height: number): PageSizeName | null {

@@ -2,6 +2,7 @@ import { DOMParser, DOMSerializer, type Node, type Slice } from 'prosemirror-mod
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { contentSlice } from '../index.js';
+import { copiedSectionSlice } from './page-slice.js';
 
 type Attrs = Record<string, unknown>;
 const { nodes } = documentSchema;
@@ -95,6 +96,26 @@ describe('a slice of pages', () => {
     const pasted = DOMParser.fromSchema(documentSchema).parseSlice(html);
     const slice = contentSlice(pasted);
     expect(slice.content.textBetween(0, slice.content.size)).toBe('TotalsNameOneTwo');
+  });
+
+  it('DOCE-PAGINATION-7.11 clips a cross-section body copy and keeps loose blocks and nested edges', () => {
+    const first = paged(page([paragraph('Start here')], { footer: 'Foot' })).child(0);
+    const list = create('bullet_list', null, [create('list_item', null, [paragraph('End here')])]);
+    const last = paged(page([list], { header: 'Head' })).child(0);
+    const doc = create('doc', null, [first, paragraph('Between'), last]);
+    const from = positionOf(doc, 'Start') + 2;
+    const to = positionOf(doc, 'End') + 2;
+    const part = copiedSectionSlice(doc.slice(from, to, true));
+    expect(part.content.textBetween(0, part.content.size, '|')).toBe('art here|Between|En');
+    expect(part.content.lastChild?.type.name).toBe('bullet_list');
+    expect([part.openStart, part.openEnd]).toEqual([1, 3]);
+    // An intentional region endpoint and a closed structural slice keep their ordinary meaning.
+    for (const slice of [
+      doc.slice(from, positionOf(doc, 'Head') + 1, true),
+      doc.slice(0, doc.content.size),
+    ]) {
+      expect(copiedSectionSlice(slice)).toBe(slice);
+    }
   });
 
   it('DOCE-PAGINATION-7.11 leaves a slice of one page a section as it is', () => {

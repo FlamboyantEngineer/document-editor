@@ -1,5 +1,6 @@
 import type { Node } from 'prosemirror-model';
 import { type Command, EditorState, TextSelection } from 'prosemirror-state';
+import { deleteColumn, deleteRow } from 'prosemirror-tables';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { writeMarkdown } from '../model/format/index.js';
@@ -94,6 +95,24 @@ const SUGGESTED = { suggestionSplitKind: 'insertion', suggestionSplitId: 's00000
 const insert: Command = insertTable({ rows: 1, columns: 1 });
 
 describe('a table suggested whole', () => {
+  it.each([
+    ['row', deleteRow],
+    ['column', deleteColumn],
+  ] as const)(
+    'DOCE-SUGGESTIONS-1.4 refuses removal of a table %s instead of suggesting deletion of its text',
+    (_axis, remove) => {
+      const rows = [
+        ['One', 'Two'],
+        ['Three', 'Four'],
+      ].map((values) => ({
+        type: 'tableRow',
+        content: values.map((value) => ({ type: 'tableCell', content: [paragraph(value)] })),
+      }));
+      const state = caretIn(stateOf({ type: 'table', content: rows }), 'One');
+      expect(remove(state)).toBe(true);
+      expect(suggested(state, remove)).toBeNull();
+    },
+  );
   it('DOCE-SUGGESTIONS-1.4 suggests inserting a table, after a blank line it is put in', () => {
     for (const [start, blocks] of [
       [caretIn(stateOf(paragraph('Intro')), 'Intro'), ['p:Intro', 'table']],

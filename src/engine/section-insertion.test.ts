@@ -1,5 +1,5 @@
-import { history, undo } from 'prosemirror-history';
-import type { Node } from 'prosemirror-model';
+import { history, redo, undo } from 'prosemirror-history';
+import { Fragment, type Node, Slice } from 'prosemirror-model';
 import { type Command, EditorState, TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
@@ -9,6 +9,7 @@ import {
   type TemplateFile,
   writeDocumentFile,
 } from '../model/index.js';
+import { selectBody } from './editing-commands.js';
 import {
   createEmptySectionRemoval,
   insertTemplateSection,
@@ -86,6 +87,26 @@ describe('template-ordered sections', () => {
     ]);
   });
 
+  it('DOCE-SECTIONS-2.5 inserts a template footnote with the body that its marker cites', () => {
+    const note = {
+      type: 'footnote',
+      attrs: { id: 'note' },
+      content: [{ type: 'text', text: 'Template note' }],
+    };
+    const template = {
+      ...TEMPLATE,
+      sections: [
+        { name: 'notes', insertable: true, content: [{ type: 'paragraph', content: [note] }] },
+      ],
+    };
+    const added = run(stateOf(DOC()), insertTemplateSection(template, 'notes'));
+    if (!added) throw new Error('Missing inserted section');
+    expect(
+      writeDocumentFile(added.doc).sections.find((section) => section.name === 'notes')?.content[0]
+        ?.content?.[0],
+    ).toEqual(note);
+  });
+
   it('DOCE-SECTIONS-2.5 refuses a section the document has, a required one and an unknown one', () => {
     const state = stateOf(DOC());
     const once = run(state, insertTemplateSection(TEMPLATE, 'summary'));
@@ -142,6 +163,33 @@ describe('template-ordered sections', () => {
       'appendix:',
     ]);
   });
+
+  it.each(['typing', 'delete', 'cut', 'rich paste', 'type with an attribute update'])(
+    'DOCE-SECTIONS-2.7 keeps insertable sections when Select All replaces their bodies by %s, including redo',
+    (operation) => {
+      const doc = read(
+        { name: 'summary', content: [paragraph('First')] },
+        { name: 'appendix', content: [paragraph('Last')] },
+      );
+      const plugins = [history(), createEmptySectionRemoval({ template: () => TEMPLATE })];
+      const selected = run(EditorState.create({ doc, plugins }), selectBody);
+      if (!selected) throw new Error('Missing body selection');
+      const tr = selected.tr;
+      const typed = operation === 'typing' || operation === 'type with an attribute update';
+      if (typed) tr.insertText('Replacement');
+      else if (operation === 'rich paste') {
+        const rich = documentSchema.node('heading', null, documentSchema.text('Replacement'));
+        tr.replaceSelection(new Slice(Fragment.from(rich), 0, 0)).setMeta('paste', true);
+      } else tr.deleteSelection().setMeta('uiEvent', operation);
+      if (operation === 'type with an attribute update') tr.setDocAttribute('direction', 'rtl');
+      const changed = selected.apply(tr);
+      const replacement = typed || operation === 'rich paste' ? 'Replacement' : '';
+      expect(outline(changed.doc)).toEqual([`summary:${replacement}`, 'appendix:']);
+      const before = run(changed, undo);
+      expect(before?.doc.eq(doc)).toBe(true);
+      expect(before && run(before, redo)?.doc.eq(changed.doc)).toBe(true);
+    },
+  );
 
   it('DOCE-SECTIONS-2.6 lists the insert points of the insertable sections a document lacks', () => {
     const doc = DOC();

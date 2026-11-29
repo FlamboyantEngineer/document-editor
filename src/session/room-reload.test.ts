@@ -4,12 +4,14 @@ import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { deferred } from '../../test/deferred.js';
 import { documentSchema } from '../../test/document-markup.js';
+import { documentWithRegions } from '../../test/pages-fixtures.js';
 import { positionOf } from '../../test/projection-fixtures.js';
 import { createSessionRooms, type SessionRooms } from '../../test/session-rooms.js';
 import { documentToYjs } from '../collab/convert.js';
 import { readContent, writeContent } from '../collab/delta.js';
 import { openRoomChangeGuard } from '../collab/room-change-guard.js';
 import { createRoomScope } from '../collab/room-scope.js';
+import { selectBody } from '../engine/editing-commands.js';
 import { READ_ONLY_CAPABILITIES } from '../host/capabilities.js';
 import { createMemoryHost } from '../host/memory-host.js';
 import type { RoomReload } from '../host/session-adapters.js';
@@ -350,6 +352,34 @@ describe('a room that refuses a change for its merge', () => {
       }
     },
   );
+
+  it('DOCE-SESSION-3.11 keeps Select All confined to the replacement document’s bodies', async () => {
+    rooms = createSessionRooms({ documents: [{ id: 'doc', content: DOCUMENT }] });
+    const { adapter, reload } = replaceable(rooms);
+    const session = createDocumentSession({
+      host: { ...createMemoryHost(), collaboration: adapter },
+      documentId: 'doc',
+      mode: 'room',
+    });
+    sessions.push(session);
+    expect(await session.ready).toBe(true);
+    const before = stateOf(session);
+    expect(selectBody(before, (tr) => session.update(() => before.apply(tr)))).toBe(true);
+    const shared = new Y.Doc();
+    const next = documentWithRegions('New first', 'New second');
+    writeContent(createRoomScope(shared).content, next);
+    try {
+      reload(shared);
+      const reloaded = stateOf(session);
+      const cleared = reloaded.apply(reloaded.tr.deleteSelection()).doc;
+      expect(cleared.childCount).toBe(2);
+      expect(plainText(cleared.child(0))).toBe('Header 1Footer 1');
+      expect(plainText(cleared.child(1))).toBe('Header 2Footer 2');
+    } finally {
+      session.close();
+      shared.destroy();
+    }
+  });
 
   it.each([false, true])(
     'DOCE-SESSION-3.11 keeps the caret or backward selection in moved text on reload (range %s)',
