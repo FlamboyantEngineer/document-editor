@@ -21,6 +21,7 @@ import {
 } from './editor-chrome.js';
 import type { ObjectDialog } from './editor-context.js';
 import { type DocumentOverviewOptions, useDocumentOverview } from './editor-overview.js';
+import { Following } from './editor-store.js';
 import { type FirstLayout, FirstLayoutCover } from './first-layout.js';
 import { debugParts } from './root-data.js';
 
@@ -67,13 +68,13 @@ function Workspace({
   const held = Boolean(panels?.start) || Boolean(end) || debug.isShown;
   return (
     <div {...hooks.slot('workspace', { panels: held })}>
-      {panels?.start}
+      {panels?.start ? <Following>{panels.start}</Following> : null}
       <div {...hooks.slot('center')}>
         {banners}
         {children}
       </div>
       {debug.pane}
-      {end}
+      {end ? <Following>{end}</Following> : null}
     </div>
   );
 }
@@ -106,7 +107,7 @@ function SurfaceContent({
 
 // The host's banners and the editor's own, over the document.
 function EditorBanners({
-  chrome: { props, context, view },
+  chrome: { props, labels, view },
   root,
   missingFonts,
   pagesUnavailable,
@@ -115,11 +116,11 @@ function EditorBanners({
     <DocumentBanners
       root={root}
       view={view}
-      state={context.state}
+      state={props.state}
       template={props.template}
       // A suggesting writer cannot bring the template's sections back, so no drift shows.
-      editable={context.editable && !(props.suggesting ?? false)}
-      labels={context.labels}
+      editable={(props.editable ?? true) && !(props.suggesting ?? false)}
+      labels={labels}
       banners={props.banners}
       missingFonts={missingFonts}
       pagesUnavailable={pagesUnavailable}
@@ -139,9 +140,9 @@ export function EditorSurface({
   firstLayout,
   children,
 }: EditorSurfaceProps) {
-  const { props, context, view } = chrome;
+  const { props, labels, view } = chrome;
   const shown = debugPaneView(debugParts(props.debug));
-  const pane = <DebugPane shown={shown} view={view} pages={chrome.pages} labels={context.labels} />;
+  const pane = <DebugPane shown={shown} view={view} pages={chrome.pages} labels={labels} />;
   const [region, setRegion] = useState<HTMLDivElement | null>(null);
   const overviewLayers = useDocumentOverview(
     region,
@@ -153,11 +154,7 @@ export function EditorSurface({
       : null,
   );
   const content = (
-    <SurfaceContent
-      props={props}
-      firstLayout={firstLayout}
-      failedText={context.labels.layoutFailed}
-    >
+    <SurfaceContent props={props} firstLayout={firstLayout} failedText={labels.layoutFailed}>
       {children}
     </SurfaceContent>
   );
@@ -181,7 +178,7 @@ export function EditorSurface({
             {...hooks.slot('viewport')}
             ref={setRegion}
             role="region"
-            aria-label={context.labels.viewport}
+            aria-label={labels.viewport}
             axis="both"
             scrollbar={overviewLayers ? 'native' : 'overlay'}
             overviewLayers={overviewLayers}
