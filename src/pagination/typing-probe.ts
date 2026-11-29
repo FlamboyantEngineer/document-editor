@@ -10,7 +10,7 @@ import type { Step } from 'prosemirror-transform';
 import type { ResolvedFootnoteSettings } from '../model/index.js';
 import { type ChangedRange, changedRanges, isTextStep } from '../utils/changed-ranges.js';
 import { forcedLinesKey } from './forced-lines.js';
-import { insertedTexts } from './inserted-texts.js';
+import { type InsertedTexts, insertedTexts } from './inserted-texts.js';
 import { frameIn } from './layout-triggers.js';
 import type { ProjectionMap } from './projection-map.js';
 import type { PagesTextEngine } from './text-engine-types.js';
@@ -100,19 +100,51 @@ function contentBlockAt(doc: ProseMirrorNode, pos: number) {
 // Whether the canonical block a block of the pages is part of is laid out now at another height
 // than the latest layout gave it, whole, beyond half a pixel: the whole block is compared whether
 // or not it is split, since a split block's parts repeat its caption, header row or edges.
-// It is laid out as the next layout lays it out, from the layout's source, which keeps it.
+// It is laid out as the next layout lays it out, from the layout's source, which keeps it, with
+// the words inserted in it, read once for every block a probe measures.
 function heightMoved(
-  { map, source, engine, laid, footnoteNumbering }: Typed,
+  { map, source, engine, laid }: Typed,
+  inserted: () => InsertedTexts,
   block: PageBlock,
 ): boolean {
   const at = map.toCanonical(block.pos + 1, 1);
   const found = at === null ? null : contentBlockAt(source.doc, at);
   const before = found ? laid[found.section]?.[found.index] : undefined;
   if (!found || before === undefined) return true;
-  engine.number(source.doc, footnoteNumbering);
-  const inserted = insertedTexts(source, [forcedLinesKey]);
-  const now = engine.measureBlock(found.node, found.scope, inserted).height;
+  const now = engine.measureBlock(found.node, found.scope, inserted()).height;
   return Math.abs(now - before) > MOVED;
+}
+
+// What a probe measures with: the numbers the source's blocks take and the words inserted in
+// them, read at the first block it measures and kept for the others.
+function measuringWith({ engine, source, footnoteNumbering }: Typed): () => InsertedTexts {
+  let inserted: InsertedTexts | null = null;
+  return () => {
+    if (inserted) return inserted;
+    engine.number(source.doc, footnoteNumbering);
+    inserted = insertedTexts(source, [forcedLinesKey]);
+    return inserted;
+  };
+}
+
+// The ranges typed in, one for each block of a page's content they lie in, joined, and the ones
+// that reach past a page's content as they are: a block typed in many times is measured once.
+function joinByBlock(doc: ProseMirrorNode, ranges: readonly ChangedRange[]): ChangedRange[] {
+  const byBlock = new Map<number, ChangedRange>();
+  const past: ChangedRange[] = [];
+  for (const range of ranges) {
+    const block = blockOf(doc, range);
+    if (!block) {
+      past.push(range);
+      continue;
+    }
+    const was = byBlock.get(block.pos);
+    byBlock.set(
+      block.pos,
+      was ? { from: Math.min(was.from, range.from), to: Math.max(was.to, range.to) } : range,
+    );
+  }
+  return [...byBlock.values(), ...past];
 }
 
 // Whether a step types or deletes text inside a paragraph that has text before and after it, so it
@@ -142,7 +174,9 @@ export function createTypingProbe(
   };
   const moved = () => {
     const read = reached();
-    return read?.blocks.some((block) => !block || heightMoved(read.typed, block));
+    if (!read) return undefined;
+    const inserted = measuringWith(read.typed);
+    return read.blocks.some((block) => !block || heightMoved(read.typed, inserted, block));
   };
   const probe = () => {
     cancel = null;
@@ -158,7 +192,7 @@ export function createTypingProbe(
         from: tr.mapping.map(from, -1),
         to: tr.mapping.map(to, 1),
       }));
-      typed.ranges.push(...changedRanges([tr]));
+      typed.ranges = joinByBlock(tr.doc, [...typed.ranges, ...changedRanges([tr])]);
       typed.text &&= tr.steps.every((step, index) =>
         typesText(step, tr.docs[index], tr.docs[index + 1] ?? tr.doc),
       );
@@ -167,11 +201,12 @@ export function createTypingProbe(
     unchanged() {
       const read = reached();
       if (!read || !typed.text || typed.ranges.length === 0) return false;
+      const inserted = measuringWith(read.typed);
       return read.blocks.every(
         (block) =>
           block !== null &&
           block.node.attrs.splitPartIndex == null &&
-          !heightMoved(read.typed, block),
+          !heightMoved(read.typed, inserted, block),
       );
     },
     stop() {

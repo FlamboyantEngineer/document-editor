@@ -41,7 +41,11 @@ export function lineTableMeasurement(
   offset = 0,
   node?: ProseMirrorNode,
 ): TextMeasurement {
-  const code = node && hasCodeCaretLine(node) ? node.textContent : '';
+  // Editable code holds text only, so a text offset is its position in the block: the character
+  // before a fragment's end is read alone, never the block's whole text.
+  const code = node && hasCodeCaretLine(node) ? node : null;
+  const newlineBefore = (to: number) =>
+    code !== null && to <= code.content.size && code.textBetween(to - 1, to) === '\n';
   let canSearch: boolean | undefined;
   return {
     offset,
@@ -50,7 +54,7 @@ export function lineTableMeasurement(
     measure(from, to) {
       const { lines } = table;
       // A retained newline ends the fragment with a caret line starting at its exclusive end.
-      const end = to > from && code.charAt(to - 1) === '\n' ? to + 1 : to;
+      const end = to > from && newlineBefore(to) ? to + 1 : to;
       if ((canSearch ??= ordered(lines))) return measureRange(lines, from, end);
       const touched = lines.filter((line) =>
         from === end

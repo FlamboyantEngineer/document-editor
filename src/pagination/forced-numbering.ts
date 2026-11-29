@@ -51,17 +51,36 @@ export function numberingFor(
   };
 }
 
-// Whether two maps by position hold the same values at the same positions, the first's positions
-// mapped into the second's document.
+// Whether two maps by position hold equal values at the same positions, the first's positions
+// mapped into the second's document; compared in place, with no map built.
 function sameAt<T>(
   a: ReadonlyMap<number, T>,
   b: ReadonlyMap<number, T>,
-  map: (pos: number) => number,
+  {
+    map,
+    equal = Object.is,
+  }: { map: (pos: number) => number; equal?: (one: T, other: T) => boolean },
 ): boolean {
   if (a.size !== b.size) return false;
-  for (const [pos, value] of a) if (b.get(map(pos)) !== value) return false;
+  for (const [pos, value] of a) {
+    const at = map(pos);
+    if (!b.has(at) || !equal(value, b.get(at) as T)) return false;
+  }
   return true;
 }
+
+// Whether two sets of positions hold the same ones, the first's mapped into the second's document.
+function sameSet(a: ReadonlySet<number>, b: ReadonlySet<number>, map: (pos: number) => number) {
+  if (a.size !== b.size) return false;
+  for (const pos of a) if (!b.has(map(pos))) return false;
+  return true;
+}
+
+// A number shows the same when it has the same label at the same level, on a first part or not.
+const sameShown = (one: ParagraphNumber, other: ParagraphNumber) =>
+  one.label === other.label &&
+  one.level === other.level &&
+  Boolean(one.continued) === Boolean(other.continued);
 
 // Whether the blocks of a document show the numbers and directions they did in the builder's, and
 // the same parts run on into a next part: by position, so a heading whose number another heading
@@ -80,19 +99,10 @@ export function sameNumbers(
   const mapped = previous.doc === doc ? null : tr?.before === previous.doc ? tr.mapping : undefined;
   if (mapped === undefined) return false;
   const map = (pos: number) => (mapped ? mapped.map(pos) : pos);
-  const marked = (set: ReadonlySet<number>) => new Map([...set].map((pos) => [pos, true]));
-  // A number is the same when it shows the same label at the same level, on a first part or not.
-  const shown = (numbers: ReadonlyMap<number, ParagraphNumber>) =>
-    new Map(
-      [...numbers].map(([pos, { label, level, continued }]) => [
-        pos,
-        `${String(level)} ${continued ? '+' : ''}${label}`,
-      ]),
-    );
   return (
-    sameAt(previous.numbers, next.numbers, map) &&
-    sameAt(shown(previous.paragraphs), shown(next.paragraphs), map) &&
-    sameAt(previous.directions, next.directions, map) &&
-    sameAt(marked(previous.continuing), marked(next.continuing), map)
+    sameAt(previous.numbers, next.numbers, { map }) &&
+    sameAt(previous.paragraphs, next.paragraphs, { map, equal: sameShown }) &&
+    sameAt(previous.directions, next.directions, { map }) &&
+    sameSet(previous.continuing, next.continuing, map)
   );
 }

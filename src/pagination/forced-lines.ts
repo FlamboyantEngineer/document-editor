@@ -44,8 +44,11 @@ import type { PagesTextEngine } from './text-engine-types.js';
 export interface ForcedLinesState {
   readonly engine: PagesTextEngine | null;
   readonly version: number;
-  /** How often the engine's footnotes were numbered otherwise when the lines were drawn. */
-  readonly numbers: number;
+  /**
+   * How often the engine's footnotes were numbered otherwise when the lines were drawn, and the
+   * digits its page boxes kept room for.
+   */
+  readonly numbers: string;
   readonly decorations: DecorationSet;
   /** The pages drawn on forced lines, by index; null for every page. */
   readonly drawn: ReadonlySet<number> | null;
@@ -193,8 +196,10 @@ interface ForcedLinesSource {
   readonly redraw?: (() => void) | undefined;
 }
 
-// How often an engine's footnotes were numbered otherwise.
-const numbersOf = (engine: PagesTextEngine | null) => engine?.numbersVersion?.() ?? 0;
+// How often an engine's footnotes were numbered otherwise, and the digits its page boxes keep room
+// for, which a body page variable's box widens with past 999 pages (DOCE-PAGINATION-11.13).
+const numbersOf = (engine: PagesTextEngine | null) =>
+  `${String(engine?.numbersVersion?.() ?? 0)}|${String(engine?.digits?.() ?? '')}`;
 
 /**
  * A builder and what its kept sets were drawn with besides the nodes: how often the engine's
@@ -204,7 +209,7 @@ const numbersOf = (engine: PagesTextEngine | null) => engine?.numbersVersion?.()
  */
 type ContentBuilder = Builder & {
   readonly doc: ProseMirrorNode;
-  readonly footnotes: number;
+  readonly footnotes: string;
   readonly values: unknown;
   readonly pages: WeakMap<ProseMirrorNode, KeptPage>;
 };

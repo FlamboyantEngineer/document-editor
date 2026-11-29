@@ -23,7 +23,7 @@ export function engineHeld(engine: PagesTextEngine): Plugin<ForcedLinesState> {
   const state: ForcedLinesState = {
     engine,
     version: 0,
-    numbers: 0,
+    numbers: '',
     decorations: DecorationSet.empty,
     drawn: null,
     caret: -1,
