@@ -50,6 +50,14 @@ const typeAtEnd: Command = (state, dispatch) => {
   return true;
 };
 
+// Deletes the text of the document's one suggestion, which takes the suggestion away.
+const deleteSuggested: Command = (state, dispatch) => {
+  const [suggestion] = listSuggestions(state.doc);
+  if (!suggestion) return false;
+  dispatch?.(state.tr.delete(suggestion.from, suggestion.to));
+  return true;
+};
+
 // Puts the caret inside the anchor of a thread.
 const caretIn =
   (threadId: string): Command =>
@@ -192,6 +200,8 @@ describe('DocumentCommentsPanel', () => {
     });
     // Not even the margin's entries around the cards draw: the margin keeps its cards' renderer.
     expect(counts.drawn['AnnotationCardEntry'] ?? 0).toBe(0);
+    // Nor the panel: its lists, counts and the card at the caret are as they were.
+    expect(counts.drawn['CommentsPanelList'] ?? 0).toBe(0);
     expect(inPanel).toHaveBeenCalledTimes(drawn.panel);
     expect(inMargin).toHaveBeenCalledTimes(drawn.margin);
     // The card the caret moves into is drawn again, as the active one.
@@ -201,6 +211,17 @@ describe('DocumentCommentsPanel', () => {
     const card = within(panel()).getByRole('group', { name: 'Comment thread' });
     await waitFor(() => expect(card).toHaveAttribute('data-selected', 'true'));
     expect(inPanel.mock.calls.length).toBeGreaterThan(drawn.panel);
+    // The document losing its suggestion takes its card and its count away, in the render after.
+    const open = within(panel()).getByRole('radio', { name: /Open/ });
+    const before = open.textContent;
+    expect(panel().querySelector('.de-comments-panel__suggestion')).toBeInTheDocument();
+    act(() => {
+      handle.current?.run(deleteSuggested);
+    });
+    await waitFor(() =>
+      expect(panel().querySelector('.de-comments-panel__suggestion')).not.toBeInTheDocument(),
+    );
+    await waitFor(() => expect(open).not.toHaveTextContent(before));
   });
 
   it('DOCE-COMMENTS-2.11 lists its cards as a list, and hands keyboard focus on when a card goes', async () => {

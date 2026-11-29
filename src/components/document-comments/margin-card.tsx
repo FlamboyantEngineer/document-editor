@@ -3,46 +3,18 @@
 // (DOCE-COMMENTS-3.7). The panel's cards are compared the same way.
 
 import { type CSSProperties, memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { Suggestion, SuggestionPolicy } from '../../engine/index.js';
+import type { SuggestionPolicy } from '../../engine/index.js';
 import type { CommentThread } from '../../host/index.js';
 import { useFocusHandOver } from './card-focus.js';
 import { hooks } from './comment-cards.js';
-import { type CardActions, type CommentItem, renderCommentCard } from './comment-items.js';
+import {
+  type CardActions,
+  type CommentItem,
+  isSameItem,
+  isSameItems,
+  renderCommentCard,
+} from './comment-items.js';
 import { cardElementId, focusReplyOnPress } from './use-open-cards.js';
-
-// Whether a suggestion reads the same on its card, wherever the document now has it.
-function isSameSuggestion(a: Suggestion, b: Suggestion): boolean {
-  return (
-    a.id === b.id &&
-    a.author === b.author &&
-    a.thread === b.thread &&
-    a.inserted === b.inserted &&
-    a.deleted === b.deleted
-  );
-}
-
-// Whether two items show the same card: the positions of their text aside.
-function isSameItem(a: CommentItem, b: CommentItem): boolean {
-  if (a.key !== b.key) return false;
-  switch (a.kind) {
-    case 'thread':
-      return b.kind === 'thread' && a.thread === b.thread;
-    case 'pending':
-      return b.kind === 'pending' && a.id === b.id && a.quote === b.quote;
-    case 'suggestion':
-      return (
-        b.kind === 'suggestion' &&
-        a.thread === b.thread &&
-        isSameSuggestion(a.suggestion, b.suggestion)
-      );
-    case 'draft':
-      return b.kind === 'draft';
-  }
-}
-
-// Whether two lists of items show the same cards, in the same order.
-const isSameItems = (a: readonly CommentItem[], b: readonly CommentItem[]) =>
-  a.length === b.length && a.every((item, index) => isSameItem(item, b[index] ?? item));
 
 /**
  * The items as the margin's cards show them: the list last returned while every card in it shows

@@ -9,7 +9,7 @@ import type { Key } from '@flamboyantengineer/ui-components/core';
 import { SegmentedChoice } from '@flamboyantengineer/ui-components/segmented-choice';
 import { type Command, type EditorState, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { useCallback, useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   canStartComment,
   commentAnchors,
@@ -19,15 +19,15 @@ import {
   type SuggestionPolicy,
 } from '../../engine/index.js';
 import type { CommentThread } from '../../host/index.js';
-import { type EditorContext, useDocumentEditor } from '../document-editor/document-editor.js';
+import { type EditorContext, useEditorPart } from '../document-editor/document-editor.js';
 import type { AnchorTarget } from './anchor-rects.js';
 import { DEFAULT_COMMENTS_LABELS } from './comment-cards.js';
 import type { CommentsFilter } from './comment-filters.js';
 import { type OpenedComment, useCommentFocus } from './comment-focus.js';
-import { caretKey, type CommentItem } from './comment-items.js';
+import type { CommentItem } from './comment-items.js';
 import { WithCommentThreads } from './comment-threads-provider.js';
 import { hooks } from './comments-panel-hooks.js';
-import { usePanelLists } from './comments-panel-items.js';
+import { isSamePanelLists, type PanelLists, panelLists } from './comments-panel-items.js';
 import {
   AddDocumentComment,
   DocumentDraftItem,
@@ -40,16 +40,17 @@ import { InDocumentRows, isBesideText, type RowItem } from './panel-rows.js';
 import { useCardContext } from './use-card-context.js';
 import {
   type CommentThreads,
+  isSameNames,
+  suggestionAuthorsOf,
   useProvidedCommentThreads,
-  useSuggestionAuthors,
 } from './use-comment-threads.js';
+
+const NO_NAMES: readonly string[] = [];
 
 export type { CommentsFilter } from './comment-filters.js';
 
 /** What the comments panel lists and how. */
 export interface DocumentCommentsPanelProps extends DocumentCommentsOptions {
-  /** The editor whose document anchors the threads; the editor holding the panel by default. */
-  readonly context?: EditorContext | null | undefined;
   /** Which threads it lists, controlled. */
   readonly filter?: CommentsFilter | undefined;
   /** Which threads it lists at first, uncontrolled. Defaults to the open ones. */
@@ -89,15 +90,19 @@ function showIn(view: EditorView, target: AnchorTarget, { focus = true }: ShowOp
 /**
  * Lists the document's threads and suggestions, filtered, answering, resolving and deciding them in
  * place. It shares the threads of the provider around it, such as the editor's, or keeps its own.
+ * It reads the editor it is inside as parts of it, so it draws again only when what it lists
+ * changes, or a prop does (DOCE-COMMENTS-3.7).
  */
-export function DocumentCommentsPanel(props: DocumentCommentsPanelProps) {
+export const DocumentCommentsPanel = memo(function DocumentCommentsPanel(
+  props: DocumentCommentsPanelProps,
+) {
   const failed = props.labels?.failed ?? DEFAULT_COMMENTS_LABELS.failed;
   return (
     <WithCommentThreads {...props} failed={failed}>
       <CommentsPanelList {...props} />
     </WithCommentThreads>
   );
-}
+});
 
 // The filter, controlled or the panel's own.
 function usePanelFilter(props: DocumentCommentsPanelProps) {
@@ -135,14 +140,19 @@ function usePanelCommands(view: EditorView | null) {
 // The editor's one decide policy (DOCE-SUGGESTIONS-2.8): a reader who edits may decide, as
 // `decide` allows, and a writer may withdraw their own suggestion, while suggesting too. A new one
 // only when what it says or the threads change, so the suggestions' cards are drawn again only then.
+// Whether the editor is editable and suggesting, read as a part of it.
+const modeOf = ({ editable, suggesting }: EditorContext) => ({ editable, suggesting });
+const isSameMode = (a: ReturnType<typeof modeOf>, b: ReturnType<typeof modeOf>) =>
+  a.editable === b.editable && a.suggesting === b.suggesting;
+
 function usePanelPolicy(
   props: DocumentCommentsPanelProps,
-  context: EditorContext | null,
   { threads }: CommentThreads,
 ): SuggestionPolicy {
   const me = props.identity.currentPerson().id;
-  const editable = context?.editable ?? false;
-  const canDecide = props.canDecide ?? (editable && !(context?.suggesting ?? false));
+  const mode = useEditorPart(modeOf, isSameMode);
+  const editable = mode?.editable ?? false;
+  const canDecide = props.canDecide ?? (editable && !(mode?.suggesting ?? false));
   const { decide } = props;
   return useMemo(
     () => ({
@@ -209,27 +219,44 @@ function useInDocumentRows(
   return { rows, cards, onOpen };
 }
 
+const viewOf = (editor: EditorContext) => editor.view;
+const authorsOf = (editor: EditorContext) => suggestionAuthorsOf(editor.state.doc);
+const NO_LISTS: PanelLists = { lists: new Map(), counts: new Map(), carets: new Map() };
+
+// What the panel lists, read from the editor as a part of it: drawn again only when a card, a
+// count or the item at the caret changes, in the render after the document's (DOCE-COMMENTS-3.7).
+function useShownLists(
+  threads: ReadonlyMap<string, CommentThread>,
+  options: Parameters<typeof panelLists>[2],
+): PanelLists {
+  const { base } = options;
+  const { placed, canComment } = options.pane;
+  const select = useCallback(
+    (editor: EditorContext) =>
+      panelLists(editor.state, threads, { base, pane: { placed, canComment } }),
+    [threads, base, placed, canComment],
+  );
+  return useEditorPart(select, isSamePanelLists) ?? NO_LISTS;
+}
+
 function CommentsPanelList(props: DocumentCommentsPanelProps) {
-  const held = useDocumentEditor();
-  const context = props.context ?? held;
-  // The panel follows each state after the document shows it, and skips those typed past.
-  const state = useDeferredValue(context?.state ?? null);
+  const view = useEditorPart(viewOf) ?? null;
   // The writers of suggestions are named on their cards, as in the margin.
-  const comments = useProvidedCommentThreads(props, useSuggestionAuthors(state));
+  const authors = useEditorPart(authorsOf, isSameNames) ?? NO_NAMES;
+  const comments = useProvidedCommentThreads(props, authors);
   const [filter, choose] = usePanelFilter(props);
   const labels = useMemo(() => ({ ...DEFAULT_COMMENTS_LABELS, ...props.labels }), [props.labels]);
   const canComment = props.canComment ?? true;
   const shared = { comments, canComment, labels, scope: 'panel' as const };
   const { context: card, listed, opened } = useCardContext(props, shared);
   const pane = { placed: props.placement === 'pane', canComment };
-  const { lists, counts } = usePanelLists(state, comments.threads, { base: listed, pane });
+  const { lists, counts, carets } = useShownLists(comments.threads, { base: listed, pane });
   const { items, unanchored } = lists.get(filter) ?? { items: [], unanchored: [] };
   const count = (each: CommentsFilter) => counts.get(each) ?? 0;
-  const { run, startThread, onShow } = usePanelCommands(context?.view ?? null);
-  const caret = state ? caretKey(items, state) : null;
-  const { active, select } = usePanelActive(caret, opened);
-  const { rows, cards, onOpen } = useInDocumentRows(props, items, context?.view ?? null);
-  const policy = usePanelPolicy(props, context, comments);
+  const { run, startThread, onShow } = usePanelCommands(view);
+  const { active, select } = usePanelActive(carets.get(filter) ?? null, opened);
+  const { rows, cards, onOpen } = useInDocumentRows(props, items, view);
+  const policy = usePanelPolicy(props, comments);
   const adding = useDocumentDraft(props.store, props.documentId, canComment);
   // Comments on the whole document come first, then the document's text in reading order, then
   // the threads it no longer anchors.
