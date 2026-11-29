@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import type { RegressionDocumentName } from '../labs/src/regression/regression-documents.js';
 import type { DocumentFile, StoredNode } from '../src/model/index.js';
+import { BASE_TEMPLATE } from '../src/model/templates/base-template.js';
 import { expect, test, waitForLab } from './fixtures.js';
 
 // Paragraphs split across pages, read and edited in the regression lab as a writer sees them:
@@ -147,6 +148,50 @@ async function selectText(
   await page.waitForTimeout(50);
 }
 
+// A document of a filler paragraph of `lines` lines, then a paragraph whose lines after its first
+// each end inside inline code, after the `co-` of `co-operate`, its second line within the code's
+// 3px end padding of full (found with the served fonts: 84 x after each `co-operate`).
+function codeSplitDocument(lines: number): DocumentFile {
+  const filler = Array.from({ length: lines }, (_, index) => [
+    ...(index ? [{ type: 'hard_break' }] : []),
+    { type: 'text', text: `Line ${String(index + 1)}` },
+  ]).flat();
+  const units = Array.from({ length: 60 }, () => [
+    { type: 'text', text: 'co-operate ', marks: [{ type: 'code' }] },
+    { type: 'text', text: `${'x'.repeat(84)} ` },
+  ]).flat();
+  return {
+    formatVersion: 1,
+    template: { id: 'base' },
+    sections: [
+      {
+        name: 'body',
+        content: [
+          { type: 'paragraph', attrs: { id: '0f111e70' }, content: filler },
+          {
+            type: 'paragraph',
+            attrs: { id: '0c0dec0d' },
+            content: [{ type: 'text', text: 'aa ' }, ...units],
+          },
+        ],
+      },
+    ],
+  } as unknown as DocumentFile;
+}
+
+// Opens a document in the regression lab, every page drawn on its lines.
+async function loadDocument(page: Page, file: DocumentFile) {
+  // The base template, whose served fonts the paragraph was found with.
+  await page.evaluate(([each, template]) => window.regressionLab.load(each, template), [
+    file,
+    BASE_TEMPLATE,
+  ] as const);
+  await page.waitForFunction(() => document.querySelector('[data-id="0c0dec0d"]') !== null, null);
+  await page.evaluate(() => window.regressionLab.drawAllLines(true));
+  await page.waitForFunction(() => window.regressionLab.layout()?.provisional === false);
+  await settle(page);
+}
+
 test.describe('split paragraphs', () => {
   test('DOCE-LABS-4.2 DOCE-PAGINATION-3.1 DOCE-PAGINATION-3.2 fills each page a long paragraph runs over, two lines or more a part', async ({
     page,
@@ -289,5 +334,31 @@ test.describe('split paragraphs', () => {
     );
     expect(after.slice(at + 1)).toEqual(before.slice(at + 2));
     expect((await pagesOf(page)).filter((each) => each.overflows)).toEqual([]);
+  });
+
+  test('DOCE-LABS-4.2 DOCE-PAGINATION-3.7 draws a part split inside inline code on the lines its page planned', async ({
+    page,
+  }) => {
+    await openDocument(page, 'oversized-blocks');
+    // How many lines the paragraph's first part holds after a one-line filler, so the filler can
+    // leave it exactly the two lines whose second ends inside the code within its padding of full.
+    await loadDocument(page, codeSplitDocument(1));
+    const first = (await pagesOf(page))[0]?.parts.find((part) => part.id === '0c0dec0d');
+    const held = first?.lines ?? 0;
+    expect(held).toBeGreaterThan(2);
+    await loadDocument(page, codeSplitDocument(1 + held - 2));
+    const pages = await pagesOf(page);
+    const [head] = pages[0]?.parts ?? [];
+    const tail = pages[1]?.parts[0];
+    // The split is where the whole paragraph's second line ends, after `co-`, inside the code.
+    expect(head?.id).toBe('0c0dec0d');
+    expect(head?.text.endsWith(' co-')).toBe(true);
+    expect(tail?.text.startsWith('operate ')).toBe(true);
+    // Laid out alone, the part would end its code element there and fit its end padding too,
+    // which takes `co-` onto a third line its page has no room for.
+    expect(head?.lines).toBe(2);
+    expect(pages[0]?.overflows).toBe(false);
+    expect(pages[0]?.spare).toBeGreaterThanOrEqual(0);
+    expect(await page.evaluate(() => window.regressionLab.wrappedLines())).toEqual([]);
   });
 });
