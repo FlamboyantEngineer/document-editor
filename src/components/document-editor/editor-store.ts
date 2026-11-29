@@ -117,11 +117,14 @@ function useShownPart<S extends object, T>(
 ): T | null {
   const [held, setHeld] = useState<Held<S, T>>(() => read(store?.get() ?? null, selector));
   // An urgent part drawn in the editor's own render reads the value that render draws; a selector
-  // other than the one the held part was read with reads the value shown last.
+  // other than the one the held part was read with reads the value shown last, and so does a return
+  // to the held selector after the store moved on while another one was read, as no part was then
+  // held for it.
   const drawn = urgent ? (store?.drawn() ?? null) : held.source;
   const value = useMemo(() => {
-    if (held.selector === selector && held.source === drawn) return held.value;
-    const next = read(urgent ? drawn : (store?.get() ?? null), selector).value;
+    const current = urgent ? drawn : (store?.get() ?? null);
+    if (held.selector === selector && held.source === current) return held.value;
+    const next = read(current, selector).value;
     return held.value !== null && next !== null && isEqual(held.value, next) ? held.value : next;
   }, [held, selector, isEqual, store, drawn, urgent]);
   const latest = useRef({ selector, isEqual, value });
