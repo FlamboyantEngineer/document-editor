@@ -4,7 +4,11 @@ import { EditorView } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
 import { deferred } from '../../test/deferred.js';
 import { documentSchema } from '../../test/document-markup.js';
-import { createMemoryHost, type ScriptRunRequest } from '../host/index.js';
+import {
+  createMemoryHost,
+  type ScriptRunnerAdapter,
+  type ScriptRunRequest,
+} from '../host/index.js';
 import { readDocumentFile, type StoredContent, writeDocumentFile } from '../model/index.js';
 import { createDocumentEditing } from './document-editing.js';
 import { listScriptBlocks } from './script-output.js';
@@ -194,6 +198,178 @@ describe('script blocks', () => {
     release();
     await kept;
     expect(outputText(view)).toBe('Ran one');
+    view.destroy();
+  });
+
+  it('DOCE-OBJECTS-4.2 rechecks the document when it changes during the final inputs check', async () => {
+    const gate = deferred<void>();
+    const checking = deferred<void>();
+    const view = viewWith('one');
+    let calls = 0;
+    const keyed: ScriptRunnerAdapter = {
+      run: runner.run,
+      inputsKey: async ({ document: file }) => {
+        const value = file.sections[0]?.content[0]?.content?.[0]?.text ?? '';
+        if (++calls === 2) {
+          checking.resolve();
+          await gate.promise;
+        }
+        return { ok: true, value };
+      },
+    };
+    const pending = runScripts(view, keyed);
+    await checking.promise;
+    view.dispatch(view.state.tr.insertText('New ', TextSelection.atStart(view.state.doc).from));
+    gate.resolve();
+    expect(await pending).toEqual([]);
+    expect(outputText(view)).toBe('');
+    view.destroy();
+  });
+
+  it('DOCE-OBJECTS-4.2 keeps a result when an unrelated edit lands during its final key check', async () => {
+    const gate = deferred<void>();
+    const checking = deferred<void>();
+    const view = viewWith('one');
+    let calls = 0;
+    const waiting = runScripts(view, {
+      run: runner.run,
+      inputsKey: async () => {
+        if (++calls === 2) {
+          checking.resolve();
+          await gate.promise;
+        }
+        return { ok: true, value: 'same inputs' };
+      },
+    });
+    await checking.promise;
+    view.dispatch(view.state.tr.insertText('New ', TextSelection.atStart(view.state.doc).from));
+    gate.resolve();
+    expect(await waiting).toEqual([]);
+    expect(outputText(view)).toBe('Ran one');
+    expect(view.state.doc.textBetween(0, view.state.doc.content.size)).toContain('New Intro');
+    view.destroy();
+  });
+
+  it('DOCE-OBJECTS-4.2 still calls the runner for a view with no script-state plugin', async () => {
+    const view = viewWith('one', 'two');
+    view.updateState(EditorState.create({ doc: view.state.doc }));
+    const requests: string[] = [];
+    await runScripts(view, {
+      run: (request) => {
+        requests.push(request.source);
+        return runner.run(request);
+      },
+    });
+    expect(requests).toEqual(['one', 'two']);
+    view.destroy();
+  });
+
+  it('DOCE-OBJECTS-4.2 runs against the same file snapshot used for its starting inputs key', async () => {
+    const gate = deferred<void>();
+    const checking = deferred<void>();
+    const view = viewWith('one');
+    const files: string[] = [];
+    const keyed: ScriptRunnerAdapter = {
+      inputsKey: async ({ document: file }) => {
+        const text = file.sections[0]?.content[0]?.content?.[0]?.text ?? '';
+        checking.resolve();
+        await gate.promise;
+        return { ok: true, value: text };
+      },
+      run: (request) => {
+        files.push(request.document.sections[0]?.content[0]?.content?.[0]?.text ?? '');
+        return runner.run(request);
+      },
+    };
+    const pending = runScripts(view, keyed);
+    await checking.promise;
+    view.dispatch(view.state.tr.insertText('New ', TextSelection.atStart(view.state.doc).from));
+    gate.resolve();
+    await pending;
+    expect(files).toEqual(['Intro']);
+    expect(outputText(view)).toBe('');
+    view.destroy();
+  });
+
+  it('DOCE-OBJECTS-4.2 keeps another block’s output when a final key lookup throws', async () => {
+    const view = viewWith('one', 'two');
+    let first = true;
+    const keyed: ScriptRunnerAdapter = {
+      run: runner.run,
+      inputsKey: ({ source }) => {
+        if (source === 'one') {
+          if (!first) throw new Error('Key unavailable');
+          first = false;
+        }
+        return Promise.resolve({ ok: true, value: source });
+      },
+    };
+    expect(await runScripts(view, keyed)).toEqual(['a0000001']);
+    expect(listScriptBlocks(view.state.doc).map(({ node }) => node.textContent)).toEqual([
+      '',
+      'Ran two',
+    ]);
+    expect(scriptsState(view.state).failed.get('a0000001')).toBe('Key unavailable');
+    view.destroy();
+  });
+
+  it.each(['swap', 'abort'] as const)(
+    'DOCE-OBJECTS-4.6 skips a runner after %s during its initial key lookup',
+    async (end) => {
+      const gate = deferred<void>();
+      const entered = deferred<void>();
+      const view = viewWith('one');
+      const other = viewWith('new');
+      const controller = new AbortController();
+      const asked: string[] = [];
+      const pending = runScripts(
+        view,
+        {
+          inputsKey: async () => {
+            entered.resolve();
+            await gate.promise;
+            return { ok: true, value: 'key' };
+          },
+          run: (request) => {
+            asked.push(request.source);
+            return runner.run(request);
+          },
+        },
+        { signal: controller.signal },
+      );
+      await entered.promise;
+      if (end === 'swap') view.updateState(other.state);
+      else controller.abort(new Error('Stopped'));
+      gate.resolve();
+      if (end === 'abort') await expect(pending).rejects.toBe(controller.signal.reason);
+      else await pending;
+      expect(asked).toEqual([]);
+      view.destroy();
+      other.destroy();
+    },
+  );
+
+  it('DOCE-OBJECTS-4.2 stops asking the host once the view opens another document', async () => {
+    const gate = deferred<void>();
+    const entered = deferred<void>();
+    const view = viewWith('one', 'two');
+    const other = viewWith('new');
+    const asked: string[] = [];
+    const running = runScripts(view, {
+      run: async (request) => {
+        asked.push(request.source);
+        entered.resolve();
+        await gate.promise;
+        return runner.run(request);
+      },
+    });
+    await entered.promise;
+    view.updateState(other.state);
+    gate.resolve();
+    await running;
+    expect(asked).toEqual(['one']);
+    expect(outputText(view)).toBe('');
+    other.destroy();
     view.destroy();
   });
 

@@ -66,6 +66,27 @@ describe('inserted words in the engine’s runs', () => {
     ]);
   });
 
+  it('DOCE-PAGINATION-11.11 visits comparison offsets in order across adjacent marked text', () => {
+    const count = 256;
+    const strong = documentSchema.mark('strong');
+    const node = paragraph(
+      ...Array.from({ length: count }, (_, i) => documentSchema.text('ab', i % 2 ? [strong] : [])),
+    );
+    let reads = 0;
+    const inserted = Array.from({ length: count }, (_, i) => ({
+      get offset() {
+        reads += 1;
+        return 2 * i + 1;
+      },
+      pieces: ['x'],
+      sides: [-1],
+    }));
+    expect(texts(node, inserted)).toEqual([
+      Array.from({ length: count }, () => ['a', 'x', 'b']).flat(),
+    ]);
+    expect(reads).toBeLessThan(count * 15);
+  });
+
   it('DOCE-PAGINATION-11.11 keys inserted words by their sides too', () => {
     const at = (sides: number[]): InsertedText[] => [{ offset: 5, pieces: ['xx ', 'yy '], sides }];
     expect(insertedKey(at([-4, -2]))).not.toBe(insertedKey(at([2, 4])));
@@ -154,6 +175,22 @@ describe('inline code boxes', () => {
     if (!result.ok) throw new Error(result.reason);
     return result.table.lines[0]?.width ?? 0;
   };
+
+  it('DOCE-PAGINATION-9.3 keeps spaces at adjoining code atoms when merging their padding', () => {
+    const embed = (value: string) =>
+      documentSchema.node(
+        'embed_inline',
+        { kind: 'cell', source: 'book!B2', text: value },
+        undefined,
+        [code],
+      );
+    expect(width([text('b', code), embed(' a '), text('b', code)])).toBe(
+      width([text('b a b', code)]),
+    );
+    expect(width([text('b', code), embed('   '), text('b', code)])).toBe(
+      width([text('b b', code)]),
+    );
+  });
 
   it('DOCE-PAGINATION-9.3 pads each inline code element once, however many text nodes it holds', () => {
     const one = width([text('aabb', code)]);

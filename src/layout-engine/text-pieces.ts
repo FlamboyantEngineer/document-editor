@@ -22,9 +22,8 @@ export function textPieces(
   const end = offset + child.nodeSize;
   const inside = identifiers.filter(([from, to]) => from < end && to > offset);
   // Text inserted inside the node is drawn between two of its pieces.
-  const between = inserted.filter((at) => at > offset && at < end);
-  if (!inside.length && !between.length) return [{ item, offset }];
-  const cuts = [...new Set([offset, ...inside.flat(), ...between, end])]
+  if (!inside.length && !inserted.length) return [{ item, offset }];
+  const cuts = [...new Set([offset, ...inside.flat(), ...inserted, end])]
     .filter((cut) => cut >= offset && cut <= end)
     .sort((a, b) => a - b);
   const pieces: { item: RichInlineItem; offset: number }[] = [];
@@ -43,6 +42,6 @@ interface PieceInput {
   readonly typography: BlockTypography;
   /** The block's citation identifiers, as content ranges. */
   readonly identifiers: readonly (readonly [number, number])[];
-  /** The offsets text is inserted at. */
+  /** The insertion offsets strictly inside this text node. */
   readonly inserted: readonly number[];
 }

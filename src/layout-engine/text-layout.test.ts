@@ -300,6 +300,29 @@ describe('createTextLayout', () => {
     const measured = table(coded, 400, { measureAtom: box });
     expect(measured.lines[0]?.width).toBe(3 + 10 + 30 + 10 + 3);
     expect(table(coded, 400, { sizeAtom: box }).lines[0]?.width).toBe(measured.lines[0]?.width);
+    const alone = documentSchema.node('paragraph', null, [atom.mark(marks)]);
+    expect(table(alone, 400, { sizeAtom: box }).lines[0]?.width).toBe(36);
+    expect(table(alone, 400, { measureAtom: box }).lines[0]?.width).toBe(36);
+  });
+
+  it('DOCE-PAGINATION-9.5 DOCE-PAGINATION-14.1 keeps the taller code font’s line box around a sized atom', () => {
+    const marked = documentSchema.node('math_inline').mark([documentSchema.mark('code')]);
+    const paragraph = documentSchema.node('paragraph', null, [marked]);
+    const template = {
+      ...BASE_TEMPLATE,
+      styles: {
+        ...BASE_TEMPLATE.styles,
+        codeBlock: { ...BASE_TEMPLATE.styles?.codeBlock, size: '32px' },
+      },
+    };
+    const small = () => ({ width: 30, height: 10 });
+    const raised = () => ({ width: 30, height: 44, baseline: 44 });
+    const aligned = () => ({ width: 30, height: 60, align: 'top' as const });
+    expect(table(paragraph, 400, { template, sizeAtom: small }).lines[0]?.height).toBe(48);
+    expect(table(paragraph, 400, { template, measureAtom: small }).lines[0]?.height).toBe(48);
+    // The object rises 44px above the baseline; the rounded code strut extends 15px below it.
+    expect(table(paragraph, 400, { template, sizeAtom: raised }).lines[0]?.height).toBe(59);
+    expect(table(paragraph, 400, { template, measureAtom: aligned }).lines[0]?.height).toBe(60);
   });
 
   it('DOCE-PAGINATION-12.10 scales inline math wider than its whole line down to fit, and records where it placed it', () => {
@@ -349,6 +372,9 @@ describe('createTextLayout', () => {
     expect(width('  a')).toBe(27);
     // White space alone is one space.
     expect(width('   ')).toBe(21);
+    expect(width('\u00a0a\u00a0')).toBe(width('xax'));
+    expect(width('\u3000\u3000')).toBe(width('xx'));
+    expect(width(' \u2003 ')).toBe(width(' x '));
   });
 
   it('DOCE-PAGINATION-9.5 lays footnote markers, mentions and glossary references out as their text', () => {

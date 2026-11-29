@@ -51,6 +51,38 @@ describe('content addresses', () => {
     expect(selectionAddress(state)).toBeNull();
   });
 
+  it('DOCE-OUTLINE-3.1 DOCE-OUTLINE-3.2 round trips offsets beside equations and a line break', () => {
+    const state = stateOf({
+      type: 'paragraph',
+      attrs: { id: 'p0000001' },
+      content: [
+        { type: 'text', text: 'A🌙' },
+        { type: 'math', attrs: { source: 'x+y' } },
+        { type: 'lineBreak' },
+        { type: 'math', attrs: { source: 'z' } },
+        { type: 'text', text: 'end' },
+      ],
+    });
+    Element.prototype.scrollIntoView = vi.fn();
+    const view = new EditorView(document.createElement('div'), { state });
+    for (const [from, to] of [
+      [3, 4],
+      [4, 5],
+      [5, 6],
+      [6, 9],
+      [9, 9],
+    ] as const) {
+      const address = { elementId: 'p0000001', from, to };
+      expect(revealRange(view, address, { select: true })).toBe(true);
+      expect(selectionAddress(view.state)).toEqual(address);
+      if (from === 6)
+        expect(view.state.doc.textBetween(view.state.selection.from, view.state.selection.to)).toBe(
+          'end',
+        );
+    }
+    view.destroy();
+  });
+
   it('DOCE-OUTLINE-3.2 scrolls a range into view and selects it when asked', () => {
     const state = stateOf(paragraph('p0000001', 'Power budget'));
     const view = new EditorView(document.body.appendChild(document.createElement('div')), {

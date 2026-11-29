@@ -3,7 +3,7 @@
 // for good, so a failed one is made anew. A dialog that fails to load closes, and the editor tells
 // the writer (`DialogLoadFailed`).
 
-import { type ComponentType, createContext, lazy, use, useEffect } from 'react';
+import { type ComponentType, createContext, lazy, use, useEffect, useRef } from 'react';
 
 /** Tells the writer a dialog could not load; the editor around the dialogs provides it. */
 export const DialogLoadFailed = createContext<() => void>(() => undefined);
@@ -12,7 +12,10 @@ export const DialogLoadFailed = createContext<() => void>(() => undefined);
 // making the dialog load again when it next opens.
 function Failed({ onClose, reset }: { readonly onClose: () => void; readonly reset: () => void }) {
   const failed = use(DialogLoadFailed);
+  const reported = useRef(false);
   useEffect(() => {
+    if (reported.current) return;
+    reported.current = true;
     reset();
     failed();
     onClose();

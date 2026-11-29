@@ -53,6 +53,32 @@ describe('storedOutline', () => {
     ]);
   });
 
+  it('DOCE-FORMAT-9.13 scopes headings inside a script to the top-level blocks their spans overlap', () => {
+    const file: DocumentFile = {
+      formatVersion: 1,
+      sections: [
+        {
+          content: [
+            heading('a0000001', 1, 'Before'),
+            {
+              type: 'script',
+              attrs: { id: 'a0000002' },
+              content: [heading('a0000003', 1, 'Script one'), heading('a0000004', 1, 'Script two')],
+            },
+            paragraph('a0000005'),
+            heading('a0000006', 1, 'After'),
+          ],
+        },
+      ],
+    };
+    expect(storedOutline(file, { schema }).map((entry) => entry.span)).toEqual([
+      ['a0000001', 'a0000002'],
+      ['a0000002'],
+      ['a0000002', 'a0000005'],
+      ['a0000006'],
+    ]);
+  });
+
   it('DOCE-FORMAT-9.13 numbers the headings as the template numbers them', () => {
     const file = readRegressionDocument('headings-all-levels');
     const template = readRegressionTemplate(file.template?.id ?? 'regression-base');

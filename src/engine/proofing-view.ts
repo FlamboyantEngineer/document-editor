@@ -24,6 +24,7 @@ function pointerOn(view: EditorView) {
     if (!pressed) return;
     pressed = false;
     owner?.setTimeout(() => {
+      if (pressed) return;
       const resolved = waiting;
       waiting = [];
       for (const resolve of resolved) resolve();
@@ -131,10 +132,11 @@ export function proofingView(view: EditorView, options: ProofingOptions): Plugin
       refresh ||= changed;
       // Turned off, a running check is dropped; turned on, and on a new start, every text not
       // checked yet is checked now.
+      if (waitingForHost) return;
       if (was !== enabled || proofing?.generation !== proofingKey.getState(previous)?.generation) {
         return restart(0);
       }
-      if (!enabled || !changed || waitingForHost) return;
+      if (!enabled || !changed) return;
       // A collaborator's change waits for the running check rather than aborting it.
       if (proofing?.remoteChange && running) return;
       restart(options.delay ?? 500);

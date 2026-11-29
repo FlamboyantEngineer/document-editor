@@ -28,3 +28,15 @@ export const insertedKey = (inserted: readonly InsertedText[] | undefined): stri
         inserted.map(({ offset, alone, pieces, sides }) => [offset, alone, pieces, sides]),
       )
     : '';
+
+/** The insertions inside each text node, visited in content order. A child's edges need no cut. */
+export function insertionCuts(inserted: readonly InsertedText[]) {
+  let index = 0;
+  return (start: number, end: number) => {
+    const cuts: number[] = [];
+    for (let next = inserted[index]; next && next.offset < end; next = inserted[++index]) {
+      if (next.offset > start) cuts.push(next.offset);
+    }
+    return cuts;
+  };
+}

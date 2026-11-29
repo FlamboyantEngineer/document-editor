@@ -6,7 +6,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { BodyVariables } from './body-variables.js';
 import type { LineTable, ValueWordAt } from './line-table.js';
-import { type ReserveCluster, reservedBoxes } from './reserved-boxes.js';
+import { type ReserveCluster, reservedClusters } from './reserved-boxes.js';
 
 /** One word of a variable's value, as it is drawn inside the variable. */
 interface VariablePiece {
@@ -110,7 +110,7 @@ export function variableText(
 
 /** Whether a text holds a cluster of a reserved width, which keeps a value in one box. */
 export const holdsReserved = (text: string, font: string, reserve: ReserveCluster | undefined) =>
-  reserve !== undefined && reservedBoxes(text, { offset: 0, font, reserve }).length > 0;
+  reserve !== undefined && !reservedClusters(text, { offset: 0, font, reserve }).next().done;
 
 // The characters Chromium stretches by `word-spacing`: spaces and no-break spaces, not tabs.
 const spaceCount = (text: string) => (text.match(/[ \u00a0]/gu) ?? []).length;

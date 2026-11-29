@@ -19,11 +19,11 @@ describe('dialogs that load on first use', () => {
         </Suspense>
       </DialogLoadFailed>
     );
-    const { unmount } = render(open());
+    const { unmount } = render(open(), { reactStrictMode: true });
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(failed).toHaveBeenCalledTimes(1);
     unmount();
-    render(open());
+    render(open(), { reactStrictMode: true });
     expect(await screen.findByText('Loaded dialog')).toBeInTheDocument();
     expect(load).toHaveBeenCalledTimes(2);
     expect(failed).toHaveBeenCalledTimes(1);

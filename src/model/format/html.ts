@@ -75,6 +75,7 @@ interface WordListItem {
   list: string;
   level: number;
   ordered: boolean;
+  start: number;
 }
 
 function listItemOf(paragraph: Element): WordListItem | null {
@@ -83,11 +84,13 @@ function listItemOf(paragraph: Element): WordListItem | null {
   if (!match) return null;
   const marker = paragraph.querySelector('[style*="mso-list:Ignore"], [style*="mso-list: Ignore"]');
   const text = (marker?.textContent ?? '').trim();
+  const number = Number.parseInt(text, 10);
   return {
     // A list numbered again from its start is another instance (`lfo`) of the same list.
     list: `${match[1] ?? ''} ${match[3] ?? ''}`,
     level: Number(match[2]) || 1,
     ordered: /^(\d+|[a-z]|[ivxlc]+)[.)]$/i.test(text),
+    start: Number.isSafeInteger(number) ? number : 1,
   };
 }
 
@@ -109,6 +112,9 @@ function listFor(
     stack.pop();
   }
   const element = owner.createElement(item.ordered ? 'ol' : 'ul');
+  if (item.ordered && item.start !== 1) {
+    element.setAttribute('start', String(item.start));
+  }
   const parentItem = stack.at(-1)?.element.lastElementChild;
   if (parentItem) parentItem.appendChild(element);
   else paragraph.before(element);
@@ -120,26 +126,18 @@ function listFor(
 // Turns runs of Word list paragraphs into nested lists, each item its paragraph's content.
 function rebuildLists(body: HTMLElement, owner: Document) {
   let stack: ListLevel[] = [];
-  let previous: Element | null = null;
+  let next: Element | null = null;
   for (const paragraph of body.querySelectorAll('p')) {
     const item = listItemOf(paragraph);
-    if (!item || paragraph.previousElementSibling !== previous) stack = [];
-    if (!item) {
-      previous = null;
-      continue;
-    }
+    if (!item || paragraph !== next) stack = [];
+    next = paragraph.nextElementSibling;
+    if (!item) continue;
     for (const marker of paragraph.querySelectorAll('[style*="mso-list"]')) marker.remove();
     const list = listFor(stack, item, { paragraph, owner });
     const li = owner.createElement('li');
-    const p = owner.createElement('p');
-    p.innerHTML = paragraph.innerHTML;
-    li.appendChild(p);
+    li.appendChild(paragraph);
     list.element.appendChild(li);
-    previous = paragraph;
-    // The paragraph stays in place until the run ends, so the next one is seen to follow it.
-    paragraph.setAttribute('data-word-list-item', 'true');
   }
-  for (const done of body.querySelectorAll('[data-word-list-item]')) done.remove();
 }
 
 // A word processor's tracked changes and comments, which never become suggestions or comments
