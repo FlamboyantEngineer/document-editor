@@ -20,6 +20,11 @@ export function lineHeight(run: TextRun, line: ItemSpan, strut: Strut): number {
   for (let index = line.firstItem; index <= line.lastItem; index += 1) {
     const atom = run.atoms[index];
     if (!atom) continue;
+    if (atom.fontBox) {
+      const top = atom.fontBox.baseline ?? atom.fontBox.height;
+      ascent = Math.max(ascent, top);
+      descent = Math.max(descent, atom.fontBox.height - top);
+    }
     if (atom.align === 'top' || atom.align === 'bottom') {
       aligned = Math.max(aligned, atom.height);
       continue;

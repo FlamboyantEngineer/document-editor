@@ -17,6 +17,7 @@ import { DecorationSet, type EditorView } from 'prosemirror-view';
 import { viewOnlyInline } from '../utils/view-only-decorations.js';
 import { isEditRangeLocked } from './edit-lock.js';
 import { replaceMarkedText } from './replace-text.js';
+import { searchHistoryKey, willCloseSearchHistory } from './search-history.js';
 import {
   findMatches,
   findMatchesInBlocks,
@@ -208,6 +209,29 @@ function typed(
   return { ...next, decorations: decorations.add(doc, added) };
 }
 
+// A replacement's undo boundary follows the complete edit, including transactions appended by
+// other plugins. The dispatch may have applied it to a newer state than the command started with.
+const replacing = new WeakMap<Transaction, { state?: EditorState }>();
+
+function dispatchReplacement(
+  tr: Transaction,
+  dispatch: (tr: Transaction) => void,
+  view?: EditorView,
+) {
+  // A view exposes the actual state, including a host rewrite of the proposed transaction.
+  // Headless commands obtain the final state from the search plugin's append hook.
+  const applied: { state?: EditorState } = view ?? {};
+  const before = applied.state;
+  if (!view) replacing.set(tr, applied);
+  try {
+    dispatch(closeHistory(tr.setMeta(searchHistoryKey, true)));
+  } finally {
+    replacing.delete(tr);
+  }
+  if (applied.state && applied.state !== before && !willCloseSearchHistory(applied.state))
+    dispatch(closeHistory(applied.state.tr));
+}
+
 /** The plugin of one search, the find bar's by default. */
 export function createSearch(scope: SearchScope = 'find'): Plugin<SearchState> {
   return new Plugin<SearchState>({
@@ -221,6 +245,13 @@ export function createSearch(scope: SearchScope = 'find'): Plugin<SearchState> {
         decorations: DecorationSet.empty,
       }),
       apply: (tr, value) => apply(scope, tr, value),
+    },
+    appendTransaction(transactions, _previous, state) {
+      const first = transactions[0];
+      const root = first?.getMeta('appendedTransaction') as Transaction | undefined;
+      const applied = first && replacing.get(root ?? first);
+      if (applied) applied.state = state;
+      return null;
     },
     props: { decorations: (state) => keys[scope].getState(state)?.decorations ?? null },
   });
@@ -301,19 +332,18 @@ export function revealMatchAt(index: number, scope: SearchScope = 'find'): Comma
  * the selection where it was.
  */
 export function replaceMatch(replacement: string, scope: SearchScope = 'find'): Command {
-  return (state, dispatch) => {
+  return (state, dispatch, view) => {
     const search = searchState(state, scope);
     const match = search?.matches[search.current];
     if (!match || !isMatchReplaceable(state, match)) return false;
     if (dispatch) {
       const tr = replaceMarkedText(state.tr, match, replacement);
-      closeHistory(tr);
       const meta: SearchMeta = { after: match.from + replacement.length };
       tr.setMeta(keys[scope], meta);
       if (scope === 'find') {
         tr.setSelection(TextSelection.create(tr.doc, match.from + replacement.length));
       }
-      dispatch(tr);
+      dispatchReplacement(tr, dispatch, view);
     }
     return true;
   };
@@ -321,7 +351,7 @@ export function replaceMatch(replacement: string, scope: SearchScope = 'find'): 
 
 /** Replaces each match of a search the writer may replace, as one change; the others stay found. */
 export function replaceAllMatches(replacement: string, scope: SearchScope = 'find'): Command {
-  return (state, dispatch) => {
+  return (state, dispatch, view) => {
     const matches = searchState(state, scope)?.matches ?? [];
     if (!dispatch) return matches.some((match) => isMatchReplaceable(state, match));
     const tr = state.tr;
@@ -332,8 +362,7 @@ export function replaceAllMatches(replacement: string, scope: SearchScope = 'fin
       replaceMarkedText(tr, match, replacement);
     }
     if (!tr.docChanged) return false;
-    closeHistory(tr);
-    dispatch(scope === 'find' ? tr.scrollIntoView() : tr);
+    dispatchReplacement(scope === 'find' ? tr.scrollIntoView() : tr, dispatch, view);
     return true;
   };
 }

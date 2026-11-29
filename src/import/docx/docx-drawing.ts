@@ -61,8 +61,14 @@ function drawingKind(element: XmlElement): string {
 
 // A drawing's alternative text, when it sets one.
 function altOf(element: XmlElement): Record<string, unknown> {
-  const properties = findElement(element, 'wp:docPr');
-  const alt = properties?.attrs.descr || properties?.attrs.title || '';
+  const drawing = findElement(element, 'wp:docPr')?.attrs;
+  const picture = findElement(element, 'pic:cNvPr')?.attrs;
+  const alt =
+    drawing?.descr ||
+    drawing?.title ||
+    picture?.descr ||
+    picture?.title ||
+    findElement(element, 'v:shape')?.attrs.alt;
   return alt ? { alt } : {};
 }
 

@@ -6,30 +6,30 @@ A host's text proofers, such as a spelling and grammar checker and an abbreviati
 
 ### DOCE-PROOFING-1.1 - What is checked
 
-The plugin shall check the text of each textblock of the document, its pages' bodies and footnote areas, as one text per block: each object in a block, and text in code or deleted by a suggestion, reads as spaces, and an inline atom with text of its own (`leafText`) reads as that text, so each character of the text maps to the block's character or atom it reads. An issue wholly in an atom's text is not shown, including a single-character value. Page headers and footers, code blocks and display math are left out, and so is a block holding only spaces.
+The plugin shall check the text of each textblock of the document, its pages' bodies and footnote areas, as one text per block: each object in a block, and text in code or deleted by a suggestion, reads as spaces, and an inline atom with text of its own (`leafText`) reads as that text, so each character of the text maps to the block's character or atom it reads. An inline atom marked as code or deleted reads as a space. An issue wholly in an atom's text is not shown, including a single-character value. Page headers and footers, code blocks and display math are left out, and so is a block holding only spaces.
 
 Implementation: `src/engine/proofing.ts`, `src/engine/proofing-text.ts`
 Verification: `src/engine/proofing.test.ts`, `src/engine/host-domain-recipe.test.ts`, `src/engine/proofing-options.test.ts`
 
 ### DOCE-PROOFING-1.2 - Results and marks
 
-A short while after the document changes, and as long after it starts (`delay`, 500 milliseconds by default), the plugin shall hand the proofers the texts it has not checked yet, one batch at a time, with a signal that aborts once the document changes again. It shall keep results by text and effective language while the document uses them. Identical paragraphs in the same language share a provider result and display their own issue marks. Each issue is marked by an inline decoration carrying `data-proofing-issue` with its kind (`spelling`, `grammar` or `style`), `data-proofing-category` with the proofer's finer category (such as `punctuation`, `capitalization` or `repeated-word`), or its kind without one, and `data-proofing-rule` with the id of the rule that found it, when it has one. `listProofingIssues(state)` lists the marked issues in document order, by where they start, then end, so issues over the same text stay apart, and `proofingIssueAt(state, pos)` the one at a position. `isProofingPending(state)` is true while some text waits to be checked. A check that fails marks nothing in its texts, which count as checked. The state the editor's pages are laid out from does not proof.
+A short while after the document changes, and as long after it starts (`delay`, 500 milliseconds by default), the plugin shall hand the proofers the texts it has not checked yet, one batch at a time, with a signal that aborts once the document changes again. It shall keep results by text and effective language while the document uses them. Identical paragraphs in the same language share a provider result and display their own issue marks. Each issue is marked by an inline decoration carrying `data-proofing-issue` with its kind (`spelling`, `grammar` or `style`), `data-proofing-category` with the proofer's finer category (such as `punctuation`, `capitalization` or `repeated-word`), or its kind without one, and `data-proofing-rule` with the id of the rule that found it, when it has one. `listProofingIssues(state)` lists the marked issues in document order, by where they start, then end, so issues over the same text stay apart, and `proofingIssueAt(state, pos)` the one at a position, checking only the issue ranges touching that position. `isProofingPending(state)` is true while some text waits to be checked. A check that fails marks nothing in its texts, which count as checked. The state the editor's pages are laid out from does not proof.
 
 Implementation: `src/engine/proofing.ts`, `src/engine/proofing-commands.ts`, `src/components/document-editor/use-document-layout.ts`
 Verification: `src/engine/proofing.test.ts`, `e2e/proofing.spec.ts`, `src/engine/proofing-options.test.ts`
 
 ### DOCE-PROOFING-1.3 - Changed text
 
-A change shall move the marks with their text and drop each mark whose text it changed, which waits for that text's next check; the cost does not grow with the number of steps a change takes, such as a new layout of the pages. Each block's text is read once for as long as the block lasts.
+A change shall move the marks with their text and drop each mark whose text it changed, which waits for that text's next check; the cost does not grow with the number of steps a change takes, such as a new layout of the pages. A previously flagged range that becomes code, a tracked deletion or other excluded content immediately loses its issue and refuses its previous correction. Each block's text is read once for as long as the block lasts.
 
 Implementation: `src/engine/proofing.ts`
 Verification: `src/engine/proofing.test.ts`
 
 ### DOCE-PROOFING-1.4 - Committing results
 
-The plugin shall dispatch its results as transactions holding nothing else, after completing all requests for a group of blocks. Results that come back while a pointer button is down on the editor wait for its release (a mouseup, the end of a native drag or drop, or the window losing focus), so they never redraw the selection a drag is making. `proofingUpdate(tr)` shall return, for such a transaction, the update that commits it on the latest state, and null for any other. A result from before an explicit recheck or language change is dropped.
+The plugin shall dispatch its results as transactions holding nothing else, after completing all requests for a group of blocks. Results that come back while a pointer button is down on the editor wait for its release (a mouseup, the end of a native drag or drop, or the window losing focus), so they never redraw the selection a drag is making, including when a second press starts before the first release settles. `proofingUpdate(tr)` shall return, for such a transaction, the update that commits it on the latest state, and null for any other. A result from before an explicit recheck or language change is dropped.
 
-Implementation: `src/engine/proofing.ts`, `src/components/document-editor/document-editor.tsx`
+Implementation: `src/engine/proofing.ts`, `src/engine/proofing-view.ts`, `src/components/document-editor/document-editor.tsx`
 Verification: `src/engine/proofing.test.ts`
 
 ### DOCE-PROOFING-1.5 - Batches and segments
@@ -62,7 +62,7 @@ Verification: `src/engine/proofing-options.test.ts`, `src/components/document-ed
 
 ### DOCE-PROOFING-1.9 - The first check
 
-The first check of the whole document shall wait `delay` after the editor starts, or, with `scheduleFirstCheck(run)`, until the host runs it, such as once its pages have painted or the browser is idle, a change before then, such as the pages being laid out, waiting for it too; the function it returns cancels it when the editor goes. Checks after a change wait `delay` as before, including when the host ran the first check synchronously.
+The first check of the whole document shall wait `delay` after the editor starts, or, with `scheduleFirstCheck(run)`, until the host runs it, such as once its pages have painted or the browser is idle, a change before then, such as the pages being laid out, waiting for it too; the function it returns cancels it when the editor goes. Enabling proofing or changing its language before the scheduled first check leaves it waiting for the host. Checks after a change wait `delay` as before, including when the host ran the first check synchronously.
 
 Implementation: `src/engine/proofing-view.ts`
 Verification: `src/engine/proofing-options.test.ts`, `e2e/full-editor-options.spec.ts`

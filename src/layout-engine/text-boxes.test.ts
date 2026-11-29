@@ -56,6 +56,41 @@ describe('reserved boxes of unbreakable items', () => {
     expect(laid(node, { reserve }).reserved).toEqual([{ from: 6, to: 7, width: 12 }]);
   });
 
+  it('DOCE-PAGINATION-12.4 records every reserved cluster of a long text node', () => {
+    const count = 131_072;
+    const paragraph = create('paragraph', [documentSchema.text('字'.repeat(count))]);
+    const engine = createTextLayout({ template: BASE_TEMPLATE, reserve: () => 12 });
+    const result = engine.layoutText(paragraph, { width: 2_000_000 });
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.table.reserved).toHaveLength(count);
+    expect(result.table.reserved?.at(-1)).toEqual({ from: count - 1, to: count, width: 12 });
+  });
+
+  it('DOCE-PAGINATION-12.4 stops looking for fallback boxes once the whole atom takes one', () => {
+    let checks = 0;
+    const embed = create('embed_inline', [], { text: '字'.repeat(256) });
+    const table = laid(create('paragraph', [embed]), {
+      reserve: () => {
+        checks += 1;
+        return 12;
+      },
+    });
+    expect(table.reserved).toHaveLength(1);
+    expect(checks).toBe(1);
+  });
+
+  it('DOCE-PAGINATION-12.4 reserves a text atom’s collapsed edge spaces inside its drawing', () => {
+    const embed = create('embed_inline', [], { kind: 'cell', source: 'book!B2', text: '   ☃   ' });
+    const block = create('paragraph', [
+      documentSchema.text('aaaaaaaaa '),
+      embed,
+      documentSchema.text(' z'),
+    ]);
+    const table = laid(block, { reserve });
+    expect(table.reserved).toEqual([{ from: 10, to: 11, width: 12 }]);
+    expect(table.lines[1]?.from).toBe(10);
+  });
+
   it('DOCE-PAGINATION-12.4 draws a text atom with a reserved cluster in a box of its whole width', () => {
     const mention = documentSchema.nodes.mention?.create({ userId: 'u1', label: 'A☃' });
     if (!mention) throw new Error('schema has no mention');

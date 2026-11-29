@@ -6,8 +6,14 @@ import { mathOf, standInMathLayouter } from '../../test/math-layout-fixtures.js'
 import { node, page, pagesDocument, pagesState, stubEngine } from '../../test/pages-fixtures.js';
 import { registerFaces } from '../document/font-registry.js';
 import { readPagesDocument } from '../document/pages-layout.js';
+import { renderLayoutPrintPage } from '../document/print-pages.js';
 import { placeMath } from '../layout-engine/math-atoms.js';
-import { BASE_TEMPLATE } from '../model/index.js';
+import {
+  BASE_TEMPLATE,
+  readDocumentFile,
+  type TemplateFile,
+  writeDocumentFile,
+} from '../model/index.js';
 import { forcedLinesKey } from './forced-lines.js';
 import { layoutSettled, pagesLayout } from './pages-layout.js';
 import { createPagesTextEngine } from './text-engine.js';
@@ -101,6 +107,40 @@ describe('pagesLayout', () => {
     } finally {
       engine.destroy();
     }
+  });
+
+  it('DOCE-PAGINATION-9.5 DOCE-PAGINATION-13.12 reopens and prints wraps around nonbreaking embed text', () => {
+    installFakeCanvas();
+    const template: TemplateFile = {
+      ...BASE_TEMPLATE,
+      page: { size: 'US Letter', margins: { left: '392px', right: '392px' } },
+    };
+    // The 32px line fits the paragraph only if the embed's two 6px spaces are lost.
+    const embed = node('embed_inline', { kind: 'cell', source: 'book!B2', text: '\u00a0a\u00a0' });
+    const doc = pagesDocument([
+      page([node('paragraph', { dataId: 'p' }, [text('x '), embed, text(' y')])]),
+    ]);
+    const opened = readDocumentFile(writeDocumentFile(doc), documentSchema).doc;
+    const print = (document: typeof doc) => {
+      const engine = createPagesTextEngine({ template });
+      try {
+        engine.number(document);
+        const layout = pagesLayout(pagesState(document, engine));
+        if (!layout) throw new Error('no layout');
+        const printed = new DOMParser().parseFromString(
+          renderLayoutPrintPage(layout, template),
+          'text/html',
+        );
+        const block = layout.blocks.find(({ pos }) => document.nodeAt(pos)?.attrs.dataId === 'p');
+        const paragraph = printed.querySelector('p[data-lines="2"]');
+        expect(block?.lines).toBe(2);
+        expect(paragraph?.querySelector('[data-embed-kind]')?.textContent).toBe('\u00a0a\u00a0');
+        return { block, html: paragraph?.innerHTML, key: layout.inputsKey };
+      } finally {
+        engine.destroy();
+      }
+    };
+    expect(print(opened)).toEqual(print(doc));
   });
 
   it('DOCE-PAGINATION-13.2 holds the pages document and each variable as the pages show it', () => {

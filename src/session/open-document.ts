@@ -23,20 +23,6 @@ import { BASE_TEMPLATE, BASE_TEMPLATE_ID } from '../model/templates/base-templat
 export const failure = (kind: HostError['kind'], message?: string): HostError =>
   message === undefined ? { kind } : { kind, message };
 
-// A host that cannot complete a request may reject before returning a structured error.
-export async function hostResult<T>(
-  operation: () => Promise<HostResult<T>>,
-): Promise<HostResult<T>> {
-  try {
-    return await operation();
-  } catch (error) {
-    return {
-      ok: false,
-      error: failure('unavailable', error instanceof Error ? error.message : undefined),
-    };
-  }
-}
-
 /** Whether two pins name the same template at the same revision. */
 export const samePin = (one: TemplatePin | null, other: TemplatePin | null): boolean =>
   (one?.id ?? null) === (other?.id ?? null) &&

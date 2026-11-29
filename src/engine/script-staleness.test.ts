@@ -84,6 +84,46 @@ describe('stale script output', () => {
     ).rejects.toThrow('Stopped');
   });
 
+  it('DOCE-OBJECTS-4.7 gives the newer stale check precedence on the same document', async () => {
+    const view = new EditorView(document.createElement('div'), {
+      state: EditorState.create({ doc: docWith(['current']), plugins: [createScripts()] }),
+    });
+    const release = deferred<void>();
+    const runner = keyedRunner({ s1: 'current' });
+    const previous = checkStaleScripts(view, {
+      ...runner,
+      inputsKey: async () => {
+        await release.promise;
+        return { ok: true, value: 'old' };
+      },
+    });
+    await checkStaleScripts(view, runner);
+    release.resolve();
+    expect(await previous).toEqual(['a0000001']);
+    expect([...scriptsState(view.state).stale]).toEqual([]);
+    view.destroy();
+  });
+
+  it('DOCE-OBJECTS-4.7 continues past a rejected key and honors cancellation with no matches', async () => {
+    const doc = docWith(['old', 'old']);
+    const file = writeDocumentFile(doc);
+    const runner = keyedRunner({});
+    const rejecting: ScriptRunnerAdapter = {
+      ...runner,
+      inputsKey: async ({ source }) => {
+        if (source === 's1') throw new Error('Unavailable');
+        return { ok: true, value: 'current' };
+      },
+    };
+    await expect(findStaleScripts(doc, rejecting, { document: file })).resolves.toEqual([
+      'a0000002',
+    ]);
+    const signal = AbortSignal.abort(new Error('Stopped'));
+    await expect(findStaleScripts(doc, runner, { document: file, ids: [], signal })).rejects.toBe(
+      signal.reason,
+    );
+  });
+
   it('DOCE-OBJECTS-4.7 marks stale blocks until they run again', async () => {
     const runner = keyedRunner({ s1: 'k1', s2: 'k2' });
     const view = new EditorView(document.createElement('div'), {

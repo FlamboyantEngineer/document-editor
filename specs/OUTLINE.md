@@ -8,6 +8,8 @@ The document's outline, for a host's navigation panel: its headings and the one 
 
 `documentOutline(state)` shall list the document's headings in order, only its structural headings (`isStructuralHeading`, DOCE-CONTENTS-1.1): not the document's title, nor a heading in a list, a table, a quote or a page header or footer, and each once though the pages split it, with its element id, level, text and position, and mark the one the selection is under: the last heading at or before the selection's head. A host takes the reader to a heading with the editor's handle (DOCE-EDITOR-6.3).
 
+A heading that continues on another page has one outline label containing the text of all its parts, and the leading part supplies its navigation position. A continuation does not end the heading’s span. In an unsectioned document, the last span includes the trailing content through the document end.
+
 Implementation: `src/engine/outline.ts`
 Verification: `src/engine/outline.test.ts`
 
@@ -36,10 +38,10 @@ Verification: `src/engine/outline.test.ts`, `e2e/full-editor-options.spec.ts`
 
 ### DOCE-OUTLINE-2.1 - Navigating by heading
 
-`DocumentOutline`, inside an editor or given its context, shall show the document's headings with element ids as the base library's `Outline`, each with its number and text, the one the selection is under current, collapsing below `collapseBelowLevel`, leaving out the headings `include` refuses; choosing one takes the reader to it without moving the selection (`revealElement`).
+`DocumentOutline`, inside an editor or given its context, shall show the document's headings with element ids as the base library's `Outline`, each with its number and text, the one the selection is under current, collapsing below `collapseBelowLevel`, leaving out the headings `include` refuses (each entry’s `active` reflects the current selection, as in DOCE-OUTLINE-1.1); choosing one takes the reader to it without moving the selection (`revealElement`).
 
 Implementation: `src/components/document-panels/document-outline.tsx`
-Verification: `e2e/document-panels.spec.ts`
+Verification: `e2e/document-panels.spec.ts`, `src/components/document-panels/document-outline.test.tsx`
 
 ## DOCE-OUTLINE-3 - Content addresses
 

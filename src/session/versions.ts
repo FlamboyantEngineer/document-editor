@@ -14,6 +14,7 @@ import type {
 } from '../host/adapters.js';
 import type { EditorCapabilities } from '../host/capabilities.js';
 import type { CommentStoreAdapter, CommentThread } from '../host/comment-adapters.js';
+import { hostResult } from '../host/host-result.js';
 import type { DocumentFile } from '../model/format/document-format.js';
 import type { TemplateFile, TemplatePin } from '../model/format/template-format.js';
 import { createDocumentSchema } from '../model/schema/document-schema.js';
@@ -22,7 +23,7 @@ import type {
   SessionStateContext,
   SessionStateUpdate,
 } from './document-session.js';
-import { failure, hostResult } from './open-document.js';
+import { failure } from './open-document.js';
 import { openVersion } from './open-version.js';
 import { prepareVersion } from './prepare-version.js';
 import { createValueStore, type ValueStore } from './value-store.js';
@@ -115,7 +116,7 @@ export interface DocumentVersions<R> {
    * an edit the reader may undo.
    */
   restore(revision: string): Promise<HostResult<DocumentVersion>>;
-  /** Stops following the host's versions. */
+  /** Stops following the host's versions and releases any historical view. */
   close(): void;
 }
 
@@ -179,36 +180,51 @@ type ViewParts<R> = Pick<
 
 // The historical view: versions opened by `open`, shown until the reader returns.
 function createHistoricalView<R>(
-  open: (revision: string) => Promise<HostResult<OpenedVersion>>,
+  open: (revision: string, signal?: AbortSignal) => Promise<HostResult<OpenedVersion>>,
   session: Pick<DocumentSession, 'suspend' | 'resume'>,
 ): ViewParts<R> {
   const view = createValueStore<HistoricalView<R> | null>(null);
-  // Each call to show a version, and each return, counts: only the latest call shows its version.
-  let asked = 0;
+  // A request owns the suspension until a later view replaces it or the reader returns.
+  let active: AbortController | null = null;
+  const returnFromView = () => {
+    const shown = view.get();
+    if (active) {
+      active.abort();
+      active = null;
+      view.set(null);
+      void session.resume();
+    }
+    return shown?.returnTo ?? null;
+  };
   return {
     view,
+    returnFromView,
     viewVersion: async (revision, { returnTo, compareWith = null }) => {
-      asked += 1;
-      const ask = asked;
-      // A historical view leaves the live document's shared room until the reader returns.
-      await session.suspend();
-      const [version, previous] = await Promise.all([
-        open(revision),
-        compareWith === null ? null : open(compareWith),
-      ]);
-      if (!version.ok || (previous && !previous.ok)) {
-        // A view that never showed gives the live document back, unless another view shows.
-        if (ask === asked && !view.get()) void session.resume();
-        return !version.ok ? version : (previous as { ok: false; error: HostError });
+      active?.abort();
+      const request = new AbortController();
+      active = request;
+      const opened = await hostResult<HistoricalView<R>>(async () => {
+        await session.suspend();
+        const [version, previous] = await Promise.all([
+          open(revision, request.signal),
+          compareWith === null ? null : open(compareWith, request.signal),
+        ]);
+        if (!version.ok) return version;
+        if (previous && !previous.ok) return previous;
+        return {
+          ok: true,
+          value: {
+            version: version.value,
+            previous: previous?.value ?? null,
+            returnTo: view.get()?.returnTo ?? returnTo,
+          },
+        };
+      });
+      if (active === request) {
+        if (opened.ok) view.set(opened.value);
+        else if (!view.get()) returnFromView();
       }
-      // A view opened while another shows keeps what the reader had before the first.
-      const shown = {
-        version: version.value,
-        previous: previous?.value ?? null,
-        returnTo: view.get()?.returnTo ?? returnTo,
-      };
-      if (ask === asked) view.set(shown);
-      return { ok: true, value: shown };
+      return opened;
     },
     updateView: (update) => {
       const shown = view.get();
@@ -216,13 +232,6 @@ function createHistoricalView<R>(
       const state = typeof update === 'function' ? update(shown.version.state) : update;
       if (!state.doc.eq(shown.version.state.doc)) return;
       view.set({ ...shown, version: { ...shown.version, state } });
-    },
-    returnFromView: () => {
-      asked += 1;
-      const shown = view.get();
-      view.set(null);
-      void session.resume();
-      return shown?.returnTo ?? null;
     },
   };
 }
@@ -242,47 +251,59 @@ export function createDocumentVersions<R>(options: DocumentVersionsOptions): Doc
   // What the reader may do, as the session's live capabilities say; nothing until it loads.
   const may = (capability: keyof EditorCapabilities) =>
     session.document.get()?.capabilities[capability] ?? false;
-  const open = async (revision: string): Promise<HostResult<OpenedVersion>> => {
+  const open = async (
+    revision: string,
+    signal?: AbortSignal,
+  ): Promise<HostResult<OpenedVersion>> => {
     const version = findVersion(list.get(), revision);
     if (!may('history')) return denied('open');
     if (!store) return { ok: false, error: unsupported('open') };
     if (!version) return { ok: false, error: failure('not-found') };
-    const opened = await openVersion({ ...options, schema: schemaOf(), store }, version);
+    const opened = await hostResult(() =>
+      openVersion({ ...options, schema: schemaOf(), store }, version, signal),
+    );
     return may('history') ? opened : denied('open');
   };
+  const history = createHistoricalView<R>(open, session);
   return {
     session,
     identity: host.identity,
     list,
-    ...createHistoricalView<R>(open, session),
+    ...history,
     refresh,
-    saveVersion: async (label) => {
-      if (!may('saveVersion')) return denied('save');
-      if (!store?.create) return { ok: false, error: unsupported('save') };
-      const made = await prepareVersion(options, label);
-      if (!made.ok) return made;
-      if (!made.value) return { ok: false, error: failure('denied', 'No version was saved.') };
-      if (!may('saveVersion')) return denied('save');
-      const saved = await store.create(documentId, made.value);
-      if (saved.ok) await refresh();
-      return saved;
+    saveVersion: (label) =>
+      hostResult(async () => {
+        if (!may('saveVersion')) return denied('save');
+        if (!store?.create) return { ok: false, error: unsupported('save') };
+        const made = await prepareVersion(options, label);
+        if (!made.ok) return made;
+        if (!made.value) return { ok: false, error: failure('denied', 'No version was saved.') };
+        if (!may('saveVersion')) return denied('save');
+        const saved = await store.create(documentId, made.value);
+        if (saved.ok) await refresh();
+        return saved;
+      }),
+    rename: (revision, label) =>
+      hostResult(async () => {
+        if (!may('saveVersion')) return denied('rename');
+        if (!store?.rename) return { ok: false, error: unsupported('rename') };
+        const renamed = await store.rename(documentId, revision, label);
+        if (renamed.ok) await refresh();
+        return renamed;
+      }),
+    restore: (revision) =>
+      hostResult(async () => {
+        if (!may('edit')) return denied('restore');
+        const opened = await open(revision);
+        if (!opened.ok) return opened;
+        // Restoring writes to the live document, so a session a view stepped away from joins again.
+        if (!(await session.resume())) return { ok: false, error: failure('unavailable') };
+        const error = await restoreVersion({ host, session }, opened.value);
+        return error ? { ok: false, error } : { ok: true, value: opened.value.version };
+      }),
+    close: () => {
+      stop();
+      history.returnFromView();
     },
-    rename: async (revision, label) => {
-      if (!may('saveVersion')) return denied('rename');
-      if (!store?.rename) return { ok: false, error: unsupported('rename') };
-      const renamed = await store.rename(documentId, revision, label);
-      if (renamed.ok) await refresh();
-      return renamed;
-    },
-    restore: async (revision) => {
-      if (!may('edit')) return denied('restore');
-      const opened = await open(revision);
-      if (!opened.ok) return opened;
-      // Restoring writes to the live document, so a session a view stepped away from joins again.
-      if (!(await session.resume())) return { ok: false, error: failure('unavailable') };
-      const error = await restoreVersion({ host, session }, opened.value);
-      return error ? { ok: false, error } : { ok: true, value: opened.value.version };
-    },
-    close: stop,
   };
 }

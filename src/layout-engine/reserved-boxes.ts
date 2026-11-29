@@ -5,6 +5,8 @@
 // real glyph centred in a box of exactly that width, so the layout never depends on the fallback.
 
 import { graphemeSegmenter } from '../utils/segmentation.js';
+import type { textWidth } from './metrics.js';
+import type { TextRun } from './runs.js';
 
 /** A cluster drawn in a box of a fixed width, by content offset in its block. */
 export interface ReservedBox {
@@ -28,18 +30,52 @@ export interface ReserveCluster {
 /** The width a cluster no served face draws takes, in ems of its font size. */
 export const UNSERVED_CLUSTER_EMS = 1;
 
-/** The reserved boxes of a text at a content offset, in one font. */
-export function reservedBoxes(
+interface ClusterPlace {
+  readonly offset: number;
+  readonly font: string;
+  readonly reserve: ReserveCluster;
+}
+
+/** The reserved clusters in source order. A caller drawing a whole atom can stop at the first. */
+export function* reservedClusters(
   text: string,
-  { offset, font, reserve }: { offset: number; font: string; reserve: ReserveCluster },
-): ReservedBox[] {
-  if (reserve.none?.(text, font)) return [];
-  const boxes: ReservedBox[] = [];
+  { offset, font, reserve }: ClusterPlace,
+): Generator<ReservedBox> {
+  if (reserve.none?.(text, font)) return;
   for (const { segment, index } of graphemeSegmenter().segment(text)) {
     const width = reserve(segment, font);
-    if (width !== null)
-      boxes.push({ from: offset + index, to: offset + index + segment.length, width });
+    if (width !== null) yield { from: offset + index, to: offset + index + segment.length, width };
   }
+}
+
+/** The reserved boxes of a text at a content offset, in one font. */
+export function reservedBoxes(text: string, place: ClusterPlace): ReservedBox[] {
+  return Array.from(reservedClusters(text, place));
+}
+
+// The clusters of a block's text items that take a reserved width, a citation's identifiers
+// included; inserted words are not the block's content, so they are left out: an inserted word's
+// element draws its own boxes (`insertedReserved`, DOCE-PAGINATION-12.4). A text atom or stored variable
+// that holds such a cluster is drawn in one element the page cannot reach inside, so the box is
+// the whole node, at the width its text takes.
+export function reservedRunBoxes(
+  runs: readonly TextRun[],
+  reserve: ReserveCluster,
+  width: typeof textWidth,
+): ReservedBox[] {
+  const boxes: ReservedBox[] = [];
+  for (const run of runs)
+    run.items.forEach((item, index) => {
+      const offset = run.offsets[index] ?? -1;
+      const inserted = (run.sides[index] ?? null) !== null;
+      if (offset < 0 || inserted || !('font' in item)) return;
+      const size = run.nodes[index] ?? null;
+      const own = reservedClusters(item.text, { offset, font: item.font, reserve });
+      if (size === null) {
+        for (const box of own) boxes.push(box);
+      } else if (!own.next().done)
+        boxes.push({ from: offset, to: offset + size, width: width(item.text, item.font) });
+    });
   return boxes;
 }
 

@@ -61,7 +61,10 @@ function shrinkRowspan(cell: Cell): void {
  * cell merged down takes the rows it covers as its `rowspan`; a row left with no cell of its own is
  * left out.
  */
-export function readTable(tbl: XmlElement, readCell: (tc: XmlElement) => StoredNode[]): StoredNode {
+export function readTable(
+  tbl: XmlElement,
+  readCell: (tc: XmlElement, header: boolean) => StoredNode[],
+): StoredNode {
   const widths = childElements(childElement(tbl, 'w:tblGrid'), 'w:gridCol').map((column) => {
     const twips = Number(column.attrs['w:w']);
     return twips > 0 ? Math.round(twips / TWIPS_PER_PIXEL) : null;
@@ -80,7 +83,7 @@ export function readTable(tbl: XmlElement, readCell: (tc: XmlElement) => StoredN
         started.attrs.rowspan = (Number(started.attrs.rowspan) || 1) + 1;
         extended.push(started);
       } else {
-        const content = readCell(tc);
+        const content = readCell(tc, header);
         const cell = {
           type: read.type,
           attrs: read.attrs,

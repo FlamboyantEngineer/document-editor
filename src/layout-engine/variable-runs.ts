@@ -28,7 +28,7 @@ interface VariablePlace {
   readonly variables?: ReadonlyMap<string, string> | undefined;
   readonly bodyVariables?: BodyVariables | undefined;
   readonly reserve?: ReserveCluster | undefined;
-  readonly valueWidth?: ((text: string, font: string) => number) | undefined;
+  readonly widthOfText?: ((text: string, font: string) => number) | undefined;
 }
 
 function valueItems(
@@ -36,7 +36,7 @@ function valueItems(
   {
     offset,
     reserve,
-    valueWidth,
+    widthOfText,
     marks,
     font,
   }: VariablePlace & {
@@ -48,8 +48,8 @@ function valueItems(
     const side = words[0]?.side ?? 0;
     const at = offset + 1;
     const place = { offset: at, side, feed, shown: text !== '' };
-    if (valueWidth && holdsReserved(text, font, reserve)) {
-      const width = valueWidth(text, font);
+    if (widthOfText && holdsReserved(text, font, reserve)) {
+      const width = widthOfText(text, font);
       const valueBox = { at, side, through: words.at(-1)?.side ?? side, width };
       return { ...place, item: markedBox(width, marks), valueBox };
     }

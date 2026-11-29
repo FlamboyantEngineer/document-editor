@@ -112,7 +112,7 @@ Verification: `src/model/templates/template-properties.test.ts`, `e2e/template-w
 
 ### DOCE-TEMPLATES-5.3 - Numbering properties
 
-`templateProperties` shall write each heading level's numbering as CSS counter content with an enabled flag, each figure, table, code block and equation number as counter content, and, for each heading level that restarts object numbers, the counters it sets (`--doc-h<level>-counter-set-extra`). An equation's number shall sit inside its wrapper once.
+`templateProperties` shall write each heading level's numbering as CSS counter content with an enabled flag, each figure, table, code block and equation number as counter content, and, for each heading level that restarts object numbers, the counters it sets (`--doc-h<level>-counter-set-extra`). An equation's number shall sit inside its wrapper once. The first and last Unicode characters enclose the number, and a single character precedes it.
 
 Implementation: `src/model/templates/template-properties.ts`
 Verification: `src/model/templates/template-properties.test.ts`

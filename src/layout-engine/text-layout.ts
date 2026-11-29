@@ -17,11 +17,16 @@ import { floorUnit } from './layout-units.js';
 import type { LineTable } from './line-table.js';
 import { type CacheStats, createLineCache, layoutLines } from './lines.js';
 import type { MathRecorder } from './math-atoms.js';
-import { createStruts, keptWidths, type MetricsContext, textWidth } from './metrics.js';
+import { createStruts, keptWidths, type MetricsContext, type textWidth } from './metrics.js';
 import { type ParagraphNumber, placeNumber } from './numbers.js';
 import { layoutPart } from './part-lines.js';
-import { type ReserveCluster, type ReservedBox, reservedBoxes } from './reserved-boxes.js';
-import { buildRuns, type MeasureAtom, type TextRun, type VariableTexts } from './runs.js';
+import {
+  type ReserveCluster,
+  type ReservedBox,
+  reservedBoxes,
+  reservedRunBoxes,
+} from './reserved-boxes.js';
+import { buildRuns, type MeasureAtom, type VariableTexts } from './runs.js';
 import type { TextAtomSource } from './text-atoms.js';
 import {
   type BlockTypography,
@@ -181,34 +186,13 @@ function unservedFamily(
   return families.map(firstFamily).find((family) => !isFontServed(family)) ?? null;
 }
 
-// The clusters of a block's text items that take a reserved width, a citation's identifiers
-// included; inserted words are not the block's content, so they are left out: an inserted word's
-// element draws its own boxes (`insertedReserved`, DOCE-PAGINATION-12.4). A text atom or stored variable
-// that holds such a cluster is drawn in one element the page cannot reach inside, so the box is
-// the whole node, at the width its text takes.
-function reservedOf(runs: readonly TextRun[], reserve: ReserveCluster): ReservedBox[] {
-  const boxes: ReservedBox[] = [];
-  for (const run of runs)
-    run.items.forEach((item, index) => {
-      const offset = run.offsets[index] ?? -1;
-      const inserted = (run.sides[index] ?? null) !== null;
-      if (offset < 0 || inserted || !('font' in item)) return;
-      const size = run.nodes[index] ?? null;
-      const own = reservedBoxes(item.text, { offset, font: item.font, reserve });
-      if (size === null) boxes.push(...own);
-      else if (own.length)
-        boxes.push({ from: offset, to: offset + size, width: textWidth(item.text, item.font) });
-    });
-  return boxes;
-}
-
 // A line table with its reserved clusters, page number boxes and projected variable row boxes.
 function withReserved(
   table: LineTable,
   { runs, boxes, valueBoxes }: Extract<ReturnType<typeof buildRuns>, { ok: true }>,
-  reserve: ReserveCluster | undefined,
+  { reserve, width }: { reserve: ReserveCluster | undefined; width: typeof textWidth },
 ): LineTable {
-  const clusters = reserve ? reservedOf(runs, reserve) : [];
+  const clusters = reserve ? reservedRunBoxes(runs, reserve, width) : [];
   const reserved = [...boxes, ...clusters].sort((a, b) => a.from - b.from);
   const values = valueBoxes.length ? { ...table, valueBoxes } : table;
   return reserved.length ? { ...values, reserved } : values;
@@ -373,7 +357,7 @@ function layOut(
     inserted: place.inserted,
     hidden: options.hidden?.(),
     reserve: options.reserve,
-    valueWidth: width,
+    widthOfText: width,
   });
   if (!runs.ok) return runs;
   const boxes = leadReserved(place, { marker, font, reserve: options.reserve });
@@ -394,7 +378,10 @@ function layOut(
     { ...table, ...laidExtras({ starts, hidden: runs.hidden, continued }) },
     { boxes, label: label.label?.text },
   );
-  return { ok: true, table: withValueWords(withReserved(laid, runs, options.reserve), runs.runs) };
+  return {
+    ok: true,
+    table: withValueWords(withReserved(laid, runs, { reserve: options.reserve, width }), runs.runs),
+  };
 }
 
 export { lineTableMeasurement } from './line-measurement.js';

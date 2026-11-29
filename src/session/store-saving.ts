@@ -4,12 +4,13 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { withElementIds } from '../engine/element-ids.js';
 import type { EditorHost, StoredDocument } from '../host/adapters.js';
+import { hostResult } from '../host/host-result.js';
 import type { DocumentFile } from '../model/format/document-format.js';
 import { writeDocumentFile } from '../model/format/document-format-write.js';
 import type { TemplatePin } from '../model/format/template-format.js';
 import { createTrailingTimer } from '../utils/trailing-timer.js';
 import { contentKey, storedContentKey } from './dirty.js';
-import { hostResult, samePin } from './open-document.js';
+import { samePin } from './open-document.js';
 import type { SessionStatus } from './status.js';
 import type { WritableStore } from './value-store.js';
 

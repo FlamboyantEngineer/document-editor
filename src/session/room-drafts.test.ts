@@ -215,6 +215,36 @@ describe('room-mode drafts in a session', () => {
     expect(draft.ok && draft.value?.mode === 'room' && draft.value.unconfirmed).toBeTruthy();
   });
 
+  it('DOCE-SESSION-6.10 restores a deleted offline block in place alongside later edits', async () => {
+    const room = roomsFor(file('Hello', 'World'));
+    const host = createMemoryHost({ person: { id: 'ada', name: 'Ada' } });
+    await editOffline(room, host);
+    await room.startOver([
+      {
+        id: 'doc',
+        content: {
+          formatVersion: 1,
+          sections: [{ content: [paragraph('a0000002', 'World')] }],
+        },
+      },
+    ]);
+    const again = openAs(host, 'ada');
+    await again.ready;
+    await vi.waitFor(() =>
+      expect(again.conflicts.get()).toMatchObject([{ id: 'a0000001', theirs: null }]),
+    );
+    const view = mount(again);
+    follow(again, view);
+    typeFirst(view, 'Later ');
+    expect(textOf(shown(again).state)).toBe('Later World');
+    await again.resolveConflict('a0000001', 'mine');
+    expect(textOf(shown(again).state)).toBe('Offline Hello|Later World');
+    expect(again.conflicts.get()).toEqual([]);
+    const grace = openAs(createMemoryHost({ person: { id: 'grace', name: 'Grace' } }), 'grace');
+    await grace.ready;
+    await vi.waitFor(() => expect(textOf(shown(grace).state)).toBe('Offline Hello|Later World'));
+  });
+
   it('DOCE-SESSION-6.10 leaves a block both changed for the reader to settle', async () => {
     const room = roomsFor(file('Hello', 'World'));
     const host = createMemoryHost({ person: { id: 'ada', name: 'Ada' } });
