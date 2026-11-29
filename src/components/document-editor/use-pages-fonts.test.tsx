@@ -40,6 +40,7 @@ function servedFonts(families: string[]): ServedFonts {
   return {
     phase: 'pretext',
     measureContext: () => ({}) as ReturnType<ServedFonts['measureContext']>,
+    watch: () => () => undefined,
     isFontServed: (family) => families.includes(family),
     reserve: () => null,
     missing: () => undefined,

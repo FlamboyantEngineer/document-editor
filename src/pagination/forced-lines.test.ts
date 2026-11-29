@@ -1268,6 +1268,34 @@ describe('forcedLines', () => {
     engine.destroy();
   });
 
+  it('DOCE-PAGINATION-11.2 DOCE-PAGINATION-11.13 draws an unchanged block again when the page boxes take a fourth digit', () => {
+    installFakeCanvas();
+    const engine = createPagesTextEngine({ template: BASE_TEMPLATE });
+    // A paragraph that ends in the page count's box, filling its line with a box of three digits.
+    const text = `wwwwww ${'word '.repeat(20)}`;
+    const total = create('template_variable', { variableKey: 'page.total' });
+    const doc = pagesDoc([
+      [create('paragraph', null, [documentSchema.text(text), total]), paragraph('Other')],
+    ]);
+    engine.number(doc);
+    const state = stateWith(doc, engine);
+    const at = positionOf(doc, text);
+    const end = at + (doc.nodeAt(at)?.nodeSize ?? 0);
+    // The paragraph's decorations: its block's, and each line's end and reserved room.
+    const lines = (on: EditorState) =>
+      JSON.stringify(drawn(on).filter((each) => Number(each.from) >= at && Number(each.to) <= end));
+    const drawnOnce = lines(state);
+    expect(drawnOnce).toContain('"data-lines":"1"');
+    // Past 999 pages the box takes a fourth digit and pushes itself onto a line of its own; the
+    // layout that counted them changed the document elsewhere, and left the paragraph's node.
+    engine.pageDigits(1000);
+    const laid = state.apply(state.tr.insertText('x', positionOf(doc, 'Other') + 1));
+    expect(laid.doc.nodeAt(at)).toBe(doc.nodeAt(at));
+    expect(lines(laid)).toContain('"data-lines":"2"');
+    expect(lines(laid)).toBe(lines(stateWith(laid.doc, engine)));
+    engine.destroy();
+  });
+
   it("DOCE-PAGINATION-11.2 draws an unchanged page again when the footnotes' numbers move", () => {
     const doc = pagesDoc([[paragraph('first')], [paragraph('aaaaaaaaaaaa')]]);
     const held = { perLine: 20, numbers: 0 };

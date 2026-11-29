@@ -18,7 +18,7 @@ import {
 import { stableKey } from '../utils/stable-key.js';
 import { templateFontFamilies } from './fonts.js';
 import type { PagesFonts, ServedFonts } from './served-fonts.js';
-import type { createPagesTextEngine, forgetFontWidths } from './text-engine.js';
+import type { createPagesTextEngine } from './text-engine.js';
 import type { PagesTextEngine } from './text-engine-types.js';
 
 /** How a projection lays its text out with the layout engine. */
@@ -71,7 +71,6 @@ export interface TextEngineHolder {
 
 interface EngineModule {
   readonly createPagesTextEngine: typeof createPagesTextEngine;
-  readonly forgetFontWidths: typeof forgetFontWidths;
 }
 
 // The engine's module once loaded, with the math layouter it sizes math with, if any.
@@ -114,13 +113,31 @@ interface Making {
   readonly hostViews: readonly string[];
 }
 
+// The host's views sorted, kept by the list the setting gave, which it reads on every layout; a list
+// the host changed in place since, as it may when it adds a node view, is sorted again.
+const sortedViews = new WeakMap<
+  readonly string[],
+  { readonly given: readonly string[]; readonly sorted: readonly string[] }
+>();
+const NO_VIEWS: readonly string[] = [];
+
+function sortedHostViews(views: readonly string[] | undefined): readonly string[] {
+  if (!views) return NO_VIEWS;
+  const kept = sortedViews.get(views);
+  if (kept?.given.length === views.length && kept.given.every((type, at) => type === views[at]))
+    return kept.sorted;
+  const sorted = [...new Set(views)].sort();
+  sortedViews.set(views, { given: [...views], sorted });
+  return sorted;
+}
+
 function makingNow(setting: TextLayoutSetting): Making {
   const template = setting.template();
   return {
     template,
     codeLineNumbers: setting.codeLineNumbers?.() ?? false,
     language: setting.language?.() ?? documentLanguage(null, template),
-    hostViews: [...new Set(setting.hostViews?.())].sort(),
+    hostViews: sortedHostViews(setting.hostViews?.()),
   };
 }
 
@@ -182,8 +199,8 @@ const sameTemplate = (made: TemplateFile, template: TemplateFile) =>
   made === template || templateKey(made) === templateKey(template);
 
 /**
- * Loads and holds a text layout engine; `changed` is told when the served faces of a family the
- * template newly names arrive, which makes the engine again.
+ * Loads and holds a text layout engine; `changed` is told when served faces arrive, which makes the
+ * engine again.
  */
 export function holdTextEngine(options: {
   readonly setting: TextLayoutSetting;
@@ -202,10 +219,13 @@ export function holdTextEngine(options: {
   // Settles either way: served fonts that fail leave no engine (DOCE-PAGINATION-12.5), and the
   // pages say why, so nothing waits on a rejection no one handles.
   let failed: string | null = null;
+  // Faces that arrive, whoever asked for them, make the engine again with their widths.
+  let unwatch: (() => void) | null = null;
   const loaded = loadEngine(options.setting).then(
     ([module, served, layouter]) => {
       made = { ...module, layouter };
       fonts = served;
+      if (served.phase === 'pretext' && !destroyed) unwatch = served.watch(facesArrived);
     },
     () => {
       failed = 'engine-failed';
@@ -223,17 +243,19 @@ export function holdTextEngine(options: {
     current?.destroy();
     current = null;
   };
-  // The engine measures again once the faces of a family the template names newly arrive.
+  // Faces arrived for a family asked for now or before, or on a retry (DOCE-PAGINATION-12.5): the
+  // served fonts measure through a new width source, which the engine made again takes.
+  function facesArrived() {
+    if (destroyed) return;
+    drop();
+    settled();
+  }
+  // Asks for the families the template names that have no faces yet; their arrival is watched.
   const askFor = (template: TemplateFile) => {
     const served = fonts;
     if (served?.phase !== 'pretext') return;
     const wanted = templateFontFamilies(template).filter((family) => !served.isFontServed(family));
-    if (!wanted.length) return;
-    void served.add(wanted).then((added) => {
-      if (!added || destroyed) return;
-      drop();
-      settled();
-    });
+    if (wanted.length) void served.add(wanted);
   };
   return {
     engine() {
@@ -261,6 +283,7 @@ export function holdTextEngine(options: {
     failure: () => failed ?? (fonts?.phase === 'browser' ? fonts.reason : null),
     destroy() {
       destroyed = true;
+      unwatch?.();
       drop();
     },
   };
