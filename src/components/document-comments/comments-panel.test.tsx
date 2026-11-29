@@ -1,14 +1,26 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { type Command, TextSelection } from 'prosemirror-state';
+import { EditorView } from 'prosemirror-view';
 import { createRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { Harness, host, PARAGRAPH, seen, text, thread } from '../../../test/comment-fixtures.js';
+import {
+  Harness,
+  host,
+  initial,
+  PARAGRAPH,
+  seen,
+  text,
+  thread,
+} from '../../../test/comment-fixtures.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
 import { countCommits } from '../../../test/render-counts.js';
 import { listCommentAnchors, listSuggestions } from '../../engine/index.js';
 import { createMemoryHost } from '../../host/index.js';
+import { createEditorContext } from '../document-editor/editor-context.js';
 import type { DocumentEditorHandle } from '../document-editor/editor-handle.js';
+import { DEFAULT_EDITOR_LABELS } from '../document-editor/editor-labels.js';
+import { DocumentCommentsPanel } from './comments-panel.js';
 
 installEditorDom();
 
@@ -255,5 +267,27 @@ describe('DocumentCommentsPanel', () => {
     await user.click(show);
     const card = within(list).getByRole('group', { name: 'Comment thread' });
     await waitFor(() => expect(card).toHaveAttribute('data-selected', 'true'));
+  });
+
+  it('DOCE-COMMENTS-3.7 lists the threads of the editor whose context it is given, outside that editor', async () => {
+    const state = initial();
+    const view = new EditorView(document.createElement('div'), { state });
+    const context = createEditorContext(view, state, {
+      editable: true,
+      labels: DEFAULT_EDITOR_LABELS,
+    });
+    const { comments, identity } = host();
+    if (!comments) throw new Error('The host keeps no comments.');
+    render(
+      <DocumentCommentsPanel
+        context={context}
+        store={comments}
+        documentId="doc"
+        identity={identity}
+        anchoredAs="cards"
+      />,
+    );
+    expect(await screen.findByText('Is blue right?')).toBeVisible();
+    view.destroy();
   });
 });

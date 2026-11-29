@@ -19,7 +19,11 @@ import {
   type SuggestionPolicy,
 } from '../../engine/index.js';
 import type { CommentThread } from '../../host/index.js';
-import { type EditorContext, useEditorPart } from '../document-editor/document-editor.js';
+import {
+  type EditorContext,
+  EditorContextScope,
+  useEditorPart,
+} from '../document-editor/document-editor.js';
 import type { AnchorTarget } from './anchor-rects.js';
 import { DEFAULT_COMMENTS_LABELS } from './comment-cards.js';
 import type { CommentsFilter } from './comment-filters.js';
@@ -51,6 +55,8 @@ export type { CommentsFilter } from './comment-filters.js';
 
 /** What the comments panel lists and how. */
 export interface DocumentCommentsPanelProps extends DocumentCommentsOptions {
+  /** The editor whose document anchors the threads; the editor holding the panel by default. */
+  readonly context?: EditorContext | null | undefined;
   /** Which threads it lists, controlled. */
   readonly filter?: CommentsFilter | undefined;
   /** Which threads it lists at first, uncontrolled. Defaults to the open ones. */
@@ -90,16 +96,21 @@ function showIn(view: EditorView, target: AnchorTarget, { focus = true }: ShowOp
 /**
  * Lists the document's threads and suggestions, filtered, answering, resolving and deciding them in
  * place. It shares the threads of the provider around it, such as the editor's, or keeps its own.
- * It reads the editor it is inside as parts of it, so it draws again only when what it lists
- * changes, or a prop does (DOCE-COMMENTS-3.7).
+ * It reads the editor it is inside, or the `context` given, as parts of it, so it draws again only
+ * when what it lists changes, or a prop does (DOCE-COMMENTS-3.7).
  */
 export const DocumentCommentsPanel = memo(function DocumentCommentsPanel(
   props: DocumentCommentsPanelProps,
 ) {
   const failed = props.labels?.failed ?? DEFAULT_COMMENTS_LABELS.failed;
+  const list = <CommentsPanelList {...props} />;
   return (
     <WithCommentThreads {...props} failed={failed}>
-      <CommentsPanelList {...props} />
+      {props.context ? (
+        <EditorContextScope context={props.context}>{list}</EditorContextScope>
+      ) : (
+        list
+      )}
     </WithCommentThreads>
   );
 });

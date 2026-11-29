@@ -4,6 +4,7 @@
 
 import {
   createContext,
+  createElement,
   type ReactNode,
   startTransition,
   useContext,
@@ -66,6 +67,21 @@ export function useEditorStore(context: EditorContext): EditorStore {
   store.draw(context);
   useLayoutEffect(() => store.set(context), [store, context]);
   return store;
+}
+
+/**
+ * The parts inside it read `context` as a store, as they would inside the editor that has it: for
+ * a part a host places outside the editor and hands its context.
+ */
+export function EditorContextScope({
+  context,
+  children,
+}: {
+  readonly context: EditorContext;
+  readonly children: ReactNode;
+}): ReactNode {
+  const store = useEditorStore(context);
+  return createElement(DocumentEditorStoreContext, { value: store }, children);
 }
 
 /** How a part follows the editor. */
