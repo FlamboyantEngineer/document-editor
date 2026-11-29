@@ -697,6 +697,14 @@ div.de-host-view {
   word-spacing: normal;
 }
 
+/* A template variable's value is drawn word by word beside the text: on a justified line, each of
+   its words is followed by the room its spaces take stretched, as the line's own spaces are
+   (DOCE-PAGINATION-11.2). */
+:where(.de-document-editor) .de-forced-lines__gap {
+  display: inline-block;
+  width: var(--de-word-gap, 0);
+}
+
 /* A mention, a glossary reference and an inline embed are laid out whole, their white space
    collapsed, a space at either end kept (DOCE-PAGINATION-9.5): the pages draw them so. */
 :where(.de-document-editor)

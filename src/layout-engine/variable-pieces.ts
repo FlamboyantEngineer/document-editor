@@ -5,6 +5,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { BodyVariables } from './body-variables.js';
+import type { LineTable, ValueWordAt } from './line-table.js';
 import { type ReserveCluster, reservedBoxes } from './reserved-boxes.js';
 
 /** One word of a variable's value, as it is drawn inside the variable. */
@@ -101,3 +102,32 @@ export function variableText(
 /** Whether a text holds a cluster of a reserved width, which keeps a value in one box. */
 export const holdsReserved = (text: string, font: string, reserve: ReserveCluster | undefined) =>
   reserve !== undefined && reservedBoxes(text, { offset: 0, font, reserve }).length > 0;
+
+// The characters Chromium stretches by `word-spacing`: spaces and no-break spaces, not tabs.
+const spaceCount = (text: string) => (text.match(/[ \u00a0]/gu) ?? []).length;
+
+/** The items of a block's runs: each one's text, its content offset and its value's words. */
+interface ValueRun {
+  readonly items: readonly object[];
+  readonly offsets: readonly number[];
+  readonly words?: readonly (readonly ValueWord[] | null)[] | undefined;
+}
+
+/**
+ * A line table with the words of the values its runs lay out (`LineTable.valueWords`), so a
+ * justified line stretches their spaces as the page draws them (DOCE-PAGINATION-11.2).
+ */
+export function withValueWords(table: LineTable, runs: readonly ValueRun[]): LineTable {
+  const found: ValueWordAt[] = [];
+  for (const run of runs)
+    run.words?.forEach((words, index) => {
+      const item = run.items[index];
+      const text = item && 'text' in item && typeof item.text === 'string' ? item.text : '';
+      const at = run.offsets[index] ?? 0;
+      words?.forEach(({ start, side }, word) => {
+        const spaces = spaceCount(text.slice(start, words[word + 1]?.start ?? text.length));
+        found.push({ at, side, spaces });
+      });
+    });
+  return found.length ? { ...table, valueWords: found } : table;
+}
