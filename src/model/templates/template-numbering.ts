@@ -71,13 +71,13 @@ function objectResolved(
 // An equation's number sits inside its wrapper, so a prefix or suffix that repeats it drops it.
 function equationNumbering(styles: TemplateStyles): ResolvedNumbering {
   const equation = styles.equation;
-  const wrapper = equation?.wrapper ?? '()';
-  const open = wrapper.slice(0, 1);
-  const close = wrapper.length > 1 ? wrapper.slice(-1) : '';
+  const wrapper = Array.from(equation?.wrapper ?? '()');
+  const open = wrapper[0] ?? '';
+  const close = wrapper.length > 1 ? (wrapper.at(-1) ?? '') : '';
   const { config, prefix, suffix } = objectResolved(equation?.numbering, 'equation');
   const inner = {
-    prefix: open && prefix.startsWith(open) ? prefix.slice(1) : prefix,
-    suffix: close && suffix.endsWith(close) ? suffix.slice(0, -1) : suffix,
+    prefix: open && prefix.startsWith(open) ? prefix.slice(open.length) : prefix,
+    suffix: close && suffix.endsWith(close) ? suffix.slice(0, -close.length) : suffix,
   };
   return { config, prefix: open + inner.prefix, suffix: inner.suffix + close };
 }

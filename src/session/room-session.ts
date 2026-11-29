@@ -5,6 +5,7 @@
 import type { Schema } from 'prosemirror-model';
 import { movedDocument } from '../engine/template-move.js';
 import type { HostResult, SavedState } from '../host/adapters.js';
+import { hostResult } from '../host/host-result.js';
 import type { TemplatePin } from '../model/format/template-format.js';
 import { createDocumentSchema } from '../model/schema/document-schema.js';
 import type {
@@ -13,7 +14,7 @@ import type {
   SessionDocument,
 } from './document-session.js';
 import type { DraftOffer } from './drafts.js';
-import { hostResult, loadPinnedTemplate, samePin } from './open-document.js';
+import { loadPinnedTemplate, samePin } from './open-document.js';
 import type { RoomBinding } from './room-binding.js';
 import { createRoomDrafts } from './room-drafts.js';
 import { followConnection, readConnection } from './room-follow.js';

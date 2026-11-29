@@ -628,6 +628,38 @@ describe('createDocumentSession in room mode', () => {
     expect(stop).toHaveBeenCalledTimes(1);
   });
 
+  it('DOCE-SESSION-3.10 retains unconfirmed edits when history opens offline without a draft adapter', async () => {
+    const room = roomsFor();
+    const { drafts: _, ...host } = createMemoryHost({
+      documents: [{ id: 'doc', content: DOCUMENT }],
+    });
+    const session = createDocumentSession({
+      host: { ...host, collaboration: room.adapter('ada') },
+      documentId: 'doc',
+      mode: 'room',
+    });
+    sessions.push(session);
+    await session.ready;
+    const view = mount(session);
+    const provider = room.providerOf('ada');
+    if (!provider) throw new Error('Missing provider.');
+    provider.disconnect();
+    view.dispatch(view.state.tr.insertText('Pending ', 1));
+    expect(await session.flush()).toBe(false);
+    const history = createDocumentVersions({ host, session });
+    await history.refresh();
+    const opened = await history.viewVersion('rev-1', { returnTo: 'edit' });
+    history.returnFromView();
+    await session.resume();
+    expect(textOf(shown(session).state)).toBe('Pending Hello');
+    expect(opened).toMatchObject({ ok: false, error: { kind: 'unavailable' } });
+    expect(room.providerOf('ada')).toBe(provider);
+    provider.connect();
+    await vi.waitFor(async () => expect(await session.flush()).toBe(true));
+    expect((await history.viewVersion('rev-1', { returnTo: 'edit' })).ok).toBe(true);
+    history.close();
+  });
+
   it('DOCE-SESSION-3.10 retries a room open after the draft read rejects', async () => {
     const host = createMemoryHost();
     if (!host.drafts) throw new Error('Missing drafts.');

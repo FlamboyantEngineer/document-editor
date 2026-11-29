@@ -378,6 +378,42 @@ describe('reading the structure of word processing documents', () => {
     ]);
   });
 
+  it('DOCE-IMPORT-2.4 applies header weight within the table that owns the cell', async () => {
+    const head = (content: string) =>
+      `<w:tr><w:trPr><w:tblHeader/></w:trPr><w:tc>${content}</w:tc></w:tr>`;
+    const nested = `<w:tbl>${head(paragraph(run('Inner head', '<w:b/><w:i/>')))}<w:tr><w:tc>${paragraph(run('Inner body', '<w:b/>'))}</w:tc></w:tr></w:tbl>`;
+    const result = await read([
+      `<w:tbl>${head(paragraph(run('Outer head', '<w:b/>')) + nested + blank)}</w:tbl>`,
+    ]);
+    const outer = storedBodyOf(blocks(result)[0] ?? { type: 'table' })[0]?.content?.[0]?.content;
+    expect(outer?.[0]?.content).toEqual([{ type: 'text', text: 'Outer head' }]);
+    const [innerHead, innerBody] = storedBodyOf(outer?.[1] ?? { type: 'table' });
+    expect(innerHead?.content?.[0]?.content?.[0]?.content).toEqual([
+      { type: 'text', text: 'Inner head', marks: [{ type: 'italic' }] },
+    ]);
+    expect(innerBody?.content?.[0]?.content?.[0]?.content).toEqual([
+      { type: 'text', text: 'Inner body', marks: [{ type: 'bold' }] },
+    ]);
+  });
+
+  it('DOCE-IMPORT-2.8 keeps alternative text stored with the picture or on a legacy VML shape', async () => {
+    const picture = PICTURE.replace(
+      '<pic:pic>',
+      '<pic:pic><pic:nvPicPr><pic:cNvPr id="2" name="Image" descr="Picture description"/></pic:nvPicPr>',
+    );
+    const vml =
+      '<w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml" style="width:40px;height:20px" alt="Legacy description"><v:imagedata r:id="rIdplot"/></v:shape></w:pict></w:r>';
+    const result = await read([
+      paragraph(run('Inline ') + picture),
+      paragraph(picture.replace('name="p"', 'name="p" descr="Drawing description"')),
+      paragraph(vml),
+    ]);
+    const [inline, figure, legacy] = blocks(result);
+    expect(inline?.content?.[1]?.attrs?.alt).toBe('Picture description');
+    expect(figure?.attrs?.alt).toBe('Drawing description');
+    expect(legacy?.attrs?.alt).toBe('Legacy description');
+  });
+
   it('DOCE-IMPORT-1.3 counts headings, tables, images and footnotes and reports what the template applies', async () => {
     const result = await read([
       paragraph(run('Report'), style('Title')),

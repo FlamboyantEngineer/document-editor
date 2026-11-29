@@ -2,7 +2,7 @@
 // spaces and inline atoms as their text, each character mapped to its offset in the block, and
 // long texts cut into segments a proofer takes at once.
 
-import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import type { Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
 import { type RegionKind, regionKind } from '../model/index.js';
 
 // Page headers and footers, which the template fills.
@@ -11,6 +11,25 @@ const UNPROOFED_REGIONS: ReadonlySet<RegionKind | null> = new Set(['header', 'fo
 const UNPROOFED_BLOCKS = new Set(['code_block', 'linked_code_block', 'math_display']);
 // Text in these marks is left out: code, and text a suggestion deletes.
 const UNPROOFED_MARKS = new Set(['code', 'deletion']);
+
+/** Whether a previous issue still covers the same proofed text in its block. */
+export function proofingRangeMatches($from: ResolvedPos, to: number, text: string): boolean {
+  const { parent: block, parentOffset: start } = $from;
+  const end = start + to - $from.pos;
+  if (!block.isTextblock || end > block.content.size || block.textBetween(start, end) !== text)
+    return false;
+  for (let depth = $from.depth; depth > 0; depth -= 1) {
+    const node = $from.node(depth);
+    if (UNPROOFED_BLOCKS.has(node.type.name) || UNPROOFED_REGIONS.has(regionKind(node)))
+      return false;
+  }
+  let checked = true;
+  block.nodesBetween(start, end, (child) => {
+    if (child.marks.some((mark) => UNPROOFED_MARKS.has(mark.type.name))) checked = false;
+    return false;
+  });
+  return checked;
+}
 
 /** A block's text and the document position of each of its characters. */
 export interface ProofedBlock {
@@ -54,7 +73,7 @@ function blockText(block: ProseMirrorNode): BlockText {
     } else {
       // An inline atom reads as its text (`leafText`), such as a value it shows; other nodes as a
       // space. Each character maps to the atom.
-      const read = child.type.spec.leafText?.(child) || ' ';
+      const read = (!skipped && child.type.spec.leafText?.(child)) || ' ';
       text += read;
       for (let index = 0; index < read.length; index += 1) offsets.push(offset);
     }

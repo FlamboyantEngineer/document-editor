@@ -1,5 +1,12 @@
+import { history, redo, undo } from 'prosemirror-history';
 import { Node } from 'prosemirror-model';
-import { type Command, EditorState, TextSelection } from 'prosemirror-state';
+import {
+  type Command,
+  EditorState,
+  Plugin,
+  TextSelection,
+  type Transaction,
+} from 'prosemirror-state';
 import { DecorationSet, EditorView } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
@@ -28,7 +35,8 @@ import {
   setSearch,
 } from './search.js';
 import { searchResults } from './search-results.js';
-import { findMatches } from './search-text.js';
+import { findMatches, searchedText } from './search-text.js';
+import { suggestTransaction } from './suggestions.js';
 
 const paragraph = (value: string): StoredNode => ({
   type: 'paragraph',
@@ -54,6 +62,118 @@ const selected = (state: EditorState) =>
   state.doc.textBetween(state.selection.from, state.selection.to);
 
 describe('search', () => {
+  it.each([replaceMatch, replaceAllMatches])(
+    'DOCE-SEARCH-1.4 keeps typing after a replacement in its own undo step',
+    (replace) => {
+      const initial = stateOf('one');
+      let state = EditorState.create({ doc: initial.doc, plugins: [createSearch(), history()] });
+      state = run(state, setSearch('one'));
+      state = run(state, replace('three'));
+      state = state.apply(state.tr.insertText('!', firstTextAt(state) + 'three'.length));
+      expect(textOf(state)).toBe('three!');
+      state = run(state, undo);
+      expect(textOf(state)).toBe('three');
+      state = run(state, undo);
+      expect(state.doc.eq(initial.doc)).toBe(true);
+      state = run(run(state, redo), redo);
+      expect(textOf(state)).toBe('three!');
+    },
+  );
+
+  it('DOCE-SEARCH-1.4 keeps an appended edit in the replacement undo step', () => {
+    const initial = stateOf('one');
+    const normalize = new Plugin({
+      appendTransaction(trs, _old, state) {
+        if (!trs.some((tr) => tr.docChanged) || textOf(state) !== 'three') return null;
+        return state.tr.insertText('.', firstTextAt(state) + 'three'.length);
+      },
+    });
+    let state = EditorState.create({
+      doc: initial.doc,
+      plugins: [createSearch(), normalize, history()],
+    });
+    state = run(run(state, setSearch('one')), replaceMatch('three'));
+    expect(textOf(state)).toBe('three.');
+    state = state.apply(state.tr.insertText('!', firstTextAt(state) + 'three.'.length));
+    state = run(state, undo);
+    expect(textOf(state)).toBe('three.');
+    expect(run(state, undo).doc.eq(initial.doc)).toBe(true);
+  });
+
+  it('DOCE-SEARCH-1.4 closes the history of the actual edit when the host rewrites a replacement as a suggestion', () => {
+    const initial = run(stateOf('one'), setSearch('one'));
+    const view: EditorView = new EditorView(document.createElement('div'), {
+      state: initial,
+      dispatchTransaction(source) {
+        // A paged host computes a candidate state, then commits the rewritten transaction.
+        const proposed = view.state.applyTransaction(source);
+        const actual = suggestTransaction(source, view.state, { author: 'lab', newId: () => 's1' });
+        if (actual) view.updateState(actual === source ? proposed.state : view.state.apply(actual));
+      },
+    });
+    try {
+      expect(replaceMatch('three')(view.state, view.dispatch, view)).toBe(true);
+      expect(textOf(view.state)).toMatch(/one.*three|three.*one/);
+    } finally {
+      view.destroy();
+    }
+  });
+
+  it.each([
+    { beforeSearch: true, command: replaceMatch },
+    { beforeSearch: false, command: replaceMatch },
+    { beforeSearch: true, command: replaceAllMatches },
+    { beforeSearch: false, command: replaceAllMatches },
+  ])(
+    'DOCE-SEARCH-1.4 isolates a queued replacement with a normalizer before search: $beforeSearch, $command.name',
+    ({ beforeSearch, command }) => {
+      const draft = stateOf('one');
+      const initial = draft.apply(
+        draft.tr.setNodeAttribute(firstTextAt(draft) - 1, 'dataId', '1234abcd'),
+      );
+      const normalizer = new Plugin({
+        appendTransaction(trs, _previous, state) {
+          if (
+            !trs.some((tr) => tr.docChanged) ||
+            textOf(state) !== 'new' ||
+            state.doc.attrs.language === 'fr'
+          )
+            return null;
+          return state.tr.setDocAttribute('language', 'fr');
+        },
+      });
+      const search = createSearch();
+      const editors = createDocumentEditing(documentSchema);
+      let state = EditorState.create({
+        doc: initial.doc,
+        plugins: beforeSearch ? [normalizer, ...editors, search] : [search, ...editors, normalizer],
+      });
+      state = run(state, setSearch('one'));
+      const queue: Transaction[] = [];
+      expect(command('new')(state, (tr) => queue.push(tr))).toBe(true);
+      expect(queue).toHaveLength(1);
+      const [replacement] = queue;
+      if (!replacement) throw Error('A replacement was queued');
+      state = state.apply(replacement);
+      expect(textOf(state)).toBe('new');
+      expect(state.doc.attrs.language).toBe('fr');
+      state = state.apply(state.tr.setMeta('host-notification', true));
+      state = state.reconfigure({ plugins: state.plugins });
+      const end = firstTextAt(state) + 'new'.length;
+      state = state.apply(state.tr.insertText('a', end));
+      state = state.apply(state.tr.insertText('b', end + 1));
+      expect(textOf(state)).toBe('newab');
+      state = run(state, undo);
+      expect(textOf(state)).toBe('new');
+      expect(state.doc.attrs.language).toBe('fr');
+      state = run(state, undo);
+      expect(state.doc.toJSON()).toEqual(initial.doc.toJSON());
+      expect(undo(state)).toBe(false);
+      state = run(run(state, redo), redo);
+      expect(textOf(state)).toBe('newab');
+    },
+  );
+
   it('DOCE-SEARCH-1.1 finds a query in every text block, by case and whole words', () => {
     let state = run(stateOf('The log, the Logger.', 'A log entry'), setSearch('log'));
     expect(searchKey.getState(state)?.matches).toHaveLength(3);
@@ -71,6 +191,20 @@ describe('search', () => {
     // "cafe" followed by a combining acute accent is one word, not "cafe" and a mark.
     state = run(stateOf('cafe\u0301 and cafe'), setSearch('cafe', { wholeWord: true }));
     expect(searchKey.getState(state)?.matches).toHaveLength(1);
+  });
+
+  it('DOCE-SEARCH-1.1 stores display offsets by inline run in a long marked paragraph', () => {
+    const size = 100_000;
+    const block = documentSchema.node('paragraph', null, [
+      documentSchema.text('x'.repeat(size)),
+      documentSchema.text('needle', [documentSchema.mark('strong')]),
+    ]);
+    expect(searchedText(block, 0, {}).spans).toHaveLength(2);
+    const doc = documentSchema.node('doc', null, block);
+    let state = EditorState.create({ doc, plugins: [createSearch()] });
+    state = run(state, setSearch('xneedle'));
+    expect(searchState(state)?.matches).toEqual([{ from: size, to: size + 7 }]);
+    expect(searchResults(state)[0]).toMatchObject({ start: size - 1, end: size + 6 });
   });
 
   it('DOCE-SEARCH-1.1 finds every occurrence in a densely matching paragraph', () => {

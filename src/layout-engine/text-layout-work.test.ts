@@ -58,6 +58,20 @@ describe('work the engine does again', () => {
     expect(pretext.prepared).toBe(first);
   });
 
+  it('DOCE-PAGINATION-9.5 measures repeated atom edge spaces and fallback labels once per font', () => {
+    const embed = documentSchema.node('embed_inline', { text: ' ☃ ' });
+    const node = documentSchema.node('paragraph', null, [embed]);
+    const engine = createTextLayout({
+      template: BASE_TEMPLATE,
+      reserve: (glyph) => (glyph === '☃' ? 12 : null),
+    });
+    const first = engine.layoutText(node, { width: 400 });
+    const measurements = pretext.prepared;
+    expect(measurements).toBeGreaterThan(0);
+    for (let i = 0; i < 8; i += 1) expect(engine.layoutText(node, { width: 400 })).toEqual(first);
+    expect(pretext.prepared).toBe(measurements);
+  });
+
   it('DOCE-PAGINATION-9.2 merges the styles of a scope once per template', () => {
     const template = { ...BASE_TEMPLATE };
     const engine = createTextLayout({ template });

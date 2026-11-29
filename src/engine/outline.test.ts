@@ -1,6 +1,7 @@
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { node, page, pagesDocument } from '../../test/pages-fixtures.js';
 import {
   BASE_TEMPLATE,
   catalogDocument,
@@ -103,6 +104,24 @@ describe('outline', () => {
     );
   });
 
+  it('DOCE-OUTLINE-1.1 DOCE-OUTLINE-1.3 gives a split heading its full label and span', () => {
+    const part = (partIndex: number, text: string) =>
+      node('heading', { level: 1, dataId: 'a1a1a1a1', splitPartIndex: partIndex }, [
+        documentSchema.text(text),
+      ]);
+    const next = node('heading', { level: 1, dataId: 'c3c3c3c3' }, [documentSchema.text('Next')]);
+    const doc = pagesDocument([
+      page([part(0, 'First ')]),
+      page([part(1, 'heading'), node('paragraph', null, [documentSchema.text('Body')]), next]),
+    ]);
+    const outline = documentOutline(EditorState.create({ doc }));
+    expect(outline.map((entry) => entry.text)).toEqual(['First heading', 'Next']);
+    const [first, second] = outline;
+    if (!first || !second) throw new Error('missing headings');
+    const span = headingSectionSpan(doc, first.pos - 1);
+    expect(span).toEqual({ from: first.pos - 1, to: second.pos - 1 });
+  });
+
   const sectioned = () =>
     readDocumentFile(
       {
@@ -142,6 +161,15 @@ describe('outline', () => {
     expect(textIn(headingSectionSpan(doc, at('Detail')))).toBe('Detail|Second|Carried');
     expect(textIn(headingSectionSpan(doc, at('Annex')))).toBe('Annex|Last');
     expect(headingSectionSpan(doc, at('First'))).toBeNull();
+  });
+
+  it('DOCE-OUTLINE-1.3 includes trailing paragraphs in the last heading’s span in an unsectioned document', () => {
+    const doc = node('doc', null, [
+      node('heading', { level: 1 }, [documentSchema.text('Title')]),
+      node('paragraph', null, [documentSchema.text('Last paragraph')]),
+    ]);
+    expect(headingSectionSpan(doc, 0)).toEqual({ from: 0, to: doc.content.size });
+    expect(headingSectionSpan(doc, doc.content.size + 1)).toBeNull();
   });
 
   it('DOCE-OUTLINE-1.4 gives each heading the highlight it is under', () => {

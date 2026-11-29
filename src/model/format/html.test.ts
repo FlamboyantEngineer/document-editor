@@ -87,6 +87,28 @@ describe('HTML interchange', () => {
     );
   });
 
+  it('DOCE-FORMAT-6.2 preserves paragraph attributes, links and the visible start of Word list fragments', () => {
+    const item = (list: string, marker: string, body: string) =>
+      `<p dir="rtl" lang="ar" style="color:red;mso-list:${list}"><span style="mso-list:Ignore">${marker}</span>${body}</p>`;
+    const word = [
+      item('l1 level1 lfo1', '6.', '<a href="#first"><em>First</em></a>'),
+      item('l1 level2 lfo1', '3)', 'Nested'),
+      item('l1 level1 lfo1', '7.', 'Next'),
+      item('l1 level1 lfo2', '1.', 'Restart'),
+    ].join('');
+    const actual = document.createElement('div');
+    actual.innerHTML = cleanWordHtml(word, document);
+    expect([...actual.querySelectorAll('ol')].map((list) => list.start)).toEqual([6, 3, 1]);
+    expect(actual.querySelector('p')).toHaveAttribute('lang', 'ar');
+    expect(actual.querySelector('p')).toHaveAttribute('dir', 'rtl');
+    expect(actual.querySelector('p')?.style.color).toBe('red');
+    expect(actual.querySelector('p a em')?.textContent).toBe('First');
+    const [list, next] = readHtmlContent(word, documentSchema, document);
+    expect(list?.attrs?.start).toBe(6);
+    expect(list?.content?.[0]?.content?.[1]?.attrs?.start).toBe(3);
+    expect(next?.content).toHaveLength(1);
+  });
+
   it('DOCE-FORMAT-6.3 reads HTML as stored content for a region or a section', () => {
     const content = readHtmlContent(
       'Page <span data-template-variable="page.current"></span> of {{page.total}}<h2>Scope</h2><script>alert(1)</script>',

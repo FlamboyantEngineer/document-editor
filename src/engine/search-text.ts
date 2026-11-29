@@ -67,31 +67,47 @@ export function shownText(node: ProseMirrorNode, values: DocumentValues): string
   return specText(node.type.spec.toDOM?.(node)) || '￼';
 }
 
-/**
- * A text block's text as search reads it, with the range of the document each character stands
- * for: a character of text itself, or the whole of the inline node that shows it, which a match
- * then covers whole.
- */
-export function searchedText(
-  node: ProseMirrorNode,
-  pos: number,
-  values: DocumentValues,
-): { text: string; spans: SearchMatch[] } {
+interface SearchSpan {
+  readonly document: SearchMatch;
+  readonly display: SearchMatch;
+  readonly isText: boolean;
+}
+
+/** A text block's displayed text and the corresponding range of each inline child. */
+export function searchedText(node: ProseMirrorNode, pos: number, values: DocumentValues) {
   let text = '';
-  const spans: SearchMatch[] = [];
+  const spans: SearchSpan[] = [];
   node.forEach((child, offset) => {
     const start = pos + 1 + offset;
-    const read = shownText(child, values);
-    text += read;
-    for (let index = 0; index < read.length; index += 1) {
-      spans.push(
-        child.isText
-          ? { from: start + index, to: start + index + 1 }
-          : { from: start, to: start + child.nodeSize },
-      );
-    }
+    const displayStart = text.length;
+    text += shownText(child, values);
+    spans.push({
+      document: { from: start, to: start + child.nodeSize },
+      display: { from: displayStart, to: text.length },
+      isText: child.isText,
+    });
   });
   return { text, spans };
+}
+
+/** Translates ordered matches between displayed text and the document, expanding inline objects whole. */
+export function searchRangeReader(spans: SearchSpan[], input: 'document' | 'display') {
+  const output = input === 'document' ? 'display' : 'document';
+  let index = 0;
+  function spanAt(position: number) {
+    let span = spans[index];
+    while (span && span[input].to <= position) span = spans[++index];
+    return span;
+  }
+  return (from: number, to: number): SearchMatch | null => {
+    const first = spanAt(from);
+    const last = spanAt(to - 1);
+    if (!first || !last) return null;
+    return {
+      from: first[output].from + (first.isText ? from - first[input].from : 0),
+      to: last[output].to - (last.isText ? last[input].to - to : 0),
+    };
+  };
 }
 
 type Query = { readonly query: string; readonly options: SearchOptions };
@@ -107,13 +123,13 @@ function appendBlockMatches(
   }: { node: ProseMirrorNode; pos: number; regexp: RegExp; values: DocumentValues },
 ) {
   const { text, spans } = searchedText(node, pos, values);
+  const toDocument = searchRangeReader(spans, 'display');
   for (const match of text.matchAll(regexp)) {
-    const first = spans[match.index];
-    const last = spans[match.index + match[0].length - 1];
-    if (!first || !last) continue;
+    const range = toDocument(match.index, match.index + match[0].length);
+    if (!range) continue;
     const previous = matches.at(-1);
-    if (previous?.from === first.from && previous.to === last.to) continue;
-    matches.push({ from: first.from, to: last.to });
+    if (previous?.from === range.from && previous.to === range.to) continue;
+    matches.push(range);
   }
 }
 

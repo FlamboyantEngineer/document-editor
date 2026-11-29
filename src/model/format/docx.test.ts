@@ -61,6 +61,47 @@ describe('writeDocx', () => {
     expect(document).toContain('b_1');
   });
 
+  it('DOCE-FORMAT-5.4 scopes Word table header and quote styles to the paragraphs they own', () => {
+    const paragraph = (value: string): StoredNode => ({
+      type: 'paragraph',
+      content: [text(value)],
+    });
+    const row = (cellType: string, ...content: StoredNode[]): StoredNode => ({
+      type: 'tableRow',
+      content: [{ type: cellType, content }],
+    });
+    const inner: StoredNode = {
+      type: 'table',
+      attrs: { captionEnabled: false },
+      content: [row('tableHeader', paragraph('Inner head')), row('tableCell', paragraph('Data'))],
+    };
+    const outer = {
+      type: 'table',
+      attrs: { captionEnabled: false },
+      content: [
+        row('tableHeader', paragraph('Outer head'), inner),
+        row('tableCell', paragraph('Outer data')),
+      ],
+    };
+    const file: DocumentFile = {
+      formatVersion: 1,
+      sections: [{ content: [{ type: 'blockquote', content: [paragraph('Quote'), outer] }] }],
+    };
+    const document = readZipParts(writeDocx(file)).get('word/document.xml') ?? '';
+    const xml = new DOMParser().parseFromString(document, 'application/xml');
+    const styles = [...xml.getElementsByTagName('w:p')].map((p) => [
+      p.textContent,
+      p.getElementsByTagName('w:pStyle').item(0)?.getAttribute('w:val'),
+    ]);
+    expect(styles).toEqual([
+      ['Quote', 'Quote'],
+      ['Outer head', 'TableHeader'],
+      ['Inner head', 'TableHeader'],
+      ['Data', undefined],
+      ['Outer data', undefined],
+    ]);
+  });
+
   it('DOCE-FORMAT-5.2 DOCE-EMBEDS-1.4 writes an inline embed as its text, in its text style', () => {
     const file: DocumentFile = {
       formatVersion: 1,

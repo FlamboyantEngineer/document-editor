@@ -4,8 +4,9 @@
 import { CodeBlock } from '@flamboyantengineer/ui-components/code-block';
 import { TextField } from '@flamboyantengineer/ui-components/text-field';
 import type { EditorView } from 'prosemirror-view';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { codeTokenizerOf, setLinkedCode } from '../../engine/index.js';
+import { hostResult } from '../../host/host-result.js';
 import type { CodeSourceAdapter, ResolvedCode } from '../../host/index.js';
 import { codeLanguageOfUrl } from '../../model/index.js';
 import { applying, type DialogProps, EditorModal, selectedNode, titleOf } from './dialog-parts.js';
@@ -17,32 +18,32 @@ type CodeState =
 // The code an address names, resolved by the host a moment after the address stops changing.
 function useResolvedCode(view: EditorView, url: string, source: CodeSourceAdapter): CodeState {
   const address = url.trim();
-  const [answer, setAnswer] = useState<{ address: string; state: CodeState } | null>(null);
+  const request = useMemo(() => ({ view, address, source }), [view, address, source]);
+  const [answer, setAnswer] = useState<{ request: typeof request; state: CodeState } | null>(null);
   useEffect(() => {
+    const { view, address, source } = request;
     const owner = view.dom.ownerDocument.defaultView;
     if (!owner || !address) return undefined;
     const controller = new owner.AbortController();
     const settle = (state: CodeState) => {
-      if (!controller.signal.aborted) setAnswer({ address, state });
+      if (!controller.signal.aborted) setAnswer({ request, state });
     };
     const timer = owner.setTimeout(() => {
-      source.resolve(address, controller.signal).then(
-        (result) =>
-          settle(
-            result.ok
-              ? { status: 'ready', code: result.value }
-              : { status: result.error.kind === 'not-found' ? 'missing' : 'failed' },
-          ),
-        () => settle({ status: 'failed' }),
-      );
+      void hostResult(() => source.resolve(address, controller.signal)).then((result) => {
+        settle(
+          result.ok
+            ? { status: 'ready', code: result.value }
+            : { status: result.error.kind === 'not-found' ? 'missing' : 'failed' },
+        );
+      });
     }, 300);
     return () => {
       owner.clearTimeout(timer);
       controller.abort();
     };
-  }, [view, address, source]);
+  }, [request]);
   if (!address) return { status: 'idle' };
-  return answer?.address === address ? answer.state : { status: 'loading' };
+  return answer?.request === request ? answer.state : { status: 'loading' };
 }
 
 // The dialog's status and error lines for the code's state.

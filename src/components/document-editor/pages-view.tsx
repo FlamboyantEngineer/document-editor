@@ -11,6 +11,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { drawKeepingSelection, readDomSelection } from '../../utils/dom-selection.js';
 import { canvasPageView, type DocumentRendering } from './canvas-page-view.js';
 import { type HostNodeViews, useHostNodeViews } from './host-node-views.js';
+import { hideFromSelectionRead } from './selection-read.js';
 import { insertTypedText } from './typed-text.js';
 import type { PagedEditor } from './use-paged-projection.js';
 
@@ -72,6 +73,19 @@ function directProps(
   };
 }
 
+// The view on the pages' element, hidden from React's selection read (DOCE-EDITOR-1.10).
+function mountView(element: HTMLElement, props: DirectEditorProps) {
+  const view = new EditorView({ mount: element }, props);
+  const showToSelectionRead = hideFromSelectionRead(view.dom);
+  return {
+    view,
+    destroy() {
+      showToSelectionRead();
+      view.destroy();
+    },
+  };
+}
+
 /** The projection's pages in a plain view, the host's node views drawn by React into it. */
 export function PagesView(props: PagesViewProps) {
   const { paged } = props;
@@ -124,15 +138,15 @@ export function PagesView(props: PagesViewProps) {
   useLayoutEffect(() => {
     const element = mount.current;
     if (!element) return undefined;
-    const view = new EditorView(
-      { mount: element },
-      { state: projection.projection, ...directProps(latest.current, nodeViews.current, ties) },
-    );
+    const { view, destroy } = mountView(element, {
+      state: projection.projection,
+      ...directProps(latest.current, nodeViews.current, ties),
+    });
     viewRef.current = view;
     return () => {
       viewRef.current = null;
       latest.current.events.onUnmounted?.();
-      view.destroy();
+      destroy();
     };
   }, [projection, ties]);
   // The view is told mounted after the commit's other effects, and unmounted before them, so the
