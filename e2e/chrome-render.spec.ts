@@ -1,5 +1,11 @@
 import { appendFileSync } from 'node:fs';
-import { type ChromeRenders, measureChromeRenders, SIZE } from './budgets.js';
+import {
+  caretAtEnd,
+  type ChromeRenders,
+  measureChromeRenders,
+  openCounted,
+  SIZE,
+} from './budgets.js';
 import { expect, test } from './fixtures.js';
 
 // React's work per key around the pages (specs/LABS.md DOCE-LABS-2.8), counted, not timed, so it
@@ -61,3 +67,41 @@ for (const [variant, chrome] of [
     );
   });
 }
+
+test("DOCE-EDITOR-1.10 reads none of the document's nodes in a commit while the document has focus", async ({
+  lab,
+  page,
+}) => {
+  await openCounted(lab, page, SIZE.pages24, 'host');
+  await caretAtEnd(page, 3);
+  const reads = await page.evaluate(() => {
+    const focused = document.activeElement;
+    if (!focused?.closest('.de-document-editor__content')) return null;
+    const read = Object.getOwnPropertyDescriptor(Node.prototype, 'firstChild')?.get;
+    const counted = { reads: 0 };
+    Object.defineProperty(focused, 'firstChild', {
+      configurable: true,
+      get(this: Node) {
+        counted.reads += 1;
+        return read?.call(this) as ChildNode | null;
+      },
+    });
+    Object.assign(window, { firstChildReads: counted });
+    window.commitCounter?.start();
+    return counted.reads;
+  });
+  expect(reads, 'the document has focus').toBe(0);
+  // Hovering a menubar menu is a commit of the chrome's own, with the document still focused.
+  await page.getByRole('menubar').getByRole('menuitem').first().hover();
+  await expect(page.getByRole('menubar').getByRole('menuitem').first()).toHaveAttribute(
+    'data-hovered',
+    'true',
+  );
+  const { commits, after } = await page.evaluate(() => ({
+    commits: window.commitCounter?.stop().commits ?? 0,
+    after: (window as unknown as { firstChildReads: { reads: number } }).firstChildReads.reads,
+  }));
+  expect(commits).toBeGreaterThan(0);
+  expect(after).toBe(0);
+  await expect(page.locator('.de-document-editor__content[contenteditable="true"]')).toBeFocused();
+});
