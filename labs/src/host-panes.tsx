@@ -17,6 +17,7 @@ import {
   type DocumentEditorHandle,
   type DocumentPropertiesProps,
   DocumentSidePanel,
+  useDocumentEditorState,
 } from '../../src/components/index.js';
 import { revealElement } from '../../src/engine/index.js';
 import type { TemplateFile } from '../../src/model/index.js';
@@ -52,6 +53,32 @@ function RecordPane() {
   );
 }
 
+// The caret block's characters, as the host reads them from the editor; drawn again only when
+// they change.
+function CaretCharacters() {
+  const characters = useDocumentEditorState(
+    ({ state }) => state.selection.$head.parent.textContent.length,
+  );
+  return <PropertyRow label="Characters">{characters}</PropertyRow>;
+}
+
+// Takes the reader to the caret block, read from the editor as the button is pressed.
+function ShowCaretBlock() {
+  const view = useDocumentEditorState(({ view: shown }) => shown);
+  return (
+    <Button
+      size="sm"
+      variant="ghost"
+      onPress={() => {
+        const id: unknown = view?.state.selection.$head.parent.attrs.dataId;
+        if (view && typeof id === 'string') revealElement(view, id);
+      }}
+    >
+      Show
+    </Button>
+  );
+}
+
 // What the host adds to the properties pane: the caret block's characters, a button that takes
 // the reader to that block, and a section of its own.
 const PROPERTIES: Pick<DocumentPropertiesProps, 'sections' | 'extend'> = {
@@ -67,25 +94,19 @@ const PROPERTIES: Pick<DocumentPropertiesProps, 'sections' | 'extend'> = {
   ],
   extend: {
     selection: {
-      renderRows: (context) => (
-        <PropertyRow label="Characters">
-          {context.state.selection.$head.parent.textContent.length}
-        </PropertyRow>
-      ),
-      renderActions: (context) => (
-        <Button
-          size="sm"
-          variant="ghost"
-          onPress={() => {
-            const id: unknown = context.state.selection.$head.parent.attrs.dataId;
-            if (context.view && typeof id === 'string') revealElement(context.view, id);
-          }}
-        >
-          Show
-        </Button>
-      ),
+      renderRows: () => <CaretCharacters />,
+      renderActions: () => <ShowCaretBlock />,
     },
   },
+};
+
+// The host's own pane, kept as one object, so the panel holding it draws again only when what it
+// is given changes (DOCE-EDITOR-8.5).
+const RECORD_PANE = {
+  id: 'record',
+  label: 'Record',
+  icon: FileTextGlyph,
+  render: () => <RecordPane />,
 };
 
 /** The lab's two side panels; the contributors pane shows and hides authorship. */
@@ -101,12 +122,7 @@ export function labPanels({
     end: (
       <DocumentSidePanel
         position="end"
-        panes={[
-          'properties',
-          'comments',
-          'contributors',
-          { id: 'record', label: 'Record', icon: FileTextGlyph, render: () => <RecordPane /> },
-        ]}
+        panes={['properties', 'comments', 'contributors', RECORD_PANE]}
         template={template}
         properties={PROPERTIES}
         onAuthorshipChange={onAuthorshipChange}

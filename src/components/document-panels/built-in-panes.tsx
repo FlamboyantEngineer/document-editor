@@ -61,25 +61,22 @@ export function builtInPane(id: BuiltInPane, sources: BuiltInSources): DocumentP
         id,
         label: labels.outline,
         icon: ListTaskGlyph,
-        render: (context) => (
-          <DocumentOutline context={context} template={template} aria-label={labels.outline} />
-        ),
+        render: () => <DocumentOutline template={template} aria-label={labels.outline} />,
       };
     case 'search':
       return {
         id,
         label: labels.search,
         icon: SearchGlyph,
-        render: (context) => <DocumentSearchPane context={context} template={template} />,
+        render: () => <DocumentSearchPane template={template} />,
       };
     case 'properties':
       return {
         id,
         label: labels.properties,
         icon: InfoGlyph,
-        render: (context) => (
+        render: () => (
           <DocumentProperties
-            context={context}
             template={template}
             labels={labels}
             sections={props.properties?.sections}
@@ -105,9 +102,8 @@ export function builtInPane(id: BuiltInPane, sources: BuiltInSources): DocumentP
         id,
         label: labels.contributors,
         icon: UsersGlyph,
-        render: (context) => (
+        render: () => (
           <DocumentContributors
-            context={context}
             identity={props.identity ?? comments?.identity}
             onAuthorshipChange={props.onAuthorshipChange}
             labels={labels}

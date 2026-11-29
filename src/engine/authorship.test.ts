@@ -1,5 +1,6 @@
+import { Node } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile } from '../model/index.js';
 import {
@@ -64,5 +65,35 @@ describe('authorship', () => {
       'generated',
     ]);
     expect(showAuthorship(true)(state)).toBe(false);
+  });
+});
+
+describe('writers kept by block', () => {
+  it('DOCE-COLLAB-3.4 counts the writers again only in the block a letter changed and the nodes around it', () => {
+    const content = Array.from({ length: 200 }, (_, index) => ({
+      type: 'paragraph',
+      attrs: { id: `p${String(index).padStart(7, '0')}`, author: index % 2 ? 'ada' : 'grace' },
+      content: [{ type: 'text', text: `Line ${String(index)}` }],
+    }));
+    const { doc } = readDocumentFile(
+      { formatVersion: 1, sections: [{ name: null, content }] },
+      documentSchema,
+    );
+    expect(documentAuthors(doc).map((author) => author.id)).toEqual(['ada', 'grace']);
+    const state = EditorState.create({ doc });
+    const typed = state.apply(state.tr.insertText('x', 10)).doc;
+    const walked = vi.spyOn(Node.prototype, 'forEach');
+    const authors = documentAuthors(typed);
+    expect(walked.mock.contexts.map((node) => (node as Node).type.name)).toEqual([
+      'doc',
+      'page_section',
+      'page',
+      'page_content',
+      'paragraph',
+    ]);
+    walked.mockRestore();
+    const total = (each: readonly { characters: number }[]) =>
+      each.reduce((sum, author) => sum + author.characters, 0);
+    expect(total(authors)).toBe(total(documentAuthors(doc)) + 1);
   });
 });

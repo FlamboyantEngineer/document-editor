@@ -40,12 +40,15 @@ test.describe.configure({ timeout: 240_000 });
  * 606.5 to 606.85 drawn, 79.65 contexts; stress unchanged. Beside 500 comment threads no card's
  * entry draws for a letter that moves no anchor: 2.2 commits, 33.8 drawn, 2.75 contexts, where it
  * drew all 500 entries before.
+ * The side panels drawing only what the host gives anew and their panes only what they show
+ * (DOCE-EDITOR-8.5) then lowered the host's chrome (three runs): 2.2 commits, 33.85 drawn, 2.65
+ * contexts; stress and review unchanged.
  * They hold for the labs as CI builds them: the readable build (`build-labs.mjs --profile`) draws
  * more (stress about 191, host about 1225), so readings are compared build with build.
  */
 const CEILINGS = {
   stress: { commits: 2.25, drawn: 22, contexts: 4 },
-  host: { commits: 3.8, drawn: 612, contexts: 83 },
+  host: { commits: 2.35, drawn: 39, contexts: 4 },
   review: { commits: 2.35, drawn: 39, contexts: 4 },
 } as const;
 

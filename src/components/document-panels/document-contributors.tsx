@@ -6,19 +6,19 @@
 import { PreviewTrigger } from '@flamboyantengineer/ui-components/hover-card';
 import { Switch } from '@flamboyantengineer/ui-components/switch';
 import { UserIdentity } from '@flamboyantengineer/ui-components/user-identity';
-import { type ReactNode, useMemo } from 'react';
+import type { ReactNode } from 'react';
 import {
   colorSlotsOf,
   type DocumentAuthor,
   documentAuthors,
   hasUnattributedText,
   isAuthorshipShown,
-  PRESENCE_COLOR_SLOTS,
 } from '../../engine/index.js';
 import type { EditorPerson, IdentityAdapter } from '../../host/index.js';
 import { createHooks } from '../../utils/hooks.js';
 import { usePeople } from '../../utils/use-people.js';
-import { type EditorContext, useDocumentEditor } from '../document-editor/document-editor.js';
+import { type EditorContext, useEditorPart } from '../document-editor/document-editor.js';
+import { GivenEditor } from './given-editor.js';
 import { DEFAULT_PANELS_LABELS, type DocumentPanelsLabels } from './panel-labels.js';
 
 /** What the contributors pane lists and how it shows authorship. */
@@ -43,14 +43,14 @@ const SYSTEM_CONTRIBUTOR = 'system';
 const hooks = createHooks('document-contributors', ['list', 'contributor']);
 
 interface Row {
-  readonly author: DocumentAuthor;
+  readonly author: Pick<DocumentAuthor, 'id' | 'slot'>;
   readonly label: string;
   readonly person: EditorPerson | undefined;
 }
 
 // The writers by the name they show with, then by id, so a row keeps its place as text is added.
 function rowsOf(
-  authors: readonly DocumentAuthor[],
+  authors: readonly Pick<DocumentAuthor, 'id' | 'slot'>[],
   { people, labels }: { people: ReadonlyMap<string, EditorPerson>; labels: DocumentPanelsLabels },
 ): Row[] {
   return authors
@@ -107,21 +107,55 @@ function ContributorRow({
   );
 }
 
-/** The document's writers, with a switch for showing who wrote what. */
+/** What the pane shows of a state: its writers and their colour slots, and authorship. */
+interface ShownWriters {
+  readonly slots: number;
+  readonly authors: readonly Pick<DocumentAuthor, 'id' | 'slot'>[];
+  readonly unknown: boolean;
+  readonly shown: boolean;
+}
+
+// The writers and their slots, from the text each wrote kept for each block (`documentAuthors`);
+// how much each wrote is not shown, so a letter typed draws nothing.
+const selectWriters = ({ state }: EditorContext): ShownWriters => {
+  const slots = colorSlotsOf(state);
+  return {
+    slots,
+    authors: documentAuthors(state.doc, slots).map(({ id, slot }) => ({ id, slot })),
+    unknown: hasUnattributedText(state.doc),
+    shown: isAuthorshipShown(state),
+  };
+};
+
+const sameWriters = (a: ShownWriters, b: ShownWriters) =>
+  a.slots === b.slots &&
+  a.unknown === b.unknown &&
+  a.shown === b.shown &&
+  a.authors.length === b.authors.length &&
+  a.authors.every((author, index) => {
+    const other = b.authors[index];
+    return author.id === other?.id && author.slot === other.slot;
+  });
+
+/**
+ * The document's writers, with a switch for showing who wrote what. It draws again only when the
+ * writers, their colours or authorship change (DOCE-COLLAB-3.4).
+ */
 export function DocumentContributors(props: DocumentContributorsProps) {
-  const held = useDocumentEditor();
-  const context = props.context ?? held;
-  const doc = context?.state.doc ?? null;
-  const slots = context ? colorSlotsOf(context.state) : PRESENCE_COLOR_SLOTS;
-  const authors = useMemo(() => (doc ? documentAuthors(doc, slots) : []), [doc, slots]);
-  const unknown = useMemo(() => (doc ? hasUnattributedText(doc) : false), [doc]);
-  const people = usePeople(
-    props.identity,
-    authors.map((author) => author.id),
+  return (
+    <GivenEditor context={props.context}>
+      <ContributorsOfEditor {...props} />
+    </GivenEditor>
   );
-  if (!context) return null;
+}
+
+function ContributorsOfEditor(props: DocumentContributorsProps) {
+  const writers = useEditorPart(selectWriters, sameWriters);
+  const people = usePeople(props.identity, writers?.authors.map((author) => author.id) ?? []);
+  if (!writers) return null;
+  const { slots, authors, unknown } = writers;
   const labels = { ...DEFAULT_PANELS_LABELS, ...props.labels };
-  const shown = props.authorship ?? isAuthorshipShown(context.state);
+  const shown = props.authorship ?? writers.shown;
   const { onAuthorshipChange } = props;
   const rows = rowsOf(authors, { people, labels });
   return (
