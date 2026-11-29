@@ -3,13 +3,14 @@
 // under the heading it is in, and replacing them while the writer can edit. It searches once the
 // reader pauses typing, takes the reader to a match without moving the caret, and announces how
 // many matches Replace all replaced. It sits beside the document, inside the editor or given the
-// editor's context.
+// editor's context, and draws again only when its search, its results or what may be replaced
+// change.
 
 import { Announcer, useAnnounce } from '@flamboyantengineer/ui-components/announcer';
 import type { Key } from '@flamboyantengineer/ui-components/core';
 import { SearchPane, type SearchPaneHandle } from '@flamboyantengineer/ui-components/search-pane';
-import type { Command, EditorState } from 'prosemirror-state';
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import type { Command } from 'prosemirror-state';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
   leaveSearch,
   replaceAllMatches,
@@ -21,8 +22,9 @@ import {
 } from '../../engine/index.js';
 import type { TemplateFile } from '../../model/index.js';
 import { searchControlState, searchOptionsOf } from '../../utils/search-options.js';
-import { type EditorContext, useDocumentEditor } from '../document-editor/document-editor.js';
+import { type EditorContext, useEditorPart } from '../document-editor/document-editor.js';
 import { useEditorPanesContext } from './document-panels.js';
+import { GivenEditor } from './given-editor.js';
 
 /** What the search pane searches. */
 export interface DocumentSearchPaneProps {
@@ -44,14 +46,66 @@ const searchDelay = 250;
 // How many results the pane shows at once, the others behind Show earlier and Show more.
 const MOUNTED_RESULTS = 500;
 
-// The matches of the pane's search, none without a query.
-function useSearchResults(state: EditorState, template: TemplateFile | undefined) {
-  return useMemo(
-    () =>
-      searchState(state, 'pane')?.query ? searchResults(state, { scope: 'pane', template }) : [],
-    [state, template],
-  );
+/** A match as the pane lists it. */
+interface ShownResult {
+  readonly id: number;
+  readonly source: string;
+  readonly start: number;
+  readonly end: number;
+  readonly label: string;
+  readonly isReplaceable: boolean;
 }
+
+/** What the pane shows of a state: its search, its matches and whether they may be replaced. */
+interface ShownSearch {
+  readonly view: EditorContext['view'];
+  readonly labels: EditorContext['labels'];
+  readonly query: string;
+  readonly selected: ReadonlySet<Key>;
+  readonly current: number;
+  readonly results: readonly ShownResult[];
+  readonly canReplace: boolean;
+}
+
+const NO_RESULTS: readonly ShownResult[] = [];
+
+// The pane's search on a state, and its matches, none without a query.
+function searchShown(
+  { state, view, labels, editable, locked }: EditorContext,
+  template: TemplateFile | undefined,
+): ShownSearch {
+  const { query, selected, current } = searchControlState(state, 'pane');
+  const results = searchState(state, 'pane')?.query
+    ? searchResults(state, { scope: 'pane', template }).map((result) => ({
+        id: result.index,
+        source: result.source,
+        start: result.start,
+        end: result.end,
+        label: result.heading ?? labels.searchNoSection,
+        isReplaceable: result.replaceable,
+      }))
+    : NO_RESULTS;
+  return { view, labels, query, selected, current, results, canReplace: editable && !locked };
+}
+
+const sameResult = (a: ShownResult, b: ShownResult | undefined) =>
+  a.id === b?.id &&
+  a.source === b.source &&
+  a.start === b.start &&
+  a.end === b.end &&
+  a.label === b.label &&
+  a.isReplaceable === b.isReplaceable;
+
+const sameSearch = (a: ShownSearch, b: ShownSearch) =>
+  a.view === b.view &&
+  a.labels === b.labels &&
+  a.query === b.query &&
+  a.current === b.current &&
+  a.canReplace === b.canReplace &&
+  a.selected.size === b.selected.size &&
+  [...a.selected].every((key) => b.selected.has(key)) &&
+  a.results.length === b.results.length &&
+  a.results.every((result, index) => sameResult(result, b.results[index]));
 
 // A query the reader typed that the editor does not show yet: waiting for the pause, or searched
 // (`sent`) and waiting for the editor's state to reach the pane.
@@ -113,47 +167,34 @@ function useAttachedHandle() {
 }
 
 // The pane inside its announcer.
-function SearchPaneBody({
-  context,
-  ...props
-}: DocumentSearchPaneProps & { context: EditorContext }) {
-  const results = useSearchResults(context.state, props.template);
+function SearchPaneBody({ shown, ...props }: DocumentSearchPaneProps & { shown: ShownSearch }) {
+  const { results, query, selected, current, labels, view, canReplace } = shown;
   const { handle, element } = useAttachedHandle();
   const announce = useAnnounce();
-  const { query, selected, current } = searchControlState(context.state, 'pane');
-  const { labels, view } = context;
   // Runs a command on the view without taking focus from the pane.
   const run = (command: Command) => (view ? command(view.state, view.dispatch, view) : false);
-  const search = (next: string, keys: Set<Key> = selected) =>
+  const search = (next: string, keys: ReadonlySet<Key> = selected) =>
     run(setSearch(next, searchOptionsOf(keys), 'pane'));
   const pending = useDebouncedQuery({ owner: view?.dom, shown: query }, search);
-  const shown = pending.typed ?? query;
-  const canReplace = context.editable && !context.locked;
+  const typed = pending.typed ?? query;
   const replaceAll = (replacement: string) => {
-    const count = results.filter((result) => result.replaceable).length;
+    const count = results.filter((result) => result.isReplaceable).length;
     if (run(replaceAllMatches(replacement, 'pane'))) announce(labels.replacedCount(count));
   };
   return (
     <SearchPane
       className={props.className}
       label={labels.searchDocument}
-      query={shown}
+      query={typed}
       onQueryChange={pending.type}
       options={[
         { id: 'case', label: labels.matchCase },
         { id: 'word', label: labels.wholeWord },
       ]}
       selectedOptions={selected}
-      onSelectedOptionsChange={(keys: Set<Key>) => pending.hold(shown, search(shown, keys))}
+      onSelectedOptionsChange={(keys: Set<Key>) => pending.hold(typed, search(typed, keys))}
       status={pending.typed !== null ? 'pending' : query ? 'ready' : 'idle'}
-      results={results.map((result) => ({
-        id: result.index,
-        source: result.source,
-        start: result.start,
-        end: result.end,
-        label: result.heading ?? labels.searchNoSection,
-        isReplaceable: result.replaceable,
-      }))}
+      results={results}
       maxMountedResults={MOUNTED_RESULTS}
       handleRef={handle}
       ref={element}
@@ -176,12 +217,21 @@ function SearchPaneBody({
 
 /** Searches the document and lists the matches, replacing them while the writer can edit. */
 export function DocumentSearchPane(props: DocumentSearchPaneProps) {
-  const held = useDocumentEditor();
-  const context = props.context ?? held;
-  if (!context) return null;
+  return (
+    <GivenEditor context={props.context}>
+      <SearchPaneOfEditor {...props} />
+    </GivenEditor>
+  );
+}
+
+function SearchPaneOfEditor(props: DocumentSearchPaneProps) {
+  const { template } = props;
+  const select = useCallback((editor: EditorContext) => searchShown(editor, template), [template]);
+  const shown = useEditorPart(select, sameSearch);
+  if (!shown) return null;
   return (
     <Announcer>
-      <SearchPaneBody {...props} context={context} />
+      <SearchPaneBody {...props} shown={shown} />
     </Announcer>
   );
 }

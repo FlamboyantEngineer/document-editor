@@ -6,7 +6,13 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import { headingLevel } from '../model/contents/contents-kinds.js';
 import { holdsStructuralHeadings } from '../model/contents/structural-heading.js';
-import { catalogDocument, ELEMENT_KINDS, regionKind, type TemplateFile } from '../model/index.js';
+import {
+  catalogDocument,
+  ELEMENT_KINDS,
+  isSectionNode,
+  regionKind,
+  type TemplateFile,
+} from '../model/index.js';
 import { splitPartOf } from '../model/pagination/split-part.js';
 
 /** A heading of the outline. */
@@ -30,43 +36,33 @@ export interface OutlineOptions {
   readonly highlights?: ReadonlyMap<string, string> | undefined;
 }
 
-type Heading = Omit<OutlineEntry, 'active' | 'highlight' | 'number' | 'text'> & { text: string };
 interface Span {
   readonly from: number;
   to: number;
 }
-interface Structure {
-  headings: Heading[];
-  spans: Map<number, Span>;
-}
-const byDocument = new WeakMap<ProseMirrorNode, Structure>();
+const spansByDocument = new WeakMap<ProseMirrorNode, Map<number, Span>>();
 
 // Outline, highlights and stored review scopes use the same heading boundaries. The immutable
 // document is scanned once, even when a caller asks for every heading's span separately.
-function structureOf(doc: ProseMirrorNode): Structure {
-  const kept = byDocument.get(doc);
+function spansOf(doc: ProseMirrorNode): Map<number, Span> {
+  const kept = spansByDocument.get(doc);
   if (kept) return kept;
-  const headings: Heading[] = [];
   const spans = new Map<number, Span>();
-  const seen = new Set<string>();
   const open: { level: number; span: Span }[] = [];
-  let prior: { heading: Heading; span: Span; index: number } | null = null;
-  // A projected continuation extends its preceding part; ordinary duplicate ids still appear once.
-  const continuation = (node: ProseMirrorNode, pos: number, id: string | null) => {
-    const index = splitPartOf(node) ?? 0;
-    if (!prior || index !== prior.index + 1 || prior.heading.elementId !== id) return false;
-    prior.heading.text += node.textContent;
-    prior.index = index;
-    spans.set(pos, prior.span);
-    return true;
-  };
+  let prior: { id: string | null; span: Span; index: number } | null = null;
   let bodyEnd = 0;
   doc.descendants((node, pos) => {
     if (regionKind(node) === 'content') bodyEnd = pos + node.nodeSize - 1;
     if (node.type.name !== 'heading') return !node.isTextblock && holdsStructuralHeadings(node);
     if (node.attrs.docTitle === true) return false;
-    const id = typeof node.attrs.dataId === 'string' ? node.attrs.dataId : null;
-    if (continuation(node, pos, id)) return false;
+    const id = elementIdOf(node);
+    const index = splitPartOf(node) ?? 0;
+    // A projected continuation extends its preceding part's span.
+    if (prior && index === prior.index + 1 && prior.id === id) {
+      prior.index = index;
+      spans.set(pos, prior.span);
+      return false;
+    }
     const level = headingLevel(node);
     while ((open.at(-1)?.level ?? 0) >= level) {
       const previous = open.pop();
@@ -75,18 +71,141 @@ function structureOf(doc: ProseMirrorNode): Structure {
     const span = { from: pos, to: pos + node.nodeSize };
     open.push({ level, span });
     spans.set(pos, span);
-    const heading = { elementId: id, level, text: node.textContent, pos: pos + 1 };
-    prior = { heading, span, index: splitPartOf(node) ?? 0 };
-    if (id && seen.has(id)) return false;
-    headings.push(heading);
-    if (id) seen.add(id);
+    prior = { id, span, index };
     return false;
   });
   const end = doc.lastChild?.type.name === 'page_section' ? bodyEnd : doc.content.size;
   for (const { span } of open) span.to = Math.max(span.to, end);
-  const structure = { headings, spans };
-  byDocument.set(doc, structure);
-  return structure;
+  spansByDocument.set(doc, spans);
+  return spans;
+}
+
+const elementIdOf = (node: ProseMirrorNode) =>
+  typeof node.attrs.dataId === 'string' ? node.attrs.dataId : null;
+
+// A heading inside a node: where it starts, from the node's content start, and whether it is in a
+// section's content, where the template numbers it.
+interface Found {
+  readonly offset: number;
+  readonly node: ProseMirrorNode;
+  readonly numbered: boolean;
+}
+const foundInside = new WeakMap<ProseMirrorNode, readonly Found[]>();
+
+// The headings of the document's structure inside a node, kept by node, so a new document finds
+// again only the headings of the blocks it changed and of the nodes around them.
+function headingsInside(node: ProseMirrorNode): readonly Found[] {
+  const kept = foundInside.get(node);
+  if (kept) return kept;
+  const found: Found[] = [];
+  const content = regionKind(node) === 'content';
+  node.forEach((child, offset) => {
+    if (child.type.name === 'heading') {
+      if (child.attrs.docTitle !== true) found.push({ offset, node: child, numbered: content });
+      return;
+    }
+    if (child.isTextblock || !holdsStructuralHeadings(child)) return;
+    for (const each of headingsInside(child)) {
+      found.push({ ...each, offset: offset + 1 + each.offset, numbered: content || each.numbered });
+    }
+  });
+  foundInside.set(node, found);
+  return found;
+}
+
+// The numbers the template gives the headings it numbers, in order, found again only when the
+// headings it counts or the sections they are in change.
+const numberings = new WeakMap<TemplateFile, { key: string; numbers: readonly string[] }>();
+
+const TOC_KIND = { toc: ELEMENT_KINDS.toc };
+
+function headingNumbers(
+  doc: ProseMirrorNode,
+  template: TemplateFile,
+  counted: { readonly key: string; readonly positions: readonly number[] },
+): readonly string[] {
+  const kept = numberings.get(template);
+  if (kept?.key === counted.key) return kept.numbers;
+  const byPos = new Map(
+    (catalogDocument(doc, template, TOC_KIND).toc ?? []).map((entry) => [entry.pos, entry.number]),
+  );
+  const numbers = counted.positions.map((pos) => byPos.get(pos)?.trim() ?? '');
+  numberings.set(template, { key: counted.key, numbers });
+  return numbers;
+}
+
+/** A heading of the outline as the document holds it, before the selection is read. */
+export type OutlineHeading = Omit<OutlineEntry, 'active' | 'highlight'>;
+
+/**
+ * The document's headings, in order, each with an element id once though the pages split it,
+ * numbered as the template numbers them when it is given. It reads the headings kept for each
+ * block and numbers them again only when what the template counts changes, so it needs no editor
+ * state and is cheap on each state the editor takes (DOCE-OUTLINE-1.4).
+ */
+export function outlineHeadings(
+  doc: ProseMirrorNode,
+  template?: TemplateFile,
+): readonly OutlineHeading[] {
+  const kept = outlinesByDocument.get(doc);
+  if (kept && kept.template === template) return kept.headings;
+  const headings = findOutlineHeadings(doc, template);
+  outlinesByDocument.set(doc, { template, headings });
+  return headings;
+}
+
+// The last outline found for each document, which the outline, the search results and the stored
+// outline read again for the same document.
+const outlinesByDocument = new WeakMap<
+  ProseMirrorNode,
+  { template: TemplateFile | undefined; headings: readonly OutlineHeading[] }
+>();
+
+function findOutlineHeadings(doc: ProseMirrorNode, template?: TemplateFile): OutlineHeading[] {
+  const headings: { -readonly [K in keyof OutlineHeading]: OutlineHeading[K] }[] = [];
+  const counted = { key: '', positions: [] as number[] };
+  const numberedAt: number[] = [];
+  const seen = new Set<string>();
+  let prior: { heading: (typeof headings)[number]; index: number } | null = null;
+  // Takes a heading at a position: a projected continuation extends its preceding part; ordinary
+  // duplicate ids still appear once.
+  const take = ({ node, numbered }: Found, pos: number) => {
+    const id = elementIdOf(node);
+    const index = splitPartOf(node) ?? 0;
+    if (prior && index === prior.index + 1 && prior.heading.elementId === id) {
+      prior.heading.text += node.textContent;
+      prior.index = index;
+      return;
+    }
+    const level = headingLevel(node);
+    const heading = { elementId: id, level, text: node.textContent, number: '', pos: pos + 1 };
+    prior = { heading, index };
+    const isCounted = numbered && index === 0;
+    if (isCounted) {
+      counted.key += `,${String(level)}${node.attrs.numbered === false ? '-' : ''}`;
+      counted.positions.push(pos);
+    }
+    if (id && seen.has(id)) return;
+    if (id) seen.add(id);
+    if (isCounted) numberedAt[headings.length] = counted.positions.length - 1;
+    headings.push(heading);
+  };
+  doc.forEach((child, offset) => {
+    if (isSectionNode(child)) counted.key += `|${String(child.attrs.sectionName)}`;
+    if (child.type.name === 'heading') {
+      if (child.attrs.docTitle !== true) take({ offset: 0, node: child, numbered: false }, offset);
+      return;
+    }
+    if (child.isTextblock || !holdsStructuralHeadings(child)) return;
+    for (const each of headingsInside(child)) take(each, offset + 1 + each.offset);
+  });
+  if (!template || !counted.positions.length) return headings;
+  const numbers = headingNumbers(doc, template, counted);
+  headings.forEach((heading, index) => {
+    const at = numberedAt[index];
+    if (at !== undefined) heading.number = numbers[at] ?? '';
+  });
+  return headings;
 }
 
 /**
@@ -98,15 +217,7 @@ export function documentOutline(
   template?: TemplateFile,
   { highlights }: OutlineOptions = {},
 ): OutlineEntry[] {
-  const numbers = new Map(
-    template
-      ? (catalogDocument(state.doc, template, ELEMENT_KINDS).toc ?? []).map((entry) => [
-          entry.pos,
-          entry.number,
-        ])
-      : [],
-  );
-  const found = structureOf(state.doc).headings;
+  const found = outlineHeadings(state.doc, template);
   const head = state.selection.head;
   let active = -1;
   found.forEach((entry, index) => {
@@ -115,7 +226,6 @@ export function documentOutline(
   const under = highlightsUnder(found, highlights);
   return found.map((entry, index) => ({
     ...entry,
-    number: numbers.get(entry.pos - 1)?.trim() ?? '',
     active: index === active,
     highlight: under[index] ?? null,
   }));
@@ -145,6 +255,6 @@ export function headingSectionSpan(
   doc: ProseMirrorNode,
   pos: number,
 ): { readonly from: number; readonly to: number } | null {
-  const span = structureOf(doc).spans.get(pos);
+  const span = spansOf(doc).get(pos);
   return span ? { ...span } : null;
 }

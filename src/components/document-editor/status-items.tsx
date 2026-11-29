@@ -28,6 +28,7 @@ import {
 } from '../../engine/proofing-commands.js';
 import { pageMap } from '../../pagination/index.js';
 import { createHooks } from '../../utils/hooks.js';
+import { sameFields } from '../../utils/same-fields.js';
 import type { EditorContext } from './editor-context.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 import { DocumentEditorStoreContext, useEditorPart } from './editor-store.js';
@@ -43,12 +44,6 @@ const MODE_LABELS = {
   comment: 'commentingMode',
   read: 'readingMode',
 } as const;
-
-// Whether two objects hold the same values, each compared with `Object.is`.
-function sameFields<T extends object>(a: T, b: T): boolean {
-  const keys = Object.keys(a) as (keyof T)[];
-  return keys.length === Object.keys(b).length && keys.every((key) => Object.is(a[key], b[key]));
-}
 
 // What the page status shows of the editor: where it reports. The page and the pages are measured
 // in a frame (`usePagesInView`), not on each state.

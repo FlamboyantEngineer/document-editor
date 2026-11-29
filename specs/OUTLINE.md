@@ -34,14 +34,21 @@ Given highlights by heading element id (`documentOutline(state, template, { high
 Implementation: `src/engine/outline.ts`
 Verification: `src/engine/outline.test.ts`, `e2e/full-editor-options.spec.ts`
 
+### DOCE-OUTLINE-1.5 - Headings kept by block
+
+`outlineHeadings(doc, template)` shall give the headings `documentOutline` lists, with their numbers and positions and without the current one, from the document alone, with no editor state: it keeps the headings found inside each node by the node, so a new document finds again only the headings of the nodes around the blocks it changed, and asks the template's numbers again only when the headings it numbers (their levels and whether each is numbered) or the sections they are in change. The same document gives the same list. The outline panel, the search results and the stored outline read the outline through it, so a letter typed costs no walk of the document.
+
+Implementation: `src/engine/outline.ts`
+Verification: `src/engine/outline.test.ts`, `src/components/document-panels/side-panel-counts.test.tsx`
+
 ## DOCE-OUTLINE-2 - The outline panel
 
 ### DOCE-OUTLINE-2.1 - Navigating by heading
 
-`DocumentOutline`, inside an editor or given its context, shall show the document's headings with element ids as the base library's `Outline`, each with its number and text, the one the selection is under current, collapsing below `collapseBelowLevel`, leaving out the headings `include` refuses (each entry’s `active` reflects the current selection, as in DOCE-OUTLINE-1.1); choosing one takes the reader to it without moving the selection (`revealElement`).
+`DocumentOutline`, inside an editor or given its context, shall show the document's headings with element ids as the base library's `Outline`, each with its number and text, the one the selection is under current, collapsing below `collapseBelowLevel`, leaving out the headings `include` refuses (each entry’s `active` reflects the current selection, as in DOCE-OUTLINE-1.1); choosing one takes the reader to it without moving the selection (`revealElement`), at the heading's place when it is chosen. It shall draw again only when the headings it shows (their ids, numbers, texts and levels) or the current one change, so a letter typed outside a heading draws nothing (DOCE-EDITOR-1.7), and ask `include` again only when the document's headings or the heading the selection is under change.
 
 Implementation: `src/components/document-panels/document-outline.tsx`
-Verification: `e2e/document-panels.spec.ts`, `src/components/document-panels/document-outline.test.tsx`
+Verification: `e2e/document-panels.spec.ts`, `src/components/document-panels/document-outline.test.tsx`, `src/components/document-panels/side-panel-counts.test.tsx`
 
 ## DOCE-OUTLINE-3 - Content addresses
 

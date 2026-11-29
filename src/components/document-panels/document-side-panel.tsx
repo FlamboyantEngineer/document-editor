@@ -12,12 +12,21 @@ import {
 } from '@flamboyantengineer/ui-components/core';
 import { DockPanel, DockPanelPane } from '@flamboyantengineer/ui-components/dock-panel';
 import type { IconSource } from '@flamboyantengineer/ui-components/icon';
-import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import {
+  memo,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import type { IdentityAdapter } from '../../host/index.js';
 import { type TemplateFile, templatePageMetrics } from '../../model/index.js';
 import { createHooks } from '../../utils/hooks.js';
+import { sameFields } from '../../utils/same-fields.js';
 import { SharedCommentThreadsContext } from '../document-comments/document-comments.js';
-import { type EditorContext, useDocumentEditor } from '../document-editor/document-editor.js';
+import { type EditorContext, useEditorPart } from '../document-editor/document-editor.js';
 import { builtInPane } from './built-in-panes.js';
 import { type RevealPaneOptions, useEditorPanesContext } from './document-panels.js';
 import type { DocumentPropertiesProps } from './document-properties.js';
@@ -33,8 +42,11 @@ export interface DocumentPane {
   readonly icon: IconSource;
   /** A count on the tab, such as of open items. */
   readonly count?: number | null | undefined;
-  /** The pane's content, given the editor's context while it is mounted. */
-  readonly render: (context: EditorContext) => ReactNode;
+  /**
+   * The pane's content. The panel calls it when it draws, so the content reads what it shows of the
+   * editor itself (`useDocumentEditorState`), and the panel draws again for a new function only.
+   */
+  readonly render: () => ReactNode;
 }
 
 /** A built-in pane, by its id. */
@@ -112,7 +124,11 @@ const valueKey = (persistKey: string | undefined, name: string) =>
 
 // The selected pane and expanded state, each controlled or held (and saved) by the panel, which a
 // reveal sets as a tab or a launcher would.
-function usePanelState(props: DocumentSidePanelProps, firstPane: string | undefined) {
+function usePanelState(
+  props: DocumentSidePanelProps,
+  latest: { readonly current: DocumentSidePanelProps },
+  firstPane: string | undefined,
+) {
   const [ownPane, setOwnPane] = usePersistentState<Key | null>(
     valueKey(props.persistKey, 'selected'),
     props.defaultSelectedPane ?? null,
@@ -127,11 +143,11 @@ function usePanelState(props: DocumentSidePanelProps, firstPane: string | undefi
   const isExpanded = props.isExpanded ?? ownExpanded;
   const select = (paneId: string) => {
     setOwnPane(paneId);
-    props.onSelectedPaneChange?.(paneId);
+    latest.current.onSelectedPaneChange?.(paneId);
   };
   const expand = (next: boolean) => {
     setOwnExpanded(next);
-    props.onExpandedChange?.(next);
+    latest.current.onExpandedChange?.(next);
   };
   return { selectedPane, isExpanded, select, expand };
 }
@@ -187,29 +203,104 @@ function useRevealedPanes(
 }
 
 // The width the document needs beside the panel: its page at the zoom, on pages; 480 otherwise.
-function pageRoom(template: TemplateFile | undefined, { layout, zoom }: EditorContext) {
+function pageRoom(
+  template: TemplateFile | undefined,
+  { layout, zoom }: Pick<EditorContext, 'layout' | 'zoom'>,
+) {
   if (!template || layout !== 'page') return 480;
   return Math.ceil((templatePageMetrics(template).width * zoom) / 100);
 }
 
-/** A side panel of panes beside the document, inside the editor or given its context. */
+const selectRoom = ({ layout, zoom }: EditorContext) => ({ layout, zoom });
+
+// Whether two values say the same to the panel: equal, or arrays or plain objects whose items say
+// the same, a host's pane or properties written inline giving new ones with the same content.
+// Functions and elements are compared as they are: a new one draws what it gives again.
+function sameValue(a: unknown, b: unknown, depth = 0): boolean {
+  if (Object.is(a, b)) return true;
+  if (depth > 3 || typeof a !== 'object' || typeof b !== 'object' || !a || !b) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const plain = (value: object) =>
+    Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype;
+  if (!plain(a) || !plain(b) || '$$typeof' in a) return false;
+  const keys = Object.keys(a);
+  const other = b as Record<string, unknown>;
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every(
+      (key) =>
+        Object.hasOwn(other, key) &&
+        sameValue((a as Record<string, unknown>)[key], other[key], depth + 1),
+    )
+  );
+}
+
+// The callbacks the panel calls when something happens, which it reads from the props it was given
+// last rather than drawing again for each new one.
+const CALLBACKS = new Set<string>([
+  'onSelectedPaneChange',
+  'onExpandedChange',
+  'onSizeChange',
+  'onAuthorshipChange',
+]);
+
+const samePanelProps = (a: PanelShellProps, b: PanelShellProps) =>
+  a.latest === b.latest &&
+  Object.keys(a.props).length === Object.keys(b.props).length &&
+  Object.entries(a.props).every(([key, value]) => {
+    if (!Object.hasOwn(b.props, key)) return false;
+    const other = b.props[key as keyof DocumentSidePanelProps];
+    return CALLBACKS.has(key)
+      ? (value === undefined) === (other === undefined)
+      : sameValue(value, other);
+  });
+
+interface PanelShellProps {
+  readonly props: DocumentSidePanelProps;
+  readonly latest: { readonly current: DocumentSidePanelProps };
+}
+
+/**
+ * A side panel of panes beside the document, inside the editor. It draws again only when what it
+ * was given says something new, compared by value, or when what it shows of the editor (the
+ * page's width at the zoom) changes; each pane's content follows the editor by itself, so a state
+ * the editor takes draws none of the panel (DOCE-EDITOR-8.5).
+ */
 export function DocumentSidePanel(props: DocumentSidePanelProps) {
-  const context = useDocumentEditor();
+  const latest = useRef(props);
+  useLayoutEffect(() => {
+    latest.current = props;
+  });
+  return <PanelShell props={props} latest={latest} />;
+}
+
+const PanelShell = memo(function PanelShell({ props, latest }: PanelShellProps) {
+  const room = useEditorPart(selectRoom, sameFields);
   const editorPanes = useEditorPanesContext();
   const threads = useContext(SharedCommentThreadsContext);
   const labels = { ...DEFAULT_PANELS_LABELS, ...props.labels };
-  const sources = { props, labels, comments: editorPanes?.comments, threads };
+  const { onAuthorshipChange } = props;
+  const sources = {
+    props: {
+      ...props,
+      onAuthorshipChange:
+        onAuthorshipChange && ((shown: boolean) => latest.current.onAuthorshipChange?.(shown)),
+    },
+    labels,
+    comments: editorPanes?.comments,
+    threads,
+  };
   const panes = props.panes.map((pane) =>
     typeof pane === 'string' ? builtInPane(pane, sources) : pane,
   );
-  const state = usePanelState(props, panes[0]?.id);
+  const state = usePanelState(props, latest, panes[0]?.id);
   const panel = useRevealedPanes(
     panes.map((pane) => pane.id),
     state,
   );
-  if (!context) return null;
+  if (!room) return null;
   const minSize = props.minSize ?? 240;
-  const room = props.minMainSize ?? pageRoom(props.template, context);
+  const mainRoom = props.minMainSize ?? pageRoom(props.template, room);
   return (
     <DockPanel
       ref={panel}
@@ -223,11 +314,11 @@ export function DocumentSidePanel(props: DocumentSidePanelProps) {
       onExpandedChange={state.expand}
       size={props.size}
       defaultSize={props.defaultSize ?? 300}
-      onSizeChangeEnd={props.onSizeChange}
+      onSizeChangeEnd={(size) => latest.current.onSizeChange?.(size)}
       minSize={minSize}
       maxSize={props.maxSize ?? 380}
-      minMainSize={room}
-      collapseBelow={room + minSize}
+      minMainSize={mainRoom}
+      collapseBelow={mainRoom + minSize}
       resizableWhileCollapsed={false}
     >
       {panes.map((pane) => (
@@ -239,10 +330,10 @@ export function DocumentSidePanel(props: DocumentSidePanelProps) {
           count={pane.count}
         >
           <div {...hooks.slot('pane', { pane: pane.id })} tabIndex={-1}>
-            {pane.render(context)}
+            {pane.render()}
           </div>
         </DockPanelPane>
       ))}
     </DockPanel>
   );
-}
+}, samePanelProps);
