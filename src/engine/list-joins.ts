@@ -18,8 +18,8 @@ const LIST_TYPES: ReadonlySet<string> = new Set(['bullet_list', 'ordered_list'])
 
 const listJoinsKey = new PluginKey('list-joins');
 
-// Whether two siblings are lists of one kind, a numbered one carrying on the other's count.
-function sameList(before: ProseMirrorNode, after: ProseMirrorNode) {
+/** Whether two lists can join without changing the numbering of the second. */
+export function sameList(before: ProseMirrorNode, after: ProseMirrorNode) {
   if (before.type !== after.type || !LIST_TYPES.has(before.type.name)) return false;
   if (before.type.name !== 'ordered_list') return true;
   return Number(after.attrs.order) === Number(before.attrs.order) + before.childCount;

@@ -49,22 +49,25 @@ function markedText(node: StoredNode, writing: Writing): string {
     const wrap = MARKS[mark.type];
     if (wrap) value = `${wrap[0]}${value}${wrap[1]}`;
   }
-  return `${lead}${linked(value, marks)}${trail}`;
+  return `${lead}${linked(value, marks, writing)}${trail}`;
 }
 
 // Text in its link, when it has one whose address a link may hold; otherwise the text alone.
-function linked(value: string, marks: readonly StoredMark[]): string {
+function linked(value: string, marks: readonly StoredMark[], writing: Writing): string {
   const link = marks.find((mark) => mark.type === 'link');
   const href = safeHref(link?.attrs?.href);
   if (!href) return value;
   const title = text(link?.attrs?.title);
-  return `[${value}](${linkAddress(href)}${title ? linkTitle(title) : ''})`;
+  const destination = linkAddress(href) + (title ? linkTitle(title) : '');
+  return `[${value}](${inCell(destination, writing)})`;
 }
 
-function imageOf(node: StoredNode, writing: Writing): string {
+/** A figure or inline image as Markdown. An inline image with no address keeps its alternative text. */
+export function imageOf(node: StoredNode, writing: Writing): string {
   const address = assetAddress(node, writing.values);
   const alt = escapeText(text(node.attrs?.alt));
-  return address ? `![${alt}](${linkAddress(address)})` : alt;
+  if (!address) return node.type === 'image' ? alt : '';
+  return `![${alt}](${inCell(linkAddress(address), writing)})`;
 }
 
 // Inline math between dollar signs; empty math is left out, as two dollar signs alone would read
@@ -131,8 +134,13 @@ export function inlines(content: readonly StoredNode[] | undefined, writing: Wri
   const visible = (content ?? [])
     .filter((node) => !isLeftOut(node, writing.suggestions))
     .map((node) => (node.type === 'text' ? { ...node, marks: writtenMarks(node, writing) } : node));
-  return joinText(visible)
+  const parts = joinText(visible)
     .map((node) => inlineOf(node, writing))
+    .filter(Boolean);
+  return parts
+    .map((part, index) =>
+      part.endsWith('!') && parts[index + 1]?.startsWith('[') ? part.slice(0, -1) + '\\!' : part,
+    )
     .join('');
 }
 

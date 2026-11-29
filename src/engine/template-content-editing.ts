@@ -10,11 +10,13 @@ import { Decoration, DecorationSet } from 'prosemirror-view';
 import {
   type DocumentSection,
   documentSections,
+  joinDocumentPages,
   regionAt,
   type TemplatePartChange,
   templatePartSections,
   writeStoredContent,
 } from '../model/index.js';
+import { footnotesOf } from './document-sections.js';
 import { templateEditingAttributes } from './region-editing.js';
 import { withoutScriptOutput } from './template-script-previews.js';
 import { isRemoteTransaction } from './transaction-kind.js';
@@ -81,14 +83,23 @@ function decorate(doc: ProseMirrorNode): DecorationSet {
 
 // The parts whose content a change made differ, each with its new content.
 function changedParts(before: ProseMirrorNode, after: ProseMirrorNode): TemplatePartChange[] {
-  const old = templatePartSections(before);
-  const now = templatePartSections(after);
+  const wholeParts = (doc: ProseMirrorNode) => {
+    const paged = doc.children.some(
+      (section) => section.type.name === 'page_section' && section.childCount > 1,
+    );
+    return templatePartSections(paged ? joinDocumentPages(doc).doc : doc);
+  };
+  const old = wholeParts(before);
+  const now = wholeParts(after);
   if (old.length !== now.length) return [];
   return now.flatMap(({ section, part, content }, index) => {
     const was = old[index];
     const same = was?.section.name === section.name && was.part === part;
-    if (!same || was.content.node.content.eq(content.node.content)) return [];
-    const stored = writeStoredContent(withoutScriptOutput(content.node.content));
+    if (!same || was.section.node === section.node) return [];
+    const footnotes = footnotesOf(section);
+    if (was.content.node.content.eq(content.node.content) && footnotes.eq(footnotesOf(was.section)))
+      return [];
+    const stored = writeStoredContent(withoutScriptOutput(content.node.content), footnotes.content);
     return [{ section: section.name, part, content: stored }];
   });
 }

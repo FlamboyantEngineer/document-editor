@@ -21,6 +21,8 @@ import type { TelemetryAdapter } from '../host/index.js';
 import { findTemplateSection, type TemplateFile, templatePageMetrics } from '../model/index.js';
 import { addParagraphNear, deleteEmptyParagraph } from './block-keys.js';
 import { BODY_EDGE_KEYS } from './body-edge.js';
+import { replaceBodyWithBreak } from './body-selection.js';
+import { bodySelectionView } from './body-selection-view.js';
 import { splitChecklistItem } from './checklists.js';
 import { createClipboard, type PasteFilter } from './clipboard.js';
 import { createCommentAnchors } from './comment-anchors.js';
@@ -195,10 +197,11 @@ export function documentKeys(
     item ? command(item) : () => false;
   return {
     ...boundKeys(schema, table),
-    'Shift-Enter': inOneLine,
+    'Shift-Enter': chainCommands(inOneLine, replaceBodyWithBreak(true)),
     Enter: keepIdentityWithContent(
       chainCommands(
         inOneLine,
+        replaceBodyWithBreak(false),
         newlineInCode,
         noteSplitSource(listKey(splitChecklistItem)),
         addParagraphNear,
@@ -292,6 +295,7 @@ export function createDocumentEditingExtension<C = unknown>(
         build: () => [createElementIds({ author, isRemote })],
       },
       ...footnotePlugins(options, isRemote),
+      { name: 'body-selection', priority: 494, build: () => [bodySelectionView()] },
       { name: 'comment-draft', priority: 495, build: () => [createCommentDraft()] },
       { name: 'comment-anchors', priority: 496, build: () => [createCommentAnchors()] },
       { name: 'suggestion-refusal', priority: 497, build: () => [createSuggestionRefusal()] },

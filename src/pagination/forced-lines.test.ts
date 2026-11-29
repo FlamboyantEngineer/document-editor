@@ -1014,6 +1014,22 @@ describe('forcedLines', () => {
     ]);
   });
 
+  it('DOCE-PAGINATION-3.7 tracks continued lines separately in two views of a shared page', () => {
+    const head = paragraph('head', { dataId: 'p', splitPartIndex: 0 });
+    const tail = paragraph('tail', { dataId: 'p', splitPartIndex: 1 });
+    const quote = (part: number, child: Node) =>
+      create('blockquote', { dataId: 'q', splitPartIndex: part }, [child]);
+    const doc = pagesDoc([[quote(0, head)], [quote(1, tail)]]);
+    const { engine, calls } = stubEngine();
+    const state = stateWith(doc, engine);
+    const edit = state.tr.insertText('new ', positionOf(doc, 'tail') + 1);
+    // A preview draws the next state first, using the same unchanged page and quote nodes.
+    stateWith(edit.doc, stubEngine().engine);
+    calls.length = 0;
+    state.apply(edit);
+    expect(calls.map(({ text, next }) => [text, next])).toContainEqual(['head', 'new tail']);
+  });
+
   it("DOCE-PAGINATION-11.2 gives a heading's first part the engine's number, and a numbered paragraph its number", () => {
     const heading = create('heading', { level: 1, dataId: 'h1' }, [documentSchema.text('Scope')]);
     const rest = create('heading', { level: 1, dataId: 'h1', splitPartIndex: 1 }, [

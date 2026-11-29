@@ -6,6 +6,7 @@ import { documentSchema } from '../../test/document-markup.js';
 import type { EmbedContent, EmbedSourceAdapter } from '../host/index.js';
 import { readDocumentFile, type StoredNode, writeDocumentFile } from '../model/index.js';
 import { createDocumentEditing } from './document-editing.js';
+import { selectBody } from './editing-commands.js';
 import { touchesEmbedSources } from './embed-sources.js';
 import { createEmbedStatus, setEmbedPinned, updateEmbed } from './embed-status.js';
 import { embedAt, insertEmbed, listEmbeds } from './embeds.js';
@@ -96,6 +97,16 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
 const viewOf = (state: EditorState) => new EditorView(document.createElement('div'), { state });
 
 describe('inline embeds', () => {
+  it('DOCE-EMBEDS-1.4 replaces a whole selected body paragraph with the inline embed', () => {
+    let state = stateWith([{ type: 'paragraph', content: [text('Total')] }]);
+    selectBody(state, (tr) => (state = state.apply(tr)));
+    expect(
+      insertEmbed(loaded('42', 'r1'), { inline: true })(state, (tr) => (state = state.apply(tr))),
+    ).toBe(true);
+    expect(textOf(state.doc)).toBe('42');
+    expect(state.selection.from).toBe(onlyEmbed(state).pos + 1);
+  });
+
   it('DOCE-EMBEDS-1.4 inserts one cell inline as its text, stored with its source and state', () => {
     let state = stateWith([{ type: 'paragraph', content: [text('Total ')] }]);
     state = state.apply(

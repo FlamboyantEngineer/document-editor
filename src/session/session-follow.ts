@@ -50,6 +50,7 @@ function followTemplate(
   const stop = host.templates?.subscribe?.(pin.id, (latest) => {
     const current = document.get();
     if (!active || !current || !samePin(current.pin, pin)) return;
+    if (current.templateUpdate && latest.sequence <= current.templateUpdate.sequence) return;
     document.set({ ...current, templateUpdate: newerTemplate(pinned, latest) });
   });
   return () => {
@@ -65,9 +66,11 @@ function followTemplate(
 export function followSession(followers: SessionFollowers) {
   const { host, documentId, document, onLeave, gate } = followers;
   let latest: EditorCapabilities | null = null;
+  let active = true;
   const stops: (() => void)[] = [];
   stops.push(
     host.permissions.subscribe?.(documentId, (capabilities) => {
+      if (!active) return;
       latest = capabilities;
       const current = document.get();
       if (current) document.set(withCapabilities(current, capabilities, gate?.()));
@@ -75,7 +78,7 @@ export function followSession(followers: SessionFollowers) {
   );
   stops.push(
     host.lifecycle?.subscribe((event) => {
-      if (event === 'hidden' || event === 'leaving') onLeave();
+      if (active && (event === 'hidden' || event === 'leaving')) onLeave();
     }) ?? (() => undefined),
   );
   let stopTemplate: () => void = () => undefined;
@@ -83,9 +86,11 @@ export function followSession(followers: SessionFollowers) {
     granted: (loaded: EditorCapabilities) => latest ?? loaded,
     followTemplate: (pin: TemplatePin | null, pinned: SavedState | null) => {
       stopTemplate();
-      stopTemplate = pin ? followTemplate(followers, pin, pinned) : () => undefined;
+      stopTemplate = active && pin ? followTemplate(followers, pin, pinned) : () => undefined;
     },
     stop: () => {
+      if (!active) return;
+      active = false;
       stopTemplate();
       for (const stop of stops) stop();
     },

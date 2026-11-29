@@ -182,7 +182,7 @@ function useThreadUpkeep(
 ) {
   const editable = props.view?.editable ?? false;
   useSuggestionThreads({ state: props.state, comments, run, options: props, editable });
-  useTargetWriteBack({ state: props.state, comments, editable });
+  useTargetWriteBack({ state: props.state, comments, editable, source: props });
 }
 
 // The caret moving into another card's text makes that card active.

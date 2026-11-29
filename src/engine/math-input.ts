@@ -16,6 +16,7 @@ import {
   type Transaction,
 } from 'prosemirror-state';
 import type { EditorProps, EditorView } from 'prosemirror-view';
+import { inlineCommandSelection } from './inline-command-selection.js';
 import { matchesShortcut, shortcutsOf } from './shortcuts.js';
 
 /** The math being edited in place: its position and node. */
@@ -143,7 +144,7 @@ function editMath(key: PluginKey<MathInputState>): Command {
 function writeMath(key: PluginKey<MathInputState>): Command {
   return (state, dispatch) => {
     const type = state.schema.nodes.math_inline;
-    const { $from, $to, empty, from, to } = state.selection;
+    const { $from, $to, empty, from, to } = inlineCommandSelection(state.selection);
     if (!type || !$from.parent.inlineContent || !$from.sameParent($to)) return false;
     if (isCodeAt(state, from) || !$from.parent.canReplaceWith($from.index(), $to.index(), type))
       return false;

@@ -19,7 +19,7 @@ import { accessDrafts } from '../session/draft-access.js';
 import { type MergeConflict, mergeDocuments } from '../session/merge.js';
 import { resolveMergeConflict } from '../session/merge-conflicts.js';
 import { createTrailingTimer } from '../utils/trailing-timer.js';
-import { readRoomDocument, type RoomReadOptions, yjsToDocument } from './convert.js';
+import { readRoomDocument, type RoomReadOptions } from './convert.js';
 import { CONTENT_TYPE, readContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import { getCollabSync } from './sync.js';
@@ -97,14 +97,14 @@ export function captureRoomDraft(
 ): RoomDraft {
   const { doc } = connection;
   const state = Y.encodeStateAsUpdate(doc);
-  const unconfirmed = connection.unconfirmedUpdates();
+  const unconfirmed = connection.unconfirmedUpdates().map((update) => new Uint8Array(update));
   const settled = unconfirmed.length === 0 && !connection.state().hasUnconfirmedChanges;
   return {
     mode: 'room',
     generation: readRoomGeneration(doc),
     state,
     unconfirmed,
-    confirmed: settled ? state : confirmed,
+    confirmed: settled ? state : confirmed && new Uint8Array(confirmed),
     savedAt: now().toISOString(),
   };
 }
@@ -121,14 +121,17 @@ export function keepRoomDrafts(options: RoomDraftsOptions): RoomDrafts {
   const { doc } = connection;
   const now = options.now ?? (() => new Date());
   const delay = options.delay ?? DEFAULT_DELAY;
-  let confirmed: Uint8Array | null = options.restored?.confirmed ?? null;
+  let confirmed: Uint8Array | null = options.restored?.confirmed
+    ? new Uint8Array(options.restored.confirmed)
+    : null;
   let unconfirmedBefore = connection.state().hasUnconfirmedChanges;
   let connectedBefore = connection.state().status === 'connected';
   let stopped = false;
 
   const capture = (): RoomDraft => {
     const draft = captureRoomDraft(connection, { confirmed, now });
-    confirmed = draft.confirmed;
+    // Keep the last acknowledged bytes even if the host transfers the returned snapshot.
+    if (draft.confirmed === draft.state) confirmed = draft.state.slice();
     return draft;
   };
   const keep = () => {
@@ -202,12 +205,13 @@ export function mergeRoomDraft(
   draft: RoomDraft,
   options: RoomReadOptions,
 ): RoomDraftMerge {
+  if (draft.unconfirmed.length === 0) return { transaction: null, leftovers: [] };
   options = { ...options, scope: options.scope ?? getCollabSync(state)?.scope };
-  const cached = restoredDoc(draft);
-  const mine = readRoomDocument(cached, options);
-  cached.destroy();
-  if (draft.unconfirmed.length === 0 || !mine) return { transaction: null, leftovers: [] };
-  const base = draft.confirmed ? yjsToDocument(draft.confirmed, options) : null;
+  const mine = readDraftContent(draft, options);
+  if (!mine) return { transaction: null, leftovers: [] };
+  const base = draft.confirmed
+    ? readDraftContent({ ...draft, state: draft.confirmed, unconfirmed: [] }, options)
+    : null;
   const theirs = writeDocumentFile(state.doc, { fragmentRules: options.fragmentRules });
   const merge = mergeDocuments({ base: base ?? EMPTY_DOCUMENT, mine, theirs });
   const content = merge.conflicts.reduce(
@@ -237,9 +241,13 @@ export function sendRoomDocument(doc: Y.Doc, { from, to }: { from: EditorState; 
   });
 }
 
-// A shared document holding a draft's state and unconfirmed changes.
-function restoredDoc(draft: RoomDraft): Y.Doc {
+// Reads the draft from a temporary room, releasing its updates even if decoding fails.
+function readDraftContent(draft: RoomDraft, options: RoomReadOptions) {
   const doc = new Y.Doc();
-  restoreRoomDraft(doc, draft);
-  return doc;
+  try {
+    if (!restoreRoomDraft(doc, draft)) throw new Error('The cached room draft is incomplete.');
+    return readRoomDocument(doc, options);
+  } finally {
+    doc.destroy();
+  }
 }

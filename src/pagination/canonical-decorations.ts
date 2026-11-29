@@ -5,6 +5,7 @@
 
 import { type EditorState, Plugin } from 'prosemirror-state';
 import { Decoration, type DecorationAttrs, DecorationSet } from 'prosemirror-view';
+import { bodySelectionViewKey } from '../engine/body-selection-view.js';
 import { contentsDecorations, contentsKey } from '../engine/contents.js';
 import { footnoteNumbersKey } from '../engine/footnote-numbers.js';
 import { withReservedWords } from './inserted-reserved.js';
@@ -18,6 +19,12 @@ export interface DecorationSource {
   /** The pages of this projection, for the page numbers in its contents lists. */
   pages?(): PageMap;
 }
+
+// These decorations are built from the projected pages, which can split a canonical body.
+const drawnOnPages: ReadonlySet<Plugin['spec']['key']> = new Set([
+  footnoteNumbersKey,
+  bodySelectionViewKey,
+]);
 
 // Each canonical set as mapped onto one projection map, so an unchanged set maps once.
 const mapped = new WeakMap<DecorationSet, { map: ProjectionMap; set: DecorationSet }>();
@@ -137,8 +144,8 @@ export function canonicalDecorations(source: DecorationSource): Plugin {
         const canonical = source.canonical();
         const sets: DecorationSet[] = [];
         for (const plugin of canonical.plugins) {
-          // The pages number their footnotes for themselves.
-          if (plugin.spec.key === footnoteNumbersKey) continue;
+          // The pages number their own footnotes and draw each selected body on its own page.
+          if (drawnOnPages.has(plugin.spec.key)) continue;
           const set =
             plugin.spec.key === contentsKey && source.pages
               ? contentsDecorations(canonical, source.pages())

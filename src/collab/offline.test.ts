@@ -20,6 +20,7 @@ import { readDocumentFile } from '../model/format/document-format-convert.js';
 import { createDocumentSchema } from '../model/schema/document-schema.js';
 import { documentToYjs } from './convert.js';
 import {
+  captureRoomDraft,
   keepRoomDrafts,
   mergeRoomDraft,
   readRoomGeneration,
@@ -159,6 +160,43 @@ describe('room-mode drafts', () => {
         restored.destroy();
       }
     });
+  });
+
+  it('DOCE-SESSION-6.7 keeps its restored baseline independent of the opened draft', async () => {
+    const provider = openProvider(startServer(), new Y.Doc());
+    const connection = asConnection(provider);
+    await connection.whenSynced;
+    connection.unconfirmedUpdates = () => [new Uint8Array([1])];
+    const restored = captureRoomDraft(connection, { confirmed: new Uint8Array([7, 8]) });
+    const keeping = keepRoomDrafts({
+      documentId: 'doc',
+      connection,
+      restored,
+      drafts: createMemoryDrafts(),
+      delay: 60_000,
+    });
+    restored.confirmed?.fill(0);
+    try {
+      expect(keeping.capture().confirmed).toEqual(new Uint8Array([7, 8]));
+    } finally {
+      keeping.stop();
+    }
+  });
+
+  it('DOCE-SESSION-6.7 captures unconfirmed bytes independently of the provider queue', async () => {
+    const provider = openProvider(startServer(), new Y.Doc());
+    const connection = asConnection(provider);
+    await connection.whenSynced;
+    const update = new Uint8Array([1, 2, 3]);
+    const queued = [update];
+    const previous = new Uint8Array([7, 8]);
+    connection.unconfirmedUpdates = () => queued;
+    const captured = captureRoomDraft(connection, { confirmed: previous });
+    update.fill(0);
+    queued.length = 0;
+    previous.fill(0);
+    expect(captured.unconfirmed).toEqual([new Uint8Array([1, 2, 3])]);
+    expect(captured.confirmed).toEqual(new Uint8Array([7, 8]));
   });
 
   it('DOCE-SESSION-6.7 keeps the state, the unconfirmed changes and the confirmed base', async () => {
@@ -339,6 +377,25 @@ describe('merging a room draft into a new generation', () => {
     expect(textOfState(next)).toBe('One offline|Two changed');
   });
 
+  it.each(['state', 'baseline'])(
+    'DOCE-SESSION-6.8 DOCE-SESSION-6.9 refuses to merge a partially integrated draft %s',
+    (part) => {
+      const state = editorOf(file('Original'));
+      const draft = draftOf(file('Locally changed'), file('Original'));
+      const incomplete = stored[1];
+      if (!incomplete) throw new Error('Missing dependent update.');
+      const missing = new Uint8Array(Buffer.from(incomplete, 'base64'));
+      if (part === 'state') draft.unconfirmed = [missing];
+      else
+        draft.confirmed = Y.mergeUpdates([
+          new Uint8Array(documentToYjs(file('Original'), { schema })),
+          missing,
+        ]);
+      expect(() => mergeRoomDraft(state, draft, { schema })).toThrow(/incomplete/i);
+      expect(textOfState(state)).toBe('Original');
+    },
+  );
+
   it('DOCE-SESSION-6.9 keeps the new generation in blocks both changed and reports the draft', () => {
     const state = editorOf(file('One there', 'Two'));
     const merge = mergeRoomDraft(state, draftOf(file('One offline', 'Two'), file('One', 'Two')), {
@@ -349,6 +406,12 @@ describe('merging a room draft into a new generation', () => {
       { id: 'a0000001', theirs: { attrs: { id: 'a0000001' } } },
     ]);
     expect(JSON.stringify(merge.leftovers[0]?.mine)).toContain('One offline');
+  });
+
+  it('DOCE-SESSION-6.9 ignores unreadable cached state when the draft has no changes to recover', () => {
+    const state = editorOf(file('Current'));
+    const draft = { ...draftOf(file('Old'), null), unconfirmed: [], state: new Uint8Array([1]) };
+    expect(mergeRoomDraft(state, draft, { schema })).toEqual({ transaction: null, leftovers: [] });
   });
 
   it('DOCE-SESSION-6.9 merges nothing from a draft with no unconfirmed changes', () => {

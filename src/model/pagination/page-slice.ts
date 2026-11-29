@@ -3,7 +3,7 @@
 // split blocks, and pasted as it is it would add a page to a section, which holds one page of
 // whole blocks (DOCE-PAGINATION-6.1). Such a slice is taken as the blocks its pages hold, joined.
 
-import { Fragment, type Node as ProseMirrorNode, Slice } from 'prosemirror-model';
+import { Fragment, type Node as ProseMirrorNode, type ResolvedPos, Slice } from 'prosemirror-model';
 import { FRAGMENT_RULES, type FragmentRules, joinFragments } from './fragments.js';
 
 const SECTION = 'page_section';
@@ -54,4 +54,47 @@ export function contentSlice(slice: Slice, rules: FragmentRules = FRAGMENT_RULES
     open('firstChild', slice.openStart),
     open('lastChild', slice.openEnd),
   );
+}
+
+// Slicing drops earlier list items but keeps the list's original start. Follow the open
+// left edge and start each clipped ordered list at its first selected item's visible number.
+function numberFirstItems(
+  node: ProseMirrorNode,
+  $from: ResolvedPos,
+  depth: number,
+): ProseMirrorNode {
+  if (depth > $from.depth || $from.node(depth).type !== node.type) return node;
+  const first = node.firstChild;
+  const child = first && depth < $from.depth ? numberFirstItems(first, $from, depth + 1) : first;
+  const content = child && child !== first ? node.content.replaceChild(0, child) : node.content;
+  const skipped = node.type.name === 'ordered_list' ? $from.index(depth) : 0;
+  if (!skipped) return node.copy(content);
+  const order = Number($from.node(depth).attrs.order ?? 1) + skipped;
+  return node.type.create({ ...node.attrs, order }, content, node.marks);
+}
+
+/** A partial copy from one section's body to another's, with the selected blocks open at both edges. */
+export function copiedSectionSlice(
+  slice: Slice,
+  $from?: ResolvedPos,
+  rules: FragmentRules = FRAGMENT_RULES,
+): Slice {
+  const { content } = slice;
+  if (
+    content.childCount < 2 ||
+    content.firstChild?.type.name !== SECTION ||
+    content.lastChild?.type.name !== SECTION
+  )
+    return slice;
+  const start = depthToBlocks(content, 'firstChild');
+  const end = depthToBlocks(content, 'lastChild');
+  if (start === null || end === null || slice.openStart < start || slice.openEnd < end)
+    return slice;
+  // Join fragments within each section. Loose blocks between sections keep their own place.
+  const blocks = content.content.flatMap((node) =>
+    node.type.name === SECTION ? joinFragments(contentBlocks(node.content), rules) : [node],
+  );
+  const first = blocks[0];
+  if ($from && first) blocks[0] = numberFirstItems(first, $from, start + 1);
+  return new Slice(Fragment.fromArray(blocks), slice.openStart - start, slice.openEnd - end);
 }

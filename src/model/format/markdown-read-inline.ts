@@ -119,6 +119,20 @@ function htmlOf(token: Token, context: InlineContext): StoredNode[] {
   return [];
 }
 
+// An image's label as plain text, with escapes and character references already read by markdown-it.
+function imageDescription(tokens: readonly Token[]): string {
+  return tokens
+    .map((token) => {
+      if (token.type === 'image') return imageDescription(token.children ?? []);
+      if (token.type === 'softbreak' || token.type === 'hardbreak') return '\n';
+      if (token.type === 'variable') return `{{${(token.meta as { key: string }).key}}}`;
+      if (token.type === 'math_inline') return token.markup + token.content + token.markup;
+      if (token.type === 'footnote_ref') return `[^${(token.meta as { label: string }).label}]`;
+      return token.content;
+    })
+    .join('');
+}
+
 // One leaf token's stored inline content in `marks`.
 // An image at its natural size, or nothing, with a warning naming it, when it has none.
 function imageOf(token: Token, context: InlineContext): StoredNode[] {
@@ -129,7 +143,7 @@ function imageOf(token: Token, context: InlineContext): StoredNode[] {
     context.warnings.add('image-left-out', `${name} (no size)`);
     return [];
   }
-  const alt = token.content;
+  const alt = imageDescription(token.children ?? []);
   const attrs = { src, ...(alt ? { alt } : {}), width: size.width, height: size.height };
   return [{ type: 'image', attrs }];
 }

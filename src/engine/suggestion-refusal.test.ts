@@ -54,6 +54,12 @@ const wrapInBullets: Command = (state, dispatch) => {
 };
 
 describe('a change suggest mode cannot record', () => {
+  it('DOCE-SUGGESTIONS-1.5 refuses splitting the end of a projected paragraph part', () => {
+    const base = caretIn(stateOf(paragraph('Alpha')), 'Alpha');
+    const pos = base.selection.$from.before();
+    const state = base.apply(base.tr.setNodeAttribute(pos, 'splitPartIndex', 0));
+    expect(suggestTransaction(state.tr.split(state.selection.$from.end()), state)).toBeNull();
+  });
   it('DOCE-SUGGESTIONS-1.5 says why a change was refused, and changes nothing else', () => {
     const state = caretIn(stateOf(paragraph('Alpha')), 'Alpha');
     const wrapped = suggested(state, wrapInBullets);

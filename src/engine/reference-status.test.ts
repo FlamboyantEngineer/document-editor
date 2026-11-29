@@ -72,6 +72,47 @@ afterEach(() => {
 });
 
 describe('reference status', () => {
+  it('DOCE-REFERENCES-1.5 reports distinct citation addresses, including delimiters in target ids', async () => {
+    vi.useFakeTimers();
+    const targets = [
+      { documentId: 'book', targetId: 'part#x%23' },
+      { documentId: 'book#part', targetId: 'x%23' },
+    ];
+    const marks = targets.map(({ documentId, targetId }) =>
+      cited({
+        ...CITED,
+        documentId,
+        target: {
+          id: targetId,
+          kind: 'heading',
+          title: 'Heading',
+          label: 'Heading',
+          numbering: '1',
+          stable: true,
+        },
+      }),
+    );
+    const onBroken = vi.fn();
+    const resolve: NonNullable<ReferenceSourceAdapter['resolve']> = (wanted) =>
+      Promise.resolve({ ok: true, value: wanted.map(() => 'broken') });
+    const state = stateOf(
+      [
+        {
+          type: 'paragraph',
+          content: marks.flatMap((mark, index) => [text(' '), text(String(index), [mark])]),
+        },
+      ],
+      [createReferenceStatus({ source: { ...source, resolve }, delay: 10, onBroken })],
+    );
+    const view = new EditorView(document.createElement('div'), { state });
+    try {
+      await vi.advanceTimersByTimeAsync(20);
+      expect(onBroken).toHaveBeenCalledWith(targets);
+    } finally {
+      view.destroy();
+    }
+  });
+
   it('DOCE-REFERENCES-1.5 marks a citation whose document no longer holds its target broken, with a hint', () => {
     const state = record(
       stateOf([{ type: 'paragraph', content: [text('PWR-100', [cited()])] }]),
@@ -117,6 +158,63 @@ describe('reference status', () => {
       if (node.isText && strong?.isInSet(node.marks)) bold += node.text ?? '';
     });
     expect(bold).toBe('PWR-100');
+  });
+
+  it('DOCE-REFERENCES-1.5 keeps a newer host answer while applying the pending answers for other citations', async () => {
+    vi.useFakeTimers();
+    const waiting = deferred<void>();
+    const other = { ...CITED, documentId: 'second' };
+    const onBroken = vi.fn();
+    const resolve: NonNullable<ReferenceSourceAdapter['resolve']> = async (wanted) => {
+      await waiting.promise;
+      return { ok: true, value: wanted.map(() => 'broken') };
+    };
+    const state = stateOf(
+      [
+        {
+          type: 'paragraph',
+          content: [text('First', [cited()]), text(' '), text('Second', [cited(other)])],
+        },
+      ],
+      [createReferenceStatus({ source: { ...source, resolve }, delay: 10, onBroken })],
+    );
+    const view = new EditorView(document.createElement('div'), { state });
+    try {
+      await vi.advanceTimersByTimeAsync(10);
+      resolveCitations(new Map([[KEY, 'no-access']]))(view.state, view.dispatch);
+      waiting.resolve();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(referenceStatusAt(view.state)).toBe('no-access');
+      expect(onBroken).toHaveBeenCalledWith([{ documentId: 'second', targetId: null }]);
+    } finally {
+      view.destroy();
+    }
+  });
+
+  it('DOCE-REFERENCES-1.5 drops a pending broken report for a citation the writer removed', async () => {
+    vi.useFakeTimers();
+    const waiting = deferred<void>();
+    const onBroken = vi.fn();
+    const resolve: NonNullable<ReferenceSourceAdapter['resolve']> = async () => {
+      await waiting.promise;
+      return { ok: true, value: ['broken'] };
+    };
+    const state = stateOf(
+      [{ type: 'paragraph', content: [text('First', [cited()])] }],
+      [createReferenceStatus({ source: { ...source, resolve }, delay: 10, onBroken })],
+    );
+    const view = new EditorView(document.createElement('div'), { state });
+    try {
+      await vi.advanceTimersByTimeAsync(10);
+      const [reference] = listReferences(view.state.doc);
+      if (!reference) throw new Error('Missing citation');
+      view.dispatch(view.state.tr.delete(reference.from, reference.to));
+      waiting.resolve();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(onBroken).not.toHaveBeenCalled();
+    } finally {
+      view.destroy();
+    }
   });
 
   it('DOCE-REFERENCES-1.9 still asks again when an earlier lookup finishes during the refresh delay', async () => {

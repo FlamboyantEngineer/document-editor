@@ -1,7 +1,7 @@
 // The commands the shortcut table's document actions run, bound to the table's keys for the
 // document's keymap.
 
-import { chainCommands, toggleMark } from 'prosemirror-commands';
+import { chainCommands, selectAll, toggleMark } from 'prosemirror-commands';
 import type { Schema } from 'prosemirror-model';
 import type { Command } from 'prosemirror-state';
 import { setTextblockType } from './block-type.js';
@@ -18,6 +18,13 @@ import { insertFootnote } from './footnotes.js';
 import type { ShortcutId, ShortcutTable } from './shortcuts.js';
 import { insertTable } from './tables.js';
 import { redoCommand, undoCommand } from './undo-commands.js';
+
+/** Selects a caption first, the active region or document bodies next, and a flat document whole. */
+export const selectDocumentContent: Command = chainCommands(
+  selectAllInCaption,
+  selectBody,
+  selectAll,
+);
 
 // The commands of the table's document actions the schema has, by id.
 function markCommands(schema: Schema): Partial<Record<ShortcutId, Command>> {
@@ -60,7 +67,7 @@ function shortcutCommands(schema: Schema): Partial<Record<ShortcutId, Command>> 
     undo: undoCommand,
     redo: redoCommand,
     // In a caption, its text first; then the body.
-    'select-all': chainCommands(selectAllInCaption, selectBody),
+    'select-all': selectDocumentContent,
     'clear-formatting': clearFormatting,
     'page-break': insertPageBreak,
     'code-block': insertCodeBlock(),

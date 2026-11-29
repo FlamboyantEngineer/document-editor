@@ -69,6 +69,11 @@ export function documentStatistics(
   const page = pages.pageAt(selection.head)?.number ?? 1;
   const selected = selection.empty
     ? 0
-    : countTextWords(doc.textBetween(selection.from, selection.to, ' ', ' '));
+    : selection.ranges.reduce((sum, { $from, $to }) => {
+        const depth = $from.sharedDepth($to.pos);
+        const start = $from.start(depth);
+        const text = $from.node(depth).textBetween($from.pos - start, $to.pos - start, ' ', ' ');
+        return sum + countTextWords(text);
+      }, 0);
   return { pages: Math.max(count, 1), page, words, selectedWords: selected > 0 ? selected : null };
 }

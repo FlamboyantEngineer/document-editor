@@ -5,9 +5,9 @@
 
 import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
 import { findNextZoomLevel } from '@flamboyantengineer/ui-components/zoom-control';
-import { selectAll } from 'prosemirror-commands';
 import {
   insertTable,
+  selectDocumentContent,
   setTextblockType,
   type ShortcutId,
   shortcutLabel,
@@ -128,7 +128,7 @@ function editMenu(context: EditorContext, features: MenubarFeatures): DocumentMe
         id: 'select-all',
         label: labels.selectAll,
         shortcut: shortcutLabel(shortcuts, 'select-all'),
-        onAction: () => context.run(selectAll),
+        onAction: () => context.run(selectDocumentContent),
       },
       ...(features.openFind
         ? [

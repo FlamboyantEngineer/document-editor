@@ -58,7 +58,7 @@ const initial = () =>
 async function setup(props: Partial<DocumentEditorProps> = {}) {
   const user = userEvent.setup();
   const handle = createRef<DocumentEditorHandle>();
-  function Editor() {
+  function Editor({ current }: { current: Partial<DocumentEditorProps> }) {
     const [state, setState] = useState(initial);
     return (
       <DocumentEditor
@@ -69,11 +69,11 @@ async function setup(props: Partial<DocumentEditorProps> = {}) {
         layout="web"
         aria-label="Report"
         mentions={MENTIONS}
-        {...props}
+        {...current}
       />
     );
   }
-  render(<Editor />);
+  const { rerender } = render(<Editor current={props} />);
   await user.click(screen.getByRole('textbox', { name: 'Report' }));
   await waitFor(() => expect(handle.current?.view()).toBeTruthy());
   const view = handle.current?.view();
@@ -93,7 +93,13 @@ async function setup(props: Partial<DocumentEditorProps> = {}) {
     });
     return found;
   };
-  return { user, view, type, lastBlock };
+  return {
+    user,
+    view,
+    type,
+    lastBlock,
+    update: (next: Partial<DocumentEditorProps>) => rerender(<Editor current={next} />),
+  };
 }
 
 const menu = () => screen.queryByRole('listbox', { name: 'People' });
@@ -109,6 +115,15 @@ function mentionsIn(view: { state: EditorState }) {
 }
 
 describe('the mention menu', () => {
+  it('DOCE-EDITOR-4.23 removes results from the previous mentions service immediately', async () => {
+    const { type, update } = await setup();
+    type('@a');
+    await screen.findByRole('option', { name: /Ada Lovelace/ });
+    update({ mentions: { find: async () => [] } });
+    expect(screen.queryByRole('option', { name: /Ada Lovelace/ })).not.toBeInTheDocument();
+    expect(await screen.findByText('No people found')).toBeInTheDocument();
+  });
+
   it('DOCE-EDITOR-4.23 finds the people for the typed query and mentions the one chosen', async () => {
     const { user, type, view, lastBlock } = await setup();
     type('Ask @a');

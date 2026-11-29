@@ -1,6 +1,6 @@
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
-import { documentSchema } from '../../test/document-markup.js';
+import { documentSchema, findNode } from '../../test/document-markup.js';
 import {
   BASE_TEMPLATE,
   readDocumentFile,
@@ -201,9 +201,10 @@ describe('citation text', () => {
 
   it('DOCE-REFERENCES-1.1 names an equation by its number and linked code by its source', () => {
     const state = stateOf([
-      { type: 'math_display', attrs: { id: 'eq1' }, content: [text('E = mc^2')] },
+      { type: 'mathBlock', attrs: { id: 'eq1', source: 'E = mc^2' } },
       { type: 'linked_code_block', attrs: { id: 'lc1', url: 'https://example.com/src/power.ts' } },
     ]);
+    expect(findNode(state.doc, 'math_display')?.textContent).toBe('E = mc^2');
     const targets = referenceTargets(state.doc, BASE_TEMPLATE);
     const equation = targets.find((each) => each.kind === 'equation');
     expect(equation?.title).toBe('');

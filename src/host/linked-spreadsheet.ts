@@ -118,11 +118,12 @@ export function createLinkedSpreadsheetAdapter(
   ): Promise<HostResult<EmbedContent>> => {
     const selection = readLinkedSpreadsheetSource(embed);
     if (!selection) return { ok: false, error: { kind: 'not-found' } };
+    const expected = JSON.stringify([selection.id, selection.sheetId, selection.range]);
     const result = await load(selection, signal);
     if (!result.ok) return result;
     try {
       const captured = createLinkedSpreadsheetEmbed(result.value);
-      if (captured.source !== embed.source) return { ok: false, error: { kind: 'conflict' } };
+      if (captured.source !== expected) return { ok: false, error: { kind: 'conflict' } };
       return { ok: true, value: captured };
     } catch {
       return {

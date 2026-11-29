@@ -118,6 +118,24 @@ describe('making checklists', () => {
     expect(items(view.state.doc)).toEqual(['- Tent', '- Rope']);
   });
 
+  it('DOCE-EDITING-7.1 makes just the selected blocks a checklist between plain bullet items', () => {
+    const view = viewOf([bullets(item('Left')), paragraph('New'), bullets(item('Right'))], 'New');
+    toggleChecklist(listType)(view.state, view.dispatch);
+    expect(items(view.state.doc)).toEqual(['- Left', 'o New', '- Right']);
+  });
+
+  it('DOCE-EDITING-7.1 keeps the identity of a numbered list converted to a checklist', () => {
+    const view = viewOf(
+      [{ type: 'orderedList', attrs: { id: 'abcd0001', author: 'Ada' }, content: [item('First')] }],
+      'First',
+    );
+    toggleChecklist(listType)(view.state, view.dispatch);
+    expect(findNode(view.state.doc, 'bullet_list')?.attrs).toMatchObject({
+      dataId: 'abcd0001',
+      dataAuthor: 'Ada',
+    });
+  });
+
   it('DOCE-EDITING-7.1 makes a numbered list a bulleted checklist, and paragraphs a new one', () => {
     const numbered = viewOf([{ type: 'orderedList', content: [item('One')] }], 'One');
     toggleChecklist(listType)(numbered.state, numbered.dispatch);

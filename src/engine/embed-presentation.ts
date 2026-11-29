@@ -80,18 +80,13 @@ export function inEmbeddedTable($from: ResolvedPos): boolean {
 const pick = (node: ProseMirrorNode, keys: readonly string[]) =>
   Object.fromEntries(keys.map((key) => [key, node.attrs[key] as unknown]));
 
-interface Cell {
-  readonly top: number;
-  readonly left: number;
-}
-
-// The cell of a table starting at a row and column, or null.
-function cellStarting(table: ProseMirrorNode, map: TableMap, { top, left }: Cell) {
-  if (top >= map.height || left >= map.width) return null;
-  const at = map.map[top * map.width + left];
-  if (at === undefined) return null;
-  const rect = map.findCell(at);
-  return rect.left === left && rect.top === top ? table.nodeAt(at) : null;
+// Each cell's first grid slot, including cells spanning rows or columns.
+function startsOf(map: TableMap): Map<number, number> {
+  const starts = new Map<number, number>();
+  for (const [slot, offset] of map.map.entries()) {
+    if (!starts.has(offset)) starts.set(offset, slot);
+  }
+  return starts;
 }
 
 // A table the host loaded, presented as the one it replaces: the table's own presentation, and
@@ -100,19 +95,34 @@ function cellStarting(table: ProseMirrorNode, map: TableMap, { top, left }: Cell
 function keepTable(before: ProseMirrorNode, after: ProseMirrorNode): ProseMirrorNode {
   const old = TableMap.get(before);
   const map = TableMap.get(after);
+  const oldStarts = startsOf(old);
+  const newStarts = startsOf(map);
+  const oldCells = new Map<number, ProseMirrorNode>();
+  before.forEach((row, rowOffset) =>
+    row.forEach((cell, cellOffset) => {
+      const slot = oldStarts.get(rowOffset + 1 + cellOffset);
+      if (slot !== undefined) oldCells.set(slot, cell);
+    }),
+  );
   const rows: ProseMirrorNode[] = [];
   after.forEach((row, rowOffset) => {
     const cells: ProseMirrorNode[] = [];
     row.forEach((cell, cellOffset) => {
-      const { left, top } = map.findCell(rowOffset + 1 + cellOffset);
-      const was = cellStarting(before, old, { top, left });
+      const slot = newStarts.get(rowOffset + 1 + cellOffset);
+      const column = slot === undefined ? old.width : slot % map.width;
+      const was =
+        slot !== undefined && column < old.width
+          ? oldCells.get(Math.floor(slot / map.width) * old.width + column)
+          : undefined;
       if (!was) {
         cells.push(cell);
         return;
       }
       const attrs = { ...cell.attrs, ...pick(was, CELL_PRESENTATION) };
       if (was.attrs.colspan !== cell.attrs.colspan) attrs.colwidth = cell.attrs.colwidth;
-      cells.push(was.type.create(attrs, cell.content, cell.marks));
+      cells.push(
+        was.type.create(attrs, keepEmbeddedPresentation(was.content, cell.content), cell.marks),
+      );
     });
     rows.push(row.copy(Fragment.from(cells)));
   });
@@ -126,17 +136,32 @@ function keepTable(before: ProseMirrorNode, after: ProseMirrorNode): ProseMirror
  * columns are the loaded table's.
  */
 export function keepEmbeddedPresentation(before: Fragment, after: Fragment): Fragment {
-  const old: ProseMirrorNode[] = [];
-  before.forEach((node) => {
-    if (tableIn(node)) old.push(node);
+  // Text-only siblings cannot contain a table. This is also the ordinary table-cell case.
+  if (before.childCount === 1 && before.firstChild?.isTextblock) return after;
+  const groups = new Map<string, { blocks: ProseMirrorNode[]; index: number }>();
+  before.forEach((block) => {
+    if (block.isLeaf || block.isTextblock) return;
+    const key = tableIn(block) ? 'table' : block.type.name;
+    const group = groups.get(key);
+    if (group) group.blocks.push(block);
+    else groups.set(key, { blocks: [block], index: 0 });
   });
-  let index = 0;
-  const kept: ProseMirrorNode[] = [];
-  after.forEach((node) => {
-    const was = tableIn(node) ? old[index++] : undefined;
-    kept.push(was ? keepCaptioned(was, node) : node);
+  if (!groups.size) return after;
+  const blocks: ProseMirrorNode[] = [];
+  let changed = false;
+  after.forEach((block) => {
+    const table = tableIn(block);
+    const group = groups.get(table ? 'table' : block.type.name);
+    const was = group?.blocks[group.index++];
+    let kept = block;
+    if (was)
+      kept = table
+        ? keepCaptioned(was, block)
+        : block.copy(keepEmbeddedPresentation(was.content, block.content));
+    blocks.push(kept);
+    changed ||= kept !== block;
   });
-  return Fragment.from(kept);
+  return changed ? Fragment.from(blocks) : after;
 }
 
 // The table a block is, or holds with its caption; null for any other block.

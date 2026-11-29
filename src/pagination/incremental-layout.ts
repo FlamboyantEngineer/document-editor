@@ -122,7 +122,14 @@ function resume<Kept>(previous: SectionLayout<Kept> | undefined, blocks: readonl
 /** The old pages, and those a page laid out after the change may meet, by where they start. */
 interface OldPages<Kept> {
   readonly pages: readonly PageRecord<Kept>[];
-  readonly starts: ReadonlyMap<number, readonly number[]>;
+  readonly starts: ReadonlyMap<number | string, readonly number[]>;
+}
+
+// Pages within one long block share a start index. Its remaining height distinguishes the
+// usual split tails; sameHead still checks every candidate’s complete text and height.
+function startKey(start: number, head: readonly LayoutBlock[]): number | string {
+  const first = head[0];
+  return first ? `${String(start)}/${String(first.height)}` : start;
 }
 
 // The old pages that start at a block the change left alike, whole or with fragments of the alike
@@ -132,13 +139,44 @@ function oldStarts<Kept>(
   previous: SectionLayout<Kept> | undefined,
   place: { readonly shift: number; readonly suffixFrom: number },
 ): OldPages<Kept> {
-  const starts = new Map<number, number[]>();
+  const starts = new Map<number | string, number[]>();
   previous?.pages.forEach((old, index) => {
     const start = old.start + place.shift;
     const from = old.head.length ? start - 1 : start;
-    if (from >= place.suffixFrom) starts.set(start, [...(starts.get(start) ?? []), index]);
+    if (from < place.suffixFrom) return;
+    const key = startKey(start, old.head);
+    const found = starts.get(key);
+    if (found) found.push(index);
+    else starts.set(key, [index]);
   });
   return { pages: previous?.pages ?? [], starts };
+}
+
+// Split measurements are records of numeric geometry, child arrays and the text measurer itself.
+// Shared measurements and line tables need no walk. Different functions or non-record objects
+// cannot be assumed to produce the same split.
+function sameMeasurement(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (Array.isArray(a)) {
+    return (
+      Array.isArray(b) &&
+      a.length === b.length &&
+      a.every((value, i) => sameMeasurement(value, b[i]))
+    );
+  }
+  if (
+    Object.getPrototypeOf(a) !== Object.prototype ||
+    Object.getPrototypeOf(b) !== Object.prototype
+  )
+    return false;
+  const first = a as Readonly<Record<string, unknown>>;
+  const second = b as Readonly<Record<string, unknown>>;
+  const keys = Object.keys(first);
+  return (
+    keys.length === Object.keys(second).length &&
+    keys.every((key) => Object.hasOwn(second, key) && sameMeasurement(first[key], second[key]))
+  );
 }
 
 // Whether two pages start with the same fragments: the same parts of the same block, which its
@@ -148,7 +186,15 @@ function sameHead(old: readonly LayoutBlock[], next: readonly LayoutBlock[]): bo
     old.length === next.length &&
     old.every((part, index) => {
       const other = next[index];
-      return other !== undefined && part.height === other.height && part.node.eq(other.node);
+      return (
+        other !== undefined &&
+        part.height === other.height &&
+        part.marginTop === other.marginTop &&
+        part.marginBottom === other.marginBottom &&
+        Boolean(part.breakBefore) === Boolean(other.breakBefore) &&
+        part.node.eq(other.node) &&
+        sameMeasurement(part.measurement, other.measurement)
+      );
     })
   );
 }
@@ -162,7 +208,7 @@ function meetsOld<Kept>(
   next: { readonly head: readonly LayoutBlock[]; readonly start: number; readonly state: string },
   at: { readonly index: number; readonly geometry: (index: number) => string },
 ): readonly PageRecord<Kept>[] | null {
-  const from = starts.get(next.start)?.find((index) => {
+  const from = starts.get(startKey(next.start, next.head))?.find((index) => {
     const old = pages[index];
     return old !== undefined && old.state === next.state && sameHead(old.head, next.head);
   });

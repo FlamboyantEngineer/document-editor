@@ -5,17 +5,27 @@ import { Button } from '@flamboyantengineer/ui-components/button';
 import { ChatBubblePlusGlyph } from '@flamboyantengineer/ui-components/core';
 import { useState } from 'react';
 import { createElementId } from '../../engine/index.js';
+import type { CommentStoreAdapter } from '../../host/index.js';
 import type { CardContext } from './comment-cards.js';
 import { hooks } from './comments-panel-hooks.js';
 import { PendingCard } from './new-thread-cards.js';
 
 /** The thread on the whole document the reader is starting, by its id, and how to start or end it. */
-export function useDocumentDraft() {
-  const [draft, setDraft] = useState<string | null>(null);
+export function useDocumentDraft(
+  store: CommentStoreAdapter,
+  documentId: string,
+  canComment: boolean,
+) {
+  const [draft, setDraft] = useState<{
+    store: CommentStoreAdapter;
+    documentId: string;
+    id: string;
+  } | null>(null);
+  if (draft && (draft.store !== store || draft.documentId !== documentId)) setDraft(null);
   return {
-    draft,
-    start: () => setDraft((current) => current ?? createElementId()),
-    close: () => setDraft(null),
+    draft: canComment ? (draft?.id ?? null) : null,
+    start: () => setDraft((current) => current ?? { store, documentId, id: createElementId() }),
+    close: () => setDraft((current) => (current === draft ? null : current)),
   };
 }
 
