@@ -1,0 +1,63 @@
+import { appendFileSync } from 'node:fs';
+import { type ChromeRenders, measureChromeRenders, SIZE } from './budgets.js';
+import { expect, test } from './fixtures.js';
+
+// React's work per key around the pages (specs/LABS.md DOCE-LABS-2.8), counted, not timed, so it
+// holds on any machine: on the scale lab's 300 pages with its toolbar and status bar, and with a
+// host's chrome (menubar, find bar, two side panels). The ceilings are the counts `dev` measured;
+// each change that lowers a count lowers its ceiling in the same pull request.
+
+test.describe.configure({ timeout: 240_000 });
+
+/**
+ * The most commits, components drawn and context values changed per letter typed in a word. Set on
+ * 29 November 2026 on `dev` with each key settled before the next (stress 5.1 to
+ * 5.2 commits, 181.25 to 181.95 drawn, 30.65 contexts; host 8.05 to 8.15, 1079.7 to 1082.1, 230.15
+ * to 231.6, of thirteen runs), with room for about two more commits over the twenty keys than the
+ * highest, as one now and then adds 29 context values and 48 components on the host's chrome.
+ * They hold for the labs as CI builds them: the readable build (`build-labs.mjs --profile`) draws
+ * more (stress about 191, host about 1225), so readings are compared build with build.
+ */
+const CEILINGS = {
+  stress: { commits: 5.3, drawn: 186, contexts: 33 },
+  host: { commits: 8.3, drawn: 1090, contexts: 234 },
+} as const;
+
+function record(variant: string, name: string, renders: ChromeRenders) {
+  const top = renders.byName
+    .slice(0, 8)
+    .map(([component, count]) => `${component} ${String(count)}`)
+    .join(', ');
+  const reading = `${String(renders.commits)} commits, ${String(renders.drawn)} drawn, ${String(renders.contexts)} contexts per key (${top})`;
+  test.info().annotations.push({ type: name, description: reading });
+  // On CI, into the file each labs job prints as its last step, where the log's tail shows them.
+  const readings = process.env.TIMING_READINGS;
+  if (readings) appendFileSync(readings, `DOCE-LABS-2.8 ${variant}, ${name}: ${reading}\n`);
+}
+
+for (const [variant, chrome] of [
+  ['stress', undefined],
+  ['host', 'host'],
+] as const) {
+  test(`DOCE-LABS-2.8 counts React's work per key on 300 pages with the ${variant === 'host' ? "host's chrome" : 'toolbar and status bar'}`, async ({
+    lab,
+    page,
+  }) => {
+    const { letters, wordEnd, pageAdded, inHeading } = await measureChromeRenders(
+      lab,
+      page,
+      SIZE.pages300,
+      chrome,
+    );
+    record(variant, 'letter inside a word', letters);
+    record(variant, 'space ending a word (recorded)', wordEnd);
+    record(variant, 'Enter adding a page (recorded)', pageAdded);
+    record(variant, 'letter in a heading (recorded)', inHeading);
+    const ceiling = CEILINGS[variant];
+    expect(letters.commits, 'commits per letter').toBeLessThanOrEqual(ceiling.commits);
+    expect(letters.drawn, 'components drawn per letter').toBeLessThanOrEqual(ceiling.drawn);
+    expect(letters.contexts, 'context values changed per letter').toBeLessThanOrEqual(
+      ceiling.contexts,
+    );
+  });
+}

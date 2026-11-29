@@ -99,7 +99,7 @@ Verification: `e2e/performance.spec.ts`, `src/engine/text-change-locality.test.t
 
 ### DOCE-LABS-2.4 - Scale lab
 
-The `stress-scale` lab shall show the documents the budgets name, picked by its size picker or the page's `size` query parameter: about 5, 24, 40 and 300 pages in one section, one section of 5000 blocks, 25 sections of 200 blocks, 1600 blocks in eight sections, about 300 pages beside 500 open comment threads, and about 100 pages of short lists (a paragraph and a list of eight items or fewer each, ordered and bulleted in turn, some nested), to profile list pagination apart from long lists, each the same on every load; on the layout engine's lines (DOCE-PAGINATION-11); and offer a remote writer typing into the middle of the document (Remote typist). Each stress lab shows the harness its editor's layout state and counters, when its pages first settled, and a way to type as a remote writer, a character at a time or up to the end of a line (`window.stressLab`).
+The `stress-scale` lab shall show the documents the budgets name, picked by its size picker or the page's `size` query parameter: about 5, 24, 40 and 300 pages in one section, one section of 5000 blocks, 25 sections of 200 blocks, 1600 blocks in eight sections, about 300 pages beside 500 open comment threads, and about 100 pages of short lists (a paragraph and a list of eight items or fewer each, ordered and bulleted in turn, some nested), to profile list pagination apart from long lists, each the same on every load; on the layout engine's lines (DOCE-PAGINATION-11); and offer a remote writer typing into the middle of the document (Remote typist). With `chrome=host` in its query it shows the chrome a host mounts besides: the menubar with the find bar, a side panel at the start with the outline and search, and one at the end with the properties, comments and contributors, the comments listing the size's threads or none; without it the lab keeps its toolbar and status bar alone, the series the typing budgets have measured from the start. The history pane is not among them, since it lists a session's versions and draws nothing for the editor's state. Each stress lab shows the harness its editor's layout state and counters, when its pages first settled, and a way to type as a remote writer, a character at a time or up to the end of a line (`window.stressLab`).
 
 Implementation: `labs/src/stress-scale.lab.tsx`, `labs/stress-scale.html`, `labs/src/stress/scale-documents.ts`, `labs/src/stress/stress-probe.ts`, `labs/src/stress/stress-lab.tsx`
 Verification: `e2e/stress.spec.ts`, `e2e/performance.spec.ts`, `e2e/regression.spec.ts`
@@ -117,6 +117,20 @@ On the scale lab's 300 pages, by the median of three rounds, the layout engine s
 
 Implementation: `e2e/budgets.ts`
 Verification: `e2e/text-layout.performance.spec.ts`
+
+### DOCE-LABS-2.7 - Render counts
+
+The tests shall count React's work without timing it: `countCommits` (`test/render-counts.ts`) returns the commits in every React root of the page while a callback runs, empty ones included, and the components each commit drew again, the components it drew for the first time and the context providers whose value changed, each by display name. It counts through a stand-in for the React DevTools hook, which React calls after every commit in its development, production and profile builds alike, installed before React loads (`test/setup.ts` for the unit tests; the browser tests pass the same function to the page). A component counts as drawn when this commit ran it and it did work; a subtree React skipped is not walked, so a part under a memoized parent that skipped is not counted from an earlier commit, and a memoized component with its own comparison counts once.
+
+Implementation: `test/render-counts.ts`, `test/setup.ts`
+Verification: `test/render-counts.test.tsx`
+
+### DOCE-LABS-2.8 - Chrome render budgets
+
+On the scale lab's 300 pages, with its toolbar and status bar and with a host's chrome (`chrome=host`, DOCE-LABS-2.4), `npm run test:labs` shall count React's work per letter typed inside a word, 20 letters, each settled before the next so the count does not depend on how keys and frames interleave on the machine, which change nothing the chrome shows: the commits in every React root, the components drawn and the context values changed (DOCE-LABS-2.7), each held under a ceiling, which does not depend on the machine. The ceilings are the counts `dev` measured when they were set, with about two commits more over the twenty keys than the highest of thirteen runs to spare; on CI the test writes its readings into the file each labs job prints as its last step, so the shard's log shows them at its end; each change that lowers a count lowers its ceiling in the same pull request, and no change raises one. The same counts are recorded, not held, for a space that finishes a word, an Enter that adds a page and a letter typed in a heading, which change what the chrome shows.
+
+Implementation: `e2e/budgets.ts`, `labs/src/stress/stress-lab.tsx`
+Verification: `e2e/chrome-render.spec.ts`
 
 ## DOCE-LABS-3 - Editor labs
 

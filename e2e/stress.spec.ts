@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures.js';
+import { expect, test, waitForLab } from './fixtures.js';
 
 const pages = (page: Page) => page.locator('.de-document-editor__content .pm-page');
 const metrics = (page: Page) => page.getByRole('status', { name: 'Layout times' });
@@ -77,5 +77,19 @@ test.describe('stress labs', () => {
       'data-layout-state',
       'settled',
     );
+  });
+
+  test("DOCE-LABS-2.4 shows the scale documents with a host's chrome", async ({ page }) => {
+    await page.goto('stress-scale.html?size=0&chrome=host');
+    await waitForLab(page);
+    await expect(page.getByRole('menubar')).toBeVisible();
+    for (const pane of ['Outline', 'Search', 'Properties', 'Comments', 'Contributors']) {
+      await expect(page.getByRole('tab', { name: pane })).toBeVisible();
+    }
+    // The menubar's find opens the find bar.
+    await page.locator('.de-document-editor__content .pm-page-content > p').first().click();
+    await page.keyboard.press('ControlOrMeta+f');
+    await expect(page.getByRole('searchbox', { name: 'Find in document' })).toBeFocused();
+    expect(await pages(page).count()).toBeGreaterThanOrEqual(5);
   });
 });
