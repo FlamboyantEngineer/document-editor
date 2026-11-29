@@ -4,6 +4,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type CodeLineNumbers, gutterDigits } from '../model/pagination/code-lines.js';
 import { sourceCode } from './blocks/linked-code.js';
+import { downToUnit } from './layout-units.js';
 import type { textWidth } from './metrics.js';
 
 /** The room beside the code gutter's digits (`document.css`). */
@@ -26,5 +27,5 @@ export function codeGutterWidth(
   const source = sourceCode(node);
   if (mode === 'linked' && source === node) return 0;
   const digits = gutterDigits(source);
-  return Math.floor((digits * width('0', font) + GUTTER_ROOM) * 64) / 64;
+  return downToUnit(digits * width('0', font) + GUTTER_ROOM);
 }

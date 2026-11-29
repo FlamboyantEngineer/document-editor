@@ -14,6 +14,7 @@ import { resolveFontStack } from '../model/templates/template-css-values.js';
 import { resolveFootnoteSettings } from '../model/templates/template-scopes.js';
 import { findTemplateSection } from '../model/templates/template-sections.js';
 import type { FontStacks } from '../model/templates/template-text-properties.js';
+import { floorUnit, snap } from './layout-units.js';
 import { scopeStyles } from './scope-styles.js';
 import { resolveLength, resolveSize } from './template-lengths.js';
 
@@ -68,23 +69,13 @@ const DEFAULT_PARAGRAPH_SIZE = 12;
 const SMALLER_RATIO = 1.2;
 /** The padding around a code block's text. */
 const CODE_BLOCK_PADDING = 8;
-/** The layout unit lengths snap to, so every reader rounds the same way. */
-const LAYOUT_UNIT = 1 / 64;
 const HEADING_SIZES = ['2em', '1.5em', '1.25em', '1.1em', '1em', '0.9em'];
 const ALIGNMENTS: readonly TextAlign[] = ['left', 'center', 'right', 'justify'];
-
-/** A length snapped to the layout unit. */
-export const snap = (value: number) => Math.round(value / LAYOUT_UNIT) * LAYOUT_UNIT;
-
-/** A line height in layout units: Chromium truncates the size times the line height to the unit. */
-export const snapLeading = (value: number) => Math.floor(value / LAYOUT_UNIT + 1e-9) * LAYOUT_UNIT;
 
 /** The font string Canvas and Pretext measure a style in. */
 export function fontString(style: FontStyle): string {
   return `${style.italic ? 'italic ' : ''}${String(style.weight)} ${String(style.size)}px ${style.family}`;
 }
-
-export { firstFamily } from '../model/templates/template-css-values.js';
 
 // CSS's `bolder`: what strong text takes from the weight around it.
 function bolder(weight: number): number {
@@ -115,8 +106,7 @@ function spacing(
   key: 'spaceBefore' | 'spaceAfter',
   size: number,
 ) {
-  // Chromium keeps a margin as layout units, dropping what is left over (10.667px is 10.656px).
-  return snapLeading(resolveLength(text?.[key], size) ?? 0);
+  return floorUnit(resolveLength(text?.[key], size) ?? 0);
 }
 
 // Settings over others, where the settings on top set a value.
@@ -152,7 +142,7 @@ function blockOf(
   const lineHeight = text?.lineHeight ?? defaults.lineHeight ?? 1;
   return {
     font,
-    leading: snapLeading(font.size * lineHeight),
+    leading: floorUnit(font.size * lineHeight),
     lineHeight,
     align: alignOf(text, 'left'),
     marginTop: spacing(text, 'spaceBefore', font.size),
@@ -179,8 +169,6 @@ function paragraphTypography(
   const base = custom?.size ? context.paragraph.size : DEFAULT_PARAGRAPH_SIZE;
   return blockOf(text, { lineHeight: 1.5, weight: 400, base }, context);
 }
-
-/** The styles of a template scope: a section's over the template's, or the template's. */
 
 // The paragraph font every other style falls back to, and the code font inline code takes.
 function scopeFonts(styles: TemplateStyles, fontStacks: FontStacks | undefined): ScopeFonts {
@@ -287,6 +275,8 @@ const CAPTION_KINDS: Readonly<Record<string, 'figure' | 'table' | 'codeBlock'>> 
 };
 
 type CaptionSettingsOf = NonNullable<NonNullable<TemplateStyles['table']>['caption']>;
+
+export { firstFamily } from '../model/templates/template-css-values.js';
 
 export const fontOnly = (font: FontSettings | null | undefined): TextSettings => ({
   font: font?.font ?? null,
