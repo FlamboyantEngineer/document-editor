@@ -2,8 +2,7 @@
 // at a time against the revision they were edited from, and automatic saves after a pause.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import { EditorState } from 'prosemirror-state';
-import { assignElementIds } from '../engine/element-ids.js';
+import { withElementIds } from '../engine/element-ids.js';
 import type { EditorHost, StoredDocument } from '../host/adapters.js';
 import type { DocumentFile } from '../model/format/document-format.js';
 import { writeDocumentFile } from '../model/format/document-format-write.js';
@@ -64,7 +63,7 @@ interface StoreSavingContext {
 
 /** Whether a document has an element without a valid id of its own, which a repair would give. */
 function needsIdRepair(doc: ProseMirrorNode): boolean {
-  return assignElementIds(EditorState.create({ doc }).tr, {});
+  return withElementIds(doc) !== doc;
 }
 
 /** Whether a document holds no content: no text and no object, only empty blocks. */

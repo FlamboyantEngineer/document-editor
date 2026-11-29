@@ -6,7 +6,7 @@
 import * as Y from '@y/y';
 import { Fragment, type Node as ProseMirrorNode, type Schema } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
-import { assignElementIds } from '../engine/element-ids.js';
+import { withElementIds } from '../engine/element-ids.js';
 import {
   DOCUMENT_FORMAT_VERSION,
   type DocumentFile,
@@ -64,13 +64,6 @@ export interface RoomReadOptions {
   schema: Schema;
   /** How split blocks are joined; a host adds rules for its own splittable types. */
   fragmentRules?: DocumentWriteOptions['fragmentRules'];
-}
-
-// The document with the ids the editor would give its elements on the first change: a room seeded
-// without them would have every writer send them, each with ids of their own.
-function withElementIds(node: ProseMirrorNode, newId: RoomWriteOptions['newId']): ProseMirrorNode {
-  const tr = EditorState.create({ doc: node }).tr;
-  return assignElementIds(tr, { newId }) ? tr.doc : node;
 }
 
 const REGIONS = new Set(['page_header', 'page_footer']);
@@ -148,7 +141,9 @@ export function writeRoomDocument(doc: Y.Doc, file: DocumentFile, options: RoomW
   const content = resolveRoomScope(doc, options.scope).content;
   if (content.length > 0) throw new Error('The room already holds a document.');
   const read = readDocumentFile(file, options.schema, { unknown: options.unknown });
-  const node = withElementIds(read.doc, options.newId);
+  // The ids the editor would give its elements on the first change: a room seeded without them
+  // would have every writer send them, each with ids of their own.
+  const node = withElementIds(read.doc, { newId: options.newId });
   doc.transact(() => {
     writeContent(content, node);
     const meta = resolveRoomScope(doc, options.scope).meta;
@@ -172,7 +167,7 @@ export function updateRoomDocument(
   const content = resolveRoomScope(doc, options.scope).content;
   const held = readContent(options.schema, content);
   const read = readDocumentFile(file, options.schema, { unknown: options.unknown });
-  const node = withElementIds(read.doc, options.newId);
+  const node = withElementIds(read.doc, { newId: options.newId });
   const meta = resolveRoomScope(doc, options.scope).meta;
   checkFormatVersion(meta.getAttr(FORMAT_VERSION_KEY));
   const template = file.template ?? null;

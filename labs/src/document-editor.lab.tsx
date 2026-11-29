@@ -21,11 +21,11 @@ import {
   type DocumentStatusBarOptions,
 } from '../../src/components/index.js';
 import {
-  assignElementIds,
   createContents,
   createDocumentEditing,
   createPresence,
   createProofing,
+  withElementIds,
 } from '../../src/engine/index.js';
 import { createWordListProofer } from '../../src/host/index.js';
 import {
@@ -87,8 +87,8 @@ function initialState(): EditorState {
       },
     ],
   });
-  const state = EditorState.create({
-    doc: readDocumentFile(file, schema).doc,
+  return EditorState.create({
+    doc: withElementIds(readDocumentFile(file, schema).doc),
     plugins: [
       createContents({ template: () => TEMPLATE }),
       createProofing({ proofer: [PROOFER, ABBREVIATIONS], language: 'en', delay: 200 }),
@@ -102,10 +102,6 @@ function initialState(): EditorState {
       }),
     ],
   });
-  const tr = state.tr;
-  assignElementIds(tr, {});
-  // The ids a document opens with are no edit of the writer's to undo.
-  return state.apply(tr.setMeta('addToHistory', false));
 }
 
 // A blank document in the same editor: one empty paragraph, the state's plugins kept.

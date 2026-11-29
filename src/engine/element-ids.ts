@@ -58,21 +58,7 @@ export function forEachStoredElement(
   });
 }
 
-/**
- * Gives each element without a valid id, or with one an earlier element holds, a fresh id, and
- * returns whether it changed the document. Elements that get one are attributed to `author` when
- * they have no author, or when they copied another element's id, as a split does.
- */
-export function assignElementIds(
-  tr: Transaction,
-  { author = null, newId = createElementId }: AssignOptions,
-): boolean {
-  const walk: Walk = { tr, seen: new Set(), author, newId, changed: false };
-  forEachStoredElement(tr.doc, (node, pos) => identify(walk, node, pos));
-  return walk.changed;
-}
-
-/** How `assignElementIds` attributes and makes ids. */
+/** How element ids are given: who the elements are attributed to, and how ids are made. */
 interface AssignOptions {
   author?: string | null | undefined;
   newId?: (() => string) | undefined;
@@ -80,32 +66,82 @@ interface AssignOptions {
 
 // The state of one walk: the ids met so far.
 interface Walk {
-  readonly tr: Transaction;
   readonly seen: Set<string>;
   readonly author: string | null;
   readonly newId: () => string;
-  changed: boolean;
 }
 
-// Keeps an element's id when it is valid and its own, or gives it a fresh one.
-function identify(walk: Walk, node: ProseMirrorNode, pos: number): void {
+const walkOf = ({ author = null, newId = createElementId }: AssignOptions): Walk => ({
+  seen: new Set(),
+  author,
+  newId,
+});
+
+// Null when an element's id is valid and its own; else its attributes with a fresh id.
+function freshAttrs(walk: Walk, node: ProseMirrorNode): ProseMirrorNode['attrs'] | null {
   const id: unknown = node.attrs.dataId;
   const valid = typeof id === 'string' && ELEMENT_ID_PATTERN.test(id);
   const copied = valid && walk.seen.has(id);
   if (valid && !copied) {
     walk.seen.add(id);
-    return;
+    return null;
   }
   let fresh = walk.newId();
   while (walk.seen.has(fresh)) fresh = walk.newId();
   walk.seen.add(fresh);
-  walk.tr.setNodeMarkup(pos, null, {
+  return {
     ...node.attrs,
     dataId: fresh,
     dataAuthor: copied || !node.attrs.dataAuthor ? walk.author : node.attrs.dataAuthor,
     dataAiSession: copied ? null : node.attrs.dataAiSession,
+  };
+}
+
+/**
+ * Gives each element without a valid id, or with one an earlier element holds, a fresh id, one
+ * step each, and returns whether it changed the document. Elements that get one are attributed to
+ * `author` when they have no author, or when they copied another element's id, as a split does.
+ */
+export function assignElementIds(tr: Transaction, options: AssignOptions): boolean {
+  const walk = walkOf(options);
+  let changed = false;
+  forEachStoredElement(tr.doc, (node, pos) => {
+    const attrs = freshAttrs(walk, node);
+    if (attrs) tr.setNodeMarkup(pos, null, attrs);
+    changed ||= attrs !== null;
   });
-  walk.changed = true;
+  return changed;
+}
+
+// A node's content with its elements' ids given in document order, as `forEachStoredElement`
+// visits them; the same content when none changed.
+function identifiedContent(walk: Walk, node: ProseMirrorNode): Fragment {
+  let changed = false;
+  const children: ProseMirrorNode[] = [];
+  node.forEach((child) => {
+    const next = identified(walk, child);
+    changed ||= next !== child;
+    children.push(next);
+  });
+  return changed ? Fragment.fromArray(children) : node.content;
+}
+
+function identified(walk: Walk, node: ProseMirrorNode): ProseMirrorNode {
+  if (node.isText || isDrawnRegion(node)) return node;
+  const stored = !isStructureNode(node) && node.type.spec.unstored !== true;
+  const attrs = stored ? freshAttrs(walk, node) : null;
+  const content = identifiedContent(walk, node);
+  if (!attrs && content === node.content) return node;
+  return node.type.create(attrs ?? node.attrs, content, node.marks);
+}
+
+/**
+ * The document with the ids `assignElementIds` would give it, made with the same `newId` calls in
+ * the same order, without a step per element; the same document when every element has its own.
+ */
+export function withElementIds(doc: ProseMirrorNode, options: AssignOptions = {}): ProseMirrorNode {
+  const content = identifiedContent(walkOf(options), doc);
+  return content === doc.content ? doc : doc.copy(content);
 }
 
 const elementIdsKey = new PluginKey('element-ids');
