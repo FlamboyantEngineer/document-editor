@@ -19,6 +19,24 @@ export function markedItem(item: RichInlineItem, marks: readonly Mark[]): RichIn
   return item;
 }
 
+/** A rich inline item, including a width-only item with the padding of its open code element. */
+export type CodeItem =
+  RichInlineItem | (RichInlineBox & { extraWidth?: number; extraWidthEnd?: number });
+
+/** A measured box inside an inline code element pays the same edge padding as its text. */
+export function markedBox(width: number, marks: readonly Mark[]): CodeItem {
+  return marks.some((mark) => mark.type.name === 'code')
+    ? withPadding({ width }, INLINE_CODE_PADDING, INLINE_CODE_PADDING)
+    : { width };
+}
+
+function withPadding(item: CodeItem, start: number, end: number): CodeItem {
+  const extraWidth = start + end;
+  return item.text === undefined
+    ? { width: item.width - (item.extraWidth ?? 0) + extraWidth, extraWidth, extraWidthEnd: end }
+    : { ...item, extraWidth, extraWidthEnd: end };
+}
+
 // The marks up to and including the code mark, which a node must share to be in the same element.
 function codePrefix(marks: readonly Mark[]): readonly Mark[] | null {
   const at = marks.findIndex((mark) => mark.type.name === 'code');
@@ -53,16 +71,16 @@ export function continueCode(
  * element: the first keeps only its start padding, the next only its end.
  */
 export function joinCode(
-  items: (RichInlineItem | RichInlineBox)[],
+  items: CodeItem[],
   { before, after }: { readonly before: number | null; readonly after: number },
 ): void {
   const next = items[after];
   // The element's first shown item keeps its start padding, though a hidden part comes before it.
-  if (before === null || !next || !('font' in next) || !next.extraWidth) return;
-  items[after] = { ...next, extraWidth: INLINE_CODE_PADDING, extraWidthEnd: INLINE_CODE_PADDING };
+  if (before === null || !next?.extraWidth) return;
+  items[after] = withPadding(next, 0, INLINE_CODE_PADDING);
   const last = items[before];
-  if (last && 'font' in last && last.extraWidth) {
+  if (last?.extraWidth) {
     const start = last.extraWidth - (last.extraWidthEnd ?? 0);
-    items[before] = { ...last, extraWidth: start, extraWidthEnd: 0 };
+    items[before] = withPadding(last, start, 0);
   }
 }

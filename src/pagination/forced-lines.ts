@@ -109,13 +109,11 @@ function contentSet(
     const table = first?.table;
     if (!first || !table) return;
     const dir = builder.direction;
+    const { prefix, prefixed, owner } = first;
+    const attrs = blockAttrs(table, { prefix, prefixed, dir });
+    locals.push(Decoration.node(offset, end, attrs, { forcedLines: table }));
     // Linked code's view draws its code on the lines it is handed.
-    if (first.owner) {
-      locals.push(Decoration.node(offset, end, blockAttrs(table, { dir }), { forcedLines: table }));
-      return;
-    }
-    const { prefix, prefixed } = first;
-    locals.push(Decoration.node(offset, end, blockAttrs(table, { prefix, prefixed, dir })));
+    if (owner) return;
     const key = topLevelBlockKey(builder, child, { pos, scope: at.scope, prefix });
     const set = blockSet(builder, child, { table, key, prefixed: Boolean(prefixed) });
     if (set !== DecorationSet.empty) children.push(offset, end, set);

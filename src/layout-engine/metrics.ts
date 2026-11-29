@@ -2,7 +2,7 @@
 // such as a paragraph's number, and the struts a line box is built from, the block's and those of
 // text in other fonts on the line, as Chromium's line box is.
 
-import { measureNaturalWidth, prepare } from '@chenglou/pretext';
+import { measureNaturalWidth, prepare, setLocale } from '@chenglou/pretext';
 
 /** The part of a line box above and below its baseline. */
 export interface Strut {
@@ -25,12 +25,13 @@ const WIDTHS_LIMIT = 2000;
  * `textWidth` with the widths kept, for one engine, whose measuring context they are of: a
  * numbered paragraph's or a gutter's texts repeat in every block that shows them.
  */
-export function keptWidths(): typeof textWidth {
+export function keptWidths(language: string | undefined): typeof textWidth {
   const kept = new Map<string, number>();
   return (text, font) => {
     const key = `${font}\n${text}`;
     let width = kept.get(key);
     if (width === undefined) {
+      setLocale(language);
       width = textWidth(text, font);
       kept.set(key, width);
       if (kept.size > WIDTHS_LIMIT) kept.delete(kept.keys().next().value ?? key);

@@ -16,7 +16,7 @@ interface VariablePiece {
   readonly side: number;
 }
 
-const WORDS = /\s*\S+\s*/gu;
+const WORDS = /\S+\s*/gu;
 
 /**
  * A value with each CR LF and lone CR read as a line feed, as the browser draws them: done where a
@@ -31,19 +31,28 @@ const withLineFeeds = (value: string) => value.replace(/\r\n?/gu, '\n');
  * as the browser would draw them only before other text. A CR LF or a lone CR is a line feed.
  */
 export function variablePieces(value: string): VariablePiece[] {
-  const texts: string[] = [];
-  const lines = withLineFeeds(value).replace(/\n+$/u, '').split('\n');
+  const normalized = withLineFeeds(value);
+  let end = normalized.length;
+  while (normalized[end - 1] === '\n') end -= 1;
+  const lines = normalized.slice(0, end).split('\n');
+  const pieces: VariablePiece[] = [];
+  const add = (text: string) => pieces.push({ text, side: 2 * pieces.length });
   lines.forEach((line, index) => {
-    const words = line.match(WORDS) ?? (line ? [line] : []);
-    const feed = index < lines.length - 1;
-    if (!words.length) {
-      if (feed) texts.push('\n');
+    const words = line.match(WORDS);
+    const feed = index < lines.length - 1 ? '\n' : '';
+    if (!words) {
+      if (line || feed) add(line + feed);
       return;
     }
-    // White space before the line's first word belongs to it.
-    texts.push(...words.slice(0, -1), `${words.at(-1) ?? ''}${feed ? '\n' : ''}`);
+    // Match the leading space once, so a white-space-only line does not retry at every space.
+    const leading = /^\s*/u.exec(line)?.[0] ?? '';
+    words.forEach((word, index) => {
+      const before = index === 0 ? leading : '';
+      const after = index === words.length - 1 ? feed : '';
+      add(before + word + after);
+    });
   });
-  return texts.map((text, index) => ({ text, side: 2 * index }));
+  return pieces;
 }
 
 /** A word of a variable's value in its line's item: where it starts in the text, and its side. */

@@ -1,4 +1,10 @@
-import { type MeasureContext, setEngine, setMeasureContext } from '@chenglou/pretext';
+import {
+  type MeasureContext,
+  setEngine,
+  setLayoutScale,
+  setLocale,
+  setMeasureContext,
+} from '@chenglou/pretext';
 import { describe, expect, it, vi } from 'vitest';
 import { installFakeCanvas } from '../../test/canvas-fixtures.js';
 import { createTextLayout } from '../layout-engine/text-layout.js';
@@ -9,7 +15,8 @@ import { createPagesTextEngine } from './text-engine.js';
 
 const schema = createDocumentSchema();
 const paragraph = schema.node('paragraph', null, schema.text('one two'));
-const quote = () => schema.node('blockquote', null, [paragraph]);
+const quote = (text = 'one two') =>
+  schema.node('blockquote', null, [schema.node('paragraph', null, schema.text(text))]);
 
 function measuringWith(advance: (character: string, language: string) => number) {
   return () =>
@@ -155,6 +162,51 @@ describe('the pages’ Pretext settings', () => {
     } finally {
       french.destroy();
       german.destroy();
+    }
+  });
+
+  it('DOCE-PAGINATION-12.6 uses its own width source and language after another Pretext consumer', () => {
+    const measureContext = measuringWith((_character, language) => (language === 'en' ? 2 : 20));
+    const engine = createPagesTextEngine({
+      template: BASE_TEMPLATE,
+      language: 'en',
+      measureContext,
+      layoutRules: () => ({
+        blockquote: { size: ({ node, text }) => ({ height: text.width(node.textContent) }) },
+      }),
+    });
+    try {
+      expect(engine.measureBlock(quote('first'), null).height).toBe(10);
+      setMeasureContext(measuringWith(() => 7));
+      expect(engine.measureBlock(quote('width'), null).height).toBe(10);
+      setLocale('fr');
+      expect(engine.measureBlock(quote('words'), null).height).toBe(10);
+    } finally {
+      engine.destroy();
+      setMeasureContext();
+      setLocale();
+    }
+  });
+
+  it('DOCE-PAGINATION-11.1 DOCE-PAGINATION-12.6 lays lines out at scale 1 after another Pretext consumer', () => {
+    const engine = createPagesTextEngine({
+      template: BASE_TEMPLATE,
+      measureContext: measuringWith((character) => (character === ' ' ? 3.01 : 6.01)),
+      layoutRules: () => ({
+        blockquote: {
+          size: ({ node, text }) => ({
+            height: text.lines(node.textContent, { width: 39.063 }).count,
+          }),
+        },
+      }),
+    });
+    try {
+      expect(engine.measureBlock(quote('one two'), null).height).toBe(1);
+      setLayoutScale(4);
+      expect(engine.measureBlock(quote('six ten'), null).height).toBe(1);
+    } finally {
+      engine.destroy();
+      setLayoutScale(1);
     }
   });
 });

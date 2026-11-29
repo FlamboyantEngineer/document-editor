@@ -14,6 +14,7 @@ import {
   type ResolvedFootnoteSettings,
   type TemplateFile,
 } from '../model/index.js';
+import type { CodeLineNumbers } from '../model/pagination/code-lines.js';
 import { stableKey } from '../utils/stable-key.js';
 import { templateFontFamilies } from './fonts.js';
 import type { PagesFonts, ServedFonts } from './served-fonts.js';
@@ -24,8 +25,8 @@ import type { PagesTextEngine } from './text-engine-types.js';
 export interface TextLayoutSetting {
   /** The template the pages are laid out with now. */
   readonly template: () => TemplateFile;
-  /** Whether code blocks are drawn with a gutter of line numbers now; none when not given. */
-  readonly codeLineNumbers?: (() => boolean) | undefined;
+  /** Which code is drawn with a gutter of line numbers now; none when not given. */
+  readonly codeLineNumbers?: (() => CodeLineNumbers) | undefined;
   /**
    * The node types the host draws with node views of its own now; another set makes the engine
    * again (DOCE-PAGINATION-7.17).
@@ -119,7 +120,7 @@ const settingInputs = ({ layoutRules, markup }: TextLayoutSetting, { layouter }:
 // What an engine is made for besides the served fonts: read from the setting on each ask.
 interface Making {
   readonly template: TemplateFile;
-  readonly codeLineNumbers: boolean;
+  readonly codeLineNumbers: CodeLineNumbers;
   readonly language: string;
   readonly hostViews: readonly string[];
 }

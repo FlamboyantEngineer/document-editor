@@ -144,6 +144,7 @@ export const STORED_NODE_TYPES: Readonly<Record<string, StoredTypeMapping>> = Ob
       codeBlockContinued: null,
       codeLineContinued: null,
       codeLineStart: null,
+      codeGutterDigits: null,
     },
   },
   linked_code_block: {
@@ -155,6 +156,7 @@ export const STORED_NODE_TYPES: Readonly<Record<string, StoredTypeMapping>> = Ob
       startLine: 'startLine',
       codeBlockContinued: null,
       codeLineContinued: null,
+      codeGutterDigits: null,
     },
   },
   figure: {

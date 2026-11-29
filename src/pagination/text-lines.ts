@@ -6,6 +6,8 @@ import type { EditorState } from 'prosemirror-state';
 import { footnoteNumberOf, footnoteNumbersKey } from '../engine/footnote-numbers.js';
 import type { LineTable } from '../layout-engine/line-table.js';
 import { shownRanges } from '../layout-engine/line-visibility.js';
+import { splitPartOf } from '../model/pagination/split-part.js';
+import { countPrefix } from '../utils/count-prefix.js';
 import type { ForcedBlock } from './forced-blocks.js';
 import { forcedLinesKey, type ForcedLinesState } from './forced-lines.js';
 import { type ForcedRegion, pagesForcedBlocks } from './forced-regions.js';
@@ -53,13 +55,37 @@ export interface PageTextLines {
   readonly blocks: readonly BlockTextLines[];
 }
 
+interface ReadPart {
+  readonly part: number;
+  readonly end: number;
+}
+
 interface Reading {
-  /** How much of each split element's content earlier parts hold. */
-  readonly before: Map<string, number>;
+  /** The last part read for each element, with its ending offset in the whole block. */
+  readonly before: Map<string, ReadPart>;
   /** The number the pages draw for the footnote marker at a position, if any. */
   readonly markerAt: (pos: number) => string;
   /** The value the pages draw for the template variable at a position, if any. */
   readonly variableAt: (pos: number) => readonly ShownWord[];
+}
+
+function startOfPart(
+  before: Map<string, ReadPart>,
+  element: ProseMirrorNode,
+  {
+    elementId,
+    part,
+    size,
+  }: { readonly elementId: string; readonly part: number; readonly size: number },
+): number {
+  const key = `${element.type.name}:${elementId}`;
+  const previous = before.get(key);
+  // A split inside a wrapped code line drops nothing. A split at a line break drops its LF.
+  const newline =
+    element.attrs.codeBlockContinued === true && element.attrs.codeLineContinued !== true ? 1 : 0;
+  const start = previous?.part === part - 1 ? previous.end + newline : 0;
+  before.set(key, { part, end: start + size });
+  return start;
 }
 
 function blockOf(reading: Reading, block: ForcedBlock, region?: ForcedRegion): BlockTextLines {
@@ -68,16 +94,15 @@ function blockOf(reading: Reading, block: ForcedBlock, region?: ForcedRegion): B
   const element = block.owner ?? node;
   const id: unknown = element.attrs.dataId;
   const elementId = typeof id === 'string' ? id : '';
+  const part = splitPartOf(element) ?? 0;
   // A header's, footer's or footnote area's block is whole on the page it is drawn on.
-  const split = Boolean(elementId) && !region;
-  const before = split ? reading.before.get(elementId) : undefined;
-  // A code split dropped the LF immediately before this fragment. The whole block still has it.
-  const separator = before !== undefined && element.attrs.codeBlockContinued === true ? 1 : 0;
-  const start = (before ?? 0) + separator;
-  if (split) reading.before.set(elementId, start + node.content.size);
+  const start =
+    elementId && !region
+      ? startOfPart(reading.before, element, { elementId, part, size: node.content.size })
+      : 0;
   return {
     elementId,
-    part: Number(element.attrs.splitPartIndex ?? 0),
+    part,
     type: element.type.name,
     pos,
     start,
@@ -133,11 +158,17 @@ interface TextBetween {
 function valueOnLine(words: readonly ShownWord[], inside: number, at: TextBetween): string {
   const after = at.from === inside ? at.sides.from : undefined;
   const before = at.to === inside ? at.sides.to : undefined;
+  // The widget lookup orders the words by side, so find the bounds without rescanning the value.
+  const start =
+    after === undefined
+      ? 0
+      : countPrefix(words.length, (index) => (words[index]?.side ?? Infinity) <= after);
+  const end =
+    before === undefined
+      ? words.length
+      : countPrefix(words.length, (index) => (words[index]?.side ?? Infinity) < before);
   return words
-    .filter(
-      (word) =>
-        (after === undefined || word.side > after) && (before === undefined || word.side < before),
-    )
+    .slice(start, end)
     .map((word) => word.text)
     .join('');
 }
@@ -177,8 +208,15 @@ export function pageTextLines(state: EditorState): PageTextLines[] {
     return number === null ? '' : String(number);
   };
   const shown = pageVariablesKey.getState(state);
-  // A variable's value is a widget at its content's start.
-  const variableAt = (pos: number) => shownVariableWords(shown, pos + 1);
+  // A variable's words are widgets at its content's start, shared by every line it spans.
+  const wordsAt = new Map<number, readonly ShownWord[]>();
+  const variableAt = (pos: number) => {
+    const cached = wordsAt.get(pos);
+    if (cached) return cached;
+    const words = shownVariableWords(shown, pos + 1);
+    wordsAt.set(pos, words);
+    return words;
+  };
   const inserted = insertedTexts(state, [forcedLinesKey]);
   const reading: Reading = { before: new Map(), markerAt, variableAt };
   return pagesForcedBlocks(state, engine, inserted).map((blocks) => ({

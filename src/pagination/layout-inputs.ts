@@ -9,6 +9,7 @@ import {
   type ResolvedFootnoteSettings,
   type TemplateFile,
 } from '../model/index.js';
+import type { CodeLineNumbers } from '../model/pagination/code-lines.js';
 import { familyKey, fontFaceKey, uniqueFontFaces } from '../utils/font-keys.js';
 import { segmentationFingerprint } from '../utils/segmentation.js';
 import { fnv, stableKey } from '../utils/stable-key.js';
@@ -62,7 +63,7 @@ export interface LayoutInputs {
 
 // The version of the library's own layout in the key's prefix: moved by hand whenever the same
 // inputs lay a document out on other pages, or the key is made otherwise.
-const LAYOUT_KEY_VERSION = 15;
+const LAYOUT_KEY_VERSION = 16;
 
 // FNV-1a, 32 bits, as eight hex digits.
 const hashText = (text: string, seed?: number) => fnv(text, seed).toString(16).padStart(8, '0');
@@ -118,7 +119,7 @@ export function layoutInputs(input: {
   readonly template: TemplateFile;
   readonly language: string;
   readonly markup: string;
-  readonly codeLineNumbers: boolean;
+  readonly codeLineNumbers: CodeLineNumbers;
   readonly math: string | null;
   readonly rules?: LayoutRules | undefined;
   readonly hostViews?: readonly string[] | undefined;
@@ -126,6 +127,7 @@ export function layoutInputs(input: {
   const generics = Object.entries(input.fonts?.generics ?? {})
     .map(([keyword, family]): [string, string] => [keyword, familyKey(family)])
     .sort(([a], [b]) => (a < b ? -1 : 1));
+  const numbering = input.codeLineNumbers;
   return {
     fonts: fontsKey(input.fonts?.faces ?? []),
     generics: hashText(JSON.stringify(generics)),
@@ -135,7 +137,7 @@ export function layoutInputs(input: {
     template: templateHash(portableTemplateOf(input.template)),
     language: input.language,
     markup: input.markup,
-    codeLineNumbers: input.codeLineNumbers ? 'on' : 'off',
+    codeLineNumbers: numbering === 'linked' ? numbering : numbering ? 'on' : 'off',
     segmentation: segmentationFingerprint(),
     rules: rulesKey(input.rules),
     hostViews: namesKey(input.hostViews ?? []),
