@@ -7,7 +7,10 @@ import { type Command, type EditorState, NodeSelection, TextSelection } from 'pr
 import { CAPTION_HOLDER_TYPES, createFigure } from '../model/schema/caption-content.js';
 import { normalizeCaptionText } from '../model/schema/caption-text.js';
 import { safeHref } from '../model/schema/dom-attributes.js';
+import { isBodySelection } from './body-selection.js';
 import { keepNodeSelected } from './caption-editing.js';
+import { inlineCommandSelection } from './inline-command-selection.js';
+import { visitSelectedNodes } from './selected-nodes.js';
 import { newBlockRange } from './tables.js';
 
 // Inserts a block where a new block goes, then places the caret as `caret` asks.
@@ -104,7 +107,10 @@ export function insertMath(latex: string, { display = false } = {}): Command {
     if (display) return insertBlock(node, 'select')(state, dispatch);
     if (dispatch) {
       const tr = state.tr.replaceSelectionWith(node, false);
-      const pos = tr.mapping.map(state.selection.from, -1);
+      // A body starts before its blocks; the inline replacement is inside its new paragraph.
+      const pos = isBodySelection(state.selection)
+        ? state.selection.from + 1
+        : tr.mapping.map(state.selection.from, -1);
       tr.setSelection(NodeSelection.create(tr.doc, pos));
       dispatch(tr.scrollIntoView());
     }
@@ -247,12 +253,16 @@ export function insertContents(kind = 'toc', depth?: number): Command {
   };
 }
 
+// Inline editing commands can type into a textblock or replace the document's selected bodies.
+const takesInlineText = (state: EditorState) =>
+  state.selection.$from.parent.inlineContent || isBodySelection(state.selection);
+
 /** Types a character, such as a symbol from a picker, in the formatting at the caret. */
 export function insertCharacter(character: string): Command {
   return (state, dispatch) => {
-    if (!character || !state.selection.$from.parent.inlineContent) return false;
+    if (!character || !takesInlineText(state)) return false;
     if (dispatch) {
-      const marks = state.storedMarks ?? state.selection.$from.marks();
+      const marks = state.storedMarks ?? inlineCommandSelection(state.selection).$from.marks();
       const tr = state.tr.replaceSelectionWith(state.schema.text(character, marks), false);
       dispatch(tr.scrollIntoView());
     }
@@ -288,10 +298,9 @@ function linkRangeAt(state: EditorState): { from: number; to: number; href: stri
 export function linkAt(state: EditorState): string | null {
   const type = state.schema.marks.link;
   if (!type) return null;
-  const { from, to, empty } = state.selection;
-  if (empty) return linkRangeAt(state)?.href ?? null;
+  if (state.selection.empty) return linkRangeAt(state)?.href ?? null;
   let href: string | null = null;
-  state.doc.nodesBetween(from, to, (node) => {
+  visitSelectedNodes(state, (node) => {
     const mark = node.isText ? type.isInSet(node.marks) : undefined;
     if (mark && href === null) href = String(mark.attrs.href ?? '');
   });
@@ -304,31 +313,33 @@ export function linkAt(state: EditorState): string | null {
  * hold is refused.
  */
 export function setLink(href: string): Command {
+  const address = href.trim();
+  // Reject an address the schema cannot store before applying it to any selected range.
+  if (address && safeHref(address) === null) return () => false;
   return (state, dispatch) => {
     const type = state.schema.marks.link;
-    if (!type || !state.selection.$from.parent.inlineContent) return false;
-    const address = href.trim();
-    // An address a link may not hold, such as one that could run script, is refused.
-    if (address && safeHref(address) === null) return false;
+    if (!type || !takesInlineText(state)) return false;
     const { empty } = state.selection;
-    const range = empty
-      ? linkRangeAt(state)
-      : { from: state.selection.from, to: state.selection.to, href: '' };
-    if (!address && !range) return false;
-    if (dispatch) {
-      const tr = state.tr;
-      if (!range) {
-        // Typed with its link in one step: suggest mode records an insertion, but has no
-        // formatting to record for a mark set on text the same change typed, and drops it.
-        const { from, $from } = state.selection;
-        const marks = type.create({ href: address }).addToSet(tr.storedMarks ?? $from.marks());
-        tr.replaceWith(from, from, state.schema.text(address, marks));
-      } else {
-        tr.removeMark(range.from, range.to, type);
-        if (address) tr.addMark(range.from, range.to, type.create({ href: address }));
+    const link = empty ? linkRangeAt(state) : null;
+    if (!address && empty && !link) return false;
+    if (!dispatch) return true;
+    const tr = state.tr;
+    if (empty && !link) {
+      // Typed with its link in one step: suggest mode records an insertion, but has no
+      // formatting to record for a mark set on text the same change typed, and drops it.
+      const { from, $from } = state.selection;
+      const marks = type.create({ href: address }).addToSet(tr.storedMarks ?? $from.marks());
+      tr.replaceWith(from, from, state.schema.text(address, marks));
+    } else {
+      const ranges = link
+        ? [link]
+        : state.selection.ranges.map(({ $from, $to }) => ({ from: $from.pos, to: $to.pos }));
+      for (const { from, to } of ranges) {
+        tr.removeMark(from, to, type);
+        if (address) tr.addMark(from, to, type.create({ href: address }));
       }
-      dispatch(tr.scrollIntoView());
     }
+    dispatch(tr.scrollIntoView());
     return true;
   };
 }

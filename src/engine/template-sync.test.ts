@@ -54,6 +54,37 @@ function run(state: EditorState, command: Command): EditorState {
 }
 
 describe('template sections', () => {
+  it('DOCE-SECTIONS-4.2 restores a missing or changed locked note, even when its original id is in use', () => {
+    const note = (body: string): StoredNode => ({
+      type: 'paragraph',
+      content: [
+        { type: 'footnote', attrs: { id: 'note' }, content: [{ type: 'text', text: body }] },
+      ],
+    });
+    const template: TemplateFile = {
+      ...BASE_TEMPLATE,
+      sections: [
+        { name: 'body' },
+        { name: 'notes', required: true, editable: false, content: [note('Fixed note')] },
+      ],
+    };
+    const noteEdit = read({ name: 'notes', content: [note('Changed body only')] });
+    expect(templateSectionDrift(noteEdit, template)).toEqual([{ kind: 'stale', name: 'notes' }]);
+    const body = { name: 'body', content: [note('Existing note')] };
+    for (const doc of [read(body), read(body, { name: 'notes', content: [note('Stale note')] })]) {
+      const state = run(EditorState.create({ doc }), syncTemplateSections(template));
+      const notes = writeDocumentFile(state.doc).sections.map(
+        (section) => section.content[0]?.content?.[0],
+      );
+      expect(notes.map((node) => node?.content?.[0]?.text)).toEqual([
+        'Existing note',
+        'Fixed note',
+      ]);
+      expect(notes[0]?.attrs?.id).not.toBe(notes[1]?.attrs?.id);
+      expect(templateSectionDrift(state.doc, template)).toEqual([]);
+    }
+  });
+
   it('DOCE-SECTIONS-4.1 finds the sections that drifted from the template', () => {
     const doc = read(
       { name: 'cover', content: [paragraph('Edited cover')] },

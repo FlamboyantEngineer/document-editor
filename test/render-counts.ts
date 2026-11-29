@@ -164,7 +164,8 @@ export function installCommitCounter(): void {
   };
 }
 
-installCommitCounter();
+// A browser test reads the types and the function from Node, where there is no React to count.
+if (typeof window !== 'undefined') installCommitCounter();
 
 /** The components drawn, summed over their names. */
 export const totalDrawn = (counts: CommitCounts) =>

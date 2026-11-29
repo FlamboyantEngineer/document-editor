@@ -28,9 +28,9 @@ function storedIds(value: unknown, into: Set<string>): Set<string> {
 }
 
 /** The footnote ids of a read of the stored `file`, or of stored content. */
-export function createFootnoteIds(file: unknown): FootnoteIds {
+export function createFootnoteIds(file: unknown, reservedIds?: Iterable<string>): FootnoteIds {
   const held = storedIds(file, new Set());
-  const given = new Set<string>();
+  let given: Set<string>;
   let next = 0;
   const fresh = () => {
     let id: string;
@@ -42,6 +42,7 @@ export function createFootnoteIds(file: unknown): FootnoteIds {
   };
   return {
     take(stored) {
+      given ??= new Set(reservedIds);
       const id = typeof stored === 'string' && stored && !given.has(stored) ? stored : fresh();
       given.add(id);
       return id;

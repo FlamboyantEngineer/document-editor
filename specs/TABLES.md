@@ -13,21 +13,21 @@ Verification: `src/engine/tables.test.ts`
 
 ### DOCE-TABLES-1.2 - Moving a row or column
 
-`moveTableLine(line, to)` shall move a row or column of a table to the index `to`, taking along the rows or columns a merged cell spans, and select it where it lands, as one change. It shall refuse a move that stays in place, leaves the table or lands inside the rows or columns it moves.
+`moveTableLine(line, to)` shall move a row or column of a table to the index `to`, taking along the rows or columns a merged cell spans, and select it where it lands, as one change. It shall refuse a move that stays in place, leaves the table or lands inside the rows or columns it moves. A moved row keeps its identity and writer, and cells moved across a header boundary take the header or body role at their destination.
 
 Implementation: `src/engine/tables.ts`
 Verification: `src/engine/tables.test.ts`
 
 ### DOCE-TABLES-1.3 - Moving from the keyboard
 
-Alt+Shift+ArrowUp and Alt+Shift+ArrowDown shall move the rows the selection covers one row up or down, and Alt+Shift+ArrowLeft and Alt+Shift+ArrowRight the columns it covers one column left or right, refusing a move past the table's edge.
+Alt+Shift+ArrowUp and Alt+Shift+ArrowDown shall move the rows the selection covers one row up or down, and Alt+Shift+ArrowLeft and Alt+Shift+ArrowRight the columns it covers one column left or right, refusing a move past the table's edge. The full selected range moves as a contiguous group and stays selected. If a merged cell crosses its boundary, the group includes every line it spans.
 
 Implementation: `src/engine/tables.ts`
 Verification: `src/engine/tables.test.ts`
 
 ### DOCE-TABLES-1.4 - Rows and columns as a whole
 
-`selectTableLine(line)` shall select a whole row or column as cells, and `withTableLine(line, command)` shall run a command that acts on the selected cell, such as inserting or deleting a row or column, on that row or column, as one change. A row or column outside the table is refused.
+`selectTableLine(line)` shall select a whole row or column as cells, and `withTableLine(line, command)` shall run a command that acts on the selected cell, such as inserting or deleting a row or column, on that row or column, as one change. A row or column outside the table is refused. A grid position covered by a merged cell selects the cell that covers it, including a row whose cells all begin above it.
 
 Implementation: `src/engine/tables.ts`
 Verification: `src/engine/tables.test.ts`
@@ -41,7 +41,7 @@ Verification: `src/engine/tables.test.ts`
 
 ### DOCE-TABLES-1.6 - Inserting a table
 
-`insertTable({ rows, columns })` shall insert a table of that many rows, the first of header cells, and columns, with a one pixel border (`TABLE_BORDER_1PX_CLASS`) and an empty caption before it in the node holding both (`table_figure`, DOCE-OBJECTS-2.1), in place of the empty paragraph holding the caret or after the top-level block holding it, with the caret in its first cell. A table without rows or columns is refused.
+`insertTable({ rows, columns })` shall insert a table of that many rows, the first of header cells, and columns, with a one pixel border (`TABLE_BORDER_1PX_CLASS`) and an empty caption before it in the node holding both (`table_figure`, DOCE-OBJECTS-2.1), in place of the empty paragraph holding the caret or after the top-level block holding it, with the caret in its first cell. A table without rows or columns is refused. The counts must be positive whole numbers whose grid fits a table map. Checking whether insertion is available constructs no cells.
 
 Implementation: `src/engine/tables.ts`
 Verification: `src/engine/tables.test.ts`, `e2e/table-selection.spec.ts`
@@ -138,7 +138,7 @@ Verification: `src/model/layout/column-widths.test.ts`, `src/engine/table-format
 
 ### DOCE-TABLES-3.8 - Header rows and columns
 
-Any row or column of a table may be one of header cells. `toggleHeaderLines(axis)` shall make every cell in the rows (columns) the selection covers a header cell, or, when every one of them is a header cell already, make them plain cells, keeping a header cell where it crosses a column (row) of header cells only, unless every column (row) is one, as in a table of header cells only; one change on the whole table. The table's header rows are its leading rows of header cells only, which a table split across pages repeats (DOCE-PAGINATION-4), and its header columns its leading columns whose cells below the header rows are header cells. The context menu's `Header` entries and the grips' header entries use it.
+Any row or column of a table may be one of header cells. `toggleHeaderLines(axis)` shall make every cell in the rows (columns) the selection covers a header cell, or, when every one of them is a header cell already, make them plain cells, keeping a header cell where it crosses a column (row) of header cells only, unless every column (row) is one, as in a table of header cells only; one change on the whole table. The table's header rows are its leading rows of header cells only, which a table split across pages repeats (DOCE-PAGINATION-4), and its header columns its leading columns whose cells below the header rows are header cells. The context menu's `Header` entries and the grips' header entries use it. Toggling a header line reads cell coordinates in one walk of the grid.
 
 Implementation: `src/engine/table-headers.ts`, `src/components/document-editor/table-actions.ts`
 Verification: `src/engine/table-headers.test.ts`, `e2e/table-selection.spec.ts`
@@ -159,7 +159,7 @@ Verification: `src/engine/table-format.test.ts`, `src/engine/object-resize.test.
 
 ### DOCE-TABLES-3.11 - Clicks in cells
 
-A click in a cell's padding, outside its content box, shall select the cell, also where a paragraph drawn on the layout engine's lines reaches into it (DOCE-PAGINATION-11); a double click on the cell's content shall select all its content as text (`selectCellContent`), however many paragraphs it holds, and a double click in its padding every cell of its table (`selectWholeTable`), replacing a cell selection either way. A click or double click on a paragraph, its blank end included, places the caret as ever. An empty cell, one empty paragraph, keeps the caret for both, so it can be typed into. A Ctrl or Cmd click is DOCE-TABLES-3.5's. A cell a host's lock covers is never selected as a cell: a cell selection there becomes a caret at its head.
+A click in a cell's padding, outside its content box, shall select the cell, also where a paragraph drawn on the layout engine's lines reaches into it (DOCE-PAGINATION-11); a double click on the cell's content shall select all its content as text (`selectCellContent`), however many paragraphs it holds, and a double click in its padding every cell of its table (`selectWholeTable`), replacing a cell selection either way. A click or double click on a paragraph, its blank end included, places the caret as ever. An empty cell, one empty paragraph, keeps the caret for both, so it can be typed into. A Ctrl or Cmd click is DOCE-TABLES-3.5's and shall focus the editor so the next key acts on its cell selection. A cell a host's lock covers is never selected as a cell: a cell selection there becomes a caret at its head.
 
 Implementation: `src/engine/table-pointer.ts`, `src/engine/table-border-hover.ts`
 Verification: `src/engine/table-pointer.test.ts`, `e2e/table-selection.spec.ts`

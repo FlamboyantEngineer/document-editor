@@ -3,6 +3,7 @@
 
 import type { Attrs, Mark, MarkType, Node as ProseMirrorNode, NodeType } from 'prosemirror-model';
 import { type EditorState, NodeSelection } from 'prosemirror-state';
+import { visitSelectedNodes } from './selected-nodes.js';
 
 // Whether a node's or a mark's attributes hold each of the attributes asked for.
 const matches = (own: Attrs, wanted: Attrs) =>
@@ -14,11 +15,11 @@ const hasMark = (marks: readonly Mark[], type: MarkType, attrs: Attrs) =>
 // A mark holds for the caret when the caret types with it, and for a range when every text it
 // covers carries it.
 function isMarkActive(state: EditorState, type: MarkType, attrs: Attrs): boolean {
-  const { empty, from, to, $from } = state.selection;
+  const { empty, $from } = state.selection;
   if (empty) return hasMark(state.storedMarks ?? $from.marks(), type, attrs);
   let covered = false;
   let missing = false;
-  state.doc.nodesBetween(from, to, (node: ProseMirrorNode) => {
+  visitSelectedNodes(state, (node) => {
     if (missing || !node.isText) return !missing;
     covered = true;
     if (!hasMark(node.marks, type, attrs)) missing = true;

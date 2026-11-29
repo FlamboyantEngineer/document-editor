@@ -7,8 +7,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { deferred } from '../../../test/deferred.js';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
+import { documentWithRegions } from '../../../test/pages-fixtures.js';
 import { scriptState } from '../../../test/script-blocks.js';
 import { createDocumentEditing, type EditAddress, listScriptBlocks } from '../../engine/index.js';
+import { createSectionTextSelection } from '../../engine/section-text-selection.js';
 import { readDocumentFile, type TemplateFile } from '../../model/index.js';
 import { readDomSelection } from '../../utils/dom-selection.js';
 import type { ContextMenuProvider } from './context-providers.js';
@@ -109,6 +111,46 @@ function installClipboard(value: Partial<Clipboard>) {
 installEditorDom();
 
 describe('DocumentContextMenu', () => {
+  it('DOCE-EDITOR-3.1 moves to unselected page chrome between manually selected body passages', async () => {
+    const user = userEvent.setup();
+    const initial = EditorState.create({ doc: documentWithRegions('First', 'Last') });
+    const handleRef = createRef<DocumentEditorHandle>();
+    render(
+      <Harness
+        initial={initial}
+        handleRef={handleRef}
+        template={{
+          ...TEMPLATE,
+          footer: {
+            content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Footer 1' }] }],
+          },
+        }}
+      />,
+    );
+    const view = handleRef.current?.view();
+    if (!view) throw new Error('Missing view');
+    const doc = view.state.doc;
+    const selection = createSectionTextSelection(
+      doc.resolve(textAt(view.state, 'First') + 1),
+      doc.resolve(textAt(view.state, 'Last') + 1),
+    );
+    if (!selection) throw new Error('Missing selection');
+    act(() => {
+      view.dispatch(view.state.tr.setSelection(selection));
+    });
+    const pos = textAt(view.state, 'Footer 1') + 1;
+    expect(pos).toBeGreaterThan(selection.from);
+    expect(pos).toBeLessThan(selection.to);
+    vi.spyOn(view, 'posAtCoords').mockReturnValue({ pos, inside: -1 });
+    await user.pointer({
+      keys: '[MouseRight]',
+      target: screen.getByRole('textbox', { name: 'Report' }),
+    });
+    await screen.findByRole('menu');
+    expect(view.state.selection.empty).toBe(true);
+    expect(view.state.selection.from).toBe(pos);
+  });
+
   it('DOCE-EDITOR-3.2 cancels a cut once the host switches to a state sharing the same document node', async () => {
     const user = userEvent.setup();
     const first = clipboardState();

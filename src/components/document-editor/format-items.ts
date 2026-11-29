@@ -17,6 +17,8 @@ import { toggleMark } from 'prosemirror-commands';
 import type { MarkType, NodeType, Schema } from 'prosemirror-model';
 import { liftListItem } from 'prosemirror-schema-list';
 import type { Command, EditorState } from 'prosemirror-state';
+import { bodyListsMatch, liftBodyLists } from '../../engine/body-list.js';
+import { isBodySelection } from '../../engine/body-selection.js';
 import {
   isInChecklist,
   type ShortcutId,
@@ -25,6 +27,7 @@ import {
   toggleChecklist,
   wrapInListAndJoin,
 } from '../../engine/index.js';
+import { visitSelectedNodes } from '../../engine/selected-nodes.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 import type { ToolbarButtonItem, ToolbarItem } from './toolbar-items.js';
 
@@ -48,12 +51,12 @@ const LISTS = [
 
 // Whether a mark holds over the whole selection, or is one the caret types with.
 export function isMarkActive(state: EditorState, type: MarkType): boolean {
-  const { empty, from, to, $from } = state.selection;
+  const { empty, $from } = state.selection;
   if (empty) return Boolean(type.isInSet(state.storedMarks ?? $from.marks()));
   // A range is in a format only when all of its text is.
   let text = false;
   let every = true;
-  state.doc.nodesBetween(from, to, (node) => {
+  visitSelectedNodes(state, (node) => {
     if (!every || !node.isText) return every;
     text = true;
     every = Boolean(type.isInSet(node.marks));
@@ -64,6 +67,7 @@ export function isMarkActive(state: EditorState, type: MarkType): boolean {
 
 // Whether the innermost list holding the selection is of a type.
 function isInList(state: EditorState, type: NodeType): boolean {
+  if (isBodySelection(state.selection)) return bodyListsMatch(state, type);
   const { $from } = state.selection;
   for (let depth = $from.depth; depth > 0; depth -= 1) {
     const node = $from.node(depth);
@@ -114,12 +118,11 @@ export function listItems(schema: Schema, labels: DocumentEditorLabels, shortcut
     const type = schema.nodes[name];
     if (!type || !item) return [];
     // A pressed list button lifts the items out of the list.
-    const command: Command = (current, dispatch, view) =>
-      (isInList(current, type) ? liftListItem(item) : wrapInListAndJoin(type))(
-        current,
-        dispatch,
-        view,
-      );
+    const command: Command = (current, dispatch, view) => {
+      if (!isInList(current, type)) return wrapInListAndJoin(type)(current, dispatch, view);
+      const lift = isBodySelection(current.selection) ? liftBodyLists : liftListItem(item);
+      return lift(current, dispatch, view);
+    };
     return [
       commandItem(
         {

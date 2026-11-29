@@ -68,6 +68,56 @@ test.describe('selecting in tables', () => {
     await expect(selected(page)).toHaveCount(0);
   });
 
+  test('DOCE-EDITING-5.4 DOCE-PAGINATION-7.11 copies and cuts a cell rectangle across projected pages', async ({
+    lab,
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.setViewportSize({ width: 1280, height: 1400 });
+    await lab.open('document-editor');
+    await cell(page, 'Start').click({ modifiers: ['ControlOrMeta'] });
+    await cell(page, 'Run').click({ modifiers: ['ControlOrMeta'] });
+    const picked = selected(page);
+    await expect(picked).toHaveCount(2);
+    const parts = await picked.evaluateAll(
+      (cells) => new Set(cells.map((node) => node.closest('table'))).size,
+    );
+    expect(parts).toBe(2);
+    const read = () => page.evaluate(() => navigator.clipboard.readText());
+    await page.evaluate(() => navigator.clipboard.writeText('Before copy'));
+    await page.keyboard.press('ControlOrMeta+c');
+    await expect.poll(read).toBe('Start\nRun');
+    const copiedCells = await page.evaluate(async () => {
+      const [item] = await navigator.clipboard.read();
+      if (!item) return [];
+      const html = await (await item.getType('text/html')).text();
+      return Array.from(
+        new DOMParser().parseFromString(html, 'text/html').querySelectorAll('td'),
+        (td) => td.textContent,
+      );
+    });
+    expect(copiedCells).toEqual(['Start', 'Run']);
+    // A pointer drag over the table parts draws the same canonical rectangle.
+    const end = await padding(page, 'Run');
+    const start = await padding(page, 'Start');
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 8 });
+    await page.mouse.up();
+    await expect(picked).toHaveCount(2);
+    await page.evaluate(() => navigator.clipboard.writeText('Before cut'));
+    await page.keyboard.press('ControlOrMeta+x');
+    await expect.poll(read).toBe('Start\nRun');
+    const firstLabel = cell(page, '25 ms').locator('xpath=preceding-sibling::td');
+    const secondLabel = cell(page, '50 ms').locator('xpath=preceding-sibling::td');
+    await expect(firstLabel).toHaveText('');
+    await expect(secondLabel).toHaveText('');
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(firstLabel).toHaveText('Start');
+    await expect(secondLabel).toHaveText('Run');
+  });
+
   test('DOCE-TABLES-3.11 selects a cell content as text with a double click, and a click puts a caret back', async ({
     lab,
     page,

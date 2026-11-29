@@ -73,16 +73,19 @@ export function createMemoryTemplates(
   { author, now }: MemoryTemplatesOptions,
 ): TemplateStoreAdapter & { snapshot(pin: TemplatePin | null): HostResult<TemplateFile> } {
   const byId = new Map<string, StoredRevision[]>();
+  // A recreated id must not reuse a revision a stale editor is still saving against.
+  const removed = new Map<string, number>();
   const listeners = new Map<string, Set<(state: SavedState) => void>>();
   const record = (template: TemplateFile): SavedState => {
     const revisions = byId.get(template.id) ?? [];
     const saved: StoredRevision = {
-      ...savedState((revisions.at(-1)?.sequence ?? 0) + 1),
+      ...savedState((revisions.at(-1)?.sequence ?? removed.get(template.id) ?? 0) + 1),
       template: structuredClone(template),
       savedAt: now().toISOString(),
       author: author(),
     };
     revisions.push(saved);
+    removed.delete(template.id);
     byId.set(template.id, revisions);
     for (const listener of [...(listeners.get(template.id) ?? [])]) listener(stateOf(saved));
     return stateOf(saved);
@@ -116,11 +119,13 @@ export function createMemoryTemplates(
       return Promise.resolve({ ok: true, value: record(template) });
     },
     remove: (templateId) => {
-      if (!byId.has(templateId)) return Promise.resolve(notFound(templateId));
+      const current = latest(templateId);
+      if (!current) return Promise.resolve(notFound(templateId));
       const child = [...byId.values()].find((each) => each.at(-1)?.template.parent === templateId);
       if (child) {
         return Promise.resolve(failure('denied', `Template ${templateId} has templates under it.`));
       }
+      removed.set(templateId, current.sequence);
       byId.delete(templateId);
       return Promise.resolve({ ok: true, value: null });
     },

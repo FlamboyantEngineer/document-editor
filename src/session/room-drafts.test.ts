@@ -135,21 +135,34 @@ describe('room-mode drafts in a session', () => {
     await vi.waitFor(() => expect(textOf(shown(grace).state)).toBe('Offline Hello|World'));
   });
 
-  it('DOCE-SESSION-6.10 merges a draft into a room that started a new generation', async () => {
-    const room = roomsFor(file('Hello', 'World'));
-    const host = createMemoryHost({ person: { id: 'ada', name: 'Ada' } });
-    await editOffline(room, host);
-    await room.startOver([{ id: 'doc', content: file('Hello', 'World anew') }]);
-    const again = openAs(host, 'ada');
-    await again.ready;
-    await vi.waitFor(() => expect(textOf(shown(again).state)).toBe('Offline Hello|World anew'));
-    expect(again.conflicts.get()).toEqual([]);
-    const view = mount(again);
-    follow(again, view);
-    const grace = openAs(createMemoryHost({ person: { id: 'grace', name: 'Grace' } }), 'grace');
-    await grace.ready;
-    await vi.waitFor(() => expect(textOf(shown(grace).state)).toBe('Offline Hello|World anew'));
-  });
+  it.each([false, true])(
+    'DOCE-SESSION-6.10 merges a draft into a room that started a new generation (transferring storage: %s)',
+    async (transfer) => {
+      const room = roomsFor(file('Hello', 'World'));
+      const host = createMemoryHost({ person: { id: 'ada', name: 'Ada' } });
+      await editOffline(room, host);
+      if (transfer) {
+        const save = host.drafts.put.bind(host.drafts);
+        vi.spyOn(host.drafts, 'put').mockImplementation((id, draft) => {
+          if (draft.mode === 'store') return save(id, draft);
+          const bytes = [draft.state, ...draft.unconfirmed];
+          if (draft.confirmed) bytes.push(draft.confirmed);
+          const buffers = [...new Set(bytes.map((value) => value.buffer as ArrayBuffer))];
+          return save(id, structuredClone(draft, { transfer: buffers }));
+        });
+      }
+      await room.startOver([{ id: 'doc', content: file('Hello', 'World anew') }]);
+      const again = openAs(host, 'ada');
+      await again.ready;
+      await vi.waitFor(() => expect(textOf(shown(again).state)).toBe('Offline Hello|World anew'));
+      expect(again.conflicts.get()).toEqual([]);
+      const view = mount(again);
+      follow(again, view);
+      const grace = openAs(createMemoryHost({ person: { id: 'grace', name: 'Grace' } }), 'grace');
+      await grace.ready;
+      await vi.waitFor(() => expect(textOf(shown(grace).state)).toBe('Offline Hello|World anew'));
+    },
+  );
 
   it('DOCE-SESSION-6.10 merges what the reader typed after opening on a draft the room then refuses', async () => {
     const room = roomsFor(file('Hello', 'World'));

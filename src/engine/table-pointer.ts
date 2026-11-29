@@ -174,6 +174,8 @@ export function createTablePointer(): Plugin {
           const onReference = (event.target as Element).closest?.('[data-reference]');
           if (!cell || onReference || isCellLocked(view.state, cell.pos)) return false;
           event.preventDefault();
+          // The prevented press will not focus the editor for the next key or clipboard event.
+          view.focus();
           return selectCellTo(cell.pos)(view.state, view.dispatch);
         },
       },

@@ -6,10 +6,10 @@ Inserting and changing the document's objects: code blocks and linked code, inli
 
 ### DOCE-OBJECTS-1.1 - Code blocks
 
-`insertCodeBlock(language)` shall put a code block holding exactly the text selected, line by line, in its place, leaving the rest of the blocks it came from before and after it, or insert an empty code block where a new block goes; the caret ends inside the block at the end of its text, so the next key edits the code and never the block after it. Mod-Alt-C inserts one. `setCodeLanguage(language)` sets the language of the code block or linked code holding, or selected at, the selection.
+`insertCodeBlock(language)` shall put a code block holding exactly the text selected, line by line, in its place, leaving the rest of the blocks it came from before and after it, or insert an empty code block where a new block goes; the caret ends inside the block at the end of its text, so the next key edits the code and never the block after it. Mod-Alt-C inserts one. `setCodeLanguage(language)` sets the language of the code block or linked code holding, or selected at, the selection. When all page bodies are selected, the code block takes their body text in order, separated by line breaks, and replaces only the selected bodies.
 
-Implementation: `src/engine/object-commands.ts`
-Verification: `src/engine/object-commands.test.ts`
+Implementation: `src/engine/object-commands.ts`, `src/engine/code-commands.ts`
+Verification: `src/engine/object-commands.test.ts`, `src/engine/body-formatting.test.ts`
 
 ### DOCE-OBJECTS-1.2 - Linked code
 
@@ -20,10 +20,12 @@ Verification: `src/engine/object-commands.test.ts`, `src/engine/object-views.tes
 
 ### DOCE-OBJECTS-1.3 - Math
 
+Inserting inline math over selected page bodies replaces their content and selects the new math in the first body.
+
 `insertMath(latex, { display })` shall insert math written as LaTeX, inline in place of the selection or as a block where a new block goes, and select it; empty LaTeX is refused. `setMathSource(latex)` sets the LaTeX of the math selected, and empty LaTeX deletes it; `convertMath` turns inline math into a block after its paragraph, or a block into inline math in a paragraph of its own, and is refused where its container takes no such block, as in a footnote.
 
 Implementation: `src/engine/object-commands.ts`
-Verification: `src/engine/object-commands.test.ts`
+Verification: `src/engine/object-commands.test.ts`, `src/engine/body-formatting.test.ts`
 
 ### DOCE-OBJECTS-1.4 - Figures
 
@@ -39,14 +41,14 @@ Verification: `src/engine/object-commands.test.ts`, `src/components/document-edi
 `insertContents(kind, depth)` shall insert a list of contents of a kind (DOCE-CONTENTS) where a new block goes, selected, and `setContentsDepth(depth)` set the deepest heading level the list selected shows. `insertCharacter(character)` types a character, such as a symbol from a picker, in the formatting at the caret.
 
 Implementation: `src/engine/object-commands.ts`
-Verification: `src/engine/object-commands.test.ts`
+Verification: `src/engine/object-commands.test.ts`, `src/engine/body-formatting.test.ts`
 
 ### DOCE-OBJECTS-1.6 - Links
 
-`setLink(href)` shall link the selected text to an address, or change the address of the link at the caret, the whole link; at a caret outside a link it types the address, linked, with the formatting at the caret and in one step, which suggest mode records as an insertion (DOCE-SUGGESTIONS-1.1). An empty address removes the link, and an address a link may not hold (DOCE-SCHEMA-3.8) is refused. `linkAt(state)` gives the address of the link at the selection.
+`setLink(href)` shall link the selected text to an address, or change the address of the link at the caret, the whole link; at a caret outside a link it types the address, linked, with the formatting at the caret and in one step, which suggest mode records as an insertion (DOCE-SUGGESTIONS-1.1). An empty address removes the link, and an address a link may not hold (DOCE-SCHEMA-3.8) is refused. `linkAt(state)` gives the address of the link at the selection. A link applied to or removed from all selected page bodies affects each body range.
 
 Implementation: `src/engine/object-commands.ts`
-Verification: `src/engine/object-commands.test.ts`
+Verification: `src/engine/object-commands.test.ts`, `src/engine/body-formatting.test.ts`
 
 ### DOCE-OBJECTS-1.7 - Typeset math
 

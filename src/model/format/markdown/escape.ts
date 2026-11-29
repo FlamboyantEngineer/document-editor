@@ -2,15 +2,14 @@
 // they are: the characters Markdown reads as formatting escaped, code fenced by a longer run of
 // backticks than it holds, and addresses written so a space or a parenthesis cannot end them.
 
+const escapeEntities = (value: string) => value.replace(/&(?=#?\w+;)/g, '\\&');
+
 /**
  * Escapes the characters Markdown would read as formatting or math, an entity it would decode, and
  * a double brace that would open a variable.
  */
 export const escapeText = (value: string): string =>
-  value
-    .replace(/([\\`*_[\]<>|~$])/g, '\\$1')
-    .replace(/&(?=#?\w+;)/g, '\\&')
-    .replace(/\{(?=\{)/g, '\\{');
+  escapeEntities(value.replace(/([\\`*_[\]<>|~$])/g, '\\$1')).replace(/\{(?=\{)/g, '\\{');
 
 /** Inline math's source between dollar signs: a dollar sign no backslash escapes, escaped. */
 export const mathText = (source: string): string =>
@@ -28,7 +27,7 @@ export const escapeLineStart = (line: string): string =>
 
 /** Escapes a heading's closing run of number signs, which Markdown would drop. */
 export const escapeHeadingEnd = (value: string): string =>
-  value.replace(/(\s)(#+)(\s*)$/, '$1\\$2$3');
+  value.replace(/(^|\s)(#+)(\s*)$/, '$1\\$2$3');
 
 // The longest run of backticks in a value.
 function longestBackticks(value: string): number {
@@ -61,9 +60,12 @@ export function codeFence(code: string, language: string): string {
  * encoded, and a parenthesis escaped, so none of them ends the address.
  */
 export const linkAddress = (value: string): string =>
-  value
-    .replace(/[\s\\\p{Cc}]/gu, (character) => encodeURIComponent(character))
-    .replace(/[()]/g, '\\$&');
+  escapeEntities(
+    value
+      .replace(/[\s\\\p{Cc}]/gu, (character) => encodeURIComponent(character))
+      .replace(/[()]/g, '\\$&'),
+  );
 
 /** A link's title as Markdown writes it after the address, quoted. */
-export const linkTitle = (value: string): string => ` "${value.replace(/(["\\])/g, '\\$1')}"`;
+export const linkTitle = (value: string): string =>
+  ` "${escapeEntities(value.replace(/(["\\])/g, '\\$1'))}"`;

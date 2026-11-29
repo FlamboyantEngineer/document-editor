@@ -181,13 +181,16 @@ jobs:
           THEN: ${{ matrix.then }}
           AFTER: ${{ matrix.after }}
           TIMING_READINGS: ${{ runner.temp }}/timing-readings.txt
-      # Last, so the readings are the last lines of the timing job's log, which its tail shows.
-      # Before them, how fast this runner is, as the time of a fixed loop in Node: a report to read the
-      # readings by, which scales nothing and fails nothing.
+      # Last, so the readings are the last lines of each job's log, which its tail shows: the timing
+      # job's times and the shards' counted renders per key (DOCE-LABS-2.8). Before the timing job's,
+      # how fast this runner is, as the time of a fixed loop in Node: a report to read the readings
+      # by, which scales nothing and fails nothing.
       - name: Timing readings
-        if: always() && matrix.name == 'performance'
+        if: always()
+        env:
+          CALIBRATE: ${{ matrix.name == 'performance' }}
         run: |
-          node -e 'const start = performance.now(); let x = 0; for (let i = 0; i < 2e8; i++) x = (x + i * 7) % 1000003; console.log(`CPU calibration: a fixed loop of 2e8 steps took ${Math.round(performance.now() - start)} ms (${x})`)'
+          if [ "$CALIBRATE" = true ]; then node -e 'const start = performance.now(); let x = 0; for (let i = 0; i < 2e8; i++) x = (x + i * 7) % 1000003; console.log(`CPU calibration: a fixed loop of 2e8 steps took ${Math.round(performance.now() - start)} ms (${x})`)'; fi
           cat "$RUNNER_TEMP/timing-readings.txt" 2>/dev/null || echo "No timing readings were written."
 
   font-file-changes:

@@ -115,7 +115,15 @@ interface Carrying {
 
 // Starts, updates, starts again and removes the threads a plan names; a suggestion whose thread is
 // being started is left to that start.
-function carryOut(plan: Plan, { comments, run, linked }: Carrying, starting: Set<string>) {
+interface Upkeep {
+  starting: Set<string>;
+  seen: Set<string>;
+  missing: Set<string>;
+  lifetime: AbortController;
+}
+
+function carryOut(plan: Plan, { comments, run, linked }: Carrying, upkeep: Upkeep) {
+  const { starting, lifetime } = upkeep;
   for (const { suggestion, quote, change } of plan.start) {
     if (starting.has(suggestion.id)) continue;
     starting.add(suggestion.id);
@@ -124,6 +132,7 @@ function carryOut(plan: Plan, { comments, run, linked }: Carrying, starting: Set
     void comments
       .create(thread)
       .then(() => {
+        if (lifetime.signal.aborted) return;
         run(linkQuietly(suggestion.id, id));
         linked?.();
       })
@@ -160,13 +169,17 @@ export function useSuggestionThreads({
   state: EditorState;
   comments: CommentThreads;
   run: (command: Command) => void;
-  options: Pick<DocumentCommentsOptions, 'suggestionThreads' | 'identity'> & {
+  options: Pick<
+    DocumentCommentsOptions,
+    'suggestionThreads' | 'identity' | 'documentId' | 'store'
+  > & {
     onSuggestionLinked?: (() => void) | undefined;
   };
   editable: boolean;
 }): void {
   const asked = options.suggestionThreads;
   const delay = asked ? ((asked === true ? null : asked.delay) ?? DEFAULT_DELAY) : null;
+  const enabled = editable && delay !== null;
   const me = options.identity.currentPerson().id;
   const linked = options.onSuggestionLinked;
   const latest = useRef<Carrying>({ comments, run, linked });
@@ -175,34 +188,40 @@ export function useSuggestionThreads({
   });
   // The suggestions whose threads are being started, so a later pause does not start another,
   // and those the document held at the last pause.
-  const starting = useRef(new Set<string>());
-  const seen = useRef<ReadonlySet<string> | null>(null);
-  const missing = useRef<ReadonlySet<string>>(new Set());
+  const scope = useRef<Upkeep | null>(null);
+  const { documentId, store } = options;
+  useLayoutEffect(() => {
+    const lifetime = new AbortController();
+    scope.current = { lifetime, starting: new Set(), seen: new Set(), missing: new Set() };
+    return () => lifetime.abort();
+  }, [store, documentId, enabled]);
   const { doc } = state;
   const { threads, listed = false } = comments;
   useEffect(() => {
-    if (delay === null) return undefined;
+    const upkeep = scope.current;
+    if (!upkeep || !editable || delay === null) return undefined;
     let timer: ReturnType<typeof setTimeout>;
     const tick = () => {
+      if (upkeep.lifetime.signal.aborted) return;
       const textOf = ({ from, to }: Suggestion) => doc.textBetween(from, to, ' ');
       const suggestions = listSuggestions(doc);
       const now = new Set(suggestions.map((each) => each.id));
       // Gone at two pauses in a row, so a decision being recorded on its thread meanwhile wins.
-      const gone = new Set([...missing.current].filter((id) => !now.has(id)));
-      missing.current = new Set([...(seen.current ?? [])].filter((id) => !now.has(id)));
-      seen.current = now;
+      const gone = new Set([...upkeep.missing].filter((id) => !now.has(id)));
+      upkeep.missing = new Set([...upkeep.seen].filter((id) => !now.has(id)));
+      upkeep.seen = now;
       const plan = planSuggestionThreads(suggestions, {
         threads,
         me,
         textOf,
-        listed: listed && editable,
-        gone: editable ? gone : new Set(),
+        listed,
+        gone,
       });
-      carryOut(plan, latest.current, starting.current);
+      carryOut(plan, latest.current, upkeep);
       // A suggestion just gone is looked at again after another pause.
-      if (missing.current.size > 0) timer = setTimeout(tick, delay);
+      if (upkeep.missing.size > 0) timer = setTimeout(tick, delay);
     };
     timer = setTimeout(tick, delay);
     return () => clearTimeout(timer);
-  }, [doc, threads, listed, me, delay, editable]);
+  }, [doc, threads, listed, me, delay, editable, store, documentId]);
 }

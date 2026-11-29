@@ -11,8 +11,6 @@ import {
   CellSelection,
   findTable,
   goToNextCell,
-  moveTableColumn,
-  moveTableRow,
   selectedRect,
   tableEditing,
   TableMap,
@@ -21,6 +19,7 @@ import { Mapping } from 'prosemirror-transform';
 import { TABLE_BORDER_1PX_CLASS } from '../model/index.js';
 import { createTableFigure } from '../model/schema/caption-content.js';
 import { newBlockRange } from './block-place.js';
+import { lineSelection, moveLines, tableAt } from './table-line-moves.js';
 import { appendTransaction, captureTransaction } from './table-parts.js';
 import { createTablePointer } from './table-pointer.js';
 import { createColumnResize } from './table-resize.js';
@@ -42,12 +41,6 @@ export interface TableLine {
 
 export { DEFAULT_TABLE_CELL_MIN_WIDTH } from '../model/layout/column-widths.js';
 
-/** The table node at a position before it, or null. */
-function tableAt(doc: ProseMirrorNode, pos: number): ProseMirrorNode | null {
-  const node = doc.nodeAt(pos);
-  return node?.type.spec.tableRole === 'table' ? node : null;
-}
-
 /** How many rows or columns a table has. */
 export function tableLineCount(table: ProseMirrorNode, axis: TableAxis): number {
   const map = TableMap.get(table);
@@ -58,13 +51,19 @@ export function tableLineCount(table: ProseMirrorNode, axis: TableAxis): number 
 export function selectTableLine(line: TableLine): Command {
   return (state, dispatch) => {
     const table = tableAt(state.doc, line.table);
-    if (!table || line.index < 0 || line.index >= tableLineCount(table, line.axis)) return false;
-    const [row, column] = line.axis === 'row' ? [line.index, 0] : [0, line.index];
-    const cell = TableMap.get(table).positionAt(row, column, table);
-    const $cell = state.doc.resolve(line.table + 1 + cell);
-    const selection =
-      line.axis === 'row' ? CellSelection.rowSelection($cell) : CellSelection.colSelection($cell);
-    dispatch?.(state.tr.setSelection(selection));
+    if (
+      !table ||
+      !Number.isInteger(line.index) ||
+      line.index < 0 ||
+      line.index >= tableLineCount(table, line.axis)
+    )
+      return false;
+    const { anchor, head } = lineSelection(table, line.table + 1, {
+      axis: line.axis,
+      first: line.index,
+      end: line.index + 1,
+    });
+    dispatch?.(state.tr.setSelection(CellSelection.create(state.doc, anchor, head)));
     return true;
   };
 }
@@ -73,10 +72,17 @@ export function selectTableLine(line: TableLine): Command {
 // and a column's cell in the last row, which a later part never repeats as a header.
 function lineCell(doc: ProseMirrorNode, line: TableLine): number | null {
   const table = tableAt(doc, line.table);
-  if (!table || line.index < 0 || line.index >= tableLineCount(table, line.axis)) return null;
+  if (
+    !table ||
+    !Number.isInteger(line.index) ||
+    line.index < 0 ||
+    line.index >= tableLineCount(table, line.axis)
+  )
+    return null;
   const map = TableMap.get(table);
   const [row, column] = line.axis === 'row' ? [line.index, 0] : [map.height - 1, line.index];
-  return line.table + 1 + map.positionAt(row, column, table);
+  const cell = map.map[row * map.width + column];
+  return cell === undefined ? null : line.table + 1 + cell;
 }
 
 /**
@@ -95,52 +101,16 @@ export function withTableLine(line: TableLine, command: Command): Command {
   };
 }
 
-// Moves a row or column of the table in `state` to the index `to`, with the rows or columns a
-// merged cell spans, and selects it where it lands.
-function moveLine(line: TableLine, to: number): Command {
-  return (state, dispatch) => {
-    const table = tableAt(state.doc, line.table);
-    if (!table || line.index === to || to < 0 || to >= tableLineCount(table, line.axis)) {
-      return false;
-    }
-    // The table commands find their table from the selection, so they run with a caret inside it.
-    const inside = TextSelection.near(state.doc.resolve(line.table + 2));
-    const within = state.apply(state.tr.setSelection(inside));
-    const options = { from: line.index, to, pos: line.table + 1 };
-    const move = line.axis === 'row' ? moveTableRow(options) : moveTableColumn(options);
-    const moved = captureTransaction(move, within);
-    if (!moved) return false;
-    dispatch?.(appendTransaction(state.tr, moved).scrollIntoView());
-    return true;
-  };
-}
-
-// Moves the rows or columns the selection covers to the index `target` gives from their first
-// index and the index after them.
-function moveSelection(axis: TableAxis, target: (first: number, end: number) => number): Command {
-  return (state, dispatch, view) => {
-    const found = findTable(state.selection.$from);
-    if (!found) return false;
-    const rect = selectedRect(state);
-    const [first, end] = axis === 'row' ? [rect.top, rect.bottom] : [rect.left, rect.right];
-    return moveLine({ table: found.pos, axis, index: first }, target(first, end))(
-      state,
-      dispatch,
-      view,
-    );
-  };
-}
-
 /**
  * Moves a row or column of a table to the index `to`, taking the rows or columns a merged cell
  * spans along, and selects it where it lands. Refuses a move that stays in place or lands inside
  * the rows or columns it moves.
  */
 export function moveTableLine(line: TableLine, to: number): Command {
-  const offset = to - line.index;
-  return withTableLine(
-    line,
-    moveSelection(line.axis, (first) => first + offset),
+  return moveLines(
+    line.table,
+    { axis: line.axis, first: line.index, end: line.index + 1 },
+    () => to,
   );
 }
 
@@ -150,7 +120,9 @@ export function moveSelectedTableLine(axis: TableAxis, direction: -1 | 1): Comma
   return (state, dispatch, view) => {
     const found = findTable(state.selection.$from);
     if (!found) return false;
-    return moveSelection(axis, target)(state, dispatch, view);
+    const rect = selectedRect(state);
+    const [first, end] = axis === 'row' ? [rect.top, rect.bottom] : [rect.left, rect.right];
+    return moveLines(found.pos, { axis, first, end }, target)(state, dispatch, view);
   };
 }
 
@@ -177,10 +149,16 @@ export const deleteTableWithCaption: Command = (state, dispatch) => {
  * the caret in its first cell.
  */
 export function insertTable({ rows, columns }: { rows: number; columns: number }): Command {
+  // A table map has one JavaScript array entry per cell.
+  const valid =
+    [rows, columns].every((count) => Number.isSafeInteger(count) && count >= 1) &&
+    rows * columns <= 0xffff_ffff;
   return (state, dispatch) => {
     const { table, table_row: row, table_cell: cell, table_header: header } = state.schema.nodes;
     const range = newBlockRange(state);
-    if (!table || !row || !cell || !header || !range || rows < 1 || columns < 1) return false;
+    if (!table || !row || !cell || !header || !range || !valid) return false;
+    if (!dispatch)
+      return Boolean(state.schema.nodes.table_caption && state.schema.nodes.table_figure);
     const attrs = { tableBorderClass: TABLE_BORDER_1PX_CLASS };
     const line = (type: typeof cell) =>
       row.create(
@@ -190,13 +168,11 @@ export function insertTable({ rows, columns }: { rows: number; columns: number }
     const lines = [line(header), ...Array.from({ length: rows - 1 }, () => line(cell))];
     const figure = createTableFigure(state.schema, table.create(attrs, lines));
     if (!figure) return false;
-    if (dispatch) {
-      const tr = state.tr.replaceWith(range.from, range.to, figure);
-      // The first cell's paragraph opens after the caption, the table, its row and its cell.
-      const caption = figure.firstChild?.nodeSize ?? 0;
-      tr.setSelection(TextSelection.near(tr.doc.resolve(range.from + 1 + caption + 4)));
-      dispatch(tr.scrollIntoView());
-    }
+    const tr = state.tr.replaceWith(range.from, range.to, figure);
+    // The first cell's paragraph opens after the caption, the table, its row and its cell.
+    const caption = figure.firstChild?.nodeSize ?? 0;
+    tr.setSelection(TextSelection.near(tr.doc.resolve(range.from + 1 + caption + 4)));
+    dispatch(tr.scrollIntoView());
     return true;
   };
 }

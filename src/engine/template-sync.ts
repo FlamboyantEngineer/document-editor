@@ -5,14 +5,13 @@
 // a script's output and what its run recorded are the document's own, so neither is drift, and
 // bringing a section back in line keeps them for each script the template still has.
 
-import { Fragment, type Node as ProseMirrorNode, type Schema } from 'prosemirror-model';
+import { Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Command, Transaction } from 'prosemirror-state';
 import {
   type DocumentSection,
   documentSections,
   findTemplateSection,
   joinDocumentPages,
-  readTemplateContent,
   type RegionKind,
   sectionAt,
   sectionRegions,
@@ -20,10 +19,13 @@ import {
   type TemplateFile,
 } from '../model/index.js';
 import { identityAttributesOf } from '../model/schema/element-attributes.js';
-import { sectionOf } from './document-sections.js';
+import { readTemplateParts } from '../model/templates/template-content.js';
+import { footnotesOf, sectionOf } from './document-sections.js';
 import type { EditLockOptions } from './edit-lock.js';
 import { assignElementIds } from './element-ids.js';
+import { citedEntries } from './footnote-model.js';
 import { placeOf } from './section-insertion.js';
+import { startingContent } from './template-section-content.js';
 import { markSystemChange } from './transaction-kind.js';
 
 /** How a document's section drifted from its template. */
@@ -49,6 +51,7 @@ function sectionsOf(doc: ProseMirrorNode) {
   return documentSections(joinDocumentPages(doc).doc).map((section) => ({
     name: section.name,
     content: contentOf(section),
+    footnotes: footnotesOf(section),
   }));
 }
 
@@ -67,19 +70,30 @@ function settledAttrs(node: ProseMirrorNode): Record<string, unknown> {
 
 // What a node reads as, for comparing content: its type, attributes, marks and text, and its
 // children, but a script by its script alone, since its output is what running it gave.
-function fingerprintOf(node: ProseMirrorNode): unknown {
+function fingerprintOf(
+  node: ProseMirrorNode,
+  notes: ReadonlyMap<string, ProseMirrorNode>,
+): unknown {
   const own = { type: node.type.name, attrs: settledAttrs(node) };
   if (node.isText)
     return { ...own, text: node.text, marks: node.marks.map((mark) => mark.toJSON()) };
   if (node.type.name === SCRIPT) return own;
+  if (node.type.name === 'footnote_reference') {
+    const id = String(own.attrs.footnoteId);
+    delete own.attrs.footnoteId;
+    const entry = notes.get(id);
+    return { ...own, body: entry?.children.map((child) => fingerprintOf(child, notes)) ?? [] };
+  }
   const children: unknown[] = [];
-  node.forEach((child) => children.push(fingerprintOf(child)));
+  node.forEach((child) => children.push(fingerprintOf(child, notes)));
   return { ...own, children };
 }
 
 // What a run of blocks reads as, for comparing content.
-const fingerprint = (blocks: Iterable<ProseMirrorNode>) =>
-  JSON.stringify([...blocks].map(fingerprintOf));
+const fingerprint = (blocks: Iterable<ProseMirrorNode>, footnotes: readonly ProseMirrorNode[]) => {
+  const notes = new Map(footnotes.map((entry) => [String(entry.attrs.footnoteId), entry]));
+  return JSON.stringify(Array.from(blocks, (node) => fingerprintOf(node, notes)));
+};
 
 const blocksOf = (content: ProseMirrorNode | null) => content?.children ?? [];
 
@@ -97,7 +111,7 @@ export function templateSectionDrift(
       drift.push({ kind: 'missing', name: section.name });
     }
   }
-  for (const { name, content } of sections) {
+  for (const { name, content, footnotes } of sections) {
     if (name === null) continue;
     const section = findTemplateSection(template, name);
     if (!section) {
@@ -105,8 +119,11 @@ export function templateSectionDrift(
       continue;
     }
     if (section.editable !== false || !section.content?.length) continue;
-    const expected = readTemplateContent(section.content, doc.type.schema, options);
-    if (fingerprint(expected) !== fingerprint(blocksOf(content))) {
+    const expected = readTemplateParts(section.content, doc.type.schema, options);
+    if (
+      fingerprint(expected.blocks, expected.footnotes) !==
+      fingerprint(blocksOf(content), footnotes.content)
+    ) {
       drift.push({ kind: 'stale', name });
     }
   }
@@ -140,17 +157,6 @@ function moveToPlace(tr: Transaction, template: TemplateFile, name: string) {
   const { node, pos } = section;
   tr.delete(pos, pos + node.nodeSize);
   tr.insert(placeOf(tr.doc, order, order.indexOf(name)), node);
-}
-
-// The template content a section starts with, or an empty paragraph.
-function templateContent(
-  schema: Schema,
-  content: unknown,
-  options: TemplateContentOptions,
-): ProseMirrorNode[] {
-  const blocks = readTemplateContent(content ?? [], schema, options);
-  const paragraph = schema.nodes.paragraph?.createAndFill();
-  return blocks.length ? blocks : paragraph ? [paragraph] : [];
 }
 
 // The scripts a run of blocks holds, by their script, each as it last ran.
@@ -211,13 +217,19 @@ export function syncTemplateSections(
     for (const section of documentSections(tr.doc).reverse()) {
       const { node, pos, name } = section;
       if (name && stale.has(name)) {
-        const blocks = templateContent(
-          tr.doc.type.schema,
-          findTemplateSection(template, name)?.content,
-          options,
+        const parts = startingContent(tr.doc, findTemplateSection(template, name), {
+          ...options,
+          replaced: node,
+        });
+        const content = carryScriptOutput(parts.content.content, blocksOf(contentOf(section)));
+        const scripts = Array.from(scriptsIn(content.content).values()).flat();
+        const kept = citedEntries(footnotesOf(section), Fragment.from(scripts));
+        const footnotes = parts.footnotes.append(kept);
+        tr.replaceWith(
+          pos,
+          pos + node.nodeSize,
+          sectionOf(node, { attrs: node.attrs, content, footnotes }),
         );
-        const content = carryScriptOutput(blocks, blocksOf(contentOf(section)));
-        tr.replaceWith(pos, pos + node.nodeSize, sectionOf(node, { attrs: node.attrs, content }));
       } else if (name && unexpected.has(name)) {
         tr.setNodeMarkup(pos, undefined, { ...node.attrs, sectionName: null });
       }
@@ -249,13 +261,8 @@ function insertMissing(
   const like = tr.doc.firstChild;
   if (!like) return;
   const at = placeOf(tr.doc, order, order.indexOf(name));
-  const blocks = templateContent(
-    tr.doc.type.schema,
-    findTemplateSection(template, name)?.content,
-    options,
-  );
-  const content = Fragment.from(blocks);
-  tr.insert(at, sectionOf(like, { attrs: { sectionName: name }, content }));
+  const parts = startingContent(tr.doc, findTemplateSection(template, name), options);
+  tr.insert(at, sectionOf(like, { attrs: { sectionName: name }, ...parts }));
 }
 
 /**

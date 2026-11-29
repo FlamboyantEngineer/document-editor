@@ -1,6 +1,6 @@
 import { Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
-import { documentSchema } from '../../../test/document-markup.js';
+import { documentSchema, findNode } from '../../../test/document-markup.js';
 import {
   BASE_TEMPLATE,
   catalogDocument,
@@ -517,7 +517,7 @@ describe('document catalog', () => {
                 ],
               },
               { type: 'paragraph', content: [abbreviation('AC', 'ac-2')] },
-              { type: 'mathBlock', content: [text('x^2')] },
+              { type: 'mathBlock', attrs: { source: 'x^2' } },
               { type: 'linkedCode', attrs: { url: 'https://example.com/src/main.c' } },
               { type: 'contents', attrs: { kind: 'toc' } },
             ],
@@ -526,6 +526,7 @@ describe('document catalog', () => {
       },
       documentSchema,
     ).doc;
+    expect(findNode(fronted, 'math_display')?.textContent).toBe('x^2');
     const catalog = catalogDocument(fronted, BASE_TEMPLATE);
     // The foreword keeps its number too.
     expect(brief(catalog.toc)).toEqual(['2.|Scope|1']);

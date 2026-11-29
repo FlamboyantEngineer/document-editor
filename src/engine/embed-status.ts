@@ -4,7 +4,7 @@
 // having an update, which the writer takes. A paste filter brings in pasted embeds of a kind the
 // host does not embed as the content they hold.
 
-import { Fragment, Mark, type Node as ProseMirrorNode, type Schema } from 'prosemirror-model';
+import { Fragment, type Node as ProseMirrorNode, type Schema } from 'prosemirror-model';
 import {
   type Command,
   type EditorState,
@@ -38,7 +38,7 @@ import {
   recordHostStatus,
   refreshHostStatus,
 } from './host-status.js';
-import { identifyOutput } from './script-output.js';
+import { identifyOutput, sameOutputContent } from './script-output.js';
 import { suggestionsKey } from './suggestions.js';
 
 /** Where an embed stands against its content as the host has it now. */
@@ -48,7 +48,8 @@ export type EmbedStatus = 'current' | 'update' | 'unavailable' | 'no-access';
 type Resolved = EmbedSnapshot | null | 'no-access';
 
 /** The key the status keeps an embed's content by: its kind and source. */
-export const embedSourceKey = (embed: EmbedSource) => `${embed.kind}\n${embed.source}`;
+export const embedSourceKey = (embed: EmbedSource) =>
+  `${embed.kind.replaceAll('%', '%25').replaceAll('\n', '%0A')}\n${embed.source}`;
 
 const sourceOf = (node: ProseMirrorNode): EmbedSource => ({
   kind: String(node.attrs.kind),
@@ -90,25 +91,6 @@ function decorate(doc: ProseMirrorNode, resolved: ReadonlyMap<string, Resolved>)
     decorations.push(Decoration.node(pos, pos + node.nodeSize, { 'data-embed-status': status }));
   }
   return DecorationSet.create(doc, decorations);
-}
-
-// The attributes that identify an element rather than say what it holds.
-const IDENTITY_ATTRS = new Set(['dataId', 'dataAuthor', 'dataAiSession']);
-
-// Whether two fragments hold the same: the same types, text, marks and attributes, identity aside.
-function sameContent(a: Fragment, b: Fragment): boolean {
-  if (a.childCount !== b.childCount) return false;
-  for (let index = 0; index < a.childCount; index += 1) {
-    const one = a.child(index);
-    const other = b.child(index);
-    if (one.type !== other.type || !Mark.sameSet(one.marks, other.marks)) return false;
-    if (one.isText ? one.text !== other.text : !sameContent(one.content, other.content))
-      return false;
-    for (const key of new Set([...Object.keys(one.attrs), ...Object.keys(other.attrs)])) {
-      if (!IDENTITY_ATTRS.has(key) && one.attrs[key] !== other.attrs[key]) return false;
-    }
-  }
-  return true;
 }
 
 // The content the host loaded as nodes, or null for content the schema cannot read.
@@ -169,7 +151,7 @@ export function applyEmbedUpdate(
     const id = node.attrs.dataId as unknown;
     const identified = typeof id === 'string' && id ? identifyOutput(id, read) : read;
     const content = keepEmbeddedPresentation(node.content, identified);
-    const same = sameContent(node.content, content);
+    const same = sameOutputContent(node.content, content);
     const keys = ['snapshot', 'label', 'pinned'] as const;
     if (same && keys.every((key) => node.attrs[key] === attrs[key])) return false;
     if (!node.type.validContent(content)) return false;

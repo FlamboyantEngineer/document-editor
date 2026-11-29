@@ -19,6 +19,7 @@ import {
 } from '../model/format/document-format-write.js';
 import type { TemplateFile, TemplatePin } from '../model/format/template-format.js';
 import { setPageRegions } from '../model/templates/page-regions.js';
+import { stableKey } from '../utils/stable-key.js';
 import { readContent, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import { resolveRoomScope, type RoomScope } from './room-scope.js';
@@ -171,11 +172,10 @@ export function updateRoomDocument(
   const meta = resolveRoomScope(doc, options.scope).meta;
   checkFormatVersion(meta.getAttr(FORMAT_VERSION_KEY));
   const template = file.template ?? null;
+  const samePin = stableKey(meta.getAttr(TEMPLATE_KEY) ?? null) === stableKey(template);
   doc.transact(() => {
     if (!held) writeContent(content, node);
     else {
-      const samePin =
-        JSON.stringify(meta.getAttr(TEMPLATE_KEY) ?? null) === JSON.stringify(template);
       const kept = withHeldRegions(
         withTemplateRegions(node, options.pageTemplate, template),
         held,
@@ -185,8 +185,7 @@ export function updateRoomDocument(
     }
     if (meta.getAttr(FORMAT_VERSION_KEY) !== DOCUMENT_FORMAT_VERSION)
       meta.setAttr(FORMAT_VERSION_KEY, DOCUMENT_FORMAT_VERSION);
-    if (JSON.stringify(meta.getAttr(TEMPLATE_KEY) ?? null) !== JSON.stringify(template))
-      meta.setAttr(TEMPLATE_KEY, template);
+    if (!samePin) meta.setAttr(TEMPLATE_KEY, template);
   }, options.origin ?? null);
 }
 

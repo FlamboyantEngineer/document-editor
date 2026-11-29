@@ -412,6 +412,27 @@ describe('reading word processing documents', () => {
     expect(() => readDocumentFile(result.file, schema)).not.toThrow();
   });
 
+  it('DOCE-IMPORT-2.3 uses the numbering format and start that an instance overrides', async () => {
+    const id = '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>';
+    const override = '<w:lvl w:ilvl="0"><w:start w:val="4"/><w:numFmt w:val="decimal"/></w:lvl>';
+    const fixture = (start: string) => ({
+      numbering:
+        '<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:numFmt w:val="bullet"/></w:lvl></w:abstractNum>' +
+        '<w:num w:numId="1"><w:abstractNumId w:val="0"/><w:lvlOverride w:ilvl="0">' +
+        start +
+        override +
+        '</w:lvlOverride></w:num>',
+      body: paragraph(run('First'), id),
+    });
+    for (const [start, expected] of [
+      ['', 4],
+      ['<w:startOverride w:val="7"/>', 7],
+    ] as const) {
+      const [list] = blocks(await read(fixture(start)));
+      expect(list).toMatchObject({ type: 'orderedList', attrs: { start: expected } });
+    }
+  });
+
   it('DOCE-IMPORT-2.3 starts a new list where the numbering changes', async () => {
     const result = await read({
       numbering: [
@@ -532,9 +553,9 @@ describe('reading word processing documents', () => {
     ]);
     expect(result.pages[0]?.margins).toEqual({
       top: '72pt',
-      right: '57pt',
+      right: '56.7pt',
       bottom: '72pt',
-      left: '57pt',
+      left: '56.7pt',
     });
   });
 

@@ -269,6 +269,62 @@ describe('embed lock', () => {
 });
 
 describe('embed status and updates', () => {
+  it('DOCE-EMBEDS-3.1 resolves distinct kinds and sources containing line breaks independently', async () => {
+    const first = { kind: 'range', source: 'north\nsummary' };
+    const second = { kind: 'range\nnorth', source: 'summary' };
+    const host: EmbedSourceAdapter = {
+      ...source({}),
+      kinds: [first.kind, second.kind],
+      resolve: (wanted) =>
+        Promise.resolve({
+          ok: true,
+          value: wanted.map((item) => (item.kind === first.kind ? 'no-access' : null)),
+        }),
+    };
+    const state = stateWith(
+      [embedded('r1', rows('A'), first), embedded('r1', rows('B'), { ...second, id: 'e0000002' })],
+      [createEmbedStatus({ source: host, delay: 0 })],
+    );
+    const view = viewOf(state);
+    try {
+      await settle();
+      expect(listEmbeds(view.state.doc).map(({ node }) => embedStatus(view.state, node))).toEqual([
+        'no-access',
+        'unavailable',
+      ]);
+    } finally {
+      view.destroy();
+    }
+  });
+
+  it('DOCE-EMBEDS-3.2 leaves an unchanged signature graphic alone after a host round trip', () => {
+    const content: StoredContent = [
+      {
+        type: 'paragraph',
+        content: [
+          {
+            type: 'signature',
+            attrs: {
+              person: 'p',
+              label: 'Writer',
+              vector: {
+                viewBox: { width: 100, height: 40 },
+                paths: [{ d: 'M5 30 L95 10', fill: false, strokeWidth: 2 }],
+              },
+            },
+          },
+        ],
+      },
+    ];
+    const state = stateWith([embedded('r1', content)]);
+    const command = applyEmbedUpdate(embedOf(state).pos, {
+      snapshot: 'r1',
+      label: 'Set 7',
+      content: JSON.parse(JSON.stringify(content)) as StoredContent,
+    });
+    expect(command(state)).toBe(false);
+  });
+
   it('DOCE-EMBEDS-3.1 marks embeds whose content changed, is gone or is out of reach', async () => {
     const answers = [{ snapshot: 'r2', label: 'Set 7', content: [] }, null, 'no-access' as const];
     const adapter = source({ resolve: answers });

@@ -4,7 +4,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Command, Transaction } from 'prosemirror-state';
-import { findTable, isInTable, selectedRect, TableMap } from 'prosemirror-tables';
+import { findTable, isInTable, type Rect, selectedRect, TableMap } from 'prosemirror-tables';
 import type { TableAxis } from './tables.js';
 
 /** How many leading rows and leading columns of a table hold only header cells. */
@@ -51,17 +51,40 @@ export const headerKey = (axis: TableAxis) => (axis === 'row' ? 'rows' : 'column
 
 const across = (axis: TableAxis): TableAxis => (axis === 'row' ? 'column' : 'row');
 
+// Read the cell coordinates in a single walk of the grid. Searching the whole TableMap for
+// each cell separately makes a header toggle quadratic in the number of cells.
+function layoutOf(table: ProseMirrorNode) {
+  const map = TableMap.get(table);
+  const cells: { node: ProseMirrorNode; offset: number; rect: Rect }[] = [];
+  table.forEach((row, at, top) => {
+    let column = 0;
+    row.forEach((node, inRow) => {
+      const offset = at + 1 + inRow;
+      const base = top * map.width;
+      while (column < map.width && map.map[base + column] !== offset) column++;
+      if (column === map.width) return;
+      const left = column;
+      while (column < map.width && map.map[base + column] === offset) column++;
+      const bottom = Math.min(map.height, top + Number(node.attrs.rowspan));
+      cells.push({ node, offset, rect: { left, right: column, top, bottom } });
+    });
+  });
+  return { map, cells };
+}
+
 // The rows (or columns) of a table all of whose cells are header cells, leaving out the cells
 // that start in the lines given across them.
-function headerLines(table: ProseMirrorNode, axis: TableAxis, leaving?: TableLines): Set<number> {
-  const map = TableMap.get(table);
+function headerLines(
+  { map, cells }: ReturnType<typeof layoutOf>,
+  axis: TableAxis,
+  leaving?: TableLines,
+): Set<number> {
   const count = axis === 'row' ? map.height : map.width;
   const lines = new Set(Array.from({ length: count }, (_, index) => index));
-  for (const offset of new Set(map.map)) {
-    const rect = map.findCell(offset);
+  for (const { node, rect } of cells) {
     const start = leaving?.axis === 'row' ? rect.top : rect.left;
     if (leaving && start >= leaving.from && start < leaving.to) continue;
-    if (isHeader(table.nodeAt(offset))) continue;
+    if (isHeader(node)) continue;
     const [first, end] = axis === 'row' ? [rect.top, rect.bottom] : [rect.left, rect.right];
     for (let line = first; line < end; line += 1) lines.delete(line);
   }
@@ -92,14 +115,12 @@ export function applyHeaders(
   const table = tr.doc.nodeAt(pos);
   const { table_cell: plain, table_header: header } = tr.doc.type.schema.nodes;
   if (!table || !plain || !header) return;
-  const map = TableMap.get(table);
-  const crossing = headerLines(table, across(lines.axis), lines);
+  const layout = layoutOf(table);
+  const crossing = headerLines(layout, across(lines.axis), lines);
   const leading = headers[headerKey(lines.axis)];
-  for (const offset of new Set(map.map)) {
-    const cell = table.nodeAt(offset);
-    const rect = map.findCell(offset);
+  for (const { node: cell, offset, rect } of layout.cells) {
     const start = lines.axis === 'row' ? rect.top : rect.left;
-    if (!cell || start < lines.from || start >= lines.to) continue;
+    if (start < lines.from || start >= lines.to) continue;
     const type = start < leading || covers(rect, across(lines.axis), crossing) ? header : plain;
     if (cell.type !== type) tr.setNodeMarkup(pos + 1 + offset, type, cell.attrs);
   }
@@ -111,16 +132,6 @@ export function selectedLines(
   rect: ReturnType<typeof selectedRect>,
 ): [first: number, end: number] {
   return axis === 'row' ? [rect.top, rect.bottom] : [rect.left, rect.right];
-}
-
-// The cells of a table that cover some of its rows (columns), with their offsets and places.
-function cellsIn(table: ProseMirrorNode, axis: TableAxis, lines: ReadonlySet<number>) {
-  const map = TableMap.get(table);
-  return [...new Set(map.map)].flatMap((offset) => {
-    const node = table.nodeAt(offset);
-    const rect = map.findCell(offset);
-    return node && covers(rect, axis, lines) ? [{ offset, node, rect }] : [];
-  });
 }
 
 /**
@@ -135,13 +146,14 @@ export function toggleHeaderLines(axis: TableAxis): Command {
     const rect = selectedRect(state);
     const [first, end] = selectedLines(axis, rect);
     const lines = new Set(Array.from({ length: end - first }, (_, index) => first + index));
-    const cells = cellsIn(rect.table, axis, lines);
     const { table_cell: plain, table_header: header } = state.schema.nodes;
     if (!plain || !header) return false;
     if (dispatch) {
+      const layout = layoutOf(rect.table);
+      const cells = layout.cells.filter((cell) => covers(cell.rect, axis, lines));
       const making = cells.some((cell) => !isHeader(cell.node));
       const other = across(axis);
-      const kept = headerLines(rect.table, other, { axis, from: first, to: end });
+      const kept = headerLines(layout, other, { axis, from: first, to: end });
       const width = other === 'row' ? rect.map.height : rect.map.width;
       const keep = kept.size < width ? kept : new Set<number>();
       const tr = state.tr;

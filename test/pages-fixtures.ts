@@ -45,6 +45,23 @@ export function page(blocks: Node[], regions: PageRegions = {}) {
 export const pagesDocument = (pages: Node[], sectionName: string | null = null) =>
   node('doc', null, [node('page_section', { sectionName }, pages)]);
 
+/** Sections with distinct body, header and footer text for selection tests. */
+export function documentWithRegions(...bodies: string[]): Node {
+  const paragraph = (text: string) => node('paragraph', null, [documentSchema.text(text)]);
+  return node(
+    'doc',
+    null,
+    bodies.map((body, index) =>
+      node('page_section', null, [
+        page([paragraph(body)], {
+          header: [paragraph(`Header ${String(index + 1)}`)],
+          footer: [paragraph(`Footer ${String(index + 1)}`)],
+        }),
+      ]),
+    ),
+  );
+}
+
 /** How the stub engine lays lines out. */
 export interface StubEngineOptions {
   /** Characters on a line. */

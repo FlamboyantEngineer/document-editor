@@ -230,7 +230,7 @@ function CommentsPanelList(props: DocumentCommentsPanelProps) {
   const { active, select } = usePanelActive(caret, opened);
   const { rows, cards, onOpen } = useInDocumentRows(props, items, context?.view ?? null);
   const policy = usePanelPolicy(props, context, comments);
-  const adding = useDocumentDraft();
+  const adding = useDocumentDraft(props.store, props.documentId, canComment);
   // Comments on the whole document come first, then the document's text in reading order, then
   // the threads it no longer anchors.
   const onDocument = unanchored.filter((thread) => thread.scope === 'document');

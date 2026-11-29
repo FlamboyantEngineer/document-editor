@@ -1,6 +1,7 @@
 // The stress labs' page: a generated document in the document editor with its toolbar, status bar
-// and scrolling frame, proofed by a word-list proofer and completed inline, and the time its pages took to settle, first
-// and after the latest edit. A size picker builds a larger document.
+// and scrolling frame (or a host's chrome besides, `?chrome=host`), proofed by a word-list proofer
+// and completed inline, and the time its pages took to settle, first and after the latest edit. A
+// size picker builds a larger document.
 
 import { EditorState, type Plugin, type Transaction } from 'prosemirror-state';
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
@@ -10,6 +11,7 @@ import {
   type DocumentEditorHandle,
   type DocumentEditorProps,
   type DocumentLayout,
+  DocumentSidePanel,
   inlineCompletionItem,
 } from '../../../src/components/index.js';
 import {
@@ -80,7 +82,8 @@ export interface StressLabOptions {
 // An in-memory host keeping a size's comment threads, or none.
 function useReviewHost(threads: StressLabOptions['threads'], size: number) {
   return useMemo(() => {
-    const listed = threads?.(size);
+    // A host's chrome has a comments pane, which lists the size's threads or none.
+    const listed = threads?.(size) ?? (HOST_CHROME ? [] : null);
     if (!listed) return null;
     return createMemoryHost({
       person: { id: 'lab', name: 'Lab Writer' },
@@ -102,6 +105,23 @@ const RENDERING =
   new URLSearchParams(window.location.search).get('rendering') === 'html-canvas'
     ? 'html-canvas'
     : 'dom';
+
+// `?chrome=host` mounts the chrome a host mounts beside the pages, so the budgets can count what it
+// draws per key: the menubar with the find bar, the outline and search panel at the start, and the
+// properties, comments and contributors panel at the end. Without it the lab keeps the toolbar and
+// status bar alone, the series the typing budgets have measured from the start.
+const HOST_CHROME = new URLSearchParams(window.location.search).get('chrome') === 'host';
+
+const HOST_PANELS = {
+  start: <DocumentSidePanel position="start" panes={['outline', 'search']} template={TEMPLATE} />,
+  end: (
+    <DocumentSidePanel
+      position="end"
+      panes={['properties', 'comments', 'contributors']}
+      template={TEMPLATE}
+    />
+  ),
+};
 
 // `?suggest` types as suggestions, so tracked changes can be tried on the stress documents.
 const SUGGEST = new URLSearchParams(window.location.search).has('suggest');
@@ -258,6 +278,7 @@ function StressLab({
         toolbar={completion ? TOOLBAR : undefined}
         scrollable
         statusBar
+        {...(HOST_CHROME ? { menubar: true, find: true, panels: HOST_PANELS } : {})}
         className="lab-document-editor"
         aria-label="Stress document"
         // The pages drawn taller than they are are counted, for the checks that read the stats.

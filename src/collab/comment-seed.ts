@@ -4,7 +4,7 @@
 
 import type * as Y from '@y/y';
 import type { CommentEntry, CommentThread } from '../host/index.js';
-import { keyOf, plain, readRoomThreads } from './comment-records.js';
+import { keyOf, readRoomThreads, roomRecord } from './comment-records.js';
 import { resolveRoomScope, type RoomScope } from './room-scope.js';
 
 /** Where a room's threads are: the shared handles of an embedded document field. */
@@ -34,7 +34,7 @@ function writeReactions(
 
 function writeEntry(type: Y.Type, threadId: string, entry: CommentEntry): void {
   const { reactions, ...record } = entry;
-  type.setAttr(keyOf(['entry', threadId, entry.id]), plain(record));
+  type.setAttr(keyOf(['entry', threadId, entry.id]), roomRecord(record));
   writeReactions(type, { threadId, entryId: entry.id, reactions });
 }
 
@@ -42,11 +42,11 @@ function writeThread(type: Y.Type, thread: CommentThread): void {
   const { entries, reactions, deletedBy, deletedAt, state, ...fields } = thread;
   // A deleted thread keeps the state it had before; its removal is a record of its own.
   const kept = state === 'resolved' ? 'resolved' : 'open';
-  type.setAttr(keyOf(['thread', thread.id]), plain({ ...fields, state: kept }));
+  type.setAttr(keyOf(['thread', thread.id]), roomRecord({ ...fields, state: kept }));
   for (const entry of entries) writeEntry(type, thread.id, entry);
   writeReactions(type, { threadId: thread.id, entryId: '', reactions });
   if (state === 'deleted')
-    type.setAttr(keyOf(['removed', thread.id]), plain({ by: deletedBy, at: deletedAt }));
+    type.setAttr(keyOf(['removed', thread.id]), roomRecord({ by: deletedBy, at: deletedAt }));
 }
 
 /**
