@@ -11,12 +11,13 @@ import {
   type EditorState,
   NodeSelection,
   Plugin,
-  type Selection,
+  Selection,
   TextSelection,
   type Transaction,
 } from 'prosemirror-state';
 import { CellSelection } from 'prosemirror-tables';
 import { Decoration, DecorationSet } from 'prosemirror-view';
+import { createBodySelection, isBodySelection } from '../engine/body-selection.js';
 import { footnoteCopyNear, sameFootnoteIn } from './footnote-positions.js';
 import { characterWidth } from './graphemes.js';
 import {
@@ -104,6 +105,7 @@ export function projectionSelection(
   near: Selection,
 ): Selection {
   const doc = map.projection;
+  if (isBodySelection(selection)) return createBodySelection(doc) ?? Selection.atStart(doc);
   if (selection instanceof AllSelection) return new AllSelection(doc);
   if (selection instanceof CellSelection) {
     const head = map.toProjection(selection.$headCell.pos + 1, 1);
@@ -172,6 +174,7 @@ export function canonicalSelection(
   selection: Selection,
   doc: ProseMirrorNode,
 ): Selection | null {
+  if (isBodySelection(selection)) return createBodySelection(doc);
   if (selection instanceof AllSelection) return new AllSelection(doc);
   if (selection instanceof NodeSelection) {
     const at = canonicalNodeAt(map, selection.from, doc);

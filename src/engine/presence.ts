@@ -9,6 +9,7 @@ import { type EditorState, Plugin, PluginKey, type Transaction } from 'prosemirr
 import { DecorationSet, type EditorView } from 'prosemirror-view';
 import { isCssColor } from '../model/schema/css-color.js';
 import { viewOnlyInline, viewOnlyWidget } from '../utils/view-only-decorations.js';
+import { createBodySelection } from './body-selection.js';
 import { addressResolver, type PresenceRange } from './presence-address.js';
 
 /**
@@ -37,6 +38,8 @@ export interface Peer {
   /** Their selection; none for a person in the document without one, who has no caret. */
   readonly anchor?: number | null | undefined;
   readonly head?: number | null | undefined;
+  /** Select All in the body, which highlights each page's content separately. */
+  readonly bodySelection?: boolean | undefined;
   /**
    * Their selection by element address, for hosts that share selections without a shared Yjs
    * document; turned into `anchor` and `head` when the peers are set.
@@ -152,6 +155,9 @@ const clamp = (doc: ProseMirrorNode, pos: number) => Math.max(0, Math.min(pos, d
 
 function decorate(doc: ProseMirrorNode, peers: readonly PlacedPeer[]): DecorationSet {
   const atHead = new Map<number, number>();
+  const bodies = peers.some((peer) => peer.bodySelection)
+    ? createBodySelection(doc)?.ranges.map(({ $from, $to }) => ({ from: $from.pos, to: $to.pos }))
+    : undefined;
   const decorations = peers.flatMap((peer) => {
     if (peer.head === null || peer.head === undefined) return [];
     const head = clamp(doc, peer.head);
@@ -160,21 +166,15 @@ function decorate(doc: ProseMirrorNode, peers: readonly PlacedPeer[]): Decoratio
     atHead.set(head, stack + 1);
     const from = Math.min(anchor, head);
     const to = Math.max(anchor, head);
-    const selection =
-      from < to
-        ? [
-            viewOnlyInline(
-              { from, to },
-              {
-                class: 'de-presence-selection',
-                'data-presence-name': peer.name,
-                ...peerAttrs(peer),
-              },
-            ),
-          ]
-        : [];
+    const ranges = peer.bodySelection ? (bodies ?? []) : from < to ? [{ from, to }] : [];
     return [
-      ...selection,
+      ...ranges.map((range) =>
+        viewOnlyInline(range, {
+          class: 'de-presence-selection',
+          'data-presence-name': peer.name,
+          ...peerAttrs(peer),
+        }),
+      ),
       viewOnlyWidget(head, caret(peer, stack), { key: caretKey(peer, stack), side: 1, peer }),
     ];
   });

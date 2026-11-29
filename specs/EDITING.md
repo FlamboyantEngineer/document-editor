@@ -64,10 +64,10 @@ Verification: `src/engine/split-authorship.test.ts`, `src/engine/document-editin
 
 ### DOCE-EDITING-2.1 - Formatting and block types
 
-`Mod-b`, `Mod-i`, `Mod-u`, `Mod-Shift-s`, `Mod-.` or `Mod-;`, `Mod-,` or `Mod-'`, and `Mod-Alt-i` shall toggle bold, italic, underline, strikethrough, superscript, subscript and code, as the shortcut table binds them by default (DOCE-EDITOR-6.2). `Mod-Shift-1` to `Mod-Shift-6` shall make the selected paragraphs and headings headings of that level and `Mod-Shift-0` paragraphs (`setTextblockType`, which the toolbar and menubar run too), every one the selection covers, while a code block or any other text block there keeps its type; a block whose type changes keeps its identity attributes (DOCE-SCHEMA-2.3): its element id, its author, the parts it is split into and the host's own; its look, such as a custom style, is the new type's. `Mod-\` shall clear character formatting and turn headings back into paragraphs; links, comments and suggestions stay.
+`Mod-b`, `Mod-i`, `Mod-u`, `Mod-Shift-s`, `Mod-.` or `Mod-;`, `Mod-,` or `Mod-'`, and `Mod-Alt-i` shall toggle bold, italic, underline, strikethrough, superscript, subscript and code, as the shortcut table binds them by default (DOCE-EDITOR-6.2). `Mod-Shift-1` to `Mod-Shift-6` shall make the selected paragraphs and headings headings of that level and `Mod-Shift-0` paragraphs (`setTextblockType`, which the toolbar and menubar run too), every one the selection covers, while a code block or any other text block there keeps its type; a block whose type changes keeps its identity attributes (DOCE-SCHEMA-2.3): its element id, its author, the parts it is split into and the host's own; its look, such as a custom style, is the new type's. `Mod-\` shall clear character formatting and turn headings back into paragraphs; links, comments and suggestions stay. Formatting and paragraph styles apply to every selected body range. A list wraps each body separately in the same edit.
 
-Implementation: `src/engine/document-editing.ts`, `src/engine/editing-commands.ts`, `src/engine/block-type.ts`
-Verification: `src/engine/document-editing.test.ts`, `src/engine/block-type.test.ts`
+Implementation: `src/engine/document-editing.ts`, `src/engine/editing-commands.ts`, `src/engine/block-type.ts`, `src/engine/selected-nodes.ts`, `src/engine/body-list.ts`
+Verification: `src/engine/document-editing.test.ts`, `src/engine/block-type.test.ts`, `src/engine/body-formatting.test.ts`, `src/components/document-editor/format-items.test.ts`
 
 ### DOCE-EDITING-2.2 - Lists
 
@@ -79,6 +79,8 @@ Verification: `src/engine/document-editing.test.ts`, `src/engine/list-joins.test
 ### DOCE-EDITING-2.3 - Enter
 
 Enter shall add a line in code, split a list item, add a paragraph after a selected block, such as a figure, a page break, a rule, a list of contents, a template block or linked code, wherever the block stands, with the caret in it and the block left as it was, lift an empty block out of its parent, or split the text block, in a table cell within the cell, replacing a selected range of text; a split paragraph's new half shall keep its level. A split at the start of a text block, or of a list item, shall keep the element's identity with its content and make the empty block before it the new element, with a fresh id by the writer (`keepIdentityWithContent`), so a referenced heading keeps its id; a block split by the pagination is left to it.
+
+When all section bodies are selected, Enter replaces their contents with a paragraph break in the first body. Shift+Enter puts a hard line break there. Both keep the other bodies empty and preserve every section's page regions (DOCE-EDITING-2.6).
 
 Implementation: `src/engine/document-editing.ts`, `src/engine/editing-commands.ts`, `src/engine/split-identity.ts`, `src/engine/block-keys.ts`
 Verification: `src/engine/document-editing.test.ts`, `src/engine/block-keys.test.ts`, `e2e/editing.spec.ts`
@@ -99,10 +101,16 @@ Verification: `src/engine/document-editing.test.ts`
 
 ### DOCE-EDITING-2.6 - Select All and page breaks
 
-`Mod-a` shall select the body of every page, from its first text block to its last, without the page chrome; with the selection in a header, footer or footnote area, that region's text alone; a document without pages selects everything. `Mod-Alt-Enter` shall insert a page break at the caret in a text block on its own on the page, splitting it there, or before it with the caret at its start; elsewhere, such as in a list or a table, after the top-level block holding the selection, with the caret in the text block after it, which it adds when there is none. `Mod-z` shall undo, and `Mod-y` and `Mod-Shift-z` redo.
+`Mod-a` and Edit > Select all shall select the complete bodies of all sections, including lists, tables and standalone objects. The selection contains one range per body. Headers, footers and footnote areas stay outside those ranges. From inside a header, footer or footnote area, the command selects that region's text. The caption rule in DOCE-OBJECTS-2.5 still applies. In a document without page regions, the command selects the entire document.
 
-Implementation: `src/engine/document-editing.ts`, `src/engine/editing-commands.ts`
-Verification: `src/engine/document-editing.test.ts`, `e2e/editing.spec.ts`
+Formatting applies to all selected body ranges. A list wraps each body separately. A code block made from the selection contains the selected body text in document order. Copying the body selection takes its blocks in document order. Cutting, deleting, typing or pasting over it shall retain every section, its identity, settings, header and footer. A replacement goes in the first body. Each remaining section has an editable empty paragraph. After deletion the first body also has an editable empty paragraph. The caret returns to the first body, at the end of the replacement. One undo restores the original document and its selected bodies. Reflow, transaction mapping and selection serialization preserve the body scope.
+
+`Mod-Alt-Enter` shall insert a page break at the caret in a text block on its own on the page, splitting it there, or before it with the caret at its start; elsewhere, such as in a list or a table, after the top-level block holding the selection, with the caret in the text block after it, which it adds when there is none. `Mod-z` shall undo, and `Mod-y` and `Mod-Shift-z` redo.
+
+When the entire selection is one body paragraph, commands that replace selected inline content shall retain their ordinary text-selection behavior. This includes inserting a footnote, citation, abbreviation, template variable or image, and converting selected text to inline math.
+
+Implementation: `src/engine/body-selection.ts`, `src/engine/body-selection-view.ts`, `src/engine/document-editing.ts`, `src/engine/editing-commands.ts`, `src/engine/inline-command-selection.ts`, `src/engine/shortcut-commands.ts`
+Verification: `src/engine/body-selection.test.ts`, `src/engine/body-inline-commands.test.ts`, `src/engine/document-editing.test.ts`, `e2e/body-selection.spec.ts`, `e2e/editing.spec.ts`
 
 ### DOCE-EDITING-2.7 - Objects beside text
 
@@ -218,10 +226,14 @@ Verification: `src/engine/clipboard.test.ts`
 
 ### DOCE-EDITING-5.4 - Copied text
 
-The plain text a copy writes shall be the text alone for a selection within one block, such as a word, and otherwise one line for each block the selection touches, with the numbers the reader sees and the document's text does not hold: a heading copied from its start is led by its number as the template numbers it, the first block of a list item by its number (`3.`) or bullet (`•`), indented by a tab for each list around its list, and a list of contents is copied as its rows, each `number text`, then a tab standing for the leader and the page where the list shows pages. Content dragged out as a node writes the default text. A rectangular table selection copies each selected cell in document order. An ordered list that starts at zero keeps its numbering.
+The plain text a copy writes shall be the text alone for a selection within one block, such as a word, and otherwise one line for each block the selection touches, with the numbers the reader sees and the document's text does not hold: a heading copied from its start is led by its number as the template numbers it, the first block of a list item by its number (`3.`) or bullet (`•`), indented by a tab for each list around its list, and a list of contents is copied as its rows, each `number text`, then a tab standing for the leader and the page where the list shows pages. Content dragged out as a node writes the default text. A rectangular table selection copies each selected cell in document order, including a rectangle that spans displayed pages. A native cut writes the same cells and clears their content. An ordered list that starts at zero keeps its numbering.
 
-Implementation: `src/engine/clipboard-text.ts`, `src/engine/contents.ts`
-Verification: `src/engine/clipboard.test.ts`
+A partial text selection with both ends in different section bodies copies their selected blocks in order in both layouts (DOCE-PAGINATION-7.11). The clipboard omits page headers, footnote entries and footers between its ends.
+
+Select All in the body of a sectioned document (DOCE-EDITING-2.6) shall copy each section’s body blocks in order. Rich text keeps lists, marks and inline objects. Both formats omit the intervening page headers, footnote entries and footers. Cut writes the same clipboard content and clears the selected bodies while preserving the sections and their headers and footers.
+
+Implementation: `src/engine/clipboard-text.ts`, `src/engine/contents.ts`, `src/engine/body-selection.ts`, `src/pagination/canonical-clipboard.ts`
+Verification: `src/engine/clipboard.test.ts`, `src/pagination/body-clipboard.test.ts`, `e2e/table-selection.spec.ts`
 
 ### DOCE-EDITING-5.5 - Images in pasted content
 
@@ -285,10 +297,10 @@ Verification: `src/engine/typing-rules.test.ts`, `e2e/editing.spec.ts`
 
 ### DOCE-EDITING-7.1 - Making a checklist
 
-`toggleChecklist(bullets)`, bound to `checklist` (`Mod-Shift-9`) and the toolbar's checklist item, shall make the innermost list around the selection a bulleted checklist, its plain items clear and its ticked items kept, and a checklist a plain bulleted list again; outside a list it shall put the selected blocks in a new checklist, joined with a list of the same kind beside it. The bulleted list item shall not show as pressed in a checklist. Items already present in an adjacent list keep their checkbox state when it joins a new checklist. A numbered list converted to a checklist keeps its element identity and writer.
+`toggleChecklist(bullets)`, bound to `checklist` (`Mod-Shift-9`) and the toolbar's checklist item, shall make the innermost list around the selection a bulleted checklist, its plain items clear and its ticked items kept, and a checklist a plain bulleted list again; outside a list it shall put the selected blocks in a new checklist, joined with a list of the same kind beside it. The bulleted list item shall not show as pressed in a checklist. When all page bodies are selected, the checklist button converts their lists and wraps their other blocks. If all selected blocks are checklists, a second press clears their checkboxes. A pressed bulleted or numbered list button lifts the selected items in each body. Items already present in an adjacent list keep their checkbox state when it joins a new checklist. A numbered list converted to a checklist keeps its element identity and writer.
 
 Implementation: `src/engine/checklists.ts`, `src/engine/shortcut-commands.ts`, `src/components/document-editor/format-items.ts`
-Verification: `src/engine/checklists.test.ts`, `e2e/editing.spec.ts`
+Verification: `src/engine/checklists.test.ts`, `src/engine/body-formatting.test.ts`, `src/components/document-editor/format-items.test.ts`, `e2e/editing.spec.ts`
 
 ### DOCE-EDITING-7.2 - Ticking an item
 

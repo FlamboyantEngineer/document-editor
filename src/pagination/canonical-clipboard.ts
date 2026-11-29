@@ -7,8 +7,10 @@
 
 import type { ResolvedPos, Slice } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
+import { CellSelection } from 'prosemirror-tables';
 import type { EditorProps, EditorView } from 'prosemirror-view';
 import { contentSlice } from '../model/index.js';
+import { copiedSectionSlice } from '../model/pagination/page-slice.js';
 import { type CanonicalPluginsSource, canonicalViewOf } from './canonical-plugins.js';
 import { canonicalSelection } from './selection-mirror.js';
 
@@ -59,7 +61,9 @@ function copiedSlice(source: CanonicalPluginsSource, view: EditorView, slice: Sl
   const map = source.map();
   const own = doc === map.projection && slice.eq(selection.content());
   const mapped = own ? canonicalSelection(map, selection, source.canonical().doc) : null;
-  return mapped ? mapped.content() : contentSlice(slice, source.rules());
+  return mapped
+    ? copiedSectionSlice(mapped.content(), source.rules())
+    : contentSlice(slice, source.rules());
 }
 
 // The first canonical plugin's text of a copied slice; none leaves the text to the view.
@@ -70,6 +74,29 @@ function copiedText(source: CanonicalPluginsSource, view: EditorView, slice: Sli
     if (text) return text;
   }
   return '';
+}
+
+/** Copies the highlighted canonical cells. On the pages a click leaves a caret, and a drag can
+ * leave a native text range across other cells and the page break. */
+export function copySelectedCells(
+  source: CanonicalPluginsSource,
+  view: EditorView,
+  event: ClipboardEvent,
+): boolean {
+  const { selection } = source.canonical();
+  const data = event.clipboardData;
+  const cut = event.type === 'cut';
+  if (!data || (cut && !view.editable) || !(selection instanceof CellSelection)) return false;
+  const { dom, text } = view.serializeForClipboard(selection.content());
+  data.clearData();
+  data.setData('text/html', dom.innerHTML);
+  data.setData('text/plain', text);
+  event.preventDefault();
+  if (cut)
+    source.dispatch(
+      source.canonical().tr.deleteSelection().scrollIntoView().setMeta('uiEvent', 'cut'),
+    );
+  return true;
 }
 
 type ClipboardProps = Pick<

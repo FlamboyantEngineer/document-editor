@@ -36,7 +36,9 @@ Verification: `src/engine/presence.test.ts`
 
 `createAwarenessPresence({ awareness, user })` from `./collab` shall share presence through the shared document's awareness, such as a collaboration-tools room provider's, beside the sync plugin and `createPresence`. It shall publish the reader (`user`: id, name, picture, colour and email), their selection as Yjs relative positions in the `content` type (`cursor`, published again only when it changes, and once more after the views are made when it named no place yet, as when the reader is the first in an empty room; a position inside an inline node with content, such as a template variable, counts the text before that node by its characters, as the shared type does), their status (`status`) and what they did last (`activity`, DOCE-COLLAB-1.6), and set the other people from the awareness on the presence plugin, once for a burst of awareness changes and again after each change from the shared document, so each caret stays on the same characters in every editor whatever its width or layout. A person who leaves is listed no more; the reader's cursor is cleared when the plugin's view goes. The reader joins without a caret: `cursor` stays null until their first pointer press, key press or text input in the content that the browser reports as theirs (trusted); opening the document, focus given by code, scrolling, the toolbar and the others' changes do not place them. Once placed, their caret is shared through blur, a layout switch (a new view of the same plugin) and a reconnection; a new session places them anew. Like the sync plugin, it stays out of the state the paged layout lays out from (its spec says `measured: false`), so one view shares the reader's cursor and status. Any participant writes their awareness, so of another person's it takes a colour only when it is a plain CSS colour (DOCE-COLLAB-1.1) a picture only when its address is `http`, `https` or an inline image (`data:image/`), and an email only when it is one line with one `@`.
 
-Implementation: `src/collab/awareness.ts`, `src/collab/relative-positions.ts`
+A writer using Select All in the body (DOCE-EDITING-2.6) shall publish the optional cursor field `body: true`. A receiving editor shall highlight each page body separately. The relative anchor and head shall both identify the selection’s head so an older editor can show the writer’s caret. An ordinary selection shall keep its existing two relative positions.
+
+Implementation: `src/collab/awareness.ts`, `src/collab/relative-positions.ts`, `src/engine/presence.ts`
 Verification: `src/collab/awareness.test.ts`, `e2e/presence.spec.ts`, `src/collab/relative-positions.test.ts`
 
 ### DOCE-COLLAB-1.6 - Status and activity
@@ -141,6 +143,8 @@ Verification: `src/collab/sync.test.ts`
 ### DOCE-COLLAB-4.4 - One render per burst
 
 Changes from the shared document shall reach the editor together, in one transaction, when the plugin's `schedule` runs (at the end of the current task by default), so a burst of updates is drawn once; `getCollabSync(state).flush()` brings them at once, and an undo comes at once. Local changes made before they arrive, whether sent or not yet sent because the view updates late, shall be moved after them, keeping the selection on the text it was on; a local step that no longer applies after them is dropped.
+
+A body-wide Select All shall keep its scope across incoming changes and local rebases (DOCE-EDITING-2.6).
 
 Implementation: `src/collab/sync-binding.ts`, `src/collab/rebase.ts`
 Verification: `src/collab/sync.test.ts`

@@ -11,7 +11,10 @@ import {
   undoManagerOf,
 } from '../../test/collab-fixtures.js';
 import { documentSchema } from '../../test/document-markup.js';
+import { documentWithRegions } from '../../test/pages-fixtures.js';
+import { positionOf } from '../../test/projection-fixtures.js';
 import { createDocumentEditing } from '../engine/document-editing.js';
+import { selectBody } from '../engine/editing-commands.js';
 import { renumberFootnotes } from '../engine/footnote-numbers.js';
 import { insertFootnote } from '../engine/footnotes.js';
 import { isRemoteTransaction, isSystemChange, markDerived } from '../engine/transaction-kind.js';
@@ -79,11 +82,11 @@ const typeAtEnd = (editor: HeadlessEditor, n: number, text: string) => {
 };
 
 /** Two editors on two Yjs documents that exchange updates when `sync` runs. */
-function pair(options: { manual?: boolean } = {}) {
-  const a = headlessEditor(start(), options);
+function pair(options: { manual?: boolean } = {}, content = start()) {
+  const a = headlessEditor(content, options);
   const docB = new Y.Doc();
   Y.applyUpdate(docB, Y.encodeStateAsUpdate(a.doc));
-  const b = headlessEditor(start(), { ...options, doc: docB });
+  const b = headlessEditor(content, { ...options, doc: docB });
   const sync = () => {
     Y.applyUpdate(b.doc, Y.encodeStateAsUpdate(a.doc, Y.encodeStateVector(b.doc)), 'network');
     Y.applyUpdate(a.doc, Y.encodeStateAsUpdate(b.doc, Y.encodeStateVector(a.doc)), 'network');
@@ -325,6 +328,34 @@ describe('collab sync coalescing', () => {
     expect(b.dispatched.length - before).toBe(1);
     expect(textOf(block(b.state.doc, 1).node)).toBe('First paragraph. one two three');
   });
+
+  it.each([false, true])(
+    'DOCE-COLLAB-4.4 keeps Select All in the bodies after shared edits (local rebase %s)',
+    (local) => {
+      const { a, b, sync } = pair({ manual: true }, documentWithRegions('First', 'Second'));
+      a.runScheduled();
+      b.runScheduled();
+      a.dispatch(a.state.tr.insertText(' shared', positionOf(a.state.doc, 'First') + 5));
+      sync();
+      if (local) b.dispatch(b.state.tr.insertText(' local', positionOf(b.state.doc, 'Second') + 6));
+      b.dispatch(
+        b.state.tr.setSelection(
+          TextSelection.create(b.state.doc, positionOf(b.state.doc, 'First')),
+        ),
+      );
+      expect(selectBody(b.state, b.dispatch)).toBe(true);
+      b.runScheduled();
+      const { doc, selection } = b.state;
+      expect(selection.ranges.map(({ $from, $to }) => doc.textBetween($from.pos, $to.pos))).toEqual(
+        ['First shared', local ? 'Second local' : 'Second'],
+      );
+      b.dispatch(b.state.tr.deleteSelection());
+      sync();
+      a.runScheduled();
+      expectConverged(a, b);
+      expect(textOf(a.state.doc)).toBe('Header 1Footer 1Header 2Footer 2');
+    },
+  );
 
   it('DOCE-COLLAB-4.4 moves local changes made before the burst lands after it', () => {
     const { a, b, sync } = pair({ manual: true });

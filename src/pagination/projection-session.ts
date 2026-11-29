@@ -21,6 +21,7 @@ import type { PagedProjectionOptions } from './projection.js';
 import {
   copyMeta,
   isColumnWidthChange,
+  routeBodyReplacement,
   routeColumnWidth,
   routeDomChange,
 } from './projection-input.js';
@@ -315,8 +316,7 @@ export function showCanonical(session: Session, tr: Transform | null, how: Showi
   session.shown = canonical.doc;
   take(session, how.scroll ? mirrored.tr.scrollIntoView() : mirrored.tr);
   writeTrace(session.options.trace, 'mirror');
-  if (!changed) return;
-  afterChange(session, how.now, mirrored.tr);
+  if (changed) afterChange(session, how.now, mirrored.tr);
 }
 
 // A change shown on the pages: laid out on the next frame when `now`, or once the writer pauses.
@@ -338,6 +338,9 @@ function afterChange(session: Session, now: boolean, tr: Transaction): void {
 export function prepare(session: Session, { fromDom = true } = {}): void {
   if (fromDom) readDom(session);
   syncSelection(session);
+  // The browser may still span unrelated cells after a drag. Show the canonical selection
+  // before releasing it so a second key in the same chord cannot read that range back.
+  if (session.cells.held()) showCanonical(session, null, { now: false, scroll: false });
   session.cells.release();
 }
 
@@ -362,11 +365,11 @@ export function runCommand(session: Session, command: Command): boolean {
 function routeInput(session: Session, tr: Transaction): void {
   if (isColumnWidthChange(tr)) {
     const ctr = routeColumnWidth(tr, session);
-    if (!ctr) return refuse(session);
-    const made = send(session, ctr);
-    return showCanonical(session, chain(ctr.before, made), shownBy(made));
+    return ctr ? dispatchCanonical(session, ctr) : refuse(session);
   }
   syncSelection(session);
+  const replacement = routeBodyReplacement(tr, session.canonical);
+  if (replacement) return dispatchCanonical(session, replacement);
   const { rules } = session;
   const routed = routeDomChange(tr, session);
   if (!routed) return refuse(session);

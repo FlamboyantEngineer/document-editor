@@ -5,6 +5,7 @@
 import { type Command, TextSelection } from 'prosemirror-state';
 import type { VariableEntry } from '../host/adapters.js';
 import { TYPED_VARIABLE_TOKEN } from '../model/index.js';
+import { inlineCommandSelection } from './inline-command-selection.js';
 
 /** The keys of the variables the editor gives itself, in the order the catalog lists them. */
 export const EDITOR_VARIABLES = ['page.current', 'page.total', 'date.current'] as const;
@@ -37,7 +38,7 @@ export function variableCatalog(
 export function insertVariable(key: string): Command {
   return (state, dispatch) => {
     const variable = state.schema.nodes.template_variable;
-    const { $from, $to, from, to } = state.selection;
+    const { $from, $to, from, to } = inlineCommandSelection(state.selection);
     if (!variable || !TYPED_VARIABLE_TOKEN.test(`{{${key}}}`)) return false;
     const parent = $from.parent;
     if (!parent.inlineContent || parent.type.spec.code || !$from.sameParent($to)) return false;

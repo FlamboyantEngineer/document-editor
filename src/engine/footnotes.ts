@@ -28,6 +28,7 @@ import {
   markerRanks,
 } from './footnote-model.js';
 import { reconcileFootnotes } from './footnote-reconcile.js';
+import { inlineCommandSelection, inlineCommandTransaction } from './inline-command-selection.js';
 import { isInlineTextOnly, isRemoteTransaction } from './transaction-kind.js';
 import { typingMarks } from './typing-marks.js';
 
@@ -86,9 +87,10 @@ export function insertFootnote(options: { readonly newId?: () => string } = {}):
     if (!marker || !entry || area === null) return false;
     if (dispatch) {
       const id = (options.newId ?? createElementId)();
-      const { parent } = state.selection.$from;
+      const selection = inlineCommandSelection(state.selection);
+      const { parent } = selection.$from;
       const marks = wrappingMarks(state).filter((mark) => parent.type.allowsMarkType(mark.type));
-      const tr = state.tr.replaceSelectionWith(
+      const tr = inlineCommandTransaction(state, selection).replaceSelectionWith(
         marker.create({ footnoteId: id }, null, marks),
         false,
       );

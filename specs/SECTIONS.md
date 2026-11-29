@@ -71,7 +71,7 @@ Verification: `src/engine/section-insertion.test.ts`
 
 ### DOCE-SECTIONS-2.7 - Emptied sections
 
-`createEmptySectionRemoval({ template, isRemote })`, which the document editor installs, shall take out each insertable section (DOCE-SECTIONS-2.5) that the writer's change leaves holding nothing, one empty text block, in the same undo step as that change, keeping at least one section. A section added empty, and a change from another writer (`isRemote`), shall be left as they are.
+`createEmptySectionRemoval({ template, isRemote })`, which the document editor installs, shall take out each insertable section (DOCE-SECTIONS-2.5) that the writer's change leaves holding nothing, one empty text block, in the same undo step as that change, keeping at least one section. A section added empty, and a change from another writer (`isRemote`), shall be left as they are. Replacing or deleting a body Select All selection (DOCE-EDITING-2.6) keeps every section, including an insertable section whose body becomes empty. Undo and redo restore the section structure of the original edit.
 
 Implementation: `src/engine/section-insertion.ts`, `src/engine/figure-defaults.ts`, `src/components/document-editor/use-document-layout.ts`
 Verification: `src/engine/section-insertion.test.ts`

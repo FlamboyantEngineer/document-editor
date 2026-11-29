@@ -5,6 +5,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type Command, type EditorState, NodeSelection } from 'prosemirror-state';
 import { abbreviationDisplayText } from '../model/index.js';
+import { inlineCommandSelection, inlineCommandTransaction } from './inline-command-selection.js';
 
 /** A glossary entry as an abbreviation cites it. */
 export interface AbbreviationEntry {
@@ -34,11 +35,12 @@ export function insertAbbreviation(
 ): Command {
   return (state, dispatch) => {
     const type = state.schema.nodes.abbreviation_reference;
-    const { $from } = state.selection;
+    const selection = inlineCommandSelection(state.selection);
+    const { $from } = selection;
     if (!type || !$from.parent.inlineContent) return false;
     if (!$from.parent.canReplaceWith($from.index(), $from.indexAfter(), type)) return false;
     if (dispatch) {
-      const { $to, empty } = state.selection;
+      const { $to, empty } = selection;
       const marks = (empty ? state.storedMarks : $from.marksAcross($to)) ?? $from.marks();
       const node = type.create(
         { entryId: entry.id, display, abbr: entry.abbreviation, expansion: entry.expansion },
@@ -46,7 +48,11 @@ export function insertAbbreviation(
         $from.parent.type.allowedMarks(marks),
       );
       // The caret stays right after it, so the writer's typing goes on after the abbreviation.
-      dispatch(state.tr.replaceSelectionWith(node, false).scrollIntoView());
+      dispatch(
+        inlineCommandTransaction(state, selection)
+          .replaceSelectionWith(node, false)
+          .scrollIntoView(),
+      );
     }
     return true;
   };

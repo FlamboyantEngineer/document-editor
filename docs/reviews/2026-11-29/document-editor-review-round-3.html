@@ -178,16 +178,13 @@
         <p class="repo">FlamboyantEngineer/document-editor · November 29, 2026</p>
         <h1>Third repository review</h1>
         <p>
-          Editing lists, saving template footnotes and recovering offline changes exposed ways to
-          lose content. Incremental page layout and status updates also produced results that
-          differed from reopening the same document.
+          Select All could delete entire sections, including their saved headers and footers. Other
+          fixes protect template footnotes and offline drafts, preserve table formatting during
+          refresh, and make incremental layout agree with reopening the document.
         </p>
         <div class="links">
-          <a
-            href="https://github.com/FlamboyantEngineer/document-editor/pulls?q=is%3Apr+head%3Acodex%2Fdocument-editor-review-round-3"
-            >Pull request</a
-          ><a
-            href="https://github.com/FlamboyantEngineer/document-editor/actions?query=branch%3Acodex%2Fdocument-editor-review-round-3"
+          <a href="https://github.com/FlamboyantEngineer/document-editor/pull/527">Pull request</a
+          ><a href="https://github.com/FlamboyantEngineer/document-editor/pull/527/checks"
             >CI checks</a
           ><a href="https://github.com/FlamboyantEngineer/document-editor/pull/525">Second review</a
           ><a
@@ -209,8 +206,8 @@
         ><a href="#gr-formats">Markdown, Word and print</a><a href="#verification">Verification</a>
       </nav>
       <p class="scope">
-        <strong>51 groups of findings.</strong> The third round started from dev at 7fefc0b4 and
-        incorporated dev through e9160476. Each entry links the change and its regression coverage.
+        <strong>54 groups of findings.</strong> The third round started from dev at 7fefc0b4 and
+        incorporated dev through 62fd81a6. Each entry links the change and its regression coverage.
         The pull request contains this round’s changes.
       </p>
       <section id="gr-engine">
@@ -464,6 +461,42 @@
               ><a
                 href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/src/engine/suggestion-refusal.test.ts"
                 >suggestion-refusal.test.ts</a
+              >
+            </div>
+          </article>
+          <article class="finding">
+            <h3>Select All could delete sections and copy their headers, footers and notes</h3>
+            <p>
+              In a two-section document, the keyboard copied body text together with a footnote
+              entry, a footer and a header. Pressing Backspace removed the second section and its
+              saved page regions. The Edit menu could remove both original section identities. Both
+              failures reproduced in Pages and Web.
+            </p>
+            <p>
+              Select All now targets each body separately. Replacement text or rich content goes in
+              the first selected body and the others remain empty. Every section keeps its identity
+              and saved headers and footers, including optional template sections. Copy, cut,
+              formatting, undo, room reload and peer highlights follow the same body selection.
+            </p>
+            <div class="sources">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/src/engine/body-selection.ts"
+                >body-selection.ts</a
+              ><a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/src/engine/section-insertion.ts"
+                >section-insertion.ts</a
+              ><a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/e2e/body-selection.spec.ts"
+                >body-selection.spec.ts</a
+              ><a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/e2e/sections.spec.ts"
+                >sections.spec.ts</a
+              ><a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/src/session/room-reload.test.ts"
+                >room-reload.test.ts</a
+              ><a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/specs/EDITING.md"
+                >EDITING.md</a
               >
             </div>
           </article>
@@ -1298,6 +1331,58 @@
               >
             </div>
           </article>
+          <article class="finding">
+            <h3>Copying selected table cells across pages left the clipboard unchanged</h3>
+            <p>
+              Selecting a rectangle across parts of a split table highlighted the cells on screen,
+              but the browser saw a collapsed text selection. Ctrl+C left the previous clipboard
+              contents in place.
+            </p>
+            <p>
+              Copy and cut use the canonical cell selection for both plain text and rich HTML. Cut
+              clears the chosen cells in one undo step.
+            </p>
+            <div class="sources">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/src/pagination/canonical-clipboard.ts"
+                >canonical-clipboard.ts</a
+              ><a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/e2e/table-selection.spec.ts"
+                >table-selection.spec.ts</a
+              ><a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/specs/EDITING.md"
+                >EDITING.md</a
+              >
+            </div>
+          </article>
+          <article class="finding">
+            <h3>Dragging across section boundaries copied intervening page regions</h3>
+            <p>
+              Dragging from the middle of one section into the next copied the footer and header
+              between them. Both the plain text and the rich HTML contained the extra text. Dragging
+              the same distance across pages of one section produced the expected body text.
+            </p>
+            <p>
+              Body-to-body copy clips the first and last blocks to the selected text and takes
+              intervening body blocks in order. Plain text and rich HTML omit the page regions,
+              while copying directly inside a region retains its contents.
+            </p>
+            <div class="sources">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/src/engine/clipboard-text.ts"
+                >clipboard-text.ts</a
+              ><a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/src/model/pagination/page-slice.ts"
+                >page-slice.ts</a
+              ><a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/e2e/section-clipboard.spec.ts"
+                >section-clipboard.spec.ts</a
+              ><a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/specs/PAGINATION.md"
+                >PAGINATION.md</a
+              >
+            </div>
+          </article>
         </div>
       </section>
       <section id="gr-formats">
@@ -1475,26 +1560,20 @@
         </div>
       </section>
       <section id="follow-up">
-        <h2>Open finding</h2>
+        <h2>Manual selections across sections</h2>
         <p>
-          Cross-section Select All includes page headers, footers and footnotes. In a Chromium test
-          with two sections, the keyboard copied an intervening note, footer and header into both
-          plain text and HTML. This happened in both Pages and Web, where the regions were hidden.
-          Backspace removed the second section and its saved header and footer. Using Edit → Select
-          all followed by Backspace removed both original section IDs and all four saved region
-          overrides. Undo restored both original sections in every tested case. The desired handling
-          of section boundaries during replacement is awaiting a product decision.
+          A manual drag from the middle of one body into another can include a section boundary.
+          Cutting that range currently joins the surviving prefix and suffix in the first section
+          and removes the crossed boundary. One Undo restores both sections. A separate decision
+          about keeping those boundaries during partial-range edits is pending.
         </p>
         <div class="sources">
           <a
-            href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/specs/EDITING.md"
-            >Selection contract</a
+            href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/specs/PAGINATION.md"
+            >Clipboard specification</a
           ><a
-            href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/src/engine/editing-commands.ts"
-            >Keyboard command</a
-          ><a
-            href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/src/components/document-editor/menubar-menus.ts"
-            >Edit menu</a
+            href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/e2e/section-clipboard.spec.ts"
+            >Partial selection coverage</a
           >
         </div>
       </section>
@@ -1502,37 +1581,38 @@
         <h2>Verification</h2>
         <ul>
           <li>
-            On dev base e9160476, all 4,388 related unit tests passed across 451 files, with one
-            skipped. All 17 collaboration guards passed in their separate single-worker run. Lint,
-            formatting, type checking, build, public exports, references and specification checks
-            passed.
+            The review started on dev at 7fefc0b4 and incorporated the earlier review when it landed
+            in dev through PR #526. The third-round pull request targets dev.
           </li>
           <li>
-            Before integrating dev’s newest page-walking changes, all 67 focused Chromium cases
-            passed across editing, tables of contents, footnotes, references, comments, host
-            services and import/export.
+            On the integrated branch, 4,515 related unit cases passed and one was skipped in the
+            broad run. One template-workspace case timed out locally. Its full 12-case file passed
+            in isolation, bringing the successful related cases to 4,516. The separate collaboration
+            guard suite covers 17 additional cases.
           </li>
           <li>
-            A direct Chromium check of two sections with saved headers, footers and inline footnotes
-            reproduced the separate Select All issue. Undo restored both original sections and their
-            content in the tested keyboard and Edit menu cases.
+            An independent Chromium fixture used two sections with saved headers, footers and inline
+            notes, including an optional appendix. Both Pages and Web preserved all section metadata
+            through typing, multi-paragraph paste, deletion, Enter and native input method
+            composition. One Undo restored the original document in each case.
           </li>
           <li>
-            An independent reviewer verified table-caption ownership through the public embed update
-            command in both directions, adding and removing a nested table. A separate comparison
-            matched the earlier output for all 150 generated pairs of top-level tables with varying
-            spans, sizes and formatting.
+            All 29 combined Chromium scenarios across Select All, partial selections, sections and
+            table selection passed. The earlier review fixes also passed 67 focused Chromium
+            scenarios.
           </li>
           <li>
-            An isolated comparison against the second-round PR exposed a cache key that needed the
-            full numbering placement after dev changed. The earlier PR’s prepared fix passed 134
-            tests in 11 affected layout suites. The two prepared branches merge cleanly in a local
-            compatibility check.
+            Native Chromium tests on the integrated editor passed all 12 repetitions of forward copy
+            and backward cut across section bodies. The same four cases failed on the earlier code.
+            Split-table regressions also read both clipboard formats after selecting cells with the
+            pointer and check the neighboring cells and Undo.
           </li>
           <li>
-            The pull request’s CI checks include the full unit and browser suites, package consumers
-            and performance budgets.
+            The table refresh comparison matched the earlier output for all 150 generated pairs of
+            top-level tables with different spans, sizes and formatting. The public embed command
+            also retained both outer captions when adding or removing an inner table.
           </li>
+          <li>The full CI matrix and package checks are linked above.</li>
         </ul>
       </section>
       <footer><a href="#top">Back to top</a></footer>

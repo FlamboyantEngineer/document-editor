@@ -55,3 +55,23 @@ export function contentSlice(slice: Slice, rules: FragmentRules = FRAGMENT_RULES
     open('lastChild', slice.openEnd),
   );
 }
+
+/** A partial copy from one section's body to another's, with the selected blocks open at both edges. */
+export function copiedSectionSlice(slice: Slice, rules: FragmentRules = FRAGMENT_RULES): Slice {
+  const { content } = slice;
+  if (
+    content.childCount < 2 ||
+    content.firstChild?.type.name !== SECTION ||
+    content.lastChild?.type.name !== SECTION
+  )
+    return slice;
+  const start = depthToBlocks(content, 'firstChild');
+  const end = depthToBlocks(content, 'lastChild');
+  if (start === null || end === null || slice.openStart < start || slice.openEnd < end)
+    return slice;
+  // Join fragments within each section. Loose blocks between sections keep their own place.
+  const blocks = content.content.flatMap((node) =>
+    node.type.name === SECTION ? joinFragments(contentBlocks(node.content), rules) : [node],
+  );
+  return new Slice(Fragment.fromArray(blocks), slice.openStart - start, slice.openEnd - end);
+}

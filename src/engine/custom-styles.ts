@@ -13,6 +13,7 @@ import {
   type TextSettings,
 } from '../model/index.js';
 import { documentSectionsKey } from './document-sections.js';
+import { visitSelectedNodes } from './selected-nodes.js';
 import { isInlineTextOnly } from './transaction-kind.js';
 
 /** The block types a custom style applies to. */
@@ -26,8 +27,7 @@ export function customStyleNames(template: TemplateFile): string[] {
 // The text blocks the selection covers that take a custom style, with their positions.
 function styledBlocks(state: EditorState): { node: ProseMirrorNode; pos: number }[] {
   const found: { node: ProseMirrorNode; pos: number }[] = [];
-  const { from, to } = state.selection;
-  state.doc.nodesBetween(from, to, (node, pos) => {
+  visitSelectedNodes(state, (node, pos) => {
     if (STYLED.has(node.type.name)) found.push({ node, pos });
     return !node.isTextblock;
   });

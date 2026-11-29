@@ -15,6 +15,8 @@ import {
 import type { EditorProps } from 'prosemirror-view';
 import { TASK_BOX_CLASS } from '../model/index.js';
 import { pickIdentityAttrs } from '../model/schema/element-attributes.js';
+import { bodyListsMatch, wrapBodyLists } from './body-list.js';
+import { isBodySelection } from './body-selection.js';
 import { sameList } from './list-joins.js';
 import type { ShortcutId } from './shortcuts.js';
 
@@ -40,8 +42,13 @@ export function itemAtSelection(state: EditorState): { node: ProseMirrorNode; po
 }
 
 /** Whether the innermost list item holding the selection is a checklist item. */
-export const isInChecklist = (state: EditorState): boolean =>
-  isTaskItem(itemAtSelection(state)?.node);
+export function isInChecklist(state: EditorState): boolean {
+  const bullets = state.schema.nodes.bullet_list;
+  return (
+    Boolean(bullets && bodyListsMatch(state, bullets, true)) ||
+    isTaskItem(itemAtSelection(state)?.node)
+  );
+}
 
 // Sets `checked` on each item of the innermost list around the selection that `change` names.
 function setChecked(
@@ -82,7 +89,9 @@ export function toggleChecklist(bullets: NodeType): Command {
       view,
     );
   const makeChecklist = autoJoin(wrapChecked, sameList);
+  const body = wrapBodyLists(bullets, true);
   return (state, dispatch, view) => {
+    if (isBodySelection(state.selection)) return body(state, dispatch, view);
     const list = listAt(state.selection.$from);
     if (list) {
       const isChecklist = isInChecklist(state);
