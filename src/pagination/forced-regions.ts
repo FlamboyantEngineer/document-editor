@@ -9,7 +9,7 @@ import { type EditorState, Plugin } from 'prosemirror-state';
 import { DecorationSet } from 'prosemirror-view';
 import { documentDirection, type TextDirection } from '../model/index.js';
 import { documentPages } from '../model/pagination/document-pages.js';
-import { continuingParts, type ForcedBlock, forcedBlocksOf } from './forced-blocks.js';
+import { continuingParts, type ForcedBlock, forcedBlocksOf, NOT_LAID } from './forced-blocks.js';
 import { forcedLinesKey, type ForcedLinesState, isDrawn } from './forced-lines.js';
 import { type Builder, containerSet } from './forced-sets.js';
 import { type InsertedTexts, NO_INSERTED } from './inserted-texts.js';
@@ -73,8 +73,7 @@ export function regionBlocksOf(
     if (!node.isTextblock) return true;
     const table = lines.get(node) ?? null;
     const pos = at.pos + 1 + offset;
-    const reason = table ? {} : { reason: 'not laid out by the engine' };
-    blocks.push({ node, pos, table, ...reason, nested: true });
+    blocks.push({ node, pos, table, ...(table ? {} : NOT_LAID), nested: true });
     return false;
   });
   return blocks;
@@ -97,6 +96,7 @@ export function pagesForcedBlocks(
 ): PageBlock[][] {
   const { headings, paragraphs, labelOf } = engine.numbering(state.doc);
   const continuing = continuingParts(state.doc);
+  const drawing = { headings, paragraphs, inserted, labelOf, continuing };
   const shown = pageVariablesKey.getState(state);
   return documentPages(state.doc).map(({ node, pos: pagePos, section: { scope } }) => {
     const blocks: PageBlock[] = [];
@@ -109,8 +109,7 @@ export function pagesForcedBlocks(
       }
       if (child.type.name !== 'page_content') return;
       child.forEach((top, at) => {
-        const place = { pos: pos + 1 + at, scope, headings, numbered: paragraphs, inserted };
-        for (const block of forcedBlocksOf(engine, top, { ...place, labelOf, continuing }))
+        for (const block of forcedBlocksOf(engine, top, { pos: pos + 1 + at, scope, drawing }))
           blocks.push({ block });
       });
     });
@@ -156,7 +155,7 @@ const builderFor = (
   engine,
   version,
   direction,
-  numbers: new Map(),
+  headings: new Map(),
   paragraphs: new Map(),
   continuing: new Map(),
   blocks: new WeakMap(),

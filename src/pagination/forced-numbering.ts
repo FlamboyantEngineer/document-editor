@@ -14,7 +14,7 @@ import type { PagesTextEngine } from './text-engine-types.js';
 interface DrawnNumbers {
   readonly engine: PagesTextEngine;
   readonly doc: ProseMirrorNode;
-  readonly numbers: ReadonlyMap<number, string>;
+  readonly headings: ReadonlyMap<number, string>;
   readonly paragraphs: ReadonlyMap<number, ParagraphNumber>;
   readonly labelOf?: ((caption: ProseMirrorNode) => string | undefined) | undefined;
   readonly labels?: string | undefined;
@@ -42,15 +42,15 @@ export function numberingFor(
   previous: DrawnNumbers | null,
 ): ReturnType<PagesTextEngine['numbering']> {
   if (previous?.engine !== engine) return engine.numbering(doc);
-  const { numbers, paragraphs, labelOf, labels } = previous;
+  const { headings, paragraphs, labelOf, labels } = previous;
   if (previous.doc === doc) {
-    return { headings: numbers, paragraphs, labelOf, labelsKey: labels };
+    return { headings, paragraphs, labelOf, labelsKey: labels };
   }
   if (!tr || previous.doc !== tr.before || !keepsAllNumbers(tr) || !keepsNumbering(tr)) {
     return engine.numbering(doc);
   }
   return {
-    headings: new Map([...numbers].map(([pos, text]) => [tr.mapping.map(pos), text])),
+    headings: new Map([...headings].map(([pos, text]) => [tr.mapping.map(pos), text])),
     paragraphs: new Map([...paragraphs].map(([pos, number]) => [tr.mapping.map(pos), number])),
     labelOf,
     labelsKey: labels,
@@ -95,7 +95,7 @@ const sameShown = (one: ParagraphNumber, other: ParagraphNumber) =>
 export function sameNumbers(
   previous: DrawnNumbers,
   next: {
-    numbers: ReadonlyMap<number, string>;
+    headings: ReadonlyMap<number, string>;
     paragraphs: ReadonlyMap<number, ParagraphNumber>;
     continuing: Positions;
   },
@@ -105,7 +105,7 @@ export function sameNumbers(
   if (mapped === undefined) return false;
   const map = (pos: number) => (mapped ? mapped.map(pos) : pos);
   return (
-    sameAt(previous.numbers, next.numbers, { map }) &&
+    sameAt(previous.headings, next.headings, { map }) &&
     sameAt(previous.paragraphs, next.paragraphs, { map, equal: sameShown }) &&
     samePositions(previous.continuing, next.continuing, map)
   );

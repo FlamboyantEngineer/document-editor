@@ -23,7 +23,7 @@ import { documentDirection } from '../model/index.js';
 import { pageHolding } from '../model/pagination/document-pages.js';
 import { drawnHeads, type Heads, headsOf, keptNested, sameHeads } from './drawn-heads.js';
 import { type DrawnPages, watchDrawnPages } from './drawn-pages.js';
-import { continuingParts, forcedBlocksOf, forcedPlace } from './forced-blocks.js';
+import { continuingParts, forcedBlocksOf } from './forced-blocks.js';
 import { keepForcedCaret } from './forced-caret.js';
 import { numberingFor, sameNumbers } from './forced-numbering.js';
 import {
@@ -90,7 +90,11 @@ function contentSet(
       if (drawn) locals.push(Decoration.node(offset, end, {}, { contentsDrawn: drawn }));
       return;
     }
-    const forced = forcedBlocksOf(builder.engine, child, forcedPlace(builder, pos, at.scope));
+    const forced = forcedBlocksOf(builder.engine, child, {
+      pos,
+      scope: at.scope,
+      drawing: builder,
+    });
     const heads = headsOf(forced, builder.continuing, at.heads);
     const [first] = forced;
     if (first?.nested) {
@@ -205,7 +209,7 @@ function decorate(
   const engine = source.engine();
   if (!engine) return { builder: null, decorations: DecorationSet.empty };
   const numbering = numberingFor(engine, state, previous);
-  const numbers = numbering.headings;
+  const { headings } = numbering;
   const direction = documentDirection(doc, engine.template);
   const continuing = continuingParts(doc);
   const footnotes = numbersOf(engine);
@@ -217,10 +221,10 @@ function decorate(
     previous.values === values &&
     previous.labels === numbering.labelsKey &&
     previous.direction === direction &&
-    sameNumbers(previous, { numbers, paragraphs: numbering.paragraphs, continuing }, state);
+    sameNumbers(previous, { headings, paragraphs: numbering.paragraphs, continuing }, state);
   const builder: ContentBuilder = {
     engine,
-    numbers,
+    headings,
     version: source.version(),
     doc,
     footnotes,

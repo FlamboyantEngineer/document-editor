@@ -27,7 +27,8 @@ import type { DrawnLines, PagesTextEngine } from './text-engine-types.js';
 export interface Builder {
   readonly engine: PagesTextEngine;
   readonly version: number;
-  readonly numbers: ReadonlyMap<number, string>;
+  /** Each heading's number, by position. */
+  readonly headings: ReadonlyMap<number, string>;
   /** Each numbered paragraph's number, by position. */
   readonly paragraphs: ReadonlyMap<number, ParagraphNumber>;
   /** The labels the pages' captions show, and all of them as one key. */
