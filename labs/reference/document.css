@@ -716,32 +716,13 @@ div.de-host-view {
   white-space: pre;
 }
 
-/* A page's number or the page count in the text takes a box of room for its digits, the same on
-   every page (DOCE-PAGINATION-11.13): the variable stays inline, so a line end or an indent on it
-   is drawn outside the box, and its value is drawn in the box at the right, its digits all as
-   wide. */
+/* A page's number or the page count in the text, and a value of several words holding a cluster
+   the engine cannot measure, which is laid out whole (DOCE-PAGINATION-9.5), take one box over the
+   variable: the variable is that box, with its words inline in it, centred as a reserved cluster
+   is, and a page's number drawn in it at the right, its digits all as wide (DOCE-PAGINATION-11.13).
+   Where its line ends or starts in from the edge at the variable, the variable stays inline, so
+   the line end or indent is drawn outside the box, and a page's number takes the box inside it. */
 .de-document-editor [data-template-variable].de-forced-lines__reserved {
-  display: inline;
-  width: auto;
-}
-
-.de-document-editor [data-template-variable].de-forced-lines__reserved > * {
-  display: inline-block;
-  width: var(--de-reserved-width);
-  text-align: right;
-  text-indent: 0;
-  white-space: pre;
-  font-variant-numeric: tabular-nums;
-}
-
-/* A value of several words holding a cluster the engine cannot measure is laid out whole, one box
-   over the variable (DOCE-PAGINATION-9.5): the variable is that box, its words drawn inline in it,
-   centred as a reserved cluster is. Where its line ends at the variable, the variable stays
-   inline so the line end is drawn after it. */
-.de-document-editor
-  [data-template-variable].de-forced-lines__reserved:has(> :nth-child(2)):not(
-    .de-forced-lines__end
-  ) {
   display: inline-block;
   width: var(--de-reserved-width);
   text-align: center;
@@ -749,9 +730,29 @@ div.de-host-view {
   white-space: pre;
 }
 
-.de-document-editor [data-template-variable].de-forced-lines__reserved:has(> :nth-child(2)) > * {
+.de-document-editor [data-template-variable].de-forced-lines__reserved > :only-child {
+  display: block;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.de-document-editor
+  [data-template-variable].de-forced-lines__reserved:is(
+    .de-forced-lines__end,
+    .de-forced-lines__start
+  ) {
   display: inline;
   width: auto;
+}
+
+.de-document-editor
+  [data-template-variable].de-forced-lines__reserved:is(
+    .de-forced-lines__end,
+    .de-forced-lines__start
+  )
+  > :only-child {
+  display: inline-block;
+  width: var(--de-reserved-width);
 }
 
 /* A heading's number is drawn, not read: its name is its text alone. */
