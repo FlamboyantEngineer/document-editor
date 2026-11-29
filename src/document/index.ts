@@ -16,7 +16,7 @@ export { applyEdits } from '../engine/automation.js';
 export type { EditAddress } from '../engine/automation-address.js';
 export type { DescribedBlock, DescribeOptions } from '../engine/automation-read.js';
 export { describeBlocks } from '../engine/automation-read.js';
-export { assignElementIds, repairElementIds } from '../engine/element-ids.js';
+export { assignElementIds, repairElementIds, withElementIds } from '../engine/element-ids.js';
 export type { OutlineEntry, OutlineOptions } from '../engine/outline.js';
 export { documentOutline, headingSectionSpan } from '../engine/outline.js';
 export type { ReferenceTarget } from '../engine/references.js';
@@ -63,6 +63,7 @@ export type {
   PagesLayoutMath,
   PagesLayoutNumber,
   PagesLayoutObject,
+  PagesLayoutParagraphNumber,
   PagesLayoutVariable,
 } from './pages-layout.js';
 export type { PrintPageOptions } from './print.js';

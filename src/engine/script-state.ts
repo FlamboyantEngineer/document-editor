@@ -28,28 +28,29 @@ export const EMPTY_SCRIPTS_STATE: ScriptsState = {
 // What a run tells the plugin: the blocks it starts on, the blocks it ended on with the failures
 // among them, that a change puts its outputs in, or the blocks found stale.
 export type ScriptsMeta =
-  | { readonly started: readonly string[] }
-  | { readonly ended: readonly string[]; readonly failed: ReadonlyMap<string, string> }
-  | { readonly outputs: true }
+  | { readonly started: ReadonlySet<string> }
+  | {
+      readonly ended: ReadonlySet<string>;
+      readonly failed: ReadonlyMap<string, string>;
+    }
+  | { readonly outputs: ReadonlySet<string> }
   | { readonly stale: readonly string[] };
 
 // The state after a run's news. Only the run's own blocks change.
 export function afterRun(value: ScriptsState, meta: ScriptsMeta | undefined): ScriptsState {
-  if (!meta || 'outputs' in meta) return value;
-  if ('stale' in meta) return { ...value, stale: new Set(meta.stale) };
-  const ids = 'started' in meta ? meta.started : meta.ended;
-  const running = new Set(value.running);
-  // A block that runs again drops the failure it had.
-  const failed = new Map([...value.failed].filter(([id]) => !ids.includes(id)));
-  for (const id of ids) {
-    if ('started' in meta) running.add(id);
-    else running.delete(id);
+  if (!meta) return value;
+  if ('outputs' in meta) {
+    if (!value.stale.size) return value;
+    return { ...value, stale: new Set([...value.stale].filter((id) => !meta.outputs.has(id))) };
   }
-  if (!('ended' in meta)) return { ...value, running, failed };
-  for (const [id, message] of meta.failed) failed.set(id, message);
-  // A block that ran recorded the inputs it read, so it is no longer stale.
-  const stale = new Set([...value.stale].filter((id) => !ids.includes(id) || failed.has(id)));
-  return { running, failed, stale };
+  if ('stale' in meta) return { ...value, stale: new Set(meta.stale) };
+  if ('started' in meta) {
+    const failed = new Map([...value.failed].filter(([id]) => !meta.started.has(id)));
+    return { ...value, running: meta.started, failed };
+  }
+  if (value.running !== meta.ended) return value;
+  const failed = new Map([...value.failed, ...meta.failed]);
+  return { ...value, running: new Set(), failed };
 }
 
 /** The scripts running now, the failure of each block's last run, by id, and the stale ones. */

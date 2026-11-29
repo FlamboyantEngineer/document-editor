@@ -16,7 +16,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { DocumentEditor } from '../../src/components/index.js';
 import {
-  assignElementIds,
   createDocumentEditing,
   createEmbedStatus,
   embedAt,
@@ -26,6 +25,7 @@ import {
   refreshEmbedStatus,
   setEmbedPinned,
   updateEmbed,
+  withElementIds,
 } from '../../src/engine/index.js';
 import type {
   FeedbackAdapter,
@@ -207,8 +207,8 @@ function initialState(): EditorState {
       },
     ],
   };
-  const state = EditorState.create({
-    doc: readDocumentFile(file, schema).doc,
+  return EditorState.create({
+    doc: withElementIds(readDocumentFile(file, schema).doc),
     plugins: [
       createEmbedStatus({ source: SOURCE, delay: 200 }),
       ...createDocumentEditing(schema, {
@@ -219,9 +219,6 @@ function initialState(): EditorState {
       }),
     ],
   });
-  const tr = state.tr;
-  assignElementIds(tr, {});
-  return state.apply(tr.setMeta('addToHistory', false));
 }
 
 // What the host changed, which the lab's controls show.

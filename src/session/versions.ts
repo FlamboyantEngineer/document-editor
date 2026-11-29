@@ -141,7 +141,10 @@ function followVersionList(
     error: null,
   });
   const controller = new AbortController();
+  let requested = 0;
   const refresh = async () => {
+    if (controller.signal.aborted) return;
+    const request = ++requested;
     if (isDenied()) {
       list.set({ ...list.get(), status: 'failed', error: denied('list').error });
       return;
@@ -151,7 +154,7 @@ function followVersionList(
       return;
     }
     const listed = await store.list(documentId, controller.signal);
-    if (controller.signal.aborted) return;
+    if (controller.signal.aborted || request !== requested) return;
     const { value } = listed.ok ? listed : { value: null };
     list.set(
       value

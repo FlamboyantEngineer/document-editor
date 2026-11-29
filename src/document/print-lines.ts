@@ -100,7 +100,20 @@ export function linesContent(
 ): PrintTree[] {
   const items: MarkedTrees[] = [];
   const scan = scanMarks(marks);
+  const indents = new Map(
+    marks
+      .filter((mark) => mark.from === mark.to && mark.class === 'de-forced-lines__indent')
+      .map((mark) => [mark.from, mark]),
+  );
+  let before: MarkedTrees['marks'] = [];
+  const addIndent = (offset: number) => {
+    const mark = indents.get(offset);
+    if (mark) items.push({ marks: before, trees: [emptyMarkTree(mark)] });
+  };
   block.forEach((child, offset) => {
+    // A negative-side widget at a child boundary inherits the preceding content's marks.
+    addIndent(offset);
+    before = child.marks;
     if (child.isText) {
       items.push({ marks: child.marks, trees: textPieces(child.text ?? '', offset, scan) });
       return;
@@ -112,6 +125,7 @@ export function linesContent(
     const hooks = hooksOf(scan(offset).active.filter((mark) => mark.to >= offset + child.nodeSize));
     items.push({ marks: child.marks, trees: hooks ? withHooks(drawn, hooks) : drawn });
   });
+  addIndent(block.content.size);
   return markedContent(items);
 }
 
@@ -174,6 +188,13 @@ export function shownTrees({ label, text, unread = false }: ShownText): PrintTre
   return trees;
 }
 
+// Accumulate marks in drawing order without copying earlier marks at the same position.
+function addMark(groups: Map<number, LineMark[]>, position: number, mark: LineMark): void {
+  const group = groups.get(position);
+  if (group) group.push(mark);
+  else groups.set(position, [mark]);
+}
+
 /** Where the forced lines break inside each variable's value: their marks, by position inside it. */
 export function valueBreaks(
   blocks: readonly { readonly pos: number; readonly marks: readonly LineMark[] }[],
@@ -183,30 +204,68 @@ export function valueBreaks(
     for (const mark of block.marks) {
       if (mark.side === undefined) continue;
       const at = block.pos + 1 + mark.from;
-      found.set(at, [...(found.get(at) ?? []), mark]);
+      addMark(found, at, mark);
     }
   return found;
+}
+
+const emptyMarkTree = (mark: LineMark) =>
+  printElement('span', { class: mark.class, ...(mark.style ? { style: mark.style } : {}) });
+
+/** A reserved value row, with its line feed outside the fixed-width inline box. */
+export function reservedValueTree(text: string, width: number): PrintTree {
+  const feed = text.endsWith('\n');
+  const box = printElement(
+    'span',
+    { class: 'de-forced-lines__reserved', style: `--de-reserved-width: ${width.toFixed(3)}px;` },
+    [{ text: feed ? text.slice(0, -1) : text }],
+  );
+  return printElement('span', {}, feed ? [box, { text: '\n' }] : [box]);
 }
 
 /**
  * A variable's value as the pages draw it inside the variable (DOCE-PAGINATION-9.5): word by word,
  * each word an element of its own, with each break or indent the forced lines draw among them
  * (`valueBreaks`) before the word whose side it precedes, and a justified line's gap after the
- * last word after it.
+ * last word before the text following the value.
  */
 export function valueTrees(value: string, breaks: readonly LineMark[] = []): PrintTree[] {
   const pieces = variablePieces(value);
-  const drawn = (marks: readonly LineMark[]) =>
-    marks.map((mark) =>
-      printElement('span', { class: mark.class, ...(mark.style ? { style: mark.style } : {}) }),
-    );
   const last = pieces.at(-1)?.side ?? -1;
-  return [
-    ...pieces.flatMap((piece) => [
-      ...drawn(breaks.filter((mark) => mark.side === piece.side - 1)),
-      printElement('span', {}, [{ text: piece.text }]),
-    ]),
-    // A gap after the last word, before the text that follows the variable on its line.
-    ...drawn(breaks.filter((mark) => (mark.side ?? -1) > last)),
-  ];
+  const before = new Map<number, LineMark[]>();
+  const boxes = new Map<number, NonNullable<LineMark['valueBox']>>();
+  const after: PrintTree[] = [];
+  for (const mark of breaks) {
+    const { side, valueBox } = mark;
+    if (side === undefined) continue;
+    if (valueBox) {
+      boxes.set(side, valueBox);
+      continue;
+    }
+    if (side > last) {
+      after.push(emptyMarkTree(mark));
+      continue;
+    }
+    addMark(before, side, mark);
+  }
+  const trees: PrintTree[] = [];
+  for (let index = 0; index < pieces.length; index += 1) {
+    const piece = pieces[index];
+    if (!piece) break;
+    const { text, side } = piece;
+    for (const mark of before.get(side - 1) ?? []) trees.push(emptyMarkTree(mark));
+    const box = boxes.get(side);
+    if (!box) {
+      trees.push(printElement('span', {}, [{ text }]));
+      continue;
+    }
+    const end = Math.min(pieces.length, Math.max(index + 1, Math.floor(box.through / 2) + 1));
+    const row = pieces
+      .slice(index, end)
+      .map((word) => word.text)
+      .join('');
+    trees.push(reservedValueTree(row, box.width));
+    index = end - 1;
+  }
+  return trees.concat(after);
 }

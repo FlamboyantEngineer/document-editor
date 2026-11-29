@@ -6,7 +6,7 @@ A host's text proofers, such as a spelling and grammar checker and an abbreviati
 
 ### DOCE-PROOFING-1.1 - What is checked
 
-The plugin shall check the text of each textblock of the document, its pages' bodies and footnote areas, as one text per block: each object in a block, and text in code or deleted by a suggestion, reads as spaces, and an inline atom with text of its own (`leafText`) reads as that text, so each character of the text maps to the block's character or atom it reads. An issue wholly in an atom's text is not shown. Page headers and footers, code blocks and display math are left out, and so is a block holding only spaces.
+The plugin shall check the text of each textblock of the document, its pages' bodies and footnote areas, as one text per block: each object in a block, and text in code or deleted by a suggestion, reads as spaces, and an inline atom with text of its own (`leafText`) reads as that text, so each character of the text maps to the block's character or atom it reads. An issue wholly in an atom's text is not shown, including a single-character value. Page headers and footers, code blocks and display math are left out, and so is a block holding only spaces.
 
 Implementation: `src/engine/proofing.ts`, `src/engine/proofing-text.ts`
 Verification: `src/engine/proofing.test.ts`, `src/engine/host-domain-recipe.test.ts`, `src/engine/proofing-options.test.ts`
@@ -62,7 +62,7 @@ Verification: `src/engine/proofing-options.test.ts`, `src/components/document-ed
 
 ### DOCE-PROOFING-1.9 - The first check
 
-The first check of the whole document shall wait `delay` after the editor starts, or, with `scheduleFirstCheck(run)`, until the host runs it, such as once its pages have painted or the browser is idle, a change before then, such as the pages being laid out, waiting for it too; the function it returns cancels it when the editor goes. Checks after a change wait `delay` as before.
+The first check of the whole document shall wait `delay` after the editor starts, or, with `scheduleFirstCheck(run)`, until the host runs it, such as once its pages have painted or the browser is idle, a change before then, such as the pages being laid out, waiting for it too; the function it returns cancels it when the editor goes. Checks after a change wait `delay` as before, including when the host ran the first check synchronously.
 
 Implementation: `src/engine/proofing-view.ts`
 Verification: `src/engine/proofing-options.test.ts`, `e2e/full-editor-options.spec.ts`
@@ -71,7 +71,7 @@ Verification: `src/engine/proofing-options.test.ts`, `e2e/full-editor-options.sp
 
 ### DOCE-PROOFING-2.1 - Correcting
 
-`replaceProofingIssue(issue, replacement)` shall put the replacement in place of the issue's text, keeping the marks on its first character, including a non-inclusive comment anchor, and leave the caret after it. An empty replacement deletes the issue's text. The command is refused once the issue's text is no longer there, when any part of its range is locked (DOCE-EDITING-4.1), or when it belongs to host-owned content. On pages, an issue in a later part of a paragraph split across them shall be drawn and corrected there as in the whole paragraph.
+`replaceProofingIssue(issue, replacement)` shall put the replacement in place of the issue's text, keeping the marks on its first character, including a non-inclusive comment anchor, and leave the caret after it. An empty replacement deletes the issue's text. The command is refused once the issue's text is no longer there, when any part of its range is locked (DOCE-EDITING-4.1), when it includes an inline object, or when it belongs to host-owned content. On pages, an issue in a later part of a paragraph split across them shall be drawn and corrected there as in the whole paragraph.
 
 Implementation: `src/engine/proofing-commands.ts`, `src/engine/replace-text.ts`
 Verification: `src/engine/proofing.test.ts`, `e2e/proofing.spec.ts`
@@ -92,7 +92,7 @@ Verification: `src/engine/proofing.test.ts`, `src/engine/proofing-options.test.t
 
 ### DOCE-PROOFING-2.4 - Replacing all
 
-`replaceAllProofingIssues(issue, replacement)` shall replace the editable marked issues with the same text and rule, or the same text and kind without a rule, as one change. Locked ranges and host-owned content stay marked. The command is refused when no editable range is left and skips any range the host locks during the batch. A range is replaced once even if several proofers report it. When editable ranges overlap, the first range in document order is replaced and the overlapping ones are skipped. Each replacement keeps the marks on its range’s first character (DOCE-PROOFING-2.1). An empty replacement deletes the chosen ranges. `countAlikeIssues` counts matching non-overlapping ranges before checking whether they are editable.
+`replaceAllProofingIssues(issue, replacement)` shall replace the editable marked issues with the same text and rule, or the same text and kind without a rule, as one change. Locked ranges, ranges containing inline objects and host-owned content stay marked. The command is refused when no editable range is left and skips any range the host locks during the batch. A range is replaced once even if several proofers report it. When editable ranges overlap, the first range in document order is replaced and the overlapping ones are skipped. Each replacement keeps the marks on its range’s first character (DOCE-PROOFING-2.1). An empty replacement deletes the chosen ranges. `countAlikeIssues` counts matching non-overlapping ranges before checking whether they are editable.
 
 Implementation: `src/engine/proofing-commands.ts`, `src/engine/replace-text.ts`
 Verification: `src/engine/proofing.test.ts`, `src/engine/proofing-options.test.ts`, `e2e/proofing.spec.ts`

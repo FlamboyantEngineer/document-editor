@@ -3,7 +3,7 @@
 
 import { cloneJson } from '../clone-json.js';
 import { ELEMENT_ID_PATTERN } from '../element-id.js';
-import type { DocumentFile, StoredNode } from './document-format.js';
+import type { DocumentFile, StoredMark, StoredNode } from './document-format.js';
 
 /** An element whose id is missing, not of the id form, or one an earlier element holds. */
 export interface StoredIdProblem {
@@ -89,14 +89,27 @@ export function assignStoredIds(
   return copy;
 }
 
-// Drops the comment highlights of a run of stored nodes, and every mark list it empties.
-function dropComments(nodes: readonly StoredNode[] | undefined): void {
+// Drop comment highlights and collect the internal references to each source id before copying
+// any target. A reference can come before the target, or its target can be missing altogether.
+function collectCopyReferences(
+  nodes: readonly StoredNode[] | undefined,
+  references: Map<string, StoredMark[]>,
+): void {
   for (const node of nodes ?? []) {
     if (node.marks) {
       node.marks = node.marks.filter((mark) => mark.type !== 'comment');
       if (!node.marks.length) delete node.marks;
     }
-    dropComments(node.content);
+    for (const mark of node.marks ?? []) {
+      const target = mark.attrs?.target;
+      if (mark.type !== 'reference' || typeof target !== 'string') continue;
+      const type = mark.attrs?.referenceType ?? 'internal-heading';
+      if (typeof type !== 'string' || !type.startsWith('internal-')) continue;
+      const pending = references.get(target);
+      if (pending) pending.push(mark);
+      else references.set(target, [mark]);
+    }
+    collectCopyReferences(node.content, references);
   }
 }
 
@@ -110,16 +123,28 @@ export function copyDocumentFile(
   { newId, author = null }: StoredIdOptions,
 ): DocumentFile {
   const copy = cloneJson(file);
-  const taken = new Set<string>();
+  const references = new Map<string, StoredMark[]>();
+  for (const section of copy.sections) {
+    collectCopyReferences(section.content, references);
+    collectCopyReferences(section.header?.content ?? [], references);
+    collectCopyReferences(section.footer?.content ?? [], references);
+  }
+  const taken = new Set<unknown>(references.keys());
+  forEachElement(copy, ({ node }) => taken.add(node.attrs?.[idKey(node)]));
   forEachElement(copy, ({ node }) => {
     let fresh = newId();
     while (taken.has(fresh)) fresh = newId();
     taken.add(fresh);
-    const attrs: Record<string, unknown> = { ...node.attrs, [idKey(node)]: fresh, author };
+    const key = idKey(node);
+    const old = node.attrs?.[key];
+    if (typeof old === 'string' && old) {
+      for (const mark of references.get(old) ?? []) mark.attrs = { ...mark.attrs, target: fresh };
+      references.delete(old);
+    }
+    const attrs: Record<string, unknown> = { ...node.attrs, [key]: fresh, author };
     delete attrs.aiSession;
     if (author === null) delete attrs.author;
     node.attrs = attrs;
   });
-  for (const section of copy.sections) dropComments(section.content);
   return copy;
 }

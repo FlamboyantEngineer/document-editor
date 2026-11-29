@@ -3,7 +3,7 @@
 // whole, such as a figure or the halves of a split paragraph, goes with its own block attribute;
 // inline content with its insertion or deletion mark. Every writer applies this one rule.
 
-import type { StoredNode } from './document-format.js';
+import type { StoredMark, StoredNode } from './document-format.js';
 
 /** How a writer writes a document's suggestions: as if accepted, or as if rejected. */
 export type SuggestionsMode = 'accepted' | 'rejected';
@@ -27,4 +27,21 @@ export function keptContent(
   suggestions: SuggestionsMode,
 ): StoredNode[] {
   return (content ?? []).filter((node) => !isLeftOut(node, suggestions));
+}
+
+const isStoredMark = (value: unknown): value is StoredMark =>
+  typeof value === 'object' && value !== null && 'type' in value && typeof value.type === 'string';
+
+/** The formats a writer shows after accepting or rejecting a suggested format change. */
+export function writtenFormats(
+  node: StoredNode,
+  suggestions: SuggestionsMode,
+): readonly StoredMark[] {
+  const marks = node.marks ?? [];
+  if (suggestions === 'accepted') return marks;
+  const change = marks.find((mark) => mark.type === 'formatChange');
+  if (!change) return marks;
+  // Review and reference marks live on the node itself. Only run formats use the original marks.
+  const before = change.attrs?.before;
+  return Array.isArray(before) ? before.filter(isStoredMark) : [];
 }

@@ -2,6 +2,7 @@ import type { RichTextEngineCommit } from '@flamboyantengineer/ui-components/ric
 import { renderHook } from '@testing-library/react';
 import { EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { type ReactNode, useEffect } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import type { PagedProjection } from '../../pagination/index.js';
@@ -112,6 +113,42 @@ describe('usePagedEditor', () => {
 });
 
 describe('usePagedView', () => {
+  it('DOCE-PAGINATION-7.17 commits the opening values from a child to the host before its next render', () => {
+    const opened = stateOf('Report');
+    const values = { 'document.name': 'Interface notes' };
+    const tr = opened.tr.setDocAttribute('values', values);
+    const made = { from: opened, to: opened.apply(tr) };
+    let host = opened;
+    const paging = renderHook(() =>
+      usePagedEditor({
+        state: opened,
+        onStateChange: (next) => {
+          host = next(host);
+        },
+        body: commitAll,
+        events: {},
+      }),
+    ).result.current;
+    const view = {} as EditorView;
+    const projection = { state: opened, update: vi.fn(), canonicalView: () => view };
+    function Frame({ children }: { children: ReactNode }) {
+      usePagedView({ projection, state: opened } as unknown as PagedEditor, view, {
+        state: opened,
+        ...paging,
+      });
+      return children;
+    }
+    renderHook(
+      () => {
+        useEffect(() => {
+          paging.onCanonical(tr, made);
+        }, []);
+      },
+      { wrapper: Frame },
+    );
+    expect(host.doc.attrs.values).toEqual(values);
+  });
+
   it('DOCE-PAGINATION-7.25 does not show the pages a host state of their own that a later commit of theirs has passed', () => {
     const opened = stateOf('alpha beta gamma');
     const update = vi.fn();

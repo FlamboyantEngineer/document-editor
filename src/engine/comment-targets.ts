@@ -7,6 +7,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Command, EditorState } from 'prosemirror-state';
 import type { CommentTarget, CommentTargetRange } from '../host/index.js';
 import {
+  commentAnchorByThread,
   commentAnchors,
   placeCommentAnchors,
   type PlacedAnchor,
@@ -62,7 +63,7 @@ const blockText = (block: ProseMirrorNode) =>
  * not anchor it, or a text block it marks has no element id.
  */
 export function describeCommentTarget(state: EditorState, thread: string): CommentTarget | null {
-  const anchor = commentAnchors(state).find((each) => each.thread === thread);
+  const anchor = commentAnchorByThread(state, thread);
   return anchor ? targetOf(state.doc, anchor.ranges, anchor.text) : null;
 }
 

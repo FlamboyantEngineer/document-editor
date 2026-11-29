@@ -9,6 +9,7 @@ import type {
   CommentThread,
   HostResult,
 } from '../../host/index.js';
+import { useCommentDocumentState } from './use-comment-document-state.js';
 
 /** One row of a thread's activity. */
 export interface ThreadActivity {
@@ -40,7 +41,7 @@ export function valueOf<T>(result: HostResult<T>, failed: string): T {
   throw new Error(result.error.message ?? failed);
 }
 
-const NO_ACTIVITY: Rows = new Map();
+const noActivity = (): Rows => new Map();
 
 // How many changes have been tracked, which keys each change's row apart from every other.
 let tracked = 0;
@@ -130,7 +131,7 @@ export function useThreadActivity(
     failed: string;
   },
 ) {
-  const [local, setLocal] = useState<Rows>(NO_ACTIVITY);
+  const [local, setLocal] = useCommentDocumentState(documentId, noActivity);
   const typing = useTyping(store, documentId);
   const track = useCallback(
     async <T>(threadId: string, change: TrackedChange, made: Promise<T>): Promise<T> => {
@@ -164,7 +165,7 @@ export function useThreadActivity(
         throw cause;
       }
     },
-    [failed],
+    [failed, setLocal],
   );
   const { settleEntry } = store;
   // A reply written for the reader, cancelled or retried; a refusal shows on the thread as a row,

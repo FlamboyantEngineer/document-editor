@@ -19,12 +19,12 @@ import {
   useDocumentEditorState,
 } from '../../src/components/index.js';
 import {
-  assignElementIds,
   type ContentLimit,
   createDocumentEditing,
   documentCounts,
   ELEMENT_IDS_REPAIR,
   markRemote,
+  withElementIds,
 } from '../../src/engine/index.js';
 import type { FeedbackAdapter } from '../../src/host/index.js';
 import {
@@ -109,12 +109,8 @@ function pluginsFor(choices: EditingChoices, state: EditorState) {
 
 // A document as the host stored it, with the editing chosen; the sample with every id given.
 function open(file: DocumentFile, choices: EditingChoices, withIds = false): EditorState {
-  let opened = EditorState.create({ doc: readDocumentFile(file, SCHEMA).doc });
-  if (withIds) {
-    const tr = opened.tr;
-    assignElementIds(tr, {});
-    opened = opened.apply(tr);
-  }
+  const { doc } = readDocumentFile(file, SCHEMA);
+  const opened = EditorState.create({ doc: withIds ? withElementIds(doc) : doc });
   return opened.reconfigure({ plugins: pluginsFor(choices, opened) });
 }
 

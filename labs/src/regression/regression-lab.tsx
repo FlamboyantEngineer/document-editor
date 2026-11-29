@@ -16,9 +16,9 @@ import {
 } from '../../../src/components/index.js';
 import type { PagesLayout } from '../../../src/document/index.js';
 import {
-  assignElementIds,
   createContents,
   createDocumentEditing,
+  withElementIds,
 } from '../../../src/engine/index.js';
 import type { FontsAdapter } from '../../../src/host/index.js';
 import {
@@ -117,16 +117,13 @@ function opened(
   const template = RELATIVE_SIZES ? withRelativeSizes(resolved) : resolved;
   const schema = createDocumentSchema();
   const state = EditorState.create({
-    doc: readDocumentFile(file, schema).doc,
+    doc: withElementIds(readDocumentFile(file, schema).doc),
     plugins: [
       createContents({ template: () => template }),
       ...createDocumentEditing(schema, { template: () => template, author: () => 'lab' }),
     ],
   });
-  const tr = state.tr;
-  assignElementIds(tr, {});
-  // The ids a document opens with are no edit of the writer's to undo.
-  return { state: state.apply(tr.setMeta('addToHistory', false)), template };
+  return { state, template };
 }
 
 function RegressionLab() {

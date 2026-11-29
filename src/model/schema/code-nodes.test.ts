@@ -13,6 +13,7 @@ describe('code nodes', () => {
       language: 'ts',
       codeBlockContinued: true,
       codeLineStart: 12,
+      codeGutterDigits: null,
     });
     expect(block?.textContent).toBe('const a = 1;\n  return a;');
     expect(findNode(doc, 'code_caption')?.textContent).toBe('Setup');
@@ -41,7 +42,7 @@ describe('code nodes', () => {
   it('DOCE-SCHEMA-3.4 keeps a linked code block and captions it with the file name', () => {
     const html = `<div data-linked-code-block="true" data-url="https://example.com/src/main.ts?raw=1" data-code-language="ts" data-start-line="3" class="linked-code-block"><pre data-code-language="ts" spellcheck="false">${captionLine('linked-code', 'doc-linked-code-caption-line', 'main.ts')}<code spellcheck="false">run();</code></pre></div>`;
     const block = findNode(parseMarkup(html), 'linked_code_block');
-    expect(block?.attrs).toMatchObject({ code: 'run();', startLine: 3 });
+    expect(block?.attrs).toMatchObject({ code: 'run();', startLine: 3, codeGutterDigits: null });
     expect(roundTrip(html)).toBe(html);
   });
 

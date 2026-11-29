@@ -6,7 +6,7 @@ import { Button } from '@flamboyantengineer/ui-components/button';
 import { FileUpload } from '@flamboyantengineer/ui-components/file-upload';
 import { Popover, PopoverTrigger } from '@flamboyantengineer/ui-components/popover';
 import { TextField } from '@flamboyantengineer/ui-components/text-field';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type {
   AssetAdapter,
   DiagramAdapter,
@@ -148,7 +148,7 @@ function AssetBrowser({
           search={load}
           onCancel={() => setOpen(false)}
           onSelect={(item) => {
-            const asset = found(String(item.id));
+            const asset = found(item);
             setOpen(false);
             if (asset) onPick(picked(asset));
           }}
@@ -174,7 +174,7 @@ export function ImageSource({
   onPick: (asset: PickedAsset) => void;
   onAddress: (src: string) => void;
 }) {
-  const [search] = useState(() => assets?.search?.bind(assets));
+  const search = useMemo(() => assets?.search?.bind(assets), [assets]);
   return (
     <>
       {assets ? (

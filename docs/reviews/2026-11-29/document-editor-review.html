@@ -1,0 +1,1373 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="description"
+      content="Repository review of document-editor with findings, regression evidence, benchmarks and verification."
+    />
+    <title>document-editor · Repository review</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #172d32;
+        --muted: #465e62;
+        --line: #cbd9d6;
+        --dark: #123d42;
+        --green: #095e52;
+        --paper: #fafbf7;
+        --white: #fff;
+        --gold: #dfb765;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+        scroll-padding-top: 1.4rem;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          16px/1.57 'Source Sans 3',
+          'Segoe UI',
+          Arial,
+          sans-serif;
+      }
+      a {
+        color: var(--green);
+        text-decoration-thickness: 0.08em;
+        text-underline-offset: 0.18em;
+      }
+      a:hover {
+        color: #903f12;
+      }
+      a:focus-visible {
+        outline: 3px solid #cd7b11;
+        outline-offset: 3px;
+      }
+      code,
+      .mono,
+      .metric,
+      .location {
+        font-family: 'IBM Plex Mono', Consolas, monospace;
+      }
+      code {
+        font-size: 0.87em;
+        background: #eaf1ee;
+        padding: 0.1em 0.3em;
+        border-radius: 3px;
+        overflow-wrap: anywhere;
+      }
+      header {
+        background: var(--dark);
+        color: #eff7f1;
+        border-top: 6px solid var(--gold);
+      }
+      .wrap {
+        max-width: 1200px;
+        margin: auto;
+        padding-inline: clamp(1.15rem, 5.8vw, 4.6rem);
+      }
+      .mast {
+        padding-top: 1.5rem;
+        padding-bottom: 2.65rem;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding-bottom: 1rem;
+        border-bottom: 1px solid #477172;
+        font-size: 0.83rem;
+        letter-spacing: 0.045em;
+      }
+      .brand span:first-child {
+        font-weight: 700;
+      }
+      .brand time {
+        color: #d0e2dd;
+      }
+      h1,
+      h2 {
+        font-family: 'Source Serif 4', 'Iowan Old Style', Georgia, serif;
+        line-height: 1.12;
+        letter-spacing: -0.035em;
+      }
+      h1 {
+        margin: 2.15rem 0 0.75rem;
+        font-size: clamp(2.8rem, 6.2vw, 5.25rem);
+        font-weight: 500;
+      }
+      .lede {
+        margin: 0;
+        max-width: 800px;
+        font-size: clamp(1.05rem, 1.8vw, 1.28rem);
+        color: #e2efea;
+        line-height: 1.5;
+      }
+      .branch {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem 0.95rem;
+        flex-wrap: wrap;
+        margin: 1.5rem 0 0;
+        font-size: 0.85rem;
+      }
+      .branch code {
+        background: #275358;
+        color: white;
+      }
+      .branch a {
+        color: #ffdc95;
+      }
+      main.wrap {
+        display: grid;
+        grid-template-columns: 160px minmax(0, 1fr);
+        gap: clamp(1.5rem, 4.5vw, 4rem);
+        padding-block: 2.75rem 4rem;
+      }
+      nav {
+        font-size: 0.87rem;
+        align-self: start;
+        position: sticky;
+        top: 1rem;
+        border-top: 2px solid var(--dark);
+        padding-top: 0.7rem;
+      }
+      nav strong {
+        display: block;
+        margin-bottom: 0.65rem;
+      }
+      nav a {
+        display: block;
+        text-decoration: none;
+        color: var(--muted);
+        padding: 0.26rem 0;
+        line-height: 1.35;
+      }
+      main section {
+        margin: 0 0 2.75rem;
+      }
+      h2 {
+        font-size: clamp(1.8rem, 3.6vw, 2.5rem);
+        font-weight: 500;
+        margin: 0 0 0.95rem;
+      }
+      h3 {
+        font-size: 1.08rem;
+        line-height: 1.32;
+        margin: 0 0 0.4rem;
+        color: #183e3d;
+      }
+      p {
+        margin: 0.3rem 0 0.7rem;
+      }
+      .risks {
+        counter-reset: rank;
+        list-style: none;
+        margin: 1rem 0 0;
+        padding: 0;
+        border: 1px solid var(--line);
+        background: #fff;
+      }
+      .risks li {
+        counter-increment: rank;
+        display: grid;
+        grid-template-columns: 2rem 1fr;
+        gap: 0.35rem;
+        padding: 1.05rem 1.2rem;
+        line-height: 1.48;
+      }
+      .risks li + li {
+        border-top: 1px solid var(--line);
+      }
+      .risks li:before {
+        content: counter(rank);
+        font:
+          600 1.1rem/1.45 'IBM Plex Mono',
+          Consolas,
+          monospace;
+        color: var(--green);
+      }
+      .risks strong {
+        display: block;
+        margin-bottom: 0.12rem;
+      }
+      .risks a {
+        font-size: 0.88rem;
+      }
+      .measurements {
+        border: 1px solid var(--line);
+        border-radius: 3px;
+        background: white;
+      }
+      .measure {
+        display: grid;
+        grid-template-columns: 36% 1fr;
+        gap: 1.1rem;
+        align-items: start;
+        padding: 1rem 1.15rem;
+      }
+      .measure + .measure {
+        border-top: 1px solid var(--line);
+      }
+      .measure .metric {
+        font-weight: 700;
+        font-size: clamp(1rem, 2.25vw, 1.5rem);
+        color: var(--green);
+        letter-spacing: -0.05em;
+        white-space: nowrap;
+      }
+      .measure .unit {
+        display: block;
+        font-size: 0.79rem;
+        font-weight: 700;
+        color: var(--muted);
+      }
+      .measure p {
+        margin: 0;
+        font-size: 0.94rem;
+      }
+      .note {
+        font-size: 0.89rem;
+        color: var(--muted);
+        margin-top: 0.65rem;
+      }
+      .findings {
+        border-top: 2px solid var(--dark);
+        padding-top: 1.15rem;
+      }
+      .items {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0 1.65rem;
+      }
+      article {
+        padding: 0.95rem 0 1rem;
+        border-top: 1px solid var(--line);
+        overflow-wrap: anywhere;
+      }
+      article p {
+        font-size: 0.96rem;
+        line-height: 1.54;
+        margin: 0 0 0.42rem;
+      }
+      .sources {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.1rem 0.8rem;
+        font-size: 0.81rem;
+        font-weight: 600;
+      }
+      .verification {
+        border-top: 2px solid var(--dark);
+        padding-top: 1.15rem;
+      }
+      .verification table {
+        width: 100%;
+        border-collapse: collapse;
+        background: #fff;
+        border: 1px solid var(--line);
+        font-size: 0.93rem;
+      }
+      .verification th,
+      .verification td {
+        padding: 0.65rem 0.8rem;
+        text-align: left;
+        vertical-align: top;
+        border-bottom: 1px solid var(--line);
+      }
+      .verification thead th {
+        background: #e4efeb;
+        color: var(--dark);
+        font-size: 0.85rem;
+      }
+      .verification th[scope='row'] {
+        width: 34%;
+        font-weight: 600;
+      }
+      .provenance {
+        padding: 1rem 1.2rem;
+        background: #eaf2ee;
+        border-left: 3px solid var(--green);
+        font-size: 0.94rem;
+      }
+      footer {
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 0.8rem;
+      }
+      footer .wrap {
+        padding-block: 0.9rem;
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+      }
+      @media (max-width: 860px) {
+        main.wrap {
+          display: block;
+        }
+        nav {
+          position: static;
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 0.1rem 1rem;
+          margin-bottom: 2rem;
+          border-top: 0;
+          border-bottom: 1px solid var(--line);
+          padding: 0 0 1rem;
+        }
+        nav strong {
+          width: 100%;
+          margin-bottom: 0.15rem;
+        }
+        .items {
+          column-gap: 1.3rem;
+        }
+      }
+      @media (max-width: 610px) {
+        .items {
+          display: block;
+        }
+        .measure {
+          display: block;
+        }
+        .measure p {
+          margin: 0.35rem 0 0;
+        }
+        .measure .unit {
+          display: inline;
+          margin-left: 0.5rem;
+        }
+        main.wrap {
+          padding-top: 1.5rem;
+        }
+        .mast {
+          padding-bottom: 1.7rem;
+        }
+        .risks li {
+          padding: 0.85rem;
+          grid-template-columns: 1.3rem 1fr;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+      }
+      @media print {
+        @page {
+          margin: 16mm;
+        }
+        body {
+          background: white;
+          color: #111;
+          font-size: 10pt;
+        }
+        header,
+        .mast {
+          background: none;
+          color: #111;
+          border: 0;
+        }
+        header .brand,
+        header .lede,
+        .branch code,
+        .branch a {
+          color: #111;
+          background: none;
+        }
+        .mast,
+        .wrap,
+        main.wrap {
+          max-width: none;
+          padding: 0;
+        }
+        .brand {
+          border-color: #999;
+        }
+        .mast {
+          margin-bottom: 1em;
+        }
+        .brand time {
+          color: #333;
+        }
+        h1 {
+          font-size: 29pt;
+          margin: 12pt 0 4pt;
+        }
+        h2 {
+          font-size: 18pt;
+        }
+        .lede,
+        .branch {
+          font-size: 10pt;
+        }
+        .branch {
+          margin-top: 6pt;
+        }
+        main.wrap {
+          display: block;
+        }
+        nav,
+        footer {
+          display: none;
+        }
+        main section {
+          margin: 0 0 1.1em;
+        }
+        .items {
+          display: block;
+          columns: 2;
+          column-gap: 16pt;
+        }
+        .findings {
+          padding-top: 8pt;
+        }
+        article,
+        .measure,
+        .risks li,
+        tr,
+        .provenance {
+          break-inside: avoid;
+        }
+        .findings h2 {
+          break-after: avoid;
+        }
+        article {
+          font-size: 9pt;
+          padding: 6pt 0;
+        }
+        h3 {
+          font-size: 11pt;
+        }
+        article p,
+        .measure p,
+        .verification table {
+          font-size: 9pt;
+        }
+        .sources,
+        .note {
+          font-size: 8pt;
+        }
+        a {
+          color: #204843;
+        }
+        .risks,
+        .measurements,
+        .provenance {
+          background: white;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header id="top">
+      <div class="wrap mast">
+        <div class="brand">
+          <span>document-editor / Engineering review</span
+          ><time datetime="2026-11-29">November 29, 2026</time>
+        </div>
+        <h1>Repository review</h1>
+        <p class="lede">
+          The highest-impact fixes protect unsaved text, preserve revision metadata and keep delayed
+          edits out of the wrong document. Formatting could also cross a page break into an
+          unselected header. Large table imports and comment lists repeated work for each row or
+          thread.
+        </p>
+        <div class="branch" id="pr-status">
+          <span>Review branch <code>codex/repository-review-20261129</code></span
+          ><span>Target <code>dev</code></span><!-- PR_STATUS_START -->
+          <a href="https://github.com/FlamboyantEngineer/document-editor/pull/521"
+            >Open pull request #521</a
+          >
+          <a href="https://github.com/FlamboyantEngineer/document-editor/pull/521/checks"
+            >View checks</a
+          >
+          <!-- PR_STATUS_END --><a
+            download="document-editor-review.html"
+            href="document-editor-review.html"
+            >Download HTML</a
+          >
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <nav aria-label="Report sections">
+        <strong>In this report</strong> <a href="#priorities">Highest impact</a
+        ><a href="#performance">Measurements</a><a href="#sessions">Saving and collaboration</a
+        ><a href="#engine">Editing engine</a><a href="#layout">Layout and print</a
+        ><a href="#formats">Documents and formats</a><a href="#ui">Editor UI</a
+        ><a href="#tooling">Build and tooling</a><a href="#verification">Verification</a>
+      </nav>
+      <div>
+        <section id="priorities">
+          <h2>Highest impact</h2>
+          <ol class="risks">
+            <li>
+              <div>
+                <strong>Save and restore the content the writer sees.</strong>A flush could report
+                success without saving a field. A queued autosave could overwrite existing saved
+                text with an empty document. Refresh and restore could lose a language or variable
+                update. <a href="#sessions">Saving and history</a>
+              </div>
+            </li>
+            <li>
+              <div>
+                <strong>Keep work attached to its document.</strong>A late script result or comment
+                reply could land in another document that reused a block or thread ID. Repeated
+                cancellation could also remove adjacent text written by somebody else.
+                <a href="#engine">Commands and scripts</a> · <a href="#ui">Comments</a>
+              </div>
+            </li>
+            <li>
+              <div>
+                <strong>Preserve the parts the reader did not edit.</strong>Marking a selection
+                across a page break could format an intervening header. A proofing replacement could
+                delete an inline object. Copying a document could leave internal references broken.
+                <a href="#layout">Pagination</a> · <a href="#engine">Proofing</a> ·
+                <a href="#formats">Copies</a>
+              </div>
+            </li>
+          </ol>
+        </section>
+        <section id="performance">
+          <h2>Measured improvements</h2>
+          <div class="measurements">
+            <div class="measure">
+              <div>
+                <span class="metric">345 → 9 ms</span
+                ><span class="unit">stored table construction</span>
+              </div>
+              <p>
+                6,000 input rows alternated between rows with merged cells and fully covered rows.
+                Output also matched the original implementation on 1,000 seeded synthetic grids.
+              </p>
+            </div>
+            <div class="measure">
+              <div>
+                <span class="metric">1,313 → 33 ms</span
+                ><span class="unit">print mark grouping before upstream PR #519</span>
+              </div>
+              <p>
+                A 6,000-word variable had 6,000 justified-line gap marks. Grouping and drawing the
+                marks produced identical print trees. During the review, upstream PR #519
+                independently landed the same improvement. The merged branch uses its drawing
+                implementation.
+              </p>
+            </div>
+            <div class="measure">
+              <div>
+                <span class="metric">500 → 1</span><span class="unit">full document walks</span>
+              </div>
+              <p>
+                Describing 500 unindexed comment threads on one unchanged document now builds one
+                fallback index. With an existing index, 1,000 threads previously triggered 500,500
+                linear anchor comparisons. The new lookup uses direct key access.
+              </p>
+            </div>
+            <div class="measure">
+              <div>
+                <span class="metric">3,582 → 398</span
+                ><span class="unit">dependency directory reads</span>
+              </div>
+              <p>
+                Searching for nine shared packages in the installed checkout took one tree walk.
+                Both implementations reported the same package locations.
+              </p>
+            </div>
+            <div class="measure">
+              <div>
+                <span class="metric">150,000</span><span class="unit">stress-case size</span>
+              </div>
+              <p>
+                Separate fixtures covered 150,000 container children, 150,000 words in one variable
+                and a Markdown table with 150,000 one-cell rows. Each previously exceeded a
+                JavaScript call or argument limit. The table export produced 750,008 characters. The
+                variable fixture retained every word in drawing order. Upstream #519 now also covers
+                a 200,000-word value.
+              </p>
+            </div>
+            <div class="measure">
+              <div>
+                <span class="metric">&lt; 5,120</span
+                ><span class="unit">line-offset reads before upstream PR #519</span>
+              </div>
+              <p>
+                Assigning 512 words across 256 lines now assigns each word to a line in a single
+                pass. In a separate 512-word, 512-wrap layout, binary search reduced word-start
+                reads from 131,327 to 5,111, with the same starts and widget positions. Upstream
+                #519 now supplies both algorithms. The review retains additional operation-count
+                tests.
+              </p>
+            </div>
+          </div>
+          <p class="note">
+            Elapsed times are medians of five warm Node 24 runs for the two named operations.
+            Directory reads, offset reads and stress-case sizes are structural measurements.
+          </p>
+        </section>
+        <section id="sessions" class="findings">
+          <h2>Saving, history and collaboration</h2>
+          <div class="items">
+            <article>
+              <h3>Held edits could disappear on flush</h3>
+              <p>
+                A clean document could report a successful flush while unsaved text was still in a
+                field. Flushing now commits held edits before checking whether there is anything to
+                save.
+              </p>
+              <span class="sources"
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/session/store-saving.ts"
+                  >Save logic</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/session/document-session.test.ts"
+                  >Held-field test</a
+                ></span
+              >
+            </article>
+            <article>
+              <h3>A queued save could empty a document</h3>
+              <p>
+                If a writer cleared the text while a previous save was in flight, a queued automatic
+                save could overwrite the saved document. The automatic empty-document guard now
+                evaluates the exact document at the front of the save queue. The writer can still
+                explicitly save an empty document.
+              </p>
+              <span class="sources"
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/session/store-saving.ts"
+                  >Save logic</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/session/document-session.test.ts"
+                  >Queue regression</a
+                ></span
+              >
+            </article>
+            <article>
+              <h3>Saving, refresh and restore could lose document settings</h3>
+              <p>
+                Another writer’s language or variable changes could be dropped and the old values
+                written back. A fallback history restore also kept the current settings when
+                restoring historical text. Remote refresh now sets and clears root attributes while
+                preserving the caret. A fallback restore applies them with the body in one undoable
+                edit. Direction-only changes now make a document dirty, survive reopening, and
+                participate in three-way merges, including clearing an override to inherit the
+                template direction. The refresh diff also reuses sibling offsets across gaps.
+              </p>
+              <span class="sources"
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/engine/replace-document-content.ts"
+                  >Remote refresh</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/session/version-restore.ts"
+                  >Restore</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/session/store-refresh.test.ts"
+                  >Refresh tests</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/session/versions.test.ts"
+                  >History tests</a
+                ></span
+              >
+            </article>
+            <article>
+              <h3>Opening a paged editor could lose resolved header values</h3>
+              <p>
+                The mounted editor filled the document’s variables before its parent registered the
+                callback that commits edits to the host. The page could briefly show the right
+                values while the host still held an empty record. Registering the callback in a
+                layout effect keeps the stored document and the header in sync on opening and after
+                host updates. The existing header, spreadsheet and math scenarios exposed this
+                ordering bug.
+              </p>
+              <span class="sources"
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/components/document-editor/use-paged-projection.ts"
+                  >Paged editor</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/components/document-editor/use-paged-projection.test.ts"
+                  >Opening regression</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/e2e/host-services.spec.ts"
+                  >Browser scenarios</a
+                ></span
+              >
+            </article>
+            <article>
+              <h3>Older history results could hide a new revision</h3>
+              <p>
+                Overlapping version-list requests could place an older snapshot above the revision
+                that had just been saved. Only the latest request can update the list.
+              </p>
+              <span class="sources"
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/session/versions.ts"
+                  >History controller</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/session/versions.test.ts"
+                  >Out-of-order test</a
+                ></span
+              >
+            </article>
+            <article>
+              <h3>Host-defined names could lose values or crash reactions</h3>
+              <p>
+                Three-way merges, variable lookup and refresh, DOCX output and the in-memory
+                reaction store mishandled ordinary keys such as <code>constructor</code>. The
+                affected paths now distinguish stored keys from inherited object members. A room
+                reconstructing a variable record also appends each entry once.
+              </p>
+              <span class="sources"
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/session/merge.ts"
+                  >Merge</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/collab/delta.ts"
+                  >Room decoder</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/engine/document-values.test.ts"
+                  >Variable refresh test</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/model/format/docx.test.ts"
+                  >DOCX test</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/host/memory-host.test.ts"
+                  >Reactions test</a
+                ></span
+              >
+            </article>
+          </div>
+        </section>
+        <section id="engine" class="findings">
+          <h2>Editing commands and asynchronous services</h2>
+          <div class="items">
+            <article>
+              <h3>Script results could reach the wrong document</h3>
+              <p>
+                An earlier run could overwrite or finish a later run if the documents shared script
+                block IDs. Each run now has its own identity. Cancelled runs, discarded outputs,
+                plugin-filtered writes and outdated staleness checks preserve the state of the
+                current output.
+              </p>
+              <span class="sources"
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/engine/scripts.ts"
+                  >Script runner</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/engine/scripts.test.ts"
+                  >Run identity tests</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/engine/script-staleness.test.ts"
+                  >Staleness tests</a
+                ></span
+              >
+            </article>
+            <article>
+              <h3>Automation could remove a writer’s text</h3>
+              <p>
+                Finishing or cancelling a stream twice could delete adjacent identical text. A
+                blocked insertion could look successful if the text was already present. Streams now
+                verify that an insertion changed the document and consume cancellation state once.
+                Noninteger or nonfinite offsets are refused before a text operation.
+              </p>
+              <span class="sources"
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/engine/automation-stream.ts"
+                  >Stream</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/engine/automation-stream.test.ts"
+                  >Stream tests</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/engine/automation.test.ts"
+                  >Address tests</a
+                ></span
+              >
+            </article>
+            <article>
+              <h3>Proofing could replace an inline object or stop checking</h3>
+              <p>
+                A correction could target a single-character inline object or remove an object
+                embedded in a marked phrase. Proofing and search now use the same replaceability
+                rules. A host that starts the first check synchronously no longer prevents checks
+                after subsequent edits.
+              </p>
+              <span class="sources"
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/engine/proofing-commands.ts"
+                  >Proofing commands</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/engine/proofing-view.ts"
+                  >Scheduler</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/engine/proofing-options.test.ts"
+                  >Regressions</a
+                ></span
+              >
+            </article>
+            <article>
+              <h3>Delayed lookups could outlive the state that requested them</h3>
+              <p>
+                A stale host reply could suppress a fresh reference or embed lookup during its
+                debounce delay. A glossary answer could also edit abbreviations after the writer
+                switched to suggestion mode. The status plugin invalidates the old request
+                immediately, and abbreviation refresh rechecks editing mode before dispatch.
+              </p>
+              <span class="sources"
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/engine/host-status.ts"
+                  >Host status</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/engine/reference-status.test.ts"
+                  >Reference tests</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/engine/abbreviation-refresh.test.ts"
+                  >Abbreviation tests</a
+                ></span
+              >
+            </article>
+            <article>
+              <h3>Completion and keyboard handlers could interrupt typing</h3>
+              <p>
+                Blur or a context menu now cancels a scheduled inline completion, including the
+                interval before the provider is contacted. Math conversion, typed menus and template
+                draft fields leave candidate-confirming keys to the input method, including Enter
+                reported with key code 229.
+              </p>
+              <span class="sources"
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/engine/inline-completion.test.ts"
+                  >Completion tests</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/engine/math-input.test.ts"
+                  >Math tests</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/components/document-editor/mention-menu.test.tsx"
+                  >Mention menu</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/components/template-editor/numbering-presets.test.tsx"
+                  >Template fields</a
+                ></span
+              >
+            </article>
+          </div>
+        </section>
+        <section id="layout" class="findings">
+          <h2>Pagination, layout and printing</h2>
+          <div class="items">
+            <article>
+              <h3>Formatting crossed into unselected page regions</h3>
+              <p>
+                Adding or removing a mark on a canonical text block split across pages could also
+                mark unrelated headers, footers or footnotes between its fragments. The projection
+                now applies the mark to each selected piece. A mark-name typo was also corrected so
+                the generated test exercises bold operations.
+              </p>
+              <span class="sources"
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/pagination/projection-steps.ts"
+                  >Projection</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/pagination/projection-map.test.ts"
+                  >Cross-page tests</a
+                ></span
+              >
+              <p>
+                When a host supplies a complete replacement editor state, its projected pages now
+                receive the root settings, including document language and direction. Fallback print
+                output also inherits the template direction and honors a stored override.
+              </p>
+              <p class="links">
+                <a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/pagination/projection-view.test.ts"
+                  >State replacement tests</a
+                >
+                <a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/document/print.test.ts"
+                  >Fallback print tests</a
+                >
+              </p>
+            </article>
+            <article>
+              <h3>Reordered footnotes could leave too little space</h3>
+              <p>
+                A page citing footnotes in a different order from their source lost the gap
+                following the original last entry. In the regression fixture, reserving the gap
+                increases the allocation from 45 to 53 CSS pixels. The cache key advances from
+                version 16 to 17 so pages measured with the old spacing are recomputed.
+              </p>
+              <span class="sources"
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/pagination/footnote-area.ts"
+                  >Reservation</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/pagination/layout-inputs.ts"
+                  >Layout key</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/pagination/text-engine.test.ts"
+                  >Geometry test</a
+                ></span
+              >
+            </article>
+            <article>
+              <h3>A drag could strand or prematurely reflow edits</h3>
+              <p>
+                A first edit at time zero collided with the idle sentinel. A zero settling delay
+                could also reflow the page during a drag. Pending work now survives both conditions
+                and resumes on release, drop, drag end or blur.
+              </p>
+              <span class="sources"
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/pagination/layout-triggers.ts"
+                  >Settling logic</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/pagination/layout-triggers.test.ts"
+                  >Interaction tests</a
+                ></span
+              >
+            </article>
+            <article>
+              <h3>Large containers and long variables exceeded call limits</h3>
+              <p>
+                A container with 150,000 populated or empty children exceeded the JavaScript
+                argument limit during geometry calculation. One pass now computes stacked bounds and
+                collapsed margins. Upstream #519 fixed the related word-limit and line-assignment
+                problems during review. The branch keeps that implementation and streams widgets
+                without first allocating an array of decorations per variable.
+              </p>
+              <span class="sources"
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/layout-engine/blocks/stack.ts"
+                  >Stacking</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/layout-engine/blocks/containers.test.ts"
+                  >Container test</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/layout-engine/variable-pieces.test.ts"
+                  >Long-value test</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/layout-engine/text-layout-work.test.ts"
+                  >Layout work tests</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/document/print-lines.ts"
+                  >Print geometry</a
+                ></span
+              >
+            </article>
+            <article>
+              <h3>Fitted table columns could miss the requested width</h3>
+              <p>
+                Fit now reserves feasible whole-pixel minima and distributes remaining pixels by
+                fractional remainder. A table with widths 40, 1,000 and 1,000 fitted to 401 pixels
+                previously used 400. It now uses 32, 185 and 184. A 10.5-pixel input is also
+                covered.
+              </p>
+              <span class="sources"
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/model/layout/column-widths.ts"
+                  >Width calculation</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/model/layout/column-widths.test.ts"
+                  >Examples</a
+                ></span
+              >
+            </article>
+          </div>
+        </section>
+        <section id="formats" class="findings">
+          <h2>Copies, file formats and document operations</h2>
+          <div class="items">
+            <article>
+              <h3>Document copies could point back to their source</h3>
+              <p>
+                Internal references now follow copied elements, including forward references and
+                links in stored section headers and footers. New IDs exclude source IDs and
+                unresolved targets. Duplicate source IDs resolve to their first element. External
+                references retain their destination.
+              </p>
+              <span class="sources"
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/model/format/document-format-ids.ts"
+                  >Copy logic</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/model/format/document-format-ids.test.ts"
+                  >Copy tests</a
+                ></span
+              >
+            </article>
+            <article>
+              <h3>DOCX imports changed links, pagination and discussions</h3>
+              <p>
+                The archive reader checks the declared ZIP comment length when locating the
+                directory. Word imports honor explicit false values for page breaks and repeating
+                table headers, recognize field boundaries within a single run, and follow comment
+                ancestry independent of XML order. A reversed 55-comment chain previously emerged as
+                five threads.
+              </p>
+              <span class="sources"
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/import/docx/read-docx-limits.test.ts"
+                  >ZIP test</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/import/docx/read-docx-structure.test.ts"
+                  >Page and table tests</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/import/docx/read-docx.test.ts"
+                  >Link and reply tests</a
+                ></span
+              >
+            </article>
+            <article>
+              <h3>Markdown exports lost link history and altered inline code</h3>
+              <p>
+                Rejecting a suggested link edit now preserves its original URL or restores plain
+                text. Markdown and DOCX share the stored-format reader. All-space code spans keep
+                their exact spaces. Abbreviation tables follow the selected suggestion mode and
+                collect citations only when a table requests them. Caption reading now reuses the
+                shared inline-text joiner.
+              </p>
+              <span class="sources"
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/model/format/left-out.ts"
+                  >Prior formatting</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/model/format/markdown-fidelity.test.ts"
+                  >Link tests</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/model/format/markdown-round-trip.test.ts"
+                  >Code tests</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/model/format/markdown.test.ts"
+                  >Glossary tests</a
+                ></span
+              >
+            </article>
+            <article>
+              <h3>Stored text and metadata could produce false differences</h3>
+              <p>
+                Reference runs with equal attributes in a different key order now stay together.
+                Overlapping comment and suggestion ranges for the same thread contribute their text
+                once. Thread anchors are collected in one document walk. The authored-content
+                comparison now ignores discussion and authorship metadata in section headers and
+                footers as it does in the body.
+              </p>
+              <span class="sources"
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/document/stored-elements.ts"
+                  >Stored anchors</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/document/stored-elements.test.ts"
+                  >Anchor tests</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/document/authored-content.test.ts"
+                  >Authored-content tests</a
+                ></span
+              >
+            </article>
+            <article>
+              <h3>Template validation and inheritance mishandled edge cases</h3>
+              <p>
+                Malformed sections or nested content could make image validation throw before it
+                returned issues. Host extension fields named <code>header</code>,
+                <code>levels</code> or <code>constructor</code> also collided with built-in
+                inheritance rules. Known template fields keep their own rules, and extension records
+                merge by their own keys.
+              </p>
+              <span class="sources"
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/model/templates/template-content.ts"
+                  >Shape validation</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/model/format/template-format.test.ts"
+                  >Validation tests</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/model/format/template-format-resolve.test.ts"
+                  >Inheritance tests</a
+                ></span
+              >
+            </article>
+            <article>
+              <h3>Table operations repeated work at scale</h3>
+              <p>
+                Stored-table construction counts retained rows once, then uses those counts to
+                adjust row spans when it removes fully covered rows. A Markdown export of 150,000
+                one-cell rows previously threw a range error while finding the widest row. The new
+                bounded reduction completed the export. XML child lookup also stops at its first
+                match.
+              </p>
+              <span class="sources"
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/document/stored-table.ts"
+                  >Stored tables</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/document/stored-table.test.ts"
+                  >Construction tests</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/model/format/markdown/tables.ts"
+                  >Markdown writer</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/import/xml-read.ts"
+                  >XML reader</a
+                ></span
+              >
+            </article>
+          </div>
+        </section>
+        <section id="ui" class="findings">
+          <h2>Editor, comments and template UI</h2>
+          <div class="items">
+            <article>
+              <h3>A late reply could appear in the next document</h3>
+              <p>
+                Switching documents could retain the previous document’s thread list, pending
+                activity or a late reply result, including where the two documents had the same
+                thread ID. Results now reach only the document that initiated the operation. For the
+                same document, a fresh subscription snapshot supersedes an older list request, even
+                if that request later fails.
+              </p>
+              <span class="sources"
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/components/document-comments/comment-thread-list.ts"
+                  >Thread state</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/components/document-comments/use-comment-threads.test.tsx"
+                  >Switching tests</a
+                ></span
+              >
+            </article>
+            <article>
+              <h3>Comment threads repeatedly scanned the document</h3>
+              <p>
+                Describing a thread searched its anchor list from the beginning. With no editor
+                index, it walked the entire document on every lookup. The editor now uses its
+                existing anchor indexes, and caches one fallback index per immutable document. Edits
+                invalidate the fallback while cursor moves reuse it.
+              </p>
+              <span class="sources"
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/engine/comment-targets.ts"
+                  >Target lookup</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/engine/comment-targets.test.ts"
+                  >Index tests</a
+                ></span
+              >
+            </article>
+            <article>
+              <h3>Image insertion could use the wrong revision</h3>
+              <p>
+                Overlapping searches returning the same asset ID could cause a selected row to
+                insert an older snapshot. Each picker row now identifies its original search result,
+                and an open figure dialog follows a replacement asset adapter. Historical search
+                results can be collected when their rows are released.
+              </p>
+              <span class="sources"
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/components/document-editor/asset-search.ts"
+                  >Search</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/components/document-editor/figure-dialog.test.tsx"
+                  >Picker tests</a
+                ></span
+              >
+            </article>
+            <article>
+              <h3>Host displays could show stale selections or ranges</h3>
+              <p>
+                Changing a host component’s selector could leave it reading the old property until
+                the editor changed. Moving a suggestion without changing its text could also leave
+                the host with stale positions. Selector caching now includes the selector and
+                comparator, and suggestion notifications include the updated ranges.
+              </p>
+              <span class="sources"
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/components/document-editor/editor-store.test.tsx"
+                  >Selector tests</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/components/document-editor/use-change-notifications.test.ts"
+                  >Notification tests</a
+                ></span
+              >
+            </article>
+            <article>
+              <h3>Template name limits could split a Unicode character</h3>
+              <p>
+                Saving a name at the UTF-16 length limit now preserves complete code points,
+                including emoji. The template workspace also reuses inherited settings and
+                dirty-state calculations while their inputs stay the same.
+              </p>
+              <span class="sources"
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/components/template-editor/template-identity.test.tsx"
+                  >Name tests</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/src/components/template-workspace/use-template-workspace.ts"
+                  >Workspace</a
+                ></span
+              >
+            </article>
+          </div>
+        </section>
+        <section id="tooling" class="findings">
+          <h2>Build, packaging and test tooling</h2>
+          <div class="items">
+            <article>
+              <h3>Lab builds could serve stale fixtures</h3>
+              <p>
+                The lab launcher now includes its bundled document fixtures, fonts and test helpers
+                when deciding whether to rebuild. The timestamp scan stops once it finds a change
+                and still checks directory timestamps for additions and removals.
+              </p>
+              <span class="sources"
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/scripts/start-labs.mjs"
+                  >Launcher</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/test/start-labs.test.ts"
+                  >Rebuild test</a
+                ></span
+              >
+            </article>
+            <article>
+              <h3>Package and shard checks could miss mistakes</h3>
+              <p>
+                The packed-consumer check now imports the host and import entries alongside the
+                other public entry points. It locates every shared dependency in one walk. The lab
+                sharder compares the full list of selected test names, so an omitted test cannot be
+                hidden by an extra one. The README distinguishes development React 19.3.1 from the
+                consumer’s 19.2.7.
+              </p>
+              <span class="sources"
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/scripts/check-consumer.mjs"
+                  >Consumer check</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/scripts/lab-shards.mjs"
+                  >Sharder</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/README.md"
+                  >Tested versions</a
+                ></span
+              >
+            </article>
+            <article>
+              <h3>The clean command accepted arbitrary targets</h3>
+              <p>
+                With explicit approval, the cleaner now removes only the package’s
+                <code>dist</code> directory. The package build invokes it without arguments. A
+                disposable-directory check verified that a different target is rejected and
+                preserved.
+              </p>
+              <span class="sources"
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/scripts/clean.mjs"
+                  >Approved cleaner</a
+                ><a
+                  href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/repository-review-20261129/package.json"
+                  >Package build</a
+                ></span
+              >
+            </article>
+          </div>
+        </section>
+        <section id="verification" class="verification">
+          <h2>Verification and scope</h2>
+          <p>
+            The branch incorporates the text-engine and direction changes from PRs #513 and #514,
+            the range mapping change from #515 and the layout and drawing changes from #519. The
+            integrated <code>dev</code> commit is <code>db261aa4</code>. Six subagents reviewed the
+            model and utilities, editing engine, collaboration and persistence, import and
+            whole-document operations, pagination and measurement, and React components. The
+            integration review covered the package entry points, scripts, fixture inputs and CI test
+            selection. Cross-review added cases for a filtered script transaction, fractional column
+            widths and references in section overrides. The first hosted browser run exposed a
+            mount-order bug. It was reproduced against the branch, fixed, and checked against the
+            existing host-services scenarios.
+          </p>
+          <!-- VERIFICATION_START -->
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Check</th>
+                <th scope="col">Evidence</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Unit regressions</th>
+                <td>
+                  Before the final upstream merge, 4,392 ordinary tests ran across 517 files. One
+                  randomized pagination case exceeded its 5-second timeout and passed with all seven
+                  tests in its file on an isolated rerun. One frozen-format test is conditionally
+                  skipped.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Room correctness and timing</th>
+                <td>
+                  All 17 cases passed in the dedicated single-worker guard suite, including the
+                  1,000-paragraph keystroke budget.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Static checks and builds</th>
+                <td>
+                  ESLint, Prettier, all three TypeScript programs, host-reference checks, spec
+                  consistency, export checks, the production library build, and all 38 lab builds
+                  passed.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Consumer package</th>
+                <td>
+                  The tarball installed with strict peers, reinstalled from its lock, imported all
+                  six JavaScript entry points, and contained one copy of each of nine shared
+                  dependencies. All three webpack consumer bundles remained within budget.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Browser matrix</th>
+                <td>
+                  All 11 host-services Chromium tests passed after the opening-edit fix. Each of the
+                  three originally failing scenarios passed three additional runs. The integrated
+                  Playwright configuration lists 2,961 cases across 88 files, including device
+                  ratios and performance.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="note">
+            This snapshot records local checks and the targeted reruns prompted by hosted CI. See
+            the pull request’s Checks tab for the complete run on the integrated commit. Local
+            browser tests used Chromium 156 and Node 22.23.5. Hosted browser jobs use Playwright’s
+            pinned Chromium 159.
+          </p>
+          <!-- VERIFICATION_END -->
+          <div class="provenance">
+            <strong>Review boundaries.</strong> Regression tests exercised reported failure modes
+            with controlled asynchronous stores, constructed document fixtures and
+            repository-provided host adapters. Timing comparisons apply to their stated workloads.
+            The standalone report has embedded styles and can be read offline. Code and test links
+            open the review branch on GitHub.
+          </div>
+        </section>
+      </div>
+    </main>
+    <footer>
+      <div class="wrap">
+        <span>document-editor · Repository review</span
+        ><a download="document-editor-review.html" href="document-editor-review.html"
+          >Download HTML</a
+        >
+        · <a href="#top">Back to top</a>
+      </div>
+    </footer>
+  </body>
+</html>

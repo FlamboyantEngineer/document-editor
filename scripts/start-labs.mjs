@@ -16,6 +16,7 @@ const dryRun = flag('dry-run');
 // labs/build too.
 const BUILD_SOURCES = [
   'src',
+  'test', // Document fixtures, fonts and shared helpers bundled by the labs.
   'labs/src',
   'labs/reference.css',
   'labs/reference',
@@ -38,20 +39,20 @@ function stat(path, follow = true) {
   }
 }
 
-/** The newest change under a path, 0 when it is missing; a folder changes when an entry is added or removed. */
-function lastChange(path) {
+/** A folder's own timestamp also covers added and removed entries. */
+function changedSince(path, since) {
   const entry = stat(path);
-  if (!entry?.isDirectory()) return entry?.mtimeMs ?? 0;
-  return readdirSync(path).reduce(
-    (newest, name) => Math.max(newest, lastChange(join(path, name))),
-    entry.mtimeMs,
+  if (!entry) return false;
+  if (entry.mtimeMs > since) return true;
+  return (
+    entry.isDirectory() && readdirSync(path).some((name) => changedSince(join(path, name), since))
   );
 }
 
 function installReason() {
   const installed = stat(join(root, 'node_modules', '.package-lock.json'));
   if (!installed) return 'the dependencies are not installed';
-  if (lastChange(join(root, 'package-lock.json')) > installed.mtimeMs)
+  if (changedSince(join(root, 'package-lock.json'), installed.mtimeMs))
     return 'package-lock.json changed since the last install';
   return undefined;
 }
@@ -60,7 +61,7 @@ function buildReason() {
   // esbuild writes every bundle at once, so one bundle dates the whole build.
   const built = stat(join(root, 'labs', 'build', 'document-editor.js'));
   if (!built) return 'the labs are not built';
-  const source = BUILD_SOURCES.find((path) => lastChange(join(root, path)) > built.mtimeMs);
+  const source = BUILD_SOURCES.find((path) => changedSince(join(root, path), built.mtimeMs));
   return source && `${source} changed since the last build`;
 }
 

@@ -10,6 +10,7 @@ import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import { variablePieces } from '../layout-engine/variable-pieces.js';
 import { LAYOUT_VARIABLES, storedValue } from '../model/index.js';
 import { createPageMap } from './page-map.js';
+import { withVariableBoxes } from './page-variable-boxes.js';
 
 /** Marks a transaction that shows the variables' values again, as after a host value changed. */
 export const pageVariablesKey = new PluginKey<DecorationSet>('page-variables');
@@ -46,9 +47,9 @@ function pagesOf(doc: ProseMirrorNode): Map<number, Place> {
 
 // A variable's value drawn word by word (`variablePieces`), each word a widget of its own, so the
 // forced lines can draw a line's break between two of them (DOCE-PAGINATION-9.5).
-function widgets(pos: number, text: string, key: string): Decoration[] {
-  return variablePieces(text).map((piece) =>
-    Decoration.widget(
+function* widgets(pos: number, text: string, key: string): Iterable<Decoration> {
+  for (const piece of variablePieces(text)) {
+    yield Decoration.widget(
       pos,
       (view) => {
         const span = view.dom.ownerDocument.createElement('span');
@@ -57,13 +58,13 @@ function widgets(pos: number, text: string, key: string): Decoration[] {
       },
       // The word, for a layout handed to a viewer or a print (`pagesLayout`).
       {
-        key: `${key}=${text}#${String(piece.side)}`,
+        key: `${key}#${String(piece.side)}=${piece.text}`,
         ignoreSelection: true,
         side: piece.side,
         text: piece.text,
       },
-    ),
-  );
+    );
+  }
 }
 
 // The variables in a block, by offset in it and key: found once for each block node, which an
@@ -102,7 +103,8 @@ function decorate(doc: ProseMirrorNode): DecorationSet {
       for (const [offset, key] of variablesIn(block)) {
         const text = variableText(key, place, doc);
         // Inside the variable: past its block's start, its offset and the variable's start.
-        if (text) decorations.push(...widgets(start + offset + 1, text, key));
+        if (!text) continue;
+        for (const widget of widgets(start + offset + 1, text, key)) decorations.push(widget);
       }
     });
     return false;
@@ -181,7 +183,12 @@ export function createPageVariables(): Plugin<DecorationSet> {
         return editsTextOnly(tr) ? set.map(tr.mapping, tr.doc) : decorate(tr.doc);
       },
     },
-    props: { decorations: (state) => pageVariablesKey.getState(state) },
+    props: {
+      decorations(state) {
+        const set = pageVariablesKey.getState(state);
+        return set && withVariableBoxes(state, set);
+      },
+    },
   });
 }
 

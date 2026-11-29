@@ -5,6 +5,7 @@
 
 import { markSystemChange } from '../engine/transaction-kind.js';
 import type { EditorHost, HostError } from '../host/adapters.js';
+import { copyDocumentAttrs } from '../model/document-attrs.js';
 import type { DocumentSession } from './document-session.js';
 import { failure, samePin } from './open-document.js';
 import type { OpenedVersion } from './versions.js';
@@ -19,9 +20,11 @@ async function restoreByEditing(session: DocumentSession, opened: OpenedVersion)
     return session.status.get().error ?? failure('unavailable');
   }
   const { doc } = opened.state;
-  session.update((state) =>
-    state.apply(markSystemChange(state.tr.replaceWith(0, state.doc.content.size, doc.content))),
-  );
+  session.update((state) => {
+    const tr = state.tr.replaceWith(0, state.doc.content.size, doc.content);
+    copyDocumentAttrs(tr, doc);
+    return state.apply(markSystemChange(tr));
+  });
   await session.save();
   return session.status.get().error;
 }

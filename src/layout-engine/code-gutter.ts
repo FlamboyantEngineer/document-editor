@@ -2,10 +2,12 @@
 // reference stylesheet draws it (DOCE-PAGINATION-9.6).
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { type CodeLineNumbers, gutterDigits } from '../model/pagination/code-lines.js';
+import { sourceCode } from './blocks/linked-code.js';
+import { downToUnit } from './layout-units.js';
 import type { textWidth } from './metrics.js';
 
-/** The fewest digits a code gutter is wide for, and the room beside them (`document.css`). */
-const GUTTER_DIGITS = 3;
+/** The room beside the code gutter's digits (`document.css`). */
 const GUTTER_ROOM = 6 + 8;
 
 /**
@@ -16,11 +18,14 @@ const GUTTER_ROOM = 6 + 8;
 export function codeGutterWidth(
   node: ProseMirrorNode,
   font: string,
-  width: typeof textWidth,
+  {
+    codeLineNumbers: mode,
+    width,
+  }: { codeLineNumbers: CodeLineNumbers | undefined; width: typeof textWidth },
 ): number {
-  const start = Number(node.attrs.codeLineStart);
-  const first = Number.isInteger(start) && start > 0 ? start : 1;
-  const last = first + node.textContent.split('\n').length - 1;
-  const digits = Math.max(GUTTER_DIGITS, String(last).length);
-  return Math.floor((digits * width('0', font) + GUTTER_ROOM) * 64) / 64;
+  if (!mode || node.type.name !== 'code_block') return 0;
+  const source = sourceCode(node);
+  if (mode === 'linked' && source === node) return 0;
+  const digits = gutterDigits(source);
+  return downToUnit(digits * width('0', font) + GUTTER_ROOM);
 }

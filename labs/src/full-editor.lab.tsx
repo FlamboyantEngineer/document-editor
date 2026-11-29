@@ -19,7 +19,6 @@ import {
   inlineCompletionItem,
 } from '../../src/components/index.js';
 import {
-  assignElementIds,
   createAbbreviationHealth,
   createContents,
   createDocumentEditing,
@@ -28,6 +27,7 @@ import {
   createProofing,
   createReferences,
   createReferenceStatus,
+  withElementIds,
 } from '../../src/engine/index.js';
 import { createMemoryHost, createWordListProofer, type EditingMode } from '../../src/host/index.js';
 import {
@@ -338,8 +338,8 @@ function initialState(): EditorState {
       ],
     },
   );
-  const state = EditorState.create({
-    doc: readDocumentFile(file, schema).doc,
+  return EditorState.create({
+    doc: withElementIds(readDocumentFile(file, schema).doc),
     plugins: [
       createContents({ template: () => TEMPLATE }),
       createReferences({
@@ -375,10 +375,6 @@ function initialState(): EditorState {
       }),
     ],
   });
-  const tr = state.tr;
-  assignElementIds(tr, {});
-  // The ids a document opens with are no edit of the writer's to undo.
-  return state.apply(tr.setMeta('addToHistory', false));
 }
 
 // The host's toolbar with its note dialog, scrolling when the window is narrow.

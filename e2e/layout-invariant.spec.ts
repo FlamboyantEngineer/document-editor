@@ -632,17 +632,19 @@ test.describe('DOCE-LABS-8.7 review and editing on a stress document', () => {
 // 1 by 1 images' size, not a broken image's box, so the documents with figures moved.
 // A numbered equation is as tall as its number's line (DOCE-PAGINATION-12.14): caption-numbering's
 // planned heights moved, its lines did not.
+// Repeated table header cells read their own line offsets on each page (DOCE-PAGINATION-11.3).
+// This changes the line fingerprints of caption-numbering and long-mixed, with the same heights.
 const PINNED: Readonly<
   Partial<Record<RegressionDocumentName, { readonly lines: string; readonly heights: string }>>
 > = {
-  'caption-numbering': { lines: '413c009799e0d107', heights: '344bb258abd39971' },
+  'caption-numbering': { lines: 'de783367d6ceab6f', heights: '344bb258abd39971' },
   'heading-keep-with-next': { lines: 'f3b2f4d0f58c7941', heights: '7adf329654b1bc43' },
   // Footnote entries lost the browser's paragraph margins (DOCE-PAGINATION-11.10), and the Serif
   // paragraphs are measured and drawn in the served Tinos (DOCE-PAGINATION-12.5). Footnote areas are
   // the engine's height, no longer rounded up to the browser's layout unit (DOCE-PAGINATION-10.10),
   // so the pages with footnotes have 0.005 px more room.
   // Code continuation offsets include the newline the page split dropped (DOCE-PAGINATION-11.3).
-  'long-mixed': { lines: 'f444ccf37cb49072', heights: 'b4cfd9dd8d7e41fe' },
+  'long-mixed': { lines: '61318d81fa2ed4fc', heights: 'b4cfd9dd8d7e41fe' },
   'oversized-blocks': { lines: '50c6db2fb84ad93e', heights: 'f3be75ce06ce1c8d' },
   'roman-numbering-stress': { lines: '94afcf7cec6e0914', heights: 'd40800e840119375' },
 };

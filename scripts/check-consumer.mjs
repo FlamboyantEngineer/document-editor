@@ -32,8 +32,8 @@ for (const [name, version] of Object.entries(tested.packages)) {
     assert.equal(range, version, `${name}: peer ${range}, tested ${version}.`);
 }
 
-// Every copy of `name` under `directory`'s node_modules, nested ones included.
-async function copiesOf(directory, name, found = []) {
+// Every copy of the shared packages in one walk of the installed tree, nested copies included.
+async function collectCopies(directory, copies) {
   const modules = join(directory, 'node_modules');
   const entries = await readdir(modules, { withFileTypes: true }).catch(() => []);
   for (const entry of entries) {
@@ -43,11 +43,11 @@ async function copiesOf(directory, name, found = []) {
       ? (await readdir(join(modules, entry.name))).map((each) => `${entry.name}/${each}`)
       : [entry.name];
     for (const each of names) {
-      if (each === name) found.push(join(modules, each));
-      await copiesOf(join(modules, each), name, found);
+      const path = join(modules, each);
+      copies.get(each)?.push(path);
+      await collectCopies(path, copies);
     }
   }
-  return found;
 }
 
 const consumer = await mkdtemp(join(tmpdir(), 'document-editor-consumer-'));
@@ -71,8 +71,9 @@ try {
   await rm(join(consumer, 'node_modules'), { recursive: true });
   runNpm(['ci', ...strict], { cwd: consumer, stdio: 'inherit' });
 
-  for (const name of tested.shared) {
-    const copies = await copiesOf(consumer, name);
+  const sharedCopies = new Map(tested.shared.map((name) => [name, []]));
+  await collectCopies(consumer, sharedCopies);
+  for (const [name, copies] of sharedCopies) {
     assert.equal(
       copies.length,
       1,
@@ -86,11 +87,15 @@ try {
     const client = await import('${manifest.name}');
     const document = await import('${manifest.name}/document');
     const model = await import('${manifest.name}/model');
+    const host = await import('${manifest.name}/host');
+    const formats = await import('${manifest.name}/import');
     const collab = await import('${manifest.name}/collab');
     assert.equal(typeof client.DocumentEditor, 'function');
     assert.equal(typeof client.TemplateWorkspace, 'function');
     assert.equal(typeof document.tableFromRows, 'function');
     assert.equal(typeof model.createDocumentSchema, 'function');
+    assert.equal(typeof host.createMemoryHost, 'function');
+    assert.equal(typeof formats.readMarkdown, 'function');
     assert.equal(typeof collab.openRoomChangeGuard, 'function');
     // The text layout engine's chunk, loaded behind \`textLayout: 'pretext'\`, imports the layout
     // library, so a host's bundler resolves it even with the option off: it comes with the package.

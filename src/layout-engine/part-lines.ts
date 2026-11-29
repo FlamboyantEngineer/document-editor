@@ -38,6 +38,11 @@ function wrappedAtEnd(table: LineTable): LineTable {
   return { ...table, lines: [...table.lines.slice(0, -1), { ...last, end: 'wrap' }] };
 }
 
+const valuesBefore = <Value extends { at: number }>(
+  values: readonly Value[] | undefined,
+  end: number,
+) => values?.filter(({ at }) => at < end) ?? [];
+
 /**
  * A joined part's table cut to the part's own content, `end` long: its lines before `end`, the
  * last of them wrapping, with the reserved boxes and hidden ranges inside them; null when no line
@@ -50,9 +55,10 @@ function linesBefore(table: LineTable, end: number): LineTable | null {
   const last = kept.at(-1);
   if (last) kept[count - 1] = { ...last, to: end, end: 'wrap' };
   const height = kept.reduce((sum, line) => sum + line.height, 0);
-  const { reserved, hidden, valueWords, ...rest } = table;
+  const { reserved, hidden, valueWords, valueBoxes, ...rest } = table;
   const boxes = reserved?.filter((box) => box.from < end) ?? [];
-  const words = valueWords?.filter((word) => word.at < end) ?? [];
+  const words = valuesBefore(valueWords, end);
+  const values = valuesBefore(valueBoxes, end);
   const ranges = (hidden ?? []).flatMap(([from, to]): (readonly [number, number])[] =>
     from < end ? [[from, Math.min(to, end)]] : [],
   );
@@ -63,5 +69,6 @@ function linesBefore(table: LineTable, end: number): LineTable | null {
     ...(boxes.length ? { reserved: boxes } : {}),
     ...(ranges.length ? { hidden: ranges } : {}),
     ...(words.length ? { valueWords: words } : {}),
+    ...(values.length ? { valueBoxes: values } : {}),
   };
 }

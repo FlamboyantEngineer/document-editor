@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { createRef, useState } from 'react';
@@ -125,6 +125,15 @@ describe('the mention menu', () => {
     expect(lastBlock()?.childCount).toBe(3);
     expect(lastBlock()?.lastChild?.text).toBe(' ');
     expect(onMention).toHaveBeenCalledWith(PEOPLE[0]);
+  });
+
+  it('DOCE-EDITOR-4.23 leaves a candidate-confirming key to the input method', async () => {
+    const { type, view } = await setup();
+    type('@ada');
+    await screen.findByRole('option', { name: /Ada Lovelace/ });
+    // eslint-disable-next-line testing-library/prefer-user-event -- an IME confirmation after compositionend has key code 229
+    fireEvent.keyDown(view.dom, { key: 'Enter', keyCode: 229 });
+    expect(mentionsIn(view)).toEqual([]);
   });
 
   it('DOCE-EDITOR-4.23 shows each person with their picture and second line', async () => {

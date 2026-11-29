@@ -232,6 +232,19 @@ describe('proofing options', () => {
     expect(cancel).toHaveBeenCalledOnce();
   });
 
+  it('DOCE-PROOFING-1.9 checks later edits when the host starts the first check immediately', async () => {
+    const { proofer, checks } = recordingProofer(() => []);
+    const view = viewOf(docOf(paragraph()), {
+      proofer,
+      scheduleFirstCheck: (run) => {
+        run();
+        return () => undefined;
+      },
+    });
+    view.dispatch(view.state.tr.insertText('word', view.state.selection.from));
+    await vi.waitFor(() => expect(checks.flat().map((input) => input.text)).toContain('word'));
+  });
+
   it('DOCE-PROOFING-1.2 DOCE-PROOFING-1.6 checks nothing in a blank document and stays usable when a proofer fails', async () => {
     const { proofer, checks } = recordingProofer(() => []);
     viewOf(docOf(paragraph(text('   '))), { proofer });
@@ -350,6 +363,27 @@ describe('proofing options', () => {
         .getState(view.state)
         ?.results.has(proofingTextKey({ text: 'teh', language: null })),
     ).toBe(false);
+  });
+
+  it('DOCE-PROOFING-1.1 leaves single-character inline values out of corrections', async () => {
+    const { proofer } = recordingProofer(wordsIn({ x: {}, y: {} }));
+    const value = { type: 'embed_inline', attrs: { kind: 'cell', source: 'row', text: 'x' } };
+    const view = viewOf(docOf(paragraph(value, text(' y'))), { proofer });
+    await vi.waitFor(() => expect(isProofingPending(view.state)).toBe(false));
+    expect(marked(view.state)).toEqual(['y']);
+  });
+
+  it('DOCE-PROOFING-2.1 DOCE-PROOFING-2.4 preserves an inline object inside a marked phrase', async () => {
+    const { proofer } = recordingProofer(wordsIn({ 'a x': {} }));
+    const value = { type: 'embed_inline', attrs: { kind: 'cell', source: 'row', text: 'x' } };
+    const view = viewOf(docOf(paragraph(text('a '), value), paragraph(text('a x'))), { proofer });
+    await vi.waitFor(() => expect(marked(view.state)).toEqual(['a x', 'a x']));
+    const [issue] = listProofingIssues(view.state);
+    if (!issue) throw new Error('Expected a marked phrase');
+    expect(replaceProofingIssue(issue, 'corrected')(view.state)).toBe(false);
+    expect(replaceAllProofingIssues(issue, 'corrected')(view.state, view.dispatch)).toBe(true);
+    expect(view.state.doc.nodeAt(issue.to - 1)?.type.name).toBe('embed_inline');
+    expect(view.dom).toHaveTextContent('corrected');
   });
 
   it('DOCE-PROOFING-1.1 checks list items, table cells and link text, and leaves out atoms', async () => {

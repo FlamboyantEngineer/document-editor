@@ -45,7 +45,8 @@ function longestBackticks(value: string): number {
 export function codeSpan(value: string): string {
   const fence = '`'.repeat(longestBackticks(value) + 1);
   // A space keeps a backtick at an edge from joining the fence; Markdown strips one on each side.
-  const pad = /^`|`$|^ .* $/s.test(value) ? ' ' : '';
+  const spaced = value.startsWith(' ') && value.endsWith(' ') && /[^ ]/.test(value);
+  const pad = /^`|`$/.test(value) || spaced ? ' ' : '';
   return `${fence}${pad}${value}${pad}${fence}`;
 }
 

@@ -65,7 +65,14 @@ export function textRange(
   const end = block.pos + block.node.nodeSize - 1;
   const start = from ?? 0;
   const stop = to ?? text.length;
-  if (start < 0 || stop > text.length || start > stop) return null;
+  if (
+    !Number.isInteger(start) ||
+    !Number.isInteger(stop) ||
+    start < 0 ||
+    stop > text.length ||
+    start > stop
+  )
+    return null;
   const at = (offset: number) => (offset < positions.length ? (positions[offset] ?? end) : end);
   return { from: at(start), to: at(stop), text: text.slice(start, stop) };
 }

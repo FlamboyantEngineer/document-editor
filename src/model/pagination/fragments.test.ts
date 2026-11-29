@@ -39,25 +39,52 @@ describe('split block fragments', () => {
   });
 
   it('DOCE-PAGINATION-1.3 puts back the line break a code block was split at', () => {
-    const head = node('code_block', { dataId: 'c1', splitPartIndex: 0 }, 'one');
+    const head = node(
+      'code_block',
+      { dataId: 'c1', splitPartIndex: 0, codeGutterDigits: 4 },
+      'one',
+    );
     const tail = node(
       'code_block',
-      { dataId: 'c1', splitPartIndex: 1, codeBlockContinued: true, codeLineStart: 2 },
+      {
+        dataId: 'c1',
+        splitPartIndex: 1,
+        codeBlockContinued: true,
+        codeLineStart: 2,
+        codeGutterDigits: 4,
+      },
       'two',
     );
     const [joined] = joinFragments([head, tail]);
     expect(joined?.textContent).toBe('one\ntwo');
-    expect(joined?.attrs).toMatchObject({ codeBlockContinued: false, codeLineStart: 1 });
+    expect(joined?.attrs).toMatchObject({
+      codeBlockContinued: false,
+      codeLineStart: 1,
+      codeGutterDigits: null,
+    });
     const linked = joinFragments([
-      node('linked_code_block', { dataId: 'l1', code: 'a', splitPartIndex: 0 }),
+      node('linked_code_block', {
+        dataId: 'l1',
+        code: 'a',
+        startLine: 999,
+        splitPartIndex: 0,
+        codeGutterDigits: 4,
+      }),
       node('linked_code_block', {
         dataId: 'l1',
         code: 'b',
+        startLine: 1000,
         splitPartIndex: 1,
         codeBlockContinued: true,
+        codeGutterDigits: 4,
       }),
     ]);
-    expect(linked.map((block) => block.attrs.code)).toEqual(['a\nb']);
+    expect(linked).toHaveLength(1);
+    expect(linked[0]?.attrs).toMatchObject({
+      code: 'a\nb',
+      startLine: 999,
+      codeGutterDigits: null,
+    });
   });
 
   it('DOCE-PAGINATION-1.3 joins a code block split inside a line without a line break', () => {

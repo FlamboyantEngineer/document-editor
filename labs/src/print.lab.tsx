@@ -11,10 +11,10 @@ import { useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { DocumentEditor, type DocumentEditorHandle } from '../../src/components/index.js';
 import {
-  assignElementIds,
   createDocumentEditing,
   createProofing,
   type SnapshotOutlineEntry,
+  withElementIds,
 } from '../../src/engine/index.js';
 import { createWordListProofer } from '../../src/host/index.js';
 import {
@@ -91,17 +91,13 @@ function sample(): DocumentFile {
 
 function initialState(): EditorState {
   const schema = createDocumentSchema();
-  const state = EditorState.create({
-    doc: readDocumentFile(sample(), schema).doc,
+  return EditorState.create({
+    doc: withElementIds(readDocumentFile(sample(), schema).doc),
     plugins: [
       createProofing({ proofer: PROOFER }),
       ...createDocumentEditing(schema, { template: () => TEMPLATE, author: () => 'lab' }),
     ],
   });
-  const tr = state.tr;
-  assignElementIds(tr, {});
-  // The ids a document opens with are no edit of the writer's to undo.
-  return state.apply(tr.setMeta('addToHistory', false));
 }
 
 // The lab's own stylesheet, so the preview is styled as the editor is.

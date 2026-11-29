@@ -4,6 +4,7 @@
 // field over, and committing sets its LaTeX (empty LaTeX deletes it). The shortcut table's `math`
 // key (Mod-Alt-L) writes math too.
 
+import { isComposingKey } from '@flamboyantengineer/ui-components/core';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import {
   type Command,
@@ -239,7 +240,7 @@ export function mathInputProps(key: PluginKey<MathInputState>): EditorProps {
     // selected math they would type over or delete stays as it is (DOCE-OBJECTS-1.8).
     handleTextInput: (...input) => holdsEdited(key, input[0].state) || typeInlineMath(input),
     handleKeyDown(view, event) {
-      if (event.isComposing) return false;
+      if (isComposingKey(event)) return false;
       if (holdsEdited(key, view.state) && EDITING_KEYS.has(event.key)) {
         event.preventDefault();
         return true;

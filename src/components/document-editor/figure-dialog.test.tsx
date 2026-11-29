@@ -182,6 +182,61 @@ describe('FigureDialog', { timeout: 15_000 }, () => {
     },
   );
 
+  it('DOCE-OBJECTS-1.4 follows the asset adapter while the dialog is open', () => {
+    const props = { view: editorView(), labels: DEFAULT_EDITOR_LABELS, onClose: () => {} };
+    const { rerender } = render(<FigureDialog {...props} />);
+    const choose = () => screen.queryByRole('button', { name: 'Choose an image…' });
+    expect(choose()).not.toBeInTheDocument();
+    rerender(<FigureDialog {...props} assets={ASSETS} />);
+    expect(choose()).toBeInTheDocument();
+    rerender(<FigureDialog {...props} />);
+    expect(choose()).not.toBeInTheDocument();
+  });
+
+  it('DOCE-OBJECTS-1.4 inserts the selected snapshot when an older search settles last', async () => {
+    const user = userEvent.setup();
+    const view = editorView();
+    const first = deferred<Awaited<ReturnType<NonNullable<AssetAdapter['search']>>>>();
+    const asset = {
+      id: 'panel',
+      name: 'Panel',
+      url: '',
+      mediaType: 'image/png',
+      width: 240,
+      height: 120,
+    };
+    const search = vi.fn<NonNullable<AssetAdapter['search']>>((query) =>
+      !query
+        ? first.promise
+        : Promise.resolve({
+            ok: true,
+            value: { items: [{ ...asset, snapshotId: 'new' }] },
+          }),
+    );
+    render(
+      <FigureDialog
+        view={view}
+        labels={DEFAULT_EDITOR_LABELS}
+        onClose={() => {}}
+        assets={{ ...ASSETS, search }}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Choose an image…' }));
+    const picker = within(await screen.findByRole('group', { name: 'Choose an image…' }));
+    await waitFor(() => expect(search).toHaveBeenCalledWith('', expect.anything()));
+    await user.type(picker.getByRole('searchbox'), 'panel');
+    await user.click(await picker.findByRole('row', { name: 'Panel' }));
+    await act(async () =>
+      first.resolve({
+        ok: true,
+        value: { items: [{ ...asset, snapshotId: 'old' }] },
+      }),
+    );
+    await user.click(picker.getByRole('button', { name: 'Insert' }));
+    await user.click(screen.getByRole('button', { name: 'Insert' }));
+    expect(figureAttrs(view)).toMatchObject({ fileAssetId: 'panel', snapshotId: 'new' });
+  });
+
   it('DOCE-OBJECTS-1.4 places an image chosen among the host assets, clamped to the page', async () => {
     const user = userEvent.setup();
     const view = editorView();

@@ -7,9 +7,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { DocumentEditor, withRegionChange } from '../../src/components/index.js';
 import {
-  assignElementIds,
   createDocumentEditing,
   templatePreviewLock,
+  withElementIds,
 } from '../../src/engine/index.js';
 import { createMemoryHost, type VariablesAdapter } from '../../src/host/index.js';
 import {
@@ -139,17 +139,14 @@ const current = { template: resolve(OWN) };
 function initialState(): EditorState {
   const schema = createDocumentSchema();
   const file = templatePreviewDocument(current.template, undefined, { parts: true });
-  const state = EditorState.create({
-    doc: readDocumentFile(file, schema).doc,
+  return EditorState.create({
+    doc: withElementIds(readDocumentFile(file, schema).doc),
     plugins: createDocumentEditing(schema, {
       template: () => withEditableSections(current.template),
       author: () => 'lab',
       isLocked: templatePreviewLock,
     }),
   });
-  const tr = state.tr;
-  assignElementIds(tr, {});
-  return state.apply(tr.setMeta('addToHistory', false));
 }
 
 function Lab() {

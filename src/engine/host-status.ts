@@ -134,7 +134,10 @@ export function createHostStatus<Item, Answer>(
           const now = key.getState(current.state);
           const before = key.getState(previous);
           // A change that only moved the marks adds nothing to ask about.
-          if (now?.refreshes !== before?.refreshes || now?.draws !== before?.draws) schedule();
+          if (now?.refreshes !== before?.refreshes) {
+            controller?.abort();
+            schedule();
+          } else if (now?.draws !== before?.draws) schedule();
         },
         destroy() {
           owner?.clearTimeout(timer);

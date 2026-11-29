@@ -1,6 +1,7 @@
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { deferred } from '../../test/deferred.js';
 import { documentSchema } from '../../test/document-markup.js';
 import type { ReferenceSourceAdapter } from '../host/index.js';
 import {
@@ -116,6 +117,30 @@ describe('reference status', () => {
       if (node.isText && strong?.isInSet(node.marks)) bold += node.text ?? '';
     });
     expect(bold).toBe('PWR-100');
+  });
+
+  it('DOCE-REFERENCES-1.9 still asks again when an earlier lookup finishes during the refresh delay', async () => {
+    vi.useFakeTimers();
+    const first = deferred<void>();
+    const resolve = vi.fn<NonNullable<ReferenceSourceAdapter['resolve']>>();
+    resolve
+      .mockImplementationOnce(async () => {
+        await first.promise;
+        return { ok: true, value: ['broken'] };
+      })
+      .mockResolvedValueOnce({ ok: true, value: [CITED] });
+    const state = stateOf(
+      [{ type: 'paragraph', content: [text('PWR-100', [cited()])] }],
+      [createReferenceStatus({ source: { ...source, resolve }, delay: 10 })],
+    );
+    const view = new EditorView(document.createElement('div'), { state });
+    await vi.advanceTimersByTimeAsync(10);
+    refreshReferenceStatus(view.state, view.dispatch);
+    first.resolve();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(resolve).toHaveBeenCalledTimes(2);
+    expect(referenceStatusAt(view.state)).toBe('current');
+    view.destroy();
   });
 
   it('DOCE-REFERENCES-1.9 keeps the status through a refresh the host fails', async () => {
