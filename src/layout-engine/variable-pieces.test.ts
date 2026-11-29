@@ -1,9 +1,11 @@
 import { setEngine, setMeasureContext } from '@chenglou/pretext';
 import { describe, expect, it } from 'vitest';
+import { installFakeCanvas } from '../../test/canvas-fixtures.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { harfBuzzWasm, referenceFaces } from '../../test/font-files-node.js';
 import { BASE_TEMPLATE } from '../model/templates/base-template.js';
 import { createFontFileMeasurer } from './font-files/measurer.js';
+import { lineMarks } from './line-marks.js';
 import { createTextLayout } from './text-layout.js';
 import { valueLines, variablePieces, variableText } from './variable-pieces.js';
 
@@ -100,5 +102,52 @@ describe('line ends in a value', () => {
     expect(fed).toHaveLength(3);
     expect(lay('First line\r\nSecond line\r\nThird line')).toEqual(fed);
     expect(lay('First line\rSecond line\rThird line')).toEqual(fed);
+  });
+});
+
+describe('justified values', () => {
+  it('DOCE-PAGINATION-11.2 stretches the spaces of a value’s words on a justified line, inner lines too', () => {
+    installFakeCanvas();
+    const variable = documentSchema.nodes.template_variable?.create({ variableKey: 'title' });
+    if (!variable) throw new Error('schema has no template variable');
+    const node = documentSchema.node('paragraph', null, [
+      documentSchema.text('xx '),
+      variable,
+      documentSchema.text(' yy zz'),
+    ]);
+    // With the fake Canvas, a character is 6px wide and a space 3px.
+    const value = 'aaaa bbbb cccc dddd eeee ffff gggg';
+    const result = createTextLayout({ template: BASE_TEMPLATE }).layoutText(node, {
+      width: 70,
+      variables: new Map([['title', value]]),
+    });
+    if (!result.ok) throw new Error(result.reason);
+    const table = { ...result.table, justify: true };
+    const marks = lineMarks(node, table);
+    // Each wrapped line fills its room: its text's spaces and its value words' gaps share it.
+    const wrapped = table.lines.filter((line) => line.end === 'wrap');
+    expect(wrapped.length).toBeGreaterThan(2);
+    // A line wholly inside the value is stretched by gaps after its words, but its last.
+    const inner = wrapped.filter((line) => line.to <= line.from);
+    expect(inner.length).toBeGreaterThan(0);
+    const px = (style: string | undefined) => parseFloat(style?.split(':')[1] ?? '0');
+    for (const line of inner) {
+      const room = table.width - table.overhead / 2 - line.left - line.width;
+      const gaps = marks.filter(
+        (mark) =>
+          mark.class === 'de-forced-lines__gap' &&
+          mark.from === line.from &&
+          (mark.side ?? 0) > (line.side ?? -1) &&
+          (mark.side ?? 0) < (table.lines[table.lines.indexOf(line) + 1]?.side ?? Infinity),
+      );
+      expect(gaps.length).toBeGreaterThan(0);
+      expect(gaps.reduce((sum, mark) => sum + px(mark.style), 0)).toBeCloseTo(room, 2);
+    }
+    // Not justified, the value's words take no gap.
+    expect(
+      lineMarks(node, { ...table, justify: false }).some(
+        (mark) => mark.class === 'de-forced-lines__gap',
+      ),
+    ).toBe(false);
   });
 });
