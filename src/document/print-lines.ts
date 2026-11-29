@@ -191,15 +191,22 @@ export function valueBreaks(
 /**
  * A variable's value as the pages draw it inside the variable (DOCE-PAGINATION-9.5): word by word,
  * each word an element of its own, with each break or indent the forced lines draw among them
- * (`valueBreaks`) before the word whose side it precedes.
+ * (`valueBreaks`) before the word whose side it precedes, and a justified line's gap after the
+ * last word after it.
  */
 export function valueTrees(value: string, breaks: readonly LineMark[] = []): PrintTree[] {
-  return variablePieces(value).flatMap((piece) => {
-    const before = breaks
-      .filter((mark) => mark.side === piece.side - 1)
-      .map((mark) =>
-        printElement('span', { class: mark.class, ...(mark.style ? { style: mark.style } : {}) }),
-      );
-    return [...before, printElement('span', {}, [{ text: piece.text }])];
-  });
+  const pieces = variablePieces(value);
+  const drawn = (marks: readonly LineMark[]) =>
+    marks.map((mark) =>
+      printElement('span', { class: mark.class, ...(mark.style ? { style: mark.style } : {}) }),
+    );
+  const last = pieces.at(-1)?.side ?? -1;
+  return [
+    ...pieces.flatMap((piece) => [
+      ...drawn(breaks.filter((mark) => mark.side === piece.side - 1)),
+      printElement('span', {}, [{ text: piece.text }]),
+    ]),
+    // A gap after the last word, before the text that follows the variable on its line.
+    ...drawn(breaks.filter((mark) => (mark.side ?? -1) > last)),
+  ];
 }

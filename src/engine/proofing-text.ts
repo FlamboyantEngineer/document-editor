@@ -87,6 +87,31 @@ export function proofedBlocks(
   return blocks;
 }
 
+/**
+ * How many of a node's prose blocks (`proofedBlocks`) are not checked yet, kept by node in `memo`,
+ * so a changed document is read again only where it changed.
+ */
+export function countUnchecked(
+  node: ProseMirrorNode,
+  context: {
+    readonly language: string | null;
+    readonly checked: (key: string) => boolean;
+    readonly memo: WeakMap<ProseMirrorNode, number>;
+  },
+): number {
+  const known = context.memo.get(node);
+  if (known !== undefined) return known;
+  let count = 0;
+  if (UNPROOFED_BLOCKS.has(node.type.name) || UNPROOFED_REGIONS.has(regionKind(node))) count = 0;
+  else if (node.isTextblock) {
+    const { text, language } = blockText(node);
+    const key = text.trim() && proofingTextKey({ text, language: language ?? context.language });
+    count = key && !context.checked(key) ? 1 : 0;
+  } else node.forEach((child) => (count += countUnchecked(child, context)));
+  context.memo.set(node, count);
+  return count;
+}
+
 /** A piece of a text, and where it starts in it. */
 export interface TextSegment {
   readonly text: string;

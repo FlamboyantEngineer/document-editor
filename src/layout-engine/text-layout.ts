@@ -29,6 +29,7 @@ import {
   type FontStyle,
   type TextAlign,
 } from './typography.js';
+import { withValueWords } from './variable-pieces.js';
 
 /** What the engine lays text out from. */
 export interface TextLayoutOptions {
@@ -394,7 +395,7 @@ function layOut(
     { ...table, ...laidExtras({ starts, hidden: runs.hidden, continued }) },
     { boxes, label: label.label?.text },
   );
-  return { ok: true, table: withReserved(laid, runs, options.reserve) };
+  return { ok: true, table: withValueWords(withReserved(laid, runs, options.reserve), runs.runs) };
 }
 
 export { lineTableMeasurement } from './line-measurement.js';

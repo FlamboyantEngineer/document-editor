@@ -13,7 +13,12 @@ import { DecorationSet } from 'prosemirror-view';
 import type { ProoferAdapter, ProofingIssue, ProofingKind } from '../host/proofing-adapters.js';
 import { viewOnlyInline } from '../utils/view-only-decorations.js';
 import { issueFromDecoration, mapProofingIssueKey, proofingIssueKey } from './proofing-ranges.js';
-import { proofedBlocks, proofingLanguage, proofingTextKey } from './proofing-text.js';
+import {
+  countUnchecked,
+  proofedBlocks,
+  proofingLanguage,
+  proofingTextKey,
+} from './proofing-text.js';
 import { isTechnicalToken } from './proofing-tokens.js';
 import { proofingView } from './proofing-view.js';
 import { isRemoteTransaction } from './transaction-kind.js';
@@ -324,23 +329,21 @@ export function uncheckedBlocks(state: EditorState) {
   });
 }
 
-const pendingDocs = new WeakMap<
-  ProseMirrorNode,
-  WeakMap<ReadonlyMap<string, readonly SourcedIssue[]>, boolean>
+// Each set of results' unchecked counts by node, so a status read on every key reads again only the
+// blocks the key changed. A set of results belongs to one language: a new language starts a new set.
+const uncheckedMemos = new WeakMap<
+  ReadonlyMap<string, readonly SourcedIssue[]>,
+  WeakMap<ProseMirrorNode, number>
 >();
 
 /** Whether some of the document's text is still to be checked; false when it is not proofed. */
 export function isProofingPending(state: EditorState): boolean {
   const proofing = proofingKey.getState(state);
   if (!proofing?.enabled) return false;
-  const { results } = proofing;
-  const known = pendingDocs.get(state.doc)?.get(results);
-  if (known !== undefined) return known;
-  const pending = uncheckedBlocks(state).length > 0;
-  const byResults = pendingDocs.get(state.doc) ?? new WeakMap();
-  byResults.set(results, pending);
-  pendingDocs.set(state.doc, byResults);
-  return pending;
+  const { results, language } = proofing;
+  const memo = uncheckedMemos.get(results) ?? new WeakMap<ProseMirrorNode, number>();
+  uncheckedMemos.set(results, memo);
+  return countUnchecked(state.doc, { language, memo, checked: (key) => results.has(key) }) > 0;
 }
 
 /**
