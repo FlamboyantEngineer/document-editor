@@ -25,7 +25,7 @@ test.describe.configure({ timeout: 240_000 });
  */
 const CEILINGS = {
   stress: { commits: 5.3, drawn: 186, contexts: 29 },
-  host: { commits: 6.3, drawn: 955, contexts: 219 },
+  host: { commits: 6.3, drawn: 914, contexts: 192 },
 } as const;
 
 function record(variant: string, name: string, renders: ChromeRenders) {
