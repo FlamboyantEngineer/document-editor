@@ -18,7 +18,7 @@ function zoomEntries(value: number, levels: readonly number[]) {
     openFind: null,
     zoom: { value, onChange, levels },
   });
-  const entries = menus.find((menu) => menu.id === 'view')?.entries ?? [];
+  const entries = menus.find((menu) => menu.id === 'view')?.entries(context) ?? [];
   const entry = (id: string) => {
     const found = entries.find((candidate) => candidate.id === id);
     if (!found || !('onAction' in found)) throw new Error(`No ${id} entry.`);
@@ -41,7 +41,7 @@ describe('menubarMenus', () => {
       labels: DEFAULT_EDITOR_LABELS,
     });
     const menus = menubarMenus(context, { view: null, groups: [], openFind: null, zoom: null });
-    const ids = menus.flatMap((menu) => menu.entries.map((entry) => entry.id));
+    const ids = menus.flatMap((menu) => menu.entries(context).map((entry) => entry.id));
     expect(ids).not.toContain('layout-page');
     expect(ids).not.toContain('layout-web');
   });
@@ -70,7 +70,10 @@ describe('menubarMenus', () => {
         zoom: null,
       });
       const entry = (menu: string, id: string) =>
-        menus.find((each) => each.id === menu)?.entries.find((each) => each.id === id);
+        menus
+          .find((each) => each.id === menu)
+          ?.entries(context)
+          .find((each) => each.id === id);
       return [entry('format', 'text-style'), entry('insert', 'insert-table')];
     };
     for (const [state, editable, reason] of [

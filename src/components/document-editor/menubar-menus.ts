@@ -17,20 +17,18 @@ import { exportEntries } from './document-menu.js';
 import type { EditorZoom } from './document-status-bar.js';
 import { type EditorContext, unavailableReason } from './editor-context.js';
 import { markupEntries, modeEntries, type ShellFeatures } from './mode-controls.js';
-import {
-  disabledReasonOf,
-  isItemEnabled,
-  type ToolbarGroup,
-  type ToolbarItem,
-} from './toolbar-items.js';
+import { itemAvailability, type ToolbarGroup, type ToolbarItem } from './toolbar-items.js';
 import { toolsEntries, type ToolsFeatures } from './tools-entries.js';
 import type { DocumentExports } from './use-document-exports.js';
 
-/** A top-level menu of the menubar. */
+/**
+ * A top-level menu of the menubar: its label, and its entries as a state shows them, built only
+ * while the menu is open (DOCE-EDITOR-4.10).
+ */
 export interface DocumentMenu {
   readonly id: string;
   readonly label: string;
-  readonly entries: readonly MenuEntry[];
+  readonly entries: (context: EditorContext) => readonly MenuEntry[];
 }
 
 /** How the host shapes the menubar. */
@@ -74,9 +72,9 @@ function unavailable(context: EditorContext, disabled: boolean) {
 // draws has no entry.
 function entryOf(item: ToolbarItem, context: EditorContext): MenuEntry[] {
   if (item.kind === 'custom') return [];
-  const reason = disabledReasonOf(item, context);
+  const { enabled, reason } = itemAvailability(item, context);
   const disabled = {
-    isDisabled: !isItemEnabled(item, context),
+    isDisabled: !enabled,
     focusableWhenDisabled: reason !== undefined,
     ...(reason === undefined ? {} : { description: reason }),
   };
@@ -115,33 +113,29 @@ function fileEntries(context: EditorContext, exports: DocumentExports | undefine
   return items.length === 0 ? [] : [{ id: 'export', label: context.labels.exportMenu, items }];
 }
 
-function editMenu(context: EditorContext, features: MenubarFeatures): DocumentMenu {
+function editEntries(context: EditorContext, features: MenubarFeatures): MenuEntry[] {
   const { labels } = context;
   const shortcuts = shortcutsOf(context.state);
-  return {
-    id: 'edit',
-    label: labels.menuEdit,
-    entries: [
-      ...groupEntries(features, 'history', context),
-      separator('edit-select'),
-      {
-        id: 'select-all',
-        label: labels.selectAll,
-        shortcut: shortcutLabel(shortcuts, 'select-all'),
-        onAction: () => context.run(selectDocumentContent),
-      },
-      ...(features.openFind
-        ? [
-            {
-              id: 'find',
-              label: labels.find,
-              shortcut: shortcutLabel(shortcuts, 'find'),
-              onAction: features.openFind,
-            },
-          ]
-        : []),
-    ],
-  };
+  return [
+    ...groupEntries(features, 'history', context),
+    separator('edit-select'),
+    {
+      id: 'select-all',
+      label: labels.selectAll,
+      shortcut: shortcutLabel(shortcuts, 'select-all'),
+      onAction: () => context.run(selectDocumentContent),
+    },
+    ...(features.openFind
+      ? [
+          {
+            id: 'find',
+            label: labels.find,
+            shortcut: shortcutLabel(shortcuts, 'find'),
+            onAction: features.openFind,
+          },
+        ]
+      : []),
+  ];
 }
 
 // Zooming in and out steps to the next of the zoom levels, as the status bar's control does.
@@ -162,7 +156,7 @@ function zoomEntries(zoom: EditorZoom, labels: EditorContext['labels']): MenuEnt
   ];
 }
 
-function viewMenu(context: EditorContext, features: MenubarFeatures): DocumentMenu {
+function viewEntries(context: EditorContext, features: MenubarFeatures): MenuEntry[] {
   const { labels } = context;
   const { zoom } = features;
   const zooms: MenuEntry[] = zoom ? zoomEntries(zoom, labels) : [];
@@ -176,16 +170,12 @@ function viewMenu(context: EditorContext, features: MenubarFeatures): DocumentMe
       : []),
   ];
   const parts = [modes, zooms].filter((part) => part.length > 0);
-  return {
-    id: 'view',
-    label: labels.menuView,
-    entries: parts.flatMap((part, index) =>
-      index === 0 ? part : [separator(`view-${String(index)}`), ...part],
-    ),
-  };
+  return parts.flatMap((part, index) =>
+    index === 0 ? part : [separator(`view-${String(index)}`), ...part],
+  );
 }
 
-function formatMenu(context: EditorContext, features: MenubarFeatures): DocumentMenu {
+function formatEntries(context: EditorContext, features: MenubarFeatures): MenuEntry[] {
   const { labels } = context;
   const shortcuts = shortcutsOf(context.state);
   const { paragraph, heading } = context.state.schema.nodes;
@@ -209,60 +199,77 @@ function formatMenu(context: EditorContext, features: MenubarFeatures): Document
         }))
       : []),
   ];
-  return {
-    id: 'format',
-    label: labels.menuFormat,
-    entries: [
-      ...groupEntries(features, 'marks', context),
-      separator('format-style'),
-      {
-        id: 'text-style',
-        label: labels.blockType,
-        ...unavailable(context, !context.editable || context.locked),
-        items: styles,
-      },
-      separator('format-lists'),
-      ...groupEntries(features, 'lists', context),
-      ...groupEntries(features, 'layout', context),
-    ],
-  };
+  return [
+    ...groupEntries(features, 'marks', context),
+    separator('format-style'),
+    {
+      id: 'text-style',
+      label: labels.blockType,
+      ...unavailable(context, !context.editable || context.locked),
+      items: styles,
+    },
+    separator('format-lists'),
+    ...groupEntries(features, 'lists', context),
+    ...groupEntries(features, 'layout', context),
+  ];
 }
 
-/** The menubar's menus, with the host's entries, arranged as the host asks; empty menus left out. */
+// The Insert menu's entries: a table, then the toolbar's references and insert items.
+const insertEntries = (context: EditorContext, features: MenubarFeatures): MenuEntry[] => [
+  {
+    id: 'insert-table',
+    label: context.labels.insertTable,
+    ...unavailable(context, !context.canRun(insertTable({ rows: 3, columns: 3 }))),
+    onAction: () => context.run(insertTable({ rows: 3, columns: 3 })),
+  },
+  ...groupEntries(features, 'references', context),
+  ...groupEntries(features, 'insert', context),
+];
+
+// The menus' entries, by the menu's id, as a state and the features build them.
+const BUILT_IN_MENUS = {
+  file: (context, features) => fileEntries(context, features.exports),
+  edit: editEntries,
+  view: viewEntries,
+  insert: insertEntries,
+  format: formatEntries,
+  tools: toolsEntries,
+} satisfies Record<
+  string,
+  (context: EditorContext, features: MenubarFeatures) => readonly MenuEntry[]
+>;
+
+/**
+ * The menubar's menus, with the host's entries, arranged as the host asks. A menu builds its entries
+ * when asked for them (`entries`); a menu without entries at `context` is left out.
+ */
 export function menubarMenus(
   context: EditorContext,
   features: MenubarFeatures,
   options: DocumentMenubarOptions = {},
 ): readonly DocumentMenu[] {
   const { labels } = context;
-  const menus: DocumentMenu[] = [
-    { id: 'file', label: labels.menuFile, entries: fileEntries(context, features.exports) },
-    editMenu(context, features),
-    viewMenu(context, features),
-    {
-      id: 'insert',
-      label: labels.menuInsert,
-      entries: [
-        {
-          id: 'insert-table',
-          label: labels.insertTable,
-          ...unavailable(context, !context.canRun(insertTable({ rows: 3, columns: 3 }))),
-          onAction: () => context.run(insertTable({ rows: 3, columns: 3 })),
-        },
-        ...groupEntries(features, 'references', context),
-        ...groupEntries(features, 'insert', context),
-      ],
-    },
-    formatMenu(context, features),
-    { id: 'tools', label: labels.menuTools, entries: toolsEntries(context, features) },
-  ];
+  const label = {
+    file: labels.menuFile,
+    edit: labels.menuEdit,
+    view: labels.menuView,
+    insert: labels.menuInsert,
+    format: labels.menuFormat,
+    tools: labels.menuTools,
+  };
+  const menus: DocumentMenu[] = Object.entries(BUILT_IN_MENUS).map(([id, build]) => ({
+    id,
+    label: label[id as keyof typeof label],
+    entries: (shown) => build(shown, features),
+  }));
   for (const item of options.items ?? []) {
     const index = menus.findIndex((menu) => menu.id === item.menu);
-    const entries = item.entries(context);
     const menu = menus[index];
-    if (menu) menus[index] = { ...menu, entries: [...menu.entries, ...entries] };
-    else menus.push({ id: item.menu, label: item.label ?? item.menu, entries });
+    if (menu) {
+      const { entries } = menu;
+      menus[index] = { ...menu, entries: (shown) => [...entries(shown), ...item.entries(shown)] };
+    } else menus.push({ id: item.menu, label: item.label ?? item.menu, entries: item.entries });
   }
   const arranged = options.arrange ? options.arrange(menus) : menus;
-  return arranged.filter((menu) => menu.entries.length > 0);
+  return arranged.filter((menu) => menu.entries(context).length > 0);
 }

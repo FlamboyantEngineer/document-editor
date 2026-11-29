@@ -8,9 +8,8 @@ import { Popover, PopoverTrigger } from '@flamboyantengineer/ui-components/popov
 import { lazy, Suspense } from 'react';
 import { insertTemplateImage } from '../../engine/index.js';
 import type { AssetAdapter } from '../../host/index.js';
-import { type EditorContext, unavailableReason } from './editor-context.js';
 import type { InsertFeatures } from './insert-controls.js';
-import { usePopoverCommand } from './popover-command.js';
+import { useCommandShown, usePopoverCommand } from './popover-command.js';
 import type { ToolbarItem } from './toolbar-items.js';
 
 // The picker loads the first time the popover opens (DOCE-ENTRY-2.2).
@@ -22,17 +21,12 @@ const TemplateImagePicker = /* @__PURE__ */ lazy(async () => ({
 const PROBE = insertTemplateImage({ id: 'probe', name: '', mediaType: '', width: 1, height: 1 });
 
 /** The button and the popover of the host's images it opens. */
-function TemplateImageButton({
-  context,
-  search,
-}: {
-  context: EditorContext;
-  search: NonNullable<AssetAdapter['search']>;
-}) {
-  const { isOpen, setOpen, choose } = usePopoverCommand(context);
-  const { labels } = context;
-  const isDisabled = !context.canRun(PROBE);
-  const reason = isDisabled ? unavailableReason(context) : undefined;
+function TemplateImageButton({ search }: { search: NonNullable<AssetAdapter['search']> }) {
+  const { isOpen, setOpen, choose } = usePopoverCommand();
+  const shown = useCommandShown(PROBE);
+  if (!shown) return null;
+  const { labels, reason } = shown;
+  const isDisabled = !shown.enabled;
   const label = labels.insertImageAsset;
   return (
     <PopoverTrigger isOpen={isOpen && !isDisabled} onOpenChange={setOpen}>
@@ -65,7 +59,6 @@ export function imageAssetItem({ imageSearch, templateContent }: InsertFeatures)
     kind: 'custom',
     id: 'image-asset',
     isVisible: () => Boolean(templateContent && imageSearch),
-    render: (context) =>
-      imageSearch ? <TemplateImageButton context={context} search={imageSearch} /> : null,
+    control: imageSearch ? <TemplateImageButton search={imageSearch} /> : null,
   };
 }

@@ -14,37 +14,38 @@ import {
   createContext,
   Fragment,
   memo,
+  type ReactNode,
   useCallback,
   useContext,
   useLayoutEffect,
   useMemo,
-  useRef,
   useState,
 } from 'react';
-import { shortcutsOf } from '../../engine/index.js';
 import { createHooks } from '../../utils/hooks.js';
 import type { DocumentMenuFeatures } from './document-menu.js';
 import type { EditorContext } from './editor-context.js';
-import { useDocumentEditor } from './editor-store.js';
+import { useEditorPart, useEditorReader } from './editor-store.js';
 import type { InsertFeatures } from './insert-controls.js';
 import type { ShellFeatures } from './mode-controls.js';
 import { builtInToolbarGroups } from './toolbar-groups.js';
 import {
   arrangeToolbar,
-  disabledReasonOf,
   type DocumentToolbarOptions,
-  isItemEnabled,
+  type ItemAvailability,
+  itemAvailability,
+  sameBasics,
+  toolbarBasics,
   type ToolbarButtonItem,
   type ToolbarGroup,
   type ToolbarItem,
   type ToolbarMenuItem,
+  visibleItemsOf,
 } from './toolbar-items.js';
 
 // The toolbar's slots, in the editor's hooks.
 const hooks = createHooks('document-editor', ['toolbar-start', 'toolbar-end']);
 
 interface DocumentToolbarProps {
-  context: EditorContext;
   options: DocumentToolbarOptions;
   /** The template's `--doc-*` properties, which the text style previews read. */
   templateStyle: Readonly<Record<string, string>>;
@@ -103,25 +104,51 @@ const ToolbarButton = memo(function ToolbarButton({
   return <Button {...shared} onPress={run} />;
 });
 
-function ButtonItem({ item, context }: { item: ToolbarButtonItem; context: EditorContext }) {
-  // A press runs the item on the context drawn last.
-  const latest = useRef(context);
-  useLayoutEffect(() => {
-    latest.current = context;
-  });
-  const run = useCallback(() => item.run(latest.current), [item]);
+// What a button shows for a state: compared by value, so a state that leaves it as it was draws
+// nothing (DOCE-EDITOR-1.7).
+interface ButtonShown {
+  readonly enabled: boolean;
+  readonly reason: string | undefined;
+  readonly pressed: boolean | undefined;
+}
+
+const sameButton = (a: ButtonShown, b: ButtonShown) =>
+  a.enabled === b.enabled && a.reason === b.reason && a.pressed === b.pressed;
+
+function ButtonItem({ item }: { item: ToolbarButtonItem }) {
+  const shown = useEditorPart(
+    useCallback(
+      (context: EditorContext): ButtonShown => ({
+        ...itemAvailability(item, context),
+        pressed: item.isPressed?.(context),
+      }),
+      [item],
+    ),
+    sameButton,
+  );
+  // A press runs the item on the state shown last.
+  const read = useEditorReader();
+  const run = useCallback(() => {
+    const context = read();
+    if (context) item.run(context);
+  }, [item, read]);
+  if (!shown) return null;
   return (
     <ToolbarButton
       item={item}
-      isDisabled={!isItemEnabled(item, context)}
-      reason={disabledReasonOf(item, context)}
-      isSelected={item.isPressed?.(context)}
+      isDisabled={!shown.enabled}
+      reason={shown.reason}
+      isSelected={shown.pressed}
       run={run}
     />
   );
 }
 
 const NO_ENTRIES: readonly MenuEntry[] = [];
+const noEntries = () => NO_ENTRIES;
+
+const sameAvailability = (a: ItemAvailability, b: ItemAvailability) =>
+  a.enabled === b.enabled && a.reason === b.reason;
 
 // A menu as a state shows it: closed, drawn again only when it is enabled or not; open, with the
 // entries of the state shown (DOCE-EDITOR-1.7).
@@ -161,10 +188,17 @@ const ToolbarMenu = memo(function ToolbarMenu({
   );
 });
 
-function MenuItem({ item, context }: { item: ToolbarMenuItem; context: EditorContext }) {
+function MenuItem({ item }: { item: ToolbarMenuItem }) {
   const [isOpen, setOpen] = useState<boolean | 'key'>(false);
   const menus = useContext(MenusContext);
-  const isEnabled = isItemEnabled(item, context);
+  const shown = useEditorPart(
+    useCallback((context: EditorContext) => itemAvailability(item, context), [item]),
+    sameAvailability,
+  );
+  // Open, the menu reads its entries from every state shown; closed, it builds none.
+  const entriesOf = useCallback((context: EditorContext) => item.entries(context), [item]);
+  const entries = useEditorPart(isOpen === false ? noEntries : entriesOf);
+  const isEnabled = shown?.enabled ?? false;
   useLayoutEffect(() => {
     if (!menus || !isEnabled) return undefined;
     const open = () => setOpen('key');
@@ -173,57 +207,65 @@ function MenuItem({ item, context }: { item: ToolbarMenuItem; context: EditorCon
       if (menus.get(item.id) === open) menus.delete(item.id);
     };
   }, [menus, item.id, isEnabled]);
+  if (!shown) return null;
   return (
     <ToolbarMenu
       item={item}
-      isDisabled={!isEnabled}
-      reason={disabledReasonOf(item, context)}
+      isDisabled={!shown.enabled}
+      reason={shown.reason}
       isOpen={isOpen}
       onOpenChange={setOpen}
-      entries={isOpen === false ? NO_ENTRIES : item.entries(context)}
+      entries={entries ?? NO_ENTRIES}
     />
   );
 }
 
-// Each item reads the editor's context from its store, so that only the items draw again for each
-// state while the row and its groups stay as they were.
+const wholeContext = (context: EditorContext) => context;
+
+// A control the host draws from the editor's context: it alone draws for each state, in the render
+// after the document's (DOCE-EDITOR-1.7).
+function RenderedItem({ render }: { render: (context: EditorContext) => ReactNode }) {
+  const context = useEditorPart(wholeContext);
+  return context ? render(context) : null;
+}
+
+// Each item reads what it shows from the editor's store, so that only an item whose look a state
+// changes draws again, while the row and its groups stay as they were.
 function Item({ item }: { item: ToolbarItem }) {
-  const context = useDocumentEditor();
-  if (!context) return null;
-  if (item.kind === 'button') return <ButtonItem item={item} context={context} />;
-  if (item.kind === 'menu') return <MenuItem item={item} context={context} />;
-  return item.render(context);
+  if (item.kind === 'button') return <ButtonItem item={item} />;
+  if (item.kind === 'menu') return <MenuItem item={item} />;
+  if (item.render) return <RenderedItem render={item.render} />;
+  return item.control;
 }
 
 // The groups the editor's own items and the host's make, as the host arranges them.
 function useGroups(props: DocumentToolbarProps) {
-  const { context, options, templateStyle, features, shell, documentMenu } = props;
-  const { schema } = context.state;
-  const { labels } = context;
-  const shortcuts = shortcutsOf(context.state);
+  const { options, templateStyle, features, shell, documentMenu } = props;
+  const basics = useEditorPart(toolbarBasics, sameBasics);
   const { optional } = options;
   return useMemo(
     () =>
-      arrangeToolbar(
-        builtInToolbarGroups(schema, labels, {
-          templateStyle,
-          features,
-          shortcuts,
-          shell,
-          documentMenu,
-          optional,
-        }),
-        options,
-      ),
-    [schema, labels, templateStyle, features, shortcuts, shell, documentMenu, optional, options],
+      basics
+        ? arrangeToolbar(
+            builtInToolbarGroups(basics.schema, basics.labels, {
+              templateStyle,
+              features,
+              shortcuts: basics.shortcuts,
+              shell,
+              documentMenu,
+              optional,
+            }),
+            options,
+          )
+        : [],
+    [basics, templateStyle, features, shell, documentMenu, optional, options],
   );
 }
 
-// The groups with the items the context shows, the same groups while the items shown stay the same.
-function useShownGroups(groups: readonly ToolbarGroup[], context: EditorContext) {
-  const visible = groups
-    .flatMap((group) => group.items.map((item) => ((item.isVisible?.(context) ?? true) ? 1 : 0)))
-    .join('');
+// The groups with the items a state shows, the same groups while the items shown stay the same.
+function useShownGroups(groups: readonly ToolbarGroup[]) {
+  const select = useCallback((context: EditorContext) => visibleItemsOf(groups, context), [groups]);
+  const visible = useEditorPart(select) ?? '';
   return useMemo(() => {
     let index = 0;
     return groups
@@ -280,31 +322,24 @@ const ToolbarGroups = memo(function ToolbarGroups({
 const ShownGroupList = memo(GroupList);
 
 /**
- * Groups of toolbar items, as the context shows them, for a row the caller draws, such as the
- * floating toolbar over the selection.
+ * Groups of toolbar items, as the editor's state shows them, for a row the caller draws, such as
+ * the floating toolbar over the selection.
  */
-export function ToolbarItemGroups({
-  groups,
-  context,
-}: {
-  groups: readonly ToolbarGroup[];
-  context: EditorContext;
-}) {
-  return <ShownGroupList groups={useShownGroups(groups, context)} />;
+export function ToolbarItemGroups({ groups }: { groups: readonly ToolbarGroup[] }) {
+  return <ShownGroupList groups={useShownGroups(groups)} />;
 }
 
+const toolbarLabel = (context: EditorContext) => context.labels.toolbar;
+
 /** The editor's toolbar, reading the state shown and running its commands on the view. */
-export function DocumentToolbar(props: DocumentToolbarProps) {
-  const { context, options, className, menus = null } = props;
-  const groups = useShownGroups(useGroups(props), context);
+export const DocumentToolbar = memo(function DocumentToolbar(props: DocumentToolbarProps) {
+  const { options, className, menus = null } = props;
+  const groups = useShownGroups(useGroups(props));
+  const label = useEditorPart(toolbarLabel);
+  if (label === null) return null;
   return (
     <MenusContext value={menus}>
-      <ToolbarGroups
-        groups={groups}
-        options={options}
-        label={context.labels.toolbar}
-        className={className}
-      />
+      <ToolbarGroups groups={groups} options={options} label={label} className={className} />
     </MenusContext>
   );
-}
+});
