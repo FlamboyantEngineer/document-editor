@@ -2,9 +2,8 @@
 // and the context menu below it, and Ctrl+wheel or Cmd+wheel stepping the zoom.
 
 import { findNextZoomLevel } from '@flamboyantengineer/ui-components/zoom-control';
-import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { memo, type RefObject, useEffect, useMemo } from 'react';
+import { memo, type RefObject, useCallback, useEffect, useMemo } from 'react';
 import { createHooks } from '../../utils/hooks.js';
 import type { DocumentContextMenuOptions } from './context-providers.js';
 import { contextFeatures, DocumentContextMenu } from './document-context-menu.js';
@@ -24,15 +23,16 @@ import type { DocumentEditorLabels } from './editor-labels.js';
 import { useEditorPart, useFollowingValue } from './editor-store.js';
 import { figurePasteOptions } from './figure-paste.js';
 import { useInsertFeatures } from './insert-features.js';
-import { DocumentMentionMenu } from './mention-menu.js';
+import { DocumentMentionMenu, isMentionTyped } from './mention-menu.js';
 import type { DocumentMenubarOptions } from './menubar-menus.js';
 import type { ShellFeatures } from './mode-controls.js';
 import { DocumentSelectionToolbar, type SelectionToolbarOptions } from './selection-toolbar.js';
-import { DocumentSlashMenu, type SlashMenuOptions } from './slash-menu.js';
+import { DocumentSlashMenu, isSlashTyped, type SlashMenuOptions } from './slash-menu.js';
 import { editorSuggestionPolicy } from './suggestion-policy.js';
 import type { DocumentToolbarOptions } from './toolbar-items.js';
 import type { MenuKeys } from './trigger-menu.js';
 import type { DocumentExports } from './use-document-exports.js';
+import type { HostProps } from './use-host-events.js';
 
 // The chrome's slots, in the editor's hooks.
 const hooks = createHooks('document-editor', ['toolbar', 'find', 'status-bar']);
@@ -45,13 +45,10 @@ const NO_SELECTION_OPTIONS: SelectionToolbarOptions = {};
 const NO_SLASH_OPTIONS: SlashMenuOptions = {};
 const URGENT = { urgent: true };
 
-// The whole editor context, which draws its reader for every state; the parts that read it pass it
-// down to their controls (DOCE-EDITOR-4.20).
-const wholeContext = (editor: EditorContext) => editor;
-
 /** What the chrome reads. */
 export interface ChromeProps {
-  props: DocumentEditorProps;
+  /** The host's props without the state, which the chrome reads from the store. */
+  props: HostProps<DocumentEditorProps>;
   labels: DocumentEditorLabels;
   view: EditorView | null;
   templateStyle: Readonly<Record<string, string>>;
@@ -60,11 +57,6 @@ export interface ChromeProps {
   menuKeys: MenuKeys;
   /** Opens the find bar, or the search pane, at a box, while the editor has one. */
   openFind?: ((mode?: FindBarMode) => boolean) | null | undefined;
-  /**
-   * The pages' state while they are a projection of the editor's state, so the chrome follows each
-   * layout as well as each state, such as the status bar's page count.
-   */
-  pages?: EditorState | null | undefined;
   /** The host's exports, for File > Export. */
   exports?: DocumentExports | undefined;
   /** Where the toolbar's menus say how to open them, for the editor's keys. */
@@ -108,7 +100,11 @@ const ShownBottomChrome = memo(function ShownBottomChrome({
   return <BottomChrome {...chrome} />;
 });
 
-/** The toolbar and the find bar above the document. */
+/**
+ * The toolbar, the menubar and the find bar above the document. Each reads what it shows from the
+ * editor's store and takes props that keep their identity while the host's do, so a state draws
+ * only the parts whose look it changes (DOCE-EDITOR-1.7).
+ */
 function TopChrome({
   props,
   templateStyle,
@@ -119,45 +115,46 @@ function TopChrome({
   exports,
   toolbarMenus,
 }: TopChromeProps) {
-  const context = useEditorPart(wholeContext);
   const features = useInsertFeatures(props);
   const { onModeChange, modeReasons, onMarkupChange, markupReasons, modes } = props;
   const shell = useMemo<ShellFeatures>(
     () => ({ onModeChange, modeReasons, onMarkupChange, markupReasons, modes }),
     [onModeChange, modeReasons, onMarkupChange, markupReasons, modes],
   );
-  const { template, scriptRunner, session, onSave } = props;
+  const { template, scriptRunner, session, onSave, glossary, variables } = props;
   const documentMenu = useMemo<DocumentMenuFeatures>(() => {
     // The toolbar's Save does what the save key does (DOCE-SESSION-9.2).
     const save = session ? () => void session.save().catch(() => undefined) : onSave;
     return { template, scriptRunner, exports, save };
   }, [template, scriptRunner, exports, session, onSave]);
-  if (!context) return null;
+  const zoom = useEditorZoom(props);
+  const menubarMenus = useMemo(
+    () => ({
+      view,
+      openFind: openFind ? () => openFind('find') : null,
+      zoom,
+      scriptRunner,
+      glossary,
+      variables,
+      template,
+      shell,
+      exports,
+    }),
+    [view, openFind, zoom, scriptRunner, glossary, variables, template, shell, exports],
+  );
   return (
     <>
       {props.menubar ? (
         <DocumentMenubar
-          context={context}
           templateStyle={templateStyle}
           features={features}
           options={props.menubar === true ? NO_MENUBAR_OPTIONS : props.menubar}
-          menus={{
-            view,
-            openFind: openFind ? () => openFind('find') : null,
-            zoom: editorZoom(props),
-            scriptRunner: props.scriptRunner,
-            glossary: props.glossary,
-            variables: props.variables,
-            template: props.template,
-            shell,
-            exports,
-          }}
+          menus={menubarMenus}
         />
       ) : null}
       {props.toolbar ? (
         <DocumentToolbar
           {...hooks.slot('toolbar')}
-          context={context}
           options={props.toolbar === true ? NO_TOOLBAR_OPTIONS : props.toolbar}
           templateStyle={templateStyle}
           features={features}
@@ -167,23 +164,16 @@ function TopChrome({
         />
       ) : null}
       {findRequest ? (
-        <DocumentFindBar
-          {...hooks.slot('find')}
-          context={context}
-          request={findRequest}
-          onClose={onFindClose}
-        />
+        <DocumentFindBar {...hooks.slot('find')} request={findRequest} onClose={onFindClose} />
       ) : null}
     </>
   );
 }
 
 /** The status bar below the document, and the toolbar over selected text. */
-function BottomChrome({ props, labels, pages, view, startCommentRef }: BottomChromeProps) {
-  const context = useEditorPart(wholeContext);
+function BottomChrome({ props, labels, view, startCommentRef }: BottomChromeProps) {
   const { layout = 'page' } = props;
   const zoom = useEditorZoom(props);
-  if (!context) return null;
   return (
     <>
       {props.statusBar ? (
@@ -195,12 +185,10 @@ function BottomChrome({ props, labels, pages, view, startCommentRef }: BottomChr
           session={props.session}
           zoom={zoom}
           onLayoutChange={props.onLayoutChange}
-          pages={pages}
         />
       ) : null}
       {props.selectionToolbar ? (
         <DocumentSelectionToolbar
-          context={context}
           view={view}
           startCommentRef={startCommentRef}
           options={props.selectionToolbar === true ? NO_SELECTION_OPTIONS : props.selectionToolbar}
@@ -226,7 +214,6 @@ export function EditorContextMenu({
   return (
     <DocumentContextMenu
       view={view}
-      documentState={props.state}
       session={props.session}
       labels={labels}
       editable={editable}
@@ -251,7 +238,15 @@ export function EditorContextMenu({
  * rest of the chrome: the keys typed next act on them (DOCE-EDITOR-1.7).
  */
 export function EditorTypedMenus({ props, view, menuKeys, templateStyle }: ChromeProps) {
-  const context = useEditorPart(wholeContext, Object.is, URGENT);
+  const { slashMenu, mentions } = props;
+  // Nothing while no trigger is typed, so a closed menu draws nothing on a key; while one is, each
+  // state at once.
+  const typed = useCallback(
+    (editor: EditorContext) =>
+      (slashMenu && isSlashTyped(editor)) || (mentions && isMentionTyped(editor)) ? editor : null,
+    [slashMenu, mentions],
+  );
+  const context = useEditorPart(typed, Object.is, URGENT);
   const features = useInsertFeatures(props);
   if (!context) return null;
   return (
@@ -289,7 +284,11 @@ function editorZoom({
 }
 
 // The zoom as `editorZoom`, the same while its values are.
-function useEditorZoom({ zoom, onZoomChange, zoomLevels }: DocumentEditorProps) {
+function useEditorZoom({
+  zoom,
+  onZoomChange,
+  zoomLevels,
+}: Pick<DocumentEditorProps, 'zoom' | 'onZoomChange' | 'zoomLevels'>) {
   return useMemo(
     () => editorZoom({ zoom, onZoomChange, zoomLevels }),
     [zoom, onZoomChange, zoomLevels],

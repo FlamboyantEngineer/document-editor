@@ -26,16 +26,27 @@ test.describe.configure({ timeout: 240_000 });
  * contexts, of six runs; stress unchanged at 5.05 to 5.2, 181.25 to 181.95, 30.65).
  * The editor's store (DOCE-EDITOR-4.20) then lowered them (three runs): stress 5.1 to 5.2 commits,
  * 181.25 to 181.95 drawn, 26.65 contexts; host 6.1 to 6.15, 903.85 to 906.25, 187.65 to 189.1.
- * Beside 500 comment threads the margin keeps its cards' renderer and their anchors' annotations,
- * so no card's entry draws for a letter that moves no anchor (DOCE-COMMENTS-3.7): 5.1 commits,
- * 197.6 drawn, 26.75 contexts, where it drew all 500 entries before (1247 drawn).
+ * The status bar's parts and the banners selecting what they show (DOCE-EDITOR-5.1) then lowered
+ * the components drawn (three runs): stress 172.25 to 172.6, host 894.85; commits and contexts
+ * unchanged, as the parts drew in the toolbar's commit.
+ * The toolbar, menubar, find bar and selection toolbar reading their parts (DOCE-EDITOR-1.7) then
+ * lowered them (three runs): stress 5.05 to 5.1 commits, 78.3 to 78.6 drawn, 2.65 contexts; host
+ * 6.05, 732.9, 105.65.
+ * The editor drawing the document alone, with the lab's props kept the same from one state to the
+ * next (DOCE-EDITOR-1.7), then lowered them (three runs): stress 2.1 commits, 17.1 drawn, 2.65
+ * contexts; host 4.05 to 4.1, 663.5 to 663.85, 105.65.
+ * The comments margin keeping its cards' renderer and their anchors' annotations, and the comments
+ * panel reading its parts (DOCE-COMMENTS-3.7), then lowered them (three runs): host 3.6 commits,
+ * 606.5 to 606.85 drawn, 79.65 contexts; stress unchanged. Beside 500 comment threads no card's
+ * entry draws for a letter that moves no anchor: 2.2 commits, 33.8 drawn, 2.75 contexts, where it
+ * drew all 500 entries before.
  * They hold for the labs as CI builds them: the readable build (`build-labs.mjs --profile`) draws
  * more (stress about 191, host about 1225), so readings are compared build with build.
  */
 const CEILINGS = {
-  stress: { commits: 5.3, drawn: 186, contexts: 29 },
-  host: { commits: 6.3, drawn: 914, contexts: 192 },
-  review: { commits: 5.3, drawn: 202, contexts: 29 },
+  stress: { commits: 2.25, drawn: 22, contexts: 4 },
+  host: { commits: 3.8, drawn: 612, contexts: 83 },
+  review: { commits: 2.35, drawn: 39, contexts: 4 },
 } as const;
 
 function record(variant: string, name: string, renders: ChromeRenders) {

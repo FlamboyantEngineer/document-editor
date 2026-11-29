@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures.js';
 
 const content = (page: Page) => page.locator('.de-document-editor__content');
@@ -29,6 +29,39 @@ async function placement(page: Page) {
     gap: Math.round((box?.x ?? 0) - edges.right),
     rise: Math.abs((box?.y ?? 0) - edges.top),
   };
+}
+
+// The middle of a text in a paragraph, where the pointer there is on the paragraph: null until then.
+function textPoint(element: Element, text: string) {
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const at = node.textContent?.indexOf(text) ?? -1;
+    if (at < 0) continue;
+    const range = document.createRange();
+    range.setStart(node, at);
+    range.setEnd(node, at + text.length);
+    const rect = range.getBoundingClientRect();
+    const point = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    return element.contains(document.elementFromPoint(point.x, point.y)) ? point : null;
+  }
+  return null;
+}
+
+/**
+ * Where to press on a text of a paragraph, once a press there reaches it. A page far from the
+ * screen skips its layout (DOCE-PAGINATION-11.6) until the frame after the scroll that brings it
+ * near, and until then a press on its text lands on the page itself, which selects other text.
+ */
+async function pointOf(paragraph: Locator, text: string) {
+  const points: { x: number; y: number }[] = [];
+  await expect(async () => {
+    const point = await paragraph.evaluate(textPoint, text);
+    expect(point, `a press on ${text} reaches its paragraph`).not.toBeNull();
+    if (point) points.push(point);
+  }).toPass();
+  const [point] = points;
+  if (!point) throw new Error(`No ${text}`);
+  return point;
 }
 
 const settled = (page: Page) =>
@@ -70,7 +103,7 @@ test.describe('comment layout', () => {
     expect(await added.evaluate((counter) => counter.cards)).toBe(0);
   });
 
-  test('DOCE-COMMENTS-3.5 keeps cards and markers beside their text when zoomed and at a narrow width', async ({
+  test('DOCE-COMMENTS-3.5 DOCE-COMMENTS-3.8 keeps cards and markers beside their text when zoomed and at a narrow width', async ({
     page,
   }) => {
     await settled(page);
@@ -84,7 +117,9 @@ test.describe('comment layout', () => {
     await page.getByLabel('Comment markers').check();
     const mark = content(page).locator('mark[data-comment-id]', { hasText: QUOTE });
     await mark.scrollIntoViewIfNeeded();
-    await mark.click();
+    // Pressed as a person presses: the caret the press puts in the text makes the card active
+    // frames before the click that ends the press opens it.
+    await mark.click({ delay: 150 });
     const opened = margin(page).locator('.de-document-comments__card').filter({ hasText: QUOTE });
     await expect(opened).toBeVisible();
     await expect(opened).toBeInViewport();
@@ -152,20 +187,7 @@ test.describe('comment layout', () => {
     // A deletion alone: the word.
     const word = content(page).locator('p', { hasText: 'Approved by' });
     await word.scrollIntoViewIfNeeded();
-    const spot = await word.evaluate((element) => {
-      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        const at = node.textContent?.indexOf('Approved') ?? -1;
-        if (at < 0) continue;
-        const range = document.createRange();
-        range.setStart(node, at);
-        range.setEnd(node, at + 8);
-        const rect = range.getBoundingClientRect();
-        return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-      }
-      return null;
-    });
-    if (!spot) throw new Error('No Approved');
+    const spot = await pointOf(word, 'Approved');
     const markers = margin(page).locator(':scope > [role="listitem"]');
     const before = await markers.count();
     // The markers there are already, so the deletion's is the one left untagged.

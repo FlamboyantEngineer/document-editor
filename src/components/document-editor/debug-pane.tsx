@@ -1,12 +1,12 @@
 // The layout debugging's pane beside the pages: the pages' markup, resized by the handle before it.
 
 import { ResizeHandle } from '@flamboyantengineer/ui-components/split-view';
-import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { type CSSProperties, lazy, Suspense, useState } from 'react';
 import { createHooks } from '../../utils/hooks.js';
 import type { DebuggingLabels } from './debugging-labels.js';
 import type { DocumentEditorDebug } from './document-editor.js';
+import { useEditorPages } from './editor-store.js';
 
 /** What the debugging pane shows: the pages' markup, or nothing. */
 type DebugPaneView = 'source' | null;
@@ -32,8 +32,6 @@ interface DebugPaneProps {
   readonly shown: DebugPaneView;
   /** The view of the pages, whose markup the pane prints. */
   readonly view: EditorView | null;
-  /** The pages shown, which the markup follows. */
-  readonly pages: EditorState | null | undefined;
   readonly labels: DebuggingLabels;
 }
 
@@ -41,7 +39,7 @@ interface DebugPaneProps {
  * The debugging pane: while it shows, a region at its own width (`--de-debug-width`) with the
  * pages' markup, after a handle that resizes it by pointer and keyboard.
  */
-export function DebugPane({ shown, view, pages, labels }: DebugPaneProps) {
+export function DebugPane({ shown, view, labels }: DebugPaneProps) {
   const [width, setWidth] = useState<number>(PANE_WIDTH.initial);
   const style = shown ? ({ '--de-debug-width': `${String(width)}px` } as CSSProperties) : undefined;
   return (
@@ -66,10 +64,15 @@ export function DebugPane({ shown, view, pages, labels }: DebugPaneProps) {
       >
         {shown === 'source' ? (
           <Suspense fallback={null}>
-            <DebugSource view={view} pages={pages} />
+            <PagesSource view={view} />
           </Suspense>
         ) : null}
       </div>
     </>
   );
+}
+
+// The pages' markup, following each layout as well as each state, after the pages show it.
+function PagesSource({ view }: { readonly view: EditorView | null }) {
+  return <DebugSource view={view} pages={useEditorPages()} />;
 }

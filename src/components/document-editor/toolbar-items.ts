@@ -4,7 +4,9 @@
 
 import type { IconSource } from '@flamboyantengineer/ui-components/icon';
 import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
+import type { Schema } from 'prosemirror-model';
 import type { ReactNode } from 'react';
+import { shortcutsOf, type ShortcutTable } from '../../engine/index.js';
 import { type EditorContext, unavailableReason } from './editor-context.js';
 import { inFootnote } from './footnote-keys.js';
 
@@ -48,11 +50,16 @@ export interface ToolbarMenuItem extends ToolbarItemBase {
   readonly disabledReason?: ((context: EditorContext) => string | undefined) | undefined;
 }
 
-/** A control the host draws itself, such as a picker in a popover. */
-export interface ToolbarCustomItem extends ToolbarItemBase {
-  readonly kind: 'custom';
-  readonly render: (context: EditorContext) => ReactNode;
-}
+/**
+ * A control the host draws itself, such as a picker in a popover: `render` draws it from the
+ * editor context, again for every state the editor shows, in the render after the document's;
+ * `control` is an element that reads what it shows itself (`useDocumentEditorState`), so it draws
+ * only when that changes (DOCE-EDITOR-1.7).
+ */
+export type ToolbarCustomItem = ToolbarItemBase & { readonly kind: 'custom' } & (
+    | { readonly render: (context: EditorContext) => ReactNode; readonly control?: undefined }
+    | { readonly control: ReactNode; readonly render?: undefined }
+  );
 
 export type ToolbarItem = ToolbarButtonItem | ToolbarMenuItem | ToolbarCustomItem;
 
@@ -133,17 +140,30 @@ export interface DocumentToolbarOptions {
 export const isItemEnabled = (item: ToolbarButtonItem | ToolbarMenuItem, context: EditorContext) =>
   item.isEnabled ? item.isEnabled(context) : context.editable && !context.locked;
 
+/** Whether an item can be used and, while it cannot, why. */
+export interface ItemAvailability {
+  readonly enabled: boolean;
+  readonly reason: string | undefined;
+}
+
+/** Whether an item can be used and, while it cannot, why: its `isEnabled` asked once. */
+export function itemAvailability(
+  item: ToolbarButtonItem | ToolbarMenuItem,
+  context: EditorContext,
+): ItemAvailability {
+  if (isItemEnabled(item, context)) return { enabled: true, reason: undefined };
+  const reason = item.disabledReason
+    ? item.disabledReason(context)
+    : (unavailableReason(context) ??
+      (inFootnote(context.state) ? context.labels.reasonFootnote : undefined));
+  return { enabled: false, reason };
+}
+
 /** Why a disabled item cannot be used, by its `disabledReason` or why the writer cannot edit. */
 export const disabledReasonOf = (
   item: ToolbarButtonItem | ToolbarMenuItem,
   context: EditorContext,
-): string | undefined =>
-  isItemEnabled(item, context)
-    ? undefined
-    : item.disabledReason
-      ? item.disabledReason(context)
-      : (unavailableReason(context) ??
-        (inFootnote(context.state) ? context.labels.reasonFootnote : undefined));
+): string | undefined => itemAvailability(item, context).reason;
 
 /** The groups with the host's items joined to them, then arranged as the host asks. */
 export function arrangeToolbar(
@@ -162,3 +182,26 @@ export function arrangeToolbar(
   }
   return arrange ? arrange(groups) : groups;
 }
+
+/** What the toolbars build their items from: the same for every state while the editor's setup is. */
+export interface ToolbarBasics {
+  readonly schema: Schema;
+  readonly labels: EditorContext['labels'];
+  readonly shortcuts: ShortcutTable;
+}
+
+/** The toolbars' basics as the editor's context gives them (`useEditorPart` with `sameBasics`). */
+export const toolbarBasics = (context: EditorContext): ToolbarBasics => ({
+  schema: context.state.schema,
+  labels: context.labels,
+  shortcuts: shortcutsOf(context.state),
+});
+
+export const sameBasics = (a: ToolbarBasics, b: ToolbarBasics) =>
+  a.schema === b.schema && a.labels === b.labels && a.shortcuts === b.shortcuts;
+
+/** Which of the groups' items show, one character for each, for a state. */
+export const visibleItemsOf = (groups: readonly ToolbarGroup[], context: EditorContext) =>
+  groups
+    .flatMap((group) => group.items.map((item) => ((item.isVisible?.(context) ?? true) ? 1 : 0)))
+    .join('');

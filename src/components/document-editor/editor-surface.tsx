@@ -4,7 +4,7 @@
 
 import { Announcer } from '@flamboyantengineer/ui-components/announcer';
 import { ScrollRegion } from '@flamboyantengineer/ui-components/scroll-region';
-import { type ReactNode, type RefObject, useState } from 'react';
+import { memo, type ReactNode, type RefObject, useState } from 'react';
 import type { BrowserLayoutReason } from '../../pagination/index.js';
 import { createHooks } from '../../utils/hooks.js';
 import { DocumentBanners } from './banners.js';
@@ -87,7 +87,7 @@ function SurfaceContent({
   failedText,
   children,
 }: {
-  props: DocumentEditorProps;
+  props: ChromeProps['props'];
   firstLayout: FirstLayout;
   failedText: string;
   children: ReactNode;
@@ -116,7 +116,6 @@ function EditorBanners({
     <DocumentBanners
       root={root}
       view={view}
-      state={props.state}
       template={props.template}
       // A suggesting writer cannot bring the template's sections back, so no drift shows.
       editable={(props.editable ?? true) && !(props.suggesting ?? false)}
@@ -129,8 +128,12 @@ function EditorBanners({
   );
 }
 
-/** The chrome, the banners and the document, in its frame while the editor scrolls it. */
-export function EditorSurface({
+/**
+ * The chrome, the banners and the document, in its frame while the editor scrolls it. Its props
+ * stay the same from one state to the next, so it draws again only when the host's props change:
+ * the document inside it draws through its own slot, and the chrome follows the store.
+ */
+export const EditorSurface = memo(function EditorSurface({
   chrome,
   following,
   root,
@@ -142,7 +145,7 @@ export function EditorSurface({
 }: EditorSurfaceProps) {
   const { props, labels, view } = chrome;
   const shown = debugPaneView(debugParts(props.debug));
-  const pane = <DebugPane shown={shown} view={view} pages={chrome.pages} labels={labels} />;
+  const pane = <DebugPane shown={shown} view={view} labels={labels} />;
   const [region, setRegion] = useState<HTMLDivElement | null>(null);
   const overviewLayers = useDocumentOverview(
     region,
@@ -195,4 +198,4 @@ export function EditorSurface({
       <EditorTypedMenus {...chrome} />
     </Announcer>
   );
-}
+});

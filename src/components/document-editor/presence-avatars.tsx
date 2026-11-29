@@ -7,7 +7,7 @@ import {
   type AvatarGroupPerson,
 } from '@flamboyantengineer/ui-components/avatar-group';
 import { UserIdentity } from '@flamboyantengineer/ui-components/user-identity';
-import { type ReactNode, useDeferredValue } from 'react';
+import { type ReactNode, useMemo } from 'react';
 import {
   byName,
   colorSlotsOf,
@@ -16,8 +16,9 @@ import {
   scrollToPeer,
 } from '../../engine/index.js';
 import { createHooks } from '../../utils/hooks.js';
+import type { EditorContext } from './editor-context.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
-import { useDocumentEditor } from './editor-store.js';
+import { useEditorPart } from './editor-store.js';
 
 const hooks = createHooks('document-editor', ['presence', 'presence-card']);
 
@@ -68,18 +69,54 @@ function PresenceCard({
   );
 }
 
+// What the avatars show of the people on a state: everything but where their selections are, which
+// moves with every letter typed before them.
+const selectPresence = ({ state, view, labels }: EditorContext) => ({
+  view,
+  labels,
+  peers: listPeers(state),
+  slots: colorSlotsOf(state),
+});
+
+type PresenceShown = ReturnType<typeof selectPresence>;
+
+const SHOWN_FIELDS = [
+  'id',
+  'name',
+  'avatar',
+  'email',
+  'color',
+  'status',
+  'activity',
+  'slot',
+] as const;
+
+// Whether two states show the same people: the same, in the same order, each as the avatars and
+// the cards show them.
+function samePresence(a: PresenceShown, b: PresenceShown): boolean {
+  return (
+    a.view === b.view &&
+    a.labels === b.labels &&
+    a.slots === b.slots &&
+    (a.peers === b.peers ||
+      (a.peers.length === b.peers.length &&
+        a.peers.every((peer, index) => {
+          const other = b.peers[index];
+          return other !== undefined && SHOWN_FIELDS.every((field) => peer[field] === other[field]);
+        })))
+  );
+}
+
 /**
  * The other people in the document (DOCE-COLLAB-1.3), by name, in their carets' colour slots,
- * each with their status and a card on hover or focus; choosing one scrolls to their caret.
+ * each with their status and a card on hover or focus; choosing one scrolls to their caret. They
+ * draw again only when someone comes, goes or changes as they show, not as their carets move.
  */
 export function DocumentPresence({ renderCard }: DocumentPresenceProps = {}) {
-  const editor = useDocumentEditor();
-  const deferred = useDeferredValue(editor?.state);
-  if (!editor || !deferred) return null;
-  const { view, labels } = editor;
-  const peers = [...listPeers(deferred)].sort(byName);
-  const slots = colorSlotsOf(deferred);
-  if (peers.length === 0) return null;
+  const shown = useEditorPart(selectPresence, samePresence);
+  const peers = useMemo(() => (shown ? [...shown.peers].sort(byName) : []), [shown]);
+  if (!shown || peers.length === 0) return null;
+  const { view, labels, slots } = shown;
   const byId = new Map(peers.map((peer) => [peer.id, peer]));
   const card = (person: AvatarGroupPerson) => {
     const peer = byId.get(person.id);

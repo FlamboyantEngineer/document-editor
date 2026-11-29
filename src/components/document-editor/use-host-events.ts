@@ -116,6 +116,62 @@ function createShownState(first: EditorState) {
   };
 }
 
+/** The props an editor takes from its host apart from the state it shows. */
+export type HostProps<Props extends { state: EditorState }> = Omit<Props, 'state'>;
+
+/**
+ * The host's props without the state, the same object for as long as each of them is the same, so
+ * the parts that take them draw again only when the host gives another (DOCE-EDITOR-1.7).
+ */
+export function useHostProps<Props extends { state: EditorState }>(props: Props): HostProps<Props> {
+  // Taken during render: a render React drops can leave its props held, but the held props are
+  // returned only while each member equals the one given, so no render sees props it was not given.
+  const [held] = useState(createHeldProps<Props>);
+  return held.take(props);
+}
+
+// The host's props last taken, without the state.
+function createHeldProps<Props extends { state: EditorState }>() {
+  let last: HostProps<Props> | null = null;
+  return {
+    take(props: Props): HostProps<Props> {
+      if (last && sameHostProps(last, props)) return last;
+      const { state: _state, ...host } = props;
+      last = host;
+      return host;
+    },
+  };
+}
+
+// Whether the props are those held, apart from the state: each the same, or a plain object or an
+// array a host writes anew on each render with the same members, such as `debug={{ blocks: true }}`.
+function sameHostProps(held: object, props: object): boolean {
+  const given = Object.entries(props).filter(([name]) => name !== 'state');
+  const kept = held as Record<string, unknown>;
+  return (
+    given.length === Object.keys(held).length &&
+    given.every(([name, value]) => name in kept && sameProp(kept[name], value))
+  );
+}
+
+const isPlain = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' &&
+  value !== null &&
+  (Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype);
+
+// One prop against the one held: the same, or the same members one level down.
+function sameProp(held: unknown, given: unknown): boolean {
+  if (Object.is(held, given)) return true;
+  if (!isPlain(held) || !isPlain(given) || Array.isArray(held) !== Array.isArray(given)) {
+    return false;
+  }
+  const names = Object.keys(given);
+  return (
+    names.length === Object.keys(held).length &&
+    names.every((name) => name in held && Object.is(held[name], given[name]))
+  );
+}
+
 /** Whether a transaction changes the document's content, rather than its layout or marks. */
 export function isContentChange(tr: Transaction): boolean {
   return tr.docChanged && !isPaginationTransaction(tr) && !tr.getMeta(proofingKey);

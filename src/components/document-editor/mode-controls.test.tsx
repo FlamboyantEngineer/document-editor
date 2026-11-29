@@ -113,7 +113,9 @@ describe('the mode and markup controls', () => {
     render(
       <>
         {items.map((item) => (
-          <Fragment key={item.id}>{item.kind === 'custom' ? item.render(context) : null}</Fragment>
+          <Fragment key={item.id}>
+            {item.kind === 'custom' ? item.render?.(context) : null}
+          </Fragment>
         ))}
       </>,
     );
