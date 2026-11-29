@@ -9,7 +9,6 @@ import {
   useMenuController,
 } from '@flamboyantengineer/ui-components/context-menu';
 import { type EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
-import { CellSelection } from 'prosemirror-tables';
 import type { EditorView } from 'prosemirror-view';
 import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 import { PROOFING_ISSUE_ATTR } from '../../engine/index.js';
@@ -47,10 +46,10 @@ export const contextFeatures = (props: { codeSource?: unknown; glossary?: unknow
 // Whether a document position is inside the selection, a selected cell included.
 function isSelected(view: EditorView, pos: number): boolean {
   const { selection } = view.state;
-  if (selection instanceof CellSelection) {
-    return selection.ranges.some((range) => range.$from.pos <= pos && pos <= range.$to.pos);
-  }
-  return !selection.empty && selection.from <= pos && pos <= selection.to;
+  return (
+    !selection.empty &&
+    selection.ranges.some(({ $from, $to }) => $from.pos <= pos && pos <= $to.pos)
+  );
 }
 
 // Moves the selection to where a secondary click landed, unless it landed inside the selection;

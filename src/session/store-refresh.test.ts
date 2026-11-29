@@ -549,3 +549,48 @@ describe('store-mode refresh', () => {
     expect(session.document.get()?.state).toBe(before?.state);
   });
 });
+
+it('DOCE-SESSION-1.5 keeps the newest template notice when older notifications arrive late', async () => {
+  const pin = { id: 'report', revision: 'rev-1' };
+  const host = createMemoryHost({
+    documents: [{ id: 'doc', content: { ...DOCUMENT, template: pin } }],
+    templates: [{ formatVersion: 1, id: pin.id }],
+  });
+  if (!host.templates) throw new Error('Missing templates.');
+  let notify = (_saved: { revision: string; sequence: number }) => {};
+  const session = open({
+    ...host,
+    templates: {
+      ...host.templates,
+      subscribe: (_id, listener) => {
+        notify = listener;
+        return () => {};
+      },
+    },
+  });
+  await session.ready;
+  for (const sequence of [3, 2, 1]) notify({ revision: `rev-${String(sequence)}`, sequence });
+  expect(session.document.get()?.templateUpdate).toEqual({ revision: 'rev-3', sequence: 3 });
+  session.close();
+});
+
+it('DOCE-SESSION-1.3 ignores a permission event already queued when the session closes', async () => {
+  const host = createMemoryHost({ documents: [{ id: 'doc', content: DOCUMENT }] });
+  const granted = await host.permissions.capabilities('doc');
+  let deliver = (_next: typeof granted) => {};
+  const session = open({
+    ...host,
+    permissions: {
+      ...host.permissions,
+      subscribe: (_id, listener) => {
+        deliver = listener;
+        return () => {};
+      },
+    },
+  });
+  await session.ready;
+  const previous = session.document.get();
+  session.close();
+  deliver({ ...granted, edit: false });
+  expect(session.document.get()).toBe(previous);
+});

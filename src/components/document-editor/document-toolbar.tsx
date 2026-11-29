@@ -25,6 +25,7 @@ import { shortcutsOf } from '../../engine/index.js';
 import { createHooks } from '../../utils/hooks.js';
 import type { DocumentMenuFeatures } from './document-menu.js';
 import type { EditorContext } from './editor-context.js';
+import { useDocumentEditor } from './editor-store.js';
 import type { InsertFeatures } from './insert-controls.js';
 import type { ShellFeatures } from './mode-controls.js';
 import { builtInToolbarGroups } from './toolbar-groups.js';
@@ -184,12 +185,10 @@ function MenuItem({ item, context }: { item: ToolbarMenuItem; context: EditorCon
   );
 }
 
-// The context the toolbar's items read, so that only they draw again for each state while the row
-// and its groups stay as they were.
-const ItemContext = createContext<EditorContext | null>(null);
-
+// Each item reads the editor's context from its store, so that only the items draw again for each
+// state while the row and its groups stay as they were.
 function Item({ item }: { item: ToolbarItem }) {
-  const context = useContext(ItemContext);
+  const context = useDocumentEditor();
   if (!context) return null;
   if (item.kind === 'button') return <ButtonItem item={item} context={context} />;
   if (item.kind === 'menu') return <MenuItem item={item} context={context} />;
@@ -291,11 +290,7 @@ export function ToolbarItemGroups({
   groups: readonly ToolbarGroup[];
   context: EditorContext;
 }) {
-  return (
-    <ItemContext value={context}>
-      <ShownGroupList groups={useShownGroups(groups, context)} />
-    </ItemContext>
-  );
+  return <ShownGroupList groups={useShownGroups(groups, context)} />;
 }
 
 /** The editor's toolbar, reading the state shown and running its commands on the view. */
@@ -304,14 +299,12 @@ export function DocumentToolbar(props: DocumentToolbarProps) {
   const groups = useShownGroups(useGroups(props), context);
   return (
     <MenusContext value={menus}>
-      <ItemContext value={context}>
-        <ToolbarGroups
-          groups={groups}
-          options={options}
-          label={context.labels.toolbar}
-          className={className}
-        />
-      </ItemContext>
+      <ToolbarGroups
+        groups={groups}
+        options={options}
+        label={context.labels.toolbar}
+        className={className}
+      />
     </MenusContext>
   );
 }

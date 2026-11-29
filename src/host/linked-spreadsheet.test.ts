@@ -105,6 +105,21 @@ describe('linked spreadsheet bridge', () => {
     );
     await expect(denied.resolve([embed])).resolves.toEqual({ ok: true, value: ['no-access'] });
   });
+  it('DOCE-EMBEDS-1.3 resolves and loads the same selection from an equivalent JSON source key', async () => {
+    const value = capture();
+    const embed = createLinkedSpreadsheetEmbed(value);
+    const source = { ...embed, source: JSON.stringify(JSON.parse(embed.source), null, 2) };
+    const adapter = createLinkedSpreadsheetAdapter(() => Promise.resolve({ ok: true, value }));
+    await expect(adapter.resolve([source])).resolves.toMatchObject({
+      ok: true,
+      value: [{ snapshot: embed.snapshot }],
+    });
+    await expect(adapter.load(source)).resolves.toMatchObject({
+      ok: true,
+      value: { content: embed.content },
+    });
+  });
+
   it('DOCE-EMBEDS-1.3 refreshes explicitly and refuses historical views before and after loading', async () => {
     const embed = createLinkedSpreadsheetEmbed(capture());
     const doc = readDocumentFile(

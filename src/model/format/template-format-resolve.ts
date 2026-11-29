@@ -21,7 +21,8 @@ function isRecord(value: unknown): value is LooseRecord {
 function settingKey(parent: string | null, name: string): string | null {
   if (parent === null || parent === 'extensions' || (parent === 'numbering' && name === 'levels'))
     return null;
-  return name;
+  // A host's contents-kind name is a record key, not a template setting.
+  return parent === 'kinds' ? '' : name;
 }
 
 // Contents levels are kept by their place, so a template that sets one level keeps the others it

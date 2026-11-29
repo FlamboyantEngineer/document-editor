@@ -1,6 +1,6 @@
 import * as Y from '@y/y';
 import type { Node } from 'prosemirror-model';
-import { EditorState, Plugin, Selection, type Transaction } from 'prosemirror-state';
+import { EditorState, Plugin, Selection, TextSelection, type Transaction } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import {
@@ -10,7 +10,11 @@ import {
   sharedDocument,
 } from '../../test/collab-fixtures.js';
 import { documentSchema } from '../../test/document-markup.js';
+import { documentWithRegions } from '../../test/pages-fixtures.js';
+import { positionOf } from '../../test/projection-fixtures.js';
 import { createDocumentEditing } from '../engine/document-editing.js';
+import { selectBody } from '../engine/editing-commands.js';
+import { createEmptySectionRemoval } from '../engine/section-insertion.js';
 import { isRemoteTransaction } from '../engine/transaction-kind.js';
 import { redoCommand, undoCommand } from '../engine/undo-commands.js';
 import type { DocumentFile } from '../model/index.js';
@@ -61,12 +65,15 @@ const run = (editor: HeadlessEditor, command: typeof undoCommand) =>
 const settle = () => new Promise<void>((resolve) => queueMicrotask(resolve));
 
 /** Two editors, each with its own undo, on two Yjs documents that exchange updates on `sync`. */
-function pair(plugins: { a?: readonly Plugin[]; b?: readonly Plugin[] } = {}) {
+function pair(
+  plugins: { a?: readonly Plugin[]; b?: readonly Plugin[] } = {},
+  content = readFixture(FILE),
+) {
   const undo = () => createCollabUndo({ captureTimeout: 0 });
-  const a = headlessEditor(readFixture(FILE), { plugins: [...(plugins.a ?? []), undo()] });
+  const a = headlessEditor(content, { plugins: [...(plugins.a ?? []), undo()] });
   const docB = new Y.Doc();
   Y.applyUpdate(docB, Y.encodeStateAsUpdate(a.doc));
-  const b = headlessEditor(readFixture(FILE), {
+  const b = headlessEditor(content, {
     doc: docB,
     plugins: [...(plugins.b ?? []), undo()],
   });
@@ -98,6 +105,51 @@ describe('shared document undo', () => {
     expect(text(b)).toBe('Title from BFirst paragraph.');
     expect(sharedDocument(b.doc)?.toJSON()).toEqual(b.state.doc.toJSON());
   });
+
+  it.each(['Select All', 'backward range'])(
+    'DOCE-COLLAB-6.3 keeps optional sections on both peers through room undo and redo of a %s replacement',
+    async (scope) => {
+      const doc = documentWithRegions('Left body', 'Middle body', 'Right body');
+      const content = EditorState.create({ doc }).tr.setNodeAttribute(
+        doc.child(0).nodeSize,
+        'sectionName',
+        'middle',
+      ).doc;
+      const template = () => ({
+        id: 'memo',
+        formatVersion: 1 as const,
+        sections: [{ name: 'middle', insertable: true }],
+      });
+      const plugins = () => [
+        ...createDocumentEditing(documentSchema, { template, history: false }),
+        createEmptySectionRemoval({ template }),
+      ];
+      const { a, b, sync } = pair({ a: plugins(), b: plugins() }, content);
+      await sync();
+      const before = a.state.doc;
+      const head = positionOf(before, 'Left body') + 4;
+      const anchor = scope === 'Select All' ? head : positionOf(before, 'Right body') + 5;
+      a.dispatch(a.state.tr.setSelection(TextSelection.create(before, anchor, head)));
+      if (scope === 'Select All') expect(selectBody(a.state, a.dispatch)).toBe(true);
+      a.dispatch(a.state.tr.insertText('X'));
+      await sync();
+      const replaced = a.state.doc;
+      expect(replaced.childCount).toBe(3);
+      const middle = replaced.child(1).child(0).child(1);
+      expect(middle.textBetween(0, middle.content.size)).toBe('');
+      expect(b.state.doc.eq(replaced)).toBe(true);
+      expect(undoCommand(a.state, a.dispatch, a.view)).toBe(true);
+      await sync();
+      expect(a.state.selection.empty).toBe(true);
+      expect(a.state.doc.eq(before)).toBe(true);
+      expect(b.state.doc.eq(before)).toBe(true);
+      expect(redoCommand(a.state, a.dispatch, a.view)).toBe(true);
+      await sync();
+      expect(a.state.doc.childCount).toBe(3);
+      expect(a.state.doc.eq(replaced)).toBe(true);
+      expect(b.state.doc.eq(replaced)).toBe(true);
+    },
+  );
 
   it('DOCE-COLLAB-6.3 has nothing to undo after only another writer’s changes', async () => {
     const { a, b, sync } = pair();

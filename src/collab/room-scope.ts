@@ -10,22 +10,25 @@ export interface RoomScope {
   readonly presence: string;
 }
 
+const rootName = (kind: string, key?: string) =>
+  key === undefined ? kind : `field:${JSON.stringify(key)}:${kind}`;
+
 /** Resolves a document's shared handles; omitting a key keeps the whole-document format. */
 export function createRoomScope(doc: Y.Doc, key?: string): RoomScope {
   if (key === '') throw new Error('A field key must not be empty.');
-  const name = (kind: string) =>
-    key === undefined ? kind : `field:${JSON.stringify(key)}:${kind}`;
   return {
     key,
-    content: doc.get(name('content')),
-    meta: doc.get(name('meta')),
-    comments: doc.get(name('comments')),
-    presence: key === undefined ? '' : name('presence'),
+    content: doc.get(rootName('content', key)),
+    meta: doc.get(rootName('meta', key)),
+    comments: doc.get(rootName('comments', key)),
+    presence: key === undefined ? '' : rootName('presence', key),
   };
 }
 
-function nameOf(type: Y.Type): string {
+function nameOf(type: Y.Type, expected: string): string {
   if (!type.doc) throw new Error('A field handle must be attached to a shared document.');
+  if (type.doc.share.get(expected) === type) return expected;
+  // A host can provide top-level handles with names of its own.
   for (const [name, shared] of type.doc.share) if (shared === type) return name;
   throw new Error('Field handles must be top-level shared types.');
 }
@@ -37,9 +40,9 @@ export function resolveRoomScope(doc: Y.Doc, scope?: RoomScope): RoomScope {
   if (types.some((type) => type.doc !== scope.content.doc))
     throw new Error('All field handles must belong to the same shared document.');
   if (new Set(types).size !== 3) throw new Error('Field namespaces must be distinct.');
-  const [content, meta, comments] = types.map(nameOf);
-  if (content === undefined || meta === undefined || comments === undefined)
-    throw new Error('A field must provide all shared handles.');
+  const content = nameOf(scope.content, rootName('content', scope.key));
+  const meta = nameOf(scope.meta, rootName('meta', scope.key));
+  const comments = nameOf(scope.comments, rootName('comments', scope.key));
   if (scope.content.doc === doc) return scope;
   return {
     key: scope.key,

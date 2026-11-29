@@ -29,6 +29,23 @@ const BASE = template('base', {
 });
 
 describe('template inheritance', () => {
+  it('DOCE-FORMAT-3.1 merges the levels of host contents kinds named after template settings', () => {
+    for (const key of ['extensions', 'numbering']) {
+      const parent = template('base', {
+        styles: {
+          contents: { kinds: { [key]: { levels: [{ size: '12pt' }, { italic: true }] } } },
+        },
+      });
+      const child = template('child', {
+        styles: { contents: { kinds: { [key]: { levels: [{ weight: 700 }] } } } },
+      });
+      expect(mergeTemplateFiles(parent, child).styles?.contents?.kinds?.[key]?.levels).toEqual([
+        { size: '12pt', weight: 700 },
+        { italic: true },
+      ]);
+    }
+  });
+
   it('DOCE-FORMAT-3.1 merges a template over its parent setting by setting', () => {
     const child = template('child', {
       parent: 'base',

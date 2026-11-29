@@ -17,9 +17,9 @@ import {
   entryOf,
   keyOf,
   parseKey,
-  plain,
   readRoomThreads,
   type RecordKey,
+  roomRecord,
   type ThreadFieldKind,
 } from './comment-records.js';
 import { resolveRoomScope, type RoomScope } from './room-scope.js';
@@ -74,7 +74,7 @@ interface Room {
 function fieldChanges(room: Room): Pick<CommentStoreAdapter, 'setState' | 'decide' | 'update'> {
   const { type, write, me, stamp, has, found } = room;
   const set = (threadId: string, kind: ThreadFieldKind, record: object) =>
-    type.setAttr(keyOf([kind, threadId]), plain(record));
+    type.setAttr(keyOf([kind, threadId]), roomRecord(record));
   const change = (threadId: string, make: () => void) => {
     if (!has(threadId)) return Promise.resolve(missing<CommentThread>(threadId));
     write(make);
@@ -137,7 +137,7 @@ export function createRoomCommentStore({
       write(() => {
         type.setAttr(
           keyOf(['thread', fields.id]),
-          plain({
+          roomRecord({
             ...fields,
             suggestion,
             state: 'open' as const,

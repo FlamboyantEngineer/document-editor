@@ -169,7 +169,7 @@ function suggestSplit(suggesting: Suggesting, pos: number, slice: Slice): number
   const $pos = tr.doc.resolve(pos);
   const source = $pos.parent;
   const after = slice.content.lastChild;
-  if (!source.isTextblock || !after) return null;
+  if (!source.isTextblock || !after || source.attrs.splitPartIndex != null) return null;
   const id = suggesting.newId();
   const start = $pos.before();
   const end = $pos.after();
@@ -178,7 +178,7 @@ function suggestSplit(suggesting: Suggesting, pos: number, slice: Slice): number
     tr.insert(end, insertedBlock(suggesting, after.type.create(after.attrs), { id }));
     return end + 1;
   }
-  if (!hasKindAttrs(source) || source.attrs.splitPartIndex !== null) return null;
+  if (!hasKindAttrs(source)) return null;
   if ($pos.parentOffset === 0) {
     tr.insert(start, insertedBlock(suggesting, source.type.create(source.attrs), { id }));
     return start + 3;

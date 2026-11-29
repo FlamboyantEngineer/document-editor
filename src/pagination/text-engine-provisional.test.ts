@@ -55,8 +55,8 @@ function engineAnsweringLater(options: { loading?: Promise<void> } = {}) {
 }
 
 const displayEquation = (latex: string): StoredNode => ({
-  type: 'math_display',
-  content: [text(latex)],
+  type: 'mathBlock',
+  attrs: { source: latex },
 });
 
 describe('math measured before its typeset answer', () => {
@@ -66,6 +66,7 @@ describe('math measured before its typeset answer', () => {
     engine.number(doc);
     const [block] = blocksOf(doc);
     if (!block) throw new Error('no block');
+    expect(mathIn(block).firstChild?.text).toBe('x^2');
     const before = engine.measureBlock(block, null);
     expect(engine.mathOf(mathIn(block))?.reserved).toBe(true);
     const version = engine.atomsVersion?.() ?? 0;
@@ -90,11 +91,12 @@ describe('math measured before its typeset answer', () => {
 
   it('DOCE-PAGINATION-12.13 draws a paragraph’s lines again once its inline equation is typeset', () => {
     const { engine, answer } = engineAnsweringLater();
-    const math: StoredNode = { type: 'math_inline', content: [text('y_1')] };
+    const math: StoredNode = { type: 'math', attrs: { source: 'y_1' } };
     const doc = read([{ type: 'paragraph', content: [text('aa '), math, text(' bb')] }]);
     engine.number(doc);
     const [block] = blocksOf(doc);
     if (!block) throw new Error('no block');
+    expect(mathIn(block).firstChild?.text).toBe('y_1');
     const early = engine.lines(block, { scope: null });
     expect(engine.mathOf(mathIn(block))?.reserved).toBe(true);
     answer();

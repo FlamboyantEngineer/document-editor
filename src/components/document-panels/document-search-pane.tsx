@@ -9,7 +9,7 @@ import { Announcer, useAnnounce } from '@flamboyantengineer/ui-components/announ
 import type { Key } from '@flamboyantengineer/ui-components/core';
 import { SearchPane, type SearchPaneHandle } from '@flamboyantengineer/ui-components/search-pane';
 import type { Command, EditorState } from 'prosemirror-state';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   leaveSearch,
   replaceAllMatches,
@@ -54,17 +54,18 @@ function useSearchResults(state: EditorState, template: TemplateFile | undefined
 }
 
 // The query the reader is typing, searched once they pause (`search`); null while none waits.
-function useDebouncedQuery(search: (query: string) => void) {
-  const [typed, setTyped] = useState<string | null>(null);
+function useDebouncedQuery(owner: HTMLElement | undefined, search: (query: string) => void) {
+  const [draft, setDraft] = useState<{ owner: typeof owner; query: string } | null>(null);
+  if (draft && draft.owner !== owner) setDraft(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timerRef.current), []);
+  useLayoutEffect(() => () => clearTimeout(timerRef.current), [owner]);
   return {
-    typed,
+    typed: draft?.query ?? null,
     type(query: string) {
       clearTimeout(timerRef.current);
-      setTyped(query);
+      setDraft({ owner, query });
       const settle = () => {
-        setTyped(null);
+        setDraft(null);
         search(query);
       };
       if (query) timerRef.current = setTimeout(settle, searchDelay);
@@ -72,7 +73,7 @@ function useDebouncedQuery(search: (query: string) => void) {
     },
     settle() {
       clearTimeout(timerRef.current);
-      setTyped(null);
+      setDraft(null);
     },
   };
 }
@@ -104,7 +105,7 @@ function SearchPaneBody({
   const { labels, view } = context;
   // Runs a command on the view without taking focus from the pane.
   const run = (command: Command) => (view ? command(view.state, view.dispatch, view) : false);
-  const pending = useDebouncedQuery((next) =>
+  const pending = useDebouncedQuery(view?.dom, (next) =>
     run(setSearch(next, searchOptionsOf(selected), 'pane')),
   );
   const shown = pending.typed ?? query;

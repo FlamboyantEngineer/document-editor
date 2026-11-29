@@ -20,16 +20,17 @@ interface OpeningAbbreviationsOptions {
 }
 
 // Brings the abbreviations of the document given up to date with the glossary now, in the view once
-// it shows it; false when the view went before the glossary answered, so the next view asks again.
+// it shows it; false when the view went, or still showed another document, when the glossary
+// answered, so the next view asks again.
 async function refreshOnce(
   view: EditorView,
-  doc: ProseMirrorNode,
+  { doc, document }: { doc: ProseMirrorNode; document: Plugin | undefined },
   glossary: GlossaryAdapter,
 ): Promise<boolean> {
   const ids = [...new Set(documentAbbreviations(doc).map((entry) => entry.id))];
   if (ids.length === 0) return true;
   const resolved = await glossary.resolve(ids).catch(() => null);
-  if (view.isDestroyed) return false;
+  if (view.isDestroyed || view.state.plugins[0] !== document) return false;
   if (!resolved?.ok || !view.editable) return true;
   refreshAbbreviations(resolved.value)(view.state, (tr) =>
     view.dispatch(tr.setMeta(ABBREVIATION_CACHE_REFRESH_META, true).setMeta('addToHistory', false)),
@@ -57,10 +58,11 @@ export function useOpeningAbbreviations(
     const { glossary: source, doc: given } = latest.current;
     if (!view || !source || !enabled || opened.current === document) return;
     opened.current = document;
-    void refreshOnce(view, given, source).then((done) => {
+    void refreshOnce(view, { doc: given, document }, source).then((done) => {
       if (done || opened.current !== document) return;
       opened.current = null;
-      setRetries((count) => count + 1);
+      // The view that replaces this one, as the pages show the new document, asks again.
+      if (view.isDestroyed) setRetries((count) => count + 1);
     });
   }, [view, document, enabled, retries]);
 }

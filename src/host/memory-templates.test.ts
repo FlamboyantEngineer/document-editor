@@ -40,6 +40,27 @@ describe('createMemoryHost templates', () => {
     ).resolves.toMatchObject({ ok: false, error: { kind: 'not-found' } });
   });
 
+  it('DOCE-HOST-1.24 keeps a removed template revision distinct from its replacement', async () => {
+    const { templates } = hostWith(REPORT);
+    if (!templates.remove || !templates.create || !templates.save)
+      throw new Error('Missing template store.');
+    await templates.remove(REPORT.id);
+    const created = await templates.create({ ...REPORT, name: 'Replacement' });
+    expect(created).toMatchObject({ ok: true });
+    const stale = await templates.save(REPORT.id, {
+      template: { ...REPORT, name: 'Old edit' },
+      baseRevision: 'rev-1',
+    });
+    expect(stale).toMatchObject({ ok: false, error: { kind: 'conflict' } });
+    expect(await templates.load(REPORT.id, { revision: 'rev-1' })).toMatchObject({
+      ok: false,
+      error: { kind: 'not-found' },
+    });
+    expect(await templates.load(REPORT.id)).toMatchObject({
+      value: { template: { name: 'Replacement' } },
+    });
+  });
+
   it('DOCE-HOST-1.24 DOCE-HOST-3.12 creates a template under a free id only', async () => {
     const { templates } = hostWith(REPORT);
     await expect(templates.create({ ...REPORT, id: 'copy' })).resolves.toEqual({

@@ -22,6 +22,8 @@ interface RegionSource {
     ): RegionGeometry;
   };
   readonly recording: LineRecording;
+  /** The measured rows and page digits of any generated lists in the region. */
+  readonly contentsKey?: ((node: ProseMirrorNode) => string) | undefined;
   readonly widthOf: (scope: string | null) => number;
   /** A footnote entry's or marker's number, which its width follows. */
   readonly footnoteOf: (part: ProseMirrorNode) => string | undefined;
@@ -109,6 +111,7 @@ export function createRegionLines(source: RegionSource) {
   let kept = new WeakMap<ProseMirrorNode, Map<string, LaidRegion>>();
   let pages = 0;
   const entries = createEntryLines(source);
+  const contentsKey = source.contentsKey ?? (() => '');
   return {
     lay(
       node: ProseMirrorNode,
@@ -119,7 +122,7 @@ export function createRegionLines(source: RegionSource) {
       const numbers = footnoteNumbersKey(node, source.footnoteOf);
       const variablesKey = variables ? undefined : source.variablesKey;
       const placeKey = `${scope ?? ''}|${variables ? JSON.stringify([...variables]) : '-'}`;
-      const key = `${placeKey}|${variablesKey?.(node) ?? ''}|${numbers}|${markup}`;
+      const key = `${placeKey}|${variablesKey?.(node) ?? ''}|${numbers}|${markup}${contentsKey(node)}`;
       const regions = kept.get(node) ?? new Map<string, LaidRegion>();
       const found = regions.get(key);
       if (found) {

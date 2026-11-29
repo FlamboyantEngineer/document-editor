@@ -140,6 +140,11 @@ interface Open {
   box: boolean;
 }
 
+// A block may contain more inline or child nodes than can be passed as function arguments.
+function appendNodes(target: StoredNode[], nodes: StoredNode[]): void {
+  for (const node of nodes) target.push(node);
+}
+
 /** markdown-it block tokens as stored blocks, with figures and captions as the writer places them. */
 export function readBlocks(tokens: readonly Token[], context: InlineContext): StoredNode[] {
   const root: StoredNode[] = [];
@@ -151,13 +156,13 @@ export function readBlocks(tokens: readonly Token[], context: InlineContext): St
     if (token.nesting === 1) stack.push({ token, content: [], display: false, box: false });
     else if (token.nesting === -1) {
       const open = stack.pop();
-      if (open) into().push(...closed(open, boxed));
+      if (open) appendNodes(into(), closed(open, boxed));
     } else {
       const parent = stack[stack.length - 1];
       const children = token.children ?? [];
       if (parent && children.length === 1 && children[0]?.markup === '$$') parent.display = true;
       if (parent && token.type === 'inline' && TASK_BOX.test(token.content)) parent.box = true;
-      into().push(...leafOf(token, context));
+      appendNodes(into(), leafOf(token, context));
     }
   }
   return withObjects(root);

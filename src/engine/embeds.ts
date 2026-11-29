@@ -24,6 +24,7 @@ import type { EmbedContent, EmbedSource } from '../host/index.js';
 import { isEmbed, isInlineEmbed, readStoredContent } from '../model/index.js';
 import { isWritersChange } from './edit-lock.js';
 import { isPresentationStep } from './embed-presentation.js';
+import { inlineCommandSelection, inlineCommandTransaction } from './inline-command-selection.js';
 import { newBlockRange } from './tables.js';
 
 /** An embed of a document and where it starts. */
@@ -122,11 +123,14 @@ function insertInline(
   node: ProseMirrorNode | null,
   dispatch: ((tr: Transaction) => void) | undefined,
 ): boolean {
-  const { $from } = state.selection;
+  const selection = inlineCommandSelection(state.selection);
+  const { $from } = selection;
   if (!node || !$from.parent.canReplaceWith($from.index(), $from.indexAfter(), node.type)) {
     return false;
   }
-  dispatch?.(state.tr.replaceSelectionWith(node, false).scrollIntoView());
+  dispatch?.(
+    inlineCommandTransaction(state, selection).replaceSelectionWith(node, false).scrollIntoView(),
+  );
   return true;
 }
 

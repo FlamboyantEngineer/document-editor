@@ -7,7 +7,6 @@
 import { Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
 import {
   type Command,
-  type EditorState,
   Plugin,
   PluginKey,
   Selection,
@@ -22,7 +21,6 @@ import {
   findTemplateSection,
   isStructureNode,
   readStoredContent,
-  readTemplateContent,
   regionAt,
   type RegionKind,
   regionKind,
@@ -36,6 +34,7 @@ import {
 import { viewOnlyWidget } from '../utils/view-only-decorations.js';
 import { citedEntries } from './footnote-model.js';
 import { editsRegions, regionEdits } from './region-editing.js';
+import { startingContent } from './template-section-content.js';
 import { isInlineTextOnly, isRemoteTransaction } from './transaction-kind.js';
 
 /** How a document's sections are shown. */
@@ -184,7 +183,7 @@ const contentOf = (section: DocumentSection | undefined) =>
   section ? (sectionRegions(section, CONTENT)[0]?.node.content ?? null) : null;
 
 // The footnote entries of a whole section, from each of its footnote areas.
-const footnotesOf = (section: DocumentSection) =>
+export const footnotesOf = (section: DocumentSection) =>
   sectionRegions(section, FOOTNOTES).reduce(
     (entries, area) => entries.append(area.node.content),
     Fragment.empty,
@@ -233,14 +232,6 @@ export function sectionOf(like: ProseMirrorNode, parts: SectionParts): ProseMirr
   return like.type.create(attrs, paged ? first.type.create(first.attrs, fill(first)) : fill(like));
 }
 
-/** The content a new section starts with: its template section's, or an empty paragraph. */
-export function startingContent(state: EditorState, section: TemplateSection | null): Fragment {
-  if (section?.content?.length)
-    return Fragment.from(readTemplateContent(section.content, state.schema));
-  const paragraph = state.schema.nodes.paragraph?.createAndFill();
-  return paragraph ? Fragment.from(paragraph) : Fragment.empty;
-}
-
 // Whether a template lets a writer add or remove a section of a name; null names a plain section.
 function insertable(template: TemplateFile, name: string | null): TemplateSection | null | false {
   if (name === null) return null;
@@ -272,8 +263,7 @@ export function insertDocumentSection(template: TemplateFile, name: string | nul
     const before = sectionOf(node, { attrs: node.attrs, content: kept, footnotes });
     const added = sectionOf(node, {
       attrs: { sectionName: name },
-      content: after.size ? after : startingContent(state, scope),
-      footnotes,
+      ...(after.size ? { content: after, footnotes } : startingContent(state.doc, scope)),
     });
     tr.replaceWith(pos, pos + node.nodeSize, [before, added]);
     const start = contentStart(added, pos + before.nodeSize);

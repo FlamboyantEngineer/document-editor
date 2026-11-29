@@ -30,7 +30,8 @@ import { type EditAddress, textOf } from './automation-address.js';
 export function selectionPassages(state: EditorState): SelectionPassage[] {
   const { selection } = state;
   const passages: SelectionPassage[] = [];
-  for (const range of selection.ranges) {
+  const ranges = selection.ranges.toSorted((a, b) => a.$from.pos - b.$from.pos);
+  for (const range of ranges) {
     const from = range.$from.pos;
     const to = range.$to.pos;
     state.doc.nodesBetween(from, to, (node, pos) => {

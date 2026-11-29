@@ -10,13 +10,10 @@ import type { Builder } from './forced-sets.js';
 /** Split blocks' parts drawn laid out with the part after them, each with that part. */
 export type Heads = (readonly [ProseMirrorNode, ProseMirrorNode])[];
 
-/** The heads a kept set drew, by the page or container node it was drawn for. */
-export const drawnHeads = new WeakMap<ProseMirrorNode, Heads>();
-
-/** Whether the same parts continue the heads a node's kept set drew, in a pages' document. */
-export function sameHeads(node: ProseMirrorNode, doc: ProseMirrorNode): boolean {
+/** Whether the same parts continue the heads a kept decoration set was drawn with. */
+export function sameHeads(heads: Heads, doc: ProseMirrorNode): boolean {
   const byPart = continuingByPart(doc);
-  return (drawnHeads.get(node) ?? []).every(([part, next]) => byPart.get(part) === next);
+  return heads.every(([part, next]) => byPart.get(part) === next);
 }
 
 /** The forced blocks that a later part continues, each with that part, added to `into` too. */
@@ -43,7 +40,8 @@ export function keptNested(
   at: { readonly scope: string | null; readonly heads: Heads },
 ): DecorationSet | undefined {
   const kept = builder.nested.get(container);
-  if (kept?.scope !== at.scope || !sameHeads(container, builder.doc)) return undefined;
-  at.heads.push(...(drawnHeads.get(container) ?? []));
+  if (kept?.scope !== at.scope || !kept.heads || !sameHeads(kept.heads, builder.doc))
+    return undefined;
+  for (const head of kept.heads) at.heads.push(head);
   return kept.set;
 }

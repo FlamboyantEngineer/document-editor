@@ -9,8 +9,8 @@ import { createDocumentEditing } from '../../engine/index.js';
 import { readDocumentFile, type TemplateFile } from '../../model/index.js';
 import { EditorModal, type HostDialogProps } from './dialog-parts.js';
 import { DocumentEditor } from './document-editor.js';
-import { useDocumentEditor } from './editor-context.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
+import { useDocumentEditor } from './editor-store.js';
 
 const TEMPLATE: TemplateFile = { formatVersion: 1, id: 'article' };
 

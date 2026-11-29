@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
-import { type LayoutBlock, layoutNextPage, layoutPages } from '../model/index.js';
+import {
+  createLayoutRules,
+  type LayoutBlock,
+  layoutNextPage,
+  layoutPages,
+  type LayoutRules,
+} from '../model/index.js';
 import { layoutSectionIncrementally, type SectionLayout } from './incremental-layout.js';
 
 const PAGE_HEIGHT = 300;
@@ -105,6 +111,136 @@ describe('incremental layout', () => {
     const shrunk = layOut(long, result.layout);
     expect(shrunk.pagesLaidOut).toBeLessThanOrEqual(10);
     expect(nodes(shrunk.pages)).toEqual(fresh(long));
+  });
+
+  it('DOCE-PAGINATION-5.5 uses the new margin on a continuation from a host split', () => {
+    const first = block(60).node;
+    const second = block(80).node;
+    const quote = documentSchema.node('blockquote', null, [first, second]);
+    const whole: LayoutBlock = { node: quote, height: 140, marginTop: 0, marginBottom: 0 };
+    const following = { ...block(65), marginTop: 0 };
+    // The split has a compact continuation when its first page offered at least 80px.
+    const rules: LayoutRules = {
+      blockquote: {
+        split: (_block, fitting) =>
+          fitting < 60
+            ? null
+            : {
+                head: { ...whole, node: first, height: 60 },
+                tail: [
+                  {
+                    ...whole,
+                    node: second,
+                    height: 80,
+                    marginBottom: fitting < 80 ? 24 : 0,
+                    breakBefore: true,
+                  },
+                ],
+              },
+      },
+    };
+    const lay = (lead: number, previous?: SectionLayout) =>
+      layoutSectionIncrementally({
+        blocks: [{ ...block(lead), marginBottom: 0 }, whole, following],
+        key: 'continued',
+        previous,
+        state: () => '',
+        next: (queue, index) => layoutNextPage(queue, index, { pageHeight: 150, rules }),
+        page: () => undefined,
+      });
+    const before = lay(40);
+    const after = lay(80);
+    expect(before.pages).toHaveLength(2);
+    expect(after.pages).toHaveLength(3);
+    expect(lay(80, before.layout).pages).toEqual(after.pages);
+  });
+
+  it('DOCE-PAGINATION-5.5 keeps changed row measurements of a host continuation', () => {
+    const first = block(60).node;
+    const list = documentSchema.node('toc_block');
+    const quote = documentSchema.node('blockquote', null, [first, list]);
+    const whole: LayoutBlock = { node: quote, height: 260, marginTop: 0, marginBottom: 0 };
+    const rules: LayoutRules = {
+      ...createLayoutRules(),
+      blockquote: {
+        split: (_block, fitting) => {
+          if (fitting < 60) return null;
+          const middle = fitting < 80 ? 160 : 130;
+          const rows = [
+            { top: 0, bottom: 60 },
+            { top: 60, bottom: middle },
+            { top: middle, bottom: 200 },
+          ];
+          return {
+            head: { ...whole, node: first, height: 60 },
+            tail: [
+              {
+                ...whole,
+                node: list,
+                height: 200,
+                breakBefore: true,
+                measurement: { kind: 'rows', rows },
+              },
+            ],
+          };
+        },
+      },
+    };
+    const lay = (lead: number, previous?: SectionLayout) =>
+      layoutSectionIncrementally({
+        blocks: [{ ...block(lead), marginBottom: 0 }, whole],
+        key: 'continued',
+        previous,
+        state: () => '',
+        next: (queue, index) => layoutNextPage(queue, index, { pageHeight: 150, rules }),
+        page: () => undefined,
+      });
+    const before = lay(40);
+    const fresh = lay(80);
+    expect(before.pages[1]?.[0]?.node.attrs.entryEnd).toBe(2);
+    expect(fresh.pages[1]?.[0]?.node.attrs.entryEnd).toBe(1);
+    expect(nodes(lay(80, before.layout).pages)).toEqual(nodes(fresh.pages));
+  });
+
+  it('DOCE-PAGINATION-5.5 looks up a long paragraph’s continuation without scanning every old part', () => {
+    const count = 2_048;
+    const paragraph: LayoutBlock = {
+      node: documentSchema.node('paragraph', null, documentSchema.text('x'.repeat(count))),
+      height: count,
+      marginTop: 0,
+      marginBottom: 0,
+      measurement: {
+        kind: 'text',
+        offset: 0,
+        lines: { lines: Array.from({ length: count }, (_, from) => ({ from, height: 1 })) },
+        measure: (from, to) => ({ height: to - from, lines: to - from }),
+      },
+    };
+    const lay = (intro: number, previous?: SectionLayout) =>
+      layoutSectionIncrementally({
+        blocks: [{ ...block(intro), marginTop: 0, marginBottom: 0 }, paragraph],
+        key: 'narrow',
+        previous,
+        state: () => '',
+        next: (queue, index) => layoutNextPage(queue, index, { pageHeight: 8 }),
+        page: () => undefined,
+      });
+    const before = lay(2).layout;
+    let reads = 0;
+    const watched = before.pages.map((record) => ({
+      ...record,
+      head: record.head.map((part) => ({
+        ...part,
+        get height() {
+          reads += 1;
+          return part.height;
+        },
+      })),
+    }));
+    const edited = lay(3, { ...before, pages: watched });
+    expect(nodes(edited.pages)).toEqual(nodes(lay(3).pages));
+    expect(before.pages.length).toBeGreaterThan(250);
+    expect(reads).toBeLessThan(before.pages.length * 4);
   });
 
   it('DOCE-PAGINATION-5.5 reuses a later page only at an index with its header and footer', () => {

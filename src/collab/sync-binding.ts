@@ -10,7 +10,7 @@ import type { EditorState, Transaction } from 'prosemirror-state';
 import { type Step, Transform } from 'prosemirror-transform';
 import type { EditorView } from 'prosemirror-view';
 import { assignElementIds } from '../engine/element-ids.js';
-import { markRemote, markSystemChange } from '../engine/transaction-kind.js';
+import { markRemote, markSystemChange, ROOM_HISTORY_META } from '../engine/transaction-kind.js';
 import { type AnyDelta, readContent, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import { rebaseSteps } from './rebase.js';
@@ -136,6 +136,7 @@ function markChange(tr: Transaction, { kind, origins }: Waiting, source: Binding
   source.tag(tr.setMeta('addToHistory', false), { kind, origins });
   if (kind === 'remote') markRemote(tr);
   if (kind === 'system') markSystemChange(tr);
+  if (kind === 'undo') tr.setMeta(ROOM_HISTORY_META, true);
 }
 
 // What the editor takes from the shared document as it binds: the content it holds, or, when it is

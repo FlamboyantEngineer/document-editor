@@ -158,7 +158,8 @@ function readers(
   const { numbers, select, contents } = inputs;
   const footnoteOf = (part: ProseMirrorNode) => numbers().footnoteOf(part);
   const labelOf = (caption: ProseMirrorNode) => numbers().labelOf(caption);
-  const place = { ...inputs, geometry, labelOf, footnoteOf };
+  const contentsKey = (node: ProseMirrorNode) => contents.keyOf(node, numbers().doc);
+  const place = { ...inputs, geometry, labelOf, footnoteOf, contentsKey };
   const tables = keptLines(text, inputs);
   const nested = createNestedLines(place);
   const regions = createRegionLines(place);

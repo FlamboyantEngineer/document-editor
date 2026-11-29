@@ -5,10 +5,9 @@
 import { storedBodyOf } from '../../schema/caption-content.js';
 import { storedMathSource, type StoredNode } from '../document-format.js';
 import { isLeftOut } from '../left-out.js';
-import { assetAddress } from '../writer-values.js';
 import { abbreviationTable } from './abbreviations.js';
-import { codeFence, escapeHeadingEnd, escapeLineStart, escapeText, linkAddress } from './escape.js';
-import { captionLine, inlines } from './inlines.js';
+import { codeFence, escapeHeadingEnd, escapeLineStart } from './escape.js';
+import { captionLine, imageOf, inlines } from './inlines.js';
 import { tableOf } from './tables.js';
 import { text, type Writing } from './writing.js';
 
@@ -29,8 +28,10 @@ const prefixed = (
 // A caption below the block it captions, in italics.
 const captioned = (block: string, caption: string) => (caption ? `${block}\n\n${caption}` : block);
 
-function listOf(node: StoredNode, writing: Writing): string {
+function listOf(node: StoredNode, writing: Writing, alternate: boolean): string {
   const ordered = node.type === 'orderedList';
+  const bullet = alternate ? '+ ' : '- ';
+  const suffix = alternate ? ') ' : '. ';
   const start = typeof node.attrs?.start === 'number' ? node.attrs.start : 1;
   // An item whose blocks are all left out, as by a suggestion, is left out with its marker.
   // A checklist item leads with its box, as task lists write it: `- [ ] ` or `- [x] `.
@@ -40,18 +41,16 @@ function listOf(node: StoredNode, writing: Writing): string {
     .map((item) => ({ item, text: blocks(item.content, writing).join('\n\n') }))
     .filter(({ text: written }) => written !== '')
     .map(({ item, text: written }, index) =>
-      prefixed(`${box(item)}${written}`, [ordered ? `${String(start + index)}. ` : '- ']),
+      prefixed(`${box(item)}${written}`, [ordered ? String(start + index) + suffix : bullet]),
     )
     .join('\n');
 }
 
 // A figure as an image with its caption; one with no address is written as its caption alone.
 function figureOf(node: StoredNode, writing: Writing): string | null {
-  const address = assetAddress(node, writing.values);
-  const alt = node.attrs?.alt;
+  const image = imageOf(node, writing);
   const caption = captionLine(node, writing);
-  if (!address) return caption || null;
-  return captioned(`![${escapeText(text(alt))}](${linkAddress(address)})`, caption);
+  return image ? captioned(image, caption) : caption || null;
 }
 
 const fenced = (code: string, language: unknown) =>
@@ -75,8 +74,6 @@ const BLOCKS: Readonly<Record<string, (node: StoredNode, writing: Writing) => st
     const content = inlines(node.content, { ...writing, inHeading: true });
     return `${'#'.repeat(level)} ${escapeHeadingEnd(content)}`;
   },
-  bulletList: listOf,
-  orderedList: listOf,
   blockquote: (node, writing) =>
     prefixed(blocks(node.content, writing).join('\n\n'), ['> ', '> ', '>']),
   codeBlock: (node, writing) =>
@@ -94,18 +91,23 @@ const BLOCKS: Readonly<Record<string, (node: StoredNode, writing: Writing) => st
     node.attrs?.kind === 'abbreviations' ? abbreviationTable(writing.abbreviations()) : null,
 };
 
-// A block's Markdown, or null for a block it leaves out, such as a figure a suggestion inserts when
-// the suggestions are rejected.
-function blockOf(node: StoredNode, writing: Writing): string | null {
-  if (isLeftOut(node, writing.suggestions)) return null;
-  const write = BLOCKS[node.type];
-  if (write) return write(node, writing);
-  return node.content ? blocks(node.content, writing).join('\n\n') : null;
-}
-
-/** A run of blocks as Markdown, one string for each block written. */
+/** A run of blocks, keeping adjacent lists separate by alternating their marker. */
 export function blocks(content: readonly StoredNode[] | undefined, writing: Writing): string[] {
-  return (content ?? [])
-    .map((node) => blockOf(node, writing))
-    .filter((block): block is string => block !== null && block.trim() !== '');
+  const result: string[] = [];
+  let previousList: string | null = null;
+  for (const node of content ?? []) {
+    if (isLeftOut(node, writing.suggestions)) continue;
+    const list = node.type === 'bulletList' || node.type === 'orderedList';
+    const alternate: boolean = list && previousList === node.type;
+    const write = BLOCKS[node.type];
+    const block = list
+      ? listOf(node, writing, alternate)
+      : write
+        ? write(node, writing)
+        : blocks(node.content, writing).join('\n\n');
+    if (!block?.trim()) continue;
+    result.push(block);
+    previousList = list && !alternate ? node.type : null;
+  }
+  return result;
 }

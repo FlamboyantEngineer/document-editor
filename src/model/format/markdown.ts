@@ -72,5 +72,7 @@ export function writeMarkdown(file: DocumentFile, options: MarkdownOptions = {})
     suggestions && `## Suggestions\n\n${suggestions}`,
     notes.length ? notes.join('\n') : null,
   ];
-  return `${parts.filter((part) => part !== null).join('\n\n')}\n`;
+  const markdown = parts.filter((part) => part !== null).join('\n\n');
+  // A leading --- could open YAML front matter and hide the body through the next rule.
+  return `${frontMatter ? markdown : markdown.replace(/^---(?=\n|$)/, '***')}\n`;
 }

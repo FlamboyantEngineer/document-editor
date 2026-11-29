@@ -20,6 +20,7 @@ import {
   type TemplateFile,
 } from '../model/index.js';
 import { isScriptOutputAt } from './host-content.js';
+import { inlineCommandSelection, inlineCommandTransaction } from './inline-command-selection.js';
 import { isReferencePlace, repairMovedReferences } from './reference-places.js';
 import {
   internalBaseline,
@@ -50,7 +51,7 @@ export function listReferences(doc: ProseMirrorNode): ReferenceAt[] {
 
 /** The reference holding the selection, or the caret at its edge, or null. */
 export function referenceAt(state: EditorState): ReferenceAt | null {
-  const { $from, from, to } = state.selection;
+  const { $from, from, to } = inlineCommandSelection(state.selection);
   if (!$from.parent.isTextblock) return null;
   return (
     referencesIn($from.parent, $from.start()).find(
@@ -67,7 +68,7 @@ export function referenceAt(state: EditorState): ReferenceAt | null {
  */
 export function canInsertReference(state: EditorState): boolean {
   const type = state.schema.marks.reference;
-  const { $from, $to } = state.selection;
+  const { $from, $to } = inlineCommandSelection(state.selection);
   if (!type || !$from.sameParent($to)) return false;
   if (referenceAt(state)) return true;
   return isReferencePlace($from) && $from.parent.type.allowsMarkType(type);
@@ -134,13 +135,18 @@ export function insertReference(source: ReferenceSource): Command {
     const current = referenceAt(state);
     if (!type || !source.text || !canInsertReference(state)) return false;
     if (dispatch) {
-      const { from, to } = current ?? state.selection;
+      const selection = inlineCommandSelection(state.selection);
+      const { from, to } = current ?? selection;
       const marks = state.doc
         .resolve(from)
         .marks()
         .filter((mark) => mark.type !== type);
       const mark = type.create(referenceAttrs(source));
-      const tr = state.tr.replaceWith(from, to, state.schema.text(source.text, [...marks, mark]));
+      const tr = inlineCommandTransaction(state, selection).replaceWith(
+        from,
+        to,
+        state.schema.text(source.text, [...marks, mark]),
+      );
       dispatch(tr.scrollIntoView());
     }
     return true;

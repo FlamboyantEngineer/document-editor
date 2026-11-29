@@ -400,7 +400,7 @@ export function DocumentEditor(given: DocumentEditorProps) {
   const pages = progress.paged?.state ?? null;
   const { startCommentRef } = refs;
   const { toolbarMenus, keyDialog } = useKeyDialog(openDialog);
-  const shown = { props, context, view, templateStyle, startCommentRef, menuKeys, pages, exports };
+  const shown = { props, labels, view, templateStyle, startCommentRef, menuKeys, pages, exports };
   const chrome = { ...shown, openFind: find.open };
   // The chrome follows each state after the pages show it (DOCE-EDITOR-1.7).
   const top = { ...chrome, findRequest: find.request, onFindClose: find.close, toolbarMenus };
@@ -448,6 +448,7 @@ export function DocumentEditor(given: DocumentEditorProps) {
 
 // What another component reaches the editor by.
 export type { DocumentStatusBarOptions } from './document-status-bar.js';
-export { type DocumentMarkup, type EditorContext, useDocumentEditor } from './editor-context.js';
+export type { DocumentMarkup, EditorContext } from './editor-context.js';
+export { useDocumentEditor } from './editor-store.js';
 export type { DocumentToolbarOptions } from './toolbar-items.js';
 export type { DocumentLayout } from './use-document-layout.js';
