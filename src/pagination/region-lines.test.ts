@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import type { BlockGeometry, EntryLayout, RegionGeometry } from '../layout-engine/blocks/types.js';
 import { holdInsertedTexts } from './inserted-texts.js';
-import { createNestedLines, type LinesRecorder } from './nested-lines.js';
+import { createNestedLines } from './nested-lines.js';
+import { createLineRecording } from './numbered-text.js';
 import { createRegionLines, REGIONS_KEPT_PER_NODE, REGIONS_KEPT_PER_PAGE } from './region-lines.js';
 
 // A footer node, and regions laid out for it as the engine would, counting each layout.
@@ -18,7 +19,7 @@ function footerRegions() {
   };
   const regions = createRegionLines({
     geometry,
-    recorder: { lines: null },
+    recording: createLineRecording(),
     widthOf: () => 100,
     footnoteOf: () => undefined,
   });
@@ -92,7 +93,7 @@ describe('the laid header and footer regions', () => {
     let number = '1';
     const regions = createRegionLines({
       geometry,
-      recorder: { lines: null },
+      recording: createLineRecording(),
       widthOf: () => 100,
       footnoteOf: () => number,
     });
@@ -112,7 +113,7 @@ describe('the laid header and footer regions', () => {
 
 describe('a layout that throws', () => {
   it('DOCE-PAGINATION-11.10 stops recording lines when a region layout throws', () => {
-    const recorder: LinesRecorder = { lines: null };
+    const recording = createLineRecording();
     const geometry = {
       layoutRegion: (): RegionGeometry => {
         throw new Error('a host rule failed');
@@ -120,17 +121,17 @@ describe('a layout that throws', () => {
     };
     const regions = createRegionLines({
       geometry,
-      recorder,
+      recording,
       widthOf: () => 100,
       footnoteOf: () => undefined,
     });
     const footer = documentSchema.node('paragraph', null, documentSchema.text('Page'));
     expect(() => regions.lay(footer, null)).toThrow('a host rule failed');
-    expect(recorder.lines).toBeNull();
+    expect(recording.recording()).toBeNull();
   });
 
   it('DOCE-PAGINATION-11.2 stops recording lines and labels when a container layout throws', () => {
-    const recorder: LinesRecorder = { lines: null };
+    const recording = createLineRecording();
     const geometry = {
       layoutBlock: (): BlockGeometry => {
         throw new Error('a host rule failed');
@@ -140,7 +141,7 @@ describe('a layout that throws', () => {
       words: holdInsertedTexts(),
       markupKey: () => '',
       geometry,
-      recorder,
+      recording,
       widthOf: () => 100,
       footnoteOf: () => undefined,
     });
@@ -150,8 +151,8 @@ describe('a layout that throws', () => {
     expect(() => nested.lines(quote, null, { labelOf: () => 'Figure 1' })).toThrow(
       'a host rule failed',
     );
-    expect(recorder.lines).toBeNull();
-    expect(recorder.labelOf ?? null).toBeNull();
+    expect(recording.recording()).toBeNull();
+    expect(recording.labelOf() ?? null).toBeNull();
   });
 
   it('DOCE-PAGINATION-5.5 DOCE-PAGINATION-10.6 lays out again only the footnote entry an edit changed', () => {
@@ -160,7 +161,7 @@ describe('a layout that throws', () => {
       schema.node('footnote_entry', { footnoteId: id }, schema.text(text));
     const areaOf = (entries: ProseMirrorNode[]) => schema.node('page_footnotes', null, entries);
     const entries = Array.from({ length: 600 }, (_, index) => entryOf(`f${index}`, 'Note'));
-    const recorder: LinesRecorder = { lines: null };
+    const recording = createLineRecording();
     const laidEntries: ProseMirrorNode[] = [];
     // Lays each entry out as the engine does, writing down its lines.
     const geometry = {
@@ -169,7 +170,7 @@ describe('a layout that throws', () => {
         area.forEach((node) => {
           const laid = (entry ?? ((_node, lay) => lay()))(node, () => {
             laidEntries.push(node);
-            recorder.lines?.set(node, { lines: [], justify: false } as never);
+            recording.recording()?.set(node, { lines: [], justify: false } as never);
             return { ok: true, block: { node, height: 10, marginTop: 0, marginBottom: 0 } };
           });
           const top = children.length * 12;
@@ -180,7 +181,7 @@ describe('a layout that throws', () => {
     };
     const regions = createRegionLines({
       geometry,
-      recorder,
+      recording,
       widthOf: () => 100,
       footnoteOf: (node) => String(node.attrs.footnoteId),
     });

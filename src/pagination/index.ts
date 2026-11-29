@@ -14,7 +14,6 @@ export type {
   SectionLayoutRules,
   SectionPageHeight,
 } from './layout-document.js';
-export type { PageMetric } from './layout-document.js';
 export { layoutDocument } from './layout-document.js';
 export { LAYOUT_NOW_META, layoutNow, wantsLayoutNow } from './layout-latency.js';
 export {
@@ -34,6 +33,7 @@ export type { PageBox } from './page-geometry.js';
 export { pageAtPoint, pageBoxes, pageElements } from './page-geometry.js';
 export type { LaidOutPage, PageMap } from './page-map.js';
 export { createPageMap, pageMap } from './page-map.js';
+export type { PageMetric } from './page-metric.js';
 export { createPageVariables, pageVariablesKey, refreshPageVariables } from './page-variables.js';
 export type { PaginationStats } from './pagination-stats.js';
 export type { PagedProjection, PagedProjectionOptions, ProjectionStats } from './projection.js';

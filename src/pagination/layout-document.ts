@@ -11,7 +11,6 @@ import {
   type LayoutRules,
   resolveFootnoteSettings,
   type SectionPages,
-  stackedHeight,
 } from '../model/index.js';
 import { hasBodyPageVariable } from './body-variables.js';
 import { type FootnoteArea, footnoteAreaHeight } from './footnote-area.js';
@@ -22,6 +21,7 @@ import {
   type SectionLayout,
 } from './incremental-layout.js';
 import { insertedTexts } from './inserted-texts.js';
+import { type PageMetric, pageMetric } from './page-metric.js';
 import { footnoteArea, roomsFor, type SectionRegions, sectionRegions } from './page-regions.js';
 import { cited, sectionPlaces } from './section-places.js';
 import { createShownFootnotes, type ShownFootnotes } from './shown-footnotes.js';
@@ -70,9 +70,16 @@ export interface SectionReport {
   readonly heights: readonly number[];
 }
 
+/** What a layout read from a page, kept with it for a later layout that reuses it. */
+interface PageKept {
+  readonly metric: PageMetric;
+  /** The footnotes it cites, under the suggestions the markup hides. */
+  readonly cited: readonly string[];
+}
+
 /** The sections' layouts a document was laid out with, for the next layout to reuse. */
 export interface LayoutMemory {
-  sections: SectionLayout[];
+  sections: SectionLayout<PageKept>[];
   /** The page counts the last layout's regions took room for. */
   pages?: readonly number[] | undefined;
 }
@@ -80,49 +87,6 @@ export interface LayoutMemory {
 /** A memory for layouts, empty until the first. */
 export function createLayoutMemory(): LayoutMemory {
   return { sections: [] };
-}
-
-/** A page as it was laid out: how much of its content height its blocks take. */
-export interface PageMetric {
-  /** The height its blocks take, facing margins collapsed, in unscaled CSS pixels. */
-  readonly used: number;
-  /** The height its blocks would take with every margin between them counted, none collapsed. */
-  readonly stacked: number;
-  /** The height it has for its blocks, beside its header, footer and footnotes. */
-  readonly available: number;
-  /** The height of each of its blocks, in order, without their margins. */
-  readonly blocks: readonly number[];
-  /** Where each of its blocks starts below the top of its content, in order. */
-  readonly tops: readonly number[];
-  /** The room its header and its footer take, with their margins. */
-  readonly header: number;
-  readonly footer: number;
-  /** The room its footnote area takes. */
-  readonly footnotes: number;
-}
-
-// Where each block starts below the top of the content, facing margins collapsed.
-function blockTops(page: readonly LayoutBlock[]): number[] {
-  let top = 0;
-  return page.map((block, index) => {
-    const previous = index > 0 ? page[index - 1] : undefined;
-    if (previous) top += Math.max(previous.marginBottom, block.marginTop, 0);
-    const at = top;
-    top += Math.max(0, block.height);
-    return at;
-  });
-}
-
-// The height blocks take with every margin between them counted.
-function stackedWithMargins(page: readonly LayoutBlock[]): number {
-  return page.reduce(
-    (sum, block, index) =>
-      sum +
-      Math.max(0, block.height) +
-      (index > 0 ? Math.max(0, block.marginTop) : 0) +
-      (index < page.length - 1 ? Math.max(0, block.marginBottom) : 0),
-    0,
-  );
 }
 
 interface SectionFill {
@@ -173,9 +137,9 @@ function fillKey(
 
 function layoutSection(
   fill: SectionFill,
-  start: SectionStart & { readonly previous: SectionLayout | undefined },
+  start: SectionStart & { readonly previous: SectionLayout<PageKept> | undefined },
   options: DocumentLayoutOptions,
-): { result: IncrementalResult; metrics: PageMetric[] } {
+): { result: IncrementalResult<PageKept>; metrics: PageMetric[] } {
   const perPage = options.footnoteNumbering === 'page';
   const hidden = options.engine.hiddenSuggestion();
   const { area, regions } = fill;
@@ -195,6 +159,12 @@ function layoutSection(
     const fresh = cited(blocks, { skip: perPage ? undefined : (id) => shown.has(id), hidden });
     return baseHeight(index) - footnoteAreaHeight(area, fresh);
   };
+  const measuredPage = (page: readonly LayoutBlock[], index: number): PageKept => {
+    const available = pageHeight(page, index);
+    const footnotes = baseHeight(index) - available;
+    const metric = pageMetric(page, { available, ...roomOn(index), footnotes });
+    return { metric, cited: cited(page, { hidden }) };
+  };
   const metrics: PageMetric[] = [];
   const result = layoutSectionIncrementally({
     blocks: fill.blocks,
@@ -207,19 +177,13 @@ function layoutSection(
       return `${header}/${footer}`;
     },
     next: (queue, index) => layoutNextPage(queue, index, { pageHeight, rules: fill.rules }),
-    page(page) {
-      const index = metrics.length;
-      const available = pageHeight(page, index);
-      metrics.push({
-        used: stackedHeight(page),
-        stacked: stackedWithMargins(page),
-        available,
-        blocks: page.map((block) => block.height),
-        tops: blockTops(page),
-        ...roomOn(index),
-        footnotes: baseHeight(index) - available,
-      });
-      for (const id of cited(page, { hidden })) shown.add(id);
+    // A reused page starts in the same state with the same blocks and room, so what was read from
+    // it holds: a block holding a suggestion is laid out again in another markup.
+    page(page, kept) {
+      const read = kept ?? measuredPage(page, metrics.length);
+      metrics.push(read.metric);
+      for (const id of read.cited) shown.add(id);
+      return read;
     },
   });
   return { result, metrics };
@@ -264,7 +228,7 @@ function layoutPass(
   fills: SectionFills,
   at: {
     readonly pages: readonly number[];
-    readonly previous: readonly (SectionLayout | undefined)[];
+    readonly previous: readonly (SectionLayout<PageKept> | undefined)[];
   },
   options: DocumentLayoutOptions,
 ) {
@@ -305,7 +269,7 @@ function holds(
 // with the pages each section laid out over all passes. The count is drawn as the pages come to it.
 function settlePasses(fills: SectionFills, options: DocumentLayoutOptions) {
   const readsTotal = fills.some(({ fill }) => fill.regions.reads.total);
-  let previous: readonly (SectionLayout | undefined)[] = options.memory?.sections ?? [];
+  let previous: readonly (SectionLayout<PageKept> | undefined)[] = options.memory?.sections ?? [];
   let pages: readonly number[] = options.memory?.pages ?? [0];
   // The counts layouts came to; a first layout's guess of none is not one.
   const tried = new Set(options.memory?.pages ?? []);

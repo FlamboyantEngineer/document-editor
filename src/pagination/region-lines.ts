@@ -9,7 +9,8 @@ import type {
   EntryLayout,
   RegionGeometry,
 } from '../layout-engine/blocks/types.js';
-import { footnoteNumbersKey, type LinesRecorder } from './nested-lines.js';
+import { footnoteNumbersKey } from './nested-lines.js';
+import type { LineRecording } from './numbered-text.js';
 import type { DrawnLines, RegionRoom } from './text-engine-types.js';
 
 interface RegionSource {
@@ -20,7 +21,7 @@ interface RegionSource {
       entry?: EntryLayout,
     ): RegionGeometry;
   };
-  readonly recorder: LinesRecorder;
+  readonly recording: LineRecording;
   readonly widthOf: (scope: string | null) => number;
   /** A footnote entry's or marker's number, which its width follows. */
   readonly footnoteOf: (part: ProseMirrorNode) => string | undefined;
@@ -70,7 +71,7 @@ interface LaidEntry {
 }
 
 // The footnote entries laid out, kept by node, scope, variables, numbers and markup until
-// forgotten, so an edit lays out only the affected entries again. The region's recorder writes
+// forgotten, so an edit lays out only the affected entries again. The region's recording writes
 // the lines of a kept entry as those of one laid out now.
 function createEntryLines(source: RegionSource) {
   let kept = new WeakMap<ProseMirrorNode, Map<string, LaidEntry>>();
@@ -80,24 +81,16 @@ function createEntryLines(source: RegionSource) {
     /** Lays entries out in the region's scope with each entry's own body variables. */
     layout(place: string, variablesKey: RegionSource['variablesKey']): EntryLayout {
       return (entry, lay) => {
-        const { recorder } = source;
-        const into = recorder.lines;
         const entries = kept.get(entry) ?? new Map<string, LaidEntry>();
         const key = `${keyOf(entry, place)}|${variablesKey?.(entry) ?? ''}`;
         let found = entries.get(key);
         if (!found) {
-          const lines = new Map<ProseMirrorNode, DrawnLines>();
-          recorder.lines = lines;
-          try {
-            found = { laid: lay(), lines };
-          } finally {
-            recorder.lines = into;
-          }
+          found = source.recording.record(lay);
           if (entries.size >= ENTRIES_KEPT_PER_NODE)
             entries.delete(entries.keys().next().value ?? '');
           kept.set(entry, entries.set(key, found));
         }
-        for (const [node, drawn] of found.lines) into?.set(node, drawn);
+        source.recording.note(found.lines);
         return found.laid;
       };
     },
@@ -134,18 +127,12 @@ export function createRegionLines(source: RegionSource) {
         regions.set(key, found);
         return found;
       }
-      const { geometry, recorder } = source;
       const place = { width: source.widthOf(scope), scope, ...(variables ? { variables } : {}) };
-      const recorded = new Map<ProseMirrorNode, DrawnLines>();
-      recorder.lines = recorded;
-      let result: RegionGeometry;
-      // A layout that throws, as a host rule can, leaves no recorder writing for the next block.
-      try {
-        result = geometry.layoutRegion(node, place, entries.layout(placeKey, variablesKey));
-      } finally {
-        recorder.lines = null;
-      }
-      const laid = { room: roomOf(result), lines: result.ok ? recorded : NONE };
+      const entry = entries.layout(placeKey, variablesKey);
+      const { laid: result, lines } = source.recording.record(() =>
+        source.geometry.layoutRegion(node, place, entry),
+      );
+      const laid = { room: roomOf(result), lines: result.ok ? lines : NONE };
       pages = Math.max(pages, shownPages(variables));
       if (regions.size >= Math.max(REGIONS_KEPT_PER_NODE, REGIONS_KEPT_PER_PAGE * pages))
         regions.delete(regions.keys().next().value ?? '');

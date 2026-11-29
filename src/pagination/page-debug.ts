@@ -6,8 +6,8 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import { type Decoration, DecorationSet } from 'prosemirror-view';
 import { viewOnlyNode } from '../utils/view-only-decorations.js';
-import type { PageMetric } from './layout-document.js';
 import { pageMetrics } from './layout-marks.js';
+import type { PageMetric } from './page-metric.js';
 
 /** What the layout debugging shows. */
 export interface PageDebugParts {
