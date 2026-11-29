@@ -90,9 +90,12 @@ export function countDocumentIssues(state: EditorState): number {
   const marked = proofing?.enabled
     ? proofing.decorations
         .find()
-        .filter(
-          ({ from, to, spec }) =>
-            state.doc.textBetween(from, to) === (spec as { issue: ProofingIssueAt }).issue.text,
+        .filter(({ from, to, spec }) =>
+          proofingRangeMatches(
+            state.doc.resolve(from),
+            to,
+            (spec as { issue: ProofingIssueAt }).issue.text,
+          ),
         ).length
     : 0;
   return marked + listAbbreviationIssues(state).length;

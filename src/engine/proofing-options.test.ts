@@ -629,6 +629,12 @@ describe('the next issue', () => {
     const edited = view.state.apply(view.state.tr.insertText('x', at + 1));
     expect(countDocumentIssues(edited)).toBe(1);
     expect(listDocumentIssues(edited)).toHaveLength(1);
+    // Nor one whose text the writer has just made code, before the next check drops its mark.
+    const code = view.state.schema.marks.code;
+    if (!code) throw new Error('no code mark');
+    const coded = view.state.apply(view.state.tr.addMark(at, at + 3, code.create()));
+    expect(countDocumentIssues(coded)).toBe(1);
+    expect(listDocumentIssues(coded)).toHaveLength(1);
     view.dispatch(view.state.tr.setSelection(TextSelection.atStart(view.state.doc)));
     selectNextProofingIssue(view.state, view.dispatch);
     expect(view.state.selection).toBeInstanceOf(NodeSelection);
