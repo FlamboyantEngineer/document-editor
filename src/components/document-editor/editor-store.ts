@@ -1,7 +1,8 @@
-// The editor context as a store a component reads a part of, so it draws again only when that part
-// changes rather than on every state the editor shows (`useEditorPart`). No React context carries
-// a value made per state: the store is one object for the editor's life.
+// The editor context, and the pages' state, as stores a component reads a part of, so it draws
+// again only when that part changes rather than on every state the editor shows (`useEditorPart`).
+// No React context carries a value made per state: each store is one object for the editor's life.
 
+import type { EditorState } from 'prosemirror-state';
 import {
   createContext,
   type ReactNode,
@@ -14,34 +15,36 @@ import {
 } from 'react';
 import type { EditorContext } from './editor-context.js';
 
-/** The editor context the editor shows last, with a way to hear when it changes. */
-interface EditorStore {
-  /** The context of the editor's last commit. */
-  get(): EditorContext | null;
-  /** The context of the editor's latest render, for the parts that follow it at once. */
-  drawn(): EditorContext | null;
+/** A value the editor shows last, such as its context, with a way to hear when it changes. */
+interface ShownStore<T> {
+  /** The value of the editor's last commit. */
+  get(): T;
+  /** The value of the editor's latest render, for the parts that follow it at once. */
+  drawn(): T;
   subscribe(listener: () => void): () => void;
 }
 
-interface OwnedEditorStore extends EditorStore {
-  draw(context: EditorContext): void;
-  set(context: EditorContext): void;
+type EditorStore = ShownStore<EditorContext>;
+
+interface OwnedShownStore<T> extends ShownStore<T> {
+  draw(value: T): void;
+  set(value: T): void;
 }
 
-function createEditorStore(first: EditorContext): OwnedEditorStore {
+function createShownStore<T>(first: T): OwnedShownStore<T> {
   let current = first;
   let drawing = first;
   const listeners = new Set<() => void>();
   return {
     get: () => current,
     drawn: () => drawing,
-    draw(context) {
-      drawing = context;
+    draw(value) {
+      drawing = value;
     },
-    set(context) {
-      drawing = context;
-      if (context === current) return;
-      current = context;
+    set(value) {
+      drawing = value;
+      if (value === current) return;
+      current = value;
       for (const listener of [...listeners]) listener();
     },
     subscribe(listener) {
@@ -53,18 +56,21 @@ function createEditorStore(first: EditorContext): OwnedEditorStore {
 
 export const DocumentEditorStoreContext = createContext<EditorStore | null>(null);
 
+/** The pages' state while they are a projection of the editor's, as the editor shows it last. */
+export const EditorPagesStoreContext = createContext<ShownStore<EditorState | null> | null>(null);
+
 /**
- * A store the editor keeps at the context it shows, for the components inside it. It holds the
- * first context from the first render, so the parts draw in the editor's first commit, and takes
- * each later one in the layout effect of the commit that shows it, so a render React drops never
- * runs its listeners ahead of the document. The parts that follow at once and draw in the
- * editor's own render read the context that render draws (`drawn`), as a React context would
+ * A store the editor keeps at a value it shows, such as its context, for the components inside it.
+ * It holds the first value from the first render, so the parts draw in the editor's first commit,
+ * and takes each later one in the layout effect of the commit that shows it, so a render React
+ * drops never runs its listeners ahead of the document. The parts that follow at once and draw in
+ * the editor's own render read the value that render draws (`drawn`), as a React context would
  * give it, so they draw once.
  */
-export function useEditorStore(context: EditorContext): EditorStore {
-  const [store] = useState(() => createEditorStore(context));
-  store.draw(context);
-  useLayoutEffect(() => store.set(context), [store, context]);
+export function useShownStore<T>(value: T): ShownStore<T> {
+  const [store] = useState(() => createShownStore(value));
+  store.draw(value);
+  useLayoutEffect(() => store.set(value), [store, value]);
   return store;
 }
 
@@ -78,41 +84,43 @@ interface EditorPartOptions {
   readonly urgent?: boolean | undefined;
 }
 
-// The part a hook shows, with the context and the selector it was read from.
-interface Held<T> {
-  readonly context: EditorContext | null;
-  readonly selector: (editor: EditorContext) => T;
+/** How a part follows the editor, and when it changed. */
+interface ShownPartOptions<T> extends EditorPartOptions {
+  /** Whether two parts are the same; `Object.is` by default. */
+  readonly isEqual?: ((a: T, b: T) => boolean) | undefined;
+}
+
+// The part a hook shows, with the value and the selector it was read from.
+interface Held<S extends object, T> {
+  readonly source: S | null;
+  readonly selector: (source: S) => T;
   readonly value: T | null;
 }
 
-const read = <T>(
-  context: EditorContext | null,
-  selector: (editor: EditorContext) => T,
-): Held<T> => ({
-  context,
+const read = <S extends object, T>(source: S | null, selector: (source: S) => T): Held<S, T> => ({
+  source,
   selector,
-  value: context ? selector(context) : null,
+  value: source === null ? null : selector(source),
 });
 
 /**
- * A part of the editor holding the calling component, as `selector` reads it from the editor
- * context. The selector runs when the editor takes a state; the component draws again only when
- * the part changed by `isEqual` (by default `Object.is`), in a later render React may interrupt
- * unless `urgent`. When nothing changed there is no render and no commit. A changed selector is
- * read at once. Null outside an editor.
+ * A part of a value the editor shows, as `selector` reads it from the store's value. The selector
+ * runs when the store takes a value; the component draws again only when the part changed by
+ * `isEqual`, in a later render React may interrupt unless `urgent`. When
+ * nothing changed there is no render and no commit. A changed selector is read at once. Null
+ * without a store, or while the store holds null.
  */
-export function useEditorPart<T>(
-  selector: (editor: EditorContext) => T,
-  isEqual: (a: T, b: T) => boolean = Object.is,
-  { urgent = false }: EditorPartOptions = {},
+export function useShownPart<S extends object, T>(
+  store: ShownStore<S | null> | null,
+  selector: (source: S) => T,
+  { isEqual = Object.is, urgent = false }: ShownPartOptions<T> = {},
 ): T | null {
-  const store = useContext(DocumentEditorStoreContext);
-  const [held, setHeld] = useState(() => read(store?.get() ?? null, selector));
-  // An urgent part drawn in the editor's own render reads the context that render draws; a
-  // selector other than the one the held part was read with reads the context shown last.
-  const drawn = urgent ? (store?.drawn() ?? null) : held.context;
+  const [held, setHeld] = useState<Held<S, T>>(() => read(store?.get() ?? null, selector));
+  // An urgent part drawn in the editor's own render reads the value that render draws; a selector
+  // other than the one the held part was read with reads the value shown last.
+  const drawn = urgent ? (store?.drawn() ?? null) : held.source;
   const value = useMemo(() => {
-    if (held.selector === selector && held.context === drawn) return held.value;
+    if (held.selector === selector && held.source === drawn) return held.value;
     const next = read(urgent ? drawn : (store?.get() ?? null), selector).value;
     return held.value !== null && next !== null && isEqual(held.value, next) ? held.value : next;
   }, [held, selector, isEqual, store, drawn, urgent]);
@@ -134,11 +142,33 @@ export function useEditorPart<T>(
       if (urgent) setHeld(next);
       else startTransition(() => setHeld(next));
     };
-    // A state the editor took between this part's first render and now.
+    // A value the store took between this part's first render and now.
     follow();
     return store.subscribe(follow);
   }, [store, urgent]);
   return value;
+}
+
+/**
+ * A part of the editor holding the calling component, as `selector` reads it from the editor
+ * context (`useShownPart`). Null outside an editor.
+ */
+export function useEditorPart<T>(
+  selector: (editor: EditorContext) => T,
+  isEqual: (a: T, b: T) => boolean = Object.is,
+  options: EditorPartOptions = {},
+): T | null {
+  return useShownPart(useContext(DocumentEditorStoreContext), selector, { ...options, isEqual });
+}
+
+const pagesState = (pages: EditorState) => pages;
+
+/**
+ * The pages' state while they are a projection of the editor's, in a later render React may
+ * interrupt, as the chrome follows the editor; null in the web layout.
+ */
+export function useEditorPages(): EditorState | null {
+  return useShownPart(useContext(EditorPagesStoreContext), pagesState);
 }
 
 const wholeContext = (editor: EditorContext) => editor;

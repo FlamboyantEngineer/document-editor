@@ -348,11 +348,11 @@ export function EditorBody({
         scale={(props.zoom ?? 100) / 100}
         labels={labels}
       />
-      {props.glossary ? <AbbreviationTip view={view} state={state} /> : null}
+      {props.glossary ? <AbbreviationTip view={view} /> : null}
       {editable && !suggesting && props.tableHandles ? (
-        <TableHandles view={view} state={state} labels={labels} />
+        <TableHandles view={view} labels={labels} />
       ) : null}
-      {editable ? <ObjectEditors view={view} state={state} labels={labels} host={props} /> : null}
+      {editable ? <ObjectEditors view={view} labels={labels} feedback={props.feedback} /> : null}
     </div>
   );
 }

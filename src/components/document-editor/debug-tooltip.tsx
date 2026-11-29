@@ -3,7 +3,7 @@
 // three decimals, at its top-right corner. Only what the debugging marks on the pages has one.
 
 import type { EditorView } from 'prosemirror-view';
-import { type CSSProperties, useEffect, useState } from 'react';
+import { type CSSProperties, memo, useEffect, useState } from 'react';
 import { debugLength } from '../../pagination/index.js';
 import { createHooks } from '../../utils/hooks.js';
 import type { DebuggingLabels } from './debugging-labels.js';
@@ -59,7 +59,12 @@ interface DebugTooltipProps {
 }
 
 /** The tooltip of the marked block or region under the pointer. */
-export function DebugTooltip({ view, isShown, scale, labels }: DebugTooltipProps) {
+export const DebugTooltip = memo(function DebugTooltip({
+  view,
+  isShown,
+  scale,
+  labels,
+}: DebugTooltipProps) {
   const [tip, setTip] = useState<DebugTip | null>(null);
   useEffect(() => {
     if (!view || view.isDestroyed || !isShown) return undefined;
@@ -99,4 +104,4 @@ export function DebugTooltip({ view, isShown, scale, labels }: DebugTooltipProps
       <span>{`${labels.debugPosition} ${tip.place}`}</span>
     </div>
   );
-}
+});

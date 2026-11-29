@@ -7,7 +7,7 @@
 import type { Key } from '@flamboyantengineer/ui-components/core';
 import { FindBar } from '@flamboyantengineer/ui-components/find-bar';
 import type { EditorView } from 'prosemirror-view';
-import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   isMatchReplaceable,
   matchesShortcut,
@@ -90,14 +90,11 @@ export function useFindBar(
     };
   }, [find, panes, view]);
   useFindShortcuts(rootRef, view, open);
-  return {
-    request,
-    open,
-    close: () => {
-      opened.current = false;
-      setRequest(null);
-    },
-  };
+  const close = useCallback(() => {
+    opened.current = false;
+    setRequest(null);
+  }, []);
+  return { request, open, close };
 }
 
 // Opens the find bar from anywhere in the editor: Mod-F at its find box, Mod-H at its replacement.

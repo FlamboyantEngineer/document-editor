@@ -4,7 +4,7 @@
 // size picker builds a larger document.
 
 import { EditorState, type Plugin, type Transaction } from 'prosemirror-state';
-import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   DocumentEditor,
@@ -186,6 +186,11 @@ function useLayoutTimes(handle: RefObject<DocumentEditorHandle | null>) {
   return { times, onTransaction, restart };
 }
 
+// The pages drawn taller than they are are counted, for the checks that read the stats.
+const DEBUG = { overflow: true } as const;
+
+const HOST_PROPS = HOST_CHROME ? { menubar: true, find: true, panels: HOST_PANELS } : {};
+
 const milliseconds = (value: number | null) =>
   value === null ? '…' : `${String(Math.round(value))} ms`;
 
@@ -206,7 +211,28 @@ function StressLab({
   const layoutTimes = useLayoutTimes(handle);
   useStressProbe(handle, layoutTimes.times.settledAt);
   const typist = useRemoteTypist(handle);
-  const events = useMemo(() => ({ onTransaction: layoutTimes.onTransaction }), [layoutTimes]);
+  // The host keeps what it gives the editor the same from one state to the next, so the editor's
+  // chrome draws only what a state changes (DOCE-EDITOR-1.7).
+  const { onTransaction } = layoutTimes;
+  const latestTransaction = useRef(onTransaction);
+  useLayoutEffect(() => {
+    latestTransaction.current = onTransaction;
+  });
+  const [events] = useState(() => ({
+    onTransaction: (tr: Transaction) => latestTransaction.current(tr),
+  }));
+  const comments = useMemo(
+    () =>
+      review?.comments
+        ? {
+            store: review.comments,
+            documentId: 'scale',
+            identity: review.identity,
+            presentation: 'cards' as const,
+          }
+        : undefined,
+    [review],
+  );
   const blocks = useMemo(() => {
     let count = 0;
     state.doc.descendants((node) => {
@@ -278,26 +304,16 @@ function StressLab({
         toolbar={completion ? TOOLBAR : undefined}
         scrollable
         statusBar
-        {...(HOST_CHROME ? { menubar: true, find: true, panels: HOST_PANELS } : {})}
+        {...HOST_PROPS}
         className="lab-document-editor"
         aria-label="Stress document"
-        // The pages drawn taller than they are are counted, for the checks that read the stats.
-        debug={{ overflow: true }}
+        debug={DEBUG}
         {...editor}
         {...(SUGGEST ? { suggesting: true } : {})}
         handleRef={handle}
         events={events}
         compare={COMPARE}
-        comments={
-          review?.comments
-            ? {
-                store: review.comments,
-                documentId: 'scale',
-                identity: review.identity,
-                presentation: 'cards',
-              }
-            : undefined
-        }
+        comments={comments}
       />
     </>
   );

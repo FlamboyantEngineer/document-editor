@@ -8,7 +8,7 @@ import type { Key } from '@flamboyantengineer/ui-components/core';
 import type { Command } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { useEffect, useMemo, useState } from 'react';
-import { replaceTrigger, type TriggerMatch } from '../../engine/index.js';
+import { replaceTrigger, triggerAt, type TriggerMatch } from '../../engine/index.js';
 import type { MentionsAdapter, MentionTarget } from '../../host/index.js';
 import { createHooks } from '../../utils/hooks.js';
 import type { EditorContext } from './editor-context.js';
@@ -67,6 +67,13 @@ function mentionPerson(match: TriggerMatch, person: MentionTarget): Command {
     return replaceTrigger(match, node)(state, (tr) => dispatch?.(tr.insertText(' ')));
   };
 }
+
+/** Whether the writer has typed an `@` the menu may open at. */
+export const isMentionTyped = (context: EditorContext): boolean =>
+  context.editable &&
+  !context.locked &&
+  Boolean(context.state.schema.nodes.mention) &&
+  triggerAt(context.state, AT) !== null;
 
 /** What the mention menu reads. */
 interface DocumentMentionMenuProps {

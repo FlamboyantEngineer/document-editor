@@ -19,7 +19,7 @@ import {
   useDocumentEditor,
   useDocumentEditorState,
   useEditorPart,
-  useEditorStore,
+  useShownStore,
 } from './editor-store.js';
 
 installEditorDom();
@@ -128,7 +128,7 @@ describe('the editor state for a host component', () => {
     }
     // The editor's own render, which draws the part again with each context, as the typed menus.
     function Scope({ context }: { context: EditorContext }) {
-      const store = useEditorStore(context);
+      const store = useShownStore(context);
       return (
         <DocumentEditorStoreContext value={store}>
           <Selection />
