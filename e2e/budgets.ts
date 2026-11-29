@@ -1,6 +1,7 @@
 import type { CDPSession, Page } from '@playwright/test';
 import type { StressProbe } from '../labs/src/stress/stress-probe.js';
 import type { PaginationStats } from '../src/pagination/index.js';
+import { type CommitCounts, installCommitCounter } from '../test/render-counts.js';
 import { expect, type LabFixture, waitForLab } from './fixtures.js';
 
 // The performance budgets (specs/LABS.md DOCE-LABS-2.3) and how each is measured on the scale lab.
@@ -243,9 +244,9 @@ export async function openScale(
   lab: LabFixture,
   page: Page,
   size: number,
-  { compare = false }: { compare?: boolean } = {},
+  { compare = false, chrome }: { compare?: boolean; chrome?: 'host' } = {},
 ) {
-  const query = compare ? '&compare' : '';
+  const query = (compare ? '&compare' : '') + (chrome ? `&chrome=${chrome}` : '');
   await page.goto(`stress-scale.html?size=${String(size)}${query}`);
   // The largest documents take longer than the usual wait to settle. A plain function polled, not
   // an expectation: each failed poll of an expectation reads the page's accessibility tree, about a
@@ -648,4 +649,92 @@ export async function measureStyleScope(lab: LabFixture, page: Page) {
   // `perKey` and `perEnter` are the raw counts, 5 pages then 40: a typed key restyles nothing at
   // either size today, so `keys` is 0 and only Enter's count shows the trace counts at all.
   return { keys: growth(perKey), enter: perEnter[1] ?? 0, perKey, perEnter, heights };
+}
+
+/** What React did per key while a few keys were typed: commits, components drawn, contexts. */
+export interface ChromeRenders {
+  readonly commits: number;
+  readonly drawn: number;
+  readonly contexts: number;
+  /** The components drawn, by name, per key, the most first. */
+  readonly byName: readonly (readonly [string, number])[];
+}
+
+const perKey = (counts: CommitCounts, keys: number): ChromeRenders => {
+  const sum = (record: Readonly<Record<string, number>>) =>
+    Object.values(record).reduce((total, count) => total + count, 0);
+  const round = (value: number) => Math.round((value / keys) * 100) / 100;
+  return {
+    commits: round(counts.commits),
+    drawn: round(sum(counts.drawn) + sum(counts.mounted)),
+    contexts: round(sum(counts.contexts)),
+    byName: Object.entries(counts.drawn)
+      .map(([name, count]) => [name, round(count)] as const)
+      .sort((a, b) => b[1] - a[1]),
+  };
+};
+
+/**
+ * Counts React's work while `typing` runs in the scale lab's page, then the page settles, per one
+ * of `keys` keys (DOCE-LABS-2.8). Opens the lab with the counter installed before React loads.
+ */
+async function countTyping(page: Page, typing: () => Promise<number>) {
+  await page.evaluate(() => window.commitCounter?.start());
+  const keys = await typing();
+  await settle(page);
+  const counts = await page.evaluate(() => window.commitCounter?.stop());
+  if (!counts) throw new Error('The commit counter is not installed in the page.');
+  return perKey(counts, keys);
+}
+
+const typed = (page: Page, text: string) => async () => {
+  await page.keyboard.type(text, { delay: 60 });
+  return text.length;
+};
+
+/** Opens a scale document with the commit counter installed in the page before React loads. */
+export async function openCounted(lab: LabFixture, page: Page, size: number, chrome?: 'host') {
+  await page.addInitScript(installCommitCounter);
+  await openScale(lab, page, size, chrome ? { chrome } : {});
+}
+
+/**
+ * React's work per key typed, on the scale lab's document of `size`: 20 letters typed inside a
+ * word at 60 ms apart, which change nothing the chrome shows (enforced); and, recorded, a space
+ * that finishes a word, an Enter that adds a page, and a letter typed in a heading.
+ */
+export async function measureChromeRenders(
+  lab: LabFixture,
+  page: Page,
+  size: number,
+  chrome?: 'host',
+) {
+  await openCounted(lab, page, size, chrome);
+  await caretAtEnd(page, 3);
+  // The letters go before the block's last word's end, so each one lands inside a word.
+  await page.keyboard.press('ArrowLeft');
+  await settle(page);
+  const letters = await countTyping(page, typed(page, 'x'.repeat(20)));
+  await page.keyboard.press('End');
+  await settle(page);
+  const wordEnd = await countTyping(page, typed(page, ' '));
+  const pagesBefore = await pages(page).count();
+  // Enters until one adds a page; the ones before it are counted too, so it reads per Enter.
+  const pageAdded = await countTyping(page, async () => {
+    let enters = 0;
+    while ((await pages(page).count()) === pagesBefore && enters < 40) {
+      await page.keyboard.press('Enter');
+      enters += 1;
+      await settle(page);
+    }
+    return enters;
+  });
+  const heading = page.locator('.de-document-editor__content .pm-page-content > h2').nth(1);
+  await heading.scrollIntoViewIfNeeded();
+  await heading.click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('ArrowLeft');
+  await settle(page);
+  const inHeading = await countTyping(page, typed(page, 'x'));
+  return { letters, wordEnd, pageAdded, inHeading };
 }
