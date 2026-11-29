@@ -2,8 +2,9 @@
 // the list item). The writer makes one from the toolbar, a shortcut or by typing `[ ] `, ticks an
 // item by clicking its box or with a shortcut, and Enter in an item adds a clear one.
 
+import { autoJoin } from 'prosemirror-commands';
 import type { Node as ProseMirrorNode, NodeType, ResolvedPos, Schema } from 'prosemirror-model';
-import { splitListItem } from 'prosemirror-schema-list';
+import { splitListItem, wrapInList } from 'prosemirror-schema-list';
 import {
   type Command,
   type EditorState,
@@ -13,7 +14,8 @@ import {
 } from 'prosemirror-state';
 import type { EditorProps } from 'prosemirror-view';
 import { TASK_BOX_CLASS } from '../model/index.js';
-import { wrapInListAndJoin } from './editing-commands.js';
+import { pickIdentityAttrs } from '../model/schema/element-attributes.js';
+import { sameList } from './list-joins.js';
 import type { ShortcutId } from './shortcuts.js';
 
 type ClickOn = Parameters<NonNullable<EditorProps['handleClickOn']>>;
@@ -55,8 +57,7 @@ function setChecked(
 }
 
 // The innermost list around the selection, with its position.
-function listAtSelection(state: EditorState): { node: ProseMirrorNode; pos: number } | null {
-  const { $from } = state.selection;
+function listAt($from: ResolvedPos): { node: ProseMirrorNode; pos: number } | null {
   const depth = itemDepth($from);
   if (depth < 1) return null;
   return { node: $from.node(depth - 1), pos: $from.before(depth - 1) };
@@ -67,13 +68,28 @@ function listAtSelection(state: EditorState): { node: ProseMirrorNode; pos: numb
  * bulleted list again; outside a list, puts the selected blocks in a new checklist.
  */
 export function toggleChecklist(bullets: NodeType): Command {
+  // Mark the newly wrapped items before the new list joins its neighbors.
+  const wrap = wrapInList(bullets);
+  const wrapChecked: Command = (state, dispatch, view) =>
+    wrap(
+      state,
+      dispatch &&
+        ((tr) => {
+          const list = listAt(tr.selection.$from);
+          if (list) setChecked(tr, list, () => false);
+          dispatch(tr);
+        }),
+      view,
+    );
+  const makeChecklist = autoJoin(wrapChecked, sameList);
   return (state, dispatch, view) => {
-    const list = listAtSelection(state);
+    const list = listAt(state.selection.$from);
     if (list) {
       const isChecklist = isInChecklist(state);
       if (dispatch) {
         const tr = state.tr;
-        if (list.node.type !== bullets) tr.setNodeMarkup(list.pos, bullets);
+        if (list.node.type !== bullets)
+          tr.setNodeMarkup(list.pos, bullets, pickIdentityAttrs(list.node.type, list.node.attrs));
         setChecked(tr, list, (item) =>
           isChecklist ? null : typeof item.attrs.checked === 'boolean' ? item.attrs.checked : false,
         );
@@ -81,16 +97,7 @@ export function toggleChecklist(bullets: NodeType): Command {
       }
       return true;
     }
-    let wrapped: Transaction | null = null;
-    if (!wrapInListAndJoin(bullets)(state, (tr) => (wrapped = tr), view)) return false;
-    if (dispatch && wrapped) {
-      const tr: Transaction = wrapped;
-      const after = state.apply(tr);
-      const made = listAtSelection(after);
-      if (made) setChecked(tr, made, (item) => (isTaskItem(item) ? item.attrs.checked : false));
-      dispatch(tr.scrollIntoView());
-    }
-    return true;
+    return makeChecklist(state, dispatch, view);
   };
 }
 

@@ -50,6 +50,17 @@ const texts = (nodes: readonly StoredNode[] | undefined) =>
   (nodes ?? []).map((node) => node.type + ':' + (node.content?.[0]?.text ?? ''));
 
 describe('composing imported documents', () => {
+  it('DOCE-IMPORT-3.2 composes a wide run of unmatched blocks in order', () => {
+    const content: StoredNode[] = Array.from({ length: 140000 }, () => ({ type: 'paragraph' }));
+    content[0] = paragraph('First');
+    content[content.length - 1] = paragraph('Last');
+    const body = composeDocumentFile(content, { template: TEMPLATE([]), newId: counter() })
+      .sections[1]?.content;
+    expect(body).toHaveLength(content.length);
+    expect(body?.[0]?.content?.[0]?.text).toBe('First');
+    expect(body?.at(-1)?.content?.[0]?.text).toBe('Last');
+  });
+
   it('DOCE-IMPORT-3.5 leaves out the title and its title page when another section shows the title', () => {
     const content = [
       { type: 'paragraph' },

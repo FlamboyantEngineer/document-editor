@@ -13,7 +13,8 @@ import {
   type TemplateFile,
   type TemplateSection,
 } from '../model/index.js';
-import { contentStart, sectionOf, startingContent } from './document-sections.js';
+import { contentStart, sectionOf } from './document-sections.js';
+import { startingContent } from './template-section-content.js';
 import { isLocalEdit, isRemoteTransaction } from './transaction-kind.js';
 
 /** Where a document could take a template section it lacks. */
@@ -86,8 +87,8 @@ export function insertTemplateSection(template: TemplateFile, name: string): Com
     const like = state.doc.firstChild;
     if (!point || !like || documentSections(state.doc).length === 0) return false;
     if (!dispatch) return true;
-    const content = startingContent(state, point.section);
-    const added = sectionOf(like, { attrs: { sectionName: name }, content });
+    const parts = startingContent(state.doc, point.section);
+    const added = sectionOf(like, { attrs: { sectionName: name }, ...parts });
     const tr = state.tr.insert(point.pos, added);
     const start = contentStart(added, point.pos);
     dispatch(tr.setSelection(Selection.near(tr.doc.resolve(start))).scrollIntoView());

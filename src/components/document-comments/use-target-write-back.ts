@@ -4,9 +4,10 @@
 // the text now is.
 
 import type { EditorState } from 'prosemirror-state';
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { describeCommentTarget } from '../../engine/index.js';
 import type { CommentTarget, CommentThread } from '../../host/index.js';
+import type { DocumentCommentsOptions } from './document-comments.js';
 import type { CommentThreads } from './use-comment-threads.js';
 
 // How long the writer pauses before the targets follow the text.
@@ -40,29 +41,37 @@ export function useTargetWriteBack({
   state,
   comments,
   editable,
+  source,
 }: {
   state: EditorState;
   comments: CommentThreads;
   editable: boolean;
+  source: Pick<DocumentCommentsOptions, 'store' | 'documentId'>;
 }): void {
   const latest = useRef(comments);
   useLayoutEffect(() => {
     latest.current = comments;
   });
   const asked = useRef(new Map<string, string>());
+  const { store, documentId } = source;
+  useLayoutEffect(() => {
+    asked.current.clear();
+  }, [store, documentId]);
   const { threads } = comments;
   const canUpdate = comments.update !== null;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!editable || !canUpdate) return undefined;
     const timer = setTimeout(() => {
       const { update } = latest.current;
+      const previous = asked.current;
+      asked.current = new Map();
       for (const { threadId, target } of movedTargets(state, threads)) {
         const key = keyOf(target);
-        if (asked.current.get(threadId) === key) continue;
         asked.current.set(threadId, key);
+        if (previous.get(threadId) === key) continue;
         void update?.(threadId, { target, quote: target.quote }).catch(() => undefined);
       }
     }, DELAY);
     return () => clearTimeout(timer);
-  }, [state, threads, editable, canUpdate]);
+  }, [state, threads, editable, canUpdate, store, documentId]);
 }

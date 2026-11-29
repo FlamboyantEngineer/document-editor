@@ -26,12 +26,13 @@ import {
   templateScopeStyles,
 } from '../model/index.js';
 import { isBodyParent, topLevelBlockEnd } from './block-place.js';
+import { sameList } from './list-joins.js';
 
 const CONTENT: ReadonlySet<RegionKind> = new Set(['content']);
 
 /** Wraps the selection in a list, joined with a list of the same kind just before or after it. */
 export function wrapInListAndJoin(listType: NodeType): Command {
-  return autoJoin(wrapInList(listType), (before, after) => before.type === after.type);
+  return autoJoin(wrapInList(listType), sameList);
 }
 
 /** Backspace at the start of an empty list item removes the item. */
@@ -39,7 +40,8 @@ export const deleteEmptyListItem: Command = (state, dispatch) => {
   const { $from, empty } = state.selection;
   if (!empty || $from.parentOffset !== 0 || $from.depth < 2) return false;
   const item = $from.node(-1);
-  if (item.type.name !== 'list_item' || item.textContent.length > 0) return false;
+  if (item.type.name !== 'list_item' || item.childCount !== 1 || $from.parent.content.size !== 0)
+    return false;
   if (dispatch) {
     const start = $from.before(-1);
     const list = $from.node(-2);
@@ -68,7 +70,8 @@ function numbersParagraphs(template: TemplateFile, $pos: ResolvedPos): boolean {
 export function changeParagraphLevel(direction: 1 | -1, template: () => TemplateFile): Command {
   return (state, dispatch) => {
     const resolved = template();
-    const levels = new Map<unknown, number>();
+    const levels = new Map<number, number>();
+    const parts = new Map<string, number>();
     let applies = false;
     state.doc.nodesBetween(state.selection.from, state.selection.to, (node, pos, parent) => {
       if (node.type.name !== 'paragraph' || !isBodyParent(parent)) return true;
@@ -76,19 +79,24 @@ export function changeParagraphLevel(direction: 1 | -1, template: () => Template
       applies = true;
       const level = normalizeParagraphLevel(node.attrs.paragraphLevel);
       const next = Math.max(1, Math.min(MAX_PARAGRAPH_LEVEL, level + direction));
-      if (next !== level) levels.set(node.attrs.dataId ?? pos, next);
+      if (next !== level) {
+        levels.set(pos, next);
+        if (node.attrs.splitPartIndex != null && typeof node.attrs.dataId === 'string')
+          parts.set(node.attrs.dataId, next);
+      }
       return false;
     });
     if (!applies) return false;
     if (dispatch && levels.size) {
       const tr = state.tr;
-      state.doc.descendants((node, pos) => {
-        if (node.type.name !== 'paragraph') return true;
-        const next = levels.get(node.attrs.dataId ?? pos);
-        if (next !== undefined)
-          tr.setNodeMarkup(pos, null, { ...node.attrs, paragraphLevel: next });
-        return false;
-      });
+      if (parts.size)
+        state.doc.descendants((node, pos) => {
+          if (node.type.name !== 'paragraph') return true;
+          const next = parts.get(node.attrs.dataId as string);
+          if (node.attrs.splitPartIndex != null && next !== undefined) levels.set(pos, next);
+          return false;
+        });
+      for (const [pos, next] of levels) tr.setNodeAttribute(pos, 'paragraphLevel', next);
       dispatch(tr.scrollIntoView());
     }
     return true;

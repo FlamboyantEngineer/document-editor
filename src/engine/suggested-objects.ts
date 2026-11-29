@@ -33,6 +33,21 @@ const takesWritersMark = (node: ProseMirrorNode, author: string | null) =>
 const isOwnBlock = (node: ProseMirrorNode, author: string | null) =>
   node.attrs.suggestionSplitKind === 'insertion' && node.attrs.dataAuthor === author;
 
+// A range can remove a whole table as a block, or text within one cell. Crossing a table
+// boundary or removing rows/cells from inside it changes the grid, which text marks cannot record.
+function cutsTable(doc: ProseMirrorNode, from: number, to: number): boolean {
+  const $from = doc.resolve(from);
+  const shared = $from.sharedDepth(to);
+  const role = $from.node(shared).type.spec.tableRole;
+  if (role === 'row' || role === 'table') return true;
+  for (const edge of [$from, doc.resolve(to)]) {
+    for (let depth = edge.depth; depth > shared; depth--) {
+      if (edge.node(depth).type.spec.tableRole === 'table') return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Whether a deletion of a range cannot be suggested: it covers a whole figure, table or layout
  * section, not the writer's own suggested block, and no text in the range takes the writer's
@@ -43,6 +58,7 @@ export function cannotSuggestDeleting(
   [from, to]: readonly [number, number],
   author: string | null,
 ): boolean {
+  if (cutsTable(doc, from, to)) return true;
   let block = false;
   let named = false;
   doc.nodesBetween(from, to, (node, pos) => {

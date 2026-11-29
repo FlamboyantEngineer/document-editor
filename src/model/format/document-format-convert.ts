@@ -46,14 +46,27 @@ export function readStoredContent(
   schema: Schema,
   path = 'content',
 ): ProseMirrorNode[] {
+  return readStoredParts(content, schema, { path }).blocks;
+}
+
+/** Stored blocks and their footnote entries, kept together for callers building a section. */
+export function readStoredParts(
+  content: unknown,
+  schema: Schema,
+  {
+    path = 'content',
+    reservedIds,
+  }: { path?: string; reservedIds?: Iterable<string> | undefined } = {},
+) {
   const context: ReadContext = {
     schema,
     policy: 'throw',
     problems: [],
     footnotes: [],
-    footnoteIds: createFootnoteIds(content),
+    footnoteIds: createFootnoteIds(content, reservedIds),
   };
-  return readContent(content, { path, context }, false).filter(isRead);
+  const blocks = readContent(content, { path, context }, false).filter(isRead);
+  return { blocks, footnotes: context.footnotes };
 }
 
 function schemaNode(schema: Schema, name: string): NodeType {

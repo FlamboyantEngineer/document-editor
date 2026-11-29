@@ -34,9 +34,10 @@ const QUERY_DELAY = 120;
 
 // The people the host finds for the query, the last ones found while the next are on their way.
 function usePeople(find: MentionOptions['find'], query: string | null) {
-  const [found, setFound] = useState<{ query: string; people: readonly MentionTarget[] } | null>(
-    null,
-  );
+  const [found, setFound] = useState<{
+    find: MentionOptions['find'];
+    people: readonly MentionTarget[];
+  } | null>(null);
   useEffect(() => {
     if (query === null) return undefined;
     const controller = new AbortController();
@@ -44,7 +45,7 @@ function usePeople(find: MentionOptions['find'], query: string | null) {
       find(query, controller.signal).then(
         (targets) => {
           const people = targets.filter((target) => target.kind === 'person');
-          if (!controller.signal.aborted) setFound({ query, people });
+          if (!controller.signal.aborted) setFound({ find, people });
         },
         () => undefined,
       );
@@ -54,7 +55,7 @@ function usePeople(find: MentionOptions['find'], query: string | null) {
       controller.abort();
     };
   }, [find, query]);
-  return query === null ? null : found;
+  return query !== null && found?.find === find ? found : null;
 }
 
 // The mention of a person in place of the typed text, and a space after it.

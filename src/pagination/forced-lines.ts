@@ -21,7 +21,7 @@ import { Decoration, DecorationSet } from 'prosemirror-view';
 import { hasContents } from '../engine/contents-presence.js';
 import { documentDirection } from '../model/index.js';
 import { pageHolding } from '../model/pagination/document-pages.js';
-import { drawnHeads, type Heads, headsOf, keptNested, sameHeads } from './drawn-heads.js';
+import { type Heads, headsOf, keptNested, sameHeads } from './drawn-heads.js';
 import { type DrawnPages, watchDrawnPages } from './drawn-pages.js';
 import { continuingParts, forcedBlocksOf } from './forced-blocks.js';
 import { keepForcedCaret } from './forced-caret.js';
@@ -98,12 +98,12 @@ function contentSet(
     const heads = headsOf(forced, builder.continuing, at.heads);
     const [first] = forced;
     if (first?.nested) {
-      drawnHeads.set(child, heads);
       const lines = new Map(
         forced.flatMap(({ node, owner, table }) => (table ? [[owner ?? node, table]] : [])),
       );
-      const { set } = containerSet(builder, child, { lines, pos, scope: at.scope });
-      if (set !== DecorationSet.empty) children.push(offset, end, set);
+      const nested = containerSet(builder, child, { lines, pos, scope: at.scope });
+      builder.nested.set(child, { ...nested, heads });
+      if (nested.set !== DecorationSet.empty) children.push(offset, end, nested.set);
       return;
     }
     const table = first?.table;
@@ -124,11 +124,10 @@ function contentSet(
 // A page's set, kept while its scope and the measured inputs of its lists are the same.
 function pageSet(builder: ContentBuilder, page: ProseMirrorNode, at: BlockPlace): DecorationSet {
   const kept = findKeptPage(builder.pages.get(page), at.scope, builder.engine);
-  if (kept && sameHeads(page, builder.doc)) return kept;
+  if (kept && sameHeads(kept.heads, builder.doc)) return kept.set;
   const children: (number | DecorationSet)[] = [];
   const lists: ContentsInput[] = [];
   const heads: Heads = [];
-  drawnHeads.set(page, heads);
   page.forEach((child, offset) => {
     if (child.type.name !== 'page_content') return;
     const pos = at.pos + 1 + offset;
@@ -136,7 +135,7 @@ function pageSet(builder: ContentBuilder, page: ProseMirrorNode, at: BlockPlace)
     if (set !== DecorationSet.empty) children.push(offset, offset + child.nodeSize, set);
   });
   const set = children.length ? new makeSet([], children) : DecorationSet.empty;
-  builder.pages.set(page, { scope: at.scope, lists, set });
+  builder.pages.set(page, { scope: at.scope, lists, heads, set });
   return set;
 }
 

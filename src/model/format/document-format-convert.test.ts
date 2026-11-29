@@ -38,6 +38,28 @@ const FILE: DocumentFile = {
 };
 
 describe('lenient reading', () => {
+  it('DOCE-FORMAT-1.5 preserves malformed stored math under keep and reports what a drop loses', () => {
+    for (const math of [
+      { type: 'mathBlock', attrs: { source: 12 } },
+      {
+        type: 'mathBlock',
+        attrs: { source: 'x' },
+        content: [{ type: 'text', text: 'another source' }],
+      },
+    ]) {
+      const file = { formatVersion: 1, sections: [{ content: [math] }] };
+      expect(() => readDocumentFile(file, documentSchema)).toThrow();
+      const dropped = readDocumentFile(file, documentSchema, { unknown: 'drop' });
+      expect(dropped.problems).toHaveLength(1);
+      expect(writeDocumentFile(dropped.doc).sections[0]?.content[0]?.attrs?.source).toBe(
+        typeof math.attrs.source === 'string' ? 'x' : '',
+      );
+      const kept = readDocumentFile(file, documentSchema, { unknown: 'keep' });
+      expect(kept.problems).toMatchObject([{ kept: true }]);
+      expect(writeDocumentFile(kept.doc).sections[0]?.content).toEqual([math]);
+    }
+  });
+
   it('DOCE-FORMAT-1.5 throws at the first problem by default', () => {
     expect(() => readDocumentFile(FILE, documentSchema)).toThrow(
       'sections[0].content[0]: unknown attribute size',

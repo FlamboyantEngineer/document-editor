@@ -17,6 +17,7 @@ import {
 } from '../layout-engine/line-marks.js';
 import type { ParagraphNumber } from '../layout-engine/numbers.js';
 import type { TextDirection } from '../model/index.js';
+import type { Heads } from './drawn-heads.js';
 import { type ContinuingParts, isCaption } from './forced-blocks.js';
 import type { InsertedTexts } from './inserted-texts.js';
 import { makeSet } from './page-sets.js';
@@ -45,6 +46,7 @@ export interface Builder {
 }
 
 interface NestedSet {
+  readonly heads?: Heads;
   readonly scope: string | null;
   readonly key: string;
   readonly set: DecorationSet;
@@ -58,6 +60,7 @@ export interface ContentsInput {
 
 /** A page's kept set, with the inputs that can change while its node stays the same. */
 export interface KeptPage {
+  readonly heads: Heads;
   readonly scope: string | null;
   readonly lists: readonly ContentsInput[];
   readonly set: DecorationSet;
@@ -68,10 +71,10 @@ export function findKeptPage(
   kept: KeptPage | undefined,
   scope: string | null,
   engine: PagesTextEngine,
-): DecorationSet | undefined {
+): KeptPage | undefined {
   if (kept?.scope !== scope) return undefined;
   const matches = kept.lists.every(({ node, key }) => key === engine.contentsKeyOf(node));
-  return matches ? kept.set : undefined;
+  return matches ? kept : undefined;
 }
 
 /** The scope, heading or paragraph number, continuation and inserted words a top-level block was drawn with. */

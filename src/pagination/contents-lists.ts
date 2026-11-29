@@ -7,6 +7,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import { contentsListOf } from '../engine/contents.js';
 import { DEFAULT_KINDS, listLook, listOf } from '../engine/contents-look.js';
+import { hasContents } from '../engine/contents-presence.js';
 import { PAGE_DIGITS } from '../layout-engine/blocks/contents.js';
 import type { ContentsList } from '../layout-engine/blocks/types.js';
 import { catalogDocument, type DocumentCatalog, type TemplateFile } from '../model/index.js';
@@ -16,8 +17,8 @@ export interface ContentsLists {
   /** What a list block of a document shows; none for any other node. */
   of(node: ProseMirrorNode, doc: ProseMirrorNode | null): ContentsList | undefined;
   /**
-   * What a list block shows and the digits its page boxes keep room for, as one key, which a kept
-   * layout of it must match; empty for any other node.
+   * The lists a block holds and the digits their page boxes keep room for, as one key; empty
+   * when the block holds none.
    */
   keyOf(node: ProseMirrorNode, doc: ProseMirrorNode | null): string;
   /** The digits every row's page box keeps room for. */
@@ -53,8 +54,17 @@ export function createContentsLists(
   return {
     of,
     keyOf: (node, doc) => {
-      const list = of(node, doc);
-      return list ? `|${String(digits)}|${JSON.stringify(list)}` : '';
+      if (!hasContents(node)) return '';
+      if (node.type.name === 'toc_block') {
+        const list = of(node, doc);
+        return list ? `|${String(digits)}|${JSON.stringify(list)}` : '';
+      }
+      const lists: (ContentsList | undefined)[] = [];
+      node.descendants((child) => {
+        if (child.type.name === 'toc_block') lists.push(of(child, doc));
+        return hasContents(child);
+      });
+      return `|${String(digits)}|${JSON.stringify(lists)}`;
     },
     digits: () => digits,
     pageDigits(count) {

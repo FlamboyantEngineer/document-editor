@@ -88,6 +88,25 @@ describe('new and composed documents', () => {
     expect(LOCKED.sections?.[1]?.content?.[0]?.attrs).toBeUndefined();
   });
 
+  it('DOCE-IMPORT-3.1 preserves and expands a template footnote and its formatted text', () => {
+    const body = [
+      { type: 'text', text: 'By ', marks: [{ type: 'italic' }] },
+      { type: 'text', text: '{{author}}' },
+    ];
+    const note = { type: 'footnote', attrs: { id: 'note' }, content: body };
+    const template = {
+      ...LOCKED,
+      sections: [
+        { name: 'notes', required: true, content: [{ type: 'paragraph', content: [note] }] },
+      ],
+    };
+    const file = createDocumentFile({ template, schema: documentSchema, newId: counter() });
+    expect(file.sections[0]?.content[0]?.content?.[0]?.content).toEqual([
+      body[0],
+      { type: 'variable', attrs: { key: 'author' } },
+    ]);
+  });
+
   it('DOCE-IMPORT-3.1 DOCE-TEMPLATES-8.1 reads the template tokens of its content with a schema', () => {
     const template: TemplateFile = {
       formatVersion: 1,

@@ -53,13 +53,18 @@ export interface CitationKey {
   readonly targetId: string | null;
 }
 
-const keyOf = (citation: CitationKey) => `${citation.documentId}#${citation.targetId ?? ''}`;
+// Keep the address after the last hash unambiguous, including a host's literal percent escapes.
+function keyOf({ documentId, targetId }: CitationKey): string {
+  const target = targetId === '' ? '%00' : targetId?.replaceAll('%', '%25').replaceAll('#', '%23');
+  return `${documentId}#${target ?? ''}`;
+}
 
-// The citation a key names.
 function citationFromKey(key: string): CitationKey {
   const at = key.lastIndexOf('#');
-  const targetId = key.slice(at + 1);
-  return { documentId: key.slice(0, at), targetId: targetId || null };
+  const target = key.slice(at + 1);
+  const targetId =
+    target === '%00' ? '' : target.replaceAll('%23', '#').replaceAll('%25', '%') || null;
+  return { documentId: key.slice(0, at), targetId };
 }
 
 const citationOf = (

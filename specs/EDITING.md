@@ -71,7 +71,7 @@ Verification: `src/engine/document-editing.test.ts`, `src/engine/block-type.test
 
 ### DOCE-EDITING-2.2 - Lists
 
-`Mod-Shift-8` and `Mod-Shift-7` shall wrap the selected blocks in a bulleted or numbered list, joined with a list of the same kind right before or after. In a list, Tab and Shift-Tab shall nest and lift the item, Enter in an empty item shall lift it, and Backspace at the start of an empty item shall remove it. Two lists of one kind that a local change leaves side by side, as by deleting what stood between them or putting a lifted item back in a list, shall become one list in the same undo step, a numbered list joining the one before it only when it carries on its count; a collaborator's change is left as it arrives.
+`Mod-Shift-8` and `Mod-Shift-7` shall wrap the selected blocks in a bulleted or numbered list, joined with a list of the same kind right before or after. In a list, Tab and Shift-Tab shall nest and lift the item, Enter in an empty item shall lift it, and Backspace at the start of an empty item shall remove it. Two lists of one kind that a local change leaves side by side, as by deleting what stood between them or putting a lifted item back in a list, shall become one list in the same undo step, a numbered list joining the one before it only when it carries on its count; a collaborator's change is left as it arrives. Wrapping a paragraph in a numbered list preserves a neighboring list’s deliberate restart. Backspace removes an item as empty only when it holds one empty text block, so an inline object or a nested list is kept.
 
 Implementation: `src/engine/document-editing.ts`, `src/engine/editing-commands.ts`, `src/engine/list-joins.ts`
 Verification: `src/engine/document-editing.test.ts`, `src/engine/list-joins.test.ts`, `e2e/editing.spec.ts`
@@ -92,7 +92,7 @@ Verification: `e2e/editing.spec.ts`
 
 ### DOCE-EDITING-2.5 - Paragraph levels
 
-Outside a list, where the template numbers paragraphs, Tab and Shift-Tab shall move the selected top-level paragraphs one level deeper or shallower, between 1 and 6; the parts of a split paragraph keep one level. Tab and Shift-Tab shall never move the focus out of the document.
+Outside a list, where the template numbers paragraphs, Tab and Shift-Tab shall move the selected top-level paragraphs one level deeper or shallower, between 1 and 6; the parts of a split paragraph keep one level. Tab and Shift-Tab shall never move the focus out of the document. A whole paragraph changes at its selected position, even if another unrepaired paragraph repeats its id. Only a laid-out part shares the level change with other parts of its id.
 
 Implementation: `src/engine/editing-commands.ts`
 Verification: `src/engine/document-editing.test.ts`
@@ -285,7 +285,7 @@ Verification: `src/engine/typing-rules.test.ts`, `e2e/editing.spec.ts`
 
 ### DOCE-EDITING-7.1 - Making a checklist
 
-`toggleChecklist(bullets)`, bound to `checklist` (`Mod-Shift-9`) and the toolbar's checklist item, shall make the innermost list around the selection a bulleted checklist, its plain items clear and its ticked items kept, and a checklist a plain bulleted list again; outside a list it shall put the selected blocks in a new checklist, joined with a list of the same kind beside it. The bulleted list item shall not show as pressed in a checklist.
+`toggleChecklist(bullets)`, bound to `checklist` (`Mod-Shift-9`) and the toolbar's checklist item, shall make the innermost list around the selection a bulleted checklist, its plain items clear and its ticked items kept, and a checklist a plain bulleted list again; outside a list it shall put the selected blocks in a new checklist, joined with a list of the same kind beside it. The bulleted list item shall not show as pressed in a checklist. Items already present in an adjacent list keep their checkbox state when it joins a new checklist. A numbered list converted to a checklist keeps its element identity and writer.
 
 Implementation: `src/engine/checklists.ts`, `src/engine/shortcut-commands.ts`, `src/components/document-editor/format-items.ts`
 Verification: `src/engine/checklists.test.ts`, `e2e/editing.spec.ts`

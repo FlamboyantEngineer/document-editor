@@ -426,6 +426,23 @@ describe('createRoomCommentStore, with changes made at once', () => {
 });
 
 describe('createRoomCommentStore, its comments', () => {
+  it('DOCE-COMMENTS-2.20 hides a concurrent reaction to a deleted reply on both writers', async () => {
+    const { first, second, exchange, ada, bea } = writers();
+    await ada.create('doc', { id: 't', text: 'Question', quote: '' });
+    await ada.reply('doc', { threadId: 't', id: 'reply', text: 'Answer' });
+    exchange();
+    await ada.removeEntry?.('doc', { threadId: 't', entryId: 'reply' });
+    await bea.react?.('doc', { threadId: 't', entryId: 'reply', emoji: '👍', reacted: true });
+    exchange();
+    for (const doc of [first, second]) {
+      const entry = readRoomThreads(doc.get('comments'))[0]?.entries.find(
+        (each) => each.id === 'reply',
+      );
+      expect(entry?.deletedBy).toBe('ada');
+      expect(entry?.reactions).toBeUndefined();
+    }
+  });
+
   it('DOCE-COMMENTS-2.20 keeps a deleted comment as a record of it, without its reactions', async () => {
     const { first, exchange, ada, bea } = writers();
     await ada.create('doc', { id: 't1', quote: 'blue', text: 'First' });

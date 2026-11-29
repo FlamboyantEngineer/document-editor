@@ -66,7 +66,7 @@ function* pagedElements(trees: readonly PrintTree[]) {
   }
 }
 
-// The index of the page each position of a document is on, as `pagedElements` counts pages.
+// The page of each footnote part, visited in document order as `pagedElements` counts pages.
 function pageAt(doc: ProseMirrorNode) {
   const starts: number[] = [];
   doc.descendants((node, pos) => {
@@ -74,7 +74,11 @@ function pageAt(doc: ProseMirrorNode) {
     starts.push(pos);
     return false;
   });
-  return (pos: number) => starts.filter((start) => start < pos).length - 1;
+  let page = -1;
+  return (pos: number) => {
+    while ((starts[page + 1] ?? Infinity) < pos) page += 1;
+    return page;
+  };
 }
 
 const footnoteKey = (page: number, id: string) => `${String(page)} ${id}`;
@@ -87,9 +91,11 @@ export function numberFootnotes(
   doc: ProseMirrorNode,
   numbering: 'document' | 'page' = 'document',
 ) {
+  const parts = numberFootnoteParts(doc, numbering);
+  if (!parts.length) return;
   const numbers = new Map<string, string>();
   const pageOf = pageAt(doc);
-  for (const { node, number, pos } of numberFootnoteParts(doc, numbering))
+  for (const { node, number, pos } of parts)
     numbers.set(footnoteKey(pageOf(pos), idOf(node) ?? ''), String(number));
   const tooltip = doc.type.schema.nodes.footnote_reference?.spec.tooltipAttribute;
   for (const { element, page } of pagedElements(trees)) {

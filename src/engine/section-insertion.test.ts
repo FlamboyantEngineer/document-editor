@@ -86,6 +86,26 @@ describe('template-ordered sections', () => {
     ]);
   });
 
+  it('DOCE-SECTIONS-2.5 inserts a template footnote with the body that its marker cites', () => {
+    const note = {
+      type: 'footnote',
+      attrs: { id: 'note' },
+      content: [{ type: 'text', text: 'Template note' }],
+    };
+    const template = {
+      ...TEMPLATE,
+      sections: [
+        { name: 'notes', insertable: true, content: [{ type: 'paragraph', content: [note] }] },
+      ],
+    };
+    const added = run(stateOf(DOC()), insertTemplateSection(template, 'notes'));
+    if (!added) throw new Error('Missing inserted section');
+    expect(
+      writeDocumentFile(added.doc).sections.find((section) => section.name === 'notes')?.content[0]
+        ?.content?.[0],
+    ).toEqual(note);
+  });
+
   it('DOCE-SECTIONS-2.5 refuses a section the document has, a required one and an unknown one', () => {
     const state = stateOf(DOC());
     const once = run(state, insertTemplateSection(TEMPLATE, 'summary'));

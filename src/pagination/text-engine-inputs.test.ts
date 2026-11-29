@@ -272,12 +272,13 @@ describe('the pages engine and its inputs', () => {
 
   it('DOCE-PAGINATION-10.8 DOCE-PAGINATION-14.4 lays out inline math with no layouter in its reserved box, never as drawn', () => {
     const doc = read([
-      paragraph(text('aa '), { type: 'math_inline', content: [text('x^2')] }, text(' bb')),
+      paragraph(text('aa '), { type: 'math', attrs: { source: 'x^2' } }, text(' bb')),
     ]);
     const engine = engineOf();
     engine.number(doc);
     const block = blocksOf(doc)[0];
     if (!block) throw new Error('no block');
+    expect(block.child(1).firstChild?.text).toBe('x^2');
     expect(engine.measureBlock(block, null).height).toBeGreaterThan(0);
     expect(engine.stats()).toMatchObject({ laid: 1, refused: 0 });
     engine.destroy();

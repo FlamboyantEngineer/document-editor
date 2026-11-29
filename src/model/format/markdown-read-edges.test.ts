@@ -18,6 +18,13 @@ const linked = (value: string, href: string): StoredNode => ({
 });
 
 describe('reading Markdown edge cases', () => {
+  it('DOCE-IMPORT-4.4 reads a single paragraph with more inline runs than a call can take', () => {
+    const count = 75_000;
+    const [block] = blocksOf('a<br>'.repeat(count) + 'b');
+    expect(block?.content).toHaveLength(count * 2 + 1);
+    expect(block?.content?.at(-1)).toEqual(text('b'));
+  });
+
   it('DOCE-IMPORT-4.4 keeps a definition-shaped line inside a longer fence as code', () => {
     const code = ['```', '[foo]: bar', '```'].join('\n');
     expect(blocksOf(['````md', code, '````', '', '[foo]'].join('\n'))).toEqual([

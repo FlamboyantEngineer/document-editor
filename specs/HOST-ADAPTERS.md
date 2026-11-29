@@ -320,7 +320,7 @@ Verification: `src/host/memory-completion.test.ts`
 
 ### DOCE-HOST-3.12 - In-memory templates
 
-The in-memory host's `templates` shall be a template store (DOCE-HOST-1.24) over `options.templates`, a template listed again being its next revision: saves check the base revision and tell the template's subscribers, a created template needs a free id, a template another inherits cannot be removed, and each save is a version, recorded with the reader's id and the time `options.now` gives.
+The in-memory host's `templates` shall be a template store (DOCE-HOST-1.24) over `options.templates`, a template listed again being its next revision: saves check the base revision and tell the template's subscribers, a created template needs a free id, a template another inherits cannot be removed, and each save is a version, recorded with the reader's id and the time `options.now` gives. Recreating a removed template id shall use a new revision and advance its sequence beyond the removed template’s last save. An old pin shall never resolve to the replacement, and a save based on the old revision shall conflict.
 
 Implementation: `src/host/memory-templates.ts`, `src/host/memory-host.ts`
 Verification: `src/host/memory-templates.test.ts`

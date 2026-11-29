@@ -2,7 +2,7 @@ import type { Node } from 'prosemirror-model';
 import { type Command, EditorState, TextSelection } from 'prosemirror-state';
 import { addRowBefore, CellSelection, findTable } from 'prosemirror-tables';
 import type { EditorView } from 'prosemirror-view';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode, TABLE_BORDER_1PX_CLASS } from '../model/index.js';
 import { createDocumentEditing } from './document-editing.js';
@@ -134,6 +134,76 @@ describe('table keys', () => {
 });
 
 describe('table lines', () => {
+  it('DOCE-TABLES-1.3 moves all explicitly selected columns together in either direction', () => {
+    const doc = grid();
+    const start = stateAt(doc, 'A1');
+    const selection = CellSelection.create(
+      doc,
+      positionOf(doc, 'A1') - 2,
+      positionOf(doc, 'B2') - 2,
+    );
+    const selected = start.apply(start.tr.setSelection(selection));
+    const moved = run(selected, tableKeys()['Alt-Shift-ArrowRight']);
+    expect(rows(moved)).toEqual([
+      ['C1', 'A1', 'B1'],
+      ['C2', 'A2', 'B2'],
+    ]);
+    const still = moved.selection as CellSelection;
+    const cells: string[] = [];
+    still.forEachCell((node) => cells.push(node.textContent));
+    expect(cells).toEqual(['A1', 'B1', 'A2', 'B2']);
+    expect(rows(run(moved, tableKeys()['Alt-Shift-ArrowLeft']))).toEqual(rows(start));
+  });
+
+  it('DOCE-TABLES-1.2 moves a three-row span past a neighboring row and selects the full span', () => {
+    const doc = read(
+      table(
+        row(cell('A1', { rowspan: 3 }), cell('B1')),
+        row(cell('B2')),
+        row(cell('B3')),
+        row(cell('A4'), cell('B4')),
+        row(cell('A5'), cell('B5')),
+      ),
+    );
+    const start = stateAt(doc, 'B2');
+    const moved = run(start, tableKeys()['Alt-Shift-ArrowDown']);
+    expect(rows(moved)).toEqual([['A4', 'B4'], ['A1', 'B1'], ['B2'], ['B3'], ['A5', 'B5']]);
+    const cells: string[] = [];
+    (moved.selection as CellSelection).forEachCell((node) => cells.push(node.textContent));
+    expect(cells).toEqual(['A1', 'B1', 'B2', 'B3']);
+  });
+  it('DOCE-TABLES-1.2 moves a row’s identity and writer with its cells', () => {
+    const doc = read(
+      table(
+        { ...row(cell('A1')), attrs: { id: 'aaaa0001', author: 'Ada' } },
+        { ...row(cell('A2')), attrs: { id: 'aaaa0002', author: 'Bea' } },
+      ),
+    );
+    const start = stateAt(doc, 'A1');
+    const moved = run(start, tableKeys()['Alt-Shift-ArrowDown']);
+    const result = tablePos(moved)?.node;
+    expect(result?.child(1).attrs).toMatchObject({ dataId: 'aaaa0001', dataAuthor: 'Ada' });
+    expect(result?.child(0).attrs).toMatchObject({ dataId: 'aaaa0002', dataAuthor: 'Bea' });
+  });
+
+  it('DOCE-TABLES-1.4 selects a row covered entirely by cells from the row above', () => {
+    const doc = read(
+      table(
+        row(cell('A1', { rowspan: 2 }), cell('B1', { rowspan: 2 })),
+        row(),
+        row(cell('A3'), cell('B3')),
+      ),
+    );
+    const start = stateAt(doc, 'A1');
+    const selected = run(
+      start,
+      selectTableLine({ table: tablePos(start)?.pos ?? -1, axis: 'row', index: 1 }),
+    );
+    const cells: string[] = [];
+    (selected.selection as CellSelection).forEachCell((node) => cells.push(node.textContent));
+    expect(cells).toEqual(['A1', 'B1']);
+  });
+
   it('DOCE-TABLES-1.2 moves a row or a column of a table to another index', () => {
     const state = stateAt(grid(), 'B2');
     const at = tablePos(state)?.pos ?? -1;
@@ -212,6 +282,25 @@ function tables(state: EditorState): string[][] {
 }
 
 describe('inserting tables', () => {
+  it('DOCE-TABLES-1.6 checks availability without constructing every cell', () => {
+    const state = stateAt(grid(), 'A1');
+    const cellType = documentSchema.nodes.table_cell;
+    if (!cellType) throw new Error('Missing table cell');
+    const create = vi.spyOn(cellType, 'createAndFill');
+    const allowed = insertTable({ rows: 20, columns: 20 })(state);
+    const calls = create.mock.calls.length;
+    create.mockRestore();
+    expect(allowed).toBe(true);
+    expect(calls).toBe(0);
+  });
+
+  it('DOCE-TABLES-1.6 refuses invalid row and column counts before building a table', () => {
+    const state = stateAt(grid(), 'A1');
+    for (const count of [NaN, 1.5, Infinity, 2 ** 32]) {
+      expect(insertTable({ rows: count, columns: 1 })(state)).toBe(false);
+      expect(insertTable({ rows: 1, columns: count })(state)).toBe(false);
+    }
+  });
   it('DOCE-TABLES-1.6 inserts a table with a header row, the caret in its first cell', () => {
     const text = read({ type: 'paragraph', content: [{ type: 'text', text: 'Intro' }] });
     const after = run(stateAt(text, 'Intro'), insertTable({ rows: 3, columns: 2 }));

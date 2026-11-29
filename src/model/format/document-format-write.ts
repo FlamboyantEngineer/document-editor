@@ -137,9 +137,14 @@ function writeElement(node: ProseMirrorNode, context: WriteContext): StoredNode 
   return stored;
 }
 
-/** The stored form of content outside a document, such as a page region's, footnotes left out. */
-export function writeStoredContent(content: Fragment): StoredContent {
-  const context: WriteContext = { footnotes: new Map() };
+/** The stored form of a block fragment, with the footnote entries provided by its section. */
+export function writeStoredContent(
+  content: Fragment,
+  entries: readonly ProseMirrorNode[] = [],
+): StoredContent {
+  const context: WriteContext = {
+    footnotes: new Map(entries.map((entry) => [String(entry.attrs.footnoteId), entry])),
+  };
   const stored: StoredContent = [];
   content.forEach((node) => stored.push(writeNode(node, context)));
   return stored;

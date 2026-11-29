@@ -251,6 +251,17 @@ describe('document keys', () => {
     expect(edited?.textContent).toBe('Still Below the figure');
   });
 
+  it('DOCE-EDITING-2.5 indents only the selected whole paragraph when an unrepaired element repeats its id', () => {
+    const state = stateAt(
+      read(paragraph('First', { id: 'aaaa0001' }), paragraph('Second', { id: 'aaaa0001' })),
+      'First',
+    );
+    const next = run(
+      state,
+      key('Tab', () => NUMBERED),
+    );
+    expect(body(next).children.map((node) => node.attrs.paragraphLevel)).toEqual([2, 1]);
+  });
   it('DOCE-EDITING-2.5 changes paragraph levels with Tab where the template numbers paragraphs', () => {
     const doc = read(paragraph('Alpha'));
     let state = run(

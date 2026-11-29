@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { createDocumentEditing } from './document-editing.js';
+import { deleteEmptyListItem, wrapInListAndJoin } from './editing-commands.js';
 import { markRemote } from './transaction-kind.js';
 
 const paragraph = (value: string): StoredNode => ({
@@ -49,6 +50,37 @@ function deleteParagraph(state: EditorState, value: string, remote = false) {
 }
 
 describe('list joins', () => {
+  it('DOCE-EDITING-2.2 keeps the number of a separate list after a paragraph is turned into a numbered list', () => {
+    const doc = read(paragraph('New'), numbered(9, 'Ninth'));
+    const state = stateOf(doc);
+    const order = documentSchema.nodes.ordered_list;
+    if (!order) throw new Error('Missing ordered list');
+    let next = state;
+    wrapInListAndJoin(order)(state, (tr) => {
+      next = state.apply(tr);
+    });
+    expect(outline(next)).toEqual(['ordered_list:New', 'ordered_list:Ninth']);
+  });
+
+  it('DOCE-EDITING-2.2 does not delete a list item containing only a mention', () => {
+    const doc = read({
+      type: 'bulletList',
+      content: [
+        {
+          type: 'listItem',
+          content: [
+            {
+              type: 'paragraph',
+              content: [{ type: 'mention', attrs: { person: 'Ada', label: 'Ada' } }],
+            },
+          ],
+        },
+      ],
+    });
+    const state = stateOf(doc);
+    expect(deleteEmptyListItem(state)).toBe(false);
+  });
+
   it('DOCE-EDITING-2.2 joins two bulleted lists the writer leaves side by side', () => {
     const state = deleteParagraph(
       stateOf(read(bullets('One'), paragraph('Gap'), bullets('Two'))),

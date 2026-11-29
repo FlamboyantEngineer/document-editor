@@ -315,7 +315,7 @@ Verification: `src/components/document-editor/slash-menu.test.tsx`, `e2e/documen
 
 `mentions` shall open the typed menu (`de-document-editor__mention-menu`, named by the `mentionMenu` label) below an `@` the writer types at the start of a text block or after whitespace, while they can edit there and the schema has mentions, its query holding single spaces between words (DOCE-EDITING-9.1). It shall ask `mentions.find` (a mentions adapter's, DOCE-HOST-1.21) for the targets matching the query once it rests for 120 ms, cancelling the request before through its abort signal, and show the people among them, each with their avatar (their picture, or their initials), by name with their second line, since the document's mentions name a person; it keeps those found last while the next are on their way; the `noPeople` label shows while the host finds nobody. Choosing a person, by the keys or a pointer as in the slash menu (DOCE-EDITOR-4.22), shall replace the typed text with a mention of them (their id and name) and a space after it, and tell `mentions.onMention` of them.
 
-The typed menus leave keys belonging to input method composition to the input method, including a candidate-confirming Enter reported with key code 229.
+The typed menus leave keys belonging to input method composition to the input method, including a candidate-confirming Enter reported with key code 229. Changing the mentions search service clears the previous service’s choices immediately.
 
 Implementation: `src/components/document-editor/mention-menu.tsx`, `src/components/document-editor/trigger-menu.tsx`
 Verification: `src/components/document-editor/mention-menu.test.tsx`, `e2e/document-editor.spec.ts`

@@ -1,7 +1,7 @@
 import type { Node } from 'prosemirror-model';
-import { type Command, EditorState, TextSelection } from 'prosemirror-state';
-import { CellSelection, findTable } from 'prosemirror-tables';
-import { describe, expect, it } from 'vitest';
+import { type Command, EditorState, TextSelection, type Transaction } from 'prosemirror-state';
+import { CellSelection, findTable, TableMap } from 'prosemirror-tables';
+import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { createDocumentEditing } from './document-editing.js';
@@ -68,6 +68,25 @@ const headersOf = (state: EditorState) => {
 };
 
 describe('header rows and columns', () => {
+  it('DOCE-TABLES-3.8 changes a header line without searching the grid again for every cell', () => {
+    const size = 35;
+    const doc = read(
+      ...Array.from({ length: size }, (_, r) =>
+        row(...Array.from({ length: size }, (_, c) => cell(`${String(r)}-${String(c)}`))),
+      ),
+    );
+    const state = stateAt(doc, '0-0');
+    const lookups = vi.spyOn(TableMap.prototype, 'findCell');
+    let changed: Transaction | undefined;
+    toggleHeaderLines('row')(state, (tr) => {
+      changed = tr;
+    });
+    const count = lookups.mock.calls.length;
+    lookups.mockRestore();
+    expect(changed?.steps).toHaveLength(size);
+    expect(count).toBeLessThanOrEqual(1);
+  });
+
   it('DOCE-TABLES-3.3 keeps the headers leading when rows or columns go in beside them', () => {
     let state = run(stateAt(headed(), 'B1'), insertTableLines('row', 'before'));
     expect(kinds(state)).toEqual(['HHH', 'HHH', 'H--']);
