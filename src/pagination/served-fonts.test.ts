@@ -1,11 +1,15 @@
 // @vitest-environment node
+import { forgetMeasureContext, prepare, setMeasureContext } from '@chenglou/pretext';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { deferred } from '../../test/deferred.js';
-import { harfBuzzWasm, referenceFaces } from '../../test/font-files-node.js';
+import { harfBuzzWasm, referenceFaces, scriptFaces } from '../../test/font-files-node.js';
 import { registerFaces } from '../document/font-registry.js';
 import type { FontsAdapter, HostResult } from '../host/adapters.js';
 import type { FontFaceFile, FontFiles, FontShaper } from '../host/font-files.js';
-import { loadPagesFonts } from './served-fonts.js';
+import { createDocumentSchema } from '../model/schema/document-schema.js';
+import { BASE_TEMPLATE } from '../model/templates/base-template.js';
+import { loadPagesFonts, type ServedFonts } from './served-fonts.js';
+import { holdTextEngine } from './text-engine-holder.js';
 
 const ok = <T>(value: T): HostResult<T> => ({ ok: true, value });
 
@@ -664,3 +668,121 @@ describe('loadPagesFonts', () => {
 });
 
 afterEach(() => vi.useRealTimers());
+
+// A template whose every font is a stack, the sans family and then a Hebrew one, so the Hebrew
+// family arriving later changes the widths of Hebrew text without changing any font string.
+const HEBREW = 'Lab Noto Hebrew';
+const stacked = JSON.parse(
+  JSON.stringify(BASE_TEMPLATE).replace(/"(?:Arial|Courier New)"/gu, `"Lab Geist, ${HEBREW}"`),
+) as typeof BASE_TEMPLATE;
+const withHebrew = (families: readonly string[]): FontFiles => ({
+  ...filesOf(families),
+  faces: [
+    ...filesOf(families).faces,
+    ...(families.includes(HEBREW)
+      ? scriptFaces()
+          .filter((face) => face.family === HEBREW)
+          .map(({ italic, ...face }) => ({ ...face, style: italic ? 'italic' : 'normal' }) as const)
+      : []),
+  ],
+});
+const schema = createDocumentSchema();
+const paragraph = schema.node('paragraph', null, [
+  schema.text(Array.from({ length: 60 }, (_, at) => `שלום${String(at % 7)} עולם`).join(' ')),
+]);
+
+// A holder laying the stacked template out with served fonts, and the lines it gives the paragraph.
+async function heldWith(served: ServedFonts) {
+  const changed = vi.fn();
+  const holder = holdTextEngine({
+    setting: { template: () => stacked, fonts: Promise.resolve(served) },
+    changed,
+  });
+  await holder.loaded;
+  const lines = () =>
+    holder
+      .engine()
+      ?.lines(paragraph, { scope: null })
+      ?.lines.map((line) => `${String(line.from)}:${line.width.toFixed(2)}`)
+      .join(' ');
+  return { holder, changed, lines };
+}
+
+describe('widths that follow the served faces', () => {
+  for (const arrival of ['add', 'retry'] as const) {
+    it(`DOCE-PAGINATION-12.6 DOCE-PAGINATION-12.5 measures text again with faces that arrive on ${arrival === 'add' ? 'a request' : 'a retry'}, another editor measuring between`, async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+      // What the paragraph is laid out on with both families served from the start.
+      const whole = await loadPagesFonts(
+        fontAdapter((families) => Promise.resolve(ok(withHebrew(families)))),
+        ['Lab Geist', HEBREW],
+        { doc },
+      );
+      if (whole.phase !== 'pretext') throw new Error('not served');
+      const truth = await heldWith(whole);
+      const expected = truth.lines();
+      // The Hebrew family's first request fails when it is to arrive on a retry.
+      let failing = arrival === 'retry' ? 1 : 0;
+      const late = await loadPagesFonts(
+        fontAdapter((families) => {
+          if (families.includes(HEBREW) && failing-- > 0)
+            return Promise.reject(new Error('offline'));
+          return Promise.resolve(ok(withHebrew(families)));
+        }),
+        ['Lab Geist'],
+        { doc },
+      );
+      if (late.phase !== 'pretext') throw new Error('not served');
+      const held = await heldWith(late);
+      // Laid out before the Hebrew family arrives, its letters in reserved boxes.
+      const early = held.lines();
+      expect(early).toBeDefined();
+      expect(early).not.toBe(expected);
+      const version = held.holder.version();
+      // Another editor measures, so that this one's width source is not Pretext's last.
+      expect(truth.lines()).toBe(expected);
+      await vi.advanceTimersByTimeAsync(arrival === 'retry' ? 1000 : 0);
+      await vi.waitFor(() => {
+        expect(held.changed).toHaveBeenCalled();
+      });
+      expect(late.isFontServed(HEBREW)).toBe(true);
+      expect(held.holder.version()).toBeGreaterThan(version);
+      expect(held.lines()).toBe(expected);
+      held.holder.destroy();
+      truth.holder.destroy();
+      late.destroy();
+      whole.destroy();
+    });
+  }
+
+  it('DOCE-PAGINATION-12.6 forgets the widths of the faces before and, once destroyed, its own', async () => {
+    const adapter = fontAdapter((families) => Promise.resolve(ok(filesOf(families))));
+    const served = await loadPagesFonts(adapter, ['Lab Geist'], { doc });
+    const other = await loadPagesFonts(adapter, ['Lab Geist'], { doc });
+    if (served.phase !== 'pretext' || other.phase !== 'pretext') throw new Error('not served');
+    const measureWith = (source: ServedFonts['measureContext']) => {
+      setMeasureContext(source);
+      prepare('Widths kept by their source', '16px "Lab Geist Mono", "Lab Geist"');
+    };
+    const before = served.measureContext;
+    measureWith(before);
+    measureWith(other.measureContext);
+    const told = vi.fn();
+    served.watch(told);
+    expect(await served.add(['Lab Geist Mono'])).toBe(true);
+    expect(told).toHaveBeenCalledTimes(1);
+    // A new width source for the new faces; the one before holds nothing.
+    expect(served.measureContext).not.toBe(before);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(forgetMeasureContext(before)).toBe(0);
+    const now = served.measureContext;
+    measureWith(now);
+    served.destroy();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(forgetMeasureContext(now)).toBe(0);
+    // The other editor's widths stay.
+    expect(forgetMeasureContext(other.measureContext)).toBe(1);
+    setMeasureContext();
+    other.destroy();
+  });
+});

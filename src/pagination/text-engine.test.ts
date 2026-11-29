@@ -449,9 +449,14 @@ describe('the engine on page regions', () => {
 
 // Served fonts as a host's would be, measured with the fake canvas.
 function served(added: string[] = []): ServedFonts {
+  const listeners = new Set<() => void>();
   return {
     phase: 'pretext',
     measureContext: () => new OffscreenCanvas(1, 1).getContext('2d') as unknown as MeasureContext,
+    watch: (listener) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
     isFontServed: (family) => family !== 'Lab Serif' || added.includes(family),
     generics: {},
     reserve: () => null,
@@ -465,7 +470,9 @@ function served(added: string[] = []): ServedFonts {
     }),
     add: (families) => {
       added.push(...families);
-      return Promise.resolve(families.includes('Lab Serif'));
+      const arrived = families.includes('Lab Serif');
+      if (arrived) queueMicrotask(() => listeners.forEach((listener) => listener()));
+      return Promise.resolve(arrived);
     },
     destroy: () => undefined,
   };
