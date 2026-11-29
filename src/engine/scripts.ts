@@ -29,7 +29,7 @@ import {
   type ScriptBlockAt,
   type ScriptOutput,
 } from './script-output.js';
-import { findStaleScripts } from './script-staleness.js';
+import { currentScriptOutputs, findStaleScripts } from './script-staleness.js';
 import {
   afterRun,
   EMPTY_SCRIPTS_STATE,
@@ -137,45 +137,6 @@ type Produced =
 
 const failure = (message: string): Produced => ({ ok: false, message });
 
-// The key of what a block's script would read now, when the runner keys inputs, or undefined.
-async function inputsKeyNow(
-  view: EditorView,
-  {
-    runner,
-    block,
-    signal,
-  }: { runner: ScriptRunnerAdapter; block: ScriptBlockAt; signal?: AbortSignal | undefined },
-): Promise<string | undefined> {
-  if (!runner.inputsKey) return undefined;
-  const source = String(block.node.attrs.script ?? '');
-  const document = writeDocumentFile(view.state.doc);
-  const key = await runner.inputsKey({ blockId: block.id, source, document }, signal);
-  return key.ok ? key.value : undefined;
-}
-
-// The outputs whose inputs are still the ones they ran with: an output whose inputs key differs
-// from the one its script would read now, as when the document changed under it, is dropped.
-async function stillCurrent(
-  view: EditorView,
-  { runner, outputs, signal }: CurrentCheck,
-): Promise<Map<string, ScriptOutput>> {
-  if (!runner.inputsKey) return outputs;
-  const kept = new Map<string, ScriptOutput>();
-  for (const block of listScriptBlocks(view.state.doc)) {
-    const output = outputs.get(block.id);
-    if (!output) continue;
-    const now = await inputsKeyNow(view, { runner, block, signal });
-    if (output.inputs === undefined || now === output.inputs) kept.set(block.id, output);
-  }
-  return kept;
-}
-
-interface CurrentCheck {
-  readonly runner: ScriptRunnerAdapter;
-  readonly outputs: Map<string, ScriptOutput>;
-  readonly signal?: AbortSignal | undefined;
-}
-
 // Runs a block's script and reads what it produced. An output the schema cannot read fails like a
 // script the host could not run: it is the script's fault, not a reason to stop the run.
 async function produce(
@@ -184,16 +145,28 @@ async function produce(
     runner,
     block,
     options,
-  }: { runner: ScriptRunnerAdapter; block: ScriptBlockAt; options: ScriptRunOptions },
-): Promise<Produced> {
+    canRun,
+  }: {
+    runner: ScriptRunnerAdapter;
+    block: ScriptBlockAt;
+    options: ScriptRunOptions;
+    canRun: () => boolean;
+  },
+): Promise<Produced | null> {
   const { purpose = 'run', signal } = options;
   const script = String(block.node.attrs.script ?? '');
   try {
     // The key of the inputs the script reads, asked as it starts, to tell later whether they moved.
-    const inputs = await inputsKeyNow(view, { runner, block, signal });
-    const document = writeDocumentFile(view.state.doc);
-    const request = { purpose, blockId: block.id, source: script, document };
-    const result = await runner.run(request, signal);
+    const request = {
+      blockId: block.id,
+      source: script,
+      document: writeDocumentFile(view.state.doc),
+    };
+    const key = await runner.inputsKey?.(request, signal);
+    signal?.throwIfAborted();
+    if (!canRun()) return null;
+    const inputs = key?.ok ? key.value : undefined;
+    const result = await runner.run({ ...request, purpose }, signal);
     if (!result.ok) return failure(result.error.message ?? '');
     const { content, provenance, signatures } = result.value;
     const read = readScriptOutput(content, block.node);
@@ -208,6 +181,43 @@ async function produce(
 // started on. Each run has a distinct set even when its block ids match another document's.
 const mayPutIn = (view: EditorView, run: ReadonlySet<string>) =>
   !view.isDestroyed && view.editable && scriptsState(view.state).running === run;
+
+// Verify the run and publish its outputs in the same turn as the final document check.
+async function publishRun(
+  view: EditorView,
+  run: ReadonlySet<string>,
+  {
+    runner,
+    outputs,
+    failed,
+    signal,
+    now,
+  }: {
+    runner: ScriptRunnerAdapter;
+    outputs: Map<string, ScriptOutput>;
+    failed: Map<string, string>;
+    signal?: AbortSignal | undefined;
+    now: () => Date;
+  },
+): Promise<void> {
+  while (mayPutIn(view, run)) {
+    const doc = view.state.doc;
+    const checkFailures = new Map<string, string>();
+    const kept = await currentScriptOutputs(doc, outputs, {
+      runner,
+      failed: checkFailures,
+      signal,
+    });
+    signal?.throwIfAborted();
+    if (!mayPutIn(view, run)) break;
+    // A key describes its input snapshot. Recheck edits made while the host answered.
+    if (runner.inputsKey && view.state.doc !== doc) continue;
+    for (const [id, message] of checkFailures) failed.set(id, message);
+    const tr = outputTransaction(view.state, kept, now().toISOString());
+    if (tr.docChanged || scriptsState(view.state).stale.size) view.dispatch(tr);
+    return;
+  }
+}
 
 /**
  * Runs the scripts of the view's document, or the ones with the ids given, one at a time in
@@ -233,27 +243,30 @@ export async function runScripts(
     if (!view.isDestroyed)
       view.dispatch(view.state.tr.setMeta(scriptsKey, meta).setMeta('addToHistory', false));
   };
+  // A view without the scripts plugin can still ask its runner while it shows the original document.
+  const unbound = scriptsKey.getState(view.state) === undefined ? view.state.doc : null;
+  const canRun = () =>
+    mayPutIn(view, run) || (unbound === view.state.doc && !view.isDestroyed && view.editable);
   tell({ started: run });
   try {
+    signal?.throwIfAborted();
     for (const block of wanted) {
+      if (!canRun()) break;
+      const produced = await produce(view, { runner, block, options, canRun });
       signal?.throwIfAborted();
-      const produced = await produce(view, { runner, block, options });
-      signal?.throwIfAborted();
+      if (!produced) break;
       if (produced.ok) outputs.set(block.id, produced.output);
       else failed.set(block.id, produced.message);
     }
-    const kept = mayPutIn(view, run) ? await stillCurrent(view, { runner, outputs, signal }) : null;
-    signal?.throwIfAborted();
-    if (kept && mayPutIn(view, run)) {
-      const tr = outputTransaction(view.state, kept, now().toISOString());
-      if (tr.docChanged || scriptsState(view.state).stale.size) view.dispatch(tr);
-    }
+    await publishRun(view, run, { runner, outputs, failed, signal, now });
   } finally {
     // Whatever stopped the run, its blocks no longer show as running.
     tell({ ended: run, failed });
   }
   return [...failed.keys()];
 }
+
+const staleChecks = new WeakMap<EditorView, object>();
 
 /**
  * Asks the runner which outputs of the view's document are stale (`findStaleScripts`) and marks
@@ -265,8 +278,10 @@ export async function checkStaleScripts(
   { signal }: { signal?: AbortSignal | undefined } = {},
 ): Promise<string[]> {
   const { doc } = view.state;
+  const check = {};
+  staleChecks.set(view, check);
   const stale = await findStaleScripts(doc, runner, { document: writeDocumentFile(doc), signal });
-  if (!view.isDestroyed && view.state.doc === doc) {
+  if (!view.isDestroyed && view.state.doc === doc && staleChecks.get(view) === check) {
     const meta: ScriptsMeta = { stale };
     view.dispatch(view.state.tr.setMeta(scriptsKey, meta).setMeta('addToHistory', false));
   }

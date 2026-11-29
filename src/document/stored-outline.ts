@@ -7,8 +7,8 @@ import { EditorState } from 'prosemirror-state';
 import { documentOutline, headingSectionSpan } from '../engine/outline.js';
 import {
   type DocumentFile,
+  documentRegions,
   readDocumentFile,
-  regionKind,
   type TemplateFile,
 } from '../model/index.js';
 
@@ -29,17 +29,28 @@ export interface StoredOutlineEntry {
   readonly span: readonly string[];
 }
 
-// The ids of the blocks directly in a content region between two positions.
-function spanIds(doc: ProseMirrorNode, from: number, to: number): string[] {
-  const ids: string[] = [];
-  doc.nodesBetween(from, to, (node, _pos, parent) => {
-    if (parent && regionKind(parent) === 'content') {
-      if (typeof node.attrs.dataId === 'string' && node.attrs.dataId) ids.push(node.attrs.dataId);
-      return false;
+// The spans begin in document order. Advance the first possible block once and visit only the
+// ids in each result, including a containing script block when a heading is part of its output.
+function spanReader(doc: ProseMirrorNode) {
+  const blocks: { from: number; to: number; id: string }[] = [];
+  for (const { node, pos } of documentRegions(doc, new Set(['content']))) {
+    node.forEach((block, offset) => {
+      const id: unknown = block.attrs.dataId;
+      const from = pos + 1 + offset;
+      if (typeof id === 'string' && id) blocks.push({ from, to: from + block.nodeSize, id });
+    });
+  }
+  let start = 0;
+  return (from: number, to: number): string[] => {
+    while (start < blocks.length && (blocks[start]?.to ?? 0) <= from) start++;
+    const ids: string[] = [];
+    for (let i = start; i < blocks.length; i++) {
+      const block = blocks[i];
+      if (!block || block.from >= to) break;
+      ids.push(block.id);
     }
-    return true;
-  });
-  return ids;
+    return ids;
+  };
 }
 
 /**
@@ -52,10 +63,11 @@ export function storedOutline(
   { schema, template }: StoredOutlineOptions,
 ): StoredOutlineEntry[] {
   const { doc } = readDocumentFile(file, schema, { unknown: 'keep' });
-  return documentOutline(EditorState.create({ doc }), template).map(
-    ({ elementId, level, text, number, pos }) => {
-      const span = headingSectionSpan(doc, pos - 1);
-      return { elementId, level, text, number, span: span ? spanIds(doc, span.from, span.to) : [] };
-    },
-  );
+  const headings = documentOutline(EditorState.create({ doc }), template);
+  if (!headings.length) return [];
+  const readSpan = spanReader(doc);
+  return headings.map(({ elementId, level, text, number, pos }) => {
+    const span = headingSectionSpan(doc, pos - 1);
+    return { elementId, level, text, number, span: span ? readSpan(span.from, span.to) : [] };
+  });
 }

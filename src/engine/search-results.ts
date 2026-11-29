@@ -5,7 +5,7 @@ import type { EditorState } from 'prosemirror-state';
 import { type DocumentValues, storedValues, type TemplateFile } from '../model/index.js';
 import { documentOutline } from './outline.js';
 import { isMatchReplaceable, type SearchScope, searchState } from './search.js';
-import { searchedText, type SearchMatch } from './search-text.js';
+import { searchedText, searchRangeReader } from './search-text.js';
 
 /** A match as a results list shows it: the text of its block, where it is, and whether it may change. */
 export interface SearchResult {
@@ -29,23 +29,8 @@ export interface SearchResultsOptions {
 
 function resultBlock(state: EditorState, pos: number, values: DocumentValues) {
   const $pos = state.doc.resolve(pos);
-  return {
-    ...searchedText($pos.parent, $pos.before(), values),
-    limit: $pos.end(),
-    start: 0,
-    end: 0,
-  };
-}
-
-// Matches and the ranges of the displayed characters both advance in document order.
-function advanceOffsets(block: ReturnType<typeof resultBlock>, match: SearchMatch) {
-  const { spans } = block;
-  for (let span = spans[block.start]; span && span.from < match.from; span = spans[block.start]) {
-    block.start += 1;
-  }
-  for (let span = spans[block.end]; span && span.to <= match.to; span = spans[block.end]) {
-    block.end += 1;
-  }
+  const { text, spans } = searchedText($pos.parent, $pos.before(), values);
+  return { text, limit: $pos.end(), toDisplay: searchRangeReader(spans, 'document') };
 }
 
 /**
@@ -70,12 +55,12 @@ export function searchResults(
       next += 1;
     }
     if (!block || match.to > block.limit) block = resultBlock(state, match.from, values);
-    advanceOffsets(block, match);
+    const offsets = block.toDisplay(match.from, match.to);
     return {
       index,
       source: block.text,
-      start: block.start,
-      end: block.end,
+      start: offsets?.from ?? 0,
+      end: offsets?.to ?? 0,
       heading,
       replaceable: isMatchReplaceable(state, match),
     };

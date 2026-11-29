@@ -11,9 +11,20 @@ import { customStyleId, paragraphLevelStyleId } from './styles.js';
 import { escapeXml } from './word-xml.js';
 import type { Writing } from './writing.js';
 
-/** A paragraph with its properties, without the `pPr` element. */
-export const paragraph = (runs: string, properties = ''): string =>
-  `<w:p>${properties ? `<w:pPr>${properties}</w:pPr>` : ''}${runs}</w:p>`;
+/**
+ * A paragraph with its properties, without the `pPr` element. A quote supplies the style
+ * alongside other properties; a table header supplies it to otherwise plain paragraphs.
+ */
+export function paragraph(
+  runs: string,
+  properties = '',
+  surrounding?: Writing['paragraphStyle'],
+): string {
+  if (surrounding && (!properties || surrounding === 'Quote')) {
+    properties = styled(surrounding, properties);
+  }
+  return `<w:p>${properties ? `<w:pPr>${properties}</w:pPr>` : ''}${runs}</w:p>`;
+}
 
 /** A paragraph style's properties. */
 export const styled = (style: string, extra = ''): string =>
@@ -50,7 +61,11 @@ export function writeParagraph(node: StoredNode, writing: Writing): string {
     ? numberingProperties(writing.counting.numbers.paragraphs, level - 1)
     : '';
   const properties = style === 'Normal' && !numbering ? '' : styled(style, numbering);
-  return paragraph(inlines(node.content, writing), properties);
+  return paragraph(
+    inlines(node.content, writing),
+    properties,
+    properties ? undefined : writing.paragraphStyle,
+  );
 }
 
 /**

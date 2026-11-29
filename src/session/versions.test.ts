@@ -1,4 +1,4 @@
-import type { EditorState } from 'prosemirror-state';
+import { type EditorState, Plugin } from 'prosemirror-state';
 import { describe, expect, it, vi } from 'vitest';
 import { deferred } from '../../test/deferred.js';
 import type { DocumentVersion, EditorHost } from '../host/adapters.js';
@@ -111,6 +111,144 @@ describe('createDocumentVersions', () => {
     await host.documents.save('doc', { content: paragraph('Third'), baseRevision: 'rev-2' });
     await settle();
     expect(versions.list.get().versions).toHaveLength(2);
+  });
+
+  it('DOCE-VERSIONS-5.1 releases a suspended session when a comparison snapshot rejects', async () => {
+    const { host, session, versions } = await openWithVersions();
+    if (!host.versions?.loadSnapshot) throw new Error('Missing snapshots.');
+    await host.documents.save('doc', { content: paragraph('Second'), baseRevision: 'rev-1' });
+    await versions.refresh();
+    const load = host.versions.loadSnapshot.bind(host.versions);
+    vi.spyOn(host.versions, 'loadSnapshot').mockImplementation((...args) =>
+      args[1] === 'rev-1' ? Promise.reject(new Error('Snapshot offline')) : load(...args),
+    );
+    const resume = vi.spyOn(session, 'resume');
+    await expect(
+      versions.viewVersion('rev-2', { compareWith: 'rev-1', returnTo: 'edit' }),
+    ).resolves.toMatchObject({
+      ok: false,
+      error: { kind: 'unavailable', message: 'Snapshot offline' },
+    });
+    expect(resume).toHaveBeenCalledOnce();
+    expect(versions.view.get()).toBeNull();
+    await expect(versions.viewVersion('rev-2', { returnTo: 'edit' })).resolves.toMatchObject({
+      ok: true,
+    });
+    versions.close();
+    session.close();
+  });
+
+  it('DOCE-VERSIONS-5.1 cancels a pending snapshot on close and releases its own suspension once', async () => {
+    const { host, session, versions } = await openWithVersions();
+    if (!host.versions?.loadSnapshot) throw new Error('Missing snapshots.');
+    const result = await host.versions.loadSnapshot('doc', 'rev-1');
+    const held = deferred<typeof result>();
+    const started = deferred<void>();
+    let signal: AbortSignal | undefined;
+    vi.spyOn(host.versions, 'loadSnapshot').mockImplementationOnce((_doc, _revision, supplied) => {
+      signal = supplied;
+      started.resolve();
+      return held.promise;
+    });
+    const resume = vi.spyOn(session, 'resume');
+    const opening = versions.viewVersion('rev-1', { returnTo: 'edit' });
+    await started.promise;
+    versions.close();
+    versions.close();
+    held.resolve(result);
+    await opening;
+    expect(versions.view.get()).toBeNull();
+    expect(signal?.aborted).toBe(true);
+    expect(resume).toHaveBeenCalledOnce();
+    session.close();
+  });
+
+  it('DOCE-VERSIONS-4.5 leaves live edits alone when the fallback restore cannot flush', async () => {
+    const memory = hostWith();
+    if (!memory.versions) throw new Error('Missing versions.');
+    const { restore: _, ...store } = memory.versions;
+    const { session, versions } = await openWithVersions({ ...memory, versions: store });
+    typeText(session, 'X');
+    vi.spyOn(session, 'flush').mockResolvedValueOnce(false);
+    await expect(versions.restore('rev-1')).resolves.toMatchObject({ ok: false });
+    expect(session.document.get()?.state.doc.textContent).toBe('FXirst');
+    versions.close();
+    session.close();
+  });
+
+  it('DOCE-VERSIONS-4.5 reports a filtered fallback restore and preserves the saved document', async () => {
+    const memory = hostWith();
+    if (!memory.versions) throw new Error('Missing versions.');
+    const { restore: _, ...store } = memory.versions;
+    const { session, versions } = await openWithVersions({ ...memory, versions: store });
+    typeText(session, 'X');
+    await session.save();
+    session.update((state) =>
+      state.reconfigure({
+        plugins: [
+          ...state.plugins,
+          new Plugin({ filterTransaction: (change) => !change.docChanged }),
+        ],
+      }),
+    );
+    await expect(versions.restore('rev-1')).resolves.toMatchObject({ ok: false });
+    const stored = await memory.documents.load('doc');
+    expect(stored.ok && stored.value.revision).toBe('rev-2');
+    expect(session.document.get()?.state.doc.textContent).toBe('FXirst');
+    versions.close();
+    session.close();
+  });
+
+  it('DOCE-VERSIONS-4.3 reports a rejected preparation hook before creating a version', async () => {
+    const { host, session, versions } = await openWithVersions();
+    versions.close();
+    const history = createDocumentVersions({
+      host,
+      session,
+      beforeVersion: () => Promise.reject(new Error('Draft hook failed')),
+    });
+    await expect(history.saveVersion('Final')).resolves.toMatchObject({
+      ok: false,
+      error: { kind: 'unavailable', message: 'Draft hook failed' },
+    });
+    expect(history.list.get().versions).toHaveLength(1);
+    history.close();
+    session.close();
+  });
+
+  it.each(['create', 'rename', 'restore'] as const)(
+    'DOCE-VERSIONS-4.1 reports a rejected %s operation as unavailable',
+    async (operation) => {
+      const { host, session, versions } = await openWithVersions();
+      if (!host.versions) throw new Error('Missing versions.');
+      vi.spyOn(host.versions, operation).mockRejectedValueOnce(new Error('History offline'));
+      const result =
+        operation === 'create'
+          ? versions.saveVersion('Final')
+          : operation === 'rename'
+            ? versions.rename('rev-1', 'First')
+            : versions.restore('rev-1');
+      await expect(result).resolves.toMatchObject({
+        ok: false,
+        error: { kind: 'unavailable', message: 'History offline' },
+      });
+      versions.close();
+      session.close();
+    },
+  );
+
+  it('DOCE-VERSIONS-4.5 invokes the restore service on its adapter', async () => {
+    const { host, session, versions } = await openWithVersions();
+    const store = host.versions;
+    const restore = store?.restore;
+    if (!store || !restore) throw new Error('Missing versions.');
+    vi.spyOn(store, 'restore').mockImplementation(function (this: typeof store, ...args) {
+      expect(this).toBe(store);
+      return restore.call(this, ...args);
+    });
+    await expect(versions.restore('rev-1')).resolves.toMatchObject({ ok: true });
+    versions.close();
+    session.close();
   });
 
   it('DOCE-VERSIONS-4.1 keeps a newer listing when an older request finishes last', async () => {

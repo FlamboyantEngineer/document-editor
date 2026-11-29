@@ -3,7 +3,6 @@
 // object, such as a footnote marker, as one.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import type { Transaction } from 'prosemirror-state';
 
 /** Where an edit acts: an element, and a range of its text when it holds text. */
 export interface EditAddress {
@@ -29,9 +28,9 @@ export interface FoundElement {
  * The element with an id in the transaction's document, whole in the editing state however the
  * pages split it; null when the document has no such element.
  */
-export function wholeElement(tr: Transaction, id: string): FoundElement | null {
+export function wholeElement(doc: ProseMirrorNode, id: string): FoundElement | null {
   let found: FoundElement | null = null;
-  tr.doc.descendants((node, pos) => {
+  doc.descendants((node, pos) => {
     if (found) return false;
     if (node.attrs.dataId === id) found = { node, pos };
     return !found;
@@ -39,21 +38,39 @@ export function wholeElement(tr: Transaction, id: string): FoundElement | null {
   return found;
 }
 
-/** The text of a text block, each inline object as a space, and each character's position. */
-export function textOf(block: FoundElement): { text: string; positions: number[] } {
+/**
+ * The block's addressable text and its offsets in both directions. Only non-leaf inline objects
+ * occupy a different width in ProseMirror than in the text the caller sees.
+ */
+export function textOf(block: FoundElement) {
+  const start = block.pos + 1;
+  const objects: { textOffset: number; pos: number; extra: number }[] = [];
   let text = '';
-  const positions: number[] = [];
   block.node.forEach((child, offset) => {
-    const pos = block.pos + 1 + offset;
-    if (child.isText && child.text) {
-      text += child.text;
-      for (let index = 0; index < child.text.length; index += 1) positions.push(pos + index);
-    } else {
-      text += ' ';
-      positions.push(pos);
+    if (!child.isText && !child.isLeaf) {
+      objects.push({ textOffset: text.length, pos: start + offset, extra: child.nodeSize - 1 });
     }
+    text += child.text ?? ' ';
   });
-  return { text, positions };
+  return {
+    text,
+    positionAt(offset: number) {
+      let pos = start + offset;
+      for (const object of objects) {
+        if (offset <= object.textOffset) break;
+        pos += object.extra;
+      }
+      return pos;
+    },
+    offsetAt(pos: number) {
+      let offset = pos - start;
+      for (const object of objects) {
+        if (pos <= object.pos) break;
+        offset -= Math.min(object.extra, pos - object.pos - 1);
+      }
+      return Math.min(text.length, Math.max(0, offset));
+    },
+  };
 }
 
 /** The document range of a range of a text block's text, or null when it is out of bounds. */
@@ -61,8 +78,7 @@ export function textRange(
   block: FoundElement,
   { from, to }: Pick<EditAddress, 'from' | 'to'>,
 ): { from: number; to: number; text: string } | null {
-  const { text, positions } = textOf(block);
-  const end = block.pos + block.node.nodeSize - 1;
+  const { text, positionAt } = textOf(block);
   const start = from ?? 0;
   const stop = to ?? text.length;
   if (
@@ -73,6 +89,5 @@ export function textRange(
     start > stop
   )
     return null;
-  const at = (offset: number) => (offset < positions.length ? (positions[offset] ?? end) : end);
-  return { from: at(start), to: at(stop), text: text.slice(start, stop) };
+  return { from: positionAt(start), to: positionAt(stop), text: text.slice(start, stop) };
 }

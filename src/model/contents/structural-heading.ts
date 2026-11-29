@@ -16,13 +16,17 @@ const UNSTRUCTURED_ANCESTORS = new Set([
   'page_footer',
 ]);
 
+/** Whether the document outline enters a node to find structural headings. */
+export const holdsStructuralHeadings = (node: ProseMirrorNode): boolean =>
+  !UNSTRUCTURED_ANCESTORS.has(node.type.name);
+
 /** Whether the node at a position is a heading of the document's structure. */
 export function isStructuralHeading(doc: ProseMirrorNode, pos: number): boolean {
   const node = doc.nodeAt(pos);
   if (node?.type.name !== 'heading' || node.attrs.docTitle === true) return false;
   const $pos = doc.resolve(pos);
   for (let depth = $pos.depth; depth > 0; depth -= 1) {
-    if (UNSTRUCTURED_ANCESTORS.has($pos.node(depth).type.name)) return false;
+    if (!holdsStructuralHeadings($pos.node(depth))) return false;
   }
   return true;
 }

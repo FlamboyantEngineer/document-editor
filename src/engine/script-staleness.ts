@@ -4,8 +4,8 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { ScriptRunnerAdapter } from '../host/index.js';
-import type { DocumentFile } from '../model/index.js';
-import { listScriptBlocks } from './script-output.js';
+import { type DocumentFile, writeDocumentFile } from '../model/index.js';
+import { listScriptBlocks, type ScriptOutput } from './script-output.js';
 
 // The inputs key an output recorded, or null for none.
 function recordedInputs(node: ProseMirrorNode): string | null {
@@ -31,14 +31,52 @@ export async function findStaleScripts(
     signal?: AbortSignal | undefined;
   },
 ): Promise<string[]> {
+  signal?.throwIfAborted();
   if (!runner.inputsKey) return [];
   const stale: string[] = [];
   for (const block of listScriptBlocks(doc)) {
     if (ids && !ids.includes(block.id)) continue;
     const source = String(block.node.attrs.script ?? '');
-    const key = await runner.inputsKey({ blockId: block.id, source, document }, signal);
+    try {
+      const key = await runner.inputsKey({ blockId: block.id, source, document }, signal);
+      if (key.ok && key.value !== recordedInputs(block.node)) stale.push(block.id);
+    } catch {
+      // A failed lookup leaves this block alone. Later blocks can still return a key.
+    }
     signal?.throwIfAborted();
-    if (key.ok && key.value !== recordedInputs(block.node)) stale.push(block.id);
   }
   return stale;
+}
+
+// Recheck every produced output against one version of the document.
+export async function currentScriptOutputs(
+  doc: ProseMirrorNode,
+  outputs: Map<string, ScriptOutput>,
+  {
+    runner,
+    failed,
+    signal,
+  }: {
+    runner: ScriptRunnerAdapter;
+    failed: Map<string, string>;
+    signal?: AbortSignal | undefined;
+  },
+): Promise<Map<string, ScriptOutput>> {
+  if (!runner.inputsKey || !outputs.size) return outputs;
+  const document = writeDocumentFile(doc);
+  const kept = new Map<string, ScriptOutput>();
+  for (const { id, node } of listScriptBlocks(doc)) {
+    const output = outputs.get(id);
+    if (!output || output.script !== node.attrs.script) continue;
+    try {
+      const key = await runner.inputsKey({ blockId: id, source: output.script, document }, signal);
+      signal?.throwIfAborted();
+      if (output.inputs === undefined || (key.ok && key.value === output.inputs))
+        kept.set(id, output);
+    } catch (error) {
+      signal?.throwIfAborted();
+      failed.set(id, error instanceof Error ? error.message : '');
+    }
+  }
+  return kept;
 }

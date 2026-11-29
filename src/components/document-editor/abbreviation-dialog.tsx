@@ -9,12 +9,13 @@ import type { Key } from '@flamboyantengineer/ui-components/core';
 import type { DialogAction } from '@flamboyantengineer/ui-components/dialog';
 import { SegmentedChoice } from '@flamboyantengineer/ui-components/segmented-choice';
 import { TextField } from '@flamboyantengineer/ui-components/text-field';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   abbreviationAt,
   type AbbreviationDisplay,
   insertAbbreviation,
 } from '../../engine/index.js';
+import { hostResult } from '../../host/host-result.js';
 import type { GlossaryAdapter, HostResult } from '../../host/index.js';
 import {
   abbreviationDisplayText,
@@ -46,22 +47,23 @@ const reads = (entry: GlossaryEntry, draft: Draft) =>
   keyOf(entry.expansion) === keyOf(draft.expansion);
 
 // The glossary's entry that reads as the draft does, looked up as the draft changes.
-function useDuplicate(glossary: GlossaryAdapter, draft: Draft): GlossaryEntry | null {
-  const [found, setFound] = useState<GlossaryEntry | null>(null);
+function useDuplicate(
+  { glossary, version }: { glossary: GlossaryAdapter; version: number },
+  draft: Draft,
+): GlossaryEntry | null {
+  const [found, setFound] = useState<{ version: number; entry: GlossaryEntry } | null>(null);
   useEffect(() => {
     const abbreviation = draft.abbreviation.trim();
     if (!abbreviation || !draft.expansion.trim()) return;
     const controller = new AbortController();
-    glossary.search(abbreviation, controller.signal).then(
-      (result) => {
-        if (controller.signal.aborted || !result.ok) return;
-        setFound(result.value.find((entry) => reads(entry, draft)) ?? null);
-      },
-      () => undefined,
-    );
+    void hostResult(() => glossary.search(abbreviation, controller.signal)).then((result) => {
+      if (controller.signal.aborted || !result.ok) return;
+      const entry = result.value.find((each) => reads(each, draft));
+      setFound(entry ? { version, entry } : null);
+    });
     return () => controller.abort();
-  }, [glossary, draft]);
-  return found && reads(found, draft) ? found : null;
+  }, [glossary, version, draft]);
+  return found?.version === version && reads(found.entry, draft) ? found.entry : null;
 }
 
 // Adds the draft to the glossary; when another writer added it meanwhile, the glossary refuses it
@@ -69,28 +71,38 @@ function useDuplicate(glossary: GlossaryAdapter, draft: Draft): GlossaryEntry | 
 async function addEntry(
   glossary: GlossaryAdapter,
   draft: Draft,
+  signal: AbortSignal,
 ): Promise<HostResult<GlossaryEntry>> {
-  const created = await glossary.create(draft);
-  if (created.ok || created.error.kind !== 'conflict') return created;
-  const found = await glossary.search(draft.abbreviation.trim()).catch(() => null);
-  const existing = found?.ok ? found.value.find((entry) => reads(entry, draft)) : undefined;
+  const created = await hostResult(() => glossary.create(draft));
+  if (signal.aborted || created.ok || created.error.kind !== 'conflict') return created;
+  const found = await hostResult(() => glossary.search(draft.abbreviation.trim(), signal));
+  const existing = found.ok ? found.value.find((entry) => reads(entry, draft)) : undefined;
   return existing ? { ok: true, value: existing } : created;
 }
 
 // The action that adds the draft to the glossary and inserts it, or shows why it could not.
-function addAction(
+function useAddAction(
   { view, labels, glossary }: Pick<DialogProps, 'view' | 'labels'> & { glossary: GlossaryAdapter },
   {
     draft,
     display,
     onError,
-  }: { draft: Draft; display: AbbreviationDisplay; onError: (error: string) => void },
+  }: {
+    draft: Draft;
+    display: AbbreviationDisplay;
+    onError: (error: string) => void;
+  },
 ): DialogAction {
+  const pending = useRef<AbortController | null>(null);
+  useLayoutEffect(() => () => pending.current?.abort(), [view, glossary]);
   return {
     label: labels.addToGlossary,
     isDisabled: !draft.abbreviation.trim() || !draft.expansion.trim(),
     onPress: async (close) => {
-      const result = await addEntry(glossary, draft);
+      const controller = new AbortController();
+      pending.current = controller;
+      const result = await addEntry(glossary, draft, controller.signal);
+      if (controller.signal.aborted || view.isDestroyed || !view.editable) return;
       if (!result.ok) {
         onError(result.error.message ?? labels.glossaryFailed);
         return;
@@ -135,6 +147,47 @@ function DisplayChoice({
   );
 }
 
+// A replacement glossary starts its own lookup and selection. The dialog keeps the writer's draft.
+function useEntryPicker(glossary: GlossaryAdapter, labels: DialogProps['labels']) {
+  const [lookup, setLookup] = useState(() => ({
+    glossary,
+    version: 0,
+    entries: new Map<string, GlossaryEntry>(),
+  }));
+  const [entry, setEntry] = useState<GlossaryEntry | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  if (lookup.glossary !== glossary) {
+    setLookup({ glossary, version: lookup.version + 1, entries: new Map() });
+    setEntry(null);
+    setError(null);
+    setSearchError(null);
+  }
+
+  const picker = (
+    <Combobox
+      key={lookup.version}
+      label={labels.glossaryEntry}
+      autoFocus
+      value={entry?.id ?? null}
+      onChange={(id: Key | null) =>
+        setEntry(typeof id === 'string' ? (lookup.entries.get(id) ?? null) : null)
+      }
+      loadItems={async (query, signal) => {
+        const result = await hostResult(() => glossary.search(query, signal));
+        if (signal?.aborted) return [];
+        setSearchError(result.ok ? null : (result.error.message ?? labels.glossarySearchFailed));
+        if (!result.ok) return [];
+        return result.value.map((each) => {
+          lookup.entries.set(each.id, each);
+          return { id: each.id, label: each.abbreviation, description: each.expansion };
+        });
+      }}
+    />
+  );
+  return { picker, scope: lookup, entry, error: error ?? searchError, setError };
+}
+
 /** Inserts an abbreviation of a glossary entry, found or added. */
 export function AbbreviationDialog({
   view,
@@ -142,17 +195,14 @@ export function AbbreviationDialog({
   onClose,
   glossary,
 }: DialogProps & { glossary: GlossaryAdapter }) {
-  const found = useRef(new Map<string, GlossaryEntry>());
-  const [entry, setEntry] = useState<GlossaryEntry | null>(null);
+  const { picker, scope, entry, error, setError } = useEntryPicker(glossary, labels);
   const [draft, setDraft] = useState(() => prefill(view));
   const [display, setDisplay] = useState<AbbreviationDisplay>(() =>
     abbreviationAt(view.state)?.node.attrs.display === 'short' ? 'short' : 'full',
   );
-  const [error, setError] = useState<string | null>(null);
-  const [searchError, setSearchError] = useState<string | null>(null);
-  const duplicate = useDuplicate(glossary, draft);
+  const duplicate = useDuplicate(scope, draft);
   const chosen = entry ?? duplicate;
-  const add = addAction({ view, labels, glossary }, { draft, display, onError: setError });
+  const add = useAddAction({ view, labels, glossary }, { draft, display, onError: setError });
   const reading = chosen ?? { abbreviation: draft.abbreviation, expansion: draft.expansion };
   return (
     <EditorModal
@@ -161,7 +211,7 @@ export function AbbreviationDialog({
       data-dialog="abbreviation"
       title={titleOf(labels.abbreviation)}
       description={labels.glossaryNotice || undefined}
-      error={error ?? searchError ?? undefined}
+      error={error ?? undefined}
       primaryAction={
         chosen
           ? applying(view, {
@@ -171,24 +221,7 @@ export function AbbreviationDialog({
           : add
       }
     >
-      <Combobox
-        label={labels.glossaryEntry}
-        autoFocus
-        value={entry?.id ?? null}
-        onChange={(id: Key | null) =>
-          setEntry(typeof id === 'string' ? (found.current.get(id) ?? null) : null)
-        }
-        loadItems={async (query, signal) => {
-          const result = await glossary.search(query, signal);
-          if (signal?.aborted) return [];
-          setSearchError(result.ok ? null : (result.error.message ?? labels.glossarySearchFailed));
-          if (!result.ok) return [];
-          return result.value.map((each) => {
-            found.current.set(each.id, each);
-            return { id: each.id, label: each.abbreviation, description: each.expansion };
-          });
-        }}
-      />
+      {picker}
       <TextField
         label={labels.abbreviationText}
         tracksChanges={false}

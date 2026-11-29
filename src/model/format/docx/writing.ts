@@ -23,6 +23,8 @@ export interface Writing {
    * or a page region, whose headings and paragraphs are not counted or numbered.
    */
   readonly structural: boolean;
+  /** The surrounding quote or header cell's style for a paragraph without a style of its own. */
+  readonly paragraphStyle?: 'Quote' | 'TableHeader' | undefined;
 }
 
 /** The relationship id of a part's link, by its number from 1. */

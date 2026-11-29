@@ -5,7 +5,7 @@ import { createRef, useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
-import { createDocumentEditing, setSearch } from '../../engine/index.js';
+import { createDocumentEditing, searchState, setSearch } from '../../engine/index.js';
 import { readDocumentFile, type TemplateFile } from '../../model/index.js';
 import { DocumentEditor } from './document-editor.js';
 import type { DocumentEditorHandle } from './editor-handle.js';
@@ -34,7 +34,7 @@ function Harness({
   find = true,
 }: {
   handleRef?: React.Ref<DocumentEditorHandle>;
-  find?: boolean;
+  find?: boolean | 'pane';
 }) {
   const [state, setState] = useState(initial);
   return (
@@ -129,6 +129,30 @@ function selectWord(handle: DocumentEditorHandle | null, word: string) {
 }
 
 describe('DocumentFindBar shortcuts', () => {
+  it.each([false, 'pane'] as const)(
+    'DOCE-SEARCH-2.2 closes the inline search when the host changes find to %s',
+    async (mode) => {
+      const user = userEvent.setup();
+      const handleRef = createRef<DocumentEditorHandle>();
+      const { rerender } = render(<Harness handleRef={handleRef} />);
+      await openFindBar(user);
+      await user.keyboard('there');
+      expect(await screen.findByText('1 of 1')).toBeInTheDocument();
+      const view = handleRef.current?.view();
+      if (!view) throw new Error('Expected a mounted editor');
+      act(() => {
+        handleRef.current?.run(setSearch('Hello', undefined, 'pane'));
+      });
+      rerender(<Harness handleRef={handleRef} find={mode} />);
+      expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+      expect(searchState(view.state, 'find')?.query).toBe('');
+      expect(searchState(view.state, 'pane')?.query).toBe('Hello');
+      rerender(<Harness handleRef={handleRef} />);
+      expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+      expect(await openFindBar(user)).toHaveValue('');
+    },
+  );
+
   it('DOCE-SEARCH-2.2 opens with Mod-F seeded with the selected text', async () => {
     const user = userEvent.setup();
     const handleRef = createRef<DocumentEditorHandle>();

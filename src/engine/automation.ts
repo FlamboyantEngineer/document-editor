@@ -114,7 +114,7 @@ interface Batch {
 }
 
 const element = (tr: Transaction, id: string): FoundElement | Refusal =>
-  wholeElement(tr, id) ?? refuse('not-found', `No element ${id}`);
+  wholeElement(tr.doc, id) ?? refuse('not-found', `No element ${id}`);
 
 const isRefusal = (value: object): value is Refusal => 'kind' in value && 'message' in value;
 
@@ -211,7 +211,7 @@ type TextEdit = Extract<AutomationEdit, { op: 'insertText' | 'replaceText' | 'de
 // The empty range an insertion goes in: at its offset, or the end of the element's text.
 function insertionPoint(tr: Transaction, at: EditAddress): EditAddress {
   if (at.from !== undefined) return { ...at, to: at.from };
-  const block = wholeElement(tr, at.elementId);
+  const block = wholeElement(tr.doc, at.elementId);
   const end = block?.node.isTextblock ? textOf(block).text.length : 0;
   return { ...at, from: end, to: end };
 }

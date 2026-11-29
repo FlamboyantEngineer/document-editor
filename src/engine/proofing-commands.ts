@@ -15,6 +15,7 @@ import {
   type ProofingState,
 } from './proofing.js';
 import { issueFromDecoration } from './proofing-ranges.js';
+import { proofingRangeMatches } from './proofing-text.js';
 import { replaceMarkedText } from './replace-text.js';
 import { isMatchReplaceable } from './search-text.js';
 
@@ -29,15 +30,19 @@ const inOrder = (left: ProofingIssueAt, right: ProofingIssueAt) =>
   left.to - right.to ||
   (left.key === right.key ? 0 : left.key < right.key ? -1 : 1);
 
-/** The issues marked in the document, in document order. */
-export function listProofingIssues(state: EditorState): ProofingIssueAt[] {
+function markedIssues(state: EditorState, pos?: number): ProofingIssueAt[] {
   const proofing = proofingKey.getState(state);
   if (!proofing?.enabled) return [];
   return proofing.decorations
-    .find()
+    .find(pos, pos)
     .map(issueFromDecoration)
-    .filter((issue) => state.doc.textBetween(issue.from, issue.to) === issue.text)
+    .filter((issue) => proofingRangeMatches(state.doc.resolve(issue.from), issue.to, issue.text))
     .sort(inOrder);
+}
+
+/** The issues marked in the document, in document order. */
+export function listProofingIssues(state: EditorState): ProofingIssueAt[] {
+  return markedIssues(state);
 }
 
 // An abbreviation whose glossary entry needs the writer, as an issue of the document: of its own
@@ -95,7 +100,7 @@ export function countDocumentIssues(state: EditorState): number {
 
 /** The issue at a position, or null. */
 export function proofingIssueAt(state: EditorState, pos: number): ProofingIssueAt | null {
-  return listProofingIssues(state).find((issue) => issue.from <= pos && pos <= issue.to) ?? null;
+  return markedIssues(state, pos)[0] ?? null;
 }
 
 // A command that changes only the proofing state, out of the history.
@@ -114,7 +119,7 @@ export function replaceProofingIssue(issue: ProofingIssueAt, replacement: string
       issue.from < 0 ||
       issue.from >= issue.to ||
       issue.to > state.doc.content.size ||
-      state.doc.textBetween(issue.from, issue.to) !== issue.text ||
+      !proofingRangeMatches(state.doc.resolve(issue.from), issue.to, issue.text) ||
       !isMatchReplaceable(state, issue)
     )
       return false;
