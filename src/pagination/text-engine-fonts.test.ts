@@ -95,3 +95,61 @@ describe('engines with different fonts under one family', () => {
     expect(measured(b)).toEqual(alone.cousine);
   });
 });
+
+// A width source that counts the widths its contexts read, made anew so that it starts with
+// nothing measured: Pretext keeps widths by the factory function.
+const counting = (face: 'arimo' | 'cousine') => {
+  const counter = { reads: 0 };
+  const create = (): MeasureContext => {
+    const context = contexts[face]();
+    const measure = context.measureText.bind(context);
+    context.measureText = (text: string) => {
+      counter.reads++;
+      return measure(text);
+    };
+    return context;
+  };
+  return { counter, create };
+};
+// Paragraphs drawn from one vocabulary, as a document's are: after the first few, an engine that
+// keeps its widths measures almost nothing new.
+const paragraphs = Array.from({ length: 60 }, (_, at) =>
+  node('paragraph', [
+    schema.text(
+      Array.from({ length: 40 }, (_, word) => `word${String((at * 7 + word * 13) % 200)}`).join(
+        ' ',
+      ),
+    ),
+  ]),
+);
+const countingEngine = (source: ReturnType<typeof counting>) => {
+  const engine = createPagesTextEngine({
+    template,
+    measureContext: source.create,
+    isFontServed: (family) => family === FAMILY,
+  });
+  engines.push(engine);
+  return engine;
+};
+
+describe('engines taking turns', () => {
+  it('DOCE-PAGINATION-12.6 two engines laying out by turns read no more widths than each alone', () => {
+    const alone = { arimo: counting('arimo'), cousine: counting('cousine') };
+    for (const face of ['arimo', 'cousine'] as const) {
+      const engine = countingEngine(alone[face]);
+      for (const paragraph of paragraphs) engine.measureBlock(paragraph, null);
+    }
+    const turns = { arimo: counting('arimo'), cousine: counting('cousine') };
+    const a = countingEngine(turns.arimo);
+    const b = countingEngine(turns.cousine);
+    for (const paragraph of paragraphs) {
+      a.measureBlock(paragraph, null);
+      b.measureBlock(paragraph, null);
+    }
+    expect(alone.arimo.counter.reads).toBeGreaterThan(paragraphs.length);
+    expect({
+      arimo: turns.arimo.counter.reads,
+      cousine: turns.cousine.counter.reads,
+    }).toEqual({ arimo: alone.arimo.counter.reads, cousine: alone.cousine.counter.reads });
+  });
+});

@@ -88,8 +88,8 @@ interface LineLayoutInput {
  */
 const RECENT_LIMIT = 4000;
 
-// The language Pretext was last told, module-wide as Pretext's is. Telling it clears every width
-// it measured, so it is told only when the language changes.
+// The language Pretext was last told, module-wide as Pretext's is. Pretext keeps widths by
+// language, so telling it costs nothing measured; it is still told only when the language changes.
 let toldLocale: { readonly language: string | undefined } | null = null;
 
 /** Selects the text's language before preparing or measuring it. */

@@ -166,7 +166,7 @@
     "webpack": "^5.112.2"
   },
   "dependencies": {
-    "@chenglou/pretext": "github:FlamboyantEngineer/pretext#8be6407a4f81c6e170530c00c9d7e8353d358a6a",
+    "@chenglou/pretext": "github:FlamboyantEngineer/pretext#9f55090b266454936e838fbd372b01275469b599",
     "@mathjax/mathjax-stix2-font": "^4.1.3",
     "@mathjax/src": "^4.1.3",
     "fflate": "^0.8.3",
