@@ -11,7 +11,7 @@ import {
   setPageRegions,
   type StoredNode,
 } from '../model/index.js';
-import { layoutDocument } from './layout-document.js';
+import { createLayoutMemory, layoutDocument, type SectionReport } from './layout-document.js';
 import { createPagesTextEngine } from './text-engine.js';
 import type { PagesTextEngine } from './text-engine-types.js';
 
@@ -90,6 +90,83 @@ describe('the page boxes of a list of contents', () => {
     engine.pageDigits(1000);
     expect(engine.contentsDrawn(contents, null)?.pageWidths[0]).toBeCloseTo((three * 4) / 3, 1);
     engine.destroy();
+  });
+
+  it('DOCE-PAGINATION-11.15 remeasures a container holding a contents list after a heading edit', () => {
+    const list: StoredNode = { type: 'contents', attrs: { kind: 'toc' } };
+    const { doc } = readDocumentFile(
+      {
+        formatVersion: 1,
+        sections: [
+          {
+            content: [
+              { type: 'blockquote', content: [list] },
+              { type: 'paragraph', content: [text('Following')] },
+            ],
+          },
+          { content: [heading('First')] },
+        ],
+      },
+      documentSchema,
+    );
+    const state = EditorState.create({ doc });
+    const part = find(doc, 'heading');
+    if (!part) throw new Error('no heading');
+    const changed = state.apply(
+      state.tr.insertText('rest of the heading '.repeat(48), part.pos + 1),
+    );
+    const engine = engineOf();
+    const cold = engineOf();
+    const measure = (laid: PagesTextEngine, value: EditorState, memory = createLayoutMemory()) => {
+      const sections: SectionReport[] = [];
+      const pages = layoutDocument(value, {
+        pageHeight: 160,
+        engine: laid,
+        memory,
+        onSection: (section) => sections.push(section),
+      });
+      return {
+        height: sections[0]?.heights[0],
+        pages: pages[0]?.map((p) => p.map((node) => node.type.name)),
+      };
+    };
+    try {
+      const memory = createLayoutMemory();
+      const before = measure(engine, state, memory);
+      const fresh = measure(cold, changed);
+      expect(fresh.height).toBeGreaterThan(before.height ?? 0);
+      expect(fresh.pages).not.toEqual(before.pages);
+      expect(measure(engine, changed, memory)).toEqual(fresh);
+    } finally {
+      cold.destroy();
+      engine.destroy();
+    }
+  });
+
+  it('DOCE-PAGINATION-11.10 remeasures a header’s contents list after a heading edit', () => {
+    const doc = documentOf(1);
+    const current = find(doc, 'heading');
+    if (!current) throw new Error('no heading');
+    const changed = new Transform(doc).insert(
+      current.pos + 1,
+      documentSchema.text('long heading '.repeat(72)),
+    ).doc;
+    const header = documentSchema.node('page_header', null, documentSchema.node('toc_block'));
+    const engine = engineOf();
+    const fresh = engineOf();
+    const height = (pages: PagesTextEngine, updated: ProseMirrorNode) => {
+      pages.number(updated);
+      return pages.measureRegion(header, null, new Map())?.height ?? 0;
+    };
+    try {
+      const before = height(engine, doc);
+      const after = height(fresh, changed);
+      expect(after).toBeGreaterThan(before);
+      expect(height(engine, changed)).toBe(after);
+    } finally {
+      engine.destroy();
+      fresh.destroy();
+    }
   });
 
   it('DOCE-PAGINATION-10.11 settles past page 999 the same from a fresh load and after edits', () => {

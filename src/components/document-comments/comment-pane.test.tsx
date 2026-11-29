@@ -10,6 +10,43 @@ installEditorDom();
 const panel = () => screen.getByRole('region', { name: 'All comments' });
 
 describe('Comments pane', () => {
+  it('DOCE-COMMENTS-4.12 clears an opening comment written for another document', async () => {
+    const user = userEvent.setup();
+    const store = host();
+    const { rerender } = render(<Harness host={store} panel />);
+    await within(panel()).findByText('Is blue right?');
+    await user.click(within(panel()).getByRole('button', { name: 'Comment on the document' }));
+    await user.type(
+      within(panel()).getByRole('textbox', { name: 'Add a comment' }),
+      'First document only',
+    );
+
+    rerender(
+      <Harness
+        host={store}
+        options={{ documentId: 'another' }}
+        panel={{ documentId: 'another' }}
+      />,
+    );
+    expect(
+      within(panel()).queryByRole('textbox', { name: 'Add a comment' }),
+    ).not.toBeInTheDocument();
+    await user.click(within(panel()).getByRole('button', { name: 'Comment on the document' }));
+    expect(within(panel()).getByRole('textbox', { name: 'Add a comment' })).toHaveTextContent('');
+    expect(within(panel()).queryByText('First document only')).not.toBeInTheDocument();
+  });
+
+  it('DOCE-COMMENTS-4.12 prevents submission from an open composer after comment permission is lost', async () => {
+    const user = userEvent.setup();
+    const store = host();
+    const { rerender } = render(<Harness host={store} panel />);
+    await within(panel()).findByText('Is blue right?');
+    await user.click(within(panel()).getByRole('button', { name: 'Comment on the document' }));
+    await user.type(within(panel()).getByRole('textbox', { name: 'Add a comment' }), 'Draft');
+    rerender(<Harness host={store} panel={{ canComment: false }} />);
+    expect(within(panel()).queryByRole('button', { name: 'Comment' })).not.toBeInTheDocument();
+  });
+
   it('DOCE-COMMENTS-4.12 starts a thread on the whole document from the panel, listed first', async () => {
     const user = userEvent.setup();
     const store = host();

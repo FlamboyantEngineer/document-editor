@@ -1,4 +1,5 @@
 import { EditorState, TextSelection } from 'prosemirror-state';
+import { CellSelection } from 'prosemirror-tables';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
@@ -68,6 +69,47 @@ function provider(answer: SelectionActionAnswer, asked: SelectionActionRequest[]
 }
 
 describe('actions on the selected text', () => {
+  it('DOCE-AUTOMATION-5.1 sends a rectangular cell selection in document order', () => {
+    const cells = ['Cell A', 'Cell B', 'Cell C', 'Cell D'].map((name, i) => ({
+      type: 'tableCell',
+      content: [paragraph('abcd000' + String(i), name)],
+    }));
+    const doc = readDocumentFile(
+      {
+        formatVersion: 1,
+        sections: [
+          {
+            name: null,
+            content: [
+              {
+                type: 'table',
+                content: [
+                  { type: 'tableRow', content: cells.slice(0, 2) },
+                  { type: 'tableRow', content: cells.slice(2) },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      documentSchema,
+    ).doc;
+    const positions: number[] = [];
+    doc.descendants((node, pos) => {
+      if (node.type.name === 'table_cell') positions.push(pos);
+    });
+    const state = EditorState.create({
+      doc,
+      selection: CellSelection.create(doc, positions[0] ?? -1, positions[3] ?? -1),
+    });
+    expect(selectionPassages(state).map((passage) => passage.text)).toEqual([
+      'Cell A',
+      'Cell B',
+      'Cell C',
+      'Cell D',
+    ]);
+  });
+
   it('DOCE-AUTOMATION-5.1 reads the selection as passages of element text', () => {
     const view = viewOf(4, 3);
     expect(selectionPassages(view.state)).toEqual([

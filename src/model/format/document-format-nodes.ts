@@ -229,8 +229,23 @@ interface Unreadable {
   message: string;
 }
 
+/** Math is stored by its plain-text source, without editor children. */
+function mathSourceProblem(stored: Attrs, source: unknown): string | null {
+  if (stored.attrs !== undefined && !isRecord(stored.attrs)) return 'attrs must be an object';
+  if (source !== undefined && typeof source !== 'string') return 'math source must be text';
+  if (stored.content !== undefined && (!Array.isArray(stored.content) || stored.content.length)) {
+    return 'stored math cannot hold child content';
+  }
+  return null;
+}
+
 function readMath(stored: Attrs, type: NodeType, at: Located): ProseMirrorNode | null {
   const { source, ...rest } = isRecord(stored.attrs) ? stored.attrs : {};
+  const problem = mathSourceProblem(stored, source);
+  if (problem) {
+    if (at.context.policy === 'keep') return null;
+    report(at, problem);
+  }
   const attrs = readAttrs(rest, { type, mappings: STORED_NODE_TYPES }, at);
   const text = typeof source === 'string' ? source : '';
   const content = text ? [at.context.schema.text(text)] : [];

@@ -7,6 +7,7 @@
 import type { Node } from 'prosemirror-model';
 import { type EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { isBodySelection } from '../engine/body-selection.js';
 import {
   listPeers,
   type Peer,
@@ -73,7 +74,7 @@ export interface AwarenessPresenceOptions {
 /** The awareness fields presence publishes. */
 interface PublishedState {
   user?: PresenceUser;
-  cursor?: { anchor: unknown; head: unknown } | null;
+  cursor?: { anchor: unknown; head: unknown; body?: true } | null;
   status?: PresenceStatus;
   activity?: PresenceActivity;
 }
@@ -125,6 +126,13 @@ function authenticatedUser(
   return { ...presentation, id, name: typeof name === 'string' ? name : id };
 }
 
+function peerSelection(cursor: PublishedState['cursor'], at: (json: unknown) => number | null) {
+  const head = cursor ? at(cursor.head) : null;
+  if (cursor?.body === true) return { head, anchor: head, bodySelection: true };
+  const anchor = cursor && head !== null ? (at(cursor.anchor) ?? head) : null;
+  return { head, anchor };
+}
+
 /** The other people in the awareness, with their selections as positions in `state`'s document. */
 export function readAwarenessPeers(
   awareness: PresenceAwareness,
@@ -140,9 +148,6 @@ export function readAwarenessPeers(
     if (!published) continue;
     const user = authenticatedUser(value, published.user);
     if (!user) continue;
-    const cursor = published.cursor;
-    const head = cursor ? at(cursor.head) : null;
-    const anchor = cursor && head !== null ? (at(cursor.anchor) ?? head) : null;
     const status = STATUSES.includes(published.status as PresenceStatus)
       ? published.status
       : undefined;
@@ -151,8 +156,7 @@ export function readAwarenessPeers(
       : undefined;
     peers.push({
       ...user,
-      anchor,
-      head,
+      ...peerSelection(published.cursor, at),
       ...(status ? { status } : {}),
       ...(activity ? { activity } : {}),
     });
@@ -173,6 +177,7 @@ const samePeers = (a: readonly Peer[], b: readonly Peer[]): boolean =>
       peer.email === other.email &&
       peer.status === other.status &&
       peer.activity === other.activity &&
+      peer.bodySelection === other.bodySelection &&
       (peer.anchor ?? null) === (other.anchor ?? null) &&
       (peer.head ?? null) === (other.head ?? null)
     );
@@ -184,7 +189,10 @@ function cursorOf(state: EditorState): PublishedState['cursor'] {
   if (!sync) return null;
   const relative = (pos: number) => toRelativeJSON(sync.type, state.doc as Node, pos);
   const head = relative(state.selection.head);
-  return head === null ? null : { anchor: relative(state.selection.anchor) ?? head, head };
+  if (head === null) return null;
+  // An editor that predates body selections can still place the caret without highlighting chrome.
+  if (isBodySelection(state.selection)) return { anchor: head, head, body: true };
+  return { anchor: relative(state.selection.anchor) ?? head, head };
 }
 
 function createPublisher(options: AwarenessPresenceOptions) {

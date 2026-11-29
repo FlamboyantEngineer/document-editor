@@ -106,7 +106,8 @@ export function createHostStatus<Item, Answer>(
       let timer = 0;
       let controller: AbortController | null = null;
       const check = () => {
-        const wanted = spec.wanted(view.state.doc, freshOf(key.getState(view.state)));
+        const asked = key.getState(view.state);
+        const wanted = spec.wanted(view.state.doc, freshOf(asked));
         if (!wanted.size || !owner) return;
         controller?.abort();
         controller = new owner.AbortController();
@@ -115,9 +116,15 @@ export function createHostStatus<Item, Answer>(
         spec.resolve([...wanted.values()], signal)?.then(
           (result) => {
             if (signal.aborted || view.isDestroyed || !result.ok) return;
-            const answered = new Map(
-              keys.map((each, index) => [each, result.value[index] ?? null]),
-            );
+            // A direct host answer or a removed citation can settle an item while this batch is in flight.
+            const current = key.getState(view.state);
+            const stillWanted =
+              current === asked ? wanted : spec.wanted(view.state.doc, freshOf(current));
+            const answered = new Map<string, Answer | null>();
+            keys.forEach((each, index) => {
+              if (stillWanted.has(each)) answered.set(each, result.value[index] ?? null);
+            });
+            if (!answered.size) return;
             view.dispatch(view.state.tr.setMeta(key, answered).setMeta('addToHistory', false));
             spec.onAnswered?.(answered);
           },

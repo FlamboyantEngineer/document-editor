@@ -11,7 +11,7 @@ import {
   type Schema,
 } from 'prosemirror-model';
 import type { StoredContent, StoredNode } from '../format/document-format.js';
-import { readStoredContent } from '../format/document-format-convert.js';
+import { readStoredParts } from '../format/document-format-convert.js';
 import type { RegionSettings, TemplateFile } from '../format/template-format.js';
 
 const KEY = '([A-Za-z][\\w.-]*)';
@@ -118,11 +118,27 @@ export function storedContentsTokens(
 export function readTemplateContent(
   content: unknown,
   schema: Schema,
-  { contentsTokens = CONTENTS_TOKENS }: TemplateContentOptions = {},
+  options: TemplateContentOptions = {},
 ): ProseMirrorNode[] {
-  return readStoredContent(content, schema).map(
-    (node) => contentsFor(node, schema, contentsTokens) ?? expand(node, schema, contentsTokens),
-  );
+  return readTemplateParts(content, schema, options).blocks;
+}
+
+/** A template section's blocks and the entries its markers cite, both with their tokens expanded. */
+export function readTemplateParts(
+  content: unknown,
+  schema: Schema,
+  {
+    contentsTokens = CONTENTS_TOKENS,
+    reservedIds,
+  }: TemplateContentOptions & { reservedIds?: Iterable<string> | undefined } = {},
+) {
+  const { blocks, footnotes } = readStoredParts(content, schema, { reservedIds });
+  return {
+    blocks: blocks.map(
+      (node) => contentsFor(node, schema, contentsTokens) ?? expand(node, schema, contentsTokens),
+    ),
+    footnotes: footnotes.map((entry) => expand(entry, schema, contentsTokens)),
+  };
 }
 
 /** An asset a template's content shows. */

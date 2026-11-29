@@ -17,23 +17,23 @@ export interface RoomProviderLike<Doc, Awareness> {
 }
 
 // Resolves once the provider first syncs; rejects once it is refused or closed first.
-function firstSync(provider: RoomProviderLike<unknown, unknown>, closed: Promise<void>) {
-  return new Promise<void>((resolve, reject) => {
+function firstSync(provider: RoomProviderLike<unknown, unknown>) {
+  let stop: () => void = () => undefined;
+  let close: () => void = () => undefined;
+  const wait = new Promise<void>((resolve, reject) => {
+    close = () => reject(new Error('The connection was closed.'));
     const settle = (state: RoomState) => {
       if (state.synced) resolve();
       else if (state.refusal !== null) reject(new Error(state.refusal));
       else return false;
       return true;
     };
-    if (settle(provider.getState())) return;
-    const stop = provider.subscribe((state) => {
-      if (settle(state)) stop();
-    });
-    void closed.then(() => {
-      stop();
-      reject(new Error('The connection was closed.'));
-    });
+    if (!settle(provider.getState())) stop = provider.subscribe(settle);
   });
+  // A provider may deliver its current state before subscribe returns.
+  const whenSynced = wait.finally(() => stop());
+  void whenSynced.catch(() => undefined);
+  return { whenSynced, close };
 }
 
 /**
@@ -43,13 +43,8 @@ function firstSync(provider: RoomProviderLike<unknown, unknown>, closed: Promise
 export function roomConnection<Doc, Awareness>(
   provider: RoomProviderLike<Doc, Awareness>,
 ): RoomConnection<Doc, Awareness> {
-  let close: () => void = () => undefined;
-  const closed = new Promise<void>((resolve) => {
-    close = resolve;
-  });
-  const whenSynced = firstSync(provider, closed);
-  // A connection nobody waits on must not report an unhandled refusal.
-  whenSynced.catch(() => undefined);
+  const { whenSynced, close } = firstSync(provider);
+  let closed = false;
   return {
     // The provider's document changes when it reloads.
     get doc() {
@@ -64,6 +59,8 @@ export function roomConnection<Doc, Awareness>(
     unconfirmedUpdates: () => provider.getUnconfirmedUpdates(),
     onReload: (listener) => provider.onReload(listener),
     close: () => {
+      if (closed) return;
+      closed = true;
       close();
       provider.destroy();
     },

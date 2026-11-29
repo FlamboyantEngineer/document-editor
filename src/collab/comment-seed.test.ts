@@ -75,6 +75,42 @@ const STORED: CommentThread[] = [
 ];
 
 describe('room comment seeds', () => {
+  it.each(['input', 'output'] as const)(
+    'DOCE-COLLAB-6.8 isolates room comment metadata from the %s snapshot',
+    (side) => {
+      const doc = new Y.Doc();
+      const threadMeta = { review: { state: 'pending' } };
+      const entryMeta = { source: ['external'] };
+      const seed: CommentThread = {
+        id: 't',
+        state: 'open',
+        quote: '',
+        suggestion: null,
+        meta: threadMeta,
+        entries: [
+          {
+            id: 'e',
+            author: 'ada',
+            text: 'Review',
+            createdAt: '2026-01-01',
+            meta: entryMeta,
+          },
+        ],
+      };
+      writeRoomComments(doc, [seed]);
+      const snapshot = readRoomComments(doc)[0];
+      if (!snapshot) throw new Error('Missing thread.');
+      const thread = side === 'input' ? threadMeta : (snapshot.meta as typeof threadMeta);
+      const entry = side === 'input' ? entryMeta : (snapshot.entries[0]?.meta as typeof entryMeta);
+      thread.review.state = 'changed';
+      entry.source.push('changed');
+      expect(readRoomComments(doc)).toMatchObject([
+        { meta: { review: { state: 'pending' } }, entries: [{ meta: { source: ['external'] } }] },
+      ]);
+      doc.destroy();
+    },
+  );
+
   it('DOCE-COLLAB-6.8 reads back the stored threads written into a room, authors and dates kept', () => {
     const doc = new Y.Doc();
     writeRoomComments(doc, STORED);

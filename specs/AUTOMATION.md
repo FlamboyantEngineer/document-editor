@@ -179,7 +179,7 @@ An action is the host's: its provider (DOCE-HOST-1.25), such as a language model
 
 ### DOCE-AUTOMATION-5.1 - The selected passages
 
-`selectionPassages(state)` shall give the selected part of each text block with an element id, in document order, as a passage: the element id, the offsets of the part in the element's text (each inline object counting one), its text and the block type; the whole of the caret's block when nothing is selected. Blocks without an element id and empty parts are left out.
+`selectionPassages(state)` shall give the selected part of each text block with an element id, in document order, as a passage: the element id, the offsets of the part in the element's text (each inline object counting one), its text and the block type; the whole of the caret's block when nothing is selected. Blocks without an element id and empty parts are left out. A rectangular cell selection lists the selected passages in row order, whichever cell is active.
 
 Implementation: `src/engine/selection-actions.ts`
 Verification: `src/engine/selection-actions.test.ts`

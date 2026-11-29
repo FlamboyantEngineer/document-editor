@@ -1,7 +1,9 @@
 import type { Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
 import { type EditorState, Selection, TextSelection } from 'prosemirror-state';
 import type { StepMap } from 'prosemirror-transform';
+import { isBodySelection } from '../engine/body-selection.js';
 import { addressResolver } from '../engine/presence-address.js';
+import { createSectionTextSelection } from '../engine/section-text-selection.js';
 import { markRemote } from '../engine/transaction-kind.js';
 import { mapRoomText } from './room-text-map.js';
 
@@ -31,9 +33,8 @@ function keptTextblock(
   return uniqueTextblock($pos.doc, block) === $pos.start() ? uniqueTextblock(doc, block) : null;
 }
 
-// A selection at the places the writer left it, as near as the new document has them.
-export function keepRoomSelection(state: EditorState, kept: Selection): EditorState {
-  const { doc } = state;
+function restoredSelection(doc: ProseMirrorNode, kept: Selection): Selection {
+  if (isBodySelection(kept)) return kept.getBookmark().resolve(doc);
   const resolveAddress = addressResolver(doc);
   const maps = new Map<number, StepMap>();
   const near = ($pos: ResolvedPos) => {
@@ -49,6 +50,16 @@ export function keepRoomSelection(state: EditorState, kept: Selection): EditorSt
     return Selection.near(doc.resolve($block.pos + offset));
   };
   const head = near(kept.$head);
-  const selection = kept.empty ? head : TextSelection.between(near(kept.$anchor).$from, head.$from);
+  if (kept.empty) return head;
+  const anchor = near(kept.$anchor);
+  return (
+    createSectionTextSelection(anchor.$from, head.$from) ??
+    TextSelection.between(anchor.$from, head.$from)
+  );
+}
+
+// A selection with its original scope or as near its original text as the replacement allows.
+export function keepRoomSelection(state: EditorState, kept: Selection): EditorState {
+  const selection = restoredSelection(state.doc, kept);
   return state.apply(markRemote(state.tr.setSelection(selection)).setMeta('addToHistory', false));
 }

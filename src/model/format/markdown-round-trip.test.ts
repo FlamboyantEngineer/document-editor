@@ -20,6 +20,67 @@ const code = (value: string): StoredNode => ({ type: 'codeBlock', content: [text
 const math = (source: string): StoredNode => ({ type: 'math', attrs: { source } });
 
 describe('writing then reading Markdown', () => {
+  it('DOCE-FORMAT-4.4 keeps body text between two rules at the beginning of the document', () => {
+    const rule = { type: 'rule' };
+    const content = [rule, paragraph(text('Read this')), rule, paragraph(text('After'))];
+    expect(readBack(content)).toEqual(content);
+  });
+
+  it('DOCE-FORMAT-4.4 keeps headings made entirely of number signs', () => {
+    const content = [{ type: 'heading', attrs: { level: 2 }, content: [text('###')] }];
+    expect(readBack(content)).toEqual(content);
+  });
+
+  it('DOCE-FORMAT-4.4 keeps adjacent ordered lists and their individual restarts', () => {
+    const list = (start: number) => ({
+      type: 'orderedList',
+      attrs: { start },
+      content: [{ type: 'listItem', content: [paragraph(text('Item'))] }],
+    });
+    const content = [list(2), list(10), list(3)];
+    expect(readBack(content)).toEqual(content);
+  });
+
+  it('DOCE-FORMAT-4.2 keeps an exclamation mark next to a link from turning it into an image', () => {
+    const link = { type: 'link', attrs: { href: '#more' } };
+    const content = [paragraph(text('Careful!'), { type: 'text', text: 'Details', marks: [link] })];
+    expect(readBack(content)).toEqual(content);
+  });
+
+  it('DOCE-FORMAT-4.4 keeps pipes and entity-shaped text in a table link and its title', () => {
+    const link = { type: 'link', attrs: { href: '#a|b&amp;', title: 'A|B &amp;' } };
+    const header = (...content: StoredNode[]) => ({
+      type: 'tableHeader',
+      content: [paragraph(...content)],
+    });
+    const table = {
+      type: 'table',
+      content: [
+        { type: 'caption' },
+        {
+          type: 'tableRow',
+          content: [header({ type: 'text', text: 'Details', marks: [link] }), header(text('Tail'))],
+        },
+      ],
+    };
+    expect(readBack([table])).toEqual([table]);
+  });
+
+  it('DOCE-IMPORT-4.1 reads escaped punctuation and formatted text as an image description', () => {
+    const alt = 'Steps [A] &amp; *B*';
+    const content = [
+      paragraph(text('Icon '), {
+        type: 'image',
+        attrs: { src: 'icon.png', alt, width: 320, height: 240 },
+      }),
+    ];
+    expect(readBack(content)).toEqual(content);
+    const read = readMarkdown('![A **bold** &amp; `code`](icon.png)', {
+      imageSize: () => ({ width: 2, height: 3 }),
+    });
+    expect(read.file.sections[0]?.content[0]?.attrs?.alt).toBe('A bold & code');
+  });
+
   it('DOCE-FORMAT-4.2 reads back text holding dollar signs and double braces as text', () => {
     const content = [
       paragraph(text('Tickets cost $5-$10 each, $x$ is text.')),

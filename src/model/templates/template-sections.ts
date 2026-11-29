@@ -15,7 +15,7 @@ import { writeStoredContent } from '../format/document-format-write.js';
 import type { TemplateFile, TemplateSection } from '../format/template-format.js';
 import { fitStoredTables } from '../layout/stored-table-widths.js';
 import {
-  readTemplateContent,
+  readTemplateParts,
   storedContentsTokens,
   type TemplateContentOptions,
 } from './template-content.js';
@@ -99,8 +99,8 @@ const isLocked = (section: { readonly editable?: boolean | null | undefined }) =
 // schema, else a copy with its list tokens lists of contents.
 function startingContent(section: TemplateSection, options: CreateDocumentOptions): StoredContent {
   if (!options.schema) return storedContentsTokens(cloneJson(section.content ?? []), options);
-  const nodes = readTemplateContent(section.content ?? [], options.schema, options);
-  return writeStoredContent(Fragment.fromArray(nodes));
+  const { blocks, footnotes } = readTemplateParts(section.content ?? [], options.schema, options);
+  return writeStoredContent(Fragment.fromArray(blocks), footnotes);
 }
 
 // The section a new document has for a template section: its fixed or starting content, locked
@@ -158,6 +158,26 @@ function withFirstEditable(template: TemplateFile, also: ReadonlySet<string>): S
   return new Set(chosen || !first ? also : [...also, first.name]);
 }
 
+// Appends imported blocks in source order without growing an argument list or copying a filled
+// destination again. The completed file is detached from its inputs when its ids are assigned.
+function distributeContent(
+  incoming: readonly Pick<StoredSection, 'name' | 'content'>[],
+  named: (name: string | null | undefined) => StoredSection | undefined,
+) {
+  const filled = new Set<StoredSection>();
+  const rest: StoredNode[] = [];
+  for (const section of incoming) {
+    const into = named(section.name) ?? null;
+    if (into && !filled.has(into)) {
+      into.content = [];
+      filled.add(into);
+    }
+    const destination = into?.content ?? rest;
+    for (const block of section.content) destination.push(block);
+  }
+  return { filled, rest };
+}
+
 /**
  * A document of a template made from content brought in from elsewhere (DOCE-IMPORT-3.2). A
  * section of `content` named after one of the template's editable sections fills that section; the
@@ -189,17 +209,7 @@ export function composeDocumentFile(
     throw new Error(`The template has no editable section named ${options.section}.`);
   }
   const target = named(options.section) ?? editable[0];
-  const filled = new Set<StoredSection>();
-  const rest: StoredNode[] = [];
-  for (const section of incoming) {
-    const into = named(section.name) ?? null;
-    if (!into) {
-      rest.push(...cloneJson(section.content));
-      continue;
-    }
-    into.content = [...(filled.has(into) ? into.content : []), ...cloneJson(section.content)];
-    filled.add(into);
-  }
+  const { filled, rest } = distributeContent(incoming, named);
   const shown = showsTitle(
     sections.filter((section) => section !== target),
     options.titleVariables ?? [],

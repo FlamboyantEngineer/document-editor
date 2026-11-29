@@ -29,7 +29,7 @@ interface Abstract {
 
 interface Instance {
   readonly abstract: string;
-  readonly starts: ReadonlyMap<number, number>;
+  readonly overrides: ReadonlyMap<number, Partial<Level>>;
 }
 
 /** A document's numbering definitions. */
@@ -68,11 +68,20 @@ export function readNumbering(root: XmlElement | null): DocxNumbering {
       element.attrs['w:numId'] ?? '',
       {
         abstract: childValue(element, 'w:abstractNumId') ?? '',
-        starts: new Map(
-          childElements(element, 'w:lvlOverride').flatMap((override): [number, number][] => {
-            const start = childValue(override, 'w:startOverride');
-            const value = startOf(start);
-            return value === null ? [] : [[Number(override.attrs['w:ilvl'] ?? 0), value]];
+        overrides: new Map(
+          childElements(element, 'w:lvlOverride').map((override): [number, Partial<Level>] => {
+            const level = childElement(override, 'w:lvl');
+            const format = childValue(level, 'w:numFmt');
+            const start =
+              startOf(childValue(override, 'w:startOverride')) ??
+              startOf(childValue(level, 'w:start'));
+            return [
+              Number(override.attrs['w:ilvl'] ?? 0),
+              {
+                ...(format ? { format } : {}),
+                ...(start === null ? {} : { start }),
+              },
+            ];
           }),
         ),
       },
@@ -89,9 +98,9 @@ export function readNumbering(root: XmlElement | null): DocxNumbering {
       if (abstract?.name === 'Headings') return { kind: 'heading' };
       if (abstract?.name === 'Paragraphs')
         return { kind: 'paragraph', level: Math.min(6, depth + 1) };
-      const level = abstract?.levels.get(depth);
-      const ordered = !!level && !['bullet', 'none'].includes(level.format);
-      const start = instance.starts.get(depth) ?? level?.start ?? 1;
+      const level = { ...abstract?.levels.get(depth), ...instance.overrides.get(depth) };
+      const ordered = level.format !== undefined && !['bullet', 'none'].includes(level.format);
+      const start = level.start ?? 1;
       return { kind: 'list', ordered, depth, start, list: id };
     },
   };

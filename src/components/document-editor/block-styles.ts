@@ -10,6 +10,7 @@ import {
   shortcutLabel,
   type ShortcutTable,
 } from '../../engine/index.js';
+import { visitSelectedNodes } from '../../engine/selected-nodes.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 
 const HEADING_LEVELS = [1, 2, 3, 4, 5, 6] as const;
@@ -19,11 +20,11 @@ const HEADING_LEVELS = [1, 2, 3, 4, 5, 6] as const;
  * `paragraph`, `title` or `heading-<level>`; null for mixed or other blocks.
  */
 export function blockStyle(state: EditorState): string | null {
-  const { $from, $to, from, to } = state.selection;
-  if ($from.sameParent($to)) return styleOf($from.parent);
+  const { $from, $to } = state.selection;
+  if ($from.parent.isTextblock && $from.sameParent($to)) return styleOf($from.parent);
   // Across blocks, the style they all share.
   const styles = new Set<string | null>();
-  state.doc.nodesBetween(from, to, (node) => {
+  visitSelectedNodes(state, (node) => {
     if (!node.isTextblock) return true;
     styles.add(styleOf(node));
     return false;

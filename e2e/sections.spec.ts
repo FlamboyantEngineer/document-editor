@@ -73,6 +73,40 @@ test.describe('sections lab', () => {
     await expect(status).toHaveText(`Page 1 of ${String(total)}`);
   });
 
+  test('DOCE-EDITING-2.6 keeps an optional appendix when replacing body text with a break or composed text', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('sections');
+    const first = sections(page).first().locator('.pm-page-content');
+    const appendix = sections(page).nth(1);
+    const cdp = await page.context().newCDPSession(page);
+    for (const input of ['Enter', 'Shift+Enter', 'composition']) {
+      await first.getByRole('heading', { name: 'Scope', exact: true }).click();
+      await page.keyboard.press('ControlOrMeta+a');
+      if (input === 'composition') {
+        await cdp.send('Input.imeSetComposition', {
+          text: 'に',
+          selectionStart: 1,
+          selectionEnd: 1,
+        });
+        await cdp.send('Input.insertText', { text: '日本' });
+      } else {
+        await page.keyboard.press(input);
+      }
+      await expect.poll(() => outline(page)).toEqual(['-|portrait', 'appendix|landscape']);
+      await expect(appendix.locator('.pm-page-content')).toHaveText('');
+      await expect(appendix.locator('.pm-page-header').first()).toHaveText('Appendix');
+      await expect(first).toHaveText(input === 'composition' ? '日本' : '');
+      if (input === 'Enter') await expect(first.locator(':scope > p')).toHaveCount(2);
+      if (input === 'Shift+Enter')
+        await expect(first.locator('p > br:not(.ProseMirror-trailingBreak)')).toHaveCount(1);
+      await page.keyboard.press('ControlOrMeta+z');
+      await expect(first.getByRole('heading', { name: 'Scope', exact: true })).toBeVisible();
+      await expect(appendix.getByRole('heading', { name: 'Glossary', exact: true })).toBeVisible();
+    }
+  });
+
   test('DOCE-SECTIONS-3.2 ends a page at a page break', async ({ lab, page }) => {
     await lab.open('sections');
     const broken = page

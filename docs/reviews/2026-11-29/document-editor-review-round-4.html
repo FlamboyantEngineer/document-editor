@@ -156,11 +156,8 @@
           its regression coverage.
         </p>
         <div class="links">
-          <a
-            href="https://github.com/FlamboyantEngineer/document-editor/pulls?q=is%3Apr+head%3Acodex%2Fdocument-editor-review-round-4"
-            >Pull request</a
-          ><a
-            href="https://github.com/FlamboyantEngineer/document-editor/actions?query=branch%3Acodex%2Fdocument-editor-review-round-4"
+          <a href="https://github.com/FlamboyantEngineer/document-editor/pull/534">Pull request</a
+          ><a href="https://github.com/FlamboyantEngineer/document-editor/pull/534/checks"
             >Checks</a
           >
         </div>
@@ -169,8 +166,8 @@
     <main class="wrap">
       <p class="scope">
         <strong>36 groups of findings.</strong> Started on dev at b39ef4f1 and incorporated dev
-        through d34a1c68. Round three is tracked separately in
-        <a href="https://github.com/FlamboyantEngineer/document-editor/pull/527">PR #527</a>.
+        through 57ccbb46. Round three landed on dev through
+        <a href="https://github.com/FlamboyantEngineer/document-editor/pull/531">PR #531</a>.
       </p>
       <nav aria-label="Report sections">
         <a href="#area-collab">Offline edits and version history</a
@@ -330,8 +327,8 @@
           </p>
           <p>
             Each side consumes base positions in document order. The same instrumented fixture
-            examined 20,000 positions and preserved every ID. This measures identity matching rather
-            than the entire merge.
+            examined 20,000 positions and preserved every ID. This count covers the
+            identity-matching step.
           </p>
           <div class="refs">
             <a
@@ -392,7 +389,7 @@
           </p>
           <p>
             Find and preview share a forward cursor over inline-child ranges. The same query took
-            0.26 ms median; one 100,006-character paragraph required two ranges. Matches that touch
+            0.26 ms median. One 100,006-character paragraph required two ranges. Matches that touch
             a displayed object still cover the whole object.
           </p>
           <div class="refs">
@@ -639,8 +636,8 @@
           <p>
             The engine collapses CSS whitespace only, measures both edges of the atom, and starts a
             wrapped line at the atom’s document position. A document saved and reopened with a 32 px
-            text area has the same two-line result in the editor and static print. Standalone layout
-            key 19 distinguishes these results from earlier geometry.
+            text area has the same two-line result in the editor and static print. Layout cache
+            version 20 invalidates page maps produced by either earlier revision.
           </p>
           <div class="refs">
             <a
@@ -1193,15 +1190,14 @@
         <h2>Verification</h2>
         <ul>
           <li>
-            The review started on dev at b39ef4f1 and incorporated the 300-page editor performance
-            checks that landed at d34a1c68. The previous round has its own pull request.
+            The review started on dev at b39ef4f1. The branch includes the 300-page performance
+            checks and round three, which landed through PR #531 at 57ccbb46.
           </li>
           <li>
-            On the final branch, 4,345 related unit tests passed across 444 files, with one
-            conditional skip. All 17 isolated collaboration guards passed. The full static checks
-            passed, including types, lint, formatting, build, exports, references and
-            specifications. The 78-scenario browser integration run and the final four Find
-            scenarios also passed.
+            The combined branch passed 4,682 related unit tests across 467 files, with one
+            conditional skip. All 17 isolated collaboration guards passed. The build, typecheck,
+            lint, formatting, export, reference and specification checks passed. All 45 Chromium
+            cases for selection, clipboard, Find, offline recovery and inline layout passed.
           </li>
           <li>
             All 45 generated Word cases preserved heading and quotation styles, explicit bold and
@@ -1225,12 +1221,11 @@
             deterministic.
           </li>
           <li>
-            For compatibility with round three, a separate checkout combined the two branches. Only
-            the layout-cache version and its matching assertion required a manual choice. Those two
-            files use version 20 in that combined checkout, so page maps produced by either
-            standalone PR are rebuilt. The review branch alone uses version 19. Between the expanded
-            suite and the final search and history checks, 469 distinct integration cases passed.
-            Three UI cases passed on isolated retry. Twenty of 22 shared paths merged automatically.
+            In the combined checkout, 469 distinct integration cases passed, including three UI
+            cases on isolated retry. Twenty of 22 shared paths merged automatically. The two manual
+            edits set the layout-cache version and its matching assertion to 20. The editor rebuilds
+            page maps created by either earlier version. All 1,980 tracked source, test, lab and
+            specification files in the resolved branch matched the combined checkout byte for byte.
           </li>
           <li>
             A 2,500-case independent comparison of mixed Unicode, marked text and inline objects

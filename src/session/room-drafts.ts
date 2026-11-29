@@ -77,7 +77,8 @@ async function refusedDraft(
   const connection = room.connection as RoomConnection<Y.Doc>;
   const draft =
     keeping.keeper?.capture() ?? captureRoomDraft(connection, { confirmed: opened.confirmed });
-  if (host.drafts) void accessDrafts(host.drafts, documentId).put(draft);
+  // A storage worker may take ownership of its buffers. The generation merge still needs them.
+  if (host.drafts) void accessDrafts(host.drafts, documentId).put(structuredClone(draft));
   return draft;
 }
 

@@ -11,6 +11,7 @@ import { createSessionRooms, type SessionRooms } from '../../test/session-rooms.
 import { readContent } from '../collab/delta.js';
 import type * as Activity from '../collab/presence-activity.js';
 import { createRoomScope } from '../collab/room-scope.js';
+import { selectBody } from '../engine/editing-commands.js';
 import { listPeers } from '../engine/presence.js';
 import { undoCommand } from '../engine/undo-commands.js';
 import { FULL_CAPABILITIES, READ_ONLY_CAPABILITIES } from '../host/capabilities.js';
@@ -554,6 +555,34 @@ describe('createDocumentSession in room mode', () => {
     } finally {
       stop();
     }
+  });
+
+  it('DOCE-SESSION-3.5 keeps every body selected when a template adds a section before mount', async () => {
+    roomsFor();
+    const session = openAs('ada', {
+      templates: [
+        {
+          id: 'memo',
+          formatVersion: 1,
+          sections: [
+            {
+              name: 'cover',
+              required: true,
+              content: [{ type: 'paragraph', content: [{ type: 'text', text: 'New cover' }] }],
+            },
+          ],
+        },
+      ],
+    });
+    expect(await session.ready).toBe(true);
+    const before = shown(session).state;
+    expect(selectBody(before, (tr) => session.update(before.apply(tr)))).toBe(true);
+    expect(await session.setTemplate({ id: 'memo', revision: 'rev-1' })).toBe(true);
+    const { doc, selection } = shown(session).state;
+    expect(selection.ranges.map(({ $from, $to }) => doc.textBetween($from.pos, $to.pos))).toEqual([
+      'Hello',
+      'New cover',
+    ]);
   });
 
   it('DOCE-SESSION-3.7 connects through a room provider', async () => {

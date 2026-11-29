@@ -1,14 +1,17 @@
 import { act, render, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { EditorState, TextSelection } from 'prosemirror-state';
+import { EditorView } from 'prosemirror-view';
 import { createRef, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
-import { createDocumentEditing, searchState } from '../../engine/index.js';
+import { createDocumentEditing, createSearch, searchState } from '../../engine/index.js';
 import { readDocumentFile, type TemplateFile } from '../../model/index.js';
 import { DocumentEditor } from '../document-editor/document-editor.js';
+import { createEditorContext } from '../document-editor/editor-context.js';
 import type { DocumentEditorHandle } from '../document-editor/editor-handle.js';
+import { DEFAULT_EDITOR_LABELS } from '../document-editor/editor-labels.js';
 import { DocumentSearchPane } from './document-search-pane.js';
 
 const TEMPLATE: TemplateFile = { formatVersion: 1, id: 'article' };
@@ -76,6 +79,36 @@ describe('DocumentSearchPane', () => {
     const view = handleRef.current?.view();
     expect(view && searchState(view.state)?.query).toBe('');
     expect(view && searchState(view.state, 'pane')?.query).toBe('cat');
+  });
+
+  it('DOCE-SEARCH-3.2 cancels pending input when an external search pane changes editors', async () => {
+    const makeView = () =>
+      new EditorView(document.createElement('div'), {
+        state: EditorState.create({ doc: initial().doc, plugins: [createSearch('pane')] }),
+      });
+    const first = makeView();
+    const second = makeView();
+    const context = (view: EditorView) =>
+      createEditorContext(view, view.state, {
+        editable: true,
+        labels: DEFAULT_EDITOR_LABELS,
+      });
+    const { rerender, unmount } = render(<DocumentSearchPane context={context(first)} />);
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      await user.type(screen.getByRole('searchbox'), 'cat');
+      rerender(<DocumentSearchPane context={context(second)} />);
+      expect(screen.getByRole('searchbox')).toHaveValue('');
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(searchState(first.state, 'pane')?.query).toBe('');
+      expect(searchState(second.state, 'pane')?.query).toBe('');
+    } finally {
+      unmount();
+      first.destroy();
+      second.destroy();
+    }
   });
 
   it('DOCE-SEARCH-3.2 takes the reader to a result without moving the caret', async () => {
