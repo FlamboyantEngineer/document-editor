@@ -1,5 +1,11 @@
+import { setEngine, setMeasureContext } from '@chenglou/pretext';
 import { describe, expect, it } from 'vitest';
-import { valueLines, variablePieces } from './variable-pieces.js';
+import { documentSchema } from '../../test/document-markup.js';
+import { harfBuzzWasm, referenceFaces } from '../../test/font-files-node.js';
+import { BASE_TEMPLATE } from '../model/templates/base-template.js';
+import { createFontFileMeasurer } from './font-files/measurer.js';
+import { createTextLayout } from './text-layout.js';
+import { valueLines, variablePieces, variableText } from './variable-pieces.js';
 
 const texts = (value: string) => variablePieces(value).map(({ text }) => text);
 
@@ -43,5 +49,56 @@ describe('variablePieces', () => {
         feed: false,
       },
     ]);
+  });
+});
+
+describe('line ends in a value', () => {
+  it('DOCE-PAGINATION-9.5 reads a value’s CR LF and lone CR as a line feed, once, where it enters', () => {
+    expect(texts('First\r\nSecond\rThird\r\n')).toEqual(texts('First\nSecond\nThird\n'));
+    expect(texts('a\r\n\r\nb')).toEqual(['a\n', '\n', 'b']);
+    expect(valueLines('a b\r\nc')).toEqual(valueLines('a b\nc'));
+    const variable = documentSchema.nodes.template_variable?.create({ variableKey: 'title' });
+    if (!variable) throw new Error('schema has no template variable');
+    const variables = new Map([['title', 'One\r\nTwo\rThree']]);
+    expect(variableText(variable, { key: 'title', variables })).toEqual({
+      text: 'One\nTwo\nThree',
+      value: true,
+    });
+  });
+
+  it('DOCE-PAGINATION-9.5 lays a CR LF value out on the lines of its line feeds, with the font files’ widths', async () => {
+    // The font files give a carriage return a width of its own, as no Canvas need.
+    const { createContext } = await createFontFileMeasurer({
+      wasm: harfBuzzWasm(),
+      faces: referenceFaces(),
+    });
+    const template = JSON.parse(
+      JSON.stringify(BASE_TEMPLATE).replace(/"Arial"/gu, '"Lab Geist"'),
+    ) as typeof BASE_TEMPLATE;
+    const context = () => createContext() as unknown as OffscreenCanvasRenderingContext2D;
+    setEngine('blink');
+    setMeasureContext(context);
+    const variable = documentSchema.nodes.template_variable?.create({ variableKey: 'title' });
+    if (!variable) throw new Error('schema has no template variable');
+    const node = documentSchema.node('paragraph', null, [variable]);
+    const layout = createTextLayout({ template, measureContext: context });
+    const lay = (value: string) => {
+      const result = layout.layoutText(node, {
+        width: 600,
+        variables: new Map([['title', value]]),
+      });
+      if (!result.ok) throw new Error(result.reason);
+      return result.table.lines.map(({ from, to, side, end, width }) => ({
+        from,
+        to,
+        side,
+        end,
+        width,
+      }));
+    };
+    const fed = lay('First line\nSecond line\nThird line');
+    expect(fed).toHaveLength(3);
+    expect(lay('First line\r\nSecond line\r\nThird line')).toEqual(fed);
+    expect(lay('First line\rSecond line\rThird line')).toEqual(fed);
   });
 });
