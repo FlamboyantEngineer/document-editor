@@ -646,6 +646,88 @@ test.describe('inline geometry on the engine’s lines', () => {
     expect(Math.abs(header.height - header.lines * header.line)).toBeLessThan(0.5);
   });
 
+  test('DOCE-PAGINATION-11.2 justifies a long value’s lines with the paragraph’s, inner lines too', async ({
+    page,
+  }) => {
+    await page.goto('regression.html?document=minimal-paragraph&debug');
+    await waitForLab(page);
+    const title =
+      'A very long document title that a writer gave the report so that it runs over several lines of the page';
+    const words = (value: string) => ({ type: 'text', text: value });
+    const file = {
+      formatVersion: 1,
+      template: { id: 'justified-values' },
+      values: { 'document.title': title },
+      sections: [
+        {
+          name: 'body',
+          content: [
+            {
+              type: 'paragraph',
+              content: [
+                words('Report: '),
+                { type: 'variable', attrs: { key: 'document.title' } },
+                words(' then a few more words of text that close the paragraph here.'),
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const template = {
+      formatVersion: 1,
+      id: 'justified-values',
+      page: { size: 'A6', orientation: 'portrait' },
+      styles: { paragraph: { alignment: 'justify' } },
+      sections: [{ name: 'body', label: 'Body', required: true }],
+    };
+    await page.evaluate(
+      ([stored, own]) => {
+        window.regressionLab.load(stored as DocumentFile, own as never);
+      },
+      [file, template] as const,
+    );
+    await drawLoaded(page, '.pm-page-content [data-template-variable]');
+    // Every row but the last ends at the same edge, the content's end (the block overhangs it by
+    // 8px): the value's words stretched by the gaps after them as the text's spaces are, on lines
+    // inside the value too.
+    const rows = () =>
+      page.evaluate(() => {
+        const block = document.querySelector<HTMLElement>(
+          '.de-document-editor__content .pm-page-content > p.de-forced-lines',
+        );
+        if (!block) return null;
+        const ends = new Map<number, number>();
+        const range = document.createRange();
+        const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode())
+          for (let index = 0; index < (node.textContent ?? '').length; index++) {
+            if (!/\S/u.test(node.textContent?.[index] ?? '')) continue;
+            range.setStart(node, index);
+            range.setEnd(node, index + 1);
+            const box = [...range.getClientRects()].find((rect) => rect.height > 0);
+            if (!box) continue;
+            const top = Math.round(box.top);
+            ends.set(top, Math.max(ends.get(top) ?? -Infinity, box.right));
+          }
+        const sorted = [...ends.entries()].sort((a, b) => a[0] - b[0]).map(([, right]) => right);
+        return {
+          lines: Number(block.dataset.lines),
+          gaps: block.querySelectorAll('[data-template-variable] .de-forced-lines__gap').length,
+          rows: sorted.length,
+          spread: Math.max(...sorted.slice(0, -1)) - Math.min(...sorted.slice(0, -1)),
+        };
+      });
+    await expect.poll(async () => (await rows())?.lines ?? 0).toBeGreaterThan(3);
+    const drawn = await rows();
+    expect(drawn?.gaps).toBeGreaterThan(0);
+    expect(drawn?.rows).toBe(drawn?.lines);
+    // Within the subpixel the browser's shaping of a line can differ from the engine's.
+    expect(drawn?.spread).toBeLessThan(1);
+    expect(await page.evaluate(() => window.regressionLab.wrappedLines())).toEqual([]);
+    expect(await offPlan(page)).toEqual([]);
+  });
+
   test('DOCE-PAGINATION-9.5 draws a text atom’s white space collapsed, as the engine lays it out', async ({
     page,
   }) => {

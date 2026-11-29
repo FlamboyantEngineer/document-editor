@@ -7,7 +7,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { countPrefix } from '../utils/count-prefix.js';
 import { clusterEnd, clusterStart } from './graphemes.js';
 import { atomAt } from './inline-content.js';
-import type { LineTable, TextLine } from './line-table.js';
+import type { LineTable, TextLine, ValueWordAt } from './line-table.js';
 import { shownLine, shownText } from './line-visibility.js';
 import type { ReservedBox } from './reserved-boxes.js';
 
@@ -110,12 +110,81 @@ function startMark(node: ProseMirrorNode, table: JustifiedLines, line: TextLine)
 const endsAmongInserted = (next: TextLine | undefined) =>
   next !== undefined && (next.side !== undefined || next.inWord === true);
 
+// The words of the values on each line (`LineTable.valueWords`): a word is on the last line that
+// starts before its variable, or inside it before the word's own element.
+function valueWordsByLine(table: LineTable): (readonly ValueWordAt[])[] {
+  const byLine: ValueWordAt[][] = table.lines.map(() => []);
+  for (const word of table.valueWords ?? []) {
+    const index = table.lines.findLastIndex(
+      (line) =>
+        line.from < word.at ||
+        (line.from === word.at && line.side !== undefined && line.side < word.side),
+    );
+    byLine[index]?.push(word);
+  }
+  return byLine;
+}
+
+// The room a justified line's spaces share, past its width up to the content's end edge, and the
+// value words on it whose spaces it stretches: all but a last one that ends the line, nothing of
+// its variable after it there, whose spaces hang at the line's end.
+function justifiedRoom(
+  node: ProseMirrorNode,
+  table: JustifiedLines,
+  { line, values }: { line: TextLine; values: readonly ValueWordAt[] },
+) {
+  const room = table.width - table.overhead / 2 - line.left - line.width;
+  const last = values.at(-1);
+  const ends = last !== undefined && (atomAt(node, last.at - 1)?.to ?? last.at) >= line.to;
+  return { room, words: ends ? values.slice(0, -1) : values };
+}
+
+// The marks that stretch a justified line's spaces by one width each: its text's
+// (`de-forced-lines__justified`) and, after each of its values' words, a gap as wide as that word's
+// spaces stretch (`de-forced-lines__gap`), since the page draws a value's words beside its text.
+function justifiedMarks(
+  node: ProseMirrorNode,
+  table: JustifiedLines,
+  { line, text, values }: { line: TextLine; text: string; values: readonly ValueWordAt[] },
+): LineMark[] {
+  const { room, words } = justifiedRoom(node, table, { line, values });
+  const spaces = spacesIn(text) + words.reduce((sum, word) => sum + word.spaces, 0);
+  if (!table.justify || spaces === 0 || room <= 0) return [];
+  const each = room / spaces;
+  const marks: LineMark[] = [];
+  if (line.to > line.from && spacesIn(text) > 0) {
+    const end = line.to - (text.length - text.trimEnd().length);
+    const style = `--de-word-spacing: ${px(each)}`;
+    marks.push({ from: line.from, to: end, class: 'de-forced-lines__justified', style });
+  }
+  for (const word of words)
+    if (word.spaces > 0)
+      marks.push({
+        from: word.at,
+        to: word.at,
+        side: word.side + 1,
+        class: 'de-forced-lines__gap',
+        style: `--de-word-gap: ${px(each * word.spaces)}`,
+      });
+  return marks;
+}
+
 // The marks that draw one line; a line followed by one that starts among inserted text ends at
 // that line's break instead.
 function marksOfLine(
   node: ProseMirrorNode,
   table: JustifiedLines,
-  { line: laid, prefixed, next }: { line: TextLine; prefixed: boolean; next: TextLine | undefined },
+  {
+    line: laid,
+    prefixed,
+    next,
+    values,
+  }: {
+    line: TextLine;
+    prefixed: boolean;
+    next: TextLine | undefined;
+    values: readonly ValueWordAt[];
+  },
 ): LineMark[] {
   const { hidden } = table;
   const line = shownLine(hidden, laid);
@@ -123,16 +192,14 @@ function marksOfLine(
   const among = line.side !== undefined || line.inWord;
   const start = prefixed || among ? null : startMark(node, table, line);
   const marks: LineMark[] = start ? [start] : [];
-  if (line.end !== 'wrap' || line.to <= line.from) return marks;
-  const text = shownText(node, hidden, line);
-  const spaces = spacesIn(text);
-  // The room from where the line starts to the content's end edge, which a justified line fills.
-  const room = table.width - table.overhead / 2 - line.left;
-  if (table.justify && spaces > 0 && room > line.width) {
-    const style = `--de-word-spacing: ${px((room - line.width) / spaces)}`;
-    const end = line.to - (text.length - text.trimEnd().length);
-    marks.push({ from: line.from, to: end, class: 'de-forced-lines__justified', style });
+  if (line.end !== 'wrap') return marks;
+  // A line inside a value draws only its value's words, which it stretches.
+  if (line.to <= line.from) {
+    marks.push(...justifiedMarks(node, table, { line, text: '', values }));
+    return marks;
   }
+  const text = shownText(node, hidden, line);
+  marks.push(...justifiedMarks(node, table, { line, text, values }));
   // A line that ends at a line feed, as a code block's lines do, is broken there by the browser.
   // A line followed by one that starts inside an inserted word ends inside that word's widget,
   // where no mark can break it: the browser breaks it there, inside its 8px overhang.
@@ -210,11 +277,13 @@ export function lineMarks(
   const boxes = table.reserved ?? [];
   // The lines that start in a caption's label start with its part (`labelParts`), not the content.
   const labelled = labelPartTexts(table)?.length ?? 1;
+  const values = valueWordsByLine(table);
   const marks = table.lines.flatMap((line, index) => {
     const own = marksOfLine(node, table, {
       line,
       prefixed: prefixed && index < labelled,
       next: table.lines[index + 1],
+      values: values[index] ?? [],
     });
     if (line.side === undefined) return own;
     const wraps = table.lines[index - 1]?.end === 'wrap';

@@ -81,4 +81,20 @@ export interface LineTable {
    * content starts on its line; absent when none does.
    */
   readonly prefixReserved?: readonly ReservedBox[] | undefined;
+  /**
+   * The words of the template variables' values laid out in the block, in order (`ValueWordAt`):
+   * a justified line stretches the spaces of those it holds, as its own (DOCE-PAGINATION-11.2);
+   * absent when it shows none.
+   */
+  readonly valueWords?: readonly ValueWordAt[] | undefined;
+}
+
+/** A word of a template variable's value as laid out: where, and how many spaces it holds. */
+export interface ValueWordAt {
+  /** The content offset inside the variable, where its value's words are drawn. */
+  readonly at: number;
+  /** Its side among the value's elements there (`variablePieces`). */
+  readonly side: number;
+  /** The spaces and no-break spaces in it, which a justified line stretches. */
+  readonly spaces: number;
 }
