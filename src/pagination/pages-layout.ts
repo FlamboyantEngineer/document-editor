@@ -165,8 +165,8 @@ const objectsOf = (objects: PagesLayoutObject[]) => (objects.length ? { objects 
 function drawnObjects(state: EditorState, engine: PagesTextEngine): PagesLayoutObject[] {
   const objects: PagesLayoutObject[] = [];
   state.doc.descendants((node, pos) => {
-    if (!engine.sizedType?.(node)) return !node.isText;
-    const box = engine.objectOf?.(node);
+    if (!engine.sizedType(node)) return !node.isText;
+    const box = engine.objectOf(node);
     if (box) objects.push({ pos, ...box });
     return false;
   });
@@ -213,8 +213,8 @@ export function pagesLayout(
       engine,
     }),
     ...objectsOf(drawnObjects(state, engine)),
-    fonts: engine.fonts?.() ?? null,
-    language: engine.language ?? '',
+    fonts: engine.fonts(),
+    language: engine.language,
     ...(documentDirection(state.doc, engine.template) === 'rtl'
       ? { direction: 'rtl' as const }
       : {}),

@@ -18,7 +18,7 @@ export function typedPages(session: Session) {
     map,
     source,
     footnoteNumbering,
-    engine: pace.text?.engine() ?? null,
+    engine: pace.text.engine(),
   };
 }
 

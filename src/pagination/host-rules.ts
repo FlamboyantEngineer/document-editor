@@ -5,7 +5,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { suggestionKey } from '../layout-engine/hidden-suggestions.js';
 import { createRuleSizes, type RuleSizes, ruleSizesKey } from '../layout-engine/rule-sizes.js';
-import { REFUSED_TEXT_ATOMS, TEXT_ATOMS } from '../layout-engine/text-atoms.js';
+import { TEXT_ATOMS } from '../layout-engine/text-atoms.js';
 import type { TextLayout } from '../layout-engine/text-layout.js';
 import type { InsertedTexts } from './inserted-texts.js';
 import { rulesOf } from './layout-inputs.js';
@@ -120,7 +120,6 @@ export function textAtomsOf(options: TextEngineOptions, numbers: () => NodeNumbe
   return {
     types: textAtomTypes(options),
     footnoteOf: (marker: ProseMirrorNode) => numbers().footnoteOf(marker),
-    refused: options.refusedTextAtoms ?? REFUSED_TEXT_ATOMS,
   };
 }
 

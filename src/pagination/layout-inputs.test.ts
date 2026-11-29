@@ -152,7 +152,6 @@ describe('layout inputs', () => {
       math: { ...base, math: null },
       rules: { ...base, rules: { signature: { size: () => ({ height: 20 }), sizeKey: 2 } } },
       hostViews: { ...base, hostViews: ['signature'] },
-      refusedTextAtoms: { ...base, refusedTextAtoms: new Map([['citation', 'host draws it']]) },
     };
     for (const [name, changed] of Object.entries(changes)) {
       const inputs = layoutInputs(changed);

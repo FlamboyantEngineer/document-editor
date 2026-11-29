@@ -60,7 +60,7 @@ interface NestedSet {
 /** The measured list data a page's contents drawing depends on. */
 export interface ContentsInput {
   readonly node: ProseMirrorNode;
-  readonly key: string | undefined;
+  readonly key: string;
 }
 
 /** A page's kept set, with the inputs that can change while its node stays the same. */
@@ -77,9 +77,7 @@ export function findKeptPage(
   engine: PagesTextEngine,
 ): DecorationSet | undefined {
   if (kept?.scope !== scope) return undefined;
-  const matches = kept.lists.every(
-    ({ node, key }) => key !== undefined && key === engine.contentsKeyOf?.(node),
-  );
+  const matches = kept.lists.every(({ node, key }) => key === engine.contentsKeyOf(node));
   return matches ? kept.set : undefined;
 }
 

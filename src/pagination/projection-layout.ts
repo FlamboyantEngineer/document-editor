@@ -88,7 +88,7 @@ function layOutProjection(
     onUnsettled,
     engine: options.engine,
   });
-  const hidden = options.engine.hiddenSuggestion?.() ?? null;
+  const hidden = options.engine.hiddenSuggestion();
   const target = projectDocument(source.doc, sections, { footnoteNumbering, hidden });
   const tr = projection.tr;
   repaginate(tr, target, options.fragmentRules);

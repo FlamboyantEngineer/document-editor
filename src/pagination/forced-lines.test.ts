@@ -4,7 +4,7 @@ import { Decoration, DecorationSet, EditorView } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
 import { installFakeCanvas } from '../../test/canvas-fixtures.js';
 import { documentSchema, findNode, parseMarkup } from '../../test/document-markup.js';
-import { STUB_INPUTS } from '../../test/pages-fixtures.js';
+import { ENGINE_DEFAULTS, STUB_INPUTS } from '../../test/pages-fixtures.js';
 import { linkedCodeFigure } from '../layout-engine/blocks/linked-code.js';
 import type { ContentsDrawn } from '../layout-engine/blocks/types.js';
 import type { TextLine } from '../layout-engine/line-table.js';
@@ -69,6 +69,7 @@ function stubEngine(options: StubOptions = {}) {
   const perLine = options.perLine ?? 10;
   const engine: PagesTextEngine = {
     template: options.template ?? ({} as PagesTextEngine['template']),
+    ...ENGINE_DEFAULTS,
     inputs: () => STUB_INPUTS,
     number: () => undefined,
     numbering: () => ({
