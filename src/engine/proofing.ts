@@ -12,9 +12,9 @@ import { type EditorState, Plugin, PluginKey, type Transaction } from 'prosemirr
 import { DecorationSet } from 'prosemirror-view';
 import type { ProoferAdapter, ProofingIssue, ProofingKind } from '../host/proofing-adapters.js';
 import { viewOnlyInline } from '../utils/view-only-decorations.js';
+import { hasUncheckedText } from './proofing-pending.js';
 import { issueFromDecoration, mapProofingIssueKey, proofingIssueKey } from './proofing-ranges.js';
 import {
-  countUnchecked,
   proofedBlocks,
   proofingLanguage,
   proofingRangeMatches,
@@ -331,21 +331,11 @@ export function uncheckedBlocks(state: EditorState) {
   });
 }
 
-// Each set of results' unchecked counts by node, so a status read on every key reads again only the
-// blocks the key changed. A set of results belongs to one language: a new language starts a new set.
-const uncheckedMemos = new WeakMap<
-  ReadonlyMap<string, readonly SourcedIssue[]>,
-  WeakMap<ProseMirrorNode, number>
->();
-
 /** Whether some of the document's text is still to be checked; false when it is not proofed. */
 export function isProofingPending(state: EditorState): boolean {
   const proofing = proofingKey.getState(state);
   if (!proofing?.enabled) return false;
-  const { results, language } = proofing;
-  const memo = uncheckedMemos.get(results) ?? new WeakMap<ProseMirrorNode, number>();
-  uncheckedMemos.set(results, memo);
-  return countUnchecked(state.doc, { language, memo, checked: (key) => results.has(key) }) > 0;
+  return hasUncheckedText(state.doc, proofing.results, proofing.language);
 }
 
 /**

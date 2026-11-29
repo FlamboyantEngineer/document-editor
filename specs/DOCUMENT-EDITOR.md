@@ -391,12 +391,12 @@ Verification: `src/components/document-editor/document-status-bar.test.tsx`, `sr
 
 ### DOCE-EDITOR-5.2 - Counting pages and words
 
-`documentStatistics(state, pages?)` shall return the pages the document is laid out on and the page holding the selection's head, both read from its layout (`pageMap`, DOCE-PAGINATION-7.7), or from `pages` when given, so the status bar follows each layout of a projection that leaves the state as it was, the words of its sections' content and footnote areas (DOCE-SCHEMA-6.2) (`countTextWords`), leaving out page headers and footers, and the words of a selection, or null for a caret or a selection holding no words, such as a selected object. Each block's count is kept for as long as the block, so a changed document is counted again only where it changed, and a document's words are counted in one pass over its blocks once, however many states and parts report them, as the page and words items on one state.
+`documentStatistics(state, pages?)` shall return the pages the document is laid out on and the page holding the selection's head, both read from its layout (`pageMap`, DOCE-PAGINATION-7.7), or from `pages` when given, so the status bar follows each layout of a projection that leaves the state as it was, the words of its sections' content and footnote areas (DOCE-SCHEMA-6.2) (`countTextWords`), leaving out page headers and footers, and the words of a selection, or null for a caret or a selection holding no words, such as a selected object. Each block's count is kept for as long as the block, so a changed document is counted again only where it changed, and a document's words are counted once, however many states and parts report them, each region compared with its version in the document counted before, so the blocks a key left alone are not looked up one by one (`documentWords(state)` gives the words alone, without reading the pages).
 
 For a selection spanning sections, the status bar counts the words in each selected body passage. Intervening headers, footers and footnote areas are outside the selection.
 
-Implementation: `src/engine/document-statistics.ts`
-Verification: `src/engine/document-statistics.test.ts`, `src/engine/section-selection-commands.test.ts`
+Implementation: `src/engine/document-statistics.ts`, `src/engine/child-sums.ts`
+Verification: `src/engine/document-statistics.test.ts`, `src/engine/child-sums.test.ts`, `src/engine/section-selection-commands.test.ts`
 
 ### DOCE-EDITOR-5.3 - Going to a page and switching the layout
 
@@ -407,7 +407,7 @@ Verification: `e2e/document-editor.spec.ts`
 
 ### DOCE-EDITOR-5.4 - The page in view
 
-On pages, the page status shall report the page taking up most of the visible document (D17), measured in the window the document's scrolling ancestors leave visible, so it holds whether the editor scrolls the document (`scrollable`) or the page does (`measureViewport`). It follows scrolling, resizing and each new layout, at most once a frame, and reports the page holding the caret until the pages are on screen. The pages it counts follow each layout too, which leaves the state as it was (`pageMap`), and the status draws again only when the page in view or the pages changed. Placing the caret does not move it. It finds the first page in view by halving over the pages, which run down the document in order, and reads only the boxes of the pages it halves through and those in view, never every page's (the page-read budget of DOCE-LABS-2.5).
+On pages, the page status shall report the page taking up most of the visible document (D17), measured in the window the document's scrolling ancestors leave visible, so it holds whether the editor scrolls the document (`scrollable`) or the page does (`measureViewport`). It follows scrolling, resizing and each new layout, at most once a frame, and reports the page holding the caret until the pages are on screen. The pages it counts follow each layout too, which leaves the state as it was (`pageMap`). The page and the pages are read in that frame, and on the frame after each state the editor takes, never in the key's own task, and the status draws again only when one of them changed. Placing the caret does not move it. It finds the first page in view by halving over the pages, which run down the document in order, and reads only the boxes of the pages it halves through and those in view, never every page's (the page-read budget of DOCE-LABS-2.5).
 
 Implementation: `src/components/document-editor/visible-elements.ts`, `src/components/document-editor/status-items.tsx`
 Verification: `src/components/document-editor/visible-elements.test.ts`, `e2e/document-editor.spec.ts`, `e2e/sections.spec.ts`, `e2e/budget-counters.performance.spec.ts`
