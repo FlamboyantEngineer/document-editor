@@ -110,7 +110,7 @@ const read = <S extends object, T>(source: S | null, selector: (source: S) => T)
  * nothing changed there is no render and no commit. A changed selector is read at once. Null
  * without a store, or while the store holds null.
  */
-export function useShownPart<S extends object, T>(
+function useShownPart<S extends object, T>(
   store: ShownStore<S | null> | null,
   selector: (source: S) => T,
   { isEqual = Object.is, urgent = false }: ShownPartOptions<T> = {},
