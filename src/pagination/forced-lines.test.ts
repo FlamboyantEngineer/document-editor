@@ -4,6 +4,7 @@ import { Decoration, DecorationSet, EditorView } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
 import { installFakeCanvas } from '../../test/canvas-fixtures.js';
 import { documentSchema, findNode, parseMarkup } from '../../test/document-markup.js';
+import { pagesVisited } from '../../test/page-visits.js';
 import { ENGINE_DEFAULTS, STUB_INPUTS } from '../../test/pages-fixtures.js';
 import { linkedCodeFigure } from '../layout-engine/blocks/linked-code.js';
 import type { ContentsDrawn } from '../layout-engine/blocks/types.js';
@@ -774,6 +775,24 @@ describe('forcedLines', () => {
       [code('c1', 1, 'two'), code('c2', 1, 'four', true)],
     ]);
     expect([...continuingParts(doc).keys()]).toEqual([positionOf(doc, 'three')]);
+  });
+
+  it('DOCE-PAGINATION-11.6 reads the continuing parts of only the page a typed letter changed', () => {
+    const parts = Array.from({ length: 6 }, (_, index) => [
+      paragraph(`end${String(index)}`, { dataId: `p${String(index)}`, splitPartIndex: 1 }),
+      paragraph(`start${String(index + 1)}`, {
+        dataId: `p${String(index + 1)}`,
+        splitPartIndex: 0,
+      }),
+    ]);
+    const doc = pagesDoc(parts);
+    const before = [...continuingParts(doc).keys()];
+    expect(before).toHaveLength(5);
+    const at = positionOf(doc, 'end3');
+    const tr = EditorState.create({ doc }).tr.insertText('x', at);
+    let after: number[] = [];
+    expect(pagesVisited(() => (after = [...continuingParts(tr.doc).keys()]))).toBe(1);
+    expect(after).toEqual(before.map((pos) => tr.mapping.map(pos)));
   });
 
   it('DOCE-PAGINATION-11.2 marks each paragraph in a quote', () => {

@@ -9,6 +9,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { linkedCodeFigure } from '../layout-engine/blocks/linked-code.js';
 import type { ParagraphNumber } from '../layout-engine/numbers.js';
+import { documentPages } from '../model/pagination/document-pages.js';
 import { isContinuationPlaceholder } from '../model/pagination/fragments.js';
 import type { InsertedTexts } from './inserted-texts.js';
 import { isContinued } from './split-parts.js';
@@ -119,20 +120,27 @@ export function continuingByPart(
   return continuingOf(doc).byPart;
 }
 
-function continuingOf(doc: ProseMirrorNode): Continuing {
-  const found = continuingKept.get(doc);
-  if (found) return found;
-  const parts = new Map<string, number>();
-  const nodes = new Map<string, ProseMirrorNode>();
-  const continued = new Map<string, ProseMirrorNode>();
-  doc.descendants((node, pos) => {
+// A page's split parts, by part key, each at its offset in the page, and the parts they are
+// continued by, by the key of the part each continues.
+interface PageParts {
+  readonly parts: readonly (readonly [string, number, ProseMirrorNode])[];
+  readonly continued: readonly (readonly [string, ProseMirrorNode])[];
+}
+
+const pageParts = new WeakMap<ProseMirrorNode, PageParts>();
+
+function partsOf(page: ProseMirrorNode): PageParts {
+  const known = pageParts.get(page);
+  if (known) return known;
+  const parts: [string, number, ProseMirrorNode][] = [];
+  const continued: [string, ProseMirrorNode][] = [];
+  page.descendants((node, offset) => {
     if (!node.isTextblock) return true;
     // A block no split made has no part to continue, nor is one: no key is made for it.
     if (node.attrs.splitPartIndex === null || node.attrs.splitPartIndex === undefined) return false;
     const key = partKey(node);
     if (!key) return false;
-    parts.set(key, pos);
-    nodes.set(key, node);
+    parts.push([key, offset, node]);
     const part = Number(node.attrs.splitPartIndex ?? 0);
     // A code part continues its line before it only where the split cut that line
     // (`codeLineContinued`); otherwise the line before it ended at its line feed.
@@ -141,14 +149,29 @@ function continuingOf(doc: ProseMirrorNode): Continuing {
       part > 0 &&
       (code ? node.attrs.codeLineContinued === true : node.firstChild?.type.name !== 'hard_break')
     )
-      continued.set(`${String(node.attrs.dataId)}#${String(part - 1)}`, node);
+      continued.push([`${String(node.attrs.dataId)}#${String(part - 1)}`, node]);
     return false;
   });
+  const found = { parts, continued };
+  pageParts.set(page, found);
+  return found;
+}
+
+// The document's parts, from each page's, kept by page node.
+function continuingOf(doc: ProseMirrorNode): Continuing {
+  const found = continuingKept.get(doc);
+  if (found) return found;
+  const parts = new Map<string, readonly [number, ProseMirrorNode]>();
+  const continued = new Map<string, ProseMirrorNode>();
+  for (const page of documentPages(doc)) {
+    const own = partsOf(page.node);
+    for (const [key, offset, node] of own.parts) parts.set(key, [page.pos + 1 + offset, node]);
+    for (const [key, node] of own.continued) continued.set(key, node);
+  }
   const byPos = new Map<number, ProseMirrorNode>();
   const byPart = new Map<ProseMirrorNode, ProseMirrorNode>();
   for (const [key, next] of continued) {
-    const pos = parts.get(key);
-    const part = nodes.get(key);
+    const [pos, part] = parts.get(key) ?? [];
     if (pos === undefined || !part) continue;
     byPos.set(pos, next);
     byPart.set(part, next);
