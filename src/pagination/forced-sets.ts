@@ -178,7 +178,8 @@ export function blockSet(
   const atoms = atomEnds(node);
   // A break inside a node, as among a variable's words, is drawn in the node's own set.
   const inside: Decoration[][] = [];
-  const own = content.flatMap(({ from, to, inner, side, ...attrs }, index) => {
+  const own = content.flatMap(({ from, to, inner, side, valueBox, ...attrs }, index) => {
+    if (valueBox) return []; // The page variables draw this row from the block's table.
     if (side !== undefined) {
       const holder = holderOf(atoms, from);
       if (holder === null) return [breakWidget(from, { side, ...attrs })];
@@ -247,7 +248,8 @@ function linesKey(table: DrawnLines): string {
     (line) =>
       `${String(line.from)}-${String(line.to)}:${String(line.width)}@${String(line.left)}${line.end}:${String(line.side ?? '')}`,
   );
-  const reserved = table.reserved ? JSON.stringify(table.reserved) : '';
+  const reserved =
+    table.reserved || table.valueBoxes ? JSON.stringify([table.reserved, table.valueBoxes]) : '';
   // What a caption shows that it does not hold, its label's parts and a later part's text.
   const shown = `${table.label ?? ''}|${table.text ?? ''}`;
   return `${String(table.width)}${table.justify ? 'j' : ''}|${lines.join(',')}|${reserved}|${shown}`;

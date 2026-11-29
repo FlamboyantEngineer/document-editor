@@ -2,15 +2,16 @@
 // of the line's text that wraps as the code does, so a wrapped line's later rows stay blank. On
 // forced lines (DOCE-PAGINATION-11.2) the copy breaks where the engine's lines wrap the code.
 
+import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Decoration } from 'prosemirror-view';
 import type { LineTable } from '../layout-engine/line-table.js';
 import {
-  codeElements,
+  continuesCodeLine,
+  firstCodeLine,
   gutterDigits,
-  gutterLine,
-  gutterNumber,
-  gutterRows,
-} from './code-drawing.js';
+  gutterText,
+} from '../model/pagination/code-lines.js';
+import { codeElements, gutterLine, gutterNumber, gutterRows } from './code-drawing.js';
 
 /**
  * The lines the pages draw a block on, which forced lines hand its element's view with its
@@ -41,18 +42,16 @@ const drawnRows = new WeakMap<Element, string>();
 // which the stylesheet lays out as wide as the code so a wrapped line keeps its rows blank after
 // its number. On forced lines each line is marked `data-engine-lines` and its copy breaks where
 // the code's line does, and wraps nowhere else. A line drawn from the same input keeps its element.
-export function drawGutter(
-  gutter: HTMLElement,
-  text: string,
-  at: { first: number; lines: LineTable | null; continued?: boolean | undefined },
-) {
+export function drawGutter(gutter: HTMLElement, node: ProseMirrorNode, table: LineTable | null) {
   const owner = gutter.ownerDocument;
-  const { first } = at;
-  const forced = at.lines !== null;
-  const lines = gutterRows(text, at.lines ? wrapsOf(text, at.lines) : null);
+  const text = gutterText(node);
+  const first = firstCodeLine(node);
+  const continued = continuesCodeLine(node);
+  const forced = table !== null;
+  const lines = gutterRows(text, table ? wrapsOf(text, table) : null);
   const kept = [...gutter.children];
   lines.forEach((pieces, index) => {
-    const number = gutterNumber(first, index, at.continued === true);
+    const number = gutterNumber(first, index, continued);
     const key = `${number}|${String(forced)}|${pieces.join('\n')}`;
     const existing = kept[index];
     if (existing && drawnRows.get(existing) === key) return;
@@ -62,7 +61,6 @@ export function drawGutter(
     else gutter.appendChild(row);
   });
   for (const extra of kept.slice(lines.length)) extra.remove();
-  // The digits of the highest number, at least three, from which the stylesheet sizes the gutter.
-  const digits = gutterDigits(first, lines.length);
+  const digits = gutterDigits(node, lines.length);
   gutter.parentElement?.style.setProperty('--de-code-gutter-digits', String(digits));
 }

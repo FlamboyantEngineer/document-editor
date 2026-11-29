@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import type { RegressionDocumentName } from '../labs/src/regression/regression-documents.js';
 import type { RegressionProbe } from '../labs/src/regression/regression-probe.js';
 import type { StressProbe } from '../labs/src/stress/stress-probe.js';
@@ -69,7 +69,102 @@ async function linesAgainstComputed(page: Page) {
   return { computed, mismatches };
 }
 
+async function paragraphNumberGeometry(paragraph: Locator) {
+  await paragraph.scrollIntoViewIfNeeded();
+  return paragraph.evaluate((element) => {
+    const first = document.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode();
+    const range = document.createRange();
+    if (first) {
+      range.setStart(first, 0);
+      range.setEnd(first, 1);
+    }
+    return {
+      label: getComputedStyle(element, '::before').content,
+      indent: range.getBoundingClientRect().left - element.getBoundingClientRect().left,
+    };
+  });
+}
+
 test.describe('the read-only viewer', () => {
+  test('DOCE-PAGINATION-13.7 draws paragraph numbers and split indents in the viewer and print', async ({
+    context,
+    page,
+  }) => {
+    await open(page, 'minimal-paragraph');
+    await page.evaluate(() => {
+      window.regressionLab.load(
+        {
+          formatVersion: 1,
+          sections: [
+            {
+              content: [
+                {
+                  type: 'paragraph',
+                  attrs: { id: '5a7e0101', level: 2 },
+                  content: [{ type: 'text', text: 'Alpha beta gamma delta. '.repeat(45) }],
+                },
+                {
+                  type: 'paragraph',
+                  attrs: { id: '5a7e0102' },
+                  content: [{ type: 'text', text: 'Next paragraph.' }],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          formatVersion: 1,
+          id: 'numbered-paragraphs',
+          page: { size: 'A7', margins: { left: '10mm', right: '10mm' } },
+          styles: {
+            paragraph: {
+              numbering: {
+                enabled: true,
+                format: '1.1.',
+                levels: [{}, { numberIndent: '12pt', textIndent: '36pt' }],
+              },
+            },
+          },
+        },
+      );
+    });
+    const first = 'p[data-id="5a7e0101"][data-split-part-index="0"]';
+    const tail = 'p[data-id="5a7e0101"][data-split-part-index="1"]';
+    const next = 'p[data-id="5a7e0102"]';
+    const editor = page.locator('.lab-document-editor');
+    await expect(editor.locator(tail)).toBeAttached();
+    await page.evaluate(() => window.stressLab.whenSettled());
+    await showViewer(page);
+
+    const stylesheets = [new URL('build/reference.css', page.url()).href];
+    const html = await page.evaluate(
+      (sheets) => window.regressionLab.layoutPrint({ stylesheets: sheets }),
+      stylesheets,
+    );
+    if (!html) throw new Error('No layout print');
+    const printed = await context.newPage();
+    try {
+      await printed.setContent(html);
+      await printed.emulateMedia({ media: 'print' });
+      await printed.evaluate(() => document.fonts.ready);
+      for (const root of [page.locator(VIEWER), printed.locator('.de-document-editor')]) {
+        await expect(root.locator(first)).toHaveAttribute('data-paragraph-number', '1.1.');
+        await expect(root.locator(tail)).toHaveAttribute('data-paragraph-continued', 'true');
+        await expect(root.locator(next)).toHaveAttribute('data-paragraph-number', '2.');
+        await expect(async () => {
+          const head = await paragraphNumberGeometry(root.locator(first));
+          const continuation = await paragraphNumberGeometry(root.locator(tail));
+          expect(head.label).toContain('1.1.');
+          expect(continuation.label).toBe('none');
+          expect(head.indent).toBeCloseTo(48, 0);
+          expect(continuation.indent).toBeCloseTo(48, 0);
+        }).toPass();
+      }
+    } finally {
+      await printed.close();
+    }
+  });
+
   test('DOCE-PAGINATION-13.8 draws a heading in the same served fallback as the editor and print', async ({
     page,
   }) => {

@@ -84,6 +84,8 @@ Verification: `src/model/schema/figure-nodes.test.ts`, `src/model/schema/image-n
 
 A code block shall keep its language (default `plaintext`), whether its caption shows, whether it continues a block pagination split, and the number of its first line. A typed code block shall sit after its caption in a `code_figure`, as a table sits in its `table_figure`: the caption is content, with the inline content and marks a table's caption holds, always present and empty when the block has none, and a code block outside its holder is not valid document content. A linked code block shall keep its address, language, code and first line, and take its caption from the address's file name. Inline and display math shall hold their LaTeX as text without marks and write it as the content attribute too.
 
+Both code types shall have a `codeGutterDigits` attribute, null by default. Pagination uses it on split fragments alone (DOCE-PAGINATION-3.3). The attribute is absent from stored and clipboard markup.
+
 Implementation: `src/model/schema/code-nodes.ts`, `src/model/schema/math-nodes.ts`, `src/model/schema/caption-text.ts`
 Verification: `src/model/schema/code-nodes.test.ts`
 

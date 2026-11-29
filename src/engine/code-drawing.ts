@@ -3,7 +3,6 @@
 // its highlighted tokens inside the hooks that put it on its lines (DOCE-PAGINATION-11.2), and its
 // gutter of line numbers, one line per line of code, which breaks where the code's lines wrap it.
 
-import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { LineMark } from '../layout-engine/line-marks.js';
 import { codeTokenAttrs, highlightCode } from './code-highlighting.js';
 
@@ -164,35 +163,9 @@ export function gutterLine(line: {
   ]);
 }
 
-const linked = (node: ProseMirrorNode) => node.type.name === 'linked_code_block';
-
-/** The number of a code block's or linked code's first line, 1 unless it names a later one. */
-export function firstCodeLine(node: ProseMirrorNode): number {
-  const value = Number(linked(node) ? node.attrs.startLine : node.attrs.codeLineStart);
-  return Number.isInteger(value) && value > 0 ? value : 1;
-}
-
-/**
- * Whether code's first line goes on with the line the part before it ends: a later part of code
- * split inside a line longer than a page (DOCE-PAGINATION-3.3), whose first gutter row is blank.
- */
-export const continuesCodeLine = (node: ProseMirrorNode): boolean =>
-  node.attrs.codeLineContinued === true;
-
 /** A gutter row's number: blank for the first row of code that goes on with an earlier line. */
 export const gutterNumber = (first: number, index: number, continued: boolean): string =>
   continued && index === 0 ? '' : String(first + index);
-
-/**
- * The code a gutter numbers. Linked code's text is drawn as it is, so a line feed at its end starts
- * no line, where a code block's view draws the line after it.
- */
-export const gutterText = (node: ProseMirrorNode): string =>
-  linked(node) ? String(node.attrs.code ?? '').replace(/\n$/u, '') : node.textContent;
-
-/** The digits a gutter is wide for: those of its highest number, at least three. */
-export const gutterDigits = (first: number, rows: number): number =>
-  Math.max(3, String(first + rows - 1).length);
 
 /** The gutter element, drawn beside the code and hidden from assistive technology. */
 const GUTTER_ATTRS: Readonly<Record<string, string>> = {

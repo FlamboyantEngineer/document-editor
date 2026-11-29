@@ -7,6 +7,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { mathDrawingHooks, mathDrawingTrees } from '../engine/math-drawing.js';
 import { isMath, type MathTree } from '../engine/math-typeset.js';
 import { objectBoxHooks } from '../engine/object-box.js';
+import { paragraphNumberHooks } from '../engine/paragraph-numbering.js';
 import { elementNumbers } from '../engine/print-links.js';
 import type { PlacedMath } from '../layout-engine/math-atoms.js';
 import {
@@ -76,10 +77,7 @@ function forcedHooks(element: PrintElement, block: PagesLayoutBlock) {
   element.attrs.set('data-lines', String(block.lines));
   if (block.number) element.attrs.set('data-number', block.number);
   element.attrs.set('dir', block.direction ?? 'ltr');
-  if (block.style) {
-    const style = element.attrs.get('style');
-    element.attrs.set('style', style ? `${style}; ${block.style}` : block.style);
-  }
+  if (block.style) addStyle(element, block.style);
 }
 
 // A value as a CSS string.
@@ -155,6 +153,7 @@ function layoutDrawing(layout: PagesLayout, options: PagesDrawing): NodeDrawing 
   const values = new Map(layout.variables.map((variable) => [variable.pos, variable.text]));
   const breaks = valueBreaks(layout.blocks);
   const numbers = new Map(layout.numbers.map((number) => [number.pos, number]));
+  const paragraphNumbers = new Map(layout.paragraphNumbers?.map((number) => [number.pos, number]));
   const math = new Map((layout.math ?? []).map((typeset) => [typeset.pos, typeset]));
   const objects = new Map((layout.objects ?? []).map((object) => [object.pos, object]));
   const drawing: NodeDrawing = {
@@ -169,6 +168,12 @@ function layoutDrawing(layout: PagesLayout, options: PagesDrawing): NodeDrawing 
       if (block && isCode(node)) drawCodeParts(element, node, block);
       const number = numbers.get(pos);
       if (number) numberHooks(element, number);
+      const paragraph = paragraphNumbers.get(pos);
+      if (paragraph) {
+        const { style, ...attrs } = paragraphNumberHooks(paragraph);
+        for (const [name, value] of Object.entries(attrs)) element.attrs.set(name, value);
+        addStyle(element, style);
+      }
       if (isMath(node)) mathHooks(element, node, math.get(pos));
       const object = objects.get(pos);
       if (object) objectHooks(element, object);

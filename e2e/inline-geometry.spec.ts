@@ -728,6 +728,92 @@ test.describe('inline geometry on the engine’s lines', () => {
     expect(await offPlan(page)).toEqual([]);
   });
 
+  test('DOCE-PAGINATION-9.5 DOCE-PAGINATION-13.3 keeps explicit reserved rows, widths and indents in the editor and print', async ({
+    page,
+    context,
+  }) => {
+    await page.goto('regression.html?document=minimal-paragraph&debug');
+    await waitForLab(page);
+    const words = (text: string) => ({ type: 'text', text });
+    const variable = (key: string) => ({ type: 'variable', attrs: { key } });
+    const line = (...content: unknown[]) => ({ type: 'paragraph', content });
+    const title = variable('document.title');
+    const owner = variable('document.owner');
+    const file = {
+      formatVersion: 1,
+      template: { id: 'reserved-values' },
+      values: { 'document.title': 'alpha\nאב  ב\nomega', 'document.owner': 'abc  אב  def' },
+      sections: [
+        {
+          name: 'body',
+          content: [
+            line(title),
+            line(words('before'.repeat(3) + ' '), owner, words(' ' + 'after'.repeat(4))),
+          ],
+        },
+      ],
+    };
+    const template = {
+      formatVersion: 1,
+      id: 'reserved-values',
+      page: { size: 'A6', orientation: 'portrait' },
+      styles: { paragraph: { alignment: 'center', font: 'Courier New' } },
+      header: { content: [line(title)] },
+      sections: [{ name: 'body', label: 'Body', required: true }],
+    };
+    await page.evaluate(
+      ([stored, own]) => window.regressionLab.load(stored as DocumentFile, own as never),
+      [file, template] as const,
+    );
+    await drawLoaded(page, '.pm-page-header [data-template-variable]');
+    expect(await page.evaluate(() => window.regressionLab.wrappedLines())).toEqual([]);
+    expect(await offPlan(page)).toEqual([]);
+    const computed = await page.evaluate(() =>
+      window.regressionLab
+        .textLines()
+        .flatMap((sheet) =>
+          sheet.blocks.map((block) => block.lines?.map((line) => line.text.trim())),
+        ),
+    );
+    expect(computed).toContainEqual(['alpha', 'אב  ב', 'omega']);
+    expect(computed).toContainEqual(['before'.repeat(3), 'abc  אב  def', 'after'.repeat(4)]);
+
+    const selector =
+      '.de-document-editor__content :is(.pm-page-content,.pm-page-header) p[data-lines]';
+    const geometry = (surface: Page) =>
+      surface.locator(selector).evaluateAll((blocks) =>
+        blocks.map((block) => {
+          const box = block.querySelector<HTMLElement>(
+            '[data-template-variable] .de-forced-lines__reserved',
+          );
+          const start = block.querySelector('[data-template-variable]')?.previousElementSibling;
+          return {
+            rows: block.getAttribute('data-lines'),
+            indent: start?.classList.contains('de-forced-lines__indent'),
+            reserved: box?.textContent,
+            drawn: box?.getBoundingClientRect().width ?? 0,
+            measured: parseFloat(box?.style.getPropertyValue('--de-reserved-width') ?? ''),
+          };
+        }),
+      );
+    const live = await geometry(page);
+    expect(live.map(({ rows, reserved }) => [rows, reserved])).toEqual([
+      ['3', 'אב  ב'],
+      ['3', 'אב  ב'],
+      ['3', 'abc  אב  def'],
+    ]);
+    expect(live[1]?.indent).toBe(true);
+    for (const row of live) expect(row.drawn).toBeCloseTo(row.measured, 1);
+    const print = await page.evaluate(
+      (stylesheet) => window.regressionLab.layoutPrint({ stylesheets: [stylesheet] }) ?? '',
+      new URL('build/reference.css', page.url()).href,
+    );
+    const printed = await context.newPage();
+    await printed.setContent(print);
+    expect(await geometry(printed)).toEqual(live);
+    await printed.close();
+  });
+
   test('DOCE-PAGINATION-9.5 draws a text atom’s white space collapsed, as the engine lays it out', async ({
     page,
   }) => {

@@ -1,13 +1,16 @@
 import { Transform } from 'prosemirror-transform';
 import { describe, expect, it, vi } from 'vitest';
+import { installFakeCanvas } from '../../test/canvas-fixtures.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { mathOf, standInMathLayouter } from '../../test/math-layout-fixtures.js';
 import { node, page, pagesDocument, pagesState, stubEngine } from '../../test/pages-fixtures.js';
 import { registerFaces } from '../document/font-registry.js';
 import { readPagesDocument } from '../document/pages-layout.js';
 import { placeMath } from '../layout-engine/math-atoms.js';
+import { BASE_TEMPLATE } from '../model/index.js';
 import { forcedLinesKey } from './forced-lines.js';
 import { layoutSettled, pagesLayout } from './pages-layout.js';
+import { createPagesTextEngine } from './text-engine.js';
 
 const text = (value: string) => documentSchema.text(value);
 const paragraph = (value: string, attrs: Record<string, unknown> = {}) =>
@@ -71,6 +74,33 @@ describe('pagesLayout', () => {
     expect(code?.map(({ to }) => to)).toEqual([10]);
     const inset = pagesLayout(pagesState(doc, stubEngine({ inset: 24 })));
     expect(inset?.blocks[1]?.gutter).toBe(true);
+  });
+
+  it('DOCE-PAGINATION-9.6 DOCE-PAGINATION-13.2 measures and records only linked gutters in linked mode', () => {
+    installFakeCanvas();
+    const code = node('code_figure', null, [
+      node('code_caption', null),
+      node('code_block', { dataId: 'typed' }, [text('x')]),
+    ]);
+    const linked = node('linked_code_block', { dataId: 'linked', code: 'x\n', startLine: 999 });
+    const doc = pagesDocument([page([code, linked])]);
+    const engine = createPagesTextEngine({ template: BASE_TEMPLATE, codeLineNumbers: 'linked' });
+    try {
+      engine.number(doc);
+      const snapshot = pagesLayout(pagesState(doc, engine));
+      const blocks = snapshot?.blocks.map(({ pos, gutter }) => [
+        doc.nodeAt(pos)?.type.name,
+        gutter,
+      ]);
+      expect(blocks).toEqual([
+        ['code_caption', undefined],
+        ['code_block', undefined],
+        ['linked_code_block', true],
+      ]);
+      expect(snapshot?.inputs?.codeLineNumbers).toBe('linked');
+    } finally {
+      engine.destroy();
+    }
   });
 
   it('DOCE-PAGINATION-13.2 holds the pages document and each variable as the pages show it', () => {
