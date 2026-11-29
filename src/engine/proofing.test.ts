@@ -1,3 +1,4 @@
+import { Node } from 'prosemirror-model';
 import { type Command, EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
@@ -103,6 +104,17 @@ describe('proofing', () => {
     expect(grammar?.message).toBe('Use an before a vowel.');
   });
 
+  it('DOCE-PROOFING-1.2 reads only the marked ranges at the requested position', async () => {
+    const state = await checked(
+      stateOf(...Array.from({ length: 200 }, () => paragraph(text('teh')))),
+    );
+    const last = listProofingIssues(state).at(-1);
+    if (!last) throw new Error('The last issue is marked');
+    const reads = vi.spyOn(Node.prototype, 'textBetween');
+    expect(proofingIssueAt(state, last.to)?.key).toBe(last.key);
+    expect(reads).toHaveBeenCalledTimes(1);
+  });
+
   it('DOCE-PROOFING-1.1 leaves out code and text a suggestion deletes', async () => {
     const state = await checked(
       stateOf(
@@ -120,6 +132,23 @@ describe('proofing', () => {
     expect(issueTexts(state)).toEqual(['spelling:teh']);
     expect(listProofingIssues(state)[0]?.from).toBeGreaterThan(12);
   });
+
+  it.each(['code', 'deletion'])(
+    'DOCE-PROOFING-1.3 DOCE-PROOFING-2.1 removes a previously reported issue immediately when part of it receives a %s mark',
+    async (mark) => {
+      const ready = await checked(stateOf(paragraph(text('teh cat, teh dog'))));
+      const [first, second] = listProofingIssues(ready);
+      if (!first || !second) throw new Error('Both spelling issues are marked');
+      const attrs = mark === 'deletion' ? { id: 's1', author: 'lab' } : undefined;
+      const marked = ready.apply(
+        ready.tr.addMark(first.from + 1, first.to, documentSchema.mark(mark, attrs)),
+      );
+      expect(listProofingIssues(marked).map(({ key }) => key)).toEqual([second.key]);
+      expect(proofingKey.getState(marked)?.decorations.find(first.from, first.to)).toHaveLength(0);
+      expect(replaceProofingIssue(first, 'the')(marked)).toBe(false);
+      expect(replaceProofingIssue(second, 'the')(marked)).toBe(true);
+    },
+  );
 
   it('DOCE-PROOFING-1.3 drops the mark of a word the writer changes until it is checked again', async () => {
     const state = await checked(stateOf(paragraph(text('Teh report and teh end.'))));
@@ -255,6 +284,30 @@ describe('proofing', () => {
       await vi.waitFor(() => {
         expect(issueTexts(view.state)).toEqual(['spelling:teh']);
       });
+    } finally {
+      view.destroy();
+      document.body.replaceChildren();
+    }
+  });
+
+  it('DOCE-PROOFING-1.4 keeps a pending result through a second press before the first release settles', async () => {
+    const doc = stateOf(paragraph(text('teh cat'))).doc;
+    const view = new EditorView(document.body.appendChild(document.createElement('div')), {
+      state: EditorState.create({
+        doc,
+        plugins: [createProofing({ proofer: newProofer(), delay: 0 })],
+      }),
+      handleDOMEvents: { mousedown: () => true },
+    });
+    try {
+      view.dom.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      view.dom.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+      view.dom.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(issueTexts(view.state)).toEqual([]);
+      view.dom.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+      await vi.waitFor(() => expect(issueTexts(view.state)).toEqual(['spelling:teh']));
     } finally {
       view.destroy();
       document.body.replaceChildren();

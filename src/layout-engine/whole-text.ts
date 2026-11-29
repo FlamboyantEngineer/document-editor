@@ -7,20 +7,24 @@ import type { RichInlineItem } from '@chenglou/pretext/rich-inline';
 import { textWidth } from './metrics.js';
 
 /** An unbreakable text item as the page draws it, with its white space collapsed. */
-export function wholeText(item: RichInlineItem): RichInlineItem | { readonly width: number } {
+export function wholeText(
+  item: RichInlineItem,
+  widthOfText = textWidth,
+): RichInlineItem | { readonly width: number } {
   const collapsed = item.text.replace(/[ \t\n\r\f]+/gu, ' ');
-  const core = collapsed.trim();
-  const space = textWidth(' ', item.font);
-  if (!core) return { width: collapsed ? space : 0 };
-  const start = collapsed.startsWith(' ') ? space : 0;
-  const end = collapsed.endsWith(' ') ? space : 0;
-  if (core === item.text) return item;
-  const own = { ...item, text: core };
-  if (!start && !end) return own;
-  // An item padded as inline code keeps its own padding with the spaces'.
+  if (!collapsed) return { width: 0 };
+  const leading = collapsed.startsWith(' ');
+  const trailing = collapsed.endsWith(' ');
+  if (!leading && !trailing) return collapsed === item.text ? item : { ...item, text: collapsed };
+  const space = widthOfText(' ', item.font);
+  if (collapsed === ' ') return { width: space };
+  const end = trailing ? space : 0;
+  // Pretext trims the spaces when it fits the item. Keep them in its text as well, so the
+  // reserved box drawn around a fallback glyph has the same width as the atom.
   return {
-    ...own,
-    extraWidth: (item.extraWidth ?? 0) + start + end,
+    ...item,
+    text: collapsed,
+    extraWidth: (item.extraWidth ?? 0) + (leading ? space : 0) + end,
     extraWidthEnd: (item.extraWidthEnd ?? 0) + end,
   };
 }

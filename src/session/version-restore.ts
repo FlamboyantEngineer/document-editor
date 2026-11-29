@@ -24,11 +24,19 @@ async function restoreByEditing(session: DocumentSession, opened: OpenedVersion)
   }
   if (!session.document.get()?.capabilities.edit) return editDenied();
   const { doc } = opened.state;
+  let accepted = false;
   session.update((state) => {
     const tr = state.tr.replaceWith(0, state.doc.content.size, doc.content);
     copyDocumentAttrs(tr, doc);
-    return state.apply(markSystemChange(tr));
+    const applied = state.applyTransaction(markSystemChange(tr));
+    accepted = applied.transactions.length > 0;
+    return applied.state;
   });
+  if (!accepted)
+    return failure('unavailable', 'The document could not apply the restored content.');
+  if (session.mode === 'room') {
+    return (await session.flush()) ? null : (session.status.get().error ?? failure('unavailable'));
+  }
   await session.save();
   return session.status.get().error;
 }
@@ -38,13 +46,13 @@ export async function restoreVersion(
   { host, session }: { host: EditorHost; session: DocumentSession },
   opened: OpenedVersion,
 ): Promise<HostError | null> {
-  const restore = host.versions?.restore;
+  const store = host.versions;
   const takesInRestore = session.mode === 'room' || host.documents.subscribe !== undefined;
-  if (!restore || !takesInRestore) return restoreByEditing(session, opened);
   // The reader's changes are kept first, so the restored state supersedes them rather than
   // merging with them.
   if (!(await session.flush())) return session.status.get().error ?? failure('unavailable');
   if (!session.document.get()?.capabilities.edit) return editDenied();
-  const restored = await restore(session.documentId, opened.version.revision);
+  if (!store?.restore || !takesInRestore) return restoreByEditing(session, opened);
+  const restored = await store.restore(session.documentId, opened.version.revision);
   return restored.ok ? null : restored.error;
 }

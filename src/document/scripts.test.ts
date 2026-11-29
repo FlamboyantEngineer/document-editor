@@ -118,6 +118,31 @@ describe('runStoredScripts', () => {
     expect(second.failed.get('b0000000')).toContain('its block cannot hold');
   });
 
+  it('DOCE-OBJECTS-4.6 keeps the timestamp when signature fields are serialized in another order', async () => {
+    const source = withSources(['one']);
+    const signed = (reverse: boolean): ScriptRunnerAdapter => ({
+      run: () =>
+        Promise.resolve({
+          ok: true,
+          value: {
+            content: [buildScriptParagraph('Signed')],
+            signatures: [
+              reverse
+                ? { evidence: { time: 'now', count: 1 }, person: 'writer' }
+                : { person: 'writer', evidence: { count: 1, time: 'now' } },
+            ],
+          },
+        }),
+    });
+    const first = await runStoredScripts(source, { schema, runner: signed(false), now });
+    const second = await runStoredScripts(first.file, {
+      schema,
+      runner: signed(true),
+      now: () => new Date(0),
+    });
+    expect(second.file).toBe(first.file);
+  });
+
   it('DOCE-OBJECTS-4.4 keeps the timestamp for equivalent tables with new width arrays', async () => {
     const table = () => buildScriptTable([['First', 'Second']], { widths: [100, 130] });
     const first = await runStoredScripts(withSources(['one']), {

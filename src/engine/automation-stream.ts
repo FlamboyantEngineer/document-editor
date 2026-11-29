@@ -26,7 +26,7 @@ export interface StreamOptions {
 
 // Whether the element still holds the streamed text where the stream put it.
 function holds(view: EditorView, place: { elementId: string; from: number }, written: string) {
-  const block = wholeElement(view.state.tr, place.elementId);
+  const block = wholeElement(view.state.doc, place.elementId);
   if (!block?.node.isTextblock) return false;
   return textRange(block, { from: place.from, to: place.from + written.length })?.text === written;
 }
@@ -37,7 +37,7 @@ function holds(view: EditorView, place: { elementId: string; from: number }, wri
  */
 export function streamText(view: EditorView, at: EditAddress, options: StreamOptions): TextStream {
   const suggestion = createElementId();
-  const block = wholeElement(view.state.tr, at.elementId);
+  const block = wholeElement(view.state.doc, at.elementId);
   const from = at.from ?? (block ? textOf(block).text.length : 0);
   let written = '';
   let open = block !== null;

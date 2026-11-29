@@ -1,0 +1,1240 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Document editor · Fourth review</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --paper: #fbfaf6;
+        --ink: #202724;
+        --dim: #43554e;
+        --line: #cdd2c9;
+        --link: #005d59;
+        --title: #163c36;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --paper: #162420;
+          --ink: #edf3e9;
+          --dim: #c2cec2;
+          --line: #516559;
+          --link: #9ad9ce;
+          --title: #daf2e3;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          1rem/1.55 system-ui,
+          sans-serif;
+      }
+      .wrap {
+        max-width: 78rem;
+        margin: auto;
+        padding: 0 clamp(1rem, 5vw, 4rem);
+      }
+      header {
+        padding: 3.25rem 0 1.8rem;
+        border-bottom: 1px solid var(--line);
+      }
+      header p {
+        max-width: 56rem;
+      }
+      .kicker {
+        font-size: 0.9rem;
+        color: var(--dim);
+        font-weight: 600;
+      }
+      h1,
+      h2 {
+        font-family: Georgia, serif;
+        color: var(--title);
+        line-height: 1.15;
+      }
+      h1 {
+        font-size: clamp(2.1rem, 5vw, 4rem);
+        margin: 0.6rem 0 1rem;
+      }
+      h2 {
+        font-size: clamp(1.5rem, 3vw, 2.3rem);
+        margin: 2.8rem 0 0.75rem;
+      }
+      h2 span {
+        font:
+          1rem system-ui,
+          sans-serif;
+        color: var(--dim);
+      }
+      h3 {
+        font-size: 1.07rem;
+        line-height: 1.4;
+        margin: 1.1rem 0 0.35rem;
+      }
+      p {
+        margin: 0.6rem 0;
+      }
+      a {
+        color: var(--link);
+        text-underline-offset: 0.16em;
+        overflow-wrap: anywhere;
+      }
+      .refs,
+      .links,
+      nav {
+        display: flex;
+        gap: 0.4rem 1.2rem;
+        flex-wrap: wrap;
+      }
+      .refs {
+        font-size: 0.91rem;
+        margin-top: 0.7rem;
+      }
+      .links {
+        margin-top: 1.1rem;
+      }
+      .scope {
+        margin: 1.7rem 0 1.1rem;
+      }
+      nav {
+        border-top: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+        padding: 1rem 0;
+      }
+      article {
+        max-width: 61rem;
+        border-top: 1px solid var(--line);
+        padding: 0.2rem 0 0.85rem;
+      }
+      li {
+        max-width: 60rem;
+        margin: 0.6rem 0;
+      }
+      footer {
+        margin: 3rem 0 1.5rem;
+      }
+      a:focus-visible,
+      summary:focus-visible {
+        outline: 2px solid currentColor;
+        outline-offset: 3px;
+      }
+      @media print {
+        header {
+          padding: 0.4rem 0;
+        }
+        .links,
+        nav,
+        footer {
+          display: none;
+        }
+        article {
+          break-inside: avoid;
+        }
+        h2 {
+          break-after: avoid;
+        }
+        body {
+          font-size: 10pt;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header id="top">
+      <div class="wrap">
+        <p class="kicker">FlamboyantEngineer/document-editor · November 29, 2026</p>
+        <h1>Fourth repository review</h1>
+        <p>
+          The fourth review follows a writer’s changes through editing, offline recovery,
+          automation, page layout and file conversion. Each finding links to the implementation and
+          its regression coverage.
+        </p>
+        <div class="links">
+          <a href="https://github.com/FlamboyantEngineer/document-editor/pull/534">Pull request</a
+          ><a href="https://github.com/FlamboyantEngineer/document-editor/pull/534/checks"
+            >Checks</a
+          >
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <p class="scope">
+        <strong>36 groups of findings.</strong> Started on dev at b39ef4f1 and incorporated dev
+        through 57ccbb46. Round three landed on dev through
+        <a href="https://github.com/FlamboyantEngineer/document-editor/pull/531">PR #531</a>.
+      </p>
+      <nav aria-label="Report sections">
+        <a href="#area-collab">Offline edits and version history</a
+        ><a href="#area-engine">Find, replace and proofing</a
+        ><a href="#area-model">Outlines and template contents</a
+        ><a href="#area-pagination">Page layout and text measurement</a
+        ><a href="#area-formats">Word documents and clipboard import</a
+        ><a href="#area-components">Panels, dialogs and editor controls</a
+        ><a href="#area-primary">Host actions, scripts and text addresses</a
+        ><a href="#verification">Verification</a>
+      </nav>
+      <section id="area-collab">
+        <h2>Offline edits and version history <span>(6)</span></h2>
+        <article>
+          <h3>Keep unconfirmed edits when entering history offline</h3>
+          <p>
+            In a disconnected room without a drafts adapter, a writer added “Pending ” before
+            “Hello”. Opening history and returning discarded the edit and showed “Hello”.
+          </p>
+          <p>
+            A failed flush keeps the original room connection and its edits. The history action
+            reports the failure, and the writer can open history after reconnecting and confirming
+            the edits.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/session/room-pause.ts"
+              >room-pause.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/session/room-session.test.ts"
+              >room-session.test.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/session/versions.ts"
+              >versions.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/specs/SESSION.md"
+              >SESSION.md</a
+            >
+          </div>
+        </article>
+        <article>
+          <h3>Recover a paragraph deleted from a newer room</h3>
+          <p>
+            An offline writer edited a paragraph that another writer deleted. Choosing the offline
+            version left the paragraph missing and the conflict unresolved.
+          </p>
+          <p>
+            Choosing the draft restores its position, keeps intervening edits to neighboring
+            paragraphs, and sends the result to other participants. The regression checks both
+            writers’ documents.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/session/room-drafts.ts"
+              >room-drafts.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/collab/offline.ts"
+              >offline.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/session/room-drafts.test.ts"
+              >room-drafts.test.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/specs/SESSION.md"
+              >SESSION.md</a
+            >
+          </div>
+        </article>
+        <article>
+          <h3>Confirm both sides of a fallback version restore</h3>
+          <p>
+            Fallback restore could replace unsaved edits after a failed flush. It also reported
+            success when a plugin filtered the replacement or a disconnected room had yet to confirm
+            the edit.
+          </p>
+          <p>
+            The session keeps pending changes before replacing the document. It reports failure when
+            the edit is filtered or unconfirmed, with the disconnected room retaining the edit for
+            synchronization.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/session/version-restore.ts"
+              >version-restore.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/session/versions.test.ts"
+              >versions.test.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/session/version-restore.test.ts"
+              >version-restore.test.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/specs/VERSIONS.md"
+              >VERSIONS.md</a
+            >
+          </div>
+        </article>
+        <article>
+          <h3>Release historical views and recover after failed comparisons</h3>
+          <p>
+            Closing history during a snapshot read left the session suspended and could publish the
+            finished view after closure. A rejected comparison read also left the live session
+            suspended.
+          </p>
+          <p>
+            Closing or replacing a view cancels its snapshot, content and template reads. A late
+            result cannot reopen it. A rejected comparison returns an error and resumes the live
+            session if no prior view was showing.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/session/versions.ts"
+              >versions.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/session/open-version.ts"
+              >open-version.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/session/versions.test.ts"
+              >versions.test.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/specs/VERSIONS.md"
+              >VERSIONS.md</a
+            >
+          </div>
+        </article>
+        <article>
+          <h3>Report version adapter failures to callers</h3>
+          <p>
+            Provider rejections from creating, renaming or restoring revisions escaped the version
+            action. An adapter whose restore method used its instance also failed because its method
+            lost its receiver.
+          </p>
+          <p>
+            Version operations return structured failures with the provider message, including
+            failed preparation hooks, and invoke restore on its adapter.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/session/versions.ts"
+              >versions.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/session/version-restore.ts"
+              >version-restore.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/session/versions.test.ts"
+              >versions.test.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/specs/VERSIONS.md"
+              >VERSIONS.md</a
+            >
+          </div>
+        </article>
+        <article>
+          <h3>Pair repeated legacy paragraphs in linear work</h3>
+          <p>
+            When two editors assigned different IDs to 10,000 identical legacy paragraphs,
+            identifying the blocks examined 100,010,000 candidate base positions across the two
+            sides.
+          </p>
+          <p>
+            Each side consumes base positions in document order. The same instrumented fixture
+            examined 20,000 positions and preserved every ID. This count covers the
+            identity-matching step.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/session/merge-identity.ts"
+              >merge-identity.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/session/merge-identity.test.ts"
+              >merge-identity.test.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/specs/SESSION.md"
+              >SESSION.md</a
+            >
+          </div>
+        </article>
+      </section>
+      <section id="area-engine">
+        <h2>Find, replace and proofing <span>(6)</span></h2>
+        <article>
+          <h3>Keep Find replacements separate from later typing in undo history</h3>
+          <p>
+            With Replace or Replace All, undoing a character typed immediately after the replacement
+            also reverted the replacement.
+          </p>
+          <p>
+            Undo removes the new typing first, then undoes the replacement and changes appended by
+            editor plugins. Native editing and delayed host transactions preserve this order,
+            including after editor reconfiguration. Standalone hosts that queue transactions can
+            install createDocumentHistory in their history slot.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/search.ts"
+              >search.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/search-history.ts"
+              >search-history.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/document-editing.ts"
+              >document-editing.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/search.test.ts"
+              >search.test.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/e2e/search.spec.ts"
+              >search.spec.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/specs/SEARCH.md"
+              >SEARCH.md</a
+            >
+          </div>
+        </article>
+        <article>
+          <h3>Map search results by inline run</h3>
+          <p>
+            Finding or previewing a match allocated one range per displayed UTF-16 character,
+            including all text with no match. A sparse query on 1,000,060 characters in ten
+            paragraphs took 28.41 ms median across 11 warmed Node runs.
+          </p>
+          <p>
+            Find and preview share a forward cursor over inline-child ranges. The same query took
+            0.26 ms median. One 100,006-character paragraph required two ranges. Matches that touch
+            a displayed object still cover the whole object.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/search-text.ts"
+              >search-text.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/search-results.ts"
+              >search-results.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/search.test.ts"
+              >search.test.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/specs/SEARCH.md"
+              >SEARCH.md</a
+            >
+          </div>
+        </article>
+        <article>
+          <h3>Honor the host’s first proofing check</h3>
+          <p>
+            Enabling a proofreader or changing its language could send the document before the host
+            released the first scheduled check.
+          </p>
+          <p>
+            The first provider request waits for the host and then uses the latest language and
+            document. Rechecks after startup retain their normal scheduling.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/proofing-view.ts"
+              >proofing-view.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/proofing-options.test.ts"
+              >proofing-options.test.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/specs/PROOFING.md"
+              >PROOFING.md</a
+            >
+          </div>
+        </article>
+        <article>
+          <h3>Hold proofing results through consecutive selection drags</h3>
+          <p>
+            After a release followed immediately by a second press, a pending result redrew the
+            document during the second drag.
+          </p>
+          <p>
+            The release callback checks whether another press has started and publishes results
+            after that drag ends.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/proofing-view.ts"
+              >proofing-view.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/proofing.test.ts"
+              >proofing.test.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/specs/PROOFING.md"
+              >PROOFING.md</a
+            >
+          </div>
+        </article>
+        <article>
+          <h3>Keep code and tracked deletions out of proofreading</h3>
+          <p>
+            The provider received the displayed labels of deleted and code-marked inline objects.
+            Already-reported text newly marked as code or deleted stayed listed and could still be
+            replaced.
+          </p>
+          <p>
+            Excluded inline objects contribute a space. Results and correction commands recheck the
+            current range, so marking part of an issue immediately dismisses that issue and leaves
+            other corrections available.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/proofing-text.ts"
+              >proofing-text.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/proofing.ts"
+              >proofing.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/proofing-commands.ts"
+              >proofing-commands.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/proofing-options.test.ts"
+              >proofing-options.test.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/proofing.test.ts"
+              >proofing.test.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/specs/PROOFING.md"
+              >PROOFING.md</a
+            >
+          </div>
+        </article>
+        <article>
+          <h3>Look up proofing issues at the requested position</h3>
+          <p>
+            Opening a correction at one position read and sorted every issue in the document. One
+            lookup validated all 200 issue ranges in the regression fixture.
+          </p>
+          <p>
+            The decoration index restricts validation to ranges touching the requested position and
+            retains document-order tie breaking. The same lookup validated one range.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/proofing-commands.ts"
+              >proofing-commands.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/proofing.test.ts"
+              >proofing.test.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/specs/PROOFING.md"
+              >PROOFING.md</a
+            >
+          </div>
+        </article>
+      </section>
+      <section id="area-model">
+        <h2>Outlines and template contents <span>(4)</span></h2>
+        <article>
+          <h3>Keep split heading labels and section spans intact</h3>
+          <p>
+            The outline displayed only the first fragment of a heading split across pages. Its
+            review span ended when its own continuation appeared, and the final heading of an
+            unsectioned document excluded its trailing paragraphs.
+          </p>
+          <p>
+            The outline joins consecutive fragments under the first heading and tracks the full span
+            through the next peer or ancestor heading, or the end of the content.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/outline.ts"
+              >outline.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/model/contents/structural-heading.ts"
+              >structural-heading.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/outline.test.ts"
+              >outline.test.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/specs/OUTLINE.md"
+              >OUTLINE.md</a
+            >
+          </div>
+        </article>
+        <article>
+          <h3>Read stored outline spans without rescanning the document for each heading</h3>
+          <p>
+            Each heading caused a fresh walk to locate the end of its span and another search from
+            the document root for its element IDs. A stored file with 2,000 headings and 2,000
+            paragraphs took a median of 315.14 ms.
+          </p>
+          <p>
+            The immutable document shares a heading index and the stored reader advances through
+            ordered element IDs. The same public API measured 21.66 ms for the same input over five
+            runs after two warmups. Another 250 seeded, multi-section documents with script
+            headings, lists and titles produced byte-identical outlines.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/outline.ts"
+              >outline.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/document/stored-outline.ts"
+              >stored-outline.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/document/stored-outline.test.ts"
+              >stored-outline.test.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/outline.test.ts"
+              >outline.test.ts</a
+            >
+          </div>
+        </article>
+        <article>
+          <h3>Keep one imported title when composing named template sections</h3>
+          <p>
+            A named imported section retained a duplicate title, and a cover token with valid inner
+            whitespace also left a duplicate. A code example containing a literal title token could
+            instead erase the real title.
+          </p>
+          <p>
+            Named and unassigned content go through the same title-page rules. The reader recognizes
+            valid spaced tokens and distinguishes code source from an evaluated caption.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/model/templates/template-sections.ts"
+              >template-sections.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/model/templates/template-import-title.ts"
+              >template-import-title.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/model/templates/template-content.ts"
+              >template-content.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/model/templates/template-compose.test.ts"
+              >template-compose.test.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/specs/IMPORT.md"
+              >IMPORT.md</a
+            >
+          </div>
+        </article>
+        <article>
+          <h3>Render every Unicode character used to enclose equation numbers</h3>
+          <p>
+            Supplementary Unicode characters used as equation brackets were split into surrogate
+            halves. Authored delimiters appeared as replacement characters.
+          </p>
+          <p>
+            The numbering code uses complete Unicode code points for both ends and avoids
+            duplicating delimiters present in the prefix or suffix.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/model/templates/template-numbering.ts"
+              >template-numbering.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/model/templates/template-properties.test.ts"
+              >template-properties.test.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/specs/TEMPLATES.md"
+              >TEMPLATES.md</a
+            >
+          </div>
+        </article>
+      </section>
+      <section id="area-pagination">
+        <h2>Page layout and text measurement <span>(4)</span></h2>
+        <article>
+          <h3>Keep Unicode spaces and reserve the printed width of inline embeds</h3>
+          <p>
+            A paragraph containing an embedded value surrounded by nonbreaking spaces measured 24 px
+            instead of 36 px. A fallback glyph between ordinary edge spaces received a 6 px drawing
+            box for 12 px of content.
+          </p>
+          <p>
+            The engine collapses CSS whitespace only, measures both edges of the atom, and starts a
+            wrapped line at the atom’s document position. A document saved and reopened with a 32 px
+            text area has the same two-line result in the editor and static print. Layout cache
+            version 20 invalidates page maps produced by either earlier revision.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/layout-engine/whole-text.ts"
+              >whole-text.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/layout-engine/lines.ts"
+              >lines.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/pagination/layout-inputs.ts"
+              >layout-inputs.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/layout-engine/text-boxes.test.ts"
+              >text-boxes.test.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/layout-engine/text-layout.test.ts"
+              >text-layout.test.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/pagination/pages-layout.test.ts"
+              >pages-layout.test.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/pagination/layout-inputs.test.ts"
+              >layout-inputs.test.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/specs/PAGINATION.md"
+              >PAGINATION.md</a
+            >
+          </div>
+        </article>
+        <article>
+          <h3>Measure code-marked inline objects and their surrounding spaces</h3>
+          <p>
+            A 30 px object alone inside inline code took 30 px even though its two padding edges
+            require 36 px. Joining a text embed with neighboring code also dropped spaces inside the
+            embed, measuring 21 px instead of 26 px. A small object alone in 32 px code measured an
+            18 px line while Chromium drew 48 px.
+          </p>
+          <p>
+            A code element keeps one pair of padding edges across text, embeds and measured objects.
+            Adjacent items retain their own spaces. Tests cover both host sizing paths and a
+            whitespace-only embed. The measured line now includes the code font above and below the
+            baseline alongside baseline-, top- or bottom-aligned objects.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/layout-engine/code-boxes.ts"
+              >code-boxes.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/layout-engine/runs.ts"
+              >runs.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/layout-engine/line-height.ts"
+              >line-height.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/layout-engine/text-runs.test.ts"
+              >text-runs.test.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/layout-engine/text-layout.test.ts"
+              >text-layout.test.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/specs/PAGINATION.md"
+              >PAGINATION.md</a
+            >
+          </div>
+        </article>
+        <article>
+          <h3>Walk comparison insertions in document order</h3>
+          <p>
+            A comparison paragraph with 256 differently marked text nodes and 256 insertions read
+            67,069 insertion offsets. Each text node scanned all the insertions again.
+          </p>
+          <p>
+            The paragraph now reads 2,556 offsets, a 96.2% reduction, and produces the same 768 text
+            pieces in order. Two forward cursors locate insertions and emit their comparison text.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/layout-engine/runs.ts"
+              >runs.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/layout-engine/inserted-text.ts"
+              >inserted-text.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/layout-engine/text-pieces.ts"
+              >text-pieces.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/layout-engine/text-runs.test.ts"
+              >text-runs.test.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/specs/PAGINATION.md"
+              >PAGINATION.md</a
+            >
+          </div>
+        </article>
+        <article>
+          <h3>Paginate long fallback text and reuse repeated label measurements</h3>
+          <p>
+            A 131,072-character CJK paragraph in an unserved font threw a RangeError in the standard
+            Node execution stack. An embed with 256 fallback glyphs checked every glyph to decide
+            whether to draw a single box. Nine layouts of one padded fallback label prepared its
+            text widths 18 times.
+          </p>
+          <p>
+            The engine streams all reserved boxes for body text and stops at the first fallback
+            glyph for an atom or variable row. The long paragraph retains all 131,072 boxes. The
+            embed needs one fallback check and the repeated label needs two text-width preparations
+            across all nine layouts.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/layout-engine/reserved-boxes.ts"
+              >reserved-boxes.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/layout-engine/text-layout.ts"
+              >text-layout.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/layout-engine/variable-pieces.ts"
+              >variable-pieces.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/layout-engine/variable-runs.ts"
+              >variable-runs.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/layout-engine/whole-text.ts"
+              >whole-text.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/layout-engine/text-boxes.test.ts"
+              >text-boxes.test.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/layout-engine/text-layout-work.test.ts"
+              >text-layout-work.test.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/specs/PAGINATION.md"
+              >PAGINATION.md</a
+            >
+          </div>
+        </article>
+      </section>
+      <section id="area-formats">
+        <h2>Word documents and clipboard import <span>(5)</span></h2>
+        <article>
+          <h3>Keep nested Word table styling in its own cells</h3>
+          <p>
+            During DOCX import, a header cell removed explicit bold from the data cells of a table
+            nested inside it.
+          </p>
+          <p>
+            Header normalization now runs only on a table’s own header cells. A nested table retains
+            bold in its body and still uses the template for its header.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/import/docx/docx-blocks.ts"
+              >docx-blocks.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/import/docx/docx-tables.ts"
+              >docx-tables.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/import/docx/read-docx-structure.test.ts"
+              >read-docx-structure.test.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/specs/IMPORT.md"
+              >IMPORT.md</a
+            >
+          </div>
+        </article>
+        <article>
+          <h3>Scope exported Word quote and header styles</h3>
+          <p>
+            The Word writer restyled the assembled XML of an entire quote or header. Nested data
+            cells acquired the outer header’s style, and tables inside quotes acquired quote
+            paragraphs.
+          </p>
+          <p>
+            The writer applies the style as it emits each paragraph. Exported Word XML now keeps
+            ordinary and header cells distinct inside both structures, without rewriting the
+            completed XML.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/model/format/docx/blocks.ts"
+              >blocks.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/model/format/docx/tables.ts"
+              >tables.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/model/format/docx/paragraphs.ts"
+              >paragraphs.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/model/format/docx/writing.ts"
+              >writing.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/model/format/docx.test.ts"
+              >docx.test.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/specs/FORMAT.md"
+              >FORMAT.md</a
+            >
+          </div>
+        </article>
+        <article>
+          <h3>Preserve Word picture alternative text</h3>
+          <p>
+            Drawings lost accessible descriptions stored on the picture itself. Legacy VML images
+            also lost their shape’s alternative text.
+          </p>
+          <p>
+            Inline images and standalone figures keep their drawing-level description or title,
+            falling back to the picture properties or legacy shape’s alternative text.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/import/docx/docx-drawing.ts"
+              >docx-drawing.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/import/docx/read-docx-structure.test.ts"
+              >read-docx-structure.test.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/specs/IMPORT.md"
+              >IMPORT.md</a
+            >
+          </div>
+        </article>
+        <article>
+          <h3>Keep numbering and paragraph attributes in pasted Word lists</h3>
+          <p>
+            A pasted fragment starting at item 6 restarted at 1. Rebuilding each paragraph also
+            dropped its paragraph-level language, text direction and non-Office styles.
+          </p>
+          <p>
+            The HTML cleaner moves the existing paragraphs into the reconstructed list and reads its
+            opening decimal marker. Nested starts, separate list instances, links and inline
+            formatting survive.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/model/format/html.ts"
+              >html.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/model/format/html.test.ts"
+              >html.test.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/specs/FORMAT.md"
+              >FORMAT.md</a
+            >
+          </div>
+        </article>
+        <article>
+          <h3>Append Word quote and list paragraphs in place</h3>
+          <p>
+            Each additional paragraph copied its accumulated quote or list item, making long runs
+            increasingly expensive to import.
+          </p>
+          <p>
+            The importer appends to its own newly constructed arrays. Across four warmed reads of a
+            DOCX containing 8,000 consecutive quote paragraphs, the median fell from 205 ms to 97 ms
+            with the same paragraph count.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/import/docx/docx-blocks.ts"
+              >docx-blocks.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/import/docx/read-docx.test.ts"
+              >read-docx.test.ts</a
+            >
+          </div>
+        </article>
+      </section>
+      <section id="area-components">
+        <h2>Panels, dialogs and editor controls <span>(5)</span></h2>
+        <article>
+          <h3>Find honors a change in routing</h3>
+          <p>
+            Switching an open inline Find bar to pane mode left the bar on screen. Disabling Find
+            left its highlights in the document, and enabling it again revived the old bar.
+          </p>
+          <p>
+            Changing the route closes the inline bar and clears only its matches. The pane keeps its
+            independent query, and reopening the inline bar requires a new request.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/components/document-editor/document-find-bar.tsx"
+              >document-find-bar.tsx</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/components/document-editor/editor-chrome.tsx"
+              >editor-chrome.tsx</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/components/document-editor/document-find-bar.test.tsx"
+              >document-find-bar.test.tsx</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/specs/SEARCH.md"
+              >SEARCH.md</a
+            >
+          </div>
+        </article>
+        <article>
+          <h3>Glossary operations respect dialog and provider changes</h3>
+          <p>
+            A glossary creation completing after its dialog unmounted still inserted into the
+            document. Switching glossaries left a previous provider’s matching entry available for
+            insertion. A lookup that threw could crash the dialog.
+          </p>
+          <p>
+            Closing the dialog or switching providers discards pending insertions. Switching
+            glossaries retains the typed draft and starts a fresh lookup. A failed lookup leaves the
+            draft editable.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/components/document-editor/abbreviation-dialog.tsx"
+              >abbreviation-dialog.tsx</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/host/host-result.ts"
+              >host-result.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/components/document-editor/dialog-lifecycle.test.tsx"
+              >dialog-lifecycle.test.tsx</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/specs/REFERENCES.md"
+              >REFERENCES.md</a
+            >
+          </div>
+        </article>
+        <article>
+          <h3>Linked code previews belong to the current request</h3>
+          <p>
+            Replacing the code provider left its predecessor’s preview insertable at the same
+            address. Returning to a previous provider during another lookup could revive an old
+            answer. A provider throwing synchronously left the dialog loading.
+          </p>
+          <p>
+            Only the active lookup can supply the preview and enable insertion. A failed provider
+            reports the existing error state and leaves insertion disabled.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/components/document-editor/linked-code-dialog.tsx"
+              >linked-code-dialog.tsx</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/host/host-result.ts"
+              >host-result.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/components/document-editor/dialog-lifecycle.test.tsx"
+              >dialog-lifecycle.test.tsx</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/specs/DOCUMENT-EDITOR.md"
+              >DOCUMENT-EDITOR.md</a
+            >
+          </div>
+        </article>
+        <article>
+          <h3>A failed dialog load gives one notification</h3>
+          <p>
+            React Strict Mode replayed the failed dialog’s effect, closing the same opening twice
+            and notifying the writer twice.
+          </p>
+          <p>
+            Each failed opening closes and reports once. Opening the dialog again retries loading.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/components/document-editor/lazy-dialog.tsx"
+              >lazy-dialog.tsx</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/components/document-editor/lazy-dialog.test.tsx"
+              >lazy-dialog.test.tsx</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/specs/ENTRY-POINTS.md"
+              >ENTRY-POINTS.md</a
+            >
+          </div>
+        </article>
+        <article>
+          <h3>Outline filters follow the actual caret</h3>
+          <p>
+            A host filtering the outline by the active heading kept seeing the first heading after
+            the caret entered the second. The outline also remapped its displayed headings on every
+            caret update.
+          </p>
+          <p>
+            The filter receives the active flag for the actual selection. Moving within the same
+            heading reuses the filtered list and the underlying navigation tree.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/components/document-panels/document-outline.tsx"
+              >document-outline.tsx</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/components/document-panels/document-outline.test.tsx"
+              >document-outline.test.tsx</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/specs/OUTLINE.md"
+              >OUTLINE.md</a
+            >
+          </div>
+        </article>
+      </section>
+      <section id="area-primary">
+        <h2>Host actions, scripts and text addresses <span>(6)</span></h2>
+        <article>
+          <h3>Script output could describe an older document</h3>
+          <p>
+            An edit during the starting lookup let a script read “New Intro” while its input key
+            described “Intro”. An edit during final verification let the old result appear in the
+            edited document.
+          </p>
+          <p>
+            The starting key and script read one snapshot. Final verification checks all outputs
+            against one snapshot and repeats when that document changes while the host is answering.
+            A failed lookup now leaves that block’s output alone and lets successful blocks finish.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/scripts.ts"
+              >scripts.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/script-staleness.ts"
+              >script-staleness.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/scripts.test.ts"
+              >scripts.test.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/specs/OBJECTS.md"
+              >OBJECTS.md</a
+            >
+          </div>
+        </article>
+        <article>
+          <h3>An old script batch continued after switching documents</h3>
+          <p>
+            Switching documents during the first script still let the host receive the second script
+            from the old batch. Switching while its starting lookup was pending could also call a
+            runner after its view had moved on.
+          </p>
+          <p>
+            A run stops issuing requests when it loses its original editable view. Tests switch
+            documents at both stages and cancel during the initial lookup.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/scripts.ts"
+              >scripts.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/scripts.test.ts"
+              >scripts.test.ts</a
+            >
+          </div>
+        </article>
+        <article>
+          <h3>Out-of-order checks incorrectly marked script output stale</h3>
+          <p>
+            An older lookup could mark a current output stale after a newer lookup cleared it. A
+            single rejected lookup also prevented independent blocks from being checked.
+          </p>
+          <p>
+            Each view displays the result of its newest check. A failed lookup affects only its
+            block, and an already cancelled check ends even if no scripts match.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/script-staleness.ts"
+              >script-staleness.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/scripts.ts"
+              >scripts.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/script-staleness.test.ts"
+              >script-staleness.test.ts</a
+            >
+          </div>
+        </article>
+        <article>
+          <h3>Equivalent signatures rewrote the saved script output</h3>
+          <p>
+            A host returning the same signature fields in a different order produced a new render
+            timestamp and stored document.
+          </p>
+          <p>
+            Signatures use the document model’s attribute equality. Reordering fields, including
+            nested fields, now keeps the exact saved file and timestamp.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/script-output.ts"
+              >script-output.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/document/scripts.test.ts"
+              >scripts.test.ts</a
+            >
+          </div>
+        </article>
+        <article>
+          <h3>Cancelled selection actions still sent selected text</h3>
+          <p>
+            A pre-cancelled action sent the selected passages to its provider. A rejected request
+            escaped as an exception instead of returning the documented host error.
+          </p>
+          <p>
+            Cancelled actions and destroyed views stop before sending passages. The same host-result
+            handling used by sessions now reports provider failures to action callers.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/selection-actions.ts"
+              >selection-actions.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/selection-actions.test.ts"
+              >selection-actions.test.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/host/host-result.ts"
+              >host-result.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/specs/AUTOMATION.md"
+              >AUTOMATION.md</a
+            >
+          </div>
+        </article>
+        <article>
+          <h3>Automation allocated a number for every character of a paragraph</h3>
+          <p>
+            Describing one million characters built a million-entry position array even when the
+            caller only needed the text. Reading a selection address repeated the same work at both
+            ends.
+          </p>
+          <p>
+            The offset map records only inline objects whose document width differs from their text
+            width. Plain text needs no offset entries. In 11 local runs, median description time
+            went from 14.64 ms to 0.04 ms. An address round trip covers equations, emoji and a line
+            break.
+          </p>
+          <div class="refs">
+            <a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/automation-address.ts"
+              >automation-address.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/automation-read.ts"
+              >automation-read.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/reveal.ts"
+              >reveal.ts</a
+            ><a
+              href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-4/src/engine/reveal.test.ts"
+              >reveal.test.ts</a
+            >
+          </div>
+        </article>
+      </section>
+      <section id="verification">
+        <h2>Verification</h2>
+        <ul>
+          <li>
+            The review started on dev at b39ef4f1. The branch includes the 300-page performance
+            checks and round three, which landed through PR #531 at 57ccbb46.
+          </li>
+          <li>
+            The combined branch passed 4,682 related unit tests across 467 files, with one
+            conditional skip. All 17 isolated collaboration guards passed. The build, typecheck,
+            lint, formatting, export, reference and specification checks passed. All 45 Chromium
+            cases for selection, clipboard, Find, offline recovery and inline layout passed.
+          </li>
+          <li>
+            All 45 generated Word cases preserved heading and quotation styles, explicit bold and
+            italics, hyperlink destinations, and cell roles. Across 2,058 comparisons, the same
+            fixtures produced 443 mismatches on the starting version. The checks cover nested tables
+            up to four levels deep, using import and export in both directions.
+          </li>
+          <li>
+            All 250 generated outline documents retained their prior output. A separate 500-fixture
+            comparison gave identical IDs when merging legacy documents with repeated, inserted,
+            removed and reordered paragraphs.
+          </li>
+          <li>
+            A model independent of the new automation offset map checked 34,356 positions and ranges
+            in 200 generated paragraphs containing equations, emoji, marks and line breaks. Every
+            result matched.
+          </li>
+          <li>
+            Timing comparisons were measured locally using the same fixtures on both revisions.
+            Counts of position lookups, offset reads and generated document differences are
+            deterministic.
+          </li>
+          <li>
+            In the combined checkout, 469 distinct integration cases passed, including three UI
+            cases on isolated retry. Twenty of 22 shared paths merged automatically. The two manual
+            edits set the layout-cache version and its matching assertion to 20. The editor rebuilds
+            page maps created by either earlier version. All 1,980 tracked source, test, lab and
+            specification files in the resolved branch matched the combined checkout byte for byte.
+          </li>
+          <li>
+            A 2,500-case independent comparison of mixed Unicode, marked text and inline objects
+            matched the original search results and previews. A browser test verifies that two Undo
+            commands restore the Find replacement and the original heading in order.
+          </li>
+        </ul>
+      </section>
+      <footer><a href="#top">Back to top</a></footer>
+    </main>
+  </body>
+</html>

@@ -193,7 +193,7 @@ Verification: `src/engine/selection-actions.test.ts`, `e2e/automation.spec.ts`
 
 ### DOCE-AUTOMATION-5.3 - Answers that do not go in
 
-An action shall write nothing, and say why, when nothing is selected (`empty`), the provider fails (`host`), the signal aborts or the editor is gone before the answer (`aborted`), a change lies outside the passages it was asked about (`outside`, `selectionActionEdits`), or the batch is refused (`refused`): each replacement and comment expects the text its passage held when the provider was asked, so text the writer changed meanwhile is never written over (`stale`).
+An action shall write nothing, and say why, when nothing is selected (`empty`), the provider fails (`host`), the signal aborts or the editor is gone before the answer (`aborted`), a change lies outside the passages it was asked about (`outside`, `selectionActionEdits`), or the batch is refused (`refused`): each replacement and comment expects the text its passage held when the provider was asked, so text the writer changed meanwhile is never written over (`stale`). A rejected provider request returns an unavailable host result. An already cancelled request or a destroyed view sends no selected text to the provider.
 
 Implementation: `src/engine/selection-actions.ts`
 Verification: `src/engine/selection-actions.test.ts`

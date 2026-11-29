@@ -28,6 +28,57 @@ async function selectWord(page: Page, block: Locator, word: string) {
 }
 
 test.describe('find and replace', () => {
+  test('DOCE-SEARCH-1.4 undoes typing after a find-bar replacement separately', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('document-editor');
+    const heading = content(page)
+      .locator('h1')
+      .filter({ hasText: /Timing|ClockAudit/ });
+    const original = 'Timing';
+    await expect(heading).toHaveText(original);
+    await heading.click();
+    await page.keyboard.press('Home');
+    await page.keyboard.press('ControlOrMeta+f');
+    const find = page
+      .getByRole('searchbox', { name: 'Find in document' })
+      .or(page.getByRole('textbox', { name: 'Find in document' }));
+    await find.fill('Timing');
+    await expect(heading.locator('[data-search-match="current"]')).toHaveText('Timing');
+    await page.getByRole('textbox', { name: /Replace/ }).fill('ClockAudit');
+    // Stay within one history grouping interval regardless of the speed of the test machine.
+    await page.clock.setFixedTime(new Date());
+    await page.getByRole('button', { name: 'Replace', exact: true }).click();
+    const replaced = original.replace('Timing', 'ClockAudit');
+    await expect(heading).toHaveText(replaced);
+    await find.press('Escape');
+    await expect(content(page)).toBeFocused();
+    await expect
+      .poll(() =>
+        heading.evaluate((element) => {
+          const selection = window.getSelection();
+          if (
+            !selection?.isCollapsed ||
+            !selection.anchorNode ||
+            !element.contains(selection.anchorNode)
+          )
+            return null;
+          const before = document.createRange();
+          before.selectNodeContents(element);
+          before.setEnd(selection.anchorNode, selection.anchorOffset);
+          return before.toString();
+        }),
+      )
+      .toMatch(/ClockAudit$/);
+    await page.keyboard.type('!');
+    await expect(heading).toHaveText(replaced.replace('ClockAudit', 'ClockAudit!'));
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(heading).toHaveText(replaced);
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(heading).toHaveText(original);
+  });
+
   test('DOCE-SEARCH-2.1 finds, steps through and replaces from the find bar', async ({
     lab,
     page,

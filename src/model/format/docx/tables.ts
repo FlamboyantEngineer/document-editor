@@ -110,13 +110,11 @@ function cellOf(cell: StoredNode, column: number, placing: Placing): string {
   const columns = span(cell.attrs?.colspan);
   const rows = span(cell.attrs?.rowspan);
   if (rows > 1) placing.merged.set(column, { columns, remaining: rows - 1 });
-  const body = placing.blocks(cell.content, placing.writing) || paragraph('');
-  // A header cell's paragraphs take the header style.
-  const shown =
-    cell.type === 'tableHeader'
-      ? body.replace(/<w:p>(?!<w:pPr>)/g, '<w:p><w:pPr><w:pStyle w:val="TableHeader"/></w:pPr>')
-      : body;
-  return `<w:tc><w:tcPr>${cellProperties(cell, column, placing)}</w:tcPr>${shown}</w:tc>`;
+  const paragraphStyle = cell.type === 'tableHeader' ? 'TableHeader' : undefined;
+  const body =
+    placing.blocks(cell.content, { ...placing.writing, paragraphStyle }) ||
+    paragraph('', '', paragraphStyle);
+  return `<w:tc><w:tcPr>${cellProperties(cell, column, placing)}</w:tcPr>${body}</w:tc>`;
 }
 
 function cellWidth(grid: readonly number[], column: number, columns: number): string {

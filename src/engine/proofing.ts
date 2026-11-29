@@ -17,6 +17,7 @@ import {
   countUnchecked,
   proofedBlocks,
   proofingLanguage,
+  proofingRangeMatches,
   proofingTextKey,
 } from './proofing-text.js';
 import { isTechnicalToken } from './proofing-tokens.js';
@@ -294,9 +295,10 @@ function mapDecorations({ decorations, language }: ProofingState, tr: Transactio
   const mapped = decorations.map(tr.mapping, tr.doc);
   const changed = mapped.find().filter(({ from, to, spec }) => {
     const marked = spec as { issue: ProofingIssueAt; language: string | null };
+    const $from = tr.doc.resolve(from);
     return (
-      tr.doc.textBetween(from, to) !== marked.issue.text ||
-      proofingLanguage(tr.doc.resolve(from).parent, language) !== marked.language
+      proofingLanguage($from.parent, language) !== marked.language ||
+      !proofingRangeMatches($from, to, marked.issue.text)
     );
   });
   return changed.length > 0 ? mapped.remove(changed) : mapped;

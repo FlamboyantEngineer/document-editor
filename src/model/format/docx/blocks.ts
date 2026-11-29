@@ -76,6 +76,7 @@ function mathOf(node: StoredNode, writing: Writing): string {
   return paragraph(
     run(text(node.attrs?.source), '<w:i/>') + number,
     `${tabs}<w:jc w:val="center"/>`,
+    writing.paragraphStyle,
   );
 }
 
@@ -85,18 +86,20 @@ function figureOf(node: StoredNode, writing: Writing): string {
   const caption = captionParagraph(node, 'figure', writing);
   const address = assetAddress(node, writing.values);
   const shown = `[${text(node.attrs?.alt) || 'figure'}${address ? `: ${address}` : ''}]`;
-  const figure = paragraph(run(shown), '<w:jc w:val="center"/>');
+  const figure = paragraph(run(shown), '<w:jc w:val="center"/>', writing.paragraphStyle);
   return settings?.placement === 'above' ? caption + figure : figure + caption;
 }
 
 // A table of contents as Word's field over the heading levels, which Word fills in when updated.
-function contentsOf(node: StoredNode): string {
+function contentsOf(node: StoredNode, writing: Writing): string {
   const kind = text(node.attrs?.kind) || 'toc';
   if (kind !== 'toc') return '';
   const depth = Math.max(1, Math.min(6, Number(node.attrs?.depth) || 3));
   const instruction = ` TOC \\o "1-${String(depth)}" \\h \\z \\u `;
   return paragraph(
     `<w:fldSimple w:instr="${instruction.replace(/"/g, '&quot;')}" w:dirty="true">${run('Update this field to show the table of contents.')}</w:fldSimple>`,
+    '',
+    writing.paragraphStyle,
   );
 }
 
@@ -106,23 +109,19 @@ const BLOCKS: Readonly<Record<string, (node: StoredNode, writing: Writing) => st
   bulletList: listOf,
   orderedList: listOf,
   blockquote: (node, writing) =>
-    writeBlocks(node.content, { ...writing, structural: false }).replace(
-      /<w:p>(?!<w:pPr><w:pStyle)(<w:pPr>)?/g,
-      (_, has: string | undefined) =>
-        has
-          ? '<w:p><w:pPr><w:pStyle w:val="Quote"/>'
-          : '<w:p><w:pPr><w:pStyle w:val="Quote"/></w:pPr>',
-    ),
+    writeBlocks(node.content, { ...writing, structural: false, paragraphStyle: 'Quote' }),
   codeBlock: (node, writing) => codeOf(inlineText(storedBodyOf(node)), node, writing),
   linkedCode: (node, writing) => codeOf(text(node.attrs?.code), node, writing),
   mathBlock: mathOf,
   table: (node, writing) => writeTable(node, writing, writeBlocks),
   figure: figureOf,
-  pageBreak: () => '<w:p><w:r><w:br w:type="page"/></w:r></w:p>',
-  rule: () =>
+  pageBreak: (_node, writing) =>
+    paragraph('<w:r><w:br w:type="page"/></w:r>', '', writing.paragraphStyle),
+  rule: (_node, writing) =>
     paragraph(
       '',
       '<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="auto"/></w:pBdr>',
+      writing.paragraphStyle,
     ),
   contents: contentsOf,
 };

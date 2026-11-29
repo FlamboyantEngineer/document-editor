@@ -8,9 +8,16 @@ import { citationIdentifiers } from '../model/citation-identifiers.js';
 import type { AtomPlace } from './atoms.js';
 import { hasCodeCaretLine } from './blocks/linked-code.js';
 import type { BodyVariables } from './body-variables.js';
-import { type CodeItem, continueCode, joinCode, markedItem, type OpenCode } from './code-boxes.js';
+import {
+  type CodeItem,
+  continueCode,
+  joinCode,
+  markedBox,
+  markedItem,
+  type OpenCode,
+} from './code-boxes.js';
 import { isHidden } from './hidden-suggestions.js';
-import type { InsertedText } from './inserted-text.js';
+import { type InsertedText, insertionCuts } from './inserted-text.js';
 import type { ValueBoxAt } from './line-table.js';
 import { type MathLayouts, type MathRecorder, placeMath } from './math-atoms.js';
 import type { ReserveCluster, ReservedBox } from './reserved-boxes.js';
@@ -33,6 +40,11 @@ interface InlineAtomSize {
   readonly math?: MathLayouts | undefined;
 }
 
+/** A measured object and the font box of a mark that encloses it. */
+interface LineAtom extends InlineAtomSize {
+  readonly fontBox?: InlineAtomSize;
+}
+
 /** Sizes an inline node in its text block and scope, or gives null when it has no size. */
 export type MeasureAtom = (node: ProseMirrorNode, place: AtomPlace) => InlineAtomSize | null;
 
@@ -48,7 +60,7 @@ export interface TextRun {
   /** Each item's content offset; text before the content, such as a heading's number, has -1. */
   readonly offsets: readonly number[];
   /** Each item's box on the line: an atom's size, or text's in another font; null otherwise. */
-  readonly atoms: readonly (InlineAtomSize | null)[];
+  readonly atoms: readonly (LineAtom | null)[];
   /** For each item of inserted text (`InsertedText`), its side among the elements there. */
   readonly sides: readonly (number | null)[];
   /**
@@ -117,8 +129,8 @@ interface RunInput {
   readonly hidden?: string | null | undefined;
   /** The width a cluster the measurer cannot measure reliably takes (`ReserveCluster`). */
   readonly reserve?: ReserveCluster | undefined;
-  /** A reserved value row's width in its own font, keeping its white space. */
-  readonly valueWidth?: ((text: string, font: string) => number) | undefined;
+  /** A text width in its own font, including spaces, kept by the engine. */
+  readonly widthOfText?: ((text: string, font: string) => number) | undefined;
   /** Ends the run at a content offset and starts the next there, as a line feed in a value does. */
   readonly breakRun?: ((at: number) => Builder) | undefined;
 }
@@ -126,7 +138,7 @@ interface RunInput {
 interface Builder {
   items: CodeItem[];
   offsets: number[];
-  atoms: (InlineAtomSize | null)[];
+  atoms: (LineAtom | null)[];
   sides: (number | null)[];
   nodes: (number | null)[];
   words: (readonly ValueWord[] | null)[];
@@ -161,7 +173,7 @@ function addText(
   }: {
     item: CodeItem;
     offset: number;
-    box: InlineAtomSize | null;
+    box: LineAtom | null;
     side?: number | null;
     marks?: readonly Mark[] | null;
     node?: number | null;
@@ -199,11 +211,17 @@ function textBox(child: ProseMirrorNode, input: RunInput): InlineAtomSize | null
   return fontString(font) === fontString(input.typography.font) ? null : input.boxOf(font);
 }
 
+// A sized object can sit inside inline code whose font contributes ascent and descent of its own.
+function boxInMarks(size: InlineAtomSize, child: ProseMirrorNode, input: RunInput): LineAtom {
+  const fontBox = textBox(child, input);
+  return fontBox ? { ...size, fontBox } : size;
+}
+
 function finish(run: Builder, end: number, endsWithBreak: boolean): TextRun {
   return { ...run, end, endsWithBreak };
 }
 
-type AtomItem = { item: RichInlineItem | RichInlineBox; size: InlineAtomSize | null } | string;
+type AtomItem = { item: RichInlineItem | RichInlineBox; size: LineAtom | null } | string;
 
 // A text atom as the text the page draws in it, in its marks' font, with its white space collapsed,
 // growing its line as their text does; a footnote marker's `sup` does not.
@@ -211,7 +229,10 @@ function textAtom(child: ProseMirrorNode, input: RunInput): AtomItem {
   const item = textAtomItem(child, input.typography, input.textAtoms ?? {});
   if (!item) return `no text for inline ${child.type.name}`;
   const size = child.type.name === 'footnote_reference' ? null : textBox(child, input);
-  return { item: 'font' in item ? wholeText(markedItem(item, child.marks)) : item, size };
+  return {
+    item: 'font' in item ? wholeText(markedItem(item, child.marks), input.widthOfText) : item,
+    size,
+  };
 }
 
 // Any other inline atom as the box it is measured to take.
@@ -220,7 +241,7 @@ function measuredAtom(child: ProseMirrorNode, input: RunInput): AtomItem {
   let size = input.measureAtom?.(child, place) ?? null;
   if (!size) return `no size for inline ${child.type.name}`;
   if (size.math) size = placedInline(child, size.math, input);
-  return { item: { width: size.width }, size };
+  return { item: { width: size.width }, size: boxInMarks(size, child, input) };
 }
 
 interface InlinePlace {
@@ -237,7 +258,12 @@ function addInline(run: Builder, at: InlinePlace): string | null {
   const place = { parent: input.node, scope: input.scope, width: input.lineWidth };
   const sized = input.sizeAtom?.(child, place);
   if (sized) {
-    addText(run, { item: { width: sized.width }, offset, box: sized, marks: child.marks });
+    addText(run, {
+      item: markedBox(sized.width, child.marks),
+      offset,
+      box: boxInMarks(sized, child, input),
+      marks: child.marks,
+    });
     return null;
   }
   if (child.type.name === 'template_variable') return addVariable(run, at);
@@ -253,7 +279,8 @@ function addAtom(run: Builder, { child, offset, input }: InlinePlace): string | 
   if (typeof atom === 'string') return atom;
   const { item, size } = atom;
   const node = 'font' in item ? child.nodeSize : null;
-  addText(run, { item, offset, box: size, marks: child.marks, node });
+  const padded = 'font' in item ? item : markedBox(item.width, child.marks);
+  addText(run, { item: padded, offset, box: size, marks: child.marks, node });
   return null;
 }
 
@@ -284,10 +311,10 @@ const isContinued = (node: ProseMirrorNode) => Number(node.attrs.splitPartIndex 
 // Adds the inserted text at or before an offset that is not added yet, in the run it is drawn in.
 function insertedUpTo(input: RunInput) {
   const waiting = (input.inserted ?? []).filter((each) => !each.alone);
+  let index = 0;
   return (run: Builder, at: number) => {
-    while (waiting[0] && waiting[0].offset <= at) {
-      const next = waiting.shift();
-      if (next) addInserted(run, next, input.typography);
+    for (let next = waiting[index]; next && next.offset <= at; next = waiting[++index]) {
+      addInserted(run, next, input.typography);
     }
   };
 }
@@ -307,6 +334,7 @@ export function buildRuns(input: RunInput): TextRuns {
   const identifiers = citationIdentifiers(node);
   const inserted = [...(input.inserted ?? [])].sort((a, b) => a.offset - b.offset);
   const insert = insertedUpTo({ ...input, inserted });
+  const cuts = insertionCuts(inserted);
   // A deleted block's text before the content is on lines of its own.
   for (const before of inserted.filter((each) => each.alone === 'before')) {
     addInserted(run, before, typography);
@@ -344,7 +372,7 @@ export function buildRuns(input: RunInput): TextRuns {
       run = startRun(offset + child.nodeSize);
     } else if (child.isText) {
       const box = textBox(child, input);
-      const at = inserted.map((each) => each.offset);
+      const at = cuts(offset, offset + child.nodeSize);
       for (const piece of textPieces(child, { offset, typography, identifiers, inserted: at })) {
         insert(run, piece.offset);
         addText(run, { ...piece, box, marks: child.marks });
