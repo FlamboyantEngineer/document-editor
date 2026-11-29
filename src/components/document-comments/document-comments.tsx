@@ -4,6 +4,7 @@
 
 import {
   type Annotation,
+  type AnnotationCardState,
   AnnotationLayer,
   AnnotationMargin,
 } from '@flamboyantengineer/ui-components/annotation-layer';
@@ -27,11 +28,11 @@ import {
 import { useCommentControls } from './comment-controls.js';
 import type { CommentsAudience, CommentsFilter, ThreadFilter } from './comment-filters.js';
 import { type OpenComment, type StartComment, useCommentFocus } from './comment-focus.js';
-import { caretKey, type CommentItem, listCommentItems } from './comment-items.js';
+import { type CardActions, caretKey, type CommentItem, listCommentItems } from './comment-items.js';
 import { useCommentPointer } from './comment-pointer-controls.js';
 import { WithCommentThreads } from './comment-threads-provider.js';
 import type { CommentPointer } from './document-pointer.js';
-import { MarginCard, useCardPolicy, useStableCallbacks } from './margin-card.js';
+import { MarginCard, useCardPolicy, useShownItems, useStableCallbacks } from './margin-card.js';
 import type { ReplyStart, ShownActivity } from './thread-card-hooks.js';
 import type { ThreadPermissionPolicy } from './thread-permissions.js';
 import { type MeasureOptions, useAnchorRects } from './use-anchor-rects.js';
@@ -250,24 +251,52 @@ const startedThen =
 function useMarginGeometry(
   layer: HTMLElement | null,
   items: readonly CommentItem[],
-  { open, ...options }: MeasureOptions & { readonly open: ReadonlySet<Key> },
+  {
+    open,
+    ...options
+  }: MeasureOptions & { readonly open: ReadonlySet<Key>; readonly selection: unknown },
 ) {
   const targets = useMemo(() => new Map(items.map((item) => [item.key, item.target])), [items]);
-  const { rects, offsets, markers } = useAnchorRects(layer, targets, options);
-  const annotations = useMemo<Annotation[]>(
-    () => items.map((item) => ({ id: item.key, rects: rects.get(item.key) ?? [] })),
-    [items, rects],
+  const { annotations: measured, offsets, markers } = useAnchorRects(layer, targets, options);
+  const annotations = useMemo(
+    () => items.map((item) => measured.get(item.key) ?? { id: item.key, rects: [] }),
+    [items, measured],
   );
   // With markers, each marker is set beside its page and its card opens beneath it unmoved; an
   // open card stays beside its page, where showing the card shows the page's edge too.
   const place = (key: string) => (open.has(key) ? offsets : markers).get(key);
   return {
     annotations,
-    cardOffset: (key: string) => (options.markers ? undefined : offsets.get(key)),
+    offsets: options.markers ? undefined : offsets,
     markerOffset: options.markers
       ? (annotation: Annotation) => place(String(annotation.id))
       : undefined,
   };
+}
+
+// What each card of the margin is given beside its item.
+interface MarginCards {
+  readonly items: readonly CommentItem[];
+  readonly offsets: ReadonlyMap<string, number> | undefined;
+  readonly actions: Omit<CardActions, 'isActive'>;
+}
+
+/**
+ * The margin's `renderCard`, the same function while the cards show the same items, offsets and
+ * actions, so a margin drawn again for a new state draws no card's entry (DOCE-COMMENTS-3.7).
+ */
+function useRenderCard({ items, offsets, actions }: MarginCards) {
+  const { context, policy, run, startThread, onStored } = actions;
+  return useMemo(() => {
+    const byKey = new Map(items.map((item) => [item.key, item]));
+    const shared = { context, policy, run, startThread, onStored };
+    return (annotation: Annotation, { isActive }: AnnotationCardState) => {
+      const item = byKey.get(String(annotation.id));
+      return item ? (
+        <MarginCard item={item} offset={offsets?.get(item.key)} actions={{ ...shared, isActive }} />
+      ) : null;
+    };
+  }, [items, offsets, context, policy, run, startThread, onStored]);
 }
 
 function CommentsMargin(props: DocumentCommentsProps) {
@@ -291,6 +320,7 @@ function CommentsMargin(props: DocumentCommentsProps) {
     () => listCommentItems(state, { threads: comments.threads, canComment, filter }),
     [state, comments.threads, canComment, filter],
   );
+  const shownItems = useShownItems(items);
   const cards = useMarginOpening(props, {
     items,
     layer,
@@ -300,13 +330,13 @@ function CommentsMargin(props: DocumentCommentsProps) {
     setActive,
     active,
   });
-  const { annotations, cardOffset, markerOffset } = useMarginGeometry(layer, items, {
+  const { annotations, offsets, markerOffset } = useMarginGeometry(layer, shownItems, {
     gap: props.cardGap,
     markers: cards.markers,
     open: cards.openKeys,
+    selection: state.selection,
   });
   useCaretActive(caretKey(items, state), setActive);
-  const byKey = new Map(items.map((item) => [item.key, item]));
   const policy = useCardPolicy(props.suggestionPolicy, comments.threads);
   const commands = useStableCallbacks({
     run,
@@ -316,6 +346,11 @@ function CommentsMargin(props: DocumentCommentsProps) {
       setActive(key);
       cards.focusOn(key, 'card');
     },
+  });
+  const renderCard = useRenderCard({
+    items: shownItems,
+    offsets,
+    actions: { context, policy, ...commands },
   });
   return (
     <AnnotationLayer
@@ -337,16 +372,7 @@ function CommentsMargin(props: DocumentCommentsProps) {
         onOpenChange={cards.onOpenChange}
         getInlineOffset={markerOffset}
         clearsActiveOnBlur={props.clearsActiveOnBlur}
-        renderCard={(annotation, { isActive }) => {
-          const item = byKey.get(String(annotation.id));
-          return item ? (
-            <MarginCard
-              item={item}
-              offset={cardOffset(item.key)}
-              actions={{ context, isActive, policy, ...commands }}
-            />
-          ) : null;
-        }}
+        renderCard={renderCard}
       />
     </AnnotationLayer>
   );

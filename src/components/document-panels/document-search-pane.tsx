@@ -10,7 +10,7 @@ import { Announcer, useAnnounce } from '@flamboyantengineer/ui-components/announ
 import type { Key } from '@flamboyantengineer/ui-components/core';
 import { SearchPane, type SearchPaneHandle } from '@flamboyantengineer/ui-components/search-pane';
 import type { Command } from 'prosemirror-state';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
   leaveSearch,
   replaceAllMatches,
@@ -107,28 +107,47 @@ const sameSearch = (a: ShownSearch, b: ShownSearch) =>
   a.results.length === b.results.length &&
   a.results.every((result, index) => sameResult(result, b.results[index]));
 
-// The query the reader is typing, searched once they pause (`search`); null while none waits.
-function useDebouncedQuery(owner: HTMLElement | undefined, search: (query: string) => void) {
-  const [draft, setDraft] = useState<{ owner: typeof owner; query: string } | null>(null);
-  if (draft && draft.owner !== owner) setDraft(null);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useLayoutEffect(() => () => clearTimeout(timerRef.current), [owner]);
+// A query the reader typed that the editor does not show yet: waiting for the pause, or searched
+// (`sent`) and waiting for the editor's state to reach the pane.
+interface Draft {
+  /** The document it was typed for; none when the pane had no document yet. */
+  readonly owner: HTMLElement | undefined;
+  readonly query: string;
+  readonly sent: boolean;
+}
+
+// Whether a draft is over: typed for a document the pane has left, or shown by the editor.
+const isOver = (draft: Draft, owner: HTMLElement | undefined, shown: string) =>
+  (draft.owner !== undefined && draft.owner !== owner) || (draft.sent && draft.query === shown);
+
+// The query the reader is typing, searched once they pause (`search`) and held until the editor
+// shows it (`shown`), since the editor's state reaches the pane in a later render than the search;
+// `typed` is null while none is held. A query typed before the pane has the document (`owner`)
+// waits for it, and the pause then runs from its arrival.
+function useDebouncedQuery(
+  { owner, shown }: { owner: HTMLElement | undefined; shown: string },
+  search: (query: string) => boolean,
+) {
+  const [draft, setDraft] = useState<Draft | null>(null);
+  if (draft && isOver(draft, owner, shown)) setDraft(null);
+  // Holds a query just searched until the editor shows it; one that was not searched is dropped.
+  const hold = (query: string, searched: boolean) =>
+    setDraft(searched ? { owner, query, sent: true } : null);
+  const send = useEffectEvent((query: string) => hold(query, search(query)));
+  useEffect(() => {
+    if (!draft || draft.sent || !owner) return undefined;
+    const timer = setTimeout(() => send(draft.query), searchDelay);
+    return () => clearTimeout(timer);
+  }, [draft, owner]);
   return {
     typed: draft?.query ?? null,
     type(query: string) {
-      clearTimeout(timerRef.current);
-      setDraft({ owner, query });
-      const settle = () => {
-        setDraft(null);
-        search(query);
-      };
-      if (query) timerRef.current = setTimeout(settle, searchDelay);
-      else settle();
+      // An emptied box is searched at once.
+      if (query) setDraft({ owner, query, sent: false });
+      else hold(query, search(query));
     },
-    settle() {
-      clearTimeout(timerRef.current);
-      setDraft(null);
-    },
+    hold,
+    drop: () => setDraft(null),
   };
 }
 
@@ -154,9 +173,9 @@ function SearchPaneBody({ shown, ...props }: DocumentSearchPaneProps & { shown: 
   const announce = useAnnounce();
   // Runs a command on the view without taking focus from the pane.
   const run = (command: Command) => (view ? command(view.state, view.dispatch, view) : false);
-  const pending = useDebouncedQuery(view?.dom, (next) =>
-    run(setSearch(next, searchOptionsOf(selected), 'pane')),
-  );
+  const search = (next: string, keys: ReadonlySet<Key> = selected) =>
+    run(setSearch(next, searchOptionsOf(keys), 'pane'));
+  const pending = useDebouncedQuery({ owner: view?.dom, shown: query }, search);
   const typed = pending.typed ?? query;
   const replaceAll = (replacement: string) => {
     const count = results.filter((result) => result.isReplaceable).length;
@@ -173,10 +192,7 @@ function SearchPaneBody({ shown, ...props }: DocumentSearchPaneProps & { shown: 
         { id: 'word', label: labels.wholeWord },
       ]}
       selectedOptions={selected}
-      onSelectedOptionsChange={(keys: Set<Key>) => {
-        pending.settle();
-        run(setSearch(typed, searchOptionsOf(keys), 'pane'));
-      }}
+      onSelectedOptionsChange={(keys: Set<Key>) => pending.hold(typed, search(typed, keys))}
       status={pending.typed !== null ? 'pending' : query ? 'ready' : 'idle'}
       results={results}
       maxMountedResults={MOUNTED_RESULTS}
@@ -190,7 +206,7 @@ function SearchPaneBody({ shown, ...props }: DocumentSearchPaneProps & { shown: 
       onClose={() => {
         // Escape leaves the results listed and the query kept, unmarks the matches in the
         // document and takes the writer there, at the current match.
-        pending.settle();
+        pending.drop();
         run(leaveSearch('pane'));
         view?.focus();
         props.onClose?.();

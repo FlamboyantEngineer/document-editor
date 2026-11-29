@@ -4,7 +4,7 @@
 // editor's context.
 
 import { Outline } from '@flamboyantengineer/ui-components/outline';
-import { useContext, useMemo } from 'react';
+import { useMemo } from 'react';
 import {
   type OutlineEntry,
   type OutlineHeading,
@@ -13,9 +13,9 @@ import {
 } from '../../engine/index.js';
 import type { TemplateFile } from '../../model/index.js';
 import {
-  DocumentEditorStoreContext,
   type EditorContext,
   useEditorPart,
+  useEditorReader,
 } from '../document-editor/document-editor.js';
 import { GivenEditor } from './given-editor.js';
 
@@ -108,7 +108,7 @@ function OutlineBody(props: DocumentOutlineProps) {
   const { template, include } = props;
   const select = useMemo(() => outlineReader(template, include), [template, include]);
   const shown = useEditorPart(select, sameOutline);
-  const store = useContext(DocumentEditorStoreContext);
+  const read = useEditorReader();
   if (!shown) return null;
   return (
     <Outline
@@ -118,7 +118,7 @@ function OutlineBody(props: DocumentOutlineProps) {
       currentKey={shown.current}
       collapseBelowLevel={props.collapseBelowLevel}
       onNavigate={(id) => {
-        const view = store?.get()?.view;
+        const view = read()?.view;
         if (view) revealElement(view, id);
       }}
     />

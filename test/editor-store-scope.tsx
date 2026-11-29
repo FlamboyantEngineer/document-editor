@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import type { EditorContext } from '../src/components/document-editor/editor-context.js';
 import {
   DocumentEditorStoreContext,
-  useEditorStore,
+  useShownStore,
 } from '../src/components/document-editor/editor-store.js';
 
 /** The editor's store at `context`, for the parts inside it. */
@@ -16,6 +16,6 @@ export function EditorStoreScope({
   readonly context: EditorContext;
   readonly children: ReactNode;
 }) {
-  const store = useEditorStore(context);
+  const store = useShownStore(context);
   return <DocumentEditorStoreContext value={store}>{children}</DocumentEditorStoreContext>;
 }

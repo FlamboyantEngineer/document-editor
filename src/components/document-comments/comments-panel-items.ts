@@ -2,10 +2,15 @@
 // reading order, and the threads it no longer anchors, last.
 
 import type { EditorState } from 'prosemirror-state';
-import { useMemo } from 'react';
 import type { CommentThread } from '../../host/index.js';
 import { type CommentsFilter, isThreadShown, type ThreadFilter } from './comment-filters.js';
-import { type CommentItem, findCommentItems, keepCommentItems } from './comment-items.js';
+import {
+  caretKey,
+  type CommentItem,
+  findCommentItems,
+  isSameItems,
+  keepCommentItems,
+} from './comment-items.js';
 import type { ListedThreads } from './use-card-context.js';
 
 /** Whether the panel holds the threads alone (pane placement), and the reader may comment. */
@@ -49,28 +54,56 @@ function listPanel(found: Found, filter: ThreadFilter, pane: PanelPane): Listed 
   return { items, unanchored };
 }
 
+/** Each filter's list, how many threads and suggestions it keeps, and the item the caret is in. */
+export interface PanelLists {
+  readonly lists: ReadonlyMap<CommentsFilter, Listed>;
+  readonly counts: ReadonlyMap<CommentsFilter, number>;
+  readonly carets: ReadonlyMap<CommentsFilter, string | null>;
+}
+
 /**
- * Each filter's list, and how many threads and suggestions it keeps; the document is read for its
- * items once for the three of them.
+ * Each filter's list, how many threads and suggestions it keeps and the item the caret is in; the
+ * document is read for its items once for the three of them.
  */
-export function usePanelLists(
-  state: EditorState | null,
+export function panelLists(
+  state: EditorState,
   threads: ReadonlyMap<string, CommentThread>,
   { base, pane }: { base: ListedThreads; pane: PanelPane },
-) {
-  const { placed, canComment } = pane;
-  return useMemo(() => {
-    const found = { state, threads, items: state ? findCommentItems(state, threads) : [] };
-    const lists = new Map<CommentsFilter, Listed>();
-    const counts = new Map<CommentsFilter, number>();
-    for (const filter of filters) {
-      const list = listPanel(found, { ...base, filter }, { placed, canComment });
-      lists.set(filter, list);
-      const listed = list.items.filter(
-        (item) => item.kind === 'thread' || item.kind === 'suggestion',
-      );
-      counts.set(filter, listed.length + list.unanchored.length);
-    }
-    return { lists, counts };
-  }, [state, threads, base, placed, canComment]);
+): PanelLists {
+  const found = { state, threads, items: findCommentItems(state, threads) };
+  const lists = new Map<CommentsFilter, Listed>();
+  const counts = new Map<CommentsFilter, number>();
+  const carets = new Map<CommentsFilter, string | null>();
+  for (const filter of filters) {
+    const list = listPanel(found, { ...base, filter }, pane);
+    lists.set(filter, list);
+    const listed = list.items.filter(
+      (item) => item.kind === 'thread' || item.kind === 'suggestion',
+    );
+    counts.set(filter, listed.length + list.unanchored.length);
+    carets.set(filter, caretKey(list.items, state));
+  }
+  return { lists, counts, carets };
+}
+
+const isSameThreads = (a: readonly CommentThread[], b: readonly CommentThread[]) =>
+  a.length === b.length && a.every((thread, index) => thread === b[index]);
+
+/**
+ * Whether two readings of the panel's lists show the same: the same cards in the same order,
+ * wherever the document now has their text, the same counts and the same item at the caret
+ * (DOCE-COMMENTS-3.7).
+ */
+export function isSamePanelLists(a: PanelLists, b: PanelLists): boolean {
+  return filters.every((filter) => {
+    const [was, now] = [a.lists.get(filter), b.lists.get(filter)];
+    return (
+      was !== undefined &&
+      now !== undefined &&
+      isSameItems(was.items, now.items) &&
+      isSameThreads(was.unanchored, now.unanchored) &&
+      a.counts.get(filter) === b.counts.get(filter) &&
+      a.carets.get(filter) === b.carets.get(filter)
+    );
+  });
 }

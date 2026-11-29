@@ -10,7 +10,7 @@ import {
 } from '@flamboyantengineer/ui-components/property-panel';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
-import { type ReactNode, useContext, useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { customStyleAt, documentStatistics } from '../../engine/index.js';
 import {
   documentSections,
@@ -22,9 +22,9 @@ import {
 import { pageMap } from '../../pagination/index.js';
 import { sameFields } from '../../utils/same-fields.js';
 import {
-  DocumentEditorStoreContext,
   type EditorContext,
   useEditorPart,
+  useEditorReader,
   useViewportFrames,
 } from '../document-editor/document-editor.js';
 import { GivenEditor } from './given-editor.js';
@@ -105,12 +105,12 @@ const selectView = ({ view }: EditorContext) => view;
 // The pages the layout shows the document on, counted again in a frame after each layout, which
 // leaves the state as it was; null until counted.
 function useLaidOutPages(view: EditorContext['view'] | null) {
-  const store = useContext(DocumentEditorStoreContext);
+  const read = useEditorReader();
   const [pages, setPages] = useState<number | null>(null);
   // Compared with the last count set, so a frame that counts the same draws nothing.
   const last = useRef(pages);
   useViewportFrames(view, () => {
-    const editor = store?.get();
+    const editor = read();
     const next = editor
       ? documentStatistics(editor.state, pageMap(editor.state, editor.view)).pages
       : null;
@@ -223,9 +223,11 @@ export function DocumentProperties(props: DocumentPropertiesProps) {
   );
 }
 
+const isEditor = () => true;
+
 function PropertiesOfEditor(props: DocumentPropertiesProps) {
-  const store = useContext(DocumentEditorStoreContext);
-  if (!store) return null;
+  const inEditor = useEditorPart(isEditor);
+  if (!inEditor) return null;
   const labels = { ...DEFAULT_PANELS_LABELS, ...props.labels };
   const sections = props.sections ?? BUILT_IN_SECTIONS;
   const keys = sections.map((section) => (typeof section === 'string' ? section : section.id));

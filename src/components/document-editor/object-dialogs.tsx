@@ -7,7 +7,7 @@ import type { RichTextNodeViewProps } from '@flamboyantengineer/ui-components/ri
 import { TextField } from '@flamboyantengineer/ui-components/text-field';
 import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { type ComponentType, Suspense, useCallback, useState } from 'react';
+import { type ComponentType, memo, Suspense, useCallback, useState } from 'react';
 import {
   captionedAt,
   captionNodeAt,
@@ -321,7 +321,12 @@ function OpenDialog({
 }
 
 /** The editor's dialog that is open, for the view's selection. */
-export function ObjectDialogs({ dialog, view, ...props }: ObjectDialogsProps) {
+// Drawn again only when its props change, not with each state the editor shows.
+export const ObjectDialogs = memo(function ObjectDialogs({
+  dialog,
+  view,
+  ...props
+}: ObjectDialogsProps) {
   if (!dialog || !view) return null;
   // Nothing shows while a dialog loads: the menu that opened it has closed, and the dialog takes
   // focus once it renders.
@@ -335,4 +340,4 @@ export function ObjectDialogs({ dialog, view, ...props }: ObjectDialogsProps) {
       </Suspense>
     </DialogLoadFailed>
   );
-}
+});

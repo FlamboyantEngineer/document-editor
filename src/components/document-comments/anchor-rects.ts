@@ -30,21 +30,43 @@ function group(
   return found;
 }
 
-function markingOf(layer: HTMLElement): Marking {
+// The selectors of the elements that mark comments and suggestions: all of them, or those of the
+// given targets alone, so a few anchors are found without a pass over every mark of the layer.
+function markSelectors(only: readonly AnchorTarget[] | undefined) {
+  if (!only) {
+    return {
+      comment: 'mark[data-comment-id]',
+      suggestion: 'ins[data-id], del[data-id]',
+      split: '[data-suggestion-split-id]',
+    };
+  }
+  const ids = (kind: AnchorTarget['kind']) =>
+    only.flatMap((target) =>
+      target.kind === kind && target.kind !== 'selection' ? [CSS.escape(target.id)] : [],
+    );
+  const list = (ids: readonly string[], selector: (id: string) => string) =>
+    ids.map(selector).join(', ');
+  const suggestions = ids('suggestion');
+  return {
+    comment: list(ids('comment'), (id) => `mark[data-comment-id="${id}"]`),
+    suggestion: list(suggestions, (id) => `ins[data-id="${id}"], del[data-id="${id}"]`),
+    split: list(suggestions, (id) => `[data-suggestion-split-id="${id}"]`),
+  };
+}
+
+const marked = (layer: HTMLElement, selector: string): Iterable<Element> =>
+  selector ? layer.querySelectorAll(selector) : [];
+
+function markingOf(layer: HTMLElement, only?: readonly AnchorTarget[]): Marking {
+  const selectors = markSelectors(only);
   return {
     comment: group(new Map(), {
-      elements: layer.querySelectorAll('mark[data-comment-id]'),
+      elements: marked(layer, selectors.comment),
       name: 'data-comment-id',
     }),
     suggestion: group(
-      group(new Map(), {
-        elements: layer.querySelectorAll('ins[data-id], del[data-id]'),
-        name: 'data-id',
-      }),
-      {
-        elements: layer.querySelectorAll('[data-suggestion-split-id]'),
-        name: 'data-suggestion-split-id',
-      },
+      group(new Map(), { elements: marked(layer, selectors.suggestion), name: 'data-id' }),
+      { elements: marked(layer, selectors.split), name: 'data-suggestion-split-id' },
     ),
   };
 }
@@ -147,30 +169,20 @@ function measureAnchors(
   targets: ReadonlyMap<string, AnchorTarget>,
   marking: Marking,
 ): Map<string, AnnotationRect[]> {
-  const frame = layer.getBoundingClientRect();
-  const left = frame.left + layer.clientLeft - layer.scrollLeft;
-  const top = frame.top + layer.clientTop - layer.scrollTop;
+  const toLayer = layerFrame(layer);
   const measured = new Map<string, AnnotationRect[]>();
   for (const [key, target] of targets) {
     const boxes =
       target.kind === 'selection'
         ? selectionBoxes(layer)
         : markingBoxes(elementsOf(marking, target));
-    measured.set(
-      key,
-      boxes.map((box) => ({
-        top: box.top - top,
-        left: box.left - left,
-        width: box.width,
-        height: box.height,
-      })),
-    );
+    measured.set(key, boxes.map(toLayer));
   }
   return measured;
 }
 
 /** What one pass measures in a layer: each anchor's rectangles and each card's offset. */
-interface LayerMeasurement {
+export interface LayerMeasurement {
   readonly rects: ReadonlyMap<string, readonly AnnotationRect[]>;
   readonly offsets: ReadonlyMap<string, number>;
 }
@@ -186,30 +198,56 @@ export function measureLayer(
   targets: ReadonlyMap<string, AnchorTarget>,
   gap = DEFAULT_CARD_GAP,
 ): LayerMeasurement {
-  const marking = markingOf(layer);
+  return measureTargets(layer, targets, { gap, only: undefined });
+}
+
+/**
+ * Measures the given targets alone, as `measureLayer` does, finding only their marking elements:
+ * what a change that can have moved a few anchors measures again (DOCE-COMMENTS-3.7).
+ */
+export function measureSome(
+  layer: HTMLElement,
+  targets: ReadonlyMap<string, AnchorTarget>,
+  gap = DEFAULT_CARD_GAP,
+): LayerMeasurement {
+  return measureTargets(layer, targets, { gap, only: [...targets.values()] });
+}
+
+function measureTargets(
+  layer: HTMLElement,
+  targets: ReadonlyMap<string, AnchorTarget>,
+  { gap, only }: { gap: number; only: readonly AnchorTarget[] | undefined },
+): LayerMeasurement {
+  const marking = markingOf(layer, only);
   return {
     rects: measureAnchors(layer, targets, marking),
     offsets: measureCardOffsets(layer, targets, { marking, gap }),
   };
 }
 
-/** Whether two measurements hold the same rectangles. */
-export function isSameMeasurement(
-  a: ReadonlyMap<string, readonly AnnotationRect[]>,
-  b: ReadonlyMap<string, readonly AnnotationRect[]>,
-): boolean {
-  if (a.size !== b.size) return false;
-  for (const [key, rects] of a) {
-    const other = b.get(key);
-    if (!other || other.length !== rects.length) return false;
-    const same = rects.every(
+/** Whether two lists of rectangles are the same. */
+export function isSameRects(a: readonly AnnotationRect[], b: readonly AnnotationRect[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every(
       (rect, index) =>
-        rect.top === other[index]?.top &&
-        rect.left === other[index].left &&
-        rect.width === other[index].width &&
-        rect.height === other[index].height,
-    );
-    if (!same) return false;
-  }
-  return true;
+        rect.top === b[index]?.top &&
+        rect.left === b[index].left &&
+        rect.width === b[index].width &&
+        rect.height === b[index].height,
+    )
+  );
+}
+
+/** Maps boxes of the page into the layer's content coordinates, from where the layer is now. */
+export function layerFrame(layer: HTMLElement): (box: DOMRect) => AnnotationRect {
+  const frame = layer.getBoundingClientRect();
+  const left = frame.left + layer.clientLeft - layer.scrollLeft;
+  const top = frame.top + layer.clientTop - layer.scrollTop;
+  return (box) => ({
+    top: box.top - top,
+    left: box.left - left,
+    width: box.width,
+    height: box.height,
+  });
 }

@@ -7,7 +7,7 @@ import type { InsertFeatures } from './insert-controls.js';
 import { DEFAULT_SYMBOLS } from './symbols.js';
 
 /** What the insert items offer, kept while the host's features stay the same. */
-export function useInsertFeatures(props: DocumentEditorProps): InsertFeatures {
+export function useInsertFeatures(props: Omit<DocumentEditorProps, 'state'>): InsertFeatures {
   const linkedCode = Boolean(props.codeSource);
   const glossary = Boolean(props.glossary);
   const scripts = Boolean(props.scriptRunner);

@@ -4,6 +4,7 @@
 
 import type { Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
 import { type RegionKind, regionKind } from '../model/index.js';
+import { type ChildCounts, sumChildren } from './child-sums.js';
 
 // Page headers and footers, which the template fills.
 const UNPROOFED_REGIONS: ReadonlySet<RegionKind | null> = new Set(['header', 'footer']);
@@ -106,29 +107,44 @@ export function proofedBlocks(
   return blocks;
 }
 
+/** What `countUnchecked` reads and keeps. */
+interface UncheckedContext {
+  readonly language: string | null;
+  readonly checked: (key: string) => boolean;
+  readonly memo: WeakMap<ProseMirrorNode, number>;
+  /** Each container's counts by child, so the next version of it reads only the children it changed. */
+  readonly children?: ChildCounts | undefined;
+  /** The version of the node counted before, whose children it shares at its start and end. */
+  readonly previous?: ProseMirrorNode | null | undefined;
+}
+
 /**
  * How many of a node's prose blocks (`proofedBlocks`) are not checked yet, kept by node in `memo`,
- * so a changed document is read again only where it changed.
+ * so a changed document is read again only where it changed; with `children` and the version
+ * counted before (`previous`), the children it shares with that version are not looked up.
  */
-export function countUnchecked(
-  node: ProseMirrorNode,
-  context: {
-    readonly language: string | null;
-    readonly checked: (key: string) => boolean;
-    readonly memo: WeakMap<ProseMirrorNode, number>;
-  },
-): number {
+export function countUnchecked(node: ProseMirrorNode, context: UncheckedContext): number {
   const known = context.memo.get(node);
   if (known !== undefined) return known;
-  let count = 0;
-  if (UNPROOFED_BLOCKS.has(node.type.name) || UNPROOFED_REGIONS.has(regionKind(node))) count = 0;
-  else if (node.isTextblock) {
-    const { text, language } = blockText(node);
-    const key = text.trim() && proofingTextKey({ text, language: language ?? context.language });
-    count = key && !context.checked(key) ? 1 : 0;
-  } else node.forEach((child) => (count += countUnchecked(child, context)));
+  const count = uncheckedIn(node, context);
   context.memo.set(node, count);
   return count;
+}
+
+// A node's unchecked blocks, unless they are kept.
+function uncheckedIn(node: ProseMirrorNode, context: UncheckedContext): number {
+  if (UNPROOFED_BLOCKS.has(node.type.name) || UNPROOFED_REGIONS.has(regionKind(node))) return 0;
+  if (node.isTextblock) {
+    const { text, language } = blockText(node);
+    const key = text.trim() && proofingTextKey({ text, language: language ?? context.language });
+    return key && !context.checked(key) ? 1 : 0;
+  }
+  const inner = { ...context, previous: null };
+  return sumChildren(node, context.previous, {
+    kept: context.children ?? new WeakMap(),
+    count: (child, replaced) =>
+      countUnchecked(child, replaced ? { ...context, previous: replaced } : inner),
+  });
 }
 
 /** A piece of a text, and where it starts in it. */

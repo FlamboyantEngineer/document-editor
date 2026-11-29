@@ -10,7 +10,7 @@ import {
 } from '@flamboyantengineer/ui-components/context-menu';
 import { type EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
+import { type RefObject, useContext, useEffect, useLayoutEffect, useRef } from 'react';
 import { PROOFING_ISSUE_ATTR } from '../../engine/index.js';
 import { isFocusLost } from '../../utils/composed-focus.js';
 import { showViewSelection } from '../../utils/dom-selection.js';
@@ -19,12 +19,12 @@ import type { ContextEntriesOptions } from './context-entries.js';
 import { composeContextMenu, type DocumentContextMenuOptions } from './context-providers.js';
 import { resolveContextTarget } from './context-target.js';
 import { createEditorContext, type EditorContextOptions } from './editor-context.js';
+import { DocumentEditorStoreContext } from './editor-store.js';
 import type { EditorSession } from './save-status-item.js';
 
 interface DocumentContextMenuProps extends Omit<ContextEntriesOptions, 'startComment'> {
   view: EditorView | null;
-  /** The host's state and session, even when the view is a projection. */
-  documentState: EditorState;
+  /** The host's session, even when the view is a projection. */
   session: EditorSession | undefined;
   /** Holds the comments margin's way to start a thread, while the reader may comment. */
   startCommentRef: RefObject<(() => void) | null>;
@@ -196,17 +196,26 @@ function targetAt(
 }
 
 function useMenuInputs(props: DocumentContextMenuProps) {
-  const { view, documentState, session, editable } = props;
-  const { doc, plugins } = documentState;
+  const { view, session, editable } = props;
+  const store = useContext(DocumentEditorStoreContext);
   const latestRef = useRef(props);
-  const clipboardTargetRef = useRef({ view, doc, plugins, session, editable });
+  const clipboardTargetRef = useRef<object>({});
   useEffect(() => {
     latestRef.current = props;
   });
-  // Transactions that only update plugin metadata keep the document and its configuration.
+  // A new target whenever the host's document or its configuration changes, as the editor shows
+  // each state, without drawing the menu; transactions that only update plugin metadata keep it.
   useLayoutEffect(() => {
-    clipboardTargetRef.current = { view, doc, plugins, session, editable };
-  }, [view, doc, plugins, session, editable]);
+    let shown: Pick<EditorState, 'doc' | 'plugins'> | null = null;
+    const take = () => {
+      const state = store ? store.get().state : view?.state;
+      if (!state || (shown?.doc === state.doc && shown.plugins === state.plugins)) return;
+      shown = { doc: state.doc, plugins: state.plugins };
+      clipboardTargetRef.current = { view, session, editable, ...shown };
+    };
+    take();
+    return store?.subscribe(take);
+  }, [store, view, session, editable]);
   return { latestRef, clipboardTargetRef };
 }
 
