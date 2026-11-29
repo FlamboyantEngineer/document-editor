@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom/vitest';
+import './render-counts.js';
 // eslint-disable-next-line testing-library/no-manual-cleanup -- Vitest runs without globals
 import { cleanup } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
