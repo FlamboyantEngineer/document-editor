@@ -132,6 +132,34 @@ test.describe('host services', () => {
     await expect(header).toContainText('Power budget · Released');
   });
 
+  test('DOCE-PAGINATION-9.5 draws a value of several words the fonts cannot measure in one box', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('host-services');
+    // No font the lab serves draws Hebrew, so the value takes one reserved box, as wide as its text.
+    await page.getByLabel('Name in the header').fill('דוח בדיקות מערכת');
+    const block = content(page).locator('.pm-page-header').first().locator('p').first();
+    const variable = block.locator('[data-template-variable="document.name"]');
+    await expect(variable).toHaveClass(/de-forced-lines__reserved/u);
+    await expect(variable.locator(':scope > *')).toHaveCount(3);
+    const drawn = () =>
+      variable.evaluate((element) => ({
+        box: Math.round(
+          parseFloat(getComputedStyle(element).getPropertyValue('--de-reserved-width')),
+        ),
+        width: Math.round(element.getBoundingClientRect().width),
+        rows: element.getClientRects().length,
+      }));
+    // The variable is drawn as that one box, its words inside it, on one row.
+    await expect
+      .poll(async () => {
+        const { box, width, rows } = await drawn();
+        return { width: width - box, rows };
+      })
+      .toEqual({ width: 0, rows: 1 });
+  });
+
   test('DOCE-PAGINATION-9.5 draws a host value with CR LF line ends on the engine’s lines', async ({
     lab,
     page,

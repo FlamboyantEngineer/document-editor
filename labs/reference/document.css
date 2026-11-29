@@ -734,6 +734,26 @@ div.de-host-view {
   font-variant-numeric: tabular-nums;
 }
 
+/* A value of several words holding a cluster the engine cannot measure is laid out whole, one box
+   over the variable (DOCE-PAGINATION-9.5): the variable is that box, its words drawn inline in it,
+   centred as a reserved cluster is. Where its line ends at the variable, the variable stays
+   inline so the line end is drawn after it. */
+.de-document-editor
+  [data-template-variable].de-forced-lines__reserved:has(> :nth-child(2)):not(
+    .de-forced-lines__end
+  ) {
+  display: inline-block;
+  width: var(--de-reserved-width);
+  text-align: center;
+  text-indent: 0;
+  white-space: pre;
+}
+
+.de-document-editor [data-template-variable].de-forced-lines__reserved:has(> :nth-child(2)) > * {
+  display: inline;
+  width: auto;
+}
+
 /* A heading's number is drawn, not read: its name is its text alone. */
 .de-document-editor .pm-page-content > :is(h1, h2, h3, h4, h5, h6).de-forced-lines::before {
   content: attr(data-number) / '';
