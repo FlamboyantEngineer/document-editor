@@ -67,6 +67,13 @@ With `rendering: 'html-canvas'`, in page layout and where the browser has the HT
 Implementation: `src/components/document-editor/canvas-page-view.ts`, `src/components/document-editor/canvas-page-size.ts`, `src/components/document-editor/pages-view.tsx`, `src/engine/snapshot.ts`, `labs/reference/document.css`, `labs/src/stress/stress-lab.tsx`, `playwright.config.ts`
 Verification: `src/components/document-editor/canvas-page-view.test.ts`, `e2e/canvas-pages.spec.ts`
 
+### DOCE-EDITOR-1.10 - The document hidden from React's selection read
+
+While the pages' view is mounted, its document element shall read `'inherit'` as its `contentEditable` property, its own, which passes writes on to the element, so that React, which saves the focused element's selection before each commit by walking every node under an element whose property reads `'true'`, walks none of the document's nodes in any commit, whichever React root makes it. Its `contenteditable` attribute, `isContentEditable`, the editing and the accessibility tree stay as they are; the property is the element's own again once the view is gone. After a commit that moves the document's element while it has focus, React gives it focus back and ProseMirror shows the selection it holds, as after any focus, rather than React putting back the character offsets it read. A test fails if React stops walking a focused editable element, so the hiding is not kept once it does nothing, and if it walks the document's.
+
+Implementation: `src/components/document-editor/selection-read.ts`, `src/components/document-editor/pages-view.tsx`
+Verification: `src/components/document-editor/selection-read.test.tsx`, `e2e/chrome-render.spec.ts`
+
 ## DOCE-EDITOR-2 - Layouts in the browser
 
 ### DOCE-EDITOR-2.1 - Editing on pages
