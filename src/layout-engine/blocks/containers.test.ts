@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { blockBuilders, standInBlockLayout } from '../../../test/layout-engine-fixtures.js';
-import {
-  type ContainerMeasurement,
-  isTextMeasurement,
-  type LayoutBlock,
-} from '../../model/index.js';
+import type { ContainerMeasurement, LayoutBlock } from '../../model/index.js';
 import { createDocumentSchema } from '../../model/schema/document-schema.js';
 import { stackBoxes, stackContainer } from './stack.js';
 import type { BlockGeometry } from './types.js';
@@ -27,8 +23,8 @@ describe('text blocks', () => {
     // 600px holds 100 characters a line: 250 characters take three lines of 18px.
     const block = blockOf(layout.layoutBlock(paragraph(250), place));
     expect(block).toMatchObject({ height: 54, marginTop: 0, marginBottom: 8 });
-    expect(isTextMeasurement(block.measurement)).toBe(true);
-    if (!isTextMeasurement(block.measurement)) return;
+    expect(block.measurement?.kind).toBe('text');
+    if (block.measurement?.kind !== 'text') return;
     expect(block.measurement.measure(0, 250)).toEqual({ height: 54, lines: 3 });
     expect(block.measurement.measure(0, 100)).toEqual({ height: 18, lines: 1 });
     expect(block.measurement.measure(150, 250)).toEqual({ height: 36, lines: 2 });

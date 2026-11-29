@@ -4,7 +4,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { continuationPlaceholder, isContinuationPlaceholder } from './fragments.js';
-import type { LayoutBlock, SplitBlock, SplitContext } from './page-layout.js';
+import type { BlockMeasurement, LayoutBlock, SplitBlock, SplitContext } from './page-layout.js';
 import { splitPartOf } from './split-part.js';
 import { splitParagraphWith } from './text-split.js';
 
@@ -13,11 +13,12 @@ export interface ChildLayout {
   readonly top: number;
   readonly bottom: number;
   /** The child's own measurement, for its split. */
-  readonly measurement?: unknown;
+  readonly measurement?: BlockMeasurement | undefined;
 }
 
 /** What the editor measured a container's layout from: one layout per child, in order. */
 export interface ContainerMeasurement {
+  readonly kind: 'container';
   readonly children: readonly ChildLayout[];
   /**
    * The height the container takes beyond its children's span, such as its padding, which each of
@@ -39,14 +40,9 @@ export interface ContainerMeasurement {
   readonly tableHeaderRows?: number | undefined;
 }
 
-/** Whether a layout block carries a container measurement. */
-export function isContainerMeasurement(value: unknown): value is ContainerMeasurement {
-  return Array.isArray((value as Partial<ContainerMeasurement> | null)?.children);
-}
-
-/** The height a measured container takes beyond its children's span. */
-export function containerOverhead(measurement: ContainerMeasurement): number {
-  const overhead = measurement.overhead ?? 0;
+/** The height a measured container takes beyond its children's span; 0 for any other block. */
+export function containerOverhead(measurement: BlockMeasurement | undefined): number {
+  const overhead = (measurement?.kind === 'container' && measurement.overhead) || 0;
   return Number.isFinite(overhead) ? Math.max(0, overhead) : 0;
 }
 
@@ -95,7 +91,8 @@ interface SplitRequest {
 // Splits through the child that crosses the page's foot, keeping its first fragment on the page.
 function splitThroughChild(request: SplitRequest, index: number, splitChild: ChildSplit) {
   const children = request.block.node.children;
-  const layouts = (request.block.measurement as ContainerMeasurement).children;
+  const { measurement } = request.block;
+  const layouts = measurement?.kind === 'container' ? measurement.children : [];
   const child = children[index];
   const layout = layouts[index];
   if (!child || !layout || request.fitting - layout.top <= 0) return null;
@@ -133,7 +130,7 @@ function splitThroughChild(request: SplitRequest, index: number, splitChild: Chi
 function splitChildren(request: SplitRequest, splitChild: ChildSplit): ChildrenSplit | null {
   const { block, fitting } = request;
   const children = block.node.children;
-  if (!isContainerMeasurement(block.measurement)) return null;
+  if (block.measurement?.kind !== 'container') return null;
   const layouts = block.measurement.children;
   if (layouts.length !== children.length) return null;
   const room = fitting - containerOverhead(block.measurement);
@@ -160,13 +157,11 @@ function fragments(
   request: SplitRequest,
   split: ChildrenSplit,
   attrs: { head: Attrs; tail: Attrs },
-) {
+): SplitBlock {
   const { block } = request;
   const { node } = block;
   const part = splitPartOf(node) ?? 0;
-  const overhead = isContainerMeasurement(block.measurement)
-    ? containerOverhead(block.measurement)
-    : 0;
+  const overhead = containerOverhead(block.measurement);
   const headHeight = (split.headLayouts.at(-1)?.bottom ?? 0) + overhead;
   return {
     head: {
@@ -177,7 +172,7 @@ function fragments(
         node.marks,
       ),
       height: Math.max(1, headHeight),
-      measurement: { children: split.headLayouts, overhead },
+      measurement: { kind: 'container', children: split.headLayouts, overhead },
     },
     tail: [
       {
@@ -189,7 +184,7 @@ function fragments(
         ),
         height: Math.max(1, split.tailHeight),
         breakBefore: true,
-        measurement: { children: split.tailLayouts, overhead },
+        measurement: { kind: 'container', children: split.tailLayouts, overhead },
       },
     ],
   };

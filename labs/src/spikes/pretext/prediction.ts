@@ -330,7 +330,7 @@ export function measureDocument(doc: Node, width: number, cache: PreparationCach
 }
 
 type MeasuredFragment = LayoutBlock & {
-  readonly measurement: Omit<Fragment, 'top' | 'height'> & {
+  readonly fragment: Omit<Fragment, 'top' | 'height'> & {
     readonly firstLine: number;
     readonly lastLine: number;
   };
@@ -358,7 +358,7 @@ function piece(
     height: whole ? block.height : linesHeight(block, firstLine, lastLine),
     marginTop: from === 0 ? block.before : 0,
     marginBottom: to === block.node.content.size ? block.after : 0,
-    measurement: { block, from, to, firstLine, lastLine },
+    fragment: { block, from, to, firstLine, lastLine },
   };
 }
 
@@ -367,7 +367,7 @@ const rules: LayoutRules = {
   paragraph: {
     keepsWithHeading: true,
     split(item, available) {
-      const { block, from, to, firstLine, lastLine } = (item as MeasuredFragment).measurement;
+      const { block, from, to, firstLine, lastLine } = (item as MeasuredFragment).fragment;
       if (!block.lines) return null;
       let count = 0;
       while (
@@ -418,7 +418,7 @@ export function indexPages(
         const top = previous ? bottom + Math.max(previous.marginBottom, item.marginTop, 0) : 0;
         previous = item;
         bottom = top + item.height;
-        const { block, from, to } = item.measurement;
+        const { block, from, to } = item.fragment;
         return { block, from, to, top, height: item.height };
       });
     }),

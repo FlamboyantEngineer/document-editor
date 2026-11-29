@@ -15,6 +15,7 @@ import {
 // Text laid out eight characters to a line, ten pixels a line: two of the words below per line.
 const LINE = 10;
 const lineMeasurement = (text: string, offset = 0): TextMeasurement => ({
+  kind: 'text',
   offset,
   measure: (from, to) => {
     const lines = Math.max(1, Math.ceil((to - from) / 8));
@@ -23,6 +24,7 @@ const lineMeasurement = (text: string, offset = 0): TextMeasurement => ({
 });
 // Code: one rendered line per source line.
 const codeMeasurement = (text: string, overhead = 0): TextMeasurement => ({
+  kind: 'text',
   offset: 0,
   overhead,
   measure: (from, to) => {
@@ -66,7 +68,7 @@ describe('text splits', () => {
     expect(split?.tail[0]).toMatchObject({
       height: 20,
       breakBefore: true,
-      measurement: { offset: 24 },
+      measurement: { kind: 'text', offset: 24 },
     });
     expect(split?.tail[0]?.node.attrs.splitPartIndex).toBe(1);
   });
@@ -221,6 +223,7 @@ describe('text splits', () => {
     const wrapped = Array.from({ length: 8 }, (_, index) => ({ from: index * 8, height: LINE }));
     const table = [...wrapped, { from: 65, height: LINE }];
     const measurement: TextMeasurement = {
+      kind: 'text',
       offset: 0,
       overhead: 6,
       lines: { lines: table },

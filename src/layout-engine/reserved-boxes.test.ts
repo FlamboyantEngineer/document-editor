@@ -37,14 +37,18 @@ describe('DOCE-PAGINATION-12.4 reserved boxes of plain text', () => {
     expect(isLoneCluster('😀'.charCodeAt(0))).toBe(false);
   });
 
-  it('splits any two such units apart, across the whole basic plane', () => {
+  // A whole-plane scan: a few seconds alone, several times slower beside the other files on a
+  // runner, so it has a timeout of its own.
+  it('splits any two such units apart, across the whole basic plane', { timeout: 30_000 }, () => {
     const lone = Array.from({ length: 0x10000 }, (_, code) => code).filter(isLoneCluster);
     const next = rng(3);
     const pick = () => String.fromCharCode(lone[Math.floor(next() * lone.length)] ?? 0x61);
+    const joined: string[] = [];
     for (let round = 0; round < 20000; round += 1) {
       const pair = pick() + pick();
-      expect([...graphemeSegmenter().segment(pair)]).toHaveLength(2);
+      if ([...graphemeSegmenter().segment(pair)].length !== 2) joined.push(pair);
     }
+    expect(joined).toEqual([]);
   });
 
   it('lays a document of plain served text out without segmenting it', async () => {

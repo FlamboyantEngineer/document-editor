@@ -71,7 +71,7 @@ describe('caption labels', () => {
     const block = { node: figure, height: 100, marginTop: 0, marginBottom: 0 };
     const measure = (from: number, to: number) => ({ height: (to - from) * 10, lines: 1 });
     const split = splitHeldWith(splitCode)(
-      { ...block, measurement: { offset: 0, measure, overhead: 40 } },
+      { ...block, measurement: { kind: 'text', offset: 0, measure, overhead: 40 } },
       70,
     );
     const later = split?.tail[0]?.node.firstChild;

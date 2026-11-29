@@ -3,7 +3,7 @@
 // its lines, so the drawn rows are the rows the engine laid out.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import { type ContentsRowLayout, reservedPage } from '../layout-engine/blocks/contents.js';
+import { type ContentsMeasurement, reservedPage } from '../layout-engine/blocks/contents.js';
 import type { BlockTextLayout, ContentsDrawn } from '../layout-engine/blocks/types.js';
 import type { LayoutBlock } from '../model/index.js';
 import type { ContentsLists } from './contents-lists.js';
@@ -27,12 +27,8 @@ export function drawnContents(
   const list = at.contents.of(node, at.doc);
   const width = at.text.contentsTextWidth;
   if (!list || !width) return null;
-  if (!at.block.measurement) return null;
-  const { rows, title, empty } = at.block.measurement as {
-    rows: readonly ContentsRowLayout[];
-    title?: readonly number[];
-    empty?: readonly number[];
-  };
+  if (at.block.measurement?.kind !== 'rows') return null;
+  const { rows, title, empty } = at.block.measurement as ContentsMeasurement;
   const page = reservedPage(at.contents.digits());
   return {
     pageWidths: LEVELS.map((level) =>

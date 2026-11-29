@@ -265,8 +265,9 @@ function joinLayoutSections(tr: Transform, pos: number, rules: FragmentRules) {
   if (right) tr.delete(rightPos, rightPos + right.nodeSize);
 }
 
-// How much of the continuation was appended by the split. Older parts recorded no count:
-// their header must match, and a captioned part must have repeated its caption as well.
+// How much of the continuation was appended by the split. A part pasted as HTML has no count,
+// which the DOM does not hold: its header must match, and a captioned part must have repeated its
+// caption as well.
 function repeatedHeaderSize(
   previous: ProseMirrorNode,
   next: ProseMirrorNode,
