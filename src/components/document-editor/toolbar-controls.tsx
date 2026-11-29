@@ -7,22 +7,15 @@ import { GridSizePicker } from '@flamboyantengineer/ui-components/grid-size-pick
 import { Popover, PopoverTrigger } from '@flamboyantengineer/ui-components/popover';
 import { SelectField } from '@flamboyantengineer/ui-components/select-field';
 import { Shortcut } from '@flamboyantengineer/ui-components/shortcut';
-import type { EditorState } from 'prosemirror-state';
-import {
-  type CSSProperties,
-  memo,
-  type ReactNode,
-  useCallback,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-} from 'react';
-import { customStyleAt, insertTable, shortcutsOf } from '../../engine/index.js';
+import { type CSSProperties, memo, type ReactNode, useCallback, useMemo } from 'react';
+import { customStyleAt, insertTable } from '../../engine/index.js';
 import { createHooks } from '../../utils/hooks.js';
 import { blockStyle, blockStyles } from './block-styles.js';
 import type { EditorContext } from './editor-context.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
-import { usePopoverCommand } from './popover-command.js';
+import { useEditorPart, useEditorReader } from './editor-store.js';
+import { useCommandShown, usePopoverCommand } from './popover-command.js';
+import { sameBasics, toolbarBasics } from './toolbar-items.js';
 
 // The toolbar's slots, in the editor's hooks.
 const hooks = createHooks('document-editor', ['block-style', 'style-preview']);
@@ -36,19 +29,24 @@ function previewProperties(templateStyle: Readonly<Record<string, string>>): CSS
 
 const PREVIEW_PROPERTY = /^--doc-(paragraph|heading-[1-6])-/;
 
-// The text styles the field offers, the same while the schema, the labels and the styles are.
-function useBlockStyles(
-  state: EditorState,
-  labels: DocumentEditorLabels,
-  customStyles: readonly string[],
-) {
-  const { schema } = state;
-  const shortcuts = shortcutsOf(state);
-  return useMemo(
-    () => blockStyles(schema, labels, { shortcuts, customStyles }),
-    [schema, labels, shortcuts, customStyles],
-  );
+// What the field shows for a state: the style at the selection and whether it can be changed.
+interface StyleShown {
+  readonly value: string | null;
+  readonly isCustom: boolean;
+  readonly isDisabled: boolean;
 }
+
+function styleShown(context: EditorContext): StyleShown {
+  const custom = customStyleAt(context.state);
+  return {
+    value: custom ? `custom:${custom}` : blockStyle(context.state),
+    isCustom: Boolean(custom),
+    isDisabled: !context.editable || context.locked,
+  };
+}
+
+const sameStyle = (a: StyleShown, b: StyleShown) =>
+  a.value === b.value && a.isCustom === b.isCustom && a.isDisabled === b.isDisabled;
 
 // The field as a state shows it: drawn again only when the style shown, whether it can be changed,
 // or the styles offered change, not for each key typed in a block (DOCE-EDITOR-1.7).
@@ -100,16 +98,21 @@ const BlockStyleField = memo(function BlockStyleField({
 
 /** The text style field, its options previewed in the template's look. */
 export function BlockStyleSelect({
-  context,
   templateStyle,
   customStyles,
 }: {
-  context: EditorContext;
   templateStyle: Readonly<Record<string, string>>;
   customStyles: readonly string[];
 }) {
-  const { labels } = context;
-  const styles = useBlockStyles(context.state, labels, customStyles);
+  const basics = useEditorPart(toolbarBasics, sameBasics);
+  const shown = useEditorPart(styleShown, sameStyle);
+  const styles = useMemo(
+    () =>
+      basics
+        ? blockStyles(basics.schema, basics.labels, { shortcuts: basics.shortcuts, customStyles })
+        : [],
+    [basics, customStyles],
+  );
   const options = useMemo(
     () =>
       styles.map(({ id, label, shortcut }) => ({
@@ -126,25 +129,22 @@ export function BlockStyleSelect({
     [styles],
   );
   const preview = useMemo(() => previewProperties(templateStyle), [templateStyle]);
-  const custom = customStyleAt(context.state);
-  // A choice runs on the context drawn last.
-  const latest = useRef(context);
-  useLayoutEffect(() => {
-    latest.current = context;
-  });
+  // A choice runs on the state shown last.
+  const read = useEditorReader();
   const choose = useCallback(
     (key: Key | null) => {
       const style = styles.find((each) => each.id === key);
-      if (style) latest.current.run(style.command);
+      if (style) read()?.run(style.command);
     },
-    [styles],
+    [styles, read],
   );
+  if (!basics || !shown) return null;
   return (
     <BlockStyleField
-      value={custom ? `custom:${custom}` : blockStyle(context.state)}
-      isCustom={Boolean(custom)}
-      isDisabled={!context.editable || context.locked}
-      labels={labels}
+      value={shown.value}
+      isCustom={shown.isCustom}
+      isDisabled={shown.isDisabled}
+      labels={basics.labels}
       options={options}
       preview={preview}
       onChoose={choose}
@@ -152,18 +152,23 @@ export function BlockStyleSelect({
   );
 }
 
+// Whether a table can go at the selection.
+const ANY_TABLE = insertTable({ rows: 1, columns: 1 });
+
 /** The table button, opening the grid that sizes a new table. */
-export function TableButton({ context }: { context: EditorContext }) {
-  const { isOpen, setOpen, choose } = usePopoverCommand(context);
-  const { labels } = context;
+export function TableButton() {
+  const { isOpen, setOpen, choose } = usePopoverCommand();
+  const shown = useCommandShown(ANY_TABLE);
+  if (!shown) return null;
+  const { labels } = shown;
   return (
-    <PopoverTrigger isOpen={isOpen && context.editable} onOpenChange={setOpen}>
+    <PopoverTrigger isOpen={isOpen && shown.editable} onOpenChange={setOpen}>
       <Button
         icon={TableGlyph}
         label={labels.insertTable}
         tooltip={isOpen ? labels.insertTableHint : labels.insertTable}
         size="sm"
-        isDisabled={!context.canRun(insertTable({ rows: 1, columns: 1 }))}
+        isDisabled={!shown.enabled}
       />
       <Popover placement="bottom start" aria-label={labels.insertTable} isNonModal>
         <GridSizePicker

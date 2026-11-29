@@ -146,9 +146,11 @@ export function useMarginOpening(
   { items, layer, opened, run, startThread, setActive, active = null }: MarginOpening,
 ) {
   const reveal = props.revealsPane ? props.onReveal : undefined;
-  useRevealActiveCard(layer, active);
   const markers = (props.presentation ?? 'markers') === 'markers';
   const cards = useOpenCards({ items, markers, layer, startThread });
+  // With markers a card is drawn only while open; every card is otherwise.
+  const drawn = !markers || (active !== null && cards.openKeys.has(active));
+  useRevealActiveCard(layer, { active, drawn });
   const [lastOpened, setLastOpened] = useState(opened);
   if (opened !== lastOpened) {
     setLastOpened(opened);

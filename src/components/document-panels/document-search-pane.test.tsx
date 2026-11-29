@@ -54,6 +54,19 @@ function Harness({ handleRef }: { handleRef: React.Ref<DocumentEditorHandle> }) 
   );
 }
 
+// A view with the pane's search alone, for a pane given its editor's context.
+const paneView = () =>
+  new EditorView(document.createElement('div'), {
+    state: EditorState.create({ doc: initial().doc, plugins: [createSearch('pane')] }),
+  });
+
+// The context of a view as it is now; `early` as a pane has it before it has the editor's view.
+const paneContext = (view: EditorView, { early = false } = {}) =>
+  createEditorContext(early ? null : view, view.state, {
+    editable: true,
+    labels: DEFAULT_EDITOR_LABELS,
+  });
+
 installEditorDom();
 
 describe('DocumentSearchPane', () => {
@@ -82,17 +95,9 @@ describe('DocumentSearchPane', () => {
   });
 
   it('DOCE-SEARCH-3.2 cancels pending input when an external search pane changes editors', async () => {
-    const makeView = () =>
-      new EditorView(document.createElement('div'), {
-        state: EditorState.create({ doc: initial().doc, plugins: [createSearch('pane')] }),
-      });
-    const first = makeView();
-    const second = makeView();
-    const context = (view: EditorView) =>
-      createEditorContext(view, view.state, {
-        editable: true,
-        labels: DEFAULT_EDITOR_LABELS,
-      });
+    const first = paneView();
+    const second = paneView();
+    const context = paneContext;
     const { rerender, unmount } = render(<DocumentSearchPane context={context(first)} />);
     try {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
@@ -108,6 +113,56 @@ describe('DocumentSearchPane', () => {
       unmount();
       first.destroy();
       second.destroy();
+    }
+  });
+
+  it('DOCE-SEARCH-3.2 keeps a query typed before the pane has the document and searches it then', async () => {
+    const view = paneView();
+    const { rerender, unmount } = render(
+      <DocumentSearchPane context={paneContext(view, { early: true })} />,
+    );
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const box = screen.getByRole('searchbox');
+      await user.type(box, 'cat');
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(box).toHaveValue('cat');
+      expect(searchState(view.state, 'pane')?.query).toBe('');
+      rerender(<DocumentSearchPane context={paneContext(view)} />);
+      expect(box).toHaveValue('cat');
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(searchState(view.state, 'pane')?.query).toBe('cat');
+    } finally {
+      unmount();
+      view.destroy();
+    }
+  });
+
+  it('DOCE-SEARCH-3.2 holds the typed query until the editor shows it', async () => {
+    const view = paneView();
+    const before = paneContext(view);
+    const { rerender, unmount } = render(<DocumentSearchPane context={before} />);
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const box = screen.getByRole('searchbox');
+      await user.type(box, 'cat');
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      // The search ran, and the pane still has the state from before it.
+      expect(searchState(view.state, 'pane')?.query).toBe('cat');
+      expect(box).toHaveValue('cat');
+      expect(screen.queryAllByRole('option')).toHaveLength(0);
+      rerender(<DocumentSearchPane context={paneContext(view)} />);
+      expect(box).toHaveValue('cat');
+      expect(screen.getAllByRole('option')).toHaveLength(3);
+    } finally {
+      unmount();
+      view.destroy();
     }
   });
 

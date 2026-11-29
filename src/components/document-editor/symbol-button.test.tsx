@@ -5,6 +5,7 @@ import { EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
+import { EditorStoreScope } from '../../../test/editor-store-scope.js';
 import { createEditorContext } from './editor-context.js';
 import { DEFAULT_EDITOR_LABELS } from './editor-labels.js';
 import { SymbolButton } from './symbol-button.js';
@@ -22,7 +23,11 @@ installEditorDom();
 describe('SymbolButton', () => {
   it('DOCE-EDITOR-4.14 stays focusable while the document is read, and says why it is disabled', async () => {
     const user = userEvent.setup();
-    render(<SymbolButton context={contextOf(false)} symbols={[]} />);
+    render(
+      <EditorStoreScope context={contextOf(false)}>
+        <SymbolButton symbols={[]} />
+      </EditorStoreScope>,
+    );
     const button = screen.getByRole('button', { name: 'Symbol' });
     expect(button).toHaveAttribute('aria-disabled', 'true');
     await user.tab();
@@ -44,7 +49,11 @@ describe('SymbolButton', () => {
       editable: true,
       labels: DEFAULT_EDITOR_LABELS,
     });
-    render(<SymbolButton context={context} symbols={[OMEGA]} />);
+    render(
+      <EditorStoreScope context={context}>
+        <SymbolButton symbols={[OMEGA]} />
+      </EditorStoreScope>,
+    );
     await user.click(screen.getByRole('button', { name: 'Symbol' }));
     expect(await screen.findByRole('grid', { name: 'Symbol' })).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: 'Symbol' })).toContainElement(
@@ -62,7 +71,11 @@ describe('SymbolButton', () => {
       editable: true,
       labels: DEFAULT_EDITOR_LABELS,
     });
-    render(<SymbolButton context={context} symbols={[OMEGA]} />);
+    render(
+      <EditorStoreScope context={context}>
+        <SymbolButton symbols={[OMEGA]} />
+      </EditorStoreScope>,
+    );
     await user.click(screen.getByRole('button', { name: 'Symbol' }));
     await screen.findByRole('grid', { name: 'Symbol' });
     const rows = document.querySelectorAll<HTMLElement>('[style*="grid-template-columns"]');

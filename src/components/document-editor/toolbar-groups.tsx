@@ -96,13 +96,7 @@ function itemsByGroup(
       {
         kind: 'custom',
         id: 'block-style',
-        render: (context) => (
-          <BlockStyleSelect
-            context={context}
-            templateStyle={templateStyle}
-            customStyles={customStyles}
-          />
-        ),
+        control: <BlockStyleSelect templateStyle={templateStyle} customStyles={customStyles} />,
       },
     ],
     marks: [...marks, ...(optional.includes('link') ? [linkItem(labels)] : [])],
@@ -115,7 +109,7 @@ function itemsByGroup(
       {
         kind: 'custom',
         id: 'insert-table',
-        render: (context) => <TableButton context={context} />,
+        control: <TableButton />,
       },
       commandItem(
         {

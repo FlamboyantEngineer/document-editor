@@ -4,6 +4,7 @@
 // so the margin and the comments panel show each change at once, with one listing.
 
 import type { AvatarIdentity } from '@flamboyantengineer/ui-components/avatar';
+import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import { createContext, useCallback, useContext, useMemo } from 'react';
 import { listSuggestions } from '../../engine/index.js';
@@ -189,20 +190,20 @@ export function useSharedCommentThreads({
   return shared?.store === store && shared.documentId === documentId ? shared.threads : null;
 }
 
+/** The people who made a document's suggestions, sorted, each once. */
+export function suggestionAuthorsOf(doc: ProseMirrorNode | null): readonly string[] {
+  const found = (doc ? listSuggestions(doc) : []).flatMap(({ author }) => (author ? [author] : []));
+  return [...new Set(found)].sort();
+}
+
+/** Whether two lists of names are the same. */
+export const isSameNames = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((name, index) => name === b[index]);
+
 /** The people who made the document's suggestions, the same list while they stay the same. */
 export function useSuggestionAuthors(state: EditorState | null): readonly string[] {
   const doc = state?.doc ?? null;
-  const key = useMemo(
-    () =>
-      [
-        ...new Set(
-          (doc ? listSuggestions(doc) : []).flatMap(({ author }) => (author ? [author] : [])),
-        ),
-      ]
-        .sort()
-        .join('\n'),
-    [doc],
-  );
+  const key = useMemo(() => suggestionAuthorsOf(doc).join('\n'), [doc]);
   return useMemo(() => (key ? key.split('\n') : []), [key]);
 }
 

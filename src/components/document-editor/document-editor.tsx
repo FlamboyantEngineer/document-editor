@@ -10,7 +10,16 @@ import type {
   RichTextStateUpdate,
 } from '@flamboyantengineer/ui-components/rich-text-editor';
 import type { EditorState } from 'prosemirror-state';
-import { type ComponentType, type ReactNode, type Ref, useMemo, useRef, useState } from 'react';
+import {
+  type ComponentType,
+  createContext,
+  type ReactNode,
+  type Ref,
+  use,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type {
   AssetAdapter,
   CodeSourceAdapter,
@@ -42,15 +51,22 @@ import type { DocumentContextMenuOptions } from './context-providers.js';
 import { useDebugShortcut } from './debug-modes.js';
 import type { HostDialogProps } from './dialog-parts.js';
 import type { DocumentStatusBarOptions } from './document-status-bar.js';
+import type { ToolbarMenus } from './document-toolbar.js';
 import { EditorBody } from './editor-body.js';
-import { useWheelZoom } from './editor-chrome.js';
+import { type ChromeProps, useWheelZoom } from './editor-chrome.js';
 import type { EditorContentsOptions } from './editor-contents.js';
-import { type DocumentMarkup, type ReferenceKind, useShownContext } from './editor-context.js';
+import {
+  type DocumentMarkup,
+  type ObjectDialog,
+  type ReferenceKind,
+  useShownContext,
+} from './editor-context.js';
 import { type DocumentEditorHandle, useCommentRefs } from './editor-handle.js';
 import { useKeyDialog } from './editor-keys.js';
 import { DEFAULT_EDITOR_LABELS, type DocumentEditorLabels } from './editor-labels.js';
 import type { DocumentOverviewOptions } from './editor-overview.js';
 import { EditorScope } from './editor-scope.js';
+import { useShownStore } from './editor-store.js';
 import { EditorSurface } from './editor-surface.js';
 import type { DocumentMenubarOptions } from './menubar-menus.js';
 import { ObjectDialogs, useObjectDialog } from './object-dialogs.js';
@@ -68,6 +84,7 @@ import {
   type DocumentEditorNotifications,
   useActiveProps,
   useElementIdRepair,
+  useHostProps,
 } from './use-host-events.js';
 import { useHostReach } from './use-host-reach.js';
 import { useShownFonts } from './use-pages-fonts.js';
@@ -390,21 +407,20 @@ export function DocumentEditor(given: DocumentEditorProps) {
   const refs = useCommentRefs();
   const [menuKeys] = useState<MenuKeys>(() => new Set());
   useReviewNotifications(view, props);
-  const labels = useMemo(() => ({ ...DEFAULT_EDITOR_LABELS, ...props.labels }), [props.labels]);
+  // The host's props by member, so a literal written anew with each state changes nothing.
+  const host = useHostProps(props);
+  const labels = useMemo(() => ({ ...DEFAULT_EDITOR_LABELS, ...host.labels }), [host.labels]);
   useRoomReloadNotice(props.session, props.feedback, labels.roomChangeRefused);
   const reach = { root, refs, progress, transactions: engine.transactions, drawn: template };
   const { find, scope, exports } = useHostReach(authored, view, reach);
   const templateStyle = useMemo(() => templateProperties(template), [template]);
   const { dialog, open: openDialog, close: closeDialog } = useObjectDialog(editable);
   const context = useShownContext(props, { view, labels, openDialog });
-  const pages = progress.paged?.state ?? null;
-  const { startCommentRef } = refs;
+  const pages = useShownStore(progress.paged?.state ?? null);
   const { toolbarMenus, keyDialog } = useKeyDialog(openDialog);
-  const shown = { props, labels, view, templateStyle, startCommentRef, menuKeys, pages, exports };
-  const chrome = { ...shown, openFind: find.open };
-  // The chrome follows each state after the pages show it (DOCE-EDITOR-1.7).
-  const top = { ...chrome, findRequest: find.request, onFindClose: find.close, toolbarMenus };
-  const bottom = { ...chrome, openDialog };
+  const shown = { labels, view, templateStyle, startCommentRef: refs.startCommentRef, menuKeys };
+  const reached = { ...shown, exports, find, toolbarMenus, openDialog };
+  const { chrome, following } = useChromeProps(host, reached);
   const body = (
     <EditorBody
       props={props}
@@ -419,23 +435,25 @@ export function DocumentEditor(given: DocumentEditorProps) {
     />
   );
   return (
-    <EditorScope context={context} {...scope}>
+    <EditorScope context={context} pages={pages} {...scope}>
       <div
         ref={root}
         {...hooks.root({ className, props, data: rootData(props, layoutState, progress.text) })}
         style={rootStyle(props, templateStyle)}
       >
-        <EditorSurface
-          chrome={chrome}
-          following={{ top, bottom }}
-          root={root}
-          openDialog={openDialog}
-          {...surface}
-        >
-          {body}
-        </EditorSurface>
+        <EditorBodyContext value={body}>
+          <EditorSurface
+            chrome={chrome}
+            following={following}
+            root={root}
+            openDialog={openDialog}
+            {...surface}
+          >
+            {EDITOR_BODY}
+          </EditorSurface>
+        </EditorBodyContext>
         <ObjectDialogs
-          {...props}
+          {...chrome.props}
           dialog={dialog}
           view={view}
           labels={labels}
@@ -446,9 +464,56 @@ export function DocumentEditor(given: DocumentEditorProps) {
   );
 }
 
+// What the chrome takes, which changes only with the host's props, not with each state: the chrome
+// follows each state through the store, after the pages show it (DOCE-EDITOR-1.7).
+function useChromeProps(
+  host: ChromeProps['props'],
+  given: Omit<ChromeProps, 'props' | 'openFind'> & {
+    readonly find: ReturnType<typeof useHostReach>['find'];
+    readonly toolbarMenus: ToolbarMenus;
+    readonly openDialog: (dialog: ObjectDialog) => void;
+  },
+) {
+  const { labels, view, templateStyle, startCommentRef, menuKeys, exports, find } = given;
+  const { toolbarMenus, openDialog } = given;
+  const openFind = find.open;
+  const chrome = useMemo(
+    () => ({
+      props: host,
+      labels,
+      view,
+      templateStyle,
+      startCommentRef,
+      menuKeys,
+      exports,
+      openFind,
+    }),
+    [host, labels, view, templateStyle, startCommentRef, menuKeys, exports, openFind],
+  );
+  const { request: findRequest, close: onFindClose } = find;
+  const following = useMemo(
+    () => ({
+      top: { ...chrome, findRequest, onFindClose, toolbarMenus },
+      bottom: { ...chrome, openDialog },
+    }),
+    [chrome, findRequest, onFindClose, toolbarMenus, openDialog],
+  );
+  return { chrome, following };
+}
+
+// The document in its engine, as the editor draws it for each state: the surface around it keeps
+// its props from one state to the next, so only the body draws (DOCE-EDITOR-1.7).
+const EditorBodyContext = createContext<ReactNode>(null);
+
+function EditorBodySlot() {
+  return use(EditorBodyContext);
+}
+
+const EDITOR_BODY = <EditorBodySlot />;
+
 // What another component reaches the editor by.
 export type { DocumentStatusBarOptions } from './document-status-bar.js';
 export type { DocumentMarkup, EditorContext } from './editor-context.js';
-export { useDocumentEditor } from './editor-store.js';
+export { EditorContextScope, useDocumentEditor, useEditorPart } from './editor-store.js';
 export type { DocumentToolbarOptions } from './toolbar-items.js';
 export type { DocumentLayout } from './use-document-layout.js';

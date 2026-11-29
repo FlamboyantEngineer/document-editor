@@ -11,11 +11,12 @@ import {
 } from '@flamboyantengineer/ui-components/context-menu';
 import { DragHandleGlyph, useResizeObserver } from '@flamboyantengineer/ui-components/core';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import {
   type CSSProperties,
+  memo,
   type PointerEvent,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -30,7 +31,9 @@ import {
   type TableLine,
 } from '../../engine/index.js';
 import { createHooks } from '../../utils/hooks.js';
+import type { EditorContext } from './editor-context.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
+import { useEditorPart } from './editor-store.js';
 import { tableLineEntries } from './table-actions.js';
 import {
   type Box,
@@ -45,9 +48,10 @@ import { resolveTarget, type TableTarget, useTableTarget } from './use-table-tar
 
 interface TableHandlesProps {
   view: EditorView | null;
-  state: EditorState;
   labels: DocumentEditorLabels;
 }
+
+const URGENT = { urgent: true } as const;
 
 interface GripProps {
   axis: TableAxis;
@@ -173,19 +177,25 @@ function Grips({ geometry, target, labels, onPointerDown, onPress }: GripsProps)
  * Draws the grips of the row and column under the pointer, the drop indicator of a drag and the
  * menu a grip opens. Renders an empty layer while no table is under the pointer.
  */
-export function TableHandles({ view, state, labels }: TableHandlesProps) {
+export const TableHandles = memo(function TableHandles({ view, labels }: TableHandlesProps) {
   const [layer, setLayer] = useState<HTMLDivElement | null>(null);
   const controller = useMenuController();
   const { isOpen } = useMenuControllerState(controller);
   const heldRef = useRef(false);
   const [hovered, setTarget] = useTableTarget({ view, layer, heldRef });
+  // Each state at once while a table is under the pointer, and nothing otherwise.
+  const following = useCallback(
+    (editor: EditorContext) => (hovered ? editor.state : null),
+    [hovered],
+  );
+  const state = useEditorPart(following, Object.is, URGENT);
   // A locked table, or one an embed holds, shows no handles: its rows and columns cannot move.
   const target = useMemo(() => {
-    const found = hovered && resolveTarget(state.doc, hovered);
+    const found = hovered && state && resolveTarget(state.doc, hovered);
     if (!found || isPositionLocked(state, found.table + 1)) return null;
     return inEmbeddedTable(state.doc.resolve(found.table + 1)) ? null : found;
   }, [hovered, state]);
-  const table = target ? state.doc.nodeAt(target.table) : null;
+  const table = target && state ? state.doc.nodeAt(target.table) : null;
   const geometry = useTableGeometry(view, { layer, target, table });
   const onMoved = (line: TableLine) =>
     setTarget((current) => current && { ...current, [line.axis]: line.index });
@@ -219,4 +229,4 @@ export function TableHandles({ view, state, labels }: TableHandlesProps) {
       <ContextMenu controller={controller} aria-label={labels.table} />
     </div>
   );
-}
+});

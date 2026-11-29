@@ -7,7 +7,7 @@
 import type { Key } from '@flamboyantengineer/ui-components/core';
 import { FindBar } from '@flamboyantengineer/ui-components/find-bar';
 import type { EditorView } from 'prosemirror-view';
-import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   isMatchReplaceable,
   matchesShortcut,
@@ -23,6 +23,7 @@ import {
 import { searchControlState, searchOptionsOf } from '../../utils/search-options.js';
 import type { EditorPanes } from '../document-panels/document-panels.js';
 import type { EditorContext } from './editor-context.js';
+import { useEditorPart } from './editor-store.js';
 
 /** Which box of the find bar a request focuses: the find box, or the replacement box. */
 export type FindBarMode = 'find' | 'replace';
@@ -33,7 +34,6 @@ export interface FindRequest {
 }
 
 interface DocumentFindBarProps {
-  context: EditorContext;
   /** The latest request, whose box the bar focuses. */
   request: FindRequest;
   onClose: () => void;
@@ -90,14 +90,11 @@ export function useFindBar(
     };
   }, [find, panes, view]);
   useFindShortcuts(rootRef, view, open);
-  return {
-    request,
-    open,
-    close: () => {
-      opened.current = false;
-      setRequest(null);
-    },
-  };
+  const close = useCallback(() => {
+    opened.current = false;
+    setRequest(null);
+  }, []);
+  return { request, open, close };
 }
 
 // Opens the find bar from anywhere in the editor: Mod-F at its find box, Mod-H at its replacement.
@@ -142,10 +139,64 @@ function useTypedQuery(view: EditorView | null, query: string) {
   };
 }
 
-/** The find bar, searching the document the context shows. */
-export function DocumentFindBar({ context, request, onClose, className }: DocumentFindBarProps) {
-  const { labels, view } = context;
+// What the find bar shows for a state: its search, the matches' count and the current one, and
+// what the writer may replace. Compared by value, so a key that leaves them draws nothing.
+interface FindShown {
+  readonly view: EditorView | null;
+  readonly labels: EditorContext['labels'];
+  readonly query: string;
+  readonly selected: ReadonlySet<Key>;
+  readonly current: number;
+  readonly matchCount: number;
+  readonly canReplace: boolean;
+  readonly replaceCurrent: boolean;
+  readonly replaceAny: boolean;
+}
+
+function findShown(context: EditorContext): FindShown {
   const { query, selected, current, matchCount } = searchControlState(context.state, 'find');
+  const canReplace = context.editable && !context.locked;
+  const replaceable = canReplace ? replaceability(context.state) : { current: false, any: false };
+  return {
+    view: context.view,
+    labels: context.labels,
+    query,
+    selected,
+    current,
+    matchCount,
+    canReplace,
+    replaceCurrent: replaceable.current,
+    replaceAny: replaceable.any,
+  };
+}
+
+const sameKeys = (a: ReadonlySet<Key>, b: ReadonlySet<Key>) =>
+  a.size === b.size && [...a].every((key) => b.has(key));
+
+const sameFind = (a: FindShown, b: FindShown) =>
+  a.view === b.view &&
+  a.labels === b.labels &&
+  a.query === b.query &&
+  sameKeys(a.selected, b.selected) &&
+  a.current === b.current &&
+  a.matchCount === b.matchCount &&
+  a.canReplace === b.canReplace &&
+  a.replaceCurrent === b.replaceCurrent &&
+  a.replaceAny === b.replaceAny;
+
+/** The find bar, searching the document the editor shows, drawn only when what it shows changes. */
+export const DocumentFindBar = memo(function DocumentFindBar(props: DocumentFindBarProps) {
+  const shown = useEditorPart(findShown, sameFind);
+  return shown ? <ShownFindBar {...props} shown={shown} /> : null;
+});
+
+function ShownFindBar({
+  request,
+  onClose,
+  className,
+  shown,
+}: DocumentFindBarProps & { shown: FindShown }) {
+  const { labels, view, query, selected, current, matchCount, canReplace } = shown;
   const typed = useTypedQuery(view, query);
   const findRef = useRef<HTMLInputElement>(null);
   const replacementRef = useRef<HTMLInputElement>(null);
@@ -159,8 +210,6 @@ export function DocumentFindBar({ context, request, onClose, className }: Docume
   const run = (command: Parameters<EditorContext['run']>[0]) => {
     if (view) command(view.state, view.dispatch, view);
   };
-  const canReplace = context.editable && !context.locked;
-  const replaceable = replaceability(context.state);
   return (
     <FindBar
       className={className}
@@ -186,8 +235,8 @@ export function DocumentFindBar({ context, request, onClose, className }: Docume
         ? {
             onReplace: (replacement: string) => run(replaceMatch(replacement)),
             onReplaceAll: (replacement: string) => run(replaceAllMatches(replacement)),
-            isReplaceDisabled: !replaceable.current,
-            isReplaceAllDisabled: !replaceable.any,
+            isReplaceDisabled: !shown.replaceCurrent,
+            isReplaceAllDisabled: !shown.replaceAny,
             replacementInputRef: replacementRef,
           }
         : {})}
