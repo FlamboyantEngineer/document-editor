@@ -1,6 +1,5 @@
-// Holds a projection's text layout engine behind the `textLayout: 'pretext'` option: the engine
-// module loads on first use, so an editor without the option never loads the layout engine, and
-// the engine is made again for each template the pages are laid out with, when code's line
+// Holds a projection's text layout engine: the engine module loads on first use, so an editor in the
+// web layout never loads it, and the engine is made again for each template the pages are laid out with, when code's line
 // numbers are turned on or off, and when the language the document is laid out in changes. It
 // measures with the fonts the host serves (DOCE-HOST-1.14.1), and asks for a family a new
 // template names.
@@ -15,6 +14,7 @@ import {
   type ResolvedFootnoteSettings,
   type TemplateFile,
 } from '../model/index.js';
+import type { CodeLineNumbers } from '../model/pagination/code-lines.js';
 import { stableKey } from '../utils/stable-key.js';
 import { templateFontFamilies } from './fonts.js';
 import type { PagesFonts, ServedFonts } from './served-fonts.js';
@@ -25,8 +25,8 @@ import type { PagesTextEngine } from './text-engine-types.js';
 export interface TextLayoutSetting {
   /** The template the pages are laid out with now. */
   readonly template: () => TemplateFile;
-  /** Whether code blocks are drawn with a gutter of line numbers now; none when not given. */
-  readonly codeLineNumbers?: (() => boolean) | undefined;
+  /** Which code is drawn with a gutter of line numbers now; none when not given. */
+  readonly codeLineNumbers?: (() => CodeLineNumbers) | undefined;
   /**
    * The node types the host draws with node views of its own now; another set makes the engine
    * again (DOCE-PAGINATION-7.17).
@@ -64,10 +64,22 @@ export interface TextEngineHolder {
   version(): number;
   /** Settles once the engine's module has loaded, or failed to, which leaves no engine. */
   readonly loaded: Promise<unknown>;
-  /** Why no engine can be made: the served fonts cannot be read, or the module failed to load. */
-  failure?(): string | null;
+  /**
+   * Why no engine can be made: none is held, the served fonts cannot be read, or the module failed
+   * to load (DOCE-PAGINATION-12.5); null while one can be.
+   */
+  failure(): string | null;
   destroy(): void;
 }
+
+/** The holder of a projection given no text layout: its pages fail with `no-engine`. */
+export const NO_TEXT_ENGINE: TextEngineHolder = {
+  engine: () => null,
+  version: () => 0,
+  loaded: Promise.resolve(),
+  failure: () => 'no-engine',
+  destroy: () => undefined,
+};
 
 interface EngineModule {
   readonly createPagesTextEngine: typeof createPagesTextEngine;
@@ -108,7 +120,7 @@ const settingInputs = ({ layoutRules, markup }: TextLayoutSetting, { layouter }:
 // What an engine is made for besides the served fonts: read from the setting on each ask.
 interface Making {
   readonly template: TemplateFile;
-  readonly codeLineNumbers: boolean;
+  readonly codeLineNumbers: CodeLineNumbers;
   readonly language: string;
   readonly hostViews: readonly string[];
 }
@@ -237,7 +249,7 @@ export function holdTextEngine(options: {
   };
   // The holder's version moves with the engine's atoms (DOCE-PAGINATION-12.13), and keeps what
   // they moved when the engine is made again, so it never goes back.
-  const atoms = () => current?.atomsVersion?.() ?? 0;
+  const atoms = () => current?.atomsVersion() ?? 0;
   const drop = () => {
     version += atoms();
     current?.destroy();
@@ -266,15 +278,13 @@ export function holdTextEngine(options: {
       drop();
       version += 1;
       askFor(now.template);
-      const { language } = now;
       const engine = made.createPagesTextEngine({
         ...servedInputs(fonts),
         ...now,
         state: options.state,
         ...settingInputs(options.setting, made),
       });
-      // What draws the pages draws them in the language they were laid out in (DOCE-PAGINATION-13.10).
-      current = Object.assign(engine, { language, number: numberedLike(engine, counted) });
+      current = Object.assign(engine, { number: numberedLike(engine, counted) });
       return current;
     },
     // Another markup keeps the engine, but moves the lines it draws, as math laid out again does.
@@ -290,10 +300,8 @@ export function holdTextEngine(options: {
 }
 
 /**
- * The engine a projection's pages lay out with now; else why they can have none (none held, or the
- * one held cannot be made); else null while it loads.
+ * The engine a projection's pages lay out with now; else why they can have none; else null while
+ * it loads.
  */
-export function engineOrFailure(text: TextEngineHolder | null): PagesTextEngine | string | null {
-  if (!text) return 'no-engine';
-  return text.engine() ?? text.failure?.() ?? null;
-}
+export const engineOrFailure = (text: TextEngineHolder): PagesTextEngine | string | null =>
+  text.engine() ?? text.failure();

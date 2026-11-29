@@ -50,7 +50,7 @@ function positionOf(doc: ProseMirrorNode, target: ProseMirrorNode): number {
 
 // The pages' engine; footnote markers laid out too, as once thread Q3's superscript fix lands.
 function engineOf() {
-  return createPagesTextEngine({ template: BASE_TEMPLATE, refusedTextAtoms: new Map() });
+  return createPagesTextEngine({ template: BASE_TEMPLATE });
 }
 
 function engineOfEquations() {

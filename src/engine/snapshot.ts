@@ -5,6 +5,7 @@
 
 import type { EditorView } from 'prosemirror-view';
 import {
+  documentDirection,
   documentLanguage,
   findTemplateSection,
   type TemplateFile,
@@ -125,9 +126,12 @@ function copyPages(
 
 // The language the pages are laid out in, the document's own, else its template's
 // (DOCE-PAGINATION-9.16), which picks their fonts' fallbacks, hyphenation and quotes; never the
-// host page's.
+// host page's;
+// with the document's one direction (DOCE-PAGINATION-9.12).
 function languageAttribute(view: EditorView, template: TemplateFile): string {
-  return ` lang="${escapeHtml(documentLanguage(view.state.doc, template))}"`;
+  const { doc } = view.state;
+  const direction = documentDirection(doc, template);
+  return ` lang="${escapeHtml(documentLanguage(doc, template))}" dir="${direction}"`;
 }
 
 // The editor root's hooks around the pages, so stylesheets scoped to the editor style them too,

@@ -7,17 +7,18 @@ import type { Mark, Node as ProseMirrorNode } from 'prosemirror-model';
 import { citationIdentifiers } from '../model/citation-identifiers.js';
 import type { AtomPlace } from './atoms.js';
 import { hasCodeCaretLine } from './blocks/linked-code.js';
-import { type BodyVariables, PAGE_VARIABLES } from './body-variables.js';
-import { continueCode, joinCode, markedItem, type OpenCode } from './code-boxes.js';
+import type { BodyVariables } from './body-variables.js';
+import { type CodeItem, continueCode, joinCode, markedItem, type OpenCode } from './code-boxes.js';
 import { isHidden } from './hidden-suggestions.js';
 import type { InsertedText } from './inserted-text.js';
+import type { ValueBoxAt } from './line-table.js';
 import { type MathLayouts, type MathRecorder, placeMath } from './math-atoms.js';
-import { pageBoxWidth } from './page-box.js';
 import type { ReserveCluster, ReservedBox } from './reserved-boxes.js';
 import { TEXT_ATOMS, textAtomItem, type TextAtomSource } from './text-atoms.js';
 import { textPieces } from './text-pieces.js';
 import { type BlockTypography, fontString, type FontStyle, markedFont } from './typography.js';
-import { holdsReserved, valueLines, type ValueWord, variableText } from './variable-pieces.js';
+import type { ValueWord } from './variable-pieces.js';
+import { variableItems } from './variable-runs.js';
 import { wholeText } from './whole-text.js';
 
 /** An inline atom's box, in CSS pixels. */
@@ -74,6 +75,7 @@ type TextRuns =
       readonly hidden: readonly HiddenRange[];
       /** The boxes its page variables are drawn in (`BodyVariables`), in order. */
       readonly boxes: readonly ReservedBox[];
+      readonly valueBoxes: readonly ValueBoxAt[];
     }
   | { readonly ok: false; readonly reason: string };
 
@@ -115,12 +117,14 @@ interface RunInput {
   readonly hidden?: string | null | undefined;
   /** The width a cluster the measurer cannot measure reliably takes (`ReserveCluster`). */
   readonly reserve?: ReserveCluster | undefined;
+  /** A reserved value row's width in its own font, keeping its white space. */
+  readonly valueWidth?: ((text: string, font: string) => number) | undefined;
   /** Ends the run at a content offset and starts the next there, as a line feed in a value does. */
   readonly breakRun?: ((at: number) => Builder) | undefined;
 }
 
 interface Builder {
-  items: (RichInlineItem | RichInlineBox)[];
+  items: CodeItem[];
   offsets: number[];
   atoms: (InlineAtomSize | null)[];
   sides: (number | null)[];
@@ -155,7 +159,7 @@ function addText(
     node = null,
     words = null,
   }: {
-    item: RichInlineItem | RichInlineBox;
+    item: CodeItem;
     offset: number;
     box: InlineAtomSize | null;
     side?: number | null;
@@ -173,7 +177,7 @@ function addText(
   const index = run.items.length - 1;
   const { open, continues } = continueCode(run.code, marks);
   if (continues) joinCode(run.items, { before: run.code?.index ?? null, after: index });
-  run.code = open && { ...open, index: 'font' in item ? index : open.index };
+  run.code = open && { ...open, index: 'font' in item || item.extraWidth ? index : open.index };
 }
 
 // Adds the words inserted at an offset, each an item of its own in the block's font, so a line
@@ -224,6 +228,7 @@ interface InlinePlace {
   readonly offset: number;
   readonly input: RunInput;
   readonly boxes: ReservedBox[];
+  readonly valueBoxes: ValueBoxAt[];
 }
 
 // A host rule's box takes precedence over the node's built-in inline layout.
@@ -242,8 +247,6 @@ function addInline(run: Builder, at: InlinePlace): string | null {
 // Adds an inline atom as text or a measured box, or returns why it could not be laid out.
 function addAtom(run: Builder, { child, offset, input }: InlinePlace): string | null {
   const name = child.type.name;
-  const refused = input.textAtoms?.refused?.get(name);
-  if (refused !== undefined) return refused;
   const atom = (input.textAtoms?.types ?? TEXT_ATOMS).has(name)
     ? textAtom(child, input)
     : measuredAtom(child, input);
@@ -262,47 +265,18 @@ function placedInline(child: ProseMirrorNode, math: MathLayouts, input: RunInput
   return { width, height: ascent + descent, baseline: ascent };
 }
 
-// A template variable as the text it shows, in its marks' font; nothing for one that shows none.
-// In a page's body, a page variable takes its box (DOCE-PAGINATION-11.13).
-function addVariable(run: Builder, at: InlinePlace): string | null {
-  const { child, offset, input } = at;
-  const { variables, bodyVariables: body } = input;
-  const key = String(child.attrs.variableKey ?? '');
-  const font = fontString(markedFont(input.typography, child.marks));
-  if (!variables && body && PAGE_VARIABLES.has(key)) {
-    const width = pageBoxWidth(body.digits(), font);
-    addText(run, { item: { width }, offset, box: null, marks: child.marks });
-    at.boxes.push({ from: offset, to: offset + child.nodeSize, width });
-    return null;
-  }
-  const { text, value } = variableText(child, { key, variables, body });
-  const box = text ? textBox(child, input) : null;
-  if (value && !holdsReserved(text, font, input.reserve)) {
-    addValuePieces(run, { ...at, text, font, box });
-    return null;
-  }
-  // Whole, in its marks' font, padded in inline code and growing its line, as their text is: the
-  // text a variable holds, and a value with a cluster of a reserved width, which takes one box.
-  const item = text ? markedItem({ text, font, break: 'never' }, child.marks) : { width: 0 };
-  addText(run, { item, offset, box, marks: child.marks, node: child.nodeSize });
-  return null;
-}
-
-// A variable's value, each of its lines one item at the variable's inside (`valueLines`), at its
-// first word's side; a line feed ends its run, as the browser breaks the line there.
-function addValuePieces(
-  run: Builder,
-  at: InlinePlace & { text: string; font: string; box: InlineAtomSize | null },
-) {
-  const { child, offset, input, font, box } = at;
-  const [inside, marks] = [offset + 1, child.marks];
+// A value's explicit line feed ends its run at the position of its words inside the variable.
+function addVariable(run: Builder, { child, offset, input, boxes, valueBoxes }: InlinePlace): null {
+  const items = variableItems(child, { ...input, offset });
+  const box = items.some(({ shown }) => shown) ? textBox(child, input) : null;
   let current = run;
-  for (const { text, words, feed } of valueLines(at.text)) {
-    const item = text ? markedItem({ text, font }, marks) : { width: 0 };
-    const side = words[0]?.side ?? 0;
-    addText(current, { item, offset: inside, box: text ? box : null, side, marks, words });
-    if (feed) current = input.breakRun?.(inside) ?? current;
+  for (const { shown, feed, reserved, valueBox, ...item } of items) {
+    addText(current, { ...item, box: shown ? box : null, marks: child.marks });
+    if (reserved) boxes.push(reserved);
+    if (valueBox) valueBoxes.push(valueBox);
+    if (feed) current = input.breakRun?.(item.offset) ?? current;
   }
+  return null;
 }
 
 // A fragment after the first of a split block.
@@ -341,6 +315,7 @@ export function buildRuns(input: RunInput): TextRuns {
   }
   const hidden: [number, number][] = [];
   const boxes: ReservedBox[] = [];
+  const valueBoxes: ValueBoxAt[] = [];
   const breakRun = (at: number) => {
     runs.push(finish(run, at, true));
     run = startRun(at);
@@ -376,7 +351,7 @@ export function buildRuns(input: RunInput): TextRuns {
       }
     } else {
       insert(run, offset);
-      failure = addInline(run, { child, offset, input: { ...input, breakRun }, boxes });
+      failure = addInline(run, { child, offset, input: { ...input, breakRun }, boxes, valueBoxes });
     }
   });
   if (failure) return { ok: false, reason: failure };
@@ -390,5 +365,5 @@ export function buildRuns(input: RunInput): TextRuns {
   // The editable view and print add a break for the caret after a terminal code newline.
   if (hasCodeCaretLine(node) && node.lastChild?.text?.endsWith('\n') === true) breakRun(size);
   runs.push(finish(run, size, false));
-  return { ok: true, runs, hidden, boxes };
+  return { ok: true, runs, hidden, boxes, valueBoxes };
 }

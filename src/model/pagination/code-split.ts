@@ -4,6 +4,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { countPrefix } from '../../utils/count-prefix.js';
+import { firstCodeLine, gutterDigits } from './code-lines.js';
 import type { LayoutBlock, SplitBlock, SplitContext } from './page-layout.js';
 import { splitPartOf } from './split-part.js';
 import { canSplitAt, measuredLineRange, snapSplitHeight } from './text-line-split.js';
@@ -122,11 +123,6 @@ function planIndexedCodeSplit(
   };
 }
 
-function lineStart(value: unknown): number {
-  const line = Number(value);
-  return Number.isInteger(line) && line >= 1 ? line : 1;
-}
-
 // Whether code split inside a line: a split at a line break drops it, one inside a line nothing.
 const insideLine = (plan: TextSplitPlan) => plan.next === plan.end;
 
@@ -135,8 +131,8 @@ function splitCodeNode(
   node: ProseMirrorNode,
   plan: TextSplitPlan,
 ): [ProseMirrorNode, ProseMirrorNode] {
-  const [head, tail] = splitTextNode(node, plan);
-  const first = lineStart(node.attrs.codeLineStart);
+  const [head, tail] = splitTextNode(node, plan, { codeGutterDigits: gutterDigits(node) });
+  const first = firstCodeLine(node);
   const inLine = insideLine(plan);
   const attrs = {
     ...tail.attrs,
@@ -154,15 +150,16 @@ export function splitLinkedCode(
 ): [ProseMirrorNode, ProseMirrorNode] {
   const code = String(node.attrs.code ?? '');
   const part = splitPartOf(node) ?? 0;
-  const first = lineStart(node.attrs.startLine);
+  const first = firstCodeLine(node);
+  const attrs = { ...node.attrs, codeGutterDigits: gutterDigits(node) };
   const head = node.type.create(
-    { ...node.attrs, code: code.slice(0, plan.end), splitPartIndex: part },
+    { ...attrs, code: code.slice(0, plan.end), splitPartIndex: part },
     null,
     node.marks,
   );
   const tail = node.type.create(
     {
-      ...node.attrs,
+      ...attrs,
       code: code.slice(plan.next),
       splitPartIndex: part + 1,
       codeBlockContinued: true,

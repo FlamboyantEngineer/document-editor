@@ -397,6 +397,19 @@ describe('DocumentViewer', () => {
     expect(screen.getByRole('document', { name: 'Unnamed' })).toHaveAttribute('lang', '');
   });
 
+  it('DOCE-PAGINATION-9.12 draws its pages in the document direction, not its host page’s', () => {
+    vi.stubGlobal('IntersectionObserver', FakeObserver);
+    const rtl = { ...tenPages(2), direction: 'rtl' as const };
+    const { rerender } = render(
+      <div dir="rtl">
+        <DocumentViewer layout={tenPages(2)} template={BASE_TEMPLATE} label="Notes" />
+      </div>,
+    );
+    expect(screen.getByRole('document', { name: 'Notes' })).toHaveAttribute('dir', 'ltr');
+    rerender(<DocumentViewer layout={rtl} template={BASE_TEMPLATE} label="Notes" />);
+    expect(screen.getByRole('document', { name: 'Notes' })).toHaveAttribute('dir', 'rtl');
+  });
+
   it('DOCE-PAGINATION-13.6 draws a page’s content and asks for its images only as it comes into view', () => {
     vi.stubGlobal('IntersectionObserver', FakeObserver);
     const resolveImage = vi.fn((src: string) => `https://assets.example.test/${src}`);
@@ -552,7 +565,7 @@ describe('DocumentViewer', () => {
       styles: {
         ...BASE_TEMPLATE.styles,
         paragraph: { font: 'serif, Healthy' },
-        heading1: { font: 'Healthy, Reading' },
+        heading1: { font: 'Healthy, Unserved Middle, Reading' },
         heading2: { font: 'Reading' },
       },
     };

@@ -191,9 +191,10 @@ export const TEMPLATE_SECTIONS: readonly TemplateSettingSection[] = [
     ],
   },
   {
-    // The language text is broken into lines in, when the document names none (DOCE-PAGINATION-9.16).
+    // The language text is broken into lines in, when the document names none (DOCE-PAGINATION-9.16),
+    // and the direction it runs in.
     id: 'language',
-    title: 'Language',
+    title: 'Language and direction',
     scope: [],
     documentOnly: true,
     settings: [
@@ -204,6 +205,16 @@ export const TEMPLATE_SECTIONS: readonly TemplateSettingSection[] = [
           value === '' || value === null || canonicalLanguage(value)
             ? null
             : 'Type a language tag, such as en-GB.',
+      },
+      // The one direction the document's text runs in, when the document sets none
+      // (DOCE-PAGINATION-9.12).
+      {
+        ...setting(
+          'direction',
+          'Text direction',
+          choice(['ltr', 'Left to right'], ['rtl', 'Right to left']),
+        ),
+        hint: 'Text in the other direction runs that way only within its line',
       },
     ],
   },

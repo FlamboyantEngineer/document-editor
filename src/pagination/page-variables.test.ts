@@ -9,7 +9,8 @@ import {
   setPageRegions,
   type StoredNode,
 } from '../model/index.js';
-import { createPageVariables, refreshPageVariables } from './index.js';
+import { createPageVariables, pageVariablesKey, refreshPageVariables } from './index.js';
+import { shownVariableWords } from './page-variables.js';
 
 const variable = (key: string): StoredNode => ({ type: 'variable', attrs: { key } });
 const text = (value: string): StoredNode => ({ type: 'text', text: value });
@@ -103,6 +104,24 @@ describe('page variables', () => {
       'Page 1 of 1, February 3, 2026',
     );
     view.destroy();
+  });
+
+  it('DOCE-PAGINATION-8.2 builds the page widgets of a value with many words', () => {
+    const { doc } = documentWithRegions();
+    const withValue = new Transform(doc).setDocAttribute('values', {
+      'document.name': 'x '.repeat(200_000),
+    }).doc;
+    const state = EditorState.create({ doc: withValue, plugins: [createPageVariables()] });
+    let inside = -1;
+    state.doc.descendants((node, pos) => {
+      if (node.type.name !== 'template_variable' || node.attrs.variableKey !== 'document.name')
+        return true;
+      inside = pos + 1;
+      return false;
+    });
+    const words = shownVariableWords(pageVariablesKey.getState(state), inside);
+    expect(words).toHaveLength(200_000);
+    expect(words.at(-1)).toEqual({ text: 'x ', side: 399_998 });
   });
 
   it('DOCE-PAGINATION-7.19 moves the values with text typed around them, and shows a variable added', () => {

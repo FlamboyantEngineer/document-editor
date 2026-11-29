@@ -42,7 +42,7 @@ describe('layout inputs', () => {
       fonts: { faces: [face([1, 2, 3])], generics: { serif: 'Lab Serif' } },
     };
     expect(layoutInputsKey(layoutInputs(again))).toBe(layoutInputsKey(layoutInputs(base)));
-    expect(layoutInputsKey(layoutInputs(base))).toMatch(/^14-[0-9a-f]{16}$/);
+    expect(layoutInputsKey(layoutInputs(base))).toMatch(/^16-[0-9a-f]{16}$/);
   });
 
   it('DOCE-PAGINATION-13.12 ignores object key order throughout the resolved template', () => {
@@ -152,7 +152,6 @@ describe('layout inputs', () => {
       math: { ...base, math: null },
       rules: { ...base, rules: { signature: { size: () => ({ height: 20 }), sizeKey: 2 } } },
       hostViews: { ...base, hostViews: ['signature'] },
-      refusedTextAtoms: { ...base, refusedTextAtoms: new Map([['citation', 'host draws it']]) },
     };
     for (const [name, changed] of Object.entries(changes)) {
       const inputs = layoutInputs(changed);
@@ -163,6 +162,13 @@ describe('layout inputs', () => {
       expect(differing).toEqual([name]);
       expect(layoutInputsKey(inputs)).not.toBe(key);
     }
+  });
+
+  it('DOCE-PAGINATION-13.12 keys linked-only line numbers separately from all or none', () => {
+    const modes = [true, 'linked', false] as const;
+    const inputs = modes.map((codeLineNumbers) => layoutInputs({ ...base, codeLineNumbers }));
+    expect(inputs.map((input) => input.codeLineNumbers)).toEqual(['on', 'linked', 'off']);
+    expect(new Set(inputs.map(layoutInputsKey)).size).toBe(modes.length);
   });
 
   it('DOCE-PAGINATION-13.12 keys the rules that move blocks between pages, and the host views in any order', () => {

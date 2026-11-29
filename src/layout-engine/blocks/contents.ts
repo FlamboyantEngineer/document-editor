@@ -60,7 +60,7 @@ function rowPlace(settings: Settings, at: { level: number; leader: boolean }) {
 
 interface RowAt {
   readonly node: ProseMirrorNode;
-  readonly text: BlockTextLayout & Required<Pick<BlockTextLayout, 'layoutContentsRow'>>;
+  readonly text: BlockTextLayout;
   readonly list: ContentsList;
   readonly settings: Settings;
   readonly width: number;
@@ -112,9 +112,12 @@ function layText(
   { text, role }: { text: string; role: 'title' | 'empty' },
 ): LayoutBlock | { reason: string } {
   const { list, width } = at;
-  const layout = context.options.text.layoutContentsText;
-  if (!layout) return { reason: 'a list of contents title is not laid out by the engine yet' };
-  const result = layout(text, { width, kind: list.kind, scope: context.place.scope, role });
+  const result = context.options.text.layoutContentsText(text, {
+    width,
+    kind: list.kind,
+    scope: context.place.scope,
+    role,
+  });
   if (!result.ok) return { reason: result.reason };
   return {
     node: at.node,
@@ -127,14 +130,10 @@ function layText(
 
 /** A list of contents block: its title or empty message, then its rows, at its padding. */
 export function layContents(context: BlockContext, node: ProseMirrorNode): Laid {
-  const list = context.options.contentsOf?.(node);
+  const list = context.options.contentsOf(node);
   if (!list) return notLaid(node, 'a list of contents without its rows');
   const { text } = context.options;
-  const { layoutContentsRow } = text;
   const settings = context.metrics.contents(list.kind);
-  if (!layoutContentsRow) {
-    return notLaid(node, 'list of contents rows are not laid out by the engine yet');
-  }
   const width = Math.max(
     1,
     context.place.width - pixels(settings.padding.left) - pixels(settings.padding.right),
@@ -152,10 +151,10 @@ export function layContents(context: BlockContext, node: ProseMirrorNode): Laid 
     blocks.push(block);
   }
   const heads = blocks.length;
-  const digits = context.options.pageDigits?.() ?? PAGE_DIGITS;
+  const digits = context.options.pageDigits();
   const rowAt: RowAt = {
     node,
-    text: { ...text, layoutContentsRow },
+    text,
     list,
     settings,
     width,

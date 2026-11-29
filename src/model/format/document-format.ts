@@ -54,6 +54,8 @@ export interface DocumentFile {
   template?: TemplatePin | null;
   /** The language its text is laid out in, a language tag; its template's when none. */
   language?: string | null;
+  /** The direction its text runs in, `ltr` or `rtl`; its template's when none, else `ltr`. */
+  direction?: 'ltr' | 'rtl' | null;
   /**
    * The text each variable it shows had when last refreshed, by key; a page's number and the page
    * count are laid out, never stored (DOCE-FORMAT-1.7).
@@ -142,6 +144,7 @@ export const STORED_NODE_TYPES: Readonly<Record<string, StoredTypeMapping>> = Ob
       codeBlockContinued: null,
       codeLineContinued: null,
       codeLineStart: null,
+      codeGutterDigits: null,
     },
   },
   linked_code_block: {
@@ -153,6 +156,7 @@ export const STORED_NODE_TYPES: Readonly<Record<string, StoredTypeMapping>> = Ob
       startLine: 'startLine',
       codeBlockContinued: null,
       codeLineContinued: null,
+      codeGutterDigits: null,
     },
   },
   figure: {

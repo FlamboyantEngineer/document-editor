@@ -24,8 +24,8 @@ export interface PagesLayoutBlock {
   /** A numbered heading's number, with its space, on its first part. */
   readonly number?: string | undefined;
   /**
-   * Its measured property as a declaration: a numbered heading's first line's indent
-   * (`--de-first-indent`), drawn before its number.
+   * Its measured first line indent (`--de-first-indent`), such as the indent before a numbered
+   * heading's or paragraph's number.
    */
   readonly style?: string | undefined;
   /** `rtl` when it is drawn right to left (DOCE-PAGINATION-9.12); absent when left to right. */
@@ -61,6 +61,17 @@ export interface PagesLayoutNumber {
   readonly number: string;
   /** A heading's number, drawn in `data-number`; else drawn in `--de-number`. */
   readonly heading: boolean;
+}
+
+/** A numbered paragraph's label and gutter on the pages, by position. */
+export interface PagesLayoutParagraphNumber {
+  readonly pos: number;
+  readonly text: string;
+  readonly level: number;
+  /** The properties that place the label and text. */
+  readonly style: string;
+  /** A later part keeps the gutter and draws no label. */
+  readonly continued?: true;
 }
 
 /**
@@ -106,6 +117,8 @@ export interface PagesLayout {
   readonly variables: readonly PagesLayoutVariable[];
   /** The heading, caption and equation numbers the pages draw, by position. */
   readonly numbers: readonly PagesLayoutNumber[];
+  /** The paragraph numbers the pages draw, by position; absent in older layouts. */
+  readonly paragraphNumbers?: readonly PagesLayoutParagraphNumber[] | undefined;
   /**
    * The typeset math the pages draw, by position (DOCE-PAGINATION-13.2); math missing from it,
    * not typeset yet, is drawn as its source. Absent in a layout of an older library version.
@@ -125,6 +138,11 @@ export interface PagesLayout {
    * whatever language is around it, as its line breaks, quotes and font fallbacks depend on it.
    */
   readonly language: string;
+  /**
+   * `rtl` when the document's text runs right to left (DOCE-PAGINATION-9.12), the `dir` around
+   * its pages; absent when left to right.
+   */
+  readonly direction?: 'rtl' | undefined;
   /**
    * The layout's recorded inputs besides the document, each as a short key
    * (DOCE-PAGINATION-13.12): the served faces, the shaper, Pretext, the math layouter, the

@@ -1,6 +1,6 @@
 // Whether Pretext layout can start: the host's shaper and font files, asked for once (DOCE-HOST-1.14).
 // Nothing is measured until both have arrived; until then, and when the host serves neither, the
-// pages keep the browser's own layout and the phase says why. No fallback font is ever measured.
+// pages are not laid out and the phase says why. No fallback font is ever measured.
 
 import type { FontsAdapter } from '../../host/adapters.js';
 import type { FontFiles } from '../../host/font-files.js';

@@ -3,7 +3,14 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
-import { ReplaceStep, type Step, type StepMap } from 'prosemirror-transform';
+import {
+  AddMarkStep,
+  RemoveMarkStep,
+  ReplaceAroundStep,
+  ReplaceStep,
+  type Step,
+  type StepMap,
+} from 'prosemirror-transform';
 
 /** A range of a document, from one position to another. */
 export interface ChangedRange {
@@ -11,15 +18,34 @@ export interface ChangedRange {
   readonly to: number;
 }
 
-// The ranges a step changed, in the document after it: what it replaced or inserted, or, for a
-// step that moves no position, such as a mark or an attribute, where it applies.
-function stepRanges(step: Step): ChangedRange[] {
+// The ranges a step's map replaced, in the document after it; none for a step moving nothing.
+function replacedRanges(step: Step): ChangedRange[] {
   const ranges: ChangedRange[] = [];
   step.getMap().forEach((...range: number[]) => {
     // A range's start and end before the step, then after it.
     const [, , from = 0, to = 0] = range;
     ranges.push({ from, to });
   });
+  return ranges;
+}
+
+/**
+ * The one range a replacing or marking step spans, from its start to its end, in the document
+ * after it; none for any other step, such as an attribute's.
+ */
+export function stepSpan(step: Step): ChangedRange[] {
+  if (step instanceof AddMarkStep || step instanceof RemoveMarkStep) {
+    return [{ from: step.from, to: step.to }];
+  }
+  if (!(step instanceof ReplaceStep || step instanceof ReplaceAroundStep)) return [];
+  const map = step.getMap();
+  return [{ from: map.map(step.from, -1), to: map.map(step.to, 1) }];
+}
+
+// The ranges a step changed, in the document after it: what it replaced or inserted, or, for a
+// step that moves no position, such as a mark or an attribute, where it applies.
+function stepRanges(step: Step): ChangedRange[] {
+  const ranges = replacedRanges(step);
   if (ranges.length > 0) return ranges;
   const { from, to, pos } = step as Partial<Record<'from' | 'to' | 'pos', number>>;
   if (from !== undefined && to !== undefined) return [{ from, to }];
@@ -40,18 +66,21 @@ function movesNothing(map: StepMap): boolean {
 
 /**
  * The ranges of the last transaction's document that a run of transactions changed: replaced,
- * inserted, marked or given attributes, one for each range a step changed, mapped through the steps
- * after it that move positions, so a transaction of many attribute steps, as giving every element
- * its id, is not mapped once per pair of steps.
+ * inserted, marked or given attributes, one for each range a step changed (`rangesOf`, by default
+ * all of these), mapped through the steps after it that move positions, so a transaction of many
+ * attribute steps, as giving every element its id, is not mapped once per pair of steps.
  */
-export function changedRanges(transactions: readonly Transaction[]): ChangedRange[] {
+export function changedRanges(
+  transactions: readonly Transaction[],
+  rangesOf: (step: Step) => readonly ChangedRange[] = stepRanges,
+): ChangedRange[] {
   const steps = transactions.flatMap((tr) => tr.steps);
   const moving = steps.flatMap((step, index) => {
     const map = step.getMap();
     return movesNothing(map) ? [] : [{ index, map }];
   });
   return steps.flatMap((step, index) =>
-    stepRanges(step).map((range) => {
+    rangesOf(step).map((range) => {
       let { from, to } = range;
       for (const later of moving) {
         if (later.index <= index) continue;
@@ -61,6 +90,19 @@ export function changedRanges(transactions: readonly Transaction[]): ChangedRang
       return { from, to: Math.max(from, to) };
     }),
   );
+}
+
+/**
+ * The start and end of each range a run of transactions' steps replaced (`replacedRanges`), in the
+ * last one's document: mapped through the later steps of its own transaction as `changedRanges`
+ * does, then through each later transaction's mapping.
+ */
+export function replacedEnds(transactions: readonly Transaction[]): number[] {
+  return transactions.flatMap((tr, index) => {
+    const later = transactions.slice(index + 1);
+    const map = (pos: number) => later.reduce((at, next) => next.mapping.map(at), pos);
+    return changedRanges([tr], replacedRanges).flatMap(({ from, to }) => [map(from), map(to)]);
+  });
 }
 
 /**

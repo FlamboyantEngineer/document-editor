@@ -86,11 +86,25 @@ export const STUB_INPUTS: LayoutInputs = {
   markup: 'all',
   codeLineNumbers: 'off',
   segmentation: '',
-  unicode: '',
   rules: '',
   hostViews: '',
   refusedTextAtoms: '',
 };
+
+/** What an engine reads when nothing is numbered, sized or served, as a fake's defaults. */
+export const ENGINE_DEFAULTS = {
+  fonts: () => null,
+  language: '',
+  digits: () => 3,
+  contentsKeyOf: () => '',
+  numbersVersion: () => 0,
+  mathVersion: () => 0,
+  atomsVersion: () => 0,
+  hiddenSuggestion: () => null,
+  sizedType: () => false,
+  objectOf: () => null,
+  objectsVersion: () => 0,
+} satisfies Partial<PagesTextEngine>;
 
 export function stubEngine(options: StubEngineOptions = {}): PagesTextEngine {
   const perLine = options.perLine ?? 10;
@@ -98,6 +112,7 @@ export function stubEngine(options: StubEngineOptions = {}): PagesTextEngine {
   const seen = new WeakSet<Node>();
   return {
     template: {} as PagesTextEngine['template'],
+    ...ENGINE_DEFAULTS,
     inputs: () => STUB_INPUTS,
     number: () => undefined,
     numbering: () => ({ headings: options.headings ?? new Map(), paragraphs: new Map() }),
@@ -183,6 +198,7 @@ export function heldEngine(engine: PagesTextEngine): TextEngineHolder {
     engine: () => engine,
     version: () => 0,
     loaded: Promise.resolve(),
+    failure: () => null,
     destroy: () => undefined,
   };
 }

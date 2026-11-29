@@ -3,15 +3,8 @@ import { documentSchema } from '../../test/document-markup.js';
 import { node } from '../../test/pages-fixtures.js';
 import { lineMarks } from '../layout-engine/line-marks.js';
 import type { LineTable, TextLine } from '../layout-engine/line-table.js';
-import {
-  codeElements,
-  codeTrees,
-  continuesCodeLine,
-  firstCodeLine,
-  gutterText,
-  gutterTree,
-  wrapsOfMarks,
-} from './code-drawing.js';
+import { continuesCodeLine, firstCodeLine, gutterText } from '../model/pagination/code-lines.js';
+import { codeElements, codeTrees, gutterTree, wrapsOfMarks } from './code-drawing.js';
 import { drawGutter } from './code-gutter.js';
 
 // Lines over the given ranges of a code text, each ending at the next one's start.
@@ -64,7 +57,7 @@ describe('code drawing', () => {
     const printed = html([gutterTree(gutterText(block), { first, wraps: null, continued })]);
     const gutter = document.createElement('span');
     document.createElement('pre').append(gutter);
-    drawGutter(gutter, gutterText(block), { first, lines: null, continued });
+    drawGutter(gutter, block, null);
     expect(printed.firstElementChild?.innerHTML).toBe(gutter.innerHTML);
     const numbers = [...printed.querySelectorAll('.de-code-gutter__number')];
     expect(numbers.map((each) => each.textContent)).toEqual(['', '100']);
@@ -97,7 +90,7 @@ describe('code drawing', () => {
     const printed = html([gutterTree(gutterText(block), { first, wraps: wrapsOfMarks(marks) })]);
     const gutter = document.createElement('span');
     document.createElement('pre').append(gutter);
-    drawGutter(gutter, gutterText(block), { first, lines: TABLE });
+    drawGutter(gutter, block, TABLE);
     expect(printed.firstElementChild?.innerHTML).toBe(gutter.innerHTML);
     expect(gutter.parentElement?.style.getPropertyValue('--de-code-gutter-digits')).toBe('3');
     const numbers = [...printed.querySelectorAll('.de-code-gutter__number')];
