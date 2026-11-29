@@ -118,6 +118,13 @@ On the scale lab's 300 pages, by the median of three rounds, the layout engine s
 Implementation: `e2e/budgets.ts`
 Verification: `e2e/text-layout.performance.spec.ts`
 
+### DOCE-LABS-2.7 - Render counts
+
+The tests shall count React's work without timing it: `countCommits` (`test/render-counts.ts`) returns the commits in every React root of the page while a callback runs, empty ones included, and the components each commit drew again, the components it drew for the first time and the context providers whose value changed, each by display name. It counts through a stand-in for the React DevTools hook, which React calls after every commit in its development, production and profile builds alike, installed before React loads (`test/setup.ts` for the unit tests; the browser tests pass the same function to the page). A component counts as drawn when this commit ran it and it did work; a subtree React skipped is not walked, so a part under a memoized parent that skipped is not counted from an earlier commit, and a memoized component with its own comparison counts once.
+
+Implementation: `test/render-counts.ts`, `test/setup.ts`
+Verification: `test/render-counts.test.tsx`
+
 ## DOCE-LABS-3 - Editor labs
 
 ### DOCE-LABS-3.1 - The template editor beside a document
