@@ -7,16 +7,20 @@ import { ChatBubblePlusGlyph } from '@flamboyantengineer/ui-components/core';
 import { FloatingToolbar } from '@flamboyantengineer/ui-components/floating-toolbar';
 import { type EditorState, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
-import { canStartComment, shortcutsOf } from '../../engine/index.js';
+import { memo, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { canStartComment } from '../../engine/index.js';
 import { createHooks } from '../../utils/hooks.js';
 import { ToolbarItemGroups } from './document-toolbar.js';
 import type { EditorContext } from './editor-context.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
+import { useEditorPart } from './editor-store.js';
 import { markItems } from './format-items.js';
 import { linkItem } from './insert-controls.js';
 import {
   arrangeToolbar,
+  sameBasics,
+  type ToolbarBasics,
+  toolbarBasics,
   type ToolbarButtonItem,
   type ToolbarGroup,
   type ToolbarItem,
@@ -135,47 +139,86 @@ function useFocusKey(view: EditorView | null, row: RefObject<HTMLDivElement | nu
 
 /** What the selection toolbar reads. */
 interface DocumentSelectionToolbarProps {
-  context: EditorContext;
   view: EditorView | null;
   startCommentRef: RefObject<(() => void) | null>;
   options: SelectionToolbarOptions;
 }
 
+// What the toolbar's groups are built from: the same for every state while the editor's setup is.
+interface GroupsBasics extends ToolbarBasics {
+  readonly editable: boolean;
+}
+
+const groupsBasics = (context: EditorContext): GroupsBasics => ({
+  ...toolbarBasics(context),
+  editable: context.editable,
+});
+
+const sameGroupsBasics = (a: GroupsBasics, b: GroupsBasics) =>
+  sameBasics(a, b) && a.editable === b.editable;
+
 // The groups the toolbar's own items and the host's make, as the host arranges them: the formats
 // only while the writer can edit.
-function useSelectionGroups({ context, startCommentRef, options }: DocumentSelectionToolbarProps) {
-  const { schema } = context.state;
-  const { labels, editable } = context;
-  const shortcuts = shortcutsOf(context.state);
+function useSelectionGroups({ startCommentRef, options }: DocumentSelectionToolbarProps) {
+  const basics = useEditorPart(groupsBasics, sameGroupsBasics);
   return useMemo(() => {
+    if (!basics) return [];
+    const { schema, labels, shortcuts, editable } = basics;
     const marks = {
       id: 'marks',
       items: [...markItems(schema, labels, shortcuts), linkItem(labels)],
     };
     const comment = { id: 'comment', items: [commentItem(labels, startCommentRef)] };
     return arrangeToolbar(editable ? [marks, comment] : [comment], options);
-  }, [schema, labels, shortcuts, editable, startCommentRef, options]);
+  }, [basics, startCommentRef, options]);
 }
+
+// Where the toolbar stands for a state: over the selected text while any of its items shows.
+interface Placement {
+  readonly range: { readonly from: number; readonly to: number } | null;
+  readonly shown: boolean;
+  readonly label: string;
+}
+
+const samePlacement = (a: Placement, b: Placement) =>
+  a.range?.from === b.range?.from &&
+  a.range?.to === b.range?.to &&
+  a.shown === b.shown &&
+  a.label === b.label;
 
 /**
  * The floating toolbar over selected text (DOCE-EDITOR-4.21): it shows while text is selected and
  * focus is in the document or in it, not while a pointer is still selecting, and its items read the
- * editor's context as the toolbar's do.
+ * editor's state as the toolbar's do. It draws again only when the selected text, whether any item
+ * shows, or the items' look changes.
  */
-export function DocumentSelectionToolbar(props: DocumentSelectionToolbarProps) {
-  const { context, view } = props;
+export const DocumentSelectionToolbar = memo(function DocumentSelectionToolbar(
+  props: DocumentSelectionToolbarProps,
+) {
+  const { view } = props;
   const groups = useSelectionGroups(props);
+  const placement = useEditorPart(
+    useCallback(
+      (context: EditorContext): Placement => ({
+        range: selectedText(context.state),
+        shown: groups.some((group) =>
+          group.items.some((item) => item.isVisible?.(context) ?? true),
+        ),
+        label: context.labels.selectionToolbar,
+      }),
+      [groups],
+    ),
+    samePlacement,
+  );
   const row = useRef<HTMLDivElement | null>(null);
   const trigger = useMemo(() => ({ current: view?.dom ?? null }), [view]);
   const { focused, pressing } = useDocumentFocus(view);
   const [inside, setInside] = useState(false);
   const [dismissed, setDismissed] = useState<string | null>(null);
   useFocusKey(view, row);
-  const range = selectedText(context.state);
+  if (!placement) return null;
+  const { range, shown, label } = placement;
   const key = range ? `${range.from}:${range.to}` : '';
-  const shown = groups.some((group) =>
-    group.items.some((item) => item.isVisible?.(context) ?? true),
-  );
   const isOpen =
     shown &&
     view !== null &&
@@ -186,7 +229,7 @@ export function DocumentSelectionToolbar(props: DocumentSelectionToolbarProps) {
   return (
     <FloatingToolbar
       {...hooks.slot('selection-toolbar')}
-      aria-label={context.labels.selectionToolbar}
+      aria-label={label}
       isOpen={isOpen}
       triggerRef={trigger}
       getTargetRect={() => (view && range ? selectionRect(view, range.from, range.to) : null)}
@@ -202,7 +245,7 @@ export function DocumentSelectionToolbar(props: DocumentSelectionToolbarProps) {
         view?.focus();
       }}
     >
-      <ToolbarItemGroups groups={groups} context={context} />
+      <ToolbarItemGroups groups={groups} />
     </FloatingToolbar>
   );
-}
+});

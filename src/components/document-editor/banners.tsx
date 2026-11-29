@@ -10,19 +10,18 @@ import { Banner } from '@flamboyantengineer/ui-components/banner';
 import { Button } from '@flamboyantengineer/ui-components/button';
 import type { Tone } from '@flamboyantengineer/ui-components/core';
 import { ScrollRegion } from '@flamboyantengineer/ui-components/scroll-region';
-import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import {
+  memo,
   type ReactNode,
   type RefObject,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
-import { scriptsState } from '../../engine/script-state.js';
-import { suggestionRefusalOf } from '../../engine/suggestion-refusal.js';
 import {
   type SectionDrift,
   syncTemplateSections,
@@ -32,8 +31,17 @@ import type { FontsAdapter, HostResult } from '../../host/index.js';
 import { findTemplateSection, type TemplateFile } from '../../model/index.js';
 import type { BrowserLayoutReason } from '../../pagination/index.js';
 import { createHooks } from '../../utils/hooks.js';
+import type { EditorContext } from './editor-context.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
+import { DocumentEditorStoreContext, useEditorPart } from './editor-store.js';
 import type { EditorSession } from './save-status-item.js';
+import {
+  NO_STATE_BANNERS,
+  refusalBanner,
+  sameStateBanners,
+  scriptBanners,
+  selectStateBanners,
+} from './state-banners.js';
 import { runCommand } from './table-actions.js';
 import { useTemplateUpdateBanner } from './template-update-banner.js';
 
@@ -99,18 +107,41 @@ function useHeldDuringGesture(
   return held ?? banners;
 }
 
+const sameDrift = (a: readonly SectionDrift[], b: readonly SectionDrift[]) =>
+  JSON.stringify(a) === JSON.stringify(b);
+
 /**
  * The sections of an editable document out of step with its template, checked once the document
- * has rested.
+ * has rested. The editor's documents are heard from its store, so a typed letter only restarts the
+ * wait and draws nothing; the banners draw again only when the drift found changed.
  */
-function useTemplateDrift(state: EditorState, template: TemplateFile, isEnabled: boolean) {
+function useTemplateDrift(template: TemplateFile, isEnabled: boolean) {
+  const store = useContext(DocumentEditorStoreContext);
   const [drift, setDrift] = useState<readonly SectionDrift[]>([]);
-  const { doc } = state;
+  const found = useRef(drift);
   useEffect(() => {
-    if (!isEnabled) return undefined;
-    const timer = setTimeout(() => setDrift(templateSectionDrift(doc, template)), DRIFT_DELAY);
-    return () => clearTimeout(timer);
-  }, [doc, template, isEnabled]);
+    if (!isEnabled || !store) return undefined;
+    let checked: EditorContext['state']['doc'] | null = null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const wait = () => {
+      const doc = store.get()?.state.doc;
+      if (!doc || doc === checked) return;
+      checked = doc;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const next = templateSectionDrift(doc, template);
+        if (sameDrift(next, found.current)) return;
+        found.current = next;
+        setDrift(next);
+      }, DRIFT_DELAY);
+    };
+    wait();
+    const stop = store.subscribe(wait);
+    return () => {
+      stop();
+      clearTimeout(timer);
+    };
+  }, [store, template, isEnabled]);
   return isEnabled ? drift : [];
 }
 
@@ -165,7 +196,6 @@ export function useReportedFonts(fonts: FontsAdapter | undefined, timeout?: numb
 interface DocumentBannersProps {
   readonly root: RefObject<HTMLElement | null>;
   readonly view: EditorView | null;
-  readonly state: EditorState;
   readonly template: TemplateFile;
   readonly editable: boolean;
   readonly labels: DocumentEditorLabels;
@@ -177,51 +207,6 @@ interface DocumentBannersProps {
   readonly pagesUnavailable?: BrowserLayoutReason | null | undefined;
   /** The document's session, whose newer template revision the editor offers. */
   readonly session?: EditorSession | undefined;
-}
-
-// The scripts' banners: one while scripts run, with a busy indicator, and one after a run failed,
-// with the first failure's message, until the failed blocks run again or the reader dismisses it.
-// Both go with the document: a state of another document has neither.
-function scriptBanners(
-  state: EditorState,
-  { labels, dismissed, dismiss }: BannerDismissal & { labels: DocumentEditorLabels },
-): DocumentBanner[] {
-  const { running, failed } = scriptsState(state);
-  const banners: DocumentBanner[] = [];
-  if (running.size > 0) {
-    banners.push({ id: 'scripts-running', isPending: true, title: labels.scriptsRunning });
-  }
-  const [first] = failed.values();
-  const key = `script-error:${[...failed].join('\n')}`;
-  if (first !== undefined && !dismissed.has(key)) {
-    banners.push({
-      id: 'script-error',
-      tone: 'warning',
-      title: labels.scriptFailed(first, failed.size),
-      onDismiss: dismiss(key),
-    });
-  }
-  return banners;
-}
-
-// The change suggest mode could not record, and why, until the writer changes the document or
-// dismisses it.
-function refusalBanner(
-  state: EditorState,
-  { labels, dismissed, dismiss }: BannerDismissal & { labels: DocumentEditorLabels },
-): DocumentBanner[] {
-  const refusal = suggestionRefusalOf(state);
-  const key = `suggestion-refused:${String(refusal?.count)}`;
-  if (!refusal || dismissed.has(key)) return [];
-  return [
-    {
-      id: 'suggestion-refused',
-      tone: 'warning',
-      title: labels.suggestionRefused,
-      description: labels.suggestionRefusedDetail(refusal.reason),
-      onDismiss: dismiss(key),
-    },
-  ];
 }
 
 // Pages that cannot be laid out, as without the fonts the host serves (DOCE-HOST-1.14.1): an error
@@ -241,15 +226,11 @@ function unavailableBanner(
   ];
 }
 
-interface BannerDismissal {
-  readonly dismissed: ReadonlySet<string>;
-  readonly dismiss: (key: string) => () => void;
-}
-
 // The editor's own banners, until the reader dismisses each.
 function useEditorBanners(props: DocumentBannersProps): DocumentBanner[] {
-  const { view, state, template, editable, labels, missingFonts } = props;
-  const drift = useTemplateDrift(state, template, editable);
+  const { view, template, editable, labels, missingFonts } = props;
+  const drift = useTemplateDrift(template, editable);
+  const shown = useEditorPart(selectStateBanners, sameStateBanners) ?? NO_STATE_BANNERS;
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
   const dismiss = (key: string) => () => setDismissed((current) => new Set([...current, key]));
   const driftKey = `template-drift:${JSON.stringify(drift)}`;
@@ -257,8 +238,8 @@ function useEditorBanners(props: DocumentBannersProps): DocumentBanner[] {
   const update = useTemplateUpdateBanner(props);
   const own: DocumentBanner[] = [
     ...unavailableBanner(props.pagesUnavailable, labels),
-    ...refusalBanner(state, { labels, dismissed, dismiss }),
-    ...scriptBanners(state, { labels, dismissed, dismiss }),
+    ...refusalBanner(shown.refusal, { labels, dismissed, dismiss }),
+    ...scriptBanners(shown.scripts, { labels, dismissed, dismiss }),
     ...(update ? [update] : []),
   ];
   if (drift.length > 0 && !dismissed.has(driftKey)) {
@@ -298,9 +279,10 @@ function useEditorBanners(props: DocumentBannersProps): DocumentBanner[] {
 
 /**
  * The host's banners and the editor's own, over the top of the document in a region that scrolls on
- * its own; nothing while there are none.
+ * its own; nothing while there are none. They select what they show of the editor's state and
+ * draw again only when that, or their own props, changed: not for a letter typed inside a word.
  */
-export function DocumentBanners(props: DocumentBannersProps) {
+export const DocumentBanners = memo(function DocumentBanners(props: DocumentBannersProps) {
   const own = useEditorBanners(props);
   const shown = useHeldDuringGesture(props.root, [...(props.banners ?? []), ...own]);
   if (shown.length === 0) return null;
@@ -317,4 +299,4 @@ export function DocumentBanners(props: DocumentBannersProps) {
       ))}
     </ScrollRegion>
   );
-}
+});
