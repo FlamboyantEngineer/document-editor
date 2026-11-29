@@ -36,6 +36,7 @@ function isLeftOut(node: ProseMirrorNode, copiedKept: ReadonlySet<string>): bool
   const kept = keptStoredText(node);
   return (
     node.type.spec.pastable === false ||
+    node.attrs.suggestionSplitKind === deletion ||
     (kept !== null && !copiedKept.has(kept)) ||
     (node.isInline && node.marks.some((mark) => mark.type.name === deletion))
   );
@@ -73,11 +74,18 @@ function copyFragment(fragment: Fragment, copiedKept: ReadonlySet<string>): Frag
  * suggestion deletes left out, kept nodes left out unless their stored node is among `copiedKept`
  * (the ones this editor copied, as `keptStoredText` gives them), the comment, insertion and format
  * change marks taken off the rest, and the identities a copy clears cleared (`clearCopiedIdentity`).
- * The slice keeps its open depths.
+ * The slice keeps its open depths as far as the surviving edge nodes allow.
  */
 export function copyPastedSlice(slice: Slice, copiedKept: ReadonlySet<string> = new Set()): Slice {
   const content = copyFragment(slice.content, copiedKept);
-  const copied =
-    content === slice.content ? slice : new Slice(content, slice.openStart, slice.openEnd);
-  return clearCopiedIdentity(copied);
+  if (content === slice.content) return clearCopiedIdentity(slice);
+  if (!content.size) return Slice.empty;
+  const edges = Slice.maxOpen(content);
+  return clearCopiedIdentity(
+    new Slice(
+      content,
+      Math.min(slice.openStart, edges.openStart),
+      Math.min(slice.openEnd, edges.openEnd),
+    ),
+  );
 }

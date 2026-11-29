@@ -69,6 +69,25 @@ describe('reference formats', () => {
     expect(normalizeStructuredRevision({ minorRevision: '1' })).toBeNull();
   });
 
+  it('DOCE-SCHEMA-4.2 rejects malformed optional citation data', () => {
+    for (const invalid of [
+      { bibliographyLabel: 12 },
+      { revisionId: false },
+      { revisionRootId: [] },
+      { target: false },
+    ]) {
+      expect(readReferenceBaseline({ ...BASELINE, ...invalid })).toBeNull();
+    }
+  });
+
+  it('DOCE-SCHEMA-4.3 uses the fallback for an unconfigured host reference type', () => {
+    const refType = 'toString';
+    expect(referenceFormatKeys([refType])).toContain(refType);
+    expect(formatReference({ refType, baseline: BASELINE, formats: {}, wholeDocument: true })).toBe(
+      BASELINE.defaultLabel,
+    );
+  });
+
   it('DOCE-SCHEMA-4.3 formats a reference from its template tokens, as text', () => {
     const formats = {
       'external-document-figure': '{{ref.title}} in {{doc.numbering}} {{ref.revision}}',

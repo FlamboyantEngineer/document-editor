@@ -22,6 +22,7 @@ import {
 } from 'prosemirror-state';
 import { canJoin, findWrapping, type Step } from 'prosemirror-transform';
 import { createCodeFigure } from '../model/schema/caption-content.js';
+import { pickIdentityAttrs } from '../model/schema/element-attributes.js';
 
 /** Which typing shortcuts run. Each group is on unless turned off. */
 export interface TypingRulesOptions {
@@ -40,13 +41,19 @@ type RuleRange = [start: number, end: number];
 function markRule(pattern: RegExp, type: MarkType): InputRule {
   return new InputRule(
     pattern,
-    (state, match, ...[start, end]: RuleRange) => {
+    (state, match, ...[start, end, typed]: [...RuleRange, string]) => {
       const [, before = '', text = ''] = match;
       if (!text) return null;
       const from = start + before.length;
-      const $from = state.doc.resolve(from);
-      if (!$from.parent.type.allowsMarkType(type)) return null;
-      const tr = state.tr.delete(from, end).insertText(text, from);
+      const to = start + match[0].length;
+      const delimiterSize = (to - from - text.length) / 2;
+      const tr = state.tr;
+      if (typed) tr.insertText(typed, to - typed.length, end);
+      if (!tr.doc.resolve(from).parent.type.allowsMarkType(type)) return null;
+      // Remove the delimiters in place so the enclosed nodes and their own marks survive.
+      const delimiter = match[0].slice(before.length, before.length + delimiterSize);
+      if (tr.doc.textBetween(from, from + delimiterSize) !== delimiter) return null;
+      tr.delete(to - delimiterSize, to).delete(from, from + delimiterSize);
       return tr.addMark(from, from + text.length, type.create()).removeStoredMark(type);
     },
     { inCodeMark: false },
@@ -82,7 +89,10 @@ function paragraphTo(
     if ($start.parent.type.name !== 'paragraph') return null;
     const index = $start.index(-1);
     if (!$start.node(-1).canReplaceWith(index, index + 1, type)) return null;
-    return state.tr.delete(start, end).setBlockType(start, start, type, attrs(match));
+    return state.tr.delete(start, end).setBlockType(start, start, type, {
+      ...pickIdentityAttrs($start.parent.type, $start.parent.attrs),
+      ...attrs(match),
+    });
   });
 }
 
@@ -282,8 +292,12 @@ export const undoTypingRule: Command = (state, dispatch) => {
       const doc = last.docs[index];
       if (step && doc) tr.step(step.invert(doc));
     }
-    const marks = tr.doc.resolve(last.from).marks();
-    tr.replaceWith(last.from, last.to, state.schema.text(last.text, marks));
+    if (last.text) {
+      const marks = tr.doc.resolve(last.from).marks();
+      tr.replaceWith(last.from, last.to, state.schema.text(last.text, marks));
+    } else {
+      tr.delete(last.from, last.to);
+    }
     dispatch(tr.scrollIntoView());
   }
   return true;

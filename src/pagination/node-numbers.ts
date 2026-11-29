@@ -6,7 +6,11 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { idOf } from '../engine/footnote-model.js';
 import { numberFootnoteParts } from '../engine/footnote-numbers.js';
 import { captionNumbers } from '../layout-engine/blocks/numbers.js';
-import { documentNumbers, type ParagraphNumber } from '../layout-engine/numbers.js';
+import {
+  documentNumbers,
+  type ParagraphNumber,
+  paragraphPlacementKey,
+} from '../layout-engine/numbers.js';
 import {
   type ResolvedFootnoteSettings,
   resolveFootnoteSettings,
@@ -92,10 +96,6 @@ export function markerKey(node: ProseMirrorNode, footnoteOf: NodeNumbers['footno
 // (`typedTextPath`).
 type NumberedAs = (node: ProseMirrorNode) => ProseMirrorNode;
 
-// A paragraph's number as a key: its label, after a mark when it is a later part's.
-const paragraphKey = (number: ParagraphNumber | undefined) =>
-  number ? `${number.continued ? '+' : ''}${number.label}` : '';
-
 /** A document's numbers by node, and its numbered headings and paragraphs. */
 function numbersByNode(doc: ProseMirrorNode, template: TemplateFile, perPage: boolean) {
   const { headings, paragraphs } = documentNumbers(doc, template);
@@ -137,7 +137,7 @@ function numbersByNode(doc: ProseMirrorNode, template: TemplateFile, perPage: bo
       equationOf: (node) => equationOf(as(node)),
       keyOf: (node) => {
         const own = as(node);
-        return `${prefixes.get(own) ?? paragraphKey(numbered.get(own))}|${footnotes.byBlock.get(own) ?? ''}|${labelKey(own)}`;
+        return `${prefixes.get(own) ?? paragraphPlacementKey(numbered.get(own))}|${footnotes.byBlock.get(own) ?? ''}|${labelKey(own)}`;
       },
     };
   };

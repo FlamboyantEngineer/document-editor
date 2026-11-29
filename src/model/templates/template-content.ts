@@ -52,7 +52,7 @@ function expandText(node: ProseMirrorNode, schema: Schema): ProseMirrorNode[] {
   for (const match of text.matchAll(TOKEN)) {
     const at = match.index ?? 0;
     if (at > last) parts.push(schema.text(text.slice(last, at), node.marks));
-    parts.push(variable.create({ variableKey: match[1] ?? '' }));
+    parts.push(variable.create({ variableKey: match[1] ?? '' }, null, node.marks));
     last = at + match[0].length;
   }
   if (last < text.length) parts.push(schema.text(text.slice(last), node.marks));
@@ -64,9 +64,10 @@ type Tokens = Readonly<Record<string, string>>;
 // The list of contents a paragraph that is only a list token stands for, or null.
 function contentsFor(node: ProseMirrorNode, schema: Schema, tokens: Tokens) {
   const toc = schema.nodes.toc_block;
-  const single = node.type.name === 'paragraph' && node.childCount === 1;
-  const key = (single && ONLY_TOKEN.exec(node.textContent.trim())?.[1]) || '';
-  return toc && Object.hasOwn(tokens, key) ? toc.create({ tocType: tokens[key] }) : null;
+  const text =
+    node.type.name === 'paragraph' && node.childCount === 1 ? node.firstChild?.text : null;
+  const key = text && ONLY_TOKEN.exec(text.trim())?.[1];
+  return toc && key && Object.hasOwn(tokens, key) ? toc.create({ tocType: tokens[key] }) : null;
 }
 
 // A node with the tokens of its own content live, as far as its type allows.

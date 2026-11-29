@@ -124,7 +124,7 @@ export function WorkspaceProperties(props: PropertiesProps) {
         parentError={props.saveError.parent}
         isNameReadOnly={props.isNameReadOnly}
         isDisabled={viewing !== null}
-        parentOptions={props.isRoot ? undefined : parentOptionsOf(shown.id, workspace.templates)}
+        parentOptions={props.isRoot ? undefined : parentOptionsOf(shown.id, workspace.parents)}
         extensions={props.extensions}
         fonts={props.fonts}
         referenceTypes={props.referenceTypes}

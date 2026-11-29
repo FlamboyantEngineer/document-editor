@@ -64,18 +64,35 @@ interface AssignOptions {
   newId?: (() => string) | undefined;
 }
 
-// The state of one walk: the ids met so far.
+// IDs of original elements visited so far, and a generator that leaves their valid IDs reserved
+// throughout the document, including those of originals after an insertion.
 interface Walk {
   readonly seen: Set<string>;
   readonly author: string | null;
-  readonly newId: () => string;
+  readonly freshId: () => string;
 }
 
-const walkOf = ({ author = null, newId = createElementId }: AssignOptions): Walk => ({
-  seen: new Set(),
-  author,
-  newId,
-});
+function walkOf(
+  doc: ProseMirrorNode,
+  { author = null, newId = createElementId }: AssignOptions,
+): Walk {
+  let taken: Set<string> | undefined;
+  const freshId = () => {
+    // A fully identified document needs only the normal visit and never calls the allocator.
+    if (!taken) {
+      const existing = new Set<string>();
+      forEachStoredElement(doc, (node) => {
+        if (typeof node.attrs.dataId === 'string') existing.add(node.attrs.dataId);
+      });
+      taken = existing;
+    }
+    let fresh = newId();
+    while (taken.has(fresh)) fresh = newId();
+    taken.add(fresh);
+    return fresh;
+  };
+  return { seen: new Set(), author, freshId };
+}
 
 // Null when an element's id is valid and its own; else its attributes with a fresh id.
 function freshAttrs(walk: Walk, node: ProseMirrorNode): ProseMirrorNode['attrs'] | null {
@@ -86,12 +103,9 @@ function freshAttrs(walk: Walk, node: ProseMirrorNode): ProseMirrorNode['attrs']
     walk.seen.add(id);
     return null;
   }
-  let fresh = walk.newId();
-  while (walk.seen.has(fresh)) fresh = walk.newId();
-  walk.seen.add(fresh);
   return {
     ...node.attrs,
-    dataId: fresh,
+    dataId: walk.freshId(),
     dataAuthor: copied || !node.attrs.dataAuthor ? walk.author : node.attrs.dataAuthor,
     dataAiSession: copied ? null : node.attrs.dataAiSession,
   };
@@ -103,7 +117,7 @@ function freshAttrs(walk: Walk, node: ProseMirrorNode): ProseMirrorNode['attrs']
  * `author` when they have no author, or when they copied another element's id, as a split does.
  */
 export function assignElementIds(tr: Transaction, options: AssignOptions): boolean {
-  const walk = walkOf(options);
+  const walk = walkOf(tr.doc, options);
   let changed = false;
   forEachStoredElement(tr.doc, (node, pos) => {
     const attrs = freshAttrs(walk, node);
@@ -140,7 +154,7 @@ function identified(walk: Walk, node: ProseMirrorNode): ProseMirrorNode {
  * the same order, without a step per element; the same document when every element has its own.
  */
 export function withElementIds(doc: ProseMirrorNode, options: AssignOptions = {}): ProseMirrorNode {
-  const content = identifiedContent(walkOf(options), doc);
+  const content = identifiedContent(walkOf(doc, options), doc);
   return content === doc.content ? doc : doc.copy(content);
 }
 

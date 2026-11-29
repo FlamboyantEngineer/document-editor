@@ -59,19 +59,20 @@ async function roomDraft(host: EditorHost, documentId: string): Promise<RoomDraf
   return kept?.ok && kept.value?.mode === 'room' ? kept.value : undefined;
 }
 
-// Resolves when the signal aborts.
-const whenAborted = (signal: AbortSignal) =>
-  new Promise<void>((resolve) => {
-    if (signal.aborted) resolve();
-    signal.addEventListener('abort', () => resolve(), { once: true });
-  });
-
 // Waits for the connection's first sync: null once it synced, or why it did not.
 async function firstSync(connection: RoomConnection, signal: AbortSignal) {
+  if (signal.aborted) return ABORTED;
+  let abort = () => {};
+  const aborted = new Promise<void>((resolve) => {
+    abort = resolve;
+    signal.addEventListener('abort', abort, { once: true });
+  });
   try {
-    await Promise.race([connection.whenSynced, whenAborted(signal)]);
+    await Promise.race([connection.whenSynced, aborted]);
   } catch {
     return roomRefusal(connection.state()) ?? failure('denied', 'The room refused the connection.');
+  } finally {
+    signal.removeEventListener('abort', abort);
   }
   return signal.aborted ? ABORTED : null;
 }
@@ -102,6 +103,7 @@ export async function openRoom(
   if (!collaboration) return { ok: false, error: failure('unavailable', 'No shared rooms.') };
   // A draft of another generation is merged in once the room synced (DOCE-SESSION-6.10).
   const draft = skipDraft ? undefined : await roomDraft(host, documentId);
+  if (signal.aborted) return { ok: false, error: ABORTED };
   const [connected, capabilities, { bindRoom }] = await Promise.all([
     collaboration.connect(documentId, { signal, draft }),
     loadCapabilities(host, documentId),
@@ -143,19 +145,20 @@ export async function openRoom(
  * Resolves true once the room stored every local change made so far, or, when the connection is
  * lost or closed first, whether the room had confirmed them all.
  */
-export function whenKept(connection: RoomConnection): Promise<boolean> {
-  const lost = (state: RoomState) => state.status === 'disconnected';
+export async function whenKept(connection: RoomConnection): Promise<boolean> {
   const now = connection.state();
-  if (lost(now)) return Promise.resolve(!now.hasUnconfirmedChanges);
-  return new Promise((resolve) => {
-    const stop = connection.subscribe((state) => {
-      if (!lost(state)) return;
-      stop();
-      resolve(!state.hasUnconfirmedChanges);
-    });
-    void connection.whenStored().then((stored) => {
-      stop();
-      resolve(stored);
+  if (now.status === 'disconnected') return !now.hasUnconfirmedChanges;
+  let stop = () => {};
+  const disconnected = new Promise<boolean>((resolve) => {
+    stop = connection.subscribe((state: RoomState) => {
+      if (state.status === 'disconnected') resolve(!state.hasUnconfirmedChanges);
     });
   });
+  try {
+    return await Promise.race([disconnected, connection.whenStored()]);
+  } catch {
+    return false;
+  } finally {
+    stop();
+  }
 }

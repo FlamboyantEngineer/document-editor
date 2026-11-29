@@ -6,6 +6,7 @@
 
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
+import { compareWidths } from './lib/width-reports.mjs';
 
 const reports = process.argv.slice(2).map((file) => ({
   name: basename(file, '.json'),
@@ -14,24 +15,6 @@ const reports = process.argv.slice(2).map((file) => ({
 if (!reports.length) throw new Error('No reports');
 for (const report of reports)
   console.log(`${report.name}: ${report.os}, Chromium ${report.chromium}`);
-
-// The font of a width's key: "<style> <weight> <size>px "<family>"|<text>", without the size.
-const fontOf = (key) => key.split('|')[0].replace(/ [\d.]+px /u, ' ');
-
-function compare(a, b) {
-  const keys = Object.keys(a);
-  return [...new Set(keys.map(fontOf))].map((font) => {
-    const own = keys.filter((key) => fontOf(key) === font);
-    let differ = 0;
-    let most = 0;
-    for (const key of own) {
-      const gap = Math.abs(a[key] - (b[key] ?? Number.NaN));
-      if (gap !== 0) differ += 1;
-      if (!(gap <= most)) most = gap;
-    }
-    return differ ? `${font} ${String(differ)}/${String(own.length)} max ${most.toFixed(4)}` : null;
-  });
-}
 
 const runs = [];
 for (const report of reports) {
@@ -51,7 +34,7 @@ for (const kind of ['fontFiles', 'canvas']) {
   const [base, ...rest] = own;
   if (!base) continue;
   for (const run of rest) {
-    const differences = compare(base.widths, run.widths).filter(Boolean);
+    const differences = compareWidths(base.widths, run.widths);
     console.log(
       `  ${base.label} vs ${run.label}: ${differences.length ? differences.join('; ') : 'identical'}`,
     );

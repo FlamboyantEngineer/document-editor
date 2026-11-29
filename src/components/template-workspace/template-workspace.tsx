@@ -71,6 +71,8 @@ function Workspace(props: TemplateWorkspaceProps) {
   const panel = usePanel(props);
   // The settings fields' drafts: one not committed yet may be saved, one not valid holds the save.
   const [drafts, setDrafts] = useState<TemplateDraftState>('clean');
+  const [fieldReset, setFieldReset] = useState(0);
+  const isDirty = workspace.isDirty || drafts !== 'clean';
   const { save, saveError, idInput } = useSave(workspace, panel, {
     labels,
     settingsValid: drafts !== 'invalid',
@@ -78,10 +80,13 @@ function Workspace(props: TemplateWorkspaceProps) {
   useRoute(props, workspace);
   const draft = workspace.open?.draft;
   useUnsavedChanges({
-    isDirty: workspace.isDirty,
+    isDirty,
     label: labels.unsavedChanges(draft?.name ?? draft?.id ?? ''),
     onSave: save,
-    onDiscard: workspace.discard,
+    onDiscard: () => {
+      workspace.discard();
+      if (drafts !== 'clean') setFieldReset((count) => count + 1);
+    },
   });
   const { listed, layout, scope: shownScope } = shownOf(props, workspace, scope);
   const parts = workspacePartsOf({
@@ -92,7 +97,7 @@ function Workspace(props: TemplateWorkspaceProps) {
     scope: shownScope,
     onScopeChange: setScope,
     layout,
-    drafts: { state: drafts, onChange: setDrafts },
+    drafts: { state: drafts, onChange: setDrafts, reset: fieldReset },
     save,
     saveError,
     idInput,
@@ -102,7 +107,7 @@ function Workspace(props: TemplateWorkspaceProps) {
     <div
       {...workspaceHooks.root({
         className: props.className,
-        data: { dirty: workspace.isDirty, layout, loading: workspace.isLoading },
+        data: { dirty: isDirty, layout, loading: workspace.isLoading },
       })}
       aria-busy={workspace.isLoading || undefined}
     >

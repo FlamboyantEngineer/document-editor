@@ -8,6 +8,7 @@ import { EmptyState } from '@flamboyantengineer/ui-components/empty-state';
 import { useEffect, useState } from 'react';
 import type { TemplateStoreAdapter, TemplateVersion } from '../../host/adapters.js';
 import { RevisionList } from '../document-panels/document-panels.js';
+import { valueOf } from './template-requests.js';
 import { workspaceHooks } from './template-workspace-hooks.js';
 import type { TemplateWorkspaceState } from './use-template-workspace.js';
 import type { TemplateWorkspaceLabels } from './workspace-labels.js';
@@ -24,22 +25,35 @@ interface TemplateHistoryProps {
 
 // The template's versions, listed again after each save.
 function useVersions(store: TemplateStoreAdapter, templateId: string, revision: string) {
-  const [listed, setListed] = useState<{ key: string; versions: readonly TemplateVersion[] }>();
-  const [error, setError] = useState<string | null>(null);
-  const key = `${templateId}\n${revision}`;
+  const [listed, setListed] = useState<{
+    store: TemplateStoreAdapter;
+    templateId: string;
+    revision: string;
+    versions: readonly TemplateVersion[];
+    error?: string;
+  }>();
   useEffect(() => {
-    if (!revision) return;
-    let current = true;
-    void store.versions?.(templateId).then((result) => {
-      if (!current) return;
-      if (result.ok) setListed({ key, versions: result.value });
-      setError(result.ok ? null : (result.error.message ?? result.error.kind));
-    });
-    return () => {
-      current = false;
-    };
-  }, [store, key, templateId, revision]);
-  return { versions: listed?.key === key ? listed.versions : null, error };
+    if (!revision || !store.versions) return;
+    const controller = new AbortController();
+    const request = { store, templateId, revision };
+    void valueOf(store.versions(templateId, controller.signal)).then(
+      (versions) => {
+        if (!controller.signal.aborted) setListed({ ...request, versions });
+      },
+      (cause: unknown) => {
+        if (!controller.signal.aborted)
+          setListed({
+            ...request,
+            versions: [],
+            error: cause instanceof Error ? cause.message : String(cause),
+          });
+      },
+    );
+    return () => controller.abort();
+  }, [store, templateId, revision]);
+  return listed?.store === store && listed.templateId === templateId && listed.revision === revision
+    ? listed
+    : { versions: store.versions && revision ? null : [], error: undefined };
 }
 
 /** The open template's history; an empty state before its first save. */
@@ -76,7 +90,7 @@ export function TemplateHistory(props: TemplateHistoryProps) {
         }}
         onRestore={(key) => props.onRestore(String(key))}
         showFilters={false}
-        isLoading={versions === null && error === null}
+        isLoading={versions === null}
         error={error ?? undefined}
       />
     </div>

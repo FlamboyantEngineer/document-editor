@@ -114,14 +114,16 @@ export function changedNodes(
   transactions: readonly Transaction[],
   visit: (node: ProseMirrorNode, pos: number) => boolean,
 ): void {
-  const seen = new Set<number>();
+  const descendAt = new Map<number, boolean>();
   for (const { from, to } of changedRanges(transactions)) {
     const start = Math.max(0, Math.min(from, doc.content.size));
     const end = Math.min(doc.content.size, Math.max(to, start + 1));
     doc.nodesBetween(start, end, (node, pos) => {
-      if (seen.has(pos)) return !node.isTextblock;
-      seen.add(pos);
-      return visit(node, pos);
+      const previous = descendAt.get(pos);
+      if (previous !== undefined) return previous;
+      const descend = visit(node, pos);
+      descendAt.set(pos, descend);
+      return descend;
     });
   }
 }

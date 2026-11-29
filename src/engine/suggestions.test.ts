@@ -510,6 +510,26 @@ describe('suggestion parts', () => {
     expect(accepted && markup(accepted.doc)).toEqual(['Alpha gamma']);
   });
 
+  it('DOCE-SUGGESTIONS-2.4 groups many distinct part ids in one discussion without exhausting the stack', () => {
+    const count = 50000;
+    const doc = read({
+      type: 'paragraph',
+      content: Array.from({ length: count }, (_, index) => ({
+        type: 'text',
+        text: 'x',
+        marks: [
+          {
+            type: 'insertion',
+            attrs: { thread: 'review', id: index.toString(16).padStart(8, '0') },
+          },
+        ],
+      })),
+    });
+    expect(listSuggestions(doc)).toEqual([
+      expect.objectContaining({ id: '00000000', thread: 'review', inserted: 'x'.repeat(count) }),
+    ]);
+  });
+
   it('DOCE-SUGGESTIONS-2.4 keeps parts named only by their threads apart', () => {
     const doc = runs(
       { text: 'one', kind: 'insertion', thread: 't1' },

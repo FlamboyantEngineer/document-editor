@@ -100,6 +100,34 @@ describe('renderPrintPage', () => {
     );
   });
 
+  it('DOCE-EDITOR-6.27 prints stored variable values in body and headers and the resolved language', () => {
+    const variable = { type: 'variable', attrs: { key: 'document.name' } };
+    const file: DocumentFile = {
+      formatVersion: 1,
+      language: 'fr-CA',
+      values: { 'document.name': 'Nord & Sud' },
+      sections: [
+        {
+          header: { content: [{ type: 'paragraph', content: [variable] }] },
+          content: [
+            {
+              type: 'paragraph',
+              content: [variable, { type: 'variable', attrs: { key: 'missing' } }],
+            },
+          ],
+        },
+      ],
+    };
+    const template = { ...BASE_TEMPLATE, language: 'it' };
+    const view = renderPrintPage(file, template);
+    expect(view.match(/Nord &amp; Sud/g)).toHaveLength(2);
+    expect(view).toMatch(/<html\b[^>]*\blang="fr-CA"/);
+    expect(renderPrintPage({ ...file, language: null }, template)).toMatch(
+      /<html\b[^>]*\blang="it"/,
+    );
+    expect(renderPrintPage({ ...file, values: null }, template)).not.toContain('Nord');
+  });
+
   it('DOCE-EDITOR-6.27 keeps the anchors, numbers and links print keeps', () => {
     const view = pageOf({
       citationHref: ({ baseline }) => `https://example.test/${baseline.documentId}`,

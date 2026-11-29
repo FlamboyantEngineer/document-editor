@@ -18,6 +18,8 @@ import {
 
 /** A template open in the workspace: as stored, as edited, and the saved state it was read at. */
 export interface OpenTemplate {
+  /** The store that owns this draft and its base revision. */
+  readonly store: TemplateStoreAdapter;
   /** The saved state the draft was edited from; null before its first save. */
   readonly saved: SavedState | null;
   readonly stored: TemplateFile;

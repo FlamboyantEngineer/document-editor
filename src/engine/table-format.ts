@@ -15,9 +15,11 @@ import {
 } from 'prosemirror-tables';
 import { Transform } from 'prosemirror-transform';
 import type { EditorView } from 'prosemirror-view';
+import { fillColumns } from '../model/layout/column-widths.js';
 import { rowBoxOf } from '../pagination/object-boxes.js';
 import { applyHeaders, headerKey, selectedLines, tableHeaders } from './table-headers.js';
 import { MIN_ROW_HEIGHT } from './table-pointer.js';
+import { writeColumnWidths } from './table-resize.js';
 import type { TableAxis } from './tables.js';
 
 /** How a cell's content sits across it. */
@@ -82,36 +84,26 @@ function columnWidths(table: ProseMirrorNode): number[] | null {
   return widths;
 }
 
-const distribute: Command = (state, dispatch) => {
+/** Gives the columns of the table at the selection equal widths, keeping the table's width. */
+export const distributeColumns: Command = (state, dispatch) => {
   const found = findTable(state.selection.$from);
   if (!found) return false;
   const widths = columnWidths(found.node);
-  if (!widths || widths.length < 2) return false;
-  const each = Math.floor(widths.reduce((sum, width) => sum + width, 0) / widths.length);
-  if (widths.every((width) => width === each)) return false;
+  if (!widths?.length || widths.every((width) => width === widths[0])) return false;
+  const total = widths.reduce((sum, width) => sum + width, 0);
+  const equal = widths.every(Number.isInteger)
+    ? fillColumns(
+        widths.map(() => 1),
+        total,
+      )
+    : widths.map(() => total / widths.length);
+  if (widths.every((width, index) => width === equal[index])) return false;
   if (dispatch) {
     const tr = state.tr;
-    found.node.descendants((cell, offset) => {
-      if (cell.type.spec.tableRole !== 'cell' && cell.type.spec.tableRole !== 'header_cell') {
-        return true;
-      }
-      const span = Number(cell.attrs.colspan) || 1;
-      tr.setNodeMarkup(found.start + offset, undefined, {
-        ...cell.attrs,
-        colwidth: Array.from({ length: span }, () => each),
-      });
-      return false;
-    });
+    writeColumnWidths(tr, found.pos, equal);
     dispatch(tr);
   }
   return true;
-};
-
-/** Gives the columns of the table at the selection equal widths, keeping the table's width. */
-export const distributeColumns: Command = (state, dispatch, view) => {
-  const found = findTable(state.selection.$from);
-  if (!found) return false;
-  return distribute(state, dispatch, view);
 };
 
 // The rows the selection covers when it spans more than one, or every row of its table.

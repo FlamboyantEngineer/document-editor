@@ -25,6 +25,7 @@ import {
   type OpenedDocument,
   openStoredDocument,
   readStored,
+  samePin,
 } from './open-document.js';
 import { createPendingEdits } from './pending-edits.js';
 import { followSession, withCapabilities } from './session-follow.js';
@@ -137,19 +138,42 @@ function sessionParts(
   stores: SessionStores,
   parts: {
     signal: AbortSignal;
-    session: () => DocumentSession;
     saving: () => StoreSaving | null;
     followTemplate: ReturnType<typeof followSession>['followTemplate'];
   },
 ) {
   const { schema } = options;
   const { signal, saving } = parts;
+  const createState = (doc: ProseMirrorNode) =>
+    (options.createState ?? defaultState(schema))(doc, stores.context);
   const drafts = createSessionDrafts({
     ...options,
     ...stores,
     delay: options.draftDelay ?? DEFAULT_DRAFT_DELAY,
-    createState: (doc) => (options.createState ?? defaultState(schema))(doc, stores.context),
-    setTemplate: (pin) => parts.session().setTemplate(pin),
+    applyDraft: async (doc, pin, current) => {
+      const shown = stores.document.get();
+      if (!shown || signal.aborted || !current()) return false;
+      if (samePin(shown.pin, pin)) {
+        stores.document.set({ ...shown, state: createState(doc) });
+        return true;
+      }
+      const changed = await changeTemplate(
+        {
+          host: options.host,
+          signal,
+          isCurrent: current,
+          commit: {
+            allowed: current,
+            apply: (template) => stores.withTemplate(template, () => createState(doc)),
+          },
+        },
+        stores,
+        pin,
+      );
+      if (!changed) return false;
+      parts.followTemplate(pin, changed.saved);
+      return true;
+    },
     saving,
   });
   const refresh = createStoreRefresh({
@@ -250,7 +274,6 @@ export function createStoreSession(options: DocumentSessionOptions): DocumentSes
   let saving: StoreSaving | null = null;
   const { drafts, refresh } = sessionParts({ ...options, schema }, stores, {
     signal: controller.signal,
-    session: () => session,
     saving: () => saving,
     followTemplate: (pin, saved) => follow.followTemplate(pin, saved),
   });
