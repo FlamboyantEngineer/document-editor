@@ -1,10 +1,10 @@
-import type * as Pretext from '@chenglou/pretext';
-import { setMeasureContext } from '@chenglou/pretext';
+import { type MeasureContext, setLocale, setMeasureContext } from '@chenglou/pretext';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeCanvas } from '../../test/canvas-fixtures.js';
 import { documentSchema, findNode, parseMarkup } from '../../test/document-markup.js';
 import type { TemplateFile } from '../model/format/template-format.js';
+import { splitCode } from '../model/pagination/code-split.js';
 import { type LayoutBlock, layoutNextPage } from '../model/pagination/page-layout.js';
 import { planParagraphSplit } from '../model/pagination/text-split.js';
 import { BASE_TEMPLATE } from '../model/templates/base-template.js';
@@ -14,19 +14,6 @@ import type { LineTable } from './line-table.js';
 import { pageBoxWidth } from './page-box.js';
 import { createTextLayout, lineTableMeasurement, type TextLayoutOptions } from './text-layout.js';
 import { fontString } from './typography.js';
-
-const pretext = vi.hoisted(() => ({ locales: [] as (string | undefined)[] }));
-
-vi.mock('@chenglou/pretext', async (original) => {
-  const actual = await original<typeof Pretext>();
-  return {
-    ...actual,
-    setLocale: (locale?: string) => {
-      pretext.locales.push(locale);
-      actual.setLocale(locale);
-    },
-  };
-});
 
 // With the fake Canvas, a 12px character is 6px wide and a space 3px: `aaaa ` is 27px.
 const WORDS = 'aaaa bbbb cccc dddd eeee';
@@ -49,7 +36,6 @@ const starts = (lines: LineTable) => lines.lines.map((line) => [line.from, line.
 
 beforeEach(() => {
   installFakeCanvas();
-  pretext.locales.length = 0;
 });
 
 describe('createTextLayout', () => {
@@ -110,28 +96,35 @@ describe('createTextLayout', () => {
     expect(engine.stats()).toEqual({ hits: 4500, misses: 4500 });
   }, 20_000);
 
-  it('DOCE-PAGINATION-9.1 tells Pretext the language only when it changes, so widths stay measured', () => {
+  it('DOCE-PAGINATION-9.1 DOCE-PAGINATION-9.7 uses the document’s language and reuses its measured widths', () => {
     let measured = 0;
     setMeasureContext(() => {
-      const context = new OffscreenCanvas(1, 1).getContext(
-        '2d',
-      ) as unknown as Pretext.MeasureContext;
+      const context = Object.assign(new OffscreenCanvas(1, 1).getContext('2d') as MeasureContext, {
+        lang: '',
+      });
       const measure = context.measureText.bind(context);
       context.measureText = (text: string) => {
         measured += 1;
-        return measure(text);
+        const metrics = measure(text);
+        return context.lang === 'fr' ? { ...metrics, width: 2 * metrics.width } : metrics;
       };
       return context;
     });
     try {
-      table(block(`<p>${WORDS}</p>`), 60, { language: 'de-CH' });
+      const node = block(`<p>${WORDS}</p>`);
+      const german = () => table(node, 60, { language: 'de-CH' });
+      const original = german();
       const first = measured;
-      table(block(`<p>${WORDS}</p>`), 60, { language: 'de-CH' });
       expect(first).toBeGreaterThan(5);
+      setLocale('fr');
+      expect(german()).toEqual(original);
       expect(measured - first).toBeLessThanOrEqual(1);
-      table(block('<p>aaaa</p>'), 60, { language: 'fr' });
-      expect(pretext.locales).toEqual(['de-CH', 'fr']);
+      expect(table(block('<p>aaaa</p>'), 60, { language: 'fr' }).lines[0]?.width).toBe(48);
+      const afterFrench = measured;
+      expect(german()).toEqual(original);
+      expect(measured - afterFrench).toBeLessThanOrEqual(1);
     } finally {
+      setLocale();
       setMeasureContext();
     }
   });
@@ -525,6 +518,28 @@ describe('createTextLayout', () => {
     expect(inRegion.table.reserved ?? []).toEqual([]);
   });
 
+  it('DOCE-PAGINATION-9.5 lays reserved value rows at their explicit breaks and keeps their spaces', () => {
+    const node = block('<p><span data-template-variable="document.title"></span></p>');
+    const layout = createTextLayout({
+      template: BASE_TEMPLATE,
+      reserve: (cluster) => (/[אב]/u.test(cluster) ? 6 : null),
+    });
+    const result = layout.layoutText(node, {
+      width: 200,
+      align: 'center',
+      variables: new Map([['document.title', 'alpha\r\nאב  ב\romega']]),
+    });
+    if (!result.ok) throw new Error(result.reason);
+    expect(
+      result.table.lines.map(({ width, left, side, end }) => [width, left, side, end]),
+    ).toEqual([
+      [30, 85, -1, 'break'],
+      [24, 88, 1, 'break'],
+      [30, 85, 5, 'end'],
+    ]);
+    expect(result.table.valueBoxes).toEqual([{ at: 1, side: 2, through: 4, width: 24 }]);
+  });
+
   it('DOCE-PAGINATION-9.6 aligns lines and pads a code block', () => {
     const centred: TemplateFile = {
       ...BASE_TEMPLATE,
@@ -561,6 +576,67 @@ describe('createTextLayout', () => {
       codeLineNumbers: true,
     });
     expect(thousand.lines.at(-1)?.left).toBe(8 + 34);
+  });
+
+  it.each(['code_block', 'linked_code_block'] as const)(
+    'DOCE-PAGINATION-3.3 DOCE-PAGINATION-9.6 keeps the source gutter across splits of %s',
+    (type) => {
+      const text = 'ABCDEFGHIJKL\nx\ny\nz';
+      const editable = type === 'code_block';
+      const code = editable
+        ? documentSchema.node(type, { dataId: 'a', codeLineStart: 998 }, documentSchema.text(text))
+        : documentSchema.node(type, { dataId: 'a', code: text, startLine: 998 });
+      const layout = (part: ProseMirrorNode) => {
+        const block = editable ? part : linkedCodeFigure(part)?.code;
+        if (!block) throw new Error('Linked code has no text block');
+        return table(block, 105, { codeLineNumbers: true });
+      };
+      const whole = layout(code);
+      expect(whole.inset).toBe(34);
+      expect(whole.lines.map(({ from }) => from)).toEqual([0, 11, 13, 15, 17]);
+      const block = {
+        node: code,
+        height: whole.height + whole.overhead,
+        marginTop: 0,
+        marginBottom: 0,
+        measurement: lineTableMeasurement(whole),
+      };
+      const split = splitCode(block, 44);
+      const tail = split?.tail[0];
+      if (!split || !tail) throw new Error('No split at the first source line');
+      for (const part of [split.head, tail]) {
+        const laid = layout(part.node);
+        expect(laid.inset).toBe(whole.inset);
+        expect(laid.height + laid.overhead).toBe(part.height);
+      }
+      expect(layout(split.head.node).lines.map(({ from }) => from)).toEqual([0, 11]);
+      const again = splitCode(tail, 30);
+      if (!again) throw new Error('No split in the tail');
+      expect(layout(again.head.node).inset).toBe(34);
+
+      const wrapped = splitCode(block, 30, {
+        pageHeight: 30,
+        remainingHeight: 30,
+        rules: {},
+        context: null,
+      });
+      if (!wrapped) throw new Error('No split at the first wrap');
+      expect(wrapped.tail[0]?.node.attrs.codeLineContinued).toBe(true);
+      expect(layout(wrapped.head.node).inset).toBe(34);
+    },
+  );
+
+  it('DOCE-PAGINATION-9.6 sizes the linked gutter for its drawn lines, without a caret row', () => {
+    const text = 'ABCDEFGHIJKL\n';
+    const editable = documentSchema.node('code_block', { codeLineStart: 999 }, [
+      documentSchema.text(text),
+    ]);
+    const linked = documentSchema.node('linked_code_block', { code: text, startLine: 999 });
+    const shown = linkedCodeFigure(linked)?.code;
+    if (!shown) throw new Error('Linked code has no text block');
+    const options = { codeLineNumbers: true };
+    expect(table(editable, 105, options)).toMatchObject({ height: 42, inset: 34 });
+    expect(table(shown, 105, options)).toMatchObject({ height: 14, inset: 29 });
   });
 
   it('DOCE-PAGINATION-3.3 DOCE-PAGINATION-3.4 keeps the caret row after only an editable code newline', () => {
@@ -838,22 +914,6 @@ describe('createTextLayout', () => {
         width: 60,
       }).ok,
     ).toBe(false);
-  });
-
-  it('DOCE-PAGINATION-9.7 breaks lines in the document’s language', () => {
-    table(block('<p>aaaa</p>'), 60, { language: 'ja' });
-    expect(pretext.locales).toEqual(['ja']);
-  });
-
-  it('DOCE-PAGINATION-9.7 sets the language only when text of another language prepares', () => {
-    const chinese = createTextLayout({ template: BASE_TEMPLATE, language: 'zh' });
-    chinese.layoutText(block('<p>aaaa</p>'), { width: 60 });
-    chinese.layoutText(block('<p>bbbb</p>'), { width: 60 });
-    chinese.layoutText(block('<p>aaaa</p>'), { width: 40 });
-    expect(pretext.locales).toEqual(['zh']);
-    table(block('<p>cccc</p>'), 60, { language: 'ko' });
-    chinese.layoutText(block('<p>dddd</p>'), { width: 60 });
-    expect(pretext.locales).toEqual(['zh', 'ko', 'zh']);
   });
 
   it('DOCE-PAGINATION-9.8 measures ranges and splits a paragraph at a line start', () => {

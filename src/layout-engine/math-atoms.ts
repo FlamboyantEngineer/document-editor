@@ -8,6 +8,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { MathTree, TypesetMath } from '../engine/math-typeset.js';
 import { clusterCount, mathTreeText } from '../utils/math-text.js';
 import type { AtomMeasurer, AtomPlace, AtomSize } from './atoms.js';
+import { downToUnit, upToUnit } from './layout-units.js';
 import { splitTag } from './math-tags.js';
 
 /**
@@ -109,11 +110,6 @@ export const MATH_DRAWING_ATTRIBUTES: ReadonlySet<string> = new Set([
 
 /** The scale below which a fitted equation is listed with its scale, as hard to read. */
 export const MATH_MIN_REPORTED_SCALE = 0.5;
-
-// The engine's layout unit: boxes are rounded up to it, so a box never draws past its room.
-const LAYOUT_UNITS_PER_PX = 64;
-const upToUnit = (value: number) => Math.ceil(value * LAYOUT_UNITS_PER_PX) / LAYOUT_UNITS_PER_PX;
-const downToUnit = (value: number) => Math.floor(value * LAYOUT_UNITS_PER_PX) / LAYOUT_UNITS_PER_PX;
 
 /**
  * The one uniform scale an equation of `width` is drawn at in `available` room: 1 when it fits,

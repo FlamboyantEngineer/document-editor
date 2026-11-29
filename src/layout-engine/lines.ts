@@ -11,6 +11,7 @@ import {
   prepareRichInline,
   type RichInlineCursor,
 } from '@chenglou/pretext/rich-inline';
+import { countPrefix } from '../utils/count-prefix.js';
 import { lineHeight } from './line-height.js';
 import type { LineTable, TextLine } from './line-table.js';
 import type { Strut } from './metrics.js';
@@ -75,17 +76,6 @@ interface LineLayoutInput {
  */
 const RECENT_LIMIT = 4000;
 
-// The language Pretext was last told, module-wide as Pretext's is. Pretext keeps widths by
-// language, so telling it costs nothing measured; it is still told only when the language changes.
-let toldLocale: { readonly language: string | undefined } | null = null;
-
-/** Selects the text's language before preparing or measuring it. */
-export function selectTextLanguage(language: string | undefined): void {
-  if (toldLocale?.language === language) return;
-  setLocale(language);
-  toldLocale = { language };
-}
-
 const toEnd: RichInlineCursor = { itemIndex: 0, segmentIndex: 0, graphemeIndex: 0 };
 
 // A run's lines. Pretext hangs the spaces and tabs a wrapped line ends with and counts those a
@@ -132,7 +122,6 @@ export function createLineCache(language: string | undefined): LineCache {
   return {
     stats: () => ({ hits, misses }),
     lines(run, widths, block) {
-      selectTextLanguage(language);
       const key = JSON.stringify(run.items);
       let own = byBlock.get(block);
       if (!own) {
@@ -144,6 +133,7 @@ export function createLineCache(language: string | undefined): LineCache {
         hits += 1;
       } else {
         misses += 1;
+        setLocale(language);
         entry = {
           run: prepareRichInline([...run.items], { whiteSpace: 'pre-wrap' }),
           widths: new Map(),
@@ -233,8 +223,14 @@ function lineStart(run: TextRun, line: RunLine, index: number) {
 // The side a line that starts at a word of a variable's value inside its item breaks before, as
 // its first word's element; undefined for any other line, as one inside a word.
 function valueWordAt(run: TextRun, line: RunLine): number | undefined {
-  const word = run.words?.[line.item]?.find((each) => each.start === line.sourceStart);
-  return word === undefined ? undefined : word.side - 1;
+  const words = run.words?.[line.item];
+  if (!words) return undefined;
+  const index = countPrefix(
+    words.length,
+    (at) => (words[at]?.start ?? Infinity) < line.sourceStart,
+  );
+  const word = words[index];
+  return word?.start === line.sourceStart ? word.side - 1 : undefined;
 }
 
 // Where a line that starts among inserted text breaks from the line before: before its first

@@ -63,6 +63,7 @@ export type {
   PagesLayoutMath,
   PagesLayoutNumber,
   PagesLayoutObject,
+  PagesLayoutParagraphNumber,
   PagesLayoutVariable,
 } from './pages-layout.js';
 export type { PrintPageOptions } from './print.js';

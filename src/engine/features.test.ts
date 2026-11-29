@@ -110,11 +110,22 @@ describe('fragment rule registry', () => {
         continues: false,
       },
       code_block: {
-        whole: { ...part, codeBlockContinued: false, codeLineContinued: false, codeLineStart: 1 },
+        whole: {
+          ...part,
+          codeBlockContinued: false,
+          codeLineContinued: false,
+          codeLineStart: 1,
+          codeGutterDigits: null,
+        },
         ...joined,
       },
       linked_code_block: {
-        whole: { ...part, codeBlockContinued: false, codeLineContinued: false },
+        whole: {
+          ...part,
+          codeBlockContinued: false,
+          codeLineContinued: false,
+          codeGutterDigits: null,
+        },
         ...joined,
       },
       table: {

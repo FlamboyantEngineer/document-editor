@@ -5,6 +5,7 @@
 // atom is known, is never kept (DOCE-PAGINATION-12.13).
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { LAYOUT_UNITS_PER_PX } from './layout-units.js';
 import type { MathLayouts } from './math-atoms.js';
 
 /** An atom's box in CSS pixels at a zoom of 1. */
@@ -80,9 +81,6 @@ const IDENTITY_ATTRS = new Set(['dataId', 'dataAuthor', 'dataAiSession', 'splitP
 // An inline atom sits on a line of any width; measuring it at none lets it take its own size.
 const INLINE_WIDTH = 0;
 
-// Widths are kept to Chromium's layout unit, so a width that differs below it shares an entry.
-const LAYOUT_UNITS_PER_PX = 64;
-
 // The atoms whose content the engine lays out as text, not part of their box: a figure's caption.
 const TEXT_CONTENT_ATOMS: ReadonlySet<string> = new Set(['figure']);
 
@@ -102,6 +100,7 @@ function contentAttrs(node: ProseMirrorNode): Record<string, unknown> {
  */
 export function atomKey(node: ProseMirrorNode, width: number, drawing: AtomDrawing = {}): string {
   const { shown, ...place } = drawing;
+  // Kept to the layout unit, so a width that differs below it shares an entry.
   const units = Math.round(Math.max(0, width) * LAYOUT_UNITS_PER_PX);
   const parent = place.parent ? parentKey(place.parent) : 'null';
   const key = `[${ownKey(node)},${String(units)},${JSON.stringify(place.scope ?? null)},${parent}`;
