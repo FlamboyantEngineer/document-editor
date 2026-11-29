@@ -8,18 +8,14 @@ import type { Transaction } from 'prosemirror-state';
 import { keepsNumbering } from '../engine/paragraph-numbering.js';
 import type { ParagraphNumber } from '../layout-engine/numbers.js';
 import { keepsAllNumbers } from './engine-numbers.js';
+import type { Builder } from './forced-sets.js';
 import type { PagesTextEngine } from './text-engine-types.js';
 
 /** The numbers a builder drew its sets with, in the document it drew. */
-interface DrawnNumbers {
-  readonly engine: PagesTextEngine;
+type DrawnNumbers = Pick<Builder, 'engine' | 'headings' | 'paragraphs' | 'labelOf' | 'labels'> & {
   readonly doc: ProseMirrorNode;
-  readonly headings: ReadonlyMap<number, string>;
-  readonly paragraphs: ReadonlyMap<number, ParagraphNumber>;
-  readonly labelOf?: ((caption: ProseMirrorNode) => string | undefined) | undefined;
-  readonly labels?: string | undefined;
   readonly continuing: Positions;
-}
+};
 
 /** Positions, as a set or a map's keys. */
 interface Positions {
