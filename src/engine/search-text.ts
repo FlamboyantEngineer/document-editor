@@ -147,12 +147,16 @@ export function findMatchesInBlocks(
  * Whether the writer may replace a match: it is plain text, holding no inline node such as a
  * mention or a value the document shows, none of it is locked and it is not the host's content.
  */
-export function isMatchReplaceable(state: EditorState, match: SearchMatch): boolean {
-  if (isEditRangeLocked(state, match)) return false;
+export function isMatchReplaceable(
+  state: EditorState,
+  match: SearchMatch,
+  doc = state.doc,
+): boolean {
+  if (isEditRangeLocked(state, match, doc)) return false;
   // A match sits in one text block, so its start tells whether an embed or an output holds it.
-  if (isHostContentAt(state.doc, match.from)) return false;
+  if (isHostContentAt(doc, match.from)) return false;
   let plain = true;
-  state.doc.nodesBetween(match.from, match.to, (node) => {
+  doc.nodesBetween(match.from, match.to, (node) => {
     if (node.isInline && !node.isText) plain = false;
     return plain;
   });

@@ -16,8 +16,12 @@ function isRecord(value: unknown): value is LooseRecord {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
-function isRegionKey(key: string): boolean {
-  return key === 'header' || key === 'footer';
+// Host extensions merge as ordinary data. Their keys name neither page regions nor contents
+// levels. Paragraph numbering also replaces its levels together as one scheme.
+function settingKey(parent: string | null, name: string): string | null {
+  if (parent === null || parent === 'extensions' || (parent === 'numbering' && name === 'levels'))
+    return null;
+  return name;
 }
 
 // Contents levels are kept by their place, so a template that sets one level keeps the others it
@@ -28,20 +32,22 @@ function mergeLevels(parent: unknown[], child: unknown[]): unknown[] {
   return Array.from({ length }, (_, index) => mergeValue(parent[index], child[index], ''));
 }
 
-function mergeValue(parent: unknown, child: unknown, key: string): unknown {
+function mergeValue(parent: unknown, child: unknown, key: string | null): unknown {
   if (child === null || child === undefined) return cloneJson(parent);
-  if (isRegionKey(key) && isRecord(child) && child.inherit === true) return cloneJson(parent);
+  if ((key === 'header' || key === 'footer') && isRecord(child) && child.inherit === true)
+    return cloneJson(parent);
   if (key === 'levels' && Array.isArray(parent) && Array.isArray(child)) {
     return mergeLevels(parent, child);
   }
   if (!isRecord(parent) || !isRecord(child)) return cloneJson(child);
-  const merged: LooseRecord = {};
-  for (const name of new Set([...Object.keys(parent), ...Object.keys(child)])) {
-    // A numbering's levels are paragraph levels, which merge as a list.
-    const childKey = key === 'numbering' && name === 'levels' ? 'numbering-levels' : name;
-    merged[name] = mergeValue(parent[name], child[name], childKey);
-  }
-  return merged;
+  const keys = new Set([...Object.keys(parent), ...Object.keys(child)]);
+  return Object.fromEntries(
+    Array.from(keys, (name) => {
+      const inherited = Object.hasOwn(parent, name) ? parent[name] : undefined;
+      const own = Object.hasOwn(child, name) ? child[name] : undefined;
+      return [name, mergeValue(inherited, own, settingKey(key, name))];
+    }),
+  );
 }
 
 /**

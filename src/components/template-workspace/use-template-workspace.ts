@@ -2,7 +2,7 @@
 // shown in its place, whether a template is loading, and the requests that open, save, copy,
 // remove and restore templates through the host's template store (`workspace-requests.ts`).
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { TemplateStoreAdapter, TemplateSummary } from '../../host/adapters.js';
 import {
   hasTemplateParentCycle,
@@ -214,6 +214,11 @@ export function useTemplateWorkspace(options: TemplateWorkspaceOptions) {
   const shown = viewing?.template ?? open?.draft ?? null;
   const isRoot = shown !== null && (options.isRoot?.(shown) ?? false);
   const inherited = useInherited(store, shown, isRoot);
+  const resolved = useMemo(
+    () => (shown ? mergeTemplateFiles(inherited, shown) : null),
+    [inherited, shown],
+  );
+  const isDirty = useMemo(() => open !== null && (open.saved === null || isChanged(open)), [open]);
   const beginNavigation = () => {
     setLoading(false);
     return opened.navigate();
@@ -229,8 +234,8 @@ export function useTemplateWorkspace(options: TemplateWorkspaceOptions) {
     templates,
     open,
     viewing,
-    resolved: shown ? mergeTemplateFiles(inherited, shown) : null,
-    isDirty: open !== null && (open.saved === null || isChanged(open)),
+    resolved,
+    isDirty,
     isLoading,
     conflict,
     problem,

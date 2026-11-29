@@ -5,7 +5,7 @@ import { joinText } from '../../../import/stored-inline.js';
 import { storedCaptionOf } from '../../schema/caption-content.js';
 import { safeHref } from '../../schema/dom-attributes.js';
 import { type StoredMark, storedMathSource, type StoredNode } from '../document-format.js';
-import { isLeftOut } from '../left-out.js';
+import { isLeftOut, writtenFormats } from '../left-out.js';
 import { assetAddress } from '../writer-values.js';
 import { codeSpan, escapeText, linkAddress, linkTitle, mathText } from './escape.js';
 import { text, type Writing } from './writing.js';
@@ -29,18 +29,8 @@ const inCell = (value: string, writing: Writing) =>
 // A text's spaces at its edges and the text between them.
 const edges = (value: string) => /^(\s*)(.*?)(\s*)$/s.exec(value) ?? ['', '', value, ''];
 
-// A text's marks as written: when the suggestions are rejected, a suggested format change gives
-// back the formats the text had before it.
-function marksOf(node: StoredNode, writing: Writing): readonly StoredMark[] {
-  const marks = node.marks ?? [];
-  const change = marks.find((mark) => mark.type === 'formatChange');
-  if (writing.suggestions === 'accepted' || !change) return marks;
-  const before = Array.isArray(change.attrs?.before) ? (change.attrs.before as StoredMark[]) : [];
-  return [...marks.filter((mark) => !FORMATS.has(mark.type)), ...before];
-}
-
 const writtenMarks = (node: StoredNode, writing: Writing) =>
-  marksOf(node, writing).filter(
+  writtenFormats(node, writing.suggestions).filter(
     (mark) => FORMATS.has(mark.type) || (mark.type === 'link' && safeHref(mark.attrs?.href)),
   );
 

@@ -104,6 +104,14 @@ describe('lab start', () => {
     ]);
   });
 
+  it('DOCE-LABS-1.1 rebuilds after a document or font fixture bundled with a lab changes', () => {
+    for (const file of ['test/fixtures/documents/math.json', 'test/fixtures/fonts/fonts.json']) {
+      expect(dryRun(checkout({ ...upToDate, [file]: 400 }))).toEqual([
+        'npm run build:labs: test changed since the last build',
+      ]);
+    }
+  });
+
   it('DOCE-LABS-1.1 rebuilds after the labs build script changes', () => {
     expect(dryRun(checkout({ ...upToDate, 'scripts/build-labs.mjs': 400 }))).toEqual([
       'npm run build:labs: scripts/build-labs.mjs changed since the last build',

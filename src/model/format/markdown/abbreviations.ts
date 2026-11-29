@@ -3,6 +3,7 @@
 
 import { compareAbbreviations } from '../../glossary.js';
 import type { StoredNode } from '../document-format.js';
+import { isLeftOut, type SuggestionsMode } from '../left-out.js';
 import { escapeText } from './escape.js';
 import { text } from './writing.js';
 
@@ -14,10 +15,14 @@ export interface CitedAbbreviation {
 }
 
 /** The entries a document's abbreviations cite, each once, in the order a list shows them. */
-export function citedAbbreviations(content: readonly StoredNode[]): CitedAbbreviation[] {
+export function citedAbbreviations(
+  content: readonly StoredNode[],
+  suggestions: SuggestionsMode,
+): CitedAbbreviation[] {
   const found = new Map<string, CitedAbbreviation>();
   const walk = (nodes: readonly StoredNode[] | undefined) => {
     for (const node of nodes ?? []) {
+      if (isLeftOut(node, suggestions)) continue;
       const entryId = text(node.attrs?.entry);
       if (node.type === 'abbreviation' && entryId && !found.has(entryId)) {
         const abbr = text(node.attrs?.abbreviation);

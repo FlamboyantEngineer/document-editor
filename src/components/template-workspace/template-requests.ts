@@ -37,7 +37,9 @@ export const isFailure = (error: unknown, kind: HostError['kind']) =>
 
 /** Whether the draft differs from the template as stored. */
 export const isChanged = (open: OpenTemplate | null) =>
-  open !== null && JSON.stringify(open.draft) !== JSON.stringify(open.stored);
+  open !== null &&
+  open.draft !== open.stored &&
+  JSON.stringify(open.draft) !== JSON.stringify(open.stored);
 
 /**
  * What a template inherits: its parent resolved with the chain above it, ending at the base

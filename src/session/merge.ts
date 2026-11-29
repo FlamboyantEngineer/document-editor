@@ -250,18 +250,27 @@ function mergeElements(
 // One side's change of a value from the base: the reader's when they changed it, else the store's.
 const mergedValue = <T>(base: T, mine: T, theirs: T): T => (same(base, mine) ? theirs : mine);
 
-// The document's language, merged as the pin is, and its variable texts, merged key by key, so two
+// The document's language and direction, merged as the pin is, and its texts, merged key by key, so two
 // writers who refreshed different variables keep both texts (DOCE-FORMAT-1.7).
 function mergedSettings({ base, mine, theirs }: MergeInput): Partial<DocumentFile> {
   const language = mergedValue(base.language, mine.language, theirs.language);
+  const direction = mergedValue(
+    base.direction ?? null,
+    mine.direction ?? null,
+    theirs.direction ?? null,
+  );
   const keys = new Set([base, mine, theirs].flatMap((file) => Object.keys(file.values ?? {})));
-  const values: Record<string, string> = {};
-  for (const key of keys) {
-    const text = mergedValue(base.values?.[key], mine.values?.[key], theirs.values?.[key]);
-    if (text !== undefined) values[key] = text;
-  }
+  const ownText = (file: DocumentFile, key: string) =>
+    file.values && Object.hasOwn(file.values, key) ? file.values[key] : undefined;
+  const values = Object.fromEntries<string>(
+    [...keys].flatMap((key) => {
+      const text = mergedValue(ownText(base, key), ownText(mine, key), ownText(theirs, key));
+      return text === undefined ? [] : [[key, text] as const];
+    }),
+  );
   return {
     ...(language ? { language } : {}),
+    ...(direction ? { direction } : {}),
     ...(Object.keys(values).length ? { values } : {}),
   };
 }
@@ -270,7 +279,7 @@ function mergedSettings({ base, mine, theirs }: MergeInput): Partial<DocumentFil
  * Merges the reader's changes and the stored ones, both made from `base`, by element id (DOCE-
  * SESSION-4.1). A block both changed differently, or one changed and the other deleted, is a
  * conflict: the merged content shows the reader's version, or the changed one over a deletion.
- * The template pin and the language merge the same way, the reader's winning when both changed
+ * The template pin, language and direction merge the same way, the reader's winning when both changed
  * them, and the variable texts key by key. Blocks without
  * an id are given one first, shared by the versions that hold the same block (`identifyBlocks`).
  */

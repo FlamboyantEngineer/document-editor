@@ -8,7 +8,7 @@ import {
   type CompletionListItem,
   getCompletionOptionId,
 } from '@flamboyantengineer/ui-components/completion-list';
-import type { Key } from '@flamboyantengineer/ui-components/core';
+import { isComposingKey, type Key } from '@flamboyantengineer/ui-components/core';
 import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import {
@@ -27,7 +27,7 @@ export type MenuKeys = Set<(event: KeyboardEvent) => boolean>;
 
 /** Asks the open menus for a key the document took: true once one of them handled it. */
 export function menuTakesKey(keys: MenuKeys, event: KeyboardEvent): boolean {
-  if (event.isComposing) return false;
+  if (isComposingKey(event)) return false;
   for (const handle of keys) if (handle(event)) return true;
   return false;
 }

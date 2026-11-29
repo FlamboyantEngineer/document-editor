@@ -144,7 +144,11 @@ function topAttrs(value: AnyDelta): Format {
     if (isWholeRecordAttr(name)) continue;
     const keyed = keyedAttrOf(name);
     if (!keyed) attrs[name] = stored;
-    else records.set(keyed.attr, [...(records.get(keyed.attr) ?? []), [keyed.key, stored]]);
+    else {
+      const entries = records.get(keyed.attr);
+      if (entries) entries.push([keyed.key, stored]);
+      else records.set(keyed.attr, [[keyed.key, stored]]);
+    }
   }
   for (const [name, entries] of records) attrs[name] = Object.fromEntries(entries);
   return attrs;

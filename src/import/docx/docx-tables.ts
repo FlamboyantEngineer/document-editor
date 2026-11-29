@@ -6,6 +6,7 @@ import type { StoredNode } from '../../model/format/document-format.js';
 import { storedCaption } from '../../model/schema/caption-content.js';
 import { MAX_SPAN } from '../../model/schema/table-nodes.js';
 import { childElement, childElements, childValue, type XmlElement } from '../xml-read.js';
+import { isOn } from './docx-styles.js';
 
 /** Twentieths of a point per CSS pixel. */
 const TWIPS_PER_PIXEL = 15;
@@ -68,7 +69,7 @@ export function readTable(tbl: XmlElement, readCell: (tc: XmlElement) => StoredN
   const above = new Map<number, Cell>();
   const rows: StoredNode[] = [];
   for (const tr of childElements(tbl, 'w:tr')) {
-    const header = !!childElement(childElement(tr, 'w:trPr'), 'w:tblHeader');
+    const header = isOn(childElement(childElement(tr, 'w:trPr'), 'w:tblHeader'));
     const cells: Cell[] = [];
     const extended: Cell[] = [];
     let column = Number(childValue(childElement(tr, 'w:trPr'), 'w:gridBefore') ?? 0);

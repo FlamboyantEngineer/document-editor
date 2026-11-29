@@ -102,12 +102,12 @@ function entryChanges(
         const found = entryId === undefined ? thread : thread.entries.find((e) => e.id === entryId);
         if (!found || ('deletedAt' in found && found.deletedAt))
           return missing(entryId ?? threadId);
-        const reactions = { ...found.reactions };
-        const people = (reactions[emoji] ?? []).filter((person) => person !== me());
+        const reactions = new Map(Object.entries(found.reactions ?? {}));
+        const people = (reactions.get(emoji) ?? []).filter((person) => person !== me());
         if (reacted) people.push(me());
-        if (people.length) reactions[emoji] = people;
-        else delete reactions[emoji];
-        found.reactions = reactions;
+        if (people.length) reactions.set(emoji, people);
+        else reactions.delete(emoji);
+        found.reactions = Object.fromEntries(reactions);
         return null;
       }),
   };

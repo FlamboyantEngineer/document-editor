@@ -76,6 +76,20 @@ describe('replaceDocumentContent', () => {
     expect(next.doc.textBetween(next.selection.from - 3, next.selection.from)).toBe('Cha');
   });
 
+  it('DOCE-SESSION-7.2 sets and clears stored document attributes without moving the caret', () => {
+    const state = stateWithCaret(before, 'Bravo', 2);
+    const target = state.tr
+      .setDocAttribute('language', 'fr')
+      .setDocAttribute('values', { name: 'Alpha' }).doc;
+    const next = state.apply(replaceDocumentContent(state, target));
+    expect(next.doc.eq(target)).toBe(true);
+    expect(next.doc.content).toBe(before.content);
+    expect(next.selection.from).toBe(state.selection.from);
+    const equal = next.tr.setDocAttribute('values', { name: 'Alpha' }).doc;
+    expect(replaceDocumentContent(next, equal).docChanged).toBe(false);
+    expect(next.apply(replaceDocumentContent(next, before)).doc.eq(before)).toBe(true);
+  });
+
   it('DOCE-SESSION-7.2 makes no change for the same document', () => {
     const state = EditorState.create({ doc: before });
     expect(

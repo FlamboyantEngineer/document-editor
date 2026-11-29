@@ -85,5 +85,6 @@ export function storedValues(doc: ProseMirrorNode): DocumentValues {
 
 /** The text a document stores for a variable; empty for none. */
 export function storedValue(doc: ProseMirrorNode, key: string): string {
-  return storedValues(doc)[key] ?? '';
+  const values = storedValues(doc);
+  return Object.hasOwn(values, key) ? (values[key] ?? '') : '';
 }

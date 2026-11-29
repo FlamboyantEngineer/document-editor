@@ -108,6 +108,19 @@ describe('automation', () => {
     expect(written).toEqual(['fault ', 'record']);
   });
 
+  it.each([0.5, NaN, Infinity])(
+    'DOCE-AUTOMATION-1.3 refuses a non-integer text offset (%s)',
+    (from) => {
+      const state = stateOf(paragraph('a1a1a1a1', 'Hello'));
+      const result = applyEdits(
+        state,
+        [{ op: 'insertText', at: { elementId: 'a1a1a1a1', from }, text: 'x' }],
+        AGENT,
+      );
+      expect(result).toMatchObject({ ok: false, error: { kind: 'invalid' } });
+    },
+  );
+
   it('DOCE-AUTOMATION-1.2 gives text written inside an actor’s text that actor’s mark alone', () => {
     const insert = (from: number, text: string) =>
       [{ op: 'insertText', at: { elementId: 'a1a1a1a1', from }, text }] as const;

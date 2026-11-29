@@ -7,6 +7,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import { Transform } from 'prosemirror-transform';
+import { copyDocumentAttrs } from '../model/document-attrs.js';
 import type { FragmentRules } from '../model/index.js';
 import { diffFragments } from '../utils/fragment-diff.js';
 import { touchesBreak } from './projection-input.js';
@@ -30,6 +31,7 @@ interface CanonicalChange {
 // The smallest replacement from one document to another, as a transform.
 function difference(from: ProseMirrorNode, to: ProseMirrorNode): Transform | null {
   const tr = new Transform(from);
+  if (!from.sameMarkup(to)) copyDocumentAttrs(tr, to);
   const diff = diffFragments(from.content, to.content);
   if (!diff) return tr;
   const { start, endA, endB } = diff;

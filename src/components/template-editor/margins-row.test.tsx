@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openSections } from '../../../test/property-sections.js';
@@ -16,12 +16,14 @@ describe('the margins', () => {
     const user = userEvent.setup();
     const changes: TemplateFile[] = [];
     render(<TemplateEditor template={LETTER} onChange={(next) => changes.push(next)} />);
-    await openSections(user);
+    await openSections(user, 'Page setup');
     const top = screen.getByRole('textbox', { name: 'Top margin' });
     expect(top).toHaveValue('0.125');
     expect(screen.getByRole('textbox', { name: 'Right margin' })).toHaveValue('1');
     await user.clear(top);
     await user.type(top, '0.0625');
+    // eslint-disable-next-line testing-library/prefer-user-event -- an IME confirmation after compositionend has key code 229
+    fireEvent.keyDown(top, { key: 'Enter', keyCode: 229 });
     expect(changes).toEqual([]);
     await user.keyboard('{Enter}');
     expect(changes.at(-1)?.page?.margins?.top).toBe('0.0625in');
@@ -38,7 +40,7 @@ describe('the margins', () => {
         onDraftsChange={(state) => validity.push(state)}
       />,
     );
-    await openSections(user);
+    await openSections(user, 'Page setup');
     const bottom = screen.getByRole('textbox', { name: 'Bottom margin' });
     await user.type(bottom, '-1');
     expect(bottom).toHaveAttribute('aria-invalid', 'true');

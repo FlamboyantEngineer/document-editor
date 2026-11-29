@@ -91,7 +91,7 @@ const BLOCKS: Readonly<Record<string, (node: StoredNode, writing: Writing) => st
   rule: () => '---',
   pageBreak: () => null,
   contents: (node, writing) =>
-    node.attrs?.kind === 'abbreviations' ? abbreviationTable(writing.abbreviations ?? []) : null,
+    node.attrs?.kind === 'abbreviations' ? abbreviationTable(writing.abbreviations()) : null,
 };
 
 // A block's Markdown, or null for a block it leaves out, such as a figure a suggestion inserts when

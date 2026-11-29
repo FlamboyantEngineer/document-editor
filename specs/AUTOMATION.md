@@ -20,7 +20,7 @@ Verification: `src/engine/automation.test.ts`, `src/engine/accepted-credit.test.
 
 ### DOCE-AUTOMATION-1.3 - Refusing a batch
 
-A batch shall be refused whole, naming the first edit that could not be made and why: `not-found` when an element is gone, `stale` when a range no longer holds the text the caller read (`expect`), `invalid` for a range outside the text, an element without text, a block with no anchor, content the schema cannot read or an attribute that may not be set (DOCE-AUTOMATION-1.4), `locked` at a locked position (DOCE-EDITING-4.1), and `unsupported` when a suggestion cannot record the change.
+A batch shall be refused whole, naming the first edit that could not be made and why: `not-found` when an element is gone, `stale` when a range no longer holds the text the caller read (`expect`), `invalid` for a non-integer offset or a range outside the text, an element without text, a block with no anchor, content the schema cannot read or an attribute that may not be set (DOCE-AUTOMATION-1.4), `locked` at a locked position (DOCE-EDITING-4.1), and `unsupported` when a suggestion cannot record the change.
 
 Implementation: `src/engine/automation.ts`
 Verification: `src/engine/automation.test.ts`
@@ -64,7 +64,7 @@ Verification: `e2e/automation.spec.ts`
 
 ### DOCE-AUTOMATION-2.2 - Streaming text
 
-`streamText(view, at, { actor, mode })` shall write text piece by piece after the text streamed so far, at the address's offset or the end of the element's text, each piece its own change and, in suggest mode, all of them one suggestion. Before each piece it finds its place again by element id and offset, and it stops, refusing that piece and further ones, once the writer has changed the streamed text or a piece does not go in, as when its batch is refused or a plugin drops its change. `cancel` takes the streamed text out while it is still there; `finish` keeps it.
+`streamText(view, at, { actor, mode })` shall write text piece by piece after the text streamed so far, at the address's offset or the end of the element's text, each piece its own change and, in suggest mode, all of them one suggestion. Before each piece it finds its place again by element id and offset, and it stops, refusing that piece and further ones, once the writer has changed the streamed text or a piece does not go in, as when its batch is refused or a plugin drops its change. `cancel` takes the streamed text out once while it is still there. After `finish`, the streamed text stays even if the caller later cancels.
 
 Implementation: `src/engine/automation-stream.ts`, `labs/src/agent-panel.tsx`
 Verification: `src/engine/automation-stream.test.ts`, `e2e/automation.spec.ts`
@@ -80,7 +80,7 @@ Verification: `src/engine/completion-text.test.ts`
 
 ### DOCE-AUTOMATION-3.2 - Taking or dismissing an offer
 
-An offer (`offerCompletion`) shall show its text after the caret (`de-inline-completion`); `acceptCompletion` puts the text in at the caret, after it, unless the edit lock would refuse that change (DOCE-EDITING-4.1), when it takes nothing and Tab is left to the editor, and `dismissCompletion` forgets it, and any change or caret move of the writer's dismisses it, as does starting a comment at the caret (DOCE-COMMENTS-1.6), focus leaving the document, as into a menu, a context menu or a control, and the document turning one the writer cannot edit, each also dropping a question asked; a host dismisses it the same way for a save or its own drafts (`dismissCompletion`). Nothing is asked while a comment is being started. Taking or dismissing an offer leaves a comment being started as it is, and typing in a comment's composer asks nothing, since it is not the document's text.
+An offer (`offerCompletion`) shall show its text after the caret (`de-inline-completion`); `acceptCompletion` puts the text in at the caret, after it, unless the edit lock would refuse that change (DOCE-EDITING-4.1), when it takes nothing and Tab is left to the editor, and `dismissCompletion` forgets it, and any change or caret move of the writer's dismisses it, as does starting a comment at the caret (DOCE-COMMENTS-1.6), focus leaving the document, as into a menu, a context menu or a control, and the document turning one the writer cannot edit, each also cancelling a scheduled request and dropping a question already asked; a host dismisses it the same way for a save or its own drafts (`dismissCompletion`). Nothing is asked while a comment is being started. Taking or dismissing an offer leaves a comment being started as it is, and typing in a comment's composer asks nothing, since it is not the document's text.
 
 Implementation: `src/engine/inline-completion.ts`, `src/engine/completion-ghost.ts`, `src/engine/comment-draft.ts`
 Verification: `src/engine/inline-completion.test.ts`

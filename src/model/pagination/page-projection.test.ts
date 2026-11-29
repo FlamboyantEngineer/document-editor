@@ -392,6 +392,17 @@ describe('page projection', () => {
     expect(tr.doc.child(0).child(0)).toBe(current.child(0).child(0));
   });
 
+  it('DOCE-PAGINATION-6.3 copies root settings across repagination and section replacements', () => {
+    const body = section(page([paragraph(null, 'Text')]));
+    const before = doc(body);
+    for (const target of [doc(body), doc(body, body)]) {
+      const next = target.type.create({ direction: 'rtl', language: 'ar' }, target.content);
+      const tr = new Transform(before);
+      repaginate(tr, next);
+      expect(tr.doc.eq(next)).toBe(true);
+    }
+  });
+
   it('DOCE-PAGINATION-6.4 adds and removes pages, and replaces what does not match', () => {
     const one = doc(section(page([paragraph({ dataId: 'p1' }, 'Short')])));
     const two = doc(

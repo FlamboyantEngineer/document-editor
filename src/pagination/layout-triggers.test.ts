@@ -31,26 +31,33 @@ describe('layout schedule', () => {
 });
 
 describe('settling edits', () => {
-  it.each(['dragend', 'drop', 'blur'])(
-    'DOCE-PAGINATION-7.1 lays out the edits made during a press that ends with %s',
-    (ending) => {
+  it.each([
+    [10, 'dragend'],
+    [10, 'drop'],
+    [10, 'blur'],
+    [0, 'mouseup'],
+  ] as const)(
+    'DOCE-PAGINATION-7.1 with settle=%i lays out the edits when a press ends with %s',
+    (settle, ending) => {
       vi.useFakeTimers();
-      let time = 1;
+      let time = 0;
       vi.spyOn(window.performance, 'now').mockImplementation(() => time);
       try {
         const request = vi.fn();
         const element = document.body.appendChild(document.createElement('div'));
-        const edits = settleEdits({ element, settle: 10 }, request);
+        const edits = settleEdits({ element, settle }, request);
         const dom = document.body.appendChild(document.createElement('div'));
         const stop = edits.watch({ dom } as unknown as EditorView);
         dom.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
         edits.request();
+        expect(edits.waiting()).toBe(true);
         time += 100;
         vi.advanceTimersByTime(100);
         expect(request).not.toHaveBeenCalled();
         const target = ending === 'blur' ? window : dom;
         target.dispatchEvent(new Event(ending, { bubbles: true }));
         expect(request).toHaveBeenCalledOnce();
+        expect(edits.waiting()).toBe(false);
         stop();
       } finally {
         vi.useRealTimers();

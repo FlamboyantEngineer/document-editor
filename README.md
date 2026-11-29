@@ -132,4 +132,4 @@ calculated by this bridge. `createLinkedSpreadsheetAdapter(loadCapture)` connect
 host's authoritative capture loader to existing embed status and explicit `updateEmbed`;
 refresh refuses read-only views and never runs automatically on historical content.
 
-The supported ProseMirror integration uses `@handlewithcare/react-prosemirror` 3.3 with `prosemirror-view` exactly 1.42.3, as that binding requires. The development lock verifies React 19.2.7. A newer view release requires upstream binding support before this package can claim compatibility.
+The supported ProseMirror integration uses `@handlewithcare/react-prosemirror` 3.3 with `prosemirror-view` exactly 1.42.3, as that binding requires. The development lock uses React 19.3.1. The packed-consumer check also verifies React 19.2.7. A newer view release requires upstream binding support before this package can claim compatibility.

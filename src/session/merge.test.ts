@@ -122,6 +122,17 @@ describe('mergeDocuments', () => {
     expect(merge.content).toEqual(sections([TWO], [paragraph('a0000001', 'One, mine'), THREE]));
   });
 
+  it('DOCE-SESSION-4.1 merges and deletes variable names shared with object methods', () => {
+    const base = { ...BASE, values: { constructor: 'Initial' } };
+    const mine = { ...BASE, values: { ['__proto__']: 'Mine' } };
+    const theirs = { ...BASE, values: { constructor: 'Initial', toString: 'Theirs' } };
+    const values = mergeDocuments({ base, mine, theirs }).content.values ?? {};
+    expect(Object.entries(values).sort()).toEqual([
+      ['__proto__', 'Mine'],
+      ['toString', 'Theirs'],
+    ]);
+  });
+
   it('DOCE-SESSION-4.2 reports a block one side moved and both changed once, where it was moved', () => {
     const base = sections([ONE, TWO], [THREE]);
     const mine = sections([TWO], [THREE, paragraph('a0000001', 'One, mine')]);
@@ -340,6 +351,26 @@ describe('mergeDocuments', () => {
     const theirs = { ...BASE, template: { id: 'report', revision: 'r2' } };
     const merge = mergeDocuments({ base: BASE, mine: BASE, theirs });
     expect(merge.content.template).toEqual({ id: 'report', revision: 'r2' });
+  });
+
+  it('DOCE-SESSION-4.1 merges the document direction with concurrent text edits and clears', () => {
+    const base: DocumentFile = { ...BASE, direction: 'ltr' };
+    const mine: DocumentFile = {
+      ...file(ONE, paragraph('a0000002', 'Two, mine'), THREE),
+      direction: 'ltr',
+    };
+    const theirs: DocumentFile = { ...base, direction: 'rtl' };
+    const merged = mergeDocuments({ base, mine, theirs }).content;
+    expect(merged.direction).toBe('rtl');
+    expect(merged.sections).toEqual(mine.sections);
+    expect(
+      mergeDocuments({ base, mine: { ...mine, direction: null }, theirs }).content.direction,
+    ).toBeUndefined();
+    expect(mergeDocuments({ base, mine, theirs: BASE }).content.direction).toBeUndefined();
+    // Explicit null and absence both inherit. Neither masks the other writer's override.
+    expect(
+      mergeDocuments({ base: BASE, mine: { ...mine, direction: null }, theirs }).content.direction,
+    ).toBe('rtl');
   });
 
   it('DOCE-SESSION-4.1 DOCE-FORMAT-1.7 keeps the language and merges the variable texts key by key', () => {
