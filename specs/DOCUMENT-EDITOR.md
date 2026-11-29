@@ -34,7 +34,7 @@ Verification: `e2e/document-editor.spec.ts`, `e2e/objects.spec.ts`, `e2e/referen
 
 ### DOCE-EDITOR-1.5 - A hidden editor
 
-While `active` is false, such as for an editor in a background tab, the editor shall keep showing the state it last showed while active, so it lays out, measures and proofs no change it is given; once active again it shall show the latest state. `active` defaults to true.
+While `active` is false, such as for an editor in a background tab, the editor shall keep showing the state it last showed while active, so it lays out, measures and proofs no change it is given; once active again it shall show the latest state. `active` defaults to true. Following the state it is given shall cost the editor no render of its own beyond the one that takes that state.
 
 Implementation: `src/components/document-editor/use-host-events.ts`, `src/components/document-editor/document-editor.tsx`
 Verification: `src/components/document-editor/document-editor.test.tsx`

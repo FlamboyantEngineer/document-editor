@@ -94,10 +94,21 @@ export function contentChangeCause(tr: Transaction): ContentChangeCause {
 export function useActiveProps<Props extends { state: EditorState; active?: boolean | undefined }>(
   props: Props,
 ): Props {
-  const active = props.active ?? true;
-  const [shown, setShown] = useState(props.state);
-  if (active && shown !== props.state) setShown(props.state);
-  return active || shown === props.state ? props : { ...props, state: shown };
+  // Held outside React's state, so following each state does not draw the editor again.
+  const [held] = useState(() => createShownState(props.state));
+  const shown = held.follow(props.state, props.active ?? true);
+  return shown === props.state ? props : { ...props, state: shown };
+}
+
+// The state an editor shows: each state given while it is active, and the last of them while not.
+function createShownState(first: EditorState) {
+  let shown = first;
+  return {
+    follow(state: EditorState, active: boolean): EditorState {
+      if (active) shown = state;
+      return shown;
+    },
+  };
 }
 
 /** Whether a transaction changes the document's content, rather than its layout or marks. */
