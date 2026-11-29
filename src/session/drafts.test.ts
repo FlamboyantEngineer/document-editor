@@ -1,5 +1,6 @@
 import type { EditorState } from 'prosemirror-state';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { deferred } from '../../test/deferred.js';
 import type { EditorHost } from '../host/adapters.js';
 import { createMemoryHost } from '../host/memory-host.js';
 import type { LifecycleEvent } from '../host/session-adapters.js';
@@ -110,6 +111,140 @@ describe('store-mode drafts', () => {
     expect(reopened.document.get()?.pin).toEqual(pin);
     expect(text(reopened)).toBe('Hello');
     reopened.close();
+  });
+
+  it('DOCE-SESSION-6.5 keeps the stored pin when a pending restore is discarded', async () => {
+    const pin = { id: 'letter' };
+    const host = createMemoryHost({
+      documents: [{ id: 'doc', content: DOCUMENT }],
+      templates: [{ formatVersion: 1, id: pin.id }],
+    });
+    const templates = host.templates;
+    if (!templates || !host.drafts) throw new Error('Missing adapters.');
+    await host.drafts.put('doc', {
+      mode: 'store',
+      baseRevision: 'rev-1',
+      savedAt: '2026-01-01',
+      content: { ...DOCUMENT, template: pin },
+    });
+    const session = open(host);
+    await session.ready;
+    const loaded = await templates.load(pin.id);
+    const held = deferred<typeof loaded>();
+    vi.spyOn(templates, 'load').mockReturnValueOnce(held.promise);
+    const restoring = session.restoreDraft();
+    session.discardDraft();
+    held.resolve(loaded);
+    expect(await restoring).toBe(false);
+    expect(session.document.get()?.pin).toBeNull();
+    expect(session.hasUnsavedChanges()).toBe(false);
+    session.close();
+  });
+
+  it.each(['saved', 'local'] as const)(
+    'DOCE-SESSION-6.4 protects a %s edit made while the draft template loads',
+    async (change) => {
+      const pin = { id: 'letter' };
+      const body = (text: string) => ({
+        ...DOCUMENT,
+        sections: [
+          {
+            content: [
+              { type: 'paragraph', attrs: { id: 'a0000001' }, content: [{ type: 'text', text }] },
+            ],
+          },
+        ],
+      });
+      const host = createMemoryHost({
+        documents: [{ id: 'doc', content: DOCUMENT }],
+        templates: [{ formatVersion: 1, id: pin.id }],
+      });
+      const templates = host.templates;
+      if (!templates || !host.drafts) throw new Error('Missing adapters.');
+      await host.drafts.put('doc', {
+        mode: 'store',
+        baseRevision: 'rev-1',
+        savedAt: '2026-01-01',
+        content: { ...body('Draft'), template: pin },
+      });
+      const session = open(host);
+      await session.ready;
+      const loaded = await templates.load(pin.id);
+      const held = deferred<typeof loaded>();
+      vi.spyOn(templates, 'load').mockReturnValueOnce(held.promise);
+      const restoring = session.restoreDraft();
+      if (change === 'saved') {
+        await host.documents.save('doc', { content: body('Remote'), baseRevision: 'rev-1' });
+        await vi.waitFor(() => expect(text(session)).toBe('Remote'));
+      } else typeText(session, ' local');
+      held.resolve(loaded);
+      if (change === 'saved') {
+        expect(await restoring).toBe(true);
+        expect(await session.flush()).toBe(false);
+        expect(session.conflicts.get()).toMatchObject([{ id: 'a0000001' }]);
+        expect(await storedJson(host)).toContain('Remote');
+      } else {
+        expect(await restoring).toBe(false);
+        expect(session.document.get()?.pin).toBeNull();
+        expect(text(session)).toContain(' local');
+        expect(session.draft.get()).not.toBeNull();
+      }
+      session.close();
+    },
+  );
+
+  it('DOCE-SESSION-6.2 publishes the draft body and pin together', async () => {
+    const pin = { id: 'letter' };
+    const host = createMemoryHost({
+      documents: [{ id: 'doc', content: DOCUMENT }],
+      templates: [{ formatVersion: 1, id: pin.id }],
+    });
+    const content = {
+      ...DOCUMENT,
+      template: pin,
+      sections: [{ content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Draft' }] }] }],
+    };
+    await host.drafts?.put('doc', {
+      mode: 'store',
+      baseRevision: 'rev-1',
+      savedAt: '2026-01-01',
+      content,
+    });
+    const session = open(host);
+    await session.ready;
+    const updates: string[] = [];
+    session.document.subscribe((shown) => {
+      if (shown?.pin) updates.push(shown.state.doc.textContent);
+    });
+    expect(await session.restoreDraft()).toBe(true);
+    expect(updates).toEqual(['Draft']);
+    session.close();
+  });
+
+  it('DOCE-SESSION-1.3 leaves an outdated draft untouched when its history arrives after close', async () => {
+    const host = hostWith();
+    const versions = host.versions;
+    if (!versions || !host.drafts) throw new Error('Missing adapters.');
+    const content = {
+      ...DOCUMENT,
+      sections: [{ content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Draft' }] }] }],
+    };
+    await host.drafts.put('doc', {
+      mode: 'store',
+      baseRevision: 'old',
+      savedAt: '2026-01-01',
+      content,
+    });
+    const session = open(host);
+    await session.ready;
+    const held = deferred<Awaited<ReturnType<typeof versions.load>>>();
+    vi.spyOn(versions, 'load').mockReturnValueOnce(held.promise);
+    const restoring = session.restoreDraft();
+    session.close();
+    held.resolve({ ok: true, value: DOCUMENT });
+    expect(await restoring).toBe(false);
+    expect(text(session)).toBe('Hello');
+    expect(await keptDraft(host)).toMatchObject({ baseRevision: 'old' });
   });
 
   it('DOCE-SESSION-6.1 DOCE-SESSION-6.6 keeps the latest draft when a prior write is slow', async () => {

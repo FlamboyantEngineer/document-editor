@@ -6,7 +6,7 @@
 
 import { lstatSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { flag, root, runNpm } from './lib/labs.mjs';
+import { flag, listLabSources, root, runNpm } from './lib/labs.mjs';
 
 const dryRun = flag('dry-run');
 
@@ -58,11 +58,21 @@ function installReason() {
 }
 
 function buildReason() {
-  // esbuild writes every bundle at once, so one bundle dates the whole build.
+  // The main entry dates the build. Its boot and worker entries are built independently.
   const built = stat(join(root, 'labs', 'build', 'document-editor.js'));
   if (!built) return 'the labs are not built';
   const source = BUILD_SOURCES.find((path) => changedSince(join(root, path), built.mtimeMs));
-  return source && `${source} changed since the last build`;
+  if (source) return `${source} changed since the last build`;
+  const entries = [
+    'boot.js',
+    'pretext-pagination-worker.js',
+    'chrome.js',
+    'reference.css',
+    'shadcn.css',
+    ...listLabSources().map(({ name }) => `${name}.js`),
+  ];
+  const missing = entries.find((file) => !stat(join(root, 'labs', 'build', file))?.isFile());
+  return missing && `labs/build/${missing} is missing`;
 }
 
 function run(reason, args) {

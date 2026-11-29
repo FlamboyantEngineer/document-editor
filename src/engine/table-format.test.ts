@@ -98,6 +98,21 @@ describe('table formatting', () => {
     expect(distributeColumns(state)).toBe(false);
   });
 
+  it('DOCE-TABLES-3.2 keeps the remainder across merged cells when a total is not divisible', () => {
+    const doc = read(
+      table(
+        row(
+          cell('A', { rowspan: 2, colwidth: [100] }),
+          cell('BC', { colspan: 2, colwidth: [120, 181] }),
+        ),
+        row(cell('B', { colwidth: [120] }), cell('C', { colwidth: [181] })),
+      ),
+    );
+    const state = run(stateAt(doc, 'A'), distributeColumns);
+    expect(cells(state).map((attrs) => attrs.colwidth)).toEqual([[134], [134, 133], [134], [133]]);
+    expect(distributeColumns(state)).toBe(false);
+  });
+
   it('DOCE-TABLES-3.10 gives the rows their average height, the selected ones or all', () => {
     const tall = read(
       table(

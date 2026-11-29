@@ -403,6 +403,27 @@ function stateWith(content: StoredNode[]) {
 }
 
 describe('search scopes, inline nodes and seeding', () => {
+  it('DOCE-SEARCH-1.6 searches and previews a refreshed variable using its stored value', () => {
+    let state = stateWith([withInlineNodes()]);
+    state = state.apply(state.tr.setDocAttribute('values', { model: 'Unit 25' }));
+    state = run(state, setSearch('25'));
+    const matches = searchState(state)?.matches ?? [];
+    expect(matches).toHaveLength(1);
+    const result = searchResults(state)[0];
+    expect(result?.source.slice(result.start, result.end)).toBe('Unit 25');
+    expect(result?.replaceable).toBe(false);
+    const [match] = matches;
+    if (!match) throw new Error('No match for the variable');
+    state = state.apply(
+      state.tr.setSelection(TextSelection.create(state.doc, match.from, match.to)),
+    );
+    expect(searchSeed(state)).toBe('Unit 25');
+    state = state.apply(state.tr.setDocAttribute('values', { model: '' }));
+    expect(searchState(state)?.matches).toHaveLength(0);
+    expect(searchSeed(state)).toBe('￼');
+    expect(searchState(run(state, setSearch('Pump 7')))?.matches).toHaveLength(0);
+  });
+
   it('DOCE-SEARCH-1.6 counts a whole inline object once and highlights it when stepping back', () => {
     const state = stateWith([
       {

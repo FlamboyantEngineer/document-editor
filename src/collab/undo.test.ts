@@ -178,6 +178,32 @@ describe('shared document undo', () => {
     view.destroy();
   });
 
+  it('DOCE-COLLAB-6.3 tracks new edits after replacing the sync plugin on the same room', () => {
+    const doc = new Y.Doc();
+    const undo = createCollabUndo({ captureTimeout: 0 });
+    const view = new EditorView(document.createElement('div'), {
+      state: EditorState.create({
+        doc: readFixture(FILE),
+        plugins: [createCollabSync({ doc }), undo],
+      }),
+    });
+    const insert = (text: string) =>
+      view.dispatch(view.state.tr.insertText(text, paragraphEnd(view.state.doc, 1)));
+    try {
+      insert(' one');
+      view.updateState(view.state.reconfigure({ plugins: [createCollabSync({ doc }), undo] }));
+      insert(' two');
+      expect(undoCommand(view.state, (tr) => view.dispatch(tr))).toBe(true);
+      expect(view.dom).toHaveTextContent('paragraph. one');
+      expect(view.dom).not.toHaveTextContent(' two');
+      expect(undoCommand(view.state, (tr) => view.dispatch(tr))).toBe(true);
+      expect(view.dom).not.toHaveTextContent(' one');
+    } finally {
+      view.destroy();
+      doc.destroy();
+    }
+  });
+
   it('DOCE-EDITING-2.11 puts the caret at what an undo or a redo changed, and scrolls to it', () => {
     const scrolled: number[] = [];
     const view = new EditorView(document.createElement('div'), {

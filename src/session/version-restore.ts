@@ -12,13 +12,17 @@ import type { OpenedVersion } from './versions.js';
 
 const notLoaded = () => failure('unavailable', 'The document is not loaded.');
 
+const editDenied = () => failure('denied', 'The reader may not restore versions.');
+
 // Edits the session's document to a version's content and template, then saves it.
 async function restoreByEditing(session: DocumentSession, opened: OpenedVersion) {
   const shown = session.document.get();
   if (!shown) return notLoaded();
+  if (!shown.capabilities.edit) return editDenied();
   if (!samePin(shown.pin, opened.pin) && !(await session.setTemplate(opened.pin))) {
     return session.status.get().error ?? failure('unavailable');
   }
+  if (!session.document.get()?.capabilities.edit) return editDenied();
   const { doc } = opened.state;
   session.update((state) => {
     const tr = state.tr.replaceWith(0, state.doc.content.size, doc.content);
@@ -40,6 +44,7 @@ export async function restoreVersion(
   // The reader's changes are kept first, so the restored state supersedes them rather than
   // merging with them.
   if (!(await session.flush())) return session.status.get().error ?? failure('unavailable');
+  if (!session.document.get()?.capabilities.edit) return editDenied();
   const restored = await restore(session.documentId, opened.version.revision);
   return restored.ok ? null : restored.error;
 }

@@ -22,6 +22,37 @@ describe('storedDocumentText', () => {
     );
   });
 
+  it('DOCE-FORMAT-9.2 includes the stored text of fixed variables in a server projection', () => {
+    const file: DocumentFile = {
+      formatVersion: 1,
+      values: { 'document.name': 'North Gate' },
+      sections: [
+        {
+          content: [
+            {
+              type: 'paragraph',
+              content: [
+                { type: 'text', text: 'Project ' },
+                { type: 'variable', attrs: { key: 'document.name' } },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    expect(storedDocumentText(file, documentSchema)).toBe('Project North Gate');
+  });
+
+  it('DOCE-FORMAT-9.2 preserves an object replacement character authored as text', () => {
+    const file: DocumentFile = {
+      formatVersion: 1,
+      sections: [
+        { content: [{ type: 'paragraph', content: [{ type: 'text', text: 'A\ufffcB' }] }] },
+      ],
+    };
+    expect(storedDocumentText(file, documentSchema)).toBe('A\ufffcB');
+  });
+
   it('DOCE-FORMAT-9.2 reads inline objects as the text they show and footnotes after the content', () => {
     const people = storedDocumentText(
       readRegressionDocument('people-and-abbreviations'),

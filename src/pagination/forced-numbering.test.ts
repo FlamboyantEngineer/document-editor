@@ -65,6 +65,11 @@ describe('the numbers kept sets were drawn with', () => {
     expect(sameNumbers(drawn(before), next(relabeled), { doc })).toBe(false);
     const continued = new Map(after).set(30, number('3.', true));
     expect(sameNumbers(drawn(before), next(continued), { doc })).toBe(false);
+    const indented = new Map(after).set(30, {
+      ...number('3.'),
+      levelStyle: { styleConfig: null, textIndent: '45px' },
+    });
+    expect(sameNumbers(drawn(before), next(indented), { doc })).toBe(false);
     const moved = new Map([...after].map(([pos, value]) => [pos + 1, value]));
     expect(sameNumbers(drawn(before), next(moved), { doc })).toBe(false);
     expect(sameNumbers(drawn(before), next(after, new Set([30])), { doc })).toBe(false);

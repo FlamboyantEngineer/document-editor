@@ -56,7 +56,7 @@ function stepping(manager: () => Y.UndoManager | null, direction: 'undo' | 'redo
 export function createCollabUndo({ captureTimeout = 500 }: CollabUndoOptions = {}): Plugin {
   let manager: Y.UndoManager | null = null;
   // The shared type the manager tracks, and whether a view keeps it.
-  let tracked: Y.Type | null = null;
+  let tracked: ReturnType<typeof getCollabSync> = null;
   let kept = false;
   const plugin = new Plugin({
     key: collabUndoKey,
@@ -72,13 +72,17 @@ export function createCollabUndo({ captureTimeout = 500 }: CollabUndoOptions = {
       // A state that takes other plugins, as when the paged layout starts or stops, starts every
       // plugin view again: this view takes over the manager the last one left, so what the reader
       // may undo outlives the change of layout.
-      const left = tracked === sync.type ? manager : null;
+      const left = tracked?.type === sync.type ? manager : null;
+      if (left && tracked && sync.origin !== tracked.origin) {
+        left.removeTrackedOrigin(tracked.origin);
+        left.addTrackedOrigin(sync.origin);
+      }
       if (!left) manager?.destroy();
       const own =
         left ??
         new Y.UndoManager(sync.type, { trackedOrigins: new Set([sync.origin]), captureTimeout });
       manager = own;
-      tracked = sync.type;
+      tracked = sync;
       kept = true;
       return {
         destroy() {

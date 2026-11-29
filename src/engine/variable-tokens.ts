@@ -1,6 +1,7 @@
 // Typing a `{{key}}` token: once its closing braces are typed, the token becomes a live variable of
 // that key, as a template's content reads its tokens. Code keeps its braces as text.
 
+import type { Mark, MarkType, Node as ProseMirrorNode } from 'prosemirror-model';
 import { type EditorState, Plugin, PluginKey, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { TYPED_VARIABLE_TOKEN } from '../model/index.js';
@@ -11,6 +12,23 @@ export const variableTokensKey = new PluginKey('variable-tokens');
 
 // The longest token text looked back over before the caret.
 const LOOK_BACK = 200;
+
+// Inline code and pending insertions or deletions stay literal, including after reopening.
+const keepsLiteralText = (type: MarkType) =>
+  type.spec.code || type.name === 'insertion' || type.name === 'deletion';
+
+function inLiteralText(
+  state: EditorState,
+  marks: readonly Mark[],
+  [from, to]: readonly [number, number],
+) {
+  return (
+    marks.some((mark) => keepsLiteralText(mark.type)) ||
+    Object.values(state.schema.marks).some(
+      (type) => keepsLiteralText(type) && state.doc.rangeHasMark(from, to, type),
+    )
+  );
+}
 
 // Replaces the token that the typed text closes with a variable; false when it closes none.
 function closeToken(view: EditorView, [from, to]: readonly [number, number], text: string) {
@@ -30,10 +48,18 @@ function closeToken(view: EditorView, [from, to]: readonly [number, number], tex
   );
   const match = TYPED_VARIABLE_TOKEN.exec(before + text);
   if (!match?.[1]) return false;
-  const start = from - (match[0].length - text.length);
-  // A writer whose variable cannot be kept, as when suggesting, keeps the text they typed.
+  const prefix = text.slice(0, Math.max(0, text.length - match[0].length));
+  const start = Math.min(from, from + text.length - match[0].length);
+  const typedMarks = state.storedMarks ?? $from.marks();
+  if (inLiteralText(state, typedMarks, [start, from])) return false;
+  const $start = state.doc.resolve(start);
+  if (!$start.sameParent($from)) return false;
+  const marks = start < from ? $start.nodeAfter?.marks : typedMarks;
+  const atom = variable.create({ variableKey: match[1] }, null, marks);
+  // A single input event can contain prose before the token it closes.
+  const content = prefix ? [state.schema.text(prefix, typedMarks), atom] : atom;
   const typed: TypedText = { from, to, text };
-  const tr = state.tr.replaceWith(start, to, variable.create({ variableKey: match[1] }));
+  const tr = state.tr.replaceWith(start, to, content);
   view.dispatch(tr.setMeta(TYPED_TEXT, typed));
   return true;
 }
@@ -62,23 +88,23 @@ const TOKENS = new RegExp(TYPED_VARIABLE_TOKEN.source.replace(/\$$/, ''), 'g');
 export function repairVariableTokens(state: EditorState): Transaction | null {
   const variable = state.schema.nodes.template_variable;
   if (!variable) return null;
-  const tokens: { from: number; to: number; key: string }[] = [];
+  const tokens: { from: number; to: number; node: ProseMirrorNode }[] = [];
   state.doc.descendants((block, pos) => {
     if (!block.isTextblock) return !block.type.spec.code;
     if (block.type.spec.code) return false;
     block.forEach((child, offset, index) => {
-      if (!child.isText || !block.canReplaceWith(index, index, variable)) return;
+      if (!child.isText || child.marks.some((mark) => keepsLiteralText(mark.type))) return;
+      if (!block.canReplaceWith(index, index, variable)) return;
       for (const match of (child.text ?? '').matchAll(TOKENS)) {
         const from = pos + 1 + offset + (match.index ?? 0);
-        tokens.push({ from, to: from + match[0].length, key: match[1] ?? '' });
+        const node = variable.create({ variableKey: match[1] }, null, child.marks);
+        tokens.push({ from, to: from + match[0].length, node });
       }
     });
     return false;
   });
   if (!tokens.length) return null;
   const { tr } = state;
-  for (const { from, to, key } of tokens.reverse()) {
-    tr.replaceWith(from, to, variable.create({ variableKey: key }));
-  }
+  for (const { from, to, node } of tokens.reverse()) tr.replaceWith(from, to, node);
   return tr.setMeta('addToHistory', false).setMeta(VARIABLE_TOKENS_REPAIR, true);
 }

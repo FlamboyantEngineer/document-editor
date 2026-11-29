@@ -1,3 +1,4 @@
+import { getEventListeners } from 'node:events';
 import type * as Y from '@y/y';
 import * as delta from 'lib0/delta';
 import { type EditorState, TextSelection } from 'prosemirror-state';
@@ -123,6 +124,43 @@ describe('createDocumentSession in room mode', () => {
     expect(document.capabilities).toEqual(FULL_CAPABILITIES);
     expect(document.editingMode).toBe('edit');
     expect(session.status.get().load).toBe('ready');
+  });
+
+  it('DOCE-SESSION-1.3 releases the abort listener after each successful first sync', async () => {
+    const adapter = roomsFor().adapter('ada');
+    const connect = vi.spyOn(adapter, 'connect');
+    const session = createDocumentSession({
+      host: { ...createMemoryHost(), collaboration: adapter },
+      documentId: 'doc',
+      mode: 'room',
+    });
+    sessions.push(session);
+    expect(await session.ready).toBe(true);
+    await session.suspend();
+    expect(await session.resume()).toBe(true);
+    const signal = connect.mock.calls[0]?.[1]?.signal;
+    if (!signal) throw new Error('Missing session signal.');
+    expect(getEventListeners(signal, 'abort')).toHaveLength(0);
+  });
+
+  it('DOCE-SESSION-1.3 skips connecting to a closed room after a pending draft read', async () => {
+    const host = createMemoryHost();
+    if (!host.drafts) throw new Error('Missing drafts.');
+    const draft = deferred<Awaited<ReturnType<typeof host.drafts.get>>>();
+    const read = vi.spyOn(host.drafts, 'get').mockReturnValue(draft.promise);
+    const adapter = roomsFor().adapter('ada');
+    const connect = vi.spyOn(adapter, 'connect');
+    const session = createDocumentSession({
+      host: { ...host, collaboration: adapter },
+      documentId: 'doc',
+      mode: 'room',
+    });
+    sessions.push(session);
+    expect(read).toHaveBeenCalled();
+    session.close();
+    draft.resolve({ ok: true, value: null });
+    expect(await session.ready).toBe(false);
+    expect(connect).not.toHaveBeenCalled();
   });
 
   it('DOCE-SESSION-1.3 connects to no room on a signal aborted already', async () => {
@@ -528,6 +566,126 @@ describe('createDocumentSession in room mode', () => {
     expect(connection.unconfirmedUpdates()).toEqual([]);
     connection.close();
     expect(room.sockets.at(-1)?.closedByClient).toBe(true);
+  });
+
+  it('DOCE-SESSION-3.3 releases the room receipt listener when the transport throws', async () => {
+    const room = roomsFor();
+    const session = openAs('ada');
+    await session.ready;
+    const provider = room.providerOf('ada');
+    if (!provider) throw new Error('Missing provider.');
+    const stop = vi.fn();
+    vi.spyOn(provider, 'subscribe').mockReturnValueOnce(stop);
+    vi.spyOn(provider, 'whenStored').mockImplementationOnce(() => {
+      throw new Error('offline');
+    });
+    await expect(session.flush()).resolves.toBe(false);
+    expect(stop).toHaveBeenCalledTimes(1);
+    await expect(session.flush()).resolves.toBe(true);
+  });
+
+  it('DOCE-SESSION-3.3 handles an immediate disconnect while subscribing to a receipt', async () => {
+    const room = roomsFor();
+    const session = openAs('ada');
+    await session.ready;
+    const provider = room.providerOf('ada');
+    if (!provider) throw new Error('Missing provider.');
+    const stop = vi.fn();
+    vi.spyOn(provider, 'subscribe').mockImplementationOnce((listener) => {
+      listener({ ...provider.getState(), status: 'disconnected', hasUnconfirmedChanges: true });
+      return stop;
+    });
+    await expect(session.flush()).resolves.toBe(false);
+    expect(stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('DOCE-SESSION-3.10 retries a room open after the draft read rejects', async () => {
+    const host = createMemoryHost();
+    if (!host.drafts) throw new Error('Missing drafts.');
+    const adapter = roomsFor().adapter('ada');
+    const session = createDocumentSession({
+      host: { ...host, collaboration: adapter },
+      documentId: 'doc',
+      mode: 'room',
+    });
+    sessions.push(session);
+    expect(await session.ready).toBe(true);
+    await session.suspend();
+    vi.spyOn(host.drafts, 'get').mockRejectedValueOnce(new Error('draft service unavailable'));
+    await expect(session.resume()).resolves.toBe(false);
+    expect(session.status.get()).toMatchObject({
+      load: 'failed',
+      error: { kind: 'unavailable', message: 'draft service unavailable' },
+    });
+    expect(await session.resume()).toBe(true);
+    await session.suspend();
+    expect(session.connection.get()?.phase).toBe('connecting');
+  });
+
+  it('DOCE-SESSION-3.10 retries a rejoin after the adapter rejects the connection', async () => {
+    const adapter = roomsFor().adapter('ada');
+    const session = createDocumentSession({
+      host: { ...createMemoryHost(), collaboration: adapter },
+      documentId: 'doc',
+      mode: 'room',
+    });
+    sessions.push(session);
+    expect(await session.ready).toBe(true);
+    await session.suspend();
+    vi.spyOn(adapter, 'connect').mockRejectedValueOnce(new Error('offline'));
+    await expect(session.resume()).resolves.toBe(false);
+    expect(session.status.get()).toMatchObject({
+      load: 'failed',
+      error: { kind: 'unavailable', message: 'offline' },
+    });
+    expect(await session.resume()).toBe(true);
+  });
+
+  it('DOCE-SESSION-3.10 shares a pending room rejoin and retries a failed one', async () => {
+    const adapter = roomsFor().adapter('ada');
+    const session = createDocumentSession({
+      host: { ...createMemoryHost(), collaboration: adapter },
+      documentId: 'doc',
+      mode: 'room',
+    });
+    sessions.push(session);
+    expect(await session.ready).toBe(true);
+    await session.suspend();
+    const held = deferred<Awaited<ReturnType<typeof adapter.connect>>>();
+    const connect = vi.spyOn(adapter, 'connect').mockReturnValueOnce(held.promise);
+    const first = session.resume();
+    const second = session.resume();
+    held.resolve({ ok: false, error: { kind: 'unavailable' } });
+    expect(await Promise.all([first, second])).toEqual([false, false]);
+    expect(await session.resume()).toBe(true);
+    expect(connect).toHaveBeenCalledTimes(2);
+    expect(session.connection.get()?.phase).toBe('synced');
+  });
+
+  it('DOCE-SESSION-3.10 stays out of the room when suspended during a pending rejoin', async () => {
+    const room = roomsFor();
+    const adapter = room.adapter('ada');
+    const session = createDocumentSession({
+      host: { ...createMemoryHost(), collaboration: adapter },
+      documentId: 'doc',
+      mode: 'room',
+    });
+    sessions.push(session);
+    expect(await session.ready).toBe(true);
+    await session.suspend();
+    const held = deferred<void>();
+    const connect = adapter.connect.bind(adapter);
+    vi.spyOn(adapter, 'connect').mockImplementationOnce(async (...args) => {
+      await held.promise;
+      return connect(...args);
+    });
+    const joining = session.resume();
+    const leaving = session.suspend();
+    held.resolve();
+    await Promise.all([joining, leaving]);
+    expect(session.connection.get()?.phase).toBe('connecting');
+    expect(await session.resume()).toBe(true);
+    expect(room.providers).toHaveLength(3);
   });
 
   it('DOCE-SESSION-3.10 DOCE-VERSIONS-5.1 leaves the room while a version shows and joins it again on return', async () => {

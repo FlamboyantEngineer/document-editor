@@ -79,6 +79,36 @@ function rowHeights(cells: readonly PlacedCell[], count: number): number[] {
   return heights;
 }
 
+// Index the document offsets along with the grid slots: nodeAt and findCell otherwise walk the
+// rows and the preceding grid for every cell. A malformed grid keeps TableMap's actual bounds.
+function* gridCells(table: ProseMirrorNode, map: TableMap) {
+  const byOffset = new Map<number, ProseMirrorNode>();
+  table.forEach((row, rowOffset) =>
+    row.forEach((cell, offset) => byOffset.set(rowOffset + 1 + offset, cell)),
+  );
+  const seen = new Set<number>();
+  for (const [slot, pos] of map.map.entries()) {
+    if (seen.has(pos)) continue;
+    seen.add(pos);
+    const cell = byOffset.get(pos) ?? table.nodeAt(pos);
+    if (!cell) {
+      yield null;
+      return;
+    }
+    const left = slot % map.width;
+    const top = Math.floor(slot / map.width);
+    const rect = map.problems
+      ? map.findCell(pos)
+      : {
+          left,
+          top,
+          right: left + Number(cell.attrs.colspan),
+          bottom: top + Number(cell.attrs.rowspan),
+        };
+    yield { cell, rect };
+  }
+}
+
 /** A table's height and where each row sits, in the width its place gives it. */
 function layTable(context: BlockContext, table: ProseMirrorNode): Laid {
   const { metrics, place } = context;
@@ -88,13 +118,9 @@ function layTable(context: BlockContext, table: ProseMirrorNode): Laid {
   const box = { padding: inRegion ? 0 : metrics.table.cellPadding, borders };
   const columns = tableColumns(table, { available: place.width, borders, count: map.width });
   const cells: PlacedCell[] = [];
-  const seen = new Set<number>();
-  for (const pos of map.map) {
-    if (seen.has(pos)) continue;
-    seen.add(pos);
-    const cell = table.nodeAt(pos);
-    if (!cell) return notLaid(table, 'a table cell is missing from its map');
-    const rect = map.findCell(pos);
+  for (const item of gridCells(table, map)) {
+    if (!item) return notLaid(table, 'a table cell is missing from its map');
+    const { cell, rect } = item;
     const width = columns.widths
       .slice(rect.left, rect.right)
       .reduce((sum, column) => sum + column, 0);

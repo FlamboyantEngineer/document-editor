@@ -31,7 +31,10 @@ export interface WorkspaceCore {
   setConflict: (conflict: boolean) => void;
   setProblem: (problem: WorkspaceProblem | null) => void;
   /** Opens a stored template, or none; again for the same id, it drops the draft. */
-  request: (templateId: string | null, options?: { announce?: boolean }) => void;
+  request: (
+    templateId: string | null,
+    options?: { announce?: boolean; store?: TemplateStoreAdapter },
+  ) => void;
   beginNavigation: () => AbortSignal;
   relist: () => void;
   onTemplateIdChange?: ((templateId: string | null) => void) | undefined;
@@ -60,7 +63,8 @@ function settle(core: WorkspaceCore, saved: Saved, isCurrent: () => boolean) {
   if (!isCurrent()) return;
   const { state, stored, before } = saved;
   core.opened.update(
-    (open) => open && { saved: state, stored, draft: open.draft === before ? stored : open.draft },
+    (open) =>
+      open && { ...open, saved: state, stored, draft: open.draft === before ? stored : open.draft },
   );
   core.setConflict(false);
   core.setProblem(null);
@@ -99,7 +103,7 @@ async function create(core: WorkspaceCore, draft: TemplateFile, { copy }: { copy
     if (copy) {
       core.relist();
       if (!isCurrent()) return;
-      core.opened.replace({ saved: state, stored: draft, draft });
+      core.opened.replace({ store: core.store, saved: state, stored: draft, draft });
       clear(core);
       core.onTemplateIdChange?.(draft.id);
     } else {
@@ -218,7 +222,7 @@ export function workspaceRequests(core: WorkspaceCore) {
       core.onRevisionChange?.(null);
     },
     /** Drops the draft and opens the template as stored now. */
-    reload: () => core.request(opened.current()?.draft.id ?? null),
+    reload: () => core.request(opened.current()?.draft.id ?? null, { store }),
     /** Saves the draft over the template as stored now. */
     overwrite: async () => {
       const id = opened.current()?.draft.id;

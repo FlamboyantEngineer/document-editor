@@ -1,7 +1,7 @@
 import type { Node } from 'prosemirror-model';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { documentSchema, findNode } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import {
@@ -105,6 +105,15 @@ describe('typing shortcuts', () => {
     expect(shape(view.state.doc)).toEqual(['heading3:Scope']);
   });
 
+  it('DOCE-EDITING-6.1 keeps the element id and writer when a shortcut turns a paragraph into a heading', () => {
+    const view = viewOf([{ ...paragraph(), attrs: { id: 'aaaa0001', author: 'ada' } }]);
+    type(view, '# ');
+    expect(findNode(view.state.doc, 'heading')?.attrs).toMatchObject({
+      dataId: 'aaaa0001',
+      dataAuthor: 'ada',
+    });
+  });
+
   it('DOCE-EDITING-6.1 wraps a paragraph in a list, a numbered list or a quote', () => {
     const bullets = viewOf([paragraph()]);
     type(bullets, '- First');
@@ -185,6 +194,40 @@ describe('typing shortcuts', () => {
     const view = viewOf([paragraph()]);
     type(view, `"Hi" it's -- wait... -> <- <-> => (c) (tm) +- != <= >=`);
     expect(textOf(view.state.doc)).toBe('“Hi” it’s — wait… → ← ↔ ⇒ © ™ ± ≠ ≤ ≥');
+  });
+
+  it('DOCE-EDITING-6.2 preserves marks and inline objects inside a delimited run', () => {
+    const block: StoredNode = {
+      type: 'paragraph',
+      content: [
+        { type: 'text', text: '**A ' },
+        {
+          type: 'text',
+          text: 'linked',
+          marks: [{ type: 'link', attrs: { href: 'https://example.test/' } }],
+        },
+        { type: 'embed_inline', attrs: { kind: 'cell', source: 'one', text: '1' } },
+        { type: 'text', text: ' B*' },
+      ],
+    };
+    const view = viewOf([block], read(block).textContent);
+    type(view, '*');
+    expect(findNode(view.state.doc, 'embed_inline')?.marks.map((mark) => mark.type.name)).toContain(
+      'strong',
+    );
+    const linked = findNode(view.state.doc, 'paragraph')?.child(1);
+    expect(linked?.marks.map((mark) => mark.type.name)).toEqual(
+      expect.arrayContaining(['strong', 'link']),
+    );
+    expect(textOf(view.state.doc)).not.toContain('*');
+  });
+
+  it('DOCE-EDITING-6.4 undoes a shortcut applied at composition end', async () => {
+    const view = viewOf([paragraph('--')], '--');
+    view.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+    await vi.waitFor(() => expect(textOf(view.state.doc)).toBe('—'));
+    expect(press(view, 'Backspace')).toBe(true);
+    expect(textOf(view.state.doc)).toBe('--');
   });
 
   it('DOCE-EDITING-6.4 takes the last shortcut back on Backspace', () => {
