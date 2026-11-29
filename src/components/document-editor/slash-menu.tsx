@@ -9,7 +9,13 @@ import type { IconSource } from '@flamboyantengineer/ui-components/icon';
 import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
 import type { EditorView } from 'prosemirror-view';
 import { useMemo } from 'react';
-import { insertTable, replaceTrigger, shortcutsOf, type TriggerMatch } from '../../engine/index.js';
+import {
+  insertTable,
+  replaceTrigger,
+  shortcutsOf,
+  triggerAt,
+  type TriggerMatch,
+} from '../../engine/index.js';
 import { createHooks } from '../../utils/hooks.js';
 import { blockStyles } from './block-styles.js';
 import type { EditorContext } from './editor-context.js';
@@ -140,6 +146,10 @@ function matching(items: readonly SlashMenuItem[], query: string, context: Edito
 }
 
 const SLASH = { char: '/' } as const;
+
+/** Whether the writer has typed a slash the menu may open at. */
+export const isSlashTyped = (context: EditorContext): boolean =>
+  context.editable && !context.locked && triggerAt(context.state, SLASH) !== null;
 
 /** What the slash menu reads. */
 interface DocumentSlashMenuProps {

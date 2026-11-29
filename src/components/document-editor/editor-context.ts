@@ -160,7 +160,7 @@ export function unavailableReason(context: EditorContext): string | undefined {
 
 /** What the editor's props say of it in its context: its mode, markup, layout and zoom. */
 export function contextOptionsOf(
-  props: DocumentEditorProps,
+  props: Omit<DocumentEditorProps, 'state'>,
   { labels, openDialog }: Pick<EditorContextOptions, 'labels' | 'openDialog'>,
 ): EditorContextOptions {
   const { editable = true, suggesting, markup, layout, zoom } = props;

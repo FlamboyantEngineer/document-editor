@@ -6,7 +6,9 @@ import type { DocumentEditorProps } from './document-editor.js';
 import { canDecideSuggestions } from './save-status-item.js';
 
 /** The policy for deciding suggestions in an editor with these props. */
-export function editorSuggestionPolicy(props: DocumentEditorProps): SuggestionPolicy {
+export function editorSuggestionPolicy(
+  props: Omit<DocumentEditorProps, 'state'>,
+): SuggestionPolicy {
   const { editable = true, suggesting = false, comments } = props;
   return {
     me: props.author ?? comments?.identity.currentPerson().id ?? null,

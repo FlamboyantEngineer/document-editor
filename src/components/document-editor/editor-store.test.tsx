@@ -19,7 +19,7 @@ import {
   useDocumentEditor,
   useDocumentEditorState,
   useEditorPart,
-  useEditorStore,
+  useShownStore,
 } from './editor-store.js';
 
 installEditorDom();
@@ -128,7 +128,7 @@ describe('the editor state for a host component', () => {
     }
     // The editor's own render, which draws the part again with each context, as the typed menus.
     function Scope({ context }: { context: EditorContext }) {
-      const store = useEditorStore(context);
+      const store = useShownStore(context);
       return (
         <DocumentEditorStoreContext value={store}>
           <Selection />
@@ -289,6 +289,45 @@ describe('the editor state for a host component', () => {
     );
     await user.click(await screen.findByRole('button', { name: 'web' }));
     expect(screen.getByRole('button', { name: 'edit' })).toBeInTheDocument();
+  });
+
+  it('DOCE-EDITOR-4.20 reads the editor shown last when a part returns to a selector it read before', async () => {
+    const user = userEvent.setup();
+    const bold = (editor: EditorContext) => (editor.isActive('strong') ? 'on' : 'off');
+    const closed = () => 'closed';
+    function Toggle() {
+      const [open, setOpen] = useState(true);
+      const value = useDocumentEditorState(open ? bold : closed);
+      return <button onClick={() => setOpen(!open)}>{value}</button>;
+    }
+    function Bold() {
+      return <output aria-label="Bold">{useDocumentEditorState(bold)}</output>;
+    }
+    function Editor() {
+      const editor = useMovingEditor();
+      return (
+        <DocumentEditor
+          state={editor.state}
+          onStateChange={editor.setState}
+          template={TEMPLATE}
+          layout="web"
+          aria-label="Report"
+        >
+          <Toggle />
+          <Bold />
+        </DocumentEditor>
+      );
+    }
+    render(<Editor />);
+    moving.current('plain');
+    await user.click(await screen.findByRole('button', { name: 'off' }));
+    // Moved while the part reads another selector, which the move leaves as it was.
+    moving.current('Bold');
+    await waitFor(() =>
+      expect(screen.getByRole('status', { name: 'Bold' })).toHaveTextContent('on'),
+    );
+    await user.click(await screen.findByRole('button', { name: 'closed' }));
+    expect(await screen.findByRole('button', { name: 'on' })).toBeInTheDocument();
   });
 
   it('DOCE-EDITOR-4.20 reads null outside an editor', () => {

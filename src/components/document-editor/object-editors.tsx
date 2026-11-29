@@ -11,6 +11,7 @@ import type { EditorView } from 'prosemirror-view';
 import {
   type CSSProperties,
   type FocusEvent,
+  memo,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -19,7 +20,9 @@ import {
 import { cancelMathEditing, commitMathEditing, mathEditingAt } from '../../engine/index.js';
 import type { FeedbackAdapter } from '../../host/index.js';
 import { createHooks } from '../../utils/hooks.js';
+import type { EditorContext } from './editor-context.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
+import { useEditorPart } from './editor-store.js';
 import { LoadedMathField, loadMathField, useMathFieldLoaded } from './math-field-loader.js';
 
 // Ends an edit whose field has not shown yet once the selection leaves the edited math, as a
@@ -27,14 +30,15 @@ import { LoadedMathField, loadMathField, useMathFieldLoaded } from './math-field
 // late and take focus from where they type (DOCE-OBJECTS-1.8).
 function useEditLeftEnded(
   view: EditorView | null,
-  state: EditorState,
+  state: EditorState | null,
   { key, shown }: { key: string | null; shown: boolean },
 ) {
   const shownKey = useRef<string | null>(null);
-  const edited = mathEditingAt(state);
-  const { selection } = state;
+  const edited = state && mathEditingAt(state);
   const left =
-    edited !== null && !(selection instanceof NodeSelection && selection.from === edited.pos);
+    state !== null &&
+    edited !== null &&
+    !(state.selection instanceof NodeSelection && state.selection.from === edited.pos);
   useLayoutEffect(() => {
     if (shown) shownKey.current = key;
     if (!view || !left || key === null || shownKey.current === key) return;
@@ -47,10 +51,8 @@ const WARM_WITHOUT_IDLE_MS = 1000;
 
 // Starts loading the field once math is selected, the step before it is edited, so it has loaded
 // by the time the writer edits it.
-function useFieldWarmed(view: EditorView | null, state: EditorState) {
-  const { selection } = state;
-  const selectsMath =
-    selection instanceof NodeSelection && selection.node.type.name.startsWith('math_');
+function useFieldWarmed(view: EditorView | null, state: EditorState | null) {
+  const selectsMath = state !== null && isMathSelected(state);
   useEffect(() => {
     if (selectsMath) void loadMathField().catch(() => undefined);
   }, [selectsMath]);
@@ -73,11 +75,21 @@ function useFieldWarmed(view: EditorView | null, state: EditorState) {
 
 interface ObjectEditorsProps {
   view: EditorView | null;
-  state: EditorState;
   labels: DocumentEditorLabels;
   /** The host's feedback, which tells the writer when the field could not load. */
-  host: { readonly feedback?: FeedbackAdapter | undefined };
+  feedback: FeedbackAdapter | undefined;
 }
+
+// Whether the selection is a math node, the step before it is edited.
+const isMathSelected = ({ selection }: EditorState) =>
+  selection instanceof NodeSelection && selection.node.type.name.startsWith('math_');
+
+// The state while math is selected or edited, and nothing otherwise: the field follows each state
+// at once only while there is math to edit.
+const mathState = ({ state }: EditorContext) =>
+  isMathSelected(state) || mathEditingAt(state) ? state : null;
+
+const URGENT = { urgent: true } as const;
 
 /** The math edited in place, with its position. */
 interface Edited {
@@ -118,16 +130,28 @@ function measure(view: EditorView, pos: number, layer: HTMLElement): Box | null 
   };
 }
 
-// The edited math's box, measured after each change and again when the document resizes.
-function useEditedBox(view: EditorView | null, edited: Edited | null, state: EditorState) {
+const sameBox = (a: Box | null, b: Box | null) =>
+  a === b ||
+  (a !== null &&
+    b !== null &&
+    a.top === b.top &&
+    a.left === b.left &&
+    a.width === b.width &&
+    a.height === b.height);
+
+// The edited math's box, measured after each change and again when the document resizes; set only
+// when it moved, so a change that leaves it draws nothing.
+function useEditedBox(view: EditorView | null, edited: Edited | null, state: EditorState | null) {
   const [layer, setLayer] = useState<HTMLElement | null>(null);
   const [box, setBox] = useState<Box | null>(null);
   const pos = edited?.pos;
   const measureRef = useRef(() => undefined as void);
   useLayoutEffect(() => {
     // Measuring reads the committed document, so the box is set once the DOM has committed.
-    const update = () =>
-      setBox(view && layer && pos !== undefined ? measure(view, pos, layer) : null);
+    const update = () => {
+      const next = view && layer && pos !== undefined ? measure(view, pos, layer) : null;
+      setBox((shown) => (sameBox(shown, next) ? shown : next));
+    };
     measureRef.current = update;
     update();
   }, [view, layer, pos, state]);
@@ -164,9 +188,14 @@ function useEditKey(edited: Edited | null): string | null {
 }
 
 /** The field that edits the math the engine is editing in place. */
-export function ObjectEditors({ view, state, labels, host }: ObjectEditorsProps) {
+export const ObjectEditors = memo(function ObjectEditors({
+  view,
+  labels,
+  feedback,
+}: ObjectEditorsProps) {
+  const state = useEditorPart(mathState, Object.is, URGENT);
   useFieldWarmed(view, state);
-  const math = mathEditingAt(state);
+  const math = state && mathEditingAt(state);
   const edited: Edited | null = math;
   const { setLayer, box } = useEditedBox(view, edited, state);
   const key = useEditKey(edited);
@@ -188,7 +217,7 @@ export function ObjectEditors({ view, state, labels, host }: ObjectEditorsProps)
   // A field that fails to load cancels the edit, leaving the math as it is, and tells the writer.
   const loaded = useMathFieldLoaded(math !== null, () => {
     finish(null);
-    host.feedback?.notify({ tone: 'error', text: labels.mathFieldUnavailable });
+    feedback?.notify({ tone: 'error', text: labels.mathFieldUnavailable });
   });
   const shown = Boolean(math && box && loaded);
   useEditLeftEnded(view, state, { key, shown });
@@ -220,4 +249,4 @@ export function ObjectEditors({ view, state, labels, host }: ObjectEditorsProps)
       ) : null}
     </div>
   );
-}
+});
