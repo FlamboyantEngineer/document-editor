@@ -303,23 +303,24 @@ export function projectionStates() {
   const tell = (state: EditorState) => {
     for (const listener of [...listeners]) listener(state);
   };
-  const handing = { now: false, passed: false };
+  // How many host states are being handed in: an update can reach another, as a resync does.
+  const handing = { depth: 0, passed: false };
   return {
     onState(listener: (state: EditorState) => void) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
     take(state: EditorState) {
-      if (handing.now) handing.passed = true;
+      if (handing.depth > 0) handing.passed = true;
       else tell(state);
     },
     handing: (projection: PagedProjection) => (state: EditorState) => {
-      handing.now = true;
+      handing.depth += 1;
       try {
         projection.update(state);
       } finally {
-        handing.now = false;
-        if (handing.passed) {
+        handing.depth -= 1;
+        if (handing.depth === 0 && handing.passed) {
           handing.passed = false;
           tell(projection.projection);
         }

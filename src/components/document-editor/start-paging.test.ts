@@ -104,8 +104,23 @@ describe('the projection states told to the pages', () => {
     } as unknown as PagedProjection;
     states.handing(projection)(shown);
     expect(told).toEqual([opened, shown]);
+    // A host state handed in while another is, as a resync of a refused change: told once, at the
+    // outer one's end.
+    const nested = {
+      get projection() {
+        return latest;
+      },
+      update: () => {
+        states.handing(projection)(shown);
+        expect(told).toHaveLength(2);
+        latest = opened;
+        states.take(opened);
+      },
+    } as unknown as PagedProjection;
+    states.handing(nested)(opened);
+    expect(told).toEqual([opened, shown, opened]);
     stop();
     states.take(opened);
-    expect(told).toHaveLength(2);
+    expect(told).toHaveLength(3);
   });
 });
