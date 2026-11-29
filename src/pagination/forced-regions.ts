@@ -9,10 +9,11 @@ import { type EditorState, Plugin } from 'prosemirror-state';
 import { DecorationSet } from 'prosemirror-view';
 import { documentDirection, type TextDirection } from '../model/index.js';
 import type { ForcedBlock } from './forced-blocks.js';
-import { forcedLinesKey, type ForcedLinesState, sectionScope } from './forced-lines.js';
-import { type Builder, containerSet, makeSet } from './forced-sets.js';
+import { forcedLinesKey, type ForcedLinesState, isDrawn } from './forced-lines.js';
+import { type Builder, containerSet } from './forced-sets.js';
 import { NO_INSERTED } from './inserted-texts.js';
 import { pageMetrics } from './layout-marks.js';
+import { makeSet, pagesSet } from './page-sets.js';
 import { pageVariablesKey, shownVariableText } from './page-variables.js';
 import type { PagesTextEngine } from './text-engine-types.js';
 
@@ -102,26 +103,12 @@ function pageSet(
 }
 
 // The document's set: the regions of the pages drawn on forced lines, in their sections.
-function documentSet(builder: Builder, doc: ProseMirrorNode, at: RegionsAt): DecorationSet {
-  const { drawn, caret } = at.forced;
-  let index = 0;
-  const sections: (number | DecorationSet)[] = [];
-  doc.forEach((section, sectionOffset) => {
-    const pages: (number | DecorationSet)[] = [];
-    const scope = sectionScope(section);
-    section.forEach((page, offset) => {
-      if (page.type.name !== 'page') return;
-      const shown = drawn === null || drawn.has(index) || caret === index;
-      index += 1;
-      if (!shown) return;
-      const set = pageSet(builder, page, { ...at, scope, pos: sectionOffset + 1 + offset });
-      if (set !== DecorationSet.empty) pages.push(offset, offset + page.nodeSize, set);
-    });
-    if (pages.length)
-      sections.push(sectionOffset, sectionOffset + section.nodeSize, new makeSet([], pages));
-  });
-  return sections.length ? new makeSet([], sections) : DecorationSet.empty;
-}
+const documentSet = (builder: Builder, doc: ProseMirrorNode, at: RegionsAt) =>
+  pagesSet(doc, ({ node, pos, index, section }) =>
+    isDrawn(at.forced, index)
+      ? pageSet(builder, node, { ...at, scope: section.scope, pos })
+      : DecorationSet.empty,
+  );
 
 const builderFor = (
   engine: PagesTextEngine,

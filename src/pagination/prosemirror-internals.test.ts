@@ -6,7 +6,7 @@ import { EditorState } from 'prosemirror-state';
 import { Decoration, DecorationSet, EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
-import { makeSet } from './forced-sets.js';
+import { makeSet } from './page-sets.js';
 
 const doc = documentSchema.node('doc', null, [
   documentSchema.node('page_section', null, [

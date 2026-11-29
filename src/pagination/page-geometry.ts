@@ -3,6 +3,7 @@
 // a point is on.
 
 import type { EditorView } from 'prosemirror-view';
+import { documentPages } from '../model/pagination/document-pages.js';
 
 /** A page's box as a view drew it, relative to the top left of the view's element. */
 export interface PageBox {
@@ -16,16 +17,10 @@ export interface PageBox {
 
 /** The element of each page of the paged document a view shows, in order; null for one not drawn. */
 export function pageElements(view: EditorView): (HTMLElement | null)[] {
-  const elements: (HTMLElement | null)[] = [];
-  view.state.doc.forEach((section, offset) => {
-    if (section.type.name !== 'page_section') return;
-    section.forEach((page, pageOffset) => {
-      if (page.type.name !== 'page') return;
-      const dom = view.nodeDOM(offset + 1 + pageOffset);
-      elements.push(dom && dom.nodeType === 1 ? (dom as HTMLElement) : null);
-    });
+  return documentPages(view.state.doc).map(({ pos }) => {
+    const dom = view.nodeDOM(pos);
+    return dom && dom.nodeType === 1 ? (dom as HTMLElement) : null;
   });
-  return elements;
 }
 
 /** Each drawn page's box in a view, divided by the view's on-screen `scale`. */

@@ -8,6 +8,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { FRAGMENT_RULES, type FragmentRules, joinDocumentPages } from '../model/index.js';
+import { documentPages, pageHolding } from '../model/pagination/document-pages.js';
 import { mapPosition, type PagePositions, textSide } from './page-positions.js';
 
 /** A page of the paged projection. */
@@ -48,34 +49,14 @@ export interface PageMap {
 // The page maps of the documents read so far.
 const maps = new WeakMap<ProseMirrorNode, PageMap>();
 
-function readPages(projection: ProseMirrorNode): LaidOutPage[] {
-  const pages: LaidOutPage[] = [];
-  let section = -1;
-  projection.forEach((child, offset) => {
-    if (child.type.name !== 'page_section') return;
-    section += 1;
-    child.forEach((node, pageOffset) => {
-      if (node.type.name !== 'page') return;
-      pages.push({ number: pages.length + 1, section, pos: offset + 1 + pageOffset, node });
-    });
-  });
-  return pages;
-}
-
-// The page whose node holds a projection position, by bisection over the pages in order.
-function pageHolding(pages: readonly LaidOutPage[], pos: number): LaidOutPage | null {
-  let low = 0;
-  let high = pages.length - 1;
-  while (low <= high) {
-    const middle = (low + high) >> 1;
-    const page = pages[middle];
-    if (!page) return null;
-    if (pos < page.pos) high = middle - 1;
-    else if (pos >= page.pos + page.node.nodeSize) low = middle + 1;
-    else return page;
-  }
-  return null;
-}
+// The pages of a paged document, numbered through it.
+const readPages = (projection: ProseMirrorNode): LaidOutPage[] =>
+  documentPages(projection).map(({ node, pos, index, section }) => ({
+    number: index + 1,
+    section: section.index,
+    pos,
+    node,
+  }));
 
 function elementPages(pages: readonly LaidOutPage[]): Map<string, LaidOutPage> {
   const found = new Map<string, LaidOutPage>();
@@ -134,7 +115,8 @@ export function createPageMap(
     pages: () => pages,
     pageAt(pos, assoc = 1) {
       const at = through.toProjection(pos, assoc);
-      return at === null ? null : pageHolding(pages, at);
+      const page = at === null ? null : pageHolding(projection, at);
+      return page ? (pages[page.index] ?? null) : null;
     },
     pageOf(elementId) {
       elements ??= elementPages(pages);

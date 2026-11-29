@@ -29,9 +29,10 @@ import {
   type ResolvedFootnoteSettings,
   resolveFootnoteSettings,
 } from '../model/index.js';
+import { sectionScope } from '../model/pagination/document-pages.js';
 import { engineNumbersKey } from './engine-numbers.js';
 import { continuingParts, forcedBlocksOf } from './forced-blocks.js';
-import { forcedLinesKey, sectionScope } from './forced-lines.js';
+import { forcedLinesKey } from './forced-lines.js';
 import { FORCED_REGIONS, regionBlocksOf } from './forced-regions.js';
 import { NO_INSERTED } from './inserted-texts.js';
 import { type LayoutInputs, layoutInputsKey } from './layout-inputs.js';
