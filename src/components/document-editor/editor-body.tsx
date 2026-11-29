@@ -28,6 +28,7 @@ import type { ObjectDialog } from './editor-context.js';
 import type { CommentRefs } from './editor-handle.js';
 import { editorKeys } from './editor-keys.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
+import { Following } from './editor-store.js';
 import { figurePasteHandlers, figurePasteOptions } from './figure-paste.js';
 import { refuseInFootnote } from './footnote-keys.js';
 import { useHeldSelection } from './held-selection.js';
@@ -340,7 +341,7 @@ export function EditorBody({
       ) : (
         content
       )}
-      {props.children}
+      <Following>{props.children}</Following>
       <DebugTooltip
         view={view}
         isShown={debugParts(props.debug).blocks ?? false}

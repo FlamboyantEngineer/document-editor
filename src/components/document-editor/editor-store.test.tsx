@@ -2,15 +2,25 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { toggleMark } from 'prosemirror-commands';
 import { EditorState, TextSelection } from 'prosemirror-state';
-import { createRef, memo, useState } from 'react';
+import { createRef, memo, type ReactNode, useEffect, useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
 import { createDocumentEditing } from '../../engine/index.js';
+import { createMemoryHost } from '../../host/index.js';
 import { readDocumentFile, type TemplateFile } from '../../model/index.js';
+import { useEditorPanesContext } from '../document-panels/document-panels.js';
 import { DocumentEditor } from './document-editor.js';
+import { createEditorContext, type EditorContext } from './editor-context.js';
 import type { DocumentEditorHandle } from './editor-handle.js';
-import { useDocumentEditorState } from './editor-store.js';
+import { DEFAULT_EDITOR_LABELS } from './editor-labels.js';
+import {
+  DocumentEditorStoreContext,
+  useDocumentEditor,
+  useDocumentEditorState,
+  useEditorPart,
+  useEditorStore,
+} from './editor-store.js';
 
 installEditorDom();
 
@@ -55,7 +65,176 @@ function startOf(state: EditorState, text: string): number {
   return found;
 }
 
+const URGENT = { urgent: true };
+
+// How a test moves the selection of the editor drawn last to a text, from outside it.
+const moving: { current: (text: string) => void } = { current: () => undefined };
+
+// An editor whose host holds its state, moved from outside through `moving`.
+function useMovingEditor() {
+  const [state, setState] = useState(initial);
+  useEffect(() => {
+    moving.current = (text: string) =>
+      setState((current) =>
+        current.apply(
+          current.tr.setSelection(TextSelection.create(current.doc, startOf(current, text) + 1)),
+        ),
+      );
+  });
+  return { state, setState };
+}
+
 describe('the editor state for a host component', () => {
+  it('DOCE-EDITOR-4.20 never draws a part reading what keeps its identity from state to state', async () => {
+    const draws: string[] = [];
+    function Stable() {
+      const run = useEditorPart((editor) => editor.run);
+      const labels = useEditorPart((editor) => editor.labels);
+      const openDialog = useEditorPart((editor) => editor.openDialog);
+      draws.push(`${typeof run} ${typeof labels} ${typeof openDialog}`);
+      return null;
+    }
+    const Shown = memo(Stable);
+    const move = (text: string) => moving.current(text);
+    function Editor() {
+      const editor = useMovingEditor();
+      return (
+        <DocumentEditor
+          state={editor.state}
+          onStateChange={editor.setState}
+          template={TEMPLATE}
+          layout="web"
+          aria-label="Report"
+        >
+          <Shown />
+        </DocumentEditor>
+      );
+    }
+    render(<Editor />);
+    move('plain');
+    await waitFor(() => expect(draws.at(-1)).toBe('function object function'));
+    const settled = draws.length;
+    for (const text of ['text', 'lain', 'Bold', 'plain']) move(text);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(draws.length).toBe(settled);
+  });
+
+  it('DOCE-EDITOR-4.20 draws an urgent part drawn in the editor render once for each state, with that state', () => {
+    const draws: number[] = [];
+    function Selection() {
+      const at = useEditorPart((editor) => editor.state.selection.from, Object.is, URGENT) ?? -1;
+      draws.push(at);
+      return <output aria-label="At">{at}</output>;
+    }
+    // The editor's own render, which draws the part again with each context, as the typed menus.
+    function Scope({ context }: { context: EditorContext }) {
+      const store = useEditorStore(context);
+      return (
+        <DocumentEditorStoreContext value={store}>
+          <Selection />
+        </DocumentEditorStoreContext>
+      );
+    }
+    const contextAt = (text: string) => {
+      const state = initial();
+      const at = startOf(state, text) + 1;
+      return createEditorContext(
+        null,
+        state.apply(state.tr.setSelection(TextSelection.create(state.doc, at))),
+        {
+          editable: true,
+          labels: DEFAULT_EDITOR_LABELS,
+        },
+      );
+    };
+    const { rerender } = render(<Scope context={contextAt('Bold')} />);
+    for (const text of ['text', 'lain', 'Bold']) {
+      const before = draws.length;
+      const at = startOf(initial(), text) + 1;
+      rerender(<Scope context={contextAt(text)} />);
+      expect(screen.getByRole('status', { name: 'At' })).toHaveTextContent(String(at));
+      // Drawn once, with the state, and the store does not draw it again.
+      expect(draws.slice(before)).toEqual([at]);
+    }
+  });
+
+  it('DOCE-EDITOR-4.20 draws a host control once for each state, after the document', async () => {
+    const draws: string[] = [];
+    function Selection() {
+      const editor = useDocumentEditor();
+      const at = editor?.state.selection.from ?? -1;
+      draws.push(String(at));
+      return <output aria-label="At">{at}</output>;
+    }
+    // Drawn again by its parent only when its props change, which they never do.
+    const Shown = memo(Selection);
+    const move = (text: string) => moving.current(text);
+    function Editor() {
+      const editor = useMovingEditor();
+      return (
+        <DocumentEditor
+          state={editor.state}
+          onStateChange={editor.setState}
+          template={TEMPLATE}
+          layout="web"
+          aria-label="Report"
+        >
+          <Shown />
+        </DocumentEditor>
+      );
+    }
+    render(<Editor />);
+    await waitFor(() => expect(draws.length).toBeGreaterThan(0));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    for (const text of ['text', 'lain', 'Bold']) {
+      const before = draws.length;
+      move(text);
+      const at = String(startOf(initial(), text) + 1);
+      await waitFor(() => expect(screen.getByRole('status', { name: 'At' })).toHaveTextContent(at));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      // The store draws it once for the state.
+      expect(draws.slice(before)).toEqual([at]);
+    }
+  });
+
+  it('DOCE-EDITOR-4.20 keeps the side panels the same while the host writes the same comments inline', async () => {
+    const draws: unknown[] = [];
+    function PanesReader() {
+      draws.push(useEditorPanesContext());
+      return null;
+    }
+    const Shown = memo(PanesReader);
+    const memory = createMemoryHost({ person: { id: 'ada', name: 'Ada Lovelace' } });
+    const move = (text: string) => moving.current(text);
+    function Editor({ children }: { children: ReactNode }) {
+      const editor = useMovingEditor();
+      const { comments, identity } = memory;
+      return (
+        <DocumentEditor
+          state={editor.state}
+          onStateChange={editor.setState}
+          template={TEMPLATE}
+          layout="web"
+          aria-label="Report"
+          comments={comments ? { store: comments, documentId: 'doc', identity } : undefined}
+        >
+          {children}
+        </DocumentEditor>
+      );
+    }
+    render(
+      <Editor>
+        <Shown />
+      </Editor>,
+    );
+    await waitFor(() => expect(draws.length).toBeGreaterThan(0));
+    const settled = draws.length;
+    for (const text of ['text', 'lain', 'Bold']) move(text);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(draws.length).toBe(settled);
+    expect(draws.at(-1)).toMatchObject({ comments: { documentId: 'doc' } });
+  });
+
   it('DOCE-EDITOR-4.20 draws a component again only when the part it reads changes', async () => {
     const draws: boolean[] = [];
     function BoldShown() {
@@ -65,19 +244,13 @@ describe('the editor state for a host component', () => {
     }
     // Drawn again by its parent only when its props change, which they never do.
     const Shown = memo(BoldShown);
-    let move: (text: string) => void = () => undefined;
+    const move = (text: string) => moving.current(text);
     function Editor() {
-      const [state, setState] = useState(initial);
-      move = (text) =>
-        setState((current) =>
-          current.apply(
-            current.tr.setSelection(TextSelection.create(current.doc, startOf(current, text) + 1)),
-          ),
-        );
+      const editor = useMovingEditor();
       return (
         <DocumentEditor
-          state={state}
-          onStateChange={setState}
+          state={editor.state}
+          onStateChange={editor.setState}
           template={TEMPLATE}
           layout="web"
           aria-label="Report"

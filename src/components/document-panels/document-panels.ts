@@ -3,7 +3,14 @@
 // its comments.
 
 import type { SearchPaneHandle } from '@flamboyantengineer/ui-components/search-pane';
-import { createContext, useContext, useMemo, useState } from 'react';
+import {
+  createContext,
+  startTransition,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from 'react';
 import type { DocumentCommentsOptions } from '../document-comments/document-comments.js';
 
 /** How a pane is revealed. */
@@ -94,10 +101,32 @@ function createPanes() {
   return { ...holders, ...createSearchFocus(holders.reveal) };
 }
 
-/** One editor's side panels, the same object while its comments stay the same. */
+// Whether two comments options say the same, member by member, as a host writing them inline
+// gives a new object with the same members on each render.
+function sameComments(
+  a: DocumentCommentsOptions | undefined,
+  b: DocumentCommentsOptions | undefined,
+): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const keys = Object.keys(a) as (keyof DocumentCommentsOptions)[];
+  return keys.length === Object.keys(b).length && keys.every((key) => Object.is(a[key], b[key]));
+}
+
+/**
+ * One editor's side panels, the same object while its comments say the same, member by member,
+ * so the panels' context changes only when the comments do.
+ */
 export function useEditorPanes(comments: DocumentCommentsOptions | undefined): EditorPanes {
   const [panes] = useState(createPanes);
-  return useMemo(() => ({ ...panes, comments }), [panes, comments]);
+  const [kept, keep] = useState(comments);
+  const same = sameComments(kept, comments);
+  const shown = same ? kept : comments;
+  // Comments that say something new are held from their commit on, in a later render.
+  useLayoutEffect(() => {
+    if (!same) startTransition(() => keep(shown));
+  }, [same, shown]);
+  return useMemo(() => ({ ...panes, comments: shown }), [panes, shown]);
 }
 
 /** The side panels of the editor holding the calling panel; null outside an editor. */

@@ -1,12 +1,12 @@
 // What the editor's chrome and a host's own controls act on: the engine's view, the state shown,
 // whether the writer can edit, and the editor's labels, with a way to run a command. The editor
 // hands it to toolbar items and context menu providers, and to any component inside it through
-// `useDocumentEditor`.
+// its store (`useEditorPart`, `useDocumentEditor`).
 
 import type { Attrs } from 'prosemirror-model';
 import type { Command, EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { createContext, useContext, useMemo } from 'react';
+import { useMemo } from 'react';
 import { isActive, isPositionLocked } from '../../engine/index.js';
 import type { EditingMode } from '../../host/index.js';
 import type { DocumentEditorProps } from './document-editor.js';
@@ -92,6 +92,8 @@ export interface EditorContextOptions {
   readonly editable: boolean;
   readonly labels: DocumentEditorLabels;
   readonly openDialog?: ((dialog: ObjectDialog) => void) | undefined;
+  /** Runs a command on the view, the same function for every state of one view (`runOn`). */
+  readonly run?: ((command: Command) => void) | undefined;
   /** Whether an editable document takes changes as suggestions. Defaults to false. */
   readonly suggesting?: boolean | undefined;
   /** Whether a read document may be commented on. Defaults to false. */
@@ -111,6 +113,15 @@ export function editingModeOf({
   return commenting ? 'comment' : 'read';
 }
 
+/** Runs a command on the view's latest state, then returns focus to the document. */
+function runOn(view: EditorView | null): (command: Command) => void {
+  return (command) => {
+    if (!view) return;
+    command(view.state, view.dispatch, view);
+    view.focus();
+  };
+}
+
 /** The editor context for a view and a state. */
 export function createEditorContext(
   view: EditorView | null,
@@ -118,7 +129,7 @@ export function createEditorContext(
   options: EditorContextOptions,
 ): EditorContext {
   const locked = isPositionLocked(state, state.selection.head);
-  const { openDialog = () => undefined, editable, labels } = options;
+  const { openDialog = () => undefined, editable, labels, run = runOn(view) } = options;
   return {
     view,
     state,
@@ -134,11 +145,7 @@ export function createEditorContext(
     canRun: (command) =>
       options.editable && !locked && view !== null && command(state, undefined, view),
     isActive: (name, attrs) => isActive(state, name, attrs),
-    run: (command) => {
-      if (!view) return;
-      command(view.state, view.dispatch, view);
-      view.focus();
-    },
+    run,
   };
 }
 
@@ -161,7 +168,11 @@ export function contextOptionsOf(
   return { editable, labels, openDialog, suggesting, commenting, markup, layout, zoom };
 }
 
-/** The editor context of the view and the state shown, with the props' mode, markup, layout and zoom. */
+/**
+ * The editor context of the view and the state shown, with the props' mode, markup, layout and
+ * zoom. Its `view`, `labels`, `openDialog` and `run` keep their identity from one state to the
+ * next, so a part reading only them never draws again.
+ */
 export function useShownContext(
   props: DocumentEditorProps,
   {
@@ -178,28 +189,20 @@ export function useShownContext(
   const { editable, suggesting, commenting, markup, layout, zoom } = contextOptionsOf(props, {
     labels,
   });
+  const run = useMemo(() => runOn(view), [view]);
   return useMemo(
     () =>
       createEditorContext(view, state, {
         editable,
         labels,
         openDialog,
+        run,
         suggesting,
         commenting,
         markup,
         layout,
         zoom,
       }),
-    [view, state, editable, labels, openDialog, suggesting, commenting, markup, layout, zoom],
+    [view, state, editable, labels, openDialog, run, suggesting, commenting, markup, layout, zoom],
   );
-}
-
-export const DocumentEditorContext = createContext<EditorContext | null>(null);
-
-/**
- * The editor holding the calling component, for a host's controls rendered inside it, such as its
- * `children` or a toolbar item; null outside an editor.
- */
-export function useDocumentEditor(): EditorContext | null {
-  return useContext(DocumentEditorContext);
 }

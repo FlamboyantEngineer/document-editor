@@ -16,8 +16,8 @@ import {
   scrollToPeer,
 } from '../../engine/index.js';
 import { createHooks } from '../../utils/hooks.js';
-import { useDocumentEditor } from './editor-context.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
+import { useDocumentEditor } from './editor-store.js';
 
 const hooks = createHooks('document-editor', ['presence', 'presence-card']);
 

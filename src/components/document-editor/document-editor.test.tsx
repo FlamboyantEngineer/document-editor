@@ -31,8 +31,8 @@ import type { FontsAdapter, VariablesAdapter } from '../../host/index.js';
 import { readDocumentFile, type StoredNode, type TemplateFile } from '../../model/index.js';
 import { DocumentEditor, type DocumentEditorProps } from './document-editor.js';
 import type { StatusBarItem } from './document-status-bar.js';
-import { useDocumentEditor } from './editor-context.js';
 import type { DocumentEditorHandle } from './editor-handle.js';
+import { useDocumentEditor } from './editor-store.js';
 import type { DocumentLayout } from './use-document-layout.js';
 import { contentChangeCause } from './use-host-events.js';
 

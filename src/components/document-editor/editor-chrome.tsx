@@ -4,7 +4,7 @@
 import { findNextZoomLevel } from '@flamboyantengineer/ui-components/zoom-control';
 import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { memo, type RefObject, useDeferredValue, useEffect, useMemo } from 'react';
+import { memo, type RefObject, useEffect, useMemo } from 'react';
 import { createHooks } from '../../utils/hooks.js';
 import type { DocumentContextMenuOptions } from './context-providers.js';
 import { contextFeatures, DocumentContextMenu } from './document-context-menu.js';
@@ -19,12 +19,9 @@ import {
   ZOOM_LEVELS,
 } from './document-status-bar.js';
 import { DocumentToolbar, type ToolbarMenus } from './document-toolbar.js';
-import {
-  contextOptionsOf,
-  DocumentEditorContext,
-  type EditorContext,
-  type ObjectDialog,
-} from './editor-context.js';
+import { contextOptionsOf, type EditorContext, type ObjectDialog } from './editor-context.js';
+import type { DocumentEditorLabels } from './editor-labels.js';
+import { useEditorPart, useFollowingValue } from './editor-store.js';
 import { figurePasteOptions } from './figure-paste.js';
 import { useInsertFeatures } from './insert-features.js';
 import { DocumentMentionMenu } from './mention-menu.js';
@@ -46,11 +43,16 @@ const NO_MENUBAR_OPTIONS: DocumentMenubarOptions = {};
 const NO_STATUS_BAR_OPTIONS: DocumentStatusBarOptions = {};
 const NO_SELECTION_OPTIONS: SelectionToolbarOptions = {};
 const NO_SLASH_OPTIONS: SlashMenuOptions = {};
+const URGENT = { urgent: true };
+
+// The whole editor context, which draws its reader for every state; the parts that read it pass it
+// down to their controls (DOCE-EDITOR-4.20).
+const wholeContext = (editor: EditorContext) => editor;
 
 /** What the chrome reads. */
 export interface ChromeProps {
   props: DocumentEditorProps;
-  context: EditorContext;
+  labels: DocumentEditorLabels;
   view: EditorView | null;
   templateStyle: Readonly<Record<string, string>>;
   startCommentRef: RefObject<(() => void) | null>;
@@ -79,27 +81,23 @@ export type TopChromeProps = ChromeProps & {
 export type BottomChromeProps = ChromeProps & { openDialog: (dialog: ObjectDialog) => void };
 
 /**
- * The chrome above the document as it follows the editor: it takes the editor's values deferred
- * (`useDeferredValue`), so it draws each state in a render of its own after the one that draws the
- * document, which React may interrupt, and only it draws again in that render; its controls read
- * the editor's context as it draws them (DOCE-EDITOR-1.7).
+ * The chrome above the document as it follows the editor: it takes the editor's values after the
+ * render that draws the document (`useFollowingValue`), so it draws each state in a render of its
+ * own, which React may interrupt, and only it draws again in that render; its controls read the
+ * editor's context from the store in that same later render (DOCE-EDITOR-1.7).
  */
 export function FollowingTopChrome(chrome: TopChromeProps) {
-  return <ShownTopChrome chrome={useDeferredValue(chrome)} />;
+  return <ShownTopChrome chrome={useFollowingValue(chrome)} />;
 }
 
 /** The chrome below the document as it follows the editor, as `FollowingTopChrome`. */
 export function FollowingBottomChrome(chrome: BottomChromeProps) {
-  return <ShownBottomChrome chrome={useDeferredValue(chrome)} />;
+  return <ShownBottomChrome chrome={useFollowingValue(chrome)} />;
 }
 
 // The chrome as the deferred values show it: the urgent render leaves it as it was.
 const ShownTopChrome = memo(function ShownTopChrome({ chrome }: { chrome: TopChromeProps }) {
-  return (
-    <DocumentEditorContext value={chrome.context}>
-      <TopChrome {...chrome} />
-    </DocumentEditorContext>
-  );
+  return <TopChrome {...chrome} />;
 });
 
 const ShownBottomChrome = memo(function ShownBottomChrome({
@@ -107,17 +105,12 @@ const ShownBottomChrome = memo(function ShownBottomChrome({
 }: {
   chrome: BottomChromeProps;
 }) {
-  return (
-    <DocumentEditorContext value={chrome.context}>
-      <BottomChrome {...chrome} />
-    </DocumentEditorContext>
-  );
+  return <BottomChrome {...chrome} />;
 });
 
 /** The toolbar and the find bar above the document. */
 function TopChrome({
   props,
-  context,
   templateStyle,
   findRequest,
   onFindClose,
@@ -126,6 +119,7 @@ function TopChrome({
   exports,
   toolbarMenus,
 }: TopChromeProps) {
+  const context = useEditorPart(wholeContext);
   const features = useInsertFeatures(props);
   const { onModeChange, modeReasons, onMarkupChange, markupReasons, modes } = props;
   const shell = useMemo<ShellFeatures>(
@@ -138,6 +132,7 @@ function TopChrome({
     const save = session ? () => void session.save().catch(() => undefined) : onSave;
     return { template, scriptRunner, exports, save };
   }, [template, scriptRunner, exports, session, onSave]);
+  if (!context) return null;
   return (
     <>
       {props.menubar ? (
@@ -184,15 +179,17 @@ function TopChrome({
 }
 
 /** The status bar below the document, and the toolbar over selected text. */
-function BottomChrome({ props, context, pages, view, startCommentRef }: BottomChromeProps) {
+function BottomChrome({ props, labels, pages, view, startCommentRef }: BottomChromeProps) {
+  const context = useEditorPart(wholeContext);
   const { layout = 'page' } = props;
   const zoom = useEditorZoom(props);
+  if (!context) return null;
   return (
     <>
       {props.statusBar ? (
         <DocumentStatusBar
           {...hooks.slot('status-bar')}
-          labels={context.labels}
+          labels={labels}
           layout={layout}
           options={props.statusBar === true ? NO_STATUS_BAR_OPTIONS : props.statusBar}
           session={props.session}
@@ -219,7 +216,7 @@ function BottomChrome({ props, context, pages, view, startCommentRef }: BottomCh
  */
 export function EditorContextMenu({
   props,
-  context,
+  labels,
   view,
   startCommentRef,
   openDialog,
@@ -231,7 +228,7 @@ export function EditorContextMenu({
       view={view}
       documentState={props.state}
       session={props.session}
-      labels={context.labels}
+      labels={labels}
       editable={editable}
       suggestionPolicy={editorSuggestionPolicy(props)}
       startCommentRef={startCommentRef}
@@ -242,9 +239,9 @@ export function EditorContextMenu({
       codeLanguages={props.codeLanguages}
       scriptRunner={props.scriptRunner}
       suggesting={editable && (props.suggesting ?? false)}
-      images={figurePasteOptions(props, context.labels)}
+      images={figurePasteOptions(props, labels)}
       options={typeof props.contextMenu === 'object' ? props.contextMenu : NO_MENU_OPTIONS}
-      shown={contextOptionsOf(props, { labels: context.labels, openDialog })}
+      shown={contextOptionsOf(props, { labels, openDialog })}
     />
   );
 }
@@ -253,8 +250,10 @@ export function EditorContextMenu({
  * The menus the writer opens by typing, on the editor's latest props rather than after them as the
  * rest of the chrome: the keys typed next act on them (DOCE-EDITOR-1.7).
  */
-export function EditorTypedMenus({ props, context, view, menuKeys, templateStyle }: ChromeProps) {
+export function EditorTypedMenus({ props, view, menuKeys, templateStyle }: ChromeProps) {
+  const context = useEditorPart(wholeContext, Object.is, URGENT);
   const features = useInsertFeatures(props);
+  if (!context) return null;
   return (
     <>
       {props.slashMenu ? (
