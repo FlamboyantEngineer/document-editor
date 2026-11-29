@@ -24,8 +24,11 @@ import {
   labelParts,
   lineMarks,
 } from '../layout-engine/line-marks.js';
-import { type ResolvedFootnoteSettings, resolveFootnoteSettings } from '../model/index.js';
-import { continuedDirections, drawnDirection } from './block-directions.js';
+import {
+  documentDirection,
+  type ResolvedFootnoteSettings,
+  resolveFootnoteSettings,
+} from '../model/index.js';
 import { engineNumbersKey } from './engine-numbers.js';
 import { continuingParts, forcedBlocksOf } from './forced-blocks.js';
 import { forcedLinesKey, sectionScope } from './forced-lines.js';
@@ -62,7 +65,7 @@ function shownLabel(table: Parameters<typeof labelParts>[0]): { label?: LabelPar
 function forcedBlocks(state: EditorState, engine: PagesTextEngine): PagesLayoutBlock[] {
   const { headings, paragraphs, labelOf } = engine.numbering(state.doc);
   const blocks: PagesLayoutBlock[] = [];
-  const directions = continuedDirections(state.doc);
+  const rtl = documentDirection(state.doc, engine.template) === 'rtl';
   const continuing = continuingParts(state.doc);
   let scope: string | null = null;
   state.doc.descendants((node, pos, parent) => {
@@ -85,7 +88,6 @@ function forcedBlocks(state: EditorState, engine: PagesTextEngine): PagesLayoutB
     for (const { node: block, pos: at, table, prefix, prefixed } of forced) {
       if (!table) continue;
       const indent = prefixed ? firstLineIndent(table) : null;
-      const rtl = drawnDirection(directions, { node: block, pos: at }) === 'rtl';
       blocks.push({
         pos: at,
         lines: table.lines.length,
@@ -213,6 +215,9 @@ export function pagesLayout(
     ...objectsOf(drawnObjects(state, engine)),
     fonts: engine.fonts(),
     language: engine.language,
+    ...(documentDirection(state.doc, engine.template) === 'rtl'
+      ? { direction: 'rtl' as const }
+      : {}),
     ...withInputsKey(
       footnoteNumbering === templateNumbering ? inputs : { ...inputs, footnoteNumbering },
     ),

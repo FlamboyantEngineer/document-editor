@@ -263,6 +263,8 @@ interface StandalonePage {
   readonly bodyClass: string;
   /** The language the page is in, on its root element; none when empty or absent. */
   readonly language?: string | undefined;
+  /** The direction the page's text runs in, on its root element; left to right when absent. */
+  readonly direction?: 'ltr' | 'rtl' | undefined;
 }
 
 /** A static render's root as a standalone HTML page, in the template's properties. */
@@ -275,7 +277,7 @@ export function standalonePage(root: PrintElement, page: StandalonePage): string
     .join('');
   const styles = (page.styles ?? []).map((css) => `<style>${css}</style>`).join('');
   return [
-    `<!doctype html><html${page.language ? ` lang="${escapeHtml(page.language)}"` : ''}>`,
+    `<!doctype html><html${page.language ? ` lang="${escapeHtml(page.language)}"` : ''} dir="${page.direction ?? 'ltr'}">`,
     '<head><meta charset="utf-8">',
     `<title>${escapeHtml(page.title ?? '')}</title>`,
     `<style>${page.rules[0] ?? ''} :root { color-scheme: light; ${properties} } `,

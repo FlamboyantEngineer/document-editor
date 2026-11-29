@@ -278,6 +278,8 @@ export function DocumentViewer(props: DocumentViewerProps) {
       // The language the pages were laid out in, whatever the host's page is in; empty for none,
       // as around the editor's pages (DOCE-PAGINATION-9.7).
       lang={layout.language}
+      // The document's one direction (DOCE-PAGINATION-9.12).
+      dir={layout.direction ?? 'ltr'}
       role="document"
       aria-label={label}
       style={style}

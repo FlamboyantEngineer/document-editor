@@ -174,38 +174,24 @@ describe('renderLayoutPrintPage', () => {
     expect(hooks(printed)).toEqual(hooks(view.dom));
   });
 
-  it('DOCE-PAGINATION-9.12 draws each forced block in the direction the pages view draws it', () => {
+  it('DOCE-PAGINATION-9.12 prints every block in the document direction, as the pages view draws it', () => {
     const doc = pagesDocument([
       page([
         paragraph([text('\u05e9\u05dc\u05d5\u05dd world')], { dataId: 'h' }),
         paragraph([text('hello')], { dataId: 'l' }),
-        paragraph([node('hard_break', null)], { dataId: 'blank-start', splitPartIndex: 0 }),
       ]),
-      page([
-        paragraph([text('later part')], { dataId: 'h', splitPartIndex: 1 }),
-        paragraph([text('123 עברית')], { dataId: 'blank-start', splitPartIndex: 1 }),
-      ]),
+      page([paragraph([text('later part')], { dataId: 'h', splitPartIndex: 1 })]),
     ]);
-    const { view, printed } = bothDrawings(doc);
     const directions = (root: ParentNode) =>
       [...root.querySelectorAll<HTMLElement>('p.de-forced-lines')].map((each) => each.dir);
-    expect(directions(printed)).toEqual(['rtl', 'ltr', 'rtl', 'rtl', 'rtl']);
-    expect(directions(printed)).toEqual(directions(view));
-  });
-
-  it('DOCE-PAGINATION-9.12 prints a block, and its later part, in its first strong character’s Bidi_Class', () => {
-    const doc = pagesDocument([
-      page([
-        paragraph([text('\u2162 \u05e9\u05dc\u05d5\u05dd')], { dataId: 'n' }),
-        paragraph([text('\u0640abc')], { dataId: 't' }),
-      ]),
-      page([paragraph([text('\u05e9\u05dc\u05d5\u05dd')], { dataId: 'n', splitPartIndex: 1 })]),
-    ]);
-    const { view, printed } = bothDrawings(doc);
-    const directions = (root: ParentNode) =>
-      [...root.querySelectorAll<HTMLElement>('p.de-forced-lines')].map((each) => each.dir);
-    expect(directions(printed)).toEqual(['ltr', 'rtl', 'ltr']);
-    expect(directions(printed)).toEqual(directions(view));
+    const ltr = bothDrawings(doc);
+    expect(directions(ltr.printed)).toEqual(['ltr', 'ltr', 'ltr']);
+    expect(directions(ltr.printed)).toEqual(directions(ltr.view));
+    expect(ltr.printed.documentElement.dir).toBe('ltr');
+    const rtl = bothDrawings(doc.type.create({ direction: 'rtl' }, doc.content));
+    expect(directions(rtl.printed)).toEqual(['rtl', 'rtl', 'rtl']);
+    expect(directions(rtl.printed)).toEqual(directions(rtl.view));
+    expect(rtl.printed.documentElement.dir).toBe('rtl');
   });
 
   it('DOCE-PAGINATION-13.10 prints in the language the pages were laid out in', () => {
@@ -220,7 +206,7 @@ describe('renderLayoutPrintPage', () => {
       );
     };
     expect(printed('tr').documentElement.lang).toBe('tr');
-    expect(printed().documentElement.outerHTML).toMatch(/^<html>/u);
+    expect(printed().documentElement.outerHTML).toMatch(/^<html dir="ltr">/u);
   });
 
   it('DOCE-PAGINATION-12.4 draws a reserved cluster in its box inside a line end, as the view does', () => {
