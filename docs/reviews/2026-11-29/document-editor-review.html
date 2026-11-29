@@ -1303,10 +1303,10 @@
               <tr>
                 <th scope="row">Unit regressions</th>
                 <td>
-                  The ordinary suite ran 4,392 cases across 517 files. 4,390 passed on the first
-                  run. One randomized pagination test hit its 5-second timeout and passed with all
-                  seven cases in its file on an isolated rerun. One frozen-format test is
-                  conditionally skipped.
+                  Before the final upstream merge, 4,392 ordinary tests ran across 517 files. One
+                  randomized pagination case exceeded its 5-second timeout and passed with all seven
+                  tests in its file on an isolated rerun. One frozen-format test is conditionally
+                  skipped.
                 </td>
               </tr>
               <tr>
@@ -1335,17 +1335,19 @@
               <tr>
                 <th scope="row">Browser matrix</th>
                 <td>
-                  The local Playwright matrix selects 2,946 tests in 87 files on the reviewed base.
-                  The repository also runs sharded Chromium, device-ratio, performance,
-                  packed-consumer and Windows checks on the pull request.
+                  All 11 host-services Chromium tests passed after the opening-edit fix. Each of the
+                  three originally failing scenarios passed three additional runs. The integrated
+                  Playwright configuration lists 2,961 cases across 88 files, including device
+                  ratios and performance.
                 </td>
               </tr>
             </tbody>
           </table>
           <p class="note">
-            This snapshot records local verification. The pull request’s Checks tab carries the
-            current integration result. The local runtime used Node 22.23.5 and Chromium 156. The
-            hosted browser jobs use Playwright’s pinned Chromium 159.
+            This snapshot records local checks and the targeted reruns prompted by hosted CI. See
+            the pull request’s Checks tab for the complete run on the integrated commit. Local
+            browser tests used Chromium 156 and Node 22.23.5. Hosted browser jobs use Playwright’s
+            pinned Chromium 159.
           </p>
           <!-- VERIFICATION_END -->
           <div class="provenance">
