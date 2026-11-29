@@ -20,8 +20,16 @@ export type BrowserLayoutReason =
 /** The served fonts the pages measure and draw with. */
 export interface ServedFonts {
   readonly phase: 'pretext';
-  /** Pretext's width source, from the served files only. */
+  /**
+   * Pretext's width source, from the served files only: a new function each time faces arrive, since
+   * Pretext keeps widths by the function, and the same one until then (DOCE-PAGINATION-12.6).
+   */
   readonly measureContext: () => MeasureContext;
+  /**
+   * Tells `listener` each time faces arrive, by any request or a retry, once `measureContext` is the
+   * new faces' width source; gives the function that stops telling it.
+   */
+  watch(listener: () => void): () => void;
   /** Whether a family has served faces; a generic keyword is drawn as the browser picks, so never. */
   isFontServed(family: string): boolean;
   /** The width a cluster no served face draws whole takes (DOCE-PAGINATION-12.4). */
@@ -185,6 +193,40 @@ function requestFamilies({ initial, delivered, load, retried }: FamilyRequests) 
   return { request, stop };
 }
 
+// Forgets what Pretext measured through a width source no layout uses any more. Pretext loads with
+// the engine, so it is loaded by the time a width source has measured anything.
+function forgetWidths(source: () => MeasureContext): void {
+  void import('@chenglou/pretext').then(
+    ({ forgetMeasureContext }) => forgetMeasureContext(source),
+    () => undefined,
+  );
+}
+
+// The served faces' width source. Pretext keeps widths by the source's function, so faces that
+// arrive give a new one and the widths of the faces before are forgotten (DOCE-PAGINATION-12.6):
+// text measured before a face arrived is measured again with it.
+function widthSource(measurer: FontFileMeasurer) {
+  const make = () => () => measurer.createContext() as unknown as MeasureContext;
+  let current = make();
+  const listeners = new Set<() => void>();
+  return {
+    current: () => current,
+    renew() {
+      forgetWidths(current);
+      current = make();
+      for (const listener of [...listeners]) listener();
+    },
+    watch(listener: () => void) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    stop() {
+      listeners.clear();
+      forgetWidths(current);
+    },
+  };
+}
+
 // The served fonts once loaded: more families asked for as the document names them.
 function servedFonts(
   fonts: FontsAdapter,
@@ -204,6 +246,7 @@ function servedFonts(
   },
 ): ServedFonts {
   const files = fonts.files?.bind(fonts);
+  const widths = widthSource(measurer);
   let destroyed = false;
   const isDone = () => destroyed || signal?.aborted;
   let installing = Promise.resolve<FontBatch>(NOTHING);
@@ -225,6 +268,7 @@ function servedFonts(
       if (isDone()) return NOTHING;
       const changed = await faces.add(read, result.value.generics);
       if (isDone()) return NOTHING;
+      if (changed) widths.renew();
       return { changed, delivered: deliveredFamilies(result.value, faces.generics) };
     });
     // Fetches may overlap; each batch finishes installing before the next one changes the faces.
@@ -241,7 +285,10 @@ function servedFonts(
   });
   return {
     phase: 'pretext',
-    measureContext: () => measurer.createContext() as unknown as MeasureContext,
+    get measureContext() {
+      return widths.current();
+    },
+    watch: widths.watch,
     reserve: measurer.reserve,
     missing: (text) => {
       for (const character of text)
@@ -255,6 +302,7 @@ function servedFonts(
     destroy() {
       destroyed = true;
       families.stop();
+      widths.stop();
       faces.destroy();
     },
   };

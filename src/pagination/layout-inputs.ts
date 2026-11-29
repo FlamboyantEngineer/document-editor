@@ -18,7 +18,7 @@ import { portableTemplateOf } from './served-template.js';
 import type { TextEngineOptions } from './text-engine-types.js';
 
 /** The release of the Pretext fork the engine breaks lines with; a test checks it is installed. */
-export const PRETEXT_RELEASE = '1.0.0-fe.8';
+export const PRETEXT_RELEASE = '1.0.0-fe.9';
 
 /** The release of harfbuzzjs whose glue the measurer shapes through; a test checks it too. */
 export const HARFBUZZJS_RELEASE = '1.6.4';
@@ -62,7 +62,7 @@ export interface LayoutInputs {
 
 // The version of the library's own layout in the key's prefix: moved by hand whenever the same
 // inputs lay a document out on other pages, or the key is made otherwise.
-const LAYOUT_KEY_VERSION = 11;
+const LAYOUT_KEY_VERSION = 12;
 
 // FNV-1a, 32 bits, as eight hex digits, over text or bytes.
 function fnv(feed: (step: (unit: number) => void) => void, seed = 0x811c9dc5): string {

@@ -132,6 +132,46 @@ test.describe('host services', () => {
     await expect(header).toContainText('Power budget · Released');
   });
 
+  test('DOCE-PAGINATION-9.5 draws a host value with CR LF line ends on the engine’s lines', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('host-services');
+    // A text field drops line ends, so the lab reads a value of three CR LF lines from it.
+    await page.getByLabel('Name in the header').evaluate((input) => {
+      Object.defineProperty(input, 'value', {
+        get: () => 'First line\r\nSecond line\r\nThird',
+        set: () => undefined,
+      });
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const block = content(page).locator('.pm-page-header').first().locator('p').first();
+    await expect(block).toHaveAttribute('data-lines', '3');
+    await expect(block).toHaveText('First line Second line Third · Draft');
+    // The value is drawn with line feeds alone, and its lines end at them, so no line end is drawn.
+    expect(await block.evaluate((element) => element.textContent)).toBe(
+      'First line\nSecond line\nThird · Draft',
+    );
+    await expect(block.locator('.de-forced-lines__end')).toHaveCount(0);
+    // Each of the engine's lines is drawn on a row of its own: the rows its letters sit on.
+    const rows = () =>
+      block.evaluate((element) => {
+        const range = document.createRange();
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        const tops = new Set<number>();
+        for (let node = walker.nextNode(); node; node = walker.nextNode())
+          for (let index = 0; index < (node.textContent ?? '').length; index++) {
+            if (!/\S/u.test(node.textContent?.[index] ?? '')) continue;
+            range.setStart(node, index);
+            range.setEnd(node, index + 1);
+            const box = [...range.getClientRects()].find((rect) => rect.height > 0);
+            if (box) tops.add(Math.round(box.top));
+          }
+        return tops.size;
+      });
+    await expect.poll(rows).toBe(3);
+  });
+
   test('DOCE-LABS-3.3 asks the host for the template fonts and reports what the editor measured', async ({
     lab,
     page,

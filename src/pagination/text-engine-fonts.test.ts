@@ -96,7 +96,7 @@ describe('engines with different fonts under one family', () => {
   });
 });
 
-// A width source that counts the widths its contexts read, made anew so that it starts with
+// A width source that counts the text widths its contexts read, made anew so that it starts with
 // nothing measured: Pretext keeps widths by the factory function.
 const counting = (face: 'arimo' | 'cousine') => {
   const counter = { reads: 0 };
@@ -104,7 +104,9 @@ const counting = (face: 'arimo' | 'cousine') => {
     const context = contexts[face]();
     const measure = context.measureText.bind(context);
     context.measureText = (text: string) => {
-      counter.reads++;
+      // A font's line metrics are read at the design size by each engine (`createStruts`), not by
+      // Pretext: they are not text widths.
+      if (!/\b2048px\b/u.test(context.font)) counter.reads++;
       return measure(text);
     };
     return context;
@@ -151,5 +153,46 @@ describe('engines taking turns', () => {
       arimo: turns.arimo.counter.reads,
       cousine: turns.cousine.counter.reads,
     }).toEqual({ arimo: alone.arimo.counter.reads, cousine: alone.cousine.counter.reads });
+  });
+});
+
+// An engine as the holder makes it again for another template: the one before destroyed, the same
+// width source, a template that keeps every font.
+const remade = (engine: PagesTextEngine, source: ReturnType<typeof counting>) => {
+  engine.destroy();
+  return countingEngine(source);
+};
+
+describe('engines made again', () => {
+  it('DOCE-PAGINATION-12.6 an engine made again reads no width it read before', () => {
+    const source = counting('arimo');
+    const first = countingEngine(source);
+    for (const paragraph of paragraphs) first.measureBlock(paragraph, null);
+    const read = source.counter.reads;
+    expect(read).toBeGreaterThan(paragraphs.length);
+    const again = remade(first, source);
+    for (const paragraph of paragraphs) again.measureBlock(paragraph, null);
+    expect(source.counter.reads).toBe(read);
+  });
+
+  it('DOCE-PAGINATION-12.6 one engine made again leaves another engine its widths', () => {
+    const a = counting('arimo');
+    const b = counting('cousine');
+    const first = countingEngine(a);
+    const other = countingEngine(b);
+    // The engine made again measured last, so its successor is the next to measure.
+    for (const paragraph of paragraphs) {
+      other.measureBlock(paragraph, null);
+      first.measureBlock(paragraph, null);
+    }
+    const read = { a: a.counter.reads, b: b.counter.reads };
+    const again = remade(first, a);
+    for (const paragraph of paragraphs) again.measureBlock(paragraph, null);
+    // The other engine lays out new paragraphs of words it measured: it reads none again.
+    for (const paragraph of paragraphs) {
+      const reversed = paragraph.textContent.split(' ').reverse().join(' ');
+      other.measureBlock(node('paragraph', [schema.text(reversed)]), null);
+    }
+    expect({ a: a.counter.reads, b: b.counter.reads }).toEqual(read);
   });
 });
