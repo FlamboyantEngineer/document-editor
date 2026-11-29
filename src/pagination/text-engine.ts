@@ -12,11 +12,10 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { createAtomCache } from '../layout-engine/atoms.js';
 import { createBlockLayout } from '../layout-engine/blocks/block-layout.js';
 import { blockMetrics } from '../layout-engine/blocks/metrics.js';
-import type { BlockLayout, ObjectBox } from '../layout-engine/blocks/types.js';
 import { hiddenSuggestion } from '../layout-engine/hidden-suggestions.js';
 import { selectTextLanguage } from '../layout-engine/lines.js';
 import { createTextLayout, type TextLayout } from '../layout-engine/text-layout.js';
-import { documentLanguage, type LayoutBlock } from '../model/index.js';
+import { documentLanguage } from '../model/index.js';
 import { bodyVariablesKey, bodyVariablesOf } from './body-variables.js';
 import { contentWidths } from './content-width.js';
 import { drawnContents } from './contents-drawn.js';
@@ -24,9 +23,9 @@ import { type ContentsLists, createContentsLists } from './contents-lists.js';
 import { hostRuleSizes, sizedReading, textAtomsOf, watchedRules } from './host-rules.js';
 import { holdInsertedTexts, NO_INSERTED } from './inserted-texts.js';
 import { engineSources } from './layout-inputs.js';
-import { createNestedLines, type LinesRecorder } from './nested-lines.js';
+import { createNestedLines } from './nested-lines.js';
 import { holdNodeNumbers, type NodeNumbers } from './node-numbers.js';
-import { numberedText } from './numbered-text.js';
+import { createLineRecording, type LineRecording, numberedText } from './numbered-text.js';
 import { createObjectRecorder } from './object-recorder.js';
 import { createRegionLines } from './region-lines.js';
 import {
@@ -43,7 +42,7 @@ import type { PagesTextEngine, TextEngineOptions } from './text-engine-types.js'
 interface LayoutInputs {
   readonly numbers: () => NodeNumbers;
   readonly words: ReturnType<typeof holdInsertedTexts>;
-  readonly recorder: LinesRecorder;
+  readonly recording: LineRecording;
   readonly contents: ContentsLists;
   /** Told of each node that cannot be laid out, which takes no room. */
   readonly refused: (node: ProseMirrorNode, reason: string) => void;
@@ -83,7 +82,7 @@ function measuringWith(context: () => MeasureContext, language: string) {
 // The text layout and block geometry the engine lays out with, reading the document's numbers.
 function engineLayouts(
   options: TextEngineOptions,
-  { numbers, words, recorder, contents, refused, provisional }: LayoutInputs,
+  { numbers, words, recording, contents, refused, provisional }: LayoutInputs,
 ) {
   // What the body text's variables show, and the key a kept layout of a block holding some matches.
   const body = bodyVariablesOf(numbers, contents);
@@ -123,10 +122,10 @@ function engineLayouts(
   const { text } = twins;
   const objects = createObjectRecorder();
   const geometry = createBlockLayout({
-    text: numberedText(text, { numbers, inserted: words.current, recorder }),
+    text: numberedText(text, { numbers, inserted: words.current, recording }),
     atoms,
     metrics: (scope) => blockMetrics(template, scope),
-    labelOf: (caption) => (recorder.labelOf ?? numbers().labelOf)(caption),
+    labelOf: (caption) => (recording.labelOf() ?? numbers().labelOf)(caption),
     footnoteOf: (entry) => numbers().footnoteOf(entry),
     equationOf,
     contentsOf: (node) => contents.of(node, numbers().doc),
@@ -141,119 +140,82 @@ function engineLayouts(
     text,
     twins,
     geometry,
-    // Block geometry that records each layout's figure and table boxes, kept with its block.
-    recording: recordingBoxes(geometry, objects),
+    objects,
     select,
     measureContext,
     variablesKey,
-    labelOf: (caption: ProseMirrorNode) => numbers().labelOf(caption),
     math,
     sizes,
   };
 }
 
-/** No figure or table boxes. */
-const NO_BOXES: ReadonlyMap<ProseMirrorNode, ObjectBox> = new Map();
-
-// Block geometry whose block layouts keep the figure and table boxes they were laid out with, so a
-// resize reads the layout the pages were laid out with and never lays the block out again
-// (DOCE-PAGINATION-10.12). Only a block holding one keeps any.
-function recordingBoxes(geometry: BlockLayout, objects: ReturnType<typeof createObjectRecorder>) {
-  const kept = new WeakMap<LayoutBlock, ReadonlyMap<ProseMirrorNode, ObjectBox>>();
-  const recording: BlockLayout = {
-    layoutRegion: (node, place, entry) => geometry.layoutRegion(node, place, entry),
-    layoutBlock(node, place) {
-      const { laid, boxes } = objects.boxesOf(() => geometry.layoutBlock(node, place));
-      if (laid.ok && boxes.size) kept.set(laid.block, boxes);
-      return laid;
-    },
-  };
-  return {
-    geometry: recording,
-    boxesOf: (block: LayoutBlock) => kept.get(block) ?? NO_BOXES,
-  };
-}
-
-// The engine's top-level blocks, and the figure and table boxes and a list of contents' rows read
-// from the block layout it kept, the one the pages were laid out with (DOCE-PAGINATION-10.11, 10.12).
-function keptReadings(
+// The engine's readers, each setting Pretext's width source to the engine's own first
+// (DOCE-PAGINATION-12.6): the top-level blocks, and the figure and table boxes and a list of
+// contents' rows read from the block layout kept, the one the pages were laid out with
+// (DOCE-PAGINATION-10.11, 10.12); and the lines drawn, from the same measurements and rules.
+function readers(
+  layouts: ReturnType<typeof engineLayouts>,
   blocks: ReturnType<typeof keptBlocks>,
-  layouts: ReturnType<typeof engineLayouts>,
-  {
-    contents,
-    numbers,
-    select,
-  }: {
-    contents: ContentsLists;
-    numbers: () => NodeNumbers;
-    select: () => void;
-  },
-): Pick<PagesTextEngine, 'contentsDrawn' | 'measureBlock' | 'measureContent' | 'objectBoxes'> {
-  return {
-    measureBlock: selecting(select, (node, scope, inserted = NO_INSERTED) =>
-      blocks.measure(node, scope, inserted),
-    ),
-    measureContent: selecting(select, (content, scope, inserted = NO_INSERTED) =>
-      blocks.measureContent(content, scope, inserted),
-    ),
-    objectBoxes: selecting(select, (block, scope, inserted = NO_INSERTED) =>
-      layouts.recording.boxesOf(blocks.measure(block, scope, inserted)),
-    ),
-    contentsDrawn: selecting(select, (node, scope, inserted = NO_INSERTED) =>
-      drawnContents(node, {
-        scope,
-        block: blocks.measure(node, scope, inserted),
-        text: layouts.text,
-        contents,
-        doc: numbers().doc,
-      }),
-    ),
-  };
-}
-
-// A way into the engine that measures, setting Pretext's width source to the engine's own first
-// (DOCE-PAGINATION-12.6).
-function selecting<Args extends unknown[], Result>(
-  select: () => void,
-  measure: (...args: Args) => Result,
-): (...args: Args) => Result {
-  return (...args) => {
-    select();
-    return measure(...args);
-  };
-}
-
-// The line and object readers share the same measurements and current rules as full layouts.
-function cachedDrawings(
-  layouts: ReturnType<typeof engineLayouts>,
   inputs: Parameters<typeof keptLines>[1] & {
-    recorder: LinesRecorder;
+    recording: LineRecording;
     words: ReturnType<typeof holdInsertedTexts>;
+    contents: ContentsLists;
     select: () => void;
   },
 ) {
-  const { text, geometry, labelOf, sizes } = layouts;
-  const { numbers, select } = inputs;
+  const { text, geometry, sizes } = layouts;
+  const { numbers, select, contents } = inputs;
   const footnoteOf = (part: ProseMirrorNode) => numbers().footnoteOf(part);
+  const labelOf = (caption: ProseMirrorNode) => numbers().labelOf(caption);
   const place = { ...inputs, geometry, labelOf, footnoteOf };
   const tables = keptLines(text, inputs);
   const nested = createNestedLines(place);
   const regions = createRegionLines(place);
+  const selecting =
+    <Args extends unknown[], Result>(read: (...args: Args) => Result) =>
+    (...args: Args): Result => {
+      select();
+      return read(...args);
+    };
+  const reading: Pick<
+    PagesTextEngine,
+    | 'contentsDrawn'
+    | 'insertedReserved'
+    | 'lines'
+    | 'measureBlock'
+    | 'measureContent'
+    | 'measureRegion'
+    | 'nestedLines'
+    | 'objectBoxes'
+    | 'regionLines'
+  > = {
+    measureBlock: selecting((node, scope, inserted = NO_INSERTED) =>
+      blocks.measure(node, scope, inserted),
+    ),
+    measureContent: selecting((content, scope, inserted = NO_INSERTED) =>
+      blocks.measureContent(content, scope, inserted),
+    ),
+    objectBoxes: selecting((block, scope, inserted = NO_INSERTED) =>
+      blocks.boxesOf(block, scope, inserted),
+    ),
+    contentsDrawn: selecting((node, scope, inserted = NO_INSERTED) =>
+      drawnContents(node, {
+        scope,
+        block: blocks.measure(node, scope, inserted),
+        text,
+        contents,
+        doc: numbers().doc,
+      }),
+    ),
+    insertedReserved: text.insertedReserved,
+    measureRegion: selecting((...at) => regions.lay(...at).room),
+    regionLines: selecting((...at) => regions.lay(...at).lines),
+    lines: selecting((node, at) => (sizes.sizes(node) ? null : tables.lines(node, at))),
+    nestedLines: selecting((...at) => nested.lines(...at)),
+  };
   const forgetRegions = () => {
     regions.forget();
     nested.forget();
-  };
-  const reading: Pick<
-    PagesTextEngine,
-    'insertedReserved' | 'measureRegion' | 'regionLines' | 'lines' | 'nestedLines'
-  > = {
-    insertedReserved: text.insertedReserved,
-    measureRegion: selecting(select, (...at) => regions.lay(...at).room),
-    regionLines: selecting(select, (...at) => regions.lay(...at).lines),
-    lines: selecting(select, (node, place) =>
-      sizes.sizes(node) ? null : tables.lines(node, place),
-    ),
-    nestedLines: selecting(select, (...at) => nested.lines(...at)),
   };
   return {
     reading,
@@ -270,14 +232,14 @@ export function createPagesTextEngine(options: TextEngineOptions): PagesTextEngi
   const { template } = options;
   const numbers = holdNodeNumbers(template);
   const words = holdInsertedTexts();
-  const recorder: LinesRecorder = { lines: null };
+  const recording = createLineRecording();
   const contents = createContentsLists(template, options.state);
   const refusals = createRefusals();
   const waiting = provisionalMath(options);
   const layouts = engineLayouts(options, {
     numbers: numbers.current,
     words,
-    recorder,
+    recording,
     contents,
     refused: refusals.refuse,
     provisional: waiting.note,
@@ -301,16 +263,17 @@ export function createPagesTextEngine(options: TextEngineOptions): PagesTextEngi
     variablesKey,
     provisional: waiting.count,
   };
-  const drawings = cachedDrawings(layouts, { ...keyed, recorder, words, select });
   const blocks = keptBlocks({
     ...keyed,
-    geometry: layouts.recording.geometry,
+    geometry: layouts.geometry,
+    objects: layouts.objects,
     contents,
     hostViews: rules.hostViews,
     refuse: refusals.refuse,
     laid: counts.laid,
     withInserted: words.with,
   });
+  const drawings = readers(layouts, blocks, { ...keyed, recording, words, contents, select });
   const forget = () => {
     blocks.forget();
     drawings.forget();
@@ -328,7 +291,6 @@ export function createPagesTextEngine(options: TextEngineOptions): PagesTextEngi
     digits: () => contents.digits(),
     contentsKeyOf: (node) => contents.keyOf(node, numbers.current().doc),
     ...drawings.reading,
-    ...keptReadings(blocks, layouts, { contents, numbers: numbers.current, select }),
     mathPending: (doc) => documentMathPending(options, doc),
     // Blocks and lines with provisional math are never kept. Regions and containers are laid out
     // again once it settles.
