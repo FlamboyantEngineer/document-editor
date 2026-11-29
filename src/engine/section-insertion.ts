@@ -17,7 +17,7 @@ import {
 import { replacedBodySelection } from './body-selection.js';
 import { contentStart, sectionOf } from './document-sections.js';
 import { startingContent } from './template-section-content.js';
-import { isLocalEdit, isRemoteTransaction } from './transaction-kind.js';
+import { isLocalEdit, isRemoteTransaction, ROOM_HISTORY_META } from './transaction-kind.js';
 
 /** Where a document could take a template section it lacks. */
 export interface SectionInsertPoint {
@@ -158,7 +158,10 @@ export function createEmptySectionRemoval({
       // original section structure, including any automatic removal that was part of that edit.
       const local = transactions.some(
         (tr) =>
-          isLocalEdit(tr, isRemote) && !replacedBodySelection(tr) && !isHistoryTransaction(tr),
+          isLocalEdit(tr, isRemote) &&
+          !replacedBodySelection(tr) &&
+          !isHistoryTransaction(tr) &&
+          tr.getMeta(ROOM_HISTORY_META) !== true,
       );
       if (!local) return null;
       const filled = filledInsertable(before.doc, template());

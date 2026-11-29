@@ -178,6 +178,11 @@ describe('awareness presence', () => {
     await settle();
     expect(highlighted()).toEqual(['First']);
     expect(awarenessA.getStates().get(1)?.cursor).not.toHaveProperty('body');
+    const second = wordAt(a.state.doc, 'Second body');
+    select(a, second + 6, start + 6);
+    await settle();
+    expect(highlighted()).toEqual(['body', 'Second']);
+    expect(listPeers(b.state)[0]).toMatchObject({ anchor: second + 6, head: start + 6 });
   });
 
   it('DOCE-COLLAB-1.5 publishes the first writer’s caret once their document fills the room', async () => {

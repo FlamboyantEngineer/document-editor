@@ -107,10 +107,12 @@ Formatting applies to all selected body ranges. A list wraps each body separatel
 
 `Mod-Alt-Enter` shall insert a page break at the caret in a text block on its own on the page, splitting it there, or before it with the caret at its start; elsewhere, such as in a list or a table, after the top-level block holding the selection, with the caret in the text block after it, which it adds when there is none. `Mod-z` shall undo, and `Mod-y` and `Mod-Shift-z` redo.
 
+A forward or backward text selection that starts in one section's body and ends in another shall edit the selected portions of the bodies in document order. Replacement text or pasted content follows the unselected prefix in the first section. The last section retains its unselected suffix. A fully selected intermediate section keeps an editable empty body. Each section keeps its identity, settings and page regions. The caret ends immediately after the replacement, or at the original start of the selection after deletion. When a body selection's paste ends with a standalone block atom, the next character goes after the atom. The editor uses a gap cursor or, where the schema and neighboring content allow no gap cursor, a following editable paragraph. Undo restores the content and the directed selection.
+
 When the entire selection is one body paragraph, commands that replace selected inline content shall retain their ordinary text-selection behavior. This includes inserting a footnote, citation, abbreviation, template variable or image, and converting selected text to inline math.
 
-Implementation: `src/engine/body-selection.ts`, `src/engine/body-selection-view.ts`, `src/engine/document-editing.ts`, `src/engine/editing-commands.ts`, `src/engine/inline-command-selection.ts`, `src/engine/shortcut-commands.ts`
-Verification: `src/engine/body-selection.test.ts`, `src/engine/body-inline-commands.test.ts`, `src/engine/document-editing.test.ts`, `e2e/body-selection.spec.ts`, `e2e/editing.spec.ts`
+Implementation: `src/engine/body-atom-caret.ts`, `src/engine/body-replacement.ts`, `src/engine/body-selection.ts`, `src/engine/body-selection-view.ts`, `src/engine/document-editing.ts`, `src/engine/editing-commands.ts`, `src/engine/inline-command-selection.ts`, `src/engine/section-text-selection.ts`, `src/engine/section-text-replace.ts`, `src/engine/shortcut-commands.ts`
+Verification: `src/engine/body-selection.test.ts`, `src/engine/body-inline-commands.test.ts`, `src/engine/section-text-selection.test.ts`, `src/engine/document-editing.test.ts`, `e2e/body-selection.spec.ts`, `e2e/section-text-projection.spec.ts`, `e2e/editing.spec.ts`
 
 ### DOCE-EDITING-2.7 - Objects beside text
 
@@ -228,11 +230,11 @@ Verification: `src/engine/clipboard.test.ts`
 
 The plain text a copy writes shall be the text alone for a selection within one block, such as a word, and otherwise one line for each block the selection touches, with the numbers the reader sees and the document's text does not hold: a heading copied from its start is led by its number as the template numbers it, the first block of a list item by its number (`3.`) or bullet (`•`), indented by a tab for each list around its list, and a list of contents is copied as its rows, each `number text`, then a tab standing for the leader and the page where the list shows pages. Content dragged out as a node writes the default text. A rectangular table selection copies each selected cell in document order, including a rectangle that spans displayed pages. A native cut writes the same cells and clears their content. An ordered list that starts at zero keeps its numbering.
 
-A partial text selection with both ends in different section bodies copies their selected blocks in order in both layouts (DOCE-PAGINATION-7.11). The clipboard omits page headers, footnote entries and footers between its ends.
+A partial text selection with both ends in different section bodies copies their selected blocks in order in both layouts (DOCE-PAGINATION-7.11). The clipboard omits page headers, footnote entries and footers between its ends. Rich text preserves the selected parts of lists, quotes and inline marks at either end. Each numbered list clipped at the start of the selection begins at the number its first included item had in the document, including nested lists. Later lists keep their own starting numbers. Cutting that selection or pasting over it preserves the unselected prefix and suffix in their original sections (DOCE-EDITING-2.6).
 
 Select All in the body of a sectioned document (DOCE-EDITING-2.6) shall copy each section’s body blocks in order. Rich text keeps lists, marks and inline objects. Both formats omit the intervening page headers, footnote entries and footers. Cut writes the same clipboard content and clears the selected bodies while preserving the sections and their headers and footers.
 
-Implementation: `src/engine/clipboard-text.ts`, `src/engine/contents.ts`, `src/engine/body-selection.ts`, `src/pagination/canonical-clipboard.ts`
+Implementation: `src/engine/clipboard-text.ts`, `src/engine/contents.ts`, `src/engine/body-selection.ts`, `src/model/pagination/page-slice.ts`, `src/pagination/canonical-clipboard.ts`
 Verification: `src/engine/clipboard.test.ts`, `src/pagination/body-clipboard.test.ts`, `e2e/table-selection.spec.ts`
 
 ### DOCE-EDITING-5.5 - Images in pasted content
@@ -321,6 +323,8 @@ Verification: `src/engine/checklists.test.ts`
 ### DOCE-EDITING-8.1 - Active marks and nodes
 
 `isActive(state, name, attrs?)` shall tell whether the mark or node type of a schema name holds at the selection, with each of `attrs` when given: a mark the caret types with, its stored marks first, or that every text a range covers carries; a node selected, or around both ends of the selection. A name the schema lacks shall be false. A host's types are read as the library's are, as `docs/recipes/extensions.md` shows.
+
+For a selection spanning sections, a mark is active when all selected body text carries it.
 
 Implementation: `src/engine/active.ts`
 Verification: `src/engine/active.test.ts`, `test/extension-guide.test.ts`

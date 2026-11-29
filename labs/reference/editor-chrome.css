@@ -108,7 +108,14 @@
 }
 
 /* The browser's range crosses the header, footer and notes between selected page bodies. */
-.de-document-editor .ProseMirror-hideselection ::selection {
+.de-document-editor .ProseMirror-hideselection ::selection,
+.de-document-editor
+  [data-section-text-selection='true']
+  :is(.pm-page-header, .pm-page-footnotes, .pm-page-footer)::selection,
+.de-document-editor
+  [data-section-text-selection='true']
+  :is(.pm-page-header, .pm-page-footnotes, .pm-page-footer)
+  ::selection {
   background: transparent;
 }
 

@@ -11,6 +11,7 @@ import { isCssColor } from '../model/schema/css-color.js';
 import { viewOnlyInline, viewOnlyWidget } from '../utils/view-only-decorations.js';
 import { createBodySelection } from './body-selection.js';
 import { addressResolver, type PresenceRange } from './presence-address.js';
+import { sectionTextRanges } from './section-text-selection.js';
 
 /**
  * Whether a person is working in the document: `active`, `idle` after a while without input, or
@@ -153,6 +154,17 @@ function caret(peer: PlacedPeer, stack: number) {
 
 const clamp = (doc: ProseMirrorNode, pos: number) => Math.max(0, Math.min(pos, doc.content.size));
 
+function textRanges(doc: ProseMirrorNode, anchor: number, head: number) {
+  const from = Math.min(anchor, head);
+  const to = Math.max(anchor, head);
+  if (!(from < to)) return [];
+  const ranges =
+    Number.isInteger(from) && Number.isInteger(to)
+      ? sectionTextRanges(doc.resolve(anchor), doc.resolve(head))
+      : null;
+  return ranges?.map(({ $from, $to }) => ({ from: $from.pos, to: $to.pos })) ?? [{ from, to }];
+}
+
 function decorate(doc: ProseMirrorNode, peers: readonly PlacedPeer[]): DecorationSet {
   const atHead = new Map<number, number>();
   const bodies = peers.some((peer) => peer.bodySelection)
@@ -164,9 +176,7 @@ function decorate(doc: ProseMirrorNode, peers: readonly PlacedPeer[]): Decoratio
     const anchor = clamp(doc, peer.anchor ?? peer.head);
     const stack = atHead.get(head) ?? 0;
     atHead.set(head, stack + 1);
-    const from = Math.min(anchor, head);
-    const to = Math.max(anchor, head);
-    const ranges = peer.bodySelection ? (bodies ?? []) : from < to ? [{ from, to }] : [];
+    const ranges = peer.bodySelection ? (bodies ?? []) : textRanges(doc, anchor, head);
     return [
       ...ranges.map((range) =>
         viewOnlyInline(range, {

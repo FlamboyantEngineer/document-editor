@@ -17,6 +17,7 @@ import { createDocumentEditing } from '../engine/document-editing.js';
 import { selectBody } from '../engine/editing-commands.js';
 import { renumberFootnotes } from '../engine/footnote-numbers.js';
 import { insertFootnote } from '../engine/footnotes.js';
+import { createSectionTextSelection } from '../engine/section-text-selection.js';
 import { isRemoteTransaction, isSystemChange, markDerived } from '../engine/transaction-kind.js';
 import { BASE_TEMPLATE, type DocumentFile } from '../model/index.js';
 import { readCollabChange } from './sync.js';
@@ -356,6 +357,33 @@ describe('collab sync coalescing', () => {
       expect(textOf(a.state.doc)).toBe('Header 1Footer 1Header 2Footer 2');
     },
   );
+
+  it('DOCE-COLLAB-4.4 rebases a backwards partial selection without taking in page chrome', () => {
+    const { a, b, sync } = pair({ manual: true }, documentWithRegions('First body', 'Second body'));
+    a.runScheduled();
+    b.runScheduled();
+    a.dispatch(a.state.tr.insertText('Earlier ', positionOf(a.state.doc, 'First body')));
+    sync();
+    b.dispatch(b.state.tr.insertText(' later', positionOf(b.state.doc, 'Second body') + 11));
+    const { doc } = b.state;
+    const selected = createSectionTextSelection(
+      doc.resolve(positionOf(doc, 'Second body') + 6),
+      doc.resolve(positionOf(doc, 'First body') + 6),
+    );
+    if (!selected) throw new Error('The text crosses two section bodies.');
+    b.dispatch(b.state.tr.setSelection(selected));
+    b.runScheduled();
+    const rebased = b.state;
+    expect(rebased.selection.anchor).toBe(positionOf(rebased.doc, 'Second body') + 6);
+    expect(rebased.selection.head).toBe(positionOf(rebased.doc, 'First body') + 6);
+    b.dispatch(rebased.tr.insertText('new'));
+    sync();
+    a.runScheduled();
+    expectConverged(a, b);
+    expect(textOf(a.state.doc)).toBe(
+      'Header 1Earlier First newFooter 1Header 2 body laterFooter 2',
+    );
+  });
 
   it('DOCE-COLLAB-4.4 moves local changes made before the burst lands after it', () => {
     const { a, b, sync } = pair({ manual: true });

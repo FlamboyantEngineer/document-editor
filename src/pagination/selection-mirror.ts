@@ -5,6 +5,7 @@
 // projection's selection was. A cell selection may span the parts of a split table, which are
 // separate tables on the projection, so it lives on the canonical state and is drawn on every part.
 
+import { GapCursor } from 'prosemirror-gapcursor';
 import type { Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
 import {
   AllSelection,
@@ -16,8 +17,10 @@ import {
   type Transaction,
 } from 'prosemirror-state';
 import { CellSelection } from 'prosemirror-tables';
+import { StepMap } from 'prosemirror-transform';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import { createBodySelection, isBodySelection } from '../engine/body-selection.js';
+import { createSectionTextSelection } from '../engine/section-text-selection.js';
 import { footnoteCopyNear, sameFootnoteIn } from './footnote-positions.js';
 import { characterWidth } from './graphemes.js';
 import {
@@ -27,6 +30,15 @@ import {
   sameRepeatedHeaderIn,
 } from './page-positions.js';
 import type { ProjectionMap } from './projection-map.js';
+
+// Between section bodies the endpoints stay in their text, while the selected ranges omit
+// every piece of page chrome between them. Within a section ordinary text selection applies.
+function mappedRange(selection: Selection, $anchor: ResolvedPos, $head: ResolvedPos): Selection {
+  // A text caret cannot stand after a block atom. Keep its gap across page transforms, where
+  // looking for the next text position could otherwise enter the footer.
+  if (selection instanceof GapCursor) return new GapCursor($head).map($head.doc, StepMap.empty);
+  return createSectionTextSelection($anchor, $head) ?? TextSelection.between($anchor, $head);
+}
 
 // The position on the page-break side or in the visual copy the selection was in.
 function nearest(map: ProjectionMap, pos: number, $near: ResolvedPos): number | null {
@@ -128,7 +140,7 @@ export function projectionSelection(
   const anchor = nearest(map, selection.anchor, near.$anchor);
   const head = nearest(map, selection.head, near.$head);
   if (anchor === null || head === null) return TextSelection.near(doc.resolve(near.head));
-  return TextSelection.between(doc.resolve(anchor), doc.resolve(head));
+  return mappedRange(selection, doc.resolve(anchor), doc.resolve(head));
 }
 
 /**
@@ -185,7 +197,7 @@ export function canonicalSelection(
   const anchor = map.toCanonical(selection.anchor);
   const head = map.toCanonical(selection.head);
   if (anchor === null || head === null) return null;
-  return TextSelection.between(doc.resolve(anchor), doc.resolve(head));
+  return mappedRange(selection, doc.resolve(anchor), doc.resolve(head));
 }
 
 /** What the cell selection decorations read: the canonical selection and the current map. */

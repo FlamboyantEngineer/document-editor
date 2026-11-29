@@ -19,6 +19,9 @@ export const DERIVED_META = 'derived';
 /** Marks a change the library or the host made for the writer. */
 export const SYSTEM_META = 'system-change';
 
+/** The room's undo manager is replaying a writer's change, including its section structure. */
+export const ROOM_HISTORY_META = 'room-history';
+
 const isText = (fragment: Fragment) => {
   let text = true;
   fragment.forEach((child) => {

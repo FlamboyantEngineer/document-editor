@@ -62,7 +62,7 @@ function copiedSlice(source: CanonicalPluginsSource, view: EditorView, slice: Sl
   const own = doc === map.projection && slice.eq(selection.content());
   const mapped = own ? canonicalSelection(map, selection, source.canonical().doc) : null;
   return mapped
-    ? copiedSectionSlice(mapped.content(), source.rules())
+    ? copiedSectionSlice(mapped.content(), mapped.$from, source.rules())
     : contentSlice(slice, source.rules());
 }
 

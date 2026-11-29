@@ -172,8 +172,10 @@ When the room refuses a local change because it does not merge with what the roo
 
 A body-wide Select All (DOCE-EDITING-2.6) shall select the bodies of the replacement document. Deleting or replacing that selection shall preserve every section and its page chrome.
 
+A partial text selection between two section bodies shall keep its mapped endpoints and direction after reload. Replacing it shall affect only the selected body content.
+
 Implementation: `src/session/room-session.ts`, `src/session/room-reload.ts`, `src/session/room-selection.ts`, `src/session/room-text-map.ts`, `src/session/room-open.ts`, `src/collab/room-connection.ts`, `src/components/document-editor/save-status-item.tsx`
-Verification: `src/session/room-reload.test.ts`, `src/session/room-text-map.test.ts`, `src/components/document-editor/save-status-item.test.tsx`, `e2e/session-room.spec.ts`
+Verification: `src/session/room-reload.test.ts`, `src/session/room-selection.test.ts`, `src/session/room-text-map.test.ts`, `src/components/document-editor/save-status-item.test.tsx`, `e2e/session-room.spec.ts`
 
 ## DOCE-SESSION-4 - Merging another writer's saves
 

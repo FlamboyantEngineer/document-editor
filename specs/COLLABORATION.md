@@ -38,6 +38,8 @@ Verification: `src/engine/presence.test.ts`
 
 A writer using Select All in the body (DOCE-EDITING-2.6) shall publish the optional cursor field `body: true`. A receiving editor shall highlight each page body separately. The relative anchor and head shall both identify the selection’s head so an older editor can show the writer’s caret. An ordinary selection shall keep its existing two relative positions.
 
+For a partial selection whose endpoints lie in distinct page bodies, the receiving editor shall highlight only the selected portions of the bodies and keep the caret at the writer’s head.
+
 Implementation: `src/collab/awareness.ts`, `src/collab/relative-positions.ts`, `src/engine/presence.ts`
 Verification: `src/collab/awareness.test.ts`, `e2e/presence.spec.ts`, `src/collab/relative-positions.test.ts`
 
@@ -146,6 +148,8 @@ Changes from the shared document shall reach the editor together, in one transac
 
 A body-wide Select All shall keep its scope across incoming changes and local rebases (DOCE-EDITING-2.6).
 
+A partial selection across sections shall rebase both text endpoints and retain its direction. Its replacement shall preserve the intervening page regions on every peer.
+
 Implementation: `src/collab/sync-binding.ts`, `src/collab/rebase.ts`
 Verification: `src/collab/sync.test.ts`
 
@@ -213,7 +217,9 @@ Verification: `src/collab/convert.test.ts`
 
 `createCollabUndo()`, run beside the sync plugin with the editing history off, shall undo and redo only the changes the editor sent as its own: never another writer's, a write a plugin derived from one, or a host's system change. An undo shall reach the editor at once as an undo, not as a remote change. The editor's undo and redo (`undoCommand`, `redoCommand`), which its keys, toolbar and menubar run, shall run the commands a plugin of the state provides (`provideUndoCommands`), and the editing history's otherwise. Like the sync plugin, it shall keep one view at a time and stay out of the state the paged layout lays out from. What there is to undo and redo shall outlive the state taking other plugins, as when the paged layout starts or stops, which starts every plugin view again. A room-mode session shall run it beside its sync plugin. Replacing the sync plugin on the same shared type shall preserve earlier history and track subsequent edits from the replacement.
 
-Implementation: `src/collab/undo.ts`, `src/engine/undo-commands.ts`, `src/engine/shortcut-commands.ts`, `src/components/document-editor/toolbar-controls.tsx`, `src/session/room-binding.ts`
+Room undo and redo of a replacement spanning multiple section bodies shall restore the recorded section structure on every peer. An insertable section emptied by the replacement shall remain present on redo.
+
+Implementation: `src/collab/undo.ts`, `src/collab/sync-binding.ts`, `src/engine/section-insertion.ts`, `src/engine/undo-commands.ts`, `src/engine/shortcut-commands.ts`, `src/components/document-editor/toolbar-controls.tsx`, `src/session/room-binding.ts`
 Verification: `src/collab/undo.test.ts`, `src/engine/undo-commands.test.ts`, `src/session/room-session.test.ts`
 
 ### DOCE-COLLAB-6.4 - Shared room lab

@@ -1,10 +1,22 @@
 // The native selection joins the ends of a body selection across page chrome. The editor hides
 // that selection and draws the selected bodies themselves, both in Web layout and on the pages.
 
-import { Plugin, PluginKey, Selection, type Transaction } from 'prosemirror-state';
+import {
+  type EditorState,
+  Plugin,
+  PluginKey,
+  Selection,
+  TextSelection,
+  type Transaction,
+} from 'prosemirror-state';
 import { DecorationSet } from 'prosemirror-view';
 import { viewOnlyNode } from '../utils/view-only-decorations.js';
+import { bodyAtomAfterRedo } from './body-atom-caret.js';
 import { isBodySelection, replaceBodyWithBreak } from './body-selection.js';
+import { createSectionTextSelection, isSectionTextSelection } from './section-text-selection.js';
+
+const hasBodyRanges = (selection: Selection) =>
+  isBodySelection(selection) || isSectionTextSelection(selection);
 
 export const bodySelectionViewKey = new PluginKey('body-selection-view');
 
@@ -31,11 +43,31 @@ function replaceFromInput(tr: Transaction, event: InputEvent): Transaction | nul
   }
 }
 
+// Keyboard extensions and host commands can also set a regular TextSelection directly.
+function normalizedSectionText(transactions: readonly Transaction[], state: EditorState) {
+  const current = state.selection;
+  if (
+    !(current instanceof TextSelection) ||
+    isSectionTextSelection(current) ||
+    !transactions.some((tr) => tr.selectionSet)
+  )
+    return null;
+  const selection = createSectionTextSelection(current.$anchor, current.$head);
+  return selection ? state.tr.setSelection(selection) : null;
+}
+
 /** Draws every selected page body and keeps normal browser input inside those bodies. */
 export function bodySelectionView(): Plugin {
   return new Plugin({
     key: bodySelectionViewKey,
+    appendTransaction(transactions, previous, state) {
+      const caret =
+        hasBodyRanges(previous.selection) && bodyAtomAfterRedo(transactions, previous, state);
+      return caret ? state.tr.setSelection(caret) : normalizedSectionText(transactions, state);
+    },
     props: {
+      attributes: (state): Record<string, string> =>
+        isSectionTextSelection(state.selection) ? { 'data-section-text-selection': 'true' } : {},
       decorations(state) {
         const { selection } = state;
         if (!isBodySelection(selection)) return null;
@@ -48,11 +80,11 @@ export function bodySelectionView(): Plugin {
         const { selection } = view.state;
         // A focus or selectionchange can report the contiguous DOM range the editor wrote.
         // A click or drag to other endpoints takes its normal selection.
-        return isBodySelection(selection) &&
+        return hasBodyRanges(selection) &&
           $anchor.pos === selection.anchor &&
           $head.pos === selection.head
           ? selection
-          : null;
+          : createSectionTextSelection($anchor, $head);
       },
       handleKeyDown(view, event) {
         const { selection } = view.state;
@@ -67,12 +99,17 @@ export function bodySelectionView(): Plugin {
         return true;
       },
       handleDOMEvents: {
+        compositionstart(view) {
+          if (view.editable && isSectionTextSelection(view.state.selection))
+            view.dispatch(view.state.tr.deleteSelection());
+          return false;
+        },
         beforeinput(view, event) {
           if (
             !view.editable ||
             !event.cancelable ||
             event.target !== view.dom ||
-            !isBodySelection(view.state.selection)
+            !hasBodyRanges(view.state.selection)
           )
             return false;
           // A software keyboard can send input directly without a preceding key press.
@@ -92,7 +129,7 @@ export function bodySelectionView(): Plugin {
         },
       },
       handleTextInput(view, ...[, , text]) {
-        if (!view.editable || !isBodySelection(view.state.selection)) return false;
+        if (!view.editable || !hasBodyRanges(view.state.selection)) return false;
         view.dispatch(view.state.tr.insertText(text).scrollIntoView());
         return true;
       },

@@ -96,6 +96,8 @@ Verification: `e2e/document-editor.spec.ts`
 
 A secondary click anywhere in the document shall open the editor's context menu (named by the `contextMenu` label) at the pointer instead of the browser's, first moving the selection to the clicked position, or selecting the clicked object, unless the click is inside the selection or a selected cell, or lands on an element the host keeps the selection for (`contextMenu.keepSelection(element)`, as for a link to a host record inside generated or embedded content), whose press moves no caret either. The menu shall open on what the click landed on, even where the browser puts its own caret elsewhere at the press and reports it only later, as on a figure's image. The menu shall stay open once the button is released, on an object as on text. Shift+F10 and the Context Menu key shall open it at the caret. Escape, an action or a press outside closes it; scrolling the document does not, and the open menu moves with the content it opened on. `contextMenu={false}` leaves the browser's menu.
 Once the menu closes, the document takes focus back when nothing else has it.
+When a selection spans sections, a secondary click on an intervening header, footer or footnote area moves the caret to the click. A click inside a selected body passage retains the selection.
+
 Implementation: `src/components/document-editor/document-context-menu.tsx`, `src/components/document-editor/document-editor.tsx`, `src/components/document-editor/editor-body.tsx`, `src/utils/dom-selection.ts`
 Verification: `e2e/document-editor.spec.ts`, `e2e/objects.spec.ts`, `src/components/document-editor/document-context-menu.test.tsx`, `e2e/full-editor-options.spec.ts`
 
@@ -160,6 +162,8 @@ Verification: `src/components/document-editor/copy-link.test.ts`, `src/component
 ### DOCE-EDITOR-4.1 - Toolbar
 
 `toolbar` shall show the editor's toolbar (`de-document-editor__toolbar`, a toolbar named by the `toolbar` label) above the document, in the order and groups of DOCE-EDITOR-4.3: the document menu and Save (DOCE-EDITOR-4.30), undo and redo, the text style of the selected blocks (paragraph, the document title (`titleStyle`, a level 1 heading marked as the title and drawn in the template's title style) or heading 1 to 6), bold, italic, underline, strikethrough, superscript and subscript, bulleted and numbered lists, the reference menu, a footnote, a page break, a table of the size picked in a grid (`insertTable`), and the objects of DOCE-EDITOR-4.5 (a link only when the host asks for it), each control an icon named by its label. The text style field (`de-document-editor__block-style`) names each style in the style it sets (`de-document-editor__style-preview`, with `data-block-style`), reading the template's `--doc-paragraph-*` and `--doc-heading-<level>-*` properties, which each preview carries since the list opens outside the editor, but not its size; a style with a key shows its name and key as a hint beside its option while the option is hovered or has keyboard focus (the base library's option `tooltip`); the field itself shows and publishes the style at the selection, or the one every block a selection covers shares (`data-block-style`, `custom` for a custom style), so the closed field shows it in its look too; each built-in style lists its shortcut (Ctrl+Shift+0 for the paragraph, Ctrl+Shift+1 to 6 for the headings), as the menubar's Format menu does. Formats and lists are pressed while they hold for the selection, a format at a caret by the marks the next typing takes and over a range only when all of its text has it, a pressed list lifts its items out, every control is disabled while its command cannot run or the document is read, and a pointer press keeps focus in the document.
+
+A common block style is determined from the blocks in the selected body passages when a selection spans sections.
 
 Implementation: `src/components/document-editor/document-toolbar.tsx`, `src/components/document-editor/document-editor.tsx`, `src/components/document-editor/format-items.ts`
 Verification: `e2e/document-editor.spec.ts`, `src/components/document-editor/toolbar-items.test.ts`, `src/components/document-editor/format-items.test.ts`, `src/components/document-editor/block-styles.test.ts`
@@ -382,8 +386,10 @@ Verification: `src/components/document-editor/document-status-bar.test.tsx`, `e2
 
 `documentStatistics(state, pages?)` shall return the pages the document is laid out on and the page holding the selection's head, both read from its layout (`pageMap`, DOCE-PAGINATION-7.7), or from `pages` when given, so the status bar follows each layout of a projection that leaves the state as it was, the words of its sections' content and footnote areas (DOCE-SCHEMA-6.2) (`countTextWords`), leaving out page headers and footers, and the words of a selection, or null for a caret or a selection holding no words, such as a selected object. Each block's count is kept for as long as the block, so a changed document is counted again only where it changed.
 
+For a selection spanning sections, the status bar counts the words in each selected body passage. Intervening headers, footers and footnote areas are outside the selection.
+
 Implementation: `src/engine/document-statistics.ts`
-Verification: `src/engine/document-statistics.test.ts`
+Verification: `src/engine/document-statistics.test.ts`, `src/engine/section-selection-commands.test.ts`
 
 ### DOCE-EDITOR-5.3 - Going to a page and switching the layout
 
@@ -832,6 +838,7 @@ Verification: `src/components/document-panels/document-side-panel.test.tsx`, `e2
 | `de-forced-lines__start`                | slot      |                                                                                   | A line's first character, where the line starts in from the content edge.                                          |
 | `de-forced-lines__justified`            | slot      |                                                                                   | A wrapped justified line's text.                                                                                   |
 | `data-lines`                            | attribute | a number                                                                          | On `de-forced-lines`: how many lines the engine computed.                                                          |
+| `data-section-text-selection`           | state     | `true`                                                                            | On the editable surface while a partial selection spans different section bodies (DOCE-PAGINATION-7.11).           |
 | `data-selection-page`                   | attribute | `true`                                                                            | With the layout engine, on a page holding the selection's anchor or head (DOCE-PAGINATION-11.6), view-only.        |
 | `data-number`                           | attribute |                                                                                   | On a heading, with the layout engine, on forced lines or not: its number the engine laid out, with its space.      |
 | `--de-number`                           | property  |                                                                                   | With the layout engine, on a caption, linked code or display equation: its label or number (DOCE-PAGINATION-11.9). |

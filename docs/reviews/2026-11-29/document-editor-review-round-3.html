@@ -178,9 +178,10 @@
         <p class="repo">FlamboyantEngineer/document-editor · November 29, 2026</p>
         <h1>Third repository review</h1>
         <p>
-          Select All could delete entire sections, including their saved headers and footers. Other
-          fixes protect template footnotes and offline drafts, preserve table formatting during
-          refresh, and make incremental layout agree with reopening the document.
+          Select All and manual edits across sections could remove saved headers and footers and
+          move surviving text into the wrong section. Other fixes protect template footnotes and
+          offline drafts, preserve table formatting during refresh, and make incremental layout
+          agree with reopening the document.
         </p>
         <div class="links">
           <a href="https://github.com/FlamboyantEngineer/document-editor/pull/527">Pull request</a
@@ -206,8 +207,8 @@
         ><a href="#gr-formats">Markdown, Word and print</a><a href="#verification">Verification</a>
       </nav>
       <p class="scope">
-        <strong>54 groups of findings.</strong> The third round started from dev at 7fefc0b4 and
-        incorporated dev through 62fd81a6. Each entry links the change and its regression coverage.
+        <strong>56 groups of findings.</strong> The third round started from dev at 7fefc0b4 and
+        incorporated dev through b39ef4f1. Each entry links the change and its regression coverage.
         The pull request contains this round’s changes.
       </p>
       <section id="gr-engine">
@@ -494,6 +495,50 @@
               ><a
                 href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/src/session/room-reload.test.ts"
                 >room-reload.test.ts</a
+              ><a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/specs/EDITING.md"
+                >EDITING.md</a
+              >
+            </div>
+          </article>
+          <article class="finding">
+            <h3>Editing a manual selection across sections removed their boundaries</h3>
+            <p>
+              Cutting a selection from the middle of one body into the middle of another moved the
+              surviving suffix into the first section and removed the sections in between. The same
+              loss occurred when typing, pasting or composing text. In a four-page physical drag,
+              the editor turned three sections into a single paragraph.
+            </p>
+            <p>
+              A partial selection retains its direction and covers just the selected body text.
+              Cutting or deleting leaves the original prefix in the first body and the suffix in the
+              last. Typing or pasting inserts the replacement after the prefix, and fully selected
+              bodies in between remain empty. Each section keeps its identity, header and footer.
+              After pasting a block such as a horizontal rule, typing continues in the body after
+              the block. Undo and redo preserve that insertion point.
+            </p>
+            <div class="sources">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/src/engine/section-text-selection.ts"
+                >section-text-selection.ts</a
+              ><a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/src/engine/section-text-replace.ts"
+                >section-text-replace.ts</a
+              ><a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/src/pagination/selection-mirror.ts"
+                >selection-mirror.ts</a
+              ><a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/src/engine/body-atom-caret.ts"
+                >body-atom-caret.ts</a
+              ><a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/src/engine/section-text-selection.test.ts"
+                >section-text-selection.test.ts</a
+              ><a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/e2e/section-clipboard.spec.ts"
+                >section-clipboard.spec.ts</a
+              ><a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/e2e/section-text-projection.spec.ts"
+                >section-text-projection.spec.ts</a
               ><a
                 href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/specs/EDITING.md"
                 >EDITING.md</a
@@ -1557,62 +1602,79 @@
               >
             </div>
           </article>
-        </div>
-      </section>
-      <section id="follow-up">
-        <h2>Manual selections across sections</h2>
-        <p>
-          A manual drag from the middle of one body into another can include a section boundary.
-          Cutting that range currently joins the surviving prefix and suffix in the first section
-          and removes the crossed boundary. One Undo restores both sections. A separate decision
-          about keeping those boundaries during partial-range edits is pending.
-        </p>
-        <div class="sources">
-          <a
-            href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/specs/PAGINATION.md"
-            >Clipboard specification</a
-          ><a
-            href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/e2e/section-clipboard.spec.ts"
-            >Partial selection coverage</a
-          >
+          <article class="finding">
+            <h3>A partially copied ordered list displayed the wrong first number in rich text</h3>
+            <p>
+              A cross-section copy beginning at the second item of a list starting at four showed
+              the correct fifth item in plain text, but the HTML displayed it as item four. A
+              zero-based nested list could also lose its position.
+            </p>
+            <p>
+              The rich slice starts each partially selected ordered list at the number the writer
+              saw. Fully selected lists, nested lists and later explicit restarts retain their
+              authored numbering. Forward and backward clipboard cases cover both layouts.
+            </p>
+            <div class="sources">
+              <a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/src/model/pagination/page-slice.ts"
+                >page-slice.ts</a
+              ><a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/src/pagination/body-clipboard.test.ts"
+                >body-clipboard.test.ts</a
+              ><a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/src/engine/clipboard.ts"
+                >clipboard.ts</a
+              ><a
+                href="https://github.com/FlamboyantEngineer/document-editor/blob/codex/document-editor-review-round-3/specs/EDITING.md"
+                >EDITING.md</a
+              >
+            </div>
+          </article>
         </div>
       </section>
       <section id="verification">
         <h2>Verification</h2>
         <ul>
           <li>
-            The review started on dev at 7fefc0b4 and incorporated the earlier review when it landed
-            in dev through PR #526. The third-round pull request targets dev.
+            The third review began at dev commit 7fefc0b4 and incorporated the second round when PR
+            #526 landed. The pull request targets dev. Its Checks link shows the results for the
+            current revision.
           </li>
           <li>
-            On the integrated branch, 4,515 related unit cases passed and one was skipped in the
-            broad run. One template-workspace case timed out locally. Its full 12-case file passed
-            in isolation, bringing the successful related cases to 4,516. The separate collaboration
-            guard suite covers 17 additional cases.
+            An independent check generated 400 forward and backward partial ranges over documents
+            with two to eight sections. Each retained the first-body prefix, last-body suffix,
+            section metadata and untouched surrounding sections. One Undo and Redo reproduced the
+            original and edited documents.
           </li>
           <li>
-            An independent Chromium fixture used two sections with saved headers, footers and inline
-            notes, including an optional appendix. Both Pages and Web preserved all section metadata
-            through typing, multi-paragraph paste, deletion, Enter and native input method
-            composition. One Undo restored the original document in each case.
+            A second independent check covered 1,800 combinations of paragraph, list, quotation and
+            table edges. All preserved the expected text and marks. A table suffix that began in the
+            second column remained in the second column after cutting.
           </li>
           <li>
-            All 29 combined Chromium scenarios across Select All, partial selections, sections and
-            table selection passed. The earlier review fixes also passed 67 focused Chromium
-            scenarios.
+            Independent Chromium checks exercised nine input paths in Pages and Web on a document
+            with an optional middle section and footnotes inside and outside the selection. Typing,
+            cutting, both deletion keys, multiline paste, both Enter keys, and Japanese composition
+            and cancellation preserved the expected section data. The earlier code lost sections in
+            all 18 cases.
           </li>
           <li>
-            Native Chromium tests on the integrated editor passed all 12 repetitions of forward copy
-            and backward cut across section bodies. The same four cases failed on the earlier code.
-            Split-table regressions also read both clipboard formats after selecting cells with the
-            pointer and check the neighboring cells and Undo.
+            A physical four-page mouse drag followed by Japanese input preserved three sections.
+            Separate clipboard tests exercised selection in both directions, multiline rich and
+            plain paste, and rectangular cell selections across split tables. Targeted checks
+            covered edit locks, suggestions, room reload and collaborative redo of an emptied
+            optional section.
           </li>
           <li>
-            The table refresh comparison matched the earlier output for all 150 generated pairs of
+            Both layouts retained a standalone horizontal rule and accepted the next typed word in
+            the body after it. Lower-level tests cover a page break, undo and redo, and a schema
+            that requires an editable paragraph after the pasted block.
+          </li>
+          <li>
+            The embedded-table comparison matched the earlier output for all 150 generated pairs of
             top-level tables with different spans, sizes and formatting. The public embed command
-            also retained both outer captions when adding or removing an inner table.
+            retained both outer captions when adding or removing an inner table.
           </li>
-          <li>The full CI matrix and package checks are linked above.</li>
         </ul>
       </section>
       <footer><a href="#top">Back to top</a></footer>

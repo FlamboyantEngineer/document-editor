@@ -10,6 +10,10 @@ import {
 } from 'prosemirror-state';
 import { Transform } from 'prosemirror-transform';
 import { documentRegions, type RegionKind } from '../model/index.js';
+import { finishBodyReplacement } from './body-atom-caret.js';
+import { recordBodyReplacement, replaceBodyRange } from './body-replacement.js';
+import { isSectionTextSelection } from './section-text-selection.js';
+export { bodyReplacement, replacedBodySelection } from './body-replacement.js';
 
 const BODY: ReadonlySet<RegionKind> = new Set(['content']);
 const BODY_SCOPE = Symbol('document-body');
@@ -28,15 +32,24 @@ export function isBodySelection(selection: Selection): selection is BodySelectio
 /** Replaces the body selection with a paragraph or hard line break in its first section. */
 export function replaceBodyWithBreak(hardLineBreak: boolean): Command {
   return (state, dispatch) => {
-    if (!isBodySelection(state.selection)) return false;
+    const partial = isSectionTextSelection(state.selection);
+    if (!partial && !isBodySelection(state.selection)) return false;
     const paragraph = state.schema.nodes.paragraph;
     const br = state.schema.nodes.hard_break;
     if (!paragraph || (hardLineBreak && !br)) return false;
     if (dispatch) {
+      if (partial && hardLineBreak && br) {
+        dispatch(state.tr.replaceSelectionWith(br.create()).scrollIntoView());
+        return true;
+      }
       const blocks = hardLineBreak
         ? Fragment.from(paragraph.create(null, br?.create()))
         : Fragment.fromArray([paragraph.create(), paragraph.create()]);
-      dispatch(state.tr.replaceSelection(new Slice(blocks, 0, 0)).scrollIntoView());
+      dispatch(
+        state.tr
+          .replaceSelection(new Slice(blocks, partial ? 1 : 0, partial ? 1 : 0))
+          .scrollIntoView(),
+      );
     }
     return true;
   };
@@ -47,22 +60,6 @@ function restoreBody(doc: Node): Selection {
 }
 
 const bookmark: SelectionBookmark = { map: () => bookmark, resolve: restoreBody };
-const replacements = new WeakMap<
-  Transaction,
-  { slice: Slice; steps: number; standalone: boolean }
->();
-
-/** Whether any part of the transaction replaced a document's selected bodies. */
-export function replacedBodySelection(tr: Transaction): boolean {
-  return replacements.has(tr);
-}
-
-/** The slice a transaction replaced just the body selection with, for replay on its canonical doc. */
-export function bodyReplacement(tr: Transaction): Slice | undefined {
-  const change = replacements.get(tr);
-  return change?.standalone && change.steps === tr.steps.length ? change.slice : undefined;
-}
-
 // Fit an open or inline paste in a new paragraph, confined to a body so fitting cannot join sections.
 // A closed block paste already valid in a body can be placed there as it was copied.
 function replacementBlocks(body: Node, empty: Fragment, slice: Slice): Fragment {
@@ -70,32 +67,6 @@ function replacementBlocks(body: Node, empty: Fragment, slice: Slice): Fragment 
   if (!slice.openStart && !slice.openEnd && body.type.validContent(slice.content))
     return slice.content;
   return new Transform(body.copy(empty)).replaceRange(1, 1, slice).doc.content;
-}
-
-// An inline edit in an existing paragraph keeps its identity and can be expressed as a tracked
-// text change. A closed block paste brings its own block attributes.
-function replaceBody(
-  tr: Transaction,
-  range: SelectionRange,
-  replacement: {
-    blocks: Fragment;
-    keepParagraph: boolean;
-  },
-) {
-  const { blocks, keepParagraph } = replacement;
-  const body = range.$from.parent;
-  const old = body.firstChild;
-  const next = blocks.firstChild;
-  if (
-    keepParagraph &&
-    body.childCount === 1 &&
-    blocks.childCount === 1 &&
-    old?.type.name === 'paragraph' &&
-    next?.type === old.type
-  ) {
-    if (!old.content.eq(next.content))
-      tr.replaceWith(range.$from.pos + 1, range.$to.pos - 1, next.content);
-  } else if (!body.content.eq(blocks)) tr.replaceWith(range.$from.pos, range.$to.pos, blocks);
 }
 
 function replaceBodies(ranges: readonly SelectionRange[], tr: Transaction, slice: Slice) {
@@ -114,14 +85,14 @@ function replaceBodies(ranges: readonly SelectionRange[], tr: Transaction, slice
   for (let index = ranges.length - 1; index >= 0; index--) {
     const range = ranges[index];
     if (!range) continue;
-    replaceBody(tr, range, {
+    replaceBodyRange(tr, range, {
       blocks: index === 0 ? blocks : empty,
       keepParagraph: index > 0 || inline,
     });
   }
   const end = first.$from.pos + blocks.size;
-  tr.setSelection(Selection.near(tr.doc.resolve(end), -1));
-  replacements.set(tr, { slice, steps: tr.steps.length, standalone: startingSteps === 0 });
+  finishBodyReplacement(tr, Selection.near(tr.doc.resolve(end), -1), slice);
+  recordBodyReplacement(tr, slice, startingSteps);
 }
 
 /** Selects the complete body of each page, or returns null for a document without page bodies. */

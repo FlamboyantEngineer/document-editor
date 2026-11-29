@@ -80,8 +80,14 @@ export function createClipboard({ filters = [], template }: ClipboardOptions = {
       transformPastedHTML: (html, view) =>
         isWordHtml(html) ? cleanWordHtml(html, view.dom.ownerDocument) : html,
       clipboardTextParser: (text, $context) => parsePastedText(text, $context),
-      transformCopied: (slice) => {
-        const copied = copiedSectionSlice(slice);
+      transformCopied: (slice, view) => {
+        const { selection } = view.state;
+        // A dragged node has no selection-relative list number.
+        const from =
+          slice.content.firstChild?.type.name === 'page_section' && slice.eq(selection.content())
+            ? selection.$from
+            : undefined;
+        const copied = copiedSectionSlice(slice, from);
         copied.content.descendants((node) => {
           const kept = keptStoredText(node);
           if (kept !== null) copiedKept.add(kept);
@@ -89,7 +95,7 @@ export function createClipboard({ filters = [], template }: ClipboardOptions = {
         return copied;
       },
       clipboardTextSerializer: (slice, view) =>
-        slice.eq(copiedSectionSlice(view.state.selection.content()))
+        slice.eq(copiedSectionSlice(view.state.selection.content(), view.state.selection.$from))
           ? copiedText(view.state, { template })
           : '',
       transformPasted: (slice, view) => {

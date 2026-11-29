@@ -3,6 +3,7 @@ import { type EditorState, Selection, TextSelection } from 'prosemirror-state';
 import type { StepMap } from 'prosemirror-transform';
 import { isBodySelection } from '../engine/body-selection.js';
 import { addressResolver } from '../engine/presence-address.js';
+import { createSectionTextSelection } from '../engine/section-text-selection.js';
 import { markRemote } from '../engine/transaction-kind.js';
 import { mapRoomText } from './room-text-map.js';
 
@@ -49,7 +50,12 @@ function restoredSelection(doc: ProseMirrorNode, kept: Selection): Selection {
     return Selection.near(doc.resolve($block.pos + offset));
   };
   const head = near(kept.$head);
-  return kept.empty ? head : TextSelection.between(near(kept.$anchor).$from, head.$from);
+  if (kept.empty) return head;
+  const anchor = near(kept.$anchor);
+  return (
+    createSectionTextSelection(anchor.$from, head.$from) ??
+    TextSelection.between(anchor.$from, head.$from)
+  );
 }
 
 // A selection with its original scope or as near its original text as the replacement allows.
