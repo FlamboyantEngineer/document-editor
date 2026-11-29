@@ -159,19 +159,23 @@ export function rulesOf(options: TextEngineOptions): () => LayoutRules {
 }
 
 /** An engine's template and fonts, and what its layout depends on besides the document. */
-export const engineSources = (options: TextEngineOptions) => ({
-  template: options.template,
-  fonts: () => options.fonts?.() ?? null,
-  language: options.language ?? documentLanguage(null, options.template),
-  inputs: () =>
-    layoutInputs({
-      fonts: options.fonts?.() ?? null,
-      template: options.template,
-      language: options.language ?? documentLanguage(null, options.template),
-      markup: options.markup?.() ?? 'all',
-      codeLineNumbers: options.codeLineNumbers ?? false,
-      math: options.mathLayouter?.()?.key ?? null,
-      rules: rulesOf(options)(),
-      hostViews: options.hostViews,
-    }),
-});
+export function engineSources(options: TextEngineOptions) {
+  const { template, language = documentLanguage(null, template) } = options;
+  const fonts = () => options.fonts?.() ?? null;
+  return {
+    template,
+    fonts,
+    language,
+    inputs: () =>
+      layoutInputs({
+        fonts: fonts(),
+        template,
+        language,
+        markup: options.markup?.() ?? 'all',
+        codeLineNumbers: options.codeLineNumbers ?? false,
+        math: options.mathLayouter?.()?.key ?? null,
+        rules: rulesOf(options)(),
+        hostViews: options.hostViews,
+      }),
+  };
+}
