@@ -18,14 +18,20 @@ interface VariablePiece {
 const WORDS = /\s*\S+\s*/gu;
 
 /**
+ * A value with each CR LF and lone CR read as a line feed, as the browser draws them: done where a
+ * value enters, so the engine measures and the pages draw the same text (DOCE-PAGINATION-9.5).
+ */
+const withLineFeeds = (value: string) => value.replace(/\r\n?/gu, '\n');
+
+/**
  * A variable's value in its pieces: its words, each with the white space after it up to a line
  * feed, which ends its piece; a value of white space alone is one piece, and each line its line
  * feeds leave empty is a piece of its line feed alone. Line feeds that end the value are left out,
- * as the browser would draw them only before other text.
+ * as the browser would draw them only before other text. A CR LF or a lone CR is a line feed.
  */
 export function variablePieces(value: string): VariablePiece[] {
   const texts: string[] = [];
-  const lines = value.replace(/\n+$/u, '').split('\n');
+  const lines = withLineFeeds(value).replace(/\n+$/u, '').split('\n');
   lines.forEach((line, index) => {
     const words = line.match(WORDS) ?? (line ? [line] : []);
     const feed = index < lines.length - 1;
@@ -76,7 +82,7 @@ export function valueLines(value: string): ValueLine[] {
 
 /**
  * The text a variable shows, and whether it is a value: without `variables` or `body`, as where no
- * page variables draw it (a footnote area), the text it holds.
+ * page variables draw it (a footnote area), the text it holds. A value's line ends are line feeds.
  */
 export function variableText(
   child: ProseMirrorNode,
@@ -88,7 +94,7 @@ export function variableText(
 ): { text: string; value: boolean } {
   const { key, variables, body } = at;
   if (!variables && !body) return { text: child.textContent, value: false };
-  const text = (variables ? variables.get(key) : body?.text(key)) ?? '';
+  const text = withLineFeeds((variables ? variables.get(key) : body?.text(key)) ?? '');
   return { text, value: text !== '' };
 }
 
