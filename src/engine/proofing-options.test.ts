@@ -20,6 +20,7 @@ import {
 } from './proofing.js';
 import {
   countAlikeIssues,
+  countDocumentIssues,
   disableProofingRule,
   ignoreProofingIssue,
   ignoreProofingOnce,
@@ -571,6 +572,16 @@ describe('the next issue', () => {
       'abbreviation-missing',
       'spelling',
     ]);
+    // The status counts them without the list (DOCE-EDITOR-5.3).
+    expect(countDocumentIssues(view.state)).toBe(2);
+    // An issue whose text the writer changed is not counted, as it is not listed.
+    let at = -1;
+    view.state.doc.descendants((node, pos) => {
+      if (at < 0 && node.isText && node.text?.includes('teh')) at = pos + node.text.indexOf('teh');
+    });
+    const edited = view.state.apply(view.state.tr.insertText('x', at + 1));
+    expect(countDocumentIssues(edited)).toBe(1);
+    expect(listDocumentIssues(edited)).toHaveLength(1);
     view.dispatch(view.state.tr.setSelection(TextSelection.atStart(view.state.doc)));
     selectNextProofingIssue(view.state, view.dispatch);
     expect(view.state.selection).toBeInstanceOf(NodeSelection);

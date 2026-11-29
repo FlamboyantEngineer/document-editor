@@ -116,7 +116,6 @@ function EditorBanners({
     <DocumentBanners
       root={root}
       view={view}
-      state={props.state}
       template={props.template}
       // A suggesting writer cannot bring the template's sections back, so no drift shows.
       editable={(props.editable ?? true) && !(props.suggesting ?? false)}

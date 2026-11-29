@@ -20,12 +20,15 @@ test.describe.configure({ timeout: 240_000 });
  * contexts, of six runs; stress unchanged at 5.05 to 5.2, 181.25 to 181.95, 30.65).
  * The editor's store (DOCE-EDITOR-4.20) then lowered them (three runs): stress 5.1 to 5.2 commits,
  * 181.25 to 181.95 drawn, 26.65 contexts; host 6.1 to 6.15, 903.85 to 906.25, 187.65 to 189.1.
+ * The status bar's parts and the banners selecting what they show (DOCE-EDITOR-5.1) then lowered
+ * the components drawn (three runs): stress 172.25 to 172.6, host 894.85; commits and contexts
+ * unchanged, as the parts drew in the toolbar's commit.
  * They hold for the labs as CI builds them: the readable build (`build-labs.mjs --profile`) draws
  * more (stress about 191, host about 1225), so readings are compared build with build.
  */
 const CEILINGS = {
-  stress: { commits: 5.3, drawn: 186, contexts: 29 },
-  host: { commits: 6.3, drawn: 914, contexts: 192 },
+  stress: { commits: 5.3, drawn: 177, contexts: 29 },
+  host: { commits: 6.3, drawn: 903, contexts: 192 },
 } as const;
 
 function record(variant: string, name: string, renders: ChromeRenders) {
