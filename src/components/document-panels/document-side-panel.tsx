@@ -227,7 +227,11 @@ function sameValue(a: unknown, b: unknown, depth = 0): boolean {
   const other = b as Record<string, unknown>;
   return (
     keys.length === Object.keys(b).length &&
-    keys.every((key) => sameValue((a as Record<string, unknown>)[key], other[key], depth + 1))
+    keys.every(
+      (key) =>
+        Object.hasOwn(other, key) &&
+        sameValue((a as Record<string, unknown>)[key], other[key], depth + 1),
+    )
   );
 }
 
@@ -244,6 +248,7 @@ const samePanelProps = (a: PanelShellProps, b: PanelShellProps) =>
   a.latest === b.latest &&
   Object.keys(a.props).length === Object.keys(b.props).length &&
   Object.entries(a.props).every(([key, value]) => {
+    if (!Object.hasOwn(b.props, key)) return false;
     const other = b.props[key as keyof DocumentSidePanelProps];
     return CALLBACKS.has(key)
       ? (value === undefined) === (other === undefined)

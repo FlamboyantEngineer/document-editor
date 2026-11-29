@@ -2,9 +2,9 @@
 // (`createSearch('pane')`), apart from the find bar's, listing every match in the text around it,
 // under the heading it is in, and replacing them while the writer can edit. It searches once the
 // reader pauses typing, takes the reader to a match without moving the caret, and announces how
-// many matches Replace all replaced. It sits beside the document, inside the editor, and draws
-// again only when its search, its results or what may be replaced change. It sits beside the
-// document, inside the editor or given the editor's context.
+// many matches Replace all replaced. It sits beside the document, inside the editor or given the
+// editor's context, and draws again only when its search, its results or what may be replaced
+// change.
 
 import { Announcer, useAnnounce } from '@flamboyantengineer/ui-components/announcer';
 import type { Key } from '@flamboyantengineer/ui-components/core';

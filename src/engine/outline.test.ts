@@ -227,3 +227,37 @@ describe('outline headings kept by block', () => {
     expect(again[0]?.number).not.toBe('');
   });
 });
+
+describe('outline numbers kept by template', () => {
+  it('DOCE-OUTLINE-1.5 numbers again when a level, a numbered flag or a section changes', () => {
+    const read = (sections: StoredNode[][]) =>
+      readDocumentFile(
+        { formatVersion: 1, sections: sections.map((content) => ({ name: null, content })) },
+        documentSchema,
+      ).doc;
+    const unnumbered: StoredNode = {
+      type: 'heading',
+      attrs: { id: 'b2b2b2b2', level: 1, numbered: false },
+      content: [{ type: 'text', text: 'Two' }],
+    };
+    const one = heading('a1a1a1a1', 1, 'One');
+    const three = heading('c3c3c3c3', 1, 'Three');
+    const documents = [
+      read([[one, heading('b2b2b2b2', 1, 'Two'), three]]),
+      read([[one, heading('b2b2b2b2', 2, 'Two'), three]]),
+      read([[one, unnumbered, three]]),
+      read([[one, heading('b2b2b2b2', 1, 'Two')], [three]]),
+    ];
+    const seen = new Set<string>();
+    for (const doc of documents) {
+      const expected = (catalogDocument(doc, BASE_TEMPLATE).toc ?? []).map((entry) =>
+        entry.number.trim(),
+      );
+      const numbers = outlineHeadings(doc, BASE_TEMPLATE).map((entry) => entry.number);
+      expect(numbers).toEqual(expected);
+      seen.add(numbers.join(' '));
+    }
+    // Each change gave other numbers, so none was read from the one kept before it.
+    expect(seen.size).toBeGreaterThanOrEqual(3);
+  });
+});
