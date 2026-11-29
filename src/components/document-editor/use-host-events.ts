@@ -5,7 +5,7 @@
 import { keydownHandler } from 'prosemirror-keymap';
 import type { Command, EditorState, Selection, Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   assignElementIds,
   type EditAddress,
@@ -94,19 +94,24 @@ export function contentChangeCause(tr: Transaction): ContentChangeCause {
 export function useActiveProps<Props extends { state: EditorState; active?: boolean | undefined }>(
   props: Props,
 ): Props {
-  // Held outside React's state, so following each state does not draw the editor again.
+  // Held outside React's state, so following each state does not draw the editor again, and taken
+  // in the layout effect of the commit that shows it, so a render React drops never moves it.
   const [held] = useState(() => createShownState(props.state));
-  const shown = held.follow(props.state, props.active ?? true);
+  const active = props.active ?? true;
+  const shown = active ? props.state : held.shown();
+  useLayoutEffect(() => {
+    if (active) held.show(shown);
+  }, [held, active, shown]);
   return shown === props.state ? props : { ...props, state: shown };
 }
 
-// The state an editor shows: each state given while it is active, and the last of them while not.
+// The state an editor last showed while active.
 function createShownState(first: EditorState) {
   let shown = first;
   return {
-    follow(state: EditorState, active: boolean): EditorState {
-      if (active) shown = state;
-      return shown;
+    shown: () => shown,
+    show(state: EditorState) {
+      shown = state;
     },
   };
 }
