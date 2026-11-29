@@ -26,12 +26,16 @@ test.describe.configure({ timeout: 240_000 });
  * contexts, of six runs; stress unchanged at 5.05 to 5.2, 181.25 to 181.95, 30.65).
  * The editor's store (DOCE-EDITOR-4.20) then lowered them (three runs): stress 5.1 to 5.2 commits,
  * 181.25 to 181.95 drawn, 26.65 contexts; host 6.1 to 6.15, 903.85 to 906.25, 187.65 to 189.1.
+ * Beside 500 comment threads the margin keeps its cards' renderer and their anchors' annotations,
+ * so no card's entry draws for a letter that moves no anchor (DOCE-COMMENTS-3.7): 5.1 commits,
+ * 197.6 drawn, 26.75 contexts, where it drew all 500 entries before (1247 drawn).
  * They hold for the labs as CI builds them: the readable build (`build-labs.mjs --profile`) draws
  * more (stress about 191, host about 1225), so readings are compared build with build.
  */
 const CEILINGS = {
   stress: { commits: 5.3, drawn: 186, contexts: 29 },
   host: { commits: 6.3, drawn: 914, contexts: 192 },
+  review: { commits: 5.3, drawn: 202, contexts: 29 },
 } as const;
 
 function record(variant: string, name: string, renders: ChromeRenders) {
@@ -46,18 +50,25 @@ function record(variant: string, name: string, renders: ChromeRenders) {
   if (readings) appendFileSync(readings, `DOCE-LABS-2.8 ${variant}, ${name}: ${reading}\n`);
 }
 
-for (const [variant, chrome] of [
-  ['stress', undefined],
-  ['host', 'host'],
+const NAMES = {
+  stress: 'the toolbar and status bar',
+  host: "the host's chrome",
+  review: '500 comment threads in the margin',
+} as const;
+
+for (const [variant, chrome, size] of [
+  ['stress', undefined, SIZE.pages300],
+  ['host', 'host', SIZE.pages300],
+  ['review', undefined, SIZE.review300],
 ] as const) {
-  test(`DOCE-LABS-2.8 counts React's work per key on 300 pages with the ${variant === 'host' ? "host's chrome" : 'toolbar and status bar'}`, async ({
+  test(`DOCE-LABS-2.8 counts React's work per key on 300 pages with ${NAMES[variant]}`, async ({
     lab,
     page,
   }) => {
     const { letters, wordEnd, pageAdded, inHeading } = await measureChromeRenders(
       lab,
       page,
-      SIZE.pages300,
+      size,
       chrome,
     );
     record(variant, 'letter inside a word', letters);
@@ -72,6 +83,70 @@ for (const [variant, chrome] of [
     );
   });
 }
+
+test('DOCE-COMMENTS-3.7 measures no anchor outside the block a letter is typed in, beside 500 threads', async ({
+  lab,
+  page,
+}) => {
+  await openCounted(lab, page, SIZE.review300);
+  await caretAtEnd(page, 3);
+  await page.keyboard.press('ArrowLeft');
+  // Each anchor measured is a marking element read for its line boxes, counted outside the block
+  // the caret is in.
+  await page.evaluate(() => {
+    const counted = { outside: 0, inside: 0 };
+    Object.assign(window, { anchorReads: counted });
+    const read = Element.prototype.getClientRects;
+    const marking = 'mark[data-comment-id], ins[data-id], del[data-id], [data-suggestion-split-id]';
+    Element.prototype.getClientRects = function (this: Element) {
+      if (this.matches(marking)) {
+        const node = getSelection()?.anchorNode ?? null;
+        const typed = (node instanceof Element ? node : node?.parentElement)?.closest(
+          '.pm-page-content > *',
+        );
+        if (typed?.contains(this)) counted.inside += 1;
+        else counted.outside += 1;
+      }
+      return read.call(this);
+    };
+  });
+  const height = () =>
+    page.evaluate(() => {
+      const node = getSelection()?.anchorNode ?? null;
+      const block = (node instanceof Element ? node : node?.parentElement)?.closest(
+        '.pm-page-content > *',
+      );
+      return block?.getBoundingClientRect().height ?? 0;
+    });
+  const heights = [await height()];
+  // A letter typed and taken back, five times: ten keys that change no line, as most letters do.
+  for (const key of [
+    'x',
+    'Backspace',
+    'x',
+    'Backspace',
+    'x',
+    'Backspace',
+    'x',
+    'Backspace',
+    'x',
+    'Backspace',
+  ]) {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(100);
+    heights.push(await height());
+  }
+  const reads = await page.evaluate(
+    () => (window as unknown as { anchorReads: { outside: number; inside: number } }).anchorReads,
+  );
+  test.info().annotations.push({
+    type: 'anchors read over 10 letters',
+    description: `${String(reads.outside)} outside the typed block, ${String(reads.inside)} inside`,
+  });
+  expect(new Set(heights).size, 'the block keeps its lines').toBe(1);
+  // Every anchor was read again for each key before (500 a key).
+  expect(reads.outside).toBe(0);
+});
 
 test("DOCE-EDITOR-1.10 reads none of the document's nodes in a commit while the document has focus", async ({
   lab,

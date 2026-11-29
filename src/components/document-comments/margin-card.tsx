@@ -2,7 +2,7 @@
 // hundreds of threads redraws the cards the caret moves between, not every card
 // (DOCE-COMMENTS-3.7). The panel's cards are compared the same way.
 
-import { type CSSProperties, memo, useLayoutEffect, useMemo, useRef } from 'react';
+import { type CSSProperties, memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Suggestion, SuggestionPolicy } from '../../engine/index.js';
 import type { CommentThread } from '../../host/index.js';
 import { useFocusHandOver } from './card-focus.js';
@@ -38,6 +38,23 @@ function isSameItem(a: CommentItem, b: CommentItem): boolean {
     case 'draft':
       return b.kind === 'draft';
   }
+}
+
+// Whether two lists of items show the same cards, in the same order.
+const isSameItems = (a: readonly CommentItem[], b: readonly CommentItem[]) =>
+  a.length === b.length && a.every((item, index) => isSameItem(item, b[index] ?? item));
+
+/**
+ * The items as the margin's cards show them: the list last returned while every card in it shows
+ * the same, wherever the document now has their text, so a letter typed draws no card and no
+ * card's entry, and measures no anchor again for a new list (DOCE-COMMENTS-3.7).
+ */
+export function useShownItems(items: readonly CommentItem[]): readonly CommentItem[] {
+  const [kept, setKept] = useState(items);
+  if (kept === items || isSameItems(kept, items)) return kept;
+  // A card changed: kept from this render on, which React draws again before committing.
+  setKept(items);
+  return items;
 }
 
 /** A card as the margin and the panel draw one: its item and what it does. */

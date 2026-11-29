@@ -5,6 +5,7 @@ import { createRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { Harness, host, PARAGRAPH, seen, text, thread } from '../../../test/comment-fixtures.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
+import { countCommits } from '../../../test/render-counts.js';
 import { listCommentAnchors, listSuggestions } from '../../engine/index.js';
 import { createMemoryHost } from '../../host/index.js';
 import type { DocumentEditorHandle } from '../document-editor/editor-handle.js';
@@ -183,10 +184,14 @@ describe('DocumentCommentsPanel', () => {
     await within(panel()).findAllByText('Ada Lovelace');
     await waitFor(() => expect(handle.current).not.toBeNull());
     const drawn = { margin: inMargin.mock.calls.length, panel: inPanel.mock.calls.length };
-    act(() => {
-      handle.current?.run(typeAtEnd);
+    const counts = await countCommits(async () => {
+      act(() => {
+        handle.current?.run(typeAtEnd);
+      });
+      await waitFor(() => expect(seen.state?.doc.textContent).toContain('omega'));
     });
-    await waitFor(() => expect(seen.state?.doc.textContent).toContain('omega'));
+    // Not even the margin's entries around the cards draw: the margin keeps its cards' renderer.
+    expect(counts.drawn['AnnotationCardEntry'] ?? 0).toBe(0);
     expect(inPanel).toHaveBeenCalledTimes(drawn.panel);
     expect(inMargin).toHaveBeenCalledTimes(drawn.margin);
     // The card the caret moves into is drawn again, as the active one.

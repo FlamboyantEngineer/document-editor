@@ -1,22 +1,38 @@
-// The anchors' rectangles, the cards' offsets beside their pages and the markers' places, measured
-// after each change of the document or of the cards, again when the layer or its stage resizes,
-// and, for the markers alone, when the stage scrolls sideways.
+// The anchors' rectangles, the cards' offsets beside their pages and the markers' places: all of
+// them measured when the threads listed change and when the layer or its stage resizes; after a
+// change of the document, only those it can have moved (DOCE-COMMENTS-3.7); for the markers alone,
+// when the stage scrolls sideways.
 
-import type { AnnotationRect } from '@flamboyantengineer/ui-components/annotation-layer';
+import type { Annotation } from '@flamboyantengineer/ui-components/annotation-layer';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { isElement } from '../../utils/is-element.js';
 import {
+  changedBlocks,
+  type ContentChange,
+  createBlockHeights,
+  joinChanges,
+  selectionBlock,
+  targetsIn,
+  withMeasured,
+} from './anchor-changes.js';
+import {
   type AnchorTarget,
-  isSameMeasurement,
   isSameOffsets,
+  isSameRects,
+  layerFrame,
+  type LayerMeasurement,
   measureLayer,
+  measureSome,
 } from './anchor-rects.js';
 import { placeMarkers, scrolledSideways } from './marker-placement.js';
 
 /** What the margin is measured for. */
 interface Measured {
-  /** Each anchor's rectangles. */
-  readonly rects: ReadonlyMap<string, readonly AnnotationRect[]>;
+  /**
+   * Each anchor's rectangles as its annotation, the same object while they stay the same, so a
+   * card's entry draws again only when its own anchor moved.
+   */
+  readonly annotations: ReadonlyMap<string, Annotation>;
   /** How far each card moves to sit beside its anchor's page. */
   readonly offsets: ReadonlyMap<string, number>;
   /** Where each marker sits: beside its page, inside what the stage shows. */
@@ -31,14 +47,45 @@ export interface MeasureOptions {
   readonly markers: boolean;
 }
 
-const NOTHING_MEASURED: Measured = { rects: new Map(), offsets: new Map(), markers: new Map() };
+const NOTHING_FOUND: LayerMeasurement = { rects: new Map(), offsets: new Map() };
+const NOTHING_MEASURED: Measured = {
+  annotations: new Map(),
+  offsets: new Map(),
+  markers: new Map(),
+};
 
-function isSame(a: Measured, b: Measured): boolean {
-  return (
-    isSameMeasurement(a.rects, b.rects) &&
-    isSameOffsets(a.offsets, b.offsets) &&
-    isSameOffsets(a.markers, b.markers)
-  );
+const isSameAnnotations = (
+  a: ReadonlyMap<string, Annotation>,
+  b: ReadonlyMap<string, Annotation>,
+) => a.size === b.size && [...a].every(([key, annotation]) => b.get(key) === annotation);
+
+// The measurement shown, keeping each of its parts that stayed the same, so what reads one part
+// (the cards their offsets) draws again only when that part changed.
+function kept(current: Measured, next: Measured): Measured {
+  const annotations = isSameAnnotations(current.annotations, next.annotations)
+    ? current.annotations
+    : next.annotations;
+  const offsets = isSameOffsets(current.offsets, next.offsets) ? current.offsets : next.offsets;
+  const markers = isSameOffsets(current.markers, next.markers) ? current.markers : next.markers;
+  const same =
+    annotations === current.annotations &&
+    offsets === current.offsets &&
+    markers === current.markers;
+  return same ? current : { annotations, offsets, markers };
+}
+
+// Each anchor's annotation, the one it had while its rectangles are the same.
+function annotationsOf(
+  rects: LayerMeasurement['rects'],
+  had: ReadonlyMap<string, Annotation>,
+): ReadonlyMap<string, Annotation> {
+  const annotations = new Map<string, Annotation>();
+  for (const [key, shown] of rects) {
+    const was = had.get(key);
+    const same = was?.rects && isSameRects(was.rects, shown);
+    annotations.set(key, same ? was : { id: key, rects: shown });
+  }
+  return annotations;
 }
 
 // Calls back when a box holding the layer scrolls sideways, not when it scrolls up or down, since
@@ -56,53 +103,119 @@ function watchSidewaysScroll(layer: HTMLElement, onScroll: () => void): () => vo
   return () => document.removeEventListener('scroll', listener, options);
 }
 
-/** Measures the margin's anchors, cards and markers in a layer, one pass per frame at most. */
+// What the pass waiting for the next frame measures: everything, the anchors a change of the
+// content can have moved (and the selection), or only the markers' places.
+type Due = { readonly kind: 'markers' } | { readonly kind: 'some'; readonly change: ContentChange };
+
+const joinDue = (a: Due | null, b: Due): Due => {
+  if (!a || a.kind === 'markers') return b;
+  return b.kind === 'markers' ? a : { kind: 'some', change: joinChanges(a.change, b.change) };
+};
+
+const WHOLE: Due = { kind: 'some', change: 'whole' };
+const SELECTION: Due = { kind: 'some', change: new Set() };
+
+// Measures again what a change inside `blocks` can have moved, or everything once one of them
+// changed its height (`heights`), which moves the lines after it.
+function measureChanged(
+  layer: HTMLElement,
+  {
+    change,
+    heights,
+    found,
+  }: {
+    change: ContentChange;
+    heights: ReturnType<typeof createBlockHeights>;
+    found: LayerMeasurement;
+  },
+  { targets, gap }: { targets: ReadonlyMap<string, AnchorTarget>; gap: number | undefined },
+): LayerMeasurement {
+  if (change === 'whole' || heights.moved(change)) {
+    heights.clear();
+    return measureLayer(layer, targets, gap);
+  }
+  const blocks = [...change];
+  const toLayer = layerFrame(layer);
+  const boxes = blocks.map((block) => toLayer(block.getBoundingClientRect()));
+  const moved = targetsIn({ blocks, boxes }, targets, found.rects);
+  return moved.size === 0
+    ? found
+    : withMeasured(found, measureSome(layer, moved, gap), isSameRects);
+}
+
+/**
+ * Measures the margin's anchors, cards and markers in a layer, one pass per frame at most: all of
+ * them when `targets` change, and after each new `selection` (a new state) and each change of the
+ * layer's content, only the anchors that change can have moved.
+ */
 export function useAnchorRects(
   layer: HTMLElement | null,
   targets: ReadonlyMap<string, AnchorTarget>,
-  { gap, markers: placesMarkers }: MeasureOptions,
+  { gap, markers: placesMarkers, selection }: MeasureOptions & { readonly selection: unknown },
 ): Measured {
   const [measured, setMeasured] = useState<Measured>(NOTHING_MEASURED);
   const latest = useRef(targets);
-  // Measures again at the next frame, once the observers are set up on the layer.
-  const remeasure = useRef<(() => void) | null>(null);
+  // Asks for a pass at the next frame, once the observers are set up on the layer.
+  const remeasure = useRef<((due: Due) => void) | null>(null);
   useLayoutEffect(() => {
     latest.current = targets;
-    remeasure.current?.();
+    remeasure.current?.(WHOLE);
   }, [targets]);
+  useLayoutEffect(() => {
+    remeasure.current?.(SELECTION);
+  }, [selection]);
   // The observers stay while the layer does, rather than being set up again for each state.
   useLayoutEffect(() => {
     const view = layer?.ownerDocument.defaultView;
     if (!layer || !view) return;
     let frame = 0;
-    // Whether the pass waiting for the next frame measures everything, not only the markers.
-    let whole = false;
-    let found: Pick<Measured, 'rects' | 'offsets'> = NOTHING_MEASURED;
+    let due: Due | null = null;
+    const heights = createBlockHeights();
+    let found = NOTHING_FOUND;
+    let annotations: ReadonlyMap<string, Annotation> = new Map();
     const pass = () => {
       frame = 0;
-      if (whole) found = measureLayer(layer, latest.current, gap);
+      if (due?.kind === 'some') {
+        const { change } = due;
+        found = measureChanged(layer, { change, heights, found }, { targets: latest.current, gap });
+        heights.record(
+          change === 'whole' ? [selectionBlock(layer)] : [...change, selectionBlock(layer)],
+        );
+      }
+      due = null;
       const { offsets } = found;
-      const next = { ...found, markers: placesMarkers ? placeMarkers(layer, offsets) : offsets };
-      setMeasured((current) => (isSame(current, next) ? current : next));
+      annotations = annotationsOf(found.rects, annotations);
+      const markers = placesMarkers ? placeMarkers(layer, offsets) : offsets;
+      setMeasured((current) => kept(current, { annotations, offsets, markers }));
     };
-    const schedule = (everything: boolean) => {
-      if (frame && whole) return;
-      whole = everything;
-      view.cancelAnimationFrame(frame);
-      frame = view.requestAnimationFrame(pass);
+    const schedule = (next: Due) => {
+      due = joinDue(due, next);
+      if (!frame) frame = view.requestAnimationFrame(pass);
     };
-    const measure = () => schedule(true);
-    remeasure.current = measure;
-    measure();
+    remeasure.current = schedule;
+    schedule(WHOLE);
     // Without resize observers, as in a test document, only changes of its content measure again.
+    const resized = () => schedule(WHOLE);
     const observer =
-      typeof view.ResizeObserver === 'function' ? new view.ResizeObserver(measure) : null;
+      typeof view.ResizeObserver === 'function' ? new view.ResizeObserver(resized) : null;
     observer?.observe(layer);
     if (layer.parentElement) observer?.observe(layer.parentElement);
-    const content = new view.MutationObserver(measure);
-    content.observe(layer, { subtree: true, childList: true, characterData: true });
+    const content = new view.MutationObserver((records) => {
+      // The margin's own cards changing places the markers again, and measures nothing else.
+      const change = changedBlocks(records);
+      schedule(change ? { kind: 'some', change } : { kind: 'markers' });
+    });
+    content.observe(layer, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+      attributeOldValue: true,
+    });
     // A sideways scroll of the stage places the markers again, and measures nothing else.
-    const unwatch = placesMarkers ? watchSidewaysScroll(layer, () => schedule(false)) : undefined;
+    const unwatch = placesMarkers
+      ? watchSidewaysScroll(layer, () => schedule({ kind: 'markers' }))
+      : undefined;
     return () => {
       remeasure.current = null;
       view.cancelAnimationFrame(frame);
