@@ -2,6 +2,7 @@
 // the entry's number and a gap, its text wrapping in the room left, then a leader of at least one
 // `0` between two gaps and the page number, both on the text's last line.
 
+import { ceilUnit, floorUnit } from './layout-units.js';
 import type { LineTable } from './line-table.js';
 import { layoutLines, type LineCache } from './lines.js';
 import type { Strut } from './metrics.js';
@@ -64,12 +65,6 @@ interface RowEngine {
   readonly strut: Strut;
   readonly measure: (text: string, font: string) => number;
 }
-
-const LAYOUT_UNIT = 1 / 64;
-/** A flex item's content width, as Chromium sizes it: its text's width up to the next layout unit. */
-export const ceilUnit = (value: number) => Math.ceil(value / LAYOUT_UNIT - 1e-9) * LAYOUT_UNIT;
-// A length in a font's `ch`, as Chromium keeps a minimum width: down to its layout unit.
-const floorUnit = (value: number) => Math.floor(value / LAYOUT_UNIT + 1e-9) * LAYOUT_UNIT;
 
 function textRun(text: string, font: string): TextRun {
   const items = text ? [{ text, font }] : [];

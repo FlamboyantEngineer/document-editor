@@ -8,8 +8,9 @@ import { resolveFontStack } from '../model/templates/template-css-values.js';
 import { resolveFootnoteSettings } from '../model/templates/template-scopes.js';
 import { findTemplateSection } from '../model/templates/template-sections.js';
 import type { FontStacks } from '../model/templates/template-text-properties.js';
+import { snap } from './layout-units.js';
 import { resolveSize } from './template-lengths.js';
-import { type BlockTypography, fontString, snap } from './typography.js';
+import { type BlockTypography, fontString } from './typography.js';
 
 /** The marker size relative to the entry text, when the template sets none. */
 const MARKER_SIZE = 0.85;

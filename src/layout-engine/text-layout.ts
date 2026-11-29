@@ -11,6 +11,8 @@ import { codeGutterWidth } from './code-gutter.js';
 import { type ContentsLayout, createContentsLayout } from './contents-layout.js';
 import { continuedCaption } from './continued-caption.js';
 import type { InsertedText } from './inserted-text.js';
+import { keptTypography } from './kept-typography.js';
+import { floorUnit } from './layout-units.js';
 import type { LineTable } from './line-table.js';
 import { type CacheStats, createLineCache, layoutLines } from './lines.js';
 import type { MathRecorder } from './math-atoms.js';
@@ -22,11 +24,9 @@ import { buildRuns, type MeasureAtom, type TextRun, type VariableTexts } from '.
 import type { TextAtomSource } from './text-atoms.js';
 import {
   type BlockTypography,
-  blockTypography,
   firstFamily,
   fontString,
   type FontStyle,
-  snapLeading,
   type TextAlign,
 } from './typography.js';
 
@@ -254,7 +254,7 @@ const insertedReservedIn =
 function fontBoxes(strutOf: ReturnType<typeof createStruts>) {
   const boxes = new Map<string, { width: number; height: number; baseline: number }>();
   return (style: BlockTypography) => (font: FontStyle) => {
-    const leading = snapLeading(font.size * style.lineHeight);
+    const leading = floorUnit(font.size * style.lineHeight);
     const key = `${fontString(font)} ${String(leading)}`;
     let box = boxes.get(key);
     if (!box) {
@@ -303,8 +303,7 @@ export function createTextLayout(options: TextLayoutOptions): TextLayout {
     hinted: options.hinted,
   });
   const width = keptWidths();
-  const typography = (node: ProseMirrorNode, scope?: string | null) =>
-    blockTypography(node, { template: options.template, fontStacks: options.fontStacks, scope });
+  const typography = keptTypography(options);
   const laying: Laying = { options, cache, strutOf, boxOf: fontBoxes(strutOf), width, typography };
   return {
     typography,

@@ -2,6 +2,7 @@
 // reference stylesheet draws it (DOCE-PAGINATION-9.6).
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { downToUnit } from './layout-units.js';
 import type { textWidth } from './metrics.js';
 
 /** The fewest digits a code gutter is wide for, and the room beside them (`document.css`). */
@@ -22,5 +23,5 @@ export function codeGutterWidth(
   const first = Number.isInteger(start) && start > 0 ? start : 1;
   const last = first + node.textContent.split('\n').length - 1;
   const digits = Math.max(GUTTER_DIGITS, String(last).length);
-  return Math.floor((digits * width('0', font) + GUTTER_ROOM) * 64) / 64;
+  return downToUnit(digits * width('0', font) + GUTTER_ROOM);
 }
