@@ -185,3 +185,15 @@ export function useFollowingValue<T>(value: T): T {
 export function Following({ children }: { readonly children: ReactNode }): ReactNode {
   return useFollowingValue(children);
 }
+
+const NO_EDITOR = () => null;
+
+/**
+ * Reads the context the editor shows last, for an action to run on when it runs (a press, a
+ * choice, a menu opening) rather than on one captured as its caller drew; null outside an editor.
+ * It never draws its caller.
+ */
+export function useEditorReader(): () => EditorContext | null {
+  const store = useContext(DocumentEditorStoreContext);
+  return store ? store.get : NO_EDITOR;
+}
