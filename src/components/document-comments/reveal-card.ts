@@ -22,12 +22,19 @@ function revealInline(element: HTMLElement): void {
   }
 }
 
-/** Shows the active card sideways when it becomes active and whenever its stage is resized. */
-export function useRevealActiveCard(layer: HTMLElement | null, active: Key | null): void {
+/**
+ * Shows the active card sideways once it is drawn and whenever its stage is resized. A card can be
+ * active before it is drawn: the caret a press puts in its text makes it active, and the click
+ * that ends the press opens it.
+ */
+export function useRevealActiveCard(
+  layer: HTMLElement | null,
+  { active, drawn }: { active: Key | null; drawn: boolean },
+): void {
   useEffect(() => {
     const document = layer?.ownerDocument;
     // The offer to comment on a selection follows the selection: it never scrolls the stage.
-    if (!document || active === null || active === 'draft') return undefined;
+    if (!document || !drawn || active === null || active === 'draft') return undefined;
     const reveal = () => {
       const card = document.getElementById(cardElementId(String(active)));
       if (card) revealInline(card);
@@ -39,5 +46,5 @@ export function useRevealActiveCard(layer: HTMLElement | null, active: Key | nul
     const observer = new Observer(reveal);
     observer.observe(scroller);
     return () => observer.disconnect();
-  }, [layer, active]);
+  }, [layer, active, drawn]);
 }
