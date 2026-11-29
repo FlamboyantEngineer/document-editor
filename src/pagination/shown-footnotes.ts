@@ -2,24 +2,14 @@
 // after them records (DOCE-PAGINATION-5.5): kept as it grows, so a page's key costs nothing however
 // many footnotes come before it, and alike for the same footnotes in any order.
 
+import { fnv } from '../utils/stable-key.js';
+
 /** The footnotes earlier pages show, by id, with a key naming them. */
 export interface ShownFootnotes {
   has(id: string): boolean;
   add(id: string): void;
   /** The same for the same footnotes, whatever order they were added in. */
   readonly key: string;
-}
-
-// Two FNV-1a hashes of an id, 32 bits each, from different offsets.
-function hashes(id: string): [number, number] {
-  let first = 0x811c9dc5;
-  let second = 0x01000193;
-  for (let index = 0; index < id.length; index += 1) {
-    const code = id.charCodeAt(index);
-    first = Math.imul(first ^ code, 0x01000193) >>> 0;
-    second = Math.imul(second ^ code, 0x01000193) >>> 0;
-  }
-  return [first, second];
 }
 
 /** No footnotes shown yet. */
@@ -33,9 +23,9 @@ export function createShownFootnotes(): ShownFootnotes {
     add(id) {
       if (ids.has(id)) return;
       ids.add(id);
-      const [first, second] = hashes(id);
-      sum = (sum + first) >>> 0;
-      mixed = (mixed ^ second) >>> 0;
+      // Two FNV-1a hashes of the id, from different offsets.
+      sum = (sum + fnv(id)) >>> 0;
+      mixed = (mixed ^ fnv(id, 0x01000193)) >>> 0;
     },
     get key() {
       return ids.size ? `${String(ids.size)}:${sum.toString(16)}:${mixed.toString(16)}` : '';

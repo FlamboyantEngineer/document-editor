@@ -1,5 +1,4 @@
-// The numbers the pages draw from the layout engine (DOCE-PAGINATION-11.9): behind the
-// `textLayout: 'pretext'` option, each page skips its style and layout while off screen
+// The numbers the pages draw from the layout engine (DOCE-PAGINATION-11.9): each page skips its style and layout while off screen
 // (`content-visibility: auto`), which scopes CSS counters to it, so the heading, caption and
 // equation numbers counted across the document would start again on every page. The pages draw the
 // numbers the engine laid them out with instead, on every page, drawn on forced lines or not.
@@ -16,9 +15,9 @@ import {
   trackTableHeaderCopies,
 } from '../model/pagination/table-header-copies.js';
 import { CAPTION_HOLDER_TYPES, isCaptionNode } from '../model/schema/caption-content.js';
-import { isContinued } from './block-directions.js';
 import { equationNumbers } from './equation-numbers.js';
 import type { ProjectionMap } from './projection-map.js';
+import { isContinued } from './split-parts.js';
 import type { PagesTextEngine } from './text-engine-types.js';
 
 /** A document's object numbers, found again in its pages by element id or position. */

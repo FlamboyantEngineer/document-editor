@@ -108,7 +108,7 @@ test.describe('the layout engine on the pages', () => {
     await expect(paragraph).toContainText('lines of this paragraph');
   });
 
-  test('DOCE-PAGINATION-9.12 draws a paragraph that starts right to left from the right, on the engine lines', async ({
+  test('DOCE-PAGINATION-9.12 draws a right-to-left document from the right, and Hebrew in a left-to-right one from the left, on the engine lines', async ({
     page,
   }) => {
     await open(page, 'long-mixed');
@@ -121,13 +121,26 @@ test.describe('the layout engine on the pages', () => {
     if (!id) throw new Error('no paragraph of three lines on the first page');
     const paragraph = page.locator(`.de-forced-lines[data-id="${id}"]`).first();
     await expect(paragraph).toHaveAttribute('dir', 'ltr');
-    // Its first strong letter becomes Hebrew: the paragraph turns right to left.
+    // Its first strong letter becomes Hebrew: the paragraph stays in the document's direction.
     await paragraph.click({ position: { x: 1, y: 4 } });
     await page.keyboard.type('שלום עולם ');
-    await page.evaluate(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      return window.stressLab.whenSettled();
+    const settle = () =>
+      page.evaluate(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        return window.stressLab.whenSettled();
+      });
+    await settle();
+    await expect(paragraph).toHaveAttribute('dir', 'ltr');
+    // The same document set right to left: every paragraph runs from the right.
+    await page.evaluate(() => {
+      const stored = window.regressionLab.stored();
+      if (stored) window.regressionLab.load({ ...stored, direction: 'rtl' });
     });
+    await settle();
+    await expect(page.locator('.de-document-editor__content').first()).toHaveAttribute(
+      'dir',
+      'rtl',
+    );
     await expect(paragraph).toHaveAttribute('dir', 'rtl');
     const after = await readLines(page);
     expect(after.wrapped).toEqual([]);
@@ -723,7 +736,7 @@ test.describe('editing on the engine lines', () => {
     await expectOnLines(page);
   });
 
-  test('DOCE-PAGINATION-9.12 edits text in both directions on its forced lines', async ({
+  test('DOCE-PAGINATION-9.12 edits text in both directions on its forced lines, in the document direction', async ({
     page,
   }) => {
     await open(page, 'line-breaks-and-writing-systems', true);
@@ -740,6 +753,7 @@ test.describe('editing on the engine lines', () => {
     await page.keyboard.type(' עוד');
     await expect(mixed).toContainText('א');
     await expect(mixed).toContainText('עוד');
+    await expect(mixed).toHaveAttribute('dir', 'ltr');
     await expectOnLines(page);
   });
 });

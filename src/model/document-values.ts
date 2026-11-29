@@ -1,5 +1,5 @@
 // What a document stores beside its content that its pages are laid out with: the language its
-// text is broken into lines in, and the text of each variable it shows other than a page's number
+// text is broken into lines in, the direction it runs in, and the text of each variable it shows other than a page's number
 // and the page count, as last refreshed (DOCE-FORMAT-1.7). Both are the top node's attributes, so
 // they are saved, shared and versioned with the document; a value changes only by an edit.
 
@@ -30,6 +30,33 @@ export function canonicalLanguage(value: unknown): string | null {
   } catch {
     return null;
   }
+}
+
+/** A text direction: left to right or right to left. */
+export type TextDirection = 'ltr' | 'rtl';
+
+/** Whether a value is a text direction. */
+export const isTextDirection = (value: unknown): value is TextDirection =>
+  value === 'ltr' || value === 'rtl';
+
+/** A document's own direction, null when it sets none. */
+export function ownDirection(doc: ProseMirrorNode): TextDirection | null {
+  const value: unknown = doc.attrs.direction;
+  return isTextDirection(value) ? value : null;
+}
+
+/**
+ * The direction a document's text runs in, one for the whole document (Charles, 2026-11-29): its
+ * own, else its template's, else left to right. Text of the other direction runs in it only within
+ * its own line (DOCE-PAGINATION-9.12).
+ */
+export function documentDirection(
+  doc: ProseMirrorNode | null | undefined,
+  template?: { readonly direction?: string | null | undefined } | null,
+): TextDirection {
+  const own = doc ? ownDirection(doc) : null;
+  if (own) return own;
+  return isTextDirection(template?.direction) ? template.direction : 'ltr';
 }
 
 /** A document's own language, null when it names none. */

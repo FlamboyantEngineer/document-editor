@@ -6,7 +6,6 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import { shownTrees } from '../document/print-lines.js';
 import { printNodes, type PrintTree } from '../document/print-tree.js';
-import { blockDirection, type TextDirection } from '../layout-engine/direction.js';
 import { insertedKey } from '../layout-engine/inserted-text.js';
 import {
   drawnBlock,
@@ -17,7 +16,7 @@ import {
   lineMarks,
 } from '../layout-engine/line-marks.js';
 import type { ParagraphNumber } from '../layout-engine/numbers.js';
-import { drawnDirection } from './block-directions.js';
+import type { TextDirection } from '../model/index.js';
 import { type ContinuingParts, isCaption } from './forced-blocks.js';
 import type { InsertedTexts } from './inserted-texts.js';
 import { partId } from './part-ids.js';
@@ -42,8 +41,8 @@ export interface Builder {
   /** The labels the pages' captions show, and all of them as one key. */
   readonly labelOf?: ((caption: ProseMirrorNode) => string | undefined) | undefined;
   readonly labels?: string | undefined;
-  /** The direction of each part of a split block, by position. */
-  readonly directions: ReadonlyMap<number, TextDirection>;
+  /** The document's direction, every forced block's (DOCE-PAGINATION-9.12). */
+  readonly direction: TextDirection;
   /** The parts of split blocks that a later part continues, by position, each with that part. */
   readonly continuing: ContinuingParts;
   readonly blocks: WeakMap<ProseMirrorNode, { key: string; set: DecorationSet }>;
@@ -61,7 +60,7 @@ interface NestedSet {
 /** The measured list data a page's contents drawing depends on. */
 export interface ContentsInput {
   readonly node: ProseMirrorNode;
-  readonly key: string | undefined;
+  readonly key: string;
 }
 
 /** A page's kept set, with the inputs that can change while its node stays the same. */
@@ -78,9 +77,7 @@ export function findKeptPage(
   engine: PagesTextEngine,
 ): DecorationSet | undefined {
   if (kept?.scope !== scope) return undefined;
-  const matches = kept.lists.every(
-    ({ node, key }) => key !== undefined && key === engine.contentsKeyOf?.(node),
-  );
+  const matches = kept.lists.every(({ node, key }) => key === engine.contentsKeyOf(node));
   return matches ? kept.set : undefined;
 }
 
@@ -274,11 +271,8 @@ export function containerSet(
     const table = forced.get(child);
     const at = pos < 0 ? -1 : pos + 1 + offset;
     if (table) {
-      // Each part of a split block is drawn in the whole block's direction (DOCE-PAGINATION-9.12).
-      const dir =
-        at < 0
-          ? blockDirection(child)
-          : drawnDirection(builder.directions, { node: child, pos: at });
+      // Every block is drawn in the document's direction (DOCE-PAGINATION-9.12).
+      const dir = builder.direction;
       const key = `${JSON.stringify(scope)}|${linesKey(table)}|${dir}`;
       keys.push(key);
       // A caption is drawn after its label.

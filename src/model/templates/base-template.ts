@@ -46,6 +46,7 @@ export const BASE_TEMPLATE: Readonly<TemplateFile> = Object.freeze<TemplateFile>
   id: BASE_TEMPLATE_ID,
   name: 'Base',
   language: 'en',
+  direction: 'ltr',
   page: {
     size: 'A4',
     orientation: 'portrait',

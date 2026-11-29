@@ -18,7 +18,6 @@ interface DrawnNumbers {
   readonly paragraphs: ReadonlyMap<number, ParagraphNumber>;
   readonly labelOf?: ((caption: ProseMirrorNode) => string | undefined) | undefined;
   readonly labels?: string | undefined;
-  readonly directions: ReadonlyMap<number, unknown>;
   readonly continuing: Positions;
 }
 
@@ -89,7 +88,7 @@ const sameShown = (one: ParagraphNumber, other: ParagraphNumber) =>
   one.level === other.level &&
   Boolean(one.continued) === Boolean(other.continued);
 
-// Whether the blocks of a document show the numbers and directions they did in the builder's, and
+// Whether the blocks of a document show the numbers they did in the builder's, and
 // the same parts run on into a next part: by position, so a heading whose number another heading
 // took is drawn again, though the numbers in order are the same, and a part whose next part now
 // starts at a hard break draws its last line as the block's own (DOCE-PAGINATION-11.2).
@@ -98,7 +97,6 @@ export function sameNumbers(
   next: {
     numbers: ReadonlyMap<number, string>;
     paragraphs: ReadonlyMap<number, ParagraphNumber>;
-    directions: ReadonlyMap<number, unknown>;
     continuing: Positions;
   },
   { doc, tr }: Drawing,
@@ -109,7 +107,6 @@ export function sameNumbers(
   return (
     sameAt(previous.numbers, next.numbers, { map }) &&
     sameAt(previous.paragraphs, next.paragraphs, { map, equal: sameShown }) &&
-    sameAt(previous.directions, next.directions, { map }) &&
     samePositions(previous.continuing, next.continuing, map)
   );
 }

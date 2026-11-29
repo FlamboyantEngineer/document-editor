@@ -30,7 +30,7 @@ export const engineMath = (source: PlacementsSource) =>
       const spec: MathDrawingSpec = { mathDrawing: placed };
       return { attrs: mathDrawingHooks(placed), spec };
     },
-    placed: (engine) => engine?.mathVersion?.() ?? 0,
+    placed: (engine) => engine?.mathVersion() ?? 0,
   });
 
 /** The engine's placement of each math node of a pages' state, by position. */

@@ -182,7 +182,7 @@ function endRoom(
   node: ProseMirrorNode,
   math: MathLayouts,
 ): { room: number; tag: number; numbered: boolean } {
-  const width = (text: string) => options.text.textWidth?.(text, node, place.scope) ?? 0;
+  const width = (text: string) => options.text.textWidth(text, node, place.scope);
   const number = options.equationOf?.(node);
   const { em } = metrics;
   const numbered = number ? width(number) : 0;

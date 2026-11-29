@@ -10,8 +10,8 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { linkedCodeFigure } from '../layout-engine/blocks/linked-code.js';
 import type { ParagraphNumber } from '../layout-engine/numbers.js';
 import { isContinuationPlaceholder } from '../model/pagination/fragments.js';
-import { isContinued } from './block-directions.js';
 import type { InsertedTexts } from './inserted-texts.js';
+import { isContinued } from './split-parts.js';
 import type { DrawnLines, PagesTextEngine } from './text-engine-types.js';
 
 /** The block types drawn on forced lines. */

@@ -1,7 +1,6 @@
-// The pages near the screen (DOCE-PAGINATION-11.6): behind the `textLayout: 'pretext'` option,
-// only the pages a reader can reach without a long scroll are drawn on the layout engine's lines.
-// A page farther away keeps the browser's lines, which its size does not depend on, so the DOM
-// each keystroke walks stays as small as without the option.
+// The pages near the screen (DOCE-PAGINATION-11.6): only the pages a reader can reach without a
+// long scroll are drawn on the layout engine's lines. A page farther away keeps the browser's
+// lines, which its size does not depend on, so the DOM each keystroke walks stays small.
 
 import type { EditorView } from 'prosemirror-view';
 import { scrollerOf } from '../utils/scroll-frame.js';

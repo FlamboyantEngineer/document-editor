@@ -4,7 +4,7 @@
 
 import type { Node as ProseMirrorNode, NodeType, Schema } from 'prosemirror-model';
 import { cloneJson } from '../clone-json.js';
-import { canonicalLanguage, isDocumentValues } from '../document-values.js';
+import { canonicalLanguage, isDocumentValues, isTextDirection } from '../document-values.js';
 import { orderDocumentMarks } from '../schema/mark-order.js';
 import {
   DOCUMENT_FORMAT_VERSION,
@@ -84,7 +84,14 @@ function readSection(stored: unknown, at: Located): ProseMirrorNode | null {
 }
 
 // The keys a stored document and a stored section hold.
-const FILE_KEYS = new Set(['formatVersion', 'template', 'language', 'values', 'sections']);
+const FILE_KEYS = new Set([
+  'formatVersion',
+  'template',
+  'language',
+  'direction',
+  'values',
+  'sections',
+]);
 const SECTION_KEYS = new Set(['id', 'name', 'editable', 'header', 'footer', 'content']);
 
 // A section's settings as its node's attributes; under a lenient policy, a setting of the wrong
@@ -123,6 +130,7 @@ function readDocumentAttrs(file: Attrs, context: ReadContext): Attrs {
   };
   return {
     language: setting('language', canonicalLanguage),
+    direction: setting('direction', (value) => (isTextDirection(value) ? value : null)),
     values: setting('values', (value) => (isDocumentValues(value) ? cloneJson(value) : null)),
   };
 }

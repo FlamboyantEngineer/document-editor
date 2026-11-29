@@ -364,6 +364,11 @@ export interface TemplateFile {
    * such as `en-GB`. Document-level only (DOCE-PAGINATION-9.16).
    */
   language?: string | null;
+  /**
+   * The direction a document's text runs in when it sets none, `ltr` or `rtl`; `ltr` when unset.
+   * Document-level only (DOCE-PAGINATION-9.12).
+   */
+  direction?: 'ltr' | 'rtl' | null;
   page?: PageSettings | null;
   styles?: TemplateStyles | null;
   header?: RegionSettings | null;

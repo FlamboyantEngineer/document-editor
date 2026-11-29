@@ -26,6 +26,6 @@ export interface LayoutPace {
   waitingForEngine: boolean;
   /** What is checked once a layout is drawn: pages drawn taller than they are (`checkDraws`). */
   readonly draws: DrawChecks;
-  /** The text layout engine, with the `textLayout` option. */
-  readonly text: TextEngineHolder | null;
+  /** The text layout engine: `NO_TEXT_ENGINE` without the `textLayout` option. */
+  readonly text: TextEngineHolder;
 }

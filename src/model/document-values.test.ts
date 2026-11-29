@@ -7,6 +7,7 @@ import { documentSchema } from '../../test/document-markup.js';
 import {
   BASE_TEMPLATE,
   canonicalLanguage,
+  documentDirection,
   documentLanguage,
   readDocumentFile,
   storedValue,
@@ -29,6 +30,18 @@ describe('document values', () => {
     expect(documentLanguage(own, { language: 'fr-CA' })).toBe('de-CH');
     // Never empty, so a layout never falls back to a browser's default.
     expect(documentLanguage(null, { language: '' })).toBe('en');
+  });
+
+  it('DOCE-PAGINATION-9.12 takes the document direction, else the template one, else left to right', () => {
+    const doc = empty();
+    expect(documentDirection(doc, BASE_TEMPLATE)).toBe('ltr');
+    expect(documentDirection(doc, { direction: 'rtl' })).toBe('rtl');
+    // A template direction of another kind counts as none.
+    expect(documentDirection(doc, { direction: 'auto' })).toBe('ltr');
+    const own = new Transform(doc).setDocAttribute('direction', 'ltr').doc;
+    expect(documentDirection(own, { direction: 'rtl' })).toBe('ltr');
+    expect(documentDirection(null, null)).toBe('ltr');
+    expect(() => documentSchema.topNodeType.create({ direction: 'auto' }, doc.content)).toThrow();
   });
 
   it('DOCE-FORMAT-1.7 writes a language tag in its canonical form', () => {
