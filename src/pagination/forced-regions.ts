@@ -8,10 +8,11 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type EditorState, Plugin } from 'prosemirror-state';
 import { DecorationSet } from 'prosemirror-view';
 import { documentDirection, type TextDirection } from '../model/index.js';
-import type { ForcedBlock } from './forced-blocks.js';
+import { documentPages } from '../model/pagination/document-pages.js';
+import { continuingParts, type ForcedBlock, forcedBlocksOf } from './forced-blocks.js';
 import { forcedLinesKey, type ForcedLinesState, isDrawn } from './forced-lines.js';
 import { type Builder, containerSet } from './forced-sets.js';
-import { NO_INSERTED } from './inserted-texts.js';
+import { type InsertedTexts, NO_INSERTED } from './inserted-texts.js';
 import { pageMetrics } from './layout-marks.js';
 import { makeSet, pagesSet } from './page-sets.js';
 import { pageVariablesKey, shownVariableText } from './page-variables.js';
@@ -77,6 +78,44 @@ export function regionBlocksOf(
     return false;
   });
   return blocks;
+}
+
+/** A forced block of a page, with the region it is in, if not the page's content. */
+export interface PageBlock {
+  readonly block: ForcedBlock;
+  readonly region?: ForcedRegion | undefined;
+}
+
+/**
+ * Every page's forced blocks, page by page, its regions' in order, laid out with the words other
+ * plugins insert (`inserted`) and the variable values the view draws.
+ */
+export function pagesForcedBlocks(
+  state: EditorState,
+  engine: PagesTextEngine,
+  inserted: InsertedTexts,
+): PageBlock[][] {
+  const { headings, paragraphs, labelOf } = engine.numbering(state.doc);
+  const continuing = continuingParts(state.doc);
+  const shown = pageVariablesKey.getState(state);
+  return documentPages(state.doc).map(({ node, pos: pagePos, section: { scope } }) => {
+    const blocks: PageBlock[] = [];
+    node.forEach((child, offset) => {
+      const pos = pagePos + 1 + offset;
+      const region = FORCED_REGIONS.get(child.type.name);
+      if (region) {
+        for (const block of regionBlocksOf(engine, child, { pos, scope, shown }))
+          blocks.push({ block, region });
+      }
+      if (child.type.name !== 'page_content') return;
+      child.forEach((top, at) => {
+        const place = { pos: pos + 1 + at, scope, headings, numbered: paragraphs, inserted };
+        for (const block of forcedBlocksOf(engine, top, { ...place, labelOf, continuing }))
+          blocks.push({ block });
+      });
+    });
+    return blocks;
+  });
 }
 
 interface RegionsAt {

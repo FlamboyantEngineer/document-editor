@@ -29,11 +29,9 @@ import {
   type ResolvedFootnoteSettings,
   resolveFootnoteSettings,
 } from '../model/index.js';
-import { sectionScope } from '../model/pagination/document-pages.js';
 import { engineNumbersKey } from './engine-numbers.js';
-import { continuingParts, forcedBlocksOf } from './forced-blocks.js';
 import { forcedLinesKey } from './forced-lines.js';
-import { FORCED_REGIONS, regionBlocksOf } from './forced-regions.js';
+import { pagesForcedBlocks } from './forced-regions.js';
 import { NO_INSERTED } from './inserted-texts.js';
 import { type LayoutInputs, layoutInputsKey } from './layout-inputs.js';
 import type { LayoutState } from './layout-readiness.js';
@@ -64,47 +62,25 @@ function shownLabel(table: Parameters<typeof labelParts>[0]): { label?: LabelPar
 // Each forced block of the pages, with the marks that draw its lines, whether the view draws them
 // now or not: every page of the layout is drawn on its lines.
 function forcedBlocks(state: EditorState, engine: PagesTextEngine): PagesLayoutBlock[] {
-  const { headings, paragraphs, labelOf } = engine.numbering(state.doc);
-  const blocks: PagesLayoutBlock[] = [];
   const rtl = documentDirection(state.doc, engine.template) === 'rtl';
-  const continuing = continuingParts(state.doc);
-  let scope: string | null = null;
-  state.doc.descendants((node, pos, parent) => {
-    const name = node.type.name;
-    if (name === 'page_section') scope = sectionScope(node);
-    const region = FORCED_REGIONS.has(name);
-    if (!region && parent?.type.name !== 'page_content') return !node.isTextblock;
-    const place = {
-      pos,
-      scope,
-      headings,
-      numbered: paragraphs,
-      inserted: NO_INSERTED,
-      labelOf,
-      continuing,
-    };
-    const forced = region
-      ? regionBlocksOf(engine, node, { pos, scope, shown: pageVariablesKey.getState(state) })
-      : forcedBlocksOf(engine, node, place);
-    for (const { node: block, pos: at, table, prefix, prefixed } of forced) {
-      if (!table) continue;
+  return pagesForcedBlocks(state, engine, NO_INSERTED).flatMap((page) =>
+    page.flatMap(({ block: { node, pos, table, prefix, prefixed } }) => {
+      if (!table) return [];
       const indent = prefixed ? firstLineIndent(table) : null;
-      blocks.push({
-        pos: at,
+      return {
+        pos,
         lines: table.lines.length,
         ...(prefix ? { number: prefix } : {}),
         ...(indent ? { style: indent } : {}),
         ...(rtl ? { direction: 'rtl' as const } : {}),
-        marks: lineMarks(drawnBlock(block, table), table, { prefixed: Boolean(prefixed) }),
+        marks: lineMarks(drawnBlock(node, table), table, { prefixed: Boolean(prefixed) }),
         ...(table.text === undefined ? {} : { text: table.text }),
         ...shownLabel(table),
         // Code laid out beside a gutter of line numbers is drawn with it.
         ...((table.inset ?? 0) > 0 ? { gutter: true as const } : {}),
-      });
-    }
-    return false;
-  });
-  return blocks;
+      };
+    }),
+  );
 }
 
 // Each variable's value as the pages draw it, from the words they draw it in, in order.
