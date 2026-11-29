@@ -9,11 +9,11 @@ import { GlobeGlyph } from '@flamboyantengineer/ui-components/core';
 import { DropdownMenu } from '@flamboyantengineer/ui-components/dropdown-menu';
 import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { memo, useContext, useEffect, useRef } from 'react';
+import { memo, useCallback, useContext, useEffect, useRef } from 'react';
 import {
   contentLimitOf,
   documentCounts,
-  documentStatistics,
+  documentWords,
   hasAbbreviationHealth,
   isProofingPending,
   proofingLanguages,
@@ -50,36 +50,39 @@ function sameFields<T extends object>(a: T, b: T): boolean {
   return keys.length === Object.keys(b).length && keys.every((key) => Object.is(a[key], b[key]));
 }
 
-// The document's statistics on a state, read from the pages its layout gives. The words are
-// counted once for each document (`documentStatistics`), so the parts reading them share the pass.
-const statisticsOf = ({ state, view }: EditorContext) =>
-  documentStatistics(state, pageMap(state, view));
-
-// What the page status shows on a state: the page holding the caret and the pages, until a frame
-// measures the page in view and the pages laid out.
-const selectPageStatus = (editor: EditorContext) => {
-  const { view, labels, layout } = editor;
-  if (layout !== 'page') return { view, labels, paged: false, page: 1, pages: 1 };
-  const { page, pages } = statisticsOf(editor);
-  return { view, labels, paged: true, page, pages };
-};
+// What the page status shows of the editor: where it reports. The page and the pages are measured
+// in a frame (`usePagesInView`), not on each state.
+const selectPageStatus = ({ view, labels, layout }: EditorContext) => ({
+  view,
+  labels,
+  paged: layout === 'page',
+});
 
 /**
  * On pages, the page in view among the pages (D17), which opens a field to go to a page by its
- * number; nothing in the web layout. It follows each layout of the pages, which leaves the state as
- * it was, as well as each state (DOCE-EDITOR-5.4).
+ * number, or the page holding the caret until the pages are on screen; nothing in the web layout.
+ * It follows each layout of the pages, which leaves the state as it was, as well as each state
+ * (DOCE-EDITOR-5.4).
  */
 export function DocumentPageStatus() {
   const shown = useEditorPart(selectPageStatus, sameFields);
   const store = useContext(DocumentEditorStoreContext);
-  const inView = usePagesInView(shown?.paged ? shown.view : null, () => {
-    const editor = store?.get();
-    return editor ? pageMap(editor.state, editor.view).pages().length : null;
-  });
-  if (!shown?.paged) return null;
-  const pages = Math.max(inView.pages ?? shown.pages, 1);
-  const page = Math.min(inView.page ?? shown.page, pages);
-  return <PageJump view={shown.view} labels={shown.labels} page={page} pages={pages} />;
+  const place = useCallback(
+    (inView: number | null) => {
+      const editor = store?.get();
+      if (!editor) return null;
+      const map = pageMap(editor.state, editor.view);
+      const pages = Math.max(map.pages().length, 1);
+      const page = inView ?? map.pageAt(editor.state.selection.head)?.number ?? 1;
+      return { page: Math.min(page, pages), pages };
+    },
+    [store],
+  );
+  const placed = usePagesInView(shown?.paged ? shown.view : null, place, store?.subscribe);
+  if (!shown?.paged || !placed) return null;
+  return (
+    <PageJump view={shown.view} labels={shown.labels} page={placed.page} pages={placed.pages} />
+  );
 }
 
 // What the words status shows on a state: its text, and whether the words or characters are past
@@ -90,10 +93,10 @@ const selectWordStatus = (editor: EditorContext) => {
   const unit = limit?.words !== undefined ? 'words' : 'characters';
   const most = limit?.[unit];
   if (most === undefined) {
-    const { words, selectedWords } = statisticsOf(editor);
+    const { words, selectedWords } = documentWords(state);
     return { text: labels.wordStatus(words, selectedWords), over: undefined };
   }
-  const used = unit === 'words' ? statisticsOf(editor).words : documentCounts(state.doc).characters;
+  const used = unit === 'words' ? documentWords(state).words : documentCounts(state.doc).characters;
   return { text: labels.limitStatus(used, most, unit), over: used > most };
 };
 

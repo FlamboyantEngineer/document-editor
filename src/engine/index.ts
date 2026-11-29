@@ -110,7 +110,7 @@ export {
   joinDocumentSectionBackward,
 } from './document-sections.js';
 export type { DocumentStatistics } from './document-statistics.js';
-export { documentStatistics } from './document-statistics.js';
+export { documentStatistics, documentWords } from './document-statistics.js';
 export type { ValueRefresh, ValueSource } from './document-values.js';
 export {
   createDocumentValues,

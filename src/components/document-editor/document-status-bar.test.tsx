@@ -4,6 +4,7 @@ import { type ReactNode, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
+import { TEST_FONTS } from '../../../test/served-fonts.js';
 import { createDocumentEditing } from '../../engine/index.js';
 import { readDocumentFile, type TemplateFile } from '../../model/index.js';
 import { DocumentEditor, type DocumentEditorProps } from './document-editor.js';
@@ -148,11 +149,13 @@ describe('DocumentStatusBar', () => {
     expect(bar).toHaveTextContent('Words: 3 (No Selection)');
   });
 
+  // With the fonts served, so the pages stay laid out rather than falling back to the web layout.
   it("DOCE-EDITOR-5.1 says the page in the host's wording", async () => {
     render(
       <Harness
         statusBar
         layout="page"
+        fonts={TEST_FONTS}
         labels={{ pageStatus: (page, pages) => `Page ${page} / ${pages}` }}
       />,
     );

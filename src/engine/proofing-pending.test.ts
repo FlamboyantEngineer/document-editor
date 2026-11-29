@@ -95,4 +95,18 @@ describe('proofing pending', () => {
     expect(counts.walks).toBe(0);
     expect(counts.keys).toBe(5);
   });
+
+  it('DOCE-PROOFING-1.2 compares a typed document with the one before rather than looking up each block', () => {
+    const state = answered(stateOf(...lines.map(paragraph)), lines);
+    expect(isProofingPending(state)).toBe(false);
+    const at = firstText(state);
+    const typed = state.apply(state.tr.insertText('x', at + 3));
+    const lookups = vi.spyOn(WeakMap.prototype, 'get');
+    expect(isProofingPending(typed)).toBe(true);
+    // The 199 blocks the key left alone are not looked up one by one.
+    expect(lookups.mock.calls.length).toBeLessThan(20);
+    lookups.mockRestore();
+    // Undone, the same answer as before, from the same counts.
+    expect(isProofingPending(typed.apply(typed.tr.delete(at + 3, at + 4)))).toBe(false);
+  });
 });
