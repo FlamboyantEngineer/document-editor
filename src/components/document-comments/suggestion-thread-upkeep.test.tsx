@@ -78,6 +78,54 @@ describe('Suggestion threads kept', () => {
     await waitFor(async () => expect(await storedIds(store)).toEqual([]));
   });
 
+  it('DOCE-COMMENTS-2.21 skips creating automatic threads in read-only mode', async () => {
+    const store = storeWith([]);
+    render(<Harness host={store} editable={false} options={{ suggestionThreads: { delay: 0 } }} />);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(await storedIds(store)).toEqual([]);
+  });
+
+  it('DOCE-COMMENTS-2.21 drops a late thread link after switching documents', async () => {
+    const store = storeWith([]);
+    const original = store.comments;
+    if (!original) throw new Error('No comment store.');
+    const create = original.create.bind(original);
+    let release: (() => void) | undefined;
+    const source = {
+      ...store,
+      comments: {
+        ...original,
+        create: ((id, thread) =>
+          id === 'doc'
+            ? new Promise((resolve) => {
+                release = () => resolve(create(id, thread));
+              })
+            : create(id, thread)) satisfies CommentStoreAdapter['create'],
+      },
+    };
+    const { rerender } = render(
+      <Harness host={source} options={{ suggestionThreads: { delay: 0 } }} />,
+    );
+    await waitFor(() => expect(release).toBeDefined());
+    rerender(<Harness host={source} options={{ documentId: 'other', suggestionThreads: false }} />);
+    await act(async () => release?.());
+    expect(seen.state && listSuggestions(seen.state.doc)[0]?.thread).toBeNull();
+  });
+
+  it('DOCE-COMMENTS-2.36 recreates a missing thread in each document using the same thread id', async () => {
+    const store = storeWith([]);
+    const options = { suggestionThreads: { delay: 0 } };
+    const { rerender } = render(<Harness host={store} content={LINKED} options={options} />);
+    await waitFor(async () => expect(await storedIds(store)).toEqual(['auto']));
+    rerender(
+      <Harness host={store} content={LINKED} options={{ ...options, documentId: 'other' }} />,
+    );
+    await waitFor(async () => {
+      const listed = await store.comments?.list('other');
+      expect(listed?.ok && listed.value.map((entry) => entry.id)).toEqual(['auto']);
+    });
+  });
+
   it('DOCE-COMMENTS-2.36 starts no thread again for a reader who may not edit', async () => {
     const store = storeWith([]);
     render(

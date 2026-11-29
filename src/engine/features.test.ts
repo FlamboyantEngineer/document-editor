@@ -23,6 +23,7 @@ const EDITING_KEYS = [
   'element-ids',
   'footnotes',
   'footnote-numbers',
+  'body-selection-view',
   'comment-draft',
   'comment-anchors',
   'suggestion-refusal',

@@ -107,6 +107,26 @@
   pointer-events: none;
 }
 
+/* The browser's range crosses the header, footer and notes between selected page bodies. */
+.de-document-editor .ProseMirror-hideselection ::selection,
+.de-document-editor
+  [data-section-text-selection='true']
+  :is(.pm-page-header, .pm-page-footnotes, .pm-page-footer)::selection,
+.de-document-editor
+  [data-section-text-selection='true']
+  :is(.pm-page-header, .pm-page-footnotes, .pm-page-footer)
+  ::selection {
+  background: transparent;
+}
+
+.de-document-editor .ProseMirror-hideselection {
+  caret-color: transparent;
+}
+
+.de-document-editor .pm-page-content[data-body-selected='true'] {
+  background-color: color-mix(in srgb, var(--ref-accent, #0969da) 20%, transparent);
+}
+
 /* Cells of a cell selection, and the column or row border a resize drags. */
 .de-document-editor .selectedCell {
   background: color-mix(in srgb, var(--ref-accent, #0969da) 14%, transparent);

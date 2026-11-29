@@ -18,6 +18,8 @@ import {
 import { cellAround, TableMap } from 'prosemirror-tables';
 import { ReplaceAroundStep, type Step } from 'prosemirror-transform';
 import type { EditorView } from 'prosemirror-view';
+import { bodyReplacement, isBodySelection } from '../engine/body-selection.js';
+import { isSectionTextSelection } from '../engine/section-text-selection.js';
 import { characterWidth } from './graphemes.js';
 import type { ProjectionMap } from './projection-map.js';
 import {
@@ -92,6 +94,16 @@ function withinRegion(step: Step, doc: ProseMirrorNode): boolean {
   const $from = doc.resolve(range.from);
   const shared = $from.node($from.sharedDepth(range.to));
   return !PAGE_STRUCTURE.has(shared.type.name);
+}
+
+/** Replays a replacement once in each canonical section body, independently of its page splits. */
+export function routeBodyReplacement(tr: Transaction, state: EditorState): Transaction | null {
+  const slice = bodyReplacement(tr);
+  if (!slice || !(isBodySelection(state.selection) || isSectionTextSelection(state.selection)))
+    return null;
+  const replacement = state.tr.replaceSelection(slice);
+  copyMeta(tr, replacement);
+  return tr.scrolledIntoView ? replacement.scrollIntoView() : replacement;
 }
 
 /** Whether a projection transaction only sets cell widths, as a column resize does. */

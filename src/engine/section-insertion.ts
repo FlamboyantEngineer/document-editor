@@ -3,6 +3,7 @@
 // before it, so a section a writer adds lands there whatever the caret, and the places a document
 // could take one are its insert points. An insertable section left empty can be taken out again.
 
+import { isHistoryTransaction } from 'prosemirror-history';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type Command, Plugin, Selection, type Transaction } from 'prosemirror-state';
 import {
@@ -13,8 +14,10 @@ import {
   type TemplateFile,
   type TemplateSection,
 } from '../model/index.js';
-import { contentStart, sectionOf, startingContent } from './document-sections.js';
-import { isLocalEdit, isRemoteTransaction } from './transaction-kind.js';
+import { replacedBodySelection } from './body-selection.js';
+import { contentStart, sectionOf } from './document-sections.js';
+import { startingContent } from './template-section-content.js';
+import { isLocalEdit, isRemoteTransaction, ROOM_HISTORY_META } from './transaction-kind.js';
 
 /** Where a document could take a template section it lacks. */
 export interface SectionInsertPoint {
@@ -86,8 +89,8 @@ export function insertTemplateSection(template: TemplateFile, name: string): Com
     const like = state.doc.firstChild;
     if (!point || !like || documentSections(state.doc).length === 0) return false;
     if (!dispatch) return true;
-    const content = startingContent(state, point.section);
-    const added = sectionOf(like, { attrs: { sectionName: name }, content });
+    const parts = startingContent(state.doc, point.section);
+    const added = sectionOf(like, { attrs: { sectionName: name }, ...parts });
     const tr = state.tr.insert(point.pos, added);
     const start = contentStart(added, point.pos);
     dispatch(tr.setSelection(Selection.near(tr.doc.resolve(start))).scrollIntoView());
@@ -151,7 +154,16 @@ export function createEmptySectionRemoval({
 }: EmptySectionRemovalOptions): Plugin {
   return new Plugin({
     appendTransaction(transactions, before, after) {
-      if (!transactions.some((tr) => isLocalEdit(tr, isRemote))) return null;
+      // Body replacement deliberately empties every later section. Undo and redo replay the
+      // original section structure, including any automatic removal that was part of that edit.
+      const local = transactions.some(
+        (tr) =>
+          isLocalEdit(tr, isRemote) &&
+          !replacedBodySelection(tr) &&
+          !isHistoryTransaction(tr) &&
+          tr.getMeta(ROOM_HISTORY_META) !== true,
+      );
+      if (!local) return null;
       const filled = filledInsertable(before.doc, template());
       if (filled.size === 0) return null;
       const still = filledInsertable(after.doc, template());

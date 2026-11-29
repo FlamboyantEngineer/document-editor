@@ -37,10 +37,10 @@ function inside(doc: Node, text: string): number {
   return found;
 }
 
-function preview(enabled = true) {
+function preview(enabled = true, template: TemplateFile = TEMPLATE) {
   const changes: TemplatePartChange[] = [];
   const doc = readDocumentFile(
-    templatePreviewDocument(TEMPLATE, undefined, { parts: true }),
+    templatePreviewDocument(template, undefined, { parts: true }),
     documentSchema,
   ).doc;
   const state = EditorState.create({
@@ -58,6 +58,50 @@ function preview(enabled = true) {
 }
 
 describe('editing template content in place', () => {
+  it('DOCE-SECTIONS-5.2 keeps a section footnote when editing its template preview', () => {
+    const note = {
+      type: 'footnote',
+      attrs: { id: 'footnote' },
+      content: [{ type: 'text', text: 'Original note.' }],
+    };
+    const content = [{ type: 'paragraph', content: [{ type: 'text', text: 'Cited text' }, note] }];
+    const { view, changes } = preview(true, {
+      ...TEMPLATE,
+      sections: [{ name: 'summary', content }],
+    });
+    const pos = inside(view.state.doc, 'Cited text');
+    view.dispatch(view.state.tr.insertText('See ', pos));
+    expect(changes[0]?.content[0]?.content?.[1]).toEqual(note);
+    view.destroy();
+  });
+
+  it('DOCE-SECTIONS-5.2 hands on a later page edit with all earlier blocks of the template part', () => {
+    const { view, changes } = preview();
+    const extraPage = readDocumentFile(
+      {
+        formatVersion: 1,
+        sections: [
+          { content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Next page' }] }] },
+        ],
+      },
+      documentSchema,
+    )
+      .doc.child(0)
+      .child(0);
+    view.dispatch(
+      view.state.tr
+        .insert(view.state.doc.content.size - 1, extraPage)
+        .setMeta('addToHistory', false),
+    );
+    changes.length = 0;
+    view.dispatch(view.state.tr.insertText('See ', inside(view.state.doc, 'Next page')));
+    expect(changes[0]?.content.map((block) => block.content?.[0]?.text)).toEqual([
+      'Summarise.',
+      'See Next page',
+    ]);
+    view.destroy();
+  });
+
   it('DOCE-SECTIONS-5.2 hands on each edit of a section content or placeholder', () => {
     const { view, changes } = preview();
     expect(editsTemplateContent(view.state)).toBe(true);

@@ -4,7 +4,9 @@ import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type HeadlessEditor, headlessEditor, readFixture } from '../../test/collab-fixtures.js';
-import { createPresence, listPeers } from '../engine/presence.js';
+import { documentWithRegions } from '../../test/pages-fixtures.js';
+import { selectBody } from '../engine/editing-commands.js';
+import { createPresence, listPeers, presenceKey } from '../engine/presence.js';
 import { suggestionsKey } from '../engine/suggestions.js';
 import type { DocumentFile } from '../model/index.js';
 import {
@@ -150,6 +152,37 @@ describe('awareness presence', () => {
     const [ada] = listPeers(b.state);
     expect(ada).toMatchObject({ id: 'ada', name: 'Ada', anchor: word, head: word + 4 });
     expect(listPeers(a.state)).toMatchObject([{ id: 'grace', name: 'Grace', color: '#c00' }]);
+  });
+
+  it('DOCE-COLLAB-1.5 highlights only the bodies another writer selected', async () => {
+    const { a, b, sync, awarenessA } = await pair();
+    const doc = documentWithRegions('First body', 'Second body');
+    a.dispatch(a.state.tr.replaceWith(0, a.state.doc.content.size, doc.content));
+    sync();
+    await settle();
+    const start = wordAt(a.state.doc, 'First body');
+    select(a, start);
+    expect(selectBody(a.state, (tr) => a.dispatch(tr))).toBe(true);
+    await settle();
+    const highlighted = () =>
+      presenceKey
+        .getState(b.state)
+        ?.decorations.find()
+        .filter(({ from, to }) => from < to)
+        .map(({ from, to }) => b.state.doc.textBetween(from, to));
+    expect(highlighted()).toEqual(['First body', 'Second body']);
+    const cursor = awarenessA.getStates().get(1)?.cursor as { anchor: unknown; head: unknown };
+    expect(cursor.anchor).toEqual(cursor.head);
+
+    select(a, start, start + 5);
+    await settle();
+    expect(highlighted()).toEqual(['First']);
+    expect(awarenessA.getStates().get(1)?.cursor).not.toHaveProperty('body');
+    const second = wordAt(a.state.doc, 'Second body');
+    select(a, second + 6, start + 6);
+    await settle();
+    expect(highlighted()).toEqual(['body', 'Second']);
+    expect(listPeers(b.state)[0]).toMatchObject({ anchor: second + 6, head: start + 6 });
   });
 
   it('DOCE-COLLAB-1.5 publishes the first writer’s caret once their document fills the room', async () => {

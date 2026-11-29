@@ -4,6 +4,7 @@
 import type { DocumentFile } from '../model/format/document-format.js';
 import type { TemplateFile } from '../model/format/template-format.js';
 import { BASE_TEMPLATE } from '../model/templates/base-template.js';
+import { stableKey } from '../utils/stable-key.js';
 import type {
   DocumentStoreAdapter,
   DocumentVersion,
@@ -149,23 +150,8 @@ const listed = ({
 }: StoredVersion): DocumentVersion =>
   structuredClone({ ...version, template: content.template ?? null, threads: discussion.length });
 
-const sameContent = (one: DocumentFile, other: DocumentFile) =>
-  JSON.stringify(one) === JSON.stringify(other);
-
-function baselineKey(content: DocumentFile): string {
-  return JSON.stringify(
-    { ...content, template: content.template ?? null },
-    (_key, value: unknown) => {
-      if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
-      const record = value as Record<string, unknown>;
-      return Object.fromEntries(
-        Object.keys(record)
-          .sort()
-          .map((key) => [key, record[key]]),
-      );
-    },
-  );
-}
+const contentKey = (content: DocumentFile) =>
+  stableKey({ ...content, template: content.template ?? null });
 
 /** The versions of a history: every saved state is a version, named or not. */
 export function createMemoryVersions(history: MemoryHistory): VersionStoreAdapter {
@@ -205,14 +191,15 @@ export function createMemoryVersions(history: MemoryHistory): VersionStoreAdapte
     create: (documentId, { content, label, baseContent }) => {
       const latest = history.versions(documentId)?.at(-1);
       if (!latest) return Promise.resolve(notFound(documentId));
-      if (baseContent && baselineKey(latest.content) !== baselineKey(baseContent))
+      const current = contentKey(latest.content);
+      if (baseContent && current !== contentKey(baseContent))
         return Promise.resolve({ ok: false, error: { kind: 'conflict' } });
       const template = history.template(content);
       if (!template.ok) return Promise.resolve(template);
       if (
-        sameContent(latest.content, content) &&
-        JSON.stringify(latest.templateSnapshot) === JSON.stringify(template) &&
-        JSON.stringify(latest.discussion) === JSON.stringify(history.discussion(documentId))
+        current === contentKey(content) &&
+        stableKey(latest.templateSnapshot) === stableKey(template) &&
+        stableKey(latest.discussion) === stableKey(history.discussion(documentId))
       ) {
         latest.label = label;
         history.touch(documentId);

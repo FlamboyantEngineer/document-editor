@@ -8,6 +8,7 @@ import type { Slice } from 'prosemirror-model';
 import { type EditorState, Plugin, PluginKey, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { cleanWordHtml, isWordHtml, type TemplateFile } from '../model/index.js';
+import { copiedSectionSlice } from '../model/pagination/page-slice.js';
 import { copyPastedSlice, keptStoredText } from './clipboard-copies.js';
 import { copiedText, parsePastedText } from './clipboard-text.js';
 import { unwrapPastedEmbeds } from './embeds.js';
@@ -79,15 +80,24 @@ export function createClipboard({ filters = [], template }: ClipboardOptions = {
       transformPastedHTML: (html, view) =>
         isWordHtml(html) ? cleanWordHtml(html, view.dom.ownerDocument) : html,
       clipboardTextParser: (text, $context) => parsePastedText(text, $context),
-      transformCopied: (slice) => {
-        slice.content.descendants((node) => {
+      transformCopied: (slice, view) => {
+        const { selection } = view.state;
+        // A dragged node has no selection-relative list number.
+        const from =
+          slice.content.firstChild?.type.name === 'page_section' && slice.eq(selection.content())
+            ? selection.$from
+            : undefined;
+        const copied = copiedSectionSlice(slice, from);
+        copied.content.descendants((node) => {
           const kept = keptStoredText(node);
           if (kept !== null) copiedKept.add(kept);
         });
-        return slice;
+        return copied;
       },
       clipboardTextSerializer: (slice, view) =>
-        slice.eq(view.state.selection.content()) ? copiedText(view.state, { template }) : '',
+        slice.eq(copiedSectionSlice(view.state.selection.content(), view.state.selection.$from))
+          ? copiedText(view.state, { template })
+          : '',
       transformPasted: (slice, view) => {
         const dropped = drop;
         drop = null;

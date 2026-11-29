@@ -29,6 +29,59 @@ async function open() {
   return { host, session };
 }
 
+it.each(['content', 'discussion', 'template'] as const)(
+  'DOCE-VERSIONS-5.5 reuses a revision when only %s property order changes',
+  async (part) => {
+    const template: TemplateFile = { id: 'report', formatVersion: 1, name: 'Report' };
+    const thread = {
+      id: 't',
+      quote: 'First',
+      state: 'open' as const,
+      suggestion: null,
+      entries: [],
+    };
+    let reverse = false;
+    const history = createMemoryHistory(
+      () => 'Ada',
+      () => new Date(0),
+      {
+        template: () => ({
+          ok: true,
+          value:
+            reverse && part === 'template'
+              ? { name: 'Report', formatVersion: 1, id: 'report' }
+              : template,
+        }),
+        discussion: () => [
+          reverse && part === 'discussion'
+            ? {
+                entries: thread.entries,
+                suggestion: null,
+                state: thread.state,
+                quote: 'First',
+                id: 't',
+              }
+            : thread,
+        ],
+      },
+    );
+    history.record('doc', content);
+    reverse = true;
+    const replacement =
+      part === 'content'
+        ? { sections: content.sections, formatVersion: content.formatVersion }
+        : content;
+    const store = createMemoryVersions(history);
+    const named = await store.create?.('doc', {
+      content: replacement,
+      baseContent: replacement,
+      label: 'Final',
+    });
+    expect(named).toMatchObject({ ok: true, value: { revision: 'rev-1', label: 'Final' } });
+    expect(history.versions('doc')).toHaveLength(1);
+  },
+);
+
 describe('revision discussion snapshots', () => {
   it('DOCE-VERSIONS-5.5 captures changed discussion as a distinct immutable revision with content', async () => {
     const { host, session } = await open();

@@ -58,12 +58,20 @@ export function parseKey(name: string): RecordKey | null {
 }
 
 /** A record without the fields that hold nothing, as the shared document keeps plain values only. */
-export function plain<T extends object>(record: T): T {
+function plain<T extends object>(record: T): T {
   return Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined)) as T;
 }
 
 const fieldsOf = (value: unknown): Fields | null =>
   typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Fields) : null;
+
+// Yjs keeps attributes by reference. Detach values crossing the room boundary.
+export const roomRecord = <T extends object>(record: T): T => plain(structuredClone(record));
+
+function metaOf(value: unknown) {
+  const fields = fieldsOf(value);
+  return fields ? structuredClone(fields) : undefined;
+}
 
 const textOf = (value: unknown): string | undefined =>
   typeof value === 'string' ? value : undefined;
@@ -127,7 +135,7 @@ function threadOf(id: string, value: unknown): CommentThread | null {
     decision: optional(fields.decision, decisionOf),
     automatic: fields.automatic === true ? true : undefined,
     agent: textOf(fields.agent),
-    meta: fieldsOf(fields.meta) ?? undefined,
+    meta: metaOf(fields.meta),
   });
 }
 
@@ -144,7 +152,7 @@ export function entryOf(id: string, value: unknown): CommentEntry | null {
     createdAt,
     editedAt: textOf(editedAt),
     agent: textOf(agent),
-    meta: fieldsOf(meta) ?? undefined,
+    meta: metaOf(meta),
     deletedBy: textOf(deletedBy),
     deletedAt: textOf(deletedAt),
   });
@@ -192,16 +200,6 @@ const fieldReaders: Record<ThreadFieldKind, (thread: CommentThread, fields: Fiel
 
 const isFieldKind = (kind: RecordKey[0]): kind is ThreadFieldKind =>
   Object.hasOwn(fieldReaders, kind);
-
-function addReaction(
-  reactions: Record<string, string[]> | undefined,
-  { emoji, person }: { emoji: string; person: string },
-): Record<string, string[]> {
-  // The emoji comes from a record's key, so it may be a name every object has, such as
-  // `constructor`: only the reactions' own entries are read, and the new list is an own entry too.
-  const people = reactions && Object.hasOwn(reactions, emoji) ? (reactions[emoji] ?? []) : [];
-  return { ...reactions, ...Object.fromEntries([[emoji, [...people, person].sort()]]) };
-}
 
 type Stored = readonly [key: RecordKey, value: unknown];
 
@@ -264,15 +262,37 @@ export function readRecordThreads(records: ReadonlyMap<string, unknown>): Commen
   );
 }
 
-function threadsFrom(records: readonly Stored[]): CommentThread[] {
-  const threads = threadsOf(records);
-  const entries = entriesOf(records);
+// Collect people per target and emoji before sorting each list once.
+function attachReactions(
+  records: readonly Stored[],
+  threads: Map<string, CommentThread>,
+  entries: Map<string, Map<string, CommentEntry>>,
+) {
+  const byTarget = new Map<CommentThread | CommentEntry, Map<string, string[]>>();
   for (const [key] of records) {
     if (key[0] !== 'reaction') continue;
     const [, threadId, entryId, emoji, person] = key;
     const target = entryId ? entries.get(threadId)?.get(entryId) : threads.get(threadId);
-    if (target) target.reactions = addReaction(target.reactions, { emoji, person });
+    if (!target || (entryId && target.deletedAt)) continue;
+    let groups = byTarget.get(target);
+    if (!groups) {
+      groups = new Map();
+      byTarget.set(target, groups);
+    }
+    const people = groups.get(emoji);
+    if (people) people.push(person);
+    else groups.set(emoji, [person]);
   }
+  for (const [target, groups] of byTarget)
+    target.reactions = Object.fromEntries(
+      [...groups].map(([emoji, people]) => [emoji, people.sort()]),
+    );
+}
+
+function threadsFrom(records: readonly Stored[]): CommentThread[] {
+  const threads = threadsOf(records);
+  const entries = entriesOf(records);
+  attachReactions(records, threads, entries);
   return [...threads.values()].map((thread) => {
     const listed = [...(entries.get(thread.id)?.values() ?? [])];
     listed.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));

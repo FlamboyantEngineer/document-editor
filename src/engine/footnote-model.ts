@@ -4,6 +4,7 @@
 import { Fragment, type Node as ProseMirrorNode, type ResolvedPos } from 'prosemirror-model';
 import { type EditorState, PluginKey } from 'prosemirror-state';
 import { regionBeside, regionKind } from '../model/index.js';
+import { inlineCommandSelection } from './inline-command-selection.js';
 
 /** Where a footnote is, its marker in the text and its entry. */
 export interface FootnoteAt {
@@ -159,5 +160,8 @@ export function canCiteBeside($pos: ResolvedPos, places: ReadonlySet<string>): b
 /** Whether the selection is where a footnote may be cited (`canCiteAt`). */
 export function canInsertFootnote(state: EditorState): boolean {
   const { footnote_reference: marker, footnote_entry: entry } = state.schema.nodes;
-  return Boolean(marker && entry) && canCiteAt(state.selection.$from, citingPlacesOf(state));
+  return (
+    Boolean(marker && entry) &&
+    canCiteAt(inlineCommandSelection(state.selection).$from, citingPlacesOf(state))
+  );
 }

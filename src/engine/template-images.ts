@@ -2,6 +2,7 @@
 // section's starting content or placeholder, as a template image stored by its asset and snapshot.
 
 import type { Command } from 'prosemirror-state';
+import { inlineCommandSelection, inlineCommandTransaction } from './inline-command-selection.js';
 
 /** An image asset a template places. */
 export interface TemplateImageAsset {
@@ -31,7 +32,8 @@ function placedSize({ width, height }: TemplateImageAsset) {
 export function insertTemplateImage(asset: TemplateImageAsset): Command {
   return (state, dispatch) => {
     const type = state.schema.nodes.image;
-    const { $from, $to } = state.selection;
+    const selection = inlineCommandSelection(state.selection);
+    const { $from, $to } = selection;
     const fits =
       type !== undefined &&
       $from.sameParent($to) &&
@@ -52,7 +54,9 @@ export function insertTemplateImage(asset: TemplateImageAsset): Command {
         templateImageNaturalHeight: asset.height,
         alt: asset.name,
       });
-      dispatch(state.tr.replaceSelectionWith(image).scrollIntoView());
+      dispatch(
+        inlineCommandTransaction(state, selection).replaceSelectionWith(image).scrollIntoView(),
+      );
     }
     return true;
   };

@@ -71,10 +71,10 @@ Verification: `src/engine/section-insertion.test.ts`
 
 ### DOCE-SECTIONS-2.7 - Emptied sections
 
-`createEmptySectionRemoval({ template, isRemote })`, which the document editor installs, shall take out each insertable section (DOCE-SECTIONS-2.5) that the writer's change leaves holding nothing, one empty text block, in the same undo step as that change, keeping at least one section. A section added empty, and a change from another writer (`isRemote`), shall be left as they are.
+`createEmptySectionRemoval({ template, isRemote })`, which the document editor installs, shall take out each insertable section (DOCE-SECTIONS-2.5) that the writer's change leaves holding nothing, one empty text block, in the same undo step as that change, keeping at least one section. A section added empty, and a change from another writer (`isRemote`), shall be left as they are. Replacing or deleting a body Select All selection or text dragged across section bodies (DOCE-EDITING-2.6) keeps every section, including an insertable section whose body becomes empty. Undo and redo restore the section structure of the original edit.
 
 Implementation: `src/engine/section-insertion.ts`, `src/engine/figure-defaults.ts`, `src/components/document-editor/use-document-layout.ts`
-Verification: `src/engine/section-insertion.test.ts`
+Verification: `src/engine/section-insertion.test.ts`, `src/pagination/projection-body-selection.test.ts`
 
 ## DOCE-SECTIONS-3 - Sections in the editor
 
@@ -124,7 +124,7 @@ Verification: `src/engine/template-sync.test.ts`
 
 ### DOCE-SECTIONS-4.2 - Bringing sections back in line
 
-`syncTemplateSections(template, options)` shall give each stale section the template's content again, each of its script blocks keeping the output and run record of the section's script block of the same script, in order, make each unexpected section a plain one, keeping its content, and add each missing required section after the sections the template places before it and the plain sections up to the next section the template places after it, with its starting content, giving each element it brings without an id one (DOCE-EDITING-1.1); it is refused when nothing drifted. The change shall be a system change (`markSystemChange`, DOCE-EDITING-3.2) outside the undo history, so the edit lock on the sections it brings back (DOCE-SECTIONS-4.3) and suggest mode let it pass.
+`syncTemplateSections(template, options)` shall give each stale section the template's content again, each of its script blocks keeping the output and run record of the section's script block of the same script, in order, make each unexpected section a plain one, keeping its content, and add each missing required section after the sections the template places before it and the plain sections up to the next section the template places after it, with its starting content, giving each element it brings without an id one (DOCE-EDITING-1.1); it is refused when nothing drifted. The change shall be a system change (`markSystemChange`, DOCE-EDITING-3.2) outside the undo history, so the edit lock on the sections it brings back (DOCE-SECTIONS-4.3) and suggest mode let it pass. Inserting or restoring template content keeps each cited footnote's body, including a changed note in a locked section. Its marker and entry use an id free among the footnotes kept elsewhere in the document.
 
 Implementation: `src/engine/template-sync.ts`, `src/engine/document-sections.ts`
 Verification: `src/engine/template-sync.test.ts`
@@ -154,7 +154,7 @@ Verification: `src/engine/region-editing.test.ts`, `e2e/template-editor.spec.ts`
 
 ### DOCE-SECTIONS-5.2 - Section content and placeholders in place
 
-While `createTemplateContentEditing` is enabled, which the document editor's `onTemplatePartChange` turns on, on a template's preview shown in parts (DOCE-TEMPLATES-8.6) each section shall be marked with what it holds (`data-template-part`: `content`, `placeholder` or `sample`), and a writer's edit of a template section's starting content or placeholder shall be handed to `onChange` as the section's name, the part and its stored content (`writeStoredContent`), which `withTemplatePart` writes into the template. An empty content part shows the template section's placeholder (DOCE-SECTIONS-1.3) as the template has it now. It marks nothing and hands on nothing while it is off.
+While `createTemplateContentEditing` is enabled, which the document editor's `onTemplatePartChange` turns on, on a template's preview shown in parts (DOCE-TEMPLATES-8.6) each section shall be marked with what it holds (`data-template-part`: `content`, `placeholder` or `sample`), and a writer's edit of a template section's starting content or placeholder shall be handed to `onChange` as the section's name, the part and its stored content (`writeStoredContent`), which `withTemplatePart` writes into the template. An empty content part shows the template section's placeholder (DOCE-SECTIONS-1.3) as the template has it now. It marks nothing and hands on nothing while it is off. An edited part includes all its pages and its footnotes' current bodies.
 
 Implementation: `src/engine/template-content-editing.ts`, `src/model/templates/template-preview.ts`, `src/components/document-editor/use-document-layout.ts`, `labs/src/template-content.lab.tsx`
 Verification: `src/engine/template-content-editing.test.ts`, `e2e/template-content.spec.ts`
