@@ -69,7 +69,7 @@ const MARKS: readonly (readonly Mark[])[] = [
   [mark('em')],
   [mark('code')],
   [mark('strong'), mark('em')],
-]
+];
 
 // A paragraph or heading of random words in random marks, with hard breaks, tabs, double spaces,
 // words longer than a line, right-to-left words, CJK, emoji and soft hyphens.
