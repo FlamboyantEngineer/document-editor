@@ -2,7 +2,7 @@
 // base library's `Menubar`, each menu built from the editor's commands (`menubarMenus`).
 
 import { Menubar, MenubarMenu } from '@flamboyantengineer/ui-components/menubar';
-import { memo, useCallback, useMemo, useRef } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { createHooks } from '../../utils/hooks.js';
 import type { EditorContext } from './editor-context.js';
 import { useEditorPart, useEditorReader } from './editor-store.js';
@@ -52,22 +52,33 @@ export const DocumentMenubar = memo(function DocumentMenubar({
     });
     return { labels: basics.labels, menus: menubarMenus(context, { ...menus, groups }, options) };
   }, [basics, read, templateStyle, features, shell, menus, options]);
-  // Whether a menu built its entries since the bar last drew: then one is open, and the bar draws
-  // again for each state, so the open menu builds its entries from it. A bar drawn with every menu
-  // closed clears it, and the states after draw nothing.
-  const open = useRef(false);
-  open.current = false;
-  useEditorPart(useCallback((context: EditorContext) => (open.current ? context : CLOSED), []));
+  // The menu open now, as the bar reports it: while one is, the bar draws again for each state, so
+  // the open menu builds its entries from it; with every menu closed, the states draw nothing.
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
+  useEditorPart(
+    useCallback((context: EditorContext) => (openMenu === null ? CLOSED : context), [openMenu]),
+  );
+  // A move from one menu to the next reports both, in either order; only the open one is kept.
+  const reportOpen = (id: string) => (isOpen: boolean) => {
+    setOpenMenu((current) => {
+      if (isOpen) return id;
+      return current === id ? null : current;
+    });
+  };
   if (!built) return null;
   const entriesOf = (menu: DocumentMenu) => () => {
-    open.current = true;
     const context = read();
     return context ? menu.entries(context) : [];
   };
   return (
     <Menubar {...hooks.slot('menubar')} aria-label={built.labels.menubar} size="sm">
       {built.menus.map((menu) => (
-        <MenubarMenu key={menu.id} label={menu.label} items={entriesOf(menu)} />
+        <MenubarMenu
+          key={menu.id}
+          label={menu.label}
+          items={entriesOf(menu)}
+          onOpenChange={reportOpen(menu.id)}
+        />
       ))}
     </Menubar>
   );

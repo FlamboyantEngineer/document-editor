@@ -190,6 +190,30 @@ describe('the toolbar, menubar, find bar and selection toolbar', () => {
     );
   });
 
+  it('DOCE-EDITOR-4.10 follows the menu open after a move between menus, and none once closed', async () => {
+    const { user, dispatch, caretIn, typeInWord } = await setup();
+    const bar = screen.getByRole('menubar');
+    await user.click(within(bar).getByRole('menuitem', { name: 'Insert' }));
+    await user.hover(within(bar).getByRole('menuitem', { name: 'Edit' }));
+    expect(await screen.findByRole('menuitem', { name: /Undo/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    dispatch((state) => state.tr.insertText('x', startOf(state, 'ello')));
+    await waitFor(() =>
+      expect(screen.getByRole('menuitem', { name: /Undo/ })).not.toHaveAttribute(
+        'aria-disabled',
+        'true',
+      ),
+    );
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
+    caretIn('ello', 2);
+    await typeInWord();
+    const counts = await typeInWord();
+    expect(drawnOf(counts.drawn)).toEqual({});
+  });
+
   it('DOCE-EDITOR-1.7 draw each value they show when a state changes it', async () => {
     const { user, view, dispatch, caretIn } = await setup();
     const toolbar = screen.getByRole('toolbar', { name: 'Formatting' });
