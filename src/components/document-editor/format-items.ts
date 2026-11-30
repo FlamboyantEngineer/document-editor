@@ -28,6 +28,7 @@ import {
   wrapInListAndJoin,
 } from '../../engine/index.js';
 import { visitSelectedNodes } from '../../engine/selected-nodes.js';
+import { keptByShape } from '../../engine/shape-kept.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 import type { ToolbarButtonItem, ToolbarItem } from './toolbar-items.js';
 
@@ -111,18 +112,27 @@ export function markItems(schema: Schema, labels: DocumentEditorLabels, shortcut
   });
 }
 
+/**
+ * A list button's command: it wraps the selection in a list of `type`, joined with one beside it, or,
+ * while the selection is in such a list, lifts the items out of it.
+ */
+export function listCommand(type: NodeType, item: NodeType): Command {
+  return (current, dispatch, view) => {
+    if (!isInList(current, type)) return wrapInListAndJoin(type)(current, dispatch, view);
+    const lift = isBodySelection(current.selection) ? liftBodyLists : liftListItem(item);
+    return lift(current, dispatch, view);
+  };
+}
+
 /** The bulleted and numbered list items, each lifting the items out while pressed. */
 export function listItems(schema: Schema, labels: DocumentEditorLabels, shortcuts: ShortcutTable) {
   const item = schema.nodes.list_item;
   return LISTS.flatMap(({ id, name, icon, label }): ToolbarItem[] => {
     const type = schema.nodes[name];
     if (!type || !item) return [];
-    // A pressed list button lifts the items out of the list.
-    const command: Command = (current, dispatch, view) => {
-      if (!isInList(current, type)) return wrapInListAndJoin(type)(current, dispatch, view);
-      const lift = isBodySelection(current.selection) ? liftBodyLists : liftListItem(item);
-      return lift(current, dispatch, view);
-    };
+    // Whether it can run reads the content around the selection's blocks, not their text, so a
+    // letter typed keeps the answer.
+    const command = keptByShape(listCommand(type, item));
     return [
       commandItem(
         {

@@ -1,13 +1,16 @@
+import { joinBackward } from 'prosemirror-commands';
+import { sinkListItem } from 'prosemirror-schema-list';
 import { type Command, EditorState, TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema, parseMarkup } from '../../../test/document-markup.js';
 import { documentWithRegions } from '../../../test/pages-fixtures.js';
 import { createBodySelection } from '../../engine/body-selection.js';
+import { keptByShape } from '../../engine/shape-kept.js';
 import { DEFAULT_SHORTCUTS } from '../../engine/shortcuts.js';
 import { documentRegions } from '../../model/index.js';
 import { createEditorContext } from './editor-context.js';
 import { DEFAULT_EDITOR_LABELS } from './editor-labels.js';
-import { isMarkActive, listItems } from './format-items.js';
+import { isMarkActive, listCommand, listItems } from './format-items.js';
 
 const strong = documentSchema.marks.strong;
 
@@ -72,5 +75,100 @@ describe('format buttons', () => {
     const state = selected('<p><strong>Bold</strong> plain</p>', 8, 8);
     expect(isMarkActive(state, strong)).toBe(false);
     expect(isMarkActive(state.apply(state.tr.addStoredMark(strong.create())), strong)).toBe(true);
+  });
+
+  it('DOCE-EDITOR-4.1 keeps the list buttons answering as their commands do, through edits and caret moves', () => {
+    const { bullet_list: bullets, ordered_list: numbers, list_item: item } = documentSchema.nodes;
+    if (!bullets || !numbers || !item) throw new Error('No lists.');
+    const lists = [bullets, numbers].map((type) => ({
+      plain: listCommand(type, item),
+      kept: keptByShape(listCommand(type, item)),
+    }));
+    let state = EditorState.create({
+      doc: parseMarkup(
+        '<h2>Title here</h2><p>First para text</p>' +
+          '<ul><li><p>One item</p><ul><li><p>Nested first</p></li></ul></li><li><p>Two item</p></li></ul>' +
+          '<p>Middle para</p><ol><li><p>Ordered one</p></li></ol>' +
+          '<table><tbody><tr><td><p>Cell text</p></td><td><p>Other cell</p></td></tr></tbody></table>' +
+          '<p>Last para</p>',
+      ),
+    });
+    const answers = new Set<boolean>();
+    const expectSame = () => {
+      for (const { plain, kept } of lists) {
+        const answer = plain(state);
+        const block = state.selection.$from.parent.textBetween(
+          0,
+          state.selection.$from.parent.content.size,
+        );
+        expect(kept(state), block).toBe(answer);
+        answers.add(answer);
+      }
+    };
+    // Where a text ends, or starts, in the document.
+    const at = (text: string, start = false) => {
+      let found = -1;
+      state.doc.descendants((node, pos) => {
+        const index = node.isText ? (node.text ?? '').indexOf(text) : -1;
+        if (found < 0 && index >= 0) found = pos + index + (start ? 0 : text.length);
+        return found < 0;
+      });
+      if (found < 0) throw new Error(`No ${text}.`);
+      return found;
+    };
+    const caret = (text: string, start = false) => {
+      state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, at(text, start))));
+      expectSame();
+    };
+    const type = (letters: string) => {
+      for (const letter of letters) {
+        state = state.apply(state.tr.insertText(letter));
+        expectSame();
+      }
+    };
+    const run = (command: Command) => {
+      command(state, (tr) => {
+        state = state.apply(tr);
+      });
+      expectSame();
+    };
+    for (const text of [
+      'First para',
+      'Title',
+      'One item',
+      'Nested first',
+      'Cell text',
+      'Ordered',
+    ]) {
+      caret(text);
+      type('xy');
+    }
+    // Within a block, then across blocks.
+    state = state.apply(
+      state.tr.setSelection(TextSelection.create(state.doc, at('First', true), at('para'))),
+    );
+    expectSame();
+    state = state.apply(
+      state.tr.setSelection(TextSelection.create(state.doc, at('First', true), at('Middle'))),
+    );
+    expectSame();
+    caret('Middle para');
+    run((current, dispatch) => Boolean(dispatch?.(current.tr.split(current.selection.from))));
+    type('z');
+    const [bulleted] = lists;
+    if (!bulleted) throw new Error('No bullets.');
+    caret('Last para');
+    run(bulleted.plain);
+    type('q');
+    run(bulleted.plain);
+    caret('Two item');
+    run(sinkListItem(item));
+    type('w');
+    caret('Ordered', true);
+    run(joinBackward);
+    type('e');
+    caret('Two item', true);
+    run(joinBackward);
+    expect(answers).toEqual(new Set([true, false]));
   });
 });
