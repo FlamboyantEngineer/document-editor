@@ -57,6 +57,29 @@ describe('lineMarks', () => {
     ]);
   });
 
+  it("DOCE-PAGINATION-11.2 stretches only the spaces after a justified line's last tab", () => {
+    // Each line is ten characters of 10px; the room of 90px goes to the spaces after the tab.
+    const justified = (text: string, perLine: number) =>
+      lineMarks(paragraph(text), table(text.length, perLine, { justify: true })).filter(
+        (mark) => mark.class === 'de-forced-lines__justified',
+      );
+    // A tab in the middle: `a b` before it keeps its spaces, `c d e ` after it shares the room.
+    expect(justified('a b\tc d e ZZ', 10)).toEqual([
+      { from: 4, to: 9, class: 'de-forced-lines__justified', style: '--de-word-spacing: 45.000px' },
+    ]);
+    // A tab at the start: every space after it.
+    expect(justified('\ta b c d ZZ', 9)).toEqual([
+      { from: 1, to: 8, class: 'de-forced-lines__justified', style: '--de-word-spacing: 30.000px' },
+    ]);
+    // A tab at the end, or followed only by the spaces hanging at the line's end: not stretched.
+    expect(justified('a b cd\tZZZZ', 7)).toEqual([]);
+    expect(justified('a b\tcd ZZZZ', 7)).toEqual([]);
+    // Two tabs: only the spaces after the last.
+    expect(justified('a\tb c\td e ZZ', 10)).toEqual([
+      { from: 6, to: 9, class: 'de-forced-lines__justified', style: '--de-word-spacing: 90.000px' },
+    ]);
+  });
+
   it('DOCE-PAGINATION-11.12 counts only the shown spaces of a justified line', () => {
     // The hidden range holds two spaces of the line's five; the shown three take its free room.
     const node = paragraph('a b x y c d');

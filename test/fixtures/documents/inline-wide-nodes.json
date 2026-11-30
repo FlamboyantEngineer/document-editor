@@ -1863,6 +1863,52 @@
               "text": " ends here."
             }
           ]
+        },
+        {
+          "type": "blockquote",
+          "attrs": {
+            "id": "3b006aa5"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "id": "3b006bb6",
+                "style": "justified-sans"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "by Ta $9.99 every "
+                },
+                {
+                  "type": "text",
+                  "text": "$9.99 reports in AVA P.O. on fjords "
+                },
+                {
+                  "type": "text",
+                  "text": "We \u041f\u0440\u0438\u0432\u0435\u0442 (parenthetical) barometer To, "
+                },
+                {
+                  "type": "text",
+                  "text": "state-of-the-art tab\tbed rainfall at barometer and 12:30"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "attrs": {
+                "id": "3b006cc7",
+                "style": "justified-sans"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Gauge\tnorth bed rain gauge reads low after a dry week and cold night, beans grow slowly\tand the reading room opens at nine with maps kept flat on the shelf by the west window"
+                }
+              ]
+            }
+          ]
         }
       ]
     }

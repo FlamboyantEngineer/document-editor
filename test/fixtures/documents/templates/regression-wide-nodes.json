@@ -3,6 +3,15 @@
   "id": "regression-wide-nodes",
   "name": "Wide nodes in the header",
   "parent": "regression-base",
+  "styles": {
+    "custom": {
+      "justified-sans": {
+        "font": "Arial",
+        "size": "11.5pt",
+        "alignment": "justify"
+      }
+    }
+  },
   "header": {
     "content": [
       {

@@ -8,7 +8,7 @@ import { countPrefix } from '../utils/count-prefix.js';
 import { clusterEnd, clusterStart } from './graphemes.js';
 import { atomAt, positionText } from './inline-content.js';
 import type { LineTable, TextLine, ValueWordAt } from './line-table.js';
-import { shownLine, shownText } from './line-visibility.js';
+import { shownLine, shownRanges, shownText } from './line-visibility.js';
 import type { ReservedBox } from './reserved-boxes.js';
 
 /** A range of a block's content, by offset, and the hooks drawing it on its line. */
@@ -163,6 +163,16 @@ function justifiedRoom(
   return { room, words: ends ? values.slice(0, -1) : values };
 }
 
+// Where a line's last shown tab is, or null.
+function lastTab(node: ProseMirrorNode, { hidden }: LineTable, line: TextLine): number | null {
+  let found: number | null = null;
+  for (const [from, to] of shownRanges(hidden, line.from, line.to)) {
+    const at = positionText(node, from, to).lastIndexOf('\t');
+    if (at >= 0) found = from + at;
+  }
+  return found;
+}
+
 // The marks that stretch a justified line's spaces by one width each: its text's
 // (`de-forced-lines__justified`) and, after each of its values' words, a gap as wide as that word's
 // spaces stretch (`de-forced-lines__gap`), since the page draws a value's words beside its text.
@@ -172,8 +182,13 @@ function justifiedMarks(
   { line, text, values }: { line: TextLine; text: string; values: readonly ValueWordAt[] },
 ): LineMark[] {
   if (!table.justify) return [];
-  const { room, words } = justifiedRoom(node, table, { line, values });
-  const textSpaces = spacesIn(text);
+  const { room, words: all } = justifiedRoom(node, table, { line, values });
+  // Only the spaces after a line's last tab are stretched, as a word processor does: one before it
+  // would move the tab's start, which shrinks the tab or passes its stop.
+  const tab = text.includes('\t') ? lastTab(node, table, line) : null;
+  const from = tab === null ? line.from : tab + 1;
+  const words = tab === null ? all : all.filter((word) => word.at > tab);
+  const textSpaces = spacesIn(tab === null ? text : text.slice(text.lastIndexOf('\t') + 1));
   const spaces = textSpaces + words.reduce((sum, word) => sum + word.spaces, 0);
   if (spaces === 0 || room <= 0) return [];
   const each = room / spaces;
@@ -181,7 +196,7 @@ function justifiedMarks(
   if (line.to > line.from && textSpaces > 0) {
     const end = line.to - (text.length - text.trimEnd().length);
     const style = `--de-word-spacing: ${px(each)}`;
-    marks.push({ from: line.from, to: end, class: 'de-forced-lines__justified', style });
+    marks.push({ from, to: end, class: 'de-forced-lines__justified', style });
   }
   for (const word of words)
     if (word.spaces > 0)
