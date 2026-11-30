@@ -89,6 +89,23 @@ function textPieces(text: string, at: number, scan: ReturnType<typeof scanMarks>
   return pieces;
 }
 
+// Accumulate marks in drawing order without copying earlier marks at the same position.
+function addMark(groups: Map<number, LineMark[]>, position: number, mark: LineMark): void {
+  const group = groups.get(position);
+  if (group) group.push(mark);
+  else groups.set(position, [mark]);
+}
+
+// An empty element of a mark's hooks.
+const emptyMarkTree = (mark: LineMark) =>
+  printElement('span', { class: mark.class, ...(mark.style ? { style: mark.style } : {}) });
+
+// The marks drawn as empty elements between a block's children, as a view draws their widgets.
+const BETWEEN_CHILDREN: ReadonlySet<string> = new Set([
+  'de-forced-lines__end',
+  'de-forced-lines__indent',
+]);
+
 /**
  * A text block's content drawn on its lines: its inline content in its marks, cut where the line
  * marks start and end, with each mark's hooks on the content it covers.
@@ -100,19 +117,19 @@ export function linesContent(
 ): PrintTree[] {
   const items: MarkedTrees[] = [];
   const scan = scanMarks(marks);
-  const indents = new Map(
-    marks
-      .filter((mark) => mark.from === mark.to && mark.class === 'de-forced-lines__indent')
-      .map((mark) => [mark.from, mark]),
-  );
+  // The empty elements drawn between two children: a line's end after an inline node, and the
+  // indent of an empty line after a hard break.
+  const empty = new Map<number, LineMark[]>();
+  for (const mark of marks)
+    if (mark.from === mark.to && BETWEEN_CHILDREN.has(mark.class)) addMark(empty, mark.from, mark);
   let before: MarkedTrees['marks'] = [];
-  const addIndent = (offset: number) => {
-    const mark = indents.get(offset);
-    if (mark) items.push({ marks: before, trees: [emptyMarkTree(mark)] });
+  const addEmpty = (offset: number) => {
+    const trees = (empty.get(offset) ?? []).map(emptyMarkTree);
+    if (trees.length) items.push({ marks: before, trees });
   };
   block.forEach((child, offset) => {
     // A negative-side widget at a child boundary inherits the preceding content's marks.
-    addIndent(offset);
+    addEmpty(offset);
     before = child.marks;
     if (child.isText) {
       items.push({ marks: child.marks, trees: textPieces(child.text ?? '', offset, scan) });
@@ -125,7 +142,7 @@ export function linesContent(
     const hooks = hooksOf(scan(offset).active.filter((mark) => mark.to >= offset + child.nodeSize));
     items.push({ marks: child.marks, trees: hooks ? withHooks(drawn, hooks) : drawn });
   });
-  addIndent(block.content.size);
+  addEmpty(block.content.size);
   return markedContent(items);
 }
 
@@ -188,13 +205,6 @@ export function shownTrees({ label, text, unread = false }: ShownText): PrintTre
   return trees;
 }
 
-// Accumulate marks in drawing order without copying earlier marks at the same position.
-function addMark(groups: Map<number, LineMark[]>, position: number, mark: LineMark): void {
-  const group = groups.get(position);
-  if (group) group.push(mark);
-  else groups.set(position, [mark]);
-}
-
 /** Where the forced lines break inside each variable's value: their marks, by position inside it. */
 export function valueBreaks(
   blocks: readonly { readonly pos: number; readonly marks: readonly LineMark[] }[],
@@ -208,9 +218,6 @@ export function valueBreaks(
     }
   return found;
 }
-
-const emptyMarkTree = (mark: LineMark) =>
-  printElement('span', { class: mark.class, ...(mark.style ? { style: mark.style } : {}) });
 
 /** A reserved value row, with its line feed outside the fixed-width inline box. */
 export function reservedValueTree(text: string, width: number): PrintTree {

@@ -27,6 +27,7 @@ import headingKeepWithNext from '../../../test/fixtures/documents/heading-keep-w
 import headingsAllLevels from '../../../test/fixtures/documents/headings-all-levels.json' with { type: 'json' };
 import inlineGeometry from '../../../test/fixtures/documents/inline-geometry.json' with { type: 'json' };
 import inlineImages from '../../../test/fixtures/documents/inline-images.json' with { type: 'json' };
+import inlineLineEnds from '../../../test/fixtures/documents/inline-line-ends.json' with { type: 'json' };
 import inlineMarks from '../../../test/fixtures/documents/inline-marks.json' with { type: 'json' };
 import lineBreaksAndWritingSystems from '../../../test/fixtures/documents/line-breaks-and-writing-systems.json' with { type: 'json' };
 import linkedCode from '../../../test/fixtures/documents/linked-code.json' with { type: 'json' };
@@ -66,6 +67,7 @@ import regressionFootnotes from '../../../test/fixtures/documents/templates/regr
 import regressionInline from '../../../test/fixtures/documents/templates/regression-inline.json' with { type: 'json' };
 import regressionLocked from '../../../test/fixtures/documents/templates/regression-locked.json' with { type: 'json' };
 import regressionMixedGeometry from '../../../test/fixtures/documents/templates/regression-mixed-geometry.json' with { type: 'json' };
+import regressionMonospace from '../../../test/fixtures/documents/templates/regression-monospace.json' with { type: 'json' };
 import regressionNumbering from '../../../test/fixtures/documents/templates/regression-numbering.json' with { type: 'json' };
 import regressionRoman from '../../../test/fixtures/documents/templates/regression-roman.json' with { type: 'json' };
 import regressionTables from '../../../test/fixtures/documents/templates/regression-tables.json' with { type: 'json' };
@@ -91,6 +93,7 @@ export const REGRESSION_DOCUMENTS = {
   'headings-all-levels': headingsAllLevels,
   'inline-geometry': inlineGeometry,
   'inline-images': inlineImages,
+  'inline-line-ends': inlineLineEnds,
   'inline-marks': inlineMarks,
   'line-breaks-and-writing-systems': lineBreaksAndWritingSystems,
   'linked-code': linkedCode,
@@ -139,6 +142,7 @@ const TEMPLATES = new Map<string, unknown>([
     regressionInline,
     regressionLocked,
     regressionMixedGeometry,
+    regressionMonospace,
     regressionNumbering,
     regressionRoman,
     regressionTables,
