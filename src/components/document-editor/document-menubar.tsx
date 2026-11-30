@@ -21,6 +21,31 @@ const hooks = createHooks('document-editor', ['menubar']);
 // What a menubar with every menu closed reads from a state: nothing, so it draws for none.
 const CLOSED = null;
 
+// The editor's mode facts, which decide again which menus have entries to show: a menu empty while
+// the document is read, or in another mode or layout, is left out (DOCE-EDITOR-4.10).
+interface ModeFacts {
+  readonly editable: boolean;
+  readonly mode: EditorContext['mode'];
+  readonly suggesting: boolean;
+  readonly markup: EditorContext['markup'];
+  readonly layout: EditorContext['layout'];
+}
+
+const modeFacts = ({ editable, mode, suggesting, markup, layout }: EditorContext): ModeFacts => ({
+  editable,
+  mode,
+  suggesting,
+  markup,
+  layout,
+});
+
+const sameFacts = (a: ModeFacts, b: ModeFacts) =>
+  a.editable === b.editable &&
+  a.mode === b.mode &&
+  a.suggesting === b.suggesting &&
+  a.markup === b.markup &&
+  a.layout === b.layout;
+
 /**
  * The menubar, reading the editor's state from its store. A closed menu shows its label and builds
  * nothing; the open one builds its entries from the state shown last, and again for each state the
@@ -38,11 +63,12 @@ export const DocumentMenubar = memo(function DocumentMenubar({
   menus: Omit<MenubarFeatures, 'groups'>;
 }) {
   const basics = useEditorPart(toolbarBasics, sameBasics);
+  const facts = useEditorPart(modeFacts, sameFacts);
   const read = useEditorReader();
   const { shell } = menus;
   const built = useMemo(() => {
     const context = read();
-    if (!basics || !context) return null;
+    if (!basics || !facts || !context) return null;
     const groups = builtInToolbarGroups(basics.schema, basics.labels, {
       templateStyle,
       features,
@@ -51,7 +77,7 @@ export const DocumentMenubar = memo(function DocumentMenubar({
       optional: ALL_OPTIONAL,
     });
     return { labels: basics.labels, menus: menubarMenus(context, { ...menus, groups }, options) };
-  }, [basics, read, templateStyle, features, shell, menus, options]);
+  }, [basics, facts, read, templateStyle, features, shell, menus, options]);
   // The menu open now, as the bar reports it: while one is, the bar draws again for each state, so
   // the open menu builds its entries from it; with every menu closed, the states draw nothing. The
   // base library reports no close for a menu that leaves the bar while open, so an id no longer
