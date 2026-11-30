@@ -20,19 +20,33 @@ async function newParagraph(page: Page, heading: string, value: string) {
   );
 }
 
-// Selects a text in the document's content as one DOM selection, the editor focused.
+// Selects a text in the document's content as one DOM selection, the editor focused, and waits
+// until the editor has read it. An update the editor draws between the selection and its reading of
+// it, such as an inline completion asked for where the caret was (600 ms after the last key), draws
+// the editor's own caret back over it, so the text is selected again until it stays.
 async function selectWords(page: Page, wanted: string) {
-  await content(page).evaluate((root, text) => {
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const at = node.textContent?.indexOf(text) ?? -1;
-      if (at < 0) continue;
-      (node.parentElement?.closest('[contenteditable="true"]') as HTMLElement | null)?.focus();
-      document.getSelection()?.setBaseAndExtent(node, at, node, at + text.length);
-      return;
-    }
-    throw new Error(`No text ${text}`);
-  }, wanted);
+  await expect(async () => {
+    const kept = await content(page).evaluate(async (root, text) => {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const at = node.textContent?.indexOf(text) ?? -1;
+        if (at < 0) continue;
+        (node.parentElement?.closest('[contenteditable="true"]') as HTMLElement | null)?.focus();
+        const selection = document.getSelection();
+        // The editor reads the selection on this event, before this listener, which was added
+        // after its own. Selecting the text that is selected already changes nothing: no event.
+        const read = new Promise<void>((resolve) => {
+          document.addEventListener('selectionchange', () => resolve(), { once: true });
+          setTimeout(resolve, 100);
+        });
+        selection?.setBaseAndExtent(node, at, node, at + text.length);
+        await read;
+        return selection?.toString();
+      }
+      throw new Error(`No text ${text}`);
+    }, wanted);
+    expect(kept).toBe(wanted);
+  }).toPass();
 }
 
 // The references the tests insert, apart from the lab's paragraph of citations.
