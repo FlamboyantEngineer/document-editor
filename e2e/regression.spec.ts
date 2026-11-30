@@ -327,6 +327,7 @@ const ALL_DOCUMENTS: readonly { name: RegressionDocumentName; pages: number }[] 
   { name: 'footnote-numbers-per-page', pages: 1 },
   { name: 'footnotes-in-structures', pages: 1 },
   { name: 'heading-keep-with-next', pages: 4 },
+  { name: 'inline-code-lines', pages: 1 },
   { name: 'list-split-stress', pages: 12 },
   { name: 'long-bullet-list-with-nesting', pages: 2 },
   { name: 'long-mixed', pages: 20 },
