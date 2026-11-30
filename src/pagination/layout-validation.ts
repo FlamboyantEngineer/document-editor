@@ -198,24 +198,44 @@ function contentBoxes(element: Element): DOMRect[] {
   return boxes;
 }
 
-// The distinct line boxes an element's content is drawn on: boxes that overlap by half the
-// shorter one's height share a line, so an inline atom taller than the text joins its line.
+// How far a box starts back and drops before the reader takes it for a new row, and how far two
+// boxes may meet or overlap and still be apart, in pixels.
+const ROW_SLACK = 1.5;
+const ROW_DROP = 2;
+const ROW_TOUCH = 0.5;
+
+// The rows an element's content is drawn on, read from its boxes in content order: a row starts
+// where a box goes back towards the line's start edge and down, or lies wholly below the row, as
+// the next line's first box does. A superscript followed by a subscript, or an inline atom taller
+// than its text, stays on its row whatever their heights.
 function drawnLineCount(element: Element): number {
-  const lines: { top: number; bottom: number }[] = [];
+  const view = element.ownerDocument.defaultView;
+  const rtl = view?.getComputedStyle(element).direction === 'rtl';
+  // A box's start and end along the line, the start edge first.
+  const startOf = (rect: DOMRect) => (rtl ? -rect.right : rect.left);
+  const endOf = (rect: DOMRect) => (rtl ? -rect.left : rect.right);
+  let rows = 0;
+  let row = { top: 0, bottom: 0 };
+  let last: DOMRect | null = null;
   for (const rect of contentBoxes(element)) {
     if (rect.height === 0) continue;
-    const line = lines.find(
-      (each) =>
-        Math.min(each.bottom, rect.bottom) - Math.max(each.top, rect.top) >
-        Math.min(each.bottom - each.top, rect.height) / 2,
-    );
-    if (!line) lines.push({ top: rect.top, bottom: rect.bottom });
-    else {
-      line.top = Math.min(line.top, rect.top);
-      line.bottom = Math.max(line.bottom, rect.bottom);
+    const back =
+      last !== null && startOf(rect) < startOf(last) - ROW_SLACK && rect.top > row.top + ROW_DROP;
+    // Wholly below the row: the next line, unless it starts further on than the box before it
+    // ends and touches the row, as a subscript after a superscript can.
+    const below =
+      last !== null &&
+      rect.top >= row.bottom - ROW_TOUCH &&
+      (startOf(rect) <= endOf(last) + ROW_TOUCH || rect.top >= row.bottom + ROW_DROP);
+    if (last === null || back || below) {
+      rows += 1;
+      row = { top: rect.top, bottom: rect.bottom };
+    } else {
+      row = { top: Math.min(row.top, rect.top), bottom: Math.max(row.bottom, rect.bottom) };
     }
+    last = rect;
   }
-  return Math.max(1, lines.length);
+  return Math.max(1, rows);
 }
 
 /**

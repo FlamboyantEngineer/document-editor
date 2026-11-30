@@ -214,6 +214,30 @@ describe('findWrappedLines', () => {
     expect(findWrappedLines(root)).toEqual([]);
   });
 
+  it('DOCE-PAGINATION-11.4 counts a superscript followed by a subscript on one row, at a line start too', () => {
+    // `x` with a superscript then a subscript that barely overlap, starting a line, then the text
+    // after them, then the next line.
+    const boxes = [
+      new DOMRect(0, 0, 6, 10),
+      new DOMRect(6, 8, 6, 10),
+      new DOMRect(12, 2, 50, 16),
+      new DOMRect(0, 24, 50, 16),
+    ];
+    Object.assign(Range.prototype, { getClientRects: () => boxes });
+    const root = document.createElement('div');
+    root.append(forced('scripts', 2));
+    expect(findWrappedLines(root)).toEqual([]);
+  });
+
+  it('DOCE-PAGINATION-11.4 starts a row at a line that starts further on than the line before it ends', () => {
+    // A short first line ended by a hard break, then a line that starts further on than it ends.
+    const boxes = [new DOMRect(0, 0, 20, 16), new DOMRect(60, 22, 40, 16)];
+    Object.assign(Range.prototype, { getClientRects: () => boxes });
+    const root = document.createElement('div');
+    root.append(forced('aligned', 2));
+    expect(findWrappedLines(root)).toEqual([]);
+  });
+
   it('DOCE-PAGINATION-11.4 counts a subscript, a superscript and inline code on their line at 90 percent', () => {
     // The boxes Chromium draws a one-line paragraph with H<sub>2</sub>O, m<sup>2</sup> and
     // <code>npm test</code> in at a zoom of 90 percent, then the next line's text.

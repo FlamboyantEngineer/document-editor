@@ -110,9 +110,42 @@ describe('renderLayoutPrintPage', () => {
       { display: 'inline', state: 'pending', html: 'later' },
       { display: 'display', state: 'ready', html: '<math><mi>x</mi></math>' },
     ]);
-    // The math that ends the first line takes its end hook on its own element.
+    // The math that ends the first line is followed by its line end, an element of its own: a
+    // line feed inside the math's inline block would make it a line taller.
     const first = printed.querySelector('.de-math');
-    expect(first?.classList.contains('de-forced-lines__end')).toBe(true);
+    expect(first?.classList.contains('de-forced-lines__end')).toBe(false);
+    expect(first?.nextElementSibling?.className).toBe('de-forced-lines__end');
+  });
+
+  it('DOCE-PAGINATION-11.2 DOCE-PAGINATION-13.3 ends lines after inline nodes with an element of their own, as the view does', () => {
+    const atoms = [
+      node('mention', { userId: 'reader', label: 'Reader' }),
+      node('image', {
+        src: 'leaf.png',
+        alt: 'Leaf',
+        templateImageWidth: 8,
+        templateImageHeight: 8,
+      }),
+      node('footnote_reference', { footnoteId: 'fn-1' }),
+    ];
+    // Each line is six letters and a node: the first two end at their node, the last ends the block.
+    const content = atoms.flatMap((atom) => [text('aaaaaa'), atom]);
+    const doc = pagesDocument([page([paragraph(content, { dataId: 'p1' })])]);
+    const { view, printed } = bothDrawings(doc, stubEngine({ perLine: 7 }));
+    // Each end and the element before it, a node's tag.
+    const ends = (root: ParentNode) =>
+      [...root.querySelectorAll('p .de-forced-lines__end')].map((end) => [
+        end.previousElementSibling?.tagName,
+        end.childNodes.length,
+      ]);
+    expect(ends(view)).toEqual([
+      ['SPAN', 0],
+      ['IMG', 0],
+    ]);
+    expect(ends(printed)).toEqual(ends(view));
+    // No node carries an end hook of its own.
+    for (const root of [view, printed])
+      expect(root.querySelectorAll('p :not(span:empty).de-forced-lines__end')).toHaveLength(0);
   });
 
   it('DOCE-PAGINATION-12.11 draws math as SVG at the box the engine placed it at, its MathML kept hidden', () => {
@@ -363,10 +396,17 @@ describe('renderLayoutPrintPage', () => {
         each.firstElementChild?.textContent,
       ]);
     expect(hooks(view)).toEqual([
-      ['de-forced-lines__reserved de-forced-lines__end', '--de-reserved-width: 24.000px;', '1'],
+      ['de-forced-lines__reserved', '--de-reserved-width: 24.000px;', '1'],
       ['de-forced-lines__reserved', '--de-reserved-width: 24.000px;', '1'],
     ]);
     expect(hooks(printed)).toEqual(hooks(view));
+    // The line ends after the variable, in an element of its own.
+    const ends = (root: ParentNode) =>
+      [...root.querySelectorAll('p .de-forced-lines__end')].map(
+        (end) => end.previousElementSibling?.getAttribute('data-template-variable') ?? null,
+      );
+    expect(ends(view)).toEqual(['page.current']);
+    expect(ends(printed)).toEqual(ends(view));
   });
 
   it('DOCE-PAGINATION-9.5 DOCE-PAGINATION-13.3 draws a projected reserved row and its indents in the editor and print', () => {

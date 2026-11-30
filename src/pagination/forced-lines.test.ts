@@ -218,6 +218,28 @@ describe('forcedLines', () => {
     ]);
   });
 
+  it('DOCE-PAGINATION-11.2 ends a line at an inline node with an element of its own after it', () => {
+    // `aaaa`, a mention, then `bbbbb`: the first line ends at the mention.
+    const mention = create('mention', { userId: 'reader', label: 'Reader' });
+    const block = create('paragraph', { dataId: 'p1' }, [
+      documentSchema.text('aaaa'),
+      mention,
+      documentSchema.text('bbbbb'),
+    ]);
+    const doc = pagesDoc([[block]]);
+    const state = stateWith(doc, stubEngine({ perLine: 5 }).engine);
+    const at = positionOf(doc, 'aaaabbbbb');
+    const ends = decorations(state)
+      .find()
+      .flatMap((each) => {
+        const { key, side } = each.spec as { key?: string; side?: number };
+        return key?.startsWith('de-forced-lines__end|') ? [[each.from, each.to, side]] : [];
+      });
+    expect(ends).toEqual([[at + 6, at + 6, -1]]);
+    // The mention itself takes no hook: a line feed inside an inline box would grow it.
+    expect(drawn(state).filter((each) => each.from === at + 5)).toEqual([]);
+  });
+
   it.each([10, 100])(
     'DOCE-PAGINATION-11.6 keeps numbering through text edits on a %i-page projection',
     (count) => {
@@ -868,7 +890,8 @@ describe('forcedLines', () => {
     const lines = drawn(state).filter(
       (each) => Number(each.from) > at && Number(each.to) <= at + head.nodeSize,
     );
-    // The head's last line, which the page break ends, is a wrapped line of the whole block.
+    // The head's last line, which the page break ends, is a wrapped line of the whole block, with
+    // no line feed after it, since its block ends there.
     expect(lines.slice(-2)).toEqual([
       {
         from: at + 11,
@@ -876,7 +899,7 @@ describe('forcedLines', () => {
         class: 'de-forced-lines__justified',
         style: '--de-word-spacing: 90.000px',
       },
-      { from: at + 18, to: at + 19, class: 'de-forced-lines__end de-forced-lines__hyphen' },
+      { from: at + 18, to: at + 19, class: 'de-forced-lines__hyphen' },
     ]);
     // The paragraph's true last line is not.
     const end = positionOf(doc, 'ee ff');
@@ -894,7 +917,8 @@ describe('forcedLines', () => {
     const lines = drawn(state).filter(
       (each) => Number(each.from) > at && Number(each.to) <= at + head.nodeSize,
     );
-    // The head's last line, which the page break ends, is a wrapped line of the whole block.
+    // The head's last line, which the page break ends, is a wrapped line of the whole block, with
+    // no line feed after it, since its block ends there.
     expect(lines.slice(-2)).toEqual([
       {
         from: at + 11,
@@ -902,7 +926,7 @@ describe('forcedLines', () => {
         class: 'de-forced-lines__justified',
         style: '--de-word-spacing: 90.000px',
       },
-      { from: at + 18, to: at + 19, class: 'de-forced-lines__end de-forced-lines__hyphen' },
+      { from: at + 18, to: at + 19, class: 'de-forced-lines__hyphen' },
     ]);
     const end = positionOf(doc, 'ee ff');
     expect(drawn(state).filter((each) => Number(each.from) > end)).toEqual([]);
@@ -938,14 +962,14 @@ describe('forcedLines', () => {
     const breakNode = documentSchema.nodes.hard_break?.create();
     if (!breakNode) throw new Error('hard_break');
     const tailAt = positionOf(doc, 'ee ff');
-    expect(lastLine(state)).toEqual(['de-forced-lines__justified', 'de-forced-lines__end']);
+    expect(lastLine(state)).toEqual(['de-forced-lines__justified']);
     // A break typed at the top of the next part ends the paragraph's run there: the head's last
     // line is the block's own last line again, though the head's page is the same node.
     const broken = state.apply(state.tr.insert(tailAt + 1, breakNode));
     expect(lastLine(broken)).toEqual([]);
     // And taken out again, it wraps on into the next part.
     const joined = broken.apply(broken.tr.delete(tailAt + 1, tailAt + 2));
-    expect(lastLine(joined)).toEqual(['de-forced-lines__justified', 'de-forced-lines__end']);
+    expect(lastLine(joined)).toEqual(['de-forced-lines__justified']);
   });
 
   it('DOCE-PAGINATION-3.7 lays a part out with the part that continues it, at any depth', () => {
@@ -1622,6 +1646,49 @@ describe('the caret at a forced line start', () => {
       view.destroy();
       mount.remove();
       frame?.remove();
+    },
+  );
+
+  it.each([
+    ['mention', { userId: 'reader', label: 'Reader' }],
+    ['math_inline', null],
+    [
+      'image',
+      { src: 'image.png', alt: 'Diagram', templateImageWidth: 16, templateImageHeight: 16 },
+    ],
+  ])(
+    'DOCE-PAGINATION-11.7 draws the caret after an inline %s that ends a line at the next line start, past its line end',
+    (name, attrs) => {
+      // The first line is `aaaaaaaaa` and the node, the second `bbbbbbbbbb`.
+      const before = 'aaaaaaaaa';
+      const after = 'bbbbbbbbbb';
+      const atom = create(name, attrs, name === 'math_inline' ? [documentSchema.text('x')] : []);
+      const block = create('paragraph', null, [
+        documentSchema.text(before),
+        atom,
+        documentSchema.text(after),
+      ]);
+      const doc = pagesDoc([[block]]);
+      const perLine = before.length + atom.nodeSize;
+      const state = stateWith(doc, stubEngine({ perLine }).engine);
+      const mount = document.body.appendChild(document.createElement('div'));
+      const view = new EditorView(mount, { state });
+      view.focus();
+      const at = positionOf(doc, before + (atom.isLeaf ? '' : 'x') + after) + 1 + perLine;
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at)));
+      const end = mount.querySelector('p .de-forced-lines__end');
+      const selection = document.getSelection();
+      const anchor = selection?.anchorNode;
+      if (!end || !anchor || !selection) throw new Error('The view draws the line end and caret');
+      // The line end takes no caret: the caret is after it, where the next line starts.
+      expect(end.contains(anchor)).toBe(false);
+      const caret = document.createRange();
+      caret.setStart(anchor, selection.anchorOffset);
+      expect(caret.comparePoint(end, 0)).toBe(-1);
+      expect(view.posAtDOM(anchor, selection.anchorOffset)).toBe(at);
+      expect(mount.querySelector('p')?.getAttribute('data-lines')).toBe('2');
+      view.destroy();
+      mount.remove();
     },
   );
 
