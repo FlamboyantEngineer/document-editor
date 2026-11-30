@@ -617,3 +617,31 @@ test.describe('comments lab', () => {
     await expect(page.getByRole('dialog', { name: 'Grace Hopper' })).toHaveCount(1);
   });
 });
+
+test('DOCE-COMMENTS-3.7 paints no frame with the margin and without the document', async ({
+  lab,
+  page,
+}) => {
+  // Each frame from the first, counting those that show the comments' layer without the document.
+  await page.addInitScript(() => {
+    const frames = { seen: 0, without: 0 };
+    Object.assign(window, { commentFrames: frames });
+    const look = () => {
+      const layer = document.querySelector('.de-document-comments');
+      if (layer) {
+        frames.seen += 1;
+        if (!layer.querySelector('.de-document-comments__document .de-document-editor__content'))
+          frames.without += 1;
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await lab.open('comments');
+  await expect(content(page)).toContainText('operator console');
+  const frames = await page.evaluate(
+    () => (window as unknown as { commentFrames: { seen: number; without: number } }).commentFrames,
+  );
+  expect(frames.seen).toBeGreaterThan(0);
+  expect(frames.without).toBe(0);
+});

@@ -35,7 +35,8 @@ import { useTypingSignal } from './use-typing-signal.js';
 
 export { DEFAULT_COMMENTS_LABELS, type DocumentCommentsLabels } from './comments-labels.js';
 
-export const hooks = createHooks('document-comments', ['margin', 'card', 'decision', 'change']);
+const SLOTS = ['document', 'margin', 'card', 'decision', 'change'] as const;
+export const hooks = createHooks('document-comments', SLOTS);
 
 /** What a mention's chip names: a person, a group, or another kind the host mentions. */
 export type MentionCardTarget = Parameters<NonNullable<CommentTextProps['renderCard']>>[0];
