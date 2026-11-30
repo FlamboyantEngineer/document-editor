@@ -203,10 +203,13 @@ function addInserted(run: Builder, inserted: InsertedText, typography: BlockTypo
 }
 
 // The box text in its marks' font takes on the line: its own font's, at the inherited line height.
-// Subscript and superscript are drawn without growing the line.
+// Inline code, subscript and superscript take no line height and never grow the line, however large
+// their font (DOCE-PAGINATION-9.3).
+const UNGROWING = /^(sub|super)script$|^code$/;
+
 function textBox(child: ProseMirrorNode, input: RunInput): InlineAtomSize | null {
-  const shifted = child.marks.some((mark) => /^(sub|super)script$/.test(mark.type.name));
-  if (shifted || !input.boxOf) return null;
+  const flat = child.marks.some((mark) => UNGROWING.test(mark.type.name));
+  if (flat || !input.boxOf) return null;
   const font = markedFont(input.typography, child.marks);
   return fontString(font) === fontString(input.typography.font) ? null : input.boxOf(font);
 }
