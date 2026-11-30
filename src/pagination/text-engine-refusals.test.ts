@@ -90,7 +90,7 @@ describe('the blocks the pages text layout engine leaves to the DOM', () => {
 
   it('DOCE-LABS-8.11 refuses no more and no fewer blocks of each document than pinned', () => {
     const all = counts();
-    expect(all).toHaveLength(50);
+    expect(all).toHaveLength(53);
     const refused = Object.fromEntries(
       all.filter(({ refused }) => refused > 0).map(({ name, refused }) => [name, refused]),
     );
