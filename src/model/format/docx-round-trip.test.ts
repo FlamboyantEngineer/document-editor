@@ -33,6 +33,7 @@ const documents = readdirSync(root)
 
 /** The documents that do not round-trip block for block, and why. */
 const GAPS: Readonly<Record<string, string>> = {
+  'block-numbers': 'columns are written as their blocks, linked code as code',
   blockquotes: 'quotes nested in quotes are written flat',
   'caption-numbering': 'lists of contents, figures and display math',
   'code-block-stress': 'linked code is written as code',

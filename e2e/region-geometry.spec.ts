@@ -42,9 +42,6 @@ const placeOf = (found: RegionMismatch) => `${found.region} ${String(found.page)
 // Inline code taller than its line's text, whose line grows by what the browser rounds at the zoom
 // (pagination review 5, W5).
 const CODE_AT_ZOOM = 'W5, inline code at a zoom';
-// A footer's table and code figure, whose lines the browser draws at other widths than planned at
-// some zooms (pagination review 5, thread D).
-const LINES_AT_ZOOM = 'pagination review 5, thread D: table and code lines at a zoom';
 
 // What differs today at every zoom, by document. The check fails when a listed place no longer
 // differs, so a fix removes its entry.
@@ -60,10 +57,6 @@ const KNOWN_AT_ZOOM: Readonly<Partial<Record<RegressionDocumentName, Known>>> = 
     'footnotes 3': CODE_AT_ZOOM,
     'footnotes 4': CODE_AT_ZOOM,
     'footnotes 5': CODE_AT_ZOOM,
-    'footer 0': LINES_AT_ZOOM,
-    'footer 1': LINES_AT_ZOOM,
-    'footer 2': LINES_AT_ZOOM,
-    'footer 3': LINES_AT_ZOOM,
   },
 };
 

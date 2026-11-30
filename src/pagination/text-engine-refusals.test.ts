@@ -73,7 +73,7 @@ function refusalsOf(file: DocumentFile): Refusals {
   return { laid, refused, reasons: Object.fromEntries([...reasons].sort()) };
 }
 
-// The blocks each document leaves to the DOM today, and why, over the whole set (1066 laid): none,
+// The blocks each document leaves to the DOM today, and why, over the whole set (1090 laid): none,
 // since template variables in the text are laid out too (DOCE-PAGINATION-11.13). A count may only
 // go down, so a change that refuses a block fails.
 const REFUSED_BY_DOCUMENT: Readonly<Record<string, number>> = {};
@@ -90,7 +90,7 @@ describe('the blocks the pages text layout engine leaves to the DOM', () => {
 
   it('DOCE-LABS-8.11 refuses no more and no fewer blocks of each document than pinned', () => {
     const all = counts();
-    expect(all).toHaveLength(56);
+    expect(all).toHaveLength(57);
     const refused = Object.fromEntries(
       all.filter(({ refused }) => refused > 0).map(({ name, refused }) => [name, refused]),
     );

@@ -69,8 +69,19 @@ describe('the template’s block numbers', () => {
     expect(properties).toMatchObject(blockNumberProperties(template.styles ?? {}));
     expect(properties['--de-quote-indent']).toBe('40px');
     // A length the engine does not read is stated as the default it lays out with instead.
-    expect(properties['--de-rule-spacing']).toBe('0.5em');
+    expect(properties['--de-rule-spacing']).toBe(
+      'calc(0.5 * var(--doc-paragraph-font-size, 12px))',
+    );
     expect(templateProperties(BASE_TEMPLATE)['--de-code-padding']).toBe('8px');
+  });
+
+  it('DOCE-PAGINATION-10.9 states an em length in the paragraph’s size, whatever box draws it', () => {
+    const properties = blockNumberProperties({ blocks: { codePadding: '1.5em' } });
+    expect(properties['--de-code-padding']).toBe(
+      'calc(1.5 * var(--doc-paragraph-font-size, 12px))',
+    );
+    // Code is drawn in its own size, so an em on its box would be the code's.
+    expect(stylesheet).toMatch(/\.doc-code-figure \{[^}]*padding: var\(--de-code-padding\)/);
   });
 
   it('DOCE-PAGINATION-10.9 counts em in the scope’s paragraph size', () => {

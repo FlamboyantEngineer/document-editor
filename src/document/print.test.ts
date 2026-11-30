@@ -166,8 +166,9 @@ describe('renderPrintPage', () => {
 
   it('DOCE-EDITOR-6.33 DOCE-EDITOR-6.23 carries the marker print rules and no screen tooltips', () => {
     const view = pageOf();
-    expect(view).toContain('[data-print="true"] :is(td, th) { position: static !important; }');
     expect(view).toContain('::before, [data-print="true"]');
+    // Cells stay positioned: their lines are painted from their boxes (DOCE-PAGINATION-10.10).
+    expect(view).not.toContain('position: static');
     expect(view).not.toMatch(/ title="/);
   });
 

@@ -86,7 +86,8 @@ test.describe('host services', () => {
           return {
             background: style.backgroundColor,
             color: style.color,
-            border: style.borderTopColor,
+            // A cell's lines are painted on its ::before (DOCE-PAGINATION-10.10).
+            border: getComputedStyle(cell, '::before').borderTopColor,
             own: cell.closest('.de-embed')?.querySelector('[style*="color"]') !== null,
           };
         });

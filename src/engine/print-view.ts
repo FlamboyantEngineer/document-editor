@@ -103,12 +103,12 @@ export function isViewStateAttribute(name: string): boolean {
 
 /**
  * The print rules for what the editor draws only as a marker or for editing, which every printed
- * page carries (DOCE-EDITOR-6.33): a manual page break keeps its place but draws no line or label,
- * and table cells are positioned statically, so their backgrounds paint under collapsed borders.
+ * page carries (DOCE-EDITOR-6.33): a manual page break keeps its place but draws no line or label.
+ * Table cells keep their place, which the lines they paint over their edges are placed from
+ * (DOCE-PAGINATION-10.10).
  */
 export const PRINT_MARKER_RULES = [
   '[data-print="true"] :is(hr.manual-page-break, [data-page-break])::before,',
   '[data-print="true"] :is(hr.manual-page-break, [data-page-break])::after',
   '{ content: none !important; display: none !important; }',
-  '[data-print="true"] :is(td, th) { position: static !important; }',
 ].join(' ');

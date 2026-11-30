@@ -41,8 +41,12 @@ const pxPerUnit: Readonly<Record<string, number>> = {
   q: 96 / 101.6,
 };
 
+// A length as the stylesheet is given it: an `em` length in the scope's paragraph size, as the
+// engine counts it, not in the font size of the box it is drawn on, such as code's.
 const blockLengthText = (length: BlockLength) =>
-  'px' in length ? `${String(length.px)}px` : `${String(length.em)}em`;
+  'px' in length
+    ? `${String(length.px)}px`
+    : `calc(${String(length.em)} * var(--doc-paragraph-font-size, 12px))`;
 
 /** Each number's custom property name and the value it takes when the template states none. */
 export function defaultBlockNumberProperties(): ReadonlyArray<{
