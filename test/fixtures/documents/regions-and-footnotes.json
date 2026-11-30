@@ -1,0 +1,1431 @@
+{
+  "formatVersion": 1,
+  "template": {
+    "id": "regression-regions"
+  },
+  "values": {
+    "document.title": "Field station log"
+  },
+  "sections": [
+    {
+      "name": "body",
+      "content": [
+        {
+          "type": "heading",
+          "attrs": {
+            "id": "52e6b438"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Readings and notes"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "0c5c7fd0"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Seed trays dry out faster on the south shelf, so they are watered twice on warm days. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-f2a74de4",
+                "elementId": "269e0d37"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Note 0: the logger keeps its own clock and is set from the hut's radio each Monday."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "A bicycle chain needs a drop of oil on every link, then a wipe with a dry cloth. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-6513270e",
+                "elementId": "a6a3a450"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "See the shelf list."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "The station records temperature, pressure and humidity each minute and keeps a day of readings. "
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "5d9dc9f8"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Maps larger than the tables are kept flat in the plan chest by the window. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-128b2f33",
+                "elementId": "d23f0824"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Note 1: the logger keeps its own clock and is set from the hut's radio each Monday."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "Rain gauges are emptied at eight, and a reading of zero is written down all the same. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-892f902b",
+                "elementId": "1818e811"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Readings go to "
+                },
+                {
+                  "type": "text",
+                  "text": "station/archive/day-01.csv",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " and the summary to "
+                },
+                {
+                  "type": "text",
+                  "text": "summary.txt",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " once the day closes."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "Seed trays dry out faster on the south shelf, so they are watered twice on warm days. "
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "36f675cc"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "The north bed holds the early beans and two rows of lettuce under a light net. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-9531985d",
+                "elementId": "0ed90475"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Note 2: the logger keeps its own clock and is set from the hut's radio each Monday."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "The reading room opens at nine and closes at six on weekdays, later in the exam weeks. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-e8e25d94",
+                "elementId": "81e74ef5"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "See the shelf list."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "Maps larger than the tables are kept flat in the plan chest by the window. "
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "11e20b8f"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "A bicycle chain needs a drop of oil on every link, then a wipe with a dry cloth. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-099950d8",
+                "elementId": "1600a35a"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Note 3: the logger keeps its own clock and is set from the hut's radio each Monday."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "The station records temperature, pressure and humidity each minute and keeps a day of readings. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-6f03675a",
+                "elementId": "6b0d549b"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Readings go to "
+                },
+                {
+                  "type": "text",
+                  "text": "station/archive/day-03.csv",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " and the summary to "
+                },
+                {
+                  "type": "text",
+                  "text": "summary.txt",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " once the day closes."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "The north bed holds the early beans and two rows of lettuce under a light net. "
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "0f21ddb6"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Rain gauges are emptied at eight, and a reading of zero is written down all the same. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-3d9c1724",
+                "elementId": "1738f7d9"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Note 4: the logger keeps its own clock and is set from the hut's radio each Monday."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "Seed trays dry out faster on the south shelf, so they are watered twice on warm days. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-8d116ece",
+                "elementId": "6cad4a26"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "See the shelf list."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "A bicycle chain needs a drop of oil on every link, then a wipe with a dry cloth. "
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "39263059"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "The reading room opens at nine and closes at six on weekdays, later in the exam weeks. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-d3ac94af",
+                "elementId": "90c192cf"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Note 5: the logger keeps its own clock and is set from the hut's radio each Monday."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "Maps larger than the tables are kept flat in the plan chest by the window. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-1fb17c23",
+                "elementId": "f28c105d"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Readings go to "
+                },
+                {
+                  "type": "text",
+                  "text": "station/archive/day-05.csv",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " and the summary to "
+                },
+                {
+                  "type": "text",
+                  "text": "summary.txt",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " once the day closes."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "Rain gauges are emptied at eight, and a reading of zero is written down all the same. "
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "0fd630f1"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "The station records temperature, pressure and humidity each minute and keeps a day of readings. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-a170b338",
+                "elementId": "a09f76b5"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Note 6: the logger keeps its own clock and is set from the hut's radio each Monday."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "The north bed holds the early beans and two rows of lettuce under a light net. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-953f48f1",
+                "elementId": "f29d0da9"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "See the shelf list."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "The reading room opens at nine and closes at six on weekdays, later in the exam weeks. "
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "f9ebdacc"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Seed trays dry out faster on the south shelf, so they are watered twice on warm days. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-93bd04cf",
+                "elementId": "95e60af5"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Note 7: the logger keeps its own clock and is set from the hut's radio each Monday."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "A bicycle chain needs a drop of oil on every link, then a wipe with a dry cloth. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-658cda14",
+                "elementId": "0cb1e29c"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Readings go to "
+                },
+                {
+                  "type": "text",
+                  "text": "station/archive/day-07.csv",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " and the summary to "
+                },
+                {
+                  "type": "text",
+                  "text": "summary.txt",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " once the day closes."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "The station records temperature, pressure and humidity each minute and keeps a day of readings. "
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "2217bead"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Maps larger than the tables are kept flat in the plan chest by the window. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-3898d190",
+                "elementId": "0becd7b0"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Note 8: the logger keeps its own clock and is set from the hut's radio each Monday."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "Rain gauges are emptied at eight, and a reading of zero is written down all the same. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-8e81973e",
+                "elementId": "dbc496cb"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "See the shelf list."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "Seed trays dry out faster on the south shelf, so they are watered twice on warm days. "
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "notes",
+      "content": [
+        {
+          "type": "heading",
+          "attrs": {
+            "id": "4a23d596"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Notes with large numbers"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "8f6d0558"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Rain gauges are emptied at eight, and a reading of zero is written down all the same. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-6b4cb242",
+                "elementId": "24ede6a4"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Note 20: the logger keeps its own clock and is set from the hut's radio each Monday."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "Seed trays dry out faster on the south shelf, so they are watered twice on warm days. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-8a6a63ec",
+                "elementId": "1e27a1c0"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "See the shelf list."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "A bicycle chain needs a drop of oil on every link, then a wipe with a dry cloth. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-92276658",
+                "elementId": "4ef8aa38"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Readings go to "
+                },
+                {
+                  "type": "text",
+                  "text": "station/archive/day-20.csv",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " and the summary to "
+                },
+                {
+                  "type": "text",
+                  "text": "summary.txt",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " once the day closes."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "a38fd547"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Rain gauges are emptied at eight, and a reading of zero is written down all the same. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-d0eda82f",
+                "elementId": "ae97ba94"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Note 21: the logger keeps its own clock and is set from the hut's radio each Monday."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "Seed trays dry out faster on the south shelf, so they are watered twice on warm days. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-2e44158b",
+                "elementId": "1a61dbe2"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "See the shelf list."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "A bicycle chain needs a drop of oil on every link, then a wipe with a dry cloth. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-94e3bf91",
+                "elementId": "923a7369"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Readings go to "
+                },
+                {
+                  "type": "text",
+                  "text": "station/archive/day-21.csv",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " and the summary to "
+                },
+                {
+                  "type": "text",
+                  "text": "summary.txt",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " once the day closes."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "907a70c3"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Rain gauges are emptied at eight, and a reading of zero is written down all the same. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-301850c5",
+                "elementId": "5f557203"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Note 22: the logger keeps its own clock and is set from the hut's radio each Monday."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "Seed trays dry out faster on the south shelf, so they are watered twice on warm days. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-18f135d2",
+                "elementId": "8c38fb29"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "See the shelf list."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "A bicycle chain needs a drop of oil on every link, then a wipe with a dry cloth. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-b64ce422",
+                "elementId": "1012f037"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Readings go to "
+                },
+                {
+                  "type": "text",
+                  "text": "station/archive/day-22.csv",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " and the summary to "
+                },
+                {
+                  "type": "text",
+                  "text": "summary.txt",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " once the day closes."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "6d76b07e"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Rain gauges are emptied at eight, and a reading of zero is written down all the same. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-0f4205b4",
+                "elementId": "9e7769b1"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Note 23: the logger keeps its own clock and is set from the hut's radio each Monday."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "Seed trays dry out faster on the south shelf, so they are watered twice on warm days. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-34b9b5df",
+                "elementId": "7f150524"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "See the shelf list."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "A bicycle chain needs a drop of oil on every link, then a wipe with a dry cloth. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-ae2eb154",
+                "elementId": "881ed162"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Readings go to "
+                },
+                {
+                  "type": "text",
+                  "text": "station/archive/day-23.csv",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " and the summary to "
+                },
+                {
+                  "type": "text",
+                  "text": "summary.txt",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " once the day closes."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "5c90a958"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Rain gauges are emptied at eight, and a reading of zero is written down all the same. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-c6f87718",
+                "elementId": "506bf2ef"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Note 24: the logger keeps its own clock and is set from the hut's radio each Monday."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "Seed trays dry out faster on the south shelf, so they are watered twice on warm days. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-7731af10",
+                "elementId": "95e761d1"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "See the shelf list."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "A bicycle chain needs a drop of oil on every link, then a wipe with a dry cloth. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-ec66a787",
+                "elementId": "7403e430"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Readings go to "
+                },
+                {
+                  "type": "text",
+                  "text": "station/archive/day-24.csv",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " and the summary to "
+                },
+                {
+                  "type": "text",
+                  "text": "summary.txt",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " once the day closes."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "3e7d1bfb"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Rain gauges are emptied at eight, and a reading of zero is written down all the same. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-4cbd87ad",
+                "elementId": "3f98e277"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Note 25: the logger keeps its own clock and is set from the hut's radio each Monday."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "Seed trays dry out faster on the south shelf, so they are watered twice on warm days. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-cb5c7427",
+                "elementId": "2e05319a"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "See the shelf list."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "A bicycle chain needs a drop of oil on every link, then a wipe with a dry cloth. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-b2f14c94",
+                "elementId": "c7a2ea20"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Readings go to "
+                },
+                {
+                  "type": "text",
+                  "text": "station/archive/day-25.csv",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " and the summary to "
+                },
+                {
+                  "type": "text",
+                  "text": "summary.txt",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " once the day closes."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "narrow",
+      "content": [
+        {
+          "type": "heading",
+          "attrs": {
+            "level": 2,
+            "id": "14f4733f"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Narrow page"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "e00902c7"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Maps larger than the tables are kept flat in the plan chest by the window. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-930d6eaf",
+                "elementId": "4cdd2055"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Readings go to "
+                },
+                {
+                  "type": "text",
+                  "text": "station/archive/day-40.csv",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " and the summary to "
+                },
+                {
+                  "type": "text",
+                  "text": "summary.txt",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " once the day closes."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "Rain gauges are emptied at eight, and a reading of zero is written down all the same. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-86734721",
+                "elementId": "7ebff206"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Note 40: the logger keeps its own clock and is set from the hut's radio each Monday."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "9be4bcfc"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "The north bed holds the early beans and two rows of lettuce under a light net. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-57ee05cd",
+                "elementId": "babced20"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Readings go to "
+                },
+                {
+                  "type": "text",
+                  "text": "station/archive/day-41.csv",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " and the summary to "
+                },
+                {
+                  "type": "text",
+                  "text": "summary.txt",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " once the day closes."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "The reading room opens at nine and closes at six on weekdays, later in the exam weeks. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-72e6cc3a",
+                "elementId": "49b64a08"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Note 41: the logger keeps its own clock and is set from the hut's radio each Monday."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "6b0a18e8"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "A bicycle chain needs a drop of oil on every link, then a wipe with a dry cloth. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-faecbd38",
+                "elementId": "12bd4ace"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Readings go to "
+                },
+                {
+                  "type": "text",
+                  "text": "station/archive/day-42.csv",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " and the summary to "
+                },
+                {
+                  "type": "text",
+                  "text": "summary.txt",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " once the day closes."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "The station records temperature, pressure and humidity each minute and keeps a day of readings. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-1e398f10",
+                "elementId": "830e07bc"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Note 42: the logger keeps its own clock and is set from the hut's radio each Monday."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "eeeacbe2"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Rain gauges are emptied at eight, and a reading of zero is written down all the same. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-2a3af4d4",
+                "elementId": "c1d3fcff"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Readings go to "
+                },
+                {
+                  "type": "text",
+                  "text": "station/archive/day-43.csv",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " and the summary to "
+                },
+                {
+                  "type": "text",
+                  "text": "summary.txt",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " once the day closes."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "Seed trays dry out faster on the south shelf, so they are watered twice on warm days. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-5790f82e",
+                "elementId": "26e87555"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Note 43: the logger keeps its own clock and is set from the hut's radio each Monday."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "ab1031d0"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "The reading room opens at nine and closes at six on weekdays, later in the exam weeks. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-7d2caf82",
+                "elementId": "6bf46c69"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Readings go to "
+                },
+                {
+                  "type": "text",
+                  "text": "station/archive/day-44.csv",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " and the summary to "
+                },
+                {
+                  "type": "text",
+                  "text": "summary.txt",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " once the day closes."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "Maps larger than the tables are kept flat in the plan chest by the window. "
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-0a097c97",
+                "elementId": "f646e1f4"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Note 44: the logger keeps its own clock and is set from the hut's radio each Monday."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

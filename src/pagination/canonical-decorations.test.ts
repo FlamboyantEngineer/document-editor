@@ -149,3 +149,67 @@ describe('canonicalDecorations on a split leaf block', () => {
     expect(drawn).toEqual([1, 1, 1]);
   });
 });
+
+// Three pages of one paragraph each, under a header and a footer of one paragraph each.
+function regionPages() {
+  const paragraph = (dataId: string, text: string) =>
+    create('paragraph', { dataId }, [documentSchema.text(text)]);
+  const blocks = ['p1', 'p2', 'p3'].map((id) => paragraph(id, `Body ${id}`));
+  const header = create('page_header', null, [paragraph('', 'Header')]);
+  const footer = create('page_footer', null, [paragraph('', 'Footer')]);
+  const page = create('page', null, [
+    header,
+    create('page_content', null, blocks),
+    create('page_footnotes', null, []),
+    footer,
+  ]);
+  const whole = create('doc', null, [create('page_section', { sectionName: 'Body' }, [page])]);
+  return createProjectionMap(projectDocument(whole, [blocks.map((block) => [block])]));
+}
+
+// Each page's regions of a type, with the paragraphs in them that carry the styled decoration.
+function styledInRegions(projection: Node, set: DecorationSet, region: string) {
+  const drawn: number[] = [];
+  projection.descendants((node, pos) => {
+    if (node.type.name !== region) return true;
+    const inside = pos + 1;
+    const child = node.firstChild;
+    if (!child) return false;
+    const on = set.find(inside, inside + child.nodeSize, (spec) => spec.styled === true);
+    drawn.push(on.filter((each) => each.from === inside).length);
+    return false;
+  });
+  return drawn;
+}
+
+describe('canonicalDecorations in headers and footers', () => {
+  it("DOCE-PAGINATION-7.13 draws a node decoration in a header or footer on every page's copy", () => {
+    const map = regionPages();
+    expect(map.projection.child(0).childCount).toBe(3);
+    const styled = new Plugin({
+      props: {
+        decorations: (state) => {
+          const decorations: Decoration[] = [];
+          state.doc.descendants((node, pos, parent) => {
+            if (node.type.name !== 'paragraph') return true;
+            const name = parent?.type.name ?? '';
+            if (name === 'page_header' || name === 'page_footer') {
+              decorations.push(
+                Decoration.node(pos, pos + node.nodeSize, { class: 'styled' }, { styled: true }),
+              );
+            }
+            return false;
+          });
+          return DecorationSet.create(state.doc, decorations);
+        },
+      },
+    });
+    const canonical = EditorState.create({ doc: map.canonical, plugins: [styled] });
+    const plugin = canonicalDecorations({ canonical: () => canonical, map: () => map });
+    const projection = EditorState.create({ doc: map.projection, plugins: [plugin] });
+    const set = plugin.props.decorations?.call(plugin, projection);
+    if (!(set instanceof DecorationSet)) throw new Error('no decorations');
+    expect(styledInRegions(map.projection, set, 'page_header')).toEqual([1, 1, 1]);
+    expect(styledInRegions(map.projection, set, 'page_footer')).toEqual([1, 1, 1]);
+  });
+});

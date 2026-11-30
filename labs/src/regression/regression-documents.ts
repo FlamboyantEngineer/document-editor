@@ -22,6 +22,7 @@ import crossReferences from '../../../test/fixtures/documents/cross-references.j
 import emptySections from '../../../test/fixtures/documents/empty-sections.json' with { type: 'json' };
 import figures from '../../../test/fixtures/documents/figures.json' with { type: 'json' };
 import footnoteHeavy from '../../../test/fixtures/documents/footnote-heavy.json' with { type: 'json' };
+import footnoteNumbersPerPage from '../../../test/fixtures/documents/footnote-numbers-per-page.json' with { type: 'json' };
 import footnotesInStructures from '../../../test/fixtures/documents/footnotes-in-structures.json' with { type: 'json' };
 import headingKeepWithNext from '../../../test/fixtures/documents/heading-keep-with-next.json' with { type: 'json' };
 import headingsAllLevels from '../../../test/fixtures/documents/headings-all-levels.json' with { type: 'json' };
@@ -46,6 +47,7 @@ import oversizedBlocks from '../../../test/fixtures/documents/oversized-blocks.j
 import pageBreaksAndRules from '../../../test/fixtures/documents/page-breaks-and-rules.json' with { type: 'json' };
 import paragraphLevelsAndStyles from '../../../test/fixtures/documents/paragraph-levels-and-styles.json' with { type: 'json' };
 import peopleAndAbbreviations from '../../../test/fixtures/documents/people-and-abbreviations.json' with { type: 'json' };
+import regionsAndFootnotes from '../../../test/fixtures/documents/regions-and-footnotes.json' with { type: 'json' };
 import romanAndAlpha from '../../../test/fixtures/documents/roman-and-alpha-numbering.json' with { type: 'json' };
 import romanCoverage from '../../../test/fixtures/documents/roman-numbering-coverage.json' with { type: 'json' };
 import romanStress from '../../../test/fixtures/documents/roman-numbering-stress.json' with { type: 'json' };
@@ -69,6 +71,7 @@ import regressionLocked from '../../../test/fixtures/documents/templates/regress
 import regressionMixedGeometry from '../../../test/fixtures/documents/templates/regression-mixed-geometry.json' with { type: 'json' };
 import regressionMonospace from '../../../test/fixtures/documents/templates/regression-monospace.json' with { type: 'json' };
 import regressionNumbering from '../../../test/fixtures/documents/templates/regression-numbering.json' with { type: 'json' };
+import regressionRegions from '../../../test/fixtures/documents/templates/regression-regions.json' with { type: 'json' };
 import regressionRoman from '../../../test/fixtures/documents/templates/regression-roman.json' with { type: 'json' };
 import regressionTables from '../../../test/fixtures/documents/templates/regression-tables.json' with { type: 'json' };
 import unnamedSections from '../../../test/fixtures/documents/unnamed-sections.json' with { type: 'json' };
@@ -88,6 +91,7 @@ export const REGRESSION_DOCUMENTS = {
   'empty-sections': emptySections,
   figures,
   'footnote-heavy': footnoteHeavy,
+  'footnote-numbers-per-page': footnoteNumbersPerPage,
   'footnotes-in-structures': footnotesInStructures,
   'heading-keep-with-next': headingKeepWithNext,
   'headings-all-levels': headingsAllLevels,
@@ -112,6 +116,7 @@ export const REGRESSION_DOCUMENTS = {
   'page-breaks-and-rules': pageBreaksAndRules,
   'paragraph-levels-and-styles': paragraphLevelsAndStyles,
   'people-and-abbreviations': peopleAndAbbreviations,
+  'regions-and-footnotes': regionsAndFootnotes,
   'roman-and-alpha-numbering': romanAndAlpha,
   'roman-numbering-coverage': romanCoverage,
   'roman-numbering-stress': romanStress,
@@ -144,6 +149,7 @@ const TEMPLATES = new Map<string, unknown>([
     regressionMixedGeometry,
     regressionMonospace,
     regressionNumbering,
+    regressionRegions,
     regressionRoman,
     regressionTables,
   ].map((template) => [template.id, template] as const),

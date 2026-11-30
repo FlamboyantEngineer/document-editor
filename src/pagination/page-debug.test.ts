@@ -41,6 +41,7 @@ describe('page debug', () => {
     expect(first).toHaveAttribute('data-debug-free', '200.000');
     expect(first).toHaveAttribute('data-debug-header', '0.000');
     expect(first).toHaveAttribute('data-debug-footer', '0.000');
+    expect(first).toHaveAttribute('data-debug-footnotes', '0.000');
     expect(first).toHaveAttribute('data-debug-dpr', debugLength(window.devicePixelRatio));
     expect(first?.querySelector('[data-debug-type]')).toBeNull();
   });

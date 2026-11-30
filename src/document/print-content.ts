@@ -5,7 +5,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { footnotePartLinks } from '../engine/footnote-anchors.js';
 import { idOf } from '../engine/footnote-model.js';
-import { numberFootnoteParts } from '../engine/footnote-numbers.js';
+import { footnoteDigitsAttrs, numberFootnoteParts } from '../engine/footnote-numbers.js';
 import {
   isAllowedAttribute,
   SNAPSHOT_DROPPED,
@@ -106,7 +106,12 @@ export function numberFootnotes(
     if (!marker && !element.attrs.has('data-footnote-entry')) continue;
     element.attrs.set('data-footnote-number', number);
     element.attrs.set(typeof tooltip === 'string' ? tooltip : 'title', `Footnote ${number}`);
-    if (shows) shows.children = [{ text: number }];
+    // A number counted on its page is drawn in a box of the one digit it was laid out with.
+    const text = { text: number };
+    if (shows)
+      shows.children = [
+        numbering === 'page' ? printElement('span', footnoteDigitsAttrs(number), [text]) : text,
+      ];
   }
 }
 

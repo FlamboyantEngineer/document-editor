@@ -226,14 +226,14 @@ div.de-host-view {
   --de-column-border: 1px;
 }
 
-:where(.de-document-editor) .pm-page-content blockquote {
+:where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) blockquote {
   margin: var(--de-quote-spacing) var(--de-quote-indent);
 }
 
 /* A rule is as tall as the template's rule height on every screen and at every zoom, painted as
    the browser's inset rule looks, a dark half over a light one, not drawn as borders, which a
    browser rounds to whole device pixels (DOCE-PAGINATION-10.10). */
-:where(.de-document-editor) .pm-page-content hr {
+:where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) hr {
   height: var(--de-rule-height);
   margin-block: var(--de-rule-spacing);
   border: 0;
@@ -246,7 +246,7 @@ div.de-host-view {
  * editor, so text drawn with no style of its own matches the lines the engine laid out, on screen
  * and in print (DOCE-EDITOR-6.19).
  */
-:where(.de-document-editor) .pm-page-content {
+:where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) {
   font-family: var(--doc-paragraph-font-family, serif);
   font-size: var(--doc-paragraph-font-size, 12px);
   font-weight: var(--doc-paragraph-font-weight, normal);
@@ -285,12 +285,6 @@ div.de-host-view {
   display: flow-root;
 }
 
-/* Blocks in a header or footer take no vertical margins; `:nth-child(n)` outweighs the text styles. */
-:where(.de-document-editor) .pm-page-header > :nth-child(n),
-:where(.de-document-editor) .pm-page-footer > :nth-child(n) {
-  margin-block: 0;
-}
-
 /* A region keeps the template's height at least, so the pages' text starts at the same place,
    and never shrinks below its content in the page's column. */
 :where(.de-document-editor) .pm-page-header {
@@ -314,7 +308,10 @@ div.de-host-view {
 
 /* Nor does a block ending a list's last item, such as a nested list: its margin would collapse
    out of the list, past the edge of a page the list ends. */
-:where(.de-document-editor) .pm-page-content li:last-child > :last-child {
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  li:last-child
+  > :last-child {
   margin-block-end: 0;
 }
 
@@ -333,7 +330,7 @@ div.de-host-view {
   text-align: var(--doc-paragraph-text-align, left);
 }
 
-:where(.de-document-editor) .pm-page-content h1 {
+:where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) h1 {
   margin: var(--doc-heading-1-margin-top, 0) 0 var(--doc-heading-1-margin-bottom, 0);
   font-family: var(--doc-heading-1-font-family, inherit);
   font-size: var(--doc-heading-1-font-size, 2em);
@@ -345,7 +342,7 @@ div.de-host-view {
   text-align: var(--doc-heading-1-text-align, left);
 }
 
-:where(.de-document-editor) .pm-page-content h2 {
+:where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) h2 {
   margin: var(--doc-heading-2-margin-top, 0) 0 var(--doc-heading-2-margin-bottom, 0);
   font-family: var(--doc-heading-2-font-family, inherit);
   font-size: var(--doc-heading-2-font-size, 1.5em);
@@ -357,7 +354,7 @@ div.de-host-view {
   text-align: var(--doc-heading-2-text-align, left);
 }
 
-:where(.de-document-editor) .pm-page-content h3 {
+:where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) h3 {
   margin: var(--doc-heading-3-margin-top, 0) 0 var(--doc-heading-3-margin-bottom, 0);
   font-family: var(--doc-heading-3-font-family, inherit);
   font-size: var(--doc-heading-3-font-size, 1.25em);
@@ -369,7 +366,7 @@ div.de-host-view {
   text-align: var(--doc-heading-3-text-align, left);
 }
 
-:where(.de-document-editor) .pm-page-content h4 {
+:where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) h4 {
   margin: var(--doc-heading-4-margin-top, 0) 0 var(--doc-heading-4-margin-bottom, 0);
   font-family: var(--doc-heading-4-font-family, inherit);
   font-size: var(--doc-heading-4-font-size, 1.1em);
@@ -381,7 +378,7 @@ div.de-host-view {
   text-align: var(--doc-heading-4-text-align, left);
 }
 
-:where(.de-document-editor) .pm-page-content h5 {
+:where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) h5 {
   margin: var(--doc-heading-5-margin-top, 0) 0 var(--doc-heading-5-margin-bottom, 0);
   font-family: var(--doc-heading-5-font-family, inherit);
   font-size: var(--doc-heading-5-font-size, 1em);
@@ -393,7 +390,7 @@ div.de-host-view {
   text-align: var(--doc-heading-5-text-align, left);
 }
 
-:where(.de-document-editor) .pm-page-content h6 {
+:where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) h6 {
   margin: var(--doc-heading-6-margin-top, 0) 0 var(--doc-heading-6-margin-bottom, 0);
   font-family: var(--doc-heading-6-font-family, inherit);
   font-size: var(--doc-heading-6-font-size, 0.9em);
@@ -459,7 +456,9 @@ div.de-host-view {
 }
 
 /* The document's title is a heading in the title style, neither counted nor numbered. */
-:where(.de-document-editor) .pm-page-content h1[data-doc-title='true'] {
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  h1[data-doc-title='true'] {
   margin: var(--doc-title-margin-top, 0) 0 var(--doc-title-margin-bottom, 0);
   font-family: var(--doc-title-font-family, inherit);
   font-size: var(--doc-title-font-size, 24px);
@@ -542,7 +541,9 @@ div.de-host-view {
   overflow-anchor: none;
 }
 
-:where(.de-document-editor[data-text-layout='pretext']) .pm-page-content :is(ol, ul) {
+:where(.de-document-editor[data-text-layout='pretext'])
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  :is(ol, ul) {
   line-height: var(--doc-paragraph-line-height, 1.5);
 }
 
@@ -817,50 +818,60 @@ div.de-host-view {
   content: none;
 }
 
-:where(.de-document-editor) .pm-page-content ul,
-:where(.de-document-editor) .pm-page-content ol {
+:where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) ul,
+:where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) ol {
   font-family: var(--doc-paragraph-font-family, serif);
   font-size: var(--doc-paragraph-font-size, 12px);
   margin: var(--doc-list-margin-top, 0) 0 var(--doc-list-margin-bottom, 0);
   padding-left: var(--doc-list-indentation, 24pt);
 }
 
-:where(.de-document-editor) .pm-page-content ul {
+:where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) ul {
   list-style-type: var(--doc-ul-list-style-type, disc);
 }
 
-:where(.de-document-editor) .pm-page-content ol {
+:where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) ol {
   counter-reset: ordered-list var(--de-list-start, 0);
   list-style-type: var(--doc-ol-list-style-type, decimal);
 }
 
-:where(.de-document-editor) .pm-page-content ol > li {
+:where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) ol > li {
   counter-increment: ordered-list;
 }
 
-:where(.de-document-editor) .pm-page-content ol > li::marker {
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  ol
+  > li::marker {
   content: var(--doc-ol-counter-content, counter(ordered-list) '. ');
 }
 
-:where(.de-document-editor) .pm-page-content li > p,
-:where(.de-document-editor) .pm-page-content .de-task-content > p {
+:where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) li > p,
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  .de-task-content
+  > p {
   margin: 0;
 }
 
 /* A checklist item (DOCE-SCHEMA-3.12) shows its box in place of the bullet, ticked or clear; the
    later parts of an item the pages split show none. */
-:where(.de-document-editor) .pm-page-content li[data-checked] {
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  li[data-checked] {
   display: flex;
   gap: 0.4em;
   list-style: none;
 }
 
-:where(.de-document-editor) .pm-page-content .de-task-content {
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  .de-task-content {
   flex: 1;
   min-width: 0;
 }
 
-:where(.de-document-editor) .pm-page-content .de-task-box {
+:where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) .de-task-box {
   flex: none;
   box-sizing: border-box;
   width: 0.9em;
@@ -873,12 +884,18 @@ div.de-host-view {
   user-select: none;
 }
 
-:where(.de-document-editor) .pm-page-content li[data-checked='true'] > .de-task-box {
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  li[data-checked='true']
+  > .de-task-box {
   background: currentcolor;
   box-shadow: inset 0 0 0 2px var(--doc-page-background, white);
 }
 
-:where(.de-document-editor) .pm-page-content li[data-checked='true'] > .de-task-content {
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  li[data-checked='true']
+  > .de-task-content {
   text-decoration: line-through;
   opacity: 0.7;
 }
@@ -904,17 +921,17 @@ div.de-host-view {
   display: none;
 }
 
-:where(.de-document-editor) .pm-page-content table {
+:where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) table {
   margin: 0 0 var(--doc-paragraph-margin-bottom, 0);
 }
 
-:where(.de-document-editor) .pm-page-content td,
-:where(.de-document-editor) .pm-page-content th {
+:where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) td,
+:where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) th {
   --doc-table-cell-room: var(--doc-table-cell-padding, 4px);
   text-align: left;
 }
 
-:where(.de-document-editor) .pm-page-content th {
+:where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) th {
   background: var(--doc-table-header-background);
   color: var(--doc-table-header-color);
   font-weight: var(--doc-table-header-font-weight, 700);
@@ -939,25 +956,34 @@ div.de-host-view {
 
 /* A template image in a cell stands on no line of its own (its wrapper is a block of no line
    height) and takes no paragraph indent. */
-:where(.de-document-editor) .pm-page-content :is(td, th) [data-template-asset-image-wrapper] {
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  :is(td, th)
+  [data-template-asset-image-wrapper] {
   text-indent: 0;
 }
 
 /* Body rows take the template's odd and even backgrounds; header cells keep the header's. */
-:where(.de-document-editor) .pm-page-content tr:nth-child(odd) > td {
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  tr:nth-child(odd)
+  > td {
   background: var(--doc-table-row-odd-background);
 }
 
-:where(.de-document-editor) .pm-page-content tr:nth-child(even) > td {
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  tr:nth-child(even)
+  > td {
   background: var(--doc-table-row-even-background);
 }
 
-:where(.de-document-editor) .pm-page-content td > p,
-:where(.de-document-editor) .pm-page-content th > p {
+:where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) td > p,
+:where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) th > p {
   margin: 0;
 }
 
-:where(.de-document-editor) .pm-page-content pre {
+:where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) pre {
   margin: var(--doc-code-margin-top, 0) 0 var(--doc-code-margin-bottom, 0);
   padding: var(--de-code-padding);
   background: var(--doc-code-background);
@@ -974,24 +1000,32 @@ div.de-host-view {
 
 /* A code block's text is in its block's font, not the browser's own `code` font, which the engine
    never measured (DOCE-PAGINATION-12.5). */
-:where(.de-document-editor) .pm-page-content pre > code {
+:where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) pre > code {
   font: inherit;
 }
 
 /* A cell's content sits where the cell aligns it, across and down. */
-:where(.de-document-editor) .pm-page-content [data-text-align='center'] {
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  [data-text-align='center'] {
   text-align: center;
 }
 
-:where(.de-document-editor) .pm-page-content [data-text-align='right'] {
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  [data-text-align='right'] {
   text-align: right;
 }
 
-:where(.de-document-editor) .pm-page-content [data-vertical-align='top'] {
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  [data-vertical-align='top'] {
   vertical-align: top;
 }
 
-:where(.de-document-editor) .pm-page-content [data-vertical-align='bottom'] {
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  [data-vertical-align='bottom'] {
   vertical-align: bottom;
 }
 
@@ -1041,11 +1075,16 @@ div.de-host-view {
 }
 
 /* Linked code takes code's margins on its own box, as it is measured and packed. */
-:where(.de-document-editor) .pm-page-content .linked-code-block {
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  .linked-code-block {
   margin: var(--doc-code-margin-top, 0) 0 var(--doc-code-margin-bottom, 0);
 }
 
-:where(.de-document-editor) .pm-page-content .linked-code-block > pre {
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  .linked-code-block
+  > pre {
   margin: 0;
 }
 
@@ -1053,7 +1092,9 @@ div.de-host-view {
  * A code block and its caption: one box on the code's background, the caption above or below the
  * code inside it, and the code with no box of its own.
  */
-:where(.de-document-editor) .pm-page-content .doc-code-figure {
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  .doc-code-figure {
   display: flex;
   flex-direction: column;
   margin: var(--doc-code-margin-top, 0) 0 var(--doc-code-margin-bottom, 0);
@@ -1064,7 +1105,10 @@ div.de-host-view {
   line-height: var(--doc-code-line-height, 1.4);
 }
 
-:where(.de-document-editor) .pm-page-content .doc-code-figure > pre {
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  .doc-code-figure
+  > pre {
   margin: 0;
   padding: 0;
   background: none;
@@ -1083,11 +1127,16 @@ div.de-host-view {
   flex-direction: column;
 }
 
-:where(.de-document-editor) .pm-page-content .doc-table-figure {
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  .doc-table-figure {
   margin: 0 0 var(--doc-paragraph-margin-bottom, 0);
 }
 
-:where(.de-document-editor) .pm-page-content .doc-table-figure > table {
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  .doc-table-figure
+  > table {
   margin-bottom: 0;
 }
 
@@ -1126,13 +1175,13 @@ div.de-host-view {
   padding: var(--de-table-caption-padding) 0;
 }
 
-:where(.de-document-editor) .pm-page-content figure,
-:where(.de-document-editor) .pm-page-content pre {
+:where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) figure,
+:where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) pre {
   display: flex;
   flex-direction: column;
 }
 
-:where(.de-document-editor) .pm-page-content figure {
+:where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) figure {
   margin: 0 0 var(--doc-paragraph-margin-bottom, 0);
 }
 
@@ -1201,7 +1250,10 @@ div.de-host-view {
 }
 
 /* Inline code: the template's code font on its code background, padded. */
-:where(.de-document-editor) .pm-page-content :not(pre) > code {
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer, .pm-page-footnotes)
+  :not(pre)
+  > code {
   padding: 0 3px;
   border-radius: 2px;
   background: var(--doc-code-background);
@@ -1225,10 +1277,11 @@ div.de-host-view {
 
 /* With the layout engine, each page contains its style while off screen, which scopes counters to
    it: the pages, and the viewer and prints drawn from their layout, draw the numbers the engine
-   laid them out with (DOCE-PAGINATION-11.9, DOCE-PAGINATION-13.6). */
+   laid them out with (DOCE-PAGINATION-11.9, DOCE-PAGINATION-13.6), and a header's or footer's
+   caption, which the engine numbers not, none. */
 .de-document-editor[data-text-layout='pretext']
   .de-document-editor__content
-  .pm-page-content
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
   :is(
     .doc-table-caption-line,
     .doc-figure-caption-line,
@@ -1446,7 +1499,9 @@ div.de-host-view {
 }
 
 /* Entries stand the template's spacing apart and no further; each number in the marker style, with
-   its suffix. */
+   its suffix. The number takes no line height of its own, as the body's markers do
+   (DOCE-PAGINATION-9.3): an entry's lines are its text's, and a number larger than the text
+   overhangs its line (DOCE-PAGINATION-10.6). */
 :where(.de-document-editor) .pm-footnote-entry {
   margin: 0;
 }
@@ -1461,11 +1516,35 @@ div.de-host-view {
   font-size: var(--doc-footnote-marker-font-size, inherit);
   font-style: var(--doc-footnote-marker-font-style, normal);
   font-weight: var(--doc-footnote-marker-font-weight, inherit);
+  line-height: 0;
 }
 
 :where(.de-document-editor) .pm-footnote-entry-number::after {
   content: var(--doc-footnote-numbering-suffix, '');
   margin-inline-end: 0.25em;
+}
+
+/* A footnote counted on its page is laid out with one digit's room, whatever number its page draws
+   (DOCE-PAGINATION-7.2): its marker's and its entry's number is drawn in a box one digit wide,
+   centred on it, a number of more digits compressed toward that width and overhanging it a little
+   on both sides, so no line moves. The box is an em tall with as much margin taken off, so it adds
+   nothing to its line, which a marker's takes no height of, yet a link around it has a box to click. */
+:where(.de-document-editor) .de-forced-lines__digits {
+  display: inline-flex;
+  justify-content: center;
+  inline-size: 1ch;
+  block-size: 1em;
+  margin-block: -0.5em;
+  text-indent: 0;
+  white-space: nowrap;
+}
+
+:where(.de-document-editor) .de-forced-lines__digits[data-digits='2'] {
+  transform: scaleX(0.6);
+}
+
+:where(.de-document-editor) .de-forced-lines__digits:not([data-digits='1'], [data-digits='2']) {
+  transform: scaleX(0.5);
 }
 
 /*
@@ -2575,7 +2654,9 @@ a.de-contents__entry {
  * A paragraph in a custom style takes the style's values, its own where the style sets none.
  * The style's values are the --doc-custom-* properties the block carries.
  */
-:where(.de-document-editor) .pm-page-content p[data-custom-style] {
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  p[data-custom-style] {
   margin: var(--doc-custom-margin-top, var(--doc-paragraph-margin-top, 0)) 0
     var(--doc-custom-margin-bottom, var(--doc-paragraph-margin-bottom, 0));
   font-family: var(--doc-custom-font-family, var(--doc-paragraph-font-family, serif));
@@ -2588,40 +2669,60 @@ a.de-contents__entry {
   text-align: var(--doc-custom-text-align, var(--doc-paragraph-text-align, left));
 }
 
-:where(.de-document-editor) .pm-page-content h1[data-custom-style] {
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  h1[data-custom-style] {
   font-size: var(--doc-custom-font-size, var(--doc-heading-1-font-size));
   color: var(--doc-custom-color, var(--doc-heading-1-color));
   font-style: var(--doc-custom-font-style, normal);
 }
 
-:where(.de-document-editor) .pm-page-content h2[data-custom-style] {
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  h2[data-custom-style] {
   font-size: var(--doc-custom-font-size, var(--doc-heading-2-font-size));
   color: var(--doc-custom-color, var(--doc-heading-2-color));
   font-style: var(--doc-custom-font-style, normal);
 }
 
-:where(.de-document-editor) .pm-page-content h3[data-custom-style] {
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  h3[data-custom-style] {
   font-size: var(--doc-custom-font-size, var(--doc-heading-3-font-size));
   color: var(--doc-custom-color, var(--doc-heading-3-color));
   font-style: var(--doc-custom-font-style, normal);
 }
 
-:where(.de-document-editor) .pm-page-content h4[data-custom-style] {
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  h4[data-custom-style] {
   font-size: var(--doc-custom-font-size, var(--doc-heading-4-font-size));
   color: var(--doc-custom-color, var(--doc-heading-4-color));
   font-style: var(--doc-custom-font-style, normal);
 }
 
-:where(.de-document-editor) .pm-page-content h5[data-custom-style] {
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  h5[data-custom-style] {
   font-size: var(--doc-custom-font-size, var(--doc-heading-5-font-size));
   color: var(--doc-custom-color, var(--doc-heading-5-color));
   font-style: var(--doc-custom-font-style, normal);
 }
 
-:where(.de-document-editor) .pm-page-content h6[data-custom-style] {
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  h6[data-custom-style] {
   font-size: var(--doc-custom-font-size, var(--doc-heading-6-font-size));
   color: var(--doc-custom-color, var(--doc-heading-6-color));
   font-style: var(--doc-custom-font-style, normal);
+}
+
+/* Blocks in a header or footer take no vertical margins, as the engine lays them out
+   (DOCE-PAGINATION-10.6): after the block styles the regions share with the content, and with
+   `:nth-child(n)` to outweigh a type and class, so no block's own margin wins. */
+:where(.de-document-editor) .pm-page-header > :nth-child(n),
+:where(.de-document-editor) .pm-page-footer > :nth-child(n) {
+  margin-block: 0;
 }
 
 /* An empty section's placeholder, read as a hint. */
