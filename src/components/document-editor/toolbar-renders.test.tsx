@@ -90,6 +90,9 @@ async function setup(props: Partial<DocumentEditorProps> = {}) {
         <button type="button" onClick={() => setEditable(false)}>
           Read
         </button>
+        <button type="button" onClick={() => setEditable(true)}>
+          Write
+        </button>
         <DocumentEditor
           handleRef={handle}
           state={state}
@@ -173,6 +176,26 @@ describe('the toolbar, menubar, find bar and selection toolbar', () => {
     isEnabled.mockClear();
     await typeInWord();
     expect(isEnabled).toHaveBeenCalledTimes(1);
+  });
+
+  it('DOCE-EDITOR-4.10 leaves out a menu empty while the document is read, and shows it again for writing', async () => {
+    const menubar: DocumentMenubarOptions = {
+      items: [
+        {
+          menu: 'review',
+          label: 'Review',
+          entries: (context) => (context.editable ? [{ id: 'approve', label: 'Approve' }] : []),
+        },
+      ],
+    };
+    const { user } = await setup({ menubar });
+    const bar = screen.getByRole('menubar');
+    const review = () => within(bar).queryByRole('menuitem', { name: 'Review' });
+    expect(review()).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Read' }));
+    await waitFor(() => expect(review()).not.toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: 'Write' }));
+    await waitFor(() => expect(review()).toBeInTheDocument());
   });
 
   it('DOCE-EDITOR-4.10 builds no menu entries while every menu is closed', async () => {
