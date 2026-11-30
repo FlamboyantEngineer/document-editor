@@ -45,14 +45,15 @@ test.describe.configure({ timeout: 240_000 });
  * contexts; stress and review unchanged.
  * Layouts and the pages' own states committing nothing in React (DOCE-EDITOR-1.7) then lowered them
  * (three runs): stress 1.1 commits, 10.1 drawn, 1.65 contexts; host 1.6 to 1.65, 18.5 to 18.85,
- * 1.65; review 1.7 to 1.95, 18.95 to 22.85, 1.75 to 2.5.
+ * 1.65; review 1.7, 18.95, 1.75. A key whose settling stalls past the proofing check's 500 ms
+ * lets that check land in the count, on dev before this too (review 1.95, 22.85, 2.5 once in five).
  * They hold for the labs as CI builds them: the readable build (`build-labs.mjs --profile`) draws
  * more (stress about 191, host about 1225), so readings are compared build with build.
  */
 const CEILINGS = {
   stress: { commits: 1.25, drawn: 15, contexts: 4 },
   host: { commits: 1.8, drawn: 24, contexts: 4 },
-  review: { commits: 2.1, drawn: 28, contexts: 4 },
+  review: { commits: 1.85, drawn: 24, contexts: 4 },
 } as const;
 
 function record(variant: string, name: string, renders: ChromeRenders) {
