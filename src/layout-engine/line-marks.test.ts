@@ -117,7 +117,10 @@ describe('lineMarks', () => {
       { from: 7, to: 10, width: 20, left: 0, top: 18, height: 18, end: 'end' },
     ];
     const drawn: JustifiedLines = { width: 60, lines, height: 36, overhead: 0, justify: false };
-    expect(lineMarks(node, drawn)).toEqual([{ from: 0, to: 7, class: 'de-forced-lines__end' }]);
+    // The line ends after the math, with an element of its own, not inside its box.
+    expect(lineMarks(node, drawn)).toEqual([
+      { from: 7, to: 7, side: -1, class: 'de-forced-lines__end' },
+    ]);
     // A centred line starting with math indents the math whole.
     const after = documentSchema.node('paragraph', null, [
       documentSchema.text('xxx'),
@@ -162,9 +165,67 @@ describe('lineMarks', () => {
       ]);
       const to = 1 + math.nodeSize;
       expect(lineMarks(node, table(node.content.size, to))).toEqual([
-        { from: 1, to, class: 'de-forced-lines__end' },
+        { from: to, to, side: -1, class: 'de-forced-lines__end' },
       ]);
     }
+  });
+
+  it('DOCE-PAGINATION-11.2 ends a line at any inline node with an element of its own after it', () => {
+    const inline = (name: string, attrs: Record<string, unknown> | null = null, text = '') =>
+      documentSchema.node(name, attrs, text ? [documentSchema.text(text)] : []);
+    const atoms = [
+      inline('math_inline', null, 'x_i^2'),
+      inline('image', { src: 'leaf.png', templateImageWidth: 8, templateImageHeight: 8 }),
+      inline('footnote_reference', { footnoteId: 'fn-1' }),
+      inline('mention', { person: 'person-01', label: 'Ada' }),
+      inline('abbreviation_reference', { entry: 'abbr-01' }),
+      inline('template_variable', { variableKey: 'page.current' }),
+    ];
+    for (const atom of atoms) {
+      // `aaaa`, the node, then `bbbb` on a line of its own.
+      const node = documentSchema.node('paragraph', null, [
+        documentSchema.text('aaaa'),
+        atom,
+        documentSchema.text('bbbb'),
+      ]);
+      const end = 4 + atom.nodeSize;
+      const lines: TextLine[] = [
+        { from: 0, to: end, width: 40, left: 0, top: 0, height: 20, end: 'wrap' },
+        { from: end, to: end + 4, width: 40, left: 0, top: 20, height: 20, end: 'end' },
+      ];
+      const drawn: JustifiedLines = { width: 60, lines, height: 40, overhead: 0, justify: false };
+      expect(lineMarks(node, drawn), atom.type.name).toEqual([
+        { from: end, to: end, side: -1, class: 'de-forced-lines__end' },
+      ]);
+    }
+  });
+
+  it("DOCE-PAGINATION-3.7 draws no line feed at a part's last line, keeping its start and hyphen", () => {
+    // The part's lines: its last one wraps into the next part, which its table does not hold.
+    const part = (node: ReturnType<typeof paragraph>, perLine: number, left = 0) => {
+      const drawn = table(node.content.size, perLine);
+      const lines = drawn.lines.map((line) => ({ ...line, left, end: 'wrap' as const }));
+      return { ...drawn, lines };
+    };
+    expect(lineMarks(paragraph('aaaabbbb'), part(paragraph('aaaabbbb'), 4))).toEqual([
+      { from: 3, to: 4, class: 'de-forced-lines__end' },
+    ]);
+    // A soft hyphen keeps its hyphen, without the feed.
+    const hyphened = paragraph('aaaabbb\u00ad');
+    expect(lineMarks(hyphened, part(hyphened, 4))).toEqual([
+      { from: 3, to: 4, class: 'de-forced-lines__end' },
+      { from: 7, to: 8, class: 'de-forced-lines__hyphen' },
+    ]);
+    // An indented last line keeps its start.
+    expect(lineMarks(paragraph('aaaabbbb'), part(paragraph('aaaabbbb'), 4, 5))).toEqual([
+      { from: 0, to: 1, class: 'de-forced-lines__start', style: '--de-line-indent: 5.000px' },
+      { from: 3, to: 4, class: 'de-forced-lines__end' },
+      { from: 4, to: 5, class: 'de-forced-lines__start', style: '--de-line-indent: 5.000px' },
+    ]);
+    // A part that ends at a footnote marker draws nothing after it.
+    const marker = documentSchema.node('footnote_reference', { footnoteId: 'fn-1' });
+    const noted = documentSchema.node('paragraph', null, [documentSchema.text('aaaa'), marker]);
+    expect(lineMarks(noted, part(noted, noted.content.size))).toEqual([]);
   });
 
   it('DOCE-PAGINATION-13.1 keeps a character whole at a line end', () => {
