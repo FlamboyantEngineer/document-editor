@@ -2,6 +2,7 @@ import { Node } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { STRUCTURE_EDITS } from '../../test/structure-edits.js';
 import { readDocumentFile } from '../model/index.js';
 import {
   createAuthorship,
@@ -99,7 +100,7 @@ describe('writers kept by block', () => {
     expect(total(authors)).toBe(total(documentAuthors(doc)) + 1);
   });
 
-  it('DOCE-COLLAB-3.4 counts from the version before as a whole count would, through any edits', () => {
+  it('DOCE-COLLAB-3.4 counts from the version before as a whole count would, through text and structure edits', () => {
     const content = Array.from({ length: 30 }, (_, index) => ({
       type: 'paragraph',
       attrs: { id: `q${String(index).padStart(7, '0')}`, author: index % 3 ? 'ada' : null },
@@ -160,6 +161,10 @@ describe('writers kept by block', () => {
     ];
     for (const edit of edits) {
       state = state.apply(edit());
+      expect(counted(state.doc)).toEqual(whole(state.doc));
+    }
+    for (const edit of STRUCTURE_EDITS) {
+      state = state.apply(edit(state));
       expect(counted(state.doc)).toEqual(whole(state.doc));
     }
   });

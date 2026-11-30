@@ -149,7 +149,9 @@ function headingsInside(
 ): readonly Found[] {
   const kept = foundInside.get(node);
   if (kept) return kept;
-  const before = previous && previous !== node ? foundInside.get(previous) : undefined;
+  // Only a version of the same kind of node holds its headings as this one does.
+  const same = previous && previous !== node && previous.type === node.type;
+  const before = same ? foundInside.get(previous) : undefined;
   let found: Found[];
   if (before && previous) found = changedHeadings(node, previous, before);
   else {

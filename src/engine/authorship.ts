@@ -89,7 +89,9 @@ function addWritten(
 
 // A node's counts: its version before's, less its changed children's then, plus theirs now.
 function containerWritten(node: ProseMirrorNode, previous: ProseMirrorNode | null): Written {
-  const before = previous && previous !== node ? writtenInside.get(previous) : undefined;
+  // Only a version of the same kind of node holds its children as this one does.
+  const same = previous && previous !== node && previous.type === node.type;
+  const before = same ? writtenInside.get(previous) : undefined;
   const now = node.content.content;
   if (!before || !previous) {
     const total = { characters: new Map<string, number>(), unattributed: 0 };

@@ -93,13 +93,13 @@ const extraActions = ({ extension }: Described) => extension?.renderActions?.();
 const text = (value: unknown, none: string) =>
   value === null || value === undefined || value === '' ? none : String(value);
 
-// What the document's rows show: its sections, and the pages and words the status bar counts. The
-// pages a projection shows the state on change as it lays them out, the state unchanged.
 // The pages a state is laid out on, as the status bar counts them; 1 in the web layout.
 const pagesOf = (state: EditorState, view: EditorContext['view']) =>
   Math.max(pageMap(state, view).pages().length, 1);
 
-// The words are those the status bar counts; the page the caret is on is not read.
+// What the document's rows show: its sections, and the pages and words the status bar counts, not
+// the page the caret is on. The pages a projection shows the state on change as it lays them out,
+// the state unchanged.
 const selectDocument = ({ state, view }: EditorContext) => ({
   sections: documentSections(state.doc).length,
   pages: pagesOf(state, view),

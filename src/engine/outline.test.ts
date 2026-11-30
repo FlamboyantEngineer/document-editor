@@ -2,6 +2,7 @@ import { Node } from 'prosemirror-model';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { STRUCTURE_EDITS } from '../../test/structure-edits.js';
 import { node, page, pagesDocument } from '../../test/pages-fixtures.js';
 import {
   BASE_TEMPLATE,
@@ -264,7 +265,7 @@ describe('outline numbers kept by template', () => {
 });
 
 describe('outline headings from the version before', () => {
-  it('DOCE-OUTLINE-1.5 finds the headings a whole reading finds, through any edits', () => {
+  it('DOCE-OUTLINE-1.5 finds the headings a whole reading finds, through text and structure edits', () => {
     const { doc } = manyBlocks();
     let state = EditorState.create({ doc });
     // The headings as the template's catalog finds them: where each is, and its number.
@@ -296,9 +297,21 @@ describe('outline headings from the version before', () => {
       () => state.tr.setNodeMarkup(headingAt(2), undefined, { dataId: 'h0000002', level: 2 }),
       () => state.tr.delete(headingAt(1) - 3, headingAt(1) + 3),
     ];
+    // The same headings as a fresh copy of the document, which shares no node with any before.
+    const check = () => {
+      expect(outlined(state.doc)).toEqual(catalogued(state.doc));
+      const copy = Node.fromJSON(documentSchema, state.doc.toJSON());
+      expect(outlineHeadings(state.doc, BASE_TEMPLATE)).toEqual(
+        outlineHeadings(copy, BASE_TEMPLATE),
+      );
+    };
     for (const edit of edits) {
       state = state.apply(edit());
-      expect(outlined(state.doc)).toEqual(catalogued(state.doc));
+      check();
+    }
+    for (const edit of STRUCTURE_EDITS) {
+      state = state.apply(edit(state));
+      check();
     }
     expect(texts(state.doc)).toContain('Added');
     expect(texts(state.doc).some((text) => text.includes('x'))).toBe(true);
