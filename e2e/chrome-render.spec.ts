@@ -63,13 +63,16 @@ test.describe.configure({ timeout: 240_000 });
  * or two; the host's chrome walks it about two and a half times (the suggestions' authors, the
  * contributors and the outline). The list buttons' check, kept while only a block's text changes
  * (DOCE-EDITOR-4.1), then lowered them (three runs, the same in each): stress 49, host 17,970,
- * review 9,395.
+ * review 9,395. The contributors and the outline then read a new document from its version
+ * before, only the children it changed (DOCE-COLLAB-3.4, DOCE-OUTLINE-1.5), three runs the same:
+ * host 8,899; stress and review unchanged. What the host's chrome walks beyond stress is now the
+ * suggestions' authors alone.
  * They hold for the labs as CI builds them: the readable build (`build-labs.mjs --profile`) draws
  * more (stress about 191, host about 1225), so readings are compared build with build.
  */
 const CEILINGS = {
   stress: { commits: 1.25, drawn: 15, contexts: 1, visited: 100 },
-  host: { commits: 1.25, drawn: 18, contexts: 1, visited: 18_100 },
+  host: { commits: 1.25, drawn: 18, contexts: 1, visited: 9_000 },
   review: { commits: 1.35, drawn: 19, contexts: 1, visited: 9_500 },
 } as const;
 

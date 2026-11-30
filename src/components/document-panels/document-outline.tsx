@@ -47,35 +47,63 @@ interface ShownOutline {
   readonly current: string | null;
 }
 
-interface Row extends ShownHeading {
-  readonly pos: number;
-}
+// Whether two readings of the headings show the same, though their positions moved.
+const sameHeadings = (a: readonly OutlineHeading[], b: readonly OutlineHeading[]) =>
+  a === b ||
+  (a.length === b.length &&
+    a.every((entry, index) => {
+      const other = b[index];
+      return (
+        entry.elementId === other?.elementId &&
+        entry.level === other.level &&
+        entry.text === other.text &&
+        entry.number === other.number
+      );
+    }));
 
-// Reads what the outline shows on each state: the headings, filtered by the host's `include`
-// again only when the document's headings or the heading the caret is under change, and the one
-// the selection is under: the last shown at or before the caret, including when the host hides the
-// nearest one. Positions are read here only, as they move with every letter typed above a heading.
+// Reads what the outline shows on each state: the headings, filtered by the host's `include` and
+// labelled again only when the document's headings or the heading the caret is under change, and
+// the one the selection is under: the last shown at or before the caret, including when the host
+// hides the nearest one. Positions are read here only, as they move with every letter typed above
+// a heading, so a letter typed outside a heading builds no row.
 function outlineReader(
   template: TemplateFile | undefined,
   include: DocumentOutlineProps['include'],
 ) {
-  let kept: { entries: unknown; under: unknown; rows: readonly Row[] } | null = null;
+  // The rows, with the index of the heading each shows.
+  let kept: {
+    entries: readonly OutlineHeading[];
+    under: number;
+    rows: readonly ShownHeading[];
+    at: readonly number[];
+  } | null = null;
   const rowsOf = (entries: readonly OutlineHeading[], head: number) => {
-    const under = include ? entries.findLast((entry) => entry.pos <= head + 1) : undefined;
-    if (kept?.entries === entries && kept.under === under) return kept.rows;
-    const rows = entries.flatMap((entry) => {
-      if (!entry.elementId) return [];
-      if (include && !include({ ...entry, active: entry === under, highlight: null })) return [];
+    const under = include ? entries.findLastIndex((entry) => entry.pos <= head + 1) : -1;
+    if (kept && kept.under === under && sameHeadings(kept.entries, entries)) {
+      kept.entries = entries;
+      return kept;
+    }
+    const rows: ShownHeading[] = [];
+    const at: number[] = [];
+    entries.forEach((entry, index) => {
+      if (!entry.elementId) return;
+      if (include && !include({ ...entry, active: index === under, highlight: null })) return;
       const label = [entry.number, entry.text].filter(Boolean).join(' ');
-      return [{ id: entry.elementId, label, level: entry.level, pos: entry.pos }];
+      rows.push({ id: entry.elementId, label, level: entry.level });
+      at.push(index);
     });
-    kept = { entries, under, rows };
-    return rows;
+    kept = { entries, under, rows, at };
+    return kept;
   };
   return ({ state, labels }: EditorContext): ShownOutline => {
     const head = state.selection.head;
-    const rows = rowsOf(outlineHeadings(state.doc, template), head);
-    const current = rows.findLast((row) => row.pos <= head + 1)?.id ?? null;
+    const entries = outlineHeadings(state.doc, template);
+    const { rows, at } = rowsOf(entries, head);
+    let current: string | null = null;
+    for (let index = rows.length - 1; index >= 0 && current === null; index -= 1) {
+      const pos = entries[at[index] ?? -1]?.pos;
+      if (pos !== undefined && pos <= head + 1) current = rows[index]?.id ?? null;
+    }
     return { label: labels.outline, headings: rows, current };
   };
 }
@@ -83,13 +111,14 @@ function outlineReader(
 const sameOutline = (a: ShownOutline, b: ShownOutline) =>
   a.label === b.label &&
   a.current === b.current &&
-  a.headings.length === b.headings.length &&
-  a.headings.every((heading, index) => {
-    const other = b.headings[index];
-    return (
-      heading.id === other?.id && heading.label === other.label && heading.level === other.level
-    );
-  });
+  (a.headings === b.headings ||
+    (a.headings.length === b.headings.length &&
+      a.headings.every((heading, index) => {
+        const other = b.headings[index];
+        return (
+          heading.id === other?.id && heading.label === other.label && heading.level === other.level
+        );
+      })));
 
 /**
  * The document's headings, taking the reader to the one chosen. It draws again only when the

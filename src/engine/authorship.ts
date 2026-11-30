@@ -7,6 +7,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type Command, type EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
+import { changedChildren, previousVersion } from './child-sums.js';
 import { colorSlotsSetBy, placePeers, PRESENCE_COLOR_SLOTS } from './presence.js';
 
 /** A writer of the document and how much of its text they wrote. */
@@ -50,66 +51,100 @@ function authoredRuns(doc: ProseMirrorNode) {
   return runs;
 }
 
-// The characters each writer wrote inside a node, by writer in the order their text first comes,
-// and whether some of its text has no writer, kept by node, so a new document counts again only
-// the blocks it changed and the nodes around them.
+// The characters each writer wrote inside a node, and how many of its runs of text have no writer,
+// kept by node. A new version of a node is counted from its version before: only the children it
+// changed are read, and the rest keep their counts, so a letter typed reads one block.
 interface Written {
   readonly characters: ReadonlyMap<string, number>;
-  readonly unattributed: boolean;
+  readonly unattributed: number;
 }
 const writtenInside = new WeakMap<ProseMirrorNode, Written>();
 
 function textblockWritten(node: ProseMirrorNode): Written {
   const characters = new Map<string, number>();
-  let unattributed = false;
+  let unattributed = 0;
   const block = named(node.attrs.dataAuthor);
   node.forEach((child) => {
     if (!child.isText) return;
     const author = writerOf(child, block);
     if (author) characters.set(author, (characters.get(author) ?? 0) + child.nodeSize);
-    else if (child.text) unattributed = true;
+    else if (child.text) unattributed += 1;
   });
   return { characters, unattributed };
 }
 
-function writtenIn(node: ProseMirrorNode): Written {
+// Adds a child's counts to a node's, or takes them away (`sign` -1).
+function addWritten(
+  total: { characters: Map<string, number>; unattributed: number },
+  inner: Written,
+  sign: 1 | -1,
+) {
+  total.unattributed += sign * inner.unattributed;
+  for (const [author, count] of inner.characters) {
+    const sum = (total.characters.get(author) ?? 0) + sign * count;
+    if (sum > 0) total.characters.set(author, sum);
+    else total.characters.delete(author);
+  }
+}
+
+// A node's counts: its version before's, less its changed children's then, plus theirs now.
+function containerWritten(node: ProseMirrorNode, previous: ProseMirrorNode | null): Written {
+  // Only a version of the same kind of node holds its children as this one does.
+  const same = previous && previous !== node && previous.type === node.type;
+  const before = same ? writtenInside.get(previous) : undefined;
+  const now = node.content.content;
+  if (!before || !previous) {
+    const total = { characters: new Map<string, number>(), unattributed: 0 };
+    for (const child of now) addWritten(total, writtenIn(child, null), 1);
+    return total;
+  }
+  const { start, end, endBefore } = changedChildren(node, previous);
+  const then = previous.content.content;
+  const total = { characters: new Map(before.characters), unattributed: before.unattributed };
+  const replaced = end - start === 1 && endBefore - start === 1 ? (then[start] ?? null) : null;
+  for (let index = start; index < endBefore; index += 1) {
+    const child = then[index];
+    if (child) addWritten(total, writtenIn(child, null), -1);
+  }
+  for (let index = start; index < end; index += 1) {
+    const child = now[index];
+    if (child) addWritten(total, writtenIn(child, replaced), 1);
+  }
+  return total;
+}
+
+function writtenIn(node: ProseMirrorNode, previous: ProseMirrorNode | null): Written {
   const kept = writtenInside.get(node);
   if (kept) return kept;
-  let written: Written;
-  if (node.isTextblock) written = textblockWritten(node);
-  else {
-    const characters = new Map<string, number>();
-    let unattributed = false;
-    node.forEach((child) => {
-      const inner = writtenIn(child);
-      unattributed ||= inner.unattributed;
-      for (const [author, count] of inner.characters) {
-        characters.set(author, (characters.get(author) ?? 0) + count);
-      }
-    });
-    written = { characters, unattributed };
-  }
+  const written = node.isTextblock ? textblockWritten(node) : containerWritten(node, previous);
   writtenInside.set(node, written);
   return written;
 }
+
+// The documents counted lately, each compared with the one most like it.
+const recentDocuments: ProseMirrorNode[] = [];
+
+const writtenInDocument = (doc: ProseMirrorNode): Written =>
+  writtenInside.get(doc) ?? writtenIn(doc, previousVersion(recentDocuments, doc));
 
 /**
  * Whether some of the document's text has no writer: no contributor mark, suggestion writer or
  * block writer, as text read in from elsewhere without them.
  */
 export function hasUnattributedText(doc: ProseMirrorNode): boolean {
-  return writtenIn(doc).unattributed;
+  return writtenInDocument(doc).unattributed > 0;
 }
 
 /**
  * The document's writers, the most text first, each with their colour slot of `slots`. The text
- * each writer wrote is kept for each block, so it is cheap on each state the editor takes.
+ * each writer wrote is kept for each block, and a new document reads again only the blocks it
+ * changed, so it is cheap on each state the editor takes.
  */
 export function documentAuthors(
   doc: ProseMirrorNode,
   slots: number = PRESENCE_COLOR_SLOTS,
 ): DocumentAuthor[] {
-  const counts = writtenIn(doc).characters;
+  const counts = writtenInDocument(doc).characters;
   return placePeers(
     [...counts.keys()].map((id) => ({ id, name: id })),
     slots,
