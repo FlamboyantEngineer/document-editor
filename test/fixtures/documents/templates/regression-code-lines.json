@@ -1,0 +1,88 @@
+{
+  "formatVersion": 1,
+  "id": "regression-code-lines",
+  "name": "Inline code larger than its text",
+  "parent": "regression-base",
+  "styles": {
+    "codeBlock": {
+      "size": "20px"
+    },
+    "custom": {
+      "large": {
+        "size": "24pt",
+        "lineHeight": 1.2
+      }
+    }
+  },
+  "header": {
+    "content": [
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Readings from "
+          },
+          {
+            "type": "text",
+            "text": "log/daily.csv",
+            "marks": [
+              {
+                "type": "code"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": " each morning"
+          }
+        ]
+      }
+    ]
+  },
+  "footer": {
+    "content": [
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Filed as "
+          },
+          {
+            "type": "text",
+            "text": "archive/2026",
+            "marks": [
+              {
+                "type": "code"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": ", page "
+          },
+          {
+            "type": "variable",
+            "attrs": {
+              "key": "page.current"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "footnotes": {
+    "text": {
+      "size": "8pt",
+      "lineHeight": 1.2
+    }
+  },
+  "sections": [
+    {
+      "name": "body",
+      "label": "Body",
+      "required": true
+    }
+  ]
+}
