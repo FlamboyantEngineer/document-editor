@@ -72,12 +72,19 @@ const CHROME_PARTS = [
   'FloatingToolbar',
 ];
 
+const withoutEdit: DocumentMenubarOptions = {
+  arrange: (menus) => menus.filter((menu) => menu.id !== 'edit'),
+};
+
 async function setup(props: Partial<DocumentEditorProps> = {}) {
   const user = userEvent.setup();
   const handle = createRef<DocumentEditorHandle>();
+  let showEdit: (shown: boolean) => void = () => undefined;
   function Editor() {
     const [state, setState] = useState(initial);
     const [editable, setEditable] = useState(true);
+    const [editShown, setEditShown] = useState(true);
+    showEdit = setEditShown;
     return (
       <>
         <button type="button" onClick={() => setEditable(false)}>
@@ -91,7 +98,7 @@ async function setup(props: Partial<DocumentEditorProps> = {}) {
           layout="web"
           aria-label="Report"
           toolbar
-          menubar
+          menubar={editShown ? true : withoutEdit}
           find
           selectionToolbar
           editable={editable}
@@ -120,7 +127,12 @@ async function setup(props: Partial<DocumentEditorProps> = {}) {
     dispatch((state) =>
       state.tr.setSelection(TextSelection.create(state.doc, startOf(state, text) + offset)),
     );
-  return { user, view, dispatch, typeInWord, caretIn };
+  // Gives the bar its menus without Edit, or with it again, without touching the page.
+  const setEditMenu = (shown: boolean) =>
+    act(() => {
+      showEdit(shown);
+    });
+  return { user, view, dispatch, typeInWord, caretIn, setEditMenu };
 }
 
 const drawnOf = (drawn: Readonly<Record<string, number>>) =>
@@ -212,6 +224,24 @@ describe('the toolbar, menubar, find bar and selection toolbar', () => {
     await typeInWord();
     const counts = await typeInWord();
     expect(drawnOf(counts.drawn)).toEqual({});
+  });
+
+  it('DOCE-EDITOR-4.10 counts a menu that leaves the bar while open as closed, also when it comes back', async () => {
+    const { user, caretIn, typeInWord, setEditMenu } = await setup();
+    const bar = screen.getByRole('menubar');
+    await user.click(within(bar).getByRole('menuitem', { name: 'Edit' }));
+    await screen.findByRole('menuitem', { name: /Undo/ });
+    setEditMenu(false);
+    await waitFor(() =>
+      expect(within(bar).queryByRole('menuitem', { name: 'Edit' })).not.toBeInTheDocument(),
+    );
+    caretIn('ello', 2);
+    await typeInWord();
+    expect(drawnOf((await typeInWord()).drawn)).toEqual({});
+    setEditMenu(true);
+    expect(within(bar).getByRole('menuitem', { name: 'Edit' })).not.toHaveAttribute('data-open');
+    await typeInWord();
+    expect(drawnOf((await typeInWord()).drawn)).toEqual({});
   });
 
   it('DOCE-EDITOR-1.7 draw each value they show when a state changes it', async () => {
