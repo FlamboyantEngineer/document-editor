@@ -52,13 +52,18 @@ test.describe.configure({ timeout: 240_000 });
  * The comments margin reading the document from the editor's store, with the document drawn into
  * it from the body (DOCE-COMMENTS-3.7), then lowered them (three runs): host 1.1 commits, 13.25
  * drawn, 1.65 contexts; review 1.2, 13.7, 1.75; stress unchanged.
+ * The document handed to the surface as a child, not through a context whose value changed with
+ * each state (DOCE-EDITOR-1.7), then took the per-key context away (three runs): stress 1.1
+ * commits, 13.25 drawn, 0.6 contexts; host 1.1, 16.4, 0.6; review 1.2, 16.85, 0.7. The few
+ * components between the editor and the document now draw for a state (13.25 drawn against
+ * 10.1 on stress); the contexts left are a toolbar button's tooltip drawn once in the twenty keys.
  * They hold for the labs as CI builds them: the readable build (`build-labs.mjs --profile`) draws
  * more (stress about 191, host about 1225), so readings are compared build with build.
  */
 const CEILINGS = {
-  stress: { commits: 1.25, drawn: 15, contexts: 4 },
-  host: { commits: 1.25, drawn: 18, contexts: 4 },
-  review: { commits: 1.35, drawn: 19, contexts: 4 },
+  stress: { commits: 1.25, drawn: 15, contexts: 1 },
+  host: { commits: 1.25, drawn: 18, contexts: 1 },
+  review: { commits: 1.35, drawn: 19, contexts: 1 },
 } as const;
 
 function record(variant: string, name: string, renders: ChromeRenders) {
