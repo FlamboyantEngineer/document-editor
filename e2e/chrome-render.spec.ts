@@ -49,13 +49,16 @@ test.describe.configure({ timeout: 240_000 });
  * lets that check land in the count, on dev before this too (review 1.95, 22.85, 2.5 once in five).
  * Holding the editor's pause timers out of the counts (`holdPausesWhileCounting`) made them steady:
  * the same in 22 runs, alone, under a fourfold CPU throttle and on four workers.
+ * The comments margin reading the document from the editor's store, with the document drawn into
+ * it from the body (DOCE-COMMENTS-3.7), then lowered them (three runs): host 1.1 commits, 13.25
+ * drawn, 1.65 contexts; review 1.2, 13.7, 1.75; stress unchanged.
  * They hold for the labs as CI builds them: the readable build (`build-labs.mjs --profile`) draws
  * more (stress about 191, host about 1225), so readings are compared build with build.
  */
 const CEILINGS = {
   stress: { commits: 1.25, drawn: 15, contexts: 4 },
-  host: { commits: 1.8, drawn: 24, contexts: 4 },
-  review: { commits: 1.85, drawn: 24, contexts: 4 },
+  host: { commits: 1.25, drawn: 18, contexts: 4 },
+  review: { commits: 1.35, drawn: 19, contexts: 4 },
 } as const;
 
 function record(variant: string, name: string, renders: ChromeRenders) {

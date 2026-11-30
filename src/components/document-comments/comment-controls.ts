@@ -2,7 +2,7 @@
 // with Mod-Alt-M, the context menu or the handle, and taking the reader to a thread.
 
 import type { RichTextStateUpdate } from '@flamboyantengineer/ui-components/rich-text-editor';
-import type { Command, EditorState } from 'prosemirror-state';
+import type { Command } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { type RefObject, useContext, useEffect, useRef } from 'react';
 import {
@@ -14,13 +14,13 @@ import {
   unplacedThreads,
 } from '../../engine/index.js';
 import type { CommentThread } from '../../host/index.js';
+import { useEditorReader, useEditorStore } from '../document-editor/document-editor.js';
 import { type OpenComment, type StartComment, useCommentFocus } from './comment-focus.js';
 import { type CommentThreads, SharedCommentThreadsContext } from './use-comment-threads.js';
 import { recordDecision } from './use-decision-records.js';
 
 /** The ways in that the comments give the editor, and what they act on. */
 interface CommentControlsOptions {
-  readonly state: EditorState;
   readonly onStateChange: (update: RichTextStateUpdate) => void;
   /**
    * The editor's view: commands go through its dispatch, so the host hears of them and the edit
@@ -40,18 +40,20 @@ interface CommentControlsOptions {
 }
 
 /**
- * Runs a command through the view's dispatch, else on the latest state the caller holds. A command
+ * Runs a command through the view's dispatch, else on the latest state the editor shows. A command
  * that decides suggestions has its decision recorded on their threads once: by the provider that
  * follows the view's transactions, or else here, read from a run on the state shown, since the
  * caller may apply it later and outside the editor's transactions.
  */
 function useRunCommand(
   { onStateChange, view }: Pick<CommentControlsOptions, 'onStateChange' | 'view'>,
-  { state, comments }: { state: EditorState; comments: CommentThreads },
+  comments: CommentThreads,
 ) {
   const isFollowed = useContext(SharedCommentThreadsContext)?.recordsDecisions ?? false;
+  const editor = useEditorReader();
   return (command: Command) => {
-    if (!view || !isFollowed) {
+    const state = editor()?.state;
+    if (state && (!view || !isFollowed)) {
       command(state, (tr) => {
         const report = suggestionDecisionOf(tr);
         if (report) recordDecision(comments, report);
@@ -74,31 +76,53 @@ function useRunCommand(
 // The threads the store keeps with a target and no marks, as a reader who may only comment starts
 // them, placed in the document without changing it, for every reader (DOCE-COMMENTS-1.12): again
 // whenever the threads change, and whenever the document loses one placed before, as when it is
-// replaced. One its target no longer finds stays unplaced until either changes again.
+// replaced. One its target no longer finds stays unplaced until either changes again. The editor's
+// states are heard from its store, so typing draws nothing for it.
 function usePlacedThreads(
   threads: ReadonlyMap<string, CommentThread>,
-  state: EditorState,
   run: (command: Command) => void,
 ) {
   const latest = useRef(run);
   useEffect(() => {
     latest.current = run;
   });
-  const lost = unplacedThreads(state, [...threads.values()]).join(' ');
+  const editor = useEditorStore();
   useEffect(() => {
     const listed = [...threads.values()];
-    if (listed.some((thread) => thread.target)) latest.current(anchorThreads(listed));
-  }, [threads, lost]);
+    const targeted = listed.filter((thread) => thread.target);
+    if (targeted.length === 0) return undefined;
+    latest.current(anchorThreads(listed));
+    if (!editor) return undefined;
+    const lostIn = () => unplacedThreads(editor.get().state, targeted).join(' ');
+    let lost = lostIn();
+    let stopped = false;
+    const stop = editor.subscribe(() => {
+      const now = lostIn();
+      if (now === lost) return;
+      lost = now;
+      // After the commit that showed the loss, as an effect would.
+      if (now)
+        queueMicrotask(() => {
+          if (!stopped) latest.current(anchorThreads(listed));
+        });
+    });
+    return () => {
+      stopped = true;
+      stop();
+    };
+  }, [threads, editor]);
 }
 
 /** Gives the editor its ways in to the comments, and returns the way to start a thread. */
 export function useCommentControls(options: CommentControlsOptions) {
-  const { state, canComment, comments, startRef, openRef, onStart } = options;
+  const { canComment, comments, startRef, openRef, onStart } = options;
   const focus = useCommentFocus();
-  const run = useRunCommand(options, { state, comments });
+  const editor = useEditorReader();
+  const run = useRunCommand(options, comments);
   // A thread starts as a draft on the selection, or the caret's block, until the store keeps it.
   const startThread: StartComment = (start) => {
-    if (!canStartComment(state)) return;
+    const state = editor()?.state;
+    if (!state || !canStartComment(state)) return;
     const id = createElementId();
     focus.setNewText(start?.text ?? null);
     run(startCommentDraft(id));
@@ -110,7 +134,7 @@ export function useCommentControls(options: CommentControlsOptions) {
     options.onOpen?.();
     return true;
   };
-  usePlacedThreads(comments.threads, state, run);
+  usePlacedThreads(comments.threads, run);
   useEffect(() => {
     if (startRef) startRef.current = canComment ? startThread : null;
     if (openRef) openRef.current = open;
