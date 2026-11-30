@@ -601,8 +601,26 @@ div.de-host-view {
   inset: calc(var(--doc-table-horizontal-border) / -2) calc(var(--doc-table-vertical-border) / -2);
   border-color: var(--doc-table-border-color, #334155);
   border-style: solid;
-  border-width: var(--doc-table-horizontal-border) var(--doc-table-vertical-border);
+  border-width: var(--doc-table-horizontal-border) 0 0 var(--doc-table-vertical-border);
   pointer-events: none;
+}
+
+/*
+ * Each line is painted once, by the cell after it, which paints over the cell before it: a cell its
+ * top and left lines, the last row and each row's last cell the bottom and right ones, and a cell
+ * spanning rows its bottom line, which may end the table. Two cells painting one line could round
+ * it to two device pixels apart.
+ */
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  :is(tr:last-child > :is(td, th), [rowspan]:not([rowspan='1']))::before {
+  border-bottom-width: var(--doc-table-horizontal-border);
+}
+
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  :is(td, th):last-child::before {
+  border-right-width: var(--doc-table-vertical-border);
 }
 
 :where(.de-document-editor[data-text-layout='pretext'])
