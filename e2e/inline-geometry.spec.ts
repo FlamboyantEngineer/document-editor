@@ -401,10 +401,12 @@ test.describe('inline geometry on the engine’s lines', () => {
     ]);
   });
 
-  // Lines that mix fonts of other metrics, at a tight line height, so each line's box is its
-  // tallest font's: the struts the engine builds them from round as the browser's do on every
-  // system it runs on (the weekly macOS and Windows run, `.github/workflows/systems.yml`).
-  test('DOCE-PAGINATION-9.5 grows lines that mix fonts as the browser does', async ({ page }) => {
+  // Lines that mix fonts of other metrics, at a tight line height: the struts the engine builds them
+  // from round as the browser's do on every system it runs on (the weekly macOS and Windows run,
+  // `.github/workflows/systems.yml`), and inline code, larger than its text, grows none of them.
+  test('DOCE-PAGINATION-9.3 DOCE-PAGINATION-9.5 lays lines that mix fonts out as the browser does, inline code growing none', async ({
+    page,
+  }) => {
     await open(page);
     const words = 'The keepers note each reading with its units and the counts of the beds';
     const code = (text: string) => ({ type: 'text', text, marks: [{ type: 'code' }] });
@@ -463,7 +465,7 @@ test.describe('inline geometry on the engine’s lines', () => {
       await expect(page.locator('.pm-page-content > p[data-lines]')).toHaveCount(2);
       expect(await page.evaluate(() => window.regressionLab.wrappedLines())).toEqual([]);
       expect([lineHeight, await offPlan(page)]).toEqual([lineHeight, []]);
-      // The code raises the lines it is on above the paragraph's own line height.
+      // The code takes no line height of its own, so no line rises above the paragraph's.
       const grown = await page.evaluate(
         (leading) =>
           [...document.querySelectorAll<HTMLElement>('.pm-page-content > p[data-lines]')].map(
@@ -472,7 +474,7 @@ test.describe('inline geometry on the engine’s lines', () => {
           ),
         (11 * 4 * lineHeight) / 3,
       );
-      expect(grown).toEqual([true, true]);
+      expect(grown).toEqual([false, false]);
     }
   });
 

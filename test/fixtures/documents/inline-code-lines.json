@@ -1,0 +1,702 @@
+{
+  "formatVersion": 1,
+  "template": {
+    "id": "regression-code-lines"
+  },
+  "values": {
+    "document.title": "Code in lines"
+  },
+  "sections": [
+    {
+      "name": "body",
+      "content": [
+        {
+          "type": "heading",
+          "attrs": {
+            "id": "ecc3f80c"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Code in running text"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "4a37fa2d"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "The logger writes each reading to "
+            },
+            {
+              "type": "text",
+              "text": "station/archive/day-00.csv",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " and keeps the summary in "
+            },
+            {
+              "type": "text",
+              "text": "summary.txt",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " until the day closes; the radio log goes to "
+            },
+            {
+              "type": "text",
+              "text": "radio.log",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-c7859fae",
+                "elementId": "f2d7d40f"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Kept as "
+                },
+                {
+                  "type": "text",
+                  "text": "radio-0.log",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " when the hut is closed, and read on Monday."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " and is read on Mondays, when the pump and the gauge are checked as well."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "156393d8"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "The logger writes each reading to "
+            },
+            {
+              "type": "text",
+              "text": "station/archive/day-01.csv",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " and keeps the summary in "
+            },
+            {
+              "type": "text",
+              "text": "summary.txt",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " until the day closes; the radio log goes to "
+            },
+            {
+              "type": "text",
+              "text": "radio.log",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-e47682e6",
+                "elementId": "d46375dc"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Kept as "
+                },
+                {
+                  "type": "text",
+                  "text": "radio-1.log",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " when the hut is closed, and read on Monday."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " and is read on Mondays, when the pump and the gauge are checked as well."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "4e86c4fa"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "The logger writes each reading to "
+            },
+            {
+              "type": "text",
+              "text": "station/archive/day-02.csv",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " and keeps the summary in "
+            },
+            {
+              "type": "text",
+              "text": "summary.txt",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " until the day closes; the radio log goes to "
+            },
+            {
+              "type": "text",
+              "text": "radio.log",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-045f21da",
+                "elementId": "978f18a7"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Kept as "
+                },
+                {
+                  "type": "text",
+                  "text": "radio-2.log",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " when the hut is closed, and read on Monday."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " and is read on Mondays, when the pump and the gauge are checked as well."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "style": "large",
+            "id": "6c7ab5c9"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Water is H"
+            },
+            {
+              "type": "text",
+              "text": "2",
+              "marks": [
+                {
+                  "type": "subscript"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "O and the plot is 4 m"
+            },
+            {
+              "type": "text",
+              "text": "2",
+              "marks": [
+                {
+                  "type": "superscript"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": ", read at "
+            },
+            {
+              "type": "text",
+              "text": "08:00",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "style": "large",
+            "id": "5bab1eec"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Each bed holds about 10"
+            },
+            {
+              "type": "text",
+              "text": "3",
+              "marks": [
+                {
+                  "type": "superscript"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " seeds and 10"
+            },
+            {
+              "type": "text",
+              "text": "-2",
+              "marks": [
+                {
+                  "type": "subscript"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " litres a seed"
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-611244c0",
+                "elementId": "87b3d90e"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Counted by hand in "
+                },
+                {
+                  "type": "text",
+                  "text": "beds.txt",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": "."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": ", in a large style with "
+            },
+            {
+              "type": "text",
+              "text": "code",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " too."
+            }
+          ]
+        },
+        {
+          "type": "bulletList",
+          "attrs": {
+            "id": "215b8892"
+          },
+          "content": [
+            {
+              "type": "listItem",
+              "attrs": {
+                "id": "b9d8249e"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "id": "3126b9c3"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "A list item with "
+                    },
+                    {
+                      "type": "text",
+                      "text": "list/item.txt",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " in it, long enough to wrap across the column at least once here."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "44732494"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "A plain paragraph between them, so the lines with code sit among lines without it, and the page fills to its foot with ordinary text before the next note. A plain paragraph between them, so the lines with code sit among lines without it, and the page fills to its foot with ordinary text before the next note. "
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "389605fe"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Then "
+            },
+            {
+              "type": "text",
+              "text": "notes/0.md",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " again, cited"
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-71cf92e3",
+                "elementId": "039a7b88"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "See "
+                },
+                {
+                  "type": "text",
+                  "text": "shelf/list-0",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " and the plan chest by the window, where the maps are kept flat."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " here."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "9ec2d776"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "A plain paragraph between them, so the lines with code sit among lines without it, and the page fills to its foot with ordinary text before the next note. A plain paragraph between them, so the lines with code sit among lines without it, and the page fills to its foot with ordinary text before the next note. "
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "065720ce"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Then "
+            },
+            {
+              "type": "text",
+              "text": "notes/1.md",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " again, cited"
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-747d0a2b",
+                "elementId": "e6d30f0a"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "See "
+                },
+                {
+                  "type": "text",
+                  "text": "shelf/list-1",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " and the plan chest by the window, where the maps are kept flat."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " here."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "1b1c3f27"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "A plain paragraph between them, so the lines with code sit among lines without it, and the page fills to its foot with ordinary text before the next note. A plain paragraph between them, so the lines with code sit among lines without it, and the page fills to its foot with ordinary text before the next note. "
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "b5c318e9"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Then "
+            },
+            {
+              "type": "text",
+              "text": "notes/2.md",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " again, cited"
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-15f54a5c",
+                "elementId": "fb34ccc5"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "See "
+                },
+                {
+                  "type": "text",
+                  "text": "shelf/list-2",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " and the plan chest by the window, where the maps are kept flat."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " here."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "7f8cb6d1"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "A plain paragraph between them, so the lines with code sit among lines without it, and the page fills to its foot with ordinary text before the next note. A plain paragraph between them, so the lines with code sit among lines without it, and the page fills to its foot with ordinary text before the next note. "
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "833bfa03"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Then "
+            },
+            {
+              "type": "text",
+              "text": "notes/3.md",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " again, cited"
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-6bd6eed6",
+                "elementId": "05032a7e"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "See "
+                },
+                {
+                  "type": "text",
+                  "text": "shelf/list-3",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " and the plan chest by the window, where the maps are kept flat."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " here."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

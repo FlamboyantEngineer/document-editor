@@ -32,6 +32,7 @@ const ZOOMED: readonly RegressionDocumentName[] = [
   'regions-and-footnotes',
   'footnote-heavy',
   'section-settings',
+  'inline-code-lines',
 ];
 
 /** Known differences by place, `<region> <page>` (pages from 0), with what owns the fix. */
@@ -42,9 +43,6 @@ const placeOf = (found: RegionMismatch) => `${found.region} ${String(found.page)
 // A custom style's margins and a quote's margin passed to the region's edge, in a header or a
 // footer: the page-edge and custom-style rules of the margins fix (pagination review 5, thread A).
 const EDGE_MARGINS = 'thread A, region margins';
-// Inline code taller than its line's text, whose line grows by what the browser rounds at the zoom
-// (pagination review 5, W5).
-const CODE_AT_ZOOM = 'W5, inline code at a zoom';
 
 // What differs today at every zoom, by document. The check fails when a listed place no longer
 // differs, so a fix removes its entry.
@@ -65,16 +63,7 @@ const KNOWN: Readonly<Partial<Record<RegressionDocumentName, Known>>> = {
 
 // What differs today at some of the other zooms only, by document: a place listed here has to
 // differ at one of them at least.
-const KNOWN_AT_ZOOM: Readonly<Partial<Record<RegressionDocumentName, Known>>> = {
-  'regions-and-footnotes': {
-    'footnotes 0': CODE_AT_ZOOM,
-    'footnotes 1': CODE_AT_ZOOM,
-    'footnotes 2': CODE_AT_ZOOM,
-    'footnotes 3': CODE_AT_ZOOM,
-    'footnotes 4': CODE_AT_ZOOM,
-    'footnotes 5': CODE_AT_ZOOM,
-  },
-};
+const KNOWN_AT_ZOOM: Readonly<Partial<Record<RegressionDocumentName, Known>>> = {};
 
 async function open(page: Page, name: RegressionDocumentName, zoom: number) {
   await page.goto(`regression.html?document=${name}&debug&zoom=${String(zoom)}`);
