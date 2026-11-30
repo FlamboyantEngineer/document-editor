@@ -66,14 +66,16 @@ test.describe.configure({ timeout: 240_000 });
  * review 9,395. The contributors and the outline then read a new document from its version
  * before, only the children it changed (DOCE-COLLAB-3.4, DOCE-OUTLINE-1.5), three runs the same:
  * host 8,899; stress and review unchanged. What the host's chrome walks beyond stress is now the
- * suggestions' authors alone.
+ * suggestions' authors alone. The suggestions' index then read a new document from its version
+ * before too, keeping each node's parts (DOCE-COMMENTS-3.7), three runs the same: stress 49, host
+ * 53, review 49.
  * They hold for the labs as CI builds them: the readable build (`build-labs.mjs --profile`) draws
  * more (stress about 191, host about 1225), so readings are compared build with build.
  */
 const CEILINGS = {
   stress: { commits: 1.25, drawn: 15, contexts: 1, visited: 100 },
-  host: { commits: 1.25, drawn: 18, contexts: 1, visited: 9_000 },
-  review: { commits: 1.35, drawn: 19, contexts: 1, visited: 9_500 },
+  host: { commits: 1.25, drawn: 18, contexts: 1, visited: 100 },
+  review: { commits: 1.35, drawn: 19, contexts: 1, visited: 100 },
 } as const;
 
 function record(variant: string, name: string, renders: ChromeRenders) {
@@ -249,4 +251,30 @@ test("DOCE-EDITOR-1.10 reads none of the document's nodes in a commit while the 
   expect(commits).toBeGreaterThan(0);
   expect(after).toBe(0);
   await expect(page.locator('.de-document-editor__content[contenteditable="true"]')).toBeFocused();
+});
+
+test('DOCE-COMMENTS-3.9 draws no editor in any reply box beside 500 threads until one is reached', async ({
+  lab,
+  page,
+}) => {
+  await openCounted(lab, page, SIZE.review300);
+  const margin = page.getByRole('list', { name: 'Comments' });
+  const cards = margin.locator('.de-document-comments__card');
+  expect(await cards.count()).toBeGreaterThanOrEqual(500);
+  // Every card stays drawn, its reply box a plain text area, and no reply box is an editor.
+  await expect(margin.locator('.ui-comment-composer[data-deferred] textarea')).toHaveCount(
+    await margin.locator('.ui-comment-composer').count(),
+  );
+  await expect(margin.locator('.ui-message-composer')).toHaveCount(0);
+  // A card shows its reply box once it is opened, as a click on its comment does.
+  const first = cards.first();
+  await first.scrollIntoViewIfNeeded();
+  await first.getByRole('article').first().click();
+  await first.getByRole('textbox', { name: 'Reply' }).click();
+  // The one reached becomes the editor, with the focus; the others stay text areas.
+  const editor = margin.locator('.ui-message-composer [role="textbox"]');
+  await expect(editor).toHaveCount(1);
+  await expect(editor).toBeFocused();
+  await page.keyboard.type('Noted');
+  await expect(editor).toHaveText('Noted');
 });
