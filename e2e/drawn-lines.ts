@@ -113,7 +113,10 @@ export function readDrawnLines(
       const find = (at: (typeof asked)[number]) => {
         if (at.region) {
           const area = pages[at.page]?.querySelector(`.pm-page-${at.region.name}`);
-          const blocks = area?.querySelectorAll(':is(p, h1, h2, h3, h4, h5, h6, pre)');
+          // A table's or code's caption line is one of a region's blocks, before or after its object.
+          const blocks = area?.querySelectorAll(
+            ':is(p, h1, h2, h3, h4, h5, h6, pre, .doc-caption-line)',
+          );
           return blocks?.[at.region.index];
         }
         const of = (elementId: string, part: number) =>

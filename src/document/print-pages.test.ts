@@ -551,6 +551,32 @@ describe('renderLayoutPrintPage', () => {
     expect(rules).toMatch(/@page de-sheet-0 \{ size: [\d.]+px [\d.]+px; margin: 0; \}/);
   });
 
+  it("DOCE-PAGINATION-13.4 prints a custom style's values in the content and on every page's header and footer", () => {
+    const template: TemplateFile = {
+      ...BASE_TEMPLATE,
+      styles: { ...BASE_TEMPLATE.styles, custom: { big: { size: '20pt', alignment: 'right' } } },
+    };
+    const big = (value: string) => paragraph([text(value)], { className: 'big' });
+    const regions = { header: [big('Header')], footer: [big('Footer')] };
+    const doc = pagesDocument([
+      page([big('One')], { ...regions, pageNumber: 1, totalPages: 2 }),
+      page([paragraph([text('Two')])], { ...regions, pageNumber: 2, totalPages: 2 }),
+    ]);
+    const { printed } = bothDrawings(doc, stubEngine(), template);
+    const styled = [...printed.querySelectorAll('p[data-custom-style="big"]')];
+    expect(styled.map((each) => each.textContent)).toEqual([
+      'Header',
+      'One',
+      'Footer',
+      'Header',
+      'Footer',
+    ]);
+    for (const style of styled.map((each) => each.getAttribute('style') ?? '')) {
+      expect(style).toContain('--doc-custom-font-size: 20pt');
+      expect(style).toContain('--doc-custom-text-align: right');
+    }
+  });
+
   it('DOCE-PAGINATION-13.4 puts each section on its sheet, in its scope, with list starts', () => {
     const template: TemplateFile = {
       ...BASE_TEMPLATE,
@@ -932,6 +958,25 @@ describe('footnotes drawn on more than one page', () => {
     expect(first?.entries.map((each) => each.number)).toEqual(['1', '2']);
     expect(second?.markers.map((each) => each.number)).toEqual(['1']);
     expect(second?.entries.map((each) => each.number)).toEqual(['1']);
+  });
+
+  it('DOCE-PAGINATION-7.2 draws a number counted on its page in a box of one digit, as the pages do', () => {
+    const layout = pagesLayout(pagesState(repeatedHeaderNotes(), stubEngine()), {
+      footnoteNumbering: 'page',
+    });
+    if (!layout) throw new Error('no layout');
+    const printed = new DOMParser().parseFromString(
+      renderLayoutPrintPage(layout, BASE_TEMPLATE),
+      'text/html',
+    );
+    const boxes = [...printed.querySelectorAll('.de-forced-lines__digits[data-digits="1"]')];
+    // Two markers and two entries on the first page, one of each on the second.
+    expect(boxes.map((box) => box.textContent)).toEqual(['1', '2', '1', '2', '1', '1']);
+    const throughDocument = drawnNotes('document');
+    expect(throughDocument[0]?.markers.map((each) => each.number)).toEqual(['1', '2']);
+    const plain = pagesLayout(pagesState(repeatedHeaderNotes(), stubEngine()));
+    if (!plain) throw new Error('no layout');
+    expect(renderLayoutPrintPage(plain, BASE_TEMPLATE)).not.toContain('de-forced-lines__digits');
   });
 
   it('DOCE-PAGINATION-13.11 links each page’s marker to that page’s entry and back', () => {

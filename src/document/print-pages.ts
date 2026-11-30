@@ -4,6 +4,7 @@
 // the pages showed, and each section in its template scope, as the pages' view draws them.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { customStyleHooks } from '../engine/custom-styles.js';
 import { mathDrawingHooks, mathDrawingTrees } from '../engine/math-drawing.js';
 import { isMath, type MathTree } from '../engine/math-typeset.js';
 import { objectBoxHooks } from '../engine/object-box.js';
@@ -90,6 +91,12 @@ function addStyle(element: PrintElement, declaration: string) {
   element.attrs.set('style', style ? `${style}; ${declaration}` : declaration);
 }
 
+// A node's hooks set on its element, their style added to the element's own.
+function setHooks(element: PrintElement, { style, ...attrs }: Readonly<Record<string, string>>) {
+  for (const [name, value] of Object.entries(attrs)) element.attrs.set(name, value);
+  if (style) addStyle(element, style);
+}
+
 // The number the engine laid a node out with: a heading's in `data-number`, a caption's or an
 // equation's in `--de-number`, as the pages draw them (DOCE-PAGINATION-11.9).
 function numberHooks(element: PrintElement, number: PagesLayoutNumber) {
@@ -119,18 +126,15 @@ function mathHooks(
 
 // A node a host rule sized, drawn in the box it was laid out at (DOCE-PAGINATION-14.2).
 function objectHooks(element: PrintElement, box: PagesLayoutObject) {
-  const { class: hook, style, ...attrs } = objectBoxHooks(box);
+  const { class: hook, ...hooks } = objectBoxHooks(box);
   const own = element.attrs.get('class');
   element.attrs.set('class', own ? `${own} ${hook}` : hook);
-  for (const [name, value] of Object.entries(attrs)) element.attrs.set(name, value);
-  addStyle(element, style);
+  setHooks(element, hooks);
 }
 
 // The SVG math the engine placed is drawn as, with the placement's hooks on its element.
 function drawingOf(element: PrintElement, placed: PlacedMath): PrintElement[] {
-  const { style, ...attrs } = mathDrawingHooks(placed);
-  for (const [name, value] of Object.entries(attrs)) element.attrs.set(name, value);
-  addStyle(element, style);
+  setHooks(element, mathDrawingHooks(placed));
   return mathDrawingTrees(placed).map(mathElement);
 }
 
@@ -149,7 +153,12 @@ function mathElement(tree: MathTree): PrintElement {
 const rootOf = (drawn: PrintTree[]) => drawn.find(isPrintElement);
 
 /** The drawing of a layout's pages: its nodes' hooks, lines and variable values by position. */
-function layoutDrawing(layout: PagesLayout, options: PagesDrawing): NodeDrawing {
+function layoutDrawing(
+  doc: ProseMirrorNode,
+  layout: PagesLayout,
+  options: PagesDrawing,
+): NodeDrawing {
+  const styled = customStyleHooks(doc, options.template);
   const blocks = new Map(layout.blocks.map((block) => [block.pos, block]));
   const values = new Map(layout.variables.map((variable) => [variable.pos, variable.text]));
   const breaks = valueBreaks(layout.blocks);
@@ -164,17 +173,14 @@ function layoutDrawing(layout: PagesLayout, options: PagesDrawing): NodeDrawing 
       if (!element) return own;
       const name = node.type.name;
       if (name === 'page_section') sectionHooks(element, node, options.template);
+      setHooks(element, styled.get(pos)?.attrs ?? {});
       const block = blocks.get(pos);
       if (block) forcedHooks(element, block);
       if (block && isCode(node)) drawCodeParts(element, node, block);
       const number = numbers.get(pos);
       if (number) numberHooks(element, number);
       const paragraph = paragraphNumbers.get(pos);
-      if (paragraph) {
-        const { style, ...attrs } = paragraphNumberHooks(paragraph);
-        for (const [name, value] of Object.entries(attrs)) element.attrs.set(name, value);
-        addStyle(element, style);
-      }
+      if (paragraph) setHooks(element, paragraphNumberHooks(paragraph));
       if (isMath(node)) mathHooks(element, node, math.get(pos));
       const object = objects.get(pos);
       if (object) objectHooks(element, object);
@@ -208,14 +214,6 @@ function layoutDrawing(layout: PagesLayout, options: PagesDrawing): NodeDrawing 
     },
   };
   return drawing;
-}
-
-/** Each section of a laid-out pages' document, drawn with its pages, in order. */
-function pagesTrees(doc: ProseMirrorNode, layout: PagesLayout, options: PagesDrawing): PrintTree[] {
-  const drawing = withEdges(doc, layoutDrawing(layout, options));
-  const trees: PrintTree[] = [];
-  doc.forEach((node, offset) => trees.push(...nodeTree(node, drawing, { at: offset })));
-  return trees;
 }
 
 // The class of the element that holds the pages, as the editor's view draws it, and all of its
@@ -257,7 +255,9 @@ export type LayoutPrintOptions = Omit<PrintPageOptions, 'markup'>;
 // allow-list come after, page by page where a view draws only some (DOCE-PAGINATION-13.6).
 function linkedLayout(layout: PagesLayout, template: TemplateFile, options: LayoutPrintOptions) {
   const doc = readPagesDocument(layout, createDocumentSchema(options.kit));
-  const trees = pagesTrees(doc, layout, { template, draw: drawNode });
+  const drawing = withEdges(doc, layoutDrawing(doc, layout, { template, draw: drawNode }));
+  const trees: PrintTree[] = [];
+  doc.forEach((node, offset) => trees.push(...nodeTree(node, drawing, { at: offset })));
   numberFootnotes(trees, doc, layout.footnoteNumbering);
   addLinks(trees, elementNumbers(joinDocumentPages(doc).doc, template), options);
   return { doc, trees };

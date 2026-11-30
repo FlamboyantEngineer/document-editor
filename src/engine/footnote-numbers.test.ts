@@ -155,4 +155,49 @@ describe('footnote numbers', () => {
     ).toBe('1');
     view.destroy();
   });
+
+  it('DOCE-PAGINATION-7.2 draws a number counted on its page in a box of one digit, its digits counted', () => {
+    const doc = onTwoPages(twoSections(), 'page');
+    const plugins = [createFootnoteNumbers({ numbering: () => 'page' })];
+    const view = new EditorView(document.createElement('div'), {
+      state: EditorState.create({ doc, plugins }),
+    });
+    const boxes = [...view.dom.querySelectorAll('.de-forced-lines__digits')];
+    // Each marker and entry number on the three pages, each the first on its page.
+    expect(boxes.map((box) => box.textContent)).toEqual(['1', '1', '1', '1', '1', '1']);
+    expect(boxes.every((box) => box.getAttribute('data-digits') === '1')).toBe(true);
+    expect(
+      view.dom.querySelector('[data-footnote-reference] > .de-forced-lines__digits'),
+    ).not.toBeNull();
+    expect(
+      view.dom.querySelector('.pm-footnote-entry-number > .de-forced-lines__digits'),
+    ).not.toBeNull();
+    view.dispatch(renumberFootnotes(view.state.tr, 'document'));
+    expect(view.dom.querySelector('.de-forced-lines__digits')).toBeNull();
+    expect(
+      [...view.dom.querySelectorAll('[data-footnote-reference]')].map((each) => each.textContent),
+    ).toEqual(['1', '2', '3']);
+    view.destroy();
+  });
+
+  it('DOCE-PAGINATION-7.2 counts the digits of a number of two', () => {
+    const notes = Array.from({ length: 11 }, (_, at) => note(`n${String(at)}`, 'Note'));
+    const doc = readDocumentFile(
+      { formatVersion: 1, sections: [{ name: null, content: [paragraph(text('One'), ...notes)] }] },
+      documentSchema,
+    ).doc;
+    const plugins = [createFootnoteNumbers({ numbering: () => 'page' })];
+    const view = new EditorView(document.createElement('div'), {
+      state: EditorState.create({
+        doc: projectDocument(doc, [], { footnoteNumbering: 'page' }),
+        plugins,
+      }),
+    });
+    const markers = [
+      ...view.dom.querySelectorAll('[data-footnote-reference] > .de-forced-lines__digits'),
+    ];
+    expect(markers.at(-1)?.textContent).toBe('11');
+    expect(markers.at(-1)?.getAttribute('data-digits')).toBe('2');
+    view.destroy();
+  });
 });
