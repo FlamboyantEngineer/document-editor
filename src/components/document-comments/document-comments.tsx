@@ -14,15 +14,7 @@ import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
 import type { RichTextStateUpdate } from '@flamboyantengineer/ui-components/rich-text-editor';
 import type { Command } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import {
-  memo,
-  type ReactNode,
-  type Ref,
-  type RefObject,
-  useCallback,
-  useMemo,
-  useState,
-} from 'react';
+import { memo, type ReactNode, type Ref, type RefObject, useMemo, useState } from 'react';
 import type { Suggestion, SuggestionPolicy } from '../../engine/index.js';
 import type { CommentStoreAdapter, IdentityAdapter, MentionsAdapter } from '../../host/index.js';
 import {
@@ -44,9 +36,12 @@ import { type OpenComment, type StartComment, useCommentFocus } from './comment-
 import {
   type CardActions,
   type CommentItem,
+  isSameItem,
   isSameMarginDocument,
   type MarginDocument,
   marginDocument,
+  pendingItem,
+  withPendingItem,
 } from './comment-items.js';
 import { useCommentPointer } from './comment-pointer-controls.js';
 import { WithCommentThreads } from './comment-threads-provider.js';
@@ -326,15 +321,24 @@ function useRenderCard({ items, offsets, actions }: MarginCards) {
 
 const EMPTY_MARGIN: MarginDocument = { items: [], caret: null, selection: null };
 
-// What the margin shows of the document of the editor holding it, as a part of that editor: drawn
-// again only when a card, the card at the caret or the selected text changes.
+// The thread being started from the keyboard or a menu, which its card follows at once.
+const isSamePending = (a: CommentItem | null, b: CommentItem | null) =>
+  a === null || b === null ? a === b : isSameItem(a, b);
+
 function useMarginDocument(options: Parameters<typeof marginDocument>[1]) {
   const { threads, canComment, filter } = options;
-  const select = useCallback(
-    (editor: EditorContext) => marginDocument(editor.state, { threads, canComment, filter }),
+  const selectPending = useMemo(
+    () => (editor: EditorContext) => pendingItem(editor.state, threads),
+    [threads],
+  );
+  // The thread being started follows at once, the rest in a later render.
+  const pending = useEditorPart(selectPending, isSamePending, { urgent: true });
+  const select = useMemo(
+    () => (editor: EditorContext) => marginDocument(editor.state, { threads, canComment, filter }),
     [threads, canComment, filter],
   );
-  return useEditorPart(select, isSameMarginDocument) ?? EMPTY_MARGIN;
+  const shown = useEditorPart(select, isSameMarginDocument) ?? EMPTY_MARGIN;
+  return useMemo(() => withPendingItem(shown, pending), [shown, pending]);
 }
 
 function CommentsMargin(props: DocumentCommentsProps) {

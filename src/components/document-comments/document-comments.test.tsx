@@ -33,6 +33,20 @@ const selectText =
     return true;
   };
 
+// Deletes the first occurrence of some text.
+const deleteText =
+  (wanted: string): Command =>
+  (state, dispatch) => {
+    let found: number | null = null;
+    state.doc.descendants((node, pos) => {
+      const at = node.isText ? (node.text ?? '').indexOf(wanted) : -1;
+      if (found === null && at >= 0) found = pos + at;
+    });
+    if (found === null) return false;
+    dispatch?.(state.tr.delete(found, found + wanted.length));
+    return true;
+  };
+
 // Types a letter at the start of the text, ahead of every anchor, with the caret where it was.
 const typeFirst: Command = (state, dispatch) => {
   dispatch?.(state.tr.insertText('x', 1));
@@ -596,4 +610,19 @@ describe('DocumentComments', () => {
       for (const name of MARGIN) expect(counts.drawn[name] ?? 0, name).toBe(0);
     },
   );
+
+  it('DOCE-COMMENTS-3.7 takes a thread’s card away once its text is deleted, in the render after', async () => {
+    const handle = createRef<DocumentEditorHandle>();
+    render(<Harness host={host()} handleRef={handle} />);
+    const margin = screen.getByRole('list', { name: 'Comments' });
+    await within(margin).findByText('Is blue right?');
+    await waitFor(() => expect(handle.current).not.toBeNull());
+    act(() => {
+      handle.current?.run(deleteText('blue'));
+    });
+    await waitFor(() =>
+      expect(within(margin).queryByText('Is blue right?')).not.toBeInTheDocument(),
+    );
+    expect(seen.state?.doc.textContent).not.toContain('blue');
+  });
 });
