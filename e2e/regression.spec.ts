@@ -1514,11 +1514,15 @@ test.describe('mixed geometry', () => {
     // The label shows the engine's number (DOCE-PAGINATION-11.9), not a counter.
     expect(label).toMatch(/^"Code Block \d+(\.\d+)* - "$/);
     await openDocument(page, 'table-merged-cells');
+    // The line is painted over the cell's edge, not drawn as its border (DOCE-PAGINATION-10.10).
     const widths = await content
       .locator('table.table-border-1px td')
       .first()
-      .evaluate((cell) => getComputedStyle(cell).borderTopWidth);
-    expect(widths).toBe('1px');
+      .evaluate((cell) => [
+        getComputedStyle(cell).borderTopWidth,
+        getComputedStyle(cell, '::before').borderTopWidth,
+      ]);
+    expect(widths).toEqual(['0px', '1px']);
   });
 });
 

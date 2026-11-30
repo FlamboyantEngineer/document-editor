@@ -1,0 +1,34 @@
+{
+  "formatVersion": 1,
+  "id": "regression-blocks",
+  "name": "Block numbers",
+  "parent": "regression-base",
+  "styles": {
+    "table": {
+      "border": { "width": "2.5pt" },
+      "cellPadding": "3.3pt"
+    },
+    "blocks": {
+      "codePadding": "11pt",
+      "codeCaptionGap": "3.3pt",
+      "codeCaptionRule": "2.1pt",
+      "ruleHeight": "5pt",
+      "ruleSpacing": "7.7pt",
+      "columnPadding": "4.4pt",
+      "columnBorder": "2.5pt"
+    }
+  },
+  "sections": [
+    { "name": "body", "label": "Body", "required": true },
+    {
+      "name": "annex",
+      "label": "Annex",
+      "styles": {
+        "paragraph": { "size": "10pt" },
+        "codeBlock": { "size": "8pt" },
+        "table": { "border": { "width": "0.6pt" } },
+        "blocks": { "codePadding": "1.5em", "ruleHeight": "0.3em", "columnBorder": "0.9pt" }
+      }
+    }
+  ]
+}
