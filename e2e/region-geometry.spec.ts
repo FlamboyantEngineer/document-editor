@@ -136,4 +136,20 @@ test.describe('DOCE-LABS-8.13 planned region rooms are the drawn ones', () => {
     const regions = new Set((await readRegionGeometry(page)).map((each) => each.region));
     expect(regions).toEqual(new Set(['header', 'footnotes']));
   });
+
+  test('DOCE-PAGINATION-11.9 a caption in a header or footer draws no number, as the engine lays it out', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium', 'checked at a device pixel ratio of 1');
+    await open(page, 'regions-and-footnotes', 100);
+    const labels = await page.evaluate(() =>
+      [
+        ...document.querySelectorAll(
+          ':is(.pm-page-header, .pm-page-footer) :is(.doc-table-caption-line, .doc-code-caption-line)',
+        ),
+      ].map((caption) => getComputedStyle(caption, '::before').content),
+    );
+    expect(labels.length).toBeGreaterThan(0);
+    expect(new Set(labels)).toEqual(new Set(['none']));
+  });
 });

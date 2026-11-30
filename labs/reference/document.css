@@ -1245,10 +1245,11 @@ div.de-host-view {
 
 /* With the layout engine, each page contains its style while off screen, which scopes counters to
    it: the pages, and the viewer and prints drawn from their layout, draw the numbers the engine
-   laid them out with (DOCE-PAGINATION-11.9, DOCE-PAGINATION-13.6). */
+   laid them out with (DOCE-PAGINATION-11.9, DOCE-PAGINATION-13.6), and a header's or footer's
+   caption, which the engine numbers not, none. */
 .de-document-editor[data-text-layout='pretext']
   .de-document-editor__content
-  .pm-page-content
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
   :is(
     .doc-table-caption-line,
     .doc-figure-caption-line,
