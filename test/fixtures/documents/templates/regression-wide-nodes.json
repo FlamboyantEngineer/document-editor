@@ -31,12 +31,9 @@
                         "text": "Log "
                       },
                       {
-                        "type": "image",
+                        "type": "variable",
                         "attrs": {
-                          "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='12'%3E%3Crect width='160' height='12' fill='%2388a'/%3E%3C/svg%3E",
-                          "alt": "strip",
-                          "width": 160,
-                          "height": 12
+                          "key": "document.title"
                         }
                       },
                       {
@@ -60,16 +57,9 @@
                     "type": "paragraph",
                     "content": [
                       {
-                        "type": "text",
-                        "text": "Log "
-                      },
-                      {
-                        "type": "image",
+                        "type": "variable",
                         "attrs": {
-                          "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='12'%3E%3Crect width='160' height='12' fill='%2388a'/%3E%3C/svg%3E",
-                          "alt": "strip",
-                          "width": 160,
-                          "height": 12
+                          "key": "document.title"
                         }
                       },
                       {
@@ -79,7 +69,7 @@
                       {
                         "type": "variable",
                         "attrs": {
-                          "key": "document.title"
+                          "key": "page.current"
                         }
                       }
                     ]
