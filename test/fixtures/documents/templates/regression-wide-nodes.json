@@ -1,0 +1,148 @@
+{
+  "formatVersion": 1,
+  "id": "regression-wide-nodes",
+  "name": "Wide nodes in the header",
+  "parent": "regression-base",
+  "styles": {
+    "custom": {
+      "justified-sans": {
+        "font": "Arial",
+        "size": "11.5pt",
+        "alignment": "justify"
+      }
+    }
+  },
+  "header": {
+    "content": [
+      {
+        "type": "table",
+        "content": [
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableCell",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Log "
+                      },
+                      {
+                        "type": "variable",
+                        "attrs": {
+                          "key": "document.title"
+                        }
+                      },
+                      {
+                        "type": "text",
+                        "text": " page "
+                      },
+                      {
+                        "type": "variable",
+                        "attrs": {
+                          "key": "page.current"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "variable",
+                        "attrs": {
+                          "key": "document.title"
+                        }
+                      },
+                      {
+                        "type": "text",
+                        "text": "kept "
+                      },
+                      {
+                        "type": "variable",
+                        "attrs": {
+                          "key": "page.current"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "b"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "c"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "d"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "e"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "sections": [
+    {
+      "name": "body",
+      "label": "Body",
+      "required": true
+    }
+  ]
+}

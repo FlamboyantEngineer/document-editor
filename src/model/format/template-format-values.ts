@@ -7,6 +7,9 @@ import { isCssColor } from '../schema/css-color.js';
 // A length is never negative, and a percentage is a font size's alone, of the size around it: a
 // margin's, an indent's or a border's would be of a width the layout engine does not size it by.
 const LENGTH = /^\d+(?:\.\d+)?(?:px|pt|mm|cm|in|em|rem)$/;
+// A page's margins and its header's and footer's lengths are absolute: the page is laid out before
+// any text, so no font size measures them.
+const PAGE_LENGTH = /^\d+(?:\.\d+)?(?:px|pt|mm|cm|in)$/;
 const SIZE = /^\d+(?:\.\d+)?(?:px|pt|mm|cm|in|em|rem|%)$/;
 // One to six levels, each a counter character and the separators after it.
 const NUMBERING_FORMAT = /^(?:[1aAiI][.\-:_/ )]*){0,6}$/;
@@ -20,6 +23,11 @@ export const NAME_DISALLOWED =
 /** Whether a value is a CSS length with its unit, not negative and no percentage. */
 export function isTemplateLength(value: unknown): boolean {
   return typeof value === 'string' && LENGTH.test(value);
+}
+
+/** Whether a value is an absolute CSS length with its unit, as a page's geometry takes. */
+export function isTemplatePageLength(value: unknown): boolean {
+  return typeof value === 'string' && PAGE_LENGTH.test(value);
 }
 
 /** Whether a value is a font size: a length, or a percentage of the size around it. */

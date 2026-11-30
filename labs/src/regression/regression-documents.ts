@@ -32,6 +32,7 @@ import inlineGeometry from '../../../test/fixtures/documents/inline-geometry.jso
 import inlineImages from '../../../test/fixtures/documents/inline-images.json' with { type: 'json' };
 import inlineLineEnds from '../../../test/fixtures/documents/inline-line-ends.json' with { type: 'json' };
 import inlineMarks from '../../../test/fixtures/documents/inline-marks.json' with { type: 'json' };
+import inlineWideNodes from '../../../test/fixtures/documents/inline-wide-nodes.json' with { type: 'json' };
 import lineBreaksAndWritingSystems from '../../../test/fixtures/documents/line-breaks-and-writing-systems.json' with { type: 'json' };
 import linkedCode from '../../../test/fixtures/documents/linked-code.json' with { type: 'json' };
 import listSplitStress from '../../../test/fixtures/documents/list-split-stress.json' with { type: 'json' };
@@ -80,6 +81,7 @@ import regressionNumbering from '../../../test/fixtures/documents/templates/regr
 import regressionRegions from '../../../test/fixtures/documents/templates/regression-regions.json' with { type: 'json' };
 import regressionRoman from '../../../test/fixtures/documents/templates/regression-roman.json' with { type: 'json' };
 import regressionTables from '../../../test/fixtures/documents/templates/regression-tables.json' with { type: 'json' };
+import regressionWideNodes from '../../../test/fixtures/documents/templates/regression-wide-nodes.json' with { type: 'json' };
 import unnamedSections from '../../../test/fixtures/documents/unnamed-sections.json' with { type: 'json' };
 
 /** The regression documents the labs show, by their name in the set. */
@@ -107,6 +109,7 @@ export const REGRESSION_DOCUMENTS = {
   'inline-code-lines': inlineCodeLines,
   'inline-line-ends': inlineLineEnds,
   'inline-marks': inlineMarks,
+  'inline-wide-nodes': inlineWideNodes,
   'line-breaks-and-writing-systems': lineBreaksAndWritingSystems,
   'linked-code': linkedCode,
   'list-split-stress': listSplitStress,
@@ -164,6 +167,7 @@ const TEMPLATES = new Map<string, unknown>([
     regressionRegions,
     regressionRoman,
     regressionTables,
+    regressionWideNodes,
   ].map((template) => [template.id, template] as const),
 ]);
 

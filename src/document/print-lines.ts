@@ -100,8 +100,9 @@ function addMark(groups: Map<number, LineMark[]>, position: number, mark: LineMa
 const emptyMarkTree = (mark: LineMark) =>
   printElement('span', { class: mark.class, ...(mark.style ? { style: mark.style } : {}) });
 
-// The marks drawn as empty elements between a block's children, as a view draws their widgets.
-const BETWEEN_CHILDREN: ReadonlySet<string> = new Set([
+// The marks drawn as empty elements, as a view draws their widgets: between two children or
+// inside a text, as a line's end after an inline node and the spaces after it.
+const EMPTY_ELEMENTS: ReadonlySet<string> = new Set([
   'de-forced-lines__end',
   'de-forced-lines__indent',
 ]);
@@ -117,11 +118,11 @@ export function linesContent(
 ): PrintTree[] {
   const items: MarkedTrees[] = [];
   const scan = scanMarks(marks);
-  // The empty elements drawn between two children: a line's end after an inline node, and the
-  // indent of an empty line after a hard break.
+  // The empty elements: a line's end after an inline node, between two children or after the
+  // spaces that follow the node, and the indent of an empty line after a hard break.
   const empty = new Map<number, LineMark[]>();
   for (const mark of marks)
-    if (mark.from === mark.to && BETWEEN_CHILDREN.has(mark.class)) addMark(empty, mark.from, mark);
+    if (mark.from === mark.to && EMPTY_ELEMENTS.has(mark.class)) addMark(empty, mark.from, mark);
   let before: MarkedTrees['marks'] = [];
   const addEmpty = (offset: number) => {
     const trees = (empty.get(offset) ?? []).map(emptyMarkTree);
@@ -132,7 +133,22 @@ export function linesContent(
     addEmpty(offset);
     before = child.marks;
     if (child.isText) {
-      items.push({ marks: child.marks, trees: textPieces(child.text ?? '', offset, scan) });
+      const text = child.text ?? '';
+      const end = offset + text.length;
+      const piece = (from: number, to: number) =>
+        items.push({
+          marks: child.marks,
+          trees: textPieces(text.slice(from - offset, to - offset), from, scan),
+        });
+      // A text is cut where an empty element is drawn inside it, which takes the text's marks.
+      let from = offset;
+      const inside = [...empty.keys()].filter((key) => key > offset && key < end);
+      for (const at of inside.sort((a, b) => a - b)) {
+        piece(from, at);
+        addEmpty(at);
+        from = at;
+      }
+      piece(from, end);
       return;
     }
     const at = place.pos + 1 + offset;

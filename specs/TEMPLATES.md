@@ -36,7 +36,7 @@ Verification: `src/model/templates/template-scopes.test.ts`
 
 ### DOCE-TEMPLATES-2.3 - Page region spacing
 
-`resolveRegionSpacing(template, section, region)` shall give the space between a section's page header or footer and its content, in CSS pixels, from the region the section uses (DOCE-FORMAT-3.4), or null when it sets none.
+`resolveRegionSpacing(template, section, region)` shall give the space between a section's page header or footer and its content, in CSS pixels, from the region the section uses (DOCE-FORMAT-3.4), or null when it sets none or sets a length that is not absolute, such as `0.5em`, which page geometry does not read (DOCE-FORMAT-2.2).
 
 Implementation: `src/model/templates/template-scopes.ts`
 Verification: `src/model/templates/template-scopes.test.ts`
@@ -50,10 +50,17 @@ Verification: `test/fixtures/templates/template-fixtures.test.ts`
 
 ### DOCE-TEMPLATES-2.5 - Page region height
 
-`templateProperties` shall write the height a scope's page header or footer fixes (`height`, from the region the section uses, DOCE-FORMAT-3.4), in CSS pixels, as `--doc-page-header-height` and `--doc-page-footer-height`, an explicit zero included, and leave it out when none is set. The reference stylesheet shall keep a region at least that tall, so the pages' text starts at the same place on every page and the pages lay out with the room it takes.
+`templateProperties` shall write the height a scope's page header or footer fixes (`height`, from the region the section uses, DOCE-FORMAT-3.4), in CSS pixels, as `--doc-page-header-height` and `--doc-page-footer-height`, an explicit zero included, and, for the document's scope, leave it out when none is set (a section's scope sets it always, DOCE-TEMPLATES-2.6). The reference stylesheet shall keep a region at least that tall, so the pages' text starts at the same place on every page and the pages lay out with the room it takes.
 
 Implementation: `src/model/templates/template-scopes.ts`, `src/model/templates/template-properties.ts`, `labs/reference/document.css`
 Verification: `src/model/templates/template-scopes.test.ts`
+
+### DOCE-TEMPLATES-2.6 - A section's page regions
+
+`templateProperties` shall set, on a section's scope, every number of its page header and footer: the space to the content (`--doc-page-header-content-gap`, `--doc-page-footer-content-gap`) and the height (DOCE-TEMPLATES-2.5), each as the layout engine plans it, `0px` where the region the section uses sets none or a length that is not absolute, so a section's page, drawn inside the document's scope, never takes a number of the document's regions that its plan does not. A section's own header with a space of `0.5em` under a document header with `8pt` shall be planned and drawn with no space below it, as shall a child template's `em` length over its parent's.
+
+Implementation: `src/model/templates/template-properties.ts`, `src/model/templates/template-scopes.ts`
+Verification: `src/layout-engine/blocks/metrics.test.ts`, `e2e/region-geometry.spec.ts`
 
 ## DOCE-TEMPLATES-3 - Footnotes and captions
 
