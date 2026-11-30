@@ -30,6 +30,41 @@ describe('valueTrees', () => {
     ]);
   });
 
+  it('DOCE-PAGINATION-9.5 DOCE-PAGINATION-11.2 breaks a value’s word where a line starts inside it, inside its element', () => {
+    const split = (at: number, style?: string): LineMark => ({
+      from: 4,
+      to: 4,
+      side: 2,
+      split: at,
+      class: 'de-forced-lines__break',
+      style,
+    });
+    const trees = valueTrees(`aa ${'x'.repeat(10)} bb`, [
+      split(4),
+      split(8, '--de-line-indent: 5.000px'),
+    ]);
+    // Each word is still one element, the breaks inside the long one.
+    expect(trees).toHaveLength(3);
+    const word = trees[1];
+    if (!word || !isPrintElement(word)) throw new Error('the long word is an element');
+    expect(
+      word.children.map((child) =>
+        isPrintElement(child)
+          ? `${child.attrs.get('class') ?? ''}|${child.attrs.get('style') ?? ''}`
+          : 'text' in child
+            ? child.text
+            : '',
+      ),
+    ).toEqual([
+      'xxxx',
+      'de-forced-lines__break|',
+      'xxxx',
+      'de-forced-lines__break|--de-line-indent: 5.000px',
+      'xx ',
+    ]);
+    expect(shown([trees[0] ?? { text: '' }, trees[2] ?? { text: '' }])).toEqual(['aa ', 'bb']);
+  });
+
   it('DOCE-PAGINATION-13.3 reads each of a long value’s marks once per indexing pass', () => {
     const length = 384;
     let sides = 0;

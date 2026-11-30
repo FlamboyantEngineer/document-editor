@@ -29,6 +29,11 @@ export interface LineMark {
    * no content: the side it is drawn at among the inserted elements there.
    */
   readonly side?: number | undefined;
+  /**
+   * For a break inside a word of a variable's value (`TextLine.wordOffset`): how far into the text
+   * of the word's element (`side`) it is drawn, which splits that element there.
+   */
+  readonly split?: number | undefined;
   /** For a reserved value row, the last word's side and the width of the row's box. */
   readonly valueBox?: { readonly through: number; readonly width: number } | undefined;
 }
@@ -99,7 +104,7 @@ function insertedStart(
   const indent = indentOf(table, line);
   const style = indent > 0.001 && !prefixed ? `--de-line-indent: ${px(indent)}` : undefined;
   if (!wraps && !style) return null;
-  const at = { from: line.from, to: line.from, side: line.side };
+  const at = { from: line.from, to: line.from, side: line.side, split: line.wordOffset };
   return { ...at, class: wraps ? 'de-forced-lines__break' : 'de-forced-lines__indent', style };
 }
 
@@ -360,6 +365,19 @@ export function lineMarks(
   return [...split, ...boxes.map(reservedMark), ...valueBoxes].sort(
     (a, b) => a.from - b.from || a.to - b.to || Number(!!b.inner) - Number(!!a.inner),
   );
+}
+
+/**
+ * The breaks of the lines that start inside a word of a variable's value (`LineMark.split`), as
+ * `lineMarks` gives them: what a drawing of the value's words breaks them at.
+ */
+export function valueWordBreaks(table: JustifiedLines): LineMark[] {
+  return table.lines.flatMap((line, index) => {
+    if (line.wordOffset === undefined || line.side === undefined) return [];
+    const wraps = table.lines[index - 1]?.end === 'wrap';
+    const mark = insertedStart(table, { line, wraps, prefixed: false });
+    return mark ? [mark] : [];
+  });
 }
 
 /** A part of a caption's label that starts a line (`LineTable.label`), as it is drawn. */

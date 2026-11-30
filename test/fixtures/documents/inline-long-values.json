@@ -1,0 +1,764 @@
+{
+  "formatVersion": 1,
+  "template": {
+    "id": "regression-long-values"
+  },
+  "values": {
+    "document.title": "Northgardenreadingroomlogbookkep",
+    "log.code": "Northgardenreadingroomandwestallotmentsweatherstationlongvalleyraingaugenetworkmorningandeveningreadingslogbookkeptbythekeeperofthestation",
+    "site.name": "Westallotmentsweatherstation and Longvalleyraingaugenetwork"
+  },
+  "sections": [
+    {
+      "name": "body",
+      "content": [
+        {
+          "type": "heading",
+          "attrs": {
+            "id": "3c001fff"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Values wider than their lines"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "3c002110"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Each first cell holds a value whose word is wider than its column."
+            }
+          ]
+        },
+        {
+          "type": "table",
+          "attrs": {
+            "id": "3c002221"
+          },
+          "content": [
+            {
+              "type": "caption"
+            },
+            {
+              "type": "tableRow",
+              "content": [
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3c000001"
+                      },
+                      "content": [
+                        {
+                          "type": "variable",
+                          "attrs": {
+                            "key": "document.title"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3c000112"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "a"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3c000223"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "b"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3c000334"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "c"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3c000445"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "d"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3c000556"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "e"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableRow",
+              "content": [
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3c000667"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Log "
+                        },
+                        {
+                          "type": "variable",
+                          "attrs": {
+                            "key": "document.title"
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "text": " kept"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3c000778"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "a"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3c000889"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "b"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3c00099a"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "c"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3c000aab"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "d"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3c000bbc"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "e"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableRow",
+              "content": [
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3c000ccd"
+                      },
+                      "content": [
+                        {
+                          "type": "variable",
+                          "attrs": {
+                            "key": "document.title"
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "text": "kept daily"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3c000dde"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "a"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3c000eef"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "b"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3c001000"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "c"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3c001111"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "d"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3c001222"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "e"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableRow",
+              "content": [
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3c001333"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "At "
+                        },
+                        {
+                          "type": "variable",
+                          "attrs": {
+                            "key": "site.name"
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "text": " each week"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3c001444"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "a"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3c001555"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "b"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3c001666"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "c"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3c001777"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "d"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3c001888"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "e"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableRow",
+              "content": [
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3c001999"
+                      },
+                      "content": [
+                        {
+                          "type": "variable",
+                          "attrs": {
+                            "key": "log.code"
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "text": " read"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3c001aaa"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "a"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3c001bbb"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "b"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3c001ccc"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "c"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3c001ddd"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "d"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3c001eee"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "e"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "3c002332"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "A code wider than the page: "
+            },
+            {
+              "type": "variable",
+              "attrs": {
+                "key": "log.code"
+              }
+            },
+            {
+              "type": "text",
+              "text": " read at the gauge each morning."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "style": "justified-sans",
+            "id": "3c002443"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Justified, the code "
+            },
+            {
+              "type": "variable",
+              "attrs": {
+                "key": "log.code"
+              }
+            },
+            {
+              "type": "text",
+              "text": " then the site "
+            },
+            {
+              "type": "variable",
+              "attrs": {
+                "key": "site.name"
+              }
+            },
+            {
+              "type": "text",
+              "text": " and the words after it run on to a second line of their own."
+            }
+          ]
+        },
+        {
+          "type": "bulletList",
+          "attrs": {
+            "id": "3c002554"
+          },
+          "content": [
+            {
+              "type": "listItem",
+              "attrs": {
+                "id": "3c002665"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "id": "3c002776"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Kept at "
+                    },
+                    {
+                      "type": "variable",
+                      "attrs": {
+                        "key": "log.code"
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "text": " each week."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "3c002aa9"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "A footnote whose text holds long values"
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-3c002887",
+                "elementId": "3c002998"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Logged as "
+                },
+                {
+                  "type": "variable",
+                  "attrs": {
+                    "key": "log.code"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": " at "
+                },
+                {
+                  "type": "variable",
+                  "attrs": {
+                    "key": "site.name"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " ends here."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

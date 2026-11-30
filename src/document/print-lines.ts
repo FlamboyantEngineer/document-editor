@@ -247,6 +247,23 @@ export function reservedValueTree(text: string, width: number): PrintTree {
 }
 
 /**
+ * A value's word as its element, with the breaks of the lines that start inside it each at its
+ * character (`LineMark.split`), so a word wider than its line breaks where the engine breaks it.
+ */
+export function valueWordTree(text: string, marks: readonly LineMark[] = []): PrintTree {
+  const children: PrintTree[] = [];
+  let from = 0;
+  for (const mark of [...marks].sort((a, b) => (a.split ?? 0) - (b.split ?? 0))) {
+    const at = Math.min(text.length, Math.max(from, mark.split ?? 0));
+    if (at > from) children.push({ text: text.slice(from, at) });
+    children.push(emptyMarkTree(mark));
+    from = at;
+  }
+  if (from < text.length || !children.length) children.push({ text: text.slice(from) });
+  return printElement('span', {}, children);
+}
+
+/**
  * A variable's value as the pages draw it inside the variable (DOCE-PAGINATION-9.5): word by word,
  * each word an element of its own, with each break or indent the forced lines draw among them
  * (`valueBreaks`) before the word whose side it precedes, and a justified line's gap after the
@@ -257,10 +274,15 @@ export function valueTrees(value: string, breaks: readonly LineMark[] = []): Pri
   const last = pieces.at(-1)?.side ?? -1;
   const before = new Map<number, LineMark[]>();
   const boxes = new Map<number, NonNullable<LineMark['valueBox']>>();
+  const splits = new Map<number, LineMark[]>();
   const after: PrintTree[] = [];
   for (const mark of breaks) {
     const { side, valueBox } = mark;
     if (side === undefined) continue;
+    if (mark.split !== undefined) {
+      addMark(splits, side, mark);
+      continue;
+    }
     if (valueBox) {
       boxes.set(side, valueBox);
       continue;
@@ -279,7 +301,7 @@ export function valueTrees(value: string, breaks: readonly LineMark[] = []): Pri
     for (const mark of before.get(side - 1) ?? []) trees.push(emptyMarkTree(mark));
     const box = boxes.get(side);
     if (!box) {
-      trees.push(printElement('span', {}, [{ text }]));
+      trees.push(valueWordTree(text, splits.get(side)));
       continue;
     }
     const end = Math.min(pieces.length, Math.max(index + 1, Math.floor(box.through / 2) + 1));
