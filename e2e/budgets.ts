@@ -2,6 +2,7 @@ import type { CDPSession, Page } from '@playwright/test';
 import type { StressProbe } from '../labs/src/stress/stress-probe.js';
 import type { PaginationStats } from '../src/pagination/index.js';
 import { type CommitCounts, installCommitCounter } from '../test/render-counts.js';
+import { holdPausesWhileCounting } from './counted-pauses.js';
 import { expect, type LabFixture, waitForLab } from './fixtures.js';
 
 // The performance budgets (specs/LABS.md DOCE-LABS-2.3) and how each is measured on the scale lab.
@@ -674,11 +675,29 @@ const perKey = (counts: CommitCounts, keys: number): ChromeRenders => {
   };
 };
 
+// Waits until the editor's pause work is done: no pause timer pending (`holdPausesWhileCounting`),
+// and the page settled after what they did, which can set another: the comments' targets written
+// back, on a slowed machine, can take tens of seconds for 500 threads.
+async function afterPauses(page: Page) {
+  for (let round = 0; round < 5; round += 1) {
+    await page.waitForFunction(() => window.countedPauses?.pending === 0, undefined, {
+      polling: 50,
+      timeout: 60_000,
+    });
+    await settle(page);
+    if (await page.evaluate(() => window.countedPauses?.pending === 0)) return;
+  }
+  throw new Error('The editor kept setting pause timers.');
+}
+
 /**
  * Counts React's work while `typing` runs in the scale lab's page, then the page settles, per one
- * of `keys` keys (DOCE-LABS-2.8). Opens the lab with the counter installed before React loads.
+ * of `keys` keys (DOCE-LABS-2.8). The count starts once the pause work of the keys before is done;
+ * the pause timers that fall due during it wait until it stops (`holdPausesWhileCounting`), so the
+ * next key cancels them, as it does when keys come quicker than the pause.
  */
 async function countTyping(page: Page, typing: () => Promise<number>) {
+  await afterPauses(page);
   await page.evaluate(() => window.commitCounter?.start());
   const keys = await typing();
   await settle(page);
@@ -697,9 +716,13 @@ const typed = (page: Page, text: string) => async () => {
   return text.length;
 };
 
-/** Opens a scale document with the commit counter installed in the page before React loads. */
+/**
+ * Opens a scale document with the commit counter installed in the page before React loads, and the
+ * editor's pause timers held out of its counts (`holdPausesWhileCounting`).
+ */
 export async function openCounted(lab: LabFixture, page: Page, size: number, chrome?: 'host') {
   await page.addInitScript(installCommitCounter);
+  await page.addInitScript(holdPausesWhileCounting);
   await openScale(lab, page, size, chrome ? { chrome } : {});
 }
 
