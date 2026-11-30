@@ -854,6 +854,13 @@ div.de-host-view {
   content: var(--doc-ol-counter-content, counter(ordered-list) '. ');
 }
 
+/* A list item is as tall as its blocks, as the layout engine lays it out: its bullet or number,
+   drawn at the list's size, takes no line height of its own, so it never makes the item's first
+   line taller when the item's text is smaller (DOCE-PAGINATION-4.1). */
+:where(.de-document-editor) li::marker {
+  line-height: 0;
+}
+
 :where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) li > p,
 :where(.de-document-editor)
   :is(.pm-page-content, .pm-page-header, .pm-page-footer)
