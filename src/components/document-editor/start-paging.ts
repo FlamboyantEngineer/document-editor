@@ -21,6 +21,7 @@ import {
   templatePageMetrics,
 } from '../../model/index.js';
 import {
+  blockEdgesKey,
   createPagedProjection,
   type LayoutState,
   listStartsKey,
@@ -235,7 +236,7 @@ export function startPaging(
 
 // The layout's plugins that read the pages, which run on a projection's pages rather than on the
 // canonical state.
-const ON_PAGES = new Set<PluginKey>([listStartsKey, pageDebugKey, pageVariablesKey]);
+const ON_PAGES = new Set<PluginKey>([blockEdgesKey, listStartsKey, pageDebugKey, pageVariablesKey]);
 const onPages = (plugin: Plugin) => ON_PAGES.has(plugin.spec.key as PluginKey);
 
 type PagingSetup = Omit<

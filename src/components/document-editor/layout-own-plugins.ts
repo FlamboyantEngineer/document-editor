@@ -1,4 +1,4 @@
-// The plugins a document's layout adds to the editor's own: its page debugging, list starts, page
+// The plugins a document's layout adds to the editor's own: its page debugging, list starts, edges, page
 // variables and dynamic template content, the stored texts of the variables a writer adds, search, authorship, region
 // and template content editing with its script previews, sections, template edit defaults, change
 // lines, version changes, unbreakable citation identifiers, the refresh of abbreviations a writer
@@ -22,7 +22,12 @@ import {
   createVersionChanges,
 } from '../../engine/index.js';
 import { findTemplateSection, templatePageMetrics } from '../../model/index.js';
-import { createListStarts, createPageDebug, createPageVariables } from '../../pagination/index.js';
+import {
+  createBlockEdges,
+  createListStarts,
+  createPageDebug,
+  createPageVariables,
+} from '../../pagination/index.js';
 import { editorContents } from './editor-contents.js';
 import type { DocumentLayoutOptions } from './use-document-layout.js';
 
@@ -41,6 +46,7 @@ export function layoutOwnPlugins(latest: RefObject<DocumentLayoutOptions>): Plug
       },
     }),
     createListStarts(),
+    createBlockEdges(),
     createPageVariables(),
     // A writer who reads or suggests renders nothing: the stored texts do not change either.
     createDynamicTemplates({

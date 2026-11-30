@@ -530,6 +530,25 @@ describe('renderLayoutPrintPage', () => {
     expect(rules).toContain('de-sheet-1');
     expect(rules).toContain(':nth-child(2) { page: de-sheet-1; }');
   });
+
+  it('DOCE-PAGINATION-2.2 marks the blocks at the edges of each page and region, as the pages do', () => {
+    const quote = node('blockquote', null, [paragraph([text('Quoted')])]);
+    const doc = pagesDocument([
+      page([quote, paragraph([text('Middle')]), paragraph([text('Last')])], {
+        header: [paragraph([text('Header')])],
+      }),
+    ]);
+    const { printed } = bothDrawings(doc);
+    const marked = [...printed.querySelectorAll('[data-edge]')].map(
+      (element) => `${element.tagName} ${element.textContent} ${element.getAttribute('data-edge')}`,
+    );
+    expect(marked).toEqual([
+      'P Header start end',
+      'BLOCKQUOTE Quoted start',
+      'P Quoted start',
+      'P Last end',
+    ]);
+  });
 });
 
 describe('drawLayoutPages', () => {

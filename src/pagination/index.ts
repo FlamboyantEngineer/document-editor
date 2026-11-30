@@ -1,6 +1,7 @@
 // The editor's pagination runtime: laying the whole document out on pages with the layout engine,
 // and keeping an editor on its pages as it changes.
 
+export { blockEdgesKey, createBlockEdges } from './block-edges.js';
 export type { CanonicalChange, CanonicalTaken } from './canonical-change.js';
 export type { DecorationSource } from './canonical-decorations.js';
 export { canonicalDecorations } from './canonical-decorations.js';
