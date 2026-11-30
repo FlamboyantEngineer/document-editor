@@ -638,6 +638,14 @@ div.de-host-view {
   white-space: pre;
 }
 
+/* The empty end after an inline node takes back more room than any line takes, so its line always
+   fits at it: the browser never breaks between a node wider than its column and its end, which
+   would draw an empty line. */
+:where(.de-document-editor) .de-forced-lines__end:empty::before {
+  content: '';
+  margin-inline-end: -100000px;
+}
+
 :where(.de-document-editor) .de-forced-lines__start {
   padding-inline-start: var(--de-line-indent, 0);
 }

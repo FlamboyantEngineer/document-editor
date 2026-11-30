@@ -6,7 +6,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { countPrefix } from '../utils/count-prefix.js';
 import { clusterEnd, clusterStart } from './graphemes.js';
-import { atomAt } from './inline-content.js';
+import { atomAt, positionText } from './inline-content.js';
 import type { LineTable, TextLine, ValueWordAt } from './line-table.js';
 import { shownLine, shownText } from './line-visibility.js';
 import type { ReservedBox } from './reserved-boxes.js';
@@ -40,6 +40,9 @@ export interface JustifiedLines extends LineTable {
 
 const px = (value: number) => `${value.toFixed(3)}px`;
 
+// A space or a tab, which hangs at a wrapped line's end.
+const HANGING = /^[ \t]$/;
+
 // Where a line's last grapheme cluster starts, so its mark never cuts a cluster: a surrogate
 // pair, a joined emoji sequence, a flag or a letter with any number of combining marks; or where
 // the inline node it ends with starts.
@@ -49,11 +52,15 @@ function lastCharacter(node: ProseMirrorNode, line: TextLine): number {
 }
 
 // Whether a line ends at an inline node other than text, such as math, an image or a footnote
-// marker: its end is then drawn as an element of its own after the node, since a line feed drawn
-// inside the node's own box, as typeset math's inline block, makes that box a line taller.
+// marker, or at one and the spaces hanging after it: its end is then drawn as an element of its
+// own after them, since a line feed drawn inside the node's own box, as typeset math's inline
+// block, makes that box a line taller, and the browser may break between a node wider than its
+// column and the spaces after it.
 function endsAtAtom(node: ProseMirrorNode, line: TextLine): boolean {
-  const atom = atomAt(node, clusterStart(node, line.to, line.from));
-  return atom !== null && atom.to === line.to;
+  let end = line.to;
+  while (end > line.from && HANGING.test(positionText(node, end - 1, end))) end -= 1;
+  const atom = atomAt(node, clusterStart(node, end, line.from));
+  return atom !== null && atom.to === end;
 }
 
 // Where a line's first grapheme cluster ends, or the inline node it starts with.

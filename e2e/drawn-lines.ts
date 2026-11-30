@@ -67,6 +67,12 @@ export function readDrawnPages(
   );
 }
 
+/** What the reader reads of the node ProseMirror's view of an element draws. */
+interface InlineNode {
+  readonly isInline: boolean;
+  readonly isText: boolean;
+}
+
 /** The drawn lines of each block, in the order asked. It runs in the page. */
 export function readDrawnLines(
   page: Page,
@@ -100,6 +106,13 @@ export function readDrawnLines(
           '[contenteditable="false"], .ProseMirror-widget, .de-code-gutter, .doc-linked-code-caption-line',
         );
         return !beside || !block.contains(beside) || beside === block;
+      };
+      // An inline node the editor draws other than text, such as a mention or an image, read from
+      // ProseMirror's view of it: its box places it on its line, so a line that holds only the node
+      // is read, as an empty line, as the computed lines read it.
+      const isAtom = (node: Node) => {
+        const desc = (node as { pmViewDesc?: { dom?: Node; node?: InlineNode } }).pmViewDesc;
+        return desc?.dom === node && desc.node?.isInline === true && !desc.node.isText;
       };
       // Where a node is drawn: a character of a text node, or a hard break, whose box an empty line
       // between two breaks has though it holds no character.
@@ -158,11 +171,15 @@ export function readDrawnLines(
           block,
           NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT,
           (node) =>
-            node.nodeType === Node.TEXT_NODE || node.nodeName === 'BR'
+            node.nodeType === Node.TEXT_NODE || node.nodeName === 'BR' || isAtom(node)
               ? NodeFilter.FILTER_ACCEPT
               : NodeFilter.FILTER_SKIP,
         );
         for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          if (isAtom(node)) {
+            place(boxOf(node, 0));
+            continue;
+          }
           if (!ownText(node, block)) continue;
           if (node.nodeName === 'BR') {
             place(boxOf(node, 0));
