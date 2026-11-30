@@ -69,7 +69,7 @@ test.describe.configure({ timeout: 240_000 });
  */
 const CEILINGS = {
   stress: { commits: 1.25, drawn: 15, contexts: 1, visited: 100 },
-  host: { commits: 1.25, drawn: 18, contexts: 1, visited: 27_000 },
+  host: { commits: 1.25, drawn: 18, contexts: 1, visited: 18_100 },
   review: { commits: 1.35, drawn: 19, contexts: 1, visited: 9_500 },
 } as const;
 
