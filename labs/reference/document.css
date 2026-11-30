@@ -1221,11 +1221,14 @@ div.de-host-view {
     calc(var(--doc-code-caption-rule-below) * var(--de-code-caption-rule));
 }
 
-/* Inline code: the template's code font on its code background, padded. */
+/* Inline code: the template's code font on its code background, padded. It takes no line height
+   of its own, so it never grows its line, however large its font, as the layout engine lays it out
+   (DOCE-PAGINATION-9.3); its background still covers its font's box. */
 :where(.de-document-editor)
   :is(.pm-page-content, .pm-page-header, .pm-page-footer, .pm-page-footnotes)
   :not(pre)
   > code {
+  line-height: 0;
   padding: 0 3px;
   border-radius: 2px;
   background: var(--doc-code-background);
