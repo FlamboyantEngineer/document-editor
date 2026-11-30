@@ -14,6 +14,7 @@ import {
   type TemplateFile,
 } from '../model/index.js';
 import { splitPartOf } from '../model/pagination/split-part.js';
+import { changedChildren, previousVersion } from './child-sums.js';
 
 /** A heading of the outline. */
 export interface OutlineEntry {
@@ -92,23 +93,74 @@ interface Found {
 }
 const foundInside = new WeakMap<ProseMirrorNode, readonly Found[]>();
 
-// The headings of the document's structure inside a node, kept by node, so a new document finds
-// again only the headings of the blocks it changed and of the nodes around them.
-function headingsInside(node: ProseMirrorNode): readonly Found[] {
+// The headings of the document's structure in a child of a node, from the node's content start.
+function headingsOfChild(
+  child: ProseMirrorNode,
+  { offset, content }: { readonly offset: number; readonly content: boolean },
+  previous: ProseMirrorNode | null,
+): readonly Found[] {
+  if (child.type.name === 'heading') {
+    return child.attrs.docTitle === true ? [] : [{ offset, node: child, numbered: content }];
+  }
+  if (child.isTextblock || !holdsStructuralHeadings(child)) return [];
+  return headingsInside(child, previous).map((each) => ({
+    ...each,
+    offset: offset + 1 + each.offset,
+    numbered: content || each.numbered,
+  }));
+}
+
+// The headings inside a node from those of its version before: those before and after the
+// children it changed are kept, the ones after moved by the change in size, and only the changed
+// children are read.
+function changedHeadings(
+  node: ProseMirrorNode,
+  previous: ProseMirrorNode,
+  before: readonly Found[],
+): Found[] {
+  const { start, end, endBefore } = changedChildren(node, previous);
+  const now = node.content.content;
+  const then = previous.content.content;
+  let from = 0;
+  for (let index = 0; index < start; index += 1) from += now[index]?.nodeSize ?? 0;
+  let toBefore = from;
+  for (let index = start; index < endBefore; index += 1) toBefore += then[index]?.nodeSize ?? 0;
+  const replaced = end - start === 1 && endBefore - start === 1 ? (then[start] ?? null) : null;
+  const content = regionKind(node) === 'content';
+  const found = before.filter((each) => each.offset < from);
+  let to = from;
+  for (let index = start; index < end; index += 1) {
+    const child = now[index];
+    if (!child) continue;
+    found.push(...headingsOfChild(child, { offset: to, content }, replaced));
+    to += child.nodeSize;
+  }
+  for (const each of before) {
+    if (each.offset >= toBefore) found.push({ ...each, offset: each.offset + to - toBefore });
+  }
+  return found;
+}
+
+// The headings of the document's structure inside a node, kept by node; a new version of a node,
+// given its version before, reads again only the children it changed (DOCE-OUTLINE-1.4).
+function headingsInside(
+  node: ProseMirrorNode,
+  previous: ProseMirrorNode | null = null,
+): readonly Found[] {
   const kept = foundInside.get(node);
   if (kept) return kept;
-  const found: Found[] = [];
-  const content = regionKind(node) === 'content';
-  node.forEach((child, offset) => {
-    if (child.type.name === 'heading') {
-      if (child.attrs.docTitle !== true) found.push({ offset, node: child, numbered: content });
-      return;
-    }
-    if (child.isTextblock || !holdsStructuralHeadings(child)) return;
-    for (const each of headingsInside(child)) {
-      found.push({ ...each, offset: offset + 1 + each.offset, numbered: content || each.numbered });
-    }
-  });
+  // Only a version of the same kind of node holds its headings as this one does.
+  const same = previous && previous !== node && previous.type === node.type;
+  const before = same ? foundInside.get(previous) : undefined;
+  let found: Found[];
+  if (before && previous) found = changedHeadings(node, previous, before);
+  else {
+    found = [];
+    const content = regionKind(node) === 'content';
+    node.forEach((child, offset) => {
+      found.push(...headingsOfChild(child, { offset, content }, null));
+    });
+  }
   foundInside.set(node, found);
   return found;
 }
@@ -149,7 +201,7 @@ export function outlineHeadings(
 ): readonly OutlineHeading[] {
   const kept = outlinesByDocument.get(doc);
   if (kept && kept.template === template) return kept.headings;
-  const headings = findOutlineHeadings(doc, template);
+  const headings = findOutlineHeadings(doc, previousVersion(recentDocuments, doc), template);
   outlinesByDocument.set(doc, { template, headings });
   return headings;
 }
@@ -161,7 +213,25 @@ const outlinesByDocument = new WeakMap<
   { template: TemplateFile | undefined; headings: readonly OutlineHeading[] }
 >();
 
-function findOutlineHeadings(doc: ProseMirrorNode, template?: TemplateFile): OutlineHeading[] {
+// The documents outlined lately, each compared with the one most like it.
+const recentDocuments: ProseMirrorNode[] = [];
+
+// A heading's text, kept by node, so the headings a key left alone are not read again.
+const headingTexts = new WeakMap<ProseMirrorNode, string>();
+function textOf(node: ProseMirrorNode): string {
+  let text = headingTexts.get(node);
+  if (text === undefined) {
+    text = node.textContent;
+    headingTexts.set(node, text);
+  }
+  return text;
+}
+
+function findOutlineHeadings(
+  doc: ProseMirrorNode,
+  previous: ProseMirrorNode | null,
+  template?: TemplateFile,
+): OutlineHeading[] {
   const headings: { -readonly [K in keyof OutlineHeading]: OutlineHeading[K] }[] = [];
   const counted = { key: '', positions: [] as number[] };
   const numberedAt: number[] = [];
@@ -173,12 +243,12 @@ function findOutlineHeadings(doc: ProseMirrorNode, template?: TemplateFile): Out
     const id = elementIdOf(node);
     const index = splitPartOf(node) ?? 0;
     if (prior && index === prior.index + 1 && prior.heading.elementId === id) {
-      prior.heading.text += node.textContent;
+      prior.heading.text += textOf(node);
       prior.index = index;
       return;
     }
     const level = headingLevel(node);
-    const heading = { elementId: id, level, text: node.textContent, number: '', pos: pos + 1 };
+    const heading = { elementId: id, level, text: textOf(node), number: '', pos: pos + 1 };
     prior = { heading, index };
     const isCounted = numbered && index === 0;
     if (isCounted) {
@@ -190,14 +260,21 @@ function findOutlineHeadings(doc: ProseMirrorNode, template?: TemplateFile): Out
     if (isCounted) numberedAt[headings.length] = counted.positions.length - 1;
     headings.push(heading);
   };
-  doc.forEach((child, offset) => {
+  // The one section a key changed is read from its version before.
+  const changed = previous ? changedChildren(doc, previous) : null;
+  const replaced =
+    changed && changed.end - changed.start === 1 && changed.endBefore - changed.start === 1
+      ? (previous?.child(changed.start) ?? null)
+      : null;
+  doc.forEach((child, offset, index) => {
     if (isSectionNode(child)) counted.key += `|${String(child.attrs.sectionName)}`;
     if (child.type.name === 'heading') {
       if (child.attrs.docTitle !== true) take({ offset: 0, node: child, numbered: false }, offset);
       return;
     }
     if (child.isTextblock || !holdsStructuralHeadings(child)) return;
-    for (const each of headingsInside(child)) take(each, offset + 1 + each.offset);
+    const before = changed && index === changed.start ? replaced : null;
+    for (const each of headingsInside(child, before)) take(each, offset + 1 + each.offset);
   });
   if (!template || !counted.positions.length) return headings;
   const numbers = headingNumbers(doc, template, counted);

@@ -3,6 +3,7 @@ import { EditorState, TextSelection } from 'prosemirror-state';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { node, page, pagesDocument } from '../../test/pages-fixtures.js';
+import { STRUCTURE_EDITS } from '../../test/structure-edits.js';
 import {
   BASE_TEMPLATE,
   catalogDocument,
@@ -202,22 +203,23 @@ function manyBlocks() {
 }
 
 describe('outline headings kept by block', () => {
-  it('DOCE-OUTLINE-1.5 finds the headings again only around the block a letter changed, without an editor state', () => {
+  it('DOCE-OUTLINE-1.5 reads one block for a letter typed, without an editor state', () => {
     const { doc, typed } = manyBlocks();
     expect(outlineHeadings(doc, BASE_TEMPLATE)).toHaveLength(50);
     const walked = vi.spyOn(Node.prototype, 'forEach');
+    const looked = vi.spyOn(WeakMap.prototype, 'get');
     const create = vi.spyOn(EditorState, 'create');
     const again = outlineHeadings(typed, BASE_TEMPLATE);
-    // The nodes around the block alone: the document, its section, its page and the page's
-    // content; not one of the 250 blocks.
-    expect(walked.mock.contexts.map((node) => (node as Node).type.name)).toEqual([
-      'doc',
-      'page_section',
-      'page',
-      'page_content',
-    ]);
+    // The document's sections are listed, and none of its 200 paragraphs is looked up: the one typed
+    // in is only seen to be no heading, and each heading's text is the one kept for it.
+    expect(walked.mock.contexts.map((node) => (node as Node).type.name)).toEqual(['doc']);
+    const blocks = looked.mock.calls
+      .map(([key]) => key)
+      .filter((key): key is Node => key instanceof Node && key.type.name === 'paragraph');
+    expect(blocks).toEqual([]);
     expect(create).not.toHaveBeenCalled();
     walked.mockRestore();
+    looked.mockRestore();
     create.mockRestore();
     expect(again.map((entry) => entry.number)).toEqual(
       documentOutline(EditorState.create({ doc: typed }), BASE_TEMPLATE).map(
@@ -259,5 +261,55 @@ describe('outline numbers kept by template', () => {
     }
     // Each change gave other numbers, so none was read from the one kept before it.
     expect(seen.size).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('outline headings from the version before', () => {
+  it('DOCE-OUTLINE-1.5 finds the headings a whole reading finds, through text and structure edits', () => {
+    const { doc } = manyBlocks();
+    let state = EditorState.create({ doc });
+    // The headings as the template's catalog finds them: where each is, and its number.
+    const catalogued = (at: Node) =>
+      (catalogDocument(at, BASE_TEMPLATE).toc ?? []).map((entry) => [
+        entry.pos + 1,
+        entry.number.trim(),
+      ]);
+    const outlined = (at: Node) =>
+      outlineHeadings(at, BASE_TEMPLATE).map((entry) => [entry.pos, entry.number]);
+    const texts = (at: Node) => outlineHeadings(at, BASE_TEMPLATE).map((entry) => entry.text);
+    expect(outlined(state.doc)).toEqual(catalogued(state.doc));
+    const headingAt = (index: number) => {
+      let found = 0;
+      let seen = 0;
+      state.doc.descendants((node, pos) => {
+        if (node.type.name === 'heading' && seen++ === index) found = pos;
+        return !node.isTextblock;
+      });
+      return found;
+    };
+    const fresh = (text: string) =>
+      documentSchema.node('heading', { dataId: 'n0n0n0n0', level: 1 }, documentSchema.text(text));
+    const edits = [
+      () => state.tr.insertText('x', headingAt(3) + 2),
+      () => state.tr.insertText('y', headingAt(10) - 3),
+      () => state.tr.insert(headingAt(20), fresh('Added')),
+      () => state.tr.delete(headingAt(5), headingAt(7)),
+      () => state.tr.setNodeMarkup(headingAt(2), undefined, { dataId: 'h0000002', level: 2 }),
+      () => state.tr.delete(headingAt(1) - 3, headingAt(1) + 3),
+    ];
+    // Each state is read from the one before it, so every edit takes the kept headings across.
+    for (const edit of edits) {
+      state = state.apply(edit());
+      expect(outlined(state.doc)).toEqual(catalogued(state.doc));
+    }
+    for (const edit of STRUCTURE_EDITS) {
+      state = state.apply(edit(state));
+      expect(outlined(state.doc)).toEqual(catalogued(state.doc));
+    }
+    // A fresh copy, which shares no node with any document before, gives the same headings.
+    const copy = Node.fromJSON(documentSchema, state.doc.toJSON());
+    expect(outlineHeadings(state.doc, BASE_TEMPLATE)).toEqual(outlineHeadings(copy, BASE_TEMPLATE));
+    expect(texts(state.doc)).toContain('Added');
+    expect(texts(state.doc).some((text) => text.includes('x'))).toBe(true);
   });
 });

@@ -57,13 +57,23 @@ test.describe.configure({ timeout: 240_000 });
  * commits, 13.25 drawn, 0.6 contexts; host 1.1, 16.4, 0.6; review 1.2, 16.85, 0.7. The few
  * components between the editor and the document now draw for a state (13.25 drawn against
  * 10.1 on stress); the contexts left are a toolbar button's tooltip drawn once in the twenty keys.
+ * The document's nodes the selectors visit per letter were then held too (`installSelectorVisits`),
+ * at what dev read on 30 November 2026 at e4670dc, the same in every run: stress 8,899, host 26,820,
+ * review 18,245, of a document of 10,425 nodes. Each key walks most of the document in a selector
+ * or two; the host's chrome walks it about two and a half times (the suggestions' authors, the
+ * contributors and the outline). The list buttons' check, kept while only a block's text changes
+ * (DOCE-EDITOR-4.1), then lowered them (three runs, the same in each): stress 49, host 17,970,
+ * review 9,395. The contributors and the outline then read a new document from its version
+ * before, only the children it changed (DOCE-COLLAB-3.4, DOCE-OUTLINE-1.5), three runs the same:
+ * host 8,899; stress and review unchanged. What the host's chrome walks beyond stress is now the
+ * suggestions' authors alone.
  * They hold for the labs as CI builds them: the readable build (`build-labs.mjs --profile`) draws
  * more (stress about 191, host about 1225), so readings are compared build with build.
  */
 const CEILINGS = {
-  stress: { commits: 1.25, drawn: 15, contexts: 1 },
-  host: { commits: 1.25, drawn: 18, contexts: 1 },
-  review: { commits: 1.35, drawn: 19, contexts: 1 },
+  stress: { commits: 1.25, drawn: 15, contexts: 1, visited: 100 },
+  host: { commits: 1.25, drawn: 18, contexts: 1, visited: 9_000 },
+  review: { commits: 1.35, drawn: 19, contexts: 1, visited: 9_500 },
 } as const;
 
 function record(variant: string, name: string, renders: ChromeRenders) {
@@ -71,7 +81,7 @@ function record(variant: string, name: string, renders: ChromeRenders) {
     .slice(0, 8)
     .map(([component, count]) => `${component} ${String(count)}`)
     .join(', ');
-  const reading = `${String(renders.commits)} commits, ${String(renders.drawn)} drawn, ${String(renders.contexts)} contexts per key (${top})`;
+  const reading = `${String(renders.commits)} commits, ${String(renders.drawn)} drawn, ${String(renders.contexts)} contexts, ${String(renders.visited)} nodes visited by selectors in ${String(renders.passes)} store states per key (${top})`;
   test.info().annotations.push({ type: name, description: reading });
   // On CI, into the file each labs job prints as its last step, where the log's tail shows them.
   const readings = process.env.TIMING_READINGS;
@@ -108,6 +118,9 @@ for (const [variant, chrome, size] of [
     expect(letters.drawn, 'components drawn per letter').toBeLessThanOrEqual(ceiling.drawn);
     expect(letters.contexts, 'context values changed per letter').toBeLessThanOrEqual(
       ceiling.contexts,
+    );
+    expect(letters.visited, 'document nodes the selectors visited per letter').toBeLessThanOrEqual(
+      ceiling.visited,
     );
   });
 }

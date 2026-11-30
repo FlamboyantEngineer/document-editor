@@ -2,10 +2,12 @@ import { Node } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { STRUCTURE_EDITS } from '../../test/structure-edits.js';
 import { readDocumentFile } from '../model/index.js';
 import {
   createAuthorship,
   documentAuthors,
+  hasUnattributedText,
   isAuthorshipShown,
   showAuthorship,
 } from './authorship.js';
@@ -69,7 +71,7 @@ describe('authorship', () => {
 });
 
 describe('writers kept by block', () => {
-  it('DOCE-COLLAB-3.4 counts the writers again only in the block a letter changed and the nodes around it', () => {
+  it('DOCE-COLLAB-3.4 reads one block for a letter typed: the block it changed', () => {
     const content = Array.from({ length: 200 }, (_, index) => ({
       type: 'paragraph',
       attrs: { id: `p${String(index).padStart(7, '0')}`, author: index % 2 ? 'ada' : 'grace' },
@@ -83,17 +85,87 @@ describe('writers kept by block', () => {
     const state = EditorState.create({ doc });
     const typed = state.apply(state.tr.insertText('x', 10)).doc;
     const walked = vi.spyOn(Node.prototype, 'forEach');
+    const looked = vi.spyOn(WeakMap.prototype, 'get');
     const authors = documentAuthors(typed);
-    expect(walked.mock.contexts.map((node) => (node as Node).type.name)).toEqual([
-      'doc',
-      'page_section',
-      'page',
-      'page_content',
-      'paragraph',
-    ]);
+    // Only the typed block is read; of the other blocks, none is looked up.
+    expect(walked.mock.contexts.map((node) => (node as Node).type.name)).toEqual(['paragraph']);
+    const blocks = looked.mock.calls
+      .map(([key]) => key)
+      .filter((key): key is Node => key instanceof Node && key.type.name === 'paragraph');
+    expect(blocks).toHaveLength(2);
+    looked.mockRestore();
     walked.mockRestore();
     const total = (each: readonly { characters: number }[]) =>
       each.reduce((sum, author) => sum + author.characters, 0);
     expect(total(authors)).toBe(total(documentAuthors(doc)) + 1);
+  });
+
+  it('DOCE-COLLAB-3.4 counts from the version before as a whole count would, through text and structure edits', () => {
+    const content = Array.from({ length: 30 }, (_, index) => ({
+      type: 'paragraph',
+      attrs: { id: `q${String(index).padStart(7, '0')}`, author: index % 3 ? 'ada' : null },
+      content: [{ type: 'text', text: `Words ${String(index)}` }],
+    }));
+    const start = readDocumentFile(
+      { formatVersion: 1, sections: [{ name: null, content }] },
+      documentSchema,
+    ).doc;
+    // What a count of every text run gives, writer by writer.
+    const whole = (node: Node) => {
+      const characters = new Map<string, number>();
+      let unknown = false;
+      node.descendants((block) => {
+        if (!block.isTextblock) return true;
+        block.forEach((run) => {
+          const mark = run.marks.find((each) => each.type.name === 'insertion');
+          const author = (mark?.attrs.dataAuthor as string | undefined) ?? block.attrs.dataAuthor;
+          if (typeof author === 'string' && author) {
+            characters.set(author, (characters.get(author) ?? 0) + run.nodeSize);
+          } else unknown = true;
+        });
+        return false;
+      });
+      return { characters: [...characters].sort(), unknown };
+    };
+    const counted = (node: Node) => ({
+      characters: documentAuthors(node)
+        .map(({ id, characters }) => [id, characters] as [string, number])
+        .sort(),
+      unknown: hasUnattributedText(node),
+    });
+    const suggested = (author: string) =>
+      documentSchema.text('new', [
+        documentSchema.mark('insertion', { dataId: `s-${author}`, dataAuthor: author }),
+      ]);
+    let state = EditorState.create({ doc: start });
+    expect(counted(state.doc)).toEqual(whole(state.doc));
+    const blockEnd = (index: number) => {
+      let found = 0;
+      let seen = 0;
+      state.doc.descendants((node, pos) => {
+        if (!node.isTextblock) return true;
+        if (seen === index) found = pos + node.nodeSize - 1;
+        seen += 1;
+        return false;
+      });
+      return found;
+    };
+    const edits = [
+      () => state.tr.insertText('x', blockEnd(4)),
+      () => state.tr.insert(blockEnd(7), suggested('grace')),
+      () => state.tr.delete(blockEnd(2) - 3, blockEnd(5) - 2),
+      () => state.tr.insert(blockEnd(0), suggested('lin')),
+      () => state.tr.delete(blockEnd(0) - 3, blockEnd(0)),
+      () => state.tr.delete(blockEnd(3) - 8, blockEnd(3)),
+      () => state.tr.insertText('y', blockEnd(10)),
+    ];
+    for (const edit of edits) {
+      state = state.apply(edit());
+      expect(counted(state.doc)).toEqual(whole(state.doc));
+    }
+    for (const edit of STRUCTURE_EDITS) {
+      state = state.apply(edit(state));
+      expect(counted(state.doc)).toEqual(whole(state.doc));
+    }
   });
 });
