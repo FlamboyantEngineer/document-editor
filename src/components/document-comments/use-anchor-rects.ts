@@ -154,6 +154,9 @@ export function useAnchorRects(
   { gap, markers: placesMarkers, selection }: MeasureOptions & { readonly selection: unknown },
 ): Measured {
   const [measured, setMeasured] = useState<Measured>(NOTHING_MEASURED);
+  // What the last pass set, so a pass that measures the same sets nothing: a state update that
+  // keeps the state still commits, empty, when React cannot drop it before rendering.
+  const shown = useRef(measured);
   const latest = useRef(targets);
   // Asks for a pass at the next frame, once the observers are set up on the layer.
   const remeasure = useRef<((due: Due) => void) | null>(null);
@@ -186,7 +189,10 @@ export function useAnchorRects(
       const { offsets } = found;
       annotations = annotationsOf(found.rects, annotations);
       const markers = placesMarkers ? placeMarkers(layer, offsets) : offsets;
-      setMeasured((current) => kept(current, { annotations, offsets, markers }));
+      const next = kept(shown.current, { annotations, offsets, markers });
+      if (next === shown.current) return;
+      shown.current = next;
+      setMeasured(next);
     };
     const schedule = (next: Due) => {
       due = joinDue(due, next);

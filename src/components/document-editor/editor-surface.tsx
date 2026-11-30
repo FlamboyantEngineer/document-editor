@@ -4,7 +4,7 @@
 
 import { Announcer } from '@flamboyantengineer/ui-components/announcer';
 import { ScrollRegion } from '@flamboyantengineer/ui-components/scroll-region';
-import { memo, type ReactNode, type RefObject, useState } from 'react';
+import { memo, type ReactNode, type RefObject, useMemo, useState } from 'react';
 import type { BrowserLayoutReason } from '../../pagination/index.js';
 import { createHooks } from '../../utils/hooks.js';
 import { DocumentBanners } from './banners.js';
@@ -54,54 +54,63 @@ interface EditorSurfaceProps {
 // stands in for the end panel, which comes back as it was when the pane goes. The banners float
 // over the top of the document, between the panels, so coming and going they move nothing.
 function Workspace({
-  panels,
-  debug,
+  sides,
   banners,
   children,
 }: {
-  panels: DocumentEditorProps['panels'];
-  debug: { readonly pane: ReactNode; readonly isShown: boolean };
+  sides: ReturnType<typeof useSides>;
   banners: ReactNode;
   children: ReactNode;
 }) {
-  const end = debug.isShown ? null : panels?.end;
-  const held = Boolean(panels?.start) || Boolean(end) || debug.isShown;
   return (
-    <div {...hooks.slot('workspace', { panels: held })}>
-      {panels?.start ? <Following>{panels.start}</Following> : null}
+    <div {...hooks.slot('workspace', { panels: sides.held })}>
+      {sides.start}
       <div {...hooks.slot('center')}>
         {banners}
         {children}
       </div>
-      {debug.pane}
-      {end ? <Following>{end}</Following> : null}
+      {sides.pane}
+      {sides.end}
     </div>
+  );
+}
+
+// The panels beside the document and the debugging pane, made once for the props they show, so
+// the document drawing for a state leaves them as they are.
+function useSides(
+  panels: DocumentEditorProps['panels'],
+  debug: { readonly pane: ReactNode; readonly isShown: boolean },
+) {
+  const start = panels?.start;
+  const end = debug.isShown ? null : panels?.end;
+  const { pane, isShown } = debug;
+  return useMemo(
+    () => ({
+      start: start ? <Following>{start}</Following> : null,
+      end: end ? <Following>{end}</Following> : null,
+      pane,
+      held: Boolean(start) || Boolean(end) || isShown,
+    }),
+    [start, end, pane, isShown],
   );
 }
 
 // The host's lead before the document, then its placeholder while the pages await their first
 // layout or the error when that layout failed, before the document they stand in for.
-function SurfaceContent({
-  props,
-  firstLayout,
-  failedText,
-  children,
-}: {
-  props: ChromeProps['props'];
-  firstLayout: FirstLayout;
-  failedText: string;
-  children: ReactNode;
-}) {
-  return (
-    <>
-      {props.lead ? <div {...hooks.slot('lead')}>{props.lead}</div> : null}
-      <FirstLayoutCover
-        firstLayout={firstLayout}
-        placeholder={props.placeholder}
-        failedText={failedText}
-      />
-      {children}
-    </>
+function useSurfaceLead(props: ChromeProps['props'], firstLayout: FirstLayout, failedText: string) {
+  const { lead, placeholder } = props;
+  return useMemo(
+    () => (
+      <>
+        {lead ? <div {...hooks.slot('lead')}>{lead}</div> : null}
+        <FirstLayoutCover
+          firstLayout={firstLayout}
+          placeholder={placeholder}
+          failedText={failedText}
+        />
+      </>
+    ),
+    [lead, placeholder, firstLayout, failedText],
   );
 }
 
@@ -128,10 +137,47 @@ function EditorBanners({
   );
 }
 
+// The chrome above and below the document, its menus and the banners, made once for the props
+// they show, so a state the document draws for leaves them as they are.
+function useFixedParts({
+  chrome,
+  following,
+  root,
+  openDialog,
+  missingFonts,
+  pagesUnavailable,
+  firstLayout,
+}: Omit<EditorSurfaceProps, 'children'>) {
+  const shownFonts = firstLayout === 'shown' ? missingFonts : NO_FONTS;
+  return useMemo(
+    () => ({
+      top: <FollowingTopChrome {...following.top} />,
+      bottom: <FollowingBottomChrome {...following.bottom} />,
+      menus: (
+        <>
+          <EditorContextMenu {...chrome} openDialog={openDialog} />
+          <EditorTypedMenus {...chrome} />
+        </>
+      ),
+      banners: (
+        <EditorBanners
+          chrome={chrome}
+          root={root}
+          missingFonts={shownFonts}
+          pagesUnavailable={pagesUnavailable}
+        />
+      ),
+    }),
+    [following, chrome, openDialog, root, shownFonts, pagesUnavailable],
+  );
+}
+
 /**
  * The chrome, the banners and the document, in its frame while the editor scrolls it. Its props
- * stay the same from one state to the next, so it draws again only when the host's props change:
- * the document inside it draws through its own slot, and the chrome follows the store.
+ * other than the document stay the same from one state to the next: for a state it draws the few
+ * elements between it and the document, and the chrome, the banners and the panels, made once for
+ * the props they show, are left as they are; the chrome follows the store. The document comes as
+ * a child, not through a context, so no context value changes with a state (DOCE-EDITOR-1.7).
  */
 export const EditorSurface = memo(function EditorSurface({
   chrome,
@@ -145,7 +191,11 @@ export const EditorSurface = memo(function EditorSurface({
 }: EditorSurfaceProps) {
   const { props, labels, view } = chrome;
   const shown = debugPaneView(debugParts(props.debug));
-  const pane = <DebugPane shown={shown} view={view} labels={labels} />;
+  const pane = useMemo(
+    () => <DebugPane shown={shown} view={view} labels={labels} />,
+    [shown, view, labels],
+  );
+  const sides = useSides(props.panels, { pane, isShown: shown !== null });
   const [region, setRegion] = useState<HTMLDivElement | null>(null);
   const overviewLayers = useDocumentOverview(
     region,
@@ -156,26 +206,26 @@ export const EditorSurface = memo(function EditorSurface({
         : props.overview
       : null,
   );
+  const lead = useSurfaceLead(props, firstLayout, labels.layoutFailed);
+  const fixed = useFixedParts({
+    chrome,
+    following,
+    root,
+    openDialog,
+    missingFonts,
+    pagesUnavailable,
+    firstLayout,
+  });
   const content = (
-    <SurfaceContent props={props} firstLayout={firstLayout} failedText={labels.layoutFailed}>
+    <>
+      {lead}
       {children}
-    </SurfaceContent>
+    </>
   );
   return (
     <Announcer>
-      <FollowingTopChrome {...following.top} />
-      <Workspace
-        panels={props.panels}
-        debug={{ pane, isShown: shown !== null }}
-        banners={
-          <EditorBanners
-            chrome={chrome}
-            root={root}
-            missingFonts={firstLayout === 'shown' ? missingFonts : NO_FONTS}
-            pagesUnavailable={pagesUnavailable}
-          />
-        }
-      >
+      {fixed.top}
+      <Workspace sides={sides} banners={fixed.banners}>
         {props.scrollable ? (
           <ScrollRegion
             {...hooks.slot('viewport')}
@@ -193,9 +243,8 @@ export const EditorSurface = memo(function EditorSurface({
           content
         )}
       </Workspace>
-      <FollowingBottomChrome {...following.bottom} />
-      <EditorContextMenu {...chrome} openDialog={openDialog} />
-      <EditorTypedMenus {...chrome} />
+      {fixed.bottom}
+      {fixed.menus}
     </Announcer>
   );
 });
