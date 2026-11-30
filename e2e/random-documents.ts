@@ -420,6 +420,9 @@ const FONTS = ['Serif', 'Arial', 'Courier New', 'Lab Geist', 'Georgia'];
 const SIZES = ['9pt', '10pt', '10.5pt', '11pt', '12pt', '13px', '14pt', '8pt', '11.3pt'];
 const LINE_HEIGHTS = [1, 1.15, 1.2, 1.4, 1.5, 1.75, 2, 1.33];
 const SPACES = ['0pt', '3pt', '6pt', '8pt', '12pt', '0.5em', '1.3mm', '7px'];
+// A header's or footer's spacing must be an absolute length: a template with a font-relative one
+// does not validate.
+const REGION_SPACES = SPACES.filter((space) => !space.endsWith('em'));
 
 function textStyle(draw: Draw) {
   return {
@@ -446,7 +449,7 @@ function randomRegion(draw: Draw, lines: number) {
     return { type: 'paragraph', content: [text, ...numbers] };
   };
   const content = Array.from({ length: lines }, (_, at) => line(at));
-  return { content, ...(draw.chance(0.5) ? { spacingToContent: draw.pick(SPACES) } : {}) };
+  return { content, ...(draw.chance(0.5) ? { spacingToContent: draw.pick(REGION_SPACES) } : {}) };
 }
 
 function randomStyles(draw: Draw) {
@@ -603,7 +606,7 @@ function styledRegion(draw: Draw, inherits: boolean) {
   const content = Array.from({ length: draw.between(1, 3) }, (_, at) =>
     regionBlock(draw, at === 0),
   );
-  return { content, ...(draw.chance(0.5) ? { spacingToContent: draw.pick(SPACES) } : {}) };
+  return { content, ...(draw.chance(0.5) ? { spacingToContent: draw.pick(REGION_SPACES) } : {}) };
 }
 
 function randomFootnotes(draw: Draw) {

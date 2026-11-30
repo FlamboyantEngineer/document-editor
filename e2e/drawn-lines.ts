@@ -156,15 +156,17 @@ export function readDrawnLines(
         // A character, or a hard break, starts the next line where it goes back before the end of
         // the box drawn last and down, or lies wholly below the line, as the next line's first does; a
         // superscript followed by text or a subscript stays on its line whatever their heights, as
-        // the guard reads rows (DOCE-PAGINATION-11.4). One drawn nowhere, such as a collapsed
-        // space, stays on the line it follows.
-        const place = (rect: DOMRect | undefined) => {
+        // the guard reads rows (DOCE-PAGINATION-11.4). A hard break wholly below the line starts
+        // the next, wherever it is drawn along it: after words the block does not hold, as a
+        // caption's label in parts. One drawn nowhere, such as a collapsed space, stays on the
+        // line it follows.
+        const place = (rect: DOMRect | undefined, isBreak = false) => {
           if (!rect) return;
           if (row && last) {
             const back = startOf(rect) < endOf(last) - 1.5 && rect.top > row.top + 2;
             const below =
               rect.top >= row.bottom - 0.5 &&
-              (startOf(rect) <= endOf(last) + 0.5 || rect.top >= row.bottom + 2);
+              (isBreak || startOf(rect) <= endOf(last) + 0.5 || rect.top >= row.bottom + 2);
             if (back || below) {
               lines.push(line);
               line = '';
@@ -205,7 +207,7 @@ export function readDrawnLines(
           }
           if (!ownText(node, block)) continue;
           if (node.nodeName === 'BR') {
-            place(boxOf(node, 0));
+            place(boxOf(node, 0), true);
             continue;
           }
           const text = node.nodeValue ?? '';
