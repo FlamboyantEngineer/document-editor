@@ -237,3 +237,29 @@ test("DOCE-EDITOR-1.10 reads none of the document's nodes in a commit while the 
   expect(after).toBe(0);
   await expect(page.locator('.de-document-editor__content[contenteditable="true"]')).toBeFocused();
 });
+
+test('DOCE-COMMENTS-3.9 draws no editor in any reply box beside 500 threads until one is reached', async ({
+  lab,
+  page,
+}) => {
+  await openCounted(lab, page, SIZE.review300);
+  const margin = page.getByRole('list', { name: 'Comments' });
+  const cards = margin.locator('.de-document-comments__card');
+  expect(await cards.count()).toBeGreaterThanOrEqual(500);
+  // Every card stays drawn, its reply box a plain text area, and no reply box is an editor.
+  await expect(margin.locator('.ui-comment-composer[data-deferred] textarea')).toHaveCount(
+    await margin.locator('.ui-comment-composer').count(),
+  );
+  await expect(margin.locator('.ui-message-composer')).toHaveCount(0);
+  // A card shows its reply box once it is opened, as a click on its comment does.
+  const first = cards.first();
+  await first.scrollIntoViewIfNeeded();
+  await first.getByRole('article').first().click();
+  await first.getByRole('textbox', { name: 'Reply' }).click();
+  // The one reached becomes the editor, with the focus; the others stay text areas.
+  const editor = margin.locator('.ui-message-composer [role="textbox"]');
+  await expect(editor).toHaveCount(1);
+  await expect(editor).toBeFocused();
+  await page.keyboard.type('Noted');
+  await expect(editor).toHaveText('Noted');
+});

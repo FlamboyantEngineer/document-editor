@@ -5,8 +5,9 @@
 import type { Mark, Node as ProseMirrorNode } from 'prosemirror-model';
 import { type Command, PluginKey, type Transaction } from 'prosemirror-state';
 import { keepAuthor } from './accepted-credit.js';
-import { decideFormatting, formatPartsOf } from './suggested-formatting.js';
+import { decideFormatting } from './suggested-formatting.js';
 import { keepSuggestedBlock, type ReplacedBlocks } from './suggested-split.js';
+import { keyOf, type Piece, piecesOf, text } from './suggestion-pieces.js';
 import { suggestionsKey } from './suggestions.js';
 
 /** One suggestion: the text it inserts and deletes, and who suggested it. */
@@ -21,68 +22,6 @@ export interface Suggestion {
   readonly deleted: string;
   /** Whether it changes formatting: text marks, or a block's type or attributes. */
   readonly formatted: boolean;
-}
-
-// One part of a suggestion where it occurs: a mark on a run of inline content, or a block.
-interface Piece {
-  readonly key: string;
-  readonly dataId: string | null;
-  readonly thread: string | null;
-  readonly author: string | null;
-  readonly from: number;
-  readonly to: number;
-  readonly inserted: string;
-  readonly deleted: string;
-  readonly formatted?: boolean;
-}
-
-const text = (value: unknown) => (typeof value === 'string' && value ? value : null);
-
-// The key of a part: its own id, or, for a part that has none, the thread it is discussed in.
-function keyOf(dataId: string | null, thread: string | null): string | null {
-  if (dataId) return `id:${dataId}`;
-  return thread ? `thread:${thread}` : null;
-}
-
-function piecesOf(doc: ProseMirrorNode): Piece[] {
-  const { insertion, deletion } = doc.type.schema.marks;
-  const pieces: Piece[] = [];
-  doc.descendants((node, pos) => {
-    const block = text(node.attrs.suggestionSplitId);
-    const kind: unknown = node.attrs.suggestionSplitKind;
-    if (kind && block) {
-      // An inserted block is the suggester's own; a block suggested for deletion is its writer's.
-      const author = kind === 'insertion' ? text(node.attrs.dataAuthor) : null;
-      const range = { from: pos, to: pos + node.nodeSize, inserted: '', deleted: '' };
-      pieces.push({ key: `id:${block}`, dataId: block, thread: null, author, ...range });
-    }
-    for (const part of formatPartsOf(node)) {
-      const key = keyOf(part.dataId, part.thread);
-      const range = { from: pos, to: pos + node.nodeSize, inserted: '', deleted: '' };
-      if (key) pieces.push({ key, ...part, ...range, formatted: true });
-    }
-    if (!node.isInline) return true;
-    for (const mark of node.marks) {
-      if (mark.type !== insertion && mark.type !== deletion) continue;
-      const dataId = text(mark.attrs.dataId);
-      const thread = text(mark.attrs.commentId);
-      const key = keyOf(dataId, thread);
-      if (!key) continue;
-      const value = node.text ?? '';
-      pieces.push({
-        key,
-        dataId,
-        thread,
-        author: text(mark.attrs.dataAuthor),
-        from: pos,
-        to: pos + node.nodeSize,
-        inserted: mark.type === insertion ? value : '',
-        deleted: mark.type === deletion ? value : '',
-      });
-    }
-    return false;
-  });
-  return pieces;
 }
 
 // Joins the keys of parts that belong together, by the thread they share.

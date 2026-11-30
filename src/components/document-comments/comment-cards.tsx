@@ -132,6 +132,9 @@ export function DraftComposer({
     <CommentComposer
       ref={element}
       mentions={context.mentions}
+      // A plain text area until the reader comes to it, so hundreds of cards draw no editor each
+      // (DOCE-COMMENTS-3.9).
+      deferMentions
       defaultValue={defaultValue ?? startValue}
       // A kept draft would hide the text a host starts the reply with.
       persistKey={
