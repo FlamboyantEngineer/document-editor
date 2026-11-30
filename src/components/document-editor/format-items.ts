@@ -28,6 +28,7 @@ import {
   wrapInListAndJoin,
 } from '../../engine/index.js';
 import { visitSelectedNodes } from '../../engine/selected-nodes.js';
+import { keptByShape } from '../../engine/shape-kept.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 import type { ToolbarButtonItem, ToolbarItem } from './toolbar-items.js';
 
@@ -117,12 +118,13 @@ export function listItems(schema: Schema, labels: DocumentEditorLabels, shortcut
   return LISTS.flatMap(({ id, name, icon, label }): ToolbarItem[] => {
     const type = schema.nodes[name];
     if (!type || !item) return [];
-    // A pressed list button lifts the items out of the list.
-    const command: Command = (current, dispatch, view) => {
+    // A pressed list button lifts the items out of the list. Whether it can reads the content
+    // around the selection's blocks, not their text, so a letter typed keeps the answer.
+    const command: Command = keptByShape((current, dispatch, view) => {
       if (!isInList(current, type)) return wrapInListAndJoin(type)(current, dispatch, view);
       const lift = isBodySelection(current.selection) ? liftBodyLists : liftListItem(item);
       return lift(current, dispatch, view);
-    };
+    });
     return [
       commandItem(
         {
