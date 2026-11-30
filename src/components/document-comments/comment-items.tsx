@@ -57,6 +57,24 @@ interface CommentItemsOptions {
   readonly mineResolved?: boolean | undefined;
 }
 
+/** The thread the reader is starting, drawn but not yet stored. */
+export function pendingItem(
+  state: EditorState,
+  threads: ReadonlyMap<string, CommentThread>,
+): CommentItem | null {
+  const draft = commentDraft(state);
+  if (!draft || threads.has(draft.id)) return null;
+  return {
+    key: `comment:${draft.id}`,
+    target: { kind: 'comment', id: draft.id },
+    from: draft.from,
+    to: draft.to,
+    kind: 'pending',
+    id: draft.id,
+    quote: state.doc.textBetween(draft.from, draft.to, ' ', ' '),
+  };
+}
+
 /**
  * Every item the document holds, whatever the filter: the threads it anchors that the store
  * keeps, the thread the reader is starting, and the suggestions; in the order they are found.
@@ -73,19 +91,8 @@ export function findCommentItems(
     const target: AnchorTarget = { kind: 'comment', id: anchor.thread };
     items.push({ key, target, from: anchor.from, to: anchor.to, kind: 'thread', thread });
   }
-  // The thread the reader is starting, drawn but not yet stored.
-  const draft = commentDraft(state);
-  if (draft && !threads.has(draft.id)) {
-    items.push({
-      key: `comment:${draft.id}`,
-      target: { kind: 'comment', id: draft.id },
-      from: draft.from,
-      to: draft.to,
-      kind: 'pending',
-      id: draft.id,
-      quote: state.doc.textBetween(draft.from, draft.to, ' ', ' '),
-    });
-  }
+  const pending = pendingItem(state, threads);
+  if (pending) items.push(pending);
   for (const suggestion of listSuggestions(state.doc)) {
     items.push({
       key: `suggestion:${suggestion.id}`,
@@ -129,7 +136,7 @@ export function keepCommentItems(
 }
 
 /** The open threads, the threads being started and the suggestions, in reading order. */
-export function listCommentItems(state: EditorState, options: CommentItemsOptions): CommentItem[] {
+function listCommentItems(state: EditorState, options: CommentItemsOptions): CommentItem[] {
   return keepCommentItems(findCommentItems(state, options.threads), state, options);
 }
 
@@ -304,3 +311,49 @@ export function isSameItem(a: CommentItem, b: CommentItem): boolean {
 /** Whether two lists of items show the same cards, in the same order. */
 export const isSameItems = (a: readonly CommentItem[], b: readonly CommentItem[]) =>
   a.length === b.length && a.every((item, index) => isSameItem(item, b[index] ?? item));
+
+/**
+ * What the margin shows of a state: its items, the card the caret is in, and the selected text's
+ * range while the reader may comment on it, which the offer to comment is measured at.
+ */
+export interface MarginDocument {
+  readonly items: readonly CommentItem[];
+  readonly caret: string | null;
+  readonly selection: { readonly from: number; readonly to: number } | null;
+}
+
+/** What the margin shows of `state` (`listCommentItems`, `caretKey`). */
+export function marginDocument(state: EditorState, options: CommentItemsOptions): MarginDocument {
+  const items = listCommentItems(state, options);
+  const draft = items.find((item) => item.kind === 'draft');
+  return {
+    items,
+    caret: caretKey(items, state),
+    selection: draft ? { from: draft.from, to: draft.to } : null,
+  };
+}
+
+/**
+ * The margin with the thread being started in `state`, ahead of the margin read from it: its card
+ * and composer are drawn with the key that starts it, so the keys after it reach the composer.
+ */
+export function withPendingItem(
+  shown: MarginDocument,
+  pending: CommentItem | null,
+): MarginDocument {
+  if (!pending || shown.items.some((item) => item.key === pending.key)) return shown;
+  // Starting the thread takes the offer to comment on the selection away.
+  const items = [...shown.items.filter((item) => item.kind !== 'draft'), pending];
+  items.sort((a, b) => a.from - b.from);
+  return { items, caret: pending.key, selection: null };
+}
+
+/**
+ * Whether the margin shows two states the same: the same cards, by what they show rather than
+ * where their text is, the same card at the caret and the same selected text.
+ */
+export const isSameMarginDocument = (a: MarginDocument, b: MarginDocument) =>
+  a.caret === b.caret &&
+  a.selection?.from === b.selection?.from &&
+  a.selection?.to === b.selection?.to &&
+  isSameItems(a.items, b.items);

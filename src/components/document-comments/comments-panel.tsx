@@ -44,12 +44,9 @@ import { InDocumentRows, isBesideText, type RowItem } from './panel-rows.js';
 import { useCardContext } from './use-card-context.js';
 import {
   type CommentThreads,
-  isSameNames,
-  suggestionAuthorsOf,
   useProvidedCommentThreads,
+  useSuggestionAuthors,
 } from './use-comment-threads.js';
-
-const NO_NAMES: readonly string[] = [];
 
 export type { CommentsFilter } from './comment-filters.js';
 
@@ -231,7 +228,6 @@ function useInDocumentRows(
 }
 
 const viewOf = (editor: EditorContext) => editor.view;
-const authorsOf = (editor: EditorContext) => suggestionAuthorsOf(editor.state.doc);
 const NO_LISTS: PanelLists = { lists: new Map(), counts: new Map(), carets: new Map() };
 
 // What the panel lists, read from the editor as a part of it: drawn again only when a card, a
@@ -253,7 +249,7 @@ function useShownLists(
 function CommentsPanelList(props: DocumentCommentsPanelProps) {
   const view = useEditorPart(viewOf) ?? null;
   // The writers of suggestions are named on their cards, as in the margin.
-  const authors = useEditorPart(authorsOf, isSameNames) ?? NO_NAMES;
+  const authors = useSuggestionAuthors();
   const comments = useProvidedCommentThreads(props, authors);
   const [filter, choose] = usePanelFilter(props);
   const labels = useMemo(() => ({ ...DEFAULT_COMMENTS_LABELS, ...props.labels }), [props.labels]);

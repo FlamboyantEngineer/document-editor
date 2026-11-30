@@ -35,6 +35,8 @@ async function typeAtEnd(page: Page, name: string, value: string) {
     page.getByRole('region', { name, exact: true }).getByRole('list', { name: 'Comments' }),
   ).toContainText('Which operator?');
   await expect(editorRoot(page, name)).toHaveAttribute('data-layout-state', 'settled');
+  // In view first: a press below the window lands on no element, and only by chance in the editor.
+  await paragraph(page, name).scrollIntoViewIfNeeded();
   const box = await paragraph(page, name).boundingBox();
   if (!box) throw new Error('The paragraph is not shown.');
   await page.mouse.click(box.x + box.width - 2, box.y + box.height / 2);

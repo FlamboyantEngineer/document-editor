@@ -493,11 +493,13 @@ function useChromeProps(
 // What another component reaches the editor by.
 export type { DocumentStatusBarOptions } from './document-status-bar.js';
 export type { DocumentMarkup, EditorContext } from './editor-context.js';
+export type { ShownStore } from './editor-store.js';
 export {
   EditorContextScope,
   useDocumentEditor,
   useEditorPart,
   useEditorReader,
+  useEditorStore,
 } from './editor-store.js';
 export type { DocumentToolbarOptions } from './toolbar-items.js';
 export type { DocumentLayout } from './use-document-layout.js';

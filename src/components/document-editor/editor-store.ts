@@ -246,3 +246,12 @@ export function useEditorReader(): () => EditorContext | null {
   const store = useContext(DocumentEditorStoreContext);
   return store ? store.get : NO_EDITOR;
 }
+
+/**
+ * The editor holding the calling component as the store it shows its contexts through, for work
+ * that follows each state without drawing its caller, such as a timer restarted on every change;
+ * null outside an editor.
+ */
+export function useEditorStore(): ShownStore<EditorContext> | null {
+  return useContext(DocumentEditorStoreContext);
+}

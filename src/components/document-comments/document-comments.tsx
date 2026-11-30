@@ -12,11 +12,16 @@ import type { CommentTextFormat } from '@flamboyantengineer/ui-components/commen
 import type { Key } from '@flamboyantengineer/ui-components/core';
 import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
 import type { RichTextStateUpdate } from '@flamboyantengineer/ui-components/rich-text-editor';
-import type { Command, EditorState } from 'prosemirror-state';
+import type { Command } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { type ReactNode, type RefObject, useMemo, useState } from 'react';
+import { memo, type ReactNode, type Ref, type RefObject, useMemo, useState } from 'react';
 import type { Suggestion, SuggestionPolicy } from '../../engine/index.js';
 import type { CommentStoreAdapter, IdentityAdapter, MentionsAdapter } from '../../host/index.js';
+import {
+  type EditorContext,
+  useEditorPart,
+  useEditorStore,
+} from '../document-editor/document-editor.js';
 import {
   type CommentActionTarget,
   DEFAULT_COMMENTS_LABELS,
@@ -28,11 +33,20 @@ import {
 import { useCommentControls } from './comment-controls.js';
 import type { CommentsAudience, CommentsFilter, ThreadFilter } from './comment-filters.js';
 import { type OpenComment, type StartComment, useCommentFocus } from './comment-focus.js';
-import { type CardActions, caretKey, type CommentItem, listCommentItems } from './comment-items.js';
+import {
+  type CardActions,
+  type CommentItem,
+  isSameItem,
+  isSameMarginDocument,
+  type MarginDocument,
+  marginDocument,
+  pendingItem,
+  withPendingItem,
+} from './comment-items.js';
 import { useCommentPointer } from './comment-pointer-controls.js';
 import { WithCommentThreads } from './comment-threads-provider.js';
 import type { CommentPointer } from './document-pointer.js';
-import { MarginCard, useCardPolicy, useShownItems, useStableCallbacks } from './margin-card.js';
+import { MarginCard, useCardPolicy, useStableCallbacks } from './margin-card.js';
 import type { ReplyStart, ShownActivity } from './thread-card-hooks.js';
 import type { ThreadPermissionPolicy } from './thread-permissions.js';
 import { type MeasureOptions, useAnchorRects } from './use-anchor-rects.js';
@@ -154,7 +168,6 @@ export interface DocumentCommentsOptions {
 }
 
 interface DocumentCommentsProps extends DocumentCommentsOptions {
-  state: EditorState;
   onStateChange: (update: RichTextStateUpdate) => void;
   /** Whether the reader may accept and reject suggestions. */
   suggestionPolicy: SuggestionPolicy;
@@ -170,8 +183,12 @@ interface DocumentCommentsProps extends DocumentCommentsOptions {
   pointerRef?: RefObject<CommentPointer | null> | undefined;
   /** Told once a suggestion names the thread just started for it, so the document saves now. */
   onSuggestionLinked?: (() => void) | undefined;
-  /** The document's content. */
-  children: ReactNode;
+  /**
+   * Receives the element the document's content goes in, beside the margin, while the margin shows
+   * (`placement: 'margin'`). The editor draws the content into it itself, so the comments take
+   * nothing from it as the reader types (DOCE-COMMENTS-3.7).
+   */
+  documentRef?: Ref<HTMLDivElement> | undefined;
 }
 
 // Keeps the stored threads to the document while the reader may edit: the reader's suggestions get
@@ -182,8 +199,9 @@ function useThreadUpkeep(
   run: (command: Command) => void,
 ) {
   const editable = props.view?.editable ?? false;
-  useSuggestionThreads({ state: props.state, comments, run, options: props, editable });
-  useTargetWriteBack({ state: props.state, comments, editable, source: props });
+  const editor = useEditorStore();
+  useSuggestionThreads({ editor, comments, run, options: props, editable });
+  useTargetWriteBack({ editor, comments, editable, source: props });
 }
 
 // The caret moving into another card's text makes that card active.
@@ -196,21 +214,23 @@ function useCaretActive(caret: string | null, setActive: (key: Key) => void) {
 }
 
 /**
- * Wraps the document's content in an annotation layer with a margin of cards: each open thread
- * and each suggestion level with its text, and, while text is selected, a button that starts a
- * thread on it. Resolved threads are hidden; their anchors stay in the document. The threads are
- * those of the provider around it, or of its own.
+ * The annotation layer around the document's content (`documentRef`) with a margin of cards: each
+ * open thread and each suggestion level with its text, and, while text is selected, a button that
+ * starts a thread on it. Resolved threads are hidden; their anchors stay in the document. The
+ * threads are those of the provider around it, or of its own. It reads the document from the
+ * editor holding it as parts of it, so a key that changes no card draws none of it
+ * (DOCE-COMMENTS-3.7).
  */
-export function DocumentComments(props: DocumentCommentsProps) {
+export const DocumentComments = memo(function DocumentComments(props: DocumentCommentsProps) {
   const failed = props.labels?.failed ?? DEFAULT_COMMENTS_LABELS.failed;
   return (
     <WithCommentThreads {...props} failed={failed}>
       {props.placement === 'pane' ? <PaneComments {...props} /> : <CommentsMargin {...props} />}
     </WithCommentThreads>
   );
-}
+});
 
-// The document alone, its threads shown in the comments panel, which the editor still reaches.
+// No margin: the threads show in the comments panel, which the editor still reaches.
 function PaneComments(props: DocumentCommentsProps) {
   const comments = useProvidedCommentThreads(props);
   const focus = useCommentFocus();
@@ -233,7 +253,7 @@ function PaneComments(props: DocumentCommentsProps) {
       onReveal?.();
     },
   });
-  return props.children;
+  return null;
 }
 
 // With the margin, the pane holding the comments shows too only when the host asks.
@@ -299,10 +319,32 @@ function useRenderCard({ items, offsets, actions }: MarginCards) {
   }, [items, offsets, context, policy, run, startThread, onStored]);
 }
 
+const EMPTY_MARGIN: MarginDocument = { items: [], caret: null, selection: null };
+
+// The thread being started from the keyboard or a menu, which its card follows at once.
+const isSamePending = (a: CommentItem | null, b: CommentItem | null) =>
+  a === null || b === null ? a === b : isSameItem(a, b);
+
+function useMarginDocument(options: Parameters<typeof marginDocument>[1]) {
+  const { threads, canComment, filter } = options;
+  const selectPending = useMemo(
+    () => (editor: EditorContext) => pendingItem(editor.state, threads),
+    [threads],
+  );
+  // The thread being started follows at once, the rest in a later render.
+  const pending = useEditorPart(selectPending, isSamePending, { urgent: true });
+  const select = useMemo(
+    () => (editor: EditorContext) => marginDocument(editor.state, { threads, canComment, filter }),
+    [threads, canComment, filter],
+  );
+  const shown = useEditorPart(select, isSameMarginDocument) ?? EMPTY_MARGIN;
+  return useMemo(() => withPendingItem(shown, pending), [shown, pending]);
+}
+
 function CommentsMargin(props: DocumentCommentsProps) {
-  const { state, children, canComment = true } = props;
+  const { canComment = true, documentRef, clearsActiveOnBlur } = props;
   const labels = useMemo(() => ({ ...DEFAULT_COMMENTS_LABELS, ...props.labels }), [props.labels]);
-  const comments = useProvidedCommentThreads(props, useSuggestionAuthors(state));
+  const comments = useProvidedCommentThreads(props, useSuggestionAuthors());
   const [active, setActive] = useState<Key | null>(null);
   const [layer, setLayer] = useState<HTMLDivElement | null>(null);
   const shared = { comments, canComment, labels, scope: 'margin' as const };
@@ -316,11 +358,11 @@ function CommentsMargin(props: DocumentCommentsProps) {
     onStart: startedThen(setActive, revealOf(props)),
   });
   useThreadUpkeep(props, comments, run);
-  const items = useMemo(
-    () => listCommentItems(state, { threads: comments.threads, canComment, filter }),
-    [state, comments.threads, canComment, filter],
-  );
-  const shownItems = useShownItems(items);
+  const { items, caret, selection } = useMarginDocument({
+    threads: comments.threads,
+    canComment,
+    filter,
+  });
   const cards = useMarginOpening(props, {
     items,
     layer,
@@ -330,13 +372,13 @@ function CommentsMargin(props: DocumentCommentsProps) {
     setActive,
     active,
   });
-  const { annotations, offsets, markerOffset } = useMarginGeometry(layer, shownItems, {
+  const { annotations, offsets, markerOffset } = useMarginGeometry(layer, items, {
     gap: props.cardGap,
     markers: cards.markers,
     open: cards.openKeys,
-    selection: state.selection,
+    selection,
   });
-  useCaretActive(caretKey(items, state), setActive);
+  useCaretActive(caret, setActive);
   const policy = useCardPolicy(props.suggestionPolicy, comments.threads);
   const commands = useStableCallbacks({
     run,
@@ -348,7 +390,7 @@ function CommentsMargin(props: DocumentCommentsProps) {
     },
   });
   const renderCard = useRenderCard({
-    items: shownItems,
+    items,
     offsets,
     actions: { context, policy, ...commands },
   });
@@ -363,7 +405,7 @@ function CommentsMargin(props: DocumentCommentsProps) {
       currentKey={active}
       onCurrentKeyChange={setActive}
     >
-      {children}
+      <div ref={documentRef} {...hooks.slot('document')} />
       <AnnotationMargin
         {...hooks.slot('margin')}
         aria-label={labels.comments}
@@ -371,7 +413,7 @@ function CommentsMargin(props: DocumentCommentsProps) {
         openKeys={cards.openKeys}
         onOpenChange={cards.onOpenChange}
         getInlineOffset={markerOffset}
-        clearsActiveOnBlur={props.clearsActiveOnBlur}
+        clearsActiveOnBlur={clearsActiveOnBlur}
         renderCard={renderCard}
       />
     </AnnotationLayer>
