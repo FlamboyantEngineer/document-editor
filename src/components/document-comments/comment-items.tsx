@@ -57,10 +57,6 @@ interface CommentItemsOptions {
   readonly mineResolved?: boolean | undefined;
 }
 
-/**
- * Every item the document holds, whatever the filter: the threads it anchors that the store
- * keeps, the thread the reader is starting, and the suggestions; in the order they are found.
- */
 /** The thread the reader is starting, drawn but not yet stored. */
 export function pendingItem(
   state: EditorState,
@@ -79,6 +75,10 @@ export function pendingItem(
   };
 }
 
+/**
+ * Every item the document holds, whatever the filter: the threads it anchors that the store
+ * keeps, the thread the reader is starting, and the suggestions; in the order they are found.
+ */
 export function findCommentItems(
   state: EditorState,
   threads: ReadonlyMap<string, CommentThread>,
@@ -334,10 +334,6 @@ export function marginDocument(state: EditorState, options: CommentItemsOptions)
 }
 
 /**
- * Whether the margin shows two states the same: the same cards, by what they show rather than
- * where their text is, the same card at the caret and the same selected text.
- */
-/**
  * The margin with the thread being started in `state`, ahead of the margin read from it: its card
  * and composer are drawn with the key that starts it, so the keys after it reach the composer.
  */
@@ -352,6 +348,10 @@ export function withPendingItem(
   return { items, caret: pending.key, selection: null };
 }
 
+/**
+ * Whether the margin shows two states the same: the same cards, by what they show rather than
+ * where their text is, the same card at the caret and the same selected text.
+ */
 export const isSameMarginDocument = (a: MarginDocument, b: MarginDocument) =>
   a.caret === b.caret &&
   a.selection?.from === b.selection?.from &&
