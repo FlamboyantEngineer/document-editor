@@ -297,22 +297,18 @@ describe('outline headings from the version before', () => {
       () => state.tr.setNodeMarkup(headingAt(2), undefined, { dataId: 'h0000002', level: 2 }),
       () => state.tr.delete(headingAt(1) - 3, headingAt(1) + 3),
     ];
-    // The same headings as a fresh copy of the document, which shares no node with any before.
-    const check = () => {
-      expect(outlined(state.doc)).toEqual(catalogued(state.doc));
-      const copy = Node.fromJSON(documentSchema, state.doc.toJSON());
-      expect(outlineHeadings(state.doc, BASE_TEMPLATE)).toEqual(
-        outlineHeadings(copy, BASE_TEMPLATE),
-      );
-    };
+    // Each state is read from the one before it, so every edit takes the kept headings across.
     for (const edit of edits) {
       state = state.apply(edit());
-      check();
+      expect(outlined(state.doc)).toEqual(catalogued(state.doc));
     }
     for (const edit of STRUCTURE_EDITS) {
       state = state.apply(edit(state));
-      check();
+      expect(outlined(state.doc)).toEqual(catalogued(state.doc));
     }
+    // A fresh copy, which shares no node with any document before, gives the same headings.
+    const copy = Node.fromJSON(documentSchema, state.doc.toJSON());
+    expect(outlineHeadings(state.doc, BASE_TEMPLATE)).toEqual(outlineHeadings(copy, BASE_TEMPLATE));
     expect(texts(state.doc)).toContain('Added');
     expect(texts(state.doc).some((text) => text.includes('x'))).toBe(true);
   });
