@@ -76,7 +76,7 @@ function record(variant: string, name: string, renders: ChromeRenders) {
     .slice(0, 8)
     .map(([component, count]) => `${component} ${String(count)}`)
     .join(', ');
-  const reading = `${String(renders.commits)} commits, ${String(renders.drawn)} drawn, ${String(renders.contexts)} contexts, ${String(renders.visited)} nodes visited by selectors per key (${top})`;
+  const reading = `${String(renders.commits)} commits, ${String(renders.drawn)} drawn, ${String(renders.contexts)} contexts, ${String(renders.visited)} nodes visited by selectors in ${String(renders.passes)} store states per key (${top})`;
   test.info().annotations.push({ type: name, description: reading });
   // On CI, into the file each labs job prints as its last step, where the log's tail shows them.
   const readings = process.env.TIMING_READINGS;

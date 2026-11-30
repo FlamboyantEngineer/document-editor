@@ -662,11 +662,17 @@ export interface ChromeRenders {
   readonly drawn: number;
   readonly contexts: number;
   readonly visited: number;
+  /** The states the editor's store gave its parts, in which the selectors ran. */
+  readonly passes: number;
   /** The components drawn, by name, per key, the most first. */
   readonly byName: readonly (readonly [string, number])[];
 }
 
-const perKey = (counts: CommitCounts, visits: number, keys: number): ChromeRenders => {
+const perKey = (
+  counts: CommitCounts,
+  { visits, passes }: { readonly visits: number; readonly passes: number },
+  keys: number,
+): ChromeRenders => {
   const sum = (record: Readonly<Record<string, number>>) =>
     Object.values(record).reduce((total, count) => total + count, 0);
   const round = (value: number) => Math.round((value / keys) * 100) / 100;
@@ -675,6 +681,7 @@ const perKey = (counts: CommitCounts, visits: number, keys: number): ChromeRende
     drawn: round(sum(counts.drawn) + sum(counts.mounted)),
     contexts: round(sum(counts.contexts)),
     visited: round(visits),
+    passes: round(passes),
     byName: Object.entries(counts.drawn)
       .map(([name, count]) => [name, round(count)] as const)
       .sort((a, b) => b[1] - a[1]),
@@ -712,7 +719,7 @@ async function countTyping(page: Page, typing: () => Promise<number>) {
   await settle(page);
   const { counts, visits } = await page.evaluate(() => ({
     counts: window.commitCounter?.stop(),
-    visits: window.selectorVisits?.stop().visits,
+    visits: window.selectorVisits?.stop(),
   }));
   if (!counts) throw new Error('The commit counter is not installed in the page.');
   if (visits === undefined) throw new Error('The selector visit counter is not installed.');
