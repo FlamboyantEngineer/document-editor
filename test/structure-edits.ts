@@ -22,6 +22,10 @@ function textblock(doc: ProseMirrorNode, index: number) {
   return found as { node: ProseMirrorNode; from: number; to: number };
 }
 
+const QUOTE = (): never => {
+  throw new Error('No quote in the schema');
+};
+
 const paragraph = (id: string, author: string, text: string) =>
   documentSchema.node('paragraph', { dataId: id, dataAuthor: author }, documentSchema.text(text));
 
@@ -32,7 +36,7 @@ export const STRUCTURE_EDITS: readonly ((state: EditorState) => Transaction)[] =
     const { from, to } = textblock(state.doc, 3);
     const range = state.doc.resolve(from + 1).blockRange(state.doc.resolve(to - 1));
     if (!range) throw new Error('No range to wrap');
-    return state.tr.wrap(range, [{ type: documentSchema.nodes.blockquote! }]);
+    return state.tr.wrap(range, [{ type: documentSchema.nodes.blockquote ?? QUOTE() }]);
   },
   (state) => {
     const { from, to } = textblock(state.doc, 3);

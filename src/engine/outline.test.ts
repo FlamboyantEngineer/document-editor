@@ -2,8 +2,8 @@ import { Node } from 'prosemirror-model';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
-import { STRUCTURE_EDITS } from '../../test/structure-edits.js';
 import { node, page, pagesDocument } from '../../test/pages-fixtures.js';
+import { STRUCTURE_EDITS } from '../../test/structure-edits.js';
 import {
   BASE_TEMPLATE,
   catalogDocument,
