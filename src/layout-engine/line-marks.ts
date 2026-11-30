@@ -42,10 +42,18 @@ const px = (value: number) => `${value.toFixed(3)}px`;
 
 // Where a line's last grapheme cluster starts, so its mark never cuts a cluster: a surrogate
 // pair, a joined emoji sequence, a flag or a letter with any number of combining marks; or where
-// the inline node it ends with starts, such as math, which draws the mark on its own element.
+// the inline node it ends with starts.
 function lastCharacter(node: ProseMirrorNode, line: TextLine): number {
   const at = clusterStart(node, line.to, line.from);
   return Math.max(line.from, atomAt(node, at)?.from ?? at);
+}
+
+// Whether a line ends at an inline node other than text, such as math, an image or a footnote
+// marker: its end is then drawn as an element of its own after the node, since a line feed drawn
+// inside the node's own box, as typeset math's inline block, makes that box a line taller.
+function endsAtAtom(node: ProseMirrorNode, line: TextLine): boolean {
+  const atom = atomAt(node, clusterStart(node, line.to, line.from));
+  return atom !== null && atom.to === line.to;
 }
 
 // Where a line's first grapheme cluster ends, or the inline node it starts with.
@@ -215,10 +223,27 @@ function marksOfLine(
   // A line followed by one that starts inside an inserted word ends inside that word's widget,
   // where no mark can break it: the browser breaks it there, inside its 8px overhang.
   if (endsAmongInserted(next) || text.endsWith('\n')) return marks;
+  const hyphen = text.endsWith(SOFT_HYPHEN);
+  // A part's last line, which a later part continues, ends where its block ends: it needs no line
+  // feed, which would draw an empty line before what a view puts after a block's last inline node
+  // (DOCE-PAGINATION-3.7). It keeps its hyphen.
+  if (!next) {
+    if (hyphen)
+      marks.push({
+        from: lastCharacter(node, line),
+        to: line.to,
+        class: 'de-forced-lines__hyphen',
+      });
+    return marks;
+  }
+  // A line that ends at an inline node ends with an empty element after it, before the content and
+  // the cursor there, as a break among inserted words is drawn.
+  if (endsAtAtom(node, line)) {
+    marks.push({ from: line.to, to: line.to, side: -1, class: 'de-forced-lines__end' });
+    return marks;
+  }
   // A line that ends at a soft hyphen draws its hyphen, as the engine counted it.
-  const end = text.endsWith(SOFT_HYPHEN)
-    ? 'de-forced-lines__end de-forced-lines__hyphen'
-    : 'de-forced-lines__end';
+  const end = hyphen ? 'de-forced-lines__end de-forced-lines__hyphen' : 'de-forced-lines__end';
   marks.push({ from: lastCharacter(node, line), to: line.to, class: end });
   return marks;
 }

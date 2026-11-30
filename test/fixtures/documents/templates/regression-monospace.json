@@ -1,0 +1,19 @@
+{
+  "formatVersion": 1,
+  "id": "regression-monospace",
+  "name": "Monospaced paragraphs",
+  "parent": "regression-base",
+  "styles": {
+    "paragraph": {
+      "font": "Courier New",
+      "size": "12pt"
+    }
+  },
+  "sections": [
+    {
+      "name": "body",
+      "label": "Body",
+      "required": true
+    }
+  ]
+}
