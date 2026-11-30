@@ -10,16 +10,7 @@ import type {
   RichTextStateUpdate,
 } from '@flamboyantengineer/ui-components/rich-text-editor';
 import type { EditorState } from 'prosemirror-state';
-import {
-  type ComponentType,
-  createContext,
-  type ReactNode,
-  type Ref,
-  use,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { type ComponentType, type ReactNode, type Ref, useMemo, useRef, useState } from 'react';
 import type {
   AssetAdapter,
   CodeSourceAdapter,
@@ -441,17 +432,15 @@ export function DocumentEditor(given: DocumentEditorProps) {
         {...hooks.root({ className, props, data: rootData(props, layoutState, progress.text) })}
         style={rootStyle(props, templateStyle)}
       >
-        <EditorBodyContext value={body}>
-          <EditorSurface
-            chrome={chrome}
-            following={following}
-            root={root}
-            openDialog={openDialog}
-            {...surface}
-          >
-            {EDITOR_BODY}
-          </EditorSurface>
-        </EditorBodyContext>
+        <EditorSurface
+          chrome={chrome}
+          following={following}
+          root={root}
+          openDialog={openDialog}
+          {...surface}
+        >
+          {body}
+        </EditorSurface>
         <ObjectDialogs
           {...chrome.props}
           dialog={dialog}
@@ -500,16 +489,6 @@ function useChromeProps(
   );
   return { chrome, following };
 }
-
-// The document in its engine, as the editor draws it for each state: the surface around it keeps
-// its props from one state to the next, so only the body draws (DOCE-EDITOR-1.7).
-const EditorBodyContext = createContext<ReactNode>(null);
-
-function EditorBodySlot() {
-  return use(EditorBodyContext);
-}
-
-const EDITOR_BODY = <EditorBodySlot />;
 
 // What another component reaches the editor by.
 export type { DocumentStatusBarOptions } from './document-status-bar.js';
