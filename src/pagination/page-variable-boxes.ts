@@ -5,7 +5,7 @@
 import type { EditorState } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import { reservedValueTree, valueWordTree } from '../document/print-lines.js';
-import { printNodes,type PrintTree } from '../document/print-tree.js';
+import { printNodes, type PrintTree } from '../document/print-tree.js';
 import { type LineMark, valueWordBreaks } from '../layout-engine/line-marks.js';
 import type { ValueBoxAt } from '../layout-engine/line-table.js';
 import { forcedLinesKey } from './forced-lines.js';
