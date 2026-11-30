@@ -7,7 +7,7 @@ import { expect, test } from './fixtures.js';
 // each key's own work, as the budget's own lab measures it (DOCE-LABS-2.3). With a host's chrome
 // (menubar, find bar, two side panels) it is enforced: on 30 November 2026 it read p95 20.1 and
 // 22.8 ms on the development machine, where the median key read 46 ms before the chrome render review. Beside
-// 500 comment threads it is recorded, not held, while it reads p95 56 to 58 ms there.
+// 500 comment threads it is recorded, not held: at e4670dc it read p95 32.5 to 41.5 ms there.
 
 test.describe.configure({ timeout: 300_000 });
 
