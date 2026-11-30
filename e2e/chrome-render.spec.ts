@@ -66,14 +66,16 @@ test.describe.configure({ timeout: 240_000 });
  * review 9,395. The contributors and the outline then read a new document from its version
  * before, only the children it changed (DOCE-COLLAB-3.4, DOCE-OUTLINE-1.5), three runs the same:
  * host 8,899; stress and review unchanged. What the host's chrome walks beyond stress is now the
- * suggestions' authors alone.
+ * suggestions' authors alone. The suggestions' index then read a new document from its version
+ * before too, keeping each node's parts (DOCE-COMMENTS-3.7), three runs the same: stress 49, host
+ * 53, review 49.
  * They hold for the labs as CI builds them: the readable build (`build-labs.mjs --profile`) draws
  * more (stress about 191, host about 1225), so readings are compared build with build.
  */
 const CEILINGS = {
-  stress: { commits: 1.25, drawn: 15, contexts: 1, visited: 100 },
-  host: { commits: 1.25, drawn: 18, contexts: 1, visited: 9_000 },
-  review: { commits: 1.35, drawn: 19, contexts: 1, visited: 9_500 },
+  stress: { commits: 1.25, drawn: 15, contexts: 1, visited: 49 },
+  host: { commits: 1.25, drawn: 18, contexts: 1, visited: 53 },
+  review: { commits: 1.35, drawn: 19, contexts: 1, visited: 49 },
 } as const;
 
 function record(variant: string, name: string, renders: ChromeRenders) {

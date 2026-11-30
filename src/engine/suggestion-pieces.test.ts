@@ -2,6 +2,7 @@ import type { Mark, Node as ProseMirrorNode } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { STRUCTURE_EDITS } from '../../test/structure-edits.js';
 import type * as SuggestedFormatting from './suggested-formatting.js';
 import { listSuggestions } from './suggestion-decisions.js';
 
@@ -35,12 +36,29 @@ function documentOf(blocks: number, suggested: readonly ProseMirrorNode[]) {
   ]);
 }
 
-/** The suggestions as a fresh document of the same content reads them. */
-const readAfresh = (doc: ProseMirrorNode) =>
-  listSuggestions(documentSchema.nodeFromJSON(doc.toJSON()));
+/**
+ * The suggestions a fresh instance of the module reads from the whole document, which keeps
+ * nothing from the versions before and leaves the tested instance's own versions as they are.
+ */
+async function readWhole(doc: ProseMirrorNode) {
+  vi.resetModules();
+  const fresh = await import('./suggestion-decisions.js');
+  return fresh.listSuggestions(doc);
+}
+
+// Blocks with parts of suggestions spread through the document, one of them wrapped in a quote by
+// the edits, so each edit keeps some parts before it and moves some after it.
+function suggestedDocument() {
+  const suggested = (index: number) =>
+    paragraph(`Part ${String(index)}`, inserted(`p${String(index)}`, `writer${String(index % 3)}`));
+  const blocks = Array.from({ length: 40 }, (_, index) =>
+    index % 4 === 3 ? suggested(index) : paragraph(`Block ${String(index)}`),
+  );
+  return documentSchema.node('doc', null, blocks);
+}
 
 describe('suggestion parts kept by node', () => {
-  it('DOCE-COMMENTS-3.7 reads only the nodes a typed letter changed, and moves the parts after it', () => {
+  it('DOCE-COMMENTS-3.7 reads only the nodes a typed letter changed, and moves the parts after it', async () => {
     let state = EditorState.create({
       doc: documentOf(400, [
         paragraph('Ada wrote', inserted('a', 'Ada')),
@@ -48,23 +66,34 @@ describe('suggestion parts kept by node', () => {
         paragraph('Joined again', inserted('d', 'Grace', 't1')),
       ]),
     });
-    expect(listSuggestions(state.doc)).toEqual(readAfresh(state.doc));
+    listSuggestions(state.doc);
     read.nodes = 0;
     state = state.apply(state.tr.insertText('x', 100));
     const suggestions = listSuggestions(state.doc);
     // The changed paragraph and its one text node, not the document's 800.
     expect(read.nodes).toBe(2);
-    expect(suggestions).toEqual(readAfresh(state.doc));
     expect(suggestions.map(({ id, author }) => [id, author])).toEqual([
       ['a', 'Ada'],
       ['c', 'Alan'],
       ['z', 'Edsger'],
     ]);
-    // A part typed into the first block, and the block taken away.
-    state = state.apply(state.tr.insert(1, documentSchema.text('New ', [inserted('g', 'Grace')])));
-    expect(listSuggestions(state.doc)).toEqual(readAfresh(state.doc));
-    state = state.apply(state.tr.delete(0, state.doc.child(0).nodeSize));
-    expect(listSuggestions(state.doc)).toEqual(readAfresh(state.doc));
-    expect(listSuggestions(state.doc).map(({ id }) => id)).toEqual(['c', 'z']);
+    expect(suggestions).toEqual(await readWhole(state.doc));
+  });
+
+  it('DOCE-COMMENTS-3.7 reads each version from the one before as the whole document reads', async () => {
+    let state = EditorState.create({ doc: suggestedDocument() });
+    const edits = [
+      ...STRUCTURE_EDITS,
+      (now: EditorState) => now.tr.insertText('typed ', 30),
+      (now: EditorState) => now.tr.insert(1, documentSchema.text('New ', [inserted('g', 'Grace')])),
+      (now: EditorState) => now.tr.delete(0, now.doc.child(0).nodeSize),
+    ];
+    listSuggestions(state.doc);
+    for (const edit of edits) {
+      state = state.apply(edit(state));
+      // Read from the version before, then checked against a reading of the whole document.
+      const kept = listSuggestions(state.doc);
+      expect(kept).toEqual(await readWhole(state.doc));
+    }
   });
 });
