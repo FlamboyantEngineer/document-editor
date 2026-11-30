@@ -1,7 +1,8 @@
 // Reading the lines the editor draws (DOCE-LABS-8): each text block's characters grouped by the line
 // box the browser drew them on, page by page. The reader knows nothing of how lines are forced: it
 // takes a block's own text, leaves out what the writer cannot edit (atoms and widgets drawn beside
-// the text), and starts a line wherever a character sits below every character of the line before.
+// the text) but for the box an inline atom takes on its line, and starts a line where a character or
+// an atom goes back before the end of the box drawn before it and down, or lies wholly below the line.
 
 import type { Page } from '@playwright/test';
 
@@ -77,6 +78,13 @@ export function readDrawnLines(
     ([asked, pagesSelector]) => {
       const pages = [...document.querySelectorAll(pagesSelector)];
       const range = document.createRange();
+      // Not editable but read as text: a footnote marker's number and a variable's value.
+      const ATOM_TEXT =
+        '.ProseMirror-widget, .footnote-reference, [data-footnote-reference], [data-template-variable]';
+      // Drawn beside the text, with whatever they hold: widgets, code's gutter, linked code's
+      // caption line and a footnote entry's number.
+      const BESIDE_ATOMS =
+        '.ProseMirror-widget, .de-code-gutter, .doc-linked-code-caption-line, .pm-footnote-entry-number';
       // Text the writer cannot edit is drawn beside the block's own: an atom's node view, a widget
       // inside the block. A block that is locked as a whole, such as a template's, is still read.
       // A footnote marker's number and a template variable's value are laid out on the line, as
@@ -138,31 +146,63 @@ export function readDrawnLines(
         range.getClientRects();
         const lines: string[] = [];
         let line = '';
-        // The lowest bottom of the line being read, and whether it holds a drawn character yet.
-        let bottom = -Infinity;
-        let started = false;
-        // A character, or a hard break, drawn wholly below the line so far starts the next one. One
-        // drawn nowhere, such as a collapsed space, stays on the line it follows.
+        // A box's start and end along the line, the start edge first.
+        const rtl = getComputedStyle(block).direction === 'rtl';
+        const startOf = (rect: DOMRect) => (rtl ? -rect.right : rect.left);
+        const endOf = (rect: DOMRect) => (rtl ? -rect.left : rect.right);
+        // The line being read, from its highest top to its lowest bottom, and the box drawn last.
+        let row: { top: number; bottom: number } | null = null;
+        let last: DOMRect | null = null;
+        // A character, or a hard break, starts the next line where it goes back before the end of
+        // the box drawn last and down, or lies wholly below the line, as the next line's first does; a
+        // superscript followed by text or a subscript stays on its line whatever their heights, as
+        // the guard reads rows (DOCE-PAGINATION-11.4). One drawn nowhere, such as a collapsed
+        // space, stays on the line it follows.
         const place = (rect: DOMRect | undefined) => {
-          if (rect && started && (rect.top + rect.bottom) / 2 > bottom) {
-            lines.push(line);
-            line = '';
-            bottom = -Infinity;
+          if (!rect) return;
+          if (row && last) {
+            const back = startOf(rect) < endOf(last) - 1.5 && rect.top > row.top + 2;
+            const below =
+              rect.top >= row.bottom - 0.5 &&
+              (startOf(rect) <= endOf(last) + 0.5 || rect.top >= row.bottom + 2);
+            if (back || below) {
+              lines.push(line);
+              line = '';
+              row = null;
+            }
           }
-          if (rect) {
-            bottom = Math.max(bottom, rect.bottom);
-            started = true;
-          }
+          row = row
+            ? { top: Math.min(row.top, rect.top), bottom: Math.max(row.bottom, rect.bottom) }
+            : { top: rect.top, bottom: rect.bottom };
+          last = rect;
+        };
+        // An inline atom, such as a mention, an abbreviation, an equation or an image, is drawn
+        // on a line though none of its text is the block's: its box is read, to start a line
+        // that holds the atom alone, and its content is not.
+        const atom = (element: Element) => {
+          if (element === block) return false;
+          if (element.nodeName !== 'IMG' && !element.matches('[contenteditable="false"]'))
+            return false;
+          const beside = element.closest(BESIDE_ATOMS);
+          return !element.matches(ATOM_TEXT) && !(beside && block.contains(beside));
         };
         const walker = document.createTreeWalker(
           block,
           NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT,
-          (node) =>
-            node.nodeType === Node.TEXT_NODE || node.nodeName === 'BR'
-              ? NodeFilter.FILTER_ACCEPT
-              : NodeFilter.FILTER_SKIP,
+          (node) => {
+            const inside = node.parentElement?.closest('[contenteditable="false"], img');
+            if (inside && inside !== block && block.contains(inside) && atom(inside))
+              return NodeFilter.FILTER_REJECT;
+            if (node.nodeType === Node.TEXT_NODE || node.nodeName === 'BR')
+              return NodeFilter.FILTER_ACCEPT;
+            return atom(node as Element) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+          },
         );
         for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          if (node.nodeType === Node.ELEMENT_NODE && node.nodeName !== 'BR') {
+            place([...(node as Element).getClientRects()].find((each) => each.height > 0));
+            continue;
+          }
           if (!ownText(node, block)) continue;
           if (node.nodeName === 'BR') {
             place(boxOf(node, 0));
