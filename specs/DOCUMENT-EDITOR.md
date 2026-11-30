@@ -667,7 +667,7 @@ Verification: `src/engine/document-editing.test.ts`, `e2e/document-editor.spec.t
 
 ### DOCE-EDITOR-6.33 - Markers in print
 
-A snapshot and a static render of a stored document shall carry the print rules for what the editor draws only on the screen (`PRINT_MARKER_RULES`): a manual page break keeps its place in the page, which still ends there, but draws no line or label, and table cells are positioned statically in print, so their backgrounds paint under the collapsed borders at every zoom of a PDF viewer. An empty script block's output prints as the box it keeps, with no prompt.
+A snapshot and a static render of a stored document shall carry the print rules for what the editor draws only on the screen (`PRINT_MARKER_RULES`): a manual page break keeps its place in the page, which still ends there, but draws no line or label. Table cells keep their place in print: the lines they paint over their edges are placed from their boxes and drawn over their backgrounds (DOCE-PAGINATION-10.10). An empty script block's output prints as the box it keeps, with no prompt.
 
 Implementation: `src/engine/print-view.ts`, `src/engine/snapshot.ts`, `src/document/print.ts`
 Verification: `src/engine/snapshot.test.ts`, `src/document/print.test.ts`
