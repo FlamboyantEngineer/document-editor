@@ -75,7 +75,21 @@ export function numberFootnoteParts(
 /** What a footnote number decoration carries, beside its hooks. */
 interface NumberSpec {
   readonly footnoteNumber: number;
+  /** Whether the number is counted on its page, which the engine lays out with one digit's room. */
+  readonly footnoteOnPage?: true;
 }
+
+/** The class of the box a number counted on its page is drawn in (DOCE-PAGINATION-7.2). */
+const FOOTNOTE_DIGITS_CLASS = 'de-forced-lines__digits';
+
+/**
+ * The attributes of the box a footnote number counted on its page is drawn in: one digit wide, as
+ * the engine laid it out, with its digits counted for the stylesheet to compress (DOCE-PAGINATION-7.2).
+ */
+export const footnoteDigitsAttrs = (text: string): Record<string, string> => ({
+  class: FOOTNOTE_DIGITS_CLASS,
+  'data-digits': String(text.length),
+});
 
 // The attribute a footnote part's tooltip goes in, as its node type was built with.
 const tooltipOf = (node: ProseMirrorNode): string =>
@@ -92,6 +106,7 @@ function numberDecorations(doc: ProseMirrorNode, numbering: FootnoteNumbering | 
     parts.map(({ pos, node, number }) =>
       Decoration.node(pos, pos + node.nodeSize, {}, {
         footnoteNumber: number,
+        ...(numbering === 'page' ? { footnoteOnPage: true as const } : {}),
       } satisfies NumberSpec),
     ),
   );
@@ -106,15 +121,37 @@ export function footnoteNumberOf(decorations: readonly Decoration[]): number | n
   return null;
 }
 
+// Whether a footnote part's number is counted on its page.
+const isOnPage = (decorations: readonly Decoration[]) =>
+  decorations.some((decoration) => (decoration.spec as Partial<NumberSpec>).footnoteOnPage);
+
+// Draws a number in its number element: as its text, or, counted on its page, in its box.
+function drawNumber(number: HTMLElement, text: string, onPage: boolean) {
+  const box = number.firstElementChild;
+  const boxed = box?.classList.contains(FOOTNOTE_DIGITS_CLASS) === true;
+  if (!onPage || !text) {
+    if (boxed || number.textContent !== text) number.textContent = text;
+    return;
+  }
+  if (!boxed || number.childNodes.length !== 1 || box.textContent !== text) {
+    const made = number.ownerDocument.createElement('span');
+    for (const [name, value] of Object.entries(footnoteDigitsAttrs(text)))
+      made.setAttribute(name, value);
+    made.textContent = text;
+    number.replaceChildren(made);
+  }
+}
+
 // Shows a footnote part's number: the text of its number element, `data-footnote-number` and the
 // tooltip on its element, or none of them without one.
 function showNumber(
   dom: HTMLElement,
   { number, tooltip }: { readonly number: HTMLElement | null; readonly tooltip: string },
-  shown: number | null,
+  decorations: readonly Decoration[],
 ) {
+  const shown = footnoteNumberOf(decorations);
   const text = shown === null ? '' : String(shown);
-  if (number && number.textContent !== text) number.textContent = text;
+  if (number) drawNumber(number, text, isOnPage(decorations));
   if (shown === null) {
     dom.removeAttribute('data-footnote-number');
     dom.removeAttribute(tooltip);
@@ -134,8 +171,7 @@ function numberedView(numberIn: (dom: HTMLElement) => HTMLElement | null): NodeV
     const dom = rendered.dom as HTMLElement;
     const parts = { number: numberIn(dom), tooltip: tooltipOf(node) };
     let current = node;
-    const show = (decorations: readonly Decoration[]) =>
-      showNumber(dom, parts, footnoteNumberOf(decorations));
+    const show = (decorations: readonly Decoration[]) => showNumber(dom, parts, decorations);
     show(decorations);
     return {
       dom,

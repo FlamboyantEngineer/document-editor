@@ -68,8 +68,21 @@ function styleFor(
   return scope?.styles?.custom?.[name] ?? template.styles?.custom?.[name] ?? null;
 }
 
-function decorate(doc: ProseMirrorNode, template: TemplateFile): DecorationSet {
-  const decorations: Decoration[] = [];
+/** A block in a custom style: its position and the hooks that give it the style's values. */
+interface CustomStyleHooks {
+  readonly node: ProseMirrorNode;
+  readonly attrs: { readonly 'data-custom-style': string; readonly style: string };
+}
+
+/**
+ * Every paragraph and heading in a custom style, by position, with the style's values from its
+ * section's template or the document's, as the pages and their static drawing both draw them.
+ */
+export function customStyleHooks(
+  doc: ProseMirrorNode,
+  template: TemplateFile,
+): Map<number, CustomStyleHooks> {
+  const found = new Map<number, CustomStyleHooks>();
   doc.forEach((section, offset) => {
     const name = (section.attrs.sectionName as string | null) ?? null;
     section.descendants((node, pos) => {
@@ -80,16 +93,20 @@ function decorate(doc: ProseMirrorNode, template: TemplateFile): DecorationSet {
       const properties = Object.entries(customStyleProperties(settings))
         .map(([property, value]) => `${property}: ${value}`)
         .join('; ');
-      const from = offset + 1 + pos;
-      decorations.push(
-        Decoration.node(from, from + node.nodeSize, {
-          'data-custom-style': style,
-          style: properties,
-        }),
-      );
+      found.set(offset + 1 + pos, {
+        node,
+        attrs: { 'data-custom-style': style, style: properties },
+      });
       return false;
     });
   });
+  return found;
+}
+
+function decorate(doc: ProseMirrorNode, template: TemplateFile): DecorationSet {
+  const decorations = [...customStyleHooks(doc, template)].map(([from, { node, attrs }]) =>
+    Decoration.node(from, from + node.nodeSize, attrs),
+  );
   return DecorationSet.create(doc, decorations);
 }
 

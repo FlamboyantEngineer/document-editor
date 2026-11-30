@@ -68,6 +68,7 @@ function pageAttributes(metric: PageMetric, sheet: PageDebugSheet | null, ratio:
     'data-debug-free': debugLength(metric.available - metric.used),
     'data-debug-header': debugLength(metric.header),
     'data-debug-footer': debugLength(metric.footer),
+    'data-debug-footnotes': debugLength(metric.footnotes),
     'data-debug-dpr': debugLength(ratio),
   };
   if (sheet) {

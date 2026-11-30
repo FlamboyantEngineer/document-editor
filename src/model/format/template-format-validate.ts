@@ -8,6 +8,7 @@ import { templateImageErrors } from '../templates/template-content.js';
 import { DOCUMENT_FORMAT_VERSION, STORED_NODE_TYPES } from './document-format.js';
 import { readDocumentFile, readStoredContent } from './document-format-convert.js';
 import { TEMPLATE_FORMAT_VERSION, type TemplateFile } from './template-format.js';
+import { pageRoomErrors } from './template-format-room.js';
 import { type SettingShape, TEMPLATE_SHAPE } from './template-format-shape.js';
 import {
   CUSTOM_STYLE_NAME,
@@ -33,6 +34,11 @@ export interface TemplateValidationOptions {
   referenceTypes?: readonly string[] | undefined;
   /** The schema a template's content is read with; without one, content is not checked. */
   schema?: Schema | undefined;
+  /**
+   * The template it inherits, resolved, whose page and regions it takes where it sets none; without
+   * one, the base template's.
+   */
+  parent?: TemplateFile | undefined;
 }
 
 interface Walk {
@@ -224,8 +230,12 @@ export function validateTemplateFile(
     ...walk.errors,
     ...referenceErrors(template, options.referenceTypes),
     ...customStyleErrors(template.styles, 'template'),
-    // Images are looked for only in content of the right shape, which the walk has checked.
+    // Images and the room a page leaves are looked for only in settings of the right shape, which
+    // the walk has checked.
     ...(walk.errors.length ? [] : templateImageErrors(template as unknown as TemplateFile)),
+    ...(walk.errors.length
+      ? []
+      : pageRoomErrors(template as unknown as TemplateFile, options.parent)),
     ...sectionErrors(template),
   ];
 }

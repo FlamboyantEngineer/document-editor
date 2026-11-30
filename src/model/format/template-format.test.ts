@@ -203,6 +203,48 @@ describe('stored template format', () => {
       'template.sections[0].footer.content: [0]: a page header or footer does not allow columns',
     ]);
   });
+  it('DOCE-FORMAT-2.4 reports pages whose margins, header and footer leave no line for text', () => {
+    const tall = { content: [{ type: 'paragraph' }], height: '160mm' };
+    // A4 less its margins is 246.2 mm: two regions of 160 mm leave nothing, on the template's
+    // pages and on a section's that takes its regions, but not on a section with its own short ones.
+    expect(
+      validateTemplateFile({
+        ...TEMPLATE,
+        header: tall,
+        footer: tall,
+        sections: [
+          { name: 'body' },
+          { name: 'wide', page: { size: 'A3' } },
+          { name: 'short', header: { height: '20mm' }, footer: { inherit: false, height: '1mm' } },
+        ],
+      }),
+    ).toEqual([
+      'template.page leaves no room for a line of text between its margins, header and footer',
+      'template.sections[0].page leaves no room for a line of text between its margins, header and footer',
+    ]);
+    // A region without content takes no room, whatever its least height.
+    expect(
+      validateTemplateFile({
+        ...TEMPLATE,
+        header: { height: '300mm' },
+        sections: [{ name: 'body' }],
+      }),
+    ).toEqual([]);
+    // The page size and margins a template does not set are its parent's: the base template's
+    // unless another is given.
+    const parent: TemplateFile = { formatVersion: 1, id: 'tall', page: { size: 'A0' } };
+    expect(
+      validateTemplateFile(
+        { formatVersion: 1, id: 'child', header: tall, footer: tall },
+        { parent },
+      ),
+    ).toEqual([]);
+    expect(
+      validateTemplateFile({ formatVersion: 1, id: 'child', header: tall, footer: tall }),
+    ).toEqual([
+      'template.page leaves no room for a line of text between its margins, header and footer',
+    ]);
+  });
 });
 
 describe('template setting rules', () => {
