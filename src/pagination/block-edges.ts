@@ -115,7 +115,7 @@ export function edgeBlocks(doc: ProseMirrorNode): EdgeBlock[] {
 }
 
 /** The plugin that marks the blocks at the pages' edges. */
-export const blockEdgesKey = new PluginKey<DecorationSet>('block-edges');
+const blockEdgesKey = new PluginKey<DecorationSet>('block-edges');
 
 function decorate(doc: ProseMirrorNode): DecorationSet {
   const decorations = edgeBlocks(doc).map(({ node, pos, edges }) =>
