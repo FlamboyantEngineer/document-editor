@@ -116,7 +116,7 @@
     "react-reconciler": "^0.33.0"
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.14.0",
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
     "@flamboyantengineer/collaboration-tools": "git+https://github.com/FlamboyantEngineer/collaboration-tools.git#e712b0cf43105dfe7617b0fbb4da2e5f19bd18b8",
     "@flamboyantengineer/ui-components": "git+https://github.com/FlamboyantEngineer/ui-components.git#13afd95c4701353bab1910befb312aac6d8493ca",
@@ -131,16 +131,16 @@
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.13",
-    "@types/node": "^22.20.5",
-    "@types/react": "^19.3.0",
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@y/y": "14.0.0-rc.23",
     "esbuild": "^0.28.2",
     "eslint": "^10.15.0",
-    "eslint-plugin-jest-dom": "^5.11.0",
+    "eslint-plugin-jest-dom": "^5.12.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-simple-import-sort": "^14.0.0",
-    "eslint-plugin-testing-library": "^7.16.2",
+    "eslint-plugin-testing-library": "^7.16.3",
     "globals": "^17.13.0",
     "harfbuzzjs": "^1.6.4",
     "jsdom": "^31.0.1",
@@ -161,9 +161,9 @@
     "react-reconciler": "^0.33.0",
     "terser-webpack-plugin": "^5.6.1",
     "typescript": "^6.0.2",
-    "typescript-eslint": "^8.73.0",
-    "vitest": "^5.1.1",
-    "webpack": "^5.112.2"
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2",
+    "webpack": "^5.113.0"
   },
   "dependencies": {
     "@chenglou/pretext": "github:FlamboyantEngineer/pretext#e2f791032092661a6dbc5820754d209061899edc",
