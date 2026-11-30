@@ -4,6 +4,7 @@ import type { PaginationStats } from '../src/pagination/index.js';
 import { type CommitCounts, installCommitCounter } from '../test/render-counts.js';
 import { holdPausesWhileCounting } from './counted-pauses.js';
 import { expect, type LabFixture, waitForLab } from './fixtures.js';
+import { installSelectorVisits } from './selector-visits.js';
 
 // The performance budgets (specs/LABS.md DOCE-LABS-2.3) and how each is measured on the scale lab.
 // `performance.spec.ts` reports every budget; `budget-counters.performance.spec.ts` holds the
@@ -652,16 +653,26 @@ export async function measureStyleScope(lab: LabFixture, page: Page) {
   return { keys: growth(perKey), enter: perEnter[1] ?? 0, perKey, perEnter, heights };
 }
 
-/** What React did per key while a few keys were typed: commits, components drawn, contexts. */
+/**
+ * What React did per key while a few keys were typed: commits, components drawn, contexts, and the
+ * document's nodes the chrome's selectors visited (`installSelectorVisits`).
+ */
 export interface ChromeRenders {
   readonly commits: number;
   readonly drawn: number;
   readonly contexts: number;
+  readonly visited: number;
+  /** The states the editor's store gave its parts, in which the selectors ran. */
+  readonly passes: number;
   /** The components drawn, by name, per key, the most first. */
   readonly byName: readonly (readonly [string, number])[];
 }
 
-const perKey = (counts: CommitCounts, keys: number): ChromeRenders => {
+const perKey = (
+  counts: CommitCounts,
+  { visits, passes }: { readonly visits: number; readonly passes: number },
+  keys: number,
+): ChromeRenders => {
   const sum = (record: Readonly<Record<string, number>>) =>
     Object.values(record).reduce((total, count) => total + count, 0);
   const round = (value: number) => Math.round((value / keys) * 100) / 100;
@@ -669,6 +680,8 @@ const perKey = (counts: CommitCounts, keys: number): ChromeRenders => {
     commits: round(counts.commits),
     drawn: round(sum(counts.drawn) + sum(counts.mounted)),
     contexts: round(sum(counts.contexts)),
+    visited: round(visits),
+    passes: round(passes),
     byName: Object.entries(counts.drawn)
       .map(([name, count]) => [name, round(count)] as const)
       .sort((a, b) => b[1] - a[1]),
@@ -698,12 +711,19 @@ async function afterPauses(page: Page) {
  */
 async function countTyping(page: Page, typing: () => Promise<number>) {
   await afterPauses(page);
-  await page.evaluate(() => window.commitCounter?.start());
+  await page.evaluate(() => {
+    window.commitCounter?.start();
+    window.selectorVisits?.start();
+  });
   const keys = await typing();
   await settle(page);
-  const counts = await page.evaluate(() => window.commitCounter?.stop());
+  const { counts, visits } = await page.evaluate(() => ({
+    counts: window.commitCounter?.stop(),
+    visits: window.selectorVisits?.stop(),
+  }));
   if (!counts) throw new Error('The commit counter is not installed in the page.');
-  return perKey(counts, keys);
+  if (visits === undefined) throw new Error('The selector visit counter is not installed.');
+  return perKey(counts, visits, keys);
 }
 
 // Types `text` a key at a time, the page settled after each key, so each key's renders finish
@@ -717,13 +737,15 @@ const typed = (page: Page, text: string) => async () => {
 };
 
 /**
- * Opens a scale document with the commit counter installed in the page before React loads, and the
- * editor's pause timers held out of its counts (`holdPausesWhileCounting`).
+ * Opens a scale document with the commit counter installed in the page before React loads, the
+ * editor's pause timers held out of its counts (`holdPausesWhileCounting`), and the selectors'
+ * visits counted once the editor has mounted (`installSelectorVisits`).
  */
 export async function openCounted(lab: LabFixture, page: Page, size: number, chrome?: 'host') {
   await page.addInitScript(installCommitCounter);
   await page.addInitScript(holdPausesWhileCounting);
   await openScale(lab, page, size, chrome ? { chrome } : {});
+  expect(await page.evaluate(installSelectorVisits)).toBe(true);
 }
 
 /**
