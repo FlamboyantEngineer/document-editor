@@ -3,6 +3,7 @@
 // what they draw, mapped onto its pages. A decoration on content the page transform drops, such
 // as a repeated header row's copy, is not drawn there.
 
+import type { Node } from 'prosemirror-model';
 import { type EditorState, Plugin } from 'prosemirror-state';
 import { Decoration, type DecorationAttrs, DecorationSet } from 'prosemirror-view';
 import { bodySelectionViewKey } from '../engine/body-selection-view.js';
@@ -95,6 +96,69 @@ function leafParts(decoration: Decoration, map: ProjectionMap): Decoration[] {
   return parts.length > 1 ? parts : [];
 }
 
+// The regions each page of a section repeats, which the canonical document holds once.
+const REPEATED_REGIONS: ReadonlySet<string> = new Set(['page_header', 'page_footer']);
+
+// The canonical document's headers and footers that hold blocks: each one's section, type and the
+// positions of its content, found once for each document.
+interface RegionRange {
+  readonly section: number;
+  readonly region: string;
+  readonly from: number;
+  readonly to: number;
+}
+
+const rangesByDoc = new WeakMap<Node, readonly RegionRange[]>();
+
+function regionRanges(doc: Node): readonly RegionRange[] {
+  const known = rangesByDoc.get(doc);
+  if (known) return known;
+  const ranges: RegionRange[] = [];
+  doc.forEach((section, sectionOffset, index) => {
+    section.forEach((page, pageOffset) => {
+      page.forEach((region, regionOffset) => {
+        if (!REPEATED_REGIONS.has(region.type.name) || !region.childCount) return;
+        const from = sectionOffset + pageOffset + regionOffset + 3;
+        const range = { section: index, region: region.type.name, from };
+        ranges.push({ ...range, to: from + region.content.size });
+      });
+    });
+  });
+  rangesByDoc.set(doc, ranges);
+  return ranges;
+}
+
+// Where a canonical position stands in a header or footer: its section, its region's type and its
+// offset in the region; null elsewhere.
+function regionPlace(doc: Node, pos: number) {
+  const range = regionRanges(doc).find((each) => pos >= each.from && pos < each.to);
+  return range ? { section: range.section, region: range.region, offset: pos - range.from } : null;
+}
+
+// A node decoration in a header or footer, drawn on that block in every page's copy of the region,
+// as the pages repeat it: mapped, it lands on one page's copy alone.
+function regionCopies(decoration: Decoration, map: ProjectionMap): Decoration[] {
+  if (!isNodeDecoration(decoration)) return [];
+  const place = regionPlace(map.canonical, decoration.from);
+  if (!place || place.section >= map.projection.childCount) return [];
+  const { type } = decoration as unknown as DecorationParts;
+  const size = decoration.to - decoration.from;
+  let start = 0;
+  for (let index = 0; index < place.section; index += 1) {
+    start += map.projection.child(index).nodeSize;
+  }
+  const copies: Decoration[] = [];
+  map.projection.child(place.section).forEach((page, pageOffset) => {
+    page.forEach((region, regionOffset) => {
+      if (region.type.name !== place.region) return;
+      const from = start + pageOffset + regionOffset + 3 + place.offset;
+      if (map.projection.nodeAt(from)?.nodeSize !== size) return;
+      copies.push(Decoration.node(from, from + size, type.attrs ?? {}, decoration.spec));
+    });
+  });
+  return copies;
+}
+
 function onProjection(set: DecorationSet, map: ProjectionMap): DecorationSet {
   const cached = mapped.get(set);
   if (cached?.map === map) return cached.set;
@@ -103,8 +167,16 @@ function onProjection(set: DecorationSet, map: ProjectionMap): DecorationSet {
   const dropped = nodeDecorations(moved) < nodeDecorations(set);
   const split = dropped ? set.find().flatMap((decoration) => splitParts(decoration, map)) : [];
   // A leaf block maps onto its first part alone, so each leaf's decoration is looked for on the
-  // parts after it, and drawn on every part.
+  // parts after it, and drawn on every part; a block in a header or footer, on every page's copy.
   for (const decoration of set.find()) {
+    const copies = regionCopies(decoration, map);
+    if (copies.length) {
+      const { type } = decoration as unknown as DecorationParts;
+      const same = (each: Decoration) => (each as unknown as DecorationParts).type === type;
+      moved = moved.remove(moved.find().filter(same));
+      split.push(...copies);
+      continue;
+    }
     if (!isNodeDecoration(decoration) || decoration.to - decoration.from !== 1) continue;
     const parts = leafParts(decoration, map);
     if (!parts.length) continue;

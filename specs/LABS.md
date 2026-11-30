@@ -521,6 +521,13 @@ With only the pages near the screen drawn on the engine's lines (DOCE-PAGINATION
 Implementation: `src/pagination/projection.ts`
 Verification: `e2e/near-pages.spec.ts`
 
+### DOCE-LABS-8.13 - Planned region rooms are the drawn ones
+
+For every document of the regression set, laid out with the layout engine, at 100 percent and a device pixel ratio of 1, with every page on the engine's lines, each page's header shall be drawn in the room the layout planned for it with its spacing to the content (`data-debug-header`), its footer likewise (`data-debug-footer`), and its footnote area in its own (`data-debug-footnotes`), within half a pixel and one layout unit for every 20 pixels; a region not drawn takes no room. The documents whose headers and footers hold more than plain paragraphs, or whose footnotes' numbers and text differ in size, shall be read so at every other zoom of DOCE-LABS-8.1 too. The check names every difference it finds today, by document, region and page, with what owns its fix, those that happen at some of the other zooms only apart; a difference it does not name fails, and so does a named one that no longer happens (at any zoom, for those). A region drawn taller than planned shall fail the check.
+
+Implementation: `labs/src/regression/regression-lab.tsx`
+Verification: `e2e/region-geometry.spec.ts`
+
 ## DOCE-LABS-9 - Edited pages equal a fresh layout
 
 ### DOCE-LABS-9.1 - Seeded edit sequences in the regression lab

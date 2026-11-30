@@ -1,0 +1,474 @@
+{
+  "formatVersion": 1,
+  "template": {
+    "id": "regression-footnotes"
+  },
+  "sections": [
+    {
+      "name": "body",
+      "content": [
+        {
+          "type": "heading",
+          "attrs": {
+            "id": "30b17d0b"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Notes counted on the page"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "e12b2b8f"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Each word here carries a note of its own, so the page counts its notes past nine: Beans"
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-73cf256d",
+                "elementId": "dda1494c"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The Beans is listed on the shelf card."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": ", lettuce"
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-8f4d3e27",
+                "elementId": "db5b5fab"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The lettuce is listed on the shelf card."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": ", rain"
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-ec99108d",
+                "elementId": "c7fde805"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The rain is listed on the shelf card."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": ", gauge"
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-7734d7c1",
+                "elementId": "73ab4876"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The gauge is listed on the shelf card."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": ", shelf"
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-8201e2bd",
+                "elementId": "dae44550"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The shelf is listed on the shelf card."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": ", map"
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-965eda32",
+                "elementId": "309d6b79"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The map is listed on the shelf card."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": ", chest"
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-2f45e678",
+                "elementId": "cdcc6929"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The chest is listed on the shelf card."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": ", window"
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-830c71c2",
+                "elementId": "79cb9e86"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The window is listed on the shelf card."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": ", logger"
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-a13ffe79",
+                "elementId": "9d2c67ed"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The logger is listed on the shelf card."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": ", radio"
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-cb008853",
+                "elementId": "2fa91425"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The radio is listed on the shelf card."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": ", seed"
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-18187993",
+                "elementId": "7253edc6"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The seed is listed on the shelf card."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": ", tray"
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-4dabb481",
+                "elementId": "244caf9c"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The tray is listed on the shelf card."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": ", chain"
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-17362f25",
+                "elementId": "89e7d15f"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The chain is listed on the shelf card."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": ", pad"
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-cf44dd3f",
+                "elementId": "e3eff9c0"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The pad is listed on the shelf card."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": ", room"
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-b1852f27",
+                "elementId": "a26b7f62"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The room is listed on the shelf card."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": ", desk"
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-0ab8ab67",
+                "elementId": "986e86cb"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The desk is listed on the shelf card."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": ", lamp"
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-fb710734",
+                "elementId": "656abd72"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The lamp is listed on the shelf card."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": ", clock"
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-f6fa5db8",
+                "elementId": "73f778aa"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The clock is listed on the shelf card."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": ", hut"
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-a7677796",
+                "elementId": "bd299753"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The hut is listed on the shelf card."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": ", path"
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-9d95847e",
+                "elementId": "a66b0d38"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The path is listed on the shelf card."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": ", gate"
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-28518867",
+                "elementId": "9f8558a6"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The gate is listed on the shelf card."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": ", shed"
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-03d71684",
+                "elementId": "d4ea65d0"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The shed is listed on the shelf card."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": ", pump"
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-8743feb6",
+                "elementId": "102b938b"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The pump is listed on the shelf card."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": ", hose"
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-0f3ebdd3",
+                "elementId": "09208a65"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The hose is listed on the shelf card."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "3deffa38"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "A paragraph after them, cited once"
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-99809225",
+                "elementId": "07b37e14"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The last note on the page."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": ", ends the page's notes."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
