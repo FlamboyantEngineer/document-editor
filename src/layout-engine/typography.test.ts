@@ -169,6 +169,24 @@ describe('typography', () => {
     expect(resolveLength('auto', 12)).toBeNull();
   });
 
+  it('DOCE-PAGINATION-10.9 pads a code block’s text with the template’s code box padding', () => {
+    const code = first('<pre><code>a</code></pre>', 'code_block');
+    const padded: TemplateFile = {
+      ...template,
+      styles: { ...template.styles, blocks: { codePadding: '11pt' } },
+      sections: [
+        {
+          name: 'annex',
+          styles: { paragraph: { size: '10px' }, blocks: { codePadding: '1.5em' } },
+        },
+      ],
+    };
+    expect(blockTypography(code, { template: padded }).padding).toBeCloseTo(14.667, 3);
+    // An em length counts in the scope's paragraph size, not in the code's own.
+    expect(blockTypography(code, { template: padded, scope: 'annex' }).padding).toBe(15);
+    expect(blockTypography(code, { template }).padding).toBe(8);
+  });
+
   it('DOCE-PAGINATION-9.2 reads the lengths the stylesheet is given, and no other', () => {
     // The template's custom properties hold only lengths the format takes (`cssLength`), so the
     // stylesheet falls back for any other form, as the engine does.

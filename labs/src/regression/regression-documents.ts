@@ -10,6 +10,7 @@ import {
   type TemplateFile,
 } from '../../../src/model/index.js';
 import authorship from '../../../test/fixtures/documents/authorship.json' with { type: 'json' };
+import blockNumbers from '../../../test/fixtures/documents/block-numbers.json' with { type: 'json' };
 import blockquotes from '../../../test/fixtures/documents/blockquotes.json' with { type: 'json' };
 import captionNumbering from '../../../test/fixtures/documents/caption-numbering.json' with { type: 'json' };
 import codeBlockStress from '../../../test/fixtures/documents/code-block-stress.json' with { type: 'json' };
@@ -62,6 +63,7 @@ import tableSimple from '../../../test/fixtures/documents/table-simple.json' wit
 import tableWide from '../../../test/fixtures/documents/table-wide.json' with { type: 'json' };
 import templateBlocksAndVariables from '../../../test/fixtures/documents/template-blocks-and-variables.json' with { type: 'json' };
 import regressionBase from '../../../test/fixtures/documents/templates/regression-base.json' with { type: 'json' };
+import regressionBlocks from '../../../test/fixtures/documents/templates/regression-blocks.json' with { type: 'json' };
 import regressionCaptions from '../../../test/fixtures/documents/templates/regression-captions.json' with { type: 'json' };
 import regressionFootnotes from '../../../test/fixtures/documents/templates/regression-footnotes.json' with { type: 'json' };
 import regressionInline from '../../../test/fixtures/documents/templates/regression-inline.json' with { type: 'json' };
@@ -77,6 +79,7 @@ import unnamedSections from '../../../test/fixtures/documents/unnamed-sections.j
 /** The regression documents the labs show, by their name in the set. */
 export const REGRESSION_DOCUMENTS = {
   authorship,
+  'block-numbers': blockNumbers,
   blockquotes,
   'caption-numbering': captionNumbering,
   'code-block-stress': codeBlockStress,
@@ -138,6 +141,7 @@ const TEMPLATES = new Map<string, unknown>([
   [BASE_TEMPLATE_ID, BASE_TEMPLATE],
   ...[
     regressionBase,
+    regressionBlocks,
     regressionCaptions,
     regressionFootnotes,
     regressionInline,

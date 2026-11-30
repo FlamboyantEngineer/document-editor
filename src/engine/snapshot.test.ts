@@ -325,13 +325,13 @@ describe('documentSnapshot', () => {
     around?.remove();
   });
 
-  it('DOCE-EDITOR-6.33 prints a manual page break as its place only, and cells statically', () => {
+  it('DOCE-EDITOR-6.33 prints a manual page break as its place only, and cells in their place', () => {
     const { view, template: sectioned } = sectionedView();
     const { style } = parse(documentSnapshot(view, { template: sectioned }));
     expect(style).toContain(
       '[data-print="true"] :is(hr.manual-page-break, [data-page-break])::after { content: none !important; display: none !important; }',
     );
-    expect(style).toContain('[data-print="true"] :is(td, th) { position: static !important; }');
+    expect(style).not.toContain('position: static');
     view.destroy();
   });
 });

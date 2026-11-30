@@ -14,6 +14,7 @@ import { resolveFontStack } from '../model/templates/template-css-values.js';
 import { resolveFootnoteSettings } from '../model/templates/template-scopes.js';
 import { findTemplateSection } from '../model/templates/template-sections.js';
 import type { FontStacks } from '../model/templates/template-text-properties.js';
+import { blockMetrics } from './blocks/metrics.js';
 import { floorUnit, snap } from './layout-units.js';
 import { scopeStyles } from './scope-styles.js';
 import { resolveLength, resolveSize } from './template-lengths.js';
@@ -67,8 +68,6 @@ type Defaults = Pick<TextSettings, 'lineHeight' | 'size'> & {
 const DEFAULT_PARAGRAPH_SIZE = 12;
 /** Chromium's ratio for `font-size: smaller`, which subscript and superscript use. */
 const SMALLER_RATIO = 1.2;
-/** The padding around a code block's text. */
-const CODE_BLOCK_PADDING = 8;
 const HEADING_SIZES = ['2em', '1.5em', '1.25em', '1.1em', '1em', '0.9em'];
 const ALIGNMENTS: readonly TextAlign[] = ['left', 'center', 'right', 'justify'];
 
@@ -259,7 +258,8 @@ function ownTypography(
   if (node.type.name === 'code_block') {
     const code = blockOf(styles.codeBlock, { lineHeight: 1.4, weight: 400 }, context);
     const font = { ...code.font, family: context.codeFamily };
-    return { ...code, font, padding: CODE_BLOCK_PADDING };
+    // The code box's padding is the template's, as the stylesheet draws it (DOCE-PAGINATION-10.9).
+    return { ...code, font, padding: blockMetrics(template, scope ?? null).code.padding };
   }
   const kind = CAPTION_KINDS[node.type.name];
   // The stylesheet draws a code caption at the left of its box, whatever its alignment.

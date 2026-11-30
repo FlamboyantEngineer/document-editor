@@ -283,7 +283,7 @@ export async function expectPrintEqualsEditor(
     content: [
       '#lab-chrome { display: none !important; } * { caret-color: transparent !important; }',
       ':is(hr.manual-page-break, [data-page-break])::before, :is(hr.manual-page-break, [data-page-break])::after { display: none !important; }',
-      '.doc-layout-column { border-color: transparent !important; }',
+      '.doc-layout-column { outline-color: transparent !important; }',
     ].join(' '),
   });
   await page.mouse.move(0, 0);
