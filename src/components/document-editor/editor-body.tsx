@@ -18,8 +18,8 @@ import { documentDirection } from '../../model/index.js';
 import { keepInputAfterFocus } from '../../utils/dom-selection.js';
 import { createHooks } from '../../utils/hooks.js';
 import { DocumentComments } from '../document-comments/document-comments.js';
-import { useEditorPanesContext } from '../document-panels/document-panels.js';
 import { AbbreviationTip } from './abbreviation-tip.js';
+import { useCommentedDocument, useCommentsProps } from './body-comments.js';
 import { copyContentLink } from './copy-link.js';
 import { DebugTooltip } from './debug-tooltip.js';
 import type { DocumentEditorProps } from './document-editor.js';
@@ -38,7 +38,6 @@ import { PagesView, useContentAttributes } from './pages-view.js';
 import { plainPaste, plainPasteCancels } from './plain-paste.js';
 import { debugParts } from './root-data.js';
 import { useStaleScripts } from './script-entries.js';
-import { editorSuggestionPolicy } from './suggestion-policy.js';
 import { TableHandles } from './table-handles.js';
 import { type MenuKeys, menuTakesKey } from './trigger-menu.js';
 import {
@@ -76,11 +75,6 @@ const noDecorations = () => DecorationSet.empty;
 
 // The body's slots, in the editor's hooks.
 const hooks = createHooks('document-editor', ['body', 'content']);
-
-// Saves the session now, as when a suggestion names its new thread, so a reload keeps both; a
-// failure shows in the session's status.
-const saveNow = (session: DocumentEditorProps['session']) =>
-  session ? () => void session.save().catch(() => undefined) : undefined;
 
 /** What the editor body reads. */
 interface EditorBodyProps {
@@ -264,14 +258,14 @@ export function EditorBody({
   isBlocked,
 }: EditorBodyProps) {
   const { startCommentRef, openThreadRef, commentPointerRef } = commentRefs;
-  const { state, onStateChange, editable = true, suggesting = false } = props;
+  const { onStateChange, editable = true, suggesting = false } = props;
   const { held, handlers: bodyHandlers } = useBodyHandlers(commentPointerRef);
   const viewProps = useBodyViewProps({ props, labels, startCommentRef, onDialog, menuKeys, held });
   const engineProps = useEngineProps(props, { engine, paged, viewProps });
   const attributes = useContentAttributes(props, hooks.slot('content').className);
   useOpeningChanges(view, props);
-  // With the comments in a pane, a thread started or opened shows that pane; focus stays put.
-  const panes = useEditorPanesContext();
+  const commentsProps = useCommentsProps(props);
+  const commented = useCommentedDocument(props.comments);
   // Only the document itself differs between the pages and the engine: the comments margin and the
   // host's chrome stay at their place in the tree, so they keep their state as the pages start
   // and through a switch of layout.
@@ -306,21 +300,16 @@ export function EditorBody({
       {props.comments ? (
         <DocumentComments
           {...props.comments}
-          state={state}
+          {...commentsProps}
           onStateChange={onStateChange}
-          suggestionPolicy={editorSuggestionPolicy(props)}
           startRef={startCommentRef}
           openRef={openThreadRef}
           pointerRef={commentPointerRef}
           view={view}
-          onReveal={() => panes?.reveal('comments', { focus: false })}
-          onSuggestionLinked={saveNow(props.session)}
-        >
-          {content}
-        </DocumentComments>
-      ) : (
-        content
-      )}
+          documentRef={commented.documentRef}
+        />
+      ) : null}
+      {commented.place(content)}
       {props.children ? <Following>{props.children}</Following> : null}
       <DebugTooltip
         view={view}

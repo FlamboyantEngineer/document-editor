@@ -3,9 +3,10 @@
 // touch and presses outside the page keep it), and a click on commented or suggested text goes to
 // its thread.
 
-import type { Command, EditorState } from 'prosemirror-state';
+import type { Command } from 'prosemirror-state';
 import { type RefObject, useEffect, useRef } from 'react';
 import { clearCommentDraft, commentDraft } from '../../engine/index.js';
+import { useEditorReader } from '../document-editor/document-editor.js';
 import {
   type ClickedAnchor,
   clickedAnchor,
@@ -15,7 +16,6 @@ import {
 
 /** What the comments hear of the pointer through. */
 interface PointerProps {
-  readonly state: EditorState;
   readonly pointerRef?: RefObject<CommentPointer | null> | undefined;
 }
 
@@ -24,17 +24,20 @@ export function useCommentPointer(
   props: PointerProps,
   actions: { run: (command: Command) => void; open: (anchor: ClickedAnchor) => void },
 ) {
-  const latest = useRef({ state: props.state, ...actions });
+  // The document as the editor shows it when the reader presses, rather than as it was drawn.
+  const editor = useEditorReader();
+  const latest = useRef({ editor, ...actions });
   useEffect(() => {
-    latest.current = { state: props.state, ...actions };
+    latest.current = { editor, ...actions };
   });
   const { pointerRef } = props;
   useEffect(() => {
     if (!pointerRef) return;
     pointerRef.current = {
       down(event) {
-        const { state, run } = latest.current;
-        if (isPrimaryDocumentPress(event) && commentDraft(state)) run(clearCommentDraft);
+        const { editor, run } = latest.current;
+        const state = editor()?.state;
+        if (isPrimaryDocumentPress(event) && state && commentDraft(state)) run(clearCommentDraft);
       },
       click(event) {
         const anchor = clickedAnchor(event.target);

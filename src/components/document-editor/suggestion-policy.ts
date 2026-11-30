@@ -7,7 +7,10 @@ import { canDecideSuggestions } from './save-status-item.js';
 
 /** The policy for deciding suggestions in an editor with these props. */
 export function editorSuggestionPolicy(
-  props: Omit<DocumentEditorProps, 'state'>,
+  props: Pick<DocumentEditorProps, 'editable' | 'suggesting' | 'author' | 'capabilities'> & {
+    readonly comments?:
+      Pick<NonNullable<DocumentEditorProps['comments']>, 'identity' | 'decide'> | undefined;
+  },
 ): SuggestionPolicy {
   const { editable = true, suggesting = false, comments } = props;
   return {
