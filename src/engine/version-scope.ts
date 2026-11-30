@@ -15,7 +15,7 @@ export interface VersionSpan {
   readonly to: number;
 }
 
-/** How many changes of each kind show, and in all. */
+/** How many changes of each kind show, and in all; a block that moved and changed counts as both. */
 export type VersionChangeCounts = Readonly<Record<VersionChangeKind | 'total', number>>;
 
 /**
@@ -65,7 +65,11 @@ export function outsideScopeDecorations(
 /** Counts changes by kind. */
 export function countVersionChanges(changes: readonly VersionChange[]): VersionChangeCounts {
   const counts = { insertion: 0, deletion: 0, modification: 0, formatting: 0, move: 0 };
-  for (const change of changes) counts[change.kind] += 1;
+  for (const change of changes) {
+    counts[change.kind] += 1;
+    // A block that moved and changed counts as both.
+    if (change.kind === 'move' && change.modified) counts.modification += 1;
+  }
   return { ...counts, total: changes.length };
 }
 

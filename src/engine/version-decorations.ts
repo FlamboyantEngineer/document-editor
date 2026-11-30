@@ -289,7 +289,10 @@ export function blockChangeDecorations(
   for (const part of change.parts) {
     decorations.push(Decoration.node(part.from, part.to, attrs, OWN));
   }
-  if (lines) textDecorations(change, { display, doc }, decorations);
+  // A moved block keeps its bar; the words its text gained and lost show as a modification's do.
+  const movedWords = change.kind === 'move' && change.modified === true;
+  if (lines || (movedWords && change.segments.length > 0))
+    textDecorations(change, { display, doc }, decorations);
   return decorations;
 }
 

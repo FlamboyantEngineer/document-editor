@@ -44,8 +44,13 @@ export interface VersionChange {
   readonly segments: readonly TextSegment[];
   /** Each character of `text`'s position in the newer version; none for a deletion. */
   readonly positions: readonly number[];
-  /** For a modification: whether its formatting or its containers changed too. */
+  /** For a modification, or a move: whether its formatting or its containers changed too. */
   readonly formatChanged?: boolean | undefined;
+  /**
+   * For a move: whether its text, a target, its kind or its containers changed too, as a
+   * modification's do; its `segments` then say what its text kept, inserted and deleted.
+   */
+  readonly modified?: boolean | undefined;
   /** For a block both versions hold: whether the containers it sits in changed. */
   readonly structureChanged?: boolean | undefined;
   /** For a block both versions hold: the kinds of target whose address changed. */
@@ -69,6 +74,8 @@ export interface VersionBlock extends VersionBlockReading {
   readonly container: string;
   /** Its containers' presentation, outermost first. */
   readonly containerFormat: string;
+  /** The element id of the innermost container that has one (`containersOf`). */
+  readonly parent: string | null;
 }
 
 /** An older version read once, so newer versions are compared with it without reading it again. */
@@ -113,6 +120,34 @@ function joinPart(
   block.positions.push(...read.positions);
 }
 
+// The element ids of the blocks a suggested split replaces, by the split's suggestion id: with the
+// split accepted, its first half takes the id, as accepting it does (`keepSuggestedBlock`).
+function splitIdentities(suggestions: CompareSuggestions) {
+  const replaced = new Map<string, string | null>();
+  return {
+    /** Whether the reading leaves a block suggested whole out, with all it holds. */
+    leavesOut(node: ProseMirrorNode): boolean {
+      const kind: unknown = node.attrs.suggestionSplitKind;
+      const left = kind === (suggestions === 'rejected' ? 'insertion' : 'deletion');
+      if (left && kind === 'deletion') {
+        const { dataId, suggestionSplitId: split } = node.attrs;
+        if (typeof split === 'string' && !replaced.has(split))
+          replaced.set(split, typeof dataId === 'string' ? dataId : null);
+      }
+      return left;
+    },
+    /** A block's element id, the one of the block it replaces for a split's first half. */
+    idOf(node: ProseMirrorNode): string | null {
+      const { dataId, suggestionSplitKind: kind, suggestionSplitId: split } = node.attrs;
+      const own = typeof dataId === 'string' ? dataId : null;
+      if (kind !== 'insertion' || typeof split !== 'string' || !replaced.has(split)) return own;
+      const original = replaced.get(split) ?? null;
+      replaced.delete(split);
+      return original ?? own;
+    },
+  };
+}
+
 /**
  * A version's blocks in reading order: text blocks and leaf blocks, split parts joined, with their
  * suggestions rejected unless they are to count as accepted.
@@ -123,13 +158,17 @@ export function collectVersionBlocks(
 ): VersionBlock[] {
   const blocks: VersionBlock[] = [];
   const seen = new Map<string, number>();
+  const splits = splitIdentities(suggestions);
   doc.descendants((node, pos) => {
     if (isPageChrome(node)) return false;
-    // A block suggested whole, such as a table, goes with all it holds.
-    if (suggestions === 'rejected' && node.attrs.suggestionSplitKind === 'insertion') return false;
+    // A block suggested whole, such as a table, or a block a split replaces, goes with all it holds.
+    if (splits.leavesOut(node)) return false;
+    const id = splits.idOf(node);
     if (!node.isBlock || !(node.isTextblock || node.isAtom)) return true;
-    const id = typeof node.attrs.dataId === 'string' ? node.attrs.dataId : null;
-    const { container, containerFormat, generated } = containersOf(doc.resolve(pos));
+    const { container, containerFormat, generated, parent } = containersOf(
+      doc.resolve(pos),
+      suggestions,
+    );
     const read = readVersionBlock(node, { pos, suggestions, generated });
     const part = { from: pos, to: pos + node.nodeSize };
     const last = blocks.at(-1);
@@ -137,12 +176,13 @@ export function collectVersionBlocks(
       joinPart(last, read, part);
       return false;
     }
-    const base = id ?? `#${withoutLengths(read.format)}#${read.authored}`;
+    // A block without an id is known by its container, its formatting and its text.
+    const base = id ?? `${parent ?? ''}#${withoutLengths(read.format)}#${read.authored}`;
     const count = seen.get(base) ?? 0;
     seen.set(base, count + 1);
     const key = count ? `${base}#${String(count)}` : base;
     const type = node.type.name;
-    blocks.push({ ...read, key, id, type, parts: [part], container, containerFormat });
+    blocks.push({ ...read, key, id, type, parts: [part], container, containerFormat, parent });
     return false;
   });
   return blocks;
@@ -196,6 +236,7 @@ function changeOf(
   const formatted = formatChanged || (!textChanged && newer.format !== older.format);
   const kind = kindOf({ moved, edited, formatted, generated }, options);
   if (!kind) return null;
+  const modified = kind === 'modification' || (kind === 'move' && edited);
   return {
     kind,
     id: newer.id,
@@ -205,7 +246,8 @@ function changeOf(
     previousText: older.text,
     segments: textChanged ? diffText(older.text, newer.text) : [],
     positions: newer.positions,
-    formatChanged: kind === 'modification' && formatChanged,
+    formatChanged: modified && formatChanged,
+    ...(kind === 'move' ? { modified } : {}),
     structureChanged,
     targets,
     generated: kind === 'modification' && !edited,
@@ -293,11 +335,12 @@ export function compareBlockWithOlder(
   const $pos = newer.resolve(pos);
   if (!node || !comparesAlone(node, $pos)) return undefined;
   const id = String(node.attrs.dataId);
-  const { container, containerFormat, generated } = containersOf($pos);
   const suggestions = older.options.suggestions ?? 'rejected';
+  const { container, containerFormat, generated, parent } = containersOf($pos, suggestions);
   const read = readVersionBlock(node, { pos, suggestions, generated });
   const parts = [{ from: pos, to: pos + node.nodeSize }];
-  const block = { ...read, key: id, id, type: node.type.name, parts, container, containerFormat };
+  const type = node.type.name;
+  const block = { ...read, key: id, id, type, parts, container, containerFormat, parent };
   if (shown?.kind === 'insertion') return insertionOf(block);
   const previous = older.byKey.get(id);
   if (!previous) return undefined;
