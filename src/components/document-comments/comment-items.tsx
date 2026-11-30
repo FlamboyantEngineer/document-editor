@@ -129,7 +129,7 @@ export function keepCommentItems(
 }
 
 /** The open threads, the threads being started and the suggestions, in reading order. */
-export function listCommentItems(state: EditorState, options: CommentItemsOptions): CommentItem[] {
+function listCommentItems(state: EditorState, options: CommentItemsOptions): CommentItem[] {
   return keepCommentItems(findCommentItems(state, options.threads), state, options);
 }
 
@@ -304,3 +304,34 @@ export function isSameItem(a: CommentItem, b: CommentItem): boolean {
 /** Whether two lists of items show the same cards, in the same order. */
 export const isSameItems = (a: readonly CommentItem[], b: readonly CommentItem[]) =>
   a.length === b.length && a.every((item, index) => isSameItem(item, b[index] ?? item));
+
+/**
+ * What the margin shows of a state: its items, the card the caret is in, and the selected text's
+ * range while the reader may comment on it, which the offer to comment is measured at.
+ */
+export interface MarginDocument {
+  readonly items: readonly CommentItem[];
+  readonly caret: string | null;
+  readonly selection: { readonly from: number; readonly to: number } | null;
+}
+
+/** What the margin shows of `state` (`listCommentItems`, `caretKey`). */
+export function marginDocument(state: EditorState, options: CommentItemsOptions): MarginDocument {
+  const items = listCommentItems(state, options);
+  const draft = items.find((item) => item.kind === 'draft');
+  return {
+    items,
+    caret: caretKey(items, state),
+    selection: draft ? { from: draft.from, to: draft.to } : null,
+  };
+}
+
+/**
+ * Whether the margin shows two states the same: the same cards, by what they show rather than
+ * where their text is, the same card at the caret and the same selected text.
+ */
+export const isSameMarginDocument = (a: MarginDocument, b: MarginDocument) =>
+  a.caret === b.caret &&
+  a.selection?.from === b.selection?.from &&
+  a.selection?.to === b.selection?.to &&
+  isSameItems(a.items, b.items);

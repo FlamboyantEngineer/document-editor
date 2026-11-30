@@ -5,6 +5,7 @@ import { createRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { Harness, host, PARAGRAPH, seen, text, thread } from '../../../test/comment-fixtures.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
+import { countCommits } from '../../../test/render-counts.js';
 import {
   clearCommentDraft,
   commentDraft,
@@ -31,6 +32,22 @@ const selectText =
     );
     return true;
   };
+
+// Types a letter at the start of the text, ahead of every anchor, with the caret where it was.
+const typeFirst: Command = (state, dispatch) => {
+  dispatch?.(state.tr.insertText('x', 1));
+  return true;
+};
+
+// The components of the margin, none of which a letter that changes no card draws. (The threads'
+// provider the whole editor shares is drawn with the editor, around the document.)
+const MARGIN = [
+  'DocumentComments',
+  'CommentsMargin',
+  'AnnotationLayer',
+  'AnnotationMargin',
+  'AnnotationCardEntry',
+];
 
 // Deletes the text of the thread being started, as a collaborator's change may.
 const deleteDraftText: Command = (state, dispatch) => {
@@ -557,4 +574,26 @@ describe('DocumentComments', () => {
     expect(within(first).getByRole('textbox', { name: 'Reply', hidden: true })).toBeInTheDocument();
     expect(within(first).queryByRole('button', { name: 'Resolve' })).not.toBeInTheDocument();
   });
+
+  it.each([
+    ['beside threads and a suggestion', PARAGRAPH],
+    ['with no thread', [text('Alpha gamma delta')]],
+  ])(
+    'DOCE-COMMENTS-3.7 draws none of the margin for a letter that changes no card, %s',
+    async (_, content) => {
+      const handle = createRef<DocumentEditorHandle>();
+      render(<Harness host={host()} handleRef={handle} content={content} />);
+      await screen.findByRole('list', { name: 'Comments' });
+      await waitFor(() => expect(handle.current).not.toBeNull());
+      const counts = await countCommits(async () => {
+        act(() => {
+          handle.current?.run(typeFirst);
+        });
+        await waitFor(() => expect(seen.state?.doc.textContent).toMatch(/^xAlpha/));
+      });
+      // The document itself is drawn, as the editor draws it.
+      expect(counts.commits).toBeGreaterThan(0);
+      for (const name of MARGIN) expect(counts.drawn[name] ?? 0, name).toBe(0);
+    },
+  );
 });

@@ -5,7 +5,6 @@
 
 import type { AvatarIdentity } from '@flamboyantengineer/ui-components/avatar';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import type { EditorState } from 'prosemirror-state';
 import { createContext, useCallback, useContext, useMemo } from 'react';
 import { listSuggestions } from '../../engine/index.js';
 import type {
@@ -16,6 +15,7 @@ import type {
   NewCommentThread,
 } from '../../host/index.js';
 import { usePeople } from '../../utils/use-people.js';
+import { type EditorContext, useEditorPart } from '../document-editor/document-editor.js';
 import {
   type EntryChange,
   threadActions,
@@ -191,20 +191,25 @@ export function useSharedCommentThreads({
 }
 
 /** The people who made a document's suggestions, sorted, each once. */
-export function suggestionAuthorsOf(doc: ProseMirrorNode | null): readonly string[] {
+function suggestionAuthorsOf(doc: ProseMirrorNode | null): readonly string[] {
   const found = (doc ? listSuggestions(doc) : []).flatMap(({ author }) => (author ? [author] : []));
   return [...new Set(found)].sort();
 }
 
 /** Whether two lists of names are the same. */
-export const isSameNames = (a: readonly string[], b: readonly string[]) =>
+const isSameNames = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((name, index) => name === b[index]);
 
-/** The people who made the document's suggestions, the same list while they stay the same. */
-export function useSuggestionAuthors(state: EditorState | null): readonly string[] {
-  const doc = state?.doc ?? null;
-  const key = useMemo(() => suggestionAuthorsOf(doc).join('\n'), [doc]);
-  return useMemo(() => (key ? key.split('\n') : []), [key]);
+const NO_NAMES: readonly string[] = [];
+
+const authorsOf = (editor: EditorContext) => suggestionAuthorsOf(editor.state.doc);
+
+/**
+ * The people who made the suggestions of the document of the editor holding the caller, read as a
+ * part of it, so its caller draws only when they change (DOCE-COMMENTS-3.7).
+ */
+export function useSuggestionAuthors(): readonly string[] {
+  return useEditorPart(authorsOf, isSameNames) ?? NO_NAMES;
 }
 
 /**

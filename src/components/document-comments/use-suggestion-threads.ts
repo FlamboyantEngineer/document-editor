@@ -11,7 +11,9 @@ import {
   type Suggestion,
 } from '../../engine/index.js';
 import type { CommentChange, CommentThread } from '../../host/index.js';
+import type { EditorContext, ShownStore } from '../document-editor/document-editor.js';
 import type { DocumentCommentsOptions } from './document-comments.js';
+import { followPauses } from './editor-pauses.js';
 import type { CommentThreads } from './use-comment-threads.js';
 
 /** What the editor does to keep the threads of the reader's suggestions. */
@@ -25,6 +27,9 @@ interface SuggestionThreadPlan {
   /** The reader's open automatic threads whose suggestion went from the document. */
   remove: readonly string[];
 }
+
+// Only a change of the document restarts the wait for a pause, not a move of the selection.
+const otherDocument = (before: EditorState, after: EditorState) => before.doc !== after.doc;
 
 // How long the reader pauses before the threads follow their suggestions, by default.
 const DEFAULT_DELAY = 800;
@@ -160,13 +165,14 @@ function carryOut(plan: Plan, { comments, run, linked }: Carrying, upkeep: Upkee
  * deleted.
  */
 export function useSuggestionThreads({
-  state,
+  editor,
   comments,
   run,
   options,
   editable,
 }: {
-  state: EditorState;
+  /** The editor whose document the suggestions are in, heard without drawing for each state. */
+  editor: ShownStore<EditorContext> | null;
   comments: CommentThreads;
   run: (command: Command) => void;
   options: Pick<
@@ -195,33 +201,33 @@ export function useSuggestionThreads({
     scope.current = { lifetime, starting: new Set(), seen: new Set(), missing: new Set() };
     return () => lifetime.abort();
   }, [store, documentId, enabled]);
-  const { doc } = state;
   const { threads, listed = false } = comments;
   useEffect(() => {
     const upkeep = scope.current;
-    if (!upkeep || !editable || delay === null) return undefined;
-    let timer: ReturnType<typeof setTimeout>;
-    const tick = () => {
-      if (upkeep.lifetime.signal.aborted) return;
-      const textOf = ({ from, to }: Suggestion) => doc.textBetween(from, to, ' ');
-      const suggestions = listSuggestions(doc);
-      const now = new Set(suggestions.map((each) => each.id));
-      // Gone at two pauses in a row, so a decision being recorded on its thread meanwhile wins.
-      const gone = new Set([...upkeep.missing].filter((id) => !now.has(id)));
-      upkeep.missing = new Set([...upkeep.seen].filter((id) => !now.has(id)));
-      upkeep.seen = now;
-      const plan = planSuggestionThreads(suggestions, {
-        threads,
-        me,
-        textOf,
-        listed,
-        gone,
-      });
-      carryOut(plan, latest.current, upkeep);
-      // A suggestion just gone is looked at again after another pause.
-      if (upkeep.missing.size > 0) timer = setTimeout(tick, delay);
-    };
-    timer = setTimeout(tick, delay);
-    return () => clearTimeout(timer);
-  }, [doc, threads, listed, me, delay, editable, store, documentId]);
+    if (!editor || !upkeep || !editable || delay === null) return undefined;
+    return followPauses(editor, {
+      delay,
+      isChange: otherDocument,
+      onPause: ({ doc }) => {
+        if (upkeep.lifetime.signal.aborted) return false;
+        const textOf = ({ from, to }: Suggestion) => doc.textBetween(from, to, ' ');
+        const suggestions = listSuggestions(doc);
+        const now = new Set(suggestions.map((each) => each.id));
+        // Gone at two pauses in a row, so a decision being recorded on its thread meanwhile wins.
+        const gone = new Set([...upkeep.missing].filter((id) => !now.has(id)));
+        upkeep.missing = new Set([...upkeep.seen].filter((id) => !now.has(id)));
+        upkeep.seen = now;
+        const plan = planSuggestionThreads(suggestions, {
+          threads,
+          me,
+          textOf,
+          listed,
+          gone,
+        });
+        carryOut(plan, latest.current, upkeep);
+        // A suggestion just gone is looked at again after another pause.
+        return upkeep.missing.size > 0;
+      },
+    });
+  }, [editor, threads, listed, me, delay, editable, store, documentId]);
 }

@@ -1855,6 +1855,11 @@ a.de-contents__entry {
   color: inherit;
 }
 
+/* The document, drawn into the layer from the editor's body, in the column before the margin. */
+.de-document-comments__document {
+  grid-column: 1;
+}
+
 .de-document-comments__margin {
   min-height: 100%;
 }

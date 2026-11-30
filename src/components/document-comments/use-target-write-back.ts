@@ -7,7 +7,9 @@ import type { EditorState } from 'prosemirror-state';
 import { useLayoutEffect, useRef } from 'react';
 import { describeCommentTarget } from '../../engine/index.js';
 import type { CommentTarget, CommentThread } from '../../host/index.js';
+import type { EditorContext, ShownStore } from '../document-editor/document-editor.js';
 import type { DocumentCommentsOptions } from './document-comments.js';
+import { followPauses } from './editor-pauses.js';
 import type { CommentThreads } from './use-comment-threads.js';
 
 // How long the writer pauses before the targets follow the text.
@@ -38,12 +40,13 @@ function movedTargets(
  * refuses it is not asked again until the text moves again.
  */
 export function useTargetWriteBack({
-  state,
+  editor,
   comments,
   editable,
   source,
 }: {
-  state: EditorState;
+  /** The editor whose document the threads are in, heard without drawing for each state. */
+  editor: ShownStore<EditorContext> | null;
   comments: CommentThreads;
   editable: boolean;
   source: Pick<DocumentCommentsOptions, 'store' | 'documentId'>;
@@ -60,18 +63,21 @@ export function useTargetWriteBack({
   const { threads } = comments;
   const canUpdate = comments.update !== null;
   useLayoutEffect(() => {
-    if (!editable || !canUpdate) return undefined;
-    const timer = setTimeout(() => {
-      const { update } = latest.current;
-      const previous = asked.current;
-      asked.current = new Map();
-      for (const { threadId, target } of movedTargets(state, threads)) {
-        const key = keyOf(target);
-        asked.current.set(threadId, key);
-        if (previous.get(threadId) === key) continue;
-        void update?.(threadId, { target, quote: target.quote }).catch(() => undefined);
-      }
-    }, DELAY);
-    return () => clearTimeout(timer);
-  }, [state, threads, editable, canUpdate, store, documentId]);
+    if (!editor || !editable || !canUpdate) return undefined;
+    return followPauses(editor, {
+      delay: DELAY,
+      onPause: (state) => {
+        const { update } = latest.current;
+        const previous = asked.current;
+        asked.current = new Map();
+        for (const { threadId, target } of movedTargets(state, threads)) {
+          const key = keyOf(target);
+          asked.current.set(threadId, key);
+          if (previous.get(threadId) === key) continue;
+          void update?.(threadId, { target, quote: target.quote }).catch(() => undefined);
+        }
+        return false;
+      },
+    });
+  }, [editor, threads, editable, canUpdate, store, documentId]);
 }
