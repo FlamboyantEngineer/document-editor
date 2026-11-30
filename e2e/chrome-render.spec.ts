@@ -47,6 +47,8 @@ test.describe.configure({ timeout: 240_000 });
  * (three runs): stress 1.1 commits, 10.1 drawn, 1.65 contexts; host 1.6 to 1.65, 18.5 to 18.85,
  * 1.65; review 1.7, 18.95, 1.75. A key whose settling stalls past the proofing check's 500 ms
  * lets that check land in the count, on dev before this too (review 1.95, 22.85, 2.5 once in five).
+ * Holding the editor's pause timers out of the counts (`holdPausesWhileCounting`) made them steady:
+ * the same in 22 runs, alone, under a fourfold CPU throttle and on four workers.
  * They hold for the labs as CI builds them: the readable build (`build-labs.mjs --profile`) draws
  * more (stress about 191, host about 1225), so readings are compared build with build.
  */
@@ -101,6 +103,30 @@ for (const [variant, chrome, size] of [
     );
   });
 }
+
+test('DOCE-LABS-2.8 holds the pause timers that fall due in a count until it stops', async ({
+  lab,
+  page,
+}) => {
+  await openCounted(lab, page, SIZE.pages5);
+  const ran = await page.evaluate(async () => {
+    const order: string[] = [];
+    const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+    window.commitCounter?.start();
+    setTimeout(() => order.push('pause'), 500);
+    const dropped = setTimeout(() => order.push('dropped'), 500);
+    setTimeout(() => order.push('short'), 100);
+    // Waits in steps shorter than a pause, which the hold leaves alone.
+    for (let step = 0; step < 7; step += 1) await wait(100);
+    // Due, but held: a timer cleared while it waits never runs.
+    clearTimeout(dropped);
+    order.push('stop');
+    window.commitCounter?.stop();
+    await wait(50);
+    return order;
+  });
+  expect(ran).toEqual(['short', 'stop', 'pause']);
+});
 
 test('DOCE-COMMENTS-3.7 measures no anchor outside the block a letter is typed in, beside 500 threads', async ({
   lab,
