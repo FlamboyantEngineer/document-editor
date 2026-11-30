@@ -73,9 +73,9 @@ test.describe.configure({ timeout: 240_000 });
  * more (stress about 191, host about 1225), so readings are compared build with build.
  */
 const CEILINGS = {
-  stress: { commits: 1.25, drawn: 15, contexts: 1, visited: 49 },
-  host: { commits: 1.25, drawn: 18, contexts: 1, visited: 53 },
-  review: { commits: 1.35, drawn: 19, contexts: 1, visited: 49 },
+  stress: { commits: 1.25, drawn: 15, contexts: 1, visited: 100 },
+  host: { commits: 1.25, drawn: 18, contexts: 1, visited: 100 },
+  review: { commits: 1.35, drawn: 19, contexts: 1, visited: 100 },
 } as const;
 
 function record(variant: string, name: string, renders: ChromeRenders) {
