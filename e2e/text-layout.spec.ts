@@ -55,7 +55,10 @@ const readLines = (page: Page) =>
       if (!region) return key(block.dataset.id ?? '', Number(block.dataset.splitPartIndex ?? 0));
       const page = pages.findIndex((each) => each.contains(block));
       const area = pages[page]?.querySelector(`.pm-page-${region}`);
-      const blocks = area?.querySelectorAll(':is(p, h1, h2, h3, h4, h5, h6, pre)');
+      // A table's or code's caption line is one of a region's blocks, as the line reader takes it.
+      const blocks = area?.querySelectorAll(
+        ':is(p, h1, h2, h3, h4, h5, h6, pre, .doc-caption-line)',
+      );
       const index = [...(blocks ?? [])].indexOf(block);
       return regionKey(page, region, index);
     };
