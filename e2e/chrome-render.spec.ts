@@ -61,14 +61,16 @@ test.describe.configure({ timeout: 240_000 });
  * at what dev read on 30 November 2026 at e4670dc, the same in every run: stress 8,899, host 26,820,
  * review 18,245, of a document of 10,425 nodes. Each key walks most of the document in a selector
  * or two; the host's chrome walks it about two and a half times (the suggestions' authors, the
- * contributors and the outline).
+ * contributors and the outline). The list buttons' check, kept while only a block's text changes
+ * (DOCE-EDITOR-4.1), then lowered them (three runs, the same in each): stress 49, host 17,970,
+ * review 9,395.
  * They hold for the labs as CI builds them: the readable build (`build-labs.mjs --profile`) draws
  * more (stress about 191, host about 1225), so readings are compared build with build.
  */
 const CEILINGS = {
-  stress: { commits: 1.25, drawn: 15, contexts: 1, visited: 9_000 },
+  stress: { commits: 1.25, drawn: 15, contexts: 1, visited: 100 },
   host: { commits: 1.25, drawn: 18, contexts: 1, visited: 27_000 },
-  review: { commits: 1.35, drawn: 19, contexts: 1, visited: 18_500 },
+  review: { commits: 1.35, drawn: 19, contexts: 1, visited: 9_500 },
 } as const;
 
 function record(variant: string, name: string, renders: ChromeRenders) {
