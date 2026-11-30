@@ -17,6 +17,7 @@ import {
   isTemplateColor,
   isTemplateLength,
   isTemplateLineHeight,
+  isTemplatePageLength,
   isTemplateSize,
   isTemplateWeight,
   NAME_DISALLOWED,
@@ -55,6 +56,10 @@ function isRecord(value: unknown): value is LooseRecord {
 
 const LEAF_CHECKS: Readonly<Record<string, [(value: unknown) => boolean, string]>> = {
   length: [isTemplateLength, 'must be a length with a unit, such as 12pt'],
+  pageLength: [
+    isTemplatePageLength,
+    'must be an absolute length, such as 12pt or 20mm, not a font-relative one',
+  ],
   size: [isTemplateSize, 'must be a font size with a unit, such as 12pt or 120%'],
   color: [isTemplateColor, 'must be a color'],
   text: [(value) => typeof value === 'string', 'must be text'],

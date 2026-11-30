@@ -238,10 +238,14 @@ export function templateProperties(
   for (const [name, value] of buildFootnoteCssVarEntries(footnotes, fontStacks)) {
     properties[name] = value;
   }
+  // A section's page is drawn inside the document's scope, so a section sets its regions' every
+  // number, as the layout plans it, none as zero: nothing of the document's regions shows through
+  // (DOCE-TEMPLATES-2.6).
+  const unset = section ? '0px' : null;
   for (const region of ['header', 'footer'] as const) {
-    const gap = resolveRegionSpacing(template, section, region);
+    const gap = resolveRegionSpacing(template, section, region) ?? unset;
     if (gap) properties[`--doc-page-${region}-content-gap`] = gap;
-    const height = resolveRegionHeight(template, section, region);
+    const height = resolveRegionHeight(template, section, region) ?? unset;
     if (height) properties[`--doc-page-${region}-height`] = height;
   }
   return properties;
