@@ -66,7 +66,6 @@ import { useKeyDialog } from './editor-keys.js';
 import { DEFAULT_EDITOR_LABELS, type DocumentEditorLabels } from './editor-labels.js';
 import type { DocumentOverviewOptions } from './editor-overview.js';
 import { EditorScope } from './editor-scope.js';
-import { useShownStore } from './editor-store.js';
 import { EditorSurface } from './editor-surface.js';
 import type { DocumentMenubarOptions } from './menubar-menus.js';
 import { ObjectDialogs, useObjectDialog } from './object-dialogs.js';
@@ -87,6 +86,7 @@ import {
   useHostProps,
 } from './use-host-events.js';
 import { useHostReach } from './use-host-reach.js';
+import { usePagesStore } from './use-paged-projection.js';
 import { useShownFonts } from './use-pages-fonts.js';
 import type { VisibleElement } from './visible-elements.js';
 
@@ -416,7 +416,7 @@ export function DocumentEditor(given: DocumentEditorProps) {
   const templateStyle = useMemo(() => templateProperties(template), [template]);
   const { dialog, open: openDialog, close: closeDialog } = useObjectDialog(editable);
   const context = useShownContext(props, { view, labels, openDialog });
-  const pages = useShownStore(progress.paged?.state ?? null);
+  const pages = usePagesStore(progress.paged);
   const { toolbarMenus, keyDialog } = useKeyDialog(openDialog);
   const shown = { labels, view, templateStyle, startCommentRef: refs.startCommentRef, menuKeys };
   const reached = { ...shown, exports, find, toolbarMenus, openDialog };

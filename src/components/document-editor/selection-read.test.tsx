@@ -33,6 +33,9 @@ function stateOf(text: string) {
   return state.apply(state.tr.setSelection(TextSelection.create(state.doc, 4)));
 }
 
+// A projection that takes no other state.
+const NO_STATES = () => () => undefined;
+
 // The pages' view of a fixed state, telling the test its view once mounted.
 function Pages({ onView }: { onView: (view: EditorView) => void }) {
   const [state] = useState(() => stateOf('alpha beta gamma'));
@@ -41,7 +44,7 @@ function Pages({ onView }: { onView: (view: EditorView) => void }) {
   );
   return (
     <PagesView
-      paged={{ projection, state }}
+      paged={{ projection, onState: NO_STATES, update: () => undefined }}
       events={{ onMounted: onView }}
       viewProps={{}}
       attributes={{}}

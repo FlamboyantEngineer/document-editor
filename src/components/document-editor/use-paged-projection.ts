@@ -14,12 +14,24 @@ import { type EditorState, Selection, type Transaction } from 'prosemirror-state
 import type { EditorView } from 'prosemirror-view';
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import type { CanonicalChange, CanonicalTaken, PagedProjection } from '../../pagination/index.js';
+import type { ShownStore } from './editor-store.js';
 import type { EngineViewEvents } from './use-editor-engine.js';
 
-/** A projection the editor renders, with the projection state it renders now. */
+/**
+ * A projection the editor renders. Its states reach the pages and the chrome outside React: the
+ * latest is the projection's own (`projection.projection`), and each is told as the pages take it,
+ * so a layout or a projection state draws nothing in React that shows nothing new (DOCE-EDITOR-1.7).
+ */
 export interface PagedEditor {
   readonly projection: PagedProjection;
-  readonly state: EditorState;
+  /** Hears each projection state as the pages take it; returns how to stop. */
+  readonly onState: (listener: (state: EditorState) => void) => () => void;
+  /**
+   * Hands the projection a host state (`PagedProjection.update`). The pages are told once, of the
+   * state that shows it, not of the states the projection passes through on the way, as one with
+   * the new plugins alone over the pages of the document before.
+   */
+  readonly update: (state: EditorState) => void;
 }
 
 type DispatchBody = NonNullable<RichTextEngineEvents['dispatchTransaction']>;
@@ -150,7 +162,7 @@ function onHostState(view: EditorView, host: EditorState): EditorView {
 // Where canonical transactions go and what they are shown with: the projection, the host's
 // latest state, and the engine's view as a view of the canonical state.
 interface PagedTarget {
-  readonly projection: PagedProjection | null;
+  readonly paged: PagedEditor | null;
   readonly host: EditorState;
   readonly view: EditorView | null;
 }
@@ -206,7 +218,7 @@ interface PagedEditorOptions extends CanonicalCommit {
  */
 export function usePagedEditor(options: PagedEditorOptions) {
   const latestRef = useRef(options);
-  const targetRef = useRef<PagedTarget>({ projection: null, host: options.state, view: null });
+  const targetRef = useRef<PagedTarget>({ paged: null, host: options.state, view: null });
   useEffect(() => {
     latestRef.current = options;
   });
@@ -217,8 +229,8 @@ export function usePagedEditor(options: PagedEditorOptions) {
     // not the state React last drew, which may predate a selection the pages have since sent, as
     // a key extending it, and would draw it back over the browser's (DOCE-PAGINATION-7.12).
     const resync = (made: CanonicalChange | null = null) => {
-      const { projection, host } = targetRef.current;
-      projection?.update(made && projection.state === made.to ? made.from : host);
+      const { paged, host } = targetRef.current;
+      paged?.update(made && paged.projection.state === made.to ? made.from : host);
     };
     return {
       targetRef,
@@ -269,13 +281,13 @@ export function usePagedView(
   );
   // Opening effects in the editor body can send canonical edits on this same commit.
   useLayoutEffect(() => {
-    targetRef.current = { projection, host: state, view: projection ? chrome : null };
+    targetRef.current = { paged, host: state, view: projection ? chrome : null };
   });
   useEffect(() => {
-    if (!projection) return;
-    const shown = hostStateToShow(own, state, projection.state);
-    if (shown) projection.update(shown);
-  }, [projection, state, own]);
+    if (!paged) return;
+    const shown = hostStateToShow(own, state, paged.projection.state);
+    if (shown) paged.update(shown);
+  }, [paged, state, own]);
   return chrome;
 }
 
@@ -314,4 +326,19 @@ export function canonicalViewProps(
       ),
     }),
   };
+}
+
+/**
+ * The pages' states as a store, for the chrome that follows them (`useEditorPages`): each state the
+ * pages take, outside React; null in the web layout.
+ */
+export function usePagesStore(paged: PagedEditor | null): ShownStore<EditorState | null> {
+  return useMemo(() => {
+    const latest = () => paged?.projection.projection ?? null;
+    return {
+      get: latest,
+      drawn: latest,
+      subscribe: (listener) => (paged ? paged.onState(() => listener()) : () => undefined),
+    };
+  }, [paged]);
 }

@@ -1,7 +1,7 @@
 // The layout of a document editor: its pages, or its web layout, from the editor's props and
 // served fonts, the view its chrome acts on, and what the surface shows around the document.
 
-import { type RefObject, useEffect, useMemo, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LayoutState } from '../../pagination/index.js';
 import type { DocumentEditorProps } from './document-editor.js';
 import { useFirstLayout } from './first-layout.js';
@@ -21,6 +21,26 @@ interface EditorLayoutRefs {
   readonly ready: ReturnType<typeof useLayoutTap>['ready'];
 }
 
+// The layout's state: drawn by React until the pages first settle, which the cover waits for, then
+// written to the root's `data-layout-state` as it changes, so a layout that shows nothing else new
+// commits nothing in React (DOCE-EDITOR-1.7).
+function useLayoutState(root: RefObject<HTMLElement | null>) {
+  const [layoutState, setLayoutState] = useState<LayoutState>('pending');
+  const settled = useRef(false);
+  const onLayoutStateChange = useCallback(
+    (next: LayoutState) => {
+      if (settled.current) {
+        root.current?.setAttribute('data-layout-state', next);
+        return;
+      }
+      settled.current = next === 'settled';
+      setLayoutState(next);
+    },
+    [root],
+  );
+  return { layoutState, onLayoutStateChange };
+}
+
 /** The editor's layout, and the view its chrome acts on: the engine's, or, while the pages are a
 projection of the state, the engine's view as a view of the state. */
 export function useEditorLayout(
@@ -35,7 +55,7 @@ export function useEditorLayout(
     body: useDispatchBody(props, editable && (props.suggesting ?? false), props.author ?? null),
     events: engine.events,
   });
-  const [layoutState, setLayoutState] = useState<LayoutState>('pending');
+  const { layoutState, onLayoutStateChange } = useLayoutState(root);
   const { reported, text } = fonts;
   const progress = useDocumentLayout(root, {
     ...props,
@@ -44,7 +64,7 @@ export function useEditorLayout(
     layout: props.layout ?? 'page',
     compare: props.compare ?? null,
     debug: debugParts(props.debug),
-    onLayoutStateChange: setLayoutState,
+    onLayoutStateChange,
     onCanonical: paging.onCanonical,
     onLayout: paging.onLayout,
   });

@@ -17,7 +17,7 @@ import {
 import type { EditorContext } from './editor-context.js';
 
 /** A value the editor shows last, such as its context, with a way to hear when it changes. */
-interface ShownStore<T> {
+export interface ShownStore<T> {
   /** The value of the editor's last commit. */
   get(): T;
   /** The value of the editor's latest render, for the parts that follow it at once. */
