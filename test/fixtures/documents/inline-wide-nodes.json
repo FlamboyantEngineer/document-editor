@@ -1,0 +1,1912 @@
+{
+  "formatVersion": 1,
+  "template": {
+    "id": "regression-wide-nodes"
+  },
+  "values": {
+    "document.title": "Almanac"
+  },
+  "sections": [
+    {
+      "name": "body",
+      "content": [
+        {
+          "type": "heading",
+          "attrs": {
+            "id": "3b005eea"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Inline nodes wider than their column"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "3b005ffb"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Each first cell holds a node wider than its column, alone on a line, then a space or a word."
+            }
+          ]
+        },
+        {
+          "type": "table",
+          "attrs": {
+            "id": "3b005dd9"
+          },
+          "content": [
+            {
+              "type": "caption"
+            },
+            {
+              "type": "tableRow",
+              "content": [
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b000001"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "gauge "
+                        },
+                        {
+                          "type": "abbreviation",
+                          "attrs": {
+                            "entry": "abbr-01",
+                            "abbreviation": "AWS",
+                            "expansion": "automatic weather station"
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "text": " TOY as do"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b000112"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "a"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b000223"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "b"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b000334"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "c"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b000445"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "d"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b000556"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "e"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableRow",
+              "content": [
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b000667"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "gauge "
+                        },
+                        {
+                          "type": "abbreviation",
+                          "attrs": {
+                            "entry": "abbr-01",
+                            "abbreviation": "AWS",
+                            "expansion": "automatic weather station"
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "text": "logbook kept"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b000778"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "a"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b000889"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "b"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b00099a"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "c"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b000aab"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "d"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b000bbc"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "e"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableRow",
+              "content": [
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b000ccd"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "gauge "
+                        },
+                        {
+                          "type": "mention",
+                          "attrs": {
+                            "person": "person-01",
+                            "label": "Sam Long-Name Example"
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "text": " TOY as do"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b000dde"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "a"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b000eef"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "b"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b001000"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "c"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b001111"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "d"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b001222"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "e"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableRow",
+              "content": [
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b001333"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "gauge "
+                        },
+                        {
+                          "type": "mention",
+                          "attrs": {
+                            "person": "person-01",
+                            "label": "Sam Long-Name Example"
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "text": "logbook kept"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b001444"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "a"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b001555"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "b"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b001666"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "c"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b001777"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "d"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b001888"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "e"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableRow",
+              "content": [
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b001999"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "gauge "
+                        },
+                        {
+                          "type": "math",
+                          "attrs": {
+                            "source": "x_1+x_2+x_3+x_4+x_5"
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "text": " TOY as do"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b001aaa"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "a"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b001bbb"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "b"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b001ccc"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "c"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b001ddd"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "d"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b001eee"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "e"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableRow",
+              "content": [
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b001fff"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "gauge "
+                        },
+                        {
+                          "type": "math",
+                          "attrs": {
+                            "source": "x_1+x_2+x_3+x_4+x_5"
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "text": "logbook kept"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b002110"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "a"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b002221"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "b"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b002332"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "c"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b002443"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "d"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b002554"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "e"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableRow",
+              "content": [
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b002665"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "gauge "
+                        },
+                        {
+                          "type": "image",
+                          "attrs": {
+                            "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='12'%3E%3Crect width='160' height='12' fill='%2388a'/%3E%3C/svg%3E",
+                            "alt": "strip",
+                            "width": 160,
+                            "height": 12
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "text": " TOY as do"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b002776"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "a"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b002887"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "b"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b002998"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "c"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b002aa9"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "d"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b002bba"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "e"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableRow",
+              "content": [
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b002ccb"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "gauge "
+                        },
+                        {
+                          "type": "image",
+                          "attrs": {
+                            "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='12'%3E%3Crect width='160' height='12' fill='%2388a'/%3E%3C/svg%3E",
+                            "alt": "strip",
+                            "width": 160,
+                            "height": 12
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "text": "logbook kept"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b002ddc"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "a"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b002eed"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "b"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b002ffe"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "c"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b00310f"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "d"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b003220"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "e"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableRow",
+              "content": [
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b003553"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "gauge "
+                        },
+                        {
+                          "type": "footnote",
+                          "attrs": {
+                            "id": "fn-3b003331",
+                            "elementId": "3b003442"
+                          },
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Read at the north gauge."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " TOY as do"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b003664"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "a"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b003775"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "b"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b003886"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "c"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b003997"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "d"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b003aa8"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "e"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableRow",
+              "content": [
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b003ddb"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "gauge "
+                        },
+                        {
+                          "type": "footnote",
+                          "attrs": {
+                            "id": "fn-3b003bb9",
+                            "elementId": "3b003cca"
+                          },
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Read at the north gauge."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": "logbook kept"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b003eec"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "a"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b003ffd"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "b"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b00410e"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "c"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b00421f"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "d"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b004330"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "e"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableRow",
+              "content": [
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b004441"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "gauge "
+                        },
+                        {
+                          "type": "variable",
+                          "attrs": {
+                            "key": "document.title"
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "text": " TOY as do"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b004552"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "a"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b004663"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "b"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b004774"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "c"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b004885"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "d"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b004996"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "e"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableRow",
+              "content": [
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b004aa7"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "gauge "
+                        },
+                        {
+                          "type": "variable",
+                          "attrs": {
+                            "key": "document.title"
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "text": "logbook kept"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b004bb8"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "a"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b004cc9"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "b"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b004dda"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "c"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b004eeb"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "d"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b004ffc"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "e"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableRow",
+              "content": [
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b00510d"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "gauge "
+                        },
+                        {
+                          "type": "variable",
+                          "attrs": {
+                            "key": "page.current"
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "text": " TOY as do"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b00521e"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "a"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b00532f"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "b"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b005440"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "c"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b005551"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "d"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b005662"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "e"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableRow",
+              "content": [
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b005773"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "gauge "
+                        },
+                        {
+                          "type": "variable",
+                          "attrs": {
+                            "key": "page.current"
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "text": "logbook kept"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b005884"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "a"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b005995"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "b"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b005aa6"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "c"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b005bb7"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "d"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3b005cc8"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "e"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "3b00610c"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "A mention wider than the page: "
+            },
+            {
+              "type": "mention",
+              "attrs": {
+                "person": "person-02",
+                "label": "Sam Long-Name Example, keeper of the North Garden Reading Room, the West Allotments Weather Station and the Long Valley Rain Gauge Network"
+              }
+            },
+            {
+              "type": "text",
+              "text": " and the logbook. An abbreviation wider than the page: "
+            },
+            {
+              "type": "abbreviation",
+              "attrs": {
+                "entry": "abbr-02",
+                "abbreviation": "NGRRWAWS",
+                "expansion": "north garden reading room and west allotments automatic weather station of the long valley rain gauge network"
+              }
+            },
+            {
+              "type": "text",
+              "text": " closes the paragraph."
+            }
+          ]
+        },
+        {
+          "type": "bulletList",
+          "attrs": {
+            "id": "3b00621d"
+          },
+          "content": [
+            {
+              "type": "listItem",
+              "attrs": {
+                "id": "3b00632e"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "id": "3b00643f"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Kept by "
+                    },
+                    {
+                      "type": "mention",
+                      "attrs": {
+                        "person": "person-02",
+                        "label": "Sam Long-Name Example, keeper of the North Garden Reading Room, the West Allotments Weather Station and the Long Valley Rain Gauge Network"
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "text": " each week."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "listItem",
+              "attrs": {
+                "id": "3b006550"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "id": "3b006661"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Read at the "
+                    },
+                    {
+                      "type": "abbreviation",
+                      "attrs": {
+                        "entry": "abbr-02",
+                        "abbreviation": "NGRRWAWS",
+                        "expansion": "north garden reading room and west allotments automatic weather station of the long valley rain gauge network"
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "text": "morning and night."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "3b006994"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "A footnote whose text holds wide nodes"
+            },
+            {
+              "type": "footnote",
+              "attrs": {
+                "id": "fn-3b006772",
+                "elementId": "3b006883"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Kept by "
+                },
+                {
+                  "type": "mention",
+                  "attrs": {
+                    "person": "person-02",
+                    "label": "Sam Long-Name Example, keeper of the North Garden Reading Room, the West Allotments Weather Station and the Long Valley Rain Gauge Network"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": " and read at the "
+                },
+                {
+                  "type": "abbreviation",
+                  "attrs": {
+                    "entry": "abbr-02",
+                    "abbreviation": "NGRRWAWS",
+                    "expansion": "north garden reading room and west allotments automatic weather station of the long valley rain gauge network"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": " each week."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " ends here."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "style": "justified-sans",
+            "id": "3b006aa5"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "week on bed kept maps wind dry from from shelf soil from\tleeks two frost damp low rows charts opens each of glass slowly nine each room soil"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "style": "justified-sans",
+            "id": "3b006bb6"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "each on grow old maps low bed logs gauge night glass and west old holds\ton gauge is each beans leeks old nine north shelf shelf"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "style": "justified-sans",
+            "id": "3b006cc7"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "nine leeks gauge kept flat night old gauge damp frost wind each leeks gauge two soil beans slowly flat rain\tkept slowly each hour reads room beans maps and beans beans rows shelf glass"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

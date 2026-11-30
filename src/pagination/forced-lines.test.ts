@@ -1650,18 +1650,21 @@ describe('the caret at a forced line start', () => {
   );
 
   it.each([
-    ['mention', { userId: 'reader', label: 'Reader' }],
-    ['math_inline', null],
+    ['mention', { userId: 'reader', label: 'Reader' }, ''],
+    ['math_inline', null, ''],
     [
       'image',
       { src: 'image.png', alt: 'Diagram', templateImageWidth: 16, templateImageHeight: 16 },
+      '',
     ],
+    ['mention', { userId: 'reader', label: 'Reader' }, ' '],
+    ['math_inline', null, ' '],
   ])(
-    'DOCE-PAGINATION-11.7 draws the caret after an inline %s that ends a line at the next line start, past its line end',
-    (name, attrs) => {
-      // The first line is `aaaaaaaaa` and the node, the second `bbbbbbbbbb`.
+    'DOCE-PAGINATION-11.7 draws the caret after an inline %s that ends a line, alone or with a space after it, at the next line start, past its line end',
+    (name, attrs, space) => {
+      // The first line is `aaaaaaaaa`, the node and any space after it, the second `bbbbbbbbbb`.
       const before = 'aaaaaaaaa';
-      const after = 'bbbbbbbbbb';
+      const after = `${space}bbbbbbbbbb`;
       const atom = create(name, attrs, name === 'math_inline' ? [documentSchema.text('x')] : []);
       const block = create('paragraph', null, [
         documentSchema.text(before),
@@ -1669,7 +1672,7 @@ describe('the caret at a forced line start', () => {
         documentSchema.text(after),
       ]);
       const doc = pagesDoc([[block]]);
-      const perLine = before.length + atom.nodeSize;
+      const perLine = before.length + atom.nodeSize + space.length;
       const state = stateWith(doc, stubEngine({ perLine }).engine);
       const mount = document.body.appendChild(document.createElement('div'));
       const view = new EditorView(mount, { state });

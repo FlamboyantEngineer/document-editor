@@ -148,6 +148,27 @@ describe('renderLayoutPrintPage', () => {
       expect(root.querySelectorAll('p :not(span:empty).de-forced-lines__end')).toHaveLength(0);
   });
 
+  it('DOCE-PAGINATION-11.2 ends a line at an inline node and the space after it with an element after the space, as the view does', () => {
+    // Each line is five letters, a node and a space: the end element follows the space, inside the
+    // text, so the browser never breaks between a node wider than its column and its line end.
+    const mention = node('mention', { userId: 'reader', label: 'Reader' });
+    const content = [text('aaaaa'), mention, text(' bbbbb'), mention, text(' cc')];
+    const doc = pagesDocument([page([paragraph(content, { dataId: 'p1' })])]);
+    const { view, printed } = bothDrawings(doc, stubEngine({ perLine: 7 }));
+    // Each end, the content before it and the text after it.
+    const ends = (root: ParentNode) =>
+      [...root.querySelectorAll('p .de-forced-lines__end')].map((end) => [
+        end.previousSibling?.textContent,
+        end.childNodes.length,
+        end.nextSibling?.textContent,
+      ]);
+    expect(ends(view)).toEqual([
+      [' ', 0, 'bbbbb'],
+      [' ', 0, 'cc'],
+    ]);
+    expect(ends(printed)).toEqual(ends(view));
+  });
+
   it('DOCE-PAGINATION-12.11 draws math as SVG at the box the engine placed it at, its MathML kept hidden', () => {
     const atom = node('math_inline', null, [documentSchema.text('ab')]);
     const doc = pagesDocument([page([paragraph([atom], { dataId: 'p1' })])]);

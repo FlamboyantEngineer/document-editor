@@ -57,6 +57,29 @@ describe('lineMarks', () => {
     ]);
   });
 
+  it("DOCE-PAGINATION-11.2 stretches only the spaces after a justified line's last tab", () => {
+    // Each line is ten characters of 10px; the room of 90px goes to the spaces after the tab.
+    const justified = (text: string, perLine: number) =>
+      lineMarks(paragraph(text), table(text.length, perLine, { justify: true })).filter(
+        (mark) => mark.class === 'de-forced-lines__justified',
+      );
+    // A tab in the middle: `a b` before it keeps its spaces, `c d e ` after it shares the room.
+    expect(justified('a b\tc d e ZZ', 10)).toEqual([
+      { from: 4, to: 9, class: 'de-forced-lines__justified', style: '--de-word-spacing: 45.000px' },
+    ]);
+    // A tab at the start: every space after it.
+    expect(justified('\ta b c d ZZ', 9)).toEqual([
+      { from: 1, to: 8, class: 'de-forced-lines__justified', style: '--de-word-spacing: 30.000px' },
+    ]);
+    // A tab at the end, or followed only by the spaces hanging at the line's end: not stretched.
+    expect(justified('a b cd\tZZZZ', 7)).toEqual([]);
+    expect(justified('a b\tcd ZZZZ', 7)).toEqual([]);
+    // Two tabs: only the spaces after the last.
+    expect(justified('a\tb c\td e ZZ', 10)).toEqual([
+      { from: 6, to: 9, class: 'de-forced-lines__justified', style: '--de-word-spacing: 90.000px' },
+    ]);
+  });
+
   it('DOCE-PAGINATION-11.12 counts only the shown spaces of a justified line', () => {
     // The hidden range holds two spaces of the line's five; the shown three take its free room.
     const node = paragraph('a b x y c d');
@@ -198,6 +221,33 @@ describe('lineMarks', () => {
         { from: end, to: end, side: -1, class: 'de-forced-lines__end' },
       ]);
     }
+  });
+
+  it('DOCE-PAGINATION-11.2 ends a line at an inline node and the spaces after it with an element after the spaces', () => {
+    // `aaaa`, a mention, a space and a tab hanging at the line's end, then `bbbb`: the browser
+    // may break between the node and the spaces, never between the spaces and the element.
+    const mention = documentSchema.node('mention', { person: 'person-01', label: 'Ada' });
+    const node = documentSchema.node('paragraph', null, [
+      documentSchema.text('aaaa'),
+      mention,
+      documentSchema.text(' \tbbbb'),
+    ]);
+    const end = 4 + mention.nodeSize + 2;
+    const lines: TextLine[] = [
+      { from: 0, to: end, width: 40, left: 0, top: 0, height: 20, end: 'wrap' },
+      { from: end, to: end + 4, width: 40, left: 0, top: 20, height: 20, end: 'end' },
+    ];
+    const drawn: JustifiedLines = { width: 60, lines, height: 40, overhead: 0, justify: false };
+    expect(lineMarks(node, drawn)).toEqual([
+      { from: end, to: end, side: -1, class: 'de-forced-lines__end' },
+    ]);
+    // A line that ends at spaces after text still ends at its last space.
+    const spaces = paragraph('aaaa    bbbb');
+    expect(lineMarks(spaces, table(12, 8))).toContainEqual({
+      from: 7,
+      to: 8,
+      class: 'de-forced-lines__end',
+    });
   });
 
   it("DOCE-PAGINATION-3.7 draws no line feed at a part's last line, keeping its start and hyphen", () => {
