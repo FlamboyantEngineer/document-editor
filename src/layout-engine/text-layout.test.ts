@@ -239,7 +239,7 @@ describe('createTextLayout', () => {
     expect(code.lines[0]?.width).toBeGreaterThan(10);
   });
 
-  it('DOCE-PAGINATION-9.5 grows a line to hold text in a taller font, at its inherited line height', () => {
+  it('DOCE-PAGINATION-9.3 never grows a line for inline code, a superscript or a subscript, however large', () => {
     const template = {
       ...BASE_TEMPLATE,
       styles: {
@@ -247,10 +247,16 @@ describe('createTextLayout', () => {
         codeBlock: { ...BASE_TEMPLATE.styles?.codeBlock, size: '32px' },
       },
     };
-    // A 12px paragraph at 1.5: an 18px line, 13px above the baseline. 32px code at 1.5 takes a 48px
-    // box, 26 + 8px above its baseline and 6 + 8px below, so its line is 34 + 14px.
-    const lines = table(block('<p>aa<br><code>b</code> a<br><sup>c</sup></p>'), 400, { template });
-    expect(lines.lines.map((line) => line.height)).toEqual([18, 48, 18]);
+    // A 12px paragraph at 1.5 draws 18px lines; 32px code would take a 48px box at 1.5, but takes
+    // no line height of its own, as the stylesheet draws it.
+    const lines = table(
+      block(
+        '<p>aa<br><code>b</code> a<br><sup>c</sup><br><sub>d</sub> <strong><code>e</code></strong></p>',
+      ),
+      400,
+      { template },
+    );
+    expect(lines.lines.map((line) => line.height)).toEqual([18, 18, 18, 18]);
   });
 
   it('DOCE-PAGINATION-9.5 draws a prefix before the first line and sizes inline atoms', () => {
@@ -305,7 +311,7 @@ describe('createTextLayout', () => {
     expect(table(alone, 400, { measureAtom: box }).lines[0]?.width).toBe(36);
   });
 
-  it('DOCE-PAGINATION-9.5 DOCE-PAGINATION-14.1 keeps the taller code font’s line box around a sized atom', () => {
+  it('DOCE-PAGINATION-9.3 DOCE-PAGINATION-14.1 gives a sized atom in inline code the line it takes alone, without the code font’s box', () => {
     const marked = documentSchema.node('math_inline').mark([documentSchema.mark('code')]);
     const paragraph = documentSchema.node('paragraph', null, [marked]);
     const template = {
@@ -318,10 +324,11 @@ describe('createTextLayout', () => {
     const small = () => ({ width: 30, height: 10 });
     const raised = () => ({ width: 30, height: 44, baseline: 44 });
     const aligned = () => ({ width: 30, height: 60, align: 'top' as const });
-    expect(table(paragraph, 400, { template, sizeAtom: small }).lines[0]?.height).toBe(48);
-    expect(table(paragraph, 400, { template, measureAtom: small }).lines[0]?.height).toBe(48);
-    // The object rises 44px above the baseline; the rounded code strut extends 15px below it.
-    expect(table(paragraph, 400, { template, sizeAtom: raised }).lines[0]?.height).toBe(59);
+    // The 32px code would take a 48px box; it takes none, so a small object keeps the 18px line.
+    expect(table(paragraph, 400, { template, sizeAtom: small }).lines[0]?.height).toBe(18);
+    expect(table(paragraph, 400, { template, measureAtom: small }).lines[0]?.height).toBe(18);
+    // The object rises 44px above the baseline; the paragraph's strut extends 6px below it.
+    expect(table(paragraph, 400, { template, sizeAtom: raised }).lines[0]?.height).toBe(50);
     expect(table(paragraph, 400, { template, measureAtom: aligned }).lines[0]?.height).toBe(60);
   });
 

@@ -327,6 +327,7 @@ const ALL_DOCUMENTS: readonly { name: RegressionDocumentName; pages: number }[] 
   { name: 'footnote-numbers-per-page', pages: 1 },
   { name: 'footnotes-in-structures', pages: 1 },
   { name: 'heading-keep-with-next', pages: 4 },
+  { name: 'inline-code-lines', pages: 1 },
   { name: 'list-split-stress', pages: 12 },
   { name: 'long-bullet-list-with-nesting', pages: 2 },
   { name: 'long-mixed', pages: 20 },
@@ -1513,11 +1514,15 @@ test.describe('mixed geometry', () => {
     // The label shows the engine's number (DOCE-PAGINATION-11.9), not a counter.
     expect(label).toMatch(/^"Code Block \d+(\.\d+)* - "$/);
     await openDocument(page, 'table-merged-cells');
+    // The line is painted over the cell's edge, not drawn as its border (DOCE-PAGINATION-10.10).
     const widths = await content
       .locator('table.table-border-1px td')
       .first()
-      .evaluate((cell) => getComputedStyle(cell).borderTopWidth);
-    expect(widths).toBe('1px');
+      .evaluate((cell) => [
+        getComputedStyle(cell).borderTopWidth,
+        getComputedStyle(cell, '::before').borderTopWidth,
+      ]);
+    expect(widths).toEqual(['0px', '1px']);
   });
 });
 

@@ -100,7 +100,7 @@ const mark = (name: string, attrs?: Record<string, unknown>) => {
   return made;
 };
 
-// 32px code at 1.5 takes a 48px box on a 12px paragraph's 18px line (DOCE-PAGINATION-9.5).
+// 32px code, which would take a 48px box at 1.5, on a 12px paragraph's 18px line.
 const TALL_CODE = {
   ...BASE_TEMPLATE,
   styles: {
@@ -120,7 +120,7 @@ function laid(node: ProseMirrorNode, options: { width?: number; template?: typeo
 }
 
 describe('atoms and variables in their marks’ fonts', () => {
-  it('DOCE-PAGINATION-9.5 grows a line to hold a text atom or a variable in a taller font', () => {
+  it('DOCE-PAGINATION-9.3 never grows a line for a text atom or a variable in inline code, however large', () => {
     const mention = documentSchema.nodes.mention?.create({ userId: 'u1', label: 'Ann' }, null, [
       mark('code'),
     ]);
@@ -132,7 +132,7 @@ describe('atoms and variables in their marks’ fonts', () => {
     if (!mention || !title) throw new Error('schema has no mention or variable');
     for (const atom of [mention, title]) {
       const table = laid(paragraph(documentSchema.text('aa '), atom), { template: TALL_CODE });
-      expect(table.lines.map((line) => line.height)).toEqual([48]);
+      expect(table.lines.map((line) => line.height)).toEqual([18]);
     }
   });
 

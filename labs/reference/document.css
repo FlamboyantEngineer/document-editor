@@ -207,13 +207,14 @@ div.de-host-view {
 /*
  * The template's block numbers, as the engine lays blocks out with them (DOCE-PAGINATION-10.9). The
  * template's properties state them on the editor, the viewer and print; these are the defaults, for
- * pages drawn without them. A host stylesheet draws with the properties and does not set them.
+ * pages drawn without them. A host stylesheet draws with the properties and does not set them. A
+ * length in em is the paragraph's size times it, whatever box it is drawn on.
  */
 :where(.de-document-editor) {
   --de-quote-indent: 40px;
-  --de-quote-spacing: 1em;
+  --de-quote-spacing: calc(1 * var(--doc-paragraph-font-size, 12px));
   --de-rule-height: 2px;
-  --de-rule-spacing: 0.5em;
+  --de-rule-spacing: calc(0.5 * var(--doc-paragraph-font-size, 12px));
   --de-code-padding: 8px;
   --de-code-caption-gap: 4px;
   --de-code-caption-rule: 1px;
@@ -229,10 +230,15 @@ div.de-host-view {
   margin: var(--de-quote-spacing) var(--de-quote-indent);
 }
 
-/* A rule is drawn as the browser draws it, its height its two inset border lines. */
+/* A rule is as tall as the template's rule height on every screen and at every zoom, painted as
+   the browser's inset rule looks, a dark half over a light one, not drawn as borders, which a
+   browser rounds to whole device pixels (DOCE-PAGINATION-10.10). */
 :where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) hr {
+  height: var(--de-rule-height);
   margin-block: var(--de-rule-spacing);
-  border-width: calc(var(--de-rule-height) / 2);
+  border: 0;
+  background: linear-gradient(#9a9a9a 50%, #eee 50%);
+  print-color-adjust: exact;
 }
 
 /*
@@ -547,15 +553,75 @@ div.de-host-view {
   line-height: 0;
 }
 
-/* A table's columns take the widths the engine gives them: stored ones kept, the rest shared. */
-:where(.de-document-editor[data-text-layout='pretext'])
-  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
-  table {
-  --doc-table-outer-border: var(--doc-table-border-width, 1px);
+/*
+ * A table's lines take exactly the widths the engine lays them out with, on every screen and at
+ * every zoom (DOCE-PAGINATION-10.10): a browser draws a border in whole device pixels, so none is
+ * drawn as one. Each cell's padding holds the halves of the lines on its edges and the table's
+ * padding the outer halves, and each cell paints its lines centred on its edges over them, in a box
+ * that takes no room. Its columns take the widths the engine gives them: stored ones kept, the
+ * rest shared.
+ */
+:where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) table {
+  --doc-table-vertical-border: var(--doc-table-border-width, 1px);
   --doc-table-horizontal-border: var(--doc-table-border-width, 1px);
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
+  padding: calc(var(--doc-table-horizontal-border) / 2) calc(var(--doc-table-vertical-border) / 2);
   table-layout: fixed;
+}
+
+/* A table ruled horizontally draws the lines between its rows and above and below it, no others;
+   one set to the one pixel grid draws one pixel lines; a borderless one none. */
+:where(.de-document-editor) table.table-border-horizontal {
+  --doc-table-vertical-border: 0px;
+}
+
+:where(.de-document-editor) table.table-border-1px {
+  --doc-table-vertical-border: 1px;
+  --doc-table-horizontal-border: 1px;
+}
+
+:where(.de-document-editor) table.table-border-none {
+  --doc-table-vertical-border: 0px;
+  --doc-table-horizontal-border: 0px;
+}
+
+:where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) :is(td, th) {
+  position: relative;
+  padding: calc(var(--doc-table-cell-room, 0px) + var(--doc-table-horizontal-border) / 2)
+    calc(var(--doc-table-cell-room, 0px) + var(--doc-table-vertical-border) / 2);
+  border: 0;
+}
+
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  :is(td, th)::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--doc-table-horizontal-border) / -2) calc(var(--doc-table-vertical-border) / -2);
+  border-color: var(--doc-table-border-color, #334155);
+  border-style: solid;
+  border-width: var(--doc-table-horizontal-border) 0 0 var(--doc-table-vertical-border);
+  pointer-events: none;
+}
+
+/*
+ * Each line is painted once, by the cell after it, which paints over the cell before it: a cell its
+ * top and left lines, the last row and each row's last cell the bottom and right ones, and a cell
+ * spanning rows its bottom line, which may end the table. Two cells painting one line could round
+ * it to two device pixels apart.
+ */
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  :is(tr:last-child > :is(td, th), [rowspan]:not([rowspan='1']))::before {
+  border-bottom-width: var(--doc-table-horizontal-border);
+}
+
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  :is(td, th):last-child::before {
+  border-right-width: var(--doc-table-vertical-border);
 }
 
 :where(.de-document-editor[data-text-layout='pretext'])
@@ -567,37 +633,7 @@ div.de-host-view {
 :where(.de-document-editor[data-text-layout='pretext'])
   :is(.pm-page-content, .pm-page-header, .pm-page-footer)
   table[data-table-columns='mixed'] {
-  --doc-table-column-room: max(0px, 100cqw - var(--doc-table-outer-border));
-}
-
-:where(.de-document-editor[data-text-layout='pretext'])
-  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
-  table:is(.table-border-none, .table-border-horizontal) {
-  --doc-table-outer-border: 0px;
-}
-
-:where(.de-document-editor[data-text-layout='pretext'])
-  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
-  table.table-border-1px {
-  --doc-table-outer-border: 1px;
-  --doc-table-horizontal-border: 1px;
-}
-
-:where(.de-document-editor[data-text-layout='pretext'])
-  :is(.pm-page-header, .pm-page-footer)
-  table.table-border-none {
-  --doc-table-horizontal-border: 0px;
-}
-
-:where(.de-document-editor[data-text-layout='pretext'])
-  :is(.pm-page-header, .pm-page-footer)
-  table
-  > tbody
-  > tr
-  > :is(td, th) {
-  border-style: solid;
-  border-color: var(--doc-table-border-color, #334155);
-  border-width: var(--doc-table-horizontal-border) var(--doc-table-outer-border);
+  --doc-table-column-room: max(0px, 100cqw - var(--doc-table-vertical-border));
 }
 
 :where(.de-document-editor[data-text-layout='pretext'])
@@ -894,15 +930,12 @@ div.de-host-view {
 }
 
 :where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) table {
-  width: 100%;
   margin: 0 0 var(--doc-paragraph-margin-bottom, 0);
-  border-collapse: collapse;
 }
 
 :where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) td,
 :where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) th {
-  padding: var(--doc-table-cell-padding, 4px);
-  border: var(--doc-table-border-width, 1px) solid var(--doc-table-border-color, #334155);
+  --doc-table-cell-room: var(--doc-table-cell-padding, 4px);
   text-align: left;
 }
 
@@ -912,11 +945,7 @@ div.de-host-view {
   font-weight: var(--doc-table-header-font-weight, 700);
 }
 
-/* A table set borderless draws none; while a template is edited, a dashed guide shows its cells. */
-:where(.de-document-editor) table.table-border-none > tbody > tr > :is(td, th) {
-  border: none;
-}
-
+/* While a template is edited, a dashed guide shows a borderless table's cells. */
 :where(.de-document-editor)
   [data-template-editing]
   table.table-border-none
@@ -927,20 +956,9 @@ div.de-host-view {
   outline-offset: -1px;
 }
 
-/* A table ruled horizontally draws the lines between its rows and above and below it, no others. */
-:where(.de-document-editor) table.table-border-horizontal > tbody > tr > :is(td, th) {
-  border-left: none;
-  border-right: none;
-}
-
-/* A table set to the one pixel grid draws one pixel lines in the template's border colour. */
-:where(.de-document-editor) table.table-border-1px > tbody > tr > :is(td, th) {
-  border-width: 1px;
-}
-
 /* Tables in a page's header and footer take no cell padding; an empty cell keeps a width to click. */
 :where(.de-document-editor) :is(.pm-page-header, .pm-page-footer) :is(td, th) {
-  padding: 0;
+  --doc-table-cell-room: 0px;
   min-width: 1em;
 }
 
@@ -1214,26 +1232,39 @@ div.de-host-view {
   line-height: var(--doc-paragraph-line-height, 1.5);
 }
 
-/* A rule parts a code caption from its code: under the caption above it, over one below it. */
+/* A rule parts a code caption from its code: under the caption above it, over one below it, as
+   thick as the template sets it on every screen (DOCE-PAGINATION-10.10). */
 :where(.de-document-editor) :is(.doc-code-caption-line, .doc-linked-code-caption-line) {
   /* The caption's order is -1 above the code and 1 below it. */
   --doc-code-caption-rule-below: calc((1 - var(--doc-code-caption-order, -1)) / 2);
   --doc-code-caption-rule-above: calc((1 + var(--doc-code-caption-order, -1)) / 2);
-  padding-block: calc(var(--doc-code-caption-rule-above) * var(--de-code-caption-gap))
-    calc(var(--doc-code-caption-rule-below) * var(--de-code-caption-gap));
+  /* The rule is painted in the caption's padding, so it takes exactly its thickness. */
+  padding-block: calc(
+      var(--doc-code-caption-rule-above) *
+        (var(--de-code-caption-gap) + var(--de-code-caption-rule))
+    )
+    calc(
+      var(--doc-code-caption-rule-below) *
+        (var(--de-code-caption-gap) + var(--de-code-caption-rule))
+    );
   margin-block: calc(var(--doc-code-caption-rule-above) * var(--de-code-caption-gap))
     calc(var(--doc-code-caption-rule-below) * var(--de-code-caption-gap));
-  border-color: var(--doc-code-caption-rule-color, currentColor);
-  border-style: solid none;
-  border-width: calc(var(--doc-code-caption-rule-above) * var(--de-code-caption-rule)) 0
-    calc(var(--doc-code-caption-rule-below) * var(--de-code-caption-rule));
+  background: linear-gradient(
+      var(--doc-code-caption-rule-color, currentColor),
+      var(--doc-code-caption-rule-color, currentColor)
+    )
+    0 calc(var(--doc-code-caption-rule-below) * 100%) / 100% var(--de-code-caption-rule) no-repeat;
+  print-color-adjust: exact;
 }
 
-/* Inline code: the template's code font on its code background, padded. */
+/* Inline code: the template's code font on its code background, padded. It takes no line height
+   of its own, so it never grows its line, however large its font, as the layout engine lays it out
+   (DOCE-PAGINATION-9.3); its background still covers its font's box. */
 :where(.de-document-editor)
   :is(.pm-page-content, .pm-page-header, .pm-page-footer, .pm-page-footnotes)
   :not(pre)
   > code {
+  line-height: 0;
   padding: 0 3px;
   border-radius: 2px;
   background: var(--doc-code-background);
@@ -1606,13 +1637,15 @@ div.de-host-view {
 }
 
 .doc-layout-column {
-  border: var(--de-column-border, 1px) dashed transparent;
   border-radius: 4px;
-  padding: var(--de-column-padding, 5px);
+  padding: calc(var(--de-column-padding, 5px) + var(--de-column-border, 1px));
 }
 
+/* The column's border is room in its padding, with its box's outline drawn there while authoring,
+   so it takes exactly its width on every screen (DOCE-PAGINATION-10.10). */
 .de-document-editor[data-mode='authoring'] .doc-layout-column {
-  border-color: #94a3b8;
+  outline: var(--de-column-border, 1px) dashed #94a3b8;
+  outline-offset: calc(-1 * var(--de-column-border, 1px));
 }
 
 .doc-layout-column > :first-child {

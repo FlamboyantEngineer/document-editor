@@ -77,8 +77,8 @@ function timingFault(name: RegressionDocumentName, mode: Mode, found: GeometryMi
   return SOMETIMES[`${name} ${mode}`]?.[placeOf(found)];
 }
 
-async function open(page: Page, name: RegressionDocumentName) {
-  await page.goto(`regression.html?document=${name}&debug`);
+async function open(page: Page, name: RegressionDocumentName, zoom = 100) {
+  await page.goto(`regression.html?document=${name}&debug&zoom=${String(zoom)}`);
   await waitForLab(page);
   // Every page on forced lines, not only those near the screen (DOCE-PAGINATION-11.6).
   await page.evaluate(async () => {
@@ -100,6 +100,17 @@ async function open(page: Page, name: RegressionDocumentName) {
   });
 }
 
+// The documents whose lines the zoom draws in other widths, and the zooms the lines invariant runs
+// at a device pixel ratio of 1 besides 100 percent (DOCE-LABS-8.1).
+const ZOOM_DOCUMENTS: readonly RegressionDocumentName[] = [
+  'block-numbers',
+  'code-blocks',
+  'columns',
+  'table-long-headerless',
+  'table-merged-cells',
+];
+const ZOOMS = [50, 67, 75, 90, 110, 125, 150, 200] as const;
+
 const kindOf = (found: GeometryMismatch) =>
   found.kind === 'overflow' ? 'page overflow' : `${found.block.split(' ')[0] ?? ''} ${found.kind}`;
 
@@ -118,6 +129,21 @@ test.describe('DOCE-LABS-8.10 planned block geometry is the drawn one', () => {
         const places = new Set(found.map(placeOf));
         const gone = Object.entries(known).filter(([place]) => !places.has(place));
         expect(gone, 'known differences that no longer happen: remove them').toEqual([]);
+      });
+    }
+  }
+
+  // Lines are drawn in whole device pixels, so a zoom draws them otherwise than at 100 percent;
+  // the documents of tables, rules, code and columns at every zoom the lines invariant runs
+  // (DOCE-PAGINATION-10.10).
+  for (const name of ZOOM_DOCUMENTS) {
+    for (const zoom of ZOOMS) {
+      test(`DOCE-LABS-8.10 ${name} at ${String(zoom)}%`, async ({ page }, testInfo) => {
+        test.skip(testInfo.project.name !== 'chromium', 'checked at a device pixel ratio of 1');
+        await open(page, name, zoom);
+        const found = await readBlockGeometry(page);
+        const unknown = found.filter((each) => !timingFault(name, 'pretext', each));
+        expect(unknown, 'blocks drawn otherwise than planned').toEqual([]);
       });
     }
   }

@@ -8,7 +8,7 @@ const columnBoxes = (page: Page) =>
   page.locator('.lab-content .doc-layout-column').evaluateAll((columns) =>
     columns.map((column) => {
       const { left, top, width } = column.getBoundingClientRect();
-      return { left, top, width, border: getComputedStyle(column).borderTopColor };
+      return { left, top, width, outline: getComputedStyle(column).outlineStyle };
     }),
   );
 
@@ -90,8 +90,9 @@ test.describe('web layout lab', () => {
     expect(authoring.map(({ left, top, width }) => ({ left, top, width }))).toEqual(
       reading.map(({ left, top, width }) => ({ left, top, width })),
     );
-    expect(new Set(reading.map(({ border }) => border))).toEqual(new Set(['rgba(0, 0, 0, 0)']));
-    expect(authoring.every(({ border }) => border !== 'rgba(0, 0, 0, 0)')).toBe(true);
+    // The box is an outline, which takes no room (DOCE-PAGINATION-10.10).
+    expect(new Set(reading.map(({ outline }) => outline))).toEqual(new Set(['none']));
+    expect(new Set(authoring.map(({ outline }) => outline))).toEqual(new Set(['dashed']));
   });
 
   test('DOCE-LAYOUT-4.3 arranges the section holding the caret from the layout controls', async ({

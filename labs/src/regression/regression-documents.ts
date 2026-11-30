@@ -10,6 +10,7 @@ import {
   type TemplateFile,
 } from '../../../src/model/index.js';
 import authorship from '../../../test/fixtures/documents/authorship.json' with { type: 'json' };
+import blockNumbers from '../../../test/fixtures/documents/block-numbers.json' with { type: 'json' };
 import blockquotes from '../../../test/fixtures/documents/blockquotes.json' with { type: 'json' };
 import captionNumbering from '../../../test/fixtures/documents/caption-numbering.json' with { type: 'json' };
 import codeBlockStress from '../../../test/fixtures/documents/code-block-stress.json' with { type: 'json' };
@@ -25,6 +26,7 @@ import footnoteNumbersPerPage from '../../../test/fixtures/documents/footnote-nu
 import footnotesInStructures from '../../../test/fixtures/documents/footnotes-in-structures.json' with { type: 'json' };
 import headingKeepWithNext from '../../../test/fixtures/documents/heading-keep-with-next.json' with { type: 'json' };
 import headingsAllLevels from '../../../test/fixtures/documents/headings-all-levels.json' with { type: 'json' };
+import inlineCodeLines from '../../../test/fixtures/documents/inline-code-lines.json' with { type: 'json' };
 import inlineGeometry from '../../../test/fixtures/documents/inline-geometry.json' with { type: 'json' };
 import inlineImages from '../../../test/fixtures/documents/inline-images.json' with { type: 'json' };
 import inlineLineEnds from '../../../test/fixtures/documents/inline-line-ends.json' with { type: 'json' };
@@ -63,7 +65,9 @@ import tableSimple from '../../../test/fixtures/documents/table-simple.json' wit
 import tableWide from '../../../test/fixtures/documents/table-wide.json' with { type: 'json' };
 import templateBlocksAndVariables from '../../../test/fixtures/documents/template-blocks-and-variables.json' with { type: 'json' };
 import regressionBase from '../../../test/fixtures/documents/templates/regression-base.json' with { type: 'json' };
+import regressionBlocks from '../../../test/fixtures/documents/templates/regression-blocks.json' with { type: 'json' };
 import regressionCaptions from '../../../test/fixtures/documents/templates/regression-captions.json' with { type: 'json' };
+import regressionCodeLines from '../../../test/fixtures/documents/templates/regression-code-lines.json' with { type: 'json' };
 import regressionFootnotes from '../../../test/fixtures/documents/templates/regression-footnotes.json' with { type: 'json' };
 import regressionInline from '../../../test/fixtures/documents/templates/regression-inline.json' with { type: 'json' };
 import regressionLocked from '../../../test/fixtures/documents/templates/regression-locked.json' with { type: 'json' };
@@ -79,6 +83,7 @@ import unnamedSections from '../../../test/fixtures/documents/unnamed-sections.j
 /** The regression documents the labs show, by their name in the set. */
 export const REGRESSION_DOCUMENTS = {
   authorship,
+  'block-numbers': blockNumbers,
   blockquotes,
   'caption-numbering': captionNumbering,
   'code-block-stress': codeBlockStress,
@@ -96,6 +101,7 @@ export const REGRESSION_DOCUMENTS = {
   'headings-all-levels': headingsAllLevels,
   'inline-geometry': inlineGeometry,
   'inline-images': inlineImages,
+  'inline-code-lines': inlineCodeLines,
   'inline-line-ends': inlineLineEnds,
   'inline-marks': inlineMarks,
   'inline-wide-nodes': inlineWideNodes,
@@ -141,11 +147,13 @@ const TEMPLATES = new Map<string, unknown>([
   [BASE_TEMPLATE_ID, BASE_TEMPLATE],
   ...[
     regressionBase,
+    regressionBlocks,
     regressionCaptions,
     regressionFootnotes,
     regressionInline,
     regressionLocked,
     regressionMixedGeometry,
+    regressionCodeLines,
     regressionMonospace,
     regressionNumbering,
     regressionRegions,

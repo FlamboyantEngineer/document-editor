@@ -32,6 +32,7 @@ const ZOOMED: readonly RegressionDocumentName[] = [
   'regions-and-footnotes',
   'footnote-heavy',
   'section-settings',
+  'inline-code-lines',
 ];
 
 /** Known differences by place, `<region> <page>` (pages from 0), with what owns the fix. */
@@ -42,9 +43,6 @@ const placeOf = (found: RegionMismatch) => `${found.region} ${String(found.page)
 // A custom style's margins and a quote's margin passed to the region's edge, in a header or a
 // footer: the page-edge and custom-style rules of the margins fix (pagination review 5, thread A).
 const EDGE_MARGINS = 'thread A, region margins';
-// Inline code taller than its line's text, whose line grows by what the browser rounds at the zoom
-// (pagination review 5, W5).
-const CODE_AT_ZOOM = 'W5, inline code at a zoom';
 
 // What differs today at every zoom, by document. The check fails when a listed place no longer
 // differs, so a fix removes its entry.
@@ -65,16 +63,7 @@ const KNOWN: Readonly<Partial<Record<RegressionDocumentName, Known>>> = {
 
 // What differs today at some of the other zooms only, by document: a place listed here has to
 // differ at one of them at least.
-const KNOWN_AT_ZOOM: Readonly<Partial<Record<RegressionDocumentName, Known>>> = {
-  'regions-and-footnotes': {
-    'footnotes 0': CODE_AT_ZOOM,
-    'footnotes 1': CODE_AT_ZOOM,
-    'footnotes 2': CODE_AT_ZOOM,
-    'footnotes 3': CODE_AT_ZOOM,
-    'footnotes 4': CODE_AT_ZOOM,
-    'footnotes 5': CODE_AT_ZOOM,
-  },
-};
+const KNOWN_AT_ZOOM: Readonly<Partial<Record<RegressionDocumentName, Known>>> = {};
 
 async function open(page: Page, name: RegressionDocumentName, zoom: number) {
   await page.goto(`regression.html?document=${name}&debug&zoom=${String(zoom)}`);
@@ -135,6 +124,49 @@ test.describe('DOCE-LABS-8.13 planned region rooms are the drawn ones', () => {
     });
     const regions = new Set((await readRegionGeometry(page)).map((each) => each.region));
     expect(regions).toEqual(new Set(['header', 'footnotes']));
+  });
+
+  test("DOCE-TEMPLATES-2.6 a section's header spacing in em is drawn as planned, not as the document's", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium', 'checked at a device pixel ratio of 1');
+    await open(page, 'minimal-paragraph', 100);
+    // Page geometry reads no font-relative length: the section's header takes no space below it, in
+    // the plan and on the page, and not the document header's 8pt.
+    const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+    const template = {
+      formatVersion: 1,
+      id: 'section-em-gap',
+      parent: 'regression-base',
+      header: { spacingToContent: '8pt' },
+      sections: [
+        {
+          name: 'part_1',
+          header: { content: [paragraph('Section header')], spacingToContent: '0.5em' },
+        },
+        { name: 'part_2' },
+      ],
+    };
+    const file = {
+      formatVersion: 1,
+      template: { id: 'section-em-gap' },
+      sections: [
+        { name: 'part_1', content: [paragraph('One short paragraph.')] },
+        { name: 'part_2', content: [paragraph('One short paragraph.')] },
+      ],
+    };
+    await page.evaluate(
+      async ([doc, tpl]) => {
+        window.regressionLab.load(doc as never, tpl as never);
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        window.regressionLab.drawAllLines(true);
+        await document.fonts.ready;
+        return window.stressLab.whenSettled();
+      },
+      [file, template] as const,
+    );
+    await expect(page.locator('.pm-page-header')).toHaveCount(2);
+    expect(await readRegionGeometry(page)).toEqual([]);
   });
 
   test('DOCE-PAGINATION-11.9 a caption in a header or footer draws no number, as the engine lays it out', async ({

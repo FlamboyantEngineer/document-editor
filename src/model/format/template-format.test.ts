@@ -59,7 +59,7 @@ describe('stored template format', () => {
     );
     expect(errors).toEqual([
       expect.stringContaining('template.page.size must be one of A0'),
-      'template.page.margins.top must be a length with a unit, such as 12pt',
+      'template.page.margins.top must be an absolute length, such as 12pt or 20mm, not a font-relative one',
       'template.styles.paragraph.fontColor is not a template setting',
       'template.styles.paragraph.lineHeight must be a positive number',
       'template.styles.paragraph.size must be a font size with a unit, such as 12pt or 120%',
@@ -83,6 +83,29 @@ describe('stored template format', () => {
       'template.styles.paragraph.indentation must be a length with a unit, such as 12pt',
       'template.styles.heading1.size must be a font size with a unit, such as 12pt or 120%',
       'template.styles.heading1.spaceAfter must be a length with a unit, such as 12pt',
+    ]);
+  });
+
+  it('DOCE-FORMAT-2.2 takes only an absolute length for a page margin and a header or footer', () => {
+    const errors = validateTemplateFile(
+      {
+        ...TEMPLATE,
+        page: { margins: { top: '2em', left: '1in' } },
+        header: { height: '1.5em', spacingToContent: '0.5em' },
+        footer: { height: '0pt', spacingToContent: '1rem' },
+        // A footnote area's lengths are in its text's size, as the layout reads them.
+        footnotes: { spacingToContent: '1em', entrySpacing: '0.5em' },
+        sections: [{ name: 'body', header: { spacingToContent: '0.5em' } }],
+      },
+      { schema: documentSchema },
+    );
+    const absolute = 'must be an absolute length, such as 12pt or 20mm, not a font-relative one';
+    expect(errors).toEqual([
+      `template.page.margins.top ${absolute}`,
+      `template.header.height ${absolute}`,
+      `template.header.spacingToContent ${absolute}`,
+      `template.sections[0].header.spacingToContent ${absolute}`,
+      `template.footer.spacingToContent ${absolute}`,
     ]);
   });
 

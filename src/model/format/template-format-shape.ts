@@ -6,6 +6,7 @@ import { PAGE_SIZE_DIMENSIONS } from '../templates/template-css-values.js';
 /** The kind of value a setting takes. */
 export type SettingShape =
   | 'length'
+  | 'pageLength'
   | 'size'
   | 'color'
   | 'text'
@@ -24,6 +25,11 @@ export type SettingShape =
 
 const sides = {
   object: { top: 'length', right: 'length', bottom: 'length', left: 'length' },
+} as const;
+
+// A page's margins, which no font size measures.
+const pageSides = {
+  object: { top: 'pageLength', right: 'pageLength', bottom: 'pageLength', left: 'pageLength' },
 } as const;
 
 const FONT = {
@@ -109,7 +115,7 @@ const PAGE_SHAPE: SettingShape = {
   object: {
     size: { oneOf: Object.keys(PAGE_SIZE_DIMENSIONS) },
     orientation: { oneOf: ['portrait', 'landscape'] },
-    margins: sides,
+    margins: pageSides,
   },
 };
 
@@ -192,12 +198,13 @@ const STYLES_SHAPE: SettingShape = {
   },
 };
 
-// A header or footer holds blocks only, so its content is a kind of its own.
+// A header or footer holds blocks only, so its content is a kind of its own; its lengths are the
+// page's, absolute.
 const REGION: SettingShape = {
   object: {
     content: 'regionContent',
-    height: 'length',
-    spacingToContent: 'length',
+    height: 'pageLength',
+    spacingToContent: 'pageLength',
     inherit: 'boolean',
   },
 };

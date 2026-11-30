@@ -76,17 +76,27 @@
   display: flow-root;
 }
 
+/* The spike predicts cells that each draw their whole border inside their box, in a table with no
+   padding of its own: the reference stylesheet's lines painted over the cells' edges are not its
+   model. */
 [data-pretext-lab] .pm-page-content table {
   table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
   border: 0;
   margin: 0;
+  padding: 0;
 }
 
 [data-pretext-lab] .pm-page-content :is(th, td) {
   box-sizing: border-box;
   vertical-align: top;
+  padding: var(--doc-table-cell-padding, 4px);
+  border: var(--doc-table-border-width, 1px) solid var(--doc-table-border-color, #334155);
+}
+
+[data-pretext-lab] .pm-page-content :is(th, td)::before {
+  content: none;
 }
 
 [data-pretext-lab] .pm-page-content [data-inline-type='latex'] {
