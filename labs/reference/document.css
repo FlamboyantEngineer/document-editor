@@ -1859,8 +1859,14 @@ a.de-contents__entry {
   min-height: 100%;
 }
 
+/*
+ * Moved by its offset in place rather than with `translate`: a transform on each of hundreds of
+ * cards gives the browser that many layers to assign again on every frame a key paints, about
+ * 10 ms a key beside 500 threads (DOCE-COMMENTS-3.7).
+ */
 .de-document-comments__card {
-  translate: var(--de-comment-offset, 0px) 0;
+  position: relative;
+  left: var(--de-comment-offset, 0px);
 }
 
 /*

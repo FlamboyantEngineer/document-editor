@@ -136,9 +136,11 @@ export function measureVisiblePages(view: EditorView): readonly VisiblePage[] {
   });
 }
 
-// Calls `measure` once a frame while anything scrolls, the window resizes or the view's elements
-// change, as when its pages are laid out again.
-function useViewportFrames(view: EditorView | null, measure: () => void) {
+/**
+ * Calls `measure` once a frame while anything scrolls, the window resizes or the view's elements
+ * change, as when its pages are laid out again.
+ */
+export function useViewportFrames(view: EditorView | null, measure: () => void) {
   const latest = useRef(measure);
   useEffect(() => {
     latest.current = measure;
@@ -169,36 +171,59 @@ function useViewportFrames(view: EditorView | null, measure: () => void) {
   }, [view, latest]);
 }
 
-/** The page in view and how many pages the document is laid out on, as a frame last measured them. */
+/** The page the page status reports and the pages it reports it among. */
 interface PagesInView {
-  /** The page taking up most of the visible document, from 1; null before it is laid out. */
-  readonly page: number | null;
-  /** The pages laid out; null before a frame counted them. */
-  readonly pages: number | null;
+  readonly page: number;
+  readonly pages: number;
 }
 
-const NOT_MEASURED: PagesInView = { page: null, pages: null };
+const samePages = (a: PagesInView | null, b: PagesInView | null) =>
+  a === b || (a !== null && b !== null && a.page === b.page && a.pages === b.pages);
 
 /**
- * The page in view, and the pages `countPages` counts, following scrolling and each new layout,
- * which leaves the state as it was. The caller draws again only when one of them changed.
+ * The page and the pages `place` gives for the page in view, measured at most once a frame as the
+ * reader scrolls, the window resizes or the pages are laid out again (which leaves the state as it
+ * was), and placed again, without reading the pages' boxes, in the frame after `follow` calls the
+ * function it is given, so no state the editor takes pays for it in the key's own task. The caller
+ * draws again only when one of them changed.
  */
 export function usePagesInView(
   view: EditorView | null,
-  countPages: () => number | null,
-): PagesInView {
-  const [shown, setShown] = useState(NOT_MEASURED);
+  place: (inView: number | null) => PagesInView | null,
+  follow?: (schedule: () => void) => () => void,
+): PagesInView | null {
+  const [shown, setShown] = useState(() => (view ? place(null) : null));
   // Compared with the last value set rather than in an updater, which commits even when it keeps
   // the state it had.
   const last = useRef(shown);
-  useViewportFrames(view, () => {
-    if (!view) return;
-    const next = { page: measureViewport(view).page, pages: countPages() };
-    if (next.page === last.current.page && next.pages === last.current.pages) return;
+  const inView = useRef<number | null>(null);
+  const show = useRef((next: PagesInView | null) => {
+    if (samePages(next, last.current)) return;
     last.current = next;
     setShown(next);
   });
-  return shown;
+  useViewportFrames(view, () => {
+    if (!view) return;
+    inView.current = measureViewport(view).page;
+    show.current(place(inView.current));
+  });
+  useEffect(() => {
+    const owner = view?.dom.ownerDocument.defaultView;
+    if (!view || !owner || !follow) return undefined;
+    let frame = 0;
+    const stop = follow(() => {
+      if (frame !== 0) return;
+      frame = owner.requestAnimationFrame(() => {
+        frame = 0;
+        show.current(place(inView.current));
+      });
+    });
+    return () => {
+      stop();
+      owner.cancelAnimationFrame(frame);
+    };
+  }, [view, place, follow]);
+  return view ? shown : null;
 }
 
 /**

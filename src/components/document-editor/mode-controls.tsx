@@ -17,6 +17,7 @@ import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
 import { listPeers } from '../../engine/presence.js';
 import type { EditingMode } from '../../host/index.js';
 import type { DocumentMarkup, EditorContext } from './editor-context.js';
+import { useEditorPart } from './editor-store.js';
 import { DocumentPresence } from './presence-avatars.js';
 import type { ShellLabels } from './shell-labels.js';
 import type { ToolbarItem } from './toolbar-items.js';
@@ -66,9 +67,13 @@ const MARKUPS = [
   icon: IconSource;
 }[];
 
+// What the mode and markup menus show of the editor.
+type ModeShown = Pick<EditorContext, 'mode' | 'labels'>;
+type MarkupShown = Pick<EditorContext, 'markup' | 'labels'>;
+
 /** The modes as menu entries: the current one selected, an unavailable one disabled with why. */
 export function modeEntries(
-  context: EditorContext,
+  context: ModeShown,
   { onModeChange, modeReasons = {}, modes = DEFAULT_MODES }: ShellFeatures,
 ): MenuEntry[] {
   const listed = modes.includes(context.mode) ? modes : [...modes, context.mode];
@@ -89,7 +94,7 @@ export function modeEntries(
 
 /** The markup choices as menu entries: the current one selected, an unavailable one disabled with why. */
 export function markupEntries(
-  context: EditorContext,
+  context: MarkupShown,
   { onMarkupChange, markupReasons = {} }: ShellFeatures,
 ) {
   return MARKUPS.map(({ markup, label, icon }): MenuEntry => {
@@ -108,8 +113,59 @@ export function markupEntries(
 }
 
 // The markup shown: `original`, which no choice offers, reads as no markup.
-const markupShown = (context: EditorContext) =>
-  MARKUPS.find((each) => each.markup === context.markup) ?? MARKUPS[0];
+const markupShown = (markup: DocumentMarkup) =>
+  MARKUPS.find((each) => each.markup === markup) ?? MARKUPS[0];
+
+// What the menus show of the editor, each compared by value.
+const sameMode = (a: ModeShown, b: ModeShown) => a.mode === b.mode && a.labels === b.labels;
+const sameMarkup = (a: MarkupShown, b: MarkupShown) =>
+  a.markup === b.markup && a.labels === b.labels;
+
+const selectMode = ({ mode, labels }: EditorContext): ModeShown => ({ mode, labels });
+const selectMarkup = ({ markup, labels }: EditorContext): MarkupShown => ({ markup, labels });
+
+// The mode menu, showing the current mode; it draws again only when the mode or labels change.
+function ModeMenu({ features }: { readonly features: ShellFeatures }) {
+  const shown = useEditorPart(selectMode, sameMode);
+  if (!shown) return null;
+  const { mode, labels } = shown;
+  const label = labels[MODE_LABELS[mode]];
+  return (
+    <DropdownMenu
+      data-item="mode"
+      size="sm"
+      iconOnly
+      icon={MODE_ICONS[mode]}
+      label={label}
+      tooltip={`${labels.editingModeControl}: ${label}`}
+      triggerLabel={`${labels.editingModeControl} ${label}`}
+      aria-label={labels.editingModeControl}
+      items={modeEntries(shown, features)}
+    />
+  );
+}
+
+// The markup menu, showing the markup chosen; it draws again only when the markup or labels change.
+function MarkupMenu({ features }: { readonly features: ShellFeatures }) {
+  const shown = useEditorPart(selectMarkup, sameMarkup);
+  if (!shown) return null;
+  const { icon, label: name } = markupShown(shown.markup);
+  const { labels } = shown;
+  const label = labels[name];
+  return (
+    <DropdownMenu
+      data-item="markup"
+      size="sm"
+      iconOnly
+      icon={icon}
+      label={label}
+      tooltip={`${labels.markup}: ${label}`}
+      triggerLabel={`${labels.markup} ${label}`}
+      aria-label={labels.markup}
+      items={markupEntries(shown, features)}
+    />
+  );
+}
 
 /**
  * The other people in the document, then the mode and markup menus, each showing what it chose,
@@ -121,53 +177,17 @@ export function shellItems(features: ShellFeatures): ToolbarItem[] {
       kind: 'custom' as const,
       id: 'presence',
       isVisible: (context: EditorContext) => listPeers(context.state).length > 0,
-      render: () => (
+      control: (
         <span data-item="presence">
           <DocumentPresence />
         </span>
       ),
     },
     ...(features.onModeChange
-      ? [
-          {
-            kind: 'custom' as const,
-            id: 'mode',
-            render: (context: EditorContext) => (
-              <DropdownMenu
-                data-item="mode"
-                size="sm"
-                iconOnly
-                icon={MODE_ICONS[context.mode]}
-                label={context.labels[MODE_LABELS[context.mode]]}
-                tooltip={`${context.labels.editingModeControl}: ${context.labels[MODE_LABELS[context.mode]]}`}
-                triggerLabel={`${context.labels.editingModeControl} ${context.labels[MODE_LABELS[context.mode]]}`}
-                aria-label={context.labels.editingModeControl}
-                items={modeEntries(context, features)}
-              />
-            ),
-          },
-        ]
+      ? [{ kind: 'custom' as const, id: 'mode', control: <ModeMenu features={features} /> }]
       : []),
     ...(features.onMarkupChange
-      ? [
-          {
-            kind: 'custom' as const,
-            id: 'markup',
-            render: (context: EditorContext) => (
-              <DropdownMenu
-                data-item="markup"
-                size="sm"
-                iconOnly
-                icon={markupShown(context).icon}
-                label={context.labels[markupShown(context).label]}
-                tooltip={`${context.labels.markup}: ${context.labels[markupShown(context).label]}`}
-                triggerLabel={`${context.labels.markup} ${context.labels[markupShown(context).label]}`}
-                aria-label={context.labels.markup}
-                items={markupEntries(context, features)}
-              />
-            ),
-          },
-        ]
+      ? [{ kind: 'custom' as const, id: 'markup', control: <MarkupMenu features={features} /> }]
       : []),
   ];
 }

@@ -514,6 +514,12 @@ const EDITOR_BODY = <EditorBodySlot />;
 // What another component reaches the editor by.
 export type { DocumentStatusBarOptions } from './document-status-bar.js';
 export type { DocumentMarkup, EditorContext } from './editor-context.js';
-export { useDocumentEditor } from './editor-store.js';
+export {
+  EditorContextScope,
+  useDocumentEditor,
+  useEditorPart,
+  useEditorReader,
+} from './editor-store.js';
 export type { DocumentToolbarOptions } from './toolbar-items.js';
 export type { DocumentLayout } from './use-document-layout.js';
+export { useViewportFrames } from './visible-elements.js';

@@ -1,8 +1,10 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { EditorState } from 'prosemirror-state';
 import { Fragment } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
+import { EditorStoreScope } from '../../../test/editor-store-scope.js';
+import { countCommits } from '../../../test/render-counts.js';
 import { createEditorContext, editingModeOf, type EditorContextOptions } from './editor-context.js';
 import { DEFAULT_EDITOR_LABELS } from './editor-labels.js';
 import { markupEntries, modeEntries, shellItems } from './mode-controls.js';
@@ -111,15 +113,42 @@ describe('the mode and markup controls', () => {
     const context = contextOf({ suggesting: true, markup: 'simple' });
     const items = shellItems({ onModeChange: vi.fn(), onMarkupChange: vi.fn() });
     render(
-      <>
+      <EditorStoreScope context={context}>
         {items.map((item) => (
-          <Fragment key={item.id}>
-            {item.kind === 'custom' ? item.render?.(context) : null}
-          </Fragment>
+          <Fragment key={item.id}>{item.kind === 'custom' ? item.control : null}</Fragment>
         ))}
-      </>,
+      </EditorStoreScope>,
     );
     expect(screen.getByRole('button', { name: 'Editing mode Suggesting' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Markup Change bars' })).toBeInTheDocument();
+  });
+
+  it('DOCE-EDITOR-4.12 draws each menu again only when what it shows changes', async () => {
+    const items = shellItems({ onModeChange: vi.fn(), onMarkupChange: vi.fn() });
+    // The items as the toolbar holds them, so only what they read draws them.
+    const controls = items.map((item) => (
+      <Fragment key={item.id}>{item.kind === 'custom' ? item.control : null}</Fragment>
+    ));
+    const first = contextOf({ markup: 'simple' });
+    const { rerender } = render(<EditorStoreScope context={first}>{controls}</EditorStoreScope>);
+    const menusDrawnBy = async (context: ReturnType<typeof contextOf>) => {
+      const counts = await countCommits(async () => {
+        rerender(<EditorStoreScope context={context}>{controls}</EditorStoreScope>);
+        // The transition the menus draw in.
+        await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+      });
+      return Object.fromEntries(
+        Object.entries(counts.drawn).filter(
+          ([name]) => name === 'ModeMenu' || name === 'MarkupMenu',
+        ),
+      );
+    };
+    // A new state in the same mode and markup, as a letter typed gives.
+    const typed = { ...first, state: first.state.apply(first.state.tr.insertText('a', 1)) };
+    expect(await menusDrawnBy(typed)).toEqual({});
+    expect(await menusDrawnBy(contextOf({ suggesting: true, markup: 'simple' }))).toEqual({
+      ModeMenu: 1,
+    });
+    expect(screen.getByRole('button', { name: 'Editing mode Suggesting' })).toBeInTheDocument();
   });
 });

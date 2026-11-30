@@ -110,7 +110,7 @@ export {
   joinDocumentSectionBackward,
 } from './document-sections.js';
 export type { DocumentStatistics } from './document-statistics.js';
-export { documentStatistics } from './document-statistics.js';
+export { documentStatistics, documentWords } from './document-statistics.js';
 export type { ValueRefresh, ValueSource } from './document-values.js';
 export {
   createDocumentValues,
@@ -204,7 +204,8 @@ export type { FigureSource, LinkedCode } from './object-commands.js';
 export type { EditingMathOptions } from './object-plugins.js';
 export { editCaption } from './object-views.js';
 export type { OutlineOptions } from './outline.js';
-export { headingSectionSpan } from './outline.js';
+export type { OutlineHeading } from './outline.js';
+export { headingSectionSpan, outlineHeadings } from './outline.js';
 export type { NumberedParagraph, ParagraphNumberingOptions } from './paragraph-numbering.js';
 export {
   createParagraphNumbering,

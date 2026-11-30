@@ -5,6 +5,7 @@
 import type { EditorState } from 'prosemirror-state';
 import {
   createContext,
+  createElement,
   type ReactNode,
   startTransition,
   useContext,
@@ -72,6 +73,21 @@ export function useShownStore<T>(value: T): ShownStore<T> {
   store.draw(value);
   useLayoutEffect(() => store.set(value), [store, value]);
   return store;
+}
+
+/**
+ * The parts inside it read `context` as a store, as they would inside the editor that has it: for
+ * a part a host places outside the editor and hands its context.
+ */
+export function EditorContextScope({
+  context,
+  children,
+}: {
+  readonly context: EditorContext;
+  readonly children: ReactNode;
+}): ReactNode {
+  const store = useShownStore(context);
+  return createElement(DocumentEditorStoreContext, { value: store }, children);
 }
 
 /** How a part follows the editor. */

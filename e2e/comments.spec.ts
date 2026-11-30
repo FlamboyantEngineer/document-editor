@@ -53,6 +53,56 @@ test.describe('comments lab', () => {
     await expect(card(page, 'every').getByRole('button', { name: 'Accept' })).toBeVisible();
   });
 
+  test('DOCE-COMMENTS-3.7 measures an anchor again when text typed before it moves it', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('comments');
+    const anchor = content(page).locator('mark[data-comment-id]').first();
+    const thread = card(page, 'Is one second measured');
+    await expect(thread).toBeVisible();
+    // The highlight the layer draws for that anchor: the one on its text, found once.
+    const mark = await anchor.boundingBox();
+    const index = await page.locator('.ui-annotation-layer__mark').evaluateAll(
+      (marks, at) =>
+        marks.findIndex((each) => {
+          const box = each.getBoundingClientRect();
+          return Math.abs(box.x - at.x) < 1 && Math.abs(box.y - at.y) < 1;
+        }),
+      mark ?? { x: 0, y: 0 },
+    );
+    expect(index).toBeGreaterThanOrEqual(0);
+    const drawn = page.locator('.ui-annotation-layer__mark').nth(index);
+    // The anchor's highlight, drawn by the layer, sits on its text.
+    const apart = async () => {
+      const [mark, shown] = [await anchor.boundingBox(), await drawn.boundingBox()];
+      if (!mark || !shown) return Infinity;
+      return Math.abs(mark.x - shown.x) + Math.abs(mark.y - shown.y);
+    };
+    await expect.poll(apart).toBeLessThan(1);
+    // Words typed before it on its line move it along the line: measured again, though no line
+    // of any block moved.
+    const paragraph = anchor.locator('xpath=ancestor::p[1]');
+    const box = await paragraph.boundingBox();
+    if (!box) throw new Error('The paragraph should be laid out.');
+    await page.mouse.click(box.x + 2, box.y + 4);
+    await page.keyboard.press('Home');
+    const before = await top(anchor);
+    const left = (await anchor.boundingBox())?.x ?? 0;
+    await page.keyboard.type('x');
+    await expect.poll(async () => (await anchor.boundingBox())?.x ?? 0).not.toBe(left);
+    // In the frames after the key, before the thread's moved target is stored 800 ms on, which
+    // lists the threads again and so measures every anchor.
+    await expect.poll(apart, { timeout: 500 }).toBeLessThan(1);
+    // A block started before it moves it and every card after it down a line.
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => top(anchor)).toBeGreaterThan(before + 8);
+    await expect.poll(apart).toBeLessThan(1);
+    await expect
+      .poll(async () => Math.abs((await top(thread)) - (await top(anchor))))
+      .toBeLessThan(16);
+  });
+
   test('DOCE-COMMENTS-2.23 opens a card only on request with markers', async ({ lab, page }) => {
     await lab.open('comments');
     await page.getByLabel('Markers, cards on request').check();
