@@ -3,6 +3,7 @@
 // the anchor becomes the document's (`comment_highlight`). Without a selection, a comment starts
 // on the text block holding the caret; a cell selection starts it on each selected cell.
 
+import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import {
   type Command,
   type EditorState,
@@ -16,6 +17,7 @@ import {
   anchorCommentRanges,
   type AnchorOptions,
   type CommentRange,
+  outOfHistory,
   selectionRanges,
 } from './comments.js';
 
@@ -91,7 +93,7 @@ export function commitCommentDraft(id: string, options: AnchorOptions = {}): Com
     const tr = state.tr;
     if (!anchorCommentRanges(tr, { thread: id, ranges: draft.ranges }, options)) return false;
     const meta: DraftMeta = { clear: true };
-    dispatch?.(tr.setMeta(draftKey, meta));
+    dispatch?.(outOfHistory(tr.setMeta(draftKey, meta)));
     return true;
   };
 }
@@ -105,6 +107,11 @@ function apply(tr: Transaction, draft: CommentDraft | null): CommentDraft | null
     .map(({ from, to }) => ({ from: tr.mapping.map(from, 1), to: tr.mapping.map(to, -1) }))
     .filter(({ from, to }) => from < to);
   return draftOf(draft.id, ranges);
+}
+
+/** The text a comment being started quotes: its ranges' alone, as a column of cells' text. */
+export function draftQuote(doc: ProseMirrorNode, draft: CommentDraft): string {
+  return draft.ranges.map(({ from, to }) => doc.textBetween(from, to, ' ', ' ')).join(' ');
 }
 
 /** Keeps the comment being started and draws its anchor, as the stored anchors are drawn. */

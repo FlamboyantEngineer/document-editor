@@ -1,7 +1,8 @@
 // A document's comment threads as Word's comments: each comment of a thread is a comment around
 // the thread's anchored text, the replies linked to the opening comment by its paragraph id, and a
 // resolved thread's opening comment marked done. A thread the document does not anchor, or that the
-// host does not pass, is left out.
+// host does not pass, is left out. A footnote holds no comment of its own, as word processors do
+// not all open one there: a thread on a footnote's text is around the footnote's reference.
 
 import type { StoredNode } from '../document-format.js';
 import { keptContent, type SuggestionsMode } from '../left-out.js';
@@ -44,16 +45,24 @@ interface Anchored {
 export interface WordComments {
   readonly anchored: Map<string, Anchored>;
   readonly started: Set<string>;
+  /** The threads on each footnote's kept text, which mark its reference. */
+  readonly footnotes: Map<StoredNode, readonly string[]>;
   readonly authorName: (author: string) => string;
 }
 
-const threadsOf = (node: StoredNode) =>
+const markedThreads = (node: StoredNode) =>
   (node.marks ?? [])
     .filter((mark) => mark.type === 'comment')
     .map((mark) => mark.attrs?.thread)
     .filter((thread): thread is string => typeof thread === 'string' && thread !== '');
 
-// Each node a writer keeps, in document order, parents before their content.
+// The threads that mark a node: its own, and a footnote's those of its text.
+const threadsOf = (comments: WordComments, node: StoredNode) => [
+  ...new Set([...markedThreads(node), ...(comments.footnotes.get(node) ?? [])]),
+];
+
+// Each node a writer keeps, in document order, parents before their content; a footnote's content
+// is its own.
 function visit(
   content: readonly StoredNode[] | undefined,
   suggestions: SuggestionsMode,
@@ -61,8 +70,26 @@ function visit(
 ) {
   for (const node of keptContent(content, suggestions)) {
     found(node);
-    visit(node.content, suggestions, found);
+    if (node.type !== 'footnote') visit(node.content, suggestions, found);
   }
+}
+
+// The threads that mark a footnote's kept text, at any depth.
+function noteThreads(note: StoredNode, suggestions: SuggestionsMode): string[] {
+  const threads: string[] = [];
+  const collect = (content: readonly StoredNode[] | undefined) => {
+    for (const node of keptContent(content, suggestions)) {
+      threads.push(...markedThreads(node));
+      collect(node.content);
+    }
+  };
+  collect(note.content);
+  return [...new Set(threads)];
+}
+
+/** No comments, as a footnote's text is written: its threads are around its reference. */
+export function withoutComments(comments: WordComments): WordComments {
+  return { ...comments, anchored: new Map(), started: new Set(), footnotes: new Map() };
 }
 
 /** The comments of the threads a document's content anchors. */
@@ -84,9 +111,17 @@ export function createWordComments(
     ),
   );
   const anchored = new Map<string, Anchored>();
+  const footnotes = new Map<StoredNode, readonly string[]>();
+  const comments: WordComments = {
+    anchored,
+    started: new Set(),
+    footnotes,
+    authorName: (author) => options.authorName?.(author) || author,
+  };
   let next = 0;
   visit(content, options.suggestions, (node) => {
-    for (const id of threadsOf(node)) {
+    if (node.type === 'footnote') footnotes.set(node, noteThreads(node, options.suggestions));
+    for (const id of threadsOf(comments, node)) {
       const known = anchored.get(id);
       if (known) known.last = node;
       const thread = records.get(id);
@@ -95,13 +130,12 @@ export function createWordComments(
       anchored.set(id, { thread, ids, last: node });
     }
   });
-  const names = options.authorName;
-  return { anchored, started: new Set(), authorName: (author) => names?.(author) || author };
+  return comments;
 }
 
 /** The range starts a node opens: of each thread it marks whose range has not started. */
 export function commentStarts(comments: WordComments, node: StoredNode): string {
-  return threadsOf(node)
+  return threadsOf(comments, node)
     .filter((id) => comments.anchored.has(id) && !comments.started.has(id))
     .map((id) => {
       comments.started.add(id);
@@ -114,7 +148,7 @@ export function commentStarts(comments: WordComments, node: StoredNode): string 
 
 /** The range ends and comment references after a node: of each thread it is the last node of. */
 export function commentEnds(comments: WordComments, node: StoredNode): string {
-  return threadsOf(node)
+  return threadsOf(comments, node)
     .map((id) => comments.anchored.get(id))
     .filter((anchored): anchored is Anchored => anchored?.last === node)
     .map((anchored) =>

@@ -6,12 +6,17 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { countMatches, readZipParts } from '../../../test/docx-parts.js';
+import { wordSchemaErrors } from '../../../test/word-schema.js';
+import { resolveParagraphNumberingConfig } from '../numbering/document-numbering.js';
+import { numbersParagraphs } from '../numbering/paragraph-numbering.js';
+import { BASE_TEMPLATE } from '../templates/base-template.js';
+import { templateScopeStyles } from '../templates/template-properties.js';
 import { findTemplateSection } from '../templates/template-sections.js';
 import type { DocumentFile, StoredNode } from './document-format.js';
 import { writeDocx } from './docx.js';
 import { keptContent } from './left-out.js';
 import type { TemplateFile } from './template-format.js';
-import { resolveTemplateFile } from './template-format-resolve.js';
+import { mergeTemplateFiles, resolveTemplateFile } from './template-format-resolve.js';
 
 const root = join(import.meta.dirname, '../../../test/fixtures/documents');
 const readJson = <T>(path: string) => JSON.parse(readFileSync(path, 'utf8')) as T;
@@ -59,9 +64,9 @@ const threadIds = (file: DocumentFile) => [
   ),
 ];
 
-describe.each(documents)('the regression document $name in Word', ({ file }) => {
-  const template = templateOf(file);
-  const threads = threadIds(file).map((id) => ({
+// An open thread with a reply for each thread the document anchors.
+const threadsOf = (file: DocumentFile) =>
+  threadIds(file).map((id) => ({
     id,
     state: 'open' as const,
     entries: [
@@ -69,7 +74,21 @@ describe.each(documents)('the regression document $name in Word', ({ file }) => 
       { author: 'p2', text: 'A reply' },
     ],
   }));
-  const parts = readZipParts(writeDocx(file, { template, comments: { threads } }));
+
+const writtenParts = (file: DocumentFile) =>
+  readZipParts(
+    writeDocx(file, { template: templateOf(file), comments: { threads: threadsOf(file) } }),
+  );
+
+it('DOCE-FORMAT-5.2 writes every part of every regression document valid against the schema', async () => {
+  const written = new Map(documents.map(({ name, file }) => [name, writtenParts(file)]));
+  expect(await wordSchemaErrors(written)).toEqual([]);
+});
+
+describe.each(documents)('the regression document $name in Word', ({ file }) => {
+  const template = templateOf(file);
+  const threads = threadsOf(file);
+  const parts = writtenParts(file);
   const document = parts.get('word/document.xml') ?? '';
   const content = file.sections.flatMap((section) => section.content);
 
@@ -115,6 +134,36 @@ describe.each(documents)('the regression document $name in Word', ({ file }) => 
       expect(numbered).toBeGreaterThanOrEqual(top.length);
     }
     expect(countMatches(document, /<w:pStyle w:val="Title"\/>/)).toBe(titles.length);
+  });
+
+  it('DOCE-FORMAT-5.5 shows no paragraph number where no scope numbers paragraphs', () => {
+    // The template as the writer reads it, over the base template, as a host resolves it.
+    const resolved = mergeTemplateFiles(BASE_TEMPLATE, template);
+    const scopes = file.sections.map((section) =>
+      templateScopeStyles(resolved, findTemplateSection(resolved, section.name)),
+    );
+    const numbered = scopes.some((styles) =>
+      numbersParagraphs(resolveParagraphNumberingConfig(styles.paragraph)),
+    );
+    const numbering = parts.get('word/numbering.xml') ?? '';
+    // The paragraphs' definitions, and the numbers that count on them with levels of their own.
+    const definitions = [
+      ...numbering.matchAll(/<w:abstractNum w:abstractNumId="(\d+)">(.*?)<\/w:abstractNum>/g),
+    ].filter(([, , body]) => body?.includes('<w:name w:val="Paragraphs"/>'));
+    const ids = new Set(definitions.map(([, id]) => id));
+    const levels = [
+      ...definitions.map(([, , body]) => body ?? ''),
+      ...[
+        ...numbering.matchAll(
+          /<w:num w:numId="\d+"><w:abstractNumId w:val="(\d+)"\/>(.*?)<\/w:num>/g,
+        ),
+      ]
+        .filter(([, id]) => ids.has(id))
+        .map(([, , body]) => body ?? ''),
+    ].join('');
+    const shown = countMatches(levels, /<w:lvlText w:val="[^"]/);
+    if (numbered) expect(shown).toBeGreaterThan(0);
+    else expect(shown).toBe(0);
   });
 
   it('DOCE-FORMAT-5.6 writes each section with its page and its header and footer', () => {

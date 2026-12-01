@@ -16,6 +16,14 @@ export interface ParagraphLevelStyle {
 }
 
 /**
+ * Whether a paragraph style numbers paragraphs: its format is switched on and numbers a level. A
+ * level's own format numbers nothing while the style's is off.
+ */
+export function numbersParagraphs(config: Pick<ParagraphNumberingConfig, 'styleConfig'>): boolean {
+  return (config.styleConfig?.levels.length ?? 0) > 0;
+}
+
+/**
  * A paragraph level's format and indentation. A configured row describes the whole displayed
  * depth under the headings, so below a heading only the paragraph's own levels are kept.
  */

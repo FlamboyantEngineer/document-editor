@@ -41,7 +41,7 @@ import {
 import { writeStylesPart } from './docx/styles.js';
 import { WORD_NAMESPACES, XML_DECLARATION } from './docx/word-xml.js';
 import type { Writing } from './docx/writing.js';
-import type { SuggestionsMode } from './left-out.js';
+import type { LeftOutNode, SuggestionsMode } from './left-out.js';
 import type { TemplateFile, TemplateSection } from './template-format.js';
 import { mergeTemplateFiles } from './template-format-resolve.js';
 import type { WriterValues } from './writer-values.js';
@@ -59,6 +59,8 @@ export interface DocxOptions {
   readonly values?: WriterValues | undefined;
   /** The comment threads the document anchors, from the host's comment store, with authors' names. */
   readonly comments?: WordCommentOptions | undefined;
+  /** Called with each stored node the writer leaves out because it cannot write it. */
+  readonly onLeftOut?: ((node: LeftOutNode) => void) | undefined;
 }
 
 interface WrittenSection {
@@ -96,11 +98,14 @@ function writeSections(file: DocumentFile, template: TemplateFile, options: Docx
   const shared = {
     suggestions,
     values: options.values ?? {},
+    storedValues: file.values ?? {},
+    leftOut: options.onLeftOut ?? (() => undefined),
     links: [],
     footnotes: [],
     footnoteLinks: [],
     comments: createWordComments(content, { ...options.comments, suggestions }),
     structural: true,
+    pageRegion: false,
   };
   const scopedOf = sectionStyles(template, file);
   // The text after each footnote's number in its note, its section's.

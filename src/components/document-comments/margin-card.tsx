@@ -8,12 +8,8 @@ import type { CommentThread } from '../../host/index.js';
 import { getComposedActiveElement } from '../../utils/composed-focus.js';
 import { useFocusHandOver } from './card-focus.js';
 import { hooks } from './comment-cards.js';
-import {
-  type CardActions,
-  type CommentItem,
-  isSameItem,
-  renderCommentCard,
-} from './comment-items.js';
+import { type CardActions, type CommentItem, renderCommentCard } from './comment-items.js';
+import { isSameItem } from './same-items.js';
 import { cardElementId, focusCard, focusReplyOnPress } from './use-open-cards.js';
 
 /** A card as the margin and the panel draw one: its item and what it does. */

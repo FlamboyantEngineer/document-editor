@@ -405,25 +405,38 @@ describe('writeDocx', () => {
       readZipParts(writeDocx(file, { suggestions: 'rejected' })).get('word/document.xml') ?? '';
     expect(rejected).not.toContain('[Pond]');
     expect(rejected).toContain('Gone paragraph');
-    expect(rejected).toContain('>{{document.title}}</w:t>');
+    // With no value from the host and none stored, the variable shows nothing, as in the editor.
+    expect(rejected).not.toContain('{{document.title}}');
+    expect(rejected).toContain(
+      '<w:tag w:val="variable:document.title"/></w:sdtPr><w:sdtContent><w:r><w:t xml:space="preserve"></w:t>',
+    );
   });
 
   it('DOCE-FORMAT-5.5 leaves an unnumbered heading without a number, restarting paragraphs', () => {
     const files = readZipParts(
-      writeDocx({
-        formatVersion: 1,
-        sections: [
-          {
-            name: null,
-            content: [
-              { type: 'paragraph', content: [text('Before')] },
-              { type: 'heading', attrs: { numbered: false }, content: [text('Preface')] },
-              { type: 'paragraph', content: [text('After')] },
-              { type: 'heading', content: [text('Start')] },
-            ],
+      writeDocx(
+        {
+          formatVersion: 1,
+          sections: [
+            {
+              name: null,
+              content: [
+                { type: 'paragraph', content: [text('Before')] },
+                { type: 'heading', attrs: { numbered: false }, content: [text('Preface')] },
+                { type: 'paragraph', content: [text('After')] },
+                { type: 'heading', content: [text('Start')] },
+              ],
+            },
+          ],
+        },
+        {
+          template: {
+            formatVersion: 1,
+            id: 't',
+            styles: { paragraph: { numbering: { enabled: true, format: '1.' } } },
           },
-        ],
-      }),
+        },
+      ),
     );
     const document = files.get('word/document.xml') ?? '';
     expect(document).toContain(

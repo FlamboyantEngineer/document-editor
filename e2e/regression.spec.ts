@@ -555,6 +555,63 @@ test.describe('list split stress', () => {
     expect(numbers).toEqual(numbers.map((_, index) => index + 1));
   });
 
+  test('DOCE-PAGINATION-4.1 numbers a list nested in a continuation or a list starting past 1 from its own start, on the pages and in print', async ({
+    page,
+  }) => {
+    await openDocument(page, 'minimal-paragraph');
+    const text = (value: string) => ({ type: 'text', text: value });
+    const item = (value: string, ...nested: StoredNode[]) => ({
+      type: 'listItem',
+      content: [{ type: 'paragraph', content: [text(value)] }, ...nested],
+    });
+    const nested = { type: 'orderedList', content: [item('nested first'), item('nested second')] };
+    const file = {
+      formatVersion: 1,
+      sections: [
+        {
+          content: [
+            {
+              type: 'orderedList',
+              attrs: { start: 3 },
+              content: [item('three', nested), item('four')],
+            },
+            {
+              type: 'orderedList',
+              content: Array.from({ length: 70 }, (_, index) =>
+                index === 60
+                  ? item(`item ${String(index + 1)}`, nested)
+                  : item(`item ${String(index + 1)}`),
+              ),
+            },
+          ],
+        },
+      ],
+    } as unknown as DocumentFile;
+    await page.evaluate((stored) => window.regressionLab.load(stored), file);
+    await waitForLab(page);
+    await settle(page);
+    // Each nested list's first number, as its own counter starts it, and the long list's parts.
+    const read = () =>
+      [...document.querySelectorAll('ol ol')].map(
+        (list) =>
+          Number(/ordered-list (-?\d+)/u.exec(getComputedStyle(list).counterReset)?.[1] ?? 0) + 1,
+      );
+    const parts = await page.evaluate(
+      () => document.querySelectorAll('.pm-page-content > ol[data-split-part-index]').length,
+    );
+    expect(parts).toBeGreaterThan(1);
+    expect(await page.evaluate(read)).toEqual([1, 1]);
+    const html = await page.evaluate(
+      (href) => window.regressionLab.snapshot({ stylesheets: [href] }) ?? '',
+      new URL('build/reference.css', page.url()).href,
+    );
+    const printed = await page.context().newPage();
+    await printed.setContent(html);
+    await printed.emulateMedia({ media: 'print' });
+    expect(await printed.evaluate(read)).toEqual([1, 1]);
+    await printed.close();
+  });
+
   for (const name of [
     'long-bullet-list-with-nesting',
     'oversized-blocks',
