@@ -74,6 +74,13 @@ Values the document generates shall not count as a change: a reference's text, a
 Implementation: `src/engine/version-blocks.ts`, `src/engine/version-compare.ts`
 Verification: `src/engine/version-compare.test.ts`, `src/engine/version-changes.test.ts`
 
+### DOCE-VERSIONS-1.11 - Footnotes
+
+A footnote's text shall be compared as a block of its own: its entry in the footnote area, keyed by its footnote's id (`note`), with its words marked there as a block's are (DOCE-VERSIONS-2.1). The block holding a footnote's marker shall read its footnotes' text as part of what it holds, so it is a `modification` when one of them changed; a footnote's entry change shall count with that block, not on its own (DOCE-VERSIONS-2.6), and shall never be a move. A footnote deleted with its marker shall have no deletion of its own and shall not be a place for deleted blocks: in markup its struck marker (`data-diff-footnote`) shall carry the footnote's text as its title. A block holding a footnote's marker shall be compared with the whole version, not alone (DOCE-VERSIONS-2.5).
+
+Implementation: `src/engine/version-footnotes.ts`, `src/engine/version-blocks.ts`, `src/engine/version-collect.ts`, `src/engine/version-compare.ts`, `src/engine/version-decorations.ts`, `src/engine/version-scope.ts`
+Verification: `src/engine/version-blocks.test.ts`, `e2e/version-cases.spec.ts`
+
 ## DOCE-VERSIONS-2 - Showing changes
 
 ### DOCE-VERSIONS-2.1 - Decorations
@@ -99,10 +106,10 @@ Verification: `e2e/versions.spec.ts`
 
 ### DOCE-VERSIONS-2.4 - Changed lines
 
-`createChangeLines()` shall draw, inside each block it is given lines for (`setChangeLines`), a bar for each line (`de-change-lines__line`) with its kind (`data-diff-line`) and its top and height from the block's top (`--de-change-line-top`, `--de-change-line-height`), and keep the lines where their blocks go until they are set again. Changes on one line merge into the strongest (`strongerChange`): a modification, then an insertion, a deletion, a formatting change and a pending suggestion. The document editor shall install it, and, while the document shows changes or the simple markup shows suggestions (DOCE-EDITOR-6.5), measure the lines of each block whose text changed, and in the simple markup of each text block holding a suggestion's text, after each render and whenever the editor's box changes size, as when a frame that was hidden shows or its width reflows the lines; a line holding suggested text, or where hidden suggested-deleted text sits, takes the kind `suggestion`, and the template's change bar settings never hide it; a line takes the strongest change marked on it, a deleted block's text the deletion, blocks deleted before or after a block whose text does not show its first or last line, and every line of a block whose formatting changed too at least the formatting; each line reaches halfway to the next, so the bars of successive lines meet. A kind of change the template's change bars turn off where the block is (its section's setting, or else the template's) shall not count, so it never hides a shown kind on the same line. With the lines, the editor shall measure how far each barred block, one with a bar of its own or with line bars, sits inside its page's content box (`--de-change-bar-inset-left`, `--de-change-bar-inset-right`, unscaled), so the reference sheet draws every bar in one column at the template's offset from the page's content, whatever the block's indent or nesting (a list item, a table cell, a quotation). In the web layout (`data-layout="web"`) the reference sheet shall draw no bar for a change from an older version, a block's or a line's, and keep a pending suggestion's line bars.
+`createChangeLines()` shall draw, inside each block it is given lines for (`setChangeLines`), a bar for each line (`de-change-lines__line`) with its kind (`data-diff-line`) and its top and height from the block's top (`--de-change-line-top`, `--de-change-line-height`), and keep the lines where their blocks go until they are set again. Changes on one line merge into the strongest (`strongerChange`): a modification, then an insertion, a deletion, a formatting change and a pending suggestion. The document editor shall install it, and, while the document shows changes or the simple markup shows suggestions (DOCE-EDITOR-6.5), measure the lines of each block whose text changed, and in the simple markup of each text block holding a suggestion's text, after each render and whenever the editor's box changes size, as when a frame that was hidden shows or its width reflows the lines; a line holding suggested text, or where hidden suggested-deleted text sits, takes the kind `suggestion`, and the template's change bar settings never hide it; a line takes the strongest change marked on it, a deleted block's text the deletion, blocks deleted before or after a block whose text does not show its first or last line, and every line of a block whose formatting changed too at least the formatting; each line reaches halfway to the next, so the bars of successive lines meet. A kind of change the template's change bars turn off where the block is (its section's setting, or else the template's) shall not count, so it never hides a shown kind on the same line. With the lines, the editor shall measure how far each barred block, one with a bar of its own or with line bars, sits inside its page's content box, or its footnote area for a footnote's entry (`--de-change-bar-inset-left`, `--de-change-bar-inset-right`, unscaled), so the reference sheet draws every bar in one column at the template's offset from the page's content, whatever the block's indent or nesting (a list item, a table cell, a quotation). In the web layout (`data-layout="web"`) the reference sheet shall draw no bar for a change from an older version, a block's or a line's, and keep a pending suggestion's line bars.
 
-Implementation: `src/engine/change-lines.ts`, `src/components/document-editor/change-lines-measure.ts`
-Verification: `src/engine/change-lines.test.ts`, `src/components/document-editor/change-lines-measure.test.ts`, `e2e/versions.spec.ts`, `e2e/template-workspace.spec.ts`
+Implementation: `src/engine/change-lines.ts`, `src/components/document-editor/change-lines-measure.ts`, `src/components/document-editor/change-bar-insets.ts`
+Verification: `src/engine/change-lines.test.ts`, `src/components/document-editor/change-lines-measure.test.ts`, `e2e/versions.spec.ts`, `e2e/template-workspace.spec.ts`, `e2e/version-cases.spec.ts`
 
 ### DOCE-VERSIONS-2.5 - Comparing only when needed
 
@@ -161,6 +168,13 @@ Scoping a comparison to a heading shall show only the changes in its headed sect
 
 Implementation: `labs/src/versions.lab.tsx`, `labs/reference/document.css`
 Verification: `e2e/versions.spec.ts`
+
+### DOCE-VERSIONS-3.7 - Version cases
+
+The version cases lab shall compare, one case at a time (`?case=`), two versions of a short document that each hold a corner of the comparison (footnotes edited or deleted, a block moved and reworded, blocks deleted beside a heading, a list or a table, tables that come and go, everything deleted) and show the newer with its changes and their counts by kind.
+
+Implementation: `labs/src/version-cases.lab.tsx`, `labs/src/version-cases.ts`
+Verification: `e2e/version-cases.spec.ts`
 
 ## DOCE-VERSIONS-4 - History
 

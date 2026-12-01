@@ -66,11 +66,14 @@ export function outsideScopeDecorations(
 export function countVersionChanges(changes: readonly VersionChange[]): VersionChangeCounts {
   const counts = { insertion: 0, deletion: 0, modification: 0, formatting: 0, move: 0 };
   for (const change of changes) {
+    // A footnote's change counts with the block holding its marker.
+    if (change.note !== undefined) continue;
     counts[change.kind] += 1;
     // A block that moved and changed counts as both.
     if (change.kind === 'move' && change.modified) counts.modification += 1;
   }
-  return { ...counts, total: changes.length };
+  const total = changes.filter((change) => change.note === undefined).length;
+  return { ...counts, total };
 }
 
 // Whether a mapping changes nothing from one position to another, so every position between them

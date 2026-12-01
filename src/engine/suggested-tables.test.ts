@@ -17,7 +17,7 @@ import { decideWithPolicy } from './suggestion-policy.js';
 import { suggestionRefusalReason } from './suggestion-refusal.js';
 import { suggestTransaction } from './suggestions.js';
 import { insertTable } from './tables.js';
-import { collectVersionBlocks } from './version-compare.js';
+import { collectVersionBlocks } from './version-collect.js';
 
 const text = (value: string) => ({ type: 'text', text: value });
 const paragraph = (value: string): StoredNode =>

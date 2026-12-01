@@ -7,6 +7,7 @@
 import type { Attrs, Mark, Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
 import { isStructureNode } from '../model/schema/document-structure.js';
 import { blockBeforeFormatChange, marksBeforeFormatChange } from './suggested-formatting.js';
+import { FOOTNOTE_MARKER } from './version-footnotes.js';
 
 /** How the versions' suggestions count: as if every one were rejected, or accepted. */
 export type CompareSuggestions = 'rejected' | 'accepted';
@@ -28,6 +29,8 @@ export interface VersionBlockReading {
   readonly references: string;
   /** The values the document generates in it: generated text and attributes. */
   readonly generated: string;
+  /** The footnote each object character (`￼`) of `text` marks, null for another object. */
+  readonly objects: (string | null)[];
 }
 
 // The attributes that say where a block is or who wrote it, not how it looks.
@@ -178,6 +181,7 @@ export function readVersionBlock(
   const block = blockRead(node, suggestions);
   const values: string[] = [JSON.stringify(attrsOf(block, true))];
   const content: string[] = [attrsContent(block)];
+  const objects: (string | null)[] = [];
   let text = '';
   let authored = '';
   node.forEach((child, offset) => {
@@ -194,6 +198,10 @@ export function readVersionBlock(
     if (!child.isText) {
       values.push(JSON.stringify(attrsOf(inline, true)));
       content.push(attrsContent(inline));
+    }
+    if (value === '￼') {
+      const note: unknown = child.attrs.footnoteId;
+      objects.push(child.type.name === FOOTNOTE_MARKER && typeof note === 'string' ? note : null);
     }
     if (isGeneratedRun(child)) {
       values.push(value);
@@ -214,6 +222,7 @@ export function readVersionBlock(
       links: '',
       references: '',
       generated: text + format,
+      objects,
     };
   }
   return {
@@ -225,6 +234,7 @@ export function readVersionBlock(
     links: links.join('\n'),
     references: references.join('\n'),
     generated: values.join(''),
+    objects,
   };
 }
 

@@ -90,3 +90,74 @@ describe('blocks without ids', () => {
     expect(edited.map(({ kind }) => kind)).toEqual(['modification']);
   });
 });
+
+describe('footnotes', () => {
+  const noted = (note: string | null, after = ' and goes on.'): StoredNode => ({
+    type: 'paragraph',
+    attrs: { id: 'a0000001' },
+    content: [
+      { type: 'text', text: 'A sentence' },
+      ...(note === null
+        ? []
+        : [
+            {
+              type: 'footnote',
+              attrs: { id: 'fn000001' },
+              content: [{ type: 'text', text: note }],
+            },
+          ]),
+      { type: 'text', text: after },
+    ],
+  });
+  const other = paragraph('a0000002', 'Another paragraph.');
+
+  it('DOCE-VERSIONS-1.11 compares a footnote as text of its own, its marking block modified', () => {
+    const older = read(noted('The note about faults.'), other);
+    const newer = read(noted('The note about faults and limits.'), other);
+    const changes = compareVersions(older, newer);
+    expect(changes.map(({ kind, id, note, text }) => [kind, id, note, text])).toEqual([
+      ['modification', 'a0000001', undefined, 'A sentence￼ and goes on.'],
+      ['modification', null, 'fn000001', 'The note about faults and limits.'],
+    ]);
+    expect(changes[1]?.segments.filter(({ kind }) => kind !== 'kept')).toEqual([
+      { kind: 'inserted', text: ' and limits' },
+    ]);
+    // The footnote's change counts with its paragraph's.
+    expect(countVersionChanges(changes)).toMatchObject({ modification: 1, total: 1 });
+    // The words it gained are marked in the footnote area.
+    const marked = versionChangeDecorations(newer, changes, 'markup')
+      .find()
+      .filter(({ from }) => from >= (changes[1]?.parts[0]?.from ?? Infinity))
+      .map(drawn);
+    expect(marked).toEqual(
+      expect.arrayContaining([
+        { 'data-diff-change': 'modification', 'data-diff-lines': 'kept' },
+        { 'data-diff-change': 'insertion', 'data-diff-line': 'insertion' },
+      ]),
+    );
+    expect(compareVersions(older, read(noted('The note about faults.'), other))).toEqual([]);
+  });
+
+  it('DOCE-VERSIONS-1.11 never places a deleted block among the footnotes', () => {
+    const newer = read(noted('The note.'));
+    const changes = compareVersions(read(noted('The note.'), other), newer);
+    expect(changes.map(({ kind, id, at }) => [kind, id, at?.after])).toEqual([
+      ['deletion', 'a0000002', true],
+    ]);
+    // Placed after the last block of the content, not after the footnote's entry.
+    const at = changes[0]?.at?.from ?? -1;
+    expect(newer.nodeAt(at)?.attrs.dataId).toBe('a0000001');
+  });
+
+  it("DOCE-VERSIONS-1.11 names a deleted footnote's text on its struck marker", () => {
+    const older = read(noted('The note about faults.'), other);
+    const newer = read(noted(null), other);
+    const changes = compareVersions(older, newer);
+    expect(changes.map(({ kind, id }) => [kind, id])).toEqual([['modification', 'a0000001']]);
+    const titled = versionChangeDecorations(newer, changes, 'markup')
+      .find()
+      .map((decoration) => String((decoration.spec as { key?: string }).key))
+      .filter((key) => key.endsWith('|The note about faults.'));
+    expect(titled).toHaveLength(1);
+  });
+});

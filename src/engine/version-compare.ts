@@ -5,15 +5,15 @@
 // every suggestion accepted.
 
 import type { Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
-import { regionKind } from '../model/index.js';
 import { commonSubsequence } from './common-subsequence.js';
 import { diffText, type TextSegment } from './text-diff.js';
+import { type CompareSuggestions, containersOf, readVersionBlock } from './version-blocks.js';
 import {
-  type CompareSuggestions,
-  containersOf,
-  readVersionBlock,
-  type VersionBlockReading,
-} from './version-blocks.js';
+  collectVersionBlocks,
+  isPageChrome,
+  type VersionBlock,
+  withoutLengths,
+} from './version-collect.js';
 import { pairUnmatchedBlocks } from './version-pairing.js';
 
 export type { CompareSuggestions } from './version-blocks.js';
@@ -57,25 +57,16 @@ export interface VersionChange {
   readonly targets?: readonly VersionChangeTarget[] | undefined;
   /** For a modification: whether only values the document generates changed. */
   readonly generated?: boolean | undefined;
-}
-
-/** A block of a version: its identity, its parts, how it reads and the containers it sits in. */
-export interface VersionBlock extends VersionBlockReading {
-  key: string;
-  readonly id: string | null;
-  /** Its node type's name. */
-  readonly type: string;
-  readonly parts: { from: number; to: number }[];
-  text: string;
-  readonly positions: number[];
-  authored: string;
-  generated: string;
-  /** Its containers, outermost first, by kind and what they hold. */
-  readonly container: string;
-  /** Its containers' presentation, outermost first. */
-  readonly containerFormat: string;
-  /** The element id of the innermost container that has one (`containersOf`). */
-  readonly parent: string | null;
+  /**
+   * For a footnote's entry: its footnote's id. Its change shows in the footnote area and counts
+   * with the block holding the footnote's marker; a deleted entry shows as its struck marker.
+   */
+  readonly note?: string | undefined;
+  /**
+   * For a block both versions hold: the text of the footnote of each object character (`￼`) of
+   * its older text, null for another object, when it marked footnotes.
+   */
+  readonly previousNotes?: readonly (string | null)[] | undefined;
 }
 
 /** An older version read once, so newer versions are compared with it without reading it again. */
@@ -96,96 +87,6 @@ export interface CompareOptions {
    * Defaults to false.
    */
   readonly generated?: boolean | undefined;
-}
-
-// The regions drawn around the document's content, which no version holds.
-const isPageChrome = (node: ProseMirrorNode) => {
-  const kind = regionKind(node);
-  return kind !== null && kind !== 'content';
-};
-
-// A block's formatting without its runs' lengths, which change with its text.
-const withoutLengths = (format: string) => format.replace(/\|\d+:/g, '|');
-
-// A later part of a split block: its text and positions join the first part's.
-function joinPart(
-  block: VersionBlock,
-  read: VersionBlockReading,
-  part: { from: number; to: number },
-) {
-  block.parts.push(part);
-  block.text += read.text;
-  block.authored += read.authored;
-  block.generated += read.generated;
-  block.positions.push(...read.positions);
-}
-
-// The element ids of the blocks a suggested split replaces, by the split's suggestion id: with the
-// split accepted, its first half takes the id, as accepting it does (`keepSuggestedBlock`).
-function splitIdentities(suggestions: CompareSuggestions) {
-  const replaced = new Map<string, string | null>();
-  return {
-    /** Whether the reading leaves a block suggested whole out, with all it holds. */
-    leavesOut(node: ProseMirrorNode): boolean {
-      const kind: unknown = node.attrs.suggestionSplitKind;
-      const left = kind === (suggestions === 'rejected' ? 'insertion' : 'deletion');
-      if (left && kind === 'deletion') {
-        const { dataId, suggestionSplitId: split } = node.attrs;
-        if (typeof split === 'string' && !replaced.has(split))
-          replaced.set(split, typeof dataId === 'string' ? dataId : null);
-      }
-      return left;
-    },
-    /** A block's element id, the one of the block it replaces for a split's first half. */
-    idOf(node: ProseMirrorNode): string | null {
-      const { dataId, suggestionSplitKind: kind, suggestionSplitId: split } = node.attrs;
-      const own = typeof dataId === 'string' ? dataId : null;
-      if (kind !== 'insertion' || typeof split !== 'string' || !replaced.has(split)) return own;
-      const original = replaced.get(split) ?? null;
-      replaced.delete(split);
-      return original ?? own;
-    },
-  };
-}
-
-/**
- * A version's blocks in reading order: text blocks and leaf blocks, split parts joined, with their
- * suggestions rejected unless they are to count as accepted.
- */
-export function collectVersionBlocks(
-  doc: ProseMirrorNode,
-  suggestions: CompareSuggestions = 'rejected',
-): VersionBlock[] {
-  const blocks: VersionBlock[] = [];
-  const seen = new Map<string, number>();
-  const splits = splitIdentities(suggestions);
-  doc.descendants((node, pos) => {
-    if (isPageChrome(node)) return false;
-    // A block suggested whole, such as a table, or a block a split replaces, goes with all it holds.
-    if (splits.leavesOut(node)) return false;
-    const id = splits.idOf(node);
-    if (!node.isBlock || !(node.isTextblock || node.isAtom)) return true;
-    const { container, containerFormat, generated, parent } = containersOf(
-      doc.resolve(pos),
-      suggestions,
-    );
-    const read = readVersionBlock(node, { pos, suggestions, generated });
-    const part = { from: pos, to: pos + node.nodeSize };
-    const last = blocks.at(-1);
-    if (id && last?.id === id && node.attrs.splitPartIndex !== null) {
-      joinPart(last, read, part);
-      return false;
-    }
-    // A block without an id is known by its container, its formatting and its text.
-    const base = id ?? `${parent ?? ''}#${withoutLengths(read.format)}#${read.authored}`;
-    const count = seen.get(base) ?? 0;
-    seen.set(base, count + 1);
-    const key = count ? `${base}#${String(count)}` : base;
-    const type = node.type.name;
-    blocks.push({ ...read, key, id, type, parts: [part], container, containerFormat, parent });
-    return false;
-  });
-  return blocks;
 }
 
 // The keys both versions hold that keep their order: a longest common subsequence.
@@ -251,10 +152,18 @@ function changeOf(
     structureChanged,
     targets,
     generated: kind === 'modification' && !edited,
+    ...footnotesOf(newer, older),
   };
 }
 
+// A changed block's footnote facts: its own footnote, and its older text's footnotes.
+const footnotesOf = (newer: VersionBlock, older: VersionBlock) => ({
+  ...(newer.note === undefined ? {} : { note: newer.note }),
+  ...(older.objectNotes ? { previousNotes: older.objectNotes } : {}),
+});
+
 // Where a deleted block goes: before the next block the newer version still holds, else at its end.
+// Footnote entries are neither placed nor places: a deleted footnote shows as its struck marker.
 function deletionsOf(
   older: readonly VersionBlock[],
   newerByKey: ReadonlyMap<string, VersionBlock>,
@@ -278,6 +187,7 @@ function deletionsOf(
     pending = [];
   };
   for (const block of older) {
+    if (block.note !== undefined) continue;
     const kept = newerByKey.get(block.key);
     if (!kept) pending.push(block);
     else if (pending.length) place({ ...firstPart(kept), after: false });
@@ -298,6 +208,7 @@ const insertionOf = (block: VersionBlock): VersionChange => ({
   previousText: null,
   segments: [],
   positions: block.positions,
+  ...(block.note === undefined ? {} : { note: block.note }),
 });
 
 /** Reads an older version's blocks, to compare newer versions with it (`compareWithOlder`). */
@@ -340,6 +251,8 @@ export function compareBlockWithOlder(
   const read = readVersionBlock(node, { pos, suggestions, generated });
   const parts = [{ from: pos, to: pos + node.nodeSize }];
   const type = node.type.name;
+  // A block that marks a footnote reads its footnote's text, which is read with the whole version.
+  if (read.objects.some((note) => note !== null)) return undefined;
   const block = { ...read, key: id, id, type, parts, container, containerFormat, parent };
   if (shown?.kind === 'insertion') return insertionOf(block);
   const previous = older.byKey.get(id);
@@ -384,10 +297,11 @@ export function compareWithOlder(older: OlderVersion, newer: ProseMirrorNode): V
   for (const block of after) {
     const previous = olderByKey.get(block.key);
     const change = previous
-      ? changeOf(block, previous, { moved: !kept.has(block.key), options })
+      ? changeOf(block, previous, { moved: !kept.has(block.key) && !block.note, options })
       : insertionOf(block);
     if (change) changes.push(change);
   }
-  changes.push(...deletionsOf(before, newerByKey, after.at(-1)));
+  const last = after.findLast((block) => block.note === undefined);
+  changes.push(...deletionsOf(before, newerByKey, last));
   return changes.sort((a, b) => placeOfVersionChange(a) - placeOfVersionChange(b));
 }
