@@ -26,6 +26,7 @@ import {
   runCommand,
   text,
 } from '../../test/footnote-fixtures.js';
+import { setTextblockType } from '../engine/block-type.js';
 import { assignElementIds, createElementIds } from '../engine/element-ids.js';
 import { insertFootnote, listFootnotes } from '../engine/footnotes.js';
 import { identifyOutput } from '../engine/script-output.js';
@@ -3163,4 +3164,196 @@ it('DOCE-COLLAB-7.2 DOCE-TEMPLATES-9.1 takes a direct editor’s render over blo
   } finally {
     await suggester.close();
   }
+});
+
+describe('DOCE-SUGGESTIONS-4.6 DOCE-COLLAB-7.2 two writers’ formatting in a guarded room', () => {
+  const { strong } = schema.marks;
+  const formatChange = schema.marks.format_change;
+  // The range of the seeded word "Original".
+  const word = (doc: ProseMirrorNode) => {
+    let from = 0;
+    doc.descendants((node, pos) => {
+      if (node.isText && node.text === 'Original') from = pos;
+    });
+    return { from, to: from + 'Original'.length };
+  };
+  // Grace's suggested bold on the room's text, seeded before the writer joins.
+  const graceBold = (state: EditorState) => {
+    const { from, to } = word(state.doc);
+    if (!strong) throw new Error('No bold.');
+    const tr = suggestTransaction(state.tr.addMark(from, to, strong.create()), state, {
+      author: 'grace',
+      newId: () => 'f0000001',
+    });
+    if (!tr) throw new Error('Unsupported proposal.');
+    return state.apply(tr);
+  };
+  const formatChanges = (doc: Y.Doc) => {
+    const held = readContent(schema, doc.get('content'));
+    const found: string[] = [];
+    held?.descendants((node) => {
+      for (const mark of node.marks)
+        if (mark.type === formatChange)
+          found.push(`${String(mark.attrs.dataAuthor)}${JSON.stringify(mark.attrs.changed)}`);
+    });
+    return found;
+  };
+  const seeded = { file: file('Original'), change: graceBold };
+
+  // The writer's suggestion of a mark over the word, as their editor records it.
+  const suggestMark = (mark: Mark, author: string, id: string) => (state: EditorState) => {
+    const { from, to } = word(state.doc);
+    const step = mark.isInSet(state.doc.nodeAt(from)?.marks ?? [])
+      ? state.tr.removeMark(from, to, mark.type)
+      : state.tr.addMark(from, to, mark);
+    const tr = suggestTransaction(step, state, { author, newId: () => id });
+    if (!tr) throw new Error('Unsupported proposal.');
+    return state.apply(tr);
+  };
+  const italic = () => schema.mark('em');
+  const bold = () => schema.mark('strong');
+
+  for (const [name, mark, expected] of [
+    ['italic beside', italic, ['grace["strong"]', 'writer["em"]']],
+    ['unbolding over', bold, ['grace["strong"]', 'writer["strong"]']],
+  ] as const) {
+    it(`admits a suggest-only writer’s ${name} another writer’s suggested bold`, async () => {
+      const room = await setup({ seeded });
+      try {
+        change(room.doc, suggestMark(mark(), 'writer', 'f0000002'));
+        await room.provider.whenStored();
+        expect(room.provider.getState().refusal).toBeNull();
+        expect(formatChanges(room.snapshot())).toEqual(expected);
+      } finally {
+        await room.close();
+      }
+    });
+  }
+
+  it('relinks a third writer’s change only for a reader who may decide the one under it', () => {
+    let state = EditorState.create({ doc: readDocumentFile(file('Original'), schema).doc });
+    state = graceBold(state);
+    state = suggestMark(bold(), 'ada', 'f0000002')(state);
+    state = suggestMark(bold(), 'bob', 'f0000004')(state);
+    const rejectAda = (from: EditorState) => {
+      let doc = from.doc;
+      decideWithPolicy(
+        { me: 'carol', canDecide: true },
+        'reject',
+        new Set(['f0000002']),
+      )(from, (tr) => {
+        doc = tr.doc;
+      });
+      return doc;
+    };
+    const decided = rejectAda(state);
+    const decide = { ...permissions, decide: true };
+    const check = (actor: string, granted: typeof permissions) =>
+      checkDocumentChange({ before: state.doc, after: decided, actor, permissions: granted });
+    expect(check('carol', decide)).toBe(true);
+    // Ada may withdraw her own, but not Bob's, which goes with it.
+    expect(check('ada', permissions)).toBe(false);
+    // Nobody but a decision rewrites what Bob's change recorded.
+    const { from, to } = word(state.doc);
+    const bobs = state.doc.nodeAt(from)?.marks.find((mark) => mark.attrs.dataAuthor === 'bob');
+    if (!bobs || !formatChange) throw new Error('No change of Bob’s.');
+    const forged = state.tr
+      .removeMark(from, to, bobs)
+      .addMark(
+        from,
+        to,
+        formatChange.create({ ...bobs.attrs, before: [{ type: 'strong', attrs: {} }] }),
+      ).doc;
+    expect(
+      checkDocumentChange({ before: state.doc, after: forged, actor: 'ada', permissions: decide }),
+    ).toBe(false);
+  });
+
+  const raw: Record<string, (state: EditorState) => EditorState> = {
+    'removes it, keeping the bold': (state) => {
+      const { from, to } = word(state.doc);
+      return formatChange ? state.apply(state.tr.removeMark(from, to, formatChange)) : state;
+    },
+    'unbolds it and drops it': (state) => {
+      const { from, to } = word(state.doc);
+      if (!formatChange || !strong) return state;
+      return state.apply(state.tr.removeMark(from, to, formatChange).removeMark(from, to, strong));
+    },
+    'takes it over under the writer’s name': (state) => {
+      const { from, to } = word(state.doc);
+      const graces = formatChange?.isInSet(state.doc.nodeAt(from)?.marks ?? []);
+      if (!formatChange || !graces) return state;
+      const taken = formatChange.create({ ...graces.attrs, dataAuthor: 'writer' });
+      return state.apply(state.tr.removeMark(from, to, graces).addMark(from, to, taken));
+    },
+    'unbolds it in a format change of the writer’s own beside it, over nothing': (state) => {
+      const { from, to } = word(state.doc);
+      if (!formatChange || !strong) return state;
+      const own = formatChange.create({
+        dataId: 'f0000002',
+        dataAuthor: 'writer',
+        before: [{ type: 'strong', attrs: {} }],
+        changed: ['strong'],
+      });
+      return state.apply(state.tr.removeMark(from, to, strong).addMark(from, to, own));
+    },
+  };
+  for (const [name, action] of Object.entries(raw)) {
+    it(`refuses a suggest-only writer’s change that ${name}`, async () => {
+      const room = await setup({ seeded });
+      try {
+        change(room.doc, action);
+        await room.provider.whenStored();
+        expect(room.provider.getState().refusal).toBe('unauthorized-write');
+        expect(formatChanges(room.snapshot())).toEqual(['grace["strong"]']);
+      } finally {
+        await room.close();
+      }
+    });
+  }
+
+  it('DOCE-COLLAB-6.6 admits a suggested heading, refuses re-attributing its record, and admits a decider’s rejection of it', () => {
+    const heading = schema.nodes.heading;
+    if (!heading) throw new Error('No heading.');
+    let state = EditorState.create({ doc: readDocumentFile(file('Original'), schema).doc });
+    state = state.apply(
+      state.tr.setSelection(TextSelection.create(state.doc, word(state.doc).from)),
+    );
+    const plain = state.doc;
+    setTextblockType(heading, { level: 2 })(state, (tr) => {
+      const proposal = suggestTransaction(tr, state, { author: 'grace', newId: () => 'f0000003' });
+      if (!proposal) throw new Error('Unsupported proposal.');
+      state = state.apply(proposal);
+    });
+    const pos = word(state.doc).from - 1;
+    expect(state.doc.nodeAt(pos)?.type).toBe(heading);
+    expect(
+      checkDocumentChange({ before: plain, after: state.doc, actor: 'grace', permissions }),
+    ).toBe(true);
+    const record = state.doc.nodeAt(pos)?.attrs.suggestionFormat as Record<string, unknown>;
+    const taken = state.tr.setNodeAttribute(pos, 'suggestionFormat', {
+      ...record,
+      author: 'writer',
+    }).doc;
+    expect(
+      checkDocumentChange({ before: state.doc, after: taken, actor: 'writer', permissions }),
+    ).toBe(false);
+    let decided = state.doc;
+    rejectAllSuggestions(state, (tr) => {
+      decided = tr.doc;
+    });
+    expect(decided.nodeAt(pos)?.type.name).toBe('paragraph');
+    const decide = { ...permissions, decide: true };
+    expect(
+      checkDocumentChange({ before: state.doc, after: decided, actor: 'writer', permissions }),
+    ).toBe(false);
+    expect(
+      checkDocumentChange({
+        before: state.doc,
+        after: decided,
+        actor: 'writer',
+        permissions: decide,
+      }),
+    ).toBe(true);
+  });
 });

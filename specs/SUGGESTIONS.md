@@ -182,7 +182,7 @@ Formatting changes made while suggesting are tracked as suggestions (D20): the n
 
 ### DOCE-SUGGESTIONS-4.1 - Text formatting
 
-While suggesting, a change that adds or removes a formatting mark (any mark but suggestions, comment highlights, contributors and references) shall be made, and each run it changed shall carry a format change mark (`format_change`) with the writer, a suggestion id and the run's formatting before the first tracked change (`before`). A later change that brings a run back to that formatting shall drop the mark. Accepting shall drop the mark; rejecting shall restore the recorded formatting and drop it. `listSuggestions` shall name such a suggestion `formatted`.
+While suggesting, a change that adds or removes a formatting mark (any mark but suggestions, comment highlights, contributors and references) shall be made, and each run it changed shall carry a format change mark (`format_change`) with the writer, a suggestion id, the mark types the writer changed (`changed`) and the run's formatting before the writer's first tracked change of them (`before`). A later change by the same writer that brings a type back to what was recorded shall drop it from the mark, and the mark once it names none. Accepting shall drop the mark; rejecting shall restore the recorded formatting of the types it changed and drop it. A mark without `changed`, as stored before writers' changes could stand beside each other, changes the types its `before` holds otherwise than the run, less those the run's other format changes name. `listSuggestions` shall name such a suggestion `formatted`.
 
 Implementation: `src/engine/suggested-formatting.ts`, `src/engine/suggestions.ts`, `src/engine/suggestion-decisions.ts`, `src/model/schema/marks.ts`
 Verification: `src/engine/suggested-formatting.test.ts`
@@ -203,7 +203,7 @@ Verification: `src/engine/suggested-formatting.test.ts`
 
 ### DOCE-SUGGESTIONS-4.4 - Stored format changes
 
-A format change shall be stored as a `formatChange` mark with its id, writer, thread and `before`, the marks listed in their stored form; a block's record as its `suggestionFormat` attribute, its type and attributes in their stored form. Both shall read back unchanged.
+A format change shall be stored as a `formatChange` mark with its id, writer, thread, `before`, `changed` and `over`, the marks and mark types listed by their stored names; a block's record as its `suggestionFormat` attribute, its type and attributes in their stored form. Both shall read back unchanged.
 
 Implementation: `src/model/format/format-records.ts`, `src/model/format/document-format.ts`
 Verification: `src/engine/suggested-formatting.test.ts`
@@ -215,11 +215,20 @@ Making text bold while suggesting shall show it bold with its format change mark
 Implementation: `src/engine/suggested-formatting.ts`, `labs/src/suggestions.lab.tsx`
 Verification: `e2e/suggestions.spec.ts`
 
+### DOCE-SUGGESTIONS-4.6 - Two writers' formatting
+
+A writer's formatting suggestion shall never undo or take over another writer's: each writer's change of a run is a format change of their own, which stands beside the others or over them, and each is listed, carded, accepted and rejected by itself. While suggesting, a change of a type no other writer's format change on the run changes, such as italic over their suggested bold, is recorded beside theirs, its `before` the formatting as their suggestion leaves it. A change of a type another writer's format change changes, such as unbolding their suggested bold, is recorded over it: the writer's format change names the format changes it was recorded over (`over`), so the format changes of each type stand oldest to newest, and it records the formatting the newest left. Rejecting the newest format change of a type shall restore what it recorded; rejecting one under another shall leave the formatting as it is and have the one over it record what the rejected one recorded instead. Accepting a format change shall settle each type it changes, so the older format changes of that type no longer change it. A format change left changing a type to what it recorded shall drop the type, and one left changing none shall go, as unbolding another writer's suggested bold goes when that bold is rejected. Rejecting every suggestion shall leave each type as its oldest format change recorded it. A change shall give null with the reason `othersFormatting` (DOCE-SUGGESTIONS-1.5), which the editor tells the writer, when it changes a type the writer's own format change changes under another writer's, when another writer's format change on the run stands over the writer's own and changes one of its types, or when another writer's format change there names no types (DOCE-SUGGESTIONS-4.1); and a change of the type or formatting attributes of a block that holds another writer's block record (DOCE-SUGGESTIONS-4.2) shall give null with the same reason. A shared room's guard (DOCE-COLLAB-7.2) shall refuse, from a writer who may not edit, a change of a run's formatting that is neither the writer's own newest format change of the type, recording what was there, nor a decision the writer may make restoring what the newest one recorded; a change that removes, rewrites or re-attributes another writer's format change or block record other than as such a decision leaves it; and a change that leaves the format changes of a type without one order.
+
+Implementation: `src/engine/suggested-formatting.ts`, `src/engine/format-change-marks.ts`, `src/engine/format-change-decisions.ts`, `src/engine/suggestion-refusal.ts`, `src/collab/guard-format-changes.ts`, `src/collab/guard-attributes.ts`, `src/model/schema/marks.ts`, `src/model/format/left-out.ts`
+Verification: `src/engine/suggested-formatting.test.ts`, `src/collab/room-change-guard-security.test.ts`
+
 ## Hooks
 
-| Hook                         | Kind      | Values                      | Description                                               |
-| ---------------------------- | --------- | --------------------------- | --------------------------------------------------------- |
-| `data-suggesting`            | state     | `true`                      | On the editor while it takes suggestions.                 |
-| `data-suggestion-split-kind` | attribute | `insertion`, `deletion`     | On a block a suggestion inserts or deletes.               |
-| `data-format-change`         | attribute | the replaced marks, as JSON | On text whose formatting a suggestion changed.            |
-| `data-suggestion-format`     | attribute | the block's record, as JSON | On a block whose type or attributes a suggestion changed. |
+| Hook                         | Kind      | Values                      | Description                                                |
+| ---------------------------- | --------- | --------------------------- | ---------------------------------------------------------- |
+| `data-suggesting`            | state     | `true`                      | On the editor while it takes suggestions.                  |
+| `data-suggestion-split-kind` | attribute | `insertion`, `deletion`     | On a block a suggestion inserts or deletes.                |
+| `data-format-change`         | attribute | the replaced marks, as JSON | On text whose formatting a suggestion changed.             |
+| `data-format-changed`        | attribute | the changed types, as JSON  | On the same text: the mark types that suggestion changed.  |
+| `data-format-over`           | attribute | suggestion ids, as JSON     | On the same text: the format changes it was recorded over. |
+| `data-suggestion-format`     | attribute | the block's record, as JSON | On a block whose type or attributes a suggestion changed.  |

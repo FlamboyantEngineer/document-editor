@@ -1,18 +1,5 @@
 import type { Mark } from 'prosemirror-model';
-import type { GuardPermissions } from './guard-comments.js';
-
-const review = new Set([
-  'insertion',
-  'deletion',
-  'format_change',
-  'comment_highlight',
-  'contributor',
-]);
-const formatting = (marks: readonly Mark[]) =>
-  marks
-    .filter((mark) => !review.has(mark.type.name))
-    .map((mark) => ({ type: mark.type.name, attrs: mark.attrs }));
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+import { canChangeFormatChanges, type FormatChangeOptions } from './guard-format-changes.js';
 
 function hasAuthenticAdditions(
   before: readonly Mark[],
@@ -23,17 +10,15 @@ function hasAuthenticAdditions(
     (mark) =>
       !['insertion', 'deletion', 'format_change'].includes(mark.type.name) ||
       before.some((previous) => previous.eq(mark)) ||
-      (actor !== null && mark.attrs.dataAuthor === actor),
-  );
-}
-
-function mayWithdrawFormat(
-  mark: Mark,
-  options: { actor: string | null; permissions: GuardPermissions },
-): boolean {
-  return (
-    options.permissions.decide ||
-    (options.permissions.suggest && mark.attrs.dataAuthor === options.actor)
+      (actor !== null && mark.attrs.dataAuthor === actor) ||
+      // Another writer's format change a decision rewrites (DOCE-SUGGESTIONS-4.6).
+      (mark.type.name === 'format_change' &&
+        before.some(
+          (previous) =>
+            previous.type === mark.type &&
+            previous.attrs.dataId === mark.attrs.dataId &&
+            previous.attrs.dataAuthor === mark.attrs.dataAuthor,
+        )),
   );
 }
 
@@ -61,29 +46,18 @@ function mayCredit(before: readonly Mark[], after: readonly Mark[], actor: strin
   );
 }
 
-/** A proposal marker never grants permission to alter unrelated formatting alongside a decision. */
+/**
+ * A proposal marker never grants permission to alter unrelated formatting alongside a decision:
+ * a run's format changes and formatting change only as `canChangeFormatChanges` allows.
+ */
 export function canChangeGuardMarks(
   before: readonly Mark[],
   after: readonly Mark[],
-  options: { actor: string | null; permissions: GuardPermissions },
+  options: FormatChangeOptions,
 ): boolean {
   if (!options.permissions.manageProposals && !hasAuthenticAdditions(before, after, options.actor))
     return false;
   if (options.permissions.edit) return true;
   if (!mayCredit(before, after, options.actor)) return false;
-  const a = formatting(before);
-  const b = formatting(after);
-  if (same(a, b)) return true;
-  const previous = before.find((mark) => mark.type.name === 'format_change');
-  const next = after.find((mark) => mark.type.name === 'format_change');
-  if (
-    next &&
-    options.permissions.suggest &&
-    (options.permissions.manageProposals || next.attrs.dataAuthor === options.actor)
-  ) {
-    return same(next.attrs.before, previous?.attrs.before ?? a);
-  }
-  if (previous && !next && mayWithdrawFormat(previous, options))
-    return same(b, previous.attrs.before);
-  return false;
+  return canChangeFormatChanges(before, after, options);
 }
