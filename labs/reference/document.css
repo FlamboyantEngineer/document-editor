@@ -676,10 +676,10 @@ div.de-host-view {
 
 /* The empty end after an inline node takes back more room than any line takes, so its line always
    fits at it: the browser never breaks between a node wider than its column and its end, which
-   would draw an empty line. So does the empty end of a part's last line, which a later part
-   continues, so the end of an inline element after its hanging spaces, such as inline code's
-   padding, never wraps its last word. */
-:where(.de-document-editor) :is(.de-forced-lines__end:empty, .de-forced-lines__part-end)::before {
+   would draw an empty line. So does the space ending a part's last line inside inline code, which
+   a later part continues, so the code's padding after it never wraps its last word. */
+:where(.de-document-editor) .de-forced-lines__end:empty::before,
+:where(.de-document-editor) .de-forced-lines__part-end::after {
   content: '';
   margin-inline-end: -100000px;
 }

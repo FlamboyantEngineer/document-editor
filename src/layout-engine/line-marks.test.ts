@@ -317,7 +317,7 @@ describe('lineMarks', () => {
     expect(lineMarks(noted, part(noted, noted.content.size))).toEqual([]);
   });
 
-  it("DOCE-PAGINATION-11.2 ends a part's last line at a space in inline code with an empty end that keeps it fitting", () => {
+  it("DOCE-PAGINATION-11.2 marks a part's last line's space in inline code, which the stylesheet keeps fitting", () => {
     // The part's last line wraps into the next part inside the code, at the space after `bb`.
     const code = documentSchema.marks.code?.create();
     if (!code) throw new Error('code');
@@ -329,8 +329,8 @@ describe('lineMarks', () => {
     const lines = part.lines.map((line) => ({ ...line, end: 'wrap' as const }));
     expect(lineMarks(node, { ...part, lines })).toEqual([
       { from: 4, to: 5, class: 'de-forced-lines__end' },
-      // After the caret at the part's end, so the caret is drawn at the text's end.
-      { from: 8, to: 8, side: 1, class: 'de-forced-lines__part-end' },
+      // The space itself, so the block still ends in text and a view adds no separator after it.
+      { from: 7, to: 8, class: 'de-forced-lines__part-end' },
     ]);
     // Ending at a space outside code, or at code with no space, it draws none.
     const plain = paragraph('aaaa bb ');
