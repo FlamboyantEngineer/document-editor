@@ -43,7 +43,7 @@ interface TableBlock {
 }
 
 /** Between a table's cells, in a whole table's text. */
-export const CELL_SEPARATOR = ' | ';
+const CELL_SEPARATOR = ' | ';
 
 /** A whole table's text from its blocks: a line per row, its cells separated, its caption first. */
 export function tableText(blocks: readonly TableBlock[]): string {
