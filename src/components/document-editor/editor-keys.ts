@@ -7,6 +7,7 @@ import type { EditorView } from 'prosemirror-view';
 import { useCallback, useEffect, useState } from 'react';
 import {
   canInsertReference,
+  canStartComment,
   insertMath,
   insertScriptBlock,
   matchesShortcut,
@@ -27,6 +28,7 @@ import type { CommentRefs } from './editor-handle.js';
  */
 export function editorKeys({
   startComment,
+  cannotComment,
   onDialog,
   scripts,
   copyLink,
@@ -34,6 +36,8 @@ export function editorKeys({
   run,
 }: {
   startComment: (() => void) | null;
+  /** Says why the comment key starts no comment where the selection is (DOCE-COMMENTS-2.47). */
+  cannotComment?: (() => void) | undefined;
   onDialog: ((dialog: ObjectDialog) => void) | null;
   scripts: boolean;
   copyLink: (() => void) | null;
@@ -68,7 +72,14 @@ export function editorKeys({
       ]
     : [];
   return [
-    ...(startComment ? [['comment', startComment] as const] : []),
+    ...(startComment
+      ? [
+          [
+            'comment',
+            canStartComment(state) ? startComment : (cannotComment ?? startComment),
+          ] as const,
+        ]
+      : []),
     ...(copyLink ? [['copy-link', copyLink] as const] : []),
     ...dialogs
       .filter(([, , can]) => can)

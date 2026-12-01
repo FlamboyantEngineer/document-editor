@@ -2,6 +2,7 @@
 
 import type { Command, EditorState } from 'prosemirror-state';
 import type { ReactNode } from 'react';
+import type { QuotedObject } from '../../engine/comment-draft.js';
 import {
   clearCommentDraft,
   commentAnchors,
@@ -13,7 +14,7 @@ import {
   draftQuote,
   linkSuggestionThread,
   listSuggestions,
-  selectedText,
+  selectionRanges,
   setCommentState,
   type Suggestion,
   suggestionPermissions,
@@ -58,12 +59,15 @@ interface CommentItemsOptions {
   readonly filter: ThreadFilter;
   /** Whether a resolved thread of the reader's shows under `mine`, as in the panel. */
   readonly mineResolved?: boolean | undefined;
+  /** Quotes an object a thread is started on alone (DOCE-COMMENTS-2.47). */
+  readonly quoteObject?: ((object: QuotedObject) => string) | undefined;
 }
 
 /** The thread the reader is starting, drawn but not yet stored. */
 export function pendingItem(
   state: EditorState,
   threads: ReadonlyMap<string, CommentThread>,
+  quoteObject?: (object: QuotedObject) => string,
 ): CommentItem | null {
   const draft = commentDraft(state);
   if (!draft || threads.has(draft.id)) return null;
@@ -74,7 +78,7 @@ export function pendingItem(
     to: draft.to,
     kind: 'pending',
     id: draft.id,
-    quote: draftQuote(state.doc, draft),
+    quote: draftQuote(state.doc, draft, quoteObject),
   };
 }
 
@@ -85,6 +89,7 @@ export function pendingItem(
 export function findCommentItems(
   state: EditorState,
   threads: ReadonlyMap<string, CommentThread>,
+  quoteObject?: (object: QuotedObject) => string,
 ): CommentItem[] {
   const items: CommentItem[] = [];
   for (const anchor of commentAnchors(state)) {
@@ -94,7 +99,7 @@ export function findCommentItems(
     const target: AnchorTarget = { kind: 'comment', id: anchor.thread };
     items.push({ key, target, from: anchor.from, to: anchor.to, kind: 'thread', thread });
   }
-  const pending = pendingItem(state, threads);
+  const pending = pendingItem(state, threads, quoteObject);
   if (pending) items.push(pending);
   for (const found of listSuggestions(state.doc)) {
     // The suggestion names the thread it is discussed in, whether its marks name it or not.
@@ -136,7 +141,7 @@ export function keepCommentItems(
   const items = found.filter((item) => isItemShown(item, options));
   const { from, to } = state.selection;
   // Comments may overlap, even on exactly the same text; a thread being started holds the caret.
-  if (options.canComment && selectedText(state).trim()) {
+  if (options.canComment && selectionRanges(state).length > 0) {
     items.push({ key: 'draft', target: { kind: 'selection' }, from, to, kind: 'draft' });
   }
   return items.sort((a, b) => a.from - b.from);
@@ -144,7 +149,11 @@ export function keepCommentItems(
 
 /** The open threads, the threads being started and the suggestions, in reading order. */
 function listCommentItems(state: EditorState, options: CommentItemsOptions): CommentItem[] {
-  return keepCommentItems(findCommentItems(state, options.threads), state, options);
+  return keepCommentItems(
+    findCommentItems(state, options.threads, options.quoteObject),
+    state,
+    options,
+  );
 }
 
 /**
