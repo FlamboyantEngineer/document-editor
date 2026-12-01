@@ -13,7 +13,7 @@ import {
   type PlacedAnchor,
   placedCommentRanges,
 } from './comment-anchors.js';
-import { commentDraft } from './comment-draft.js';
+import { commentDraft, draftQuote } from './comment-draft.js';
 import {
   anchorCommentRanges,
   type AnchorOptions,
@@ -75,10 +75,7 @@ export function describeCommentTarget(state: EditorState, thread: string): Comme
 export function describeDraftTarget(state: EditorState): CommentTarget | null {
   const draft = commentDraft(state);
   if (!draft) return null;
-  const quote = draft.ranges
-    .map(({ from, to }) => state.doc.textBetween(from, to, ' ', ' '))
-    .join(' ');
-  return targetOf(state.doc, draft.ranges, quote);
+  return targetOf(state.doc, draft.ranges, draftQuote(state.doc, draft));
 }
 
 // A range cut at the edges of the text blocks it crosses, as a selection across blocks is.

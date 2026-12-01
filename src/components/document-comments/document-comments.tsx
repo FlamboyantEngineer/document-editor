@@ -36,7 +36,6 @@ import { type OpenComment, type StartComment, useCommentFocus } from './comment-
 import {
   type CardActions,
   type CommentItem,
-  isSameItem,
   isSameMarginDocument,
   type MarginDocument,
   marginDocument,
@@ -47,6 +46,7 @@ import { useCommentPointer } from './comment-pointer-controls.js';
 import { WithCommentThreads } from './comment-threads-provider.js';
 import type { CommentPointer } from './document-pointer.js';
 import { MarginCard, useCardPolicy, useStableCallbacks } from './margin-card.js';
+import { isSameItem } from './same-items.js';
 import type { ReplyStart, ShownActivity } from './thread-card-hooks.js';
 import type { ThreadPermissionPolicy } from './thread-permissions.js';
 import { type MeasureOptions, useAnchorRects } from './use-anchor-rects.js';

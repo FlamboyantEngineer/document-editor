@@ -414,6 +414,13 @@ Starting, resolving, opening and deleting a thread, and naming a suggestion's th
 Implementation: `src/engine/comments.ts`, `src/engine/comment-draft.ts`, `src/engine/comment-targets.ts`, `src/engine/transaction-kind.ts`, `src/collab/sync.ts`, `src/collab/comment-store.ts`, `src/collab/guard-comments.ts`, `src/host/memory-comments.ts`, `src/components/document-comments/use-decision-records.ts`, `src/components/document-comments/comment-thread-actions.ts`
 Verification: `src/components/document-comments/review-undo.test.tsx`, `src/collab/undo.test.ts`, `src/collab/comment-upkeep-guard.test.ts`, `src/host/memory-host.test.ts`, `e2e/comments.spec.ts`
 
+### DOCE-COMMENTS-2.43 - The card at the caret and the quote of a thread being started
+
+The card the caret is in (`caretKey`) shall be that of the innermost thread or suggestion around it, the first in reading order among those of the same length, as the anchor drawn active is (`activeCommentThread`), so with one thread inside another the inner card is active when its anchor is. A thread being started shall quote the text of its ranges alone (`draftQuote`), as its target does, so a thread started on a column of cells quotes those cells and not the cells between them.
+
+Implementation: `src/components/document-comments/comment-items.tsx`, `src/engine/comment-draft.ts`, `src/engine/comment-targets.ts`
+Verification: `src/components/document-comments/comment-items.test.ts`
+
 ## DOCE-COMMENTS-3 - Comments in the browser
 
 ### DOCE-COMMENTS-3.1 - Level with the text
