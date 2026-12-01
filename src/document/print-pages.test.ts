@@ -514,6 +514,76 @@ describe('renderLayoutPrintPage', () => {
     expect(drawn(printed)).toEqual(drawn(view));
   });
 
+  it('DOCE-PAGINATION-9.5 DOCE-PAGINATION-11.2 breaks a value’s word wider than its line where the engine does, as the view does', () => {
+    const variable = node('template_variable', { variableKey: 'document.title' });
+    const laid = pagesDocument([page([paragraph([text('At '), variable], { dataId: 'p1' })])]);
+    const value = `${'x'.repeat(32)} yy`;
+    const doc = laid.type.create(
+      { ...laid.attrs, values: { 'document.title': value } },
+      laid.content,
+    );
+    const engine = stubEngine();
+    // `At ` and 12 letters of the long word, 12 more, then its last 8 and `yy`: the later lines
+    // start inside the variable (offset 4), inside its first word, the last one indented.
+    engine.lines = () => ({
+      width: 100,
+      lines: [
+        { from: 0, to: 4, width: 10, left: 0, top: 0, height: 20, end: 'wrap' },
+        {
+          from: 4,
+          to: 4,
+          width: 10,
+          left: 0,
+          top: 20,
+          height: 20,
+          end: 'wrap',
+          side: 0,
+          inWord: true,
+          wordOffset: 12,
+        },
+        {
+          from: 4,
+          to: 5,
+          width: 10,
+          left: 5,
+          top: 40,
+          height: 20,
+          end: 'end',
+          side: 0,
+          inWord: true,
+          wordOffset: 24,
+        },
+      ],
+      height: 60,
+      overhead: 0,
+      justify: false,
+    });
+    const { view, printed } = bothDrawings(doc, engine);
+    const drawn = (root: ParentNode) => {
+      const words = [...(root.querySelector('p [data-template-variable]')?.children ?? [])];
+      return words.map((word) =>
+        [...word.childNodes].map((each) =>
+          each instanceof Element
+            ? `${each.className}|${each.getAttribute('style') ?? ''}`
+            : (each.textContent ?? ''),
+        ),
+      );
+    };
+    expect(drawn(view)).toEqual([
+      [
+        'x'.repeat(12),
+        'de-forced-lines__break|',
+        'x'.repeat(12),
+        'de-forced-lines__break|--de-line-indent: 5.000px',
+        'xxxxxxxx ',
+      ],
+      ['yy'],
+    ]);
+    expect(drawn(printed)).toEqual(drawn(view));
+    // The variable's text, what a reader copies, is the value unbroken.
+    expect(view.querySelector('p [data-template-variable]')?.textContent).toBe(value);
+  });
+
   it('DOCE-PAGINATION-13.3 draws numbered headings, indents and justified lines', () => {
     const heading = node('heading', { level: 1, dataId: 'h1' }, [text('Scope of the plan')]);
     const doc = pagesDocument([page([heading])]);
@@ -616,6 +686,25 @@ describe('renderLayoutPrintPage', () => {
     expect(printed.querySelector('ol')?.getAttribute('style')).toBe('--de-list-start: 3');
     expect(rules).toContain('de-sheet-1');
     expect(rules).toContain(':nth-child(2) { page: de-sheet-1; }');
+  });
+
+  it('DOCE-PAGINATION-2.2 marks the blocks at the edges of each page and region, as the pages do', () => {
+    const quote = node('blockquote', null, [paragraph([text('Quoted')])]);
+    const doc = pagesDocument([
+      page([quote, paragraph([text('Middle')]), paragraph([text('Last')])], {
+        header: [paragraph([text('Header')])],
+      }),
+    ]);
+    const { printed } = bothDrawings(doc);
+    const marked = [...printed.querySelectorAll('[data-edge]')].map(
+      (element) => `${element.tagName} ${element.textContent} ${element.getAttribute('data-edge')}`,
+    );
+    expect(marked).toEqual([
+      'P Header start end',
+      'BLOCKQUOTE Quoted start',
+      'P Quoted start',
+      'P Last end',
+    ]);
   });
 });
 

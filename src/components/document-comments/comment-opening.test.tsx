@@ -110,7 +110,7 @@ describe('Opening comment cards', () => {
     expect(within(thread).getByRole('textbox', { name: 'Reply' })).toHaveFocus();
   });
 
-  it('DOCE-COMMENTS-2.39 makes a held card the active one once released, then focuses its reply box', async () => {
+  it('DOCE-COMMENTS-2.40 makes a held card the active one once released, then focuses its reply box', async () => {
     const user = userEvent.setup();
     render(<Harness host={host()} />);
     const thread = await within(margin()).findByRole('group', { name: 'Comment thread' });

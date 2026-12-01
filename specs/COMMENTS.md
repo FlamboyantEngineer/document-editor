@@ -97,10 +97,10 @@ Verification: `src/engine/review-changes.test.ts`
 
 ### DOCE-COMMENTS-1.14 - Targets kept to the text
 
-While the reader edits the document and the store can change a thread (`update`), the comments margin and the pane placement shall, once the reader pauses, describe each stored thread's target again from its anchor (`describeCommentTarget`) and give the store the new target and quote of each thread whose text moved or changed, or that was stored without a target; each new target is asked for once, so a store that refuses it is not asked again until the text moves again. Deleted threads and threads on the whole document are left as they are. A reader who may not edit writes nothing back. Each document and store tracks its own requests, including when thread ids and anchor positions coincide.
+While the reader edits the document and the store can change a thread (`update`), the comments margin and the pane placement shall, once the reader pauses, describe each stored thread's target again from its anchor (`describeCommentTarget`) and give the store the new target and quote of each thread whose text moved or changed, or that was stored without a target; each new target is asked for once, so a store that refuses it is not asked again until the text moves again. Deleted threads and threads on the whole document are left as they are. A reader who may not edit writes nothing back. In a guarded room, a writer who may edit or suggest may write the target and quote of anyone's thread (DOCE-COLLAB-7.6), so keeping them never costs the writer the connection. Each document and store tracks its own requests, including when thread ids and anchor positions coincide.
 
 Implementation: `src/components/document-comments/use-target-write-back.ts`, `src/components/document-comments/document-comments.tsx`
-Verification: `src/components/document-comments/use-target-write-back.test.tsx`
+Verification: `src/components/document-comments/use-target-write-back.test.tsx`, `src/collab/comment-upkeep-guard.test.ts`, `e2e/session-room.spec.ts`
 
 ### DOCE-COMMENTS-1.15 - Comments and suggestions in footnotes
 
@@ -386,7 +386,14 @@ While the store tells others who is writing (`setTyping`), a thread's reply box,
 Implementation: `src/components/document-comments/use-typing-signal.ts`, `src/components/document-comments/comment-cards.tsx`, `src/components/document-comments/suggestion-card.tsx`
 Verification: `src/components/document-comments/reply-typing.test.tsx`, `e2e/comments-host-options.spec.ts`
 
-### DOCE-COMMENTS-2.39 - Pressing a card's controls
+### DOCE-COMMENTS-2.39 - A room store that sends only what the guard allows
+
+`createRoomCommentStore({ permissions })` shall take what the room's write guard lets the reader do (the guard's `permissions` for them, read at each change, `GuardPermissions`), and judge each change it is asked for by the guard's own rule for comment records (`checkCommentChanges`) on the records as the reader holds them, before writing anything: a change the guard would refuse is not made, the room never hears of it, and the store answers `denied`. So the margin's upkeep, which writes targets, quotes, suggestion threads, their changes and decisions without the reader asking (DOCE-COMMENTS-1.14, DOCE-COMMENTS-2.19, DOCE-COMMENTS-2.21, DOCE-COMMENTS-2.36), never costs the reader the connection, and a refused upkeep write is not asked again until what it describes changes. Each change the store makes is one transaction of the records it writes. Without `permissions` the store sends what the reader does, as before, and the guard judges it. A change another writer's crosses in the room, such as a target written to a thread its author deleted meanwhile, is judged on the room's records and may still be refused.
+
+Implementation: `src/collab/comment-store.ts`
+Verification: `src/collab/comment-upkeep-guard.test.ts`, `e2e/session-room.spec.ts`
+
+### DOCE-COMMENTS-2.40 - Pressing a card's controls
 
 A press on a control of a margin card that is not the active one, such as Resolve, Accept, Reject or a header menu on a card below the active card, shall act on that control however long the press is held: the card becomes the active one only after the press is released and its click has run (ui-components UIC-ANNOTATION-LAYER-2.11), so the cards are not laid out again while the press is held, in the cards and the markers presentations alike. A press on such a card itself, not one of its controls, focuses its reply box once the card is the active one (DOCE-COMMENTS-2.25), unless focus left the card meanwhile.
 

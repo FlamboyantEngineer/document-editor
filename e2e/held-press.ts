@@ -1,4 +1,4 @@
-// A press held as a person holds one, for the comments margin's cards (DOCE-COMMENTS-2.39): an
+// A press held as a person holds one, for the comments margin's cards (DOCE-COMMENTS-2.40): an
 // automated click presses and releases within one frame, which hides anything that moves the
 // control between the two.
 

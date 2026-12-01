@@ -1,0 +1,83 @@
+name: Random documents
+
+# Once a week, the long run of the random-document test (DOCE-LABS-8.14): the listed seeds at every
+# zoom of the one-result invariant, and a sweep of seeds that are not listed, at 100 percent, so a
+# fault none of the listed seeds reaches shows up here. Pull requests run the listed seeds at 100
+# percent only. It runs on a schedule or by hand, never on pull requests, and is not part of
+# `check`: a failure opens one issue, or comments on it while it is open, and blocks nothing. A seed
+# that fails is reduced to a minimal document and fixed; it is listed once it passes.
+
+on:
+  schedule:
+    - cron: '41 5 * * 1'
+  workflow_dispatch:
+    inputs:
+      sweep:
+        description: The seeds to sweep beside the listed ones, as first-last
+        default: 1-24
+      zooms:
+        description: The zooms to run the listed seeds at, comma-separated
+        default: 50,67,75,90,100,110,125,133,150,175,200
+
+concurrency:
+  group: random-documents-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  listed:
+    # The listed seeds at every zoom.
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/install
+        with:
+          read-token: ${{ secrets.UI_COMPONENTS_READ_TOKEN }}
+      - uses: ./.github/actions/browser
+      - run: npm run build:labs
+      - name: Listed seeds at every zoom
+        env:
+          RANDOM_DOCUMENT_ZOOMS: ${{ inputs.zooms || '50,67,75,90,100,110,125,133,150,175,200' }}
+        run: npx playwright test e2e/random-documents.spec.ts --project=chromium --no-deps
+
+  sweep:
+    # Seeds that are not listed, at 100 percent.
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/install
+        with:
+          read-token: ${{ secrets.UI_COMPONENTS_READ_TOKEN }}
+      - uses: ./.github/actions/browser
+      - run: npm run build:labs
+      - name: Seeds swept beside the listed ones
+        env:
+          RANDOM_DOCUMENT_SWEEP: ${{ inputs.sweep || '1-24' }}
+        run: npx playwright test e2e/random-documents.spec.ts --project=chromium --no-deps
+
+  report:
+    # One open issue holds the failures: a new one is opened only when none is open.
+    needs: [listed, sweep]
+    if: ${{ always() && (needs.listed.result == 'failure' || needs.sweep.result == 'failure') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TITLE: Random documents drawn otherwise than planned
+        run: |
+          body="The weekly random-document run failed: $RUN (DOCE-LABS-8.14). Reduce each failing seed to a minimal document before fixing it."
+          number=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number --jq '.[0].number')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "$TITLE" --body "$body"
+          fi

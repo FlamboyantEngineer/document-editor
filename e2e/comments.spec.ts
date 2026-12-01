@@ -118,7 +118,7 @@ test.describe('comments lab', () => {
       .toBeLessThan(16);
   });
 
-  test('DOCE-COMMENTS-2.39 acts on a held press on the controls of a card below the active one', async ({
+  test('DOCE-COMMENTS-2.40 acts on a held press on the controls of a card below the active one', async ({
     lab,
     page,
   }) => {
@@ -154,7 +154,7 @@ test.describe('comments lab', () => {
     await expect(content(page)).toContainText('The log keeps every report');
   });
 
-  test('DOCE-COMMENTS-2.39 acts on a held Accept on an open card below the active one, with markers', async ({
+  test('DOCE-COMMENTS-2.40 acts on a held Accept on an open card below the active one, with markers', async ({
     lab,
     page,
   }) => {

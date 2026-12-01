@@ -1,0 +1,366 @@
+// @vitest-environment node
+// The writes the comments margin makes without the reader asking (DOCE-COMMENTS-1.14,
+// DOCE-COMMENTS-2.19, DOCE-COMMENTS-2.21, DOCE-COMMENTS-2.36), each made by one writer of two in a
+// guarded room as the margin makes it, so none of them can cost a writer the connection.
+import {
+  createRoomProvider,
+  type RoomProvider,
+} from '@flamboyantengineer/collaboration-tools/client';
+import {
+  createMemoryPersistence,
+  createRoomServer,
+} from '@flamboyantengineer/collaboration-tools/server';
+import { connectToServer } from '@flamboyantengineer/collaboration-tools/testing';
+import * as Y from '@y/y';
+import { EditorState, type Transaction } from 'prosemirror-state';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { documentSchema as schema } from '../../test/document-markup.js';
+import { describeCommentTarget } from '../engine/comment-targets.js';
+import { assignElementIds } from '../engine/element-ids.js';
+import { suggestTransaction } from '../engine/suggestions.js';
+import { type CommentThread, createMemoryHost } from '../host/index.js';
+import type { DocumentFile } from '../model/index.js';
+import { writeRoomComments } from './comment-seed.js';
+import { createRoomCommentStore } from './comment-store.js';
+import { documentToYjs } from './convert.js';
+import { readContent } from './delta.js';
+import { diffNodes } from './diff.js';
+import { checkCommentChanges, type GuardPermissions } from './guard-comments.js';
+import { openRoomChangeGuard } from './room-change-guard.js';
+
+const THREAD = 'c0ffee01';
+const WRITER: GuardPermissions = { edit: true, suggest: true, comment: true, decide: true };
+const SUGGESTER: GuardPermissions = { edit: false, suggest: true, comment: true, decide: false };
+const COMMENTER: GuardPermissions = { edit: false, suggest: false, comment: true, decide: false };
+const RIGHTS: Record<string, GuardPermissions> = {
+  grace: WRITER,
+  ada: WRITER,
+  sam: SUGGESTER,
+  cleo: COMMENTER,
+};
+
+// Grace's thread on "operator", stored with its target as her editor described it.
+const graceThread: CommentThread = {
+  id: THREAD,
+  quote: 'operator',
+  suggestion: null,
+  state: 'open',
+  author: 'grace',
+  createdAt: '2026-01-05T09:00:00.000Z',
+  updatedAt: '2026-01-05T09:00:00.000Z',
+  target: {
+    quote: 'operator',
+    ranges: [{ element: 'a0000001', start: 4, end: 12, text: 'operator' }],
+  },
+  entries: [
+    { id: 'e1', author: 'grace', text: 'Which operator?', createdAt: '2026-01-05T09:00:00.000Z' },
+  ],
+};
+
+function seedRoom(): Uint8Array {
+  const file: DocumentFile = {
+    formatVersion: 1,
+    template: null,
+    sections: [
+      {
+        name: null,
+        content: [
+          {
+            type: 'paragraph',
+            attrs: { id: 'a0000001' },
+            content: [
+              { type: 'text', text: 'The ' },
+              {
+                type: 'text',
+                text: 'operator',
+                marks: [{ type: 'comment', attrs: { thread: THREAD } }],
+              },
+              { type: 'text', text: ' acknowledges each alarm.' },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const seed = new Y.Doc();
+  Y.applyUpdate(seed, documentToYjs(file, { schema }));
+  writeRoomComments(seed, [graceThread]);
+  const update = Y.encodeStateAsUpdate(seed);
+  seed.destroy();
+  return update;
+}
+
+const cleanups: (() => Promise<void> | void)[] = [];
+afterEach(async () => {
+  for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
+});
+
+/** A guarded room seeded with Grace's thread, and a way for each writer to join it. */
+function openGuardedRoom() {
+  const server = createRoomServer({
+    storeDebounceMs: 0,
+    host: {
+      persistence: createMemoryPersistence(),
+      auth: {
+        admit: ({ token }) =>
+          Promise.resolve({
+            ok: true,
+            actor: { id: token ?? 'nobody' },
+            access: 'read-write',
+            capabilities: [],
+          }),
+      },
+      permissions: {
+        rulesFor: () => ({
+          verifyEvery: 1,
+          openGuard: (shadow) =>
+            openRoomChangeGuard(shadow, {
+              schema,
+              permissions: (actor) =>
+                RIGHTS[actor.id] ?? { edit: false, suggest: false, comment: false, decide: false },
+            }),
+        }),
+      },
+      seeds: { seed: () => Promise.resolve(seedRoom()) },
+    },
+  });
+  cleanups.push(() => server.close());
+  const { createSocket } = connectToServer(server);
+  return async (name: string) => {
+    const provider = createRoomProvider({
+      endpoint: 'ws://in-process.test/rooms',
+      room: 'upkeep',
+      doc: new Y.Doc(),
+      getToken: () => name,
+      createSocket,
+    });
+    cleanups.push(() => provider.destroy());
+    await vi.waitFor(() => expect(provider.getState()).toMatchObject({ synced: true }));
+    const { identity } = createMemoryHost({ person: { id: name, name } });
+    let ids = 0;
+    const store = createRoomCommentStore({
+      doc: provider.doc,
+      identity,
+      createId: () => `${name}-${String((ids += 1))}`,
+      permissions: () => RIGHTS[name] ?? WRITER,
+    });
+    return { provider, store, ...editing(provider) };
+  };
+}
+
+// A writer's editor over the room's content: changes made to its state reach the room as the sync
+// binding sends them.
+function editing(provider: RoomProvider) {
+  const state = () => {
+    const content = readContent(schema, provider.doc.get('content'));
+    if (!content) throw new Error('The room has no content.');
+    return EditorState.create({ doc: content });
+  };
+  const edit = (make: (state: EditorState) => Transaction | null) => {
+    const before = state();
+    const tr = make(before);
+    if (!tr) throw new Error('The edit was refused.');
+    const after = before.apply(tr);
+    const named = after.tr;
+    const sent = assignElementIds(named, {}) ? after.apply(named) : after;
+    provider.doc.get('content').applyDelta(diffNodes(before.doc, sent.doc) as never);
+    return sent;
+  };
+  return { state, edit };
+}
+
+// Where the paragraph's text starts.
+function textStart(state: EditorState): number {
+  let start = -1;
+  state.doc.descendants((node, pos) => {
+    if (start < 0 && node.isText) start = pos;
+    return start < 0;
+  });
+  return start;
+}
+
+const stored = (provider: RoomProvider) =>
+  vi.waitFor(() => expect(provider.getState()).toMatchObject({ hasUnconfirmedChanges: false }));
+
+async function threadOf(store: ReturnType<typeof createRoomCommentStore>, id = THREAD) {
+  const listed = await store.list('upkeep');
+  return listed.ok ? listed.value.find((thread) => thread.id === id) : undefined;
+}
+
+describe('DOCE-COLLAB-7.6 DOCE-COMMENTS-1.14 DOCE-COMMENTS-2.39 targets kept to the text in a guarded room', () => {
+  it('keeps a writer connected who types before another person’s thread, and the target follows', async () => {
+    const join = openGuardedRoom();
+    const grace = await join('grace');
+    const ada = await join('ada');
+    const after = ada.edit((state) => state.tr.insertText('Now ', textStart(state)));
+    await stored(ada.provider);
+    // The margin, once Ada pauses (use-target-write-back.ts).
+    const target = describeCommentTarget(after, THREAD);
+    expect(target?.ranges[0]).toMatchObject({ element: 'a0000001', start: 8, end: 16 });
+    const result = await ada.store.update?.('upkeep', THREAD, { target, quote: target?.quote });
+    expect(result?.ok).toBe(true);
+    await stored(ada.provider);
+    expect(ada.provider.getState().refusal).toBeNull();
+    await vi.waitFor(async () =>
+      expect((await threadOf(grace.store))?.target?.ranges[0]?.start).toBe(8),
+    );
+    expect((await threadOf(grace.store))?.author).toBe('grace');
+  });
+
+  it('keeps a writer who may only suggest connected as their suggestion moves the target', async () => {
+    const join = openGuardedRoom();
+    await join('grace');
+    const sam = await join('sam');
+    const after = sam.edit((state) =>
+      suggestTransaction(state.tr.insertText('Now ', textStart(state)), state, { author: 'sam' }),
+    );
+    await stored(sam.provider);
+    const target = describeCommentTarget(after, THREAD);
+    const result = await sam.store.update?.('upkeep', THREAD, { target, quote: target?.quote });
+    expect(result?.ok).toBe(true);
+    await stored(sam.provider);
+    expect(sam.provider.getState().refusal).toBeNull();
+  });
+
+  it('refuses in the store, never in the room, a target a reader who may only comment writes', async () => {
+    const join = openGuardedRoom();
+    await join('grace');
+    const cleo = await join('cleo');
+    const target = {
+      quote: 'The',
+      ranges: [{ element: 'a0000001', start: 0, end: 3, text: 'The' }],
+    };
+    const result = await cleo.store.update?.('upkeep', THREAD, { target, quote: 'The' });
+    expect(result).toEqual({ ok: false, error: { kind: 'denied' } });
+    expect(cleo.provider.getState().hasUnconfirmedChanges).toBe(false);
+    expect(cleo.provider.getState().refusal).toBeNull();
+    expect((await threadOf(cleo.store))?.target?.ranges[0]?.start).toBe(4);
+  });
+});
+
+describe('DOCE-COLLAB-7.6 DOCE-COMMENTS-2.21 DOCE-COMMENTS-2.36 DOCE-COMMENTS-2.39 suggestion threads in a guarded room', () => {
+  it('starts, updates and deletes the writer’s own automatic thread', async () => {
+    const join = openGuardedRoom();
+    await join('grace');
+    const ada = await join('ada');
+    // The margin's upkeep (use-suggestion-threads.ts): started, kept to the change, deleted.
+    const thread = {
+      id: 'auto0001',
+      quote: 'X',
+      text: '',
+      suggestion: 'b0000001',
+      automatic: true,
+    };
+    expect(
+      (await ada.store.create('upkeep', { ...thread, change: { kind: 'insert', inserted: 'X' } }))
+        .ok,
+    ).toBe(true);
+    expect(
+      (
+        await ada.store.update?.('upkeep', 'auto0001', {
+          quote: 'XY',
+          change: { kind: 'insert', inserted: 'XY' },
+        })
+      )?.ok,
+    ).toBe(true);
+    expect((await ada.store.remove('upkeep', 'auto0001')).ok).toBe(true);
+    await stored(ada.provider);
+    expect(ada.provider.getState().refusal).toBeNull();
+    expect((await threadOf(ada.store, 'auto0001'))?.state).toBe('deleted');
+  });
+
+  it('refuses in the store a change written to another writer’s thread', async () => {
+    const join = openGuardedRoom();
+    await join('grace');
+    const ada = await join('ada');
+    const result = await ada.store.update?.('upkeep', THREAD, {
+      change: { kind: 'delete', deleted: 'operator' },
+    });
+    expect(result).toEqual({ ok: false, error: { kind: 'denied' } });
+    expect(ada.provider.getState().refusal).toBeNull();
+  });
+
+  it('starts a missing thread again for another writer’s suggestion', async () => {
+    const join = openGuardedRoom();
+    await join('grace');
+    const ada = await join('ada');
+    const again = { id: 'lost0001', quote: 'X', text: '', suggestion: 'b0000002', automatic: true };
+    expect((await ada.store.create('upkeep', again)).ok).toBe(true);
+    await stored(ada.provider);
+    expect(ada.provider.getState().refusal).toBeNull();
+  });
+
+  it('records a writer’s decision on another writer’s suggestion thread', async () => {
+    const join = openGuardedRoom();
+    await join('grace');
+    const ada = await join('ada');
+    // The decision records (use-decision-records.ts).
+    const result = await ada.store.decide?.('upkeep', {
+      threadId: THREAD,
+      decision: 'accept',
+      suggestion: 'b0000001',
+    });
+    expect(result?.ok).toBe(true);
+    await stored(ada.provider);
+    expect(ada.provider.getState().refusal).toBeNull();
+  });
+});
+
+describe('DOCE-COLLAB-7.6 the guard’s rule for targets and quotes', () => {
+  const name = (kind: string) => JSON.stringify([kind, THREAD]);
+  const before = new Map<string, unknown>([
+    [
+      name('thread'),
+      {
+        id: THREAD,
+        quote: 'operator',
+        suggestion: null,
+        state: 'open',
+        author: 'grace',
+        createdAt: '2026-01-05',
+      },
+    ],
+  ]);
+  const moved = {
+    value: {
+      ranges: [{ element: 'a0000001', start: 8, end: 16, text: 'operator' }],
+      quote: 'operator',
+    },
+    at: '2026-01-06',
+  };
+  const judge = (records: [string, unknown][], actor: string, permissions: GuardPermissions) =>
+    checkCommentChanges({ before, after: new Map([...before, ...records]), actor, permissions });
+
+  it('lets a writer who may edit or suggest move another person’s target and quote', () => {
+    const records: [string, unknown][] = [
+      [name('target'), moved],
+      [name('quote'), { value: 'operator', at: '2026-01-06' }],
+    ];
+    expect(judge(records, 'ada', WRITER)).toBe(true);
+    expect(judge(records, 'sam', SUGGESTER)).toBe(true);
+    expect(judge(records, 'ada', { ...WRITER, comment: false, decide: false })).toBe(true);
+  });
+
+  it('refuses it to a reader who may only comment, an emptied target, a change and a deleted thread', () => {
+    expect(judge([[name('target'), moved]], 'cleo', COMMENTER)).toBe(false);
+    expect(judge([[name('target'), { value: null, at: '2026-01-06' }]], 'ada', WRITER)).toBe(false);
+    expect(judge([[name('target'), { value: moved.value }]], 'ada', WRITER)).toBe(false);
+    expect(
+      judge([[name('change'), { value: { kind: 'format' }, at: '2026-01-06' }]], 'ada', WRITER),
+    ).toBe(false);
+    const removed: [string, unknown] = [name('removed'), { by: 'grace', at: '2026-01-06' }];
+    const deleted = new Map([...before, removed]);
+    expect(
+      checkCommentChanges({
+        before: deleted,
+        after: new Map([...deleted, [name('target'), moved]]),
+        actor: 'ada',
+        permissions: WRITER,
+      }),
+    ).toBe(false);
+    // The owner's rules stay: they may still empty their own target.
+    expect(judge([[name('target'), { value: null, at: '2026-01-06' }]], 'grace', WRITER)).toBe(
+      true,
+    );
+  });
+});
