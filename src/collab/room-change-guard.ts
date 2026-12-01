@@ -1,7 +1,11 @@
 import type * as Y from '@y/y';
 import type { Node, Schema } from 'prosemirror-model';
 import { hasGuardAnchors } from './guard-anchors.js';
-import { checkCommentChanges, type GuardPermissions } from './guard-comments.js';
+import {
+  checkCommentChanges,
+  type GuardPermissions,
+  isCrossedCommentChange,
+} from './guard-comments.js';
 import { checkDocumentChange } from './guard-content.js';
 import { hasElementIdFault } from './guard-element-ids.js';
 import { hasGuardedShape } from './guard-shape.js';
@@ -64,10 +68,12 @@ function checkSnapshot(
   const after = exact === undefined ? options.snapshots.fitted(before.scope) : exact;
   if (after === undefined) return false;
   after?.check();
-  if (!allowedChange(before, after, { ...options, fitted: exact === undefined })) return false;
+  const allowed = allowedChange(before, after, { ...options, fitted: exact === undefined });
+  if (allowed === false) return false;
   // Element ids the change leaves missing or shared are refused as a merge that does not fit:
   // two honest moves of one block can share one (DOCE-COLLAB-7.5).
-  return exact === undefined || hasElementIdFault(before.content, after) ? 'conflict' : true;
+  const fits = allowed === true && exact !== undefined && !hasElementIdFault(before.content, after);
+  return fits ? true : 'conflict';
 }
 
 function allowedChange(
@@ -80,7 +86,7 @@ function allowedChange(
     permissions: GuardPermissions;
     fitted: boolean;
   },
-): boolean {
+): RoomGuardAnswer {
   const { scope } = before;
   const { permissions, actor, author, fitted } = options;
   const anchors = { scope, actor: author, permissions, before: before.content, fitted };
@@ -95,15 +101,17 @@ function allowedChange(
     actor: author,
     permissions,
   });
-  return (
-    contentAllowed &&
-    checkCommentChanges({
-      before: before.comments,
-      after: readGuardRecords(scope.comments),
-      actor,
-      permissions,
-    })
-  );
+  if (!contentAllowed) return false;
+  const comments = {
+    before: before.comments,
+    after: readGuardRecords(scope.comments),
+    actor,
+    permissions,
+  };
+  if (checkCommentChanges(comments)) return true;
+  // A comment written to a thread another writer deleted meanwhile, or a thread two writers'
+  // editors started at once, does not merge; the writer had the right to it (DOCE-COLLAB-7.6).
+  return isCrossedCommentChange(comments) ? 'conflict' : false;
 }
 
 /** Validates candidates on a persistent server-owned shadow before broadcast or persistence. */
