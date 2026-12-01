@@ -215,6 +215,25 @@ describe('DocumentFindBar shortcuts', () => {
     expect(document).toHaveFocus();
   });
 
+  it('DOCE-SEARCH-2.3 searches a query typed just before F3, then steps from it', async () => {
+    const user = userEvent.setup();
+    const handleRef = createRef<DocumentEditorHandle>();
+    render(<Harness handleRef={handleRef} />);
+    await openFindBar(user);
+    const view = handleRef.current?.view();
+    if (!view) throw new Error('Expected a mounted editor');
+    // Where the search of `e` alone would start, from the same selection.
+    let searched = view.state;
+    setSearch('e')(view.state, (tr) => {
+      searched = view.state.apply(tr);
+    });
+    const start = searchState(searched)?.current ?? 0;
+    await user.keyboard('e{F3}');
+    expect(searchState(view.state)?.query).toBe('e');
+    expect(searchState(view.state)?.current).toBe((start + 1) % 3);
+    expect(await screen.findByText(`${((start + 1) % 3) + 1} of 3`)).toBeInTheDocument();
+  });
+
   it('DOCE-SEARCH-2.3 leaves the find keys to the browser while the bar is closed', async () => {
     const user = userEvent.setup();
     render(<Harness />);

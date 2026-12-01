@@ -84,4 +84,14 @@ describe('the decide policy', () => {
     expect(suggestionPermissions(byId('m1'), policy)).toEqual({ accept: false, reject: true });
     expect(decided(policy, 'accept', null)).toBe('Alpha mine theirs opened | m1');
   });
+
+  it('DOCE-SUGGESTIONS-2.8 narrows a reader the policy does not name as the host decides', () => {
+    const policy: SuggestionPolicy = {
+      me: null,
+      canDecide: true,
+      decide: (_suggestion, me) => ({ accept: me !== null, reject: me !== null }),
+    };
+    expect(suggestionPermissions(byId('m1'), policy)).toEqual({ accept: false, reject: false });
+    expect(decided(policy, 'accept', null)).toBeNull();
+  });
 });

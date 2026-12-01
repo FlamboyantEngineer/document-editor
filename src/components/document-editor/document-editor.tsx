@@ -44,7 +44,7 @@ import type { HostDialogProps } from './dialog-parts.js';
 import type { DocumentStatusBarOptions } from './document-status-bar.js';
 import type { ToolbarMenus } from './document-toolbar.js';
 import { EditorBody } from './editor-body.js';
-import { type ChromeProps, useWheelZoom, useZoomKeys } from './editor-chrome.js';
+import { type ChromeProps, useRootScrollReset, useWheelZoom } from './editor-chrome.js';
 import type { EditorContentsOptions } from './editor-contents.js';
 import {
   type DocumentMarkup,
@@ -80,6 +80,7 @@ import { useHostReach } from './use-host-reach.js';
 import { usePagesStore } from './use-paged-projection.js';
 import { useShownFonts } from './use-pages-fonts.js';
 import type { VisibleElement } from './visible-elements.js';
+import { useZoomKeys } from './zoom-keys.js';
 
 /** How the editor repairs the element ids of the documents it is given. */
 export interface DocumentEditorIdRepair {
@@ -385,6 +386,7 @@ export function DocumentEditor(given: DocumentEditorProps) {
   const { props, ...fonts } = useShownFonts(authored, root);
   const { state, template, editable = true, className } = props;
   useWheelZoom(root, props);
+  useRootScrollReset(root);
   useSaveShortcut(root, props);
   useDebugShortcut(root, props);
   const { tap, ready } = useLayoutTap(props.telemetry, props.onLayoutReady);

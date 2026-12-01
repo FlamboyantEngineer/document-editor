@@ -283,3 +283,41 @@ test.describe('find bar and search pane', () => {
     await expect(find).toHaveCount(0);
   });
 });
+
+test.describe('find bar on a long document', () => {
+  test('DOCE-SEARCH-1.8 marks the matches the reader sees as the document scrolls, and counts every one', async ({
+    page,
+  }) => {
+    await page.goto('stress-scale.html?size=2&chrome=host');
+    await page.waitForFunction(
+      () => document.documentElement.getAttribute('data-lab-ready') === 'true',
+      null,
+      { timeout: 60_000, polling: 100 },
+    );
+    await content(page).locator('.pm-page-content > p').nth(3).click();
+    await page.keyboard.press('ControlOrMeta+f');
+    await page.getByRole('searchbox', { name: 'Find in document' }).fill('the');
+    const bar = page.locator('.de-document-editor__find');
+    await expect(bar).toContainText(/\d+ of \d{4,}/);
+    const total = Number(/of (\d+)/.exec((await bar.textContent()) ?? '')?.[1]);
+    // The marks on screen.
+    const shown = () =>
+      matches(page).evaluateAll(
+        (all) =>
+          all.filter((each) => {
+            const rect = each.getBoundingClientRect();
+            return rect.bottom > 0 && rect.top < window.innerHeight;
+          }).length,
+      );
+    const scroller = page.locator('.de-document-editor__viewport .ui-scroll-region__viewport');
+    for (const share of [0.5, 0.95, 0.2]) {
+      await scroller.evaluate((element, at) => {
+        element.scrollTop = element.scrollHeight * at;
+      }, share);
+      await expect.poll(shown).toBeGreaterThan(10);
+    }
+    // Fewer marks are drawn than there are matches; the count is every match.
+    expect(await matches(page).count()).toBeLessThan(total);
+    await expect(bar).toContainText(`of ${String(total)}`);
+  });
+});

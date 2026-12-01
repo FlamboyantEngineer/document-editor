@@ -1,10 +1,9 @@
 // The editor's chrome around the document: the toolbar and the find bar above it, the status bar
-// and the context menu below it, and Ctrl+wheel or Cmd+wheel and the zoom keys stepping the zoom.
+// and the context menu below it, and Ctrl+wheel or Cmd+wheel stepping the zoom.
 
 import { findNextZoomLevel } from '@flamboyantengineer/ui-components/zoom-control';
 import type { EditorView } from 'prosemirror-view';
 import { memo, type RefObject, useCallback, useEffect, useMemo } from 'react';
-import { matchesShortcut, shortcutsOf } from '../../engine/index.js';
 import { createHooks } from '../../utils/hooks.js';
 import type { DocumentContextMenuOptions } from './context-providers.js';
 import { contextFeatures, DocumentContextMenu } from './document-context-menu.js';
@@ -331,33 +330,20 @@ export function useWheelZoom(
 }
 
 /**
- * The table's zoom keys (`zoom-in`, `zoom-out`, `zoom-reset`, unbound by default) anywhere in the
- * editor step the zoom through its levels, or back to 100 percent, while the reader can zoom.
+ * The editor's root never keeps a scroll offset of its own (DOCE-EDITOR-4.2): its box clips, but a
+ * focus or an element's `scrollIntoView` inside it, a host's too, scrolls it as any area that
+ * clips, cutting off the chrome at its top and leaving a blank band at its bottom. Any scroll of it
+ * is put back at once.
  */
-export function useZoomKeys(
-  root: RefObject<HTMLDivElement | null>,
-  view: EditorView | null,
-  { zoom = 100, onZoomChange, zoomLevels = ZOOM_LEVELS }: DocumentEditorProps,
-) {
+export function useRootScrollReset(root: RefObject<HTMLDivElement | null>) {
   useEffect(() => {
     const element = root.current;
-    if (!element || !view || !onZoomChange) return undefined;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || view.isDestroyed) return;
-      const table = shortcutsOf(view.state);
-      const next = matchesShortcut(table, 'zoom-in', event)
-        ? findNextZoomLevel(zoomLevels, zoom, 1)
-        : matchesShortcut(table, 'zoom-out', event)
-          ? findNextZoomLevel(zoomLevels, zoom, -1)
-          : matchesShortcut(table, 'zoom-reset', event)
-            ? 100
-            : null;
-      if (next === null) return;
-      // A step past the first or last level does nothing, and the browser's own zoom stays off.
-      event.preventDefault();
-      if (next !== undefined && next !== zoom) onZoomChange(next);
+    if (!element) return undefined;
+    const reset = () => {
+      if (element.scrollTop !== 0) element.scrollTop = 0;
+      if (element.scrollLeft !== 0) element.scrollLeft = 0;
     };
-    element.addEventListener('keydown', onKeyDown);
-    return () => element.removeEventListener('keydown', onKeyDown);
-  }, [root, view, zoom, onZoomChange, zoomLevels]);
+    element.addEventListener('scroll', reset);
+    return () => element.removeEventListener('scroll', reset);
+  }, [root]);
 }

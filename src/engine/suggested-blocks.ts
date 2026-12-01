@@ -34,10 +34,26 @@ export function markBlocksInserted(
   }
 }
 
+// Whether text holds another writer's suggestion, which halves copying it would take as the
+// splitter's own text, so deciding the split would decide it.
+function holdsOthers(content: Fragment, author: string | null): boolean {
+  let held = false;
+  content.descendants((node) => {
+    held ||= node.marks.some(
+      (mark) =>
+        (mark.type.name === 'insertion' || mark.type.name === 'deletion') &&
+        mark.attrs.dataAuthor !== author,
+    );
+    return !held;
+  });
+  return held;
+}
+
 /**
  * Suggests splitting a text block at a position, as Enter does: at either end an empty block is
  * suggested before or after it; inside it, the block is suggested for deletion and its two halves
- * as insertions after it. Returns the caret's position, or null when it cannot be suggested.
+ * as insertions after it. Returns the caret's position, or null when it cannot be suggested, as
+ * inside a block whose text holds another writer's suggestion, which the halves cannot copy.
  */
 export function suggestSplit(suggesting: Suggesting, pos: number, slice: Slice): number | null {
   const { tr } = suggesting;
@@ -58,6 +74,7 @@ export function suggestSplit(suggesting: Suggesting, pos: number, slice: Slice):
     tr.insert(start, insertedBlock(suggesting, source.type.create(source.attrs), { id }));
     return start + 3;
   }
+  if (holdsOthers(source.content, suggesting.author)) return null;
   const leading = insertedBlock(suggesting, source, {
     id,
     content: source.content.cut(0, $pos.parentOffset),

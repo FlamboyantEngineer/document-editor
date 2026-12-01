@@ -9,7 +9,9 @@ import { FindBar } from '@flamboyantengineer/ui-components/find-bar';
 import type { EditorView } from 'prosemirror-view';
 import { memo, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  anyReplaceable,
   isMatchReplaceable,
+  matchAt,
   matchesShortcut,
   replaceAllMatches,
   replaceMatch,
@@ -26,6 +28,7 @@ import type { EditorPanes } from '../document-panels/document-panels.js';
 import { focusDocument } from './document-focus.js';
 import type { EditorContext } from './editor-context.js';
 import { useEditorPart } from './editor-store.js';
+import { flushTypedSearch, type TypedSearch, useTypedSearch } from './find-bar-search.js';
 
 /** Which box of the find bar a request focuses: the find box, or the replacement box. */
 export type FindBarMode = 'find' | 'replace';
@@ -45,11 +48,10 @@ interface DocumentFindBarProps {
 // Whether the writer may replace the current match, and any match.
 function replaceability(state: EditorContext['state']) {
   const search = searchState(state);
-  const matches = search?.matches ?? [];
-  const current = search ? matches[search.current] : undefined;
+  const current = search && matchAt(search.list, search.current);
   return {
     current: Boolean(current && isMatchReplaceable(state, current)),
-    any: matches.some((match) => isMatchReplaceable(state, match)),
+    any: search ? anyReplaceable(state, search.list) : false,
   };
 }
 
@@ -142,7 +144,10 @@ function runFindKey(
   { open, searching }: { open: (mode?: FindBarMode) => boolean; searching: boolean },
 ) {
   if (id === 'find' || id === 'replace') return open(id);
-  if (!searching || !searchState(view.state)?.query) return false;
+  if (!searching) return false;
+  // A query typed in the box and not yet searched is searched first, and stepped through.
+  flushTypedSearch(view);
+  if (!searchState(view.state)?.query) return false;
   const step = id === 'find-next' ? selectNextMatch : selectPreviousMatch;
   step(view.state, view.dispatch, view);
   return true;
@@ -158,12 +163,13 @@ function closeFindBar(view: EditorView, close: () => void) {
 // What the find box shows: what the writer typed, at once, until the context shows it. The context
 // follows the document a render later (DOCE-EDITOR-1.7), and a box fed from it alone is written
 // back over each key with the query before it, which sends the caret to the box's end.
-function useTypedQuery(view: EditorView | null, query: string) {
+function useTypedQuery(searching: TypedSearch, query: string) {
   const [draft, setDraft] = useState<{ typed: string; seen: string } | null>(null);
   if (draft && draft.seen !== query) {
     // The context moved on: to what was typed, to a query typed on the way there, which the
-    // view's search has already left behind, or to a search someone else set, which then shows.
-    const searched = view ? searchControlState(view.state, 'find').query : query;
+    // search has already left behind or is about to, or to a search someone else set, which then
+    // shows.
+    const searched = searching.headedTo(query);
     const isOnTheWay = query !== draft.typed && searched === draft.typed;
     setDraft(isOnTheWay ? { typed: draft.typed, seen: query } : null);
   }
@@ -231,7 +237,8 @@ function ShownFindBar({
   shown,
 }: DocumentFindBarProps & { shown: FindShown }) {
   const { labels, view, query, selected, current, matchCount, canReplace } = shown;
-  const typed = useTypedQuery(view, query);
+  const searching = useTypedSearch(view);
+  const typed = useTypedQuery(searching, query);
   const findRef = useRef<HTMLInputElement>(null);
   const replacementRef = useRef<HTMLInputElement>(null);
   // Focuses the requested box once per request, so the document's changes never take focus back.
@@ -240,8 +247,9 @@ function ShownFindBar({
     input?.focus();
     input?.select();
   }, [request]);
-  // Runs a command without taking focus from the find bar.
+  // Runs a command without taking focus from the find bar, once the query typed is searched.
   const run = (command: Parameters<EditorContext['run']>[0]) => {
+    searching.flush();
     if (view) command(view.state, view.dispatch, view);
   };
   return (
@@ -251,7 +259,7 @@ function ShownFindBar({
       query={typed.shown}
       onQueryChange={(next) => {
         typed.type(next);
-        run(setSearch(next, searchOptionsOf(selected)));
+        searching.search(next, searchOptionsOf(selected));
       }}
       matchCount={query ? matchCount : undefined}
       currentIndex={current}
@@ -276,6 +284,7 @@ function ShownFindBar({
         : {})}
       inputRef={findRef}
       onClose={() => {
+        searching.cancel();
         if (view) closeFindBar(view, onClose);
         else onClose();
       }}

@@ -105,4 +105,104 @@ describe('shapes of Word markup the reader takes in', () => {
       { code: 'content-left-out', detail: 'w:unknownRunChild', count: 1 },
     ]);
   });
+
+  describe('tracked changes beyond text', () => {
+    const ann = 'w:id="9" w:author="Ann"';
+    const markDeleted = (text: string, properties = '') =>
+      `<w:p><w:pPr>${properties}<w:rPr><w:del ${ann}/></w:rPr></w:pPr>${run(text)}</w:p>`;
+    const deletedRun = (text: string) =>
+      `<w:del w:id="8" w:author="Ann"><w:r><w:delText>${text}</w:delText></w:r></w:del>`;
+    const row = (text: string, change = '') =>
+      `<w:tr>${change ? `<w:trPr>${change}</w:trPr>` : ''}<w:tc>${paragraph(run(text))}</w:tc></w:tr>`;
+    const body = [
+      markDeleted('Joined ', '<w:pStyle w:val="Quote"/>'),
+      paragraph(run('to the next.')),
+      `<w:p><w:pPr><w:rPr><w:del ${ann}/></w:rPr></w:pPr>${deletedRun('Gone entirely.')}</w:p>`,
+      paragraph(
+        run('Bold now.', '<w:b/><w:rPrChange w:id="7" w:author="Ann"><w:rPr/></w:rPrChange>'),
+      ),
+      markDeleted('Before a table stays.'),
+      `<w:tbl>${row('kept')}${row('added', `<w:ins ${ann}/>`)}${row('removed', '<w:del w:id="5" w:author="Bob"/>')}</w:tbl>`,
+    ].join('');
+
+    it('DOCE-IMPORT-2.7 accepted: a deleted paragraph mark joins, a deleted row goes', async () => {
+      const result = await read(body);
+      expect(blocks(result).map((block) => block.type)).toEqual([
+        'paragraph',
+        'paragraph',
+        'paragraph',
+        'table',
+      ]);
+      expect(blocks(result).slice(0, 3)).toEqual([
+        para('Joined to the next.'),
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: 'Bold now.', marks: [{ type: 'bold' }] }],
+        },
+        para('Before a table stays.'),
+      ]);
+      const cells = (blocks(result)[3]?.content ?? [])
+        .slice(1)
+        .map((each) => each.content?.[0]?.content?.[0]);
+      expect(cells).toEqual([para('kept'), para('added')]);
+      expect(warnings(result)).toEqual([
+        { code: 'review-left-out', detail: 'tracked change', count: 7 },
+        { code: 'table-style-applied', detail: '', count: 1 },
+      ]);
+    });
+
+    it('DOCE-IMPORT-2.7 kept: what cannot be a suggestion is applied with a warning, row changes are suggestions', async () => {
+      const result = await read(body, {
+        review: 'keep',
+        newId: (() => {
+          let next = 0;
+          return () => `s${String((next += 1))}`;
+        })(),
+      });
+      const [joined, bold, stays, table] = blocks(result);
+      expect(joined).toEqual(para('Joined to the next.'));
+      expect(bold).toEqual({
+        type: 'paragraph',
+        content: [
+          {
+            type: 'text',
+            text: 'Gone entirely.',
+            marks: [{ type: 'deletion', attrs: { id: 's1', author: 'Ann' } }],
+          },
+          { type: 'text', text: 'Bold now.', marks: [{ type: 'bold' }] },
+        ],
+      });
+      expect(stays).toEqual(para('Before a table stays.'));
+      const cells = (table?.content ?? []).slice(1).map((each) => each.content?.[0]?.content?.[0]);
+      expect(cells).toEqual([
+        para('kept'),
+        {
+          type: 'paragraph',
+          content: [
+            {
+              type: 'text',
+              text: 'added',
+              marks: [{ type: 'insertion', attrs: { id: 's2', author: 'Ann' } }],
+            },
+          ],
+        },
+        {
+          type: 'paragraph',
+          content: [
+            {
+              type: 'text',
+              text: 'removed',
+              marks: [{ type: 'deletion', attrs: { id: 's3', author: 'Bob' } }],
+            },
+          ],
+        },
+      ]);
+      expect(warnings(result)).toEqual([
+        { code: 'review-change-applied', detail: 'paragraph mark', count: 3 },
+        { code: 'review-change-applied', detail: 'formatting', count: 1 },
+        { code: 'review-change-applied', detail: 'table row', count: 2 },
+        { code: 'table-style-applied', detail: '', count: 1 },
+      ]);
+    });
+  });
 });

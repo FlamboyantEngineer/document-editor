@@ -3,6 +3,7 @@
 // other test, with no other worker sharing the machine (playwright.config.ts).
 
 import type { Page } from '@playwright/test';
+import { sampleId } from '../labs/src/sample-ids.js';
 import { expect, test } from './fixtures.js';
 
 interface SpikeStats {
@@ -30,9 +31,12 @@ test.describe('paged projection spike', () => {
     void lab;
     const pages = await page.evaluate(() => window.projectionSpike?.pages() ?? 0);
     expect(pages).toBeGreaterThanOrEqual(300);
-    await page.locator('.lab-pages p[data-id="p2-30"]').first().scrollIntoViewIfNeeded();
     await page
-      .locator('.lab-pages p[data-id="p2-30"]')
+      .locator(`.lab-pages p[data-id="${sampleId('p2-30')}"]`)
+      .first()
+      .scrollIntoViewIfNeeded();
+    await page
+      .locator(`.lab-pages p[data-id="${sampleId('p2-30')}"]`)
       .first()
       .click({ position: { x: 4, y: 8 } });
     await page.evaluate(() => window.projectionSpike?.latencies.splice(0));
