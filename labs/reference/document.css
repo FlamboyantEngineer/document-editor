@@ -994,6 +994,15 @@ div.de-host-view {
   text-indent: 0;
 }
 
+/* A cell's own text colour (`data-text-color`, set on the cell) colours its paragraphs, over the
+   template's paragraph colour; a paragraph with a custom style keeps its style's (DOCE-SCHEMA-3.5). */
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  :is(td, th)[data-text-color]
+  p:not([data-custom-style]) {
+  color: inherit;
+}
+
 /* Body rows take the template's odd and even backgrounds; header cells keep the header's. */
 :where(.de-document-editor)
   :is(.pm-page-content, .pm-page-header, .pm-page-footer)
