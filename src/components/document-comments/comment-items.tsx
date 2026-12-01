@@ -24,6 +24,7 @@ import { type CardContext, ThreadCard } from './comment-cards.js';
 import { isSuggestionShown, isThreadShown, type ThreadFilter } from './comment-filters.js';
 import { DraftCard, PendingCard } from './new-thread-cards.js';
 import { SuggestionCard } from './suggestion-card.js';
+import { suggestionThreadOf } from './suggestion-thread-lookup.js';
 
 interface Placed {
   /** The annotation's key: `comment:<thread>`, `suggestion:<id>` or `draft`. */
@@ -93,7 +94,11 @@ export function findCommentItems(
   }
   const pending = pendingItem(state, threads);
   if (pending) items.push(pending);
-  for (const suggestion of listSuggestions(state.doc)) {
+  for (const found of listSuggestions(state.doc)) {
+    // The suggestion names the thread it is discussed in, whether its marks name it or not.
+    const thread = suggestionThreadOf(found, threads);
+    const suggestion =
+      thread && thread.id !== found.thread ? { ...found, thread: thread.id } : found;
     items.push({
       key: `suggestion:${suggestion.id}`,
       target: { kind: 'suggestion', id: suggestion.id },
@@ -101,7 +106,7 @@ export function findCommentItems(
       to: suggestion.to,
       kind: 'suggestion',
       suggestion,
-      thread: suggestion.thread ? (threads.get(suggestion.thread) ?? null) : null,
+      thread,
     });
   }
   return items;
@@ -181,6 +186,17 @@ function draftTarget(run: CardActions['run']): CommentTarget | null {
   return target;
 }
 
+// The text a suggestion spans now, as one that changes formatting alone quotes the text it formats.
+function textOf(run: CardActions['run'], id: string): string {
+  let quoted = '';
+  run((state) => {
+    const found = listSuggestions(state.doc).find((each) => each.id === id);
+    quoted = found ? state.doc.textBetween(found.from, found.to, ' ', ' ') : quoted;
+    return true;
+  });
+  return quoted;
+}
+
 // A command that anchors a thread just stored. When the document no longer allows it, as when a
 // collaborator deleted the text or decided the suggestion while the thread was stored, the thread
 // is removed again rather than kept with no anchor.
@@ -210,9 +226,11 @@ function renderSuggestion(
   const reply = async (text: string) => {
     if (thread) return context.comments.reply(thread.id, text);
     const id = createElementId();
-    const quote = suggestion.inserted || suggestion.deleted;
+    const quote = suggestion.inserted || suggestion.deleted || textOf(run, suggestion.id);
     const created = await context.comments.create({ id, quote, text, suggestion: suggestion.id });
-    run(anchorOrRemove(context, id, inDocument(linkSuggestionThread(suggestion.id, id))));
+    // The thread is found by the suggestion it names, so it stays whether or not the suggestion's
+    // marks can name it too: it holds the reader's comment (DOCE-COMMENTS-2.41).
+    run(inDocument(linkSuggestionThread(suggestion.id, id)));
     return created;
   };
   return (

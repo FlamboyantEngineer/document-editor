@@ -10,7 +10,30 @@ const card = (page: Page, text: string) =>
 
 // Selects a text in the document and waits until the editor's selection covers it.
 async function selectText(page: Page, value: string) {
+  const box = await textBox(page, value);
+  await dragAcross(page, { x: box.left + 1, y: box.y }, { x: box.right - 1, y: box.y });
+}
+
+// Drags the mouse from one point to another and waits until the editor's selection has moved.
+async function dragAcross(page: Page, start: Point, end: Point) {
   const before = await page.evaluate(() => document.documentElement.dataset.labCaret ?? '');
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(end.x, end.y, { steps: 4 });
+  await page.mouse.up();
+  await page.waitForFunction(
+    (previous) => (document.documentElement.dataset.labCaret ?? '') !== previous,
+    before,
+  );
+}
+
+interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
+// Where a text of the document is drawn: its left and right ends, and its middle line.
+async function textBox(page: Page, value: string) {
   const box = await content(page).evaluate((element, text) => {
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -25,14 +48,7 @@ async function selectText(page: Page, value: string) {
     return null;
   }, value);
   if (!box) throw new Error(`No text ${value}`);
-  await page.mouse.move(box.left + 1, box.y);
-  await page.mouse.down();
-  await page.mouse.move(box.right - 1, box.y, { steps: 4 });
-  await page.mouse.up();
-  await page.waitForFunction(
-    (previous) => (document.documentElement.dataset.labCaret ?? '') !== previous,
-    before,
-  );
+  return box;
 }
 
 async function top(locator: Locator) {
@@ -636,7 +652,54 @@ test.describe('comments lab', () => {
     await content(page).getByText('The log keeps').click();
     await page.keyboard.press('End');
     await page.keyboard.type(' Twice');
-    await expect(card(page, 'Twice')).toBeVisible();
+    // The card shows when its thread was started, once the editor started it.
+    await expect(card(page, 'Twice').locator('time')).toBeVisible();
+  });
+
+  test('DOCE-COMMENTS-2.41 starts one thread for a change of formatting, and keeps a reply on it', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('comments');
+    await page.getByLabel('Suggesting', { exact: true }).check();
+    await page.getByLabel('A thread for each suggestion').check();
+    await selectText(page, 'keeps');
+    await page.keyboard.press('Control+b');
+    const formatted = card(page, 'Change the formatting');
+    await expect(formatted.locator('time')).toBeVisible();
+    // Later pauses find the thread by the suggestion it names and start no other.
+    for (const typed of [' One', ' Two']) {
+      await content(page).getByText('Reports go').click();
+      await page.keyboard.press('End');
+      await page.keyboard.type(typed);
+      await expect(card(page, typed.trim()).locator('time')).toBeVisible();
+    }
+    await expect(formatted).toHaveCount(1);
+    await formatted.getByText('Change the formatting').click();
+    await formatted.getByRole('textbox', { name: 'Reply' }).fill('Why bold?');
+    await formatted.getByRole('button', { name: 'Reply' }).click();
+    await expect(formatted.getByText('Why bold?')).toBeVisible();
+  });
+
+  test('DOCE-COMMENTS-2.4 names a suggested join, and shows a deletion across paragraphs among the words it keeps', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('comments');
+    await page.getByLabel('Suggesting', { exact: true }).check();
+    await selectText(page, 'Reports go');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('Backspace');
+    const joined = card(page, 'Join the paragraphs');
+    await expect(joined).toBeVisible();
+    await expect(joined.locator('del, ins')).toHaveCount(0);
+    await page.keyboard.press('Control+z');
+    await expect(joined).toHaveCount(0);
+    const [from, to] = [await textBox(page, 'detecting'), await textBox(page, 'Reports go')];
+    await dragAcross(page, { x: from.left + 1, y: from.y }, { x: to.right - 1, y: to.y });
+    await page.keyboard.press('Delete');
+    const across = card(page, 'Ada Lovelace').filter({ hasText: 'Replace' });
+    await expect(across.locator('del')).toHaveText('detecting it. ¶ Reports go');
   });
 
   test('DOCE-COMMENTS-2.11 tells the host the panel filter the reader picks', async ({

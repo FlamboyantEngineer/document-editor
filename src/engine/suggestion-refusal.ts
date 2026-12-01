@@ -18,12 +18,13 @@ import {
 /**
  * Why a change could not be made as a suggestion: a change of structure around blocks (wrapping
  * them in a list, nesting or lifting them), a split of a block a suggestion cannot split (a list
- * item, or a block laid out across pages), the insertion of a block that cannot be suggested, a
- * change of formatting a suggestion cannot record, the deletion of a whole object nothing in it
- * names as the writer's, or another change.
+ * item, or a block laid out across pages), a join of blocks a suggestion cannot join (in different
+ * parents, or a block already suggested or laid out across pages), the insertion of a block that
+ * cannot be suggested, a change of formatting a suggestion cannot record, the deletion of a whole
+ * object nothing in it names as the writer's, or another change.
  */
 export type SuggestionRefusalReason =
-  'structure' | 'split' | 'block' | 'formatting' | 'object' | 'other';
+  'structure' | 'split' | 'join' | 'block' | 'formatting' | 'object' | 'other';
 
 /** The change suggest mode refused last, until the writer's next change. */
 export interface SuggestionRefusal {
@@ -59,6 +60,13 @@ function coversObject(doc: ProseMirrorNode, from: number, to: number): boolean {
   return found;
 }
 
+// Whether a range joins blocks: it runs from one into another, or deletes a whole empty one.
+function joins(doc: ProseMirrorNode, from: number, to: number): boolean {
+  if (!doc.resolve(from).sameParent(doc.resolve(to))) return true;
+  const node = doc.nodeAt(from);
+  return Boolean(node?.isTextblock && !node.content.size && to === from + node.nodeSize);
+}
+
 function reasonOfStep(step: Step, doc: ProseMirrorNode): SuggestionRefusalReason | null {
   if (step instanceof ReplaceAroundStep) return 'structure';
   if (FORMATTING_STEPS.some((type) => step instanceof type)) return 'formatting';
@@ -71,7 +79,8 @@ function reasonOfStep(step: Step, doc: ProseMirrorNode): SuggestionRefusalReason
     return !block;
   });
   if (block) return 'block';
-  return from < to && coversObject(doc, from, to) ? 'object' : null;
+  if (from < to && coversObject(doc, from, to)) return 'object';
+  return from < to && joins(doc, from, to) ? 'join' : null;
 }
 
 /** Why a local change could not be made as a suggestion, from what its steps do. */

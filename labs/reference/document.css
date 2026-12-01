@@ -854,6 +854,13 @@ div.de-host-view {
   content: var(--doc-ol-counter-content, counter(ordered-list) '. ');
 }
 
+/* A list item is as tall as its blocks, as the layout engine lays it out: its bullet or number,
+   drawn at the list's size, takes no line height of its own, so it never makes the item's first
+   line taller when the item's text is smaller (DOCE-PAGINATION-4.1). */
+:where(.de-document-editor) li::marker {
+  line-height: 0;
+}
+
 :where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) li > p,
 :where(.de-document-editor)
   :is(.pm-page-content, .pm-page-header, .pm-page-footer)
@@ -1879,7 +1886,8 @@ a.de-contents__entry {
   background: var(--doc-change-bar-insertions-color, #00dd00);
 }
 
-.de-document-editor [data-diff-deletion]:not([data-diff-change])::after {
+.de-document-editor [data-diff-deletion]:not([data-diff-change])::after,
+.de-document-editor [data-diff-change='deletion']::after {
   background: var(--doc-change-bar-deletions-color, #dd0000);
 }
 
@@ -1949,6 +1957,30 @@ a.de-contents__entry {
 
 .de-document-editor span[data-diff-change]::after,
 .de-document-editor del[data-diff-change]::after {
+  content: none;
+}
+
+/* DOCE-VERSIONS-2.7: a deleted block drawn between blocks keeps its kind's look, struck in the
+   deletions' color; it takes no number and moves no counter, so the blocks kept keep theirs. */
+.de-document-editor [data-diff-deleted-block],
+.de-document-editor [data-diff-deleted-block] * {
+  color: var(--doc-change-bar-deletions-color, #dd0000);
+  text-decoration: line-through;
+}
+
+/* A renderer that holds each widget in an element of its own leaves the deleted block in its
+   container's layout: a deleted table row stays a row of its table. */
+.de-document-editor span:has(> .ProseMirror-widget[data-diff-deleted-block]) {
+  display: contents;
+}
+
+.de-document-editor [data-diff-deleted-block],
+.de-document-editor [data-diff-deleted-block] * {
+  counter-increment: none;
+  counter-set: none;
+}
+
+.de-document-editor :is(h1, h2, h3, h4, h5, h6)[data-diff-deleted-block]::before {
   content: none;
 }
 

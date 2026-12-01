@@ -180,4 +180,15 @@ export const VERSION_CASES: Readonly<Record<string, VersionCase>> = {
     older: file(h('h1', 'Scope'), p('a1', 'Everything here was deleted.'), p('a2', 'This too.')),
     newer: file({ type: 'paragraph', attrs: { id: 'z1' } }),
   },
+  // Deleted paragraphs taller than a page together, so the pages make room for them.
+  'page-gone': {
+    older: file(
+      h('h1', 'Scope'),
+      ...Array.from({ length: 40 }, (_, index) =>
+        p(`g${String(index)}`, `Deleted paragraph ${String(index + 1)} took a line of its own.`),
+      ),
+      p('a1', 'The paragraph kept after them.'),
+    ),
+    newer: file(h('h1', 'Scope'), p('a1', 'The paragraph kept after them.')),
+  },
 };

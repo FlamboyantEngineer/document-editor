@@ -45,4 +45,79 @@ test.describe('version cases lab', () => {
     await expect(marker).toHaveCount(1);
     await expect(marker).toHaveAttribute('title', 'The note about apples.');
   });
+
+  test('DOCE-VERSIONS-1.3 DOCE-VERSIONS-2.7 draws deleted blocks in the web layout between blocks, each of its kind', async ({
+    page,
+  }) => {
+    const deleted = content(page).locator('[data-diff-deleted-block]');
+    // A deleted list item is an item of its list, beside the kept ones, which keep their bullets.
+    await openCase(page, 'lists', '&layout=web');
+    await expect(deleted).toHaveCount(1);
+    await expect(deleted).toHaveText('Second item is deleted');
+    expect(await deleted.evaluate((element) => element.tagName)).toBe('LI');
+    expect(await deleted.evaluate((element) => element.closest('ul') !== null)).toBe(true);
+    await expect(content(page).locator('li:not([data-diff-deleted-block])')).toHaveCount(3);
+    await expect(content(page).locator('[data-diff-deletion]')).toHaveCount(0);
+    // A deleted table row is a row of its table, as wide as the others.
+    await openCase(page, 'table-rows', '&layout=web');
+    const row = deleted.filter({ hasText: 'Lemon' });
+    expect(await row.evaluate((element) => element.tagName)).toBe('TR');
+    const widths = await content(page)
+      .locator('table tr')
+      .evaluateAll((rows) => rows.map((each) => Math.round(each.getBoundingClientRect().width)));
+    expect(new Set(widths).size).toBe(1);
+    // Deleted first and last blocks are blocks of their own, not inside the heading or the last
+    // paragraph kept, and the heading keeps its number.
+    await openCase(page, 'ends', '&layout=web');
+    await expect(deleted).toHaveCount(2);
+    const heading = content(page).locator('h1', { hasText: 'Scope' });
+    await expect(heading).not.toContainText('deleted');
+    expect(
+      await heading.evaluate((element) => getComputedStyle(element, '::before').content),
+    ).toContain('1');
+    // Everything deleted shows after the one new block, not inside it.
+    await openCase(page, 'all-gone', '&layout=web');
+    await expect(deleted).toHaveCount(3);
+    await expect(
+      content(page).locator('p:not([data-diff-deleted-block])', { hasText: 'deleted' }),
+    ).toHaveCount(0);
+  });
+  test('DOCE-VERSIONS-1.3 DOCE-VERSIONS-2.7 lays deleted blocks out on the pages between blocks, each of its kind, its bar in the column', async ({
+    page,
+  }) => {
+    const deleted = content(page).locator('[data-diff-deleted-block]');
+    // A deleted list item is an item of its list, its bar in the column of the kept items' bars.
+    await openCase(page, 'lists');
+    await expect(deleted).toHaveCount(1);
+    await expect(deleted).toHaveText('Second item is deleted');
+    expect(await deleted.evaluate((element) => element.tagName)).toBe('LI');
+    expect(await deleted.evaluate((element) => element.closest('ul') !== null)).toBe(true);
+    await expect(deleted).toHaveAttribute('contenteditable', 'false');
+    await expect(content(page).locator('[data-diff-deletion]')).toHaveCount(0);
+    await expect
+      .poll(() => blockBarLeft(page, '[data-diff-deleted-block] p', 'Second item'))
+      .toBeCloseTo(await blockBarLeft(page, 'li p', 'Fourth item'), 0);
+    // A deleted table row is a row of its table, as wide as the others.
+    await openCase(page, 'table-rows');
+    const row = deleted.filter({ hasText: 'Lemon' });
+    expect(await row.evaluate((element) => element.tagName)).toBe('TR');
+    const widths = await content(page)
+      .locator('table tr')
+      .evaluateAll((rows) => rows.map((each) => Math.round(each.getBoundingClientRect().width)));
+    expect(new Set(widths).size).toBe(1);
+    // The heading kept after a deleted first block keeps its number.
+    await openCase(page, 'ends');
+    await expect(deleted).toHaveCount(2);
+    const heading = content(page).locator('h1', { hasText: 'Scope' });
+    await expect(heading).not.toContainText('deleted');
+    await expect(heading).toHaveAttribute('data-number', '1. ');
+    // The pages make room for the deleted blocks: the paragraph kept after them moves to the next
+    // page, and none is drawn taller than it is.
+    await openCase(page, 'page-gone');
+    await expect(deleted).toHaveCount(40);
+    await expect(page.locator('.pm-page')).toHaveCount(2);
+    const kept = page.locator('.pm-page').nth(1).locator('p', { hasText: 'The paragraph kept' });
+    await expect(kept).toHaveCount(1);
+    await expect(kept).not.toHaveAttribute('data-diff-deleted-block');
+  });
 });

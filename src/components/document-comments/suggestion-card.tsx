@@ -8,6 +8,7 @@ import {
 } from '@flamboyantengineer/ui-components/comment-thread';
 import { CheckGlyph, CloseGlyph } from '@flamboyantengineer/ui-components/core';
 import {
+  createInlineWordDiff,
   InlineTextDiff,
   type InlineTextDiffSegment,
 } from '@flamboyantengineer/ui-components/text-diff';
@@ -24,29 +25,50 @@ import {
 } from './comment-cards.js';
 import type { DocumentCommentsLabels } from './comments-labels.js';
 
+// The text of a suggestion's blocks, which `listSuggestions` separates with line breaks, as the
+// card shows it: a break between blocks named by the labels.
+const blocksShown = (text: string, labels: DocumentCommentsLabels) =>
+  text.replaceAll('\n', labels.blockBreak);
+
 // What a suggestion changes, as the removed and the added text; whitespace alone shows by name.
+// A change across blocks, as a join, shows the words it changes among those it keeps.
 function changeOf(suggestion: Suggestion, labels: DocumentCommentsLabels): InlineTextDiffSegment[] {
+  const deleted = blocksShown(suggestion.deleted, labels);
+  const inserted = blocksShown(suggestion.inserted, labels);
+  if (deleted && inserted && (deleted !== suggestion.deleted || inserted !== suggestion.inserted))
+    return createInlineWordDiff(deleted, inserted);
   const shown = (text: string) => (text.trim() === '' ? labels.whitespace(text) : text);
   return [
-    ...(suggestion.deleted ? [{ kind: 'removed' as const, text: shown(suggestion.deleted) }] : []),
-    ...(suggestion.inserted ? [{ kind: 'added' as const, text: shown(suggestion.inserted) }] : []),
+    ...(deleted ? [{ kind: 'removed' as const, text: shown(deleted) }] : []),
+    ...(inserted ? [{ kind: 'added' as const, text: shown(inserted) }] : []),
   ];
 }
 
-// What a suggestion does, and whether it shows no text change.
+// How many blocks a suggestion's text spans, and the text without the breaks between them.
+const blocksOf = (text: string) => ({
+  count: text.split('\n').length,
+  flat: text.replaceAll('\n', ''),
+});
+
+// What a suggestion does, and whether it shows no text change: a split or a join keeps the text
+// and only moves the breaks between blocks.
 function summaryOf(suggestion: Suggestion, { labels }: CardContext) {
-  const split = suggestion.inserted !== '' && suggestion.inserted === suggestion.deleted;
+  const [inserted, deleted] = [blocksOf(suggestion.inserted), blocksOf(suggestion.deleted)];
+  const moved = suggestion.inserted !== '' && inserted.flat === deleted.flat;
+  const join = moved && inserted.count < deleted.count;
   const formatOnly = suggestion.formatted && !suggestion.inserted && !suggestion.deleted;
-  const action = split
-    ? labels.split
-    : formatOnly
-      ? labels.format
-      : suggestion.deleted && suggestion.inserted
-        ? labels.replace
-        : suggestion.deleted
-          ? labels.remove
-          : labels.insert;
-  return { split: split || formatOnly, action };
+  const action = join
+    ? labels.join
+    : moved
+      ? labels.split
+      : formatOnly
+        ? labels.format
+        : suggestion.deleted && suggestion.inserted
+          ? labels.replace
+          : suggestion.deleted
+            ? labels.remove
+            : labels.insert;
+  return { split: moved || formatOnly, action };
 }
 
 // Accept and Reject, as icons in the card's header, for a reader who may decide.

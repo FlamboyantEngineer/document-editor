@@ -8,6 +8,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import type { VersionChange } from './version-compare.js';
+import { deletedBlockWidgets } from './version-deleted-widgets.js';
 import { deletedFootnotes } from './version-footnotes.js';
 import type { VersionSpan } from './version-scope.js';
 
@@ -288,13 +289,16 @@ function replacedText(change: VersionChange, doc: ProseMirrorNode, decorations: 
 }
 
 // Marks the blocks before which, or after which, blocks were deleted; in markup, the deleted
-// blocks' text shows inside them, first or last, so it is measured with them.
+// blocks show between blocks, each of its own kind, and the text of one with nowhere to show there
+// inside those, first or last, so it is measured with them.
 function deletionDecorations(changes: readonly VersionChange[], display: VersionChangeDisplay) {
-  const decorations: Decoration[] = [];
+  const asBlocks = display === 'markup';
+  const shown = asBlocks ? changes.flatMap((change) => (change.shown ? [change.shown] : [])) : [];
+  const decorations: Decoration[] = deletedBlockWidgets(shown);
   // The deleted blocks' texts by where they show, in order.
   const places = new Map<string, { at: number; after: boolean; texts: string[]; ids: string[] }>();
   for (const change of changes) {
-    if (change.kind !== 'deletion' || !change.at) continue;
+    if (change.kind !== 'deletion' || !change.at || (asBlocks && change.shown)) continue;
     const { from, to, after } = change.at;
     const key = `${String(from)}-${String(after)}`;
     let place = places.get(key);

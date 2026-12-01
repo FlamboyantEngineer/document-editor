@@ -1,6 +1,6 @@
 // @vitest-environment node
 import * as Y from '@y/y';
-import { splitBlock } from 'prosemirror-commands';
+import { joinBackward, splitBlock } from 'prosemirror-commands';
 import type { Node } from 'prosemirror-model';
 import { type Command, EditorState, TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
@@ -164,6 +164,20 @@ describe('room change classification', () => {
     expect(room.run(splitBlock, { select: ['rld'], suggesting: 'w1' })).toBe('suggest');
     // Deleting part of their own suggested insertion removes it.
     expect(room.run(deleting, { select: ['new', 2], suggesting: 'w1' })).toBe('suggest');
+  });
+
+  it('DOCE-COLLAB-6.6 sorts a suggested join as suggest, and deciding it as decide', () => {
+    const room = createRoom('hello world', 'second line', 'third line', 'fourth line');
+    room.as('w1');
+    expect(room.run(joinBackward, { select: ['second', 0], suggesting: 'w1' })).toBe('suggest');
+    const from = positionOf(room.state.doc, 'third') + 2;
+    const to = positionOf(room.state.doc, 'fourth') + 3;
+    expect(room.run(deleting, { at: [from, to], suggesting: 'w1' })).toBe('suggest');
+    room.as('reviewer');
+    const [joined, across] = suggestionIds(room.state.doc);
+    expect(room.run(acceptSuggestion(String(joined)))).toBe('decide');
+    expect(room.run(rejectSuggestion(String(across)))).toBe('decide');
+    expect(suggestionIds(room.state.doc)).toEqual([]);
   });
 
   it('DOCE-COLLAB-6.6 sorts suggested text in another writer’s name as an edit', () => {

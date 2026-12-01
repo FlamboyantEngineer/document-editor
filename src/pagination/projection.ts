@@ -37,6 +37,7 @@ import {
 } from './canonical-plugins.js';
 import { takeCaretBefore } from './caret.js';
 import { holdCellSelection } from './cell-drag.js';
+import { deletedCopyBars } from './deleted-copy-bars.js';
 import { forcedLinesKey } from './forced-lines.js';
 import {
   createLayoutMemory,
@@ -270,6 +271,8 @@ function projectionState(
         ...source,
         pages: () => session().pageMaps.read(session().canonical),
       }),
+      // The deleted blocks a comparison draws, laid out on the pages as copies of their own.
+      deletedCopyBars((set) => take(session(), set(session().projection.tr))),
       pageChromeDecorations(),
       // The blocks at the pages' edges, drawn without the margins the engine lays out without.
       createBlockEdges(),

@@ -36,6 +36,7 @@ import inlineMarks from '../../../test/fixtures/documents/inline-marks.json' wit
 import inlineWideNodes from '../../../test/fixtures/documents/inline-wide-nodes.json' with { type: 'json' };
 import lineBreaksAndWritingSystems from '../../../test/fixtures/documents/line-breaks-and-writing-systems.json' with { type: 'json' };
 import linkedCode from '../../../test/fixtures/documents/linked-code.json' with { type: 'json' };
+import listMarkerSizes from '../../../test/fixtures/documents/list-marker-sizes.json' with { type: 'json' };
 import listSplitStress from '../../../test/fixtures/documents/list-split-stress.json' with { type: 'json' };
 import lockedSections from '../../../test/fixtures/documents/locked-sections.json' with { type: 'json' };
 import lockedSectionsOptionalLeftOut from '../../../test/fixtures/documents/locked-sections-optional-left-out.json' with { type: 'json' };
@@ -115,6 +116,7 @@ export const REGRESSION_DOCUMENTS = {
   'inline-wide-nodes': inlineWideNodes,
   'line-breaks-and-writing-systems': lineBreaksAndWritingSystems,
   'linked-code': linkedCode,
+  'list-marker-sizes': listMarkerSizes,
   'list-split-stress': listSplitStress,
   'locked-sections-optional-left-out': lockedSectionsOptionalLeftOut,
   'locked-sections': lockedSections,

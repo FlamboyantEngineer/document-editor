@@ -10,9 +10,11 @@ import { type EditorState, PluginKey, TextSelection, type Transaction } from 'pr
 import { Mapping, ReplaceAroundStep, ReplaceStep, type Step } from 'prosemirror-transform';
 import { addMarkInOrder } from '../model/index.js';
 import { createElementId } from './element-ids.js';
+import { isSplit, suggestBlocks, suggestSplit } from './suggested-blocks.js';
 import { footnoteStep } from './suggested-footnotes.js';
 import { suggestFormatting } from './suggested-formatting.js';
-import { cannotSuggestDeleting, hasKindAttrs, wholeBlocks } from './suggested-objects.js';
+import { suggestJoin } from './suggested-joins.js';
+import { cannotSuggestDeleting, wholeBlocks } from './suggested-objects.js';
 import { isSystemChange } from './transaction-kind.js';
 
 /** Marks a transaction a suggestion built or decided, which suggest mode leaves as it is. */
@@ -48,7 +50,8 @@ function adjacentId(suggesting: Suggesting, pos: number, type: MarkType): string
   return null;
 }
 
-function markOf(suggesting: Suggesting, type: MarkType, id: string): Mark {
+/** The mark of a kind that records a part of a suggestion by the writer. */
+export function markOf(suggesting: Suggesting, type: MarkType, id: string): Mark {
   return type.create({ dataId: id, dataAuthor: suggesting.author });
 }
 
@@ -108,8 +111,12 @@ function suggestDeletion(suggesting: Suggesting, [from, to]: readonly [number, n
   return group;
 }
 
-// Marks a range's inline content as one suggested insertion.
-function markInserted(suggesting: Suggesting, [from, to]: readonly [number, number], id: string) {
+/** Marks a range's inline content as one suggested insertion. */
+export function markInserted(
+  suggesting: Suggesting,
+  [from, to]: readonly [number, number],
+  id: string,
+) {
   const { tr, insertion, deletion } = suggesting;
   tr.removeMark(from, to, deletion);
   tr.removeMark(from, to, insertion);
@@ -131,101 +138,6 @@ function inlineContent(slice: Slice): Fragment | null {
   return inline ? content : null;
 }
 
-// A copy of a block suggested as an insertion, without the original's id.
-function insertedBlock(
-  suggesting: Suggesting,
-  node: ProseMirrorNode,
-  { id, content = node.content }: { id: string; content?: Fragment },
-): ProseMirrorNode {
-  const attrs = {
-    ...node.attrs,
-    dataId: null,
-    dataAuthor: suggesting.author,
-    splitPartIndex: null,
-    suggestionSplitKind: 'insertion',
-    suggestionSplitId: id,
-  };
-  return node.type.create(attrs, content, node.marks);
-}
-
-// Marks the inline content of every block in a range as inserted.
-function markBlocksInserted(
-  suggesting: Suggesting,
-  [from, to]: readonly [number, number],
-  id: string,
-) {
-  for (const run of inlineRuns(suggesting.tr.doc, from, to)) {
-    markInserted(suggesting, [run.from, run.to], id);
-  }
-}
-
-/**
- * Suggests splitting a text block at a position, as Enter does: at either end an empty block is
- * suggested before or after it; inside it, the block is suggested for deletion and its two halves
- * as insertions after it. Returns the caret's position, or null when it cannot be suggested.
- */
-function suggestSplit(suggesting: Suggesting, pos: number, slice: Slice): number | null {
-  const { tr } = suggesting;
-  const $pos = tr.doc.resolve(pos);
-  const source = $pos.parent;
-  const after = slice.content.lastChild;
-  if (!source.isTextblock || !after || source.attrs.splitPartIndex != null) return null;
-  const id = suggesting.newId();
-  const start = $pos.before();
-  const end = $pos.after();
-  if ($pos.parentOffset === source.content.size) {
-    if (!hasKindAttrs(after)) return null;
-    tr.insert(end, insertedBlock(suggesting, after.type.create(after.attrs), { id }));
-    return end + 1;
-  }
-  if (!hasKindAttrs(source)) return null;
-  if ($pos.parentOffset === 0) {
-    tr.insert(start, insertedBlock(suggesting, source.type.create(source.attrs), { id }));
-    return start + 3;
-  }
-  const leading = insertedBlock(suggesting, source, {
-    id,
-    content: source.content.cut(0, $pos.parentOffset),
-  });
-  const trailing = insertedBlock(suggesting, hasKindAttrs(after) ? after : source, {
-    id,
-    content: source.content.cut($pos.parentOffset),
-  });
-  tr.setNodeMarkup(start, null, {
-    ...source.attrs,
-    suggestionSplitKind: 'deletion',
-    suggestionSplitId: id,
-  });
-  addMarkInOrder(tr, { from: start + 1, to: end - 1 }, markOf(suggesting, suggesting.deletion, id));
-  tr.insert(end, [leading, trailing]);
-  markBlocksInserted(suggesting, [end, end + leading.nodeSize + trailing.nodeSize], id);
-  return end + leading.nodeSize + 1;
-}
-
-// Suggests inserting whole blocks at a block boundary. Null when one cannot record it.
-function suggestBlocks(suggesting: Suggesting, pos: number, slice: Slice): number | null {
-  if (slice.openStart || slice.openEnd) return null;
-  const blocks: ProseMirrorNode[] = [];
-  const id = suggesting.newId();
-  let recordable = true;
-  slice.content.forEach((node) => {
-    if (!hasKindAttrs(node)) recordable = false;
-    else blocks.push(insertedBlock(suggesting, node, { id }));
-  });
-  if (!recordable || !blocks.length) return null;
-  const size = blocks.reduce((sum, node) => sum + node.nodeSize, 0);
-  suggesting.tr.insert(pos, blocks);
-  markBlocksInserted(suggesting, [pos, pos + size], id);
-  return pos + size;
-}
-
-// Whether a step splits one text block, as Enter does.
-const isSplit = (slice: Slice) =>
-  slice.openStart === 1 &&
-  slice.openEnd === 1 &&
-  slice.content.childCount === 2 &&
-  slice.content.size === 4;
-
 // Whether a range is one empty text block, whole.
 function isEmptyBlock(doc: ProseMirrorNode, [from, to]: readonly [number, number]): boolean {
   const node = doc.nodeAt(from);
@@ -243,37 +155,49 @@ function everyInlineMarked(doc: ProseMirrorNode, range: readonly [number, number
   return marked;
 }
 
+// Suggests replacing a range with inline content, and gives where the caret goes, or null when it
+// cannot be suggested.
+function suggestInline(
+  suggesting: Suggesting,
+  [from, to]: readonly [number, number],
+  { inline, backward }: { inline: Fragment; backward: boolean },
+): number | null {
+  const { tr } = suggesting;
+  const joined = from < to ? suggestJoin(suggesting, [from, to], inline) : undefined;
+  if (joined !== undefined) return joined;
+  if (from < to && cannotSuggestDeleting(tr.doc, [from, to], suggesting.author)) return null;
+  const before = tr.steps.length;
+  const id = from < to ? suggestDeletion(suggesting, [from, to]) : null;
+  const map = tr.mapping.slice(before);
+  if (!inline.size) return backward || from === to ? map.map(from, -1) : map.map(to, 1);
+  const at = map.map(to, 1);
+  // Typing beside the writer's own deletion, as after Backspace, replaces what it deletes.
+  const group =
+    id ??
+    adjacentId(suggesting, at, suggesting.insertion) ??
+    adjacentId(suggesting, at, suggesting.deletion) ??
+    suggesting.newId();
+  tr.insert(at, inline);
+  markInserted(suggesting, [at, at + inline.size], group);
+  // Inline content the insertion mark cannot hold, such as a variable, cannot be suggested.
+  return everyInlineMarked(tr.doc, [at, at + inline.size], suggesting.insertion)
+    ? at + inline.size
+    : null;
+}
+
 // Suggests one replacement, and gives where the caret goes, or null when it cannot be suggested.
 function suggestReplace(
   suggesting: Suggesting,
   [from, to]: readonly [number, number],
   { slice, backward }: { slice: Slice; backward: boolean },
 ): number | null {
-  const { tr } = suggesting;
   const inline = inlineContent(slice);
-  if (inline) {
-    if (from < to && cannotSuggestDeleting(tr.doc, [from, to], suggesting.author)) return null;
-    const before = tr.steps.length;
-    const id = from < to ? suggestDeletion(suggesting, [from, to]) : null;
-    const map = tr.mapping.slice(before);
-    if (!inline.size) return backward || from === to ? map.map(from, -1) : map.map(to, 1);
-    const at = map.map(to, 1);
-    // Typing beside the writer's own deletion, as after Backspace, replaces what it deletes.
-    const group =
-      id ??
-      adjacentId(suggesting, at, suggesting.insertion) ??
-      adjacentId(suggesting, at, suggesting.deletion) ??
-      suggesting.newId();
-    tr.insert(at, inline);
-    markInserted(suggesting, [at, at + inline.size], group);
-    // Inline content the insertion mark cannot hold, such as a variable, cannot be suggested.
-    return everyInlineMarked(tr.doc, [at, at + inline.size], suggesting.insertion)
-      ? at + inline.size
-      : null;
-  }
+  if (inline) return suggestInline(suggesting, [from, to], { inline, backward });
   // A block put in place of an empty text block, as a new block takes a blank line, goes after it.
   if (from !== to)
-    return isEmptyBlock(tr.doc, [from, to]) ? suggestBlocks(suggesting, to, slice) : null;
+    return isEmptyBlock(suggesting.tr.doc, [from, to])
+      ? suggestBlocks(suggesting, to, slice)
+      : null;
   return isSplit(slice)
     ? suggestSplit(suggesting, from, slice)
     : suggestBlocks(suggesting, from, slice);

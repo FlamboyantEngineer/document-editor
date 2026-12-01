@@ -115,6 +115,7 @@ export function mapVersionChange(change: VersionChange, mapping: Mapping): Versi
     ...change,
     parts: change.parts.map(span),
     at: change.at ? span(change.at) : null,
+    ...(change.shown ? { shown: { ...change.shown, pos: mapping.map(change.shown.pos) } } : {}),
     positions: mapPositions(change.positions, mapping),
   };
 }

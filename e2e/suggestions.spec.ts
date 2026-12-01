@@ -121,6 +121,52 @@ test.describe('suggestions lab', () => {
     );
   });
 
+  test('DOCE-SUGGESTIONS-3.5 suggests joining paragraphs with Backspace, joined once accepted', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('suggestions');
+    await caretBefore(page, 'Reports go');
+    await page.keyboard.press('Backspace');
+    const kinds = content(page).locator('[data-suggestion-split-kind]');
+    await expect(kinds).toHaveCount(3);
+    await expect(kinds.nth(0)).toHaveAttribute('data-suggestion-split-kind', 'deletion');
+    await expect(kinds.nth(1)).toHaveAttribute('data-suggestion-split-kind', 'deletion');
+    await expect(kinds.nth(2)).toHaveText(
+      'The system shall report each fault within one second of detecting it.Reports go to the operator console and to the log.',
+    );
+    await page.keyboard.type(' ');
+    const writer = suggestions(page).getByRole('listitem').filter({ hasText: 'Writer' });
+    await writer.getByRole('button', { name: 'Accept', exact: true }).click();
+    await expect(kinds).toHaveCount(0);
+    await expect(block(page, 'Reports go')).toHaveText(
+      'The system shall report each fault within one second of detecting it. Reports go to the operator console and to the log.',
+    );
+  });
+
+  test('DOCE-SUGGESTIONS-3.5 rejects a suggested join back into the paragraphs', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('suggestions');
+    await caretAtEnd(page, 'within one second');
+    await page.keyboard.press('Delete');
+    const kinds = content(page).locator('[data-suggestion-split-kind]');
+    await expect(kinds).toHaveCount(3);
+    await suggestions(page)
+      .getByRole('listitem')
+      .filter({ hasText: 'Writer' })
+      .getByRole('button', { name: 'Reject', exact: true })
+      .click();
+    await expect(kinds).toHaveCount(0);
+    await expect(block(page, 'Reports go')).toHaveText(
+      'Reports go to the operator console and to the log.',
+    );
+    await expect(block(page, 'within one second')).toHaveText(
+      'The system shall report each fault within one second of detecting it.',
+    );
+  });
+
   test('DOCE-SUGGESTIONS-3.3 accepts and rejects suggestions from the list', async ({
     lab,
     page,
