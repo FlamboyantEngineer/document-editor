@@ -672,6 +672,13 @@ A snapshot and a static render of a stored document shall carry the print rules 
 Implementation: `src/engine/print-view.ts`, `src/engine/snapshot.ts`, `src/document/print.ts`
 Verification: `src/engine/snapshot.test.ts`, `src/document/print.test.ts`
 
+### DOCE-EDITOR-6.34 - Characters typed through AltGr
+
+A key press that types a character through AltGr (µ on a German layout, ś, ł and Ł on a Polish one, @ and # on a French one) shall type it and run no shortcut: neither `matchesShortcut` nor the document's keymap matches it. A press is AltGr when the browser flags the AltGraph modifier, or, as Windows reports AltGr and a held Ctrl+Alt, when Ctrl and Alt are held and `key` is a character other than the letter or digit of its physical key (a Shift on a digit still matches, as it types the layout's own character). A press with Cmd held is never AltGr, so the Mac's Cmd+Option shortcuts still match by their physical key.
+
+Implementation: `src/engine/shortcuts.ts`
+Verification: `src/engine/shortcuts.test.ts`, `e2e/shortcut-matrix.spec.ts`
+
 ## DOCE-EDITOR-7 - Banners
 
 ### DOCE-EDITOR-7.1 - The banner region

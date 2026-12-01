@@ -136,11 +136,12 @@ describe('math input rules', () => {
   it('DOCE-OBJECTS-1.8 writes the selected text as inline math, or empty math edited in place, with Mod-Alt-L', () => {
     const shown = viewOf(['Area pi r^2']);
     shown.dispatch(shown.state.tr.setSelection(TextSelection.create(shown.state.doc, 6, 12)));
-    expect(press(shown, '¬', { code: 'KeyL', ctrlKey: true, altKey: true })).toBe(true);
+    // Option turns L into ¬ on a Mac; Cmd+Option still presses the shortcut (DOCE-EDITOR-6.34).
+    expect(press(shown, '¬', { code: 'KeyL', metaKey: true, altKey: true })).toBe(true);
     expect(findNode(shown.state.doc, 'math_inline')?.textContent).toBe('pi r^2');
     expect(mathEditingAt(shown.state)).toBeNull();
     shown.dispatch(shown.state.tr.setSelection(TextSelection.create(shown.state.doc, 1)));
-    expect(press(shown, 'l', { code: 'KeyL', metaKey: true, altKey: true })).toBe(true);
+    expect(press(shown, 'l', { code: 'KeyL', ctrlKey: true, altKey: true })).toBe(true);
     expect(mathEditingAt(shown.state)?.node.textContent).toBe('');
     // Cancelling math left empty deletes it.
     expect(cancelMathEditing(shown.state, shown.dispatch)).toBe(true);
