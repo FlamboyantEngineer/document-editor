@@ -73,9 +73,11 @@ test.describe('full editor lab host options', () => {
     await page.keyboard.press('End');
     await page.keyboard.press('Enter');
     await page.keyboard.type('Recovery takes');
-    await expect(content(page).locator('.de-inline-completion')).toHaveText(
-      ' less than one second. It is logged.',
-    );
+    await expect
+      .poll(async () =>
+        (await content(page).locator('.de-inline-completion').allTextContents()).join(''),
+      )
+      .toBe(' less than one second. It is logged.');
   });
 
   test('DOCE-EDITOR-4.8 DOCE-EDITOR-6.28 gives scripts and exports the template the document pins', async ({
