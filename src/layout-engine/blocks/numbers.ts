@@ -41,8 +41,11 @@ const CAPTIONED: Readonly<Record<string, ContentsKind>> = {
 function hasText(caption: ProseMirrorNode): boolean {
   if (caption.type.name === 'linked_code_block') return true;
   const continued: unknown = caption.attrs.continuedText;
-  const text = typeof continued === 'string' ? continued : caption.textContent;
-  return (repeatedCaptionOf(caption)?.textContent ?? text).trim() !== '';
+  if (typeof continued === 'string') return continued.trim() !== '';
+  const repeated = repeatedCaptionOf(caption);
+  // A part's caption repeats the one before it, itself perhaps a part's: what the first shows.
+  if (repeated && repeated !== caption) return hasText(repeated);
+  return caption.textContent.trim() !== '';
 }
 
 function captionLabels(doc: ProseMirrorNode, template: TemplateFile) {

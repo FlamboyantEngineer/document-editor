@@ -66,7 +66,7 @@ describe('caption labels', () => {
       {
         type: 'codeBlock',
         attrs: { id: 'k1' },
-        content: [{ type: 'caption', content: [text('Listing')] }, text('a\nb\nc')],
+        content: [{ type: 'caption', content: [text('Listing')] }, text('a\nb\nc\nd\ne\nf\ng\nh')],
       },
     ]);
     const numbers = captionNumbers(doc, BASE_TEMPLATE);
@@ -86,6 +86,11 @@ describe('caption labels', () => {
     if (!later) throw new Error('no later part');
     expect(numbers.labelOf(later)).toBe(numbers.labelOf(figure.firstChild as ProseMirrorNode));
     expect(numbers.labelOf(later)).toBe('Code Block 1 - ');
+    // A part split again from a later part repeats that part's caption, with its text.
+    const tail = split?.tail[0];
+    const again = tail ? splitHeldWith(splitCode)(tail, 70)?.tail[0]?.node.firstChild : undefined;
+    if (!again) throw new Error('no part after the later part');
+    expect(numbers.labelOf(again)).toBe('Code Block 1 - ');
   });
 
   it('DOCE-PAGINATION-10.7 labels a caption without text without the separator, which belongs to the text', () => {
