@@ -183,6 +183,29 @@ test.describe('version cases lab', () => {
       ]);
       // No word inside the equation is marked.
       await expect(content(page).locator('.de-math [data-diff-change]')).toHaveCount(0);
+      // What each was is struck just before it: the equation's older text, the older objects.
+      const before = await changed.evaluateAll((elements) =>
+        elements.map((element) => {
+          // The last deleted run before the object, in the order the block draws them.
+          const runs = [...(element.closest('[data-id]')?.querySelectorAll('del') ?? [])];
+          const previous = runs
+            .filter(
+              (run) => run.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING,
+            )
+            .at(-1);
+          const object = previous?.querySelector('img, [data-mention-user-id]');
+          return [
+            previous?.textContent?.trim(),
+            previous?.getAttribute('data-diff-object') ?? null,
+            object ? 'object' : null,
+          ];
+        }),
+      );
+      expect(before).toEqual([
+        ['x^2', null, null],
+        ['', 'deletion', 'object'],
+        ['@Grace', 'deletion', 'object'],
+      ]);
       const added = content(page).locator('[data-id="b0000014"] img');
       await expect(added).toHaveAttribute('data-diff-change', 'insertion');
     });

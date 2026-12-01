@@ -40,6 +40,8 @@ export interface ChangeLineMark {
   readonly objects?: readonly DeletedObject[] | undefined;
   /** Whether the run is an object marked whole (DOCE-VERSIONS-2.1). */
   readonly object?: boolean | undefined;
+  /** For an object changed: an equation's older text, or the older object, drawn struck before it. */
+  readonly previous?: string | ProseMirrorNode | undefined;
 }
 
 // The positions of a change's segments in the newer version: where each starts, and its runs.
@@ -153,6 +155,7 @@ function textDecorations(
       // An object is marked as a node: an inline decoration passes over an object with content.
       const decorate = mark.object ? Decoration.node : Decoration.inline;
       decorations.push(decorate(mark.from, mark.to, attrs, OWN));
+      if (markup && mark.previous !== undefined) decorations.push(...previousObject(mark));
       continue;
     }
     const { from, text } = mark;
@@ -180,6 +183,20 @@ function textDecorations(
   }
   // In markup, a replaced run's deleted text shows too.
   if (markup) replacedText(change, { doc, edits }, decorations);
+}
+
+// What a changed object was, struck before it as a replaced word's text is: an equation's older
+// text, or the older object drawn as the document draws it.
+function previousObject({ from, previous }: ChangeLineMark): Decoration[] {
+  const line = (element: HTMLElement) => element.setAttribute(LINE_ATTR, 'deletion');
+  if (typeof previous === 'string') {
+    const key = `del-object-${String(from)}-${previous}`;
+    return deletedWords({ pos: from, texts: [previous], key, own: true, mark: line });
+  }
+  if (!previous) return [];
+  const objects = [{ node: previous, note: null, number: null }];
+  const key = `del-object-${String(from)}`;
+  return deletedWords({ pos: from, texts: ['￼'], key, own: true, mark: line, objects });
 }
 
 // The text a block lost where it was replaced, in place before the run that replaced it; a run

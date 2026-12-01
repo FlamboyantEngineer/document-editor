@@ -12,6 +12,8 @@ interface ObjectMark {
   readonly kind: 'insertion' | 'modification';
   readonly from: number;
   readonly to: number;
+  /** For a changed object, what it was: an equation's older text, or the older object. */
+  readonly previous?: string | ProseMirrorNode | undefined;
 }
 
 /** What changed inside a block's objects with text of their own. */
@@ -54,6 +56,8 @@ interface Tally {
   kept: number;
   inserted: number;
   deleted: number;
+  /** The object's older text: what it kept and what was deleted inside it, in order. */
+  older: string;
 }
 
 /**
@@ -69,7 +73,7 @@ export function objectEdits(change: VersionChange, doc: ProseMirrorNode): Object
   const tallies = new Map<{ from: number; to: number }, Tally>();
   const tally = (object: { from: number; to: number }) => {
     let found = tallies.get(object);
-    if (!found) tallies.set(object, (found = { kept: 0, inserted: 0, deleted: 0 }));
+    if (!found) tallies.set(object, (found = { kept: 0, inserted: 0, deleted: 0, older: '' }));
     return found;
   };
   const deletedInside = new Set<number>();
@@ -80,30 +84,55 @@ export function objectEdits(change: VersionChange, doc: ProseMirrorNode): Object
       if (before && before === find(change.positions[index])) {
         deletedInside.add(at);
         tally(before).deleted += 1;
+        tally(before).older += segment.text;
       }
       return;
     }
-    for (let offset = 0; offset < segment.text.length; offset += 1) {
+    [...segment.text].forEach((character, offset) => {
       const object = find(change.positions[index + offset]);
-      if (object) tally(object)[segment.kind === 'inserted' ? 'inserted' : 'kept'] += 1;
-    }
+      if (!object) return;
+      const counted = tally(object);
+      if (segment.kind === 'inserted') counted.inserted += 1;
+      else {
+        counted.kept += 1;
+        counted.older += character;
+      }
+    });
     index += segment.text.length;
   });
   const marks: ObjectMark[] = [];
-  for (const [{ from, to }, { kept, inserted, deleted }] of tallies) {
+  for (const [{ from, to }, { kept, inserted, deleted, older }] of tallies) {
     if (!inserted && !deleted) continue;
-    marks.push({ kind: kept || deleted ? 'modification' : 'insertion', from, to });
+    if (kept || deleted) marks.push({ kind: 'modification', from, to, previous: older });
+    else marks.push({ kind: 'insertion', from, to });
   }
   return { inside: (pos) => find(pos) !== undefined, deletedInside, marks };
 }
 
-/** The objects a changed block's text keeps whose attributes changed, each marked as replaced. */
+/**
+ * The objects a changed block's text keeps whose attributes changed, each marked as replaced, with
+ * the older object it replaced, paired through the object characters the text keeps.
+ */
 export function changedObjectMarks(change: VersionChange): ObjectMark[] {
-  return (change.changedObjects ?? []).map((pos) => ({
-    kind: 'modification',
-    from: pos,
-    to: pos + 1,
-  }));
+  const changed = new Set(change.changedObjects ?? []);
+  if (!changed.size) return [];
+  const marks: ObjectMark[] = [];
+  const at = { older: 0, newer: 0 };
+  const read = change.segments.length
+    ? change.segments
+    : [{ kind: 'kept' as const, text: change.text }];
+  for (const { kind, text } of read) {
+    for (const character of text) {
+      const pos = kind === 'deleted' ? undefined : change.positions[at.newer];
+      if (character === '￼' && kind === 'kept' && pos !== undefined && changed.has(pos)) {
+        const previous = change.previousObjects?.[at.older];
+        marks.push({ kind: 'modification', from: pos, to: pos + 1, previous });
+      }
+      if (kind !== 'inserted' && character === '￼') at.older += 1;
+      if (kind !== 'deleted') at.newer += 1;
+    }
+  }
+  return marks;
 }
 
 /** An object a deleted run held: the object, and, for a footnote's marker, its text and number. */
