@@ -73,7 +73,7 @@ describe('equations', () => {
         '<m:mr><m:e>[1]</m:e><m:e>[2]</m:e></m:mr><m:mr><m:e>[3]</m:e><m:e></m:e></m:mr></m:m></m:e></m:d>',
     );
     expect(shown('\\begin{aligned} a &= b \\\\ c &= d \\\\ \\end{aligned}')).toBe(
-      '<m:eqArr><m:e>[a=b]</m:e><m:e>[c=d]</m:e></m:eqArr>',
+      '<m:eqArr><m:e>[a&amp;=b]</m:e><m:e>[c&amp;=d]</m:e></m:eqArr>',
     );
   });
 

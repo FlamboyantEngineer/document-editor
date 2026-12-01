@@ -1,6 +1,6 @@
 // LaTeX environments as Word's equation structures: matrices, with the delimiters around them,
-// cases as a matrix after a brace, and equation arrays, each line its cells side by side without
-// their alignment points, as the Word reader reads an equation array back (`aligned`).
+// cases as a matrix after a brace, and equation arrays, each line its cells side by side with an
+// ampersand at each alignment point, as Word aligns an equation array's lines and reads it back.
 
 import {
   type Command,
@@ -38,7 +38,11 @@ export function rowsOf(parser: EquationParser, inEnvironment: boolean): MathPiec
 
 /** Lines one under the other, each its cells side by side. */
 export const equationArray = (rows: readonly MathPiece[][][]): string =>
-  wrap('eqArr', rows.map((cells) => arg('e', mathPiecesXml(cells.flat()))).join(''));
+  wrap('eqArr', rows.map((cells) => arg('e', mathPiecesXml(aligned(cells)))).join(''));
+
+// A line's cells, an ampersand, Word's alignment point, between each two.
+const aligned = (cells: readonly MathPiece[][]): MathPiece[] =>
+  cells.flatMap((cell, index) => (index ? [{ text: '&', style: {} }, ...cell] : cell));
 
 function matrixXml(rows: readonly MathPiece[][][], justification: string): string {
   const columns = Math.max(1, ...rows.map((cells) => cells.length));
