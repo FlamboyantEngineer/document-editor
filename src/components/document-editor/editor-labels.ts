@@ -102,6 +102,8 @@ export interface DocumentEditorLabels
   /** Names a column's handle, such as `Column 3`. */
   readonly columnHandle: (column: number) => string;
   readonly statusBar: string;
+  /** Names the status bar's button that shows the items it has no room for. */
+  readonly moreStatus: string;
   /** Names the frame that scrolls the document. */
   readonly viewport: string;
   /** Shown in place of the pages when they could not be laid out for the first time. */
@@ -234,6 +236,7 @@ export const DEFAULT_EDITOR_LABELS: DocumentEditorLabels = {
   rowHandle: (row) => `Row ${String(row)}`,
   columnHandle: (column) => `Column ${String(column)}`,
   statusBar: 'Document status',
+  moreStatus: 'More status',
   viewport: 'Document view',
   layoutFailed: 'The pages could not be laid out.',
   pageStatus: (page, pages) => `Page ${count.format(page)} of ${count.format(pages)}`,
