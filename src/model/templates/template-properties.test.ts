@@ -9,6 +9,7 @@ import {
   templateProperties,
   type TemplateStyles,
 } from '../index.js';
+import { regionMaxHeight } from './template-properties.js';
 
 const A4_WIDTH = (210 * 96) / 25.4;
 const A4_HEIGHT = (297 * 96) / 25.4;
@@ -78,6 +79,22 @@ describe('template properties', () => {
     expect(properties['--doc-table-header-background']).toBe('#e2e8f0');
     expect(properties['--doc-footnote-numbering-suffix']).toBe('"."');
     expect(properties['--doc-figure-caption-order']).toBe('1');
+  });
+
+  it('DOCE-TEMPLATES-2.5 writes the most a header or footer takes: a third of the page between its margins', () => {
+    const base = templatePageMetrics(BASE_TEMPLATE);
+    const body = base.height - base.margins.top - base.margins.bottom;
+    expect(templateProperties(BASE_TEMPLATE)['--doc-page-region-max-height']).toBe(
+      `${String(body / 3)}px`,
+    );
+    const letter = templatePageMetrics(compact);
+    expect(templateProperties(compact)['--doc-page-region-max-height']).toBe(
+      `${String((letter.height - letter.margins.top - letter.margins.bottom) / 3)}px`,
+    );
+    expect(regionMaxHeight(0)).toBe(Number.POSITIVE_INFINITY);
+    // A page of no known size, as the web layout's, has no limit.
+    const web = templateProperties({ formatVersion: 1, id: 'web', page: { margins: {} } });
+    expect(web).not.toHaveProperty('--doc-page-region-max-height');
   });
 
   it('DOCE-TEMPLATES-5.2 writes explicit web margins without fixed page dimensions', () => {

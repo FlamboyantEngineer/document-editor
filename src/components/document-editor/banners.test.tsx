@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { deferred } from '../../../test/deferred.js';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
+import { TEST_FONTS } from '../../../test/served-fonts.js';
 import { createDocumentEditing } from '../../engine/index.js';
 import type { FontsAdapter, HostResult } from '../../host/index.js';
 import {
@@ -71,6 +72,37 @@ function Harness({
       suggesting={suggesting}
       banners={banners}
       panels={panels}
+      aria-label="Report"
+    />
+  );
+}
+
+// A template whose page header holds as many lines as given.
+const headerOf = (lines: number): TemplateFile => ({
+  ...BASE_TEMPLATE,
+  header: {
+    content: Array.from({ length: lines }, (_, index) => paragraph(`Header ${String(index)}`)),
+  },
+});
+
+// The editor on pages, laid out with the served fonts, in a template.
+function PagedHarness({ template }: { template: TemplateFile }) {
+  const [state, setState] = useState(() =>
+    EditorState.create({
+      doc: readDocumentFile(
+        { formatVersion: 1, sections: [{ name: null, content: [paragraph('Body')] }] },
+        documentSchema,
+      ).doc,
+      plugins: createDocumentEditing(documentSchema),
+    }),
+  );
+  return (
+    <DocumentEditor
+      state={state}
+      onStateChange={setState}
+      template={template}
+      layout="page"
+      fonts={TEST_FONTS}
       aria-label="Report"
     />
   );
@@ -313,5 +345,27 @@ describe('DocumentBanners', () => {
     expect(screen.queryByText('Second')).not.toBeInTheDocument();
     await user.pointer({ keys: '[/MouseLeft]', target: document });
     expect(await screen.findByText('Second')).toBeInTheDocument();
+  });
+
+  it('DOCE-EDITOR-7.9 DOCE-PAGINATION-11.10 reports a page header cut off as too tall', async () => {
+    const { container, rerender } = render(<PagedHarness template={headerOf(80)} />);
+    const banner = () => container.querySelector('[data-banner="regions-clipped"]');
+    await vi.waitFor(() => expect(banner()).not.toBeNull(), { timeout: 10_000 });
+    expect(banner()).toHaveTextContent('A page header or footer is cut off');
+    expect(banner()).toHaveTextContent(
+      'The header is taller than a third of the page between its margins',
+    );
+    // A header that fits takes the banner away with the next layout.
+    rerender(<PagedHarness template={headerOf(2)} />);
+    await vi.waitFor(() => expect(banner()).toBeNull(), { timeout: 10_000 });
+  });
+
+  it('DOCE-EDITOR-7.9 shows no cut-off header for a header that fits', async () => {
+    const { container } = render(<PagedHarness template={headerOf(2)} />);
+    await vi.waitFor(() =>
+      expect(container.querySelector('[data-layout-state="settled"], .pm-page')).not.toBeNull(),
+    );
+    expect(container.querySelector('[data-banner="regions-clipped"]')).toBeNull();
+    expect(EDITOR_BANNERS).toContain('regions-clipped');
   });
 });
