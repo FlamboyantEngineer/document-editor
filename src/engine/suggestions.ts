@@ -363,6 +363,8 @@ export function suggestTransaction(
     const pos = Math.min(Math.max(caret, 0), out.doc.content.size);
     out.setSelection(TextSelection.near(out.doc.resolve(pos)));
   }
+  // Marks the change keeps for what is typed next, as a replacement that kept a comment anchor.
+  if (tr.storedMarksSet) out.setStoredMarks(tr.storedMarks);
   if (tr.scrolledIntoView) out.scrollIntoView();
   return out;
 }
