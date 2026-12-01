@@ -1,0 +1,39 @@
+// Whether the margin's items show the same cards from one state to the next, so a card is drawn
+// again only when what it shows changed.
+
+import type { Suggestion } from '../../engine/index.js';
+import type { CommentItem } from './comment-items.js';
+
+// Whether a suggestion reads the same on its card, wherever the document now has it.
+function isSameSuggestion(a: Suggestion, b: Suggestion): boolean {
+  return (
+    a.id === b.id &&
+    a.author === b.author &&
+    a.thread === b.thread &&
+    a.inserted === b.inserted &&
+    a.deleted === b.deleted
+  );
+}
+
+/** Whether two items show the same card: the positions of their text aside. */
+export function isSameItem(a: CommentItem, b: CommentItem): boolean {
+  if (a.key !== b.key) return false;
+  switch (a.kind) {
+    case 'thread':
+      return b.kind === 'thread' && a.thread === b.thread;
+    case 'pending':
+      return b.kind === 'pending' && a.id === b.id && a.quote === b.quote;
+    case 'suggestion':
+      return (
+        b.kind === 'suggestion' &&
+        a.thread === b.thread &&
+        isSameSuggestion(a.suggestion, b.suggestion)
+      );
+    case 'draft':
+      return b.kind === 'draft';
+  }
+}
+
+/** Whether two lists of items show the same cards, in the same order. */
+export const isSameItems = (a: readonly CommentItem[], b: readonly CommentItem[]) =>
+  a.length === b.length && a.every((item, index) => isSameItem(item, b[index] ?? item));

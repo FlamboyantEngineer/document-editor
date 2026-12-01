@@ -102,15 +102,6 @@ export function planSuggestionThreads(
   return plan;
 }
 
-// Links a suggestion to its thread outside the reader's history: undoing their edit should not
-// first undo the link.
-const linkQuietly =
-  (suggestion: string, thread: string): Command =>
-  (state, dispatch) =>
-    linkSuggestionThread(suggestion, thread)(state, (tr) =>
-      dispatch?.(tr.setMeta('addToHistory', false)),
-    );
-
 type Plan = ReturnType<typeof planSuggestionThreads>;
 
 /** What carries a plan out: the store, the editor's commands, and who hears of a new link. */
@@ -140,7 +131,8 @@ function carryOut(plan: Plan, { comments, run, linked }: Carrying, upkeep: Upkee
       .create(thread)
       .then(() => {
         if (lifetime.signal.aborted) return;
-        run(linkQuietly(suggestion.id, id));
+        // Out of the reader's history: undoing their edit should not first undo the link.
+        run(linkSuggestionThread(suggestion.id, id));
         linked?.();
       })
       .catch(() => undefined)

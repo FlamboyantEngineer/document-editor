@@ -656,6 +656,35 @@ test.describe('comments lab', () => {
     await expect(card(page, 'Twice').locator('time')).toBeVisible();
   });
 
+  test('DOCE-COMMENTS-2.42 undoes edits, never a resolution, and opens an accepted suggestion’s thread again', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('comments');
+    await card(page, 'Is one second measured').getByRole('button', { name: 'Resolve' }).click();
+    await expect(card(page, 'Is one second measured')).toHaveCount(0);
+    await content(page).getByText('Reports go').click();
+    await page.keyboard.type('Z');
+    await page.keyboard.press('Control+z');
+    await page.keyboard.press('Control+z');
+    const anchor = content(page).locator('mark[data-comment-id="c0ffee01"]');
+    await expect(anchor).toHaveAttribute('data-comment-state', 'resolved');
+    await expect(card(page, 'Is one second measured')).toHaveCount(0);
+    // An accepted suggestion comes back with its thread open, its decision taken back.
+    const suggestion = card(page, 'every');
+    await suggestion.getByText('Replace').click();
+    await suggestion.getByRole('textbox', { name: 'Reply' }).fill('Keep every?');
+    await suggestion.getByRole('button', { name: 'Reply' }).click();
+    await expect(suggestion.getByText('Keep every?')).toBeVisible();
+    await suggestion.getByRole('button', { name: 'Accept' }).click();
+    await expect(suggestion).toHaveCount(0);
+    await content(page).getByText('Reports go').click();
+    await page.keyboard.press('Control+z');
+    await expect(suggestion.getByText('Keep every?')).toBeVisible();
+    await expect(suggestion.getByRole('button', { name: 'Accept' })).toBeVisible();
+    await expect(suggestion.locator('.de-document-comments__decision')).toHaveCount(0);
+  });
+
   test('DOCE-COMMENTS-2.41 starts one thread for a change of formatting, and keeps a reply on it', async ({
     lab,
     page,

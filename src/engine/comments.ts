@@ -124,6 +124,10 @@ export function selectedText(state: EditorState): string {
     .join(' ');
 }
 
+// Starting, resolving, opening and deleting threads, and naming a suggestion's thread, change no
+// content and the comments store keeps them, so undo never takes them back (DOCE-COMMENTS-2.42).
+export const outOfHistory = (tr: Transaction): Transaction => tr.setMeta('addToHistory', false);
+
 /**
  * Anchors a comment thread to ranges of a transaction's document, under one new element id;
  * returns whether it could, which needs text in a range and comment anchors in the schema.
@@ -151,7 +155,7 @@ export function addCommentAnchor(thread: string, options: AnchorOptions = {}): C
   return (state, dispatch) => {
     const tr = state.tr;
     if (!anchorCommentRanges(tr, { thread, ranges: selectionRanges(state) }, options)) return false;
-    dispatch?.(tr);
+    dispatch?.(outOfHistory(tr));
     return true;
   };
 }
@@ -193,7 +197,7 @@ export function setCommentState(thread: string, next: CommentState): Command {
           addMarkInOrder(tr, { from, to }, type.create({ ...mark.attrs, commentState: next }));
         },
       );
-    if (found && tr.docChanged) dispatch?.(tr);
+    if (found && tr.docChanged) dispatch?.(outOfHistory(tr));
     return found;
   };
 }
@@ -210,7 +214,7 @@ export function removeCommentAnchor(thread: string): Command {
         (mark) => mark.type === type && mark.attrs.commentId === thread,
         ([from, to], mark) => tr.removeMark(from, to, mark),
       );
-    if (found) dispatch?.(tr);
+    if (found) dispatch?.(outOfHistory(tr));
     return found;
   };
 }
@@ -229,7 +233,7 @@ export function linkSuggestionThread(suggestion: string, thread: string): Comman
         addMarkInOrder(tr, { from, to }, mark.type.create({ ...mark.attrs, commentId: thread }));
       },
     );
-    if (found) dispatch?.(tr);
+    if (found) dispatch?.(outOfHistory(tr));
     return found;
   };
 }
