@@ -35,6 +35,7 @@ import {
 import { type DocxComments, readComments } from './docx-comments.js';
 import { stripHeadingNumbers } from './docx-heading-numbers.js';
 import { readInlineContent } from './docx-inline.js';
+import { notesById, withoutReferenceRuns } from './docx-notes.js';
 import { readNumbering } from './docx-numbering.js';
 import {
   type DocxPackage,
@@ -141,22 +142,16 @@ function readingFor(part: DocxPart, shared: Shared): BlockReading {
   };
 }
 
-const NOTE_SEPARATORS = new Set(['separator', 'continuationSeparator', 'continuationNotice']);
-
 // The notes of a note part, each read as inline content, its paragraphs joined by line breaks.
 function notesReader(part: DocxPart | null, shared: Shared) {
-  const notes = new Map(
-    childElements(part?.root)
-      .filter((note) => !NOTE_SEPARATORS.has(note.attrs['w:type'] ?? ''))
-      .map((note) => [note.attrs['w:id'] ?? '', note]),
-  );
+  const notes = notesById(part?.root);
   return (id: string): StoredNode[] | null => {
     const note = notes.get(id);
     if (!note || !part) return null;
     const reading = { ...readingFor(part, shared), note: () => null };
     return childElements(note, 'w:p').flatMap((p, index) => [
       ...(index > 0 ? [{ type: 'lineBreak' }] : []),
-      ...readInlineContent(p, reading),
+      ...readInlineContent(withoutReferenceRuns(p), reading),
     ]);
   };
 }
