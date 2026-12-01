@@ -10,6 +10,7 @@ import {
   MATH_DELIMITERS,
   MATH_FUNCTIONS,
   MATH_OPERATORS,
+  MATH_SCRIPTS,
   MATH_STRUCTURES,
   MATH_SYMBOLS,
 } from '../../model/format/docx/word-math.js';
@@ -72,7 +73,7 @@ const isOff = (value: string | undefined) => value === '1' || value === 'on' || 
 function runLatex(run: XmlElement): string {
   const text = textOf(run);
   const rPr = childElement(run, 'm:rPr');
-  if (childElement(rPr, 'm:nor')) return `\\text{${text.replace(/[\\{}]/g, '')}}`;
+  if (childElement(rPr, 'm:nor')) return `\\text{${textMode(text)}}`;
   const latex = join(
     [...text].map((character) => {
       const plain = plainLetter(character);
@@ -83,8 +84,18 @@ function runLatex(run: XmlElement): string {
   if (style === 'p' && /^[a-zA-Z]{2,}$/.test(latex)) {
     return MATH_FUNCTIONS.has(latex) ? `\\${latex}` : `\\mathrm{${latex}}`;
   }
-  return style === 'b' && latex ? `\\mathbf{${latex}}` : latex;
+  const styled = style === 'b' && latex ? `\\mathbf{${latex}}` : latex;
+  const script = MATH_SCRIPTS[childValue(rPr, 'm:scr', 'm:val') ?? ''];
+  return script && styled ? `${script}{${styled}}` : styled;
 }
+
+// Text in `\text`, braces and backslashes left out and LaTeX's own characters escaped.
+const textMode = (text: string) =>
+  text
+    .replace(/[\\{}]/g, '')
+    .replace(/[&%#$_]/g, '\\$&')
+    .replace(/\^/g, '\\textasciicircum{}')
+    .replace(/~/g, '\\textasciitilde{}');
 
 // The LaTeX of an argument element, such as `m:num` or `m:e`.
 const argument = (element: XmlElement, name: string) => content(childElement(element, name));
@@ -180,7 +191,12 @@ const STRUCTURES: Readonly<Record<string, (element: XmlElement) => string>> = {
         childElements(row, 'm:e').map(content).join(' & '),
       ),
     ),
-  'm:eqArr': (element) => environment('aligned', childElements(element, 'm:e').map(content)),
+  // An ampersand in an equation array's line is an alignment point, not a character.
+  'm:eqArr': (element) =>
+    environment(
+      'aligned',
+      childElements(element, 'm:e').map((line) => content(line).replace(/\\&/g, '&')),
+    ),
   'm:func': func,
   'm:box': (element) => argument(element, 'm:e'),
   'm:borderBox': (element) => `\\boxed{${argument(element, 'm:e')}}`,

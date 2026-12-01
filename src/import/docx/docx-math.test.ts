@@ -116,6 +116,18 @@ describe('Word equations read as LaTeX', () => {
     ['mathematical italic letters', r('𝑥+𝑦'), 'x+y'],
     ['characters LaTeX reads as its own', r('50% &amp; #1_a'), '50\\%\\&\\#1\\_a'],
     ['plain text', r('if x &gt; 0', '<m:nor/>'), '\\text{if x > 0}'],
+    [
+      'plain text with characters LaTeX reads',
+      r('5% &amp; $_', '<m:nor/>'),
+      '\\text{5\\% \\& \\$\\_}',
+    ],
+    ['double-struck letters', r('R', '<m:scr m:val="double-struck"/>'), '\\mathbb{R}'],
+    ['script letters', r('L', '<m:scr m:val="script"/>'), '\\mathcal{L}'],
+    [
+      'equation array aligned at its ampersands',
+      `<m:eqArr>${e(r('x&amp;=1'))}${e(r('y&amp;=2'))}</m:eqArr>`,
+      '\\begin{aligned} x&=1 \\\\ y&=2 \\end{aligned}',
+    ],
     ['bold', r('v', '<m:sty m:val="b"/>'), '\\mathbf{v}'],
   ])('DOCE-IMPORT-2.2 reads a %s', (_name, omml, latex) => {
     expect(latexOf(omml)).toBe(latex);
