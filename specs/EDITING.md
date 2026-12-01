@@ -149,6 +149,13 @@ An undo or a redo (`undoCommand`, `redoCommand`), of the editing history or of a
 Implementation: `src/engine/history-reveal.ts`, `src/engine/undo-commands.ts`, `src/collab/undo.ts`, `src/engine/document-editing.ts`
 Verification: `src/engine/history-reveal.test.ts`, `src/collab/undo.test.ts`, `e2e/editing.spec.ts`
 
+### DOCE-EDITING-2.12 - The caret comes into view
+
+Wherever the caret is sent, the reader shall see it, and nothing else shall move. `scrollRangeIntoView(view, { from, to }, options)` brings a range into view by scrolling only the area that scrolls the document (the nearest ancestor of the view that scrolls vertically, else the window), never the editor's root, the host's page or any other area around it: vertically by as little as shows the range (`align: 'nearest'`, the default), or with it in the middle (`center`), a third of the way down (`third`), at the top (`start`) or at the bottom (`end`), and sideways only when the range's start is outside the width shown. It keeps the range 5 pixels inside the area's edges, less its CSS scroll padding, which is how a stylesheet says what floats over the document (DOCE-EDITOR-7.5); `always` scrolls a range already in view too, and `behavior` scrolls smoothly; it is refused where the view cannot place the range. `createSelectionReveal`, which the editing plugins install after the history reveal (priority 102), scrolls every transaction's caret so: while the writer works in the document, as little as shows the caret where the browser draws it (`caretBox`, the focus end of the browser's selection, so a caret in a repeated header or a footnote's copy is found where it shows; `revealCaret`); and when a transaction that sets the selection and asks to show it (`scrollIntoView`) is dispatched while focus is outside the document, where ProseMirror scrolls nothing (the find bar's next and previous match, a host's `scrollToElement` and `select`, a panel, a menu or a host's button running a command), with the selection in the middle of the view unless it shows already, an undo's change a third of the way down (DOCE-EDITING-2.11). A transaction that asks to show the selection without setting it, as an automation edit does, scrolls nothing from outside.
+
+Implementation: `src/engine/selection-reveal.ts`, `src/engine/reveal.ts`, `src/utils/scroll-frame.ts`, `src/engine/history-reveal.ts`, `src/engine/document-editing.ts`, `src/engine/search.ts`, `src/engine/proofing-commands.ts`, `src/components/document-editor/editor-handle.ts`
+Verification: `src/engine/selection-reveal.test.ts`, `src/engine/reveal.test.ts`, `src/engine/history-reveal.test.ts`, `e2e/reveal.spec.ts`
+
 ## DOCE-EDITING-3 - Installing editing
 
 ### DOCE-EDITING-3.1 - The editing extension

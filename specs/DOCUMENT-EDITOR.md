@@ -177,10 +177,10 @@ Verification: `e2e/document-editor.spec.ts`, `src/components/document-editor/too
 
 ### DOCE-EDITOR-4.2 - Scrolling frame
 
-`scrollable` shall scroll the document inside the editor (`de-document-editor__viewport`, a region named by the `viewport` label that takes keyboard focus), with the base library's overlay scrollbars, below the toolbar, which stays in view; the root publishes `data-scrollable` and the host gives the editor its height. Without it the document grows with the page. The document editor lab gives a scrolling editor the window's height left below its controls, so the lab page itself does not scroll.
+`scrollable` shall scroll the document inside the editor (`de-document-editor__viewport`, a region named by the `viewport` label that takes keyboard focus), with the base library's overlay scrollbars, below the toolbar, which stays in view; the root publishes `data-scrollable` and the host gives the editor its height. Without it the document grows with the page. The editor's root never keeps a scroll offset of its own: a focus or an element's `scrollIntoView` inside it, a host's too, scrolls an area that clips as it does any other, cutting off the chrome at its top, and the root puts any such scroll back at once. The document editor lab gives a scrolling editor the window's height left below its controls, so the lab page itself does not scroll.
 
-Implementation: `src/components/document-editor/editor-surface.tsx`, `src/components/document-editor/document-editor.tsx`, `labs/reference/editor-chrome.css`
-Verification: `e2e/document-editor.spec.ts`
+Implementation: `src/components/document-editor/editor-surface.tsx`, `src/components/document-editor/document-editor.tsx`, `labs/reference/editor-chrome.css`, `src/components/document-editor/editor-chrome.tsx`
+Verification: `e2e/document-editor.spec.ts`, `e2e/reveal.spec.ts`
 
 ### DOCE-EDITOR-4.3 - The host's toolbar items
 
@@ -451,10 +451,10 @@ Verification: `src/engine/shortcuts.test.ts`, `src/components/document-editor/ed
 
 ### DOCE-EDITOR-6.3 - The handle
 
-`handleRef` shall receive the editor's handle: its view, focusing the document, putting the caret at an element's start and scrolling it into view (`scrollToElement`), selecting a range of an element's text (`select`), running a command, telling whether a command applies without running it (`can`) and whether a mark or node holds at the selection (`isActive`, DOCE-EDITING-8.1), applying a batch of automation edits (DOCE-AUTOMATION), and waiting for the pages to settle (`whenSettled`, `layoutStats`, DOCE-EDITOR-6.12). Each returns false, or null, when it cannot act.
+`handleRef` shall receive the editor's handle: its view, focusing the document, putting the caret at an element's start and scrolling it into view (`scrollToElement`), selecting a range of an element's text (`select`), both scrolling the area that scrolls the document though focus is in the host's chrome (DOCE-EDITING-2.12), running a command, telling whether a command applies without running it (`can`) and whether a mark or node holds at the selection (`isActive`, DOCE-EDITING-8.1), applying a batch of automation edits (DOCE-AUTOMATION), and waiting for the pages to settle (`whenSettled`, `layoutStats`, DOCE-EDITOR-6.12). Each returns false, or null, when it cannot act.
 
 Implementation: `src/components/document-editor/editor-handle.ts`, `src/components/document-editor/document-editor.tsx`
-Verification: `e2e/document-editor.spec.ts`, `src/components/document-editor/editor-store.test.tsx`, `src/components/document-editor/host-seams.test.tsx`
+Verification: `e2e/document-editor.spec.ts`, `src/components/document-editor/editor-store.test.tsx`, `src/components/document-editor/host-seams.test.tsx`, `e2e/reveal.spec.ts`
 
 ### DOCE-EDITOR-6.4 - Zoom
 
@@ -704,10 +704,10 @@ Verification: `src/components/document-editor/banners.test.tsx`, `e2e/document-e
 
 ### DOCE-EDITOR-7.5 - Banners float over the document
 
-The banner region shall be the first child of the document's column (`de-document-editor__center`), which holds the document, or its scrolling frame, between the panels beside it, so the banners float over the top of the document without spanning the panels. The region scrolls on its own (the base library's `ScrollRegion`, reachable by keyboard), so a stack of banners never pushes the document: banners coming or going move neither the panels, the pages nor the scroll position. The reference stylesheet lays the region over the column's top, at most half its height, with banner backgrounds at 90% opacity, and leaves the rest of the document reachable.
+The banner region shall be the first child of the document's column (`de-document-editor__center`), which holds the document, or its scrolling frame, between the panels beside it, so the banners float over the top of the document without spanning the panels. The region scrolls on its own (the base library's `ScrollRegion`, reachable by keyboard), so a stack of banners never pushes the document: banners coming or going move neither the panels, the pages nor the scroll position. While banners show, the region's height is published on the editor's root as `--de-banners-height`, so a stylesheet that floats them over the document keeps the caret, and whatever the editor brings into view, clear of them through the scroll padding of the area that scrolls the document (DOCE-EDITING-2.12). The reference stylesheet lays the region over the column's top, at most half its height, with banner backgrounds at 90% opacity, sets that area's top scroll padding to the region's height and 8 pixels, and leaves the rest of the document reachable.
 
 Implementation: `src/components/document-editor/editor-surface.tsx`, `src/components/document-editor/banners.tsx`, `labs/reference/editor-chrome.css`
-Verification: `src/components/document-editor/banners.test.tsx`, `e2e/document-editor.spec.ts`
+Verification: `src/components/document-editor/banners.test.tsx`, `e2e/document-editor.spec.ts`, `e2e/reveal.spec.ts`
 
 ### DOCE-EDITOR-7.6 - A newer template version
 
@@ -851,6 +851,7 @@ Verification: `src/components/document-panels/side-panel-counts.test.tsx`, `src/
 | `data-dialog`                           | attribute | `math`, `figure`, `figure-size`, `link`, `linked-code`                            | On one of the editor's dialogs: what it edits.                                                                     |
 | `data-markup`                           | attribute | `all`, `simple`, `final`, `original`                                              | How suggestions show.                                                                                              |
 | `--de-zoom`                             | property  |                                                                                   | The document's zoom, as a factor.                                                                                  |
+| `--de-banners-height`                   | property  |                                                                                   | On the root while banners show: the banner region's height (DOCE-EDITOR-7.5).                                      |
 | `--de-web-max-width`                    | property  |                                                                                   | With `webMaxWidth`: the widest an endless page shows (DOCE-LAYOUT-4.5).                                            |
 | `--de-list-start`                       | property  |                                                                                   | On an ordered list starting past 1: the items before it, for that list only (DOCE-PAGINATION-4.1).                 |
 | `data-edge`                             | attribute | `start`, `end`, `start end`                                                       | On a block whose margin meets an edge the pages lay out without it (DOCE-PAGINATION-2.2).                          |
