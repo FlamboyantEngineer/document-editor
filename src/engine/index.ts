@@ -64,6 +64,7 @@ export {
   commentDraft,
   commitCommentDraft,
   createCommentDraft,
+  draftQuote,
   startCommentDraft,
 } from './comment-draft.js';
 export type { AnchoredThread, ResolvedTarget, ThreadReconcileReport } from './comment-targets.js';
