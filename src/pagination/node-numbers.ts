@@ -121,7 +121,7 @@ function numbersByNode(doc: ProseMirrorNode, template: TemplateFile, perPage: bo
   // Read when a block is laid out, including numbers of its unchanged descendant equations.
   let keys: ReadonlyMap<ProseMirrorNode, string> | null = null;
   const labelKey = (node: ProseMirrorNode) =>
-    (keys ??= blockLabelKeys(doc, (child) => labels.labelOf(child) ?? equationOf(child))).get(
+    (keys ??= blockLabelKeys(doc, (child) => labels.numberOf(child) ?? equationOf(child))).get(
       node,
     ) ?? '';
   // The numbers of a document numbered as this one, its nodes found through `as`.
@@ -132,7 +132,7 @@ function numbersByNode(doc: ProseMirrorNode, template: TemplateFile, perPage: bo
       counted,
       prefixOf: (heading) => prefixes.get(as(heading)),
       paragraphOf: (paragraph) => numbered.get(as(paragraph)),
-      labelOf: (caption) => labels.labelOf(as(caption)),
+      labelOf: (caption) => labels.labelOf(as(caption), caption),
       footnoteOf: (part) => footnotes.byId.get(idOf(part) ?? ''),
       equationOf: (node) => equationOf(as(node)),
       keyOf: (node) => {
