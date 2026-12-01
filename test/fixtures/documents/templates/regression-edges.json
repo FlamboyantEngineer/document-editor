@@ -1,0 +1,44 @@
+{
+  "formatVersion": 1,
+  "id": "regression-edges",
+  "name": "Spacing at page edges",
+  "parent": "regression-base",
+  "styles": {
+    "paragraph": {
+      "spaceBefore": "6pt"
+    },
+    "title": {
+      "size": "30pt",
+      "spaceBefore": "40pt",
+      "spaceAfter": "30pt",
+      "lineHeight": 1.1
+    },
+    "list": {
+      "spaceBefore": "12pt",
+      "spaceAfter": "12pt"
+    },
+    "custom": {
+      "spaced": {
+        "spaceBefore": "20pt",
+        "spaceAfter": "20pt"
+      },
+      "aside": {
+        "italic": true,
+        "spaceBefore": "12pt",
+        "spaceAfter": "12pt"
+      },
+      "plain": {}
+    }
+  },
+  "sections": [
+    {
+      "name": "body",
+      "label": "Body",
+      "required": true
+    },
+    {
+      "name": "annex",
+      "label": "Annex"
+    }
+  ]
+}

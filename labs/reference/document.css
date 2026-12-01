@@ -2668,8 +2668,6 @@ a.de-contents__entry {
 :where(.de-document-editor)
   :is(.pm-page-content, .pm-page-header, .pm-page-footer)
   p[data-custom-style] {
-  margin: var(--doc-custom-margin-top, var(--doc-paragraph-margin-top, 0)) 0
-    var(--doc-custom-margin-bottom, var(--doc-paragraph-margin-bottom, 0));
   font-family: var(--doc-custom-font-family, var(--doc-paragraph-font-family, serif));
   font-size: var(--doc-custom-font-size, var(--doc-paragraph-font-size, 12px));
   font-weight: var(--doc-custom-font-weight, normal);
@@ -2678,6 +2676,16 @@ a.de-contents__entry {
   color: var(--doc-custom-color, var(--doc-paragraph-color, inherit));
   line-height: var(--doc-custom-line-height, var(--doc-paragraph-line-height, 1.5));
   text-align: var(--doc-custom-text-align, var(--doc-paragraph-text-align, left));
+}
+
+/* Its spacing only where a paragraph's own applies: a paragraph in a list item or a table cell has
+   none (`li > p`, `td > p`), as the layout engine lays it out, so this rule weighs no more than the
+   paragraph's own. */
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  p:where([data-custom-style]) {
+  margin: var(--doc-custom-margin-top, var(--doc-paragraph-margin-top, 0)) 0
+    var(--doc-custom-margin-bottom, var(--doc-paragraph-margin-bottom, 0));
 }
 
 :where(.de-document-editor)
@@ -2918,39 +2926,16 @@ a.de-contents__entry {
 }
 
 /*
- * A page's first block has no block-start margin and its last no block-end margin, in any writing
- * mode, as the pages pack them: nor has a block whose margin would pass through to that edge, the
- * first or last of a quote, list or list item there, which have no padding or border at their
- * ends (DOCE-PAGINATION-3.3). Last in the sheet, so it wins over every block's own margins.
+ * A block whose margin meets an edge the pages lay out without it has none there, in any writing
+ * mode (DOCE-PAGINATION-2.2): a page's first and last block, every block of a header or footer, a
+ * column's first and last block, and each block inside them whose margin passes through to that
+ * edge, at any depth, as the pages mark them (`data-edge`). Important, so no block's own margin rule
+ * wins over it, however specific.
  */
-:where(.de-document-editor) .pm-page-content > :first-child,
-:where(.de-document-editor) .pm-page-content > :is(blockquote, ul, ol):first-child > :first-child,
-:where(.de-document-editor)
-  .pm-page-content
-  > :is(blockquote, ul, ol):first-child
-  > :is(blockquote, ul, ol, li):first-child
-  > :first-child,
-:where(.de-document-editor)
-  .pm-page-content
-  > :is(blockquote, ul, ol):first-child
-  > :is(blockquote, ul, ol, li):first-child
-  > :is(blockquote, ul, ol, li):first-child
-  > :first-child {
-  margin-block-start: 0;
+:where(.de-document-editor) [data-edge~='start'] {
+  margin-block-start: 0 !important;
 }
 
-:where(.de-document-editor) .pm-page-content > :last-child,
-:where(.de-document-editor) .pm-page-content > :is(blockquote, ul, ol):last-child > :last-child,
-:where(.de-document-editor)
-  .pm-page-content
-  > :is(blockquote, ul, ol):last-child
-  > :is(blockquote, ul, ol, li):last-child
-  > :last-child,
-:where(.de-document-editor)
-  .pm-page-content
-  > :is(blockquote, ul, ol):last-child
-  > :is(blockquote, ul, ol, li):last-child
-  > :is(blockquote, ul, ol, li):last-child
-  > :last-child {
-  margin-block-end: 0;
+:where(.de-document-editor) [data-edge~='end'] {
+  margin-block-end: 0 !important;
 }

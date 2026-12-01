@@ -1,0 +1,371 @@
+{
+  "formatVersion": 1,
+  "template": {
+    "id": "regression-edges"
+  },
+  "sections": [
+    {
+      "name": "body",
+      "content": [
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "3bb841eb"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "A paragraph before the table."
+            }
+          ]
+        },
+        {
+          "type": "table",
+          "attrs": {
+            "captionEnabled": false,
+            "id": "a651f637"
+          },
+          "content": [
+            {
+              "type": "caption"
+            },
+            {
+              "type": "tableRow",
+              "attrs": {
+                "id": "52cda260"
+              },
+              "content": [
+                {
+                  "type": "tableCell",
+                  "attrs": {
+                    "id": "7827354d"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "d9efbb9c"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Plain paragraph in a cell"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "attrs": {
+                    "id": "b49628af"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "style": "aside",
+                        "id": "165eaefe"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "A styled paragraph in a cell"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableRow",
+              "attrs": {
+                "id": "081a7c86"
+              },
+              "content": [
+                {
+                  "type": "tableCell",
+                  "attrs": {
+                    "id": "8f3c95c2"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "f1051c11"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Plain"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "attrs": {
+                    "id": "69e302d5"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "style": "aside",
+                        "id": "2d740f73"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Styled"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "style": "plain",
+                        "id": "cbab8924"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "And a plain style"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "bulletList",
+          "attrs": {
+            "id": "d47cb721"
+          },
+          "content": [
+            {
+              "type": "listItem",
+              "attrs": {
+                "id": "e2c0e999"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "id": "44896fe8"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Plain paragraph in a list item"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "listItem",
+              "attrs": {
+                "id": "1f2fdcfb"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "style": "aside",
+                    "id": "80f8634a"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "A styled paragraph in a list item"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "listItem",
+              "attrs": {
+                "id": "f9d64a0e"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "style": "plain",
+                    "id": "bd6756ac"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "A plain style that sets nothing"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "style": "plain",
+                    "id": "5b9ed05d"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Its second paragraph"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "listItem",
+              "attrs": {
+                "id": "36453d70"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "id": "980dc3bf"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Plain again"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "columns",
+          "attrs": {
+            "id": "28010af8"
+          },
+          "content": [
+            {
+              "type": "column",
+              "attrs": {
+                "id": "af232434"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "style": "aside",
+                    "id": "72b430d2"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "A styled paragraph first in a column"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "style": "aside",
+                    "id": "10ebaa83"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Then a second styled one"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "column",
+              "attrs": {
+                "id": "89c99147"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "id": "4d5a9de5"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "A plain paragraph"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "style": "aside",
+                    "id": "eb921796"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "A styled paragraph last in a column"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "blockquote",
+          "attrs": {
+            "id": "02a7780b"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "style": "aside",
+                "id": "c63884a9"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "A styled paragraph in a quote"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "attrs": {
+                "id": "646ffe5a"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "And a plain one"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "a0def1bc"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "A paragraph after them all."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
