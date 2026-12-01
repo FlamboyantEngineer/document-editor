@@ -187,6 +187,11 @@ export interface CommentStoreAdapter {
     documentId: string,
     decision: Pick<CommentDecision, 'decision' | 'suggestion' | 'dependsOn'> & { threadId: string },
   ): Promise<HostResult<CommentThread>>;
+  /**
+   * Takes back the decision recorded on a thread and opens it again, as when the reader undoes the
+   * decision they made (DOCE-COMMENTS-2.42).
+   */
+  undecide?(documentId: string, threadId: string): Promise<HostResult<CommentThread>>;
   /** Changes what a thread is about: its quote, target or change, as its suggestion changes. */
   update?(
     documentId: string,

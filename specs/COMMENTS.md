@@ -407,6 +407,13 @@ A suggestion's thread shall be the thread that names it (`suggestion`), and, whi
 Implementation: `src/components/document-comments/suggestion-thread-lookup.ts`, `src/components/document-comments/comment-items.tsx`, `src/components/document-comments/use-suggestion-threads.ts`, `src/components/document-comments/use-decision-records.ts`
 Verification: `src/components/document-comments/suggestion-thread-lookup.test.tsx`, `e2e/comments.spec.ts`
 
+### DOCE-COMMENTS-2.42 - Undo changes edits only
+
+Starting, resolving, opening and deleting a thread, and naming a suggestion's thread on its marks, change no content and the store keeps them, so undo and redo never take them back: the engine's commands for them (`addCommentAnchor`, `commitCommentDraft`, `setCommentState`, `removeCommentAnchor`, `reanchorThread`, `linkSuggestionThread`) make their changes outside the editing history, and in a shared room the sync plugin sends review-only changes (`isReviewOnlyChange`) under the origin the reader's undo manager does not track. Undoing or redoing the reader's edits (`isUndoOrRedo`) keeps the threads to them: a suggestion an undo brings back whose thread records a decision on it has the decision taken back and the thread opened again, through the store's `undecide` (with a store that records no decisions, the thread is opened), and a redo that decides it again records the decision again. The memory and room stores take a decision back; in a room only the person who recorded it may, and a reader who may decide but not comment may open the thread again as they take their decision back (DOCE-COLLAB-7.6).
+
+Implementation: `src/engine/comments.ts`, `src/engine/comment-draft.ts`, `src/engine/comment-targets.ts`, `src/engine/transaction-kind.ts`, `src/collab/sync.ts`, `src/collab/comment-store.ts`, `src/collab/guard-comments.ts`, `src/host/memory-comments.ts`, `src/components/document-comments/use-decision-records.ts`, `src/components/document-comments/comment-thread-actions.ts`
+Verification: `src/components/document-comments/review-undo.test.tsx`, `src/collab/undo.test.ts`, `src/collab/comment-upkeep-guard.test.ts`, `src/host/memory-host.test.ts`, `e2e/comments.spec.ts`
+
 ## DOCE-COMMENTS-3 - Comments in the browser
 
 ### DOCE-COMMENTS-3.1 - Level with the text

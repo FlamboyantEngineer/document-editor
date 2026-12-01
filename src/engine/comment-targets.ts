@@ -20,6 +20,7 @@ import {
   type CommentRange,
   type CommentState,
   listCommentAnchors,
+  outOfHistory,
   removeCommentAnchor,
 } from './comments.js';
 
@@ -211,7 +212,7 @@ export function reanchorThread(
     let tr = state.tr;
     removeCommentAnchor(thread)(state, (removed) => (tr = removed));
     if (!anchorCommentRanges(tr, { thread, ranges: found.ranges }, options)) return false;
-    dispatch?.(tr);
+    dispatch?.(outOfHistory(tr));
     return true;
   };
 }

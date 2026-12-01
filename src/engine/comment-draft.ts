@@ -16,6 +16,7 @@ import {
   anchorCommentRanges,
   type AnchorOptions,
   type CommentRange,
+  outOfHistory,
   selectionRanges,
 } from './comments.js';
 
@@ -91,7 +92,7 @@ export function commitCommentDraft(id: string, options: AnchorOptions = {}): Com
     const tr = state.tr;
     if (!anchorCommentRanges(tr, { thread: id, ranges: draft.ranges }, options)) return false;
     const meta: DraftMeta = { clear: true };
-    dispatch?.(tr.setMeta(draftKey, meta));
+    dispatch?.(outOfHistory(tr.setMeta(draftKey, meta)));
     return true;
   };
 }
