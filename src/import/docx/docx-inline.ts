@@ -57,6 +57,9 @@ export interface DocxReading {
 const MONOSPACE =
   /^(courier( new)?|consolas|menlo|monaco|lucida console|source code pro|monospace)$/i;
 
+// The character style the writer sets inline code in, whatever its font.
+const INLINE_CODE = 'InlineCode';
+
 // The run properties that turn a mark on, and the character styles that mean the same.
 const TOGGLES: readonly (readonly [string, readonly string[], string | null])[] = [
   ['bold', ['w:b'], 'Strong'],
@@ -74,7 +77,8 @@ function warnFormatting(rPr: XmlElement | null, reading: DocxReading): void {
     reading.warnings.add('formatting-left-out', 'highlight');
   }
   const font = childValue(rPr, 'w:rFonts', 'w:ascii');
-  if (font && !MONOSPACE.test(font)) reading.warnings.add('formatting-left-out', 'font');
+  const code = childValue(rPr, 'w:rStyle') === INLINE_CODE;
+  if (font && !code && !MONOSPACE.test(font)) reading.warnings.add('formatting-left-out', 'font');
 }
 
 // The marks a run's properties give.
@@ -87,7 +91,7 @@ function runMarks(rPr: XmlElement | null, reading: DocxReading): StoredMark[] {
   const align = childValue(rPr, 'w:vertAlign');
   if (align === 'superscript' || align === 'subscript') marks.push({ type: align });
   const font = childValue(rPr, 'w:rFonts', 'w:ascii');
-  if (font && MONOSPACE.test(font)) marks.push({ type: 'code' });
+  if ((font && MONOSPACE.test(font)) || style === INLINE_CODE) marks.push({ type: 'code' });
   warnFormatting(rPr, reading);
   return marks;
 }
@@ -177,6 +181,7 @@ const RUN_CHILDREN: ReadonlyMap<string, RunChildReader> = new Map(
       return preview.length ? preview : [textNode('[embedded object]', [])];
     },
     'mc:AlternateContent': (element, reading, marks) => alternative(element, reading, marks),
+    'w:ruby': (element, reading, marks) => ruby(element, reading, marks),
     ...Object.fromEntries(
       Object.entries(SYMBOLS).map(([name, value]): [string, RunChildReader] => [
         name,
@@ -186,10 +191,20 @@ const RUN_CHILDREN: ReadonlyMap<string, RunChildReader> = new Map(
   } satisfies Record<string, RunChildReader>),
 );
 
+/**
+ * Nothing for an element the reader does not read, with a `content-left-out` warning naming it
+ * when it holds text, so no text is lost without a word.
+ */
+export function leaveOut(element: XmlElement, reading: Pick<DocxReading, 'warnings'>): [] {
+  if (['w:t', 'w:delText', 'm:t'].some((name) => findElement(element, name)))
+    reading.warnings.add('content-left-out', element.name);
+  return [];
+}
+
 // One child of a run.
 function runChild(element: XmlElement, reading: DocxReading, marks: StoredMark[]): StoredNode[] {
   const read = RUN_CHILDREN.get(element.name);
-  if (!read) return [];
+  if (!read) return leaveOut(element, reading);
   if (element.name === 'w:fldChar' || element.name === 'w:instrText')
     return read(element, reading, marks);
   if (inHiddenField(reading)) return [];
@@ -210,6 +225,13 @@ function alternative(element: XmlElement, reading: DocxReading, marks: StoredMar
   if ((choice.length && !placeholder) || !fallback) return choice;
   const pictures = readRunContent(fallback, reading, marks).filter((node) => node.type === 'image');
   return pictures.length ? pictures : choice;
+}
+
+// Ruby: its base text, read as the run's; the annotation above it is left out with a warning.
+function ruby(element: XmlElement, reading: DocxReading, marks: StoredMark[]): StoredNode[] {
+  if (findElement(childElement(element, 'w:rt'), 'w:t'))
+    reading.warnings.add('content-left-out', 'ruby text');
+  return readInlineContent(childElement(element, 'w:rubyBase'), reading, marks);
 }
 
 function readRunContent(
@@ -313,7 +335,9 @@ function inlineChild(element: XmlElement, reading: DocxReading, marks: StoredMar
   if (name === 'w:sdt') return contentControl(element, reading, marks);
   if (name === 'w:fldSimple') return simpleField(element, reading, marks);
   if (name === 'm:oMath' || name === 'm:oMathPara') return mathText(element, reading);
-  return CONTAINERS.has(name) ? readInlineContent(element, reading, marks) : [];
+  return CONTAINERS.has(name)
+    ? readInlineContent(element, reading, marks)
+    : leaveOut(element, reading);
 }
 
 function simpleField(element: XmlElement, reading: DocxReading, marks: StoredMark[]): StoredNode[] {

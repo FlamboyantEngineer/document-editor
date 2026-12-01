@@ -22,7 +22,13 @@ import {
 } from './incremental-layout.js';
 import { insertedTexts } from './inserted-texts.js';
 import { type PageMetric, pageMetric } from './page-metric.js';
-import { footnoteArea, roomsFor, type SectionRegions, sectionRegions } from './page-regions.js';
+import {
+  footnoteArea,
+  type PageRegionName,
+  roomsFor,
+  type SectionRegions,
+  sectionRegions,
+} from './page-regions.js';
 import { cited, sectionPlaces } from './section-places.js';
 import { createShownFootnotes, type ShownFootnotes } from './shown-footnotes.js';
 import type { PagesTextEngine } from './text-engine-types.js';
@@ -73,6 +79,8 @@ export interface SectionReport {
   readonly pages: number;
   /** The height the engine gave each top-level block of its page content, whole, in order. */
   readonly heights: readonly number[];
+  /** Its header or footer, when taller than a third of the page's text height, which cuts it off. */
+  readonly clipped: readonly PageRegionName[];
 }
 
 /** What a layout read from a page, kept with it for a later layout that reuses it. */
@@ -357,7 +365,9 @@ export function layoutDocument(state: EditorState, options: DocumentLayoutOption
     const pagesLaidOut = laidOut[index] ?? 0;
     const blocksMeasured = fills[index]?.blocksMeasured ?? 0;
     const heights = fills[index]?.fill.blocks.map((block) => block.height) ?? [];
-    options.onSection?.({ blocksMeasured, pagesLaidOut, pages: result.pages.length, heights });
+    const clipped = fills[index]?.fill.regions.clipped() ?? [];
+    const count = result.pages.length;
+    options.onSection?.({ blocksMeasured, pagesLaidOut, pages: count, heights, clipped });
   });
   if (memory) {
     memory.sections = layouts;

@@ -45,6 +45,41 @@ test.describe('page regions lab', () => {
     for (const overflow of await overflows(page)) expect(overflow).toBeLessThanOrEqual(1);
   });
 
+  test('DOCE-PAGINATION-11.10 DOCE-TEMPLATES-2.5 cuts a header longer than the page off at a third of the page', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('page-regions');
+    await page.getByLabel('Header longer than a page').check();
+    await expect(page.locator('html')).toHaveAttribute('data-lab-laid-out', 'regions-overlong');
+    // Each page draws its header at a third of the height between its margins, what is beyond it
+    // cut off, and its text in the room left, as the engine laid it out.
+    await expect
+      .poll(async () => (await overflows(page)).every((overflow) => overflow <= 1))
+      .toBe(true);
+    const first = await pages(page)
+      .first()
+      .evaluate((each) => {
+        const style = getComputedStyle(each);
+        const body =
+          each.getBoundingClientRect().height -
+          parseFloat(style.paddingTop) -
+          parseFloat(style.paddingBottom);
+        const header = each.querySelector<HTMLElement>('.pm-page-header');
+        return {
+          body,
+          header: header?.getBoundingClientRect().height ?? 0,
+          content: header?.scrollHeight ?? 0,
+          overflow: header ? getComputedStyle(header).overflowY : '',
+        };
+      });
+    expect(first.header).toBeCloseTo(first.body / 3, 0);
+    expect(first.content).toBeGreaterThan(first.body);
+    expect(first.overflow).toBe('clip');
+    // The document's text still shows on each page, below the header.
+    await expect(page.locator('.lab-pages .pm-page-content > p').first()).toBeVisible();
+  });
+
   test('DOCE-PAGINATION-8.6 gives the blocks of a header and footer no vertical margins', async ({
     lab,
     page,

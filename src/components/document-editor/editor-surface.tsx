@@ -5,7 +5,7 @@
 import { Announcer } from '@flamboyantengineer/ui-components/announcer';
 import { ScrollRegion } from '@flamboyantengineer/ui-components/scroll-region';
 import { memo, type ReactNode, type RefObject, useMemo, useState } from 'react';
-import type { BrowserLayoutReason } from '../../pagination/index.js';
+import type { BrowserLayoutReason, PageRegionName } from '../../pagination/index.js';
 import { createHooks } from '../../utils/hooks.js';
 import { DocumentBanners } from './banners.js';
 import { DebugPane, debugPaneView } from './debug-pane.js';
@@ -42,6 +42,8 @@ interface EditorSurfaceProps {
   readonly missingFonts: readonly string[];
   /** Why the pages cannot be laid out, so the document shows unpaged; null while they can. */
   readonly pagesUnavailable: BrowserLayoutReason | null;
+  /** The page headers and footers the latest layout cut off (DOCE-PAGINATION-11.10). */
+  readonly clippedRegions: readonly PageRegionName[];
   /** Where the pages stand against their first layout. */
   readonly firstLayout: FirstLayout;
   /** The document with its handles. */
@@ -120,7 +122,11 @@ function EditorBanners({
   root,
   missingFonts,
   pagesUnavailable,
-}: Pick<EditorSurfaceProps, 'chrome' | 'root' | 'missingFonts' | 'pagesUnavailable'>) {
+  clippedRegions,
+}: Pick<
+  EditorSurfaceProps,
+  'chrome' | 'root' | 'missingFonts' | 'pagesUnavailable' | 'clippedRegions'
+>) {
   return (
     <DocumentBanners
       root={root}
@@ -132,6 +138,7 @@ function EditorBanners({
       banners={props.banners}
       missingFonts={missingFonts}
       pagesUnavailable={pagesUnavailable}
+      clippedRegions={clippedRegions}
       session={props.session}
     />
   );
@@ -146,6 +153,7 @@ function useFixedParts({
   openDialog,
   missingFonts,
   pagesUnavailable,
+  clippedRegions,
   firstLayout,
 }: Omit<EditorSurfaceProps, 'children'>) {
   const shownFonts = firstLayout === 'shown' ? missingFonts : NO_FONTS;
@@ -165,10 +173,11 @@ function useFixedParts({
           root={root}
           missingFonts={shownFonts}
           pagesUnavailable={pagesUnavailable}
+          clippedRegions={clippedRegions}
         />
       ),
     }),
-    [following, chrome, openDialog, root, shownFonts, pagesUnavailable],
+    [following, chrome, openDialog, root, shownFonts, pagesUnavailable, clippedRegions],
   );
 }
 
@@ -186,6 +195,7 @@ export const EditorSurface = memo(function EditorSurface({
   openDialog,
   missingFonts,
   pagesUnavailable,
+  clippedRegions,
   firstLayout,
   children,
 }: EditorSurfaceProps) {
@@ -214,6 +224,7 @@ export const EditorSurface = memo(function EditorSurface({
     openDialog,
     missingFonts,
     pagesUnavailable,
+    clippedRegions,
     firstLayout,
   });
   const content = (

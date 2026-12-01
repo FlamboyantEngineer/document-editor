@@ -174,6 +174,17 @@ describe('page regions and footnotes', () => {
     );
   });
 
+  it('DOCE-FORMAT-5.6 stands a header’s blocks with no space around them and ends it in its space to the body', () => {
+    const header =
+      [...written.entries()].find(([path]) => path.startsWith('word/header'))?.[1] ?? '';
+    expect(header).toContain(
+      '<w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr><w:r><w:t xml:space="preserve">Running head</w:t>',
+    );
+    expect(header).toMatch(
+      /<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="283" w:lineRule="exact"\/>.*?<\/w:p><\/w:hdr>$/,
+    );
+  });
+
   it('DOCE-FORMAT-5.6 gives a section without a header its margin alone', () => {
     const annex = document.slice(document.indexOf('Annex'));
     expect(annex).toContain('w:top="567" w:right="1134" w:bottom="850" w:left="1134" w:header="0"');

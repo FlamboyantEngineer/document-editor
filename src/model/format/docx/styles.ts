@@ -3,11 +3,16 @@
 // ParagraphLevel6, the block styles, and each custom style as `Custom_<key>`; and the document's
 // defaults: the language its text is in, and the direction its paragraphs run in.
 
+import { blockPixels, templateBlockNumbers } from '../../templates/block-numbers.js';
 import { resolveFootnoteSettings } from '../../templates/template-scopes.js';
+import {
+  resolveContentsList,
+  type ResolvedContentsLevel,
+} from '../../templates/template-settings.js';
 import type { TemplateFile, TemplateStyles, TextSettings } from '../template-format.js';
 import { FOOTNOTE_TEXT_SIZE, footnoteAreaLength } from './notes.js';
 import { type ParagraphExtras, paragraphProperties, runProperties } from './word-properties.js';
-import { escapeXml, WORD_NAMESPACES, XML_DECLARATION } from './word-xml.js';
+import { escapeXml, toTwips, WORD_NAMESPACES, XML_DECLARATION } from './word-xml.js';
 
 /** What a paragraph style is: its id, name and parent, and what it sets. */
 export interface ParagraphStyle {
@@ -18,6 +23,16 @@ export interface ParagraphStyle {
   readonly basedOn?: string | null | undefined;
   readonly next?: string | undefined;
   readonly isDefault?: boolean | undefined;
+}
+
+// The size of a scope's paragraphs in CSS pixels, which a block number in `em` is of; the editor's
+// when the template states none it reads.
+const PARAGRAPH_SIZE = 12;
+
+/** How far a scope's quotes stand in on each side, in twips, as the editor lays them out. */
+export function quoteIndent(styles: TemplateStyles): number {
+  const em = (toTwips(styles.paragraph?.size) ?? PARAGRAPH_SIZE * 15) / 15;
+  return Math.round(blockPixels(templateBlockNumbers(styles).quoteIndent, em) * 15);
 }
 
 /** The style a custom style key is written as. */
@@ -102,7 +117,11 @@ function blockStyles(template: TemplateFile, styles: TemplateStyles): ParagraphS
       name: 'List Paragraph',
       text: { spaceBefore: list?.spaceBefore, spaceAfter: list?.spaceAfter },
     },
-    { id: 'Quote', name: 'Quote', text: { italic: true }, extras: { indent: '36pt' } },
+    {
+      id: 'Quote',
+      name: 'Quote',
+      extras: { indent: `${String(quoteIndent(styles) / 20)}pt`, bothSides: true },
+    },
     {
       id: 'Code',
       name: 'Code',
@@ -127,6 +146,27 @@ function blockStyles(template: TemplateFile, styles: TemplateStyles): ParagraphS
   ];
 }
 
+// The styles of a list of contents: its title's, each level's of a table of contents, and the
+// entries' of the other lists, which Word builds lists of figures with, from the template's lists.
+function contentsStyles(styles: TemplateStyles): ParagraphStyle[] {
+  const toc = resolveContentsList(styles.contents, 'toc');
+  const figures = resolveContentsList(styles.contents, 'figures');
+  const entry = (level: ResolvedContentsLevel | undefined) => ({
+    text: { ...level?.font, spaceBefore: level?.spaceBefore, spaceAfter: level?.spaceAfter },
+    extras: { indent: level?.indentation },
+    next: 'Normal',
+  });
+  return [
+    { id: 'TOCHeading', name: 'TOC Heading', text: toc.titleFont, next: 'Normal' },
+    ...HEADING_LEVELS.map((level) => ({
+      id: `TOC${String(level)}`,
+      name: `toc ${String(level)}`,
+      ...entry(toc.levels[level - 1]),
+    })),
+    { id: 'TableofFigures', name: 'table of figures', ...entry(figures.levels[0]) },
+  ];
+}
+
 /**
  * The paragraph styles of a scope's styles, in the order they are written: the template's own, or
  * a section's over the template's (`templateScopeStyles`).
@@ -148,6 +188,7 @@ export function paragraphStyleList(
     })),
     ...levelStyles(styles),
     ...blockStyles(template, styles),
+    ...contentsStyles(styles),
     ...Object.entries(styles.custom ?? {}).map(([key, text]) => ({
       id: customStyleId(key),
       name: key,
@@ -190,6 +231,12 @@ export function writeStylesPart(template: TemplateFile, settings: DocumentStyleS
       'CodeCaptionLabel',
       'Code Caption Label',
       runProperties(styles.codeBlock?.caption?.label),
+    ),
+    // Inline code, in the code's font and size, as the editor sets it.
+    characterStyle(
+      'InlineCode',
+      'Inline Code',
+      runProperties({ font: styles.codeBlock?.font ?? 'monospace', size: styles.codeBlock?.size }),
     ),
     characterStyle('Hyperlink', 'Hyperlink', '<w:color w:val="0563C1"/><w:u w:val="single"/>'),
     characterStyle('CommentReference', 'annotation reference', '<w:sz w:val="16"/>'),

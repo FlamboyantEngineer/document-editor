@@ -133,7 +133,8 @@ const BULLETS: Readonly<Record<string, string>> = {
 
 const NESTED_LEVELS = 9;
 
-function listIndent(list: ListSettings | null | undefined, depth: number) {
+/** Where a list level's text starts and how far its marker hangs before it, in twips. */
+export function listIndent(list: ListSettings | null | undefined, depth: number) {
   const step = toTwips(list?.indentation) ?? 360;
   return { left: step * (depth + 1), hanging: Math.min(step, 360) };
 }

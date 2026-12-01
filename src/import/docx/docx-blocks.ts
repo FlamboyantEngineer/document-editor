@@ -13,6 +13,7 @@ import {
   isNode,
   joinCaptions,
 } from './docx-captions.js';
+import { leaveOut } from './docx-inline.js';
 import { type Piece, readParagraph } from './docx-paragraph.js';
 import { readTable } from './docx-tables.js';
 
@@ -30,19 +31,30 @@ interface Assembly {
 }
 
 // A bulleted item whose text starts with a box character and a space, as the writer writes a
-// checklist item and as checklists typed in Word look, is a checklist item without the box.
+// checklist item and as checklists typed in Word look, is a checklist item without the box. A
+// ticked item's text is struck through as the editor shows it, which is not the text's own.
 const BOX = /^([\u2610\u2611\u2612])[ \u00a0]/;
+
+// Inline content without a strikethrough.
+function unstruck(node: StoredNode): StoredNode {
+  const marks = node.marks?.filter((mark) => mark.type !== 'strike');
+  if (!node.marks || marks?.length === node.marks.length) return node;
+  const { marks: _, ...rest } = node;
+  return marks?.length ? { ...rest, marks } : rest;
+}
 
 function checklistItem(paragraph: StoredNode, ordered: boolean): StoredNode {
   const [first, ...rest] = paragraph.content ?? [];
   const box = !ordered && first?.type === 'text' ? BOX.exec(first.text ?? '') : null;
   if (!first || !box) return { type: 'listItem', content: [paragraph] };
   const text = (first.text ?? '').slice(box[0].length);
-  const content = text ? [{ ...first, text }, ...rest] : rest;
+  const checked = box[1] !== '\u2610';
+  const kept = text ? [{ ...first, text }, ...rest] : rest;
+  const content = checked ? kept.map(unstruck) : kept;
   const { content: _, ...bare } = paragraph;
   return {
     type: 'listItem',
-    attrs: { checked: box[1] !== '\u2610' },
+    attrs: { checked },
     content: [content.length ? { ...bare, content } : bare],
   };
 }
@@ -71,6 +83,13 @@ function placeItem(assembly: Assembly, piece: Extract<Piece, { kind: 'item' }>):
   assembly.lists = [...lists, { node, depth, ordered, list: numbering }];
 }
 
+// A later block of a list item: a ticked item's paragraph without the strikethrough the editor
+// shows it with, as its first's (`checklistItem`).
+function itemBlock(item: StoredNode, node: StoredNode): StoredNode {
+  const struck = item.attrs?.checked === true && node.type === 'paragraph';
+  return struck ? { ...node, content: node.content?.map(unstruck) } : node;
+}
+
 function place(assembly: Assembly, piece: Piece, reading: BlockReading): void {
   if (piece.kind === 'item') {
     placeItem(assembly, piece);
@@ -78,7 +97,7 @@ function place(assembly: Assembly, piece: Piece, reading: BlockReading): void {
   }
   const item = assembly.lists.at(-1)?.node.content.at(-1);
   if (piece.kind === 'more' && item) {
-    (item.content ??= []).push(piece.node);
+    (item.content ??= []).push(itemBlock(item, piece.node));
     return;
   }
   assembly.lists = [];
@@ -116,6 +135,15 @@ const isContentsControl = (sdt: XmlElement) =>
       '',
   );
 
+// Alternative block content: its first choice's pieces, or its fallback's when the choice gives
+// none, as for run content.
+function alternativeBlocks(element: XmlElement, reading: BlockReading): Piece[] {
+  const pieces = (name: string) =>
+    childElements(childElement(element, name)).flatMap((child) => piecesOf(child, reading));
+  const choice = pieces('mc:Choice');
+  return choice.length ? choice : pieces('mc:Fallback');
+}
+
 // The pieces one block-level element gives.
 function piecesOf(element: XmlElement, reading: BlockReading): Piece[] {
   switch (element.name) {
@@ -147,11 +175,13 @@ function piecesOf(element: XmlElement, reading: BlockReading): Piece[] {
     case 'w:ins':
     case 'w:moveTo':
       return childElements(element).flatMap((child) => piecesOf(child, reading));
+    case 'mc:AlternateContent':
+      return alternativeBlocks(element, reading);
     case 'w:altChunk':
       reading.warnings.add('content-left-out', 'embedded document');
       return [];
     default:
-      return [];
+      return leaveOut(element, reading);
   }
 }
 

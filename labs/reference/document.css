@@ -296,11 +296,15 @@ div.de-host-view {
 }
 
 /* A region keeps the template's height at least, so the pages' text starts at the same place,
-   and never shrinks below its content in the page's column. */
+   and never shrinks below its content in the page's column. Its content takes at most a third of
+   the height between the page's margins, as the engine lays it out, and what is beyond that is
+   cut off (DOCE-PAGINATION-11.10); the template's own height, when more, still holds. */
 :where(.de-document-editor) .pm-page-header {
   box-sizing: border-box;
   flex-shrink: 0;
   min-height: var(--doc-page-header-height, 0);
+  max-height: var(--doc-page-region-max-height, none);
+  overflow-y: clip;
   margin-bottom: var(--doc-page-header-content-gap, 0);
 }
 
@@ -308,6 +312,8 @@ div.de-host-view {
   box-sizing: border-box;
   flex-shrink: 0;
   min-height: var(--doc-page-footer-height, 0);
+  max-height: var(--doc-page-region-max-height, none);
+  overflow-y: clip;
   margin-top: var(--doc-page-footer-content-gap, 0);
 }
 
