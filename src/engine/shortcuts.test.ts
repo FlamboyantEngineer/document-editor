@@ -1,5 +1,6 @@
 import { GapCursor } from 'prosemirror-gapcursor';
-import { type Command, EditorState, TextSelection } from 'prosemirror-state';
+import { type Command, EditorState, TextSelection, type Transaction } from 'prosemirror-state';
+import type { EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
@@ -9,7 +10,9 @@ import {
   formatShortcut,
   matchesShortcut,
   resolveShortcuts,
+  type ShortcutId,
   shortcutLabel,
+  shortcutsKey,
   shortcutsOf,
 } from './shortcuts.js';
 
@@ -63,6 +66,139 @@ describe('the shortcut table', () => {
     const comment = press({ key: 'µ', code: 'KeyM', metaKey: true, altKey: true });
     expect(matchesShortcut(table, 'comment', comment)).toBe(true);
     expect(matchesShortcut(resolveShortcuts({ comment: null }), 'comment', comment)).toBe(false);
+  });
+
+  // Key presses as browsers send them for characters typed through AltGr: Windows reports AltGr
+  // (and a held Ctrl+Alt) as Ctrl and Alt with the character in `key`, flagged as AltGraph or not;
+  // Linux sends the character with the AltGraph flag alone.
+  const ALT_GRAPH_CHARACTERS = [
+    { layout: 'German', key: 'µ', code: 'KeyM' },
+    { layout: 'German', key: '@', code: 'KeyQ' },
+    { layout: 'German', key: '€', code: 'KeyE' },
+    { layout: 'German', key: '{', code: 'Digit7' },
+    { layout: 'Polish', key: 'ś', code: 'KeyS' },
+    { layout: 'Polish', key: 'ł', code: 'KeyL' },
+    { layout: 'Polish', key: 'Ł', code: 'KeyL', shiftKey: true },
+    { layout: 'Polish', key: 'ć', code: 'KeyC' },
+    { layout: 'Polish', key: 'ż', code: 'KeyZ' },
+    { layout: 'Polish', key: 'ó', code: 'KeyO' },
+    { layout: 'French', key: '@', code: 'Digit0' },
+    { layout: 'French', key: '~', code: 'Digit2' },
+    { layout: 'French', key: '#', code: 'Digit3' },
+    { layout: 'French', key: '[', code: 'Digit5' },
+    { layout: 'Icelandic', key: 'þ', code: 'KeyT' },
+    { layout: 'Croatian', key: 'đ', code: 'KeyF' },
+    { layout: 'Polish', key: '”', code: 'KeyB' },
+  ] as const;
+  const altGraphPresses = ALT_GRAPH_CHARACTERS.flatMap(({ layout, key, code, ...rest }) => [
+    {
+      name: `${layout} AltGr ${key} on Windows`,
+      init: { key, code, ctrlKey: true, altKey: true, modifierAltGraph: true, ...rest },
+    },
+    {
+      name: `${layout} Ctrl+Alt ${key} on Windows`,
+      init: { key, code, ctrlKey: true, altKey: true, ...rest },
+    },
+    {
+      name: `${layout} AltGr ${key} on Linux`,
+      init: { key, code, modifierAltGraph: true, ...rest },
+    },
+  ]);
+
+  it.each(altGraphPresses)(
+    'DOCE-EDITOR-6.34 runs no shortcut for a character typed through AltGr: $name',
+    ({ init }) => {
+      const event = press(init);
+      const ids = Object.keys(DEFAULT_SHORTCUTS) as ShortcutId[];
+      expect(ids.filter((id) => matchesShortcut(DEFAULT_SHORTCUTS, id, event))).toEqual([]);
+      // Nor a host's key on the same physical key.
+      const letter = init.code.slice(-1).toLowerCase();
+      const remapped = resolveShortcuts({
+        comment: `Mod-Alt-${init.shiftKey ? 'Shift-' : ''}${letter}`,
+      });
+      expect(matchesShortcut(remapped, 'comment', event)).toBe(false);
+    },
+  );
+
+  it("DOCE-EDITOR-6.34 still matches the Mac's Cmd+Option keys, Ctrl+Alt letters and Shift digits", () => {
+    const table = DEFAULT_SHORTCUTS;
+    const matches = (id: ShortcutId, init: KeyboardEventInit) =>
+      matchesShortcut(table, id, press(init));
+    // Option turns the letter into another character on a Mac; Firefox also flags it AltGraph.
+    expect(matches('comment', { key: 'µ', code: 'KeyM', metaKey: true, altKey: true })).toBe(true);
+    expect(
+      matches('comment', {
+        key: 'µ',
+        code: 'KeyM',
+        metaKey: true,
+        altKey: true,
+        modifierAltGraph: true,
+      }),
+    ).toBe(true);
+    expect(matches('script', { key: 'ß', code: 'KeyS', metaKey: true, altKey: true })).toBe(true);
+    expect(matches('math', { key: '¬', code: 'KeyL', metaKey: true, altKey: true })).toBe(true);
+    expect(
+      matches('display-math', {
+        key: 'Ò',
+        code: 'KeyL',
+        metaKey: true,
+        altKey: true,
+        shiftKey: true,
+      }),
+    ).toBe(true);
+    expect(matches('debug', { key: '∫', code: 'KeyB', metaKey: true, altKey: true })).toBe(true);
+    // Where Ctrl+Alt types no character of the layout's own, the letter is the shortcut.
+    expect(matches('comment', { key: 'm', code: 'KeyM', ctrlKey: true, altKey: true })).toBe(true);
+    expect(
+      matches('display-math', {
+        key: 'L',
+        code: 'KeyL',
+        ctrlKey: true,
+        altKey: true,
+        shiftKey: true,
+      }),
+    ).toBe(true);
+    // Shift turns a digit into the layout's own character; the physical key still matches.
+    expect(matches('heading-1', { key: '!', code: 'Digit1', ctrlKey: true, shiftKey: true })).toBe(
+      true,
+    );
+    expect(matches('heading-2', { key: '"', code: 'Digit2', ctrlKey: true, shiftKey: true })).toBe(
+      true,
+    );
+  });
+
+  it('DOCE-EDITOR-6.34 binds no document key to a character typed through AltGr', () => {
+    const state = EditorState.create({
+      doc: read(paragraph('Alpha')),
+      plugins: createDocumentEditing(documentSchema),
+    });
+    const keymap = state.plugins.find((plugin) => plugin.spec.key === shortcutsKey);
+    const ran: string[] = [];
+    const view = {
+      state,
+      dispatch: (tr: Transaction) => ran.push(tr.doc.child(0).type.name),
+    } as unknown as EditorView;
+    const keyDown = (init: KeyboardEventInit) =>
+      keymap?.props.handleKeyDown?.call(keymap, view, press(init)) ?? false;
+    // Polish AltGr+C types ć; Ctrl+Alt+C is the code block.
+    expect(keyDown({ key: 'ć', code: 'KeyC', keyCode: 67, ctrlKey: true, altKey: true })).toBe(
+      false,
+    );
+    expect(
+      keyDown({
+        key: 'ć',
+        code: 'KeyC',
+        keyCode: 67,
+        ctrlKey: true,
+        altKey: true,
+        modifierAltGraph: true,
+      }),
+    ).toBe(false);
+    expect(keyDown({ key: 'ć', code: 'KeyC', keyCode: 67, modifierAltGraph: true })).toBe(false);
+    expect(ran).toEqual([]);
+    expect(keyDown({ key: 'c', code: 'KeyC', keyCode: 67, ctrlKey: true, altKey: true })).toBe(
+      true,
+    );
   });
 
   it('DOCE-EDITOR-6.2 binds the remapped keys in the document keymap and holds the table', () => {
