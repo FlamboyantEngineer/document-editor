@@ -9,6 +9,7 @@ import { type EditorState, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { memo, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { canStartComment } from '../../engine/index.js';
+import { isKeyTaken, takeKey } from '../../engine/taken-keys.js';
 import { createHooks } from '../../utils/hooks.js';
 import { ToolbarItemGroups } from './document-toolbar.js';
 import type { EditorContext } from './editor-context.js';
@@ -121,20 +122,34 @@ function useDocumentFocus(view: EditorView | null) {
   return { focused, pressing };
 }
 
-// Alt+F10 in the document moves focus to the toolbar's first control, while it shows.
-function useFocusKey(view: EditorView | null, row: RefObject<HTMLDivElement | null>) {
+// Alt+F10 in the document moves focus to the toolbar's first control, while it shows; Escape there
+// hides it (`onEscape`), before anything else around the document takes Escape.
+function useFocusKey(
+  view: EditorView | null,
+  row: RefObject<HTMLDivElement | null>,
+  onEscape: (view: EditorView) => void,
+) {
   useEffect(() => {
     if (!view) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'F10' || !event.altKey) return;
       const first = row.current?.querySelector<HTMLElement>('button:not([disabled])');
       if (!first) return;
-      event.preventDefault();
-      first.focus();
+      // The engine prevents every Escape's default, so a taken one is told apart (`takeKey`).
+      if (event.key === 'Escape' && !event.altKey && !event.ctrlKey && !event.metaKey) {
+        if (isKeyTaken(event)) return;
+        event.preventDefault();
+        takeKey(event);
+        onEscape(view);
+      } else if (event.defaultPrevented) {
+        return;
+      } else if (event.key === 'F10' && event.altKey) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     view.dom.addEventListener('keydown', onKeyDown);
     return () => view.dom.removeEventListener('keydown', onKeyDown);
-  }, [view, row]);
+  }, [view, row, onEscape]);
 }
 
 /** What the selection toolbar reads. */
@@ -215,7 +230,11 @@ export const DocumentSelectionToolbar = memo(function DocumentSelectionToolbar(
   const { focused, pressing } = useDocumentFocus(view);
   const [inside, setInside] = useState(false);
   const [dismissed, setDismissed] = useState<string | null>(null);
-  useFocusKey(view, row);
+  const dismiss = useCallback((shown: EditorView) => {
+    const range = selectedText(shown.state);
+    setDismissed(range ? `${range.from}:${range.to}` : '');
+  }, []);
+  useFocusKey(view, row, dismiss);
   if (!placement) return null;
   const { range, shown, label } = placement;
   const key = range ? `${range.from}:${range.to}` : '';

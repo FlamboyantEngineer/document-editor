@@ -41,6 +41,7 @@ import type { InvalidMathText } from './math-views.js';
 import { type EditingMathOptions, objectPlugins } from './object-plugins.js';
 import { createParagraphNumbering } from './paragraph-numbering.js';
 import { createDocumentHistory as history } from './search-history.js';
+import { createSelectionReveal } from './selection-reveal.js';
 import { boundKeys } from './shortcut-commands.js';
 import {
   createShortcuts,
@@ -283,6 +284,8 @@ export function createDocumentEditingExtension<C = unknown>(
       { name: 'history', priority: 100, when: () => keepHistory, build: () => [history()] },
       // Each undo's change comes into view, shared or not (DOCE-EDITING-2.11).
       { name: 'history-reveal', priority: 101, build: () => [createHistoryReveal()] },
+      // Every other caret move comes into view, from the document or outside it (DOCE-EDITING-2.12).
+      { name: 'selection-reveal', priority: 102, build: () => [createSelectionReveal()] },
       {
         name: 'edit-lock',
         priority: 470,

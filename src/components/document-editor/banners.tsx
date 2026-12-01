@@ -75,6 +75,8 @@ export const EDITOR_BANNERS = [
 ] as const;
 
 const hooks = createHooks('document-editor', ['banners']);
+// The region's class, which finds its box from the area inside it.
+const regionClass = `${hooks.className}__banners`;
 
 // How long the document rests before the editor checks it against its template again, since the
 // check reads every section the writer cannot edit.
@@ -292,6 +294,31 @@ function useEditorBanners(props: DocumentBannersProps): DocumentBanner[] {
   return own;
 }
 
+// The banner region's height, published on the editor's root as `--de-banners-height` while
+// banners show, so a stylesheet that floats them over the document keeps the caret and whatever
+// is brought into view clear of them, as by the document's scroll padding (DOCE-EDITOR-7.5).
+function usePublishedHeight(root: RefObject<HTMLElement | null>, isShown: boolean) {
+  const region = useRef<HTMLDivElement>(null);
+  // After every ref of the commit is set, the editor's root among them.
+  useEffect(() => {
+    // The region's own box, around the area scrolling its banners that the ref reaches.
+    const element = region.current?.closest<HTMLElement>(`.${regionClass}`) ?? region.current;
+    const target = root.current;
+    const Observer = target?.ownerDocument.defaultView?.ResizeObserver;
+    if (!isShown || !element || !target) return undefined;
+    const publish = () =>
+      target.style.setProperty('--de-banners-height', `${String(element.offsetHeight)}px`);
+    publish();
+    const observer = Observer ? new Observer(publish) : null;
+    observer?.observe(element);
+    return () => {
+      observer?.disconnect();
+      target.style.removeProperty('--de-banners-height');
+    };
+  }, [root, isShown]);
+  return region;
+}
+
 /**
  * The host's banners and the editor's own, over the top of the document in a region that scrolls on
  * its own; nothing while there are none. They select what they show of the editor's state and
@@ -300,9 +327,11 @@ function useEditorBanners(props: DocumentBannersProps): DocumentBanner[] {
 export const DocumentBanners = memo(function DocumentBanners(props: DocumentBannersProps) {
   const own = useEditorBanners(props);
   const shown = useHeldDuringGesture(props.root, [...(props.banners ?? []), ...own]);
+  const region = usePublishedHeight(props.root, shown.length > 0);
   if (shown.length === 0) return null;
   return (
     <ScrollRegion
+      ref={region}
       {...hooks.slot('banners')}
       role="region"
       aria-label={props.labels.banners}

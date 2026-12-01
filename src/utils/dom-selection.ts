@@ -11,9 +11,28 @@ interface ObservedView {
   readonly domObserver?: { flush(): void };
 }
 
+// Per view, by its element, what notes the browser's selection before the view reads it.
+const beforeReads = new WeakMap<Element, Set<() => void>>();
+
+/**
+ * Calls `note` each time `readDomSelection` has the view read the browser's selection, before it
+ * reads it, as the browser's report of it would: what tells where the browser drew a caret from that
+ * report then sees it before the view draws its own (DOCE-PAGINATION-11.7). Returns the call that
+ * stops.
+ */
+export function beforeDomSelectionRead(view: EditorView, note: () => void): () => void {
+  const notes = beforeReads.get(view.dom) ?? new Set<() => void>();
+  beforeReads.set(view.dom, notes);
+  notes.add(note);
+  return () => {
+    notes.delete(note);
+  };
+}
+
 /** Has the view take the selection and changes the browser shows but has not reported yet. */
 export function readDomSelection(view: EditorView): void {
   if (view.composing || view.isDestroyed) return;
+  for (const note of beforeReads.get(view.dom) ?? []) note();
   (view as unknown as ObservedView).domObserver?.flush();
 }
 
