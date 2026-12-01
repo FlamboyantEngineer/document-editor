@@ -195,7 +195,7 @@ const threadPolicy =
   });
 
 // A host's policy: anyone may accept a suggestion, but only its writer may reject it.
-const rejectOnlyOwn = (suggestion: Suggestion, me: string) => ({
+const rejectOnlyOwn = (suggestion: Suggestion, me: string | null) => ({
   accept: true,
   reject: suggestion.author === me,
 });

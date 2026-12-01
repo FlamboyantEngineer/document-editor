@@ -38,9 +38,28 @@ export function unitsOf(block: Node, withStart = false): Unit[] {
   return units;
 }
 
-/** Whether two units are the same but for their marks; block starts by their type alone. */
+// Whether two block starts are one element whose type a suggested block formatting changes or
+// restores (DOCE-SUGGESTIONS-4.2): its id is kept, and one of them holds the record.
+function isReformatted(a: Node, b: Node): boolean {
+  const id: unknown = a.attrs.dataId;
+  return (
+    typeof id === 'string' &&
+    id === b.attrs.dataId &&
+    Boolean(a.attrs.suggestionFormat || b.attrs.suggestionFormat)
+  );
+}
+
+/**
+ * Whether two units are the same but for their marks; block starts by their type, or as one
+ * element whose type a suggested block formatting changes.
+ */
 function isSameUnit(a: Unit, b: Unit): boolean {
-  if (a.isBlock || b.isBlock) return a.isBlock && b.isBlock && a.node?.type === b.node?.type;
+  if (a.isBlock || b.isBlock)
+    return (
+      a.isBlock &&
+      b.isBlock &&
+      Boolean(a.node && b.node && (a.node.type === b.node.type || isReformatted(a.node, b.node)))
+    );
   if (a.node && b.node) return storedInline(a.node).eq(storedInline(b.node));
   return a.text !== null && a.text === b.text;
 }
