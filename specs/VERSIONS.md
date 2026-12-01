@@ -55,7 +55,7 @@ Verification: `src/engine/version-compare.test.ts`
 
 ### DOCE-VERSIONS-1.8 - Blocks without ids or with new ones
 
-A block whose key (its element id) the older version does not hold shall be paired with a block of the older version whose key the newer one does not hold that has the same kind and text, whatever their ids, in order, so blocks whose ids were made again compare unchanged. Otherwise, a block without an element id that the older version does not hold alike shall be paired with the block without an id of the older version whose words it is likest, when at least half of their words are shared, and compared with it as one block. A block of the same kind shall win a tie, and each older block shall pair once. A block without an id shall be known, and paired, only inside its container (the innermost one with an element id, or holding an object with one, as a table's holder does for its caption): two such blocks in different containers, such as the captions of a deleted table and of a new one, are never one block.
+A block whose key (its element id) the older version does not hold shall be paired with a block of the older version whose key the newer one does not hold that has the same kind and text, whatever their ids, in order, so blocks whose ids were made again compare unchanged. Otherwise, a caption the older version does not hold alike shall be paired with the caption of the same kind in the same object (its table's, figure's or code block's element id), however much of its text changed, as an object has one caption. Otherwise, a block without an element id that the older version does not hold alike shall be paired with the block without an id of the older version whose words it is likest, when at least half of their words are shared, and compared with it as one block. A block of the same kind shall win a tie, and each older block shall pair once. A block without an id shall be known, and paired, only inside its container (the innermost one with an element id, or holding an object with one, as a table's holder does for its caption): two such blocks in different containers, such as the captions of a deleted table and of a new one, are never one block.
 
 Implementation: `src/engine/version-pairing.ts`, `src/engine/version-compare.ts`, `src/engine/version-blocks.ts`
 Verification: `src/engine/version-compare.test.ts`, `src/engine/version-blocks.test.ts`
@@ -86,6 +86,13 @@ Verification: `src/engine/version-blocks.test.ts`, `e2e/version-cases.spec.ts`
 A table, with its caption, that only one version holds, none of whose blocks the other version holds, shall be one change marked `table`, with the table's element id: an `insertion` whose part is the whole table with its caption, or a `deletion` whose text holds a line per row, its cells separated by `|`, its caption's line first. In markup each line of a deleted table shows on lines of its own. A table that keeps a block of the other version shall be compared block by block.
 
 Implementation: `src/engine/version-tables.ts`, `src/engine/version-collect.ts`, `src/engine/version-compare.ts`, `src/engine/version-decorations.ts`
+Verification: `src/engine/version-blocks.test.ts`
+
+### DOCE-VERSIONS-1.13 - One change counted once
+
+The counts of a comparison (`countVersionChanges`) shall count once the changes of one kind that show one change of the document over several blocks, which share a `countsWith`: the moves of the blocks of a table row whose blocks all moved are one move, and a caption inserted or deleted with its object, such as a code block with its caption, is one insertion or deletion with it. Each block's change is still shown and stepped through on its own.
+
+Implementation: `src/engine/version-count-groups.ts`, `src/engine/version-compare.ts`, `src/engine/version-deletions.ts`, `src/engine/version-scope.ts`
 Verification: `src/engine/version-blocks.test.ts`
 
 ## DOCE-VERSIONS-2 - Showing changes
@@ -189,7 +196,7 @@ Verification: `e2e/versions.spec.ts`
 
 ### DOCE-VERSIONS-3.7 - Version cases
 
-The version cases lab shall compare, one case at a time (`?case=`), two versions of a short document that each hold a corner of the comparison (footnotes edited or deleted, a block moved and reworded, blocks deleted beside a heading, a list or a table, words deleted at a paragraph's end and start, tables that come and go, everything deleted, deleted blocks taller than a page) and show the newer with its changes and their counts by kind.
+The version cases lab shall compare, one case at a time (`?case=`), two versions of a short document that each hold a corner of the comparison (footnotes edited or deleted, a block moved and reworded, blocks deleted beside a heading, a list or a table, words deleted at a paragraph's end and start, tables that come and go, a caption edited, a row moved and a code block deleted, each counted once, everything deleted, deleted blocks taller than a page) and show the newer with its changes and their counts by kind.
 
 Implementation: `labs/src/version-cases.lab.tsx`, `labs/src/version-cases.ts`
 Verification: `e2e/version-cases.spec.ts`

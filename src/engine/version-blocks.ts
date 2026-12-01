@@ -5,6 +5,7 @@
 // a changed container and a generated value that changed alone are told apart from an edit.
 
 import type { Attrs, Mark, Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
+import { CAPTION_HOLDER_TYPES } from '../model/schema/caption-content.js';
 import { isStructureNode } from '../model/schema/document-structure.js';
 import { blockBeforeFormatChange, marksBeforeFormatChange } from './suggested-formatting.js';
 import { FOOTNOTE_MARKER } from './version-footnotes.js';
@@ -256,12 +257,13 @@ interface VersionContainers {
 const idOf = (node: ProseMirrorNode) =>
   typeof node.attrs.dataId === 'string' ? node.attrs.dataId : null;
 
-// A container's element id: its own, or, for a holder such as a table's with its caption, the id of
-// the first object it holds that has one.
+// A container's element id: its own, or, for a holder such as a table's or a code block's with its
+// caption, the id of the first object it holds that has one, which for a code block is a text block.
 function containerId(node: ProseMirrorNode): string | null {
+  const holder = CAPTION_HOLDER_TYPES.has(node.type.name);
   let id = idOf(node);
   node.forEach((child) => {
-    id ??= child.isTextblock ? null : idOf(child);
+    id ??= child.isTextblock && !holder ? null : idOf(child);
   });
   return id;
 }

@@ -36,6 +36,22 @@ test.describe('version cases lab', () => {
     expect(Math.abs((box?.x ?? 0) - paragraph)).toBeLessThan(1);
   });
 
+  test('DOCE-VERSIONS-1.8 DOCE-VERSIONS-1.13 counts an edited caption, a moved row and a deleted code block once each', async ({
+    page,
+  }) => {
+    await openCase(page, 'counted-once');
+    await expect(page.getByLabel('Changes')).toHaveText(
+      /^3 changes: insertion 0, deletion 1, modification 1, formatting 0, move 1$/,
+    );
+    // The caption is one block edited, not one deleted and another inserted.
+    const caption = content(page).locator('[data-diff-change="modification"]', {
+      hasText: 'Fruit we grow',
+    });
+    await expect(caption.locator('[data-diff-change="insertion"]')).toHaveText(
+      /we grow, by colour/,
+    );
+  });
+
   test("DOCE-VERSIONS-1.11 names a deleted footnote's text on its struck marker", async ({
     page,
   }) => {
