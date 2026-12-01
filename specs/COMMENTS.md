@@ -456,6 +456,13 @@ A suggestion that adds or deletes something that is not text shall say what: `li
 Implementation: `src/engine/suggestion-pieces.ts`, `src/engine/suggestion-objects.ts`, `src/engine/suggestion-decisions.ts`, `src/components/document-comments/suggestion-card.tsx`, `src/components/document-comments/comments-labels.ts`, `src/components/document-comments/use-suggestion-threads.ts`, `src/components/document-comments/panel-rows.tsx`, `src/components/document-comments/same-items.ts`
 Verification: `src/engine/suggestion-objects.test.ts`, `src/components/document-comments/suggestion-objects-card.test.tsx`, `src/components/document-comments/use-suggestion-threads.test.ts`
 
+### DOCE-COMMENTS-2.49 - What a formatting suggestion changes
+
+A formatting suggestion's card shall name what it changes, so two writers' suggestions on the same words tell apart: `listSuggestions` gives each suggestion its `formats`, once for each type of formatting and what it does to it: `add` where the format change recorded none of the type (bolding), `remove` where it leads to none (unbolding, as over another writer's suggested bold, DOCE-SUGGESTIONS-4.6), `change` where both hold the type otherwise (a link's address), and `set` for a block's type or attributes (a paragraph turned into a heading). The card of a suggestion that only changes formatting says it with `labels.formatChange` and `labels.formatName` ("Bold", "Remove bold", "Change link", "Turn into heading"), several joined by `labels.formatList` ("Remove bold, italic"); one that names no type, as a record stored without its types, says `labels.format`. The card is drawn again when what a format change does changes, as when the one under it is decided.
+
+Implementation: `src/engine/format-change-marks.ts`, `src/engine/suggested-formatting.ts`, `src/engine/suggestion-pieces.ts`, `src/engine/suggestion-decisions.ts`, `src/components/document-comments/suggestion-card.tsx`, `src/components/document-comments/comments-labels.ts`, `src/components/document-comments/same-items.ts`
+Verification: `src/engine/suggestion-formats.test.ts`, `src/components/document-comments/suggestion-formats-card.test.tsx`
+
 ## DOCE-COMMENTS-3 - Comments in the browser
 
 ### DOCE-COMMENTS-3.1 - Level with the text

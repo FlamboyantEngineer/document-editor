@@ -699,7 +699,7 @@ test.describe('comments lab', () => {
     await page.getByLabel('A thread for each suggestion').check();
     await selectText(page, 'keeps');
     await page.keyboard.press('Control+b');
-    const formatted = card(page, 'Change the formatting');
+    const formatted = card(page, 'Bold');
     await expect(formatted.locator('time')).toBeVisible();
     // Later pauses find the thread by the suggestion it names and start no other.
     for (const typed of [' One', ' Two']) {
@@ -709,7 +709,7 @@ test.describe('comments lab', () => {
       await expect(card(page, typed.trim()).locator('time')).toBeVisible();
     }
     await expect(formatted).toHaveCount(1);
-    await formatted.getByText('Change the formatting').click();
+    await formatted.getByText('Bold', { exact: true }).click();
     await formatted.getByRole('textbox', { name: 'Reply' }).fill('Why bold?');
     await formatted.getByRole('button', { name: 'Reply' }).click();
     await expect(formatted.getByText('Why bold?')).toBeVisible();

@@ -5,6 +5,7 @@
 import type { Mark, MarkType, Node as ProseMirrorNode } from 'prosemirror-model';
 import { type Command, PluginKey, type Transaction } from 'prosemirror-state';
 import { keepAuthor } from './accepted-credit.js';
+import type { SuggestedFormat } from './format-change-marks.js';
 import { decideFormatting } from './suggested-formatting.js';
 import { keepSuggestedBlock, type ReplacedBlocks } from './suggested-split.js';
 import { objectText, type SuggestedObject } from './suggestion-objects.js';
@@ -31,6 +32,8 @@ export interface Suggestion {
   readonly deleted: string;
   /** Whether it changes formatting: text marks, or a block's type or attributes. */
   readonly formatted: boolean;
+  /** What it does to each type of formatting it changes, once each (DOCE-COMMENTS-2.49). */
+  readonly formats: readonly SuggestedFormat[];
   /** What it adds or deletes that is not text, in reading order (DOCE-COMMENTS-2.48). */
   readonly objects: readonly SuggestedObject[];
 }
@@ -65,11 +68,18 @@ interface Collecting {
   inserted: string;
   deleted: string;
   formatted: boolean;
+  formats: SuggestedFormat[];
   objects: PieceObject[];
   keys: Set<string>;
   /** Where the last inserted and the last deleted text end. */
   insertedEnd: number;
   deletedEnd: number;
+}
+
+// Adds what a format change does to a type, once: the same change on several runs is one.
+function addFormat(formats: SuggestedFormat[], format: SuggestedFormat) {
+  if (!formats.some((each) => each.type === format.type && each.change === format.change))
+    formats.push(format);
 }
 
 // The separator before a part's text: a line break when the text before it is in another block.
@@ -131,6 +141,7 @@ function buildIndex(doc: ProseMirrorNode): SuggestionIndex {
       inserted: '',
       deleted: '',
       formatted: false,
+      formats: [],
       objects: [],
       keys: new Set<string>(),
       insertedEnd: -1,
@@ -148,6 +159,7 @@ function buildIndex(doc: ProseMirrorNode): SuggestionIndex {
     entry.to = Math.max(entry.to, piece.to);
     addText(entry, piece, doc);
     entry.formatted ||= Boolean(piece.formatted);
+    for (const format of piece.formats ?? []) addFormat(entry.formats, format);
     if (piece.objects) entry.objects.push(...piece.objects);
   }
   const suggestions: Suggestion[] = [];
@@ -156,11 +168,14 @@ function buildIndex(doc: ProseMirrorNode): SuggestionIndex {
   const shown = objectText(doc);
   for (const entry of groups.values()) {
     const id = entry.id ?? entry.firstThreadId ?? '';
-    const { author, thread, from, to, inserted, deleted, formatted } = entry;
+    const { author, thread, from, to, inserted, deleted, formatted, formats } = entry;
     const objects = entry.objects.map(({ change, node }) =>
       Object.freeze({ change, type: node.type.name, text: shown(node) }),
     );
-    suggestions.push({ id, author, thread, from, to, inserted, deleted, formatted, objects });
+    suggestions.push({
+      ...{ id, author, thread, from, to, inserted, deleted, formatted },
+      ...{ formats, objects },
+    });
     for (const key of entry.keys) ofKey.set(key, id);
     keysOf.set(id, entry.keys);
   }

@@ -75,6 +75,7 @@ export {
 } from './embeds.js';
 export { pinFigureSnapshot, setFigureSize, setObjectLayout } from './figure-commands.js';
 export { laidOutFigureSize } from './figure-measure.js';
+export type { SuggestedFormat } from './format-change-marks.js';
 export {
   convertMath,
   insertCharacter,

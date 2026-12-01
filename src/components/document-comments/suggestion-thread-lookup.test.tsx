@@ -22,6 +22,7 @@ const suggestion = (id: string, fields: Partial<Suggestion> = {}): Suggestion =>
   inserted: '',
   deleted: '',
   formatted: true,
+  formats: [],
   objects: [],
   ...fields,
 });
@@ -132,7 +133,7 @@ describe('A suggestion’s thread in the margin', () => {
     const user = userEvent.setup();
     render(<Harness host={store} content={BOLDED} />);
     const card = await suggestionCard();
-    await user.click(within(card).getByText('Change the formatting'));
+    await user.click(within(card).getByText('Bold'));
     await user.type(within(card).getByRole('textbox', { name: 'Reply' }), 'Why bold?');
     await user.click(within(card).getByRole('button', { name: 'Reply' }));
     await waitFor(async () =>
