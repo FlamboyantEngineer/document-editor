@@ -1,9 +1,39 @@
 // What keeps the edited template from being saved: the errors of `validateTemplateFile` over what
 // the template inherits, and the message each field of the scope shown takes from them. A field
 // whose setting breaks a rule shows why, in the validator's words after the field's own label.
+// The validator reads stored documents, which the workspace otherwise loads only with its preview,
+// so it loads on first use, as the preview does (DOCE-ENTRY-2.5).
 
-import { createContext, useContext, useMemo } from 'react';
-import { type TemplateFile, validateTemplateFile } from '../../model/index.js';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import type { validateTemplateFile } from '../../model/format/template-format-validate.js';
+import type { TemplateFile } from '../../model/index.js';
+
+type Validate = typeof validateTemplateFile;
+
+// The validator, once loaded, and its load, shared by every editor.
+let loaded: Validate | null = null;
+let loading: Promise<Validate> | null = null;
+
+const loadValidate = () =>
+  (loading ??= import('../../model/format/template-format-validate.js').then(
+    (module) => (loaded = module.validateTemplateFile),
+  ));
+
+// The validator: null until it has loaded, which the editor starts as it mounts.
+function useValidate(): Validate | null {
+  const [validate, setValidate] = useState<Validate | null>(() => loaded);
+  useEffect(() => {
+    if (validate) return undefined;
+    let live = true;
+    void loadValidate().then((next) => {
+      if (live) setValidate(() => next);
+    });
+    return () => {
+      live = false;
+    };
+  }, [validate]);
+  return validate;
+}
 
 /** The problems of the scope shown, by a setting's path in it, such as `styles.heading1.size`. */
 type SettingProblems = ReadonlyMap<string, string>;
@@ -17,10 +47,11 @@ const HOST_CHECKED = new Set(['template.id', 'template.parent']);
  * validated over `resolved`, itself resolved with what it inherits, or over the base template.
  */
 function templateProblemsOf(
+  validate: Validate,
   template: TemplateFile,
   options: { resolved?: TemplateFile | undefined; referenceTypes?: readonly string[] | undefined },
 ): readonly string[] {
-  return validateTemplateFile(template, {
+  return validate(template, {
     parent: options.resolved,
     referenceTypes: options.referenceTypes,
   }).filter((error) => !HOST_CHECKED.has(placeOf(error).path));
@@ -55,10 +86,12 @@ function scopeProblemsOf(
   return problems;
 }
 
+const NO_ERRORS: readonly string[] = [];
+
 /**
  * The edited template's errors, and the problems of the scope shown, which keep their identity while
  * they read the same, so the fields, of which a template has several hundred, render again only
- * when their problems change.
+ * when their problems change. None until the validator has loaded.
  */
 export function useTemplateProblems(
   template: TemplateFile,
@@ -71,9 +104,13 @@ export function useTemplateProblems(
 ): { errors: readonly string[]; problems: SettingProblems } {
   const { resolved, listed, scope } = options;
   const types = options.referenceTypes?.map((each) => each.type).join('\n');
+  const validate = useValidate();
   const errors = useMemo(
-    () => templateProblemsOf(template, { resolved, referenceTypes: types?.split('\n') }),
-    [template, resolved, types],
+    () =>
+      validate
+        ? templateProblemsOf(validate, template, { resolved, referenceTypes: types?.split('\n') })
+        : NO_ERRORS,
+    [validate, template, resolved, types],
   );
   const signature = JSON.stringify([...scopeProblemsOf(errors, { listed, scope })]);
   const problems = useMemo(

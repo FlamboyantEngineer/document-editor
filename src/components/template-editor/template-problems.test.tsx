@@ -30,7 +30,8 @@ function Editor(props: Omit<TemplateEditorProps, 'onChange'> & { changes?: Templ
   );
 }
 
-const problemList = () => screen.getByRole('alert');
+// The list of problems, once the validator, which loads on first use, has found them.
+const problemList = () => screen.findByRole('alert');
 
 describe('the rules a template keeps', () => {
   it('DOCE-TEMPLATE-EDITOR-1.14 marks margins that leave no width, lists why and holds the save until corrected', async () => {
@@ -42,8 +43,10 @@ describe('the rules a template keeps', () => {
         onDraftsChange={(state) => states.push(state)}
       />,
     );
-    expect(within(problemList()).getByText(`template.page.margins ${ACROSS}`)).toBeInTheDocument();
-    expect(states).toEqual(['invalid']);
+    expect(
+      within(await problemList()).getByText(`template.page.margins ${ACROSS}`),
+    ).toBeInTheDocument();
+    expect(states.at(-1)).toBe('invalid');
     await openSections(user, 'Page setup');
     const left = screen.getByRole('textbox', { name: 'Left margin' });
     expect(left).toHaveAttribute('aria-invalid', 'true');
@@ -103,7 +106,7 @@ describe('the rules a template keeps', () => {
     };
     const { rerender } = render(<Editor template={template} scope={null} />);
     expect(
-      within(problemList()).getByText(`template.sections[1].page.margins ${ACROSS}`),
+      within(await problemList()).getByText(`template.sections[1].page.margins ${ACROSS}`),
     ).toBeInTheDocument();
     await openSections(user, 'Page setup');
     expect(screen.getByRole('textbox', { name: 'Left margin' })).not.toHaveAttribute(
@@ -116,7 +119,7 @@ describe('the rules a template keeps', () => {
     );
   }, 15_000);
 
-  it('DOCE-TEMPLATE-EDITOR-1.14 leaves a missing id to the host and validates over what the template inherits', () => {
+  it('DOCE-TEMPLATE-EDITOR-1.14 leaves a missing id to the host and validates over what the template inherits', async () => {
     const states: string[] = [];
     // A child of an A0 parent has room for 160 mm regions; without the parent, the base A4 has not.
     const tall = { content: [{ type: 'paragraph' }], height: '160mm' };
@@ -125,22 +128,23 @@ describe('the rules a template keeps', () => {
     const { rerender } = render(
       <TemplateEditor
         template={child}
+        onChange={() => undefined}
+        onDraftsChange={(state) => states.push(state)}
+      />,
+    );
+    expect(within(await problemList()).getByText(`template.page ${DOWN}`)).toBeInTheDocument();
+    expect(states.at(-1)).toBe('invalid');
+    rerender(
+      <TemplateEditor
+        template={child}
         resolved={{ ...parent, ...child }}
         onChange={() => undefined}
         onDraftsChange={(state) => states.push(state)}
       />,
     );
+    // No error names the missing id, which the host asks for.
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(states).toEqual([]);
-    rerender(
-      <TemplateEditor
-        template={child}
-        onChange={() => undefined}
-        onDraftsChange={(state) => states.push(state)}
-      />,
-    );
-    expect(within(problemList()).getByText(`template.page ${DOWN}`)).toBeInTheDocument();
-    expect(states).toEqual(['invalid']);
+    expect(states.at(-1)).toBe('clean');
   });
 });
 
