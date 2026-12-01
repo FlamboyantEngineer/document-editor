@@ -19,6 +19,7 @@ import columns from '../../../test/fixtures/documents/columns.json' with { type:
 import commentsAndSuggestions from '../../../test/fixtures/documents/comments-and-suggestions.json' with { type: 'json' };
 import contentsLists from '../../../test/fixtures/documents/contents-lists.json' with { type: 'json' };
 import crossReferences from '../../../test/fixtures/documents/cross-references.json' with { type: 'json' };
+import customStylesInContainers from '../../../test/fixtures/documents/custom-styles-in-containers.json' with { type: 'json' };
 import emptySections from '../../../test/fixtures/documents/empty-sections.json' with { type: 'json' };
 import figures from '../../../test/fixtures/documents/figures.json' with { type: 'json' };
 import footnoteHeavy from '../../../test/fixtures/documents/footnote-heavy.json' with { type: 'json' };
@@ -46,8 +47,10 @@ import minimalParagraph from '../../../test/fixtures/documents/minimal-paragraph
 import mixedGeometry from '../../../test/fixtures/documents/mixed-geometry.json' with { type: 'json' };
 import mixedGeometryRepeated from '../../../test/fixtures/documents/mixed-geometry-repeated-sections.json' with { type: 'json' };
 import nestedLists from '../../../test/fixtures/documents/nested-lists.json' with { type: 'json' };
+import nestedListsContinued from '../../../test/fixtures/documents/nested-lists-continued.json' with { type: 'json' };
 import oversizedBlocks from '../../../test/fixtures/documents/oversized-blocks.json' with { type: 'json' };
 import pageBreaksAndRules from '../../../test/fixtures/documents/page-breaks-and-rules.json' with { type: 'json' };
+import pageEdgeMargins from '../../../test/fixtures/documents/page-edge-margins.json' with { type: 'json' };
 import paragraphLevelsAndStyles from '../../../test/fixtures/documents/paragraph-levels-and-styles.json' with { type: 'json' };
 import peopleAndAbbreviations from '../../../test/fixtures/documents/people-and-abbreviations.json' with { type: 'json' };
 import regionsAndFootnotes from '../../../test/fixtures/documents/regions-and-footnotes.json' with { type: 'json' };
@@ -69,6 +72,7 @@ import regressionBase from '../../../test/fixtures/documents/templates/regressio
 import regressionBlocks from '../../../test/fixtures/documents/templates/regression-blocks.json' with { type: 'json' };
 import regressionCaptions from '../../../test/fixtures/documents/templates/regression-captions.json' with { type: 'json' };
 import regressionCodeLines from '../../../test/fixtures/documents/templates/regression-code-lines.json' with { type: 'json' };
+import regressionEdges from '../../../test/fixtures/documents/templates/regression-edges.json' with { type: 'json' };
 import regressionFootnotes from '../../../test/fixtures/documents/templates/regression-footnotes.json' with { type: 'json' };
 import regressionInline from '../../../test/fixtures/documents/templates/regression-inline.json' with { type: 'json' };
 import regressionLocked from '../../../test/fixtures/documents/templates/regression-locked.json' with { type: 'json' };
@@ -94,6 +98,7 @@ export const REGRESSION_DOCUMENTS = {
   'comments-and-suggestions': commentsAndSuggestions,
   'contents-lists': contentsLists,
   'cross-references': crossReferences,
+  'custom-styles-in-containers': customStylesInContainers,
   'empty-sections': emptySections,
   figures,
   'footnote-heavy': footnoteHeavy,
@@ -121,8 +126,10 @@ export const REGRESSION_DOCUMENTS = {
   'mixed-geometry': mixedGeometry,
   'mixed-geometry-repeated-sections': mixedGeometryRepeated,
   'nested-lists': nestedLists,
+  'nested-lists-continued': nestedListsContinued,
   'oversized-blocks': oversizedBlocks,
   'page-breaks-and-rules': pageBreaksAndRules,
+  'page-edge-margins': pageEdgeMargins,
   'paragraph-levels-and-styles': paragraphLevelsAndStyles,
   'people-and-abbreviations': peopleAndAbbreviations,
   'regions-and-footnotes': regionsAndFootnotes,
@@ -152,6 +159,7 @@ const TEMPLATES = new Map<string, unknown>([
     regressionBase,
     regressionBlocks,
     regressionCaptions,
+    regressionEdges,
     regressionFootnotes,
     regressionInline,
     regressionLocked,

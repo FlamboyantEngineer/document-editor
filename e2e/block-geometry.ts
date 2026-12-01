@@ -2,13 +2,17 @@
 // (DOCE-LABS-8.10): with the regression lab's `debug` query, each top-level block of a page carries
 // its planned height and top (`data-debug-height`, `data-debug-top`) and each page its room
 // (`data-debug-used` plus `data-debug-free`). The reader compares each block's drawn box with its
-// plan, the gap before it with the planned gap, and the lowest drawn bottom with the page's room.
+// plan, the gap before it with the planned gap, the margin the last block draws below it with none,
+// and the lowest drawn bottom with the page's room.
 // Lengths are unscaled CSS pixels, so the zoom does not matter.
 
 import type { Page } from '@playwright/test';
 
-/** What differs: a block's height, the gap above it, or a page's content reaching past its room. */
-export type GeometryKind = 'height' | 'gap' | 'overflow';
+/**
+ * What differs: a block's height, the gap above it, the margin a page's last block draws below it
+ * (planned as none, DOCE-PAGINATION-2.2), or a page's content reaching past its room.
+ */
+export type GeometryKind = 'height' | 'gap' | 'end' | 'overflow';
 
 /** One place where the drawn geometry is not the planned one. */
 export interface GeometryMismatch {
@@ -34,6 +38,22 @@ export function readBlockGeometry(page: Page): Promise<GeometryMismatch[]> {
     // for every 20 px, as Chromium rounds each line box to layout units.
     const allowed = (length: number) => 0.5 + Math.abs(length) / 1280;
     const round = (value: number) => Math.round(value * 100) / 100;
+    const length = (value: string) => Number.parseFloat(value) || 0;
+    // The margin a block draws below it, its last children's passed through as the browser
+    // collapses them: through a block box with no padding or border at its end that is no flow root.
+    const endMargin = (element: Element): number => {
+      const style = getComputedStyle(element);
+      const own = length(style.marginBlockEnd);
+      const open =
+        ['block', 'list-item'].includes(style.display) &&
+        style.overflowY === 'visible' &&
+        length(style.paddingBlockEnd) === 0 &&
+        length(style.borderBlockEndWidth) === 0;
+      const last = [...element.children]
+        .reverse()
+        .find((child) => getComputedStyle(child).display !== 'none');
+      return open && last ? Math.max(own, endMargin(last)) : own;
+    };
     const found: GeometryMismatch[] = [];
     const counts = new Map<string, number>();
     const pages = document.querySelectorAll<HTMLElement>(
@@ -49,6 +69,7 @@ export function readBlockGeometry(page: Page): Promise<GeometryMismatch[]> {
       let drawnBottom = 0;
       let lowest = 0;
       let blocks = 0;
+      let last: { readonly element: HTMLElement; readonly block: string } | null = null;
       for (const element of content.querySelectorAll<HTMLElement>(':scope > [data-debug-height]')) {
         const type = element.dataset.debugType ?? '';
         const part = Number(element.dataset.splitPartIndex ?? 0);
@@ -62,6 +83,9 @@ export function readBlockGeometry(page: Page): Promise<GeometryMismatch[]> {
         const top = Number(element.dataset.debugTop);
         const drawnHeight = rect.height / scale;
         const drawnTop = (rect.top - box.top) / scale;
+        // The last block's margin below it is planned as none, unless it has no height: the plan
+        // counts the margin above a block of no height, such as a page break, as a gap.
+        last = height < 0.5 ? null : { element, block };
         // A block with no height, such as an empty template block whose margins collapse through
         // it, has no top of its own to check: the next block's gap is read from the block before.
         if (height < 0.5 && drawnHeight < 0.5) continue;
@@ -90,6 +114,9 @@ export function readBlockGeometry(page: Page): Promise<GeometryMismatch[]> {
         lowest = Math.max(lowest, drawnBottom);
         blocks += 1;
       }
+      const end = last ? endMargin(last.element) : 0;
+      if (last && end > allowed(0))
+        found.push({ page: index, block: last.block, kind: 'end', planned: 0, drawn: round(end) });
       // A page holding a single block taller than the page overflows by design (DOCE-PAGINATION-5.9).
       if (blocks > 1 && lowest - room > 1)
         found.push({
