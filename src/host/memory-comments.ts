@@ -3,7 +3,9 @@
 
 import type { HostResult, IdentityAdapter } from './adapters.js';
 import type {
+  CommentDecision,
   CommentEntry,
+  CommentStateBefore,
   CommentStoreAdapter,
   CommentThread,
   CommentThreadState,
@@ -33,6 +35,19 @@ type Change = (
   apply: (thread: CommentThread) => HostResult<CommentThread> | null,
 ) => Promise<HostResult<CommentThread>>;
 
+// A thread's state as a decision finds it, with who resolved it and when.
+function stateOf(thread: CommentThread): CommentStateBefore {
+  if (thread.state !== 'resolved') return { state: 'open' };
+  const { resolvedBy: by, resolvedAt: at } = thread;
+  return { state: 'resolved', ...(by ? { by } : {}), ...(at ? { at } : {}) };
+}
+
+// Whether a thread is still resolved as its decision resolved it: nobody opened or resolved it since.
+const isLeftBy = (thread: CommentThread, decision: CommentDecision) =>
+  thread.state === 'resolved' &&
+  thread.resolvedBy === decision.by &&
+  thread.resolvedAt === decision.at;
+
 // The changes to a thread as a whole: opening and resolving it, deciding its suggestion, and
 // changing what it is about.
 function threadChanges(
@@ -53,14 +68,22 @@ function threadChanges(
       }),
     decide: (documentId, { threadId, ...decision }) =>
       change(documentId, threadId, (thread) => {
-        thread.decision = { ...decision, by: me(), at: now().toISOString() };
-        resolve(thread, 'resolved');
+        const [by, at, before] = [me(), now().toISOString(), stateOf(thread)];
+        thread.decision = { ...decision, by, at, before };
+        Object.assign(thread, { state: 'resolved', resolvedBy: by, resolvedAt: at });
         return null;
       }),
+    // The thread goes back to the state its decision found, while it is still in the state the
+    // decision left it in (DOCE-COMMENTS-2.46).
     undecide: (documentId, threadId) =>
       change(documentId, threadId, (thread) => {
+        const { decision } = thread;
         thread.decision = undefined;
-        resolve(thread, 'open');
+        if (!decision || !isLeftBy(thread, decision)) return null;
+        const before = decision.before ?? { state: 'open' };
+        thread.state = before.state;
+        thread.resolvedBy = before.state === 'resolved' ? before.by : undefined;
+        thread.resolvedAt = before.state === 'resolved' ? before.at : undefined;
         return null;
       }),
     update: (documentId, threadId, fields) =>

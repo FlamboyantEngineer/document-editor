@@ -71,6 +71,7 @@ export type {
   CommentDecision,
   CommentEntry,
   CommentMeta,
+  CommentStateBefore,
   CommentStoreAdapter,
   CommentTarget,
   CommentTargetRange,
