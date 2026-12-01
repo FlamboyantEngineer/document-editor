@@ -5,16 +5,16 @@
   },
   "consumers": {
     "editor": {
-      "raw": 2095761,
-      "gzip": 674828
+      "raw": 2200369,
+      "gzip": 711129
     },
     "editor-with-panels": {
-      "raw": 2208447,
-      "gzip": 710000
+      "raw": 2318444,
+      "gzip": 747522
     },
     "template-workspace": {
-      "raw": 1297095,
-      "gzip": 397869
+      "raw": 1304881,
+      "gzip": 400427
     }
   }
 }
