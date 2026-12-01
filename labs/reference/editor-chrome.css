@@ -53,6 +53,12 @@
   --ref-scroll-region-shade: transparent;
 }
 
+/* What the document's area brings into view, the caret included, rests 8px below the banners
+   floating over its top; with no banner the property is unset and the padding 0. */
+.de-document-editor__viewport > .ui-scroll-region__viewport {
+  scroll-padding-top: calc(var(--de-banners-height, -8px) + 8px);
+}
+
 .de-document-editor[data-scrollable] .de-document-editor__body {
   padding-block: 16px;
 }

@@ -13,10 +13,10 @@ Verification: `src/engine/search.test.ts`, `src/engine/search-matches.test.ts`, 
 
 ### DOCE-SEARCH-1.2 - Moving between matches
 
-`selectNextMatch` and `selectPreviousMatch` shall make the next or previous match current, wrapping around, select it and scroll it into view; both are refused without matches.
+`selectNextMatch` and `selectPreviousMatch` shall make the next or previous match current, wrapping around, select it and scroll it into view, from the find bar too, where the selection reveal brings it to the middle of the view (DOCE-EDITING-2.12); both are refused without matches.
 
 Implementation: `src/engine/search.ts`
-Verification: `src/engine/search.test.ts`
+Verification: `src/engine/search.test.ts`, `e2e/reveal.spec.ts`
 
 ### DOCE-SEARCH-1.3 - Replacing
 
@@ -80,10 +80,10 @@ Verification: `src/components/document-editor/document-find-bar.test.tsx`, `src/
 
 ### DOCE-SEARCH-3.1 - Results
 
-`searchResults(state, { scope, template })` shall give each match of a search, the find bar's by default, in the text of its block as search reads it, where it starts and ends there, under the heading it is under (its number, as the template numbers it, and its text), and whether the writer may replace it, placing every match in one walk through the headings. `revealMatchAt(index, scope)` makes a match current and scrolls it into the middle of the view, leaving the selection where it was.
+`searchResults(state, { scope, template })` shall give each match of a search, the find bar's by default, in the text of its block as search reads it, where it starts and ends there, under the heading it is under (its number, as the template numbers it, and its text), and whether the writer may replace it, placing every match in one walk through the headings. `revealMatchAt(index, scope)` makes a match current and scrolls it into the middle of the view unless it shows already, scrolling only the area that scrolls the document (`scrollRangeIntoView`, DOCE-EDITING-2.12), leaving the selection where it was.
 
 Implementation: `src/engine/search-results.ts`, `src/engine/search.ts`
-Verification: `src/engine/search.test.ts`
+Verification: `src/engine/search.test.ts`, `e2e/reveal.spec.ts`
 
 ### DOCE-SEARCH-3.2 - The pane
 
