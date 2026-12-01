@@ -41,11 +41,11 @@ const KINDS: readonly TemplateKind[] = ['base', 'random', 'sections'];
 const LISTED: Readonly<Record<ProfileName, Readonly<Record<TemplateKind, readonly number[]>>>> = {
   text: { base: [1, 2], random: [1, 2], sections: [1, 2] },
   marks: { base: [2, 8], random: [7], sections: [4, 7] },
-  notes: { base: [], random: [], sections: [] },
+  notes: { base: [1, 2], random: [3, 4], sections: [6, 8] },
   tables: { base: [1], random: [4], sections: [6] },
-  lists: { base: [], random: [], sections: [] },
+  lists: { base: [1, 2], random: [1, 3], sections: [4, 6] },
   objects: { base: [1, 2], random: [2, 5], sections: [1, 2] },
-  all: { base: [], random: [], sections: [] },
+  all: { base: [1, 2], random: [8], sections: [7] },
 };
 
 // The zooms to run, and the range of seeds to sweep beside the listed ones, for the weekly run:
