@@ -131,14 +131,19 @@ describe('reading Markdown edge cases', () => {
   });
 
   it('DOCE-IMPORT-4.4 reads unclosed emphasis, links, math, tags and variables, emphasis runs and wide tables in time that grows with the text', () => {
-    // The fastest of five reads, so a pause elsewhere does not count. About 1.3 s with every core
-    // busy; the time limit leaves room for a slow runner.
-    const time = (markdown: string) => {
-      let best = Infinity;
+    // The fastest of five reads of each text, the small and the large read in turn so a runner
+    // busy for a while slows both alike, and a pause elsewhere does not count. About 1.3 s with
+    // every core busy; the time limit leaves room for a slow runner.
+    const read = (markdown: string) => {
+      const start = performance.now();
+      readMarkdown(markdown);
+      return performance.now() - start;
+    };
+    const times = (small: string, large: string) => {
+      const best = { small: Infinity, large: Infinity };
       for (let run = 0; run < 5; run += 1) {
-        const start = performance.now();
-        readMarkdown(markdown);
-        best = Math.min(best, performance.now() - start);
+        best.large = Math.min(best.large, read(large));
+        best.small = Math.min(best.small, read(small));
       }
       return best;
     };
@@ -146,8 +151,10 @@ describe('reading Markdown edge cases', () => {
       ['| a '.repeat(columns), '|---'.repeat(columns), '| 1 '.repeat(columns)].join('|\n') + '|';
     // Sixteen times the text: about sixteen to twenty times the time, where rescanning to the end
     // gives 256. The wide margin keeps a slow or busy runner from failing a linear reader.
-    const grows = (label: string, small: string, large: string) =>
-      expect(time(large), label).toBeLessThan(time(small) * 64 + 5);
+    const grows = (label: string, small: string, large: string) => {
+      const best = times(small, large);
+      expect(best.large, label).toBeLessThan(best.small * 64 + 5);
+    };
     grows('wide table', wideTable(500), wideTable(8000));
     for (const unit of ['*a ', '**a*', '[a](', '$a ', '<u>a ', '{{a}} {{']) {
       expect(blocksOf(unit.repeat(10))).toHaveLength(1);
