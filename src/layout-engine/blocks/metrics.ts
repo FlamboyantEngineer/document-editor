@@ -13,7 +13,11 @@ import {
   blockPixels,
   templateBlockNumbers,
 } from '../../model/templates/block-numbers.js';
-import { templateScopeStyles } from '../../model/templates/template-properties.js';
+import {
+  regionMaxHeight,
+  templatePageMetrics,
+  templateScopeStyles,
+} from '../../model/templates/template-properties.js';
 import {
   resolveFootnoteSettings,
   resolveRegionHeight,
@@ -72,6 +76,11 @@ export interface BlockMetrics {
 /** A page region's numbers. */
 interface RegionMetrics {
   readonly minHeight: number;
+  /**
+   * The most its content takes, a third of the height between the page's top and bottom margins
+   * (`regionMaxHeight`): what is beyond it is cut off, unless the template's own height is more.
+   */
+  readonly maxHeight: number;
   readonly gap: number;
 }
 
@@ -119,8 +128,11 @@ function regionNumbers(template: TemplateFile, section: TemplateSection | null, 
   const footnotes = resolveFootnoteSettings(template, section);
   const size = resolveSize(footnotes.text.size, em) ?? DEFAULT_FOOTNOTE_SIZE;
   const inArea = (length: unknown) => pixels(length, '0px', size);
+  const { height, margins } = templatePageMetrics(template, section);
+  const maxHeight = regionMaxHeight(height - margins.top - margins.bottom);
   const region = (name: 'header' | 'footer'): RegionMetrics => ({
     minHeight: pixels(resolveRegionHeight(template, section, name)),
+    maxHeight,
     gap: pixels(resolveRegionSpacing(template, section, name)),
   });
   return {
