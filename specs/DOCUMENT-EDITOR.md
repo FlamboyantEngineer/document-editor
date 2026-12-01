@@ -672,6 +672,13 @@ A snapshot and a static render of a stored document shall carry the print rules 
 Implementation: `src/engine/print-view.ts`, `src/engine/snapshot.ts`, `src/document/print.ts`
 Verification: `src/engine/snapshot.test.ts`, `src/document/print.test.ts`
 
+### DOCE-EDITOR-6.34 - Characters typed through AltGr
+
+A key press that types a character through AltGr (µ on a German layout, ś, ł and Ł on a Polish one, @ and # on a French one) shall type it and run no shortcut: neither `matchesShortcut` nor the document's keymap matches it. A press is AltGr when the browser flags the AltGraph modifier, or, as Windows reports AltGr and a held Ctrl+Alt, when Ctrl and Alt are held and `key` is a character other than the letter or digit of its physical key (a Shift on a digit still matches, as it types the layout's own character). A press with Cmd held is never AltGr, so the Mac's Cmd+Option shortcuts still match by their physical key.
+
+Implementation: `src/engine/shortcuts.ts`
+Verification: `src/engine/shortcuts.test.ts`, `e2e/shortcut-matrix.spec.ts`
+
 ## DOCE-EDITOR-7 - Banners
 
 ### DOCE-EDITOR-7.1 - The banner region
@@ -725,7 +732,7 @@ Verification: `src/components/document-editor/script-entries.test.tsx`
 
 ### DOCE-EDITOR-7.8 - A change suggest mode refused
 
-While suggesting, when the writer makes a change a suggestion cannot record, which is not made (DOCE-SUGGESTIONS-1.5), the editor shall show a `warning` banner first among its own (`suggestion-refused`, `suggestionRefused`) saying why (`suggestionRefusedDetail(reason)`): a change of structure around blocks, such as a list, a split of a list item or of a block laid out across pages, a join of blocks a suggestion cannot join, a block that cannot be suggested, formatting a suggestion cannot record, an object whose deletion nothing in it names as the writer's, or another change, and that the writer may stop suggesting to make it directly. The banner goes at the writer's next change of the document, and dismissed it stays hidden until the next refusal. A host reads the same reason from the state (`suggestionRefusalOf`).
+While suggesting, when the writer makes a change a suggestion cannot record, which is not made (DOCE-SUGGESTIONS-1.5), the editor shall show a `warning` banner first among its own (`suggestion-refused`, `suggestionRefused`) saying why (`suggestionRefusedDetail(reason)`): a change of structure around blocks, such as a list, a split of a list item or of a block laid out across pages, a join of blocks a suggestion cannot join, a block that cannot be suggested, formatting a suggestion cannot record, an object whose deletion nothing in it names as the writer's, a split of a block holding a pending suggestion, such as another writer's, until it is decided, or another change, and that the writer may stop suggesting to make it directly. The banner goes at the writer's next change of the document, and dismissed it stays hidden until the next refusal. A host reads the same reason from the state (`suggestionRefusalOf`).
 
 Implementation: `src/components/document-editor/banners.tsx`, `src/components/document-editor/banner-labels.ts`
 Verification: `src/components/document-editor/suggestion-refused-banner.test.tsx`
@@ -858,6 +865,7 @@ Verification: `src/components/document-panels/side-panel-counts.test.tsx`, `src/
 | `de-forced-lines`                       | root      |                                                                                   | A block drawn on the layout engine's lines (DOCE-PAGINATION-11.2).                                                 |
 | `de-forced-lines__end`                  | slot      |                                                                                   | A wrapped line's last character, or an empty element after an inline node ending it, then a line feed.             |
 | `de-forced-lines__hyphen`               | slot      |                                                                                   | A soft hyphen ending a line: a hyphen, then the line feed only with `de-forced-lines__end`.                        |
+| `de-forced-lines__part-end`             | slot      |                                                                                   | The space or tab inside inline code ending a continued part's last line: no line feed, kept fitting.               |
 | `de-forced-lines__start`                | slot      |                                                                                   | A line's first character, where the line starts in from the content edge.                                          |
 | `de-forced-lines__justified`            | slot      |                                                                                   | A wrapped justified line's text.                                                                                   |
 | `data-lines`                            | attribute | a number                                                                          | On `de-forced-lines`: how many lines the engine computed.                                                          |
