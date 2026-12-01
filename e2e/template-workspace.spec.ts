@@ -404,7 +404,7 @@ test.describe('template workspace lab', () => {
       .poll(() => bar('.pm-page-content > [data-diff-change="formatting"]'))
       .toEqual([rgbOf('#a21caf'), '3px']);
     await expect
-      .poll(() => bar('.pm-page-content > [data-diff-deletion]:not([data-diff-change])'))
+      .poll(() => bar('.pm-page-content > p[data-diff-deleted-block][data-diff-change="deletion"]'))
       .toEqual([rgbOf('#b91c1c'), '3px']);
     await expect
       .poll(() =>

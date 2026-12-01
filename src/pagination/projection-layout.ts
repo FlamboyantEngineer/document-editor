@@ -14,6 +14,7 @@ import {
   resolveFootnoteSettings,
 } from '../model/index.js';
 import { rememberMovedCaret } from './caret.js';
+import { withDeletedCopies } from './deleted-copies.js';
 import {
   layoutDocument,
   type LayoutMemory,
@@ -87,6 +88,8 @@ function layOutProjection(
     },
     onUnsettled,
     engine: options.engine,
+    // Deleted blocks a comparison shows between blocks are laid out as blocks of their own.
+    shown: withDeletedCopies(source),
   });
   const hidden = options.engine.hiddenSuggestion();
   const target = projectDocument(source.doc, sections, { footnoteNumbering, hidden });

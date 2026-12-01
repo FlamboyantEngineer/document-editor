@@ -14,10 +14,13 @@ import {
   type VersionBlock,
   withoutLengths,
 } from './version-collect.js';
+import type { DeletedBlock } from './version-deleted-blocks.js';
+import { deletionsOf } from './version-deletions.js';
 import { pairUnmatchedBlocks } from './version-pairing.js';
 import { tableOf, tableText, type VersionTable, wholeTables } from './version-tables.js';
 
 export type { CompareSuggestions } from './version-blocks.js';
+export type { DeletedBlock } from './version-deleted-blocks.js';
 
 /** How a block changed between two versions. */
 export type VersionChangeKind = 'insertion' | 'deletion' | 'modification' | 'formatting' | 'move';
@@ -37,6 +40,11 @@ export interface VersionChange {
   readonly parts: readonly { readonly from: number; readonly to: number }[];
   /** For a deletion: the newer version's block it was before, or after when `after` is true. */
   readonly at: { readonly from: number; readonly to: number; readonly after: boolean } | null;
+  /**
+   * For a deletion: the deleted blocks as they show between the newer version's blocks, of their
+   * own kind; deletions of one container share them.
+   */
+  readonly shown?: DeletedBlock | undefined;
   /** The block's text in the newer version, or the deleted block's text. */
   readonly text: string;
   /** The block's text in the older version, for a block both versions hold. */
@@ -168,66 +176,6 @@ const footnotesOf = (newer: VersionBlock, older: VersionBlock) => ({
   ...(older.objectNotes ? { previousNotes: older.objectNotes } : {}),
 });
 
-/** What deleted blocks are placed by: the newer version's blocks, its last, the tables gone whole. */
-interface DeletionPlaces {
-  readonly newerByKey: ReadonlyMap<string, VersionBlock>;
-  readonly last: VersionBlock | undefined;
-  readonly tables: ReadonlySet<string>;
-}
-
-// Where a deleted block goes: before the next block the newer version still holds, else at its end.
-// Footnote entries are neither placed nor places: a deleted footnote shows as its struck marker.
-// A whole table deleted, from its blocks, in order, is one deletion.
-function deletionsTogether(pending: readonly VersionBlock[], tables: ReadonlySet<string>) {
-  const groups: { id: string | null; text: string; table?: boolean }[] = [];
-  for (const block of pending) {
-    const table = block.table && tables.has(block.table.id) ? block.table.id : null;
-    const last = groups.at(-1);
-    if (table === null) groups.push({ id: block.id, text: block.text });
-    else if (last?.table && last.id === table) continue;
-    else {
-      const blocks = pending.filter((each) => each.table?.id === table);
-      groups.push({ id: table, text: tableText(blocks), table: true });
-    }
-  }
-  return groups;
-}
-
-function deletionsOf(
-  older: readonly VersionBlock[],
-  { newerByKey, last, tables }: DeletionPlaces,
-): VersionChange[] {
-  const changes: VersionChange[] = [];
-  let pending: VersionBlock[] = [];
-  const place = (at: VersionChange['at']) => {
-    for (const { id, text, table } of deletionsTogether(pending, tables)) {
-      changes.push({
-        kind: 'deletion',
-        id,
-        parts: [],
-        at,
-        text,
-        previousText: text,
-        segments: [],
-        positions: [],
-        ...(table ? { table } : {}),
-      });
-    }
-    pending = [];
-  };
-  for (const block of older) {
-    if (block.note !== undefined) continue;
-    const kept = newerByKey.get(block.key);
-    if (!kept) pending.push(block);
-    else if (pending.length) place({ ...firstPart(kept), after: false });
-  }
-  if (pending.length) place(last ? { ...lastPart(last), after: true } : null);
-  return changes;
-}
-
-const firstPart = (block: VersionBlock) => block.parts[0] ?? { from: 0, to: 0 };
-const lastPart = (block: VersionBlock) => block.parts.at(-1) ?? { from: 0, to: 0 };
-
 const insertionOf = (block: VersionBlock): VersionChange => ({
   kind: 'insertion',
   id: block.id,
@@ -356,6 +304,7 @@ export function compareWithOlder(older: OlderVersion, newer: ProseMirrorNode): V
     if (change) changes.push(change);
   }
   const last = after.findLast((block) => block.note === undefined);
-  changes.push(...deletionsOf(before, { newerByKey, last, tables: tables.deleted }));
+  const versions = { older: older.doc, newer };
+  changes.push(...deletionsOf(before, { versions, newerByKey, last, tables: tables.deleted }));
   return changes.sort((a, b) => placeOfVersionChange(a) - placeOfVersionChange(b));
 }
