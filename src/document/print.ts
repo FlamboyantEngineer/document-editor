@@ -31,6 +31,7 @@ import {
   type PrintMarkup,
   standalonePage,
 } from './print-content.js';
+import { withEdges } from './print-edges.js';
 import { nodeTree, printElement, type PrintTree } from './print-tree.js';
 
 /** What a static render holds beside the document. */
@@ -89,14 +90,14 @@ export function renderPrintPage(
   );
   const trees: PrintTree[] = [];
   const values = storedValues(doc);
-  const drawing = {
+  const drawing = withEdges(doc, {
     draw: drawNode,
     content(node: ProseMirrorNode) {
       if (node.type.name !== 'template_variable') return null;
       const key = String(node.attrs.variableKey ?? '');
       return Object.hasOwn(values, key) ? [{ text: values[key] ?? '' }] : null;
     },
-  };
+  });
   doc.forEach((node, offset) => trees.push(...nodeTree(node, drawing, { at: offset })));
   numberFootnotes(trees, doc);
   addLinks(trees, elementNumbers(doc, template), options);

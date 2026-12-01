@@ -32,9 +32,13 @@ export interface TextLine {
   /**
    * Whether the line starts inside a word inserted at `from`, as a deleted word longer than the
    * line or broken at its hyphen, which no widget break can draw: the line starts at the word's
-   * offset, in no content. The line marks do not draw such a line yet.
+   * offset, in no content. For a word of a variable's value, `side` is that word's element and
+   * `wordOffset` how far into its text the line starts, where the pages break the word; the line
+   * marks draw no other such line.
    */
   readonly inWord?: true | undefined;
+  /** For a line that starts inside a word of a variable's value, where in the word's text. */
+  readonly wordOffset?: number | undefined;
 }
 
 /** A text block's lines at one width. Lines tile the content: each starts where the one before ends. */
