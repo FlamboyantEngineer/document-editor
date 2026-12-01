@@ -41,6 +41,7 @@ import type { DocumentBanner } from './banners.js';
 import type { DocumentContextMenuOptions } from './context-providers.js';
 import { useDebugShortcut } from './debug-modes.js';
 import type { HostDialogProps } from './dialog-parts.js';
+import { useDocumentPlace } from './document-place.js';
 import type { DocumentStatusBarOptions } from './document-status-bar.js';
 import type { ToolbarMenus } from './document-toolbar.js';
 import { EditorBody } from './editor-body.js';
@@ -398,6 +399,7 @@ export function DocumentEditor(given: DocumentEditorProps) {
   });
   useElementIdRepair(editable ? view : null, state, props.repairIds);
   useZoomKeys(root, view, props);
+  useDocumentPlace(view, (props.zoom ?? 100) / 100);
   const refs = useCommentRefs();
   const [menuKeys] = useState<MenuKeys>(() => new Set());
   useReviewNotifications(view, props);
