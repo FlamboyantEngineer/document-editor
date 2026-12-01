@@ -68,7 +68,7 @@ function shrinkRowspan(cell: Cell): void {
 }
 
 /** How a table's rows and cells are read. */
-export interface TableReading {
+interface TableReading {
   /** Whether a row is read, and the suggestion mark its cells' content takes, if any. */
   readonly readRow: (tr: XmlElement) => { read: boolean; mark: StoredMark | null };
   /** A cell's blocks, in a header row or not, with its row's suggestion mark. */
