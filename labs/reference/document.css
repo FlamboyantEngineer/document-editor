@@ -1084,14 +1084,21 @@ div.de-host-view {
  * and its caption line reads "<label> <number> - <text>": the label and number from the template's
  * counter content, then a later part's continued suffix. Tables, figures and code place their
  * caption above or below as the template says. A table is counted by what holds it with its
- * caption, which comes first.
+ * caption, which comes first, whether the table is its child or a view holds it in an element of
+ * its own, as the web layout's does (DOCE-NUMBERING-6.4).
  */
 :where(.de-document-editor)
   .pm-page-content
-  .doc-table-figure:not([data-split-part-index]):has(> table:not([data-caption-enabled='false'])),
+  .doc-table-figure:not([data-split-part-index]):has(
+    > table:not([data-caption-enabled='false']),
+    > * > table:not([data-caption-enabled='false'])
+  ),
 :where(.de-document-editor)
   .pm-page-content
-  .doc-table-figure[data-split-part-index='0']:has(> table:not([data-caption-enabled='false'])) {
+  .doc-table-figure[data-split-part-index='0']:has(
+    > table:not([data-caption-enabled='false']),
+    > * > table:not([data-caption-enabled='false'])
+  ) {
   counter-increment: table;
 }
 
@@ -1110,16 +1117,19 @@ div.de-host-view {
     [data-code-block-continued='true'],
     [data-code-block-continued='true'] > pre,
     [data-caption-enabled='false'],
-    .doc-code-figure > pre
+    .doc-code-figure > pre,
+    .doc-code-figure > * > pre
   ) {
   counter-increment: codeblock;
 }
 
-/* A code block is counted by what holds it with its caption, which comes first. */
+/* A code block is counted by what holds it with its caption, which comes first, whether the code
+   is its child or a view holds it in an element of its own, as the web layout's does. */
 :where(.de-document-editor)
   .pm-page-content
   .doc-code-figure:has(
-    > pre:not([data-code-block-continued='true'], [data-caption-enabled='false'])
+    > pre:not([data-code-block-continued='true'], [data-caption-enabled='false']),
+    > * > pre:not([data-code-block-continued='true'], [data-caption-enabled='false'])
   ) {
   counter-increment: codeblock;
 }
