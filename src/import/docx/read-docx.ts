@@ -137,6 +137,7 @@ function readingFor(part: DocxPart, shared: Shared): BlockReading {
     budget: shared.budget,
     textCaptions: shared.textCaptions,
     bookmarks: shared.bookmarks,
+    listCounts: new Map(),
     appendixHeadings: shared.appendixHeadings,
     open: { comments: [], fields: [] },
   };

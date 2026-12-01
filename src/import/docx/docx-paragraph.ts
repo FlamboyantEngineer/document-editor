@@ -260,9 +260,12 @@ export function readParagraph(p: XmlElement, reading: ParagraphReading): Piece[]
   if (read === null) return [{ kind: 'contents' }];
   const content = read;
   const outlineValue = childValue(pPr, 'w:outlineLvl');
-  const numbering = reading.numbering.roleOf(
-    numberingOf(pPr) ?? reading.styles.numberingOf(styleId),
-  );
+  const numbering = reading.numbering.roleOf({
+    own: numberingOf(pPr),
+    style: reading.styles.numberingOf(styleId),
+    styleId,
+    styleName: reading.styles.namesOf(styleId)[0] ?? null,
+  });
   const role = titleRole(styled, { numbered: numbering?.kind === 'list', content }, reading);
   if (isClamped(role, outlineValue)) reading.warnings.add('heading-level-clamped');
   // A numbered heading takes the template's heading numbering instead of its own.

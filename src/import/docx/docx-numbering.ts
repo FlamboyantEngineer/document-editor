@@ -20,6 +20,8 @@ export type NumberingRole =
 interface Level {
   readonly format: string;
   readonly start: number;
+  /** The paragraph style the level belongs to, whose paragraphs it numbers. */
+  readonly style?: string;
 }
 
 interface Abstract {
@@ -32,10 +34,41 @@ interface Instance {
   readonly overrides: ReadonlyMap<number, Partial<Level>>;
 }
 
+/** Where a paragraph's numbering comes from: its own properties and its paragraph style. */
+export interface NumberingSource {
+  /** The paragraph's own `w:numPr`. */
+  readonly own: XmlElement | null;
+  /** Its style's (or a style it is based on) `w:numPr`. */
+  readonly style: XmlElement | null;
+  readonly styleId: string | null;
+  /** The style's name, such as `List Bullet 2`. */
+  readonly styleName: string | null;
+}
+
 /** A document's numbering definitions. */
 export interface DocxNumbering {
-  /** The role of a paragraph's numbering (`w:numPr`); null when it is numbered by nothing. */
-  readonly roleOf: (numPr: XmlElement | null) => NumberingRole | null;
+  /** The role of a paragraph's numbering; null when it is numbered by nothing. */
+  readonly roleOf: (source: NumberingSource) => NumberingRole | null;
+}
+
+// Word's built-in list styles below the first level, such as `List Bullet 2`, each a list of its
+// own one level deeper.
+const BUILT_IN_DEPTH = /^list (?:bullet|number) ([2-9])$/i;
+
+// The numbering instance a paragraph takes: its own, else its style's.
+const numIdOf = ({ own, style }: NumberingSource) =>
+  childValue(own, 'w:numId') ?? childValue(style, 'w:numId');
+
+// A paragraph's level: its own, else its style's, else the level its numbering gives its style;
+// a built-in list style deeper than the first level whose numbering has one level sits that much
+// deeper.
+function depthOf(source: NumberingSource, abstract: Abstract | undefined): number {
+  const stated = childValue(source.own, 'w:ilvl') ?? childValue(source.style, 'w:ilvl');
+  const styled = [...(abstract?.levels ?? [])].find(([, level]) => level.style === source.styleId);
+  const level = Number(stated ?? styled?.[0] ?? 0);
+  const builtIn = BUILT_IN_DEPTH.exec(source.styleName ?? '');
+  const depth = level === 0 && builtIn ? Number(builtIn[1]) - 1 : level;
+  return Number.isInteger(depth) ? Math.min(8, Math.max(0, depth)) : 0;
 }
 
 // A list's start number: a whole number, or null for a missing or unreadable one.
@@ -51,6 +84,7 @@ const levelsOf = (element: XmlElement) =>
       {
         format: childValue(level, 'w:numFmt') ?? 'decimal',
         start: startOf(childValue(level, 'w:start')) ?? 1,
+        ...(childValue(level, 'w:pStyle') ? { style: childValue(level, 'w:pStyle') ?? '' } : {}),
       },
     ]),
   );
@@ -88,13 +122,13 @@ export function readNumbering(root: XmlElement | null): DocxNumbering {
     ]),
   );
   return {
-    roleOf: (numPr) => {
-      const id = childValue(numPr, 'w:numId');
+    roleOf: (source) => {
+      const id = numIdOf(source);
       const instance = id ? instances.get(id) : undefined;
       // numId 0 removes numbering a style gives.
       if (!id || id === '0' || !instance) return null;
-      const depth = Math.min(8, Number(childValue(numPr, 'w:ilvl') ?? 0));
       const abstract = abstracts.get(instance.abstract);
+      const depth = depthOf(source, abstract);
       if (abstract?.name === 'Headings') return { kind: 'heading' };
       if (abstract?.name === 'Paragraphs')
         return { kind: 'paragraph', level: Math.min(6, depth + 1) };

@@ -2,7 +2,12 @@
 // Shapes of Word markup that other word processors and hand-made files write, and that the reader
 // must take in without failing the editor: each document read is read back by the editor.
 import { describe, expect, it } from 'vitest';
-import { buildDocx, paragraph, run } from '../../../test/fixtures/docx/build-docx-fixture.js';
+import {
+  buildDocx,
+  type DocxFixture,
+  paragraph,
+  run,
+} from '../../../test/fixtures/docx/build-docx-fixture.js';
 import type { StoredNode } from '../../model/format/document-format.js';
 import { readDocumentFile } from '../../model/format/document-format-convert.js';
 import { createDocumentSchema } from '../../model/schema/document-schema.js';
@@ -13,8 +18,8 @@ type Read = Extract<DocxRead, { ok: true }>;
 const schema = createDocumentSchema();
 
 // The body read, checked to read in the editor with no problem (DOCE-IMPORT-2.9).
-async function read(body: string, options: DocxReadOptions = {}): Promise<Read> {
-  const result = await readDocx(buildDocx({ body }), options);
+async function read(body: string | DocxFixture, options: DocxReadOptions = {}): Promise<Read> {
+  const result = await readDocx(buildDocx(typeof body === 'string' ? { body } : body), options);
   if (!result.ok) throw new Error(result.message);
   expect(readDocumentFile(result.file, schema).problems).toEqual([]);
   return result;
@@ -202,6 +207,156 @@ describe('shapes of Word markup the reader takes in', () => {
         { code: 'review-change-applied', detail: 'formatting', count: 1 },
         { code: 'review-change-applied', detail: 'table row', count: 2 },
         { code: 'table-style-applied', detail: '', count: 1 },
+      ]);
+    });
+  });
+
+  describe('lists', () => {
+    const level = (ilvl: number, format: string, style = '') =>
+      `<w:lvl w:ilvl="${String(ilvl)}"><w:start w:val="1"/><w:numFmt w:val="${format}"/>${style ? `<w:pStyle w:val="${style}"/>` : ''}</w:lvl>`;
+    const numbering = [
+      `<w:abstractNum w:abstractNumId="1">${level(0, 'decimal')}${level(1, 'lowerLetter')}</w:abstractNum>`,
+      `<w:abstractNum w:abstractNumId="2">${level(0, 'bullet', 'ListBullet')}</w:abstractNum>`,
+      `<w:abstractNum w:abstractNumId="3">${level(0, 'bullet', 'ListBullet2')}</w:abstractNum>`,
+      `<w:abstractNum w:abstractNumId="4">${level(0, 'decimal')}${level(1, 'decimal', 'Step2')}</w:abstractNum>`,
+      '<w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num>',
+      '<w:num w:numId="2"><w:abstractNumId w:val="2"/></w:num>',
+      '<w:num w:numId="3"><w:abstractNumId w:val="3"/></w:num>',
+      '<w:num w:numId="4"><w:abstractNumId w:val="4"/></w:num>',
+      '<w:num w:numId="5"><w:abstractNumId w:val="1"/></w:num>',
+    ].join('');
+    const styles = [
+      ['ListBullet', 'List Bullet', '2'],
+      ['ListBullet2', 'List Bullet 2', '3'],
+      ['Step2', 'Step two', '4'],
+      ['Steps', 'Steps', '1'],
+    ]
+      .map(
+        ([id, name, numId]) =>
+          `<w:style w:type="paragraph" w:styleId="${id ?? ''}"><w:name w:val="${name ?? ''}"/><w:pPr><w:numPr><w:numId w:val="${numId ?? ''}"/></w:numPr></w:pPr></w:style>`,
+      )
+      .join('');
+    const item = (text: string, numId: string, ilvl = 0) =>
+      paragraph(
+        run(text),
+        `<w:numPr><w:ilvl w:val="${String(ilvl)}"/><w:numId w:val="${numId}"/></w:numPr>`,
+      );
+    const styled = (text: string, style: string, ilvl?: number) =>
+      paragraph(
+        run(text),
+        `<w:pStyle w:val="${style}"/>${ilvl === undefined ? '' : `<w:numPr><w:ilvl w:val="${String(ilvl)}"/></w:numPr>`}`,
+      );
+    const listOf = (node: StoredNode | undefined) => ({
+      type: node?.type,
+      start: node?.attrs?.start,
+      items: (node?.content ?? []).map((each) => ({
+        text: each.content?.[0]?.content?.[0]?.text,
+        nested: each.content?.slice(1).map(listOf),
+      })),
+    });
+
+    it('DOCE-IMPORT-2.3 goes on counting a numbered list that resumes after other blocks', async () => {
+      const result = await read({
+        numbering,
+        styles,
+        body: [
+          item('one', '1'),
+          item('two', '1'),
+          item('two-a', '1', 1),
+          paragraph(run('Between')),
+          item('three', '1'),
+          item('three-a', '1', 1),
+          paragraph(run('Between again')),
+          item('four', '1'),
+          item('other instance', '5'),
+        ].join(''),
+      });
+      expect(
+        blocks(result)
+          .filter((block) => block.type.endsWith('List'))
+          .map(listOf),
+      ).toEqual([
+        {
+          type: 'orderedList',
+          start: undefined,
+          items: [
+            { text: 'one', nested: [] },
+            {
+              text: 'two',
+              nested: [
+                { type: 'orderedList', start: undefined, items: [{ text: 'two-a', nested: [] }] },
+              ],
+            },
+          ],
+        },
+        // The deeper level restarts after "three", as in Word.
+        {
+          type: 'orderedList',
+          start: 3,
+          items: [
+            {
+              text: 'three',
+              nested: [
+                { type: 'orderedList', start: undefined, items: [{ text: 'three-a', nested: [] }] },
+              ],
+            },
+          ],
+        },
+        { type: 'orderedList', start: 4, items: [{ text: 'four', nested: [] }] },
+        { type: 'orderedList', start: undefined, items: [{ text: 'other instance', nested: [] }] },
+      ]);
+    });
+
+    it("DOCE-IMPORT-2.3 takes a list item's level from its style's numbering and Word's built-in list styles", async () => {
+      const result = await read({
+        numbering,
+        styles,
+        body: [
+          styled('bullet', 'ListBullet'),
+          styled('second-level bullet', 'ListBullet2'),
+          styled('step', 'Steps'),
+          styled('sub-step by its style level', 'Step2'),
+          styled('sub-step by its own level', 'Steps', 1),
+        ].join(''),
+      });
+      expect(blocks(result).map(listOf)).toEqual([
+        {
+          type: 'bulletList',
+          start: undefined,
+          items: [
+            {
+              text: 'bullet',
+              nested: [
+                {
+                  type: 'bulletList',
+                  start: undefined,
+                  items: [{ text: 'second-level bullet', nested: [] }],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          type: 'orderedList',
+          start: undefined,
+          items: [
+            {
+              text: 'step',
+              nested: [
+                {
+                  type: 'orderedList',
+                  start: undefined,
+                  items: [{ text: 'sub-step by its style level', nested: [] }],
+                },
+                {
+                  type: 'orderedList',
+                  start: undefined,
+                  items: [{ text: 'sub-step by its own level', nested: [] }],
+                },
+              ],
+            },
+          ],
+        },
       ]);
     });
   });
