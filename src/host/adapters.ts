@@ -257,6 +257,21 @@ export interface FontsAdapter {
   ): Promise<HostResult<FontFiles>>;
   /** Under Pretext layout: the shaper the widths come from, asked once per editor. */
   shaper?(options: { signal?: AbortSignal | undefined }): Promise<HostResult<FontShaper>>;
+  /**
+   * Under Pretext layout: told the characters no served face draws, each once, with the scripts
+   * they are written in, so the host can serve a face for them (`files` is asked again for a
+   * family a later change names). Until then each takes a fixed box, and a script whose letters
+   * join, such as Arabic, shows them apart.
+   */
+  unserved?(report: UnservedCharacters): void;
+}
+
+/** Characters no served face draws, as the editor tells them to its fonts adapter. */
+export interface UnservedCharacters {
+  /** The characters, each told once, in the order they were found. */
+  readonly characters: string;
+  /** The Unicode scripts they are written in, such as `Arabic` or `Common`, in order of first use. */
+  readonly scripts: readonly string[];
 }
 
 /** Code a URL names, such as a file of a repository with the lines its fragment names. */

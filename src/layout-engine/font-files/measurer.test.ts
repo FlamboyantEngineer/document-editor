@@ -63,6 +63,22 @@ describe('DOCE-PAGINATION-12.2 Canvas words', () => {
     expect(context.measureText('a \u1230').width).toBe(context.measureText('a ').width + 12);
   });
 
+  it('DOCE-HOST-1.14.3 tells each character no served face draws once, measured or reserved', async () => {
+    const { createContext, reserve, onMissing } = await measurer();
+    const told: number[] = [];
+    const stop = onMissing((code) => told.push(code));
+    const context = createContext();
+    context.font = '400 12px "Lab Geist"';
+    context.measureText('a☃b☃');
+    reserve('\u0628', context.font);
+    reserve('\u0628', context.font);
+    reserve('a', context.font);
+    expect(told).toEqual([0x2603, 0x0628]);
+    stop();
+    reserve('\u062a', context.font);
+    expect(told).toEqual([0x2603, 0x0628]);
+  });
+
   it('DOCE-PAGINATION-12.4 reserves nothing for a line feed or a tab, which lines lay out as white space', async () => {
     const { createContext, reserve } = await measurer();
     const context = createContext();

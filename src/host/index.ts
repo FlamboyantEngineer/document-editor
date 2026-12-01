@@ -38,6 +38,7 @@ export type {
   TemplateStoreAdapter,
   TemplateSummary,
   TemplateVersion,
+  UnservedCharacters,
   VariableEntry,
   VariablesAdapter,
   VersionStoreAdapter,

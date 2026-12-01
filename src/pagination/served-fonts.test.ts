@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { deferred } from '../../test/deferred.js';
 import { harfBuzzWasm, referenceFaces, scriptFaces } from '../../test/font-files-node.js';
 import { registerFaces } from '../document/font-registry.js';
-import type { FontsAdapter, HostResult } from '../host/adapters.js';
+import type { FontsAdapter, HostResult, UnservedCharacters } from '../host/adapters.js';
 import type { FontFaceFile, FontFiles, FontShaper } from '../host/font-files.js';
 import { createDocumentSchema } from '../model/schema/document-schema.js';
 import { BASE_TEMPLATE } from '../model/templates/base-template.js';
@@ -278,6 +278,26 @@ describe('loadPagesFonts', () => {
     );
     expect(files.generics).toEqual({ monospace: 'Lab Geist Mono' });
     served.destroy();
+  });
+
+  it('DOCE-HOST-1.14.3 tells the fonts adapter the characters the served faces lack, until destroyed', async () => {
+    const told: UnservedCharacters[] = [];
+    const fonts: FontsAdapter = {
+      ...fontAdapter((families) => Promise.resolve(ok(filesOf(families)))),
+      unserved: (report) => void told.push(report),
+    };
+    const served = await loadPagesFonts(fonts, ['Lab Geist'], { doc });
+    if (served.phase !== 'pretext') throw new Error('not served');
+    const context = served.measureContext();
+    context.font = '16px "Lab Geist"';
+    expect(served.reserve('\u0628', context.font)).toBe(16);
+    context.measureText('a☃');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(told).toEqual([{ characters: 'ب☃', scripts: ['Arabic', 'Common'] }]);
+    served.destroy();
+    served.reserve('\u062a', context.font);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(told).toHaveLength(1);
   });
 
   it('DOCE-PAGINATION-12.5 asks again for a family whose files failed to arrive, after a wait that doubles', async () => {
