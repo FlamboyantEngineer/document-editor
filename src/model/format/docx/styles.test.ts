@@ -22,7 +22,7 @@ function styleOf(part: string, id: string): string {
 }
 
 describe('writeStylesPart', () => {
-  const part = writeStylesPart(template);
+  const part = writeStylesPart(template, { direction: 'ltr', language: 'en' });
 
   it('DOCE-FORMAT-5.4 writes the paragraph style as Normal, in its font, size and spacing', () => {
     const normal = styleOf(part, 'Normal');

@@ -18,6 +18,7 @@ import {
   normalizeParagraphLevel,
   type NumberingAffixes,
   type NumberingStyleConfig,
+  numbersParagraphs,
   type ParagraphLevelStyle,
   paragraphNumberingIndentationStyle,
   type ResolvedNumbering,
@@ -110,9 +111,8 @@ function sectionNumbering(template: TemplateFile, section: ProseMirrorNode) {
   const scope = findTemplateSection(template, section.attrs.sectionName as string | null);
   const styles = templateScopeStyles(template, scope);
   const config = resolveParagraphNumberingConfig(styles.paragraph);
-  const numbers = (config.styleConfig?.levels.length ?? 0) > 0;
   return {
-    config: numbers ? config : null,
+    config: numbersParagraphs(config) ? config : null,
     headings: resolveHeadingNumbering(styles),
     restarts: sectionRestartsNumbering(scope),
   };

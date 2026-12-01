@@ -8,7 +8,13 @@ import {
   restartParagraphs,
   writeNumberingPart,
 } from './numbering.js';
-import { bulletLevels, headingLevels, numberLevels, paragraphLevels } from './numbering-levels.js';
+import {
+  bulletLevels,
+  headingLevels,
+  numberLevels,
+  paragraphLevels,
+  writeLevel,
+} from './numbering-levels.js';
 
 describe('Word numbering levels', () => {
   it('DOCE-FORMAT-5.5 numbers each heading level with the levels above it', () => {
@@ -47,6 +53,34 @@ describe('Word numbering levels', () => {
     });
   });
 
+  it('DOCE-FORMAT-5.5 numbers no paragraph level while the paragraph format is off', () => {
+    // The base template's shape: levels with formats of their own under a format switched off.
+    const styles = {
+      paragraph: { numbering: { enabled: false, format: '1.', levels: [{ format: 'a)' }] } },
+    };
+    const none = { format: 'none', text: '' };
+    expect(paragraphLevels(styles)).toEqual(Array.from({ length: 6 }, () => none));
+    expect(paragraphLevels(styles, { depth: 1, text: '1.', separated: true })[0]).toEqual(none);
+    expect(paragraphLevels({ paragraph: { numbering: { format: '' } } })[0]).toEqual(none);
+    const numbering = createWordNumbering();
+    addNumberingScope(numbering, styles);
+    const paragraphs = writeNumberingPart(numbering).split('<w:name w:val="Paragraphs"/>')[1];
+    expect(paragraphs).toMatch(
+      /^<w:lvl w:ilvl="0"><w:start w:val="1"\/><w:numFmt w:val="none"\/><w:suff w:val="nothing"\/><w:lvlText w:val=""\/>/,
+    );
+  });
+
+  it("DOCE-FORMAT-5.5 writes a level's elements in the order of the schema", () => {
+    expect(writeLevel({ format: 'decimal', text: '%1.' }, 0)).toBe(
+      '<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:suff w:val="space"/><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/></w:lvl>',
+    );
+    expect(
+      writeLevel({ format: 'bullet', text: '•', indent: { left: 360, hanging: 360 } }, 1),
+    ).toBe(
+      '<w:lvl w:ilvl="1"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="360" w:hanging="360"/></w:pPr></w:lvl>',
+    );
+  });
+
   it('DOCE-FORMAT-5.5 numbers the paragraphs under a heading after its number', () => {
     const styles = { paragraph: { numbering: { format: '1.1.1.' } } };
     const levels = paragraphLevels(styles, { depth: 2, text: '1.2.', separated: true });
@@ -62,7 +96,7 @@ describe('Word numbering levels', () => {
       context: { depth: 2, text: '1.2.', separated: true },
     });
     expect(writeNumberingPart(numbering)).toContain(
-      '<w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="1.2.%1."/>',
+      '<w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:suff w:val="space"/><w:lvlText w:val="1.2.%1."/>',
     );
   });
 

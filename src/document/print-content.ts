@@ -158,7 +158,26 @@ export function addLinks(
     if (attrs.get('data-reference') === 'true') referenceLink(element, options.citationHref);
   }
   linkFootnotes(trees, anchor);
+  linkContents(trees, taken);
   linkAbbreviations(trees);
+}
+
+// The parts of a list of contents row that hold its number, text and page.
+const ROW_PARTS = new Set(['de-contents__number', 'de-contents__text', 'de-contents__page']);
+
+// Links each part of a list of contents row that names an element the pages hold to it, its
+// number, text and page each, so the row keeps its layout, as a print snapshot does
+// (DOCE-CONTENTS-2.10).
+function linkContents(trees: PrintTree[], taken: ReadonlySet<string>) {
+  for (const row of printElements(trees)) {
+    const target = row.attrs.get('data-target');
+    if (!target || !taken.has(target)) continue;
+    if (!(row.attrs.get('class') ?? '').split(' ').includes('de-contents__entry')) continue;
+    for (const part of row.children) {
+      if (isPrintElement(part) && ROW_PARTS.has(part.attrs.get('class') ?? ''))
+        link(part, `#${target}`, 'contents');
+    }
+  }
 }
 
 // Each image loading eagerly from the address `resolveImage` gives, as a print snapshot has it

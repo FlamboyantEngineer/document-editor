@@ -1,6 +1,7 @@
 // What a projection's session hands its typing probe and its host as the served fonts settle.
 
 import type { PagesLayout } from '../document/pages-layout.js';
+import { printedContents } from '../engine/contents.js';
 import { typesetMathOf } from '../engine/math-views.js';
 import { followDocument } from './layout-source.js';
 import { layoutSettled, pagesLayout } from './pages-layout.js';
@@ -34,6 +35,7 @@ export function projectionPagesLayout(session: Session): PagesLayout | null {
     settled: settled && !provisionalMath,
     markup: options.textLayout?.markup?.() ?? 'all',
     typesetOf: (node) => typesetMathOf(canonical, node),
+    contentsOf: (node, decorations) => printedContents(canonical, node, decorations),
   });
 }
 

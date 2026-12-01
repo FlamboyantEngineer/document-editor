@@ -7,8 +7,9 @@ import {
   type BoxSide,
   FourSidePropertyStrip,
 } from '@flamboyantengineer/ui-components/four-side-property-strip';
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { useCommitOnLeave, useTemplateDraft, useTextDraft } from './setting-drafts.js';
+import { SettingProblemsContext } from './template-problems.js';
 import type { Rows } from './template-rows.js';
 import { settingAt } from './template-settings.js';
 
@@ -39,8 +40,17 @@ const marginUnit = (size: unknown): 'mm' | 'in' =>
 
 const SIDES: readonly BoxSide[] = ['top', 'right', 'bottom', 'left'];
 
-// A side's value: a non-negative number.
-const NUMBER = /^(\d+(\.\d*)?|\.\d+)$/;
+// A side's value: a non-negative number, with a decimal point or comma, and an absolute unit or
+// none, which is the strip's own.
+const TYPED_SIDE = /^(\d+(?:[.,]\d*)?|[.,]\d+)\s*(mm|cm|in|pt|px)?$/i;
+
+/** What a side's typed text writes: a length with its unit, the strip's when none is typed. */
+function typedSide(text: string, unit: string): string | null {
+  const match = TYPED_SIDE.exec(text.trim());
+  if (!match) return null;
+  const number = Number((match[1] ?? '').replace(',', '.'));
+  return `${String(number)}${match[2]?.toLowerCase() ?? unit}`;
+}
 
 // One side's value: the strip's own small input, holding what is typed as a draft until Enter or
 // leaving it commits a number, or inheriting once emptied; Escape puts the value back, and a draft
@@ -49,20 +59,26 @@ function SideInput({
   label,
   value,
   inherited,
+  unit,
   isDisabled,
+  field,
   onChange,
   onProblem,
 }: {
   label: string;
   value: number | null;
   inherited: number | null;
+  /** The strip's unit, which a typed number without one is in. */
+  unit: string;
   isDisabled: boolean | undefined;
-  onChange: (value: number | null) => void;
+  /** Whether the strip shows a message for the side, and its id. */
+  field: { isInvalid: boolean; errorId: string | undefined };
+  onChange: (value: string | null) => void;
   onProblem: (isInvalid: boolean) => void;
 }) {
   const external = value === null ? '' : String(value);
   const [text, setText] = useTextDraft(external);
-  const isInvalid = text !== external && text.trim() !== '' && !NUMBER.test(text.trim());
+  const isInvalid = text !== external && text.trim() !== '' && typedSide(text, unit) === null;
   useTemplateDraft(isInvalid ? 'invalid' : text === external ? 'clean' : 'pending');
   useEffect(() => {
     onProblem(isInvalid);
@@ -70,13 +86,14 @@ function SideInput({
   const commit = () => {
     const typed = text.trim();
     if (typed === external || isInvalid) return;
-    onChange(typed === '' ? null : Number(typed));
+    onChange(typed === '' ? null : typedSide(typed, unit));
   };
   useCommitOnLeave(commit);
   return (
     <input
       aria-label={label}
-      aria-invalid={isInvalid || undefined}
+      aria-invalid={isInvalid || field.isInvalid || undefined}
+      aria-describedby={field.errorId}
       inputMode="decimal"
       disabled={isDisabled}
       placeholder={inherited === null ? undefined : String(inherited)}
@@ -94,6 +111,29 @@ function SideInput({
       }}
     />
   );
+}
+
+/**
+ * The rules of the template each side breaks, as the strip says them: its own setting's, and for a
+ * page's margins the page's room across on the left and right and its room down on the top and
+ * bottom (DOCE-FORMAT-2.4, DOCE-FORMAT-2.5).
+ */
+function useBrokenSides(path: readonly string[], { label, page }: { label: string; page: string }) {
+  const problems = useContext(SettingProblemsContext);
+  const at = path.join('.');
+  const across = problems.get(at);
+  const down = at === 'page.margins' ? problems.get('page') : undefined;
+  const brokenAt = (side: BoxSide) => {
+    const own = problems.get(`${at}.${side}`);
+    if (own !== undefined) return `${label} ${own}`;
+    const isAcross = side === 'left' || side === 'right';
+    if (isAcross && across !== undefined) return `${label} ${across}`;
+    if (!isAcross && down !== undefined) return `${page} ${down}`;
+    return undefined;
+  };
+  return Object.fromEntries(SIDES.map((side) => [side, brokenAt(side)])) as Partial<
+    Record<BoxSide, string>
+  >;
 }
 
 /**
@@ -139,25 +179,29 @@ export function SidesRow({
   const size = read(['page', 'size']);
   const unit =
     kind === 'pt' ? 'pt' : props.layout === 'web' ? 'px' : marginUnit(size.own ?? size.inherited);
+  const broken = useBrokenSides(path, { label, page: labels.thePage });
   return (
     <FourSidePropertyStrip
       label={label}
       unit={unit}
       errors={Object.fromEntries(
-        SIDES.filter((side) => invalid.has(side)).map((side) => [side, labels.numberInvalid]),
+        SIDES.flatMap((side) => {
+          const message = invalid.has(side) ? labels.numberInvalid : broken[side];
+          return message ? [[side, message]] : [];
+        }),
       )}
       isOverridden={SIDES.some((side) => read([...path, side]).own !== undefined)}
-      renderSide={(side) => {
+      renderSide={(side, field) => {
         const value = read([...path, side]);
         return (
           <SideInput
             label={`${labels.sides[side]} ${noun}`}
             value={lengthIn(value.own, unit)}
             inherited={lengthIn(value.inherited, unit)}
+            unit={unit}
             isDisabled={props.isDisabled}
-            onChange={(next) =>
-              target.set([...path, side], next === null ? null : `${String(next)}${unit}`)
-            }
+            field={field}
+            onChange={(next) => target.set([...path, side], next)}
             onProblem={problems[side]}
           />
         );

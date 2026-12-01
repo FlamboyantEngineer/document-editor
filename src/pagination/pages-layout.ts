@@ -5,16 +5,19 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
+import { type Decoration, DecorationSet } from 'prosemirror-view';
 import { isLoadingFaces } from '../document/font-registry.js';
 import type {
   PagesLayout,
   PagesLayoutBlock,
+  PagesLayoutContents,
   PagesLayoutMath,
   PagesLayoutNumber,
   PagesLayoutObject,
   PagesLayoutParagraphNumber,
   PagesLayoutVariable,
 } from '../document/pages-layout.js';
+import type { PrintedContents } from '../engine/contents.js';
 import { isMath, type TypesetMath } from '../engine/math-typeset.js';
 import { typesetMathOf } from '../engine/math-views.js';
 import type { SuggestionMarkup } from '../layout-engine/hidden-suggestions.js';
@@ -31,6 +34,7 @@ import {
   resolveFootnoteSettings,
 } from '../model/index.js';
 import { paragraphNumberingIndentationStyle } from '../model/numbering/paragraph-numbering.js';
+import { documentPages } from '../model/pagination/document-pages.js';
 import { engineNumbersKey } from './engine-numbers.js';
 import { forcedLinesKey } from './forced-lines.js';
 import { pagesForcedBlocks } from './forced-regions.js';
@@ -53,7 +57,17 @@ interface PagesLayoutOptions {
    * canonical state; by default the pages' own state's.
    */
   readonly typesetOf?: ((node: ProseMirrorNode) => TypesetMath | null) | undefined;
+  /**
+   * What a list of contents block draws with the decorations the pages draw it with, by the
+   * contents plugin of the canonical state; lists are left out without it.
+   */
+  readonly contentsOf?: ContentsOf | undefined;
 }
+
+type ContentsOf = (
+  node: ProseMirrorNode,
+  decorations: readonly Decoration[],
+) => PrintedContents | undefined;
 
 // A caption's label in its parts, where its lines break inside or after it.
 function shownLabel(table: Parameters<typeof labelParts>[0]): { label?: LabelPart[] } {
@@ -150,6 +164,39 @@ function drawnMath(
   return math;
 }
 
+// Each list of contents of the pages as they draw it: its rows from the node decorations the
+// pages' plugins draw on it, on the lines the engine lays them out on in its section's scope, drawn
+// now or not.
+function drawnContents(
+  state: EditorState,
+  { engine, contentsOf }: { engine: PagesTextEngine; contentsOf: ContentsOf },
+): PagesLayoutContents[] {
+  const lists: { node: ProseMirrorNode; pos: number; scope: string | null }[] = [];
+  for (const { node: page, pos: pagePos, section } of documentPages(state.doc)) {
+    page.descendants((node, at) => {
+      if (node.type.name === 'toc_block')
+        lists.push({ node, pos: pagePos + 1 + at, scope: section.scope });
+      return !node.isTextblock && node.type.name !== 'toc_block';
+    });
+  }
+  if (lists.length === 0) return [];
+  const sets = state.plugins.flatMap((plugin) => {
+    const set = plugin.props.decorations?.call(plugin, state);
+    return set instanceof DecorationSet ? [set] : [];
+  });
+  return lists.flatMap(({ node, pos, scope }) => {
+    const end = pos + node.nodeSize;
+    const decorations = sets.flatMap((set) =>
+      set.find(pos, end).filter((each) => each.from === pos && each.to === end),
+    );
+    const printed = contentsOf(node, decorations);
+    if (!printed) return [];
+    return [{ pos, ...printed, drawn: engine.contentsDrawn(node, scope, NO_INSERTED) }];
+  });
+}
+
+const contentsIn = (contents: PagesLayoutContents[]) => (contents.length ? { contents } : {});
+
 const objectsOf = (objects: PagesLayoutObject[]) => (objects.length ? { objects } : {});
 
 // The box each node a host rule sized was laid out at (DOCE-PAGINATION-14.2).
@@ -206,6 +253,9 @@ export function pagesLayout(
       typesetOf: options.typesetOf ?? ((node) => typesetMathOf(state, node)),
       engine,
     }),
+    ...contentsIn(
+      options.contentsOf ? drawnContents(state, { engine, contentsOf: options.contentsOf }) : [],
+    ),
     ...objectsOf(drawnObjects(state, engine)),
     fonts: engine.fonts(),
     language: engine.language,

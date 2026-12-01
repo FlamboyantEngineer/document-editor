@@ -121,4 +121,58 @@ describe('TemplateWorkspace drafts', () => {
     },
     SLOW,
   );
+
+  it(
+    'DOCE-TEMPLATE-EDITOR-3.19 holds Save while the template breaks a rule, says so and shows the settings',
+    async () => {
+      const user = userEvent.setup();
+      const store = storeOf({ formatVersion: 1, id: 'report', name: 'Report' });
+      render(<TemplateWorkspace store={store} defaultTemplateId="report" />);
+      await waitFor(() => expect(saveButton()).toBeDisabled(), LOADED);
+      expect(screen.queryByText(/marked as not valid/)).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Expand Template panel' }));
+      await openSections(user, 'Page');
+      const settings = screen.getByRole('region', { name: 'Document settings' });
+      const top = within(settings).getByRole('textbox', { name: 'Top margin' });
+      await user.clear(top);
+      await user.type(top, '400{Enter}');
+      expect(saveButton()).toBeDisabled();
+      expect(
+        screen.getByText('Correct the settings marked as not valid to save the template.'),
+      ).toBeInTheDocument();
+      expect(top).toHaveAttribute('aria-invalid', 'true');
+      await user.clear(top);
+      await user.type(top, '20{Enter}');
+      expect(screen.queryByText(/marked as not valid/)).not.toBeInTheDocument();
+      await user.click(saveButton());
+      await waitFor(async () => {
+        const loaded = await store.load('report');
+        expect(loaded.ok && loaded.value.template.page?.margins?.top).toBe('20mm');
+      }, LOADED);
+    },
+    SLOW,
+  );
+
+  it(
+    'DOCE-TEMPLATE-EDITOR-3.19 opens the settings from the message, so a stored template that breaks a rule is corrected there',
+    async () => {
+      const user = userEvent.setup();
+      // A stored template that breaks a bound still opens.
+      const store = storeOf({
+        formatVersion: 1,
+        id: 'report',
+        name: 'Report',
+        styles: { paragraph: { lineHeight: 40 } },
+      });
+      render(<TemplateWorkspace store={store} defaultTemplateId="report" />);
+      await user.click(await screen.findByRole('button', { name: 'Show the settings' }, LOADED));
+      const settings = await screen.findByRole('region', { name: 'Document settings' });
+      expect(
+        within(settings).getByText(
+          'template.styles.paragraph.lineHeight must be from 0.5 to 5 times the font size',
+        ),
+      ).toBeInTheDocument();
+    },
+    SLOW,
+  );
 });
