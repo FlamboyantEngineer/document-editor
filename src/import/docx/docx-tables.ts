@@ -51,6 +51,16 @@ function cellOf(
   return { span, continues, attrs, type: header ? 'tableHeader' : 'tableCell' };
 }
 
+// The elements of a name among a table's or row's children, through the content controls and
+// custom markup that wrap them, as Word writes for repeating sections and form fields.
+function wrapped(parent: XmlElement | null, name: string): XmlElement[] {
+  return childElements(parent).flatMap((child) => {
+    if (child.name === name) return [child];
+    if (child.name === 'w:sdt') return wrapped(childElement(child, 'w:sdtContent'), name);
+    return child.name === 'w:customXml' ? wrapped(child, name) : [];
+  });
+}
+
 function shrinkRowspan(cell: Cell): void {
   const rowspan = Number(cell.attrs.rowspan) - 1;
   if (rowspan > 1) cell.attrs.rowspan = rowspan;
@@ -59,7 +69,8 @@ function shrinkRowspan(cell: Cell): void {
 
 /**
  * A `w:tbl` as a stored table (DOCE-IMPORT-2.4), reading each cell's blocks with `readCell` and
- * counting each cell against `budget`; null for a table with no cell. A cell merged down takes the
+ * counting each cell against `budget`; null for a table with no cell. Rows and cells in content
+ * controls or custom markup are read as the table's own. A cell merged down takes the
  * rows it covers as its `rowspan`; a row left with no cell of its own is left out.
  */
 export function readTable(
@@ -75,12 +86,12 @@ export function readTable(
   });
   const above = new Map<number, Cell>();
   const rows: StoredNode[] = [];
-  for (const tr of childElements(tbl, 'w:tr')) {
+  for (const tr of wrapped(tbl, 'w:tr')) {
     const header = isOn(childElement(childElement(tr, 'w:trPr'), 'w:tblHeader'));
     const cells: Cell[] = [];
     const extended: Cell[] = [];
     let column = Number(childValue(childElement(tr, 'w:trPr'), 'w:gridBefore') ?? 0);
-    for (const tc of childElements(tr, 'w:tc')) {
+    for (const tc of wrapped(tr, 'w:tc')) {
       const read = cellOf(tc, { header, widths }, column);
       const started = above.get(column);
       if (read.continues && started && (Number(started.attrs.rowspan) || 1) < MAX_SPAN) {
