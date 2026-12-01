@@ -410,6 +410,7 @@ function CommentsMargin(props: DocumentCommentsProps) {
         {...hooks.slot('margin')}
         aria-label={labels.comments}
         presentation={cards.markers ? 'icons' : 'cards'}
+        crowding="overlap"
         openKeys={cards.openKeys}
         onOpenChange={cards.onOpenChange}
         getInlineOffset={markerOffset}

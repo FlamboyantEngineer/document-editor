@@ -5,6 +5,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
+import { dropDeletedCopies } from './deleted-copies.js';
 import {
   continuesFragment,
   FRAGMENT_RULES,
@@ -248,5 +249,6 @@ export function joinDocumentPages(
   });
   // Later sections first, so the earlier ones' positions stay put.
   for (const pos of sections.reverse()) joinSectionPages(tr, pos, { rules });
+  dropDeletedCopies(tr);
   return tr;
 }

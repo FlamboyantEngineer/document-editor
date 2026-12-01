@@ -59,6 +59,11 @@ export interface DocumentLayoutOptions {
    * or the page count its headers and footers show, after their last pass.
    */
   onUnsettled?: ((reason: string) => void) | undefined;
+  /**
+   * The blocks laid out, when they are not the state's own: its document with deleted blocks'
+   * copies between them (`withDeletedCopies`). Its regions are the state's.
+   */
+  shown?: ProseMirrorNode | undefined;
 }
 
 /** What a layout did in one section. */
@@ -195,6 +200,8 @@ function sectionFills(state: EditorState, options: DocumentLayoutOptions) {
   const laidSoFar = () => engine.stats().laid;
   // The words other plugins draw in its text blocks, such as a comparison's deleted words.
   const inserted = insertedTexts(state, [forcedLinesKey]);
+  const shown = options.shown ?? state.doc;
+  const contents = shown === state.doc ? null : sectionPlaces(shown);
   return sectionPlaces(state.doc).map((place, index) => {
     const { section, content, footnotes } = place;
     const height = options.pageHeight;
@@ -205,7 +212,8 @@ function sectionFills(state: EditorState, options: DocumentLayoutOptions) {
     const before = laidSoFar();
     const rules =
       typeof options.rules === 'function' ? options.rules(section, index) : options.rules;
-    const contentNode = state.doc.nodeAt(content);
+    const shownContent = contents ? contents[index]?.content : content;
+    const contentNode = shownContent === undefined ? null : shown.nodeAt(shownContent);
     const blocks = contentNode ? engine.measureContent(contentNode, scope, inserted) : [];
     const blocksMeasured = laidSoFar() - before;
     const area = footnoteArea(state, footnotes, at);
