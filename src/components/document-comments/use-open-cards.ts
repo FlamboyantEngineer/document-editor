@@ -56,10 +56,17 @@ const CONTROLS =
 /**
  * Focuses a card's reply box when the reader presses the card itself, not one of its controls, as
  * selecting a thread to answer it; a thread without a composer showing keeps focus where it was.
+ * Says whether the press found a reply box to focus: `missed` for a press on the card itself whose
+ * box is not showing, as on a card not yet active.
  */
-export function focusReplyOnPress(event: { target: EventTarget; currentTarget: HTMLElement }) {
-  if (isControlPress(event.target)) return;
-  replyBoxOf(event.currentTarget)?.focus();
+export function focusReplyOnPress(event: {
+  target: EventTarget;
+  currentTarget: HTMLElement;
+}): 'control' | 'focused' | 'missed' {
+  if (isControlPress(event.target)) return 'control';
+  const box = replyBoxOf(event.currentTarget);
+  box?.focus();
+  return box ? 'focused' : 'missed';
 }
 
 /** Whether a press landed on one of a card's controls, which take it themselves. */

@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures.js';
+import { holdPress } from './held-press.js';
 
 const content = (page: Page) => page.locator('.de-document-editor__content');
 const margin = (page: Page) => page.getByRole('list', { name: 'Comments' });
@@ -69,6 +70,20 @@ test.describe('comments lab', () => {
     await expect(card(page, 'every').getByRole('button', { name: 'Accept' })).toBeVisible();
   });
 
+  test('DOCE-COMMENTS-3.1 gives every card of the margin one width', async ({ lab, page }) => {
+    await lab.open('comments');
+    await selectText(page, 'log');
+    await margin(page).getByRole('button', { name: 'Comment' }).click();
+    await page.keyboard.type('Ok');
+    await margin(page).getByRole('button', { name: 'Comment' }).click();
+    const cards = margin(page).locator('.de-document-comments__card');
+    await expect(cards).toHaveCount(3);
+    const widths = await cards.evaluateAll((items) =>
+      items.map((item) => Math.round(item.getBoundingClientRect().width)),
+    );
+    expect(new Set(widths).size).toBe(1);
+  });
+
   test('DOCE-COMMENTS-3.7 measures an anchor again when text typed before it moves it', async ({
     lab,
     page,
@@ -117,6 +132,60 @@ test.describe('comments lab', () => {
     await expect
       .poll(async () => Math.abs((await top(thread)) - (await top(anchor))))
       .toBeLessThan(16);
+  });
+
+  test('DOCE-COMMENTS-2.40 acts on a held press on the controls of a card below the active one', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('comments');
+    await page.getByLabel('Copy-link action').check();
+    await selectText(page, 'operator console');
+    await margin(page).getByRole('button', { name: 'Comment' }).click();
+    await page.keyboard.type('Which console?');
+    await margin(page).getByRole('button', { name: 'Comment' }).click();
+    const below = card(page, 'Which console?');
+    await expect(below).toBeVisible();
+    // The first thread is the active one, its card taller with its reply box.
+    const anchor = content(page).locator('mark[data-comment-id]', { hasText: 'one second' });
+    const first = card(page, 'Is one second measured');
+    // Each time at another place in the text: clicks close in time and place make a double click,
+    // which selects a word.
+    let place = 0;
+    const activate = async () => {
+      place += 1;
+      await anchor.click({ position: { x: 12 * place, y: 4 } });
+      await expect(first.getByRole('textbox', { name: 'Reply' })).toBeVisible();
+    };
+    await activate();
+    await holdPress(page, below.getByRole('button', { name: 'More actions' }));
+    await expect(page.getByRole('menuitem', { name: 'Copy link to thread' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await activate();
+    await holdPress(page, below.getByRole('button', { name: 'Resolve' }));
+    await expect(below).toHaveCount(0);
+    await activate();
+    await holdPress(page, card(page, 'every').getByRole('button', { name: 'Reject' }));
+    await expect(content(page).locator('ins')).toHaveCount(0);
+    await expect(content(page)).toContainText('The log keeps every report');
+  });
+
+  test('DOCE-COMMENTS-2.40 acts on a held Accept on an open card below the active one, with markers', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('comments');
+    await page.getByLabel('Markers, cards on request').check();
+    await content(page).locator('ins', { hasText: 'each' }).click();
+    const suggestion = card(page, 'every');
+    await expect(suggestion).toBeVisible();
+    await content(page).locator('mark[data-comment-id]').first().click();
+    await expect(
+      card(page, 'Is one second measured').getByRole('textbox', { name: 'Reply' }),
+    ).toBeVisible();
+    await holdPress(page, suggestion.getByRole('button', { name: 'Accept' }));
+    await expect(content(page)).toContainText('The log keeps each report');
+    await expect(content(page).locator('del')).toHaveCount(0);
   });
 
   test('DOCE-COMMENTS-2.23 opens a card only on request with markers', async ({ lab, page }) => {
@@ -232,6 +301,25 @@ test.describe('comments lab', () => {
       content(page).locator('mark[data-comment-id]', { hasText: 'and to the log.' }),
     ).toHaveCount(1);
     await expect(card(page, 'Which log?')).toContainText('Ada Lovelace');
+  });
+
+  test('DOCE-COMMENTS-2.6 starts a thread with Mod-Alt-M for a reader who may comment but not edit', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('comments');
+    await page.getByLabel('Commenting only').check();
+    await expect(content(page)).toHaveAttribute('contenteditable', 'false');
+    await selectText(page, 'operator console');
+    await expect(content(page)).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+Alt+m');
+    await expect(margin(page).getByRole('textbox', { name: 'Add a comment' })).toBeFocused();
+    await page.keyboard.type('Which console?');
+    await margin(page).getByRole('button', { name: 'Comment' }).click();
+    await expect(
+      content(page).locator('mark[data-comment-id]', { hasText: 'operator console' }),
+    ).toHaveCount(1);
+    await expect(card(page, 'Which console?')).toContainText('Ada Lovelace');
   });
 
   test('DOCE-COMMENTS-2.7 edits the reader own comment and reacts to another', async ({

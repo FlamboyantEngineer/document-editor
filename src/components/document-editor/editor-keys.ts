@@ -3,17 +3,22 @@
 // The find bar's keys are the editor root's (`useFindBar`), so they work outside the document too.
 
 import type { Command, EditorState } from 'prosemirror-state';
-import { useCallback, useState } from 'react';
+import type { EditorView } from 'prosemirror-view';
+import { useCallback, useEffect, useState } from 'react';
 import {
   canInsertReference,
   insertMath,
   insertScriptBlock,
+  matchesShortcut,
   scriptBlockAt,
   setFigure,
   type ShortcutId,
+  shortcutsOf,
 } from '../../engine/index.js';
+import type { DocumentEditorProps } from './document-editor.js';
 import type { ToolbarMenus } from './document-toolbar.js';
 import type { ObjectDialog } from './editor-context.js';
+import type { CommentRefs } from './editor-handle.js';
 
 /**
  * The editor's own keys beside the document's, by their ids in the shortcut table, while each can
@@ -96,4 +101,31 @@ export function useKeyDialog(openDialog: (dialog: ObjectDialog) => void) {
     [toolbarMenus, openDialog],
   );
   return { toolbarMenus, keyDialog };
+}
+
+/** Whether the reader may comment on a document they may not edit (DOCE-COMMENTS-2.6). */
+export const isCommentsOnly = ({ editable = true, comments }: DocumentEditorProps) =>
+  !editable && comments !== undefined && comments.canComment !== false;
+
+/**
+ * The comment key on a document the reader may not edit, whose keys the engine does not hear: it
+ * starts a thread on the selection while the reader may comment (DOCE-COMMENTS-2.6).
+ */
+export function useReadOnlyCommentKey(
+  view: EditorView | null,
+  startCommentRef: CommentRefs['startCommentRef'],
+  isActive: boolean,
+) {
+  useEffect(() => {
+    if (!view || !isActive) return undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const start = startCommentRef.current;
+      if (view.editable || event.defaultPrevented || !start) return;
+      if (!matchesShortcut(shortcutsOf(view.state), 'comment', event)) return;
+      event.preventDefault();
+      start();
+    };
+    view.dom.addEventListener('keydown', onKeyDown);
+    return () => view.dom.removeEventListener('keydown', onKeyDown);
+  }, [view, startCommentRef, isActive]);
 }
