@@ -13,7 +13,7 @@ export type ImportWarningCode =
   | 'formatting-left-out'
   /** An image the reader could not take in, such as a linked one or one in an unknown format. */
   | 'image-left-out'
-  /** An equation kept as its text rather than as math. */
+  /** An equation the reader cannot read as math, kept as plain text. */
   | 'equation-as-text'
   /** A field whose result was kept as text, such as a date or a cross-reference. */
   | 'field-as-text'

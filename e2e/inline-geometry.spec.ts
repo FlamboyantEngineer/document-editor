@@ -73,6 +73,43 @@ test.describe('inline geometry on the engine’s lines', () => {
     expect(await offPlan(page)).toEqual([]);
   });
 
+  test('DOCE-PAGINATION-11.2 pads inline code on each of its lines, directly in a block or in a mark', async ({
+    page,
+  }) => {
+    await page.goto('regression.html?document=split-code-ends');
+    await waitForLab(page);
+    await page.evaluate(() => window.regressionLab.drawAllLines(true));
+    // Each piece of inline code wrapped over lines starts after its padding, as the engine lays it
+    // out: the code alone in the paragraph and the bold code alike.
+    const starts = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('.de-forced-lines code')]
+        .filter((code) => code.getClientRects().length > 1)
+        .map((code) => {
+          const block = code.closest<HTMLElement>('.de-forced-lines');
+          const padding = parseFloat(getComputedStyle(code).paddingInlineStart);
+          const left = block?.getBoundingClientRect().left ?? 0;
+          const range = document.createRange();
+          range.selectNodeContents(code);
+          // Where each line's text of the code starts, its first line left out.
+          const starts = new Map<number, number>();
+          for (const rect of range.getClientRects()) {
+            if (rect.width === 0) continue;
+            const top = Math.round(rect.top);
+            starts.set(top, Math.min(starts.get(top) ?? Infinity, rect.left));
+          }
+          const later = [...starts.values()].slice(1);
+          return {
+            inBlock: code.parentElement === block,
+            clone: getComputedStyle(code).boxDecorationBreak,
+            padded: later.length > 0 && later.every((at) => Math.abs(at - left - padding) < 0.5),
+          };
+        }),
+    );
+    expect(starts.filter(({ inBlock }) => inBlock).length).toBeGreaterThan(0);
+    expect(starts.filter(({ inBlock }) => !inBlock).length).toBeGreaterThan(0);
+    for (const start of starts) expect(start).toEqual({ ...start, clone: 'clone', padded: true });
+  });
+
   test('DOCE-PAGINATION-9.3 draws subscripts and superscripts without growing a line', async ({
     page,
   }) => {
