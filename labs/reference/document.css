@@ -1962,7 +1962,7 @@ a.de-contents__entry {
 
 /* A renderer that holds each widget in an element of its own leaves the deleted block in its
    container's layout: a deleted table row stays a row of its table. */
-.de-document-editor :has(> [data-diff-deleted-block]):not(.pm-page-content, .ProseMirror) {
+.de-document-editor span:has(> .ProseMirror-widget[data-diff-deleted-block]) {
   display: contents;
 }
 
