@@ -716,8 +716,11 @@ test.describe('comments lab', () => {
   }) => {
     await lab.open('comments');
     await page.getByLabel('Suggesting', { exact: true }).check();
-    await selectText(page, 'Reports go');
-    await page.keyboard.press('ArrowLeft');
+    // The caret goes to the paragraph's start by a click the editor has read. An arrow key pressed
+    // right after a drag moves the caret in the page alone, and the editor, drawing the dragged
+    // selection a moment later, draws it back: Backspace then deletes the words, and joins nothing.
+    const start = await textBox(page, 'Reports go');
+    await dragAcross(page, { x: start.left + 1, y: start.y }, { x: start.left + 1, y: start.y });
     await page.keyboard.press('Backspace');
     const joined = card(page, 'Join the paragraphs');
     await expect(joined).toBeVisible();
