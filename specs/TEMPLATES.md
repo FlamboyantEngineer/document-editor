@@ -50,10 +50,10 @@ Verification: `test/fixtures/templates/template-fixtures.test.ts`
 
 ### DOCE-TEMPLATES-2.5 - Page region height
 
-`templateProperties` shall write the height a scope's page header or footer fixes (`height`, from the region the section uses, DOCE-FORMAT-3.4), in CSS pixels, as `--doc-page-header-height` and `--doc-page-footer-height`, an explicit zero included, and, for the document's scope, leave it out when none is set (a section's scope sets it always, DOCE-TEMPLATES-2.6). The reference stylesheet shall keep a region at least that tall, so the pages' text starts at the same place on every page and the pages lay out with the room it takes.
+`templateProperties` shall write the height a scope's page header or footer fixes (`height`, from the region the section uses, DOCE-FORMAT-3.4), in CSS pixels, as `--doc-page-header-height` and `--doc-page-footer-height`, an explicit zero included, and, for the document's scope, leave it out when none is set (a section's scope sets it always, DOCE-TEMPLATES-2.6). The reference stylesheet shall keep a region at least that tall, so the pages' text starts at the same place on every page and the pages lay out with the room it takes. For a page of a known size, it shall write a third of the height between the page's top and bottom margins (`regionMaxHeight`) as `--doc-page-region-max-height`, and the reference stylesheet shall keep a header's and a footer's content no taller than that, cutting off what is beyond it, unless the region's own height is more, as the engine lays it out (DOCE-PAGINATION-11.10).
 
 Implementation: `src/model/templates/template-scopes.ts`, `src/model/templates/template-properties.ts`, `labs/reference/document.css`
-Verification: `src/model/templates/template-scopes.test.ts`
+Verification: `src/model/templates/template-scopes.test.ts`, `src/model/templates/template-properties.test.ts`, `e2e/page-regions.spec.ts`
 
 ### DOCE-TEMPLATES-2.6 - A section's page regions
 
