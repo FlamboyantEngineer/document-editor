@@ -730,6 +730,13 @@ While suggesting, when the writer makes a change a suggestion cannot record, whi
 Implementation: `src/components/document-editor/banners.tsx`, `src/components/document-editor/banner-labels.ts`
 Verification: `src/components/document-editor/suggestion-refused-banner.test.tsx`
 
+### DOCE-EDITOR-7.9 - A page header or footer cut off
+
+On pages, when the latest layout cut off a page header or footer taller than a third of the page between its margins (`clippedRegions`, DOCE-PAGINATION-11.10), the editor shall show a `warning` banner (`regions-clipped`, `regionsClipped`, "A page header or footer is cut off") naming which (`regionsClippedDetail(regions)`) and saying to shorten it in the template; the template workspace's preview, which is the document editor, shows it as the template changes. A layout that cuts off the same regions draws nothing in React; the banner goes with the next layout that cuts off none, and in the web layout. Dismissed, it stays hidden until other regions are cut off.
+
+Implementation: `src/components/document-editor/banners.tsx`, `src/components/document-editor/banner-labels.ts`, `src/components/document-editor/use-editor-layout.tsx`, `src/pagination/layout-marks.ts`
+Verification: `src/components/document-editor/banners.test.tsx`, `e2e/page-regions.spec.ts`
+
 ## DOCE-EDITOR-8 - Side panels
 
 ### DOCE-EDITOR-8.1 - A controlled side panel

@@ -25,7 +25,8 @@
       <p>
         The template puts a header and a footer on every page. The footer numbers the pages and the
         header shows the document's name, both kept live. A taller header leaves less room for
-        content, and the pages are laid out again.
+        content, and the pages are laid out again. A header taller than a third of the page between
+        its margins is cut off there, so the pages keep room for their text.
       </p>
       <fieldset>
         <legend>Regions</legend>
@@ -33,6 +34,7 @@
           >Document name <input type="text" name="document-name" value="Interface requirements"
         /></label>
         <label><input type="checkbox" name="tall-header" /> Two-line header</label>
+        <label><input type="checkbox" name="overlong-header" /> Header longer than a page</label>
       </fieldset>
       <div class="lab-pages de-document-editor"></div>
     </main>

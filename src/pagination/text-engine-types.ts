@@ -146,6 +146,8 @@ export interface RegionRoom {
   readonly gap: number;
   /** Where each block or entry sits, from the first one's top. */
   readonly children: readonly { readonly top: number; readonly bottom: number }[];
+  /** A header or footer whose content is taller than its height, which cuts the rest off. */
+  readonly clipped?: boolean | undefined;
 }
 
 /** The pages' text layout engine for one template. */

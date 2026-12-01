@@ -1,7 +1,8 @@
 // The editor's banner region, floating over the top of the document between the panels: the host's
 // banners, then the editor's own, telling the writer a change suggest mode could not record, that
 // the document's scripts are running or failed,
-// that the document is out of step with its template, which of the template's fonts did not
+// that the document is out of step with its template, that a page header or footer is cut off as
+// too tall, which of the template's fonts did not
 // load and that the pages cannot be laid out. The region scrolls on its own, so a long stack
 // never pushes the document; banners that come or go while the reader drags, selects or resizes
 // wait for the gesture to end, so nothing changes under the pointer.
@@ -29,7 +30,7 @@ import {
 } from '../../engine/template-sync.js';
 import type { FontsAdapter, HostResult } from '../../host/index.js';
 import { findTemplateSection, type TemplateFile } from '../../model/index.js';
-import type { BrowserLayoutReason } from '../../pagination/index.js';
+import type { BrowserLayoutReason, PageRegionName } from '../../pagination/index.js';
 import { createHooks } from '../../utils/hooks.js';
 import type { EditorContext } from './editor-context.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
@@ -68,6 +69,7 @@ export const EDITOR_BANNERS = [
   'script-error',
   'template-update',
   'template-drift',
+  'regions-clipped',
   'fonts-missing',
   'pages-unavailable',
 ] as const;
@@ -205,6 +207,8 @@ interface DocumentBannersProps {
   readonly missingFonts: readonly string[];
   /** Why the pages cannot be laid out, so the document shows unpaged; null while they can. */
   readonly pagesUnavailable?: BrowserLayoutReason | null | undefined;
+  /** The page headers and footers the latest layout cut off (DOCE-PAGINATION-11.10). */
+  readonly clippedRegions?: readonly PageRegionName[] | undefined;
   /** The document's session, whose newer template revision the editor offers. */
   readonly session?: EditorSession | undefined;
 }
@@ -263,6 +267,17 @@ function useEditorBanners(props: DocumentBannersProps): DocumentBanner[] {
         </Button>
       ),
       onDismiss: dismiss(driftKey),
+    });
+  }
+  const clipped = props.clippedRegions ?? [];
+  const clippedKey = `regions-clipped:${clipped.join('\n')}`;
+  if (clipped.length > 0 && !dismissed.has(clippedKey)) {
+    own.push({
+      id: 'regions-clipped',
+      tone: 'warning',
+      title: labels.regionsClipped,
+      description: labels.regionsClippedDetail(clipped),
+      onDismiss: dismiss(clippedKey),
     });
   }
   if (missingFonts.length > 0 && !dismissed.has(fontsKey)) {
