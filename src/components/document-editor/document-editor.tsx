@@ -38,6 +38,7 @@ import type { LoadProgress } from '../../session/load-progress.js';
 import { createHooks } from '../../utils/hooks.js';
 import type { DocumentCommentsOptions } from '../document-comments/document-comments.js';
 import type { DocumentBanner } from './banners.js';
+import { useChromeRegions } from './chrome-regions.js';
 import type { DocumentContextMenuOptions } from './context-providers.js';
 import { useDebugShortcut } from './debug-modes.js';
 import type { HostDialogProps } from './dialog-parts.js';
@@ -58,6 +59,7 @@ import { DEFAULT_EDITOR_LABELS, type DocumentEditorLabels } from './editor-label
 import type { DocumentOverviewOptions } from './editor-overview.js';
 import { EditorScope } from './editor-scope.js';
 import { EditorSurface } from './editor-surface.js';
+import { useMenuFocusReturn } from './menu-focus.js';
 import type { DocumentMenubarOptions } from './menubar-menus.js';
 import { ObjectDialogs, useObjectDialog } from './object-dialogs.js';
 import { rootData, rootStyle } from './root-data.js';
@@ -398,6 +400,8 @@ export function DocumentEditor(given: DocumentEditorProps) {
   });
   useElementIdRepair(editable ? view : null, state, props.repairIds);
   useZoomKeys(root, view, props);
+  useChromeRegions(root, view);
+  useMenuFocusReturn(root, view);
   const refs = useCommentRefs();
   const [menuKeys] = useState<MenuKeys>(() => new Set());
   useReviewNotifications(view, props);
