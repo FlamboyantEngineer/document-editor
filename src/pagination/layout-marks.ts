@@ -5,6 +5,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type EditorState, PluginKey, type Transaction } from 'prosemirror-state';
 import type { PageMetric } from './page-metric.js';
+import type { PageRegionName } from './page-regions.js';
 import type { PaginationStats } from './pagination-stats.js';
 
 /** Marks the transactions that move a projection onto new pages. */
@@ -12,6 +13,11 @@ export const paginationKey = new PluginKey<boolean>('pagination');
 
 // What the layouts had done, on the transaction a layout moves the editor with.
 const statsKey = new PluginKey<PaginationStats>('pagination-stats');
+
+// The regions a layout cut off, on the transaction it moves the editor with.
+const clippedKey = new PluginKey<readonly PageRegionName[]>('pagination-clipped');
+
+const NONE_CLIPPED: readonly PageRegionName[] = [];
 
 // The pages each laid-out document was laid out as, in order.
 const laidOut = new WeakMap<ProseMirrorNode, readonly PageMetric[]>();
@@ -31,11 +37,16 @@ export function pageMetrics(state: EditorState): readonly PageMetric[] | null {
  */
 export function markLayout(
   tr: Transaction,
-  laid: { readonly metrics: readonly PageMetric[]; readonly stats: PaginationStats },
+  laid: {
+    readonly metrics: readonly PageMetric[];
+    readonly stats: PaginationStats;
+    readonly clipped?: readonly PageRegionName[] | undefined;
+  },
 ): Transaction {
   laidOut.set(tr.doc, laid.metrics);
   return tr
     .setMeta(statsKey, laid.stats)
+    .setMeta(clippedKey, laid.clipped ?? NONE_CLIPPED)
     .setMeta(paginationKey, true)
     .setMeta('addToHistory', false);
 }
@@ -51,4 +62,13 @@ export function isPaginationTransaction(tr: Transaction): boolean {
  */
 export function layoutStats(tr: Transaction): PaginationStats | null {
   return (tr.getMeta(statsKey) as PaginationStats | undefined) ?? null;
+}
+
+/**
+ * The page headers and footers a layout cut off, as taller than a third of their page's text
+ * height (DOCE-PAGINATION-11.10), when a transaction moved the editor onto new pages; null for any
+ * other transaction.
+ */
+export function clippedRegions(tr: Transaction): readonly PageRegionName[] | null {
+  return (tr.getMeta(clippedKey) as readonly PageRegionName[] | undefined) ?? null;
 }

@@ -1,5 +1,6 @@
 // A page's header, footer and footnote area: a header or footer is its blocks without margins, at
-// least the template's height, apart from the content by its spacing; the footnote area is its
+// least the template's height and at most a third of the page's text height, what is beyond that
+// cut off, apart from the content by its spacing; the footnote area is its
 // entries under the separator, the template's spacing apart (DOCE-PAGINATION-10.6).
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
@@ -39,12 +40,9 @@ export function layHeaderOrFooter(
   if (isGeometry(stacked)) return stacked;
   const { children, span } = stackBoxes(stacked.blocks);
   const own = region.type.name === 'page_header' ? context.metrics.header : context.metrics.footer;
-  return {
-    ok: true,
-    height: Math.max(own.minHeight, span),
-    gap: own.gap,
-    children,
-  };
+  const height = Math.max(own.minHeight, Math.min(span, own.maxHeight));
+  const geometry = { ok: true, height, gap: own.gap, children } as const;
+  return span > height ? { ...geometry, clipped: true } : geometry;
 }
 
 /**

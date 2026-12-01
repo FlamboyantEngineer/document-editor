@@ -532,6 +532,57 @@ test.describe('host views on the projection', () => {
   });
 });
 
+test.describe('cell colours', () => {
+  test("DOCE-SCHEMA-3.5 colours a cell's paragraphs with the cell's text colour, on the pages and in print", async ({
+    page,
+  }) => {
+    await openDocument(page, 'minimal-paragraph');
+    const cell = (value: string, attrs: Record<string, unknown> = {}) => ({
+      type: 'tableCell',
+      attrs,
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: value }] }],
+    });
+    const file = {
+      formatVersion: 1,
+      sections: [
+        {
+          content: [
+            {
+              type: 'table',
+              content: [
+                { type: 'caption', content: [] },
+                {
+                  type: 'tableRow',
+                  content: [cell('red', { color: '#cc0000' }), cell('plain')],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    } as unknown as DocumentFile;
+    await page.evaluate((stored) => window.regressionLab.load(stored), file);
+    await waitForLab(page);
+    await settle(page);
+    const read = () =>
+      [...document.querySelectorAll('.pm-page-content td > p')].map(
+        (paragraph) => getComputedStyle(paragraph).color,
+      );
+    const [red, plain] = await page.evaluate(read);
+    expect(red).toBe('rgb(204, 0, 0)');
+    expect(plain).not.toBe(red);
+    const html = await page.evaluate(
+      (href) => window.regressionLab.snapshot({ stylesheets: [href] }) ?? '',
+      new URL('build/reference.css', page.url()).href,
+    );
+    const printed = await page.context().newPage();
+    await printed.setContent(html);
+    await printed.emulateMedia({ media: 'print' });
+    expect(await printed.evaluate(read)).toEqual([red, plain]);
+    await printed.close();
+  });
+});
+
 test.describe('list split stress', () => {
   test('DOCE-LABS-4.3 DOCE-PAGINATION-4.1 splits a long ordered list between items, each item once', async ({
     page,
