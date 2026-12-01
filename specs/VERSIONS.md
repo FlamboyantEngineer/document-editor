@@ -159,10 +159,12 @@ Verification: `e2e/versions.spec.ts`
 
 ### DOCE-VERSIONS-3.3 - Editing while comparing
 
-Edits made while comparing shall update the changes shown.
+Edits made while comparing shall update the changes shown: a new block is one insertion, and undoing and redoing it brings the other changes back as they were.
 
-Implementation: `src/engine/version-changes.ts`, `labs/src/versions.lab.tsx`
-Verification: `e2e/versions.spec.ts`
+What shows deleted is out of the caret's way, in both layouts. A press on a deleted block drawn between blocks (DOCE-VERSIONS-2.7) shall put the caret beside it in the document, at the end of what comes before it when pressed in its upper half, else at the start of what comes after it, and never select across it, however many presses. Deleted words at a line's end or start shall not take End or Home off the line: a caret a click leaves after them inside the element a renderer wraps them in moves out of it, after it, before the next key (`caretOutOfWidget`).
+
+Implementation: `src/engine/version-changes.ts`, `src/engine/version-deleted-caret.ts`, `labs/src/versions.lab.tsx`, `labs/src/version-cases.ts`
+Verification: `e2e/versions.spec.ts`, `e2e/version-cases.spec.ts`
 
 ### DOCE-VERSIONS-3.4 - Bars beside changed lines
 
@@ -187,7 +189,7 @@ Verification: `e2e/versions.spec.ts`
 
 ### DOCE-VERSIONS-3.7 - Version cases
 
-The version cases lab shall compare, one case at a time (`?case=`), two versions of a short document that each hold a corner of the comparison (footnotes edited or deleted, a block moved and reworded, blocks deleted beside a heading, a list or a table, tables that come and go, everything deleted, deleted blocks taller than a page) and show the newer with its changes and their counts by kind.
+The version cases lab shall compare, one case at a time (`?case=`), two versions of a short document that each hold a corner of the comparison (footnotes edited or deleted, a block moved and reworded, blocks deleted beside a heading, a list or a table, words deleted at a paragraph's end and start, tables that come and go, everything deleted, deleted blocks taller than a page) and show the newer with its changes and their counts by kind.
 
 Implementation: `labs/src/version-cases.lab.tsx`, `labs/src/version-cases.ts`
 Verification: `e2e/version-cases.spec.ts`

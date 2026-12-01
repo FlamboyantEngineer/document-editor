@@ -120,4 +120,84 @@ test.describe('version cases lab', () => {
     await expect(kept).toHaveCount(1);
     await expect(kept).not.toHaveAttribute('data-diff-deleted-block');
   });
+
+  for (const layout of ['page', 'web'] as const) {
+    const query = layout === 'web' ? '&layout=web' : '';
+    const paragraph = (page: Page, text: string) =>
+      content(page).locator('p:not([data-diff-deleted-block])', { hasText: text }).first();
+    // A key pressed while the pages are laid out again after typing is a fault of its own, not one
+    // of the comparison's, so each key after typing waits for the layout.
+    const settled = (page: Page) =>
+      expect(page.locator('[data-layout-state]').first()).toHaveAttribute(
+        'data-layout-state',
+        'settled',
+      );
+    // The document's text blocks, as the reader sees them, without what shows deleted.
+    const texts = (page: Page) =>
+      content(page)
+        .locator('p:not([data-diff-deleted-block])')
+        .evaluateAll((all) =>
+          all.map((each) => {
+            const copy = each.cloneNode(true) as HTMLElement;
+            for (const deleted of copy.querySelectorAll('del, .ProseMirror-widget'))
+              deleted.remove();
+            return copy.textContent;
+          }),
+        );
+
+    test(`DOCE-VERSIONS-3.3 keeps End and Home to the line beside deleted words (${layout})`, async ({
+      page,
+    }) => {
+      await openCase(page, 'words-at-ends', query);
+      // A click past the end of a line that ends in deleted words, then End: the caret stays.
+      const end = paragraph(page, 'This paragraph lost');
+      const box = await end.boundingBox();
+      if (!box) throw new Error('no paragraph');
+      await page.mouse.click(box.x + box.width - 4, box.y + box.height / 2);
+      await page.keyboard.press('End');
+      await page.keyboard.type('X');
+      await expect.poll(() => texts(page)).toContain('This paragraph lost the wordsX');
+      await settled(page);
+      await page.keyboard.press('Home');
+      await page.keyboard.type('Y');
+      await expect.poll(() => texts(page)).toContain('YThis paragraph lost the wordsX');
+      // Home where words were deleted at the start, then End.
+      const start = paragraph(page, 'the rest of this');
+      await start.click();
+      await page.keyboard.press('Home');
+      await page.keyboard.type('Z');
+      await expect.poll(() => texts(page)).toContain('Zthe rest of this paragraph stays.');
+      await settled(page);
+      await page.keyboard.press('End');
+      await page.keyboard.type('W');
+      await expect.poll(() => texts(page)).toContain('Zthe rest of this paragraph stays.W');
+      expect(await texts(page)).toContain('The last paragraph stays.');
+    });
+
+    test(`DOCE-VERSIONS-3.3 puts the caret beside a deleted block pressed, never selecting across it (${layout})`, async ({
+      page,
+    }) => {
+      await openCase(page, 'lists', query);
+      const deleted = content(page).locator('[data-diff-deleted-block]', {
+        hasText: 'Second item is deleted',
+      });
+      const box = await deleted.first().boundingBox();
+      if (!box) throw new Error('no deleted block');
+      // Its upper half: the end of the item before it.
+      await page.mouse.click(box.x + 20, box.y + 2);
+      await page.keyboard.type('Q');
+      await expect.poll(() => texts(page)).toContain('First item staysQ');
+      // Its lower half: the start of the item after it.
+      await page.mouse.click(box.x + 20, box.y + box.height - 2);
+      await page.keyboard.type('R');
+      await expect.poll(() => texts(page)).toContain('RThird item was edited');
+      // Two and three presses select nothing.
+      await deleted.first().click({ clickCount: 3 });
+      expect(await page.evaluate(() => document.getSelection()?.isCollapsed)).toBe(true);
+      await deleted.first().dblclick();
+      expect(await page.evaluate(() => document.getSelection()?.isCollapsed)).toBe(true);
+      await expect(deleted).toHaveCount(1);
+      await expect(deleted.first()).toHaveText('Second item is deleted');
+    });
+  }
 });

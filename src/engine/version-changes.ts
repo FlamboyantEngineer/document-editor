@@ -31,6 +31,7 @@ import {
   versionChangeDecorations,
   type VersionChangeDisplay,
 } from './version-decorations.js';
+import { caretOutOfWidget, pressOnDeletedBlock } from './version-deleted-caret.js';
 import {
   countVersionChanges,
   isInVersionScope,
@@ -253,6 +254,19 @@ export function createVersionChanges(options: VersionChangesOptions): Plugin<Ver
     },
     props: {
       decorations: (state) => versionChangesKey.getState(state)?.decorations ?? null,
+      // A deleted block is not the document's: a press on it puts the caret beside it.
+      // A caret left inside a deleted word's wrapper moves out of it, before a key and after a press.
+      handleDOMEvents: {
+        mousedown: pressOnDeletedBlock,
+        mouseup: (view) => {
+          caretOutOfWidget(view);
+          return false;
+        },
+        keydown: (view) => {
+          caretOutOfWidget(view);
+          return false;
+        },
+      },
     },
   });
 }

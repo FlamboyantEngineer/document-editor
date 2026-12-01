@@ -181,6 +181,21 @@ export const VERSION_CASES: Readonly<Record<string, VersionCase>> = {
     older: file(h('h1', 'Scope'), p('a1', 'Everything here was deleted.'), p('a2', 'This too.')),
     newer: file({ type: 'paragraph', attrs: { id: sampleId('z1') } }),
   },
+  // Words deleted at a paragraph's end and at another's start, where the caret goes beside them.
+  'words-at-ends': {
+    older: file(
+      h('h1', 'Scope'),
+      p('a1', 'This paragraph lost the words at its end.'),
+      p('a2', 'Gone first, the rest of this paragraph stays.'),
+      p('a3', 'The last paragraph stays.'),
+    ),
+    newer: file(
+      h('h1', 'Scope'),
+      p('a1', 'This paragraph lost the words'),
+      p('a2', 'the rest of this paragraph stays.'),
+      p('a3', 'The last paragraph stays.'),
+    ),
+  },
   // Deleted paragraphs taller than a page together, so the pages make room for them.
   'page-gone': {
     older: file(
