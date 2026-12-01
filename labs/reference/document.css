@@ -1895,8 +1895,8 @@ a.de-contents__entry {
 }
 
 /* A block's bar is its `::after`; a display equation's, whose `::after` is its number, its
-   `::before`. */
-.de-document-editor :is([data-diff-change], [data-diff-deletion]):not(.de-math)::after,
+   `::before`. Words keep no bar of their own, so the rule's specificity stays below theirs. */
+.de-document-editor :where([data-diff-change], [data-diff-deletion]):not(.de-math)::after,
 .de-document-editor
   .de-math[data-display='display']:is([data-diff-change], [data-diff-deletion])::before {
   content: '';

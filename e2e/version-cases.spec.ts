@@ -150,6 +150,11 @@ test.describe('version cases lab', () => {
         return `${owner?.getAttribute('data-id') ?? '?'} ${element.textContent ?? ''}`;
       }),
     );
+    // A word marked takes no bar of its own.
+    const wordBars = await marks.evaluateAll((elements) =>
+      elements.map((element) => getComputedStyle(element, '::after').content),
+    );
+    expect(new Set(wordBars)).toEqual(new Set(['none']));
     expect(owners).toEqual(['b0000002 25', 'b0000002 30', 'b0000005  was edited']);
   });
 });
