@@ -1,6 +1,7 @@
 import { EditorState } from 'prosemirror-state';
 import { expect, it } from 'vitest';
 import { readFixture } from '../../test/collab-fixtures.js';
+import { insertedBlock, markBlocksInserted } from '../engine/suggested-blocks.js';
 import { decideSuggestions } from '../engine/suggestion-decisions.js';
 import { suggestTransaction } from '../engine/suggestions.js';
 import type { DocumentFile } from '../model/index.js';
@@ -139,6 +140,44 @@ it('DOCE-COLLAB-7.2 accepts authoring around another pending proposal without co
     checkDocumentChange({
       before: foreign,
       after: prefix,
+      actor: 'writer',
+      permissions: { ...permissions, edit: true },
+    }),
+  ).toBe(true);
+});
+
+it('DOCE-COLLAB-7.2 refuses a suggested split that takes another writer’s pending suggestion into its halves', () => {
+  const initial = EditorState.create({ doc: readFixture(file) });
+  let start = 0;
+  initial.doc.descendants((node, pos) => {
+    if (node.isText) start = pos;
+  });
+  const { insertion, deletion } = initial.schema.marks;
+  if (!insertion || !deletion) throw new Error('Missing suggestion marks.');
+  const before = initial.tr
+    .insertText('X', start)
+    .addMark(start, start + 1, insertion.create({ dataId: 'b0000001', dataAuthor: 'other' })).doc;
+  // The split as an editor that copies the paragraph's text into its halves sends it.
+  const tr = EditorState.create({ doc: before }).tr;
+  const suggesting = { tr, insertion, deletion, author: 'writer', newId: () => 'c0000001' };
+  const block = before.resolve(start).parent;
+  const [from, end] = [start - 1, start - 1 + block.nodeSize];
+  tr.setNodeMarkup(from, null, {
+    ...block.attrs,
+    suggestionSplitKind: 'deletion',
+    suggestionSplitId: 'c0000001',
+  });
+  tr.addMark(start, end - 1, deletion.create({ dataId: 'c0000001', dataAuthor: 'writer' }));
+  const halves = [block.content.cut(0, 4), block.content.cut(4)].map((content) =>
+    insertedBlock(suggesting, block, { id: 'c0000001', content }),
+  );
+  tr.insert(end, halves);
+  markBlocksInserted(suggesting, [end, tr.doc.content.size], 'c0000001');
+  expect(checkDocumentChange({ before, after: tr.doc, actor: 'writer', permissions })).toBe(false);
+  expect(
+    checkDocumentChange({
+      before,
+      after: tr.doc,
       actor: 'writer',
       permissions: { ...permissions, edit: true },
     }),

@@ -6,6 +6,7 @@ import type { GuardPermissions } from './guard-comments.js';
 import { citedFootnotes, settleRejectedFootnotes } from './guard-footnotes.js';
 import { canChangeGuardMarks } from './guard-marks.js';
 import { readGuardProposals } from './guard-proposals.js';
+import { splitsOverOthers } from './guard-splits.js';
 import { readContentChange } from './room-change-walk.js';
 
 interface ContentGuardOptions {
@@ -67,6 +68,16 @@ function canChangeProposals({ before, after, actor, permissions }: ContentGuardO
   return true;
 }
 
+// Whether the writer may comment, as the change needs, and may suggest the splits and joins it
+// makes: one copying another writer's suggestion into its new blocks would decide it.
+function mayCommentAndSplit(
+  { before, after, actor, permissions }: ContentGuardOptions,
+  needsComment: boolean,
+): boolean {
+  if (needsComment && !permissions.comment) return false;
+  return permissions.edit || !splitsOverOthers(before, after, actor);
+}
+
 /** Structural permission checks independent of update encoding and transaction origins. */
 export function checkDocumentChange({
   before,
@@ -88,7 +99,8 @@ export function checkDocumentChange({
     },
   });
   if (!marksAllowed) return false;
-  if (change.needs.has('comment') && !permissions.comment) return false;
+  if (!mayCommentAndSplit({ before, after, actor, permissions }, change.needs.has('comment')))
+    return false;
   if (!canChangeProposals({ before, after, actor, permissions })) return false;
   if (change.proposed.size > 0 && !permissions.suggest) return false;
   if (permissions.edit) return true;
