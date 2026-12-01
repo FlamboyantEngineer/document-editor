@@ -8,9 +8,10 @@ import type { ChangeInset, ChangeInsets } from '../../engine/index.js';
 // What carries a block's own bar: its kind of change, or blocks deleted beside it.
 const BARRED = '[data-diff-change], [data-diff-deletion]';
 
-// The box a block's bars keep their column against: its page's content, or the editor's content.
+// The box a block's bars keep their column against: its page's content or footnote area, or the
+// editor's content.
 function contentBoxOf(view: EditorView, block: HTMLElement): DOMRect {
-  const content = block.closest('.pm-page-content') ?? view.dom;
+  const content = block.closest('.pm-page-content, .pm-page-footnotes') ?? view.dom;
   return content.getBoundingClientRect();
 }
 

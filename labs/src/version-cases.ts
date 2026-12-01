@@ -1,0 +1,183 @@
+// The pairs of versions the version cases lab compares, one per case: the older version and the
+// newer one shown with its changes. Each case is a corner of the comparison: footnotes, blocks
+// deleted beside headings, lists and tables, tables that come and go, moved blocks that changed.
+
+import type { DocumentFile, StoredNode } from '../../src/model/index.js';
+import { text } from './lab-document.js';
+
+const p = (id: string, value: string | StoredNode[]): StoredNode => ({
+  type: 'paragraph',
+  attrs: { id },
+  content: typeof value === 'string' ? [text(value)] : value,
+});
+const h = (id: string, value: string): StoredNode => ({
+  type: 'heading',
+  attrs: { id, level: 1 },
+  content: [text(value)],
+});
+const cell = (id: string, value: string, header = false): StoredNode => ({
+  type: header ? 'tableHeader' : 'tableCell',
+  attrs: { id: `c${id}` },
+  content: [p(`p${id}`, value)],
+});
+const row = (id: string, a: string, b: string, header = false): StoredNode => ({
+  type: 'tableRow',
+  attrs: { id: `r${id}` },
+  content: [cell(`${id}a`, a, header), cell(`${id}b`, b, header)],
+});
+const table = (id: string, ...rows: StoredNode[]): StoredNode => ({
+  type: 'table',
+  attrs: { id },
+  content: rows,
+});
+const item = (id: string, value: string): StoredNode => ({
+  type: 'listItem',
+  attrs: { id: `i${id}` },
+  content: [p(`q${id}`, value)],
+});
+const list = (id: string, ...items: StoredNode[]): StoredNode => ({
+  type: 'bulletList',
+  attrs: { id },
+  content: items,
+});
+const file = (...content: StoredNode[]): DocumentFile => ({
+  formatVersion: 1,
+  sections: [{ name: null, content }],
+});
+const fruit = () =>
+  table(
+    't0000001',
+    row('1', 'Fruit', 'Colour', true),
+    row('2', 'Apple', 'Red or green'),
+    row('3', 'Lemon', 'Yellow'),
+  );
+const noted = (note: string | null): StoredNode =>
+  p('a1', [
+    text('A note follows this sentence'),
+    ...(note === null
+      ? []
+      : [{ type: 'footnote', attrs: { id: 'fn000001' }, content: [text(note)] }]),
+    text(' and the text goes on.'),
+  ]);
+
+/** A case: the older version, and the newer one the lab shows. */
+export interface VersionCase {
+  readonly older: DocumentFile;
+  readonly newer: DocumentFile;
+}
+
+/** The cases by name, in the order the lab lists them. */
+export const VERSION_CASES: Readonly<Record<string, VersionCase>> = {
+  footnote: {
+    older: file(h('h1', 'Scope'), noted('The note about apples.'), p('a2', 'Another paragraph.')),
+    newer: file(
+      h('h1', 'Scope'),
+      noted('The note about apples and lemons.'),
+      p('a2', 'Another paragraph.'),
+    ),
+  },
+  'footnote-gone': {
+    older: file(h('h1', 'Scope'), noted('The note about apples.'), p('a2', 'Another paragraph.')),
+    newer: file(h('h1', 'Scope'), noted(null), p('a2', 'Another paragraph.')),
+  },
+  'move-edit': {
+    older: file(
+      h('h1', 'Scope'),
+      p('a1', 'Alpha stays as it is.'),
+      p('a2', 'Beta stays as it is.'),
+      p('a3', 'Gamma is moved up and reworded.'),
+      p('a4', 'Delta stays as it is.'),
+    ),
+    newer: file(
+      h('h1', 'Scope'),
+      p('a3', 'Gamma was moved to the top and changed.'),
+      p('a1', 'Alpha stays as it is.'),
+      p('a2', 'Beta stays as it is.'),
+      p('a4', 'Delta stays as it is.'),
+    ),
+  },
+  'beside-table': {
+    older: file(
+      h('h1', 'Scope'),
+      p('a1', 'First paragraph stays.'),
+      p('a2', 'Deleted paragraph right before the table.'),
+      fruit(),
+      p('a3', 'Deleted paragraph right after the table.'),
+      p('a4', 'Last paragraph stays.'),
+    ),
+    newer: file(
+      h('h1', 'Scope'),
+      p('a1', 'First paragraph stays.'),
+      fruit(),
+      p('a4', 'Last paragraph stays.'),
+    ),
+  },
+  'table-rows': {
+    older: file(
+      h('h1', 'Scope'),
+      p('a1', 'Before the table.'),
+      fruit(),
+      p('a4', 'After the table.'),
+    ),
+    newer: file(
+      h('h1', 'Scope'),
+      p('a1', 'Before the table.'),
+      table(
+        't0000001',
+        row('1', 'Fruit', 'Colour', true),
+        row('2', 'Apple', 'Red'),
+        row('4', 'Plum', 'Purple'),
+      ),
+      p('a4', 'After the table.'),
+    ),
+  },
+  'table-gone': {
+    older: file(
+      h('h1', 'Scope'),
+      p('a1', 'Before the table.'),
+      fruit(),
+      p('a4', 'After the table.'),
+    ),
+    newer: file(
+      h('h1', 'Scope'),
+      p('a1', 'Before the table.'),
+      p('a4', 'After the table.'),
+      table('t0000002', row('5', 'New', 'Table'), row('6', 'Second', 'Row')),
+    ),
+  },
+  lists: {
+    older: file(
+      h('h1', 'Scope'),
+      list(
+        'l1',
+        item('1', 'First item stays'),
+        item('2', 'Second item is deleted'),
+        item('3', 'Third item is edited'),
+      ),
+      p('a4', 'After the list.'),
+    ),
+    newer: file(
+      h('h1', 'Scope'),
+      list(
+        'l1',
+        item('1', 'First item stays'),
+        item('3', 'Third item was edited'),
+        item('4', 'Fourth item is new'),
+      ),
+      p('a4', 'After the list.'),
+    ),
+  },
+  ends: {
+    older: file(
+      p('a0', 'The very first block is deleted.'),
+      h('h1', 'Scope'),
+      p('a1', 'Middle paragraph stays.'),
+      p('a9', 'The very last block is deleted.'),
+    ),
+    newer: file(h('h1', 'Scope'), p('a1', 'Middle paragraph stays.')),
+  },
+  'all-gone': {
+    older: file(h('h1', 'Scope'), p('a1', 'Everything here was deleted.'), p('a2', 'This too.')),
+    newer: file({ type: 'paragraph', attrs: { id: 'z1' } }),
+  },
+};
