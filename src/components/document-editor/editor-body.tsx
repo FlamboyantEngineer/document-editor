@@ -38,6 +38,7 @@ import { PagesView, useContentAttributes } from './pages-view.js';
 import { plainPaste, plainPasteCancels } from './plain-paste.js';
 import { debugParts } from './root-data.js';
 import { useStaleScripts } from './script-entries.js';
+import { suggestionAuthor } from './suggestion-policy.js';
 import { TableHandles } from './table-handles.js';
 import { type MenuKeys, menuTakesKey } from './trigger-menu.js';
 import {
@@ -203,8 +204,8 @@ function useEngineProps(
     viewProps: ReturnType<typeof useBodyViewProps>;
   },
 ) {
-  const { editable = true, suggesting = false, author = null } = props;
-  const dispatchBody = useDispatchBody(props, editable && suggesting, author);
+  const { editable = true, suggesting = false } = props;
+  const dispatchBody = useDispatchBody(props, editable && suggesting, suggestionAuthor(props));
   const projection = paged?.projection ?? null;
   const events = useProjectionEvents(projection, engine.events);
   const shownProps = useMemo(

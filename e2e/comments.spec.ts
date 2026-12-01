@@ -622,7 +622,33 @@ test.describe('comments lab', () => {
     await content(page).getByText('The log keeps').click();
     await page.keyboard.press('End');
     await page.keyboard.type(' Twice');
-    await expect(card(page, 'Twice')).toBeVisible();
+    // The card shows when its thread was started, once the editor started it.
+    await expect(card(page, 'Twice').locator('time')).toBeVisible();
+  });
+
+  test('DOCE-COMMENTS-2.41 starts one thread for a change of formatting, and keeps a reply on it', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('comments');
+    await page.getByLabel('Suggesting', { exact: true }).check();
+    await page.getByLabel('A thread for each suggestion').check();
+    await selectText(page, 'keeps');
+    await page.keyboard.press('Control+b');
+    const formatted = card(page, 'Change the formatting');
+    await expect(formatted.locator('time')).toBeVisible();
+    // Later pauses find the thread by the suggestion it names and start no other.
+    for (const typed of [' One', ' Two']) {
+      await content(page).getByText('Reports go').click();
+      await page.keyboard.press('End');
+      await page.keyboard.type(typed);
+      await expect(card(page, typed.trim()).locator('time')).toBeVisible();
+    }
+    await expect(formatted).toHaveCount(1);
+    await formatted.getByText('Change the formatting').click();
+    await formatted.getByRole('textbox', { name: 'Reply' }).fill('Why bold?');
+    await formatted.getByRole('button', { name: 'Reply' }).click();
+    await expect(formatted.getByText('Why bold?')).toBeVisible();
   });
 
   test('DOCE-COMMENTS-2.4 names a suggested join, and shows a deletion across paragraphs among the words it keeps', async ({

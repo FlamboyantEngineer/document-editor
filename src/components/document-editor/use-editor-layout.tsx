@@ -6,6 +6,7 @@ import type { LayoutState } from '../../pagination/index.js';
 import type { DocumentEditorProps } from './document-editor.js';
 import { useFirstLayout } from './first-layout.js';
 import { debugParts } from './root-data.js';
+import { suggestionAuthor } from './suggestion-policy.js';
 import { useDocumentLayout } from './use-document-layout.js';
 import { useDispatchBody, type useEngineView } from './use-editor-engine.js';
 import { type useLayoutTap, useMountTelemetry } from './use-editor-telemetry.js';
@@ -52,7 +53,7 @@ export function useEditorLayout(
   const paging = usePagedEditor({
     state,
     onStateChange: props.onStateChange,
-    body: useDispatchBody(props, editable && (props.suggesting ?? false), props.author ?? null),
+    body: useDispatchBody(props, editable && (props.suggesting ?? false), suggestionAuthor(props)),
     events: engine.events,
   });
   const { layoutState, onLayoutStateChange } = useLayoutState(root);
