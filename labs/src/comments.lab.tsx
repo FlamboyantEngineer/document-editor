@@ -1,6 +1,7 @@
 // Shows the comments margin (the document editor's `comments`): threads kept by the in-memory
 // host's comment store, anchored to the text they quote, and suggestions with Accept, Reject and a
-// thread of their own. Reading, the margin shows the threads without composers or decisions. The
+// thread of their own. Reading, the margin shows the threads without composers or decisions;
+// commenting only, the reader may not edit but starts threads, from the margin or the comment key. The
 // reader edits and deletes their own comments, reacts to any, shows resolved threads to reopen
 // them, and opens a thread through the editor's handle. The margin filters to the reader's own
 // threads, reads comments as Markdown, keeps to an audience and shows mentions without cards. The
@@ -202,6 +203,7 @@ const rejectOnlyOwn = (suggestion: Suggestion, me: string) => ({
 function Lab() {
   const [state, setState] = useState(initialState);
   const [reading, setReading] = useState(false);
+  const [commentingOnly, setCommentingOnly] = useState(false);
   const [resolved, setResolved] = useState(false);
   const [panel, setPanel] = useState(false);
   // The panel lists the threads beside the text as rows, unless the reader asks for full cards.
@@ -259,6 +261,15 @@ function Lab() {
             onChange={(event) => setReading(event.currentTarget.checked)}
           />{' '}
           Reading only
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            name="commenting-only"
+            checked={commentingOnly}
+            onChange={(event) => setCommentingOnly(event.currentTarget.checked)}
+          />{' '}
+          Commenting only
         </label>
         <label>
           <input
@@ -433,7 +444,7 @@ function Lab() {
         state={state}
         onStateChange={setState}
         template={TEMPLATE}
-        editable={!reading}
+        editable={!reading && !commentingOnly}
         suggesting={suggesting}
         handleRef={handle}
         onCopyLink={copyLinkOf(host, log)}

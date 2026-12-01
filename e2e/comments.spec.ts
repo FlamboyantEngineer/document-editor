@@ -53,6 +53,20 @@ test.describe('comments lab', () => {
     await expect(card(page, 'every').getByRole('button', { name: 'Accept' })).toBeVisible();
   });
 
+  test('DOCE-COMMENTS-3.1 gives every card of the margin one width', async ({ lab, page }) => {
+    await lab.open('comments');
+    await selectText(page, 'log');
+    await margin(page).getByRole('button', { name: 'Comment' }).click();
+    await page.keyboard.type('Ok');
+    await margin(page).getByRole('button', { name: 'Comment' }).click();
+    const cards = margin(page).locator('.de-document-comments__card');
+    await expect(cards).toHaveCount(3);
+    const widths = await cards.evaluateAll((items) =>
+      items.map((item) => Math.round(item.getBoundingClientRect().width)),
+    );
+    expect(new Set(widths).size).toBe(1);
+  });
+
   test('DOCE-COMMENTS-3.7 measures an anchor again when text typed before it moves it', async ({
     lab,
     page,
@@ -216,6 +230,25 @@ test.describe('comments lab', () => {
       content(page).locator('mark[data-comment-id]', { hasText: 'and to the log.' }),
     ).toHaveCount(1);
     await expect(card(page, 'Which log?')).toContainText('Ada Lovelace');
+  });
+
+  test('DOCE-COMMENTS-2.6 starts a thread with Mod-Alt-M for a reader who may comment but not edit', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('comments');
+    await page.getByLabel('Commenting only').check();
+    await expect(content(page)).toHaveAttribute('contenteditable', 'false');
+    await selectText(page, 'operator console');
+    await expect(content(page)).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+Alt+m');
+    await expect(margin(page).getByRole('textbox', { name: 'Add a comment' })).toBeFocused();
+    await page.keyboard.type('Which console?');
+    await margin(page).getByRole('button', { name: 'Comment' }).click();
+    await expect(
+      content(page).locator('mark[data-comment-id]', { hasText: 'operator console' }),
+    ).toHaveCount(1);
+    await expect(card(page, 'Which console?')).toContainText('Ada Lovelace');
   });
 
   test('DOCE-COMMENTS-2.7 edits the reader own comment and reacts to another', async ({
