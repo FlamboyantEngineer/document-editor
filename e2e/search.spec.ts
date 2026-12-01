@@ -202,4 +202,34 @@ test.describe('find bar and search pane', () => {
     await page.keyboard.press('Control+h');
     await expect(page.getByRole('textbox', { name: /Replace/ })).toBeFocused();
   });
+
+  test('DOCE-SEARCH-2.1 DOCE-SEARCH-2.3 keeps the find keys working for a reader after the bar closes', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('document-editor');
+    await page.getByLabel('Authoring').uncheck();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const scroller = page.locator('.de-document-editor__viewport .ui-scroll-region__viewport');
+    await content(page).locator('h1', { hasText: 'Timing' }).click();
+    // The replace key opens the find bar at its find box, as a reader cannot replace.
+    await page.keyboard.press('Control+h');
+    const find = page.getByRole('searchbox', { name: 'Find in document' });
+    await expect(find).toBeFocused();
+    await expect(page.getByRole('textbox', { name: /Replace/ })).toHaveCount(0);
+    await find.fill('the');
+    await expect(matches(page).first()).toBeAttached();
+    const status = page.locator('.de-document-editor__find').getByText(/ of \d+$/);
+    const before = await status.textContent();
+    await page.keyboard.press('F3');
+    await expect(status).not.toHaveText(before ?? '');
+    await page.keyboard.press('Shift+F3');
+    await expect(status).toHaveText(before ?? '');
+    // Closed, focus is back on the document, where the find key opens the bar again.
+    await page.keyboard.press('Escape');
+    await expect(find).toHaveCount(0);
+    await expect(scroller).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+f');
+    await expect(page.getByRole('searchbox', { name: 'Find in document' })).toBeFocused();
+  });
 });

@@ -44,7 +44,7 @@ import type { HostDialogProps } from './dialog-parts.js';
 import type { DocumentStatusBarOptions } from './document-status-bar.js';
 import type { ToolbarMenus } from './document-toolbar.js';
 import { EditorBody } from './editor-body.js';
-import { type ChromeProps, useWheelZoom } from './editor-chrome.js';
+import { type ChromeProps, useWheelZoom, useZoomKeys } from './editor-chrome.js';
 import type { EditorContentsOptions } from './editor-contents.js';
 import {
   type DocumentMarkup,
@@ -395,6 +395,7 @@ export function DocumentEditor(given: DocumentEditorProps) {
     ready,
   });
   useElementIdRepair(editable ? view : null, state, props.repairIds);
+  useZoomKeys(root, view, props);
   const refs = useCommentRefs();
   const [menuKeys] = useState<MenuKeys>(() => new Set());
   useReviewNotifications(view, props);
