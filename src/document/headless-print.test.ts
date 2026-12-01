@@ -15,7 +15,8 @@ function fakePage(ready: () => Promise<unknown>, load = () => Promise.resolve())
       return ready() as Promise<T>;
     },
     pdf: (options) => {
-      calls.push(`pdf ${String(options.preferCSSPageSize)} ${String(options.printBackground)}`);
+      const { preferCSSPageSize, printBackground, outline, tagged } = options;
+      calls.push(`pdf ${[preferCSSPageSize, printBackground, outline, tagged].join(' ')}`);
       return Promise.resolve(new Uint8Array([37, 80, 68, 70]));
     },
   };
@@ -27,14 +28,29 @@ describe('printSnapshot', () => {
     const { page, calls } = fakePage(() => Promise.resolve({ failed: [] }));
     const result = await printSnapshot(page, '<p>Hi</p>');
     expect(result).toEqual({ ok: true, pdf: new Uint8Array([37, 80, 68, 70]), failedImages: [] });
-    expect(calls).toEqual(['setContent <p>Hi</p> load', 'evaluate', 'pdf true true']);
+    expect(calls).toEqual(['setContent <p>Hi</p> load', 'evaluate', 'pdf true true true true']);
+  });
+
+  it('DOCE-EDITOR-6.26 prints bookmarks and tags by default, each switched off by its option', async () => {
+    const options = [{ outline: false }, { tagged: false }, { outline: false, tagged: false }];
+    const printed = [];
+    for (const each of options) {
+      const { page, calls } = fakePage(() => Promise.resolve({ failed: [] }));
+      await printSnapshot(page, '<p>Hi</p>', each);
+      printed.push(calls.at(-1));
+    }
+    expect(printed).toEqual([
+      'pdf true true false true',
+      'pdf true true true false',
+      'pdf true true false false',
+    ]);
   });
 
   it('DOCE-EDITOR-6.26 prints, naming the images that failed to load', async () => {
     const { page, calls } = fakePage(() => Promise.resolve({ failed: ['https://x.test/a.png'] }));
     const result = await printSnapshot(page, '<p>Hi</p>');
     expect(result.ok && result.failedImages).toEqual(['https://x.test/a.png']);
-    expect(calls).toContain('pdf true true');
+    expect(calls).toContain('pdf true true true true');
   });
 
   it('DOCE-EDITOR-6.26 prints nothing when the page is not ready in time', async () => {
@@ -43,7 +59,7 @@ describe('printSnapshot', () => {
       ok: false,
       reason: 'timeout',
     });
-    expect(calls).not.toContain('pdf true true');
+    expect(calls).not.toContain('pdf true true true true');
   });
   it('DOCE-EDITOR-6.26 times out a load and never starts readiness or prints afterward', async () => {
     let finishLoad = () => {};

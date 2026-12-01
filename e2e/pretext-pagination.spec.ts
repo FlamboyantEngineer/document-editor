@@ -1,3 +1,4 @@
+import { sampleId } from '../labs/src/sample-ids.js';
 import { expect, test } from './fixtures.js';
 
 const url = '/pretext-pagination.html';
@@ -37,7 +38,7 @@ test('DOCE-LABS-5.1 predicts off-document and keeps mounted pages bounded throug
   await expect(mounted).toHaveCount(3);
   await expect(
     mounted
-      .filter({ has: page.locator('[data-id^="workload-"]') })
+      .filter({ has: page.locator('[data-id]') })
       .and(page.locator(`[data-page="${String(largePage)}"]`)),
   ).toBeInViewport();
   await expect(mounted.and(page.locator('[data-page="1"]'))).toHaveCount(0);
@@ -56,10 +57,10 @@ test('DOCE-LABS-5.1 predicts off-document and keeps mounted pages bounded throug
 
   await page.getByRole('combobox', { name: 'Document', exact: true }).selectOption('unsupported');
   await expect(page.locator('#pretext-status')).toHaveText(
-    /unsupported-rule.*unsupported block horizontal_rule/u,
+    new RegExp(`${sampleId('unsupported-rule')}.*unsupported block horizontal_rule`, 'u'),
   );
   // A paragraph of only white space is laid out in the editor's pre-wrap, so it is not reported.
-  await expect(page.locator('#pretext-status')).not.toContainText('only-whitespace');
+  await expect(page.locator('#pretext-status')).not.toContainText(sampleId('only-whitespace'));
   await expect(mounted).toHaveCount(0);
 });
 
@@ -85,7 +86,7 @@ test('DOCE-LABS-5.2 compares natural HTML offsets, heights, boundaries and overf
     expect(result.pageDifferences).toEqual([]);
     expect(result.comparedPages).toBe(result.predictedPages);
     expect(
-      result.predictedBoundaries.flat().filter(([id]) => id === 'split-paragraph').length,
+      result.predictedBoundaries.flat().filter(([id]) => id === sampleId('split-paragraph')).length,
     ).toBeGreaterThan(1);
   }
   expect(parity.map(({ htmlPages }) => htmlPages)).toEqual([4, 4, 5]);

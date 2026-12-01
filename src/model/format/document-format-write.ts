@@ -21,7 +21,7 @@ import {
   type StoredTypeSpec,
 } from './document-format.js';
 import { copyAttribute } from './document-format-attrs.js';
-import { convertBlockRecord, writeRecordedMarks } from './format-records.js';
+import { convertBlockRecord, writeChangedTypes, writeRecordedMarks } from './format-records.js';
 import { withTableSuggestion } from './stored-table-suggestion.js';
 import type { RegionSettings, TemplatePin } from './template-format.js';
 
@@ -72,6 +72,7 @@ function writeMark(mark: Mark): StoredMark {
   const mapping = STORED_MARK_TYPES[mark.type.name];
   const attrs = writeAttrs(mark.attrs, mark.type.spec, mapping);
   if (attrs?.before) attrs.before = writeRecordedMarks(attrs.before, mark.type.schema, writeMark);
+  if (attrs?.changed) attrs.changed = writeChangedTypes(attrs.changed);
   return { type: mapping?.type ?? mark.type.name, ...(attrs ? { attrs } : {}) };
 }
 

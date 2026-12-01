@@ -534,7 +534,7 @@ div.de-host-view {
 
 /* Inline code on a forced line keeps its padding on each line piece, as the engine lays it out
    (DOCE-PAGINATION-11.2), so a continuation line's text starts where the engine put it. */
-:where(.de-document-editor) .de-forced-lines :not(pre) > code {
+:where(.de-document-editor) :is(.de-forced-lines:not(pre), .de-forced-lines :not(pre)) > code {
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
@@ -544,10 +544,18 @@ div.de-host-view {
   content-visibility: auto;
 }
 
-/* A page holding the selection never skips its layout, so the selection stays where it was put. */
+/* A page holding the selection never skips its layout, so the selection stays where it was put.
+   Nor do the pages next to it: the browser's line move jumps over a page it has not laid out. */
 :where(.de-document-editor[data-text-layout='pretext'])
   .de-document-editor__content
-  .pm-page[data-selection-page] {
+  .pm-page[data-selection-page],
+:where(.de-document-editor[data-text-layout='pretext'])
+  .de-document-editor__content
+  .pm-page[data-selection-page]
+  + .pm-page,
+:where(.de-document-editor[data-text-layout='pretext'])
+  .de-document-editor__content
+  .pm-page:has(+ .pm-page[data-selection-page]) {
   content-visibility: visible;
 }
 
@@ -692,8 +700,10 @@ div.de-host-view {
 
 /* The empty end after an inline node takes back more room than any line takes, so its line always
    fits at it: the browser never breaks between a node wider than its column and its end, which
-   would draw an empty line. */
-:where(.de-document-editor) .de-forced-lines__end:empty::before {
+   would draw an empty line. So does the space ending a part's last line inside inline code, which
+   a later part continues, so the code's padding after it never wraps its last word. */
+:where(.de-document-editor) .de-forced-lines__end:empty::before,
+:where(.de-document-editor) .de-forced-lines__part-end::after {
   content: '';
   margin-inline-end: -100000px;
 }
@@ -1893,10 +1903,27 @@ a.de-contents__entry {
 .de-document-editor [data-diff-change],
 .de-document-editor [data-diff-deletion] {
   position: relative;
+  --de-diff-bar-color: var(--doc-change-bar-modifications-color, #0000dd);
 }
 
-.de-document-editor [data-diff-change]::after,
-.de-document-editor [data-diff-deletion]:not([data-diff-change])::after {
+.de-document-editor [data-diff-change='insertion'] {
+  --de-diff-bar-color: var(--doc-change-bar-insertions-color, #00dd00);
+}
+
+.de-document-editor [data-diff-deletion]:not([data-diff-change]),
+.de-document-editor [data-diff-change='deletion'] {
+  --de-diff-bar-color: var(--doc-change-bar-deletions-color, #dd0000);
+}
+
+.de-document-editor [data-diff-change='formatting'] {
+  --de-diff-bar-color: var(--doc-change-bar-formatting-color, #dd00dd);
+}
+
+/* A block's bar is its `::after`; a display equation's, whose `::after` is its number, its
+   `::before`. Words keep no bar of their own, so the rule's specificity stays below theirs. */
+.de-document-editor :where([data-diff-change], [data-diff-deletion]):not(.de-math)::after,
+.de-document-editor
+  .de-math[data-display='display']:is([data-diff-change], [data-diff-deletion])::before {
   content: '';
   position: absolute;
   top: 0;
@@ -1904,27 +1931,14 @@ a.de-contents__entry {
   left: calc(var(--doc-change-bar-left, -12px) - var(--de-change-bar-inset-left, 0px));
   right: calc(var(--doc-change-bar-right, auto) - var(--de-change-bar-inset-right, 0px));
   width: var(--doc-change-bar-width, 4px);
-  background: var(--doc-change-bar-modifications-color, #0000dd);
-}
-
-.de-document-editor [data-diff-change='insertion']::after {
-  background: var(--doc-change-bar-insertions-color, #00dd00);
-}
-
-.de-document-editor [data-diff-deletion]:not([data-diff-change])::after,
-.de-document-editor [data-diff-change='deletion']::after {
-  background: var(--doc-change-bar-deletions-color, #dd0000);
-}
-
-.de-document-editor [data-diff-change='formatting']::after {
-  background: var(--doc-change-bar-formatting-color, #dd00dd);
+  background: var(--de-diff-bar-color);
 }
 
 /* Bars keep one column at the template's offset from the page's content: a block's measured inset
    (--de-change-bar-inset-left/right) cancels its indent. `auto` on the other side stays `auto`. */
 
 /* A block whose text changed has a bar beside each line that changed instead of one beside it. */
-.de-document-editor [data-diff-change][data-diff-lines]::after {
+.de-document-editor [data-diff-change][data-diff-lines]:not(.de-math)::after {
   content: none;
 }
 
@@ -1953,8 +1967,10 @@ a.de-contents__entry {
 
 /* The web layout shows no bars for changes from an older version; a pending suggestion's bar in
    the change bars markup stays, as it is the only sign of the suggestion there. */
-.de-document-editor[data-layout='web'] [data-diff-change]::after,
-.de-document-editor[data-layout='web'] [data-diff-deletion]::after,
+.de-document-editor[data-layout='web']
+  :is([data-diff-change], [data-diff-deletion]):not(.de-math)::after,
+.de-document-editor[data-layout='web']
+  .de-math:is([data-diff-change], [data-diff-deletion])::before,
 .de-document-editor[data-layout='web'] .de-change-lines__line:not([data-diff-line='suggestion']) {
   display: none;
 }

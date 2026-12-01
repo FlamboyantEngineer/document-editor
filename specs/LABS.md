@@ -57,6 +57,13 @@ With the shadcn/ui stylesheet, the editor's chrome shall read as shadcn/ui in bo
 Implementation: `shadcn.css`, `labs/shadcn/editor-chrome.css`, `labs/shadcn.css`
 Verification: `e2e/a11y.spec.ts`, `e2e/labs.spec.ts`
 
+### DOCE-LABS-1.8 - Sample documents with valid element ids
+
+Every element of a lab's sample documents shall hold an element id of the form the editor keeps (DOCE-EDITING-1.1), eight hexadecimal digits no other element of its document holds, or none, so an edit of structure keeps the ids as it keeps a real document's, and a comparison shows only what changed. A lab names its elements in its code and takes their ids from `sampleId`, the same for each name. A lab opened by a browser test shall fail it when an open editor's document holds an id of another form; a comparison's copies of deleted blocks are not elements. The version cases, the page-text workloads and the stress documents shall be checked without a browser. The regression documents are checked with the regression set. A document a lab opens on purpose with broken ids, to show their repair, is left out.
+
+Implementation: `labs/src/sample-ids.ts`, `labs/src/version-cases.ts`, `labs/src/versions.lab.tsx`, `labs/src/pagination.lab.ts`, `labs/src/layout-rules.lab.ts`, `labs/src/spikes/spike-projection.lab.tsx`, `labs/src/spikes/pretext/fixtures.ts`, `e2e/fixtures.ts`
+Verification: `labs/src/sample-documents.test.ts`, `e2e/versions.spec.ts`
+
 ## DOCE-LABS-2 - Stress labs
 
 ### DOCE-LABS-2.1 - Stress documents
