@@ -171,7 +171,7 @@ describe('comparing versions', () => {
     const keys = (older: StoredNode, newer: StoredNode) => {
       const doc = read(newer);
       const changes = compareVersions(read(older), doc, { suggestions: 'accepted' });
-      return versionChangeDecorations(doc, changes, { display: 'markup' })
+      return versionChangeDecorations(doc, changes, 'markup')
         .find()
         .map((decoration) => String((decoration.spec as { key?: string }).key ?? ''));
     };
@@ -428,7 +428,7 @@ describe('showing version changes', () => {
 
   it('DOCE-VERSIONS-2.1 marks changed blocks and lines, and in markup the words and blocks they lost', () => {
     const changes = compareVersions(older, newer);
-    const markup = versionChangeDecorations(newer, changes, { display: 'markup' }).find();
+    const markup = versionChangeDecorations(newer, changes, 'markup').find();
     // A node or inline decoration's attributes (ProseMirror keeps them on its type).
     const attrsOf = (decorations: typeof markup) =>
       decorations.map(
@@ -448,7 +448,7 @@ describe('showing version changes', () => {
     expect(attrsOf(markup)).not.toContainEqual({ 'data-diff-deletion': 'after' });
     // In bars, the replaced word is marked for its line's bar, no deleted text shows, and the
     // block after which blocks were deleted is marked.
-    const bars = versionChangeDecorations(newer, changes, { display: 'bars' }).find();
+    const bars = versionChangeDecorations(newer, changes, 'bars').find();
     expect(attrsOf(bars)).toContainEqual({ 'data-diff-line': 'modification' });
     expect(attrsOf(bars)).toContainEqual({ 'data-diff-deletion': 'after' });
     expect(bars).toHaveLength(4);
@@ -473,13 +473,14 @@ describe('showing version changes', () => {
   });
 
   it('DOCE-PAGINATION-11.11 draws deleted text word by word, and deleted blocks on lines of their own', () => {
-    // The words of each deleted text, by what the pages lay out, in drawing order.
+    // The words of each deleted text, by what the pages lay out, in drawing order; a deleted
+    // block's, as when it has nowhere to show between blocks.
     const words = (before: StoredNode[], after: StoredNode[]) => {
       const doc = read(...after);
-      return versionChangeDecorations(doc, compareVersions(read(...before), doc), {
-        display: 'markup',
-        blocks: 'lines',
-      })
+      const changes = compareVersions(read(...before), doc).map(
+        ({ shown: _, ...change }) => change,
+      );
+      return versionChangeDecorations(doc, changes, 'markup')
         .find()
         .map((decoration) => decoration.spec as { insertedText?: string; side?: number })
         .filter((spec) => spec.insertedText !== undefined || spec.side !== undefined)

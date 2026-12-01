@@ -7,6 +7,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { TemplateFile, TemplateSection } from '../format/template-format.js';
 import { headingNumberText, objectNumberText } from '../numbering/numbering-text.js';
+import { isDeletedCopy } from '../pagination/deleted-copies.js';
 import { splitPartOf } from '../pagination/split-part.js';
 import { trackTableHeaderCopies } from '../pagination/table-header-copies.js';
 import { documentSections, type RegionKind, sectionRegions } from '../schema/document-structure.js';
@@ -191,6 +192,7 @@ function countBlocks(content: ProseMirrorNode, start: number, counting: Counting
     const [node, offset, parent] = visit;
     const pos = start + offset;
     if (pos >= counting.end || counting.headerCopy(pos, visit) !== null) return false;
+    if (isDeletedCopy(node)) return false;
     if (counting.firstContents === null && isTableOfContents(node)) {
       counting.firstContents = pos;
     }

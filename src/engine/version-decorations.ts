@@ -288,17 +288,11 @@ function replacedText(change: VersionChange, doc: ProseMirrorNode, decorations: 
   });
 }
 
-/** How deleted blocks show in markup: between blocks, of their own kind, or as lines in a neighbour. */
-export type DeletedBlocksDisplay = 'blocks' | 'lines';
-
 // Marks the blocks before which, or after which, blocks were deleted; in markup, the deleted
-// blocks show between blocks, each of its own kind, or their text inside those, first or last, so
-// it is measured with them.
-function deletionDecorations(
-  changes: readonly VersionChange[],
-  { display, blocks }: { display: VersionChangeDisplay; blocks: DeletedBlocksDisplay },
-) {
-  const asBlocks = display === 'markup' && blocks === 'blocks';
+// blocks show between blocks, each of its own kind, and the text of one with nowhere to show there
+// inside those, first or last, so it is measured with them.
+function deletionDecorations(changes: readonly VersionChange[], display: VersionChangeDisplay) {
+  const asBlocks = display === 'markup';
   const shown = asBlocks ? changes.flatMap((change) => (change.shown ? [change.shown] : [])) : [];
   const decorations: Decoration[] = deletedBlockWidgets(shown);
   // The deleted blocks' texts by where they show, in order.
@@ -362,15 +356,9 @@ export function shownBlockChange(decorations: DecorationSet, block: VersionSpan)
 export function versionChangeDecorations(
   doc: ProseMirrorNode,
   changes: readonly VersionChange[],
-  {
-    display = 'markup',
-    blocks = 'blocks',
-  }: {
-    display?: VersionChangeDisplay;
-    blocks?: DeletedBlocksDisplay;
-  } = {},
+  display: VersionChangeDisplay = 'markup',
 ): DecorationSet {
-  const decorations = deletionDecorations(changes, { display, blocks });
+  const decorations = deletionDecorations(changes, display);
   for (const change of changes) {
     decorations.push(...blockChangeDecorations(change, { display, doc }));
   }

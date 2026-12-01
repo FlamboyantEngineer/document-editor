@@ -79,8 +79,6 @@ export function layoutOwnPlugins(latest: RefObject<DocumentLayoutOptions>): Plug
     createVersionChanges({
       previous: () => latest.current.compare?.previous ?? null,
       display: () => latest.current.compare?.display ?? 'markup',
-      // Pages lay a deleted block's text out in the block beside it; the web layout draws it whole.
-      deletedBlocks: () => (latest.current.layout === 'web' ? 'blocks' : 'lines'),
       suggestions: () => latest.current.compare?.suggestions ?? 'rejected',
       generated: () => latest.current.compare?.generated ?? false,
       scope: () => latest.current.compare?.scope ?? null,

@@ -14,6 +14,7 @@ import {
   formatCounterValue,
   hasParagraphNumberingContent,
   headingNumberText,
+  isDeletedCopy,
   normalizeParagraphLevel,
   type NumberingAffixes,
   type NumberingStyleConfig,
@@ -154,7 +155,7 @@ export function numberedHeadings(doc: ProseMirrorNode, template: TemplateFile): 
     section.descendants((node, offset) => {
       const name = node.type.name;
       if (name === 'page' || name === 'page_content') return true;
-      if (name !== 'heading' || node.attrs.docTitle) return false;
+      if (name !== 'heading' || node.attrs.docTitle || isDeletedCopy(node)) return false;
       const text = countHeading(node, counting, headings);
       if (text) found.push({ pos: sectionOffset + 1 + offset, text });
       return false;
@@ -195,7 +196,7 @@ export function numberedParagraphs(
     if (restarts) counting = freshCounting();
     const heads = config ? numberedParts(section) : null;
     const byHead = new Map<number, NumberedParagraph>();
-    section.descendants((node, offset) => {
+    const visit = (node: ProseMirrorNode, offset: number): boolean => {
       const name = node.type.name;
       if (inBody(node)) return true;
       if (name === 'heading' && !node.attrs.docTitle) countHeading(node, counting, headings);
@@ -228,7 +229,9 @@ export function numberedParagraphs(
         if (head !== undefined) byHead.set(head, numbered);
       }
       return false;
-    });
+    };
+    // A deleted block's copy the pages lay out counts nothing (DOCE-VERSIONS-2.7).
+    section.descendants((node, offset) => !isDeletedCopy(node) && visit(node, offset));
   });
   return found;
 }

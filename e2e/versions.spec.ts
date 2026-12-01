@@ -36,11 +36,11 @@ test.describe('versions lab', () => {
     );
     await expect(block(page, 'shall report each fault').locator('del')).toHaveText(['one']);
     await expect(block(page, 'Each report names')).toHaveAttribute('data-diff-change', 'insertion');
-    // A deleted block's text shows word by word (DOCE-PAGINATION-11.11).
-    const deleted = block(page, 'Each fault record').locator('del[data-diff-block]');
-    await expect
-      .poll(async () => (await deleted.allTextContents()).join(''))
-      .toBe('Operators may clear the log at any time.');
+    // A deleted block shows as a block of its own before the block kept after it
+    // (DOCE-VERSIONS-2.7), which does not hold its text.
+    const deleted = content(page).locator('[data-diff-deleted-block]');
+    await expect(deleted).toHaveText('Operators may clear the log at any time.');
+    await expect(block(page, 'Each fault record')).not.toContainText('Operators');
     await expect(block(page, 'Reports go')).toHaveAttribute('data-diff-change', 'move');
     await compareWith(page, 'Version 2');
     await expect(block(page, 'shall report each fault')).not.toHaveAttribute('data-diff-change');
@@ -82,6 +82,7 @@ test.describe('versions lab', () => {
     await page.getByLabel('Change bars').check();
     await expect(block(page, 'shall report each fault').locator('del')).toHaveCount(0);
     await expect(content(page).locator('del[data-diff-block]')).toHaveCount(0);
+    await expect(content(page).locator('[data-diff-deleted-block]')).toHaveCount(0);
     const inserted = await bar(page, 'Each report names');
     expect(inserted).toEqual({ color: 'rgb(0, 221, 0)', left: -15, width: 5 });
     expect((await bar(page, 'Reports go')).color).toBe('rgb(0, 0, 221)');

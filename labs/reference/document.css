@@ -1879,7 +1879,8 @@ a.de-contents__entry {
   background: var(--doc-change-bar-insertions-color, #00dd00);
 }
 
-.de-document-editor [data-diff-deletion]:not([data-diff-change])::after {
+.de-document-editor [data-diff-deletion]:not([data-diff-change])::after,
+.de-document-editor [data-diff-change='deletion']::after {
   background: var(--doc-change-bar-deletions-color, #dd0000);
 }
 

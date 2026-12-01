@@ -319,7 +319,7 @@ export function useDocumentLayout(
   useEffect(() => {
     latest.current.onStateChange(recompare);
     refresh.current?.();
-  }, [previous, display, suggestions, generated, scopeKey, layout]);
+  }, [previous, display, suggestions, generated, scopeKey]);
   useHostLayoutInputs(options, refresh);
   useLayoutDebug(options.debug, options.onStateChange, redraw);
   useRegionsEditable(
