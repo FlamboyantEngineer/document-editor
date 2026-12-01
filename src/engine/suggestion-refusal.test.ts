@@ -1,4 +1,4 @@
-import { lift } from 'prosemirror-commands';
+import { joinBackward, lift } from 'prosemirror-commands';
 import type { Node } from 'prosemirror-model';
 import { wrapInList } from 'prosemirror-schema-list';
 import { type Command, EditorState, TextSelection } from 'prosemirror-state';
@@ -83,6 +83,19 @@ describe('a change suggest mode cannot record', () => {
       reason = suggestionRefusalReason(tr);
     });
     expect(reason).toBe('block');
+  });
+
+  it('DOCE-SUGGESTIONS-1.5 tells a join it cannot record: of an empty block, or of a block already suggested', () => {
+    const atStart = (state: EditorState) =>
+      state.apply(state.tr.setSelection(TextSelection.create(state.doc, state.selection.from - 1)));
+    const empty = atStart(caretIn(stateOf({ type: 'paragraph' }, paragraph('Second')), 'Second'));
+    const refused = suggested(empty, joinBackward);
+    expect(refused.doc.eq(empty.doc)).toBe(true);
+    expect(suggestionRefusalOf(refused)).toEqual({ reason: 'join', count: 1 });
+    const two = atStart(caretIn(stateOf(paragraph('First'), paragraph('Second')), 'Second'));
+    const joined = suggested(two, joinBackward);
+    const again = suggested(atStart(caretIn(joined, 'Second')), joinBackward);
+    expect(suggestionRefusalOf(again)).toEqual({ reason: 'join', count: 1 });
   });
 
   it('DOCE-SUGGESTIONS-1.5 forgets the refusal at the writer’s next change, and counts a new one', () => {
