@@ -283,9 +283,10 @@ describe('reading word processing documents', () => {
       expect.arrayContaining([
         warning('formatting-left-out', 'colour', 1),
         warning('field-as-text', 'DATE', 1),
-        warning('equation-as-text', '', 1),
       ]),
     );
+    // The equation is read as LaTeX (DOCE-IMPORT-2.2), so none is kept as text.
+    expect(result.warnings.map(({ code }) => code)).not.toContain('equation-as-text');
   });
 
   it('DOCE-IMPORT-2.3 reads lists, nesting, start numbers and numbered paragraphs', async () => {
