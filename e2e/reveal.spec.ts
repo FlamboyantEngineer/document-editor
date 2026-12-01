@@ -95,6 +95,8 @@ test.describe('the caret and matches come into view', () => {
     await find(page, content(page).locator('.pm-page-content > p').nth(3), 'river');
     // From the first matches back past the first to the last, on the 300th page, and on again.
     const bar = page.locator('.de-document-editor__find');
+    // Counting thousands of matches can outlast the first match's step on a slow machine.
+    await expect(bar).toContainText(/\d+ of 4375/);
     const current = Number(/(\d+) of 4375/.exec(await bar.innerText())?.[1]);
     expect(current).toBeLessThan(20);
     await expectEachStepShown(page, 'Shift+Enter', current + 1);
