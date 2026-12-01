@@ -16,6 +16,7 @@ import {
   findElements,
   type XmlElement,
 } from '../xml-read.js';
+import type { OutputBudget } from './docx-checks.js';
 import { readDrawing } from './docx-drawing.js';
 import {
   CAPTION_LABEL_MARK,
@@ -49,6 +50,8 @@ export interface DocxReading {
   readonly open: { comments: string[]; fields: Field[]; contents?: boolean };
   /** Whether tracked changes and comments are kept as suggestions and comment marks. */
   readonly keepsReview: boolean;
+  /** What the reading has made so far, which every run's content is counted against. */
+  readonly budget: OutputBudget;
 }
 
 const MONOSPACE =
@@ -228,7 +231,9 @@ function readRun(run: XmlElement, reading: DocxReading, around: StoredMark[]): S
     const mark = reading.commentMark(id);
     if (mark) marks = withMark(marks, mark);
   }
-  return readRunContent(run, reading, marks);
+  const content = readRunContent(run, reading, marks);
+  reading.budget.charge(content);
+  return content;
 }
 
 function hyperlinkMark(element: XmlElement, reading: DocxReading): StoredMark | null {

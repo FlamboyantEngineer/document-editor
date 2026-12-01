@@ -4,13 +4,8 @@
 import type { EditorState } from 'prosemirror-state';
 import type { CommentThread } from '../../host/index.js';
 import { type CommentsFilter, isThreadShown, type ThreadFilter } from './comment-filters.js';
-import {
-  caretKey,
-  type CommentItem,
-  findCommentItems,
-  isSameItems,
-  keepCommentItems,
-} from './comment-items.js';
+import { caretKey, type CommentItem, findCommentItems, keepCommentItems } from './comment-items.js';
+import { isSameItems } from './same-items.js';
 import type { ListedThreads } from './use-card-context.js';
 
 /** Whether the panel holds the threads alone (pane placement), and the reader may comment. */

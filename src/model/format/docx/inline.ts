@@ -1,12 +1,12 @@
 // Inline content as Word's runs: text in its formats, links, line breaks, math as its source,
-// footnote references, abbreviations, mentions, page fields and variables, each run inside the
+// footnote references, abbreviations, mentions, signers' names, page fields and variables, each run inside the
 // ranges of the comments that mark it. Suggestions are left out by the writers' rule.
 
 import { safeHref } from '../../schema/dom-attributes.js';
 import { type StoredMark, storedMathSource, type StoredNode } from '../document-format.js';
 import { isLeftOut, writtenFormats } from '../left-out.js';
-import { variableText } from '../writer-values.js';
-import { commentEnds, commentStarts } from './comments.js';
+import { variableValue } from '../writer-values.js';
+import { commentEnds, commentStarts, withoutComments } from './comments.js';
 import { escapeXml } from './word-xml.js';
 import { linkId, type Writing } from './writing.js';
 
@@ -59,20 +59,36 @@ const PAGE_FIELDS: Readonly<Record<string, string>> = {
 };
 
 // A variable: a page field for the page's number and count, else its value in a content control
-// tagged with its key, so a reader finds the variable again.
+// tagged with its key, so a reader finds the variable again; empty with no value, as the editor
+// shows it.
 function variableRun(node: StoredNode, writing: Writing): string {
   const key = text(node.attrs?.key);
   const page = Object.hasOwn(PAGE_FIELDS, key) ? PAGE_FIELDS[key] : undefined;
   if (page) return field(page, '1');
   const tag = `<w:sdtPr><w:tag w:val="${escapeXml(`variable:${key}`)}"/></w:sdtPr>`;
-  return `<w:sdt>${tag}<w:sdtContent>${run(variableText(node, writing.values))}</w:sdtContent></w:sdt>`;
+  const value = variableValue(node, writing.values, writing.storedValues) ?? '';
+  return `<w:sdt>${tag}<w:sdtContent>${run(value)}</w:sdtContent></w:sdt>`;
 }
 
 function footnoteRun(node: StoredNode, writing: Writing): string {
-  // A footnote's runs are in the footnotes part, which names its links by its own relationships.
-  writing.footnotes.push(inlines(node.content, { ...writing, links: writing.footnoteLinks }));
+  // A footnote's runs are in the footnotes part, which names its links by its own relationships;
+  // the comments on its text are around its reference (`createWordComments`).
+  writing.footnotes.push(
+    inlines(node.content, {
+      ...writing,
+      links: writing.footnoteLinks,
+      comments: withoutComments(writing.comments),
+    }),
+  );
   const id = String(writing.footnotes.length);
   return `<w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteReference w:id="${id}"/></w:r>`;
+}
+
+// A signature as the signer's name on a line to sign on, underlined as the editor draws it; an
+// unnamed one as the line alone.
+function signatureRun(node: StoredNode): string {
+  const name = text(node.attrs?.label).trim();
+  return run(name || '\u00a0'.repeat(24), '<w:u w:val="single"/>');
 }
 
 function abbreviationRun(node: StoredNode): string {
@@ -80,6 +96,12 @@ function abbreviationRun(node: StoredNode): string {
   return run(
     display === 'short' ? text(abbreviation) : `${text(expansion)} (${text(abbreviation)})`,
   );
+}
+
+// A node the writer does not know, as its content; one with none is reported as left out.
+function unknownRuns(node: StoredNode, writing: Writing): string {
+  if (!node.content) writing.leftOut({ type: node.type, reason: 'unknown' });
+  return inlines(node.content, writing);
 }
 
 function inlineRuns(node: StoredNode, writing: Writing): string {
@@ -96,6 +118,8 @@ function inlineRuns(node: StoredNode, writing: Writing): string {
       return abbreviationRun(node);
     case 'mention':
       return run(`@${text(node.attrs?.label)}`);
+    case 'signature':
+      return signatureRun(node);
     case 'variable':
       return variableRun(node, writing);
     case 'image':
@@ -104,7 +128,7 @@ function inlineRuns(node: StoredNode, writing: Writing): string {
       // An inline embed is written as the text it shows, in the text style around it.
       return textRun({ ...node, type: 'text', text: text(node.attrs?.text) }, writing);
     default:
-      return inlines(node.content, writing);
+      return unknownRuns(node, writing);
   }
 }
 

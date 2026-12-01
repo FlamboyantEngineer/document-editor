@@ -1,10 +1,13 @@
 // Records each decision the editor's own transactions make on the threads of the suggestions it
 // decided, whichever way it was made: a card, the context menu, the handle or a host's command.
 
+import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import {
   isLocalEdit,
+  isUndoOrRedo,
+  listSuggestions,
   type Suggestion,
   suggestionDecisionOf,
   type SuggestionDecisionReport,
@@ -54,7 +57,57 @@ export function recordDecision(comments: CommentThreads, report: SuggestionDecis
   }
 }
 
-/** Records on the threads the decisions the reader's transactions from `source` make. */
+/** The decisions an undo took back, by suggestion, to record again when a redo makes them. */
+type TakenBack = Map<string, ThreadDecision>;
+
+// The decision a thread records for a suggestion that is back in the document.
+function recordedFor(suggestion: Suggestion, threads: CommentThreads['threads']) {
+  const thread = suggestionThreadOf(suggestion, threads);
+  const decision = thread?.decision;
+  if (!thread || decision?.suggestion !== suggestion.id) return null;
+  return { threadId: thread.id, ...decision };
+}
+
+/**
+ * Follows an undo or a redo of the reader's on the threads (DOCE-COMMENTS-2.42): a suggestion it
+ * brings back whose thread records a decision on it has the decision taken back and its thread
+ * opened again, and a suggestion whose decision was taken back that a redo decides again has the
+ * decision recorded again. Resolving, opening, starting and deleting threads are never undone.
+ */
+function followUndo(
+  comments: CommentThreads,
+  { before, after }: { before: ProseMirrorNode; after: ProseMirrorNode },
+  taken: TakenBack,
+): void {
+  const [was, now] = [listSuggestions(before), listSuggestions(after)];
+  const ids = (list: readonly Suggestion[]) => new Set(list.map((each) => each.id));
+  const [wasIds, nowIds] = [ids(was), ids(now)];
+  for (const suggestion of now) {
+    const recorded = wasIds.has(suggestion.id) ? null : recordedFor(suggestion, comments.threads);
+    if (!recorded) continue;
+    const { threadId, decision, dependsOn } = recorded;
+    taken.set(suggestion.id, { threadId, suggestion: suggestion.id, decision, dependsOn });
+    const asked = comments.undecide
+      ? comments.undecide(threadId)
+      : comments.setState(threadId, 'open');
+    void asked.catch(() => undefined);
+  }
+  for (const suggestion of was) {
+    const decision = nowIds.has(suggestion.id) ? undefined : taken.get(suggestion.id);
+    if (!decision) continue;
+    taken.delete(suggestion.id);
+    if (comments.threads.get(decision.threadId)?.decision) continue;
+    const recorded = comments.decide
+      ? comments.decide(decision)
+      : comments.setState(decision.threadId, 'resolved');
+    void recorded.catch(() => undefined);
+  }
+}
+
+/**
+ * Records on the threads the decisions the reader's transactions from `source` make, and follows
+ * their undos and redos (`followUndo`).
+ */
 export function useDecisionRecords(
   comments: CommentThreads,
   source: TransactionSource | undefined,
@@ -63,13 +116,15 @@ export function useDecisionRecords(
   useLayoutEffect(() => {
     latest.current = comments;
   });
-  useEffect(
-    () =>
-      source?.subscribe((tr) => {
-        const report = suggestionDecisionOf(tr);
-        // Another writer's decision is recorded by that writer's editor.
-        if (report && isLocalEdit(tr)) recordDecision(latest.current, report);
-      }),
-    [source],
-  );
+  useEffect(() => {
+    const taken: TakenBack = new Map();
+    return source?.subscribe((tr) => {
+      // Another writer's decision is recorded by that writer's editor.
+      if (!isLocalEdit(tr)) return;
+      const report = suggestionDecisionOf(tr);
+      if (report) recordDecision(latest.current, report);
+      else if (isUndoOrRedo(tr))
+        followUndo(latest.current, { before: tr.before, after: tr.doc }, taken);
+    });
+  }, [source]);
 }

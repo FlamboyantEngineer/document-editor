@@ -57,6 +57,8 @@ export interface CommentThreads {
     | null;
   /** Records how a thread's suggestion was decided and resolves it, while the store can. */
   decide: ((decision: ThreadDecision) => Promise<CommentThread>) | null;
+  /** Takes back a thread's recorded decision and opens it again, while the store can. */
+  undecide: ((threadId: string) => Promise<CommentThread>) | null;
   /** Changes a thread's quote, target or change, while the store can. */
   update:
     | ((

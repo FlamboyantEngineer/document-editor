@@ -9,6 +9,16 @@
  * browser's limit, and the context levels of an object's number, left out while no heading has
  * opened them.
  */
+/*
+ * How many items come before an ordered list that starts past 1 (DOCE-PAGINATION-4.1). It does not
+ * inherit: a list nested in a list's continuation numbers from its own start, not its parent's.
+ */
+@property --de-list-start {
+  syntax: '<integer>';
+  inherits: false;
+  initial-value: 0;
+}
+
 @counter-style de-upper-roman {
   system: additive;
   range: 1 infinite;
