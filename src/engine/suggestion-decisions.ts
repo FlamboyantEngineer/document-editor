@@ -2,7 +2,7 @@
 // and deletes, and commands that accept or reject them. A suggestion's parts are its marks and
 // blocks: those that share an id, and those discussed in the same comment thread.
 
-import type { Mark, Node as ProseMirrorNode } from 'prosemirror-model';
+import type { Mark, MarkType, Node as ProseMirrorNode } from 'prosemirror-model';
 import { type Command, PluginKey, type Transaction } from 'prosemirror-state';
 import { keepAuthor } from './accepted-credit.js';
 import { decideFormatting } from './suggested-formatting.js';
@@ -259,16 +259,8 @@ export function decideSuggestions(
       chosen: (dataId, thread) => chosenOf(keyOf(dataId, thread)) !== null,
     });
     if (!node.isInline) return true;
-    for (const mark of node.marks) {
-      const id = chosenOf(markKey(mark));
-      if (id === null) continue;
-      if (mark.type === kept) {
-        tr.removeMark(pos, pos + node.nodeSize, mark);
-        const author = authors.get(id) ?? null;
-        if (kept === insertion) keepAuthor(tr, { node, pos }, { author, decider });
-      }
-      if (mark.type === removed) ranges.push([pos, pos + node.nodeSize]);
-    }
+    if (decideText(tr, { node, pos }, { kept, removed, chosenOf, authors, decider }))
+      ranges.push([pos, pos + node.nodeSize]);
     return false;
   });
   for (const [from, to] of ranges.reverse()) {
@@ -286,6 +278,37 @@ export function decideSuggestions(
   };
   tr.setMeta(decisionKey, report);
   return report;
+}
+
+interface DecidingText {
+  readonly kept: MarkType;
+  readonly removed: MarkType;
+  /** The chosen suggestion a mark's key belongs to, or null. */
+  readonly chosenOf: (key: string | null) => string | null;
+  readonly authors: ReadonlyMap<string, string | null>;
+  readonly decider: string | null;
+}
+
+// Decides the suggestion marks of an inline node: removes the kept kind's marks, crediting kept
+// insertions to their writer, and says whether the node goes. Text two writers inserted or
+// deleted alike carries two marks of a kind: the first writer keeps the credit, and it goes once.
+function decideText(
+  tr: Transaction,
+  at: { node: ProseMirrorNode; pos: number },
+  { kept, removed, chosenOf, authors, decider }: DecidingText,
+): boolean {
+  const { node, pos } = at;
+  let [credited, goes] = [kept.name !== 'insertion', false];
+  for (const mark of node.marks) {
+    const id = chosenOf(markKey(mark));
+    if (id === null) continue;
+    goes ||= mark.type === removed;
+    if (mark.type !== kept) continue;
+    tr.removeMark(pos, pos + node.nodeSize, mark);
+    if (!credited) keepAuthor(tr, at, { author: authors.get(id) ?? null, decider });
+    credited = true;
+  }
+  return goes;
 }
 
 const markKey = (mark: Mark) => keyOf(text(mark.attrs.dataId), text(mark.attrs.commentId));
