@@ -69,6 +69,21 @@ function captionLabels(doc: ProseMirrorNode, template: TemplateFile) {
  * identities.
  */
 export function captionNumbers(doc: ProseMirrorNode, template: TemplateFile): CaptionNumbers {
+  // The pages' numbering and the engine's each ask for a document's labels as it changes: the
+  // catalog walks the whole document, so it is walked once for each document and template.
+  const kept = keptNumbers.get(doc);
+  if (kept?.template === template) return kept.numbers;
+  const numbers = numbersOf(doc, template);
+  keptNumbers.set(doc, { template, numbers });
+  return numbers;
+}
+
+const keptNumbers = new WeakMap<
+  ProseMirrorNode,
+  { readonly template: TemplateFile; readonly numbers: CaptionNumbers }
+>();
+
+function numbersOf(doc: ProseMirrorNode, template: TemplateFile): CaptionNumbers {
   const labels = captionLabels(doc, template);
   const ids = new Map<string, string>();
   for (const [caption, label] of labels) {
