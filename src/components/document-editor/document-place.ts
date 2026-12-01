@@ -121,10 +121,12 @@ function onScrolled(place: Place, scroller: Element) {
 }
 
 // After the scroller or the document changed size: the text kept still on screen when the
-// scroller moved, and the pages centred again while the reader has not moved sideways.
+// scroller moved, unless it shows the document's top, and the pages centred again while the reader has not moved sideways.
 function onResized(scroller: Element, place: Place): Place {
   const moved = scroller.getBoundingClientRect().top - place.frameTop;
-  if (moved !== 0) scroller.scrollTop += moved;
+  // At the document's top the area keeps showing it, as the document opens with the chrome
+  // still settling.
+  if (moved !== 0 && scroller.scrollTop > 0) scroller.scrollTop += moved;
   const centred = place.centredLeft === null ? null : centrePages(place.view, scroller);
   return readPlace(scroller, { ...place, centredLeft: centred });
 }

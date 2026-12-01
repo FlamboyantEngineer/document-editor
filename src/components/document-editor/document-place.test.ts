@@ -115,6 +115,12 @@ describe("the reader's place", () => {
     frame.top = 0;
     resized();
     expect(scroller.scrollTop).toBe(500);
+    // At the document's top, as it opens with the chrome settling, the top keeps showing.
+    scroller.scrollTop = 0;
+    scroller.dispatchEvent(new Event('scroll'));
+    frame.top = 24;
+    resized();
+    expect(scroller.scrollTop).toBe(0);
   });
 
   it('DOCE-EDITOR-6.35 leaves the pages where the reader scrolled them sideways', () => {
