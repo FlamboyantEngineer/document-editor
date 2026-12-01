@@ -116,6 +116,18 @@ function pageMetrics(page: PageSettings): PageMetrics {
   };
 }
 
+/** The share of the height between a page's top and bottom margins a header or footer may take. */
+const REGION_SHARE = 1 / 3;
+
+/**
+ * The most a header's or footer's content takes on a page of a height between its margins: a third
+ * of it, so one taller than that leaves the page's text its room, the rest cut off
+ * (DOCE-PAGINATION-11.10); no limit on a page of no known height.
+ */
+export function regionMaxHeight(body: number): number {
+  return body > 0 ? body * REGION_SHARE : Number.POSITIVE_INFINITY;
+}
+
 function pageProperties(page: PageSettings): CustomProperties {
   const metrics = pageMetrics(page);
   const px = (value: number) => `${String(value)}px`;
@@ -123,6 +135,8 @@ function pageProperties(page: PageSettings): CustomProperties {
   if (metrics.width && metrics.height) {
     properties['--doc-page-width'] = px(metrics.width);
     properties['--doc-page-height'] = px(metrics.height);
+    const most = regionMaxHeight(metrics.height - metrics.margins.top - metrics.margins.bottom);
+    if (Number.isFinite(most)) properties['--doc-page-region-max-height'] = px(most);
   }
   for (const side of ['top', 'right', 'bottom', 'left'] as const) {
     const margin = lengthToCssPx(page.margins?.[side]);

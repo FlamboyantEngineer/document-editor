@@ -1,9 +1,10 @@
 // The text of the editor's own banners: a change suggest mode could not record, the document out of
-// step with its template, the fonts that did not load, and pages that cannot be laid out.
+// step with its template, a page header or footer cut off, the fonts that did not load, and pages
+// that cannot be laid out.
 
 import type { SuggestionRefusalReason } from '../../engine/suggestion-refusal.js';
 import type { SectionDrift } from '../../engine/template-sync.js';
-import type { BrowserLayoutReason } from '../../pagination/index.js';
+import type { BrowserLayoutReason, PageRegionName } from '../../pagination/index.js';
 
 /** The text of the editor's banners. */
 export interface BannerLabels {
@@ -27,6 +28,10 @@ export interface BannerLabels {
   readonly templateUpdated: string;
   /** Moves the document to the newer template revision. */
   readonly updateTemplate: string;
+  /** A page header or footer is taller than a third of its page, which cuts it off. */
+  readonly regionsClipped: string;
+  /** Which regions, and what the writer can do. */
+  readonly regionsClippedDetail: (regions: readonly PageRegionName[]) => string;
   readonly fontsMissing: string;
   /** Which families did not load. */
   readonly fontsMissingDetail: (families: readonly string[]) => string;
@@ -62,6 +67,8 @@ const REFUSALS: Readonly<Record<SuggestionRefusalReason, string>> = {
   block: 'Suggestions cannot record inserting this kind of block.',
   formatting: 'Suggestions cannot record this formatting change.',
   object: 'Suggestions cannot record deleting this object whole.',
+  pending:
+    'Suggestions cannot record splitting a paragraph that holds another writer’s suggestion, until that suggestion is decided.',
   other: 'Suggestions cannot record this change.',
 };
 
@@ -76,6 +83,9 @@ export const DEFAULT_BANNER_LABELS: BannerLabels = {
   updateFromTemplate: 'Update from template',
   templateUpdated: 'The template has a newer version',
   updateTemplate: 'Use the newer version',
+  regionsClipped: 'A page header or footer is cut off',
+  regionsClippedDetail: (regions) =>
+    `The ${list.format(regions)} ${regions.length === 1 ? 'is' : 'are'} taller than a third of the page between its margins, so what is below that does not show. Shorten ${regions.length === 1 ? 'it' : 'them'} in the template.`,
   fontsMissing: 'Some fonts did not load',
   fontsMissingDetail: (families) =>
     `${list.format(families)} ${families.length === 1 ? 'shows' : 'show'} in a fallback font, so pages may break differently.`,

@@ -1,0 +1,141 @@
+{
+  "formatVersion": 1,
+  "id": "regression-split-code",
+  "name": "Justified serif with code at a split",
+  "parent": "regression-base",
+  "page": {
+    "size": "A5"
+  },
+  "styles": {
+    "paragraph": {
+      "font": "Serif",
+      "size": "14pt",
+      "lineHeight": 1.75,
+      "spaceBefore": "6pt",
+      "spaceAfter": "8pt",
+      "alignment": "justify"
+    },
+    "codeBlock": {
+      "size": "11pt"
+    }
+  },
+  "header": {
+    "content": [
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "To, keep state-of-the-art morning"
+          },
+          {
+            "type": "text",
+            "text": " "
+          },
+          {
+            "type": "text",
+            "text": "12:30 fjords of",
+            "marks": [
+              {
+                "type": "code"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": " "
+          },
+          {
+            "type": "variable",
+            "attrs": {
+              "key": "page.current"
+            }
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "attrs": {
+          "style": "tight"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "VA by fjords 100% [bracket] at it go"
+          }
+        ]
+      },
+      {
+        "type": "table",
+        "content": [
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableCell",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "it’s"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "lantern 1,000 go re-read 100% 12:30 We a"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "spacingToContent": "3pt"
+  },
+  "footnotes": {
+    "text": {
+      "lineHeight": 1.75
+    }
+  },
+  "sections": [
+    {
+      "name": "case",
+      "label": "case",
+      "required": true
+    },
+    {
+      "name": "code",
+      "label": "code",
+      "required": true
+    },
+    {
+      "name": "bold",
+      "label": "bold",
+      "required": true
+    },
+    {
+      "name": "unnoted",
+      "label": "unnoted",
+      "required": true
+    },
+    {
+      "name": "cell",
+      "label": "cell",
+      "required": true
+    }
+  ]
+}

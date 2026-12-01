@@ -22,25 +22,37 @@ interface RegionReads {
   readonly total: boolean;
 }
 
+/** A page header or footer. */
+export type PageRegionName = 'header' | 'footer';
+
 /** The room a section's header and footer take on each page. */
 export interface SectionRegions {
   /** On the page of a number, counted through the document from 1, among a count of pages. */
   on(page: number, pages: number): { readonly header: number; readonly footer: number };
   readonly reads: RegionReads;
+  /** The regions laid out so far taller than their room, which cuts them off (DOCE-PAGINATION-11.10). */
+  clipped(): readonly PageRegionName[];
 }
 
 interface RegionRoomOf {
   readonly room: (page: number, pages: number) => number;
   readonly reads: RegionReads;
+  /** Whether any page's region was laid out taller than its room. */
+  readonly clipped: () => boolean;
 }
 
 const PAGE_CURRENT = 'page.current';
 const PAGE_TOTAL = 'page.total';
 const READS_NONE: RegionReads = { current: false, total: false };
 
-const fixed = (height: number): RegionRoomOf => ({ room: () => height, reads: READS_NONE });
+const fixed = (height: number, clipped = false): RegionRoomOf => ({
+  room: () => height,
+  reads: READS_NONE,
+  clipped: () => clipped,
+});
 
-// The room a page header or footer takes, with its margins, on each page; an empty one takes none.
+// The room a page header or footer takes, with its margins, on each page; an empty one takes none,
+// and one taller than a third of the page's text height that third, the rest cut off.
 // The layout engine gives it as it lays the region out (`measureRegion`), with the texts its
 // template variables show (`createPageVariables`) and the page's own number and count where it
 // shows them; one it cannot lay out takes none. Nothing drawn is read.
@@ -52,12 +64,17 @@ function regionRoom(state: EditorState, pos: number | null, at: RegionAt): Regio
   const first = engine.measureRegion(node, scope, texts);
   if (!first) return fixed(0);
   const reads = { current: texts.has(PAGE_CURRENT), total: texts.has(PAGE_TOTAL) };
-  const roomOf = (room: typeof first) => (room.height > 0 ? room.height + room.gap : 0);
-  if (!reads.current && !reads.total) return fixed(roomOf(first));
+  let clipped = first.clipped === true;
+  const roomOf = (room: typeof first) => {
+    clipped ||= room.clipped === true;
+    return room.height > 0 ? room.height + room.gap : 0;
+  };
+  if (!reads.current && !reads.total) return fixed(roomOf(first), clipped);
   // Each number and count the region shows is laid out once for every pass of the layout over it.
   const rooms = new Map<string, number>();
   return {
     reads,
+    clipped: () => clipped,
     room(page, pages) {
       const key = `${reads.current ? page : ''}/${reads.total ? pages : ''}`;
       let held = rooms.get(key);
@@ -88,6 +105,10 @@ export function sectionRegions(
       current: header.reads.current || footer.reads.current,
       total: header.reads.total || footer.reads.total,
     },
+    clipped: () => [
+      ...(header.clipped() ? (['header'] as const) : []),
+      ...(footer.clipped() ? (['footer'] as const) : []),
+    ],
   };
 }
 

@@ -25,6 +25,7 @@ import {
 import { markLayout } from './layout-marks.js';
 import { followDocument } from './layout-source.js';
 import type { PageMetric } from './page-metric.js';
+import type { PageRegionName } from './page-regions.js';
 import { createProjectionMap, type ProjectionMap } from './projection-map.js';
 import type { Session } from './projection-session.js';
 import type { ReadyLayoutEngine } from './ready-engine.js';
@@ -64,6 +65,8 @@ interface ProjectionLayout {
   readonly metrics: readonly PageMetric[];
   /** The height the engine gave each top-level block, whole, by section. */
   readonly heights: readonly (readonly number[])[];
+  /** The regions cut off on some page, as taller than a third of its text height. */
+  readonly clipped: readonly PageRegionName[];
   readonly footnoteNumbering: ResolvedFootnoteSettings['numbering'];
 }
 
@@ -74,6 +77,7 @@ function layOutProjection(
 ): ProjectionLayout {
   const metrics: PageMetric[] = [];
   const heights: (readonly number[])[] = [];
+  const clipped = new Set<PageRegionName>();
   const footnoteNumbering =
     options.footnoteNumbering ?? resolveFootnoteSettings(options.engine.template).numbering;
   const sections = layoutDocument(source, {
@@ -84,6 +88,7 @@ function layOutProjection(
     onPage: (page) => metrics.push(page),
     onSection: (section) => {
       heights.push(section.heights);
+      for (const region of section.clipped) clipped.add(region);
       onSection?.(section);
     },
     onUnsettled,
@@ -99,7 +104,7 @@ function layOutProjection(
   tr.setSelection(
     projectionSelection(map, canonical.selection, nearAfter(projection.selection, tr)),
   );
-  return { tr, map, metrics, heights, footnoteNumbering };
+  return { tr, map, metrics, heights, footnoteNumbering, clipped: [...clipped].sort() };
 }
 
 /** Lays out the pages and publishes the matching map and numbering with their transaction. */
@@ -117,14 +122,14 @@ export function applyProjectionLayout(
     { projection, source, canonical, memory, ...counter.reports },
     { ...options, fragmentRules: rules, engine },
   );
-  const { tr, metrics, footnoteNumbering } = laid;
+  const { tr, metrics, footnoteNumbering, clipped } = laid;
   counter.layout(session.projection.doc, tr.doc);
   pace.passes = tr.docChanged ? pace.passes + 1 : 0;
   if (footnoteNumbering !== session.footnoteNumbering) renumberFootnotes(tr, footnoteNumbering);
   if (view) rememberMovedCaret(tr, view);
   session.probe.laidOut(laid);
   const stats = counter.stats();
-  markLayout(tr, { metrics, stats });
+  markLayout(tr, { metrics, stats, clipped });
 
   const before = session.projection;
   const previous = {

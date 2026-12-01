@@ -139,6 +139,8 @@ export type RegionGeometry =
       readonly gap: number;
       /** Where each block or entry sits, from the first one's top. */
       readonly children: readonly ChildLayout[];
+      /** A header or footer whose content is taller than its height, which cuts the rest off. */
+      readonly clipped?: boolean | undefined;
     }
   | { readonly ok: false; readonly node: ProseMirrorNode; readonly reason: string };
 
