@@ -8,10 +8,24 @@ import type { Transform } from 'prosemirror-transform';
 /** The start of the element id of each deleted block's copy the pages lay out. */
 export const DELETED_COPY_ID = 'deleted-copy:';
 
-/** Whether a node is a deleted block's copy the pages lay out, not the document's content. */
-export function isDeletedCopy(node: ProseMirrorNode): boolean {
+// Whether a node's own element id names it a copy.
+function hasCopyId(node: ProseMirrorNode): boolean {
   const id: unknown = node.attrs.dataId;
   return typeof id === 'string' && id.startsWith(DELETED_COPY_ID);
+}
+
+/**
+ * Whether a node is a deleted block's copy the pages lay out, not the document's content: its
+ * element id says so, or, for a block that takes no element id (a caption's holder, which the
+ * stored format does not store), the id of a block it holds does.
+ */
+export function isDeletedCopy(node: ProseMirrorNode): boolean {
+  if (node.type.spec.unstored !== true) return hasCopyId(node);
+  let found = false;
+  node.forEach((child) => {
+    found ||= hasCopyId(child);
+  });
+  return found;
 }
 
 /** Deletes the deleted blocks' copies a transform's document holds, so it holds its content only. */

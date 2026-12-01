@@ -120,4 +120,36 @@ test.describe('version cases lab', () => {
     await expect(kept).toHaveCount(1);
     await expect(kept).not.toHaveAttribute('data-diff-deleted-block');
   });
+
+  test('DOCE-VERSIONS-2.7 lays a deleted code block out struck and unnumbered, every later mark in its own block', async ({
+    page,
+  }) => {
+    await openCase(page, 'code');
+    const deleted = content(page).locator('[data-diff-deleted-block]');
+    await expect(deleted).toHaveCount(1);
+    await expect(deleted).toContainText('deleted();');
+    await expect(deleted.locator('pre')).toHaveAttribute('data-diff-change', 'deletion');
+    // It takes no number, so the equation after it keeps the first.
+    await expect(content(page)).not.toContainText('1.2');
+    const equation = content(page).locator('.de-math[data-display="display"]');
+    await expect(equation).toHaveAttribute('data-diff-change', 'modification');
+    // Its number stays its number, and its bar is its `::before`.
+    const drawn = await equation.evaluate((element) => {
+      const after = getComputedStyle(element, '::after');
+      const before = getComputedStyle(element, '::before');
+      return [after.content, after.backgroundColor, before.content, before.position];
+    });
+    expect(drawn).toEqual([expect.stringContaining('1.1'), 'rgba(0, 0, 0, 0)', '""', 'absolute']);
+    // Each word marked sits in the block whose change it shows.
+    const marks = content(page).locator(
+      ':is(del, span)[data-diff-change]:not([data-diff-deleted-block] *)',
+    );
+    const owners = await marks.evaluateAll((elements) =>
+      elements.map((element) => {
+        const owner = element.closest('[data-id]');
+        return `${owner?.getAttribute('data-id') ?? '?'} ${element.textContent ?? ''}`;
+      }),
+    );
+    expect(owners).toEqual(['b0000002 25', 'b0000002 30', 'b0000005  was edited']);
+  });
 });
