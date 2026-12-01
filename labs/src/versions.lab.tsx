@@ -56,8 +56,8 @@ const heading = (id: string, value: string): StoredNode => ({
 // A list whose one item the newest version changes, so its bars show beside an indented block.
 const list = (value: string): StoredNode => ({
   type: 'bullet_list',
-  attrs: { id: 'l0000001' },
-  content: [{ type: 'list_item', attrs: { id: 'l0000002' }, content: [line('l0000003', value)] }],
+  attrs: { id: 'c0000001' },
+  content: [{ type: 'list_item', attrs: { id: 'c0000002' }, content: [line('c0000003', value)] }],
 });
 
 // Every version ends with a retention section, whose rule the newest version changes.
@@ -67,9 +67,9 @@ const file = (retention: string, ...content: StoredNode[]): DocumentFile => ({
     {
       name: null,
       content: [
-        heading('h0000001', 'Scope'),
+        heading('b0000001', 'Scope'),
         ...content,
-        heading('h0000002', 'Retention'),
+        heading('b0000002', 'Retention'),
         line('a0000007', retention),
       ],
     },
@@ -139,8 +139,8 @@ const stateOf = (content: DocumentFile) =>
 
 const SCOPES = [
   { id: '', label: 'Whole document' },
-  { id: 'h0000001', label: 'Scope' },
-  { id: 'h0000002', label: 'Retention' },
+  { id: 'b0000001', label: 'Scope' },
+  { id: 'b0000002', label: 'Retention' },
 ];
 
 async function loadVersion(key: Key) {

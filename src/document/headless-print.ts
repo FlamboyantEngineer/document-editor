@@ -3,10 +3,15 @@
 // on its sheet. The browser is the host's own, reached through the few page methods the common
 // browser automation libraries share, so this module imports no browser and no DOM.
 
-/** The options a headless page's `pdf` takes: the print sheets the snapshot names, with colours. */
+/**
+ * The options a headless page's `pdf` takes: the print sheets the snapshot names, with colours, and
+ * whether the PDF carries bookmarks from the headings and the tags assistive technology reads.
+ */
 export interface HeadlessPdfOptions {
   readonly preferCSSPageSize: true;
   readonly printBackground: true;
+  readonly outline: boolean;
+  readonly tagged: boolean;
 }
 
 /** A page of a headless browser, such as a Playwright or Puppeteer page. */
@@ -17,10 +22,17 @@ export interface HeadlessPage {
   pdf(options: HeadlessPdfOptions): Promise<Uint8Array>;
 }
 
-/** How long a headless print waits. */
+/** How long a headless print waits, and what its PDF carries besides its pages. */
 export interface HeadlessPrintOptions {
   /** How long it waits for the page, fonts and images, in milliseconds. Defaults to 30 seconds. */
   readonly timeout?: number | undefined;
+  /** Whether the PDF carries bookmarks made from the document's headings; true by default. */
+  readonly outline?: boolean | undefined;
+  /**
+   * Whether the PDF is tagged, with its structure, reading order and language for assistive
+   * technology; true by default.
+   */
+  readonly tagged?: boolean | undefined;
 }
 
 /** A page ready to print: its fonts loaded and every image loaded or failed, naming those. */
@@ -53,8 +65,10 @@ async function waitForPrintReadiness(): Promise<Readiness> {
   );
   await document.fonts.ready;
   const failed: string[] = [];
+  // An image with no address has nothing to load, so it is not one that failed.
+  const addressed = [...document.images].filter((image) => image.getAttribute('src'));
   await Promise.all(
-    [...document.images].map(async (image) => {
+    addressed.map(async (image) => {
       try {
         await image.decode();
       } catch {
@@ -75,13 +89,14 @@ export type HeadlessPrintResult =
 /**
  * Prints a snapshot (`exportSnapshot`, `exportSnapshotAsync`) to PDF in a headless browser's page:
  * loads it, waits for its fonts and images, and prints each page on its section's sheet with its
- * colours and backgrounds, naming the images that failed to load. Fails, printing nothing, when
- * the page, fonts and images are not ready in time.
+ * colours and backgrounds, naming the images that failed to load, with bookmarks from its headings
+ * and tags unless `outline` or `tagged` is false. Fails, printing nothing, when the page, fonts and
+ * images are not ready in time.
  */
 export async function printSnapshot(
   page: HeadlessPage,
   html: string,
-  { timeout = 30_000 }: HeadlessPrintOptions = {},
+  { timeout = 30_000, outline = true, tagged = true }: HeadlessPrintOptions = {},
 ): Promise<HeadlessPrintResult> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((resolve) => {
@@ -96,6 +111,6 @@ export async function printSnapshot(
     clearTimeout(timer);
   }
   if (!ready) return { ok: false, reason: 'timeout' };
-  const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
+  const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true, outline, tagged });
   return { ok: true, pdf, failedImages: ready.failed };
 }

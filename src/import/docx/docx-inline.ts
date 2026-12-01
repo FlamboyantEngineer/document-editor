@@ -27,6 +27,7 @@ import {
   inHiddenField,
   linkMark,
 } from './docx-fields.js';
+import { mathLatex } from './docx-math.js';
 import type { DocxNumbering } from './docx-numbering.js';
 import type { DocxPart } from './docx-package.js';
 import { type DocxStyles, isOn } from './docx-styles.js';
@@ -280,13 +281,16 @@ function contentControl(
   return readInlineContent(childElement(element, 'w:sdtContent'), reading, marks);
 }
 
-// Math kept as its text, since the stored format's math is a markup the file does not carry.
-function mathText(element: XmlElement, reading: DocxReading): StoredNode[] {
+// An equation as math holding its LaTeX; one holding what the shared table does not know as its
+// text, plain, with a warning, so it is never drawn as a different equation.
+function mathOf(element: XmlElement, reading: DocxReading, marks: StoredMark[]): StoredNode[] {
+  const source = mathLatex(element);
+  if (source !== null) return [{ type: 'math', ...(source ? { attrs: { source } } : {}) }];
   reading.warnings.add('equation-as-text');
-  const source = findElements(element, 'm:t')
-    .flatMap((text) => text.children)
+  const text = findElements(element, 'm:t')
+    .flatMap((each) => each.children)
     .join('');
-  return [{ type: 'math', ...(source ? { attrs: { source } } : {}) }];
+  return text ? [textNode(text, marks)] : [];
 }
 
 const CONTAINERS = new Set(['w:smartTag', 'w:customXml', 'w:bdo', 'w:dir']);
@@ -334,7 +338,7 @@ function inlineChild(element: XmlElement, reading: DocxReading, marks: StoredMar
   }
   if (name === 'w:sdt') return contentControl(element, reading, marks);
   if (name === 'w:fldSimple') return simpleField(element, reading, marks);
-  if (name === 'm:oMath' || name === 'm:oMathPara') return mathText(element, reading);
+  if (name === 'm:oMath' || name === 'm:oMathPara') return mathOf(element, reading, marks);
   return CONTAINERS.has(name)
     ? readInlineContent(element, reading, marks)
     : leaveOut(element, reading);

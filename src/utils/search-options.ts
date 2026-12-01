@@ -25,6 +25,6 @@ export function searchControlState(state: EditorState, scope: SearchScope) {
     query: search?.query ?? '',
     selected: searchOptionKeys(search?.options),
     current: search?.current ?? -1,
-    matchCount: search?.matches.length ?? 0,
+    matchCount: search?.list.length ?? 0,
   };
 }

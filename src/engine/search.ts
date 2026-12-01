@@ -4,211 +4,35 @@
 // decorations of its own; commands move between matches, reveal one and replace one or all.
 
 import { closeHistory } from 'prosemirror-history';
-import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import {
   type Command,
   type EditorState,
   Plugin,
-  PluginKey,
   TextSelection,
   type Transaction,
 } from 'prosemirror-state';
-import { DecorationSet, type EditorView } from 'prosemirror-view';
-import { viewOnlyInline } from '../utils/view-only-decorations.js';
+import type { EditorView } from 'prosemirror-view';
 import { isEditRangeLocked } from './edit-lock.js';
 import { replaceMarkedText } from './replace-text.js';
 import { scrollRangeIntoView } from './reveal.js';
 import { searchHistoryKey, willCloseSearchHistory } from './search-history.js';
+import { allMatches, eachMatch, matchAt, type MatchList, NO_MATCHES } from './search-matches.js';
+import { followShown } from './search-shown.js';
 import {
-  findMatches,
-  findMatchesInBlocks,
-  isMatchReplaceable,
-  type SearchMatch,
-  type SearchOptions,
-} from './search-text.js';
-import { isInlineTextOnly } from './transaction-kind.js';
+  applySearch,
+  NO_SEARCH,
+  searchKey,
+  searchKeys,
+  type SearchMeta,
+  type SearchScope,
+  type SearchState,
+} from './search-state.js';
+import { isMatchReplaceable, type SearchOptions } from './search-text.js';
 
+export type { SearchScope, SearchState } from './search-state.js';
+export { SEARCH_MATCH_ATTR, SEARCH_RESULT_ATTR, searchKey, searchPaneKey } from './search-state.js';
 export type { SearchMatch, SearchOptions } from './search-text.js';
 export { isMatchReplaceable, searchSeed } from './search-text.js';
-
-/** Which search: the find bar's or the search pane's. */
-export type SearchScope = 'find' | 'pane';
-
-/** What a search plugin keeps. */
-export interface SearchState {
-  readonly query: string;
-  readonly options: SearchOptions;
-  readonly matches: readonly SearchMatch[];
-  /** The current match's index, or -1 without matches. */
-  readonly current: number;
-  /** The matches are kept but not marked, as after Escape in the pane, until the search moves. */
-  readonly hidden?: boolean | undefined;
-  readonly decorations: DecorationSet;
-}
-
-type SearchMeta =
-  | { readonly query: string; readonly options: SearchOptions }
-  | { readonly current: number }
-  // The matches stay, their marks gone, until the search is set or moved again.
-  | { readonly hidden: true }
-  // A replacement was made: the search goes on with the first match starting at or after `after`.
-  | { readonly after: number };
-
-/** The find bar's search plugin. */
-export const searchKey = new PluginKey<SearchState>('search');
-
-/** The search pane's search plugin. */
-export const searchPaneKey = new PluginKey<SearchState>('search-pane');
-
-/** The hook a find bar match carries: `current` for the current match, `match` otherwise. */
-export const SEARCH_MATCH_ATTR = 'data-search-match';
-
-/** The hook a search pane match carries: `current` for the current match, `match` otherwise. */
-export const SEARCH_RESULT_ATTR = 'data-search-result';
-
-const keys: Readonly<Record<SearchScope, PluginKey<SearchState>>> = {
-  find: searchKey,
-  pane: searchPaneKey,
-};
-
-const attributes: Readonly<Record<SearchScope, string>> = {
-  find: SEARCH_MATCH_ATTR,
-  pane: SEARCH_RESULT_ATTR,
-};
-
-// DecorationSet.remove compares each removed decoration against its siblings.
-const decorationRemovalLimit = 256;
-
-const decorationOf = (scope: SearchScope, match: SearchMatch, current: boolean) =>
-  viewOnlyInline(match, { [attributes[scope]]: current ? 'current' : 'match' });
-
-function decorate(doc: ProseMirrorNode, scope: SearchScope, value: SearchState) {
-  return DecorationSet.create(
-    doc,
-    value.matches.map((match, index) => decorationOf(scope, match, index === value.current)),
-  );
-}
-
-interface Searched {
-  readonly doc: ProseMirrorNode;
-  readonly scope: SearchScope;
-  /** Tells the match the search goes on from: the first it takes is current, or the first of all. */
-  readonly from: (match: SearchMatch) => boolean;
-}
-
-// The state with its matches found again, and the current one chosen.
-function searched({ doc, scope, from }: Searched, value: SearchState) {
-  const matches = findMatches(doc, value);
-  const current = matches.length === 0 ? -1 : Math.max(matches.findIndex(from), 0);
-  const next = { ...value, matches, current };
-  return { ...next, decorations: decorate(doc, scope, next) };
-}
-
-// The state, its marks left off while hidden.
-const shown = (value: SearchState): SearchState =>
-  value.hidden ? { ...value, decorations: DecorationSet.empty } : value;
-
-function apply(scope: SearchScope, tr: Transaction, value: SearchState): SearchState {
-  return shown(applyMeta(scope, tr, value));
-}
-
-function applyMeta(scope: SearchScope, tr: Transaction, value: SearchState): SearchState {
-  const meta = tr.getMeta(keys[scope]) as SearchMeta | undefined;
-  const { doc } = tr;
-  if (meta && 'hidden' in meta) return { ...value, hidden: true };
-  if (meta && 'query' in meta) {
-    // The first match at or after the selection, one holding its start included.
-    const from = (match: SearchMatch) => match.to >= tr.selection.from;
-    return searched({ doc, scope, from }, { ...value, ...meta, hidden: false });
-  }
-  if (meta && 'current' in meta) {
-    const next = { ...value, current: meta.current, hidden: false };
-    return { ...next, decorations: decorate(doc, scope, next) };
-  }
-  if (!tr.docChanged || !value.query) return value;
-  // The current match stays current where it now starts. After a replacement the search goes on
-  // behind it: by its start a match is never one the replacement holds, nor the match before it.
-  const near = value.matches[value.current]?.from;
-  const start = meta ? meta.after : near === undefined ? 0 : tr.mapping.map(near);
-  const from = (match: SearchMatch) => match.from >= start;
-  if (!meta && isInlineTextOnly(tr)) return typed({ tr, scope, from }, value);
-  return searched({ doc, scope, from }, value);
-}
-
-// The start of each text block a typing change touched, in the document after it.
-function typedBlocks(tr: Transaction): number[] {
-  const starts = new Set<number>();
-  tr.steps.forEach((step, index) => {
-    const rest = tr.mapping.slice(index + 1);
-    step.getMap().forEach((...[, , start, end]) => {
-      for (const pos of [rest.map(start, -1), rest.map(end, 1)]) {
-        const $pos = tr.doc.resolve(pos);
-        if ($pos.parent.isTextblock) starts.add($pos.before());
-      }
-    });
-  });
-  return [...starts].sort((one, other) => one - other);
-}
-
-/**
- * After a change that only types text: the matches of other blocks mapped, those of the blocks
- * it touched found again, and the decorations changed only there and where the current match was
- * or now is (DOCE-SEARCH-1.1), so typing never walks the document.
- */
-function typed(
-  {
-    tr,
-    scope,
-    from,
-  }: { tr: Transaction; scope: SearchScope; from: (match: SearchMatch) => boolean },
-  value: SearchState,
-): SearchState {
-  const { doc } = tr;
-  const blocks = typedBlocks(tr).map((pos) => ({
-    from: pos,
-    to: pos + (doc.nodeAt(pos)?.nodeSize ?? 0),
-  }));
-  const inTyped = (pos: number) => blocks.some((block) => pos > block.from && pos < block.to);
-  const kept: SearchMatch[] = [];
-  for (const match of value.matches) {
-    const start = tr.mapping.mapResult(match.from, 1);
-    const end = tr.mapping.mapResult(match.to, -1);
-    if (start.deleted || end.deleted || end.pos <= start.pos || inTyped(start.pos)) continue;
-    kept.push({ from: start.pos, to: end.pos });
-  }
-  const found = findMatchesInBlocks(
-    doc,
-    blocks.map((block) => block.from),
-    value,
-  );
-  const matches = [...kept, ...found].sort((one, other) => one.from - other.from);
-  const current = matches.length === 0 ? -1 : Math.max(matches.findIndex(from), 0);
-  const next = { ...value, matches, current };
-  if (kept.length === 0) return { ...next, decorations: decorate(doc, scope, next) };
-  // Drawn again: the typed blocks, and the matches that were or are now current.
-  const was = value.matches[value.current];
-  const dirty = [...blocks];
-  if (was) dirty.push({ from: tr.mapping.map(was.from, 1), to: tr.mapping.map(was.to, -1) });
-  const now = matches[current];
-  if (now) dirty.push(now);
-  let decorations = value.decorations.map(tr.mapping, doc);
-  const redrawn = new Set<number>();
-  for (const range of dirty) {
-    const removed = decorations.find(range.from, range.to);
-    if (removed.length > decorationRemovalLimit)
-      return { ...next, decorations: decorate(doc, scope, next) };
-    decorations = decorations.remove(removed);
-    matches.forEach((match, index) => {
-      if (match.to >= range.from && match.from <= range.to) redrawn.add(index);
-    });
-  }
-  const one = (index: number) => {
-    const match = matches[index];
-    return match && decorationOf(scope, match, index === current);
-  };
-  const added = [...redrawn].map(one).filter((each) => each !== undefined);
-  return { ...next, decorations: decorations.add(doc, added) };
-}
 
 // A replacement's undo boundary follows the complete edit, including transactions appended by
 // other plugins. The dispatch may have applied it to a newer state than the command started with.
@@ -236,17 +60,12 @@ function dispatchReplacement(
 /** The plugin of one search, the find bar's by default. */
 export function createSearch(scope: SearchScope = 'find'): Plugin<SearchState> {
   return new Plugin<SearchState>({
-    key: keys[scope],
+    key: searchKeys[scope],
     state: {
-      init: () => ({
-        query: '',
-        options: {},
-        matches: [],
-        current: -1,
-        decorations: DecorationSet.empty,
-      }),
-      apply: (tr, value) => apply(scope, tr, value),
+      init: () => NO_SEARCH,
+      apply: (tr, value) => applySearch(scope, tr, value),
     },
+    view: (view) => followShown(view, { key: searchKeys[scope], meta: (drawn) => ({ drawn }) }),
     appendTransaction(transactions, _previous, state) {
       const first = transactions[0];
       const root = first?.getMeta('appendedTransaction') as Transaction | undefined;
@@ -254,13 +73,13 @@ export function createSearch(scope: SearchScope = 'find'): Plugin<SearchState> {
       if (applied) applied.state = state;
       return null;
     },
-    props: { decorations: (state) => keys[scope].getState(state)?.decorations ?? null },
+    props: { decorations: (state) => searchKeys[scope].getState(state)?.decorations ?? null },
   });
 }
 
 /** A search's state, the find bar's by default; null when the document is not searched so. */
 export function searchState(state: EditorState, scope: SearchScope = 'find'): SearchState | null {
-  return keys[scope].getState(state) ?? null;
+  return searchKeys[scope].getState(state) ?? null;
 }
 
 /** Looks for a query, from the selection on; an empty query clears the matches. */
@@ -271,7 +90,9 @@ export function setSearch(
 ): Command {
   return (state, dispatch) => {
     if (!searchState(state, scope)) return false;
-    dispatch?.(state.tr.setMeta(keys[scope], { query, options }).setMeta('addToHistory', false));
+    dispatch?.(
+      state.tr.setMeta(searchKeys[scope], { query, options }).setMeta('addToHistory', false),
+    );
     return true;
   };
 }
@@ -279,7 +100,7 @@ export function setSearch(
 // Selects a match and makes it current; the selection reveal brings it into view, from the find
 // bar too (DOCE-EDITING-2.12).
 function selectAt(state: EditorState, index: number) {
-  const match = searchKey.getState(state)?.matches[index];
+  const match = matchAt(searchKey.getState(state)?.list ?? NO_MATCHES, index);
   if (!match) return null;
   return state.tr
     .setMeta(searchKey, { current: index })
@@ -292,8 +113,8 @@ function selectAt(state: EditorState, index: number) {
 function selectMatch(step: 1 | -1): Command {
   return (state, dispatch) => {
     const search = searchKey.getState(state);
-    if (!search || search.matches.length === 0) return false;
-    const count = search.matches.length;
+    if (!search || search.list.length === 0) return false;
+    const count = search.list.length;
     const tr = selectAt(state, (search.current + step + count) % count);
     if (!tr) return false;
     dispatch?.(tr);
@@ -313,9 +134,11 @@ export const selectPreviousMatch: Command = selectMatch(-1);
  */
 export function revealMatchAt(index: number, scope: SearchScope = 'find'): Command {
   return (state, dispatch, view) => {
-    const match = searchState(state, scope)?.matches[index];
+    const match = matchAt(searchState(state, scope)?.list ?? NO_MATCHES, index);
     if (!match) return false;
-    dispatch?.(state.tr.setMeta(keys[scope], { current: index }).setMeta('addToHistory', false));
+    dispatch?.(
+      state.tr.setMeta(searchKeys[scope], { current: index }).setMeta('addToHistory', false),
+    );
     if (view) scrollRangeIntoView(view, match, { align: 'center' });
     return true;
   };
@@ -329,12 +152,12 @@ export function revealMatchAt(index: number, scope: SearchScope = 'find'): Comma
 export function replaceMatch(replacement: string, scope: SearchScope = 'find'): Command {
   return (state, dispatch, view) => {
     const search = searchState(state, scope);
-    const match = search?.matches[search.current];
+    const match = search && matchAt(search.list, search.current);
     if (!match || !isMatchReplaceable(state, match)) return false;
     if (dispatch) {
       const tr = replaceMarkedText(state.tr, match, replacement);
       const meta: SearchMeta = { after: match.from + replacement.length };
-      tr.setMeta(keys[scope], meta);
+      tr.setMeta(searchKeys[scope], meta);
       if (scope === 'find') {
         tr.setSelection(TextSelection.create(tr.doc, match.from + replacement.length));
       }
@@ -344,13 +167,19 @@ export function replaceMatch(replacement: string, scope: SearchScope = 'find'): 
   };
 }
 
+/** Whether the writer may replace any of the matches, read until one is found. */
+export function anyReplaceable(state: EditorState, list: MatchList): boolean {
+  for (const match of eachMatch(list)) if (isMatchReplaceable(state, match)) return true;
+  return false;
+}
+
 /** Replaces each match of a search the writer may replace, as one change; the others stay found. */
 export function replaceAllMatches(replacement: string, scope: SearchScope = 'find'): Command {
   return (state, dispatch, view) => {
-    const matches = searchState(state, scope)?.matches ?? [];
-    if (!dispatch) return matches.some((match) => isMatchReplaceable(state, match));
+    const list = searchState(state, scope)?.list ?? NO_MATCHES;
+    if (!dispatch) return anyReplaceable(state, list);
     const tr = state.tr;
-    for (const match of matches.toReversed()) {
+    for (const match of allMatches(list).toReversed()) {
       if (!isMatchReplaceable(state, match)) continue;
       // A host policy may depend on content changed by a preceding replacement.
       if (tr.doc !== state.doc && isEditRangeLocked(state, match, tr.doc)) continue;
@@ -371,8 +200,10 @@ export function leaveSearch(scope: SearchScope = 'find'): Command {
     const search = searchState(state, scope);
     if (!search) return false;
     if (dispatch) {
-      const tr = state.tr.setMeta(keys[scope], { hidden: true }).setMeta('addToHistory', false);
-      const match = search.matches[search.current];
+      const tr = state.tr
+        .setMeta(searchKeys[scope], { hidden: true })
+        .setMeta('addToHistory', false);
+      const match = matchAt(search.list, search.current);
       if (match) tr.setSelection(TextSelection.create(tr.doc, match.from, match.to));
       dispatch(tr.scrollIntoView());
     }

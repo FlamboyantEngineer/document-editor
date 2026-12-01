@@ -56,6 +56,32 @@ test.describe('print', () => {
     expect(result.ok).toBe(true);
   });
 
+  test('DOCE-EDITOR-6.26 prints bookmarks, tags and the language by default, and names no image without an address', async ({
+    page,
+  }) => {
+    const html =
+      '<!doctype html><html lang="en"><body><h1>Scope</h1><p>One.</p><h2>Limits</h2>' +
+      '<img src="" alt="none" width="20" height="20"><p>Two.</p></body></html>';
+    const headless = {
+      setContent: (markup: string, options: { waitUntil: 'load' }) =>
+        page.setContent(markup, options),
+      evaluate: <T>(run: () => Promise<T>) => page.evaluate(run),
+      pdf: (options: Parameters<Page['pdf']>[0]) => page.pdf(options),
+    };
+    const read = (pdf: Uint8Array) => Buffer.from(pdf).toString('latin1');
+    const printed = await printSnapshot(headless, html);
+    if (!printed.ok) throw new Error('The print did not finish');
+    expect(printed.failedImages).toEqual([]);
+    const text = read(printed.pdf);
+    expect(text).toContain('/Outlines');
+    expect(text).toContain('/StructTreeRoot');
+    expect(text).toMatch(/\/Lang \(en\)/u);
+    const plain = await printSnapshot(headless, html, { outline: false, tagged: false });
+    if (!plain.ok) throw new Error('The print did not finish');
+    expect(read(plain.pdf)).not.toContain('/Outlines');
+    expect(read(plain.pdf)).not.toContain('/StructTreeRoot');
+  });
+
   test('DOCE-EDITOR-6.14 DOCE-EDITOR-6.15 prints each section on its sheet, without view-only decorations', async ({
     lab,
     page,
