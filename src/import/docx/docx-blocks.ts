@@ -122,14 +122,21 @@ function piecesOf(element: XmlElement, reading: BlockReading): Piece[] {
     case 'w:p':
       return readParagraph(element, reading);
     case 'w:tbl': {
-      reading.warnings.add('table-style-applied');
       const inTable = { ...reading, inTable: true };
-      const table = readTable(element, (tc, header) => {
-        const blocks = readBlocks(tc, inTable);
-        if (header) blocks.forEach(dropHeaderBold);
-        return blocks;
+      const table = readTable(element, {
+        readCell: (tc, header) => {
+          const blocks = readBlocks(tc, inTable);
+          if (header) blocks.forEach(dropHeaderBold);
+          return blocks;
+        },
+        budget: reading.budget,
       });
-      return [{ kind: 'block', node: table }];
+      if (table) {
+        reading.warnings.add('table-style-applied');
+        return [{ kind: 'block', node: table }];
+      }
+      reading.warnings.add('content-left-out', 'empty table');
+      return [];
     }
     case 'w:sdt':
       if (isContentsControl(element)) return [{ kind: 'contents' }];

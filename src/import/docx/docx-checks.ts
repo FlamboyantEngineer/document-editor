@@ -1,8 +1,10 @@
 // What a word processing document's package must be before the reader reads it: no macros, its
 // main parts where Word puts them, and within limits that a zip archive's own do not cover: the
-// size of each XML part, how deep its elements nest, and the size of the document read.
+// size of each XML part, how deep its elements nest, and the size of the document read, counted
+// as the reader makes it so that a small file cannot grow past the limit before it is refused.
 
 import { importError } from '../import-error.js';
+import { jsonBytesWithin } from '../json-size.js';
 import { childElements, type XmlElement } from '../xml-read.js';
 import { DEFAULT_ZIP_LIMITS, type ZipLimits } from '../zip-read.js';
 
@@ -84,12 +86,32 @@ export function refuseNonStandardPart(kind: string, path: string): void {
     throw importError('refused', `The document's ${kind} part is not at ${standard}.`);
 }
 
-/** Refuses a document read larger than the limit allows. */
+const tooLarge = (limits: DocxLimits) =>
+  importError('too-large', `The document read is larger than ${String(limits.outputBytes)} bytes.`);
+
+/** Refuses a document read larger than the limit allows, measuring no further than the limit. */
 export function refuseLargeOutput(file: unknown, limits: DocxLimits): void {
-  const bytes = new TextEncoder().encode(JSON.stringify(file)).length;
-  if (bytes > limits.outputBytes)
-    throw importError(
-      'too-large',
-      `The document read is larger than ${String(limits.outputBytes)} bytes.`,
-    );
+  if (jsonBytesWithin(file, limits.outputBytes) > limits.outputBytes) throw tooLarge(limits);
+}
+
+/** What the reader has made so far, counted against the limit on the document read. */
+export interface OutputBudget {
+  /** Counts content just made, by the bytes it takes as JSON, refusing the reading once past the limit. */
+  readonly charge: (made: unknown) => void;
+}
+
+/**
+ * A budget for the content a reading makes (DOCE-IMPORT-2.1): the parts of the document read never
+ * together take more than the whole, so a reading whose parts pass the limit is refused there,
+ * before it builds the rest, however much the file's markup multiplies, such as a cell spanning a
+ * thousand columns or a note cited many times.
+ */
+export function createOutputBudget(limits: DocxLimits): OutputBudget {
+  let left = limits.outputBytes;
+  return {
+    charge: (made) => {
+      left -= jsonBytesWithin(made, left);
+      if (left < 0) throw tooLarge(limits);
+    },
+  };
 }

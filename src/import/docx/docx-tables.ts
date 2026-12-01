@@ -6,6 +6,7 @@ import type { StoredNode } from '../../model/format/document-format.js';
 import { storedCaption } from '../../model/schema/caption-content.js';
 import { MAX_SPAN } from '../../model/schema/table-nodes.js';
 import { childElement, childElements, childValue, type XmlElement } from '../xml-read.js';
+import type { OutputBudget } from './docx-checks.js';
 import { isOn } from './docx-styles.js';
 
 /** Twentieths of a point per CSS pixel. */
@@ -57,14 +58,17 @@ function shrinkRowspan(cell: Cell): void {
 }
 
 /**
- * A `w:tbl` as a stored table (DOCE-IMPORT-2.4), reading each cell's blocks with `readCell`. A
- * cell merged down takes the rows it covers as its `rowspan`; a row left with no cell of its own is
- * left out.
+ * A `w:tbl` as a stored table (DOCE-IMPORT-2.4), reading each cell's blocks with `readCell` and
+ * counting each cell against `budget`; null for a table with no cell. A cell merged down takes the
+ * rows it covers as its `rowspan`; a row left with no cell of its own is left out.
  */
 export function readTable(
   tbl: XmlElement,
-  readCell: (tc: XmlElement, header: boolean) => StoredNode[],
-): StoredNode {
+  {
+    readCell,
+    budget,
+  }: { readCell: (tc: XmlElement, header: boolean) => StoredNode[]; budget: OutputBudget },
+): StoredNode | null {
   const widths = childElements(childElement(tbl, 'w:tblGrid'), 'w:gridCol').map((column) => {
     const twips = Number(column.attrs['w:w']);
     return twips > 0 ? Math.round(twips / TWIPS_PER_PIXEL) : null;
@@ -83,6 +87,9 @@ export function readTable(
         started.attrs.rowspan = (Number(started.attrs.rowspan) || 1) + 1;
         extended.push(started);
       } else {
+        // A cell's widths are counted before its content is read, so a cell spanning many columns
+        // in each of many rows is refused before they are all made.
+        budget.charge({ type: read.type, attrs: read.attrs });
         const content = readCell(tc, header);
         const cell = {
           type: read.type,
@@ -98,6 +105,7 @@ export function readTable(
     // A row with no cell of its own is left out, so the cells merged down into it span one less.
     else for (const cell of extended) shrinkRowspan(cell);
   }
+  if (!rows.length) return null;
   return {
     type: 'table',
     content: [
