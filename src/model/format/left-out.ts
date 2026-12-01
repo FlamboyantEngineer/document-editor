@@ -43,6 +43,9 @@ export function keptContent(
 const isStoredMark = (value: unknown): value is StoredMark =>
   typeof value === 'object' && value !== null && 'type' in value && typeof value.type === 'string';
 
+const listOf = (value: unknown): string[] | null =>
+  Array.isArray(value) ? value.filter((each): each is string => typeof each === 'string') : null;
+
 /** The formats a writer shows after accepting or rejecting a suggested format change. */
 export function writtenFormats(
   node: StoredNode,
@@ -50,9 +53,29 @@ export function writtenFormats(
 ): readonly StoredMark[] {
   const marks = node.marks ?? [];
   if (suggestions === 'accepted') return marks;
-  const change = marks.find((mark) => mark.type === 'formatChange');
-  if (!change) return marks;
+  const changes = marks.filter((mark) => mark.type === 'formatChange');
+  if (!changes.length) return marks;
+  const recorded = (change: StoredMark) =>
+    Array.isArray(change.attrs?.before) ? change.attrs.before.filter(isStoredMark) : [];
+  const typesOf = (change: StoredMark) => listOf(change.attrs?.changed);
+  // A change that names no types, as stored before changes could stand together, records all.
+  const whole = changes.find((change) => !typesOf(change));
   // Review and reference marks live on the node itself. Only run formats use the original marks.
-  const before = change.attrs?.before;
-  return Array.isArray(before) ? before.filter(isStoredMark) : [];
+  if (whole) return recorded(whole);
+  // Each type takes what its oldest change recorded: the one over none of the others changing it.
+  let formats = marks.filter((mark) => mark.type !== 'formatChange');
+  const types = new Set(changes.flatMap((change) => typesOf(change) ?? []));
+  for (const type of types) {
+    const chain = changes.filter((change) => typesOf(change)?.includes(type));
+    const ids = chain.map((change) => change.attrs?.id);
+    const oldest = chain.find(
+      (change) => !(listOf(change.attrs?.over) ?? []).some((id) => ids.includes(id)),
+    );
+    if (!oldest) continue;
+    formats = [
+      ...formats.filter((mark) => mark.type !== type),
+      ...recorded(oldest).filter((mark) => mark.type === type),
+    ];
+  }
+  return formats;
 }

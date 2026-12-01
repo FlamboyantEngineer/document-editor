@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures.js';
 
 const editor = (page: Page) => page.locator('.de-document-editor');
@@ -549,6 +549,44 @@ test.describe('document editor lab', () => {
     await expect(content(page)).not.toContainText('/head');
   });
 
+  test('DOCE-EDITOR-4.22 DOCE-EDITOR-4.23 closes the typed menus once the writer leaves the document', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('document-editor');
+    await page.getByLabel('Slash menu').check();
+    await page.getByLabel('Mentions').check();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const point = await pointAt(page, 'Normal operation');
+    const status = page.locator('.de-document-editor__status-bar');
+    const leaves: Record<string, () => Promise<void>> = {
+      // A press on the middle of the status bar, between its items, which takes no focus.
+      'status bar': () => status.click(),
+      // A press on the host's page beside the editor.
+      'host page': () => page.getByRole('heading', { name: 'Document editor' }).click(),
+      // Focus moved to the host's control.
+      'host control': () => page.getByLabel('Mentions').focus(),
+    };
+    for (const [trigger, name] of [
+      ['/', 'Insert'],
+      ['@', 'People'],
+    ] as const) {
+      for (const [where, leave] of Object.entries(leaves)) {
+        await page.mouse.click(point.right + 2, point.y);
+        await page.keyboard.press('End');
+        await page.keyboard.type(` ${trigger}`);
+        const list = page.getByRole('listbox', { name });
+        await expect(list, `${name} opens before ${where}`).toBeVisible();
+        await leave();
+        await expect(list, `${name} closes on ${where}`).toBeHidden();
+        await page.mouse.click(point.right + 2, point.y);
+        await page.keyboard.press('End');
+        await page.keyboard.press('Backspace');
+        await page.keyboard.press('Backspace');
+      }
+    }
+  });
+
   test('DOCE-EDITOR-4.23 mentions a person found for a typed @, on pages', async ({
     lab,
     page,
@@ -1079,16 +1117,18 @@ test.describe('document editor lab', () => {
     await lab.open('document-editor');
     await expect(page.getByRole('status', { name: 'Host report' })).toContainText('ready');
     await expect(content(page)).toHaveAttribute('spellcheck', 'false');
-    // A page not holding the selection, which never skips its layout (DOCE-PAGINATION-11.6).
-    const containment = await page
-      .locator('.de-document-editor__content .pm-page:not([data-selection-page])')
-      .first()
-      .evaluate((element) => {
+    // The page holding the selection and the page next to it never skip their layout
+    // (DOCE-PAGINATION-11.6); the selection is on the first page, so the last is neither.
+    const others = page.locator('.de-document-editor__content .pm-page:not([data-selection-page])');
+    const containment = (one: Locator) =>
+      one.evaluate((element) => {
         const style = getComputedStyle(element);
         return `${style.contain}|${style.contentVisibility}`;
       });
+    await expect(pages(page).first()).toHaveAttribute('data-selection-page', 'true');
+    expect(await containment(others.first())).toBe('layout paint|visible');
     // Off screen a page skips its style and layout; the engine numbers it (DOCE-PAGINATION-11.9).
-    expect(containment).toBe('layout paint|auto');
+    expect(await containment(others.last())).toBe('layout paint|auto');
   });
 
   test('DOCE-EDITOR-5.3 goes to a page from the status bar and switches the layout', async ({

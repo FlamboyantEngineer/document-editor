@@ -9,6 +9,7 @@ import {
   DEFAULT_SHORTCUTS,
   formatShortcut,
   matchesShortcut,
+  platformShortcuts,
   resolveShortcuts,
   type ShortcutId,
   shortcutLabel,
@@ -199,6 +200,34 @@ describe('the shortcut table', () => {
     expect(keyDown({ key: 'c', code: 'KeyC', keyCode: 67, ctrlKey: true, altKey: true })).toBe(
       true,
     );
+  });
+
+  it('DOCE-EDITOR-6.2 replaces with Mod-Shift-H on a Mac, where Cmd+H hides the application', () => {
+    expect(platformShortcuts('mac').replace).toEqual(['Mod-Shift-h']);
+    expect(platformShortcuts('windows').replace).toEqual(['Mod-h']);
+    expect(platformShortcuts('linux')).toBe(DEFAULT_SHORTCUTS);
+    expect(resolveShortcuts({}, 'mac').replace).toEqual(['Mod-Shift-h']);
+    expect(resolveShortcuts({ replace: 'Mod-Alt-f' }, 'mac').replace).toEqual(['Mod-Alt-f']);
+    expect(shortcutLabel(platformShortcuts('mac'), 'replace')).toBe('Ctrl+Shift+H');
+    const cmdShiftH = press({ key: 'H', code: 'KeyH', metaKey: true, shiftKey: true });
+    expect(matchesShortcut(platformShortcuts('mac'), 'replace', cmdShiftH)).toBe(true);
+    expect(matchesShortcut(platformShortcuts('mac'), 'find', cmdShiftH)).toBe(false);
+  });
+
+  it('DOCE-EDITOR-6.2 lists find next and previous, and the zoom keys unbound', () => {
+    const table = DEFAULT_SHORTCUTS;
+    expect(matchesShortcut(table, 'find-next', press({ key: 'F3' }))).toBe(true);
+    expect(matchesShortcut(table, 'find-next', press({ key: 'g', ctrlKey: true }))).toBe(true);
+    expect(matchesShortcut(table, 'find-previous', press({ key: 'F3', shiftKey: true }))).toBe(
+      true,
+    );
+    expect(
+      matchesShortcut(table, 'find-previous', press({ key: 'G', metaKey: true, shiftKey: true })),
+    ).toBe(true);
+    expect(matchesShortcut(table, 'find-next', press({ key: 'F3', shiftKey: true }))).toBe(false);
+    expect([table['zoom-in'], table['zoom-out'], table['zoom-reset']]).toEqual([[], [], []]);
+    const zooming = resolveShortcuts({ 'zoom-in': ['Mod-=', 'Mod-Shift-='] });
+    expect(matchesShortcut(zooming, 'zoom-in', press({ key: '=', ctrlKey: true }))).toBe(true);
   });
 
   it('DOCE-EDITOR-6.2 binds the remapped keys in the document keymap and holds the table', () => {
