@@ -1,4 +1,5 @@
 import { act, render, waitFor } from '@testing-library/react';
+import { undo } from 'prosemirror-history';
 import { createRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { Harness, host } from '../../../test/comment-fixtures.js';
@@ -96,6 +97,32 @@ describe('Targets written back', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('DOCE-COMMENTS-2.44 stores a thread whose text is deleted without a place, and its place again on undo', async () => {
+    const store = host();
+    const handle = createRef<DocumentEditorHandle>();
+    render(<Harness host={store} handleRef={handle} />);
+    const placed = { quote: 'blue', ranges: [{ element: 'p1', start: 6, end: 10, text: 'blue' }] };
+    await waitFor(async () => expect(await storedTarget(store)).toEqual(placed));
+    act(() => {
+      handle.current?.run((state, dispatch) => {
+        let at = -1;
+        state.doc.descendants((node, pos) => {
+          if (at < 0 && node.isText && node.text === 'blue') at = pos;
+          return at < 0;
+        });
+        dispatch?.(state.tr.delete(at, at + 4));
+        return true;
+      });
+    });
+    await waitFor(async () =>
+      expect(await storedTarget(store)).toEqual({ quote: 'blue', ranges: [] }),
+    );
+    act(() => {
+      handle.current?.run(undo);
+    });
+    await waitFor(async () => expect(await storedTarget(store)).toEqual(placed));
   });
 
   it('DOCE-COMMENTS-1.14 writes nothing back for a reader who may not edit', async () => {

@@ -9,6 +9,7 @@ import type { CommentTarget, CommentTargetRange } from '../host/index.js';
 import {
   commentAnchorByThread,
   commentAnchors,
+  lostCommentThreads,
   placeCommentAnchors,
   type PlacedAnchor,
   placedCommentRanges,
@@ -136,10 +137,31 @@ function blocksById(doc: ProseMirrorNode) {
   return blocks;
 }
 
-// The occurrence of a text in a block's text nearest an offset, or -1.
+// A letter or a digit of any script, which a word is made of.
+const wordCharacter = /[\p{L}\p{N}\p{M}]/u;
+
+// Whether a text found in a block's text at an offset stands as whole words there: where the text
+// begins or ends with a letter, the block's text does not go on with another.
+function isWholeWords(text: string, value: string, at: number): boolean {
+  const joins = (inside: string | undefined, outside: string | undefined) =>
+    inside !== undefined &&
+    outside !== undefined &&
+    wordCharacter.test(inside) &&
+    wordCharacter.test(outside);
+  return !joins(value.at(0), text[at - 1]) && !joins(value.at(-1), text[at + value.length]);
+}
+
+// The offsets of a text in a block's text where it stands as whole words.
+function* wholeWordsIn(text: string, value: string): Generator<number> {
+  for (let at = text.indexOf(value); at >= 0; at = text.indexOf(value, at + 1)) {
+    if (isWholeWords(text, value, at)) yield at;
+  }
+}
+
+// The occurrence of a text as whole words in a block's text nearest an offset, or -1.
 function nearest(text: string, value: string, near: number): number {
   let best = -1;
-  for (let at = text.indexOf(value); at >= 0; at = text.indexOf(value, at + 1)) {
+  for (const at of wholeWordsIn(text, value)) {
     if (best < 0 || Math.abs(at - near) < Math.abs(best - near)) best = at;
   }
   return best;
@@ -147,7 +169,8 @@ function nearest(text: string, value: string, near: number): number {
 
 type Blocks = ReturnType<typeof blocksById>;
 
-// A target range in its element: at its offsets when its text is there, else its text nearest.
+// A target range in its element: at its offsets when its text is there, else its text nearest as
+// whole words.
 function resolveRange(blocks: Blocks, range: CommentTargetRange) {
   const block = blocks.get(range.element);
   if (!block || !range.text) return null;
@@ -160,32 +183,38 @@ function resolveRange(blocks: Blocks, range: CommentTargetRange) {
   return { from: block.start + at, to: block.start + at + range.text.length, exact: false };
 }
 
-// The quote's first occurrence inside one text block of a document.
-function findQuote(blocks: Blocks, quote: string): CommentRange | null {
+// The quote's first occurrence as whole words inside one text block of a document: in the
+// target's own elements first, in their order, then in any other.
+function findQuote(blocks: Blocks, target: CommentTarget): CommentRange | null {
+  const { quote } = target;
   if (!quote.trim()) return null;
-  for (const { node, start } of blocks.values()) {
-    const at = blockText(node).indexOf(quote);
-    if (at >= 0) return { from: start + at, to: start + at + quote.length };
+  const own = target.ranges.flatMap(({ element }) => blocks.get(element) ?? []);
+  for (const { node, start } of new Set([...own, ...blocks.values()])) {
+    const at = wholeWordsIn(blockText(node), quote).next();
+    if (!at.done) return { from: start + at.value, to: start + at.value + quote.length };
   }
   return null;
 }
 
+// A target without ranges is a thread whose text was deleted: it keeps its quote and places
+// nowhere (DOCE-COMMENTS-2.44).
 function resolveIn(blocks: Blocks, target: CommentTarget): ResolvedTarget | null {
+  if (target.ranges.length === 0) return null;
   const found = target.ranges.map((range) => resolveRange(blocks, range));
-  if (found.length > 0 && found.every((range) => range !== null)) {
+  if (found.every((range) => range !== null)) {
     return {
       ranges: found.map(({ from, to }) => ({ from, to })).sort((a, b) => a.from - b.from),
       exact: found.every((range) => range.exact),
     };
   }
-  const quoted = findQuote(blocks, target.quote);
+  const quoted = findQuote(blocks, target);
   return quoted ? { ranges: [quoted], exact: false } : null;
 }
 
 /**
  * Finds a target in a document: each range at its offsets in its element when its text is still
- * there, else its text nearest them in that element, else the quote in any one text block; null
- * when none is found.
+ * there, else its text nearest them as whole words in that element, else the quote as whole words
+ * in one text block, its own elements first; null when none is found or the target has no ranges.
  */
 export function resolveCommentTarget(
   doc: ProseMirrorNode,
@@ -259,11 +288,13 @@ const isPlaceable = (thread: AnchoredThread) => thread.scope !== 'document' && !
 export function anchorThreads(threads: readonly AnchoredThread[]): Command {
   return (state, dispatch) => {
     const marked = new Set(listCommentAnchors(state.doc).map((anchor) => anchor.thread));
+    const lost = lostCommentThreads(state);
     const before = placedCommentRanges(state);
     let blocks: Blocks | null = null;
     const placed = new Map<string, PlacedAnchor>();
     for (const thread of threads) {
-      if (!isPlaceable(thread) || marked.has(thread.id) || !thread.target) continue;
+      if (!isPlaceable(thread) || marked.has(thread.id) || lost.has(thread.id)) continue;
+      if (!thread.target) continue;
       const kept = before.get(thread.id);
       blocks ??= kept ? null : blocksById(state.doc);
       const ranges = kept ?? (blocks && resolveIn(blocks, thread.target)?.ranges);
@@ -280,7 +311,8 @@ export function anchorThreads(threads: readonly AnchoredThread[]): Command {
  */
 export function unplacedThreads(state: EditorState, threads: readonly AnchoredThread[]): string[] {
   const anchored = new Set(commentAnchors(state).map((anchor) => anchor.thread));
+  const lost = lostCommentThreads(state);
   return threads
-    .filter((thread) => isPlaceable(thread) && !anchored.has(thread.id))
+    .filter((thread) => isPlaceable(thread) && !anchored.has(thread.id) && !lost.has(thread.id))
     .map(({ id }) => id);
 }

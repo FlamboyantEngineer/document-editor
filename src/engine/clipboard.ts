@@ -1,15 +1,16 @@
 // The clipboard: one paste pipeline every paste and drop goes through, and the plain text a copy
 // writes. A paste, or a drop that copies, brings in a copy: what a copy leaves behind is left out
-// (`copyPastedSlice`), and so is a kept node this editor did not copy. Content dragged within the document is moved, not copied, and keeps what it
+// (`copyPastedSlice`), and so is a kept node this editor did not copy; a comment's anchor cut out
+// of this editor comes back in with the text. Content dragged within the document is moved, not copied, and keeps what it
 // is. Then the registered filters fit what is pasted to where it lands, such as the rules of a
 // footnote entry or the places a reference may go, for pastes and drops alike.
 
-import type { Slice } from 'prosemirror-model';
+import type { Node as ProseMirrorNode, Slice } from 'prosemirror-model';
 import { type EditorState, Plugin, PluginKey, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { cleanWordHtml, isWordHtml, type TemplateFile } from '../model/index.js';
 import { copiedSectionSlice } from '../model/pagination/page-slice.js';
-import { copyPastedSlice, keptStoredText } from './clipboard-copies.js';
+import { commentThreadsIn, copyPastedSlice, keptStoredText } from './clipboard-copies.js';
 import { copiedText, parsePastedText } from './clipboard-text.js';
 import { unwrapPastedEmbeds } from './embeds.js';
 import { flattenFootnotePaste } from './footnote-paste.js';
@@ -45,6 +46,16 @@ function dropMoves(view: EditorView, event: DragEvent): boolean {
   return !(/Mac|iP(hone|[oa]d)/.test(platform) ? event.altKey : event.ctrlKey);
 }
 
+// The threads whose comment anchors a paste brings back: those this editor copied or cut out, of
+// which the document holds no anchor any more, as after a cut (DOCE-COMMENTS-2.45). A copy, whose
+// original is still there, and text from elsewhere bring none.
+function returningThreads(doc: ProseMirrorNode, slice: Slice, copied: ReadonlySet<string>) {
+  const pasted = commentThreadsIn(slice.content);
+  if (pasted.size === 0) return () => false;
+  const left = commentThreadsIn(doc.content);
+  return (thread: string) => copied.has(thread) && !left.has(thread);
+}
+
 // The state with the selection where a drop lands, which the filters read.
 function stateAtDrop(view: EditorView, event: DragEvent): EditorState {
   const { state } = view;
@@ -64,6 +75,8 @@ export function createClipboard({ filters = [], template }: ClipboardOptions = {
   // The stored nodes of the kept nodes this editor copied, cut or dragged out: a placeholder pasted
   // from elsewhere could carry any stored node, which would be written back as it came.
   const copiedKept = new Set<string>();
+  // The comment threads whose anchors this editor copied, cut or dragged out.
+  const copiedThreads = new Set<string>();
   return new Plugin({
     key: new PluginKey('clipboard'),
     props: {
@@ -92,6 +105,7 @@ export function createClipboard({ filters = [], template }: ClipboardOptions = {
           const kept = keptStoredText(node);
           if (kept !== null) copiedKept.add(kept);
         });
+        for (const thread of commentThreadsIn(copied.content)) copiedThreads.add(thread);
         return copied;
       },
       clipboardTextSerializer: (slice, view) =>
@@ -103,7 +117,12 @@ export function createClipboard({ filters = [], template }: ClipboardOptions = {
         drop = null;
         const moved = Boolean(view.dragging && dropped && dropMoves(view, dropped));
         const state = dropped ? stateAtDrop(view, dropped) : view.state;
-        const pasted = moved ? slice : copyPastedSlice(slice, copiedKept);
+        const pasted = moved
+          ? slice
+          : copyPastedSlice(slice, {
+              kept: copiedKept,
+              keepsThread: returningThreads(view.state.doc, slice, copiedThreads),
+            });
         return [...libraryFilters, ...filters].reduce(
           (current, filter) => filter(current, state),
           pasted,

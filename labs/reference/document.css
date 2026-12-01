@@ -534,7 +534,7 @@ div.de-host-view {
 
 /* Inline code on a forced line keeps its padding on each line piece, as the engine lays it out
    (DOCE-PAGINATION-11.2), so a continuation line's text starts where the engine put it. */
-:where(.de-document-editor) .de-forced-lines :not(pre) > code {
+:where(.de-document-editor) :is(.de-forced-lines:not(pre), .de-forced-lines :not(pre)) > code {
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
@@ -692,8 +692,10 @@ div.de-host-view {
 
 /* The empty end after an inline node takes back more room than any line takes, so its line always
    fits at it: the browser never breaks between a node wider than its column and its end, which
-   would draw an empty line. */
-:where(.de-document-editor) .de-forced-lines__end:empty::before {
+   would draw an empty line. So does the space ending a part's last line inside inline code, which
+   a later part continues, so the code's padding after it never wraps its last word. */
+:where(.de-document-editor) .de-forced-lines__end:empty::before,
+:where(.de-document-editor) .de-forced-lines__part-end::after {
   content: '';
   margin-inline-end: -100000px;
 }

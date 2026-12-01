@@ -13,6 +13,7 @@ import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import {
   type ReactNode,
+  type RefObject,
   useEffect,
   useId,
   useLayoutEffect,
@@ -21,6 +22,7 @@ import {
   useState,
 } from 'react';
 import { type TextTrigger, triggerAt, type TriggerMatch } from '../../engine/index.js';
+import { isElement } from '../../utils/is-element.js';
 
 /** The key handlers of the open menus, which the document's keys ask before its own. */
 export type MenuKeys = Set<(event: KeyboardEvent) => boolean>;
@@ -53,6 +55,38 @@ function triggerRect(view: EditorView, from: number): DOMRect | null {
   } catch {
     return null;
   }
+}
+
+// The menu closes once the writer leaves the document: focus moving anywhere but the document or
+// the menu, the window losing focus, or a pointer pressed anywhere outside the menu.
+function useCloseOnLeave(
+  view: EditorView,
+  menu: RefObject<HTMLElement | null>,
+  dismiss: RefObject<() => void>,
+) {
+  useEffect(() => {
+    const { dom } = view;
+    const owner = dom.ownerDocument.defaultView;
+    const inMenu = (target: EventTarget | null) =>
+      isElement(target) && Boolean(menu.current?.contains(target));
+    const close = () => dismiss.current();
+    const onFocusOut = (event: FocusEvent) => {
+      const next = event.relatedTarget;
+      if (isElement(next) && dom.contains(next)) return;
+      if (!inMenu(next)) close();
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      if (!inMenu(event.target)) close();
+    };
+    dom.addEventListener('focusout', onFocusOut);
+    owner?.addEventListener('pointerdown', onPointerDown, true);
+    owner?.addEventListener('blur', close);
+    return () => {
+      dom.removeEventListener('focusout', onFocusOut);
+      owner?.removeEventListener('pointerdown', onPointerDown, true);
+      owner?.removeEventListener('blur', close);
+    };
+  }, [view, menu, dismiss]);
 }
 
 // The option the arrows move to, from the first for each new query.
@@ -104,11 +138,15 @@ export function TriggerMenu(props: TriggerMenuProps) {
   const active = items[index];
   useListAttributes(view, listId, active ? getCompletionOptionId(listId, active.id) : null);
   const anchor = useMemo(() => ({ current: view.dom }), [view]);
-  // The keys act on the menu drawn last.
+  const menu = useRef<HTMLElement>(null);
+  // The keys and leaving act on the menu drawn last.
   const latest = useRef({ props, index, setIndex });
+  const dismiss = useRef(props.dismiss);
   useLayoutEffect(() => {
     latest.current = { props, index, setIndex };
+    dismiss.current = props.dismiss;
   });
+  useCloseOnLeave(view, menu, dismiss);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const { props: current, index: at, setIndex: move } = latest.current;
@@ -135,6 +173,7 @@ export function TriggerMenu(props: TriggerMenuProps) {
   }, [menuKeys]);
   return (
     <CompletionList
+      ref={menu}
       id={listId}
       className={props.className}
       aria-label={props.label}
