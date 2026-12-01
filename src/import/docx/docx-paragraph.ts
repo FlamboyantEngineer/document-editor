@@ -9,6 +9,7 @@ import {
   childElement,
   childElements,
   childValue,
+  findElement,
   findElements,
   type XmlElement,
 } from '../xml-read.js';
@@ -261,6 +262,8 @@ function contentOf(
 
 const NO_INDENT = new Set(['left', 'start']);
 
+const PICTURES = ['w:drawing', 'w:pict', 'w:object'];
+
 // Warnings for a paragraph's own alignment and indentation, which the template sets instead; a
 // numbered paragraph's indentation is its list's.
 function warnParagraphFormatting(
@@ -304,6 +307,8 @@ export function readParagraph(p: XmlElement, reading: ParagraphReading): Piece[]
     listParagraph: reading.styles.isListParagraph(styleId),
   };
   warnParagraphFormatting(pPr, numbering !== null, reading);
+  // A paragraph that held only pictures, objects or shapes left out goes with them.
+  if (!content.length && PICTURES.some((name) => findElement(p, name))) return [];
   const empty = content.length ? null : emptyPieces(pPr);
   if (empty) return empty;
   const appendix = reading.styles.namesOf(styleId).some((name) => /appendix|annex/.test(name));

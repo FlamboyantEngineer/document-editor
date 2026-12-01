@@ -129,7 +129,8 @@ const reviewAttrs = (marks: readonly StoredMark[]) => {
 
 const breakOf: RunChildReader = (element, _reading, marks) => {
   if (element.attrs['w:type'] === 'page') return [{ type: 'pageBreak' }];
-  return element.attrs['w:type'] === 'column' ? [] : [{ type: 'lineBreak', ...reviewAttrs(marks) }];
+  // A column break, which the stored format has no columns for, parts the text as a line break.
+  return [{ type: 'lineBreak', ...reviewAttrs(marks) }];
 };
 
 // A symbol by its font and character code; one with no character gives nothing.
@@ -347,7 +348,8 @@ function inlineChild(element: XmlElement, reading: DocxReading, marks: StoredMar
   }
   if (name === 'w:sdt') return contentControl(element, reading, marks);
   if (name === 'w:fldSimple') return simpleField(element, reading, marks);
-  if (name === 'm:oMath' || name === 'm:oMathPara') return mathNodes(element, reading.warnings, marks);
+  if (name === 'm:oMath' || name === 'm:oMathPara')
+    return mathNodes(element, reading.warnings, marks);
   return CONTAINERS.has(name)
     ? readInlineContent(element, reading, marks)
     : leaveOut(element, reading);

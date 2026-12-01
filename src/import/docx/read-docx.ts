@@ -19,7 +19,7 @@ import {
   type ImportWarning,
   type ImportWarnings,
 } from '../import-warnings.js';
-import { fitStoredBlocks } from '../stored-schema-fit.js';
+import { fitStoredSection } from '../stored-schema-fit.js';
 import { childElement, childElements, type XmlElement } from '../xml-read.js';
 import { readZip } from '../zip-read.js';
 import { splitAppendix } from './docx-appendix.js';
@@ -44,7 +44,13 @@ import {
   openPackage,
   relationshipKind,
 } from './docx-package.js';
-import { type DocxCounts, readSummary, resolveReferences } from './docx-resolve.js';
+import {
+  type DocxCounts,
+  fitPictures,
+  readSummary,
+  resolveBookmarkLinks,
+  resolveReferences,
+} from './docx-resolve.js';
 import { type ImportedPage, readSectionPage, sectionRegionIds } from './docx-sections.js';
 import { readStyles } from './docx-styles.js';
 
@@ -267,21 +273,6 @@ function changeMarks(newId: () => string): Shared['changeMark'] {
   };
 }
 
-// A section's content and regions fitted to the schema's content rules (DOCE-IMPORT-2.9).
-function fitSection(section: StoredSection, warnings: ImportWarnings): StoredSection {
-  const region = (stored: StoredSection['header']) =>
-    stored && {
-      ...stored,
-      content: fitStoredBlocks(stored.content ?? [], warnings, 'page_header'),
-    };
-  return {
-    ...section,
-    ...(section.header ? { header: region(section.header) } : {}),
-    ...(section.footer ? { footer: region(section.footer) } : {}),
-    content: fitStoredBlocks(section.content, warnings),
-  };
-}
-
 async function readDocument(bytes: Uint8Array, options: DocxReadOptions): Promise<DocxRead> {
   const warnings = createImportWarnings();
   const parts = await openParts(bytes, options, warnings);
@@ -323,10 +314,13 @@ async function readDocument(bytes: Uint8Array, options: DocxReadOptions): Promis
     : null;
   const sections = split?.sections ?? read.sections;
   const pages = split ? split.from.map((index) => read.pages[index] ?? null) : read.pages;
-  resolveReferences(sections, { bookmarks: shared.bookmarks, warnings, newId });
+  const references = { bookmarks: shared.bookmarks, warnings, newId };
+  resolveReferences(sections, references);
+  resolveBookmarkLinks(sections, references);
+  fitPictures(sections, pages, warnings);
   const file: DocumentFile = {
     formatVersion: DOCUMENT_FORMAT_VERSION,
-    sections: sections.map((section) => fitSection(section, warnings)),
+    sections: sections.map((section) => fitStoredSection(section, warnings)),
   };
   refuseLargeOutput(file, limits);
   return {

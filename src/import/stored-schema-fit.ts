@@ -16,6 +16,7 @@ import {
   STORED_NODE_TYPES,
   type StoredMark,
   type StoredNode,
+  type StoredSection,
 } from '../model/format/document-format.js';
 import { createDocumentSchema } from '../model/schema/document-schema.js';
 import type { ImportWarnings } from './import-warnings.js';
@@ -249,4 +250,18 @@ export function fitStoredBlocks(
   const parent = fitting.schema.nodes[region];
   if (!parent) return [...blocks];
   return fitChildren(blocks, parent, fitting) ?? [];
+}
+
+/** A stored section's content, header and footer fitted as `fitStoredBlocks` fits blocks. */
+export function fitStoredSection(section: StoredSection, warnings: ImportWarnings): StoredSection {
+  const region = (stored: NonNullable<StoredSection['header']>) => ({
+    ...stored,
+    content: fitStoredBlocks(stored.content ?? [], warnings, 'page_header'),
+  });
+  return {
+    ...section,
+    ...(section.header ? { header: region(section.header) } : {}),
+    ...(section.footer ? { footer: region(section.footer) } : {}),
+    content: fitStoredBlocks(section.content, warnings),
+  };
 }

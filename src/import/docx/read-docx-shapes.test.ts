@@ -3,6 +3,7 @@
 // must take in without failing the editor: each document read is read back by the editor.
 import { describe, expect, it } from 'vitest';
 import {
+  A4,
   buildDocx,
   type DocxFixture,
   paragraph,
@@ -451,6 +452,101 @@ describe('shapes of Word markup the reader takes in', () => {
         { type: 'heading', content: [{ type: 'text', text: 'Real heading' }] },
         { type: 'paragraph' },
       ]);
+    });
+  });
+
+  describe('links, breaks and pictures', () => {
+    // A picture drawn at a size in inches, related as `rId<id>`.
+    const picture = (id: string, inches: readonly [number, number]) =>
+      `<w:r><w:drawing><wp:inline><wp:extent cx="${String(inches[0] * 914400)}" cy="${String(inches[1] * 914400)}"/><wp:docPr id="1" name="p"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:blipFill><a:blip r:embed="rId${id}"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+    const media = { 'plot.png': new Uint8Array([137, 80, 78, 71]) };
+
+    it('DOCE-IMPORT-2.2 points a link to a bookmark at the block it marks, and drops one nothing marks', async () => {
+      const result = await read(
+        [
+          paragraph(
+            `<w:hyperlink w:anchor="_Ref1">${run('see below')}</w:hyperlink>${run(' and ')}<w:hyperlink w:anchor="gone">${run('nowhere')}</w:hyperlink>`,
+          ),
+          paragraph(
+            `<w:bookmarkStart w:id="4" w:name="_Ref1"/>${run('Target')}<w:bookmarkEnd w:id="4"/>`,
+          ),
+        ].join(''),
+        { newId: () => 'a1b2c3d4' },
+      );
+      expect(blocks(result)).toEqual([
+        {
+          type: 'paragraph',
+          content: [
+            {
+              type: 'text',
+              text: 'see below',
+              marks: [{ type: 'link', attrs: { href: '#a1b2c3d4' } }],
+            },
+            { type: 'text', text: ' and nowhere' },
+          ],
+        },
+        {
+          type: 'paragraph',
+          attrs: { id: 'a1b2c3d4' },
+          content: [{ type: 'text', text: 'Target' }],
+        },
+      ]);
+      expect(warnings(result)).toEqual([
+        { code: 'content-left-out', detail: 'bookmark link', count: 1 },
+      ]);
+    });
+
+    it('DOCE-IMPORT-2.2 reads a column break as a line break', async () => {
+      const result = await read(
+        paragraph(`${run('left')}<w:r><w:br w:type="column"/></w:r>${run('right')}`),
+      );
+      expect(blocks(result)).toEqual([
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'text', text: 'left' },
+            { type: 'lineBreak' },
+            { type: 'text', text: 'right' },
+          ],
+        },
+      ]);
+    });
+
+    it('DOCE-IMPORT-2.8 warns for a picture whose bytes the file lacks, and drops the paragraph it emptied', async () => {
+      const result = await read({
+        media,
+        body: [
+          paragraph(run('Before')),
+          paragraph(picture('lost', [1, 1])),
+          paragraph(run('After')),
+        ].join(''),
+      });
+      expect(blocks(result)).toEqual([para('Before'), para('After')]);
+      expect(warnings(result)).toEqual([
+        { code: 'image-left-out', detail: 'missing picture', count: 1 },
+      ]);
+    });
+
+    it('DOCE-IMPORT-2.8 makes a picture wider than its page as wide as the page leaves it', async () => {
+      const wide = picture('plot', [20, 10]);
+      const fitted = (result: Read) =>
+        blocks(result).map(({ type, attrs }) => [type, attrs?.width, attrs?.height]);
+      // An A4 page with margins of 0.79 in leaves 642 px; a section with no page, 6.5 in.
+      const a4 = await read({
+        media,
+        body: paragraph(wide) + paragraph(picture('plot', [2, 1])) + A4,
+      });
+      expect(fitted(a4)).toEqual([
+        ['figure', 642, 321],
+        ['figure', 192, 96],
+      ]);
+      expect(warnings(a4)).toContainEqual({
+        code: 'formatting-left-out',
+        detail: 'picture size',
+        count: 1,
+      });
+      const unset = await read({ media, body: paragraph(run('Inline ') + wide) });
+      expect(blocks(unset)[0]?.content?.[1]?.attrs).toMatchObject({ width: 624, height: 312 });
     });
   });
 });
