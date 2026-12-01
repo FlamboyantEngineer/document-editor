@@ -130,6 +130,8 @@ export function deletedCopyDecorations(doc: ProseMirrorNode): DecorationSet {
     found.push(Decoration.node(pos, pos + node.nodeSize, { 'data-diff-change': 'deletion' }));
   doc.descendants((node, pos) => {
     if (!isDeletedCopy(node)) return !node.isTextblock;
+    // A block held with its caption, such as code, has one bar beside the caption and the block.
+    const held = node.type.spec.unstored === true;
     found.push(
       Decoration.node(pos, pos + node.nodeSize, {
         'data-diff-deleted-block': 'true',
@@ -137,9 +139,12 @@ export function deletedCopyDecorations(doc: ProseMirrorNode): DecorationSet {
         // A block without lines of text of its own is marked whole, with a bar of its height.
         ...(isObjectBlock(node)
           ? { 'data-diff-change': 'deletion', 'data-diff-object': 'deletion' }
-          : {}),
+          : held
+            ? { 'data-diff-change': 'deletion' }
+            : {}),
       }),
     );
+    if (held) return false;
     if (node.isTextblock && !isObjectBlock(node)) bar(node, pos);
     node.descendants((child, offset) => {
       if (child.isTextblock) bar(child, pos + 1 + offset);

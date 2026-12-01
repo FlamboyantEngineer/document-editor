@@ -38,6 +38,28 @@ function withoutReview(node: ProseMirrorNode): ProseMirrorNode {
   return node.copy(Fragment.from(children));
 }
 
+// A deleted block as it shows: without review marks, and, held with an empty caption (a code
+// block's or a table's), with its caption turned off, as a deleted block shows no number and an
+// empty caption would show nothing but its band.
+function shownDeleted(node: ProseMirrorNode): ProseMirrorNode {
+  const shown = withoutReview(node);
+  if (shown.type.spec.unstored !== true) return shown;
+  let empty = false;
+  shown.forEach((child) => {
+    if (!child.type.spec.attrs?.captionEnabled) empty ||= child.content.size === 0;
+  });
+  if (!empty) return shown;
+  const children: ProseMirrorNode[] = [];
+  shown.forEach((child) =>
+    children.push(
+      child.type.spec.attrs?.captionEnabled
+        ? child.type.create({ ...child.attrs, captionEnabled: false }, child.content, child.marks)
+        : child,
+    ),
+  );
+  return shown.copy(Fragment.from(children));
+}
+
 const idOf = (node: ProseMirrorNode): string | null =>
   typeof node.attrs.dataId === 'string' ? node.attrs.dataId : null;
 
@@ -138,7 +160,7 @@ function placeDeleted(
     isCell(place.within.container)
   )
     return { pos: place.within.pos, content: withoutReview(node).content };
-  let content = Fragment.from(withoutReview(node));
+  let content = Fragment.from(shownDeleted(node));
   for (let depth = outer.depth - 1; depth > place.matched; depth -= 1)
     content = Fragment.from($older.node(depth).copy(content));
   return { pos: place.pos, content };

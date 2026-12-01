@@ -128,7 +128,15 @@ test.describe('version cases lab', () => {
     const deleted = content(page).locator('[data-diff-deleted-block]');
     await expect(deleted).toHaveCount(1);
     await expect(deleted).toContainText('deleted();');
-    await expect(deleted.locator('pre')).toHaveAttribute('data-diff-change', 'deletion');
+    // One bar beside the whole block; its empty caption is turned off, so no band shows above it.
+    await expect(deleted).toHaveAttribute('data-diff-change', 'deletion');
+    await expect(deleted.locator('[data-diff-change]')).toHaveCount(0);
+    await expect(deleted.locator('pre')).toHaveAttribute('data-caption-enabled', 'false');
+    const box = await deleted.evaluate((element) => ({
+      bar: getComputedStyle(element, '::after').content,
+      band: element.querySelector('.doc-caption-line')?.getBoundingClientRect().height,
+    }));
+    expect(box).toEqual({ bar: '""', band: 0 });
     // It takes no number, so the equation after it keeps the first.
     await expect(content(page)).not.toContainText('1.2');
     const equation = content(page).locator('.de-math[data-display="display"]');
