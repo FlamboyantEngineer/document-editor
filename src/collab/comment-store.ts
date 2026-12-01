@@ -22,6 +22,8 @@ import {
   roomRecord,
   type ThreadFieldKind,
 } from './comment-records.js';
+import { checkCommentChanges, type GuardPermissions } from './guard-comments.js';
+import { readGuardRecords } from './guard-snapshots.js';
 import { resolveRoomScope, type RoomScope } from './room-scope.js';
 
 /** The room's shared document and how the store tells time and makes ids. */
@@ -40,6 +42,13 @@ export interface RoomCommentStoreOptions {
    * guard must grant it too (`manageComments`).
    */
   moderates?: boolean | undefined;
+  /**
+   * What the room's write guard lets the reader do (the guard's `permissions` for them), read at
+   * each change. Given, the store makes no change the guard would refuse it: it answers `denied`
+   * and the room never hears of it, so an editor's upkeep of the threads cannot cost the reader
+   * the connection (DOCE-COMMENTS-2.39).
+   */
+  permissions?: (() => GuardPermissions) | undefined;
 }
 
 function missing<T>(id: string): HostResult<T> {
@@ -55,10 +64,14 @@ function createRandomId(): string {
   return toHexString(bytes);
 }
 
+/** One change of a record: its name, and its value, or `undefined` to take it away. */
+type RecordChange = readonly [name: string, value: unknown];
+
 /** What the store's changes act through: the type, the writer, the reader and the time. */
 interface Room {
   type: Y.Type;
-  write: (change: () => void) => void;
+  /** Makes the changes in one transaction; false, making none, when the guard would refuse them. */
+  write: (changes: readonly RecordChange[]) => boolean;
   me: () => string;
   stamp: () => string;
   /** Whether the type holds the thread, and it was not deleted. */
@@ -72,29 +85,60 @@ interface Room {
 // written apart from the thread's record, with when it was set, so that two writers changing
 // different fields at once, or one changing a field while another removes the thread, undo nothing.
 function fieldChanges(room: Room): Pick<CommentStoreAdapter, 'setState' | 'decide' | 'update'> {
-  const { type, write, me, stamp, has, found } = room;
-  const set = (threadId: string, kind: ThreadFieldKind, record: object) =>
-    type.setAttr(keyOf([kind, threadId]), roomRecord(record));
-  const change = (threadId: string, make: () => void) => {
+  const { write, me, stamp, has, found } = room;
+  const field = (threadId: string, kind: ThreadFieldKind, record: object): RecordChange => [
+    keyOf([kind, threadId]),
+    roomRecord(record),
+  ];
+  const change = (threadId: string, changes: readonly RecordChange[]) => {
     if (!has(threadId)) return Promise.resolve(missing<CommentThread>(threadId));
-    write(make);
-    return Promise.resolve(found(threadId));
+    return Promise.resolve(write(changes) ? found(threadId) : denied);
   };
-  const setState = (threadId: string, state: CommentThread['state']) =>
-    set(threadId, 'state', { state, by: me(), at: stamp() });
+  const state = (threadId: string, value: CommentThread['state']) =>
+    field(threadId, 'state', { state: value, by: me(), at: stamp() });
   return {
-    setState: (_documentId, threadId, state) => change(threadId, () => setState(threadId, state)),
+    setState: (_documentId, threadId, value) => change(threadId, [state(threadId, value)]),
     decide: (_documentId, { threadId, ...decision }) =>
-      change(threadId, () => {
-        setState(threadId, 'resolved');
-        set(threadId, 'decision', { ...decision, by: me(), at: stamp() });
-      }),
+      change(threadId, [
+        state(threadId, 'resolved'),
+        field(threadId, 'decision', { ...decision, by: me(), at: stamp() }),
+      ]),
     update: (_documentId, threadId, fields) =>
-      change(threadId, () => {
-        for (const kind of ['quote', 'target', 'change'] as const) {
-          if (fields[kind] !== undefined) set(threadId, kind, { value: fields[kind], at: stamp() });
-        }
-      }),
+      change(
+        threadId,
+        (['quote', 'target', 'change'] as const).flatMap((kind) =>
+          fields[kind] === undefined
+            ? []
+            : [field(threadId, kind, { value: fields[kind], at: stamp() })],
+        ),
+      ),
+  };
+}
+
+// Makes record changes in one transaction of the reader's, after asking the guard's rule when the
+// store was told what the guard lets the reader do (DOCE-COMMENTS-2.39).
+function recordWriter(
+  doc: Y.Doc,
+  type: Y.Type,
+  { me, permissions }: { me: () => string; permissions: (() => GuardPermissions) | undefined },
+): Room['write'] {
+  const origin = { roomComments: true };
+  return (changes) => {
+    if (permissions) {
+      const before = readGuardRecords(type);
+      const after = new Map(before);
+      for (const [name, value] of changes)
+        if (value === undefined) after.delete(name);
+        else after.set(name, value);
+      if (!checkCommentChanges({ before, after, actor: me(), permissions: permissions() }))
+        return false;
+    }
+    doc.transact(() => {
+      for (const [name, value] of changes)
+        if (value === undefined) type.deleteAttr(name);
+        else type.setAttr(name, value);
+    }, origin);
+    return true;
   };
 }
 
@@ -110,12 +154,12 @@ export function createRoomCommentStore({
   now = () => new Date(),
   createId = createRandomId,
   moderates = false,
+  permissions,
 }: RoomCommentStoreOptions): CommentStoreAdapter {
   const type = resolveRoomScope(doc, scope).comments;
-  const origin = { roomComments: true };
   const me = () => identity.currentPerson().id;
   const stamp = () => now().toISOString();
-  const write = (change: () => void) => doc.transact(change, origin);
+  const write = recordWriter(doc, type, { me, permissions });
   const held = (kind: 'thread' | 'removed', threadId: string) =>
     type.getAttr(keyOf([kind, threadId])) !== undefined;
   const has = (threadId: string) => held('thread', threadId) && !held('removed', threadId);
@@ -124,9 +168,10 @@ export function createRoomCommentStore({
     return thread ? { ok: true, value: thread } : missing(threadId);
   };
   const room: Room = { type, write, me, stamp, has, found, moderates };
-  const addEntry = (threadId: string, text: string, id = createId()) => {
-    type.setAttr(keyOf(['entry', threadId, id]), { id, author: me(), text, createdAt: stamp() });
-  };
+  const entry = (threadId: string, text: string, id = createId()): RecordChange => [
+    keyOf(['entry', threadId, id]),
+    { id, author: me(), text, createdAt: stamp() },
+  ];
   return {
     list: () => Promise.resolve({ ok: true, value: readRoomThreads(type) }),
     create: (_documentId, { text, suggestion = null, ...fields }) => {
@@ -134,27 +179,23 @@ export function createRoomCommentStore({
       if (held('thread', fields.id) || held('removed', fields.id))
         return Promise.resolve({ ok: false, error: { kind: 'conflict' } });
       const at = stamp();
-      write(() => {
-        type.setAttr(
-          keyOf(['thread', fields.id]),
-          roomRecord({
-            ...fields,
-            suggestion,
-            state: 'open' as const,
-            author: me(),
-            createdAt: at,
-            updatedAt: at,
-          }),
-        );
-        if (text) addEntry(fields.id, text);
+      const record = roomRecord({
+        ...fields,
+        suggestion,
+        state: 'open' as const,
+        author: me(),
+        createdAt: at,
+        updatedAt: at,
       });
-      return Promise.resolve(found(fields.id));
+      const changes: RecordChange[] = [[keyOf(['thread', fields.id]), record]];
+      if (text) changes.push(entry(fields.id, text));
+      return Promise.resolve(write(changes) ? found(fields.id) : denied);
     },
     reply: (_documentId, { threadId, text, id }) => {
       if (!has(threadId)) return Promise.resolve(missing(threadId));
       // A retry of a reply the room already holds adds nothing.
-      if (!id || type.getAttr(keyOf(['entry', threadId, id])) === undefined)
-        write(() => addEntry(threadId, text, id));
+      const held = id !== undefined && type.getAttr(keyOf(['entry', threadId, id])) !== undefined;
+      if (!held && !write([entry(threadId, text, id)])) return Promise.resolve(denied);
       return Promise.resolve(found(threadId));
     },
     ...fieldChanges(room),
@@ -164,7 +205,8 @@ export function createRoomCommentStore({
       if (!moderates && thread.value.author !== me())
         return Promise.resolve({ ok: false, error: { kind: 'denied' } });
       // The thread stays, with its comments, deleted by the reader and now.
-      write(() => type.setAttr(keyOf(['removed', threadId]), { by: me(), at: stamp() }));
+      if (!write([[keyOf(['removed', threadId]), { by: me(), at: stamp() }]]))
+        return Promise.resolve({ ok: false, error: { kind: 'denied' } });
       return Promise.resolve({ ok: true, value: null });
     },
     ...entryChanges(room),
@@ -176,14 +218,14 @@ export function createRoomCommentStore({
   };
 }
 
-// Deletes the records whose keys `matches` takes, found before any is deleted.
-function deleteRecords(type: Y.Type, matches: (key: RecordKey) => boolean): void {
-  const names: string[] = [];
+// The deletions of the records whose keys `matches` takes.
+function deletedRecords(type: Y.Type, matches: (key: RecordKey) => boolean): RecordChange[] {
+  const changes: RecordChange[] = [];
   type.forEachAttr((_value: unknown, name: string | number) => {
     const key = parseKey(String(name));
-    if (key && matches(key)) names.push(String(name));
+    if (key && matches(key)) changes.push([String(name), undefined]);
   });
-  for (const name of names) type.deleteAttr(name);
+  return changes;
 }
 
 // The changes to one comment: editing and deleting the reader's own, and reacting to a comment or,
@@ -216,22 +258,23 @@ function entryChanges({
     edit: (_documentId, { threadId, entryId, text }) => {
       const mine = own(threadId, entryId);
       if ('refused' in mine) return Promise.resolve(mine.refused);
-      write(() => type.setAttr(mine.key, { ...mine.entry, text, editedAt: stamp() }));
+      if (!write([[mine.key, { ...mine.entry, text, editedAt: stamp() }]]))
+        return Promise.resolve(denied);
       return Promise.resolve(found(threadId));
     },
     removeEntry: (_documentId, { threadId, entryId }) => {
       const mine = own(threadId, entryId);
       if ('refused' in mine) return Promise.resolve(mine.refused);
       // The comment stays as a record of it, deleted by the reader and now; its reactions go.
-      write(() => {
-        type.setAttr(mine.key, { ...mine.entry, deletedBy: me(), deletedAt: stamp() });
-        deleteRecords(
+      const changes: RecordChange[] = [
+        [mine.key, { ...mine.entry, deletedBy: me(), deletedAt: stamp() }],
+        ...deletedRecords(
           type,
           ([kind, thread, entry]) =>
             kind === 'reaction' && thread === threadId && entry === entryId,
-        );
-      });
-      return Promise.resolve(found(threadId));
+        ),
+      ];
+      return Promise.resolve(write(changes) ? found(threadId) : denied);
     },
     react: (_documentId, { threadId, entryId = '', emoji, reacted }) => {
       const thread = found(threadId);
@@ -241,7 +284,7 @@ function entryChanges({
       if (!has(threadId) || entry?.deletedAt || (entryId && !entry))
         return Promise.resolve(missing<CommentThread>(entryId || threadId));
       const key = keyOf(['reaction', threadId, entryId, emoji, me()]);
-      write(() => (reacted ? type.setAttr(key, true) : type.deleteAttr(key)));
+      if (!write([[key, reacted ? true : undefined]])) return Promise.resolve(denied);
       return Promise.resolve(found(threadId));
     },
   };

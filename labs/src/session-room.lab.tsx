@@ -7,7 +7,7 @@
 // document; the guard's self-check can be made to fail; a service can write a block the editors
 // cannot read. Below them, each reader opens two fields of one room.
 
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   DocumentEditor,
@@ -32,6 +32,7 @@ import {
   createGuardControls,
   createRoomLog,
   guardedRules,
+  permissionsOf,
   RIGHT_LABELS,
   RIGHT_NAMES,
   roomReports,
@@ -200,10 +201,18 @@ interface ReaderEditorProps {
   props: DocumentSessionEditorProps;
   /** Whether the comment store and cards let the reader moderate (DOCE-COMMENTS-2.31). */
   moderates: boolean;
+  /** Whether the editor follows the room's rights, and so its comment store does too. */
+  follows: boolean;
 }
 
-function ReaderEditor({ person, props, moderates }: ReaderEditorProps) {
+function ReaderEditor({ person, props, moderates, follows }: ReaderEditorProps) {
   const reload = useSessionValue(props.session.reloads);
+  // The comment store asks the guard's rule before each change while the editor follows the
+  // rights (DOCE-COMMENTS-2.39); otherwise it sends what the reader does, and the guard refuses it.
+  const permissions = useMemo(
+    () => (follows ? () => permissionsOf(GUARD.rights.get(person.id)) : undefined),
+    [follows, person.id],
+  );
   const provider = ROOMS.providerOf(person.id);
   const host = HOSTS.get(person.id);
   if (!provider || !host) return null;
@@ -214,6 +223,7 @@ function ReaderEditor({ person, props, moderates }: ReaderEditorProps) {
       doc={provider.doc}
       identity={host.identity}
       moderates={moderates}
+      permissions={permissions}
       canComment={props.capabilities.comment}
       documentId={DOCUMENT_ID}
     >
@@ -269,6 +279,7 @@ function ReaderPane({ person, rightsProps }: { person: Reader; rightsProps: Righ
             person={person}
             props={props}
             moderates={rightsProps.follows ? rightsProps.rights.manageComments : true}
+            follows={rightsProps.follows}
           />
         )}
       </DocumentSessionBoundary>

@@ -120,6 +120,42 @@ describe('line ends in a value', () => {
   });
 });
 
+describe('values wider than their line', () => {
+  it('DOCE-PAGINATION-9.5 DOCE-PAGINATION-11.2 says where a line starts inside a value word wider than its line', () => {
+    installFakeCanvas();
+    const variable = documentSchema.node('template_variable', { variableKey: 'title' });
+    const node = documentSchema.node('paragraph', null, [
+      documentSchema.text('ab '),
+      variable,
+      documentSchema.text(' cd'),
+    ]);
+    const value = `${'x'.repeat(40)} yy ${'z'.repeat(30)}`;
+    const result = createTextLayout({ template: BASE_TEMPLATE }).layoutText(node, {
+      width: 60,
+      variables: new Map([['title', value]]),
+    });
+    if (!result.ok) throw new Error(result.reason);
+    // Each line that starts inside a word says which word, by its element's side, and where in
+    // its text: the words' rows join back into each word.
+    const pieces = variablePieces(value);
+    const inside = result.table.lines.filter((line) => line.inWord);
+    expect(inside.length).toBeGreaterThan(2);
+    const cuts = new Map<number, number[]>();
+    for (const line of inside) {
+      expect(line.from).toBe(4);
+      expect(line.wordOffset).toBeGreaterThan(0);
+      const side = line.side ?? -1;
+      cuts.set(side, [...(cuts.get(side) ?? []), line.wordOffset ?? 0]);
+    }
+    expect([...cuts.keys()]).toEqual([0, 4]);
+    for (const [side, offsets] of cuts) {
+      const text = pieces.find((piece) => piece.side === side)?.text ?? '';
+      expect(offsets).toEqual([...offsets].sort((a, b) => a - b));
+      expect(offsets.every((offset) => offset < text.trimEnd().length)).toBe(true);
+    }
+  });
+});
+
 describe('justified values', () => {
   it('DOCE-PAGINATION-9.5 DOCE-PAGINATION-11.2 bounds line and word reads for a long variable value', () => {
     installFakeCanvas();

@@ -136,6 +136,30 @@ function checkOwnedField(key: RecordKey, options: CommentGuardOptions): boolean 
   return ownsThread(key[1], options) && (next === undefined || typeof fields(next).at === 'string');
 }
 
+// Whether a target or quote record says where a thread's text is: a target with its text's ranges,
+// or a quote, not one taken away or emptied.
+const placesThread = (kind: string, record: unknown) =>
+  isDiscussionField(kind, record) && (kind === 'quote' || fields(record).value !== null);
+
+// A thread's target and quote say where its text is in the document, and a writer who may change
+// that text moves it: their editor writes them again for any thread, whoever started it, while the
+// thread is not deleted (DOCE-COLLAB-7.6). Taking one away or emptying it stays with the thread's
+// owner.
+function checkPlacement(key: RecordKey, options: CommentGuardOptions): boolean {
+  const { after, permissions } = options;
+  const next = after.get(JSON.stringify(key));
+  const movesText = permissions.edit || permissions.suggest;
+  if (
+    movesText &&
+    next !== undefined &&
+    after.has(nameOf('thread', key[1])) &&
+    !isDeleted(after, key[1]) &&
+    placesThread(key[0], next)
+  )
+    return true;
+  return permissions.comment && checkOwnedField(key, options);
+}
+
 function checkReaction(
   key: readonly ['reaction', string, string, string, string],
   options: CommentGuardOptions,
@@ -178,6 +202,7 @@ function checkRecord(name: string, options: CommentGuardOptions): boolean {
   const key = parseKey(name);
   if (!key) return false;
   if (key[0] === 'decision') return checkOwnedField(key, options);
+  if (key[0] === 'target' || key[0] === 'quote') return checkPlacement(key, options);
   if (!permissions.comment) return isDecisionState(key, options) && checkOwnedField(key, options);
   if (key[0] === 'entry') return checkEntry(key, options);
   if (key[0] === 'thread') return checkThread(key, options);
