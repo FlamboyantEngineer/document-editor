@@ -101,10 +101,12 @@ const emptyMarkTree = (mark: LineMark) =>
   printElement('span', { class: mark.class, ...(mark.style ? { style: mark.style } : {}) });
 
 // The marks drawn as empty elements, as a view draws their widgets: between two children or
-// inside a text, as a line's end after an inline node and the spaces after it.
+// inside a text, as a line's end after an inline node and the spaces after it, or at the end, as
+// a part's last line's.
 const EMPTY_ELEMENTS: ReadonlySet<string> = new Set([
   'de-forced-lines__end',
   'de-forced-lines__indent',
+  'de-forced-lines__part-end',
 ]);
 
 /**

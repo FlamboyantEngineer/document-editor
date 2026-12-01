@@ -49,6 +49,15 @@ export function positionText(block: ProseMirrorNode, from: number, to: number): 
   return readText(block, { from, to }, true);
 }
 
+/**
+ * Whether a range ends with a space or tab inside inline code, whose padding the browser draws
+ * after it, where it does not let the space hang past a line's end.
+ */
+export function endsInCodeSpace(block: ProseMirrorNode, from: number, to: number): boolean {
+  if (to <= from || !/^[ \t]$/u.test(positionText(block, to - 1, to))) return false;
+  return block.nodeAt(to - 1)?.marks.some((mark) => mark.type.name === 'code') ?? false;
+}
+
 /** The drawn text in a range, with one object character for each inline node other than text. */
 export function inlineText(block: ProseMirrorNode, from: number, to: number): string {
   return readText(block, { from, to }, false);
