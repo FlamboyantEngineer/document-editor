@@ -55,6 +55,9 @@ function OpenDetails() {
       <button type="button" onClick={() => editor?.openDialog({ kind: 'math', display: true })}>
         Open math
       </button>
+      <button type="button" onClick={() => editor?.openDialog({ kind: 'link' })}>
+        Open link
+      </button>
     </>
   );
 }
@@ -113,6 +116,40 @@ describe('the dialog the editor shows', () => {
     expect(details()).not.toBeInTheDocument();
     rerender(<Harness editable />);
     expect(details()).not.toBeInTheDocument();
+  });
+
+  it('DOCE-EDITOR-4.16 closes on a press outside until a field is edited, then only on Escape', async () => {
+    const user = userEvent.setup();
+    render(<Harness editable />);
+    const math = () => screen.queryByRole('dialog', { name: 'Display math' });
+    await user.click(screen.getByRole('button', { name: 'Open math' }));
+    await screen.findByRole('dialog', { name: 'Display math' });
+    await user.click(document.body);
+    await waitFor(() => expect(math()).not.toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: 'Open math' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Display math' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'LaTeX' }), 'x^2');
+    await user.click(document.body);
+    expect(math()).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(math()).not.toBeInTheDocument());
+  });
+
+  it('DOCE-EDITOR-4.5 refuses a link to text that is not a whole address, and says why', async () => {
+    const user = userEvent.setup();
+    render(<Harness editable />);
+    await user.click(screen.getByRole('button', { name: 'Open link' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Link' });
+    const address = within(dialog).getByRole('textbox', { name: 'Address' });
+    await user.type(address, 'not a url{Enter}');
+    expect(screen.getByRole('dialog', { name: 'Link' })).toBeInTheDocument();
+    expect(address).toHaveAccessibleErrorMessage(
+      'Enter a whole web, mail or telephone address, such as https://example.com.',
+    );
+    await user.clear(address);
+    await user.type(address, 'javascript:alert(1){Enter}');
+    expect(screen.getByRole('dialog', { name: 'Link' })).toBeInTheDocument();
+    expect(address).toHaveAttribute('aria-invalid', 'true');
   });
 
   it('DOCE-ENTRY-2.2 loads the figure dialog on first use, then focuses it and hands focus back', async () => {

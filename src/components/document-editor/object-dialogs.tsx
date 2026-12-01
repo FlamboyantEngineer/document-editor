@@ -12,9 +12,7 @@ import {
   captionedAt,
   captionNodeAt,
   insertMath,
-  linkAt,
   setCaption,
-  setLink,
   setMathSource,
 } from '../../engine/index.js';
 import type {
@@ -39,6 +37,7 @@ import type { ObjectDialog } from './editor-context.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 import { DialogLoadFailed, lazyDialog } from './lazy-dialog.js';
 import { SURFACE_LOADERS } from './lazy-surfaces.js';
+import { LinkDialog } from './link-dialog.js';
 import { MathCheatSheet } from './math-cheat-sheet.js';
 
 /** What the editor's dialogs need beside the view. */
@@ -155,50 +154,6 @@ function MathDialog({ view, labels, onClose, display }: DialogProps & { display:
   );
 }
 
-function LinkDialog({ view, labels, onClose }: DialogProps) {
-  const [initial] = useState(() => linkAt(view.state));
-  const [href, setHref] = useState(initial ?? '');
-  return (
-    <EditorModal
-      view={view}
-      onClose={onClose}
-      data-dialog="link"
-      title={titleOf(initial === null ? labels.link : labels.editLink)}
-      primaryAction={applying(view, {
-        label: labels.applyAction,
-        command: setLink(href),
-        isDisabled: !href.trim(),
-      })}
-      secondaryAction={
-        initial === null
-          ? undefined
-          : {
-              ...applying(view, { label: labels.removeLink, command: setLink('') }),
-              variant: 'secondary',
-            }
-      }
-    >
-      {({ runPrimaryAction }) => (
-        <TextField
-          label={labels.linkAddress}
-          type="url"
-          autoFocus
-          tracksChanges={false}
-          value={href}
-          onChange={setHref}
-          onKeyDown={(event) => {
-            if (event.key !== 'Enter') return;
-            // The key stays in the dialog, rather than reaching the document focus returns to.
-            event.preventDefault();
-            runPrimaryAction();
-          }}
-        />
-      )}
-    </EditorModal>
-  );
-}
-
-// The caption text of the object at the selection: its caption's text, or a code block's attribute.
 function captionTextOf(state: EditorState): string {
   const found = captionedAt(state);
   if (!found) return '';
