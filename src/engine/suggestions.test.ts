@@ -1,4 +1,4 @@
-import { deleteSelection, lift, splitBlock } from 'prosemirror-commands';
+import { deleteSelection, joinBackward, joinForward, lift, splitBlock } from 'prosemirror-commands';
 import { history, undo } from 'prosemirror-history';
 import type { Node } from 'prosemirror-model';
 import { liftListItem, sinkListItem, wrapInList } from 'prosemirror-schema-list';
@@ -161,7 +161,11 @@ describe('suggest mode', () => {
     ]);
     expect(middle?.selection.$from.parent.textContent).toBe(' blue');
     expect(middle && listSuggestions(middle.doc)).toEqual([
-      expect.objectContaining({ author: 'writer', deleted: 'Alpha blue', inserted: 'Alpha blue' }),
+      expect.objectContaining({
+        author: 'writer',
+        deleted: 'Alpha blue',
+        inserted: 'Alpha\n blue',
+      }),
     ]);
     const level = read({ ...paragraph('Alpha blue'), attrs: { level: 2 } });
     const enter = suggest(
@@ -250,6 +254,126 @@ describe('suggest mode', () => {
     expect(typed && markup(typed.doc)).toEqual(['Alpha[+!]']);
     const undone = typed && suggest(typed, undo);
     expect(undone && markup(undone.doc)).toEqual(['Alpha']);
+  });
+});
+
+describe('joining blocks while suggesting', () => {
+  const three = () =>
+    EditorState.create({
+      doc: read(paragraph('first para'), paragraph('second para'), paragraph('third para')),
+    });
+  const joined = [
+    'deletion:[-first para]',
+    'deletion:[-second para]',
+    'insertion:[+first parasecond para]',
+  ];
+
+  it('DOCE-SUGGESTIONS-1.9 suggests joining a block to the one before as the blocks deleted and the joined block inserted', () => {
+    const doc = parseMarkup(
+      '<p data-id="aaaa0001">first para</p><p data-id="aaaa0002">second para</p>',
+    );
+    const at = positionOf(doc, 'second');
+    const back = suggest(select(EditorState.create({ doc }), at), joinBackward);
+    expect(back && markup(back.doc)).toEqual(joined);
+    expect(back?.selection.$from.parent.textContent).toBe('first parasecond para');
+    expect(back?.selection.$from.parentOffset).toBe('first para'.length);
+    expect(back && listSuggestions(back.doc)).toEqual([
+      expect.objectContaining({
+        deleted: 'first para\nsecond para',
+        inserted: 'first parasecond para',
+      }),
+    ]);
+    const forward = suggest(select(EditorState.create({ doc }), at - 2), joinForward);
+    expect(forward && markup(forward.doc)).toEqual(joined);
+    const accepted = decide(back, acceptAllSuggestions);
+    expect(accepted && markup(accepted.doc)).toEqual(['first parasecond para']);
+    expect(accepted?.doc.firstChild?.attrs.dataId).toBe('aaaa0001');
+    const rejected = decide(back, rejectAllSuggestions);
+    expect(rejected && markup(rejected.doc)).toEqual(['first para', 'second para']);
+    expect(rejected?.doc.lastChild?.attrs.dataId).toBe('aaaa0002');
+  });
+
+  it('DOCE-SUGGESTIONS-1.9 joins the blocks a deletion runs across once it is accepted', () => {
+    const state = three();
+    const from = positionOf(state.doc, 'para');
+    const deleted = suggest(
+      select(state, from, positionOf(state.doc, 'third') + 6),
+      deleteSelection,
+    );
+    expect(deleted && markup(deleted.doc)).toEqual([
+      'deletion:[-first para]',
+      'deletion:[-second para]',
+      'deletion:[-third para]',
+      'insertion:[+first para]',
+    ]);
+    expect(deleted && listSuggestions(deleted.doc)).toEqual([
+      expect.objectContaining({
+        deleted: 'first para\nsecond para\nthird para',
+        inserted: 'first para',
+      }),
+    ]);
+    expect(decide(deleted, acceptAllSuggestions)?.doc.textContent).toBe('first para');
+    const kept = decide(deleted, rejectAllSuggestions);
+    expect(kept && markup(kept.doc)).toEqual(['first para', 'second para', 'third para']);
+    const typed = suggest(select(state, from, positionOf(state.doc, 'third') + 6), typing('X'));
+    expect(decide(typed, acceptAllSuggestions)?.doc.textContent).toBe('first Xpara');
+  });
+
+  it('DOCE-SUGGESTIONS-1.9 joins the writer’s own suggested blocks outright', () => {
+    const doc = read(paragraph('Alpha blue'));
+    const split = suggest(
+      select(EditorState.create({ doc }), positionOf(doc, ' blue')),
+      splitBlock,
+    );
+    const again = split && suggest(split, joinBackward);
+    expect(again && markup(again.doc)).toEqual([
+      'deletion:[-Alpha blue]',
+      'insertion:[+Alpha blue]',
+    ]);
+    expect(decide(again, acceptAllSuggestions)?.doc.textContent).toBe('Alpha blue');
+    const two = EditorState.create({ doc: read(paragraph('Alpha'), paragraph('Gamma')) });
+    const enter = suggest(select(two, positionOf(two.doc, 'Alpha') + 5), splitBlock);
+    expect(enter && markup(enter.doc)).toEqual(['Alpha', 'insertion:', 'Gamma']);
+    const undone = enter && suggest(enter, joinBackward);
+    expect(undone && markup(undone.doc)).toEqual(['Alpha', 'Gamma']);
+  });
+
+  it('DOCE-SUGGESTIONS-1.5 refuses a join it cannot record', () => {
+    const list = EditorState.create({
+      doc: read(
+        { type: 'bulletList', content: [{ type: 'listItem', content: [paragraph('One')] }] },
+        paragraph('After'),
+      ),
+    });
+    const after = positionOf(list.doc, 'After');
+    expect(suggest(select(list, after), joinBackward)).toBeNull();
+    const state = three();
+    const once = suggest(select(state, positionOf(state.doc, 'second')), joinBackward);
+    const joinedAt = once ? positionOf(once.doc, 'first parasecond') : 0;
+    expect(once && suggest(select(once, joinedAt), joinBackward, 'reviewer')).toBeNull();
+    // Another writer's suggestion would be copied into the joined block as the writer's text.
+    const other = EditorState.create({
+      doc: read(
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'text', text: 'Alpha ' },
+            {
+              type: 'text',
+              text: 'blue',
+              marks: [{ type: 'insertion', attrs: { id: 'r1', author: 'reviewer' } }],
+            },
+          ],
+        },
+        paragraph('Gamma'),
+      ),
+    });
+    expect(suggest(select(other, positionOf(other.doc, 'Gamma')), joinBackward)).toBeNull();
+    // An empty block's deletion would name no writer.
+    const empty = EditorState.create({ doc: read({ type: 'paragraph' }, paragraph('second')) });
+    expect(suggest(select(empty, positionOf(empty.doc, 'second')), joinBackward)).toBeNull();
+    const before = EditorState.create({ doc: read(paragraph('first'), { type: 'paragraph' }) });
+    expect(suggest(select(before, positionOf(before.doc, 'first') + 5), joinForward)).toBeNull();
   });
 });
 
