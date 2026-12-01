@@ -20,10 +20,10 @@ Verification: `src/engine/version-compare.test.ts`, `src/engine/common-subsequen
 
 ### DOCE-VERSIONS-1.3 - Where deletions go
 
-A deleted block shall be placed before the next block of the older version the newer one still holds, or after the newer version's last block when none follows.
+A deleted block shall be placed before the next block of the older version the newer one still holds, or after the newer version's last block when none follows (`at`). It shall also show between the newer version's blocks (`shown`: a position between blocks and the content shown there): with the outermost container of the older version that held no block the newer one still holds, such as its list item, its table row or its whole list, beside the newer neighbour, the block before the deletion or the one after it, that sits in more of that container's own containers (an element id and a type matching), the one after when both sit in as many; the containers the newer version lost there go with it, holding only what was deleted, so a deleted list item after its list shows in a list of its own. Deletions of one container share what shows. Review marks are left out of what shows.
 
-Implementation: `src/engine/version-compare.ts`
-Verification: `src/engine/version-compare.test.ts`
+Implementation: `src/engine/version-deletions.ts`, `src/engine/version-deleted-blocks.ts`
+Verification: `src/engine/version-compare.test.ts`, `src/engine/version-deleted-blocks.test.ts`
 
 ### DOCE-VERSIONS-1.4 - Review marks left out
 
@@ -92,7 +92,7 @@ Verification: `src/engine/version-blocks.test.ts`
 
 ### DOCE-VERSIONS-2.1 - Decorations
 
-`versionChangeDecorations(doc, changes, display)` shall mark each changed block's parts with `data-diff-change` and the block before which, or after which, blocks were deleted with `data-diff-deletion`. A block whose text changed shall also be marked `data-diff-lines`, `formatting` when its formatting changed too, else `kept`, and what changed in it marked by kind (`data-diff-line`, from `changeLineMarks`): a run inserted (`insertion`), a run replacing deleted text (`modification`), and where text was deleted without a replacement (`deletion`). In `markup` it shall also mark inserted words (`data-diff-change="insertion"`), show deleted words where they were, each word with the white space after it a `del` element of its own, and show each deleted block's text the same way, its words marked `data-diff-block`, inside the block it is placed at, on lines of its own: a break element (`data-diff-block-break`) follows it before the block's content, or comes before it after the content. Each deleted word's widget names its word, its text and its side in its spec, so the pages lay it out on the block's lines (DOCE-PAGINATION-11.11). In `bars` it shall do neither.
+`versionChangeDecorations(doc, changes, display)` shall mark each changed block's parts with `data-diff-change` and the block before which, or after which, blocks were deleted with `data-diff-deletion`. A block whose text changed shall also be marked `data-diff-lines`, `formatting` when its formatting changed too, else `kept`, and what changed in it marked by kind (`data-diff-line`, from `changeLineMarks`): a run inserted (`insertion`), a run replacing deleted text (`modification`), and where text was deleted without a replacement (`deletion`). In `markup` it shall also mark inserted words (`data-diff-change="insertion"`), show deleted words where they were, each word with the white space after it a `del` element of its own, and show deleted blocks between blocks, of their own kind (DOCE-VERSIONS-2.7); a deleted block with nowhere to show there (no `shown`) shows its text the same way as deleted words, its words marked `data-diff-block`, inside the block it is placed at, on lines of its own: a break element (`data-diff-block-break`) follows it before the block's content, or comes before it after the content. Each deleted word's widget names its word, its text and its side in its spec, so the pages lay it out on the block's lines (DOCE-PAGINATION-11.11). A block before which, or after which, blocks were deleted shall be marked `data-diff-deletion` unless they show as blocks. In `bars` no deleted text or block shall show.
 
 Implementation: `src/engine/version-decorations.ts`
 Verification: `src/engine/version-compare.test.ts`, `src/engine/version-blocks.test.ts`
@@ -106,7 +106,7 @@ Verification: `src/engine/version-compare.test.ts`
 
 ### DOCE-VERSIONS-2.3 - In the document editor
 
-The document editor shall run the version changes in its view and in the state its pages are laid out from, compare the document with `compare.previous` (an older version, or `opened` for the document as the editor opened it) in `compare.display`, within `compare.scope` when given, marking its root with `data-comparing`, and lay the pages out again when either changes.
+The document editor shall run the version changes in its view and in the state its pages are laid out from, compare the document with `compare.previous` (an older version, or `opened` for the document as the editor opened it) in `compare.display`, within `compare.scope` when given, deleted blocks shown between blocks in the web layout and on the pages alike (DOCE-VERSIONS-2.7), marking its root with `data-comparing`, and lay the pages out again when either changes.
 
 Implementation: `src/components/document-editor/use-document-layout.ts`, `src/components/document-editor/document-editor.tsx`
 Verification: `e2e/versions.spec.ts`
@@ -131,6 +131,15 @@ Given a scope (`scope`, element ids), the version changes shall show only the ch
 
 Implementation: `src/engine/version-changes.ts`, `src/engine/version-scope.ts`
 Verification: `src/engine/version-changes.test.ts`, `src/engine/version-blocks.test.ts`, `e2e/versions.spec.ts`
+
+### DOCE-VERSIONS-2.7 - Deleted blocks between blocks
+
+The version changes shall show each deleted block in markup between the newer version's blocks where it shows (DOCE-VERSIONS-1.3), never inside another block: a widget for each block shown there, drawn as the document draws that block (a heading at its level, a list item in its list, a table row in its table), marked `data-diff-deleted-block` and not editable, its spec naming the block (`deletedBlock`), in the order they were deleted, before anything else at that position. The reference sheet shall strike its text in the deletions' color and keep it out of the headings', lists' and figures' numbers, so the blocks kept keep theirs; a renderer's wrapper around the widget takes no box of its own (`display: contents`), so a deleted row stays a row of its table.
+
+The pages shall lay each such block out as a block of its own where the widget draws it (`withDeletedCopies`): a copy of the block in the document the pages are laid out from, its element id starting `deleted-copy:` (`DELETED_COPY_ID`, `isDeletedCopy`), so the pages count its height and break around it as around any block. A copy that its container cannot hold there is left out. Joining the pages shall drop the copies (`dropDeletedCopies`), so no edit or saved document holds one. Heading and paragraph numbers and the contents' counts of figures and tables shall pass over a copy, and a copy holds no footnote marker of its deleted block, whose footnotes have no entry on the pages. On the pages a copy shall be marked `data-diff-deleted-block` and not editable, and each text block in it `data-diff-change="deletion"`, its bar in the column of the document's own (`--de-change-bar-inset-left`, `--de-change-bar-inset-right`, measured by the pages, `deletedCopyBars`). In `bars` nothing deleted is laid out.
+
+Implementation: `src/engine/version-deleted-widgets.ts`, `src/engine/version-decorations.ts`, `src/engine/version-changes.ts`, `src/pagination/deleted-copies.ts`, `src/pagination/deleted-copy-bars.ts`, `src/pagination/layout-document.ts`, `src/pagination/projection-layout.ts`, `src/pagination/canonical-decorations.ts`, `src/model/pagination/deleted-copies.ts`, `src/model/pagination/page-transform.ts`, `src/model/contents/document-catalog.ts`, `src/engine/paragraph-numbering.ts`, `labs/reference/document.css`
+Verification: `src/engine/version-deleted-blocks.test.ts`, `src/pagination/deleted-copies.test.ts`, `e2e/version-cases.spec.ts`, `e2e/versions.spec.ts`, `e2e/inline-geometry.spec.ts`
 
 ## DOCE-VERSIONS-3 - Versions in the browser
 
@@ -178,7 +187,7 @@ Verification: `e2e/versions.spec.ts`
 
 ### DOCE-VERSIONS-3.7 - Version cases
 
-The version cases lab shall compare, one case at a time (`?case=`), two versions of a short document that each hold a corner of the comparison (footnotes edited or deleted, a block moved and reworded, blocks deleted beside a heading, a list or a table, tables that come and go, everything deleted) and show the newer with its changes and their counts by kind.
+The version cases lab shall compare, one case at a time (`?case=`), two versions of a short document that each hold a corner of the comparison (footnotes edited or deleted, a block moved and reworded, blocks deleted beside a heading, a list or a table, tables that come and go, everything deleted, deleted blocks taller than a page) and show the newer with its changes and their counts by kind.
 
 Implementation: `labs/src/version-cases.lab.tsx`, `labs/src/version-cases.ts`
 Verification: `e2e/version-cases.spec.ts`

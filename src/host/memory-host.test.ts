@@ -264,6 +264,10 @@ describe('createMemoryHost', () => {
         },
       },
     });
+    // DOCE-COMMENTS-2.42: undoing the decision takes it back and opens the thread again.
+    const undone = await comments.undecide?.('doc', 's1');
+    expect(undone).toMatchObject({ ok: true, value: { state: 'open', resolvedBy: undefined } });
+    expect(undone?.ok && undone.value.decision).toBeFalsy();
     await expect(
       comments.decide('doc', { threadId: 'missing', suggestion: 'x', decision: 'accept' }),
     ).resolves.toMatchObject({ ok: false, error: { kind: 'not-found' } });

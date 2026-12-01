@@ -95,6 +95,8 @@ export function Harness(props: {
   select?: string;
   canComment?: boolean;
   editable?: boolean;
+  /** Whether the reader's changes are suggestions. */
+  suggesting?: boolean;
   decide?: DocumentCommentsOptions['decide'];
   /** The margin's other options. */
   options?: Partial<DocumentCommentsOptions>;
@@ -119,6 +121,7 @@ export function Harness(props: {
       template={TEMPLATE}
       layout="web"
       editable={props.editable}
+      suggesting={props.suggesting}
       aria-label="Report"
       handleRef={props.handleRef}
       session={props.session}

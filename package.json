@@ -97,7 +97,7 @@
     "test:guard-budgets": "vitest run --config vitest.guard.config.ts"
   },
   "peerDependencies": {
-    "@flamboyantengineer/ui-components": "git+https://github.com/FlamboyantEngineer/ui-components.git#682475fffea5603e2cd9eaaacd490dcf62583719",
+    "@flamboyantengineer/ui-components": "git+https://github.com/FlamboyantEngineer/ui-components.git#634a11987375799e186c8ab145e7fdfe9a50fd00",
     "@handlewithcare/react-prosemirror": "^3.3.0",
     "@y/y": "14.0.0-rc.23",
     "katex": "^0.19.1",
@@ -118,8 +118,8 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
     "@eslint/js": "^10.0.1",
-    "@flamboyantengineer/collaboration-tools": "git+https://github.com/FlamboyantEngineer/collaboration-tools.git#e712b0cf43105dfe7617b0fbb4da2e5f19bd18b8",
-    "@flamboyantengineer/ui-components": "git+https://github.com/FlamboyantEngineer/ui-components.git#682475fffea5603e2cd9eaaacd490dcf62583719",
+    "@flamboyantengineer/collaboration-tools": "git+https://github.com/FlamboyantEngineer/collaboration-tools.git#de14c2186da0b87063619e6ec9b06e4e7d66e467",
+    "@flamboyantengineer/ui-components": "git+https://github.com/FlamboyantEngineer/ui-components.git#634a11987375799e186c8ab145e7fdfe9a50fd00",
     "@fontsource/arimo": "^5.3.0",
     "@fontsource/cousine": "^5.3.0",
     "@fontsource/geist": "^5.3.0",
@@ -163,7 +163,8 @@
     "typescript": "^6.0.2",
     "typescript-eslint": "^8.73.0",
     "vitest": "^5.1.1",
-    "webpack": "^5.112.2"
+    "webpack": "^5.112.2",
+    "xmllint-wasm": "^5.3.0"
   },
   "dependencies": {
     "@chenglou/pretext": "github:FlamboyantEngineer/pretext#e2f791032092661a6dbc5820754d209061899edc",

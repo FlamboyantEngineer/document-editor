@@ -22,7 +22,13 @@ import {
 } from './incremental-layout.js';
 import { insertedTexts } from './inserted-texts.js';
 import { type PageMetric, pageMetric } from './page-metric.js';
-import { footnoteArea, roomsFor, type SectionRegions, sectionRegions } from './page-regions.js';
+import {
+  footnoteArea,
+  type PageRegionName,
+  roomsFor,
+  type SectionRegions,
+  sectionRegions,
+} from './page-regions.js';
 import { cited, sectionPlaces } from './section-places.js';
 import { createShownFootnotes, type ShownFootnotes } from './shown-footnotes.js';
 import type { PagesTextEngine } from './text-engine-types.js';
@@ -59,6 +65,11 @@ export interface DocumentLayoutOptions {
    * or the page count its headers and footers show, after their last pass.
    */
   onUnsettled?: ((reason: string) => void) | undefined;
+  /**
+   * The blocks laid out, when they are not the state's own: its document with deleted blocks'
+   * copies between them (`withDeletedCopies`). Its regions are the state's.
+   */
+  shown?: ProseMirrorNode | undefined;
 }
 
 /** What a layout did in one section. */
@@ -68,6 +79,8 @@ export interface SectionReport {
   readonly pages: number;
   /** The height the engine gave each top-level block of its page content, whole, in order. */
   readonly heights: readonly number[];
+  /** Its header or footer, when taller than a third of the page's text height, which cuts it off. */
+  readonly clipped: readonly PageRegionName[];
 }
 
 /** What a layout read from a page, kept with it for a later layout that reuses it. */
@@ -195,6 +208,8 @@ function sectionFills(state: EditorState, options: DocumentLayoutOptions) {
   const laidSoFar = () => engine.stats().laid;
   // The words other plugins draw in its text blocks, such as a comparison's deleted words.
   const inserted = insertedTexts(state, [forcedLinesKey]);
+  const shown = options.shown ?? state.doc;
+  const contents = shown === state.doc ? null : sectionPlaces(shown);
   return sectionPlaces(state.doc).map((place, index) => {
     const { section, content, footnotes } = place;
     const height = options.pageHeight;
@@ -205,7 +220,8 @@ function sectionFills(state: EditorState, options: DocumentLayoutOptions) {
     const before = laidSoFar();
     const rules =
       typeof options.rules === 'function' ? options.rules(section, index) : options.rules;
-    const contentNode = state.doc.nodeAt(content);
+    const shownContent = contents ? contents[index]?.content : content;
+    const contentNode = shownContent === undefined ? null : shown.nodeAt(shownContent);
     const blocks = contentNode ? engine.measureContent(contentNode, scope, inserted) : [];
     const blocksMeasured = laidSoFar() - before;
     const area = footnoteArea(state, footnotes, at);
@@ -349,7 +365,9 @@ export function layoutDocument(state: EditorState, options: DocumentLayoutOption
     const pagesLaidOut = laidOut[index] ?? 0;
     const blocksMeasured = fills[index]?.blocksMeasured ?? 0;
     const heights = fills[index]?.fill.blocks.map((block) => block.height) ?? [];
-    options.onSection?.({ blocksMeasured, pagesLaidOut, pages: result.pages.length, heights });
+    const clipped = fills[index]?.fill.regions.clipped() ?? [];
+    const count = result.pages.length;
+    options.onSection?.({ blocksMeasured, pagesLaidOut, pages: count, heights, clipped });
   });
   if (memory) {
     memory.sections = layouts;

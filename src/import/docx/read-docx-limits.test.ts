@@ -104,6 +104,37 @@ describe('limits and refusals of the word processing reader', () => {
     });
     await expect(readDocx(big)).resolves.toMatchObject({ ok: true });
   });
+  it('DOCE-IMPORT-2.1 refuses markup that multiplies as it is read before it is all made', async () => {
+    // A cell spanning a thousand columns in each of six thousand rows: 6 million column widths.
+    const grid = '<w:gridCol w:w="1500"/>'.repeat(1000);
+    const spanned = `<w:tr><w:tc><w:tcPr><w:gridSpan w:val="1000"/></w:tcPr><w:p/></w:tc></w:tr>`;
+    const spans = buildDocx({
+      body: `<w:tbl><w:tblGrid>${grid}</w:tblGrid>${spanned.repeat(6000)}</w:tbl>`,
+    });
+    // A note of 100 KB cited fifty thousand times: 5 GB of footnotes, more than a test process holds.
+    const notes = `<w:footnote w:id="1">${paragraph(run('n'.repeat(100_000)))}</w:footnote>`;
+    const cite = '<w:r><w:footnoteReference w:id="1"/></w:r>';
+    const cited = buildDocx({ body: paragraph(cite.repeat(50_000)), footnotes: notes });
+    for (const bytes of [spans, cited])
+      await expect(readDocx(bytes)).resolves.toMatchObject({ ok: false, failure: 'too-large' });
+
+    // Under the limit, the same shapes read.
+    const few = buildDocx({ body: paragraph(cite.repeat(20)), footnotes: notes });
+    await expect(readDocx(few)).resolves.toMatchObject({ ok: true });
+  }, 30_000);
+
+  it('DOCE-IMPORT-2.1 measures a document read no further than its limit', async () => {
+    // Sections sharing one large header: the document read holds it once per section.
+    const header = paragraph(run('h'.repeat(200_000)));
+    const section =
+      '<w:p><w:pPr><w:sectPr><w:headerReference w:type="default" r:id="rIdheader1"/></w:sectPr></w:pPr></w:p>';
+    const shared = buildDocx({
+      body: section + '<w:p><w:pPr><w:sectPr/></w:pPr></w:p>'.repeat(4000),
+      regions: { header1: header },
+    });
+    await expect(readDocx(shared)).resolves.toMatchObject({ ok: false, failure: 'too-large' });
+  });
+
   it('DOCE-IMPORT-2.1 counts the root and document relationships once at the exact ZIP limit', async () => {
     const parts = packageParts({ 'word/_rels/document.xml.rels': '<Relationships/>' });
     const totalBytes = parts.reduce(

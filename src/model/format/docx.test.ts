@@ -55,10 +55,12 @@ function storedMath(): DocumentFile {
 }
 
 describe('writeDocx', () => {
-  it('DOCE-FORMAT-5.2 writes the source of the math a stored document holds', () => {
+  it('DOCE-FORMAT-5.14 writes the math a stored document holds as Word equations', () => {
     const document = readZipParts(writeDocx(storedMath())).get('word/document.xml') ?? '';
-    expect(document).toContain('a^2');
-    expect(document).toContain('b_1');
+    expect(document).toContain(
+      '<m:oMath><m:sSup><m:e><m:r><m:t xml:space="preserve">a</m:t></m:r></m:e><m:sup><m:r><m:t xml:space="preserve">2</m:t></m:r></m:sup></m:sSup></m:oMath>',
+    );
+    expect(document).toContain('<m:sSub><m:e><m:r><m:t xml:space="preserve">b</m:t></m:r></m:e>');
   });
 
   it('DOCE-FORMAT-5.4 scopes Word table header and quote styles to the paragraphs they own', () => {
@@ -195,7 +197,7 @@ describe('writeDocx', () => {
     expect(document).toMatch(
       /<w:pStyle w:val="Heading1"\/><w:numPr>.*?<\/w:pPr><w:r><w:t xml:space="preserve">Power<\/w:t>/,
     );
-    expect(document).toContain('<w:rPr><w:b/></w:rPr><w:t xml:space="preserve">must</w:t>');
+    expect(document).toContain('<w:rPr><w:b/><w:bCs/></w:rPr><w:t xml:space="preserve">must</w:t>');
     expect(document).not.toContain('old');
     expect(document).toContain('<w:hyperlink r:id="rIdLink1">');
     expect(document).toContain('<w:footnoteReference w:id="1"/>');
@@ -351,7 +353,9 @@ describe('writeDocx', () => {
       }),
     );
     const document = files.get('word/document.xml') ?? '';
-    expect(document).toContain('<w:t xml:space="preserve">ABC\tDE</w:t>');
+    expect(document).toContain(
+      '<w:t xml:space="preserve">ABC</w:t><w:tab/><w:t xml:space="preserve">DE</w:t>',
+    );
     expect(document).not.toMatch(/[^\P{Cc}\t\n\r]|\uffff/u);
   });
 
@@ -398,32 +402,45 @@ describe('writeDocx', () => {
     };
     const values = { variable: (key: string) => (key === 'document.title' ? 'Field notes' : null) };
     const accepted = readZipParts(writeDocx(file, { values })).get('word/document.xml') ?? '';
-    expect(accepted).toContain('[Pond]');
+    expect(accepted).toContain('[Picture: Pond]');
     expect(accepted).not.toContain('Gone paragraph');
     expect(accepted).toContain('>Field notes</w:t>');
     const rejected =
       readZipParts(writeDocx(file, { suggestions: 'rejected' })).get('word/document.xml') ?? '';
-    expect(rejected).not.toContain('[Pond]');
+    expect(rejected).not.toContain('[Picture: Pond]');
     expect(rejected).toContain('Gone paragraph');
-    expect(rejected).toContain('>{{document.title}}</w:t>');
+    // With no value from the host and none stored, the variable shows nothing, as in the editor.
+    expect(rejected).not.toContain('{{document.title}}');
+    expect(rejected).toContain(
+      '<w:tag w:val="variable:document.title"/></w:sdtPr><w:sdtContent><w:r><w:t xml:space="preserve"></w:t>',
+    );
   });
 
   it('DOCE-FORMAT-5.5 leaves an unnumbered heading without a number, restarting paragraphs', () => {
     const files = readZipParts(
-      writeDocx({
-        formatVersion: 1,
-        sections: [
-          {
-            name: null,
-            content: [
-              { type: 'paragraph', content: [text('Before')] },
-              { type: 'heading', attrs: { numbered: false }, content: [text('Preface')] },
-              { type: 'paragraph', content: [text('After')] },
-              { type: 'heading', content: [text('Start')] },
-            ],
+      writeDocx(
+        {
+          formatVersion: 1,
+          sections: [
+            {
+              name: null,
+              content: [
+                { type: 'paragraph', content: [text('Before')] },
+                { type: 'heading', attrs: { numbered: false }, content: [text('Preface')] },
+                { type: 'paragraph', content: [text('After')] },
+                { type: 'heading', content: [text('Start')] },
+              ],
+            },
+          ],
+        },
+        {
+          template: {
+            formatVersion: 1,
+            id: 't',
+            styles: { paragraph: { numbering: { enabled: true, format: '1.' } } },
           },
-        ],
-      }),
+        },
+      ),
     );
     const document = files.get('word/document.xml') ?? '';
     expect(document).toContain(

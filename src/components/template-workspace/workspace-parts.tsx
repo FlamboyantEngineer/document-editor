@@ -28,15 +28,37 @@ interface PartProps {
   readonly labels: TemplateWorkspaceLabels;
 }
 
-/** What the workspace tells the reader: a conflict to settle, a failure, or the version shown. */
+/**
+ * What the workspace tells the reader: a conflict to settle, a failure, settings that keep the
+ * template from being saved, or the version shown.
+ */
 export function WorkspaceMessages({
   workspace,
   labels,
   onRestore,
-}: PartProps & { onRestore: (revision: string) => Promise<unknown> }) {
+  isInvalid,
+  onShowSettings,
+}: PartProps & {
+  onRestore: (revision: string) => Promise<unknown>;
+  /** Whether a setting is not valid, which holds the save. */
+  isInvalid: boolean;
+  /** Opens the side panel on the template's properties. */
+  onShowSettings: () => void;
+}) {
   const { problem, viewing } = workspace;
   return (
     <div {...workspaceHooks.slot('messages')}>
+      {isInvalid && !viewing ? (
+        <Banner
+          tone="danger"
+          description={labels.settingsInvalid}
+          actions={
+            <Button size="sm" onPress={onShowSettings}>
+              {labels.showSettings}
+            </Button>
+          }
+        />
+      ) : null}
       {workspace.conflict ? (
         <Banner
           tone="warning"

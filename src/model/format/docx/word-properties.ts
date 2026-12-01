@@ -13,6 +13,8 @@ export interface ParagraphExtras {
   readonly shading?: string | null | undefined;
   /** The indent of every line, as a length. */
   readonly indent?: string | null | undefined;
+  /** Whether the indent applies at the end of each line too, as a quote's does. */
+  readonly bothSides?: boolean | undefined;
   /** The heading level an outline shows it at, from 1. */
   readonly outlineLevel?: number | undefined;
 }
@@ -27,8 +29,9 @@ const JUSTIFICATION: Readonly<Record<string, string>> = {
 const toggle = (name: string, on: boolean | null | undefined) =>
   typeof on === 'boolean' ? `<w:${name}${on ? '' : ' w:val="0"'}/>` : '';
 
+// Bold and italics apply to complex scripts, such as Arabic or Hebrew, through their own toggles.
 const bold = (weight: number | null | undefined) =>
-  typeof weight === 'number' ? toggle('b', weight >= 600) : '';
+  typeof weight === 'number' ? toggle('b', weight >= 600) + toggle('bCs', weight >= 600) : '';
 
 /** A font's run properties, without the `rPr` element; empty when it sets nothing. */
 export function runProperties(font: FontSettings | null | undefined): string {
@@ -42,7 +45,7 @@ export function runProperties(font: FontSettings | null | undefined): string {
       ? `<w:rFonts w:ascii="${escapeXml(family)}" w:hAnsi="${escapeXml(family)}" w:cs="${escapeXml(family)}"/>`
       : '',
     bold(font.weight),
-    toggle('i', font.italic),
+    toggle('i', font.italic) + toggle('iCs', font.italic),
     color ? `<w:color w:val="${color}"/>` : '',
     size === null ? '' : `<w:sz w:val="${String(size)}"/><w:szCs w:val="${String(size)}"/>`,
     typeof underline === 'boolean' ? `<w:u w:val="${underline ? 'single' : 'none'}"/>` : '',
@@ -74,7 +77,9 @@ export function paragraphProperties(
     extras.numbering ?? '',
     shading ? `<w:shd w:val="clear" w:color="auto" w:fill="${shading}"/>` : '',
     text ? spacing(text) : '',
-    indent === null ? '' : `<w:ind w:left="${String(indent)}"/>`,
+    indent === null
+      ? ''
+      : `<w:ind w:left="${String(indent)}"${extras.bothSides ? ` w:right="${String(indent)}"` : ''}/>`,
     justification ? `<w:jc w:val="${justification}"/>` : '',
     extras.outlineLevel ? `<w:outlineLvl w:val="${String(extras.outlineLevel - 1)}"/>` : '',
   ].join('');

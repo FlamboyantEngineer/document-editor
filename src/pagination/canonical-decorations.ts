@@ -41,6 +41,8 @@ function isNodeDecoration(decoration: Decoration): boolean {
   return !inline && type.attrs !== undefined && decoration.from < decoration.to;
 }
 
+const drawsDeletedBlock = (spec: { deletedBlock?: unknown }) => spec.deletedBlock !== undefined;
+
 const nodeDecorations = (set: DecorationSet) => set.find().filter(isNodeDecoration).length;
 
 // A node decoration on a block the pages split: drawn on each part, since mapped it would span
@@ -163,6 +165,9 @@ function onProjection(set: DecorationSet, map: ProjectionMap): DecorationSet {
   const cached = mapped.get(set);
   if (cached?.map === map) return cached.set;
   let moved = set.map(map.toProjectionMapping(), map.projection);
+  // Deleted blocks drawn between blocks are laid out on the pages as copies of their own.
+  const deletedBlocks = moved.find(undefined, undefined, drawsDeletedBlock);
+  if (deletedBlocks.length) moved = moved.remove(deletedBlocks);
   // Only a node decoration the mapping dropped is looked for on the parts of a split block.
   const dropped = nodeDecorations(moved) < nodeDecorations(set);
   const split = dropped ? set.find().flatMap((decoration) => splitParts(decoration, map)) : [];

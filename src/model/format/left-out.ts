@@ -5,6 +5,17 @@
 
 import type { StoredMark, StoredNode } from './document-format.js';
 
+/** A stored node a writer leaves out because it cannot write it, reported to the host. */
+export interface LeftOutNode {
+  /** The stored node's type, such as one a later format adds. */
+  readonly type: string;
+  /**
+   * Why it is left out: the writer does not know its kind, or it is a picture whose file the
+   * writer has no bytes for in a format a word processor draws (`image-unavailable`).
+   */
+  readonly reason: 'unknown' | 'image-unavailable';
+}
+
 /** How a writer writes a document's suggestions: as if accepted, or as if rejected. */
 export type SuggestionsMode = 'accepted' | 'rejected';
 

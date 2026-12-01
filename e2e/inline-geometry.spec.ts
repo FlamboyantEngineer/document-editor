@@ -247,12 +247,12 @@ test.describe('inline geometry on the engine’s lines', () => {
       await drawnAsPlanned(page);
     });
 
-    test('DOCE-PAGINATION-11.11 lays a deleted block’s text out on lines of its own', async ({
+    test('DOCE-VERSIONS-2.7 lays a deleted block out on the pages as a block of its own', async ({
       page,
     }) => {
       await compare(page);
-      // A paragraph after another is deleted with the end of the one before: its text shows in
-      // the next block, before that block's own.
+      // A paragraph after another is deleted with the end of the one before: it shows as a
+      // paragraph of its own, on the lines the engine lays it out on.
       const id = await page.evaluate(
         () =>
           [...document.querySelectorAll<HTMLElement>('.pm-page-content > p[data-lines]')].find(
@@ -267,14 +267,15 @@ test.describe('inline geometry on the engine’s lines', () => {
       await page.keyboard.press('Shift+Home');
       await page.keyboard.press('Shift+ArrowLeft');
       await page.keyboard.press('Delete');
-      const deleted = page.locator('.de-document-editor__content del[data-diff-block]');
+      const deleted = page.locator('.de-document-editor__content p[data-diff-deleted-block]');
       await expect
         .poll(async () => (await deleted.allTextContents()).join(''))
         .toContain(text.trim());
+      await expect(deleted.first()).toHaveAttribute('data-lines', /^[1-9]/);
       await drawnAsPlanned(page);
     });
 
-    test('DOCE-PAGINATION-11.11 DOCE-PAGINATION-3.3 draws a deleted block after code that ends with a line feed on the rows the engine counts', async ({
+    test('DOCE-VERSIONS-2.7 DOCE-PAGINATION-3.3 draws a deleted block after code that ends with a line feed as a block of its own', async ({
       page,
     }) => {
       await page.goto('regression.html?document=minimal-paragraph&layout=page&compare=markup');
@@ -305,19 +306,25 @@ test.describe('inline geometry on the engine’s lines', () => {
       await expect(code).toHaveAttribute('data-lines', '2');
       const row = ((await code.locator('code').boundingBox())?.height ?? 0) / 2;
       expect(row).toBeGreaterThan(0);
-      // The last paragraph, deleted whole, shows after the code: its text on a row of its own
-      // after the empty row the line feed starts, and no caret row after it.
+      // The last paragraph, deleted whole, shows after the code as a paragraph of its own: the
+      // code keeps its two rows.
       await page.locator('.pm-page-content p', { hasText: 'Gone' }).click();
       await page.keyboard.press('End');
       await page.keyboard.press('Shift+Home');
       await page.keyboard.press('Shift+ArrowLeft');
       await page.keyboard.press('Delete');
-      await expect(code).toHaveAttribute('data-diff-deletion', 'after');
-      await expect(code.locator('del[data-diff-block="true"]')).toHaveText('Gone');
+      const deleted = page.locator('.pm-page-content p[data-diff-deleted-block]');
+      await expect(deleted).toHaveText('Gone');
+      await expect(code).not.toHaveAttribute('data-diff-deletion');
       await page.evaluate(() => window.regressionLab.drawAllLines(true));
-      await expect(code).toHaveAttribute('data-lines', '3');
+      await expect(code).toHaveAttribute('data-lines', '2');
       const height = (await code.locator('code').boundingBox())?.height ?? 0;
-      expect(Math.abs(height - 3 * row)).toBeLessThan(0.5);
+      expect(Math.abs(height - 2 * row)).toBeLessThan(0.5);
+      const codeBox = await code.boundingBox();
+      const goneBox = await deleted.boundingBox();
+      expect(goneBox?.y ?? 0).toBeGreaterThanOrEqual(
+        (codeBox?.y ?? 0) + (codeBox?.height ?? 0) - 0.5,
+      );
     });
   });
   test.describe('inline embeds', () => {

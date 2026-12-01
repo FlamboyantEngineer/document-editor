@@ -1,13 +1,21 @@
 // The styles part: the template's styles as Word's paragraph and character styles, by the ids the
 // writer and the reader share (FORMAT §5): Normal, Title, Heading1 to Heading6, ParagraphLevel2 to
-// ParagraphLevel6, the block styles, and each custom style as `Custom_<key>`.
+// ParagraphLevel6, the block styles, and each custom style as `Custom_<key>`; and the document's
+// defaults: the language its text is in, and the direction its paragraphs run in.
 
-import type { TemplateFile, TextSettings } from '../template-format.js';
+import { blockPixels, templateBlockNumbers } from '../../templates/block-numbers.js';
+import { resolveFootnoteSettings } from '../../templates/template-scopes.js';
+import {
+  resolveContentsList,
+  type ResolvedContentsLevel,
+} from '../../templates/template-settings.js';
+import type { TemplateFile, TemplateStyles, TextSettings } from '../template-format.js';
+import { FOOTNOTE_TEXT_SIZE, footnoteAreaLength } from './notes.js';
 import { type ParagraphExtras, paragraphProperties, runProperties } from './word-properties.js';
-import { escapeXml, WORD_NAMESPACES, XML_DECLARATION } from './word-xml.js';
+import { escapeXml, toTwips, WORD_NAMESPACES, XML_DECLARATION } from './word-xml.js';
 
 /** What a paragraph style is: its id, name and parent, and what it sets. */
-interface ParagraphStyle {
+export interface ParagraphStyle {
   readonly id: string;
   readonly name: string;
   readonly text?: TextSettings | null | undefined;
@@ -15,6 +23,16 @@ interface ParagraphStyle {
   readonly basedOn?: string | null | undefined;
   readonly next?: string | undefined;
   readonly isDefault?: boolean | undefined;
+}
+
+// The size of a scope's paragraphs in CSS pixels, which a block number in `em` is of; the editor's
+// when the template states none it reads.
+const PARAGRAPH_SIZE = 12;
+
+/** How far a scope's quotes stand in on each side, in twips, as the editor lays them out. */
+export function quoteIndent(styles: TemplateStyles): number {
+  const em = (toTwips(styles.paragraph?.size) ?? PARAGRAPH_SIZE * 15) / 15;
+  return Math.round(blockPixels(templateBlockNumbers(styles).quoteIndent, em) * 15);
 }
 
 /** The style a custom style key is written as. */
@@ -29,7 +47,18 @@ export function paragraphLevelStyleId(level: number): string {
 
 const HEADING_LEVELS = [1, 2, 3, 4, 5, 6] as const;
 
-function paragraphStyle(style: ParagraphStyle): string {
+/** The document's defaults beside its styles, and the styles of the section scopes that differ. */
+interface DocumentStyleSettings {
+  /** The direction the document's paragraphs run in. */
+  readonly direction: 'ltr' | 'rtl';
+  /** The language the document's text is in, a language tag. */
+  readonly language: string;
+  /** Each differing section scope's paragraph styles, written after the template's. */
+  readonly sectionStyles?: readonly ParagraphStyle[] | undefined;
+}
+
+/** A paragraph style element. */
+export function writeParagraphStyle(style: ParagraphStyle): string {
   const paragraph = paragraphProperties(style.text, style.extras);
   const run = runProperties(style.text);
   return [
@@ -49,8 +78,8 @@ const characterStyle = (id: string, name: string, run: string) =>
 
 // The paragraph levels below the first, indented as the editor indents them unless a level sets
 // where its text starts.
-function levelStyles(template: TemplateFile): ParagraphStyle[] {
-  const levels = template.styles?.paragraph?.numbering?.levels ?? [];
+function levelStyles(styles: TemplateStyles): ParagraphStyle[] {
+  const levels = styles.paragraph?.numbering?.levels ?? [];
   return [2, 3, 4, 5, 6].map((level) => ({
     id: paragraphLevelStyleId(level),
     name: `Paragraph Level ${String(level)}`,
@@ -59,8 +88,7 @@ function levelStyles(template: TemplateFile): ParagraphStyle[] {
 }
 
 // Each kind's caption style: a figure's is Word's own, a table's and a code block's based on it.
-function captionStyles(template: TemplateFile): ParagraphStyle[] {
-  const styles = template.styles ?? {};
+function captionStyles(styles: TemplateStyles): ParagraphStyle[] {
   return [
     { id: 'Caption', name: 'caption', text: styles.figure?.caption?.text },
     {
@@ -78,43 +106,77 @@ function captionStyles(template: TemplateFile): ParagraphStyle[] {
   ];
 }
 
-function blockStyles(template: TemplateFile): ParagraphStyle[] {
-  const styles = template.styles ?? {};
+function blockStyles(template: TemplateFile, styles: TemplateStyles): ParagraphStyle[] {
   const list = styles.list;
   const header = styles.table?.header;
-  const footnoteText = template.footnotes?.text;
+  const footnotes = resolveFootnoteSettings(template);
+  const entrySpacing = footnoteAreaLength(footnotes.entrySpacing, footnotes.text);
   return [
     {
       id: 'ListParagraph',
       name: 'List Paragraph',
       text: { spaceBefore: list?.spaceBefore, spaceAfter: list?.spaceAfter },
     },
-    { id: 'Quote', name: 'Quote', text: { italic: true }, extras: { indent: '36pt' } },
+    {
+      id: 'Quote',
+      name: 'Quote',
+      extras: { indent: `${String(quoteIndent(styles) / 20)}pt`, bothSides: true },
+    },
     {
       id: 'Code',
       name: 'Code',
       text: styles.codeBlock,
       extras: { shading: styles.codeBlock?.background },
     },
-    ...captionStyles(template),
+    ...captionStyles(styles),
     {
       id: 'TableHeader',
       name: 'Table Header',
       text: { color: header?.color, weight: header?.weight ?? 700 },
     },
-    { id: 'FootnoteText', name: 'footnote text', text: { size: '9pt', ...footnoteText } },
+    {
+      id: 'FootnoteText',
+      name: 'footnote text',
+      // Entries stand the template's spacing apart, as the editor's footnote area sets them.
+      text: { size: FOOTNOTE_TEXT_SIZE, spaceAfter: entrySpacing, ...footnotes.text },
+    },
     { id: 'Header', name: 'header' },
     { id: 'Footer', name: 'footer' },
     { id: 'CommentText', name: 'annotation text' },
   ];
 }
 
-/** The styles part of a document written with a resolved template. */
-export function writeStylesPart(template: TemplateFile): string {
-  const styles = template.styles ?? {};
+// The styles of a list of contents: its title's, each level's of a table of contents, and the
+// entries' of the other lists, which Word builds lists of figures with, from the template's lists.
+function contentsStyles(styles: TemplateStyles): ParagraphStyle[] {
+  const toc = resolveContentsList(styles.contents, 'toc');
+  const figures = resolveContentsList(styles.contents, 'figures');
+  const entry = (level: ResolvedContentsLevel | undefined) => ({
+    text: { ...level?.font, spaceBefore: level?.spaceBefore, spaceAfter: level?.spaceAfter },
+    extras: { indent: level?.indentation },
+    next: 'Normal',
+  });
+  return [
+    { id: 'TOCHeading', name: 'TOC Heading', text: toc.titleFont, next: 'Normal' },
+    ...HEADING_LEVELS.map((level) => ({
+      id: `TOC${String(level)}`,
+      name: `toc ${String(level)}`,
+      ...entry(toc.levels[level - 1]),
+    })),
+    { id: 'TableofFigures', name: 'table of figures', ...entry(figures.levels[0]) },
+  ];
+}
+
+/**
+ * The paragraph styles of a scope's styles, in the order they are written: the template's own, or
+ * a section's over the template's (`templateScopeStyles`).
+ */
+export function paragraphStyleList(
+  template: TemplateFile,
+  styles: TemplateStyles,
+): ParagraphStyle[] {
   const paragraph = styles.paragraph;
-  const footnotes = template.footnotes;
-  const paragraphStyles: ParagraphStyle[] = [
+  return [
     { id: 'Normal', name: 'Normal', text: paragraph, basedOn: null, isDefault: true },
     { id: 'Title', name: 'Title', text: styles.title, next: 'Normal' },
     ...HEADING_LEVELS.map((level) => ({
@@ -124,18 +186,36 @@ export function writeStylesPart(template: TemplateFile): string {
       next: 'Normal',
       extras: { keepNext: true, outlineLevel: level },
     })),
-    ...levelStyles(template),
-    ...blockStyles(template),
+    ...levelStyles(styles),
+    ...blockStyles(template, styles),
+    ...contentsStyles(styles),
     ...Object.entries(styles.custom ?? {}).map(([key, text]) => ({
       id: customStyleId(key),
       name: key,
       text,
     })),
   ];
+}
+
+// The language every run is in, and the direction of every paragraph, unless a style says other.
+function documentDefaults(settings: DocumentStyleSettings): string {
+  const language = escapeXml(settings.language);
+  const lang = `<w:lang w:val="${language}" w:eastAsia="${language}" w:bidi="${language}"/>`;
+  const bidi =
+    settings.direction === 'rtl' ? '<w:pPrDefault><w:pPr><w:bidi/></w:pPr></w:pPrDefault>' : '';
+  return `<w:docDefaults><w:rPrDefault><w:rPr>${lang}</w:rPr></w:rPrDefault>${bidi}</w:docDefaults>`;
+}
+
+/** The styles part of a document written with a resolved template. */
+export function writeStylesPart(template: TemplateFile, settings: DocumentStyleSettings): string {
+  const styles = template.styles ?? {};
+  const footnotes = template.footnotes;
+  const paragraphStyles = paragraphStyleList(template, styles);
   return [
     XML_DECLARATION,
     `<w:styles ${WORD_NAMESPACES}>`,
-    ...paragraphStyles.map(paragraphStyle),
+    documentDefaults(settings),
+    ...[...paragraphStyles, ...(settings.sectionStyles ?? [])].map(writeParagraphStyle),
     characterStyle(
       'FootnoteReference',
       'footnote reference',
@@ -151,6 +231,12 @@ export function writeStylesPart(template: TemplateFile): string {
       'CodeCaptionLabel',
       'Code Caption Label',
       runProperties(styles.codeBlock?.caption?.label),
+    ),
+    // Inline code, in the code's font and size, as the editor sets it.
+    characterStyle(
+      'InlineCode',
+      'Inline Code',
+      runProperties({ font: styles.codeBlock?.font ?? 'monospace', size: styles.codeBlock?.size }),
     ),
     characterStyle('Hyperlink', 'Hyperlink', '<w:color w:val="0563C1"/><w:u w:val="single"/>'),
     characterStyle('CommentReference', 'annotation reference', '<w:sz w:val="16"/>'),

@@ -84,6 +84,36 @@ test.describe('comments lab', () => {
     expect(new Set(widths).size).toBe(1);
   });
 
+  test('DOCE-COMMENTS-3.10 keeps the active card level with its text below threads that do not fit above it', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('comments');
+    // Six threads before the first line's own, on the same line: their cards cannot all fit
+    // above it.
+    for (const word of ['The', 'system', 'shall', 'report', 'each', 'fault']) {
+      await selectText(page, word);
+      await margin(page).getByRole('button', { name: 'Comment' }).click();
+      await page.keyboard.type(`On ${word}`);
+      await margin(page).getByRole('button', { name: 'Comment' }).click();
+      await expect(card(page, `On ${word}`)).toBeVisible();
+    }
+    const thread = card(page, 'Is one second measured');
+    const anchor = content(page).locator('mark[data-comment-id]').filter({ hasText: 'one second' });
+    const box = await anchor.first().boundingBox();
+    if (!box) throw new Error('The anchor should be laid out.');
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(thread).toHaveAttribute('data-active', 'true');
+    await expect
+      .poll(async () => Math.abs((await top(thread)) - (await top(anchor.first()))))
+      .toBeLessThan(16);
+    // The view stays at the caret: the anchor is still on screen.
+    const viewport = page.viewportSize();
+    const at = await top(anchor.first());
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(at).toBeLessThan(viewport?.height ?? 720);
+  });
+
   test('DOCE-COMMENTS-3.7 measures an anchor again when text typed before it moves it', async ({
     lab,
     page,
@@ -622,7 +652,62 @@ test.describe('comments lab', () => {
     await content(page).getByText('The log keeps').click();
     await page.keyboard.press('End');
     await page.keyboard.type(' Twice');
-    await expect(card(page, 'Twice')).toBeVisible();
+    // The card shows when its thread was started, once the editor started it.
+    await expect(card(page, 'Twice').locator('time')).toBeVisible();
+  });
+
+  test('DOCE-COMMENTS-2.42 undoes edits, never a resolution, and opens an accepted suggestion’s thread again', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('comments');
+    await card(page, 'Is one second measured').getByRole('button', { name: 'Resolve' }).click();
+    await expect(card(page, 'Is one second measured')).toHaveCount(0);
+    await content(page).getByText('Reports go').click();
+    await page.keyboard.type('Z');
+    await page.keyboard.press('Control+z');
+    await page.keyboard.press('Control+z');
+    const anchor = content(page).locator('mark[data-comment-id="c0ffee01"]');
+    await expect(anchor).toHaveAttribute('data-comment-state', 'resolved');
+    await expect(card(page, 'Is one second measured')).toHaveCount(0);
+    // An accepted suggestion comes back with its thread open, its decision taken back.
+    const suggestion = card(page, 'every');
+    await suggestion.getByText('Replace').click();
+    await suggestion.getByRole('textbox', { name: 'Reply' }).fill('Keep every?');
+    await suggestion.getByRole('button', { name: 'Reply' }).click();
+    await expect(suggestion.getByText('Keep every?')).toBeVisible();
+    await suggestion.getByRole('button', { name: 'Accept' }).click();
+    await expect(suggestion).toHaveCount(0);
+    await content(page).getByText('Reports go').click();
+    await page.keyboard.press('Control+z');
+    await expect(suggestion.getByText('Keep every?')).toBeVisible();
+    await expect(suggestion.getByRole('button', { name: 'Accept' })).toBeVisible();
+    await expect(suggestion.locator('.de-document-comments__decision')).toHaveCount(0);
+  });
+
+  test('DOCE-COMMENTS-2.41 starts one thread for a change of formatting, and keeps a reply on it', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('comments');
+    await page.getByLabel('Suggesting', { exact: true }).check();
+    await page.getByLabel('A thread for each suggestion').check();
+    await selectText(page, 'keeps');
+    await page.keyboard.press('Control+b');
+    const formatted = card(page, 'Change the formatting');
+    await expect(formatted.locator('time')).toBeVisible();
+    // Later pauses find the thread by the suggestion it names and start no other.
+    for (const typed of [' One', ' Two']) {
+      await content(page).getByText('Reports go').click();
+      await page.keyboard.press('End');
+      await page.keyboard.type(typed);
+      await expect(card(page, typed.trim()).locator('time')).toBeVisible();
+    }
+    await expect(formatted).toHaveCount(1);
+    await formatted.getByText('Change the formatting').click();
+    await formatted.getByRole('textbox', { name: 'Reply' }).fill('Why bold?');
+    await formatted.getByRole('button', { name: 'Reply' }).click();
+    await expect(formatted.getByText('Why bold?')).toBeVisible();
   });
 
   test('DOCE-COMMENTS-2.4 names a suggested join, and shows a deletion across paragraphs among the words it keeps', async ({
@@ -631,8 +716,11 @@ test.describe('comments lab', () => {
   }) => {
     await lab.open('comments');
     await page.getByLabel('Suggesting', { exact: true }).check();
-    await selectText(page, 'Reports go');
-    await page.keyboard.press('ArrowLeft');
+    // The caret goes to the paragraph's start by a click the editor has read. An arrow key pressed
+    // right after a drag moves the caret in the page alone, and the editor, drawing the dragged
+    // selection a moment later, draws it back: Backspace then deletes the words, and joins nothing.
+    const start = await textBox(page, 'Reports go');
+    await dragAcross(page, { x: start.left + 1, y: start.y }, { x: start.left + 1, y: start.y });
     await page.keyboard.press('Backspace');
     const joined = card(page, 'Join the paragraphs');
     await expect(joined).toBeVisible();

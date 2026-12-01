@@ -66,6 +66,7 @@ export {
   advanceParagraphCounters,
   hasParagraphNumberingContent,
   hasParagraphNumberingText,
+  numbersParagraphs,
   paragraphNumberingIndentationStyle,
   paragraphNumberWidth,
   resolveParagraphLevelStyle,
@@ -73,6 +74,7 @@ export {
 export { planCodeSplit, splitCode, splitLinkedCode } from './pagination/code-split.js';
 export * from './pagination/container-split.js';
 export * from './pagination/contents-split.js';
+export { DELETED_COPY_ID, isDeletedCopy } from './pagination/deleted-copies.js';
 export type { BlockRun, FragmentRule, FragmentRules } from './pagination/fragments.js';
 export {
   continuesFragment,

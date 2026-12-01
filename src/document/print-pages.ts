@@ -42,6 +42,7 @@ import {
   type PrintMarkup,
   standalonePage,
 } from './print-content.js';
+import { contentsHooks } from './print-contents.js';
 import { withEdges } from './print-edges.js';
 import { linesContent, shownTrees, valueBreaks, valueTrees } from './print-lines.js';
 import {
@@ -166,6 +167,7 @@ function layoutDrawing(
   const paragraphNumbers = new Map(layout.paragraphNumbers?.map((number) => [number.pos, number]));
   const math = new Map((layout.math ?? []).map((typeset) => [typeset.pos, typeset]));
   const objects = new Map((layout.objects ?? []).map((object) => [object.pos, object]));
+  const contents = new Map((layout.contents ?? []).map((list) => [list.pos, list]));
   const drawing: NodeDrawing = {
     draw(node, drawn, pos) {
       const own = options.draw(node, drawn, pos);
@@ -184,6 +186,7 @@ function layoutDrawing(
       if (isMath(node)) mathHooks(element, node, math.get(pos));
       const object = objects.get(pos);
       if (object) objectHooks(element, object);
+      contentsHooks(element, node, contents.get(pos));
       const order = Number(node.attrs.order ?? 1);
       // A list's continuation numbers on from the items before it, as the list starts draw it.
       if (name === 'ordered_list' && order > 1)

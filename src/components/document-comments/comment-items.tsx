@@ -10,6 +10,7 @@ import {
   createElementId,
   decideWithPolicy,
   describeDraftTarget,
+  draftQuote,
   linkSuggestionThread,
   listSuggestions,
   selectedText,
@@ -23,7 +24,9 @@ import type { AnchorTarget } from './anchor-rects.js';
 import { type CardContext, ThreadCard } from './comment-cards.js';
 import { isSuggestionShown, isThreadShown, type ThreadFilter } from './comment-filters.js';
 import { DraftCard, PendingCard } from './new-thread-cards.js';
+import { isSameItems } from './same-items.js';
 import { SuggestionCard } from './suggestion-card.js';
+import { suggestionThreadOf } from './suggestion-thread-lookup.js';
 
 interface Placed {
   /** The annotation's key: `comment:<thread>`, `suggestion:<id>` or `draft`. */
@@ -71,7 +74,7 @@ export function pendingItem(
     to: draft.to,
     kind: 'pending',
     id: draft.id,
-    quote: state.doc.textBetween(draft.from, draft.to, ' ', ' '),
+    quote: draftQuote(state.doc, draft),
   };
 }
 
@@ -93,7 +96,11 @@ export function findCommentItems(
   }
   const pending = pendingItem(state, threads);
   if (pending) items.push(pending);
-  for (const suggestion of listSuggestions(state.doc)) {
+  for (const found of listSuggestions(state.doc)) {
+    // The suggestion names the thread it is discussed in, whether its marks name it or not.
+    const thread = suggestionThreadOf(found, threads);
+    const suggestion =
+      thread && thread.id !== found.thread ? { ...found, thread: thread.id } : found;
     items.push({
       key: `suggestion:${suggestion.id}`,
       target: { kind: 'suggestion', id: suggestion.id },
@@ -101,7 +108,7 @@ export function findCommentItems(
       to: suggestion.to,
       kind: 'suggestion',
       suggestion,
-      thread: suggestion.thread ? (threads.get(suggestion.thread) ?? null) : null,
+      thread,
     });
   }
   return items;
@@ -140,12 +147,19 @@ function listCommentItems(state: EditorState, options: CommentItemsOptions): Com
   return keepCommentItems(findCommentItems(state, options.threads), state, options);
 }
 
-/** The card the caret is in: a thread's or a suggestion's, else the offer to comment on a selection. */
+/**
+ * The card the caret is in: the innermost thread or suggestion around it, as the anchor drawn
+ * active is (`activeCommentThread`); else the offer to comment on a selection.
+ */
 export function caretKey(items: readonly CommentItem[], state: EditorState): string | null {
   const { head } = state.selection;
-  const inside = items.find(
-    (item) => item.kind !== 'draft' && item.from <= head && head <= item.to,
-  );
+  const size = (item: CommentItem) => item.to - item.from;
+  const inside = items
+    .filter((item) => item.kind !== 'draft' && item.from <= head && head <= item.to)
+    .reduce<CommentItem | null>(
+      (kept, item) => (kept && size(kept) <= size(item) ? kept : item),
+      null,
+    );
   return (inside ?? items.find((item) => item.kind === 'draft'))?.key ?? null;
 }
 
@@ -181,6 +195,17 @@ function draftTarget(run: CardActions['run']): CommentTarget | null {
   return target;
 }
 
+// The text a suggestion spans now, as one that changes formatting alone quotes the text it formats.
+function textOf(run: CardActions['run'], id: string): string {
+  let quoted = '';
+  run((state) => {
+    const found = listSuggestions(state.doc).find((each) => each.id === id);
+    quoted = found ? state.doc.textBetween(found.from, found.to, ' ', ' ') : quoted;
+    return true;
+  });
+  return quoted;
+}
+
 // A command that anchors a thread just stored. When the document no longer allows it, as when a
 // collaborator deleted the text or decided the suggestion while the thread was stored, the thread
 // is removed again rather than kept with no anchor.
@@ -210,9 +235,11 @@ function renderSuggestion(
   const reply = async (text: string) => {
     if (thread) return context.comments.reply(thread.id, text);
     const id = createElementId();
-    const quote = suggestion.inserted || suggestion.deleted;
+    const quote = suggestion.inserted || suggestion.deleted || textOf(run, suggestion.id);
     const created = await context.comments.create({ id, quote, text, suggestion: suggestion.id });
-    run(anchorOrRemove(context, id, inDocument(linkSuggestionThread(suggestion.id, id))));
+    // The thread is found by the suggestion it names, so it stays whether or not the suggestion's
+    // marks can name it too: it holds the reader's comment (DOCE-COMMENTS-2.41).
+    run(inDocument(linkSuggestionThread(suggestion.id, id)));
     return created;
   };
   return (
@@ -277,40 +304,6 @@ export function renderCommentCard(item: CommentItem, actions: CardActions): Reac
       return renderSuggestion(item, actions);
   }
 }
-
-// Whether a suggestion reads the same on its card, wherever the document now has it.
-function isSameSuggestion(a: Suggestion, b: Suggestion): boolean {
-  return (
-    a.id === b.id &&
-    a.author === b.author &&
-    a.thread === b.thread &&
-    a.inserted === b.inserted &&
-    a.deleted === b.deleted
-  );
-}
-
-/** Whether two items show the same card: the positions of their text aside. */
-export function isSameItem(a: CommentItem, b: CommentItem): boolean {
-  if (a.key !== b.key) return false;
-  switch (a.kind) {
-    case 'thread':
-      return b.kind === 'thread' && a.thread === b.thread;
-    case 'pending':
-      return b.kind === 'pending' && a.id === b.id && a.quote === b.quote;
-    case 'suggestion':
-      return (
-        b.kind === 'suggestion' &&
-        a.thread === b.thread &&
-        isSameSuggestion(a.suggestion, b.suggestion)
-      );
-    case 'draft':
-      return b.kind === 'draft';
-  }
-}
-
-/** Whether two lists of items show the same cards, in the same order. */
-export const isSameItems = (a: readonly CommentItem[], b: readonly CommentItem[]) =>
-  a.length === b.length && a.every((item, index) => isSameItem(item, b[index] ?? item));
 
 /**
  * What the margin shows of a state: its items, the card the caret is in, and the selected text's

@@ -47,6 +47,8 @@ export interface TemplateWorkspaceLabels extends RevisionLabels {
   readonly parentCycle: string;
   /** Says a setting holds a value that is not valid, so the template cannot be saved. */
   readonly settingsInvalid: string;
+  /** Opens the side panel on the properties, where the settings not valid are marked. */
+  readonly showSettings: string;
   /** Names the side panel of the template's properties and history. */
   readonly panel: string;
   readonly properties: string;
@@ -115,7 +117,8 @@ export const DEFAULT_TEMPLATE_WORKSPACE_LABELS: TemplateWorkspaceLabels = {
   saveFailed: (message) => `Not saved: ${message}`,
   idNeeded: 'Give the template an id to save it.',
   parentCycle: 'The parent template inherits from this one.',
-  settingsInvalid: 'Correct the setting marked as not valid to save the template.',
+  settingsInvalid: 'Correct the settings marked as not valid to save the template.',
+  showSettings: 'Show the settings',
   panel: 'Template panel',
   properties: 'Properties',
   documentSettings: 'Document settings',

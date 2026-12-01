@@ -5,16 +5,11 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Decoration, EditorView } from 'prosemirror-view';
 import type { ContentsDrawn } from '../layout-engine/blocks/types.js';
+import type { ContentsLabels } from '../model/contents/contents-labels.js';
 import type { CatalogEntry, ContentsListProperties, CustomProperties } from '../model/index.js';
 import { chooseEntryWith } from './contents-keys.js';
 
-/** A list's title, what it shows when it lists nothing, and the heading of each group it shows. */
-export interface ContentsLabels {
-  title: string;
-  empty: string;
-  /** The heading over each group of entries, by the group's name; a group without one has none. */
-  groups?: Readonly<Record<string, string>> | undefined;
-}
+export type { ContentsLabels } from '../model/contents/contents-labels.js';
 
 /** A list of contents' rows, as its block's decoration hands them to its view. */
 export interface ContentsRows {
@@ -44,8 +39,8 @@ function measureKey(
     String(rows.empty),
     drawn ? JSON.stringify(drawn) : '',
     ...rows.entries.map(
-      (entry) =>
-        `${String(entry.level)}|${entry.number}|${entry.text}|${String(entry.page)}|${entry.anchor ?? ''}|${entry.target ?? ''}|${entry.heading ? 'h' : ''}|${entry.cites ? (href(entry.cites) ?? '') : ''}`,
+      (entry, index) =>
+        `${String(entry.level)}|${entry.number}|${entry.text}|${String(entry.page)}|${entry.anchor ?? ''}|${entry.target ?? ''}|${entry.heading ? 'h' : ''}|${entry.cites ? (href(entry, index) ?? '') : ''}`,
     ),
   ].join('\n');
   let hash = 0x811c9dc5;
@@ -76,15 +71,28 @@ export function partRows(rows: ContentsRows, node: ProseMirrorNode): ContentsRow
   return { ...rows, entries: rows.entries.slice(start, end), whole: false };
 }
 
-function span(className: string, text: string): HTMLSpanElement {
-  const element = document.createElement('span');
-  element.className = className;
-  element.textContent = text;
-  return element;
+/**
+ * An element of a drawn list of contents, as data: the editor's view makes it DOM and the pages'
+ * layout a printed tree (DOCE-PAGINATION-13.3), so both draw the same list.
+ */
+export interface ContentsPart {
+  readonly tag: 'div' | 'span' | 'a' | 'br';
+  readonly attrs: Readonly<Record<string, string>>;
+  readonly children: readonly (ContentsPart | string)[];
+  /** On a row that takes the reader to its entry: the entry's index in the rows drawn. */
+  readonly choose?: number | undefined;
 }
 
-/** What a list draws: its rows, labels, leaders and properties, and how an entry is chosen. */
-export interface Drawing {
+const part = (
+  tag: ContentsPart['tag'],
+  attrs: Readonly<Record<string, string>>,
+  children: readonly (ContentsPart | string)[] = [],
+): ContentsPart => ({ tag, attrs, children });
+
+const span = (className: string, text: string) => part('span', { class: className }, [text]);
+
+/** What a list draws: its rows, labels, leaders and properties, as data. */
+export interface ContentsDrawing {
   readonly rows: ContentsRows;
   readonly labels: ContentsLabels;
   /** Each level's leader character, from level 1, or null for none. */
@@ -93,12 +101,19 @@ export interface Drawing {
   readonly properties: ContentsListProperties;
   /** Whether the entries show their page numbers. */
   readonly showPage: boolean;
-  /** Takes the reader to the entry at an index of the rows the list shows now. */
-  readonly navigate: (index: number) => void;
-  /** Where an entry that stands for a citation opens, or null where it opens nowhere. */
-  readonly href: (cites: Readonly<Record<string, unknown>>) => string | null;
+  /**
+   * Where the entry at an index of the rows, one that stands for a citation, opens, or null where
+   * it opens nowhere.
+   */
+  readonly href: (entry: CatalogEntry, index: number) => string | null;
   /** The rows as the layout engine laid them out, which the list is drawn on; none without it. */
   readonly drawn?: ContentsDrawn | null | undefined;
+}
+
+/** What a list draws in a view, which takes the reader to an entry it chooses. */
+export interface Drawing extends ContentsDrawing {
+  /** Takes the reader to the entry at an index of the rows the list shows now. */
+  readonly navigate: (index: number) => void;
 }
 
 /** How the layout engine laid a list's rows out, as a decoration hands it to the list's view. */
@@ -114,125 +129,152 @@ export function drawnIn(decorations: readonly Decoration[]): ContentsDrawn | nul
 // text's side.
 const LEADER_LENGTH = 400;
 
-function setProperties(element: HTMLElement, properties: CustomProperties | undefined) {
-  for (const [name, value] of Object.entries(properties ?? {})) {
-    element.style.setProperty(name, String(value));
-  }
+/** Custom properties as a style attribute's declarations. */
+export function propertiesStyle(properties: CustomProperties | undefined): string {
+  return Object.entries(properties ?? {})
+    .map(([name, value]) => `${name}: ${String(value)};`)
+    .join(' ');
 }
 
-// A row's element, by what choosing it does: a link that opens a citation where the host says, in
-// a new tab; plain text for a citation the host links nowhere and for a group's heading; or a link
-// that takes the reader to what the entry names.
-function rowOf(entry: CatalogEntry, index: number, drawing: Drawing): HTMLElement {
-  const href = entry.cites ? drawing.href(entry.cites) : null;
+// A row's element and attributes, by what choosing it does: a link that opens a citation where the
+// host says, in a new tab; plain text for a citation the host links nowhere and for a group's
+// heading; or a link that takes the reader to what the entry names. A choosable row is reached with
+// the keys (DOCE-CONTENTS-2.4).
+function rowOf(
+  entry: CatalogEntry,
+  index: number,
+  drawing: ContentsDrawing,
+): Pick<ContentsPart, 'tag' | 'attrs' | 'choose'> {
+  const href = entry.cites ? drawing.href(entry, index) : null;
+  const choosable = { tabindex: '-1', 'data-choosable': '' };
   if (href) {
-    const link = document.createElement('a');
-    link.href = href;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    chooseEntryWith(link, null);
-    return link;
+    const attrs = { href, target: '_blank', rel: 'noopener noreferrer', ...choosable };
+    return { tag: 'a', attrs };
   }
-  const row = document.createElement('div');
-  if (entry.heading) row.classList.add('de-contents__group');
-  if (entry.heading || entry.cites) return row;
-  row.setAttribute('role', 'link');
-  chooseEntryWith(row, () => drawing.navigate(index));
-  return row;
+  if (entry.heading || entry.cites) return { tag: 'div', attrs: {} };
+  return { tag: 'div', attrs: { role: 'link', ...choosable }, choose: index };
 }
 
 // A text, broken where the layout engine starts its lines when it laid it out, so the browser
 // draws the engine's lines and breaks none of its own.
-function onLines<T extends HTMLElement>(
-  element: T,
+function onLines(
+  className: string,
   text: string,
-  starts: readonly number[] | undefined,
-): T {
-  if (!starts || starts.length < 2) {
-    element.textContent = text;
-    if (starts) element.dataset.engineLines = 'true';
-    return element;
-  }
-  element.dataset.engineLines = 'true';
+  { tag, starts }: { tag: 'div' | 'span'; starts: readonly number[] | undefined },
+): ContentsPart {
+  const attrs: Record<string, string> = { class: className };
+  if (starts) attrs['data-engine-lines'] = 'true';
+  if (!starts || starts.length < 2) return part(tag, attrs, [text]);
+  const children: (ContentsPart | string)[] = [];
   starts.forEach((start, line) => {
-    if (line > 0) element.append(document.createElement('br'));
-    element.append(text.slice(start, starts[line + 1] ?? text.length));
+    if (line > 0) children.push(part('br', {}));
+    children.push(text.slice(start, starts[line + 1] ?? text.length));
   });
-  return element;
-}
-
-const textOf = (text: string, starts: readonly number[] | undefined) =>
-  onLines(span('de-contents__text', ''), text, starts);
-
-// The title, or the message shown when the list lists nothing, on the engine's lines.
-function blockText(className: string, text: string, starts: readonly number[] | undefined) {
-  const element = document.createElement('div');
-  element.className = className;
-  return onLines(element, text, starts);
-}
-
-// The page box as wide as the layout engine kept room for (DOCE-PAGINATION-10.11).
-function keepPageRoom(row: HTMLElement, width: number | null | undefined) {
-  if (typeof width === 'number')
-    row.style.setProperty('--de-contents-page-width', `${String(width)}px`);
+  return part(tag, attrs, children);
 }
 
 // A row's number, its separator and its text.
-function appendHead(
-  row: HTMLElement,
-  entry: CatalogEntry,
-  { index, drawing }: { index: number; drawing: Drawing },
-) {
-  if (entry.number) row.append(span('de-contents__number', entry.number));
+function headOf(entry: CatalogEntry, index: number, drawing: ContentsDrawing): ContentsPart[] {
+  const head: ContentsPart[] = [];
+  if (entry.number) head.push(span('de-contents__number', entry.number));
   if (entry.number && entry.text && drawing.rows.separator) {
-    row.append(span('de-contents__separator', drawing.rows.separator));
+    head.push(span('de-contents__separator', drawing.rows.separator));
   }
-  row.append(textOf(entry.text, drawing.drawn?.rows[index]));
+  const starts = drawing.drawn?.rows[index];
+  head.push(onLines('de-contents__text', entry.text, { tag: 'span', starts }));
+  return head;
 }
 
-function drawEntry(entry: CatalogEntry, index: number, drawing: Drawing): HTMLElement {
+function entryPart(entry: CatalogEntry, index: number, drawing: ContentsDrawing): ContentsPart {
   const row = rowOf(entry, index, drawing);
   const level = entry.level || 1;
-  row.classList.add('de-contents__entry');
-  row.dataset.level = String(level);
-  setProperties(row, drawing.properties.levels[level - 1]);
-  if (entry.anchor) row.id = entry.anchor;
-  // The element a printed row links to (DOCE-CONTENTS-2.10).
-  if (entry.target) row.dataset.target = entry.target;
-  appendHead(row, entry, { index, drawing });
-  keepPageRoom(row, drawing.drawn?.pageWidths[level - 1]);
+  // The page box as wide as the layout engine kept room for (DOCE-PAGINATION-10.11).
+  const width = drawing.drawn?.pageWidths[level - 1];
+  const style = [
+    propertiesStyle(drawing.properties.levels[level - 1]),
+    typeof width === 'number' ? `--de-contents-page-width: ${String(width)}px;` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const attrs: Record<string, string> = {
+    ...row.attrs,
+    class: entry.heading ? 'de-contents__group de-contents__entry' : 'de-contents__entry',
+    'data-level': String(level),
+    ...(style ? { style } : {}),
+    ...(entry.anchor ? { id: entry.anchor } : {}),
+    // The element a printed row links to (DOCE-CONTENTS-2.10).
+    ...(entry.target ? { 'data-target': entry.target } : {}),
+  };
+  const children: (ContentsPart | string)[] = headOf(entry, index, drawing);
   const character = drawing.leaders[level - 1] ?? null;
   if (character !== null && drawing.showPage) {
     // The leader is drawn from its attribute, so copying the row leaves it out; the space keeps
     // the text and the page apart in what is copied.
-    const leader = span('de-contents__leader', ' ');
-    leader.dataset.leader = character.repeat(Math.ceil(LEADER_LENGTH / character.length));
-    leader.setAttribute('aria-hidden', 'true');
-    row.append(leader);
-  } else if (drawing.showPage) row.append(' ');
-  if (drawing.showPage && !entry.heading) row.append(span('de-contents__page', String(entry.page)));
-  return row;
+    const leader = character.repeat(Math.ceil(LEADER_LENGTH / character.length));
+    children.push(
+      part('span', { class: 'de-contents__leader', 'data-leader': leader, 'aria-hidden': 'true' }, [
+        ' ',
+      ]),
+    );
+  } else if (drawing.showPage) children.push(' ');
+  if (drawing.showPage && !entry.heading)
+    children.push(span('de-contents__page', String(entry.page)));
+  return { tag: row.tag, attrs, children, choose: row.choose };
+}
+
+/**
+ * A list's title, or what it shows when it lists nothing, then its rows, as data; the first row
+ * the keys reach is in the tab order.
+ */
+export function contentsParts(node: ProseMirrorNode, drawing: ContentsDrawing): ContentsPart[] {
+  const { rows } = drawing;
+  const parts: ContentsPart[] = [];
+  if (node.attrs.showTitle !== false) {
+    const title = drawing.drawn?.title;
+    parts.push(onLines('de-contents__title', drawing.labels.title, { tag: 'div', starts: title }));
+    if (rows.empty) {
+      const empty = drawing.drawn?.empty;
+      parts.push(
+        onLines('de-contents__empty', drawing.labels.empty, { tag: 'div', starts: empty }),
+      );
+    }
+  }
+  let first = true;
+  for (const [index, entry] of rows.entries.entries()) {
+    const row = entryPart(entry, index, drawing);
+    if (first && row.attrs['data-choosable'] !== undefined) {
+      first = false;
+      parts.push({ ...row, attrs: { ...row.attrs, tabindex: '0' } });
+    } else parts.push(row);
+  }
+  return parts;
+}
+
+// A part as DOM, a row that takes the reader somewhere choosable with a click and the keys.
+function partElement(
+  { tag, attrs, children, choose }: ContentsPart,
+  navigate: (index: number) => void,
+): HTMLElement {
+  const element = document.createElement(tag);
+  for (const [name, value] of Object.entries(attrs)) element.setAttribute(name, value);
+  element.append(
+    ...children.map((child) => (typeof child === 'string' ? child : partElement(child, navigate))),
+  );
+  if (attrs['data-choosable'] !== undefined) {
+    chooseEntryWith(element, choose === undefined ? null : () => navigate(choose));
+    element.tabIndex = Number(attrs.tabindex);
+  }
+  return element;
 }
 
 /** Draws a list's rows, unless it already shows them. */
 export function draw(dom: HTMLElement, node: ProseMirrorNode, drawing: Drawing) {
-  const { rows } = drawing;
   const key = measureKey(node, drawing);
   if (dom.dataset.deMeasureKey === key) return;
-  const parts: HTMLElement[] = [];
-  if (node.attrs.showTitle !== false) {
-    parts.push(blockText('de-contents__title', drawing.labels.title, drawing.drawn?.title));
-    if (rows.empty) {
-      parts.push(blockText('de-contents__empty', drawing.labels.empty, drawing.drawn?.empty));
-    }
-  }
-  const entries = rows.entries.map((entry, index) => drawEntry(entry, index, drawing));
-  // The first entry the keys reach is in the tab order.
-  const first = entries.find((row) => row.dataset.choosable !== undefined);
-  if (first) first.tabIndex = 0;
-  parts.push(...entries);
-  dom.removeAttribute('style');
-  setProperties(dom, drawing.properties.list);
+  const parts = contentsParts(node, drawing).map((each) => partElement(each, drawing.navigate));
+  const style = propertiesStyle(drawing.properties.list);
+  if (style) dom.setAttribute('style', style);
+  else dom.removeAttribute('style');
   dom.replaceChildren(...parts);
   dom.dataset.deMeasureKey = key;
 }

@@ -101,7 +101,10 @@ export function readNumbering(root: XmlElement | null): DocxNumbering {
       const level = { ...abstract?.levels.get(depth), ...instance.overrides.get(depth) };
       const ordered = level.format !== undefined && !['bullet', 'none'].includes(level.format);
       const start = level.start ?? 1;
-      return { kind: 'list', ordered, depth, start, list: id };
+      // The writer's bullets are one list whatever their instance: a checklist item's shows no
+      // bullet, beside the plain items of its list.
+      const list = abstract?.name === 'Bullets' ? `Bullets ${instance.abstract}` : id;
+      return { kind: 'list', ordered, depth, start, list };
     },
   };
 }

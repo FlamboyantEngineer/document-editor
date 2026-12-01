@@ -3,6 +3,7 @@ import { blockBuilders, standInBlockLayout } from '../../../test/layout-engine-f
 import type { TemplateFile } from '../../model/index.js';
 import { createDocumentSchema } from '../../model/schema/document-schema.js';
 import { BASE_TEMPLATE } from '../../model/templates/base-template.js';
+import { templatePageMetrics } from '../../model/templates/template-properties.js';
 
 const schema = createDocumentSchema();
 const { node, paragraph, heading } = blockBuilders(schema);
@@ -30,6 +31,31 @@ describe('page regions', () => {
     });
     const footer = node('page_footer', null, [paragraph(250)]);
     expect(layout.layoutRegion(footer, place)).toMatchObject({ ok: true, height: 54, gap: 9 });
+  });
+
+  it('DOCE-PAGINATION-11.10 cuts a header off at a third of the page between its margins', () => {
+    const { layout } = standInBlockLayout({ template });
+    const { height, margins } = templatePageMetrics(template);
+    const most = (height - margins.top - margins.bottom) / 3;
+    const lines = Array.from({ length: 80 }, () => paragraph(10));
+    const header = layout.layoutRegion(node('page_header', null, lines), place);
+    expect(header).toMatchObject({ ok: true, height: most, gap: 12, clipped: true });
+    // Its blocks keep their places, those past the cut too, which the page does not show.
+    expect(header.ok && header.children.at(-1)?.bottom).toBeGreaterThan(most);
+    const footer = layout.layoutRegion(node('page_footer', null, lines), place);
+    expect(footer).toMatchObject({ ok: true, height: most, clipped: true });
+    // One that fits is not cut off.
+    expect(
+      layout.layoutRegion(node('page_header', null, [paragraph(10)]), place),
+    ).not.toHaveProperty('clipped');
+    // The template's own height holds, even past a third of the page.
+    const fixed = standInBlockLayout({
+      template: { ...template, header: { height: `${String(most + 40)}px` } },
+    }).layout;
+    expect(fixed.layoutRegion(node('page_header', null, lines), place)).toMatchObject({
+      height: most + 40,
+      clipped: true,
+    });
   });
 
   it('DOCE-PAGINATION-10.6 lays a rule in a header out without its margins', () => {

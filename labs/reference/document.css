@@ -9,6 +9,16 @@
  * browser's limit, and the context levels of an object's number, left out while no heading has
  * opened them.
  */
+/*
+ * How many items come before an ordered list that starts past 1 (DOCE-PAGINATION-4.1). It does not
+ * inherit: a list nested in a list's continuation numbers from its own start, not its parent's.
+ */
+@property --de-list-start {
+  syntax: '<integer>';
+  inherits: false;
+  initial-value: 0;
+}
+
 @counter-style de-upper-roman {
   system: additive;
   range: 1 infinite;
@@ -286,11 +296,15 @@ div.de-host-view {
 }
 
 /* A region keeps the template's height at least, so the pages' text starts at the same place,
-   and never shrinks below its content in the page's column. */
+   and never shrinks below its content in the page's column. Its content takes at most a third of
+   the height between the page's margins, as the engine lays it out, and what is beyond that is
+   cut off (DOCE-PAGINATION-11.10); the template's own height, when more, still holds. */
 :where(.de-document-editor) .pm-page-header {
   box-sizing: border-box;
   flex-shrink: 0;
   min-height: var(--doc-page-header-height, 0);
+  max-height: var(--doc-page-region-max-height, none);
+  overflow-y: clip;
   margin-bottom: var(--doc-page-header-content-gap, 0);
 }
 
@@ -298,6 +312,8 @@ div.de-host-view {
   box-sizing: border-box;
   flex-shrink: 0;
   min-height: var(--doc-page-footer-height, 0);
+  max-height: var(--doc-page-region-max-height, none);
+  overflow-y: clip;
   margin-top: var(--doc-page-footer-content-gap, 0);
 }
 
@@ -978,6 +994,15 @@ div.de-host-view {
   :is(td, th)
   [data-template-asset-image-wrapper] {
   text-indent: 0;
+}
+
+/* A cell's own text colour (`data-text-color`, set on the cell) colours its paragraphs, over the
+   template's paragraph colour; a paragraph with a custom style keeps its style's (DOCE-SCHEMA-3.5). */
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  :is(td, th)[data-text-color]
+  p:not([data-custom-style]) {
+  color: inherit;
 }
 
 /* Body rows take the template's odd and even backgrounds; header cells keep the header's. */
@@ -1888,7 +1913,8 @@ a.de-contents__entry {
   background: var(--doc-change-bar-insertions-color, #00dd00);
 }
 
-.de-document-editor [data-diff-deletion]:not([data-diff-change])::after {
+.de-document-editor [data-diff-deletion]:not([data-diff-change])::after,
+.de-document-editor [data-diff-change='deletion']::after {
   background: var(--doc-change-bar-deletions-color, #dd0000);
 }
 
@@ -1958,6 +1984,30 @@ a.de-contents__entry {
 
 .de-document-editor span[data-diff-change]::after,
 .de-document-editor del[data-diff-change]::after {
+  content: none;
+}
+
+/* DOCE-VERSIONS-2.7: a deleted block drawn between blocks keeps its kind's look, struck in the
+   deletions' color; it takes no number and moves no counter, so the blocks kept keep theirs. */
+.de-document-editor [data-diff-deleted-block],
+.de-document-editor [data-diff-deleted-block] * {
+  color: var(--doc-change-bar-deletions-color, #dd0000);
+  text-decoration: line-through;
+}
+
+/* A renderer that holds each widget in an element of its own leaves the deleted block in its
+   container's layout: a deleted table row stays a row of its table. */
+.de-document-editor span:has(> .ProseMirror-widget[data-diff-deleted-block]) {
+  display: contents;
+}
+
+.de-document-editor [data-diff-deleted-block],
+.de-document-editor [data-diff-deleted-block] * {
+  counter-increment: none;
+  counter-set: none;
+}
+
+.de-document-editor :is(h1, h2, h3, h4, h5, h6)[data-diff-deleted-block]::before {
   content: none;
 }
 

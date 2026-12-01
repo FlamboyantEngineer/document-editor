@@ -182,17 +182,18 @@ function checkReaction(
   return key[4] === actor && (next === true || next === undefined);
 }
 
+// Whether a state goes with the reader's own decision: resolved as they record it, or open again as
+// they take it back (DOCE-COMMENTS-2.42), which a reader who may decide but not comment does too.
 function isDecisionState(key: RecordKey, options: CommentGuardOptions): boolean {
   if (key[0] !== 'state' || !options.permissions.decide) return false;
   const decisionName = nameOf('decision', key[1]);
   const decision = options.after.get(decisionName);
+  const before = options.before.get(decisionName);
   const state = fields(options.after.get(JSON.stringify(key)));
-  return (
-    !equal(decision, options.before.get(decisionName)) &&
-    fields(decision).by === options.actor &&
-    state.state === 'resolved' &&
-    state.by === options.actor
-  );
+  if (equal(decision, before) || state.by !== options.actor) return false;
+  return decision === undefined
+    ? fields(before).by === options.actor && state.state === 'open'
+    : fields(decision).by === options.actor && state.state === 'resolved';
 }
 
 function checkRecord(name: string, options: CommentGuardOptions): boolean {
@@ -218,4 +219,41 @@ export function checkCommentChanges(options: CommentGuardOptions): boolean {
       checkRecord(name, options),
     )
   );
+}
+
+// The records as the writer could have read them before another writer's change crossed theirs:
+// without the deletions the change leaves as they are, and without the threads it starts that the
+// room already held, as when two writers' editors start one suggestion's thread again at once.
+function readingBeforeCrossing(options: CommentGuardOptions): CommentGuardOptions | null {
+  const before = new Map(options.before);
+  const after = new Map(options.after);
+  let crossed = false;
+  for (const [name, value] of options.before) {
+    const key = parseKey(name);
+    const next = options.after.get(name);
+    if (key?.[0] === 'removed' && equal(value, next)) {
+      before.delete(name);
+      after.delete(name);
+      crossed = true;
+    } else if (
+      key?.[0] === 'thread' &&
+      !equal(value, next) &&
+      fields(next).author === options.actor
+    ) {
+      before.delete(name);
+      crossed = true;
+    }
+  }
+  return crossed ? { ...options, before, after } : null;
+}
+
+/**
+ * Whether a comment change the guard refuses is one the writer may make on the room as it stood
+ * before another writer's change crossed it: written to a thread deleted meanwhile, or starting a
+ * thread another writer started at once. The room refuses it for its merge, not for the writer's
+ * rights (DOCE-COLLAB-7.6).
+ */
+export function isCrossedCommentChange(options: CommentGuardOptions): boolean {
+  const reading = readingBeforeCrossing(options);
+  return reading !== null && checkCommentChanges(reading);
 }

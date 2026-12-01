@@ -1,11 +1,13 @@
 // The layout of a document editor: its pages, or its web layout, from the editor's props and
 // served fonts, the view its chrome acts on, and what the surface shows around the document.
 
+import type { Transaction } from 'prosemirror-state';
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { LayoutState } from '../../pagination/index.js';
+import { clippedRegions, type LayoutState, type PageRegionName } from '../../pagination/index.js';
 import type { DocumentEditorProps } from './document-editor.js';
 import { useFirstLayout } from './first-layout.js';
 import { debugParts } from './root-data.js';
+import { suggestionAuthor } from './suggestion-policy.js';
 import { useDocumentLayout } from './use-document-layout.js';
 import { useDispatchBody, type useEngineView } from './use-editor-engine.js';
 import { type useLayoutTap, useMountTelemetry } from './use-editor-telemetry.js';
@@ -41,6 +43,27 @@ function useLayoutState(root: RefObject<HTMLElement | null>) {
   return { layoutState, onLayoutStateChange };
 }
 
+const NONE_CLIPPED: readonly PageRegionName[] = [];
+
+// The page headers and footers the latest layout cut off (DOCE-PAGINATION-11.10), told on from
+// each layout to `onLayout`; drawn only when they change, so a layout cutting off the same draws
+// nothing in React.
+function useClippedRegions(onLayout: (tr: Transaction) => void) {
+  const [clipped, setClipped] = useState(NONE_CLIPPED);
+  const told = useCallback(
+    (tr: Transaction) => {
+      onLayout(tr);
+      const next = clippedRegions(tr);
+      if (!next) return;
+      setClipped((current) =>
+        current.join() === next.join() ? current : next.length ? next : NONE_CLIPPED,
+      );
+    },
+    [onLayout],
+  );
+  return { clipped, onLayout: told };
+}
+
 /** The editor's layout, and the view its chrome acts on: the engine's, or, while the pages are a
 projection of the state, the engine's view as a view of the state. */
 export function useEditorLayout(
@@ -52,10 +75,11 @@ export function useEditorLayout(
   const paging = usePagedEditor({
     state,
     onStateChange: props.onStateChange,
-    body: useDispatchBody(props, editable && (props.suggesting ?? false), props.author ?? null),
+    body: useDispatchBody(props, editable && (props.suggesting ?? false), suggestionAuthor(props)),
     events: engine.events,
   });
   const { layoutState, onLayoutStateChange } = useLayoutState(root);
+  const clipped = useClippedRegions(paging.onLayout);
   const { reported, text } = fonts;
   const progress = useDocumentLayout(root, {
     ...props,
@@ -66,7 +90,7 @@ export function useEditorLayout(
     debug: debugParts(props.debug),
     onLayoutStateChange,
     onCanonical: paging.onCanonical,
-    onLayout: paging.onLayout,
+    onLayout: clipped.onLayout,
   });
   const view = usePagedView(progress.paged, engine.view, { state, ...paging });
   useEffect(() => {
@@ -85,6 +109,12 @@ export function useEditorLayout(
         : reported.missing,
     [reported.missing, text.unserved],
   );
-  const surface = { missingFonts, pagesUnavailable: text.reason, firstLayout };
+  const surface = {
+    missingFonts,
+    pagesUnavailable: text.reason,
+    // The web layout draws no page header or footer to cut off.
+    clippedRegions: (props.layout ?? 'page') === 'page' ? clipped.clipped : NONE_CLIPPED,
+    firstLayout,
+  };
   return { progress, view, layoutState, surface };
 }

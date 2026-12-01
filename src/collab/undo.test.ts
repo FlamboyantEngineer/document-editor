@@ -12,6 +12,7 @@ import {
 import { documentSchema } from '../../test/document-markup.js';
 import { documentWithRegions } from '../../test/pages-fixtures.js';
 import { positionOf } from '../../test/projection-fixtures.js';
+import { addCommentAnchor, listCommentAnchors, setCommentState } from '../engine/comments.js';
 import { createDocumentEditing } from '../engine/document-editing.js';
 import { selectBody } from '../engine/editing-commands.js';
 import { createEmptySectionRemoval } from '../engine/section-insertion.js';
@@ -104,6 +105,24 @@ describe('shared document undo', () => {
     expect(text(a)).toBe('Title from BFirst paragraph.');
     expect(text(b)).toBe('Title from BFirst paragraph.');
     expect(sharedDocument(b.doc)?.toJSON()).toEqual(b.state.doc.toJSON());
+  });
+
+  it('DOCE-COMMENTS-2.42 undoes the writer’s edits in a room, never their threads’ anchors', async () => {
+    const { a, sync } = pair();
+    await sync();
+    type(a, 1, ' More.');
+    const end = paragraphEnd(a.state.doc, 0);
+    a.dispatch(a.state.tr.setSelection(TextSelection.create(a.state.doc, end - 5, end)));
+    expect(addCommentAnchor('t1')(a.state, a.dispatch)).toBe(true);
+    expect(setCommentState('t1', 'resolved')(a.state, a.dispatch)).toBe(true);
+    await sync();
+    expect(run(a, undoCommand)).toBe(true);
+    await sync();
+    expect(text(a)).toBe('TitleFirst paragraph.');
+    expect(listCommentAnchors(a.state.doc)).toMatchObject([
+      { thread: 't1', state: 'resolved', text: 'Title' },
+    ]);
+    expect(run(a, undoCommand)).toBe(false);
   });
 
   it.each(['Select All', 'backward range'])(

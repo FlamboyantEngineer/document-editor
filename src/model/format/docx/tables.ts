@@ -1,11 +1,15 @@
-// Tables as Word's: the template's border, a header row repeated on each page when the template
-// repeats it, column widths, merged cells, cell backgrounds and vertical alignment, and the
-// caption above or below as the template places it, numbered as the editor numbers it.
+// Tables as Word's: the template's border, or the table's own rule (one-pixel lines, rows only or
+// none), a header row repeated on each page when the template repeats it, the stored column widths
+// with the rest of the text width shared among the others, merged cells, row heights, a cell's
+// background, alignment across and down and text color, columns right to left in a right-to-left
+// document, and the caption above or below as the template places it, numbered as the editor
+// numbers it.
 
 import { storedBodyOf, storedCaptionOf } from '../../schema/caption-content.js';
 import type { StoredNode } from '../document-format.js';
 import { keptContent } from '../left-out.js';
 import { countObject } from './counting.js';
+import { alignParagraphs, colorRuns } from './direct-properties.js';
 import { inlines, styledRun } from './inline.js';
 import { paragraph, styled } from './paragraphs.js';
 import { toTwips, toWordColor } from './word-xml.js';
@@ -27,14 +31,26 @@ function widthsOf(cell: StoredNode): number[] {
   return Array.isArray(widths) ? widths.map((width) => Math.round(Number(width) * 15) || 0) : [];
 }
 
-function gridOf(rows: readonly StoredNode[]): number[] {
+/**
+ * The table's column widths in twips: the stored ones kept and the rest of the text width shared
+ * among the others, as the editor lays a table out across its column; 0 for a column whose width
+ * is not known, when the text width is not known either.
+ */
+function gridOf(rows: readonly StoredNode[], textWidth: number | undefined): number[] {
   const first = rows[0]?.content ?? [];
-  const grid = first.flatMap((cell) => {
+  const stored = first.flatMap((cell) => {
     const widths = widthsOf(cell);
     return Array.from({ length: span(cell.attrs?.colspan) }, (_, index) => widths[index] ?? 0);
   });
-  const columns = rows.reduce((max, row) => Math.max(max, row.content?.length ?? 0), grid.length);
-  return Array.from({ length: Math.max(1, columns) }, (_, index) => grid[index] ?? 0);
+  const columns = rows.reduce((max, row) => Math.max(max, row.content?.length ?? 0), stored.length);
+  const grid = Array.from({ length: Math.max(1, columns) }, (_, index) => stored[index] ?? 0);
+  const open = grid.filter((width) => !width).length;
+  if (!open || !textWidth) return grid;
+  const share = Math.max(
+    1,
+    Math.floor((textWidth - grid.reduce((sum, width) => sum + width, 0)) / open),
+  );
+  return grid.map((width) => width || share);
 }
 
 /** The kinds of object Word captions, each in its own paragraph and label styles. */
@@ -48,13 +64,15 @@ const CAPTION_STYLES: Readonly<Record<CaptionKind, readonly [string, string]>> =
 };
 
 /**
- * An object's caption with its numbered label, in its kind's styles; empty when it has neither. The
+ * An object's caption with its numbered label, in its kind's styles; empty when it has neither; an
+ * object in a page region has no label. The
  * caption is written in its formats, with its footnotes and comments, its suggestions resolved as
  * any text's.
  */
 export function captionParagraph(node: StoredNode, kind: CaptionKind, writing: Writing): string {
   const captioned = node.attrs?.captionEnabled !== false;
-  const label = captioned ? countObject(writing.counting, kind) : '';
+  // An object in a page header or footer is not counted, as the editor counts the body's only.
+  const label = captioned && !writing.pageRegion ? countObject(writing.counting, kind) : '';
   const runs = captioned ? inlines(storedCaptionOf(node)?.content, writing) : '';
   if (!label && !runs) return '';
   const [style, labelStyle] = CAPTION_STYLES[kind];
@@ -64,14 +82,50 @@ export function captionParagraph(node: StoredNode, kind: CaptionKind, writing: W
   return paragraph(lead + runs, styled(style, justification));
 }
 
-function tableProperties(writing: Writing): string {
+/** The sides each table rule draws, as stored on the table (`border`). */
+const RULED_SIDES: Readonly<Record<string, readonly string[]>> = {
+  'table-border-none': [],
+  'table-border-horizontal': ['top', 'bottom', 'insideH'],
+};
+
+const SIDES = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'] as const;
+
+// The table's lines: the template's border, one pixel wide for a table set to the pixel grid, only
+// between and around its rows for one ruled by rows, none for a borderless one.
+function tableBorders(node: StoredNode, writing: Writing): string {
+  const rule = text(node.attrs?.border);
   const border = writing.counting.styles.table?.border;
-  const size = Math.max(2, Math.round(((toTwips(border?.width) ?? 15) / 20) * 8));
-  const color = toWordColor(border?.color) ?? 'auto';
+  const width = rule === 'table-border-1px' ? 15 : (toTwips(border?.width) ?? 15);
+  // A border's width is in eighths of a point, from a quarter point.
+  const size = Math.max(2, Math.round((width / 20) * 8));
+  const color = toWordColor(border?.color) ?? '334155';
+  const drawn = RULED_SIDES[rule] ?? SIDES;
   const side = (name: string) =>
-    `<w:${name} w:val="single" w:sz="${String(size)}" w:space="0" w:color="${color}"/>`;
-  const borders = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(side).join('');
-  return `<w:tblPr><w:tblW w:w="0" w:type="auto"/><w:tblBorders>${borders}</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr>`;
+    drawn.includes(name)
+      ? `<w:${name} w:val="single" w:sz="${String(size)}" w:space="0" w:color="${color}"/>`
+      : `<w:${name} w:val="nil"/>`;
+  return `<w:tblBorders>${SIDES.map(side).join('')}</w:tblBorders>`;
+}
+
+// A table is as wide as its columns when all their widths are known, as the editor sets it; else
+// it spans the text width, the word processor fitting the columns whose widths are not known. Its columns run right to left in a right-to-left
+// document, and a header's or footer's table takes no room inside its cells.
+function tableProperties(node: StoredNode, writing: Writing, grid: readonly number[]): string {
+  const known = grid.every((width) => width > 0);
+  const room = writing.pageRegion
+    ? '<w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar>'
+    : '';
+  return [
+    '<w:tblPr>',
+    writing.direction === 'rtl' ? '<w:bidiVisual/>' : '',
+    known
+      ? `<w:tblW w:w="${String(grid.reduce((sum, width) => sum + width, 0))}" w:type="dxa"/>`
+      : '<w:tblW w:w="5000" w:type="pct"/>',
+    tableBorders(node, writing),
+    `<w:tblLayout w:type="${known ? 'fixed' : 'autofit'}"/>`,
+    room,
+    '</w:tblPr>',
+  ].join('');
 }
 
 interface Placing {
@@ -88,7 +142,11 @@ const VERTICAL: Readonly<Record<string, string>> = {
   bottom: 'bottom',
 };
 
-// A cell's properties: its width, spans, background and vertical alignment.
+/** The alignments a cell sets on its paragraphs; left is the paragraphs' own. */
+const ACROSS: Readonly<Record<string, string>> = { center: 'center', right: 'right' };
+
+// A cell's properties: its width, spans, background and vertical alignment, in the middle when
+// it sets none, as in the editor.
 function cellProperties(cell: StoredNode, column: number, placing: Placing): string {
   const columns = span(cell.attrs?.colspan);
   const rows = span(cell.attrs?.rowspan);
@@ -96,7 +154,7 @@ function cellProperties(cell: StoredNode, column: number, placing: Placing): str
   const fill =
     toWordColor(cell.attrs?.background) ??
     (header ? toWordColor(placing.writing.counting.styles.table?.header?.background) : null);
-  const vertical = VERTICAL[text(cell.attrs?.verticalAlign)];
+  const vertical = VERTICAL[text(cell.attrs?.verticalAlign) || 'middle'];
   return [
     cellWidth(placing.grid, column, columns),
     columns > 1 ? `<w:gridSpan w:val="${String(columns)}"/>` : '',
@@ -106,14 +164,26 @@ function cellProperties(cell: StoredNode, column: number, placing: Placing): str
   ].join('');
 }
 
+// A cell's blocks, aligned and colored as the cell sets them.
+function cellBlocks(cell: StoredNode, column: number, placing: Placing): string {
+  const paragraphStyle: Writing['paragraphStyle'] =
+    cell.type === 'tableHeader' ? 'TableHeader' : undefined;
+  const width = placing.grid
+    .slice(column, column + span(cell.attrs?.colspan))
+    .reduce((sum, value) => sum + value, 0);
+  const writing = { ...placing.writing, paragraphStyle, textWidth: width || undefined };
+  let body = placing.blocks(cell.content, writing) || paragraph('', '', paragraphStyle);
+  const across = ACROSS[text(cell.attrs?.align)];
+  if (across) body = alignParagraphs(body, across);
+  const color = toWordColor(cell.attrs?.color);
+  return color ? colorRuns(body, color) : body;
+}
+
 function cellOf(cell: StoredNode, column: number, placing: Placing): string {
   const columns = span(cell.attrs?.colspan);
   const rows = span(cell.attrs?.rowspan);
   if (rows > 1) placing.merged.set(column, { columns, remaining: rows - 1 });
-  const paragraphStyle = cell.type === 'tableHeader' ? 'TableHeader' : undefined;
-  const body =
-    placing.blocks(cell.content, { ...placing.writing, paragraphStyle }) ||
-    paragraph('', '', paragraphStyle);
+  const body = cellBlocks(cell, column, placing);
   return `<w:tc><w:tcPr>${cellProperties(cell, column, placing)}</w:tcPr>${body}</w:tc>`;
 }
 
@@ -135,7 +205,21 @@ function writeContinuations(column: number, placing: Placing, written: string[])
   return column;
 }
 
-function rowOf(row: StoredNode, placing: Placing, repeat: boolean): string {
+// The height a row keeps at least: the tallest its cells set, in pixels; none when none sets one.
+function rowHeight(cells: readonly StoredNode[]): string {
+  const tallest = Math.max(0, ...cells.map((cell) => Number(cell.attrs?.rowHeight) || 0));
+  return tallest > 0
+    ? `<w:trHeight w:val="${String(Math.round(tallest * 15))}" w:hRule="atLeast"/>`
+    : '';
+}
+
+/** A written row, and whether it is a header row Word repeats. */
+interface WrittenRow {
+  readonly xml: string;
+  readonly header: boolean;
+}
+
+function rowOf(row: StoredNode, placing: Placing, repeat: boolean): WrittenRow {
   const cells = keptContent(row.content, placing.writing.suggestions);
   const written: string[] = [];
   let column = 0;
@@ -146,14 +230,16 @@ function rowOf(row: StoredNode, placing: Placing, repeat: boolean): string {
   }
   writeContinuations(column, placing, written);
   const header = repeat && cells.length > 0 && cells.every((cell) => cell.type === 'tableHeader');
-  return `<w:tr>${header ? '<w:trPr><w:tblHeader/></w:trPr>' : ''}${written.join('')}</w:tr>`;
+  const properties = rowHeight(cells) + (header ? '<w:tblHeader/>' : '');
+  const xml = `<w:tr>${properties ? `<w:trPr>${properties}</w:trPr>` : ''}${written.join('')}</w:tr>`;
+  return { xml, header };
 }
 
 /** A table, with its caption where the template places it. */
 export function writeTable(node: StoredNode, writing: Writing, blocks: CellBlocks): string {
   const settings = writing.counting.styles.table;
   const rows = keptContent(storedBodyOf(node), writing.suggestions);
-  const grid = gridOf(rows);
+  const grid = gridOf(rows, writing.textWidth);
   const placing: Placing = {
     writing: { ...writing, structural: false },
     blocks,
@@ -165,11 +251,11 @@ export function writeTable(node: StoredNode, writing: Writing, blocks: CellBlock
   let leading = settings?.repeatHeader !== false;
   const body = rows.map((row) => {
     const written = rowOf(row, placing, leading);
-    leading &&= written.startsWith('<w:tr><w:trPr><w:tblHeader/>');
-    return written;
+    leading &&= written.header;
+    return written.xml;
   });
   const table = [
-    `<w:tbl>${tableProperties(writing)}`,
+    `<w:tbl>${tableProperties(node, writing, grid)}`,
     `<w:tblGrid>${grid.map((width) => (width ? `<w:gridCol w:w="${String(width)}"/>` : '<w:gridCol/>')).join('')}</w:tblGrid>`,
     ...body,
     '</w:tbl>',

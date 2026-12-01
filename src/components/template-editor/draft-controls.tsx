@@ -78,7 +78,7 @@ export function TextControl(props: ControlProps) {
       {...common}
       {...draft.field}
       placeholder={draft.text === '' ? placeholder : undefined}
-      errorMessage={draft.problem ?? check(shown(value)) ?? undefined}
+      errorMessage={draft.problem ?? check(shown(value)) ?? common.errorMessage}
       // Text is kept as typed, spaces too.
       onChange={draft.setText}
       onCommit={draft.commit}
@@ -98,7 +98,7 @@ export function LengthControl(props: ControlProps) {
       {...common}
       {...draft.field}
       placeholder={draft.text === '' ? placeholder : undefined}
-      errorMessage={draft.problem ?? undefined}
+      errorMessage={draft.problem ?? common.errorMessage}
       onChange={draft.setText}
       onCommit={draft.commit}
     />
@@ -160,7 +160,7 @@ export function NumberingControl(props: ControlProps) {
       inputValue={draft.text}
       placeholder={draft.text === '' ? placeholder : undefined}
       description={common.help}
-      errorMessage={draft.problem ?? check(shown(value)) ?? undefined}
+      errorMessage={draft.problem ?? check(shown(value)) ?? common.errorMessage}
       onInputChange={(text, { reason }) => {
         const clean = cleanNumbering(text);
         draft.setText(clean);

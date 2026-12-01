@@ -38,7 +38,7 @@ type Change = (
 function threadChanges(
   change: Change,
   { me, now }: { me: () => string; now: () => Date },
-): Pick<CommentStoreAdapter, 'setState' | 'decide' | 'update'> {
+): Pick<CommentStoreAdapter, 'setState' | 'decide' | 'undecide' | 'update'> {
   // Opens or resolves a thread, stamping who resolved it and when.
   const resolve = (thread: CommentThread, state: CommentThreadState) => {
     thread.state = state;
@@ -55,6 +55,12 @@ function threadChanges(
       change(documentId, threadId, (thread) => {
         thread.decision = { ...decision, by: me(), at: now().toISOString() };
         resolve(thread, 'resolved');
+        return null;
+      }),
+    undecide: (documentId, threadId) =>
+      change(documentId, threadId, (thread) => {
+        thread.decision = undefined;
+        resolve(thread, 'open');
         return null;
       }),
     update: (documentId, threadId, fields) =>

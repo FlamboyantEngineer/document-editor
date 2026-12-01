@@ -19,19 +19,23 @@ import {
   type ImportWarning,
   type ImportWarnings,
 } from '../import-warnings.js';
+import { fitStoredBlocks } from '../stored-schema-fit.js';
 import { childElement, childElements, type XmlElement } from '../xml-read.js';
 import { readZip } from '../zip-read.js';
 import { splitAppendix } from './docx-appendix.js';
 import { type BlockReading, readBlockElements, readBlocks } from './docx-blocks.js';
 import {
+  createOutputBudget,
   DEFAULT_DOCX_LIMITS,
   type DocxLimits,
+  type OutputBudget,
   refuseLargeOutput,
   refuseNonStandardPart,
 } from './docx-checks.js';
 import { type DocxComments, readComments } from './docx-comments.js';
 import { stripHeadingNumbers } from './docx-heading-numbers.js';
 import { readInlineContent } from './docx-inline.js';
+import { notesById, withoutReferenceRuns } from './docx-notes.js';
 import { readNumbering } from './docx-numbering.js';
 import {
   type DocxPackage,
@@ -115,6 +119,7 @@ interface Shared {
   readonly textCaptions: boolean;
   readonly bookmarks: Map<string, StoredNode>;
   readonly appendixHeadings: Set<StoredNode>;
+  readonly budget: OutputBudget;
   notes: (kind: 'footnote' | 'endnote', id: string) => StoredNode[] | null;
 }
 
@@ -129,6 +134,7 @@ function readingFor(part: DocxPart, shared: Shared): BlockReading {
     changeMark: shared.changeMark,
     keepsStyle: shared.keepsStyle,
     keepsReview: shared.keepsReview,
+    budget: shared.budget,
     textCaptions: shared.textCaptions,
     bookmarks: shared.bookmarks,
     appendixHeadings: shared.appendixHeadings,
@@ -136,22 +142,16 @@ function readingFor(part: DocxPart, shared: Shared): BlockReading {
   };
 }
 
-const NOTE_SEPARATORS = new Set(['separator', 'continuationSeparator', 'continuationNotice']);
-
 // The notes of a note part, each read as inline content, its paragraphs joined by line breaks.
 function notesReader(part: DocxPart | null, shared: Shared) {
-  const notes = new Map(
-    childElements(part?.root)
-      .filter((note) => !NOTE_SEPARATORS.has(note.attrs['w:type'] ?? ''))
-      .map((note) => [note.attrs['w:id'] ?? '', note]),
-  );
+  const notes = notesById(part?.root);
   return (id: string): StoredNode[] | null => {
     const note = notes.get(id);
     if (!note || !part) return null;
     const reading = { ...readingFor(part, shared), note: () => null };
     return childElements(note, 'w:p').flatMap((p, index) => [
       ...(index > 0 ? [{ type: 'lineBreak' }] : []),
-      ...readInlineContent(p, reading),
+      ...readInlineContent(withoutReferenceRuns(p), reading),
     ]);
   };
 }
@@ -266,6 +266,21 @@ function changeMarks(newId: () => string): Shared['changeMark'] {
   };
 }
 
+// A section's content and regions fitted to the schema's content rules (DOCE-IMPORT-2.9).
+function fitSection(section: StoredSection, warnings: ImportWarnings): StoredSection {
+  const region = (stored: StoredSection['header']) =>
+    stored && {
+      ...stored,
+      content: fitStoredBlocks(stored.content ?? [], warnings, 'page_header'),
+    };
+  return {
+    ...section,
+    ...(section.header ? { header: region(section.header) } : {}),
+    ...(section.footer ? { footer: region(section.footer) } : {}),
+    content: fitStoredBlocks(section.content, warnings),
+  };
+}
+
 async function readDocument(bytes: Uint8Array, options: DocxReadOptions): Promise<DocxRead> {
   const warnings = createImportWarnings();
   const parts = await openParts(bytes, options, warnings);
@@ -273,6 +288,7 @@ async function readDocument(bytes: Uint8Array, options: DocxReadOptions): Promis
   const custom = options.template?.styles?.custom;
   const newId = options.newId ?? createElementId;
   const keepsReview = options.review === 'keep';
+  const limits = { ...DEFAULT_DOCX_LIMITS, ...options.limits };
   const commentsRoot = await root('comments');
   const shared: Shared = {
     parts,
@@ -290,6 +306,7 @@ async function readDocument(bytes: Uint8Array, options: DocxReadOptions): Promis
     textCaptions: options.textCaptions !== false,
     bookmarks: new Map(),
     appendixHeadings: new Set(),
+    budget: createOutputBudget(limits),
     notes: () => null,
   };
   if (!keepsReview) {
@@ -306,8 +323,11 @@ async function readDocument(bytes: Uint8Array, options: DocxReadOptions): Promis
   const sections = split?.sections ?? read.sections;
   const pages = split ? split.from.map((index) => read.pages[index] ?? null) : read.pages;
   resolveReferences(sections, { bookmarks: shared.bookmarks, warnings, newId });
-  const file: DocumentFile = { formatVersion: DOCUMENT_FORMAT_VERSION, sections };
-  refuseLargeOutput(file, { ...DEFAULT_DOCX_LIMITS, ...options.limits });
+  const file: DocumentFile = {
+    formatVersion: DOCUMENT_FORMAT_VERSION,
+    sections: sections.map((section) => fitSection(section, warnings)),
+  };
+  refuseLargeOutput(file, limits);
   return {
     ok: true,
     file,
@@ -315,7 +335,7 @@ async function readDocument(bytes: Uint8Array, options: DocxReadOptions): Promis
     comments: shared.comments.threads(file),
     images: parts.package.images,
     pages,
-    ...readSummary(sections),
+    ...readSummary(file.sections),
   };
 }
 

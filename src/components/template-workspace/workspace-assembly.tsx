@@ -38,6 +38,8 @@ interface WorkspaceAssembly {
   readonly saveError: { id?: string; parent?: string };
   readonly idInput: Ref<HTMLInputElement>;
   readonly onRestore: (revision: string) => Promise<unknown>;
+  /** Opens the side panel on the template's properties. */
+  readonly onShowSettings: () => void;
 }
 
 // The tabs, the toolbar and the messages.
@@ -73,7 +75,14 @@ function bandParts({
         saveAsFields={props.saveAsFields}
       />
     ),
-    messages: <WorkspaceMessages {...parts} onRestore={onRestore} />,
+    messages: (
+      <WorkspaceMessages
+        {...parts}
+        onRestore={onRestore}
+        isInvalid={rest.drafts.state === 'invalid'}
+        onShowSettings={rest.onShowSettings}
+      />
+    ),
   };
 }
 

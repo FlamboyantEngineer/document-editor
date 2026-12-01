@@ -25,7 +25,11 @@ import { createRoomCommentStore } from './comment-store.js';
 import { documentToYjs } from './convert.js';
 import { readContent } from './delta.js';
 import { diffNodes } from './diff.js';
-import { checkCommentChanges, type GuardPermissions } from './guard-comments.js';
+import {
+  checkCommentChanges,
+  type GuardPermissions,
+  isCrossedCommentChange,
+} from './guard-comments.js';
 import { openRoomChangeGuard } from './room-change-guard.js';
 
 const THREAD = 'c0ffee01';
@@ -126,11 +130,14 @@ function openGuardedRoom() {
   });
   cleanups.push(() => server.close());
   const { createSocket } = connectToServer(server);
-  return async (name: string) => {
+  // A writer's client id orders their record among another's set at once; the higher one wins.
+  return async (name: string, clientID?: number) => {
+    const doc = new Y.Doc();
+    if (clientID !== undefined) doc.clientID = clientID;
     const provider = createRoomProvider({
       endpoint: 'ws://in-process.test/rooms',
       room: 'upkeep',
-      doc: new Y.Doc(),
+      doc,
       getToken: () => name,
       createSocket,
     });
@@ -236,6 +243,29 @@ describe('DOCE-COLLAB-7.6 DOCE-COMMENTS-1.14 DOCE-COMMENTS-2.39 targets kept to 
     expect(cleo.provider.getState().refusal).toBeNull();
     expect((await threadOf(cleo.store))?.target?.ranges[0]?.start).toBe(4);
   });
+
+  it('refuses as a conflict a target written to a thread its owner deleted meanwhile, keeping the writer', async () => {
+    const join = openGuardedRoom();
+    const grace = await join('grace');
+    const ada = await join('ada');
+    ada.provider.disconnect();
+    const target = {
+      quote: 'operator',
+      ranges: [{ element: 'a0000001', start: 8, end: 16, text: 'operator' }],
+    };
+    expect((await ada.store.update?.('upkeep', THREAD, { target }))?.ok).toBe(true);
+    expect((await grace.store.remove('upkeep', THREAD)).ok).toBe(true);
+    await stored(grace.provider);
+    ada.provider.connect();
+    await vi.waitFor(() =>
+      expect(ada.provider.getState()).toMatchObject({ refusedChanges: 1, refusal: null }),
+    );
+    await stored(ada.provider);
+    const deleted = await threadOf(grace.store);
+    expect(deleted?.state).toBe('deleted');
+    expect(deleted?.target?.ranges[0]?.start).toBe(4);
+    expect(grace.provider.getState().refusal).toBeNull();
+  });
 });
 
 describe('DOCE-COLLAB-7.6 DOCE-COMMENTS-2.21 DOCE-COMMENTS-2.36 DOCE-COMMENTS-2.39 suggestion threads in a guarded room', () => {
@@ -304,6 +334,91 @@ describe('DOCE-COLLAB-7.6 DOCE-COMMENTS-2.21 DOCE-COMMENTS-2.36 DOCE-COMMENTS-2.
     await stored(ada.provider);
     expect(ada.provider.getState().refusal).toBeNull();
   });
+
+  it('refuses as a conflict a decision recorded on a thread deleted meanwhile, keeping the writer', async () => {
+    const join = openGuardedRoom();
+    const grace = await join('grace');
+    const ada = await join('ada');
+    ada.provider.disconnect();
+    const decision = { threadId: THREAD, decision: 'reject' as const, suggestion: 'b0000001' };
+    expect((await ada.store.decide?.('upkeep', decision))?.ok).toBe(true);
+    expect((await grace.store.remove('upkeep', THREAD)).ok).toBe(true);
+    await stored(grace.provider);
+    ada.provider.connect();
+    await vi.waitFor(() =>
+      expect(ada.provider.getState()).toMatchObject({ refusedChanges: 1, refusal: null }),
+    );
+    await stored(ada.provider);
+    const deleted = await threadOf(grace.store);
+    expect(deleted?.state).toBe('deleted');
+    expect(deleted?.decision ?? null).toBeNull();
+  });
+
+  it('refuses as a conflict the later of two writers starting one missing thread again at once', async () => {
+    const join = openGuardedRoom();
+    const grace = await join('grace', 1);
+    // Ada's record wins the merge, so the room sees her start overwrite Grace's.
+    const ada = await join('ada', 2);
+    grace.provider.disconnect();
+    ada.provider.disconnect();
+    const again = { id: 'lost0001', quote: 'X', text: '', suggestion: 'b0000002', automatic: true };
+    expect((await grace.store.create('upkeep', again)).ok).toBe(true);
+    expect((await ada.store.create('upkeep', again)).ok).toBe(true);
+    grace.provider.connect();
+    await stored(grace.provider);
+    ada.provider.connect();
+    await vi.waitFor(() =>
+      expect(ada.provider.getState()).toMatchObject({ refusedChanges: 1, refusal: null }),
+    );
+    await stored(ada.provider);
+    expect(grace.provider.getState().refusal).toBeNull();
+    expect((await threadOf(grace.store, 'lost0001'))?.author).toBe('grace');
+  });
+});
+
+describe('DOCE-COMMENTS-2.42 a decision taken back in a guarded room', () => {
+  it('opens the thread again and drops the writer’s own decision, which the guard lets through', async () => {
+    const join = openGuardedRoom();
+    await join('grace');
+    const ada = await join('ada');
+    const decision = { threadId: THREAD, decision: 'accept' as const, suggestion: 'b0000001' };
+    expect((await ada.store.decide?.('upkeep', decision))?.ok).toBe(true);
+    const undone = await ada.store.undecide?.('upkeep', THREAD);
+    expect(undone).toMatchObject({ ok: true, value: { state: 'open' } });
+    expect(undone?.ok && undone.value.decision).toBeFalsy();
+    await stored(ada.provider);
+    expect(ada.provider.getState().refusal).toBeNull();
+  });
+
+  it('lets a reader who may decide but not comment take back only their own decision', () => {
+    const name = (kind: string) => JSON.stringify([kind, THREAD]);
+    const decided = (by: string) =>
+      new Map<string, unknown>([
+        [
+          name('thread'),
+          {
+            id: THREAD,
+            quote: 'x',
+            suggestion: 's1',
+            state: 'open',
+            author: 'grace',
+            createdAt: 'a',
+          },
+        ],
+        [name('state'), { state: 'resolved', by, at: 'b' }],
+        [name('decision'), { decision: 'accept', suggestion: 's1', by, at: 'b' }],
+      ]);
+    const takeBack = (by: string, actor: string) => {
+      const before = decided(by);
+      const after = new Map(before);
+      after.delete(name('decision'));
+      after.set(name('state'), { state: 'open', by: actor, at: 'c' });
+      const permissions = { edit: false, suggest: false, comment: false, decide: true };
+      return checkCommentChanges({ before, after, actor, permissions });
+    };
+    expect(takeBack('ada', 'ada')).toBe(true);
+    expect(takeBack('grace', 'ada')).toBe(false);
+  });
 });
 
 describe('DOCE-COLLAB-7.6 the guard’s rule for targets and quotes', () => {
@@ -362,5 +477,31 @@ describe('DOCE-COLLAB-7.6 the guard’s rule for targets and quotes', () => {
     expect(judge([[name('target'), { value: null, at: '2026-01-06' }]], 'grace', WRITER)).toBe(
       true,
     );
+  });
+
+  it('reads a change crossed by a deletion or a thread started twice as the writer’s, and a forged one as not', () => {
+    const removed: [string, unknown] = [name('removed'), { by: 'grace', at: '2026-01-06' }];
+    const deleted = new Map([...before, removed]);
+    const crossed = (after: Map<string, unknown>, actor: string, from = deleted) =>
+      isCrossedCommentChange({ before: from, after, actor, permissions: WRITER });
+    expect(crossed(new Map([...deleted, [name('target'), moved]]), 'ada')).toBe(true);
+    // Taking the deletion away is no crossing.
+    expect(crossed(new Map([...before, [name('target'), moved]]), 'ada')).toBe(false);
+    // A reader who may only comment had no right to the target, crossed or not.
+    expect(
+      isCrossedCommentChange({
+        before: deleted,
+        after: new Map([...deleted, [name('target'), moved]]),
+        actor: 'cleo',
+        permissions: COMMENTER,
+      }),
+    ).toBe(false);
+    // The thread started again by Ada over Grace's start.
+    const thread = before.get(name('thread')) as object;
+    const restarted = new Map([[name('thread'), { ...thread, author: 'ada' }]]);
+    expect(crossed(restarted, 'ada', before)).toBe(true);
+    // A thread record naming someone else is forged, crossed or not.
+    const forged = new Map([[name('thread'), { ...thread, author: 'cleo' }]]);
+    expect(crossed(forged, 'ada', before)).toBe(false);
   });
 });

@@ -6,6 +6,7 @@
 // never a suggestion and never refused by the edit lock. And a change that only types or deletes
 // text inside one textblock lets the hot path skip work over the rest of the document.
 
+import { isHistoryTransaction } from 'prosemirror-history';
 import type { Fragment, Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import { ReplaceStep, type Step } from 'prosemirror-transform';
@@ -84,6 +85,14 @@ export function markSystemChange(tr: Transaction): Transaction {
 /** Whether a transaction is a system change (`markSystemChange`). */
 export function isSystemChange(tr: Transaction): boolean {
   return tr.getMeta(SYSTEM_META) === true;
+}
+
+/**
+ * Whether a transaction undoes or redoes the writer's changes: the editing history's, or a shared
+ * room's undo manager's (`ROOM_HISTORY_META`).
+ */
+export function isUndoOrRedo(tr: Transaction): boolean {
+  return isHistoryTransaction(tr) || tr.getMeta(ROOM_HISTORY_META) === true;
 }
 
 /**

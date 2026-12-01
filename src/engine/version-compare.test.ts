@@ -439,12 +439,18 @@ describe('showing version changes', () => {
         { 'data-diff-change': 'modification', 'data-diff-lines': 'kept' },
         { 'data-diff-change': 'insertion', 'data-diff-line': 'modification' },
         { 'data-diff-change': 'insertion' },
-        { 'data-diff-deletion': 'after' },
       ]),
     );
-    // In bars, the replaced word is marked for its line's bar, and no deleted text shows.
+    // The deleted block shows as a block of its own, its neighbour unmarked.
+    const deleted = (decoration: (typeof markup)[number]) =>
+      (decoration.spec as { deletedBlock?: unknown }).deletedBlock !== undefined;
+    expect(markup.filter(deleted)).toHaveLength(1);
+    expect(attrsOf(markup)).not.toContainEqual({ 'data-diff-deletion': 'after' });
+    // In bars, the replaced word is marked for its line's bar, no deleted text shows, and the
+    // block after which blocks were deleted is marked.
     const bars = versionChangeDecorations(newer, changes, 'bars').find();
     expect(attrsOf(bars)).toContainEqual({ 'data-diff-line': 'modification' });
+    expect(attrsOf(bars)).toContainEqual({ 'data-diff-deletion': 'after' });
     expect(bars).toHaveLength(4);
     expect(markup.length).toBeGreaterThan(bars.length);
   });
@@ -467,10 +473,14 @@ describe('showing version changes', () => {
   });
 
   it('DOCE-PAGINATION-11.11 draws deleted text word by word, and deleted blocks on lines of their own', () => {
-    // The words of each deleted text, by what the pages lay out, in drawing order.
+    // The words of each deleted text, by what the pages lay out, in drawing order; a deleted
+    // block's, as when it has nowhere to show between blocks.
     const words = (before: StoredNode[], after: StoredNode[]) => {
       const doc = read(...after);
-      return versionChangeDecorations(doc, compareVersions(read(...before), doc), 'markup')
+      const changes = compareVersions(read(...before), doc).map(
+        ({ shown: _, ...change }) => change,
+      );
+      return versionChangeDecorations(doc, changes, 'markup')
         .find()
         .map((decoration) => decoration.spec as { insertedText?: string; side?: number })
         .filter((spec) => spec.insertedText !== undefined || spec.side !== undefined)
