@@ -35,7 +35,7 @@ interface Instance {
 }
 
 /** Where a paragraph's numbering comes from: its own properties and its paragraph style. */
-export interface NumberingSource {
+interface NumberingSource {
   /** The paragraph's own `w:numPr`. */
   readonly own: XmlElement | null;
   /** Its style's (or a style it is based on) `w:numPr`. */
