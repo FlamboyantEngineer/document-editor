@@ -24,6 +24,7 @@ import {
 } from '../../src/model/index.js';
 import { applyTemplate } from './lab-document.js';
 import { showOnPages, templateOfWidth } from './lab-pages.js';
+import { sampleId } from './sample-ids.js';
 
 const SENTENCES = [
   'The survey covered every room on the ground floor and two on the first.',
@@ -39,12 +40,12 @@ const sentences = (count: number, from = 0) =>
   );
 const paragraph = (id: string, count: number, from = 0): StoredNode => ({
   type: 'paragraph',
-  attrs: { id },
+  attrs: { id: sampleId(id) },
   content: [text(sentences(count, from))],
 });
 const heading = (id: string, value: string): StoredNode => ({
   type: 'heading',
-  attrs: { id, level: 2 },
+  attrs: { id: sampleId(id), level: 2 },
   content: [text(value)],
 });
 const row = (cell: 'tableCell' | 'tableHeader', values: string[]): StoredNode => ({
@@ -56,7 +57,7 @@ const row = (cell: 'tableCell' | 'tableHeader', values: string[]): StoredNode =>
 });
 const table = (id: string, rows: number): StoredNode => ({
   type: 'table',
-  attrs: { id, captionEnabled: true },
+  attrs: { id: sampleId(`t${id}`), captionEnabled: true },
   content: [
     { type: 'caption', content: [{ type: 'text', text: `Readings, part ${id}` }] },
     row('tableHeader', ['Room', 'Reading']),
@@ -67,7 +68,7 @@ const table = (id: string, rows: number): StoredNode => ({
 });
 const column = (id: string, count: number, from: number): StoredNode => ({
   type: 'column',
-  attrs: { id },
+  attrs: { id: sampleId(id) },
   content: Array.from({ length: count }, (_, index) =>
     paragraph(`${id}p${String(index)}`, 1, from + index),
   ),
@@ -94,7 +95,7 @@ const keepCases: StoredNode[] = [
   }),
 ].flat();
 
-/** The id of the paragraph the host's log takes the place of. */
+/** The name of the paragraph the host's log takes the place of. */
 const LOG_SLOT = 'log-slot';
 const LOG_ENTRIES = Array.from(
   { length: 12 },
@@ -107,12 +108,16 @@ const SAMPLE: DocumentFile = {
     {
       name: null,
       content: [
-        { type: 'heading', attrs: { id: 'title', level: 1 }, content: [text('Layout rules')] },
+        {
+          type: 'heading',
+          attrs: { id: sampleId('title'), level: 1 },
+          content: [text('Layout rules')],
+        },
         ...keepCases,
         heading('hs', 'Script output'),
         {
           type: 'script',
-          attrs: { id: 'script', source: 'report()' },
+          attrs: { id: sampleId('script'), source: 'report()' },
           content: Array.from({ length: 10 }, (_, index) =>
             paragraph(`sp${String(index)}`, 2, index),
           ),
@@ -120,7 +125,7 @@ const SAMPLE: DocumentFile = {
         heading('hc', 'Columns'),
         {
           type: 'columns',
-          attrs: { id: 'columns', preset: 'halves' },
+          attrs: { id: sampleId('columns'), preset: 'halves' },
           content: [column('c1', 9, 0), column('c2', 6, 2)],
         },
         heading('hl', 'Log'),
@@ -182,7 +187,7 @@ function sampleDocument(): Node {
   const doc = readDocumentFile(SAMPLE, schema).doc;
   let slot = -1;
   doc.descendants((node, pos) => {
-    if (node.attrs.dataId === LOG_SLOT) slot = pos;
+    if (node.attrs.dataId === sampleId(LOG_SLOT)) slot = pos;
     return slot < 0;
   });
   const log = schema.nodes[LOG_NODE]?.create({ entries: LOG_ENTRIES });
