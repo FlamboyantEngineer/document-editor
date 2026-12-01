@@ -71,9 +71,9 @@ Verification: `src/components/document-editor/document-find-bar.test.tsx`, `src/
 
 ### DOCE-SEARCH-2.3 - Stepping and closing by key
 
-While the find bar shows a query, the shortcut table's `find-next` key (F3 and Mod-G by default) and `find-previous` key (Shift+F3 and Mod-Shift-G) anywhere in the editor, in the document or the find bar's boxes, shall select the next or the previous match as the bar's own buttons do; without a query, or with the bar closed, the keys are left to the browser. Escape in the document shall close an open find bar, keeping focus in the document, unless something in the document took that Escape first: a typed menu (DOCE-EDITOR-4.22), the toolbar over selected text (DOCE-EDITOR-4.21), an inline completion or a table drag.
+While the find bar shows a query, the shortcut table's `find-next` key (F3 and Mod-G by default) and `find-previous` key (Shift+F3 and Mod-Shift-G) anywhere in the editor, in the document or the find bar's boxes, shall select the next or the previous match as the bar's own buttons do; without a query, or with the bar closed, the keys are left to the browser. Escape in the document shall close an open find bar, keeping focus in the document, unless something in the document took that Escape first: a typed menu (DOCE-EDITOR-4.22), the host's keymap, the toolbar over selected text (DOCE-EDITOR-4.21), an inline completion or a table drag. As the engine prevents the default of every Escape that reaches it, each of these notes the key press it took (`takeKey`), and the find bar reads that (`isKeyTaken`), not `defaultPrevented`.
 
-Implementation: `src/components/document-editor/document-find-bar.tsx`, `src/components/document-editor/selection-toolbar.tsx`, `src/components/document-editor/document-focus.ts`
+Implementation: `src/components/document-editor/document-find-bar.tsx`, `src/components/document-editor/selection-toolbar.tsx`, `src/components/document-editor/document-focus.ts`, `src/engine/taken-keys.ts`, `src/components/document-editor/editor-body.tsx`, `src/components/document-editor/use-table-drag.ts`
 Verification: `src/components/document-editor/document-find-bar.test.tsx`, `e2e/search.spec.ts`
 
 ## DOCE-SEARCH-3 - The search pane

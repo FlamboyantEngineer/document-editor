@@ -9,6 +9,7 @@ import { type EditorState, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { memo, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { canStartComment } from '../../engine/index.js';
+import { isKeyTaken, takeKey } from '../../engine/taken-keys.js';
 import { createHooks } from '../../utils/hooks.js';
 import { ToolbarItemGroups } from './document-toolbar.js';
 import type { EditorContext } from './editor-context.js';
@@ -132,10 +133,15 @@ function useFocusKey(
     if (!view) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
       const first = row.current?.querySelector<HTMLElement>('button:not([disabled])');
-      if (!first || event.defaultPrevented) return;
+      if (!first) return;
+      // The engine prevents every Escape's default, so a taken one is told apart (`takeKey`).
       if (event.key === 'Escape' && !event.altKey && !event.ctrlKey && !event.metaKey) {
+        if (isKeyTaken(event)) return;
         event.preventDefault();
+        takeKey(event);
         onEscape(view);
+      } else if (event.defaultPrevented) {
+        return;
       } else if (event.key === 'F10' && event.altKey) {
         event.preventDefault();
         first.focus();

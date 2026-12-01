@@ -232,4 +232,54 @@ test.describe('find bar and search pane', () => {
     await page.keyboard.press('ControlOrMeta+f');
     await expect(page.getByRole('searchbox', { name: 'Find in document' })).toBeFocused();
   });
+
+  test('DOCE-SEARCH-2.3 DOCE-EDITOR-4.21 closes the find bar by Escape in the document, after the selection toolbar', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('document-editor');
+    await page.getByLabel('Selection toolbar').check();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const document = page.getByRole('textbox', { name: 'Sample document' });
+    const heading = content(page).locator('h1', { hasText: 'Timing' });
+    await heading.click();
+    await page.keyboard.press('ControlOrMeta+f');
+    const find = page.getByRole('searchbox', { name: 'Find in document' });
+    await find.fill('Timing');
+    await expect(matches(page).first()).toBeAttached();
+    await selectWord(page, heading, 'Timing');
+    const toolbar = page.getByRole('toolbar', { name: 'Selection formatting' });
+    await expect(toolbar).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(toolbar).toHaveCount(0);
+    await expect(find).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(find).toHaveCount(0);
+    await expect(matches(page)).toHaveCount(0);
+    await expect(document).toBeFocused();
+  });
+
+  test('DOCE-SEARCH-2.3 leaves Escape to an open slash menu before closing the find bar', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('document-editor');
+    await page.getByLabel('Slash menu').check();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await content(page).locator('h1', { hasText: 'Timing' }).click();
+    await page.keyboard.press('ControlOrMeta+f');
+    const find = page.getByRole('searchbox', { name: 'Find in document' });
+    await find.fill('Timing');
+    await content(page).locator('h1', { hasText: 'Timing' }).click();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('/');
+    const menu = page.getByRole('listbox').or(page.getByRole('menu'));
+    await expect(menu.first()).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await expect(find).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(find).toHaveCount(0);
+  });
 });

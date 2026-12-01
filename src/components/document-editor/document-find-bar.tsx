@@ -20,6 +20,7 @@ import {
   setSearch,
   shortcutsOf,
 } from '../../engine/index.js';
+import { isKeyTaken } from '../../engine/taken-keys.js';
 import { searchControlState, searchOptionsOf } from '../../utils/search-options.js';
 import type { EditorPanes } from '../document-panels/document-panels.js';
 import { focusDocument } from './document-focus.js';
@@ -116,12 +117,14 @@ function useFindShortcuts(
     const root = rootRef.current;
     if (!root || !open || !view) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || view.isDestroyed) return;
-      if (close && event.key === 'Escape' && view.dom.contains(event.target as Node | null)) {
-        event.preventDefault();
-        closeFindBar(view, close);
+      if (view.isDestroyed) return;
+      // The engine prevents every Escape's default in the document, so one something there took
+      // is told apart (`takeKey`).
+      if (event.key === 'Escape' && view.dom.contains(event.target as Node | null)) {
+        if (close && !isKeyTaken(event)) closeFindBar(view, close);
         return;
       }
+      if (event.defaultPrevented) return;
       const table = shortcutsOf(view.state);
       const id = FIND_KEYS.find((each) => matchesShortcut(table, each, event));
       // A key nothing opens on is left to the browser, as its own find.
