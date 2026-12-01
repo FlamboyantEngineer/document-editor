@@ -42,6 +42,7 @@ import {
   type PrintMarkup,
   standalonePage,
 } from './print-content.js';
+import { withEdges } from './print-edges.js';
 import { linesContent, shownTrees, valueBreaks, valueTrees } from './print-lines.js';
 import {
   isPrintElement,
@@ -215,14 +216,6 @@ function layoutDrawing(
   return drawing;
 }
 
-/** Each section of a laid-out pages' document, drawn with its pages, in order. */
-function pagesTrees(doc: ProseMirrorNode, layout: PagesLayout, options: PagesDrawing): PrintTree[] {
-  const drawing = layoutDrawing(doc, layout, options);
-  const trees: PrintTree[] = [];
-  doc.forEach((node, offset) => trees.push(...nodeTree(node, drawing, { at: offset })));
-  return trees;
-}
-
 // The class of the element that holds the pages, as the editor's view draws it, and all of its
 // classes: the view's own, the rich text engine's content class and the editor's slot class.
 const CONTENT_CLASS = 'de-document-editor__content';
@@ -262,7 +255,9 @@ export type LayoutPrintOptions = Omit<PrintPageOptions, 'markup'>;
 // allow-list come after, page by page where a view draws only some (DOCE-PAGINATION-13.6).
 function linkedLayout(layout: PagesLayout, template: TemplateFile, options: LayoutPrintOptions) {
   const doc = readPagesDocument(layout, createDocumentSchema(options.kit));
-  const trees = pagesTrees(doc, layout, { template, draw: drawNode });
+  const drawing = withEdges(doc, layoutDrawing(doc, layout, { template, draw: drawNode }));
+  const trees: PrintTree[] = [];
+  doc.forEach((node, offset) => trees.push(...nodeTree(node, drawing, { at: offset })));
   numberFootnotes(trees, doc, layout.footnoteNumbering);
   addLinks(trees, elementNumbers(joinDocumentPages(doc).doc, template), options);
   return { doc, trees };

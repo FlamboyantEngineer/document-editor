@@ -172,7 +172,8 @@ export function blockSet(
   // A break inside a node, as among a variable's words, is drawn in the node's own set.
   const inside: Decoration[][] = [];
   const own = content.flatMap(({ from, to, inner, side, valueBox, ...attrs }, index) => {
-    if (valueBox) return []; // The page variables draw this row from the block's table.
+    // The page variables draw this row, and a break inside a value's word, from the block's table.
+    if (valueBox || attrs.split !== undefined) return [];
     if (side !== undefined) {
       const holder = holderOf(atoms, from);
       if (holder === null) return [breakWidget(from, { side, ...attrs })];
@@ -239,7 +240,7 @@ export function blockAttrs(
 function linesKey(table: DrawnLines): string {
   const lines = table.lines.map(
     (line) =>
-      `${String(line.from)}-${String(line.to)}:${String(line.width)}@${String(line.left)}${line.end}:${String(line.side ?? '')}`,
+      `${String(line.from)}-${String(line.to)}:${String(line.width)}@${String(line.left)}${line.end}:${String(line.side ?? '')}+${String(line.wordOffset ?? '')}`,
   );
   const reserved =
     table.reserved || table.valueBoxes ? JSON.stringify([table.reserved, table.valueBoxes]) : '';

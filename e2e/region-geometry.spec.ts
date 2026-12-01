@@ -40,26 +40,9 @@ type Known = Readonly<Record<string, string>>;
 
 const placeOf = (found: RegionMismatch) => `${found.region} ${String(found.page)}`;
 
-// A custom style's margins and a quote's margin passed to the region's edge, in a header or a
-// footer: the page-edge and custom-style rules of the margins fix (pagination review 5, thread A).
-const EDGE_MARGINS = 'thread A, region margins';
-
 // What differs today at every zoom, by document. The check fails when a listed place no longer
 // differs, so a fix removes its entry.
-const KNOWN: Readonly<Partial<Record<RegressionDocumentName, Known>>> = {
-  'regions-and-footnotes': {
-    'header 0': EDGE_MARGINS,
-    'header 1': EDGE_MARGINS,
-    'header 2': EDGE_MARGINS,
-    'header 3': EDGE_MARGINS,
-    'header 4': EDGE_MARGINS,
-    'header 5': EDGE_MARGINS,
-    'footer 0': EDGE_MARGINS,
-    'footer 1': EDGE_MARGINS,
-    'footer 2': EDGE_MARGINS,
-    'footer 3': EDGE_MARGINS,
-  },
-};
+const KNOWN: Readonly<Partial<Record<RegressionDocumentName, Known>>> = {};
 
 // What differs today at some of the other zooms only, by document: a place listed here has to
 // differ at one of them at least.

@@ -27,6 +27,7 @@ import {
   type FragmentRules,
   type ResolvedFootnoteSettings,
 } from '../model/index.js';
+import { createBlockEdges } from './block-edges.js';
 import type { CanonicalChange, CanonicalTaken } from './canonical-change.js';
 import { canonicalDecorations } from './canonical-decorations.js';
 import {
@@ -270,6 +271,8 @@ function projectionState(
         pages: () => session().pageMaps.read(session().canonical),
       }),
       pageChromeDecorations(),
+      // The blocks at the pages' edges, drawn without the margins the engine lays out without.
+      createBlockEdges(),
       splitBreaksPlugin(),
       ...textLayoutPlugins(text, {
         map,

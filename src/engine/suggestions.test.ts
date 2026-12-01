@@ -478,6 +478,86 @@ describe('deciding suggestions', () => {
   });
 });
 
+describe('text two writers suggested alike', () => {
+  type Kind = 'insertion' | 'deletion';
+  // A run that two writers suggested inserting or deleting alike, as a shared room merges it.
+  const twice = (kind: Kind, value: string): StoredNode => ({
+    type: 'text',
+    text: value,
+    marks: [
+      { type: kind, attrs: { id: 'aaaa0001', author: 'ann' } },
+      { type: kind, attrs: { id: 'bbbb0002', author: 'bob' } },
+    ],
+  });
+  const runs = (...content: (StoredNode | string)[]): StoredNode => ({
+    type: 'paragraph',
+    content: content.map((each) =>
+      typeof each === 'string' ? { type: 'text', text: each } : each,
+    ),
+  });
+  const start = (...content: StoredNode[]) => EditorState.create({ doc: read(...content) });
+  const deciding = (state: EditorState, decision: 'accept' | 'reject', id?: string) => {
+    const tr = state.tr;
+    const report = decideSuggestions(tr, decision, { ids: id ? new Set([id]) : null });
+    return { blocks: markup(tr.doc), report, doc: tr.doc };
+  };
+  const inText = (kind: Kind) => start(runs('alpha ', twice(kind, 'beta '), 'gamma delta'));
+  const acrossBlocks = (kind: Kind) =>
+    start(runs('alpha ', twice(kind, 'beta')), runs(twice(kind, 'gamma'), ' delta'));
+
+  it('DOCE-SUGGESTIONS-2.9 removes text two writers suggested deleting once, every one decided', () => {
+    expect(markup(inText('deletion').doc)).toEqual(['alpha [-beta ]gamma delta']);
+    expect(decide(inText('deletion'), acceptAllSuggestions)?.doc.textContent).toBe(
+      'alpha gamma delta',
+    );
+    const kept = decide(inText('deletion'), rejectAllSuggestions);
+    expect(kept && markup(kept.doc)).toEqual(['alpha beta gamma delta']);
+    const across = decide(acrossBlocks('deletion'), acceptAllSuggestions);
+    expect(across && markup(across.doc)).toEqual(['alpha ', ' delta']);
+    const back = decide(acrossBlocks('deletion'), rejectAllSuggestions);
+    expect(back && markup(back.doc)).toEqual(['alpha beta', 'gamma delta']);
+  });
+
+  it('DOCE-SUGGESTIONS-2.9 removes text two writers suggested inserting once, every one decided', () => {
+    expect(decide(inText('insertion'), rejectAllSuggestions)?.doc.textContent).toBe(
+      'alpha gamma delta',
+    );
+    const kept = decide(inText('insertion'), acceptAllSuggestions);
+    expect(kept && markup(kept.doc)).toEqual(['alpha beta gamma delta']);
+    expect(
+      textNode(kept?.doc ?? read(), 'beta ')?.marks.map((mark) => mark.attrs.dataAuthor),
+    ).toEqual(['ann']);
+    const across = decide(acrossBlocks('insertion'), rejectAllSuggestions);
+    expect(across && markup(across.doc)).toEqual(['alpha ', ' delta']);
+    const back = decide(acrossBlocks('insertion'), acceptAllSuggestions);
+    expect(back && markup(back.doc)).toEqual(['alpha beta', 'gamma delta']);
+  });
+
+  it('DOCE-SUGGESTIONS-2.9 decides one of the two, reporting the other when its text goes with it', () => {
+    for (const blocks of [inText, acrossBlocks]) {
+      const deletion = blocks('deletion');
+      const accepted = deciding(deletion, 'accept', 'aaaa0001');
+      expect(accepted.blocks).toEqual(
+        blocks === inText ? ['alpha gamma delta'] : ['alpha ', ' delta'],
+      );
+      expect(accepted.report?.dependents).toEqual([
+        { suggestion: expect.objectContaining({ id: 'bbbb0002' }), dependsOn: 'aaaa0001' },
+      ]);
+      const rejected = deciding(deletion, 'reject', 'aaaa0001');
+      expect(rejected.blocks).toEqual(markup(deletion.doc));
+      expect(listSuggestions(rejected.doc).map((each) => each.id)).toEqual(['bbbb0002']);
+      expect(rejected.report?.dependents).toEqual([]);
+      const insertion = blocks('insertion');
+      const withdrawn = deciding(insertion, 'reject', 'bbbb0002');
+      expect(withdrawn.report?.dependents).toEqual([
+        { suggestion: expect.objectContaining({ id: 'aaaa0001' }), dependsOn: 'bbbb0002' },
+      ]);
+      const taken = deciding(insertion, 'accept', 'bbbb0002');
+      expect(listSuggestions(taken.doc).map((each) => each.id)).toEqual(['aaaa0001']);
+    }
+  });
+});
+
 describe('suggestion parts', () => {
   type Part = {
     text: string;
