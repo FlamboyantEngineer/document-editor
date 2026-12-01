@@ -541,9 +541,29 @@ test.describe('comments lab', () => {
     const thread = await anchor.getAttribute('data-comment-id');
     const quote = (await anchor.textContent()) ?? '';
     await selectText(page, quote);
-    await page.keyboard.type('Z');
-    await expect(content(page).locator(`mark[data-comment-id="${thread ?? ''}"]`)).toHaveText('Z');
+    await page.keyboard.type('Zed');
+    await expect(content(page).locator(`mark[data-comment-id="${thread ?? ''}"]`)).toHaveText(
+      'Zed',
+    );
     await expect(card(page, 'Is one second measured')).toBeVisible();
+  });
+
+  test('DOCE-COMMENTS-1.16 keeps a thread on a suggested replacement typed over its whole anchor', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('comments');
+    await page.getByLabel('Suggesting', { exact: true }).check();
+    const anchor = content(page).locator('mark[data-comment-id]').first();
+    const thread = await anchor.getAttribute('data-comment-id');
+    const quote = (await anchor.textContent()) ?? '';
+    await selectText(page, quote);
+    await page.keyboard.type('two seconds');
+    const marks = content(page).locator(`mark[data-comment-id="${thread ?? ''}"]`);
+    await expect(marks).toHaveText([`${quote}two seconds`]);
+    await page.getByLabel('Suggesting', { exact: true }).uncheck();
+    await card(page, 'two seconds').getByRole('button', { name: 'Accept' }).click();
+    await expect(marks).toHaveText(['two seconds']);
   });
 
   test('DOCE-COMMENTS-3.6 changes no block’s height or lines with highlights or suggested text', async ({

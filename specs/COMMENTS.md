@@ -111,9 +111,9 @@ Verification: `src/engine/footnote-comments.test.ts`, `src/components/document-c
 
 ### DOCE-COMMENTS-1.16 - Typing over commented text
 
-Text typed in place of a selection shall keep every comment anchor the replaced text was in, so a thread whose whole anchor is typed over stays on the typed text rather than losing its anchor; what is typed after an anchor is still no part of it. An anchor on an inline object, such as a glossary reference, covers the whole object, and resolving, reopening, deleting and removing the thread change the mark on it as on text.
+Text typed in place of a selection shall keep every comment anchor the replaced text was in, so a thread whose whole anchor is typed over stays on the typed text rather than losing its anchor. What the writer types on at the caret is part of the same replacement and keeps the anchor too, until the caret moves; what is typed after an anchor otherwise is still no part of it. While suggesting, the anchor covers the suggested deletion and the whole suggested insertion, so once the replacement is accepted the thread is on the typed text (DOCE-SUGGESTIONS-1.7). An anchor on an inline object, such as a glossary reference, covers the whole object, and resolving, reopening, deleting and removing the thread change the mark on it as on text.
 
-Implementation: `src/engine/comment-typing.ts`, `src/engine/comment-anchors.ts`
+Implementation: `src/engine/comment-typing.ts`, `src/engine/comment-anchors.ts`, `src/engine/suggestions.ts`
 Verification: `src/engine/comment-typing.test.ts`, `e2e/comments.spec.ts`
 
 ## DOCE-COMMENTS-2 - The comments margin
