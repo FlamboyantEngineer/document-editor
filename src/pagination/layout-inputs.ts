@@ -63,7 +63,7 @@ export interface LayoutInputs {
 
 // The version of the library's own layout in the key's prefix: moved by hand whenever the same
 // inputs lay a document out on other pages, or the key is made otherwise.
-const LAYOUT_KEY_VERSION = 23;
+const LAYOUT_KEY_VERSION = 24;
 
 // FNV-1a, 32 bits, as eight hex digits.
 const hashText = (text: string, seed?: number) => fnv(text, seed).toString(16).padStart(8, '0');
