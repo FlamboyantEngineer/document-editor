@@ -11,6 +11,7 @@ import {
   type ContentChange,
   createBlockHeights,
   joinChanges,
+  pagesOf,
   selectionBlock,
   targetsIn,
   withMeasured,
@@ -115,8 +116,9 @@ const joinDue = (a: Due | null, b: Due): Due => {
 const WHOLE: Due = { kind: 'some', change: 'whole' };
 const SELECTION: Due = { kind: 'some', change: new Set() };
 
-// Measures again what a change inside `blocks` can have moved, or everything once one of them
-// changed its height (`heights`), which moves the lines after it.
+// Measures again what a change inside `blocks` can have moved: the anchors in them, or, once one of
+// them changed its height (`heights`), the anchors on their pages, whose lines after it moved;
+// everything when a page changed its height or a block is on no page.
 function measureChanged(
   layer: HTMLElement,
   {
@@ -130,17 +132,25 @@ function measureChanged(
   },
   { targets, gap }: { targets: ReadonlyMap<string, AnchorTarget>; gap: number | undefined },
 ): LayerMeasurement {
-  if (change === 'whole' || heights.moved(change)) {
+  const blocks = change === 'whole' ? [] : [...change];
+  const pages = change === 'whole' ? null : pagesOf(blocks);
+  if (!pages || heights.moved(pages)) {
     heights.clear();
     return measureLayer(layer, targets, gap);
   }
-  const blocks = [...change];
   const toLayer = layerFrame(layer);
-  const boxes = blocks.map((block) => toLayer(block.getBoundingClientRect()));
+  const around = heights.moved(blocks) ? pages : blocks;
+  const boxes = around.map((each) => toLayer(each.getBoundingClientRect()));
   const moved = targetsIn({ blocks, boxes }, targets, found.rects);
   return moved.size === 0
     ? found
     : withMeasured(found, measureSome(layer, moved, gap), isSameRects);
+}
+
+// The blocks whose heights the next change is compared with, and their pages.
+function toRecord(blocks: readonly (Element | null)[]): Element[] {
+  const found = blocks.filter((block) => block !== null);
+  return [...found, ...(pagesOf(found) ?? [])];
 }
 
 /**
@@ -181,9 +191,8 @@ export function useAnchorRects(
       if (due?.kind === 'some') {
         const { change } = due;
         found = measureChanged(layer, { change, heights, found }, { targets: latest.current, gap });
-        heights.record(
-          change === 'whole' ? [selectionBlock(layer)] : [...change, selectionBlock(layer)],
-        );
+        const block = selectionBlock(layer);
+        heights.record(toRecord(change === 'whole' ? [block] : [...change, block]));
       }
       due = null;
       const { offsets } = found;

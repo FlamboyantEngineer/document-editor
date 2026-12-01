@@ -3,7 +3,7 @@
 // the margin, the panel and the handle read the anchors from the index. The anchor holding the
 // caret is drawn active (`data-comment-active`).
 
-import type { Mark, Node as ProseMirrorNode } from 'prosemirror-model';
+import type { Mark, Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
 import { type EditorState, Plugin, PluginKey, type Transaction } from 'prosemirror-state';
 import {
   AddMarkStep,
@@ -44,8 +44,14 @@ const isAnchorMark = (mark: Mark) =>
   typeof mark.attrs.commentId === 'string' &&
   commentStateOf(mark) !== 'deleted';
 
-// Adds the stretches a text block's anchor marks cover to the index, joining runs that continue.
-function scanBlock(index: Map<string, IndexedRange[]>, block: ProseMirrorNode, start: number) {
+// Adds the stretches a text block's anchor marks cover to the index, joining runs that continue;
+// returns the threads it added to.
+function scanBlock(
+  index: Map<string, IndexedRange[]>,
+  block: ProseMirrorNode,
+  start: number,
+): Set<string> {
+  const found = new Set<string>();
   block.forEach((child, offset) => {
     const from = start + offset;
     const to = from + child.nodeSize;
@@ -60,8 +66,10 @@ function scanBlock(index: Map<string, IndexedRange[]>, block: ProseMirrorNode, s
         ranges.push({ from, to, text, state: commentStateOf(mark) });
       }
       index.set(thread, ranges);
+      found.add(thread);
     }
   });
+  return found;
 }
 
 // The text blocks a range of a document touches, by the position their content starts at.
@@ -111,22 +119,34 @@ function updateIndex(index: AnchorIndex, tr: Transaction): AnchorIndex {
   // A change over much of the document, such as replacing it, is as quick to scan whole.
   if (blocks.size > rescanLimit) return buildIndex(tr.doc);
   // A stretch in a scanned block, or one a change spread over several blocks, is scanned again.
+  const scanned = [...blocks].map(([at, block]) => ({ from: at, to: at + block.content.size }));
   const inScanned = ({ from, to }: CommentRange) =>
-    [...blocks].some(([at, block]) => from <= at + block.content.size && to >= at);
+    scanned.some((block) => from <= block.to && to >= block.from);
   const next = new Map<string, IndexedRange[]>();
   for (const [thread, ranges] of index) {
-    const kept = ranges
-      .map((range) => ({
-        ...range,
-        from: tr.mapping.map(range.from, 1),
-        to: tr.mapping.map(range.to, -1),
-      }))
-      .filter((range) => range.from < range.to && !inScanned(range));
+    const kept = keptRanges(ranges, tr, inScanned);
     if (kept.length > 0) next.set(thread, kept);
   }
-  for (const [at, block] of blocks) scanBlock(next, block, at);
-  for (const ranges of next.values()) ranges.sort((a, b) => a.from - b.from);
+  const rescanned = [...blocks].flatMap(([at, block]) => [...scanBlock(next, block, at)]);
+  for (const thread of new Set(rescanned)) next.get(thread)?.sort((a, b) => a.from - b.from);
   return next;
+}
+
+// A thread's stretches after a change, mapped, without those it emptied or that are scanned again;
+// each stretch the change left in place kept as it was.
+function keptRanges(
+  ranges: readonly IndexedRange[],
+  tr: Transaction,
+  inScanned: (range: CommentRange) => boolean,
+): IndexedRange[] {
+  const kept: IndexedRange[] = [];
+  for (const range of ranges) {
+    const from = tr.mapping.map(range.from, 1);
+    const to = tr.mapping.map(range.to, -1);
+    const mapped = from === range.from && to === range.to ? range : { ...range, from, to };
+    if (mapped.from < mapped.to && !inScanned(mapped)) kept.push(mapped);
+  }
+  return kept;
 }
 
 // The marked anchors, and the anchors placed by threads' targets where no mark anchors them.
@@ -265,17 +285,42 @@ function placedDecorations(placed: AnchorIndex): Decoration[] {
   );
 }
 
+// The stretches of the anchors that can hold a position, by thread: those of the threads marked on
+// the nodes either side of it, read from the index, and the placed anchors; so finding the anchor at
+// the caret reads the few threads there rather than every thread of the document.
+function anchorsAround(
+  value: AnchorsState,
+  $pos: ResolvedPos,
+): Map<string, readonly IndexedRange[]> {
+  const around = new Map<string, readonly IndexedRange[]>();
+  for (const node of [$pos.nodeBefore, $pos.nodeAfter]) {
+    for (const mark of node?.marks ?? []) {
+      const thread = isAnchorMark(mark) ? String(mark.attrs.commentId) : null;
+      const ranges = thread === null ? undefined : value.marks.get(thread);
+      if (thread !== null && ranges) around.set(thread, ranges);
+    }
+  }
+  for (const [thread, ranges] of value.placed) {
+    if (!value.marks.has(thread)) around.set(thread, ranges);
+  }
+  return around;
+}
+
 /**
  * The thread whose anchor holds the caret, the innermost when anchors nest, or null; at an edge,
  * an anchor holds the caret only from inside.
  */
 export function activeCommentThread(state: EditorState): string | null {
   const { head } = state.selection;
+  const value = anchorsKey.getState(state);
+  const anchors = value
+    ? anchorsAround(value, state.doc.resolve(head))
+    : new Map(commentAnchors(state).map((anchor) => [anchor.thread, anchor.ranges]));
   let active: { thread: string; size: number } | null = null;
-  for (const anchor of commentAnchors(state)) {
-    const range = anchor.ranges.find(({ from, to }) => from <= head && head <= to);
+  for (const [thread, ranges] of anchors) {
+    const range = ranges.find(({ from, to }) => from <= head && head <= to);
     if (!range || (active && active.size <= range.to - range.from)) continue;
-    active = { thread: anchor.thread, size: range.to - range.from };
+    active = { thread, size: range.to - range.from };
   }
   return active?.thread ?? null;
 }
@@ -296,8 +341,9 @@ export function createCommentAnchors(): Plugin<AnchorsState> {
       decorations(state) {
         const value = anchorsKey.getState(state);
         const thread = activeCommentThread(state);
-        const anchor = thread && commentAnchors(state).find((each) => each.thread === thread);
-        const active = (anchor ? anchor.ranges : []).map(({ from, to }) =>
+        const ranges =
+          thread === null ? null : (value?.marks.get(thread) ?? value?.placed.get(thread));
+        const active = (ranges ?? []).map(({ from, to }) =>
           Decoration.inline(from, to, { 'data-comment-active': 'true' }),
         );
         const placed = value ? placedDecorations(value.placed) : [];
