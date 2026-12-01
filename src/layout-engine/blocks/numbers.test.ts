@@ -11,6 +11,10 @@ import { captionNumbers } from './numbers.js';
 const schema = createDocumentSchema();
 
 const text = (value: string): StoredNode => ({ type: 'text', text: value });
+const row = (value: string): StoredNode => ({
+  type: 'tableRow',
+  content: [{ type: 'tableCell', content: [{ type: 'paragraph', content: [text(value)] }] }],
+});
 
 function documentOf(content: StoredNode[]): ProseMirrorNode {
   return readDocumentFile({ formatVersion: 1, sections: [{ name: null, content }] }, schema).doc;
@@ -82,5 +86,26 @@ describe('caption labels', () => {
     if (!later) throw new Error('no later part');
     expect(numbers.labelOf(later)).toBe(numbers.labelOf(figure.firstChild as ProseMirrorNode));
     expect(numbers.labelOf(later)).toBe('Code Block 1 - ');
+  });
+
+  it('DOCE-PAGINATION-10.7 labels a caption without text without the separator, which belongs to the text', () => {
+    const empty = { type: 'caption', content: [] } as unknown as StoredNode;
+    const doc = documentOf([
+      { type: 'table', content: [empty, row('a')] },
+      {
+        type: 'figure',
+        attrs: { src: 'https://example.org/a.png', width: 40, height: 30 },
+        content: [{ type: 'caption', content: [text(' ')] }],
+      },
+      { type: 'codeBlock', attrs: { id: 'k2' }, content: [empty, text('x = 1')] },
+      { type: 'table', content: [{ type: 'caption', content: [text('With text')] }, row('b')] },
+    ]);
+    const numbers = captionNumbers(doc, BASE_TEMPLATE);
+    expect(shown(doc, numbers.labelOf)).toEqual([
+      'Table 1',
+      'Figure 1',
+      'Code Block 1',
+      'Table 2 - ',
+    ]);
   });
 });

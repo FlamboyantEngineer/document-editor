@@ -14,10 +14,13 @@ import { captionNodeOf } from '../../model/schema/caption-content.js';
 /** The caption labels of one document, by node. */
 interface CaptionNumbers {
   /**
-   * A caption's label and the ` - ` after it, as the label line draws it, or linked code's own;
-   * none when it shows none.
+   * A caption's label and the ` - ` after it, as the label line draws it, the label alone for a
+   * caption without text, or linked code's own; none when it shows none. A caption numbered as
+   * another, such as one typed in, is labelled with the other's number and its own text, `shown`.
    */
-  labelOf(caption: ProseMirrorNode): string | undefined;
+  labelOf(caption: ProseMirrorNode, shown?: ProseMirrorNode): string | undefined;
+  /** A caption's label without the separator, which its text decides; none when it shows none. */
+  numberOf(caption: ProseMirrorNode): string | undefined;
   /** Every caption's label, in the document's order, as one key. */
   readonly labelsKey: string;
 }
@@ -32,6 +35,16 @@ const CAPTIONED: Readonly<Record<string, ContentsKind>> = {
   code: { nodes: ['code_block', 'linked_code_block'] },
 };
 
+// Whether a caption shows text after its label: the separator belongs to the text, so a caption
+// without any shows its label alone (DOCE-PAGINATION-10.7). Linked code's caption is its source's
+// name; a later part's caption shows the text of the caption it repeats.
+function hasText(caption: ProseMirrorNode): boolean {
+  if (caption.type.name === 'linked_code_block') return true;
+  const continued: unknown = caption.attrs.continuedText;
+  const text = typeof continued === 'string' ? continued : caption.textContent;
+  return (repeatedCaptionOf(caption)?.textContent ?? text).trim() !== '';
+}
+
 function captionLabels(doc: ProseMirrorNode, template: TemplateFile) {
   const labels = new Map<ProseMirrorNode, string>();
   const catalog = catalogDocument(doc, template, CAPTIONED);
@@ -42,7 +55,7 @@ function captionLabels(doc: ProseMirrorNode, template: TemplateFile) {
     // Linked code draws its caption from its address: its label goes with the node itself.
     const caption =
       object.type.name === 'linked_code_block' ? object : captionNodeOf(object, $pos.parent);
-    if (caption) labels.set(caption, entry.number + LABEL_SEPARATOR);
+    if (caption) labels.set(caption, entry.number);
   }
   return labels;
 }
@@ -59,17 +72,24 @@ export function captionNumbers(doc: ProseMirrorNode, template: TemplateFile): Ca
     const id: unknown = caption.attrs.dataId;
     if (typeof id === 'string' && id) ids.set(id, label);
   }
+  const numberOf = (caption: ProseMirrorNode): string | undefined => {
+    const label = labels.get(caption);
+    if (label !== undefined) return label;
+    const id: unknown = caption.attrs.dataId;
+    if (typeof id === 'string' && ids.has(id)) return ids.get(id);
+    // A later part's caption, made again by a split after an edit, shows the label of the
+    // caption it repeats.
+    const repeated = repeatedCaptionOf(caption);
+    return repeated ? numberOf(repeated) : undefined;
+  };
+  const labelled = (number: string, caption: ProseMirrorNode) =>
+    number + (hasText(caption) ? LABEL_SEPARATOR : '');
   return {
-    labelOf: function labelOf(caption): string | undefined {
-      const label = labels.get(caption);
-      if (label !== undefined) return label;
-      const id: unknown = caption.attrs.dataId;
-      if (typeof id === 'string' && ids.has(id)) return ids.get(id);
-      // A later part's caption, made again by a split after an edit, shows the label of the
-      // caption it repeats.
-      const repeated = repeatedCaptionOf(caption);
-      return repeated ? labelOf(repeated) : undefined;
+    labelOf(caption, shown = caption) {
+      const number = numberOf(caption);
+      return number === undefined ? undefined : labelled(number, shown);
     },
-    labelsKey: [...labels.values()].join('|'),
+    numberOf,
+    labelsKey: [...labels].map(([caption, number]) => labelled(number, caption)).join('|'),
   };
 }
