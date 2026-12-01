@@ -208,6 +208,19 @@ test.describe('version cases lab', () => {
       );
     });
 
+    test(`DOCE-VERSIONS-1.6 draws text a suggestion deletes once, with suggestions accepted, in the ${layout}`, async ({
+      page,
+    }) => {
+      await openCase(page, 'suggested', query);
+      const block = content(page).locator('[data-id="b0000051"]');
+      await expect(block).toHaveAttribute('data-diff-change', 'modification');
+      // The struck suggestion stands for the deleted "one": it is not drawn again beside it.
+      const text = await block.innerText();
+      expect(text.match(/one/g)).toHaveLength(1);
+      await expect(block.locator('del[data-diff-change="deletion"]')).toHaveCount(0);
+      await expect(block.locator('[data-diff-line]').first()).toBeAttached();
+    });
+
     test(`DOCE-VERSIONS-2.1 DOCE-VERSIONS-2.7 marks figures on the picture, and deleted ones unnumbered, in the ${layout}`, async ({
       page,
     }) => {

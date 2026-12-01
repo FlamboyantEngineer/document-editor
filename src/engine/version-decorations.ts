@@ -107,21 +107,21 @@ function deletionMark(
   };
 }
 
-// Whether the document still shows `text` at `pos`, just before or after it, as text suggested for
-// deletion: a comparison that counts suggestions as accepted reads it as deleted, and inline markup
-// shows it once, as the suggestion, not again as a deleted run.
+// Whether the document still shows `text` at `pos` as text suggested for deletion: a comparison
+// that counts suggestions as accepted reads it as deleted, and inline markup shows it once, as the
+// suggestion, not again as a deleted run. The comparison may delete only part of what a suggestion
+// replaced, such as "one" of "one second" replaced by "two seconds", so the run is looked for in
+// the whole run suggested for deletion around `pos`.
 function showsAsSuggestedDeletion(doc: ProseMirrorNode, pos: number, text: string): boolean {
-  const suggested = (from: number, to: number) => {
-    if (from < 0 || to > doc.content.size || doc.textBetween(from, to) !== text) return false;
-    let all = true;
-    doc.nodesBetween(from, to, (node) => {
-      if (node.isText && !node.marks.some((mark) => mark.type.name === 'deletion')) all = false;
-    });
-    return all;
+  const suggested = (at: number) => {
+    const node = at >= 0 && at < doc.content.size ? doc.nodeAt(at) : null;
+    return node?.isText === true && node.marks.some((mark) => mark.type.name === 'deletion');
   };
-  return (
-    text.length > 0 && (suggested(pos - text.length, pos) || suggested(pos, pos + text.length))
-  );
+  let from = pos;
+  while (suggested(from - 1)) from -= 1;
+  let to = pos;
+  while (suggested(to)) to += 1;
+  return text.length > 0 && from < to && doc.textBetween(from, to).includes(text);
 }
 
 // Runs of consecutive positions, as ranges.

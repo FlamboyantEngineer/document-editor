@@ -66,6 +66,8 @@ const noted = (note: string | null): StoredNode =>
 export interface VersionCase {
   readonly older: DocumentFile;
   readonly newer: DocumentFile;
+  /** How the comparison reads pending suggestions, when not as they are. */
+  readonly suggestions?: 'accepted' | 'rejected';
 }
 
 /** The cases by name, in the order the lab lists them. */

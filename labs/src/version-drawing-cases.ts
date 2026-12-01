@@ -52,6 +52,13 @@ const footnote = (id: string, value: string): StoredNode => ({
   content: [text(value)],
 });
 
+// Text another writer suggests deleting or inserting.
+const suggested = (value: string, kind: 'deletion' | 'insertion'): StoredNode => ({
+  type: 'text',
+  text: value,
+  marks: [{ type: kind, attrs: { id: 'c0000051', author: 'grace' } }],
+});
+
 /** The cases by name, in the order the lab lists them. */
 export const VERSION_DRAWING_CASES: Readonly<Record<string, VersionCase>> = {
   // A code block deleted between a code block and an equation that both changed.
@@ -140,6 +147,19 @@ export const VERSION_DRAWING_CASES: Readonly<Record<string, VersionCase>> = {
         text('Another paragraph'),
         footnote('b0000045', 'Note three is new.'),
         text(' without notes.'),
+      ]),
+    ),
+  },
+  // Compared with suggestions accepted: a pending replacement of more than the comparison deletes.
+  suggested: {
+    suggestions: 'accepted',
+    older: file(p('b0000051', 'The valve closes within one second of the alarm.')),
+    newer: file(
+      p('b0000051', [
+        text('The valve closes within '),
+        suggested('one second', 'deletion'),
+        suggested('two seconds', 'insertion'),
+        text(' of the alarm.'),
       ]),
     ),
   },
