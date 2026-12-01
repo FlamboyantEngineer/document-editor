@@ -19,6 +19,8 @@ export interface Piece {
   readonly inserted: string;
   readonly deleted: string;
   readonly formatted?: boolean;
+  /** For a suggested block's own part, whether it is suggested inserted or deleted. */
+  readonly block?: 'insertion' | 'deletion';
 }
 
 /** A string attribute's value, or null for none or an empty one. */
@@ -40,7 +42,15 @@ function addOwnPieces(node: ProseMirrorNode, pos: number, pieces: Piece[]): bool
   if (kind && block) {
     // An inserted block is the suggester's own; a block suggested for deletion is its writer's.
     const author = kind === 'insertion' ? text(node.attrs.dataAuthor) : null;
-    pieces.push({ key: `id:${block}`, dataId: block, thread: null, author, ...range });
+    const blockKind = kind === 'insertion' ? 'insertion' : 'deletion';
+    pieces.push({
+      key: `id:${block}`,
+      dataId: block,
+      thread: null,
+      author,
+      ...range,
+      block: blockKind,
+    });
   }
   for (const part of formatPartsOf(node)) {
     const key = keyOf(part.dataId, part.thread);
@@ -159,4 +169,32 @@ export function piecesOf(doc: ProseMirrorNode): readonly Piece[] {
   const found: Piece[] = [];
   addPiecesIn({ node: doc, replaced: previousVersion(recent, doc) }, 0, found);
   return found;
+}
+
+/**
+ * The parts a pending split or join copied into its inserted blocks (`markBlocksCopied`): a part of
+ * another suggestion, inside a block the split inserts, whose suggestion the split's struck block
+ * holds too. While the split is pending the struck block is where that suggestion is read; the
+ * copies are decided with it.
+ */
+export function copiedPieces(pieces: readonly Piece[]): ReadonlySet<Piece> {
+  const struck = new Set<string>();
+  const inserted: { piece: Piece; split: string }[] = [];
+  const open: Piece[] = [];
+  for (const piece of pieces) {
+    while (open.length && (open.at(-1)?.to ?? 0) <= piece.from) open.pop();
+    if (piece.block) {
+      open.push(piece);
+      continue;
+    }
+    const holder = open.at(-1);
+    if (!holder?.dataId || piece.formatted || piece.dataId === holder.dataId) continue;
+    if (holder.block === 'deletion') struck.add(`${holder.dataId}\n${piece.key}`);
+    else inserted.push({ piece, split: holder.dataId });
+  }
+  return new Set(
+    inserted
+      .filter(({ piece, split }) => struck.has(`${split}\n${piece.key}`))
+      .map(({ piece }) => piece),
+  );
 }

@@ -71,6 +71,8 @@ function canChangeNodeMarkers(
   const previous = blockFormatOf(before);
   const next = blockFormatOf(after);
   if (!next || JSON.stringify(previous) === JSON.stringify(next)) return true;
+  // Another writer's record stays theirs: it is decided, never rewritten (DOCE-SUGGESTIONS-4.6).
+  if (previous && previous.author !== options.actor) return false;
   return options.actor !== null && next.author === options.actor;
 }
 

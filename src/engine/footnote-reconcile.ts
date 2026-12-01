@@ -38,20 +38,45 @@ interface Scan {
   readonly areas: { readonly pos: number; readonly node: ProseMirrorNode }[];
 }
 
+// The pending split or join a marker's block belongs to, and how: struck or inserted.
+function splitOf(parent: ProseMirrorNode | null): { id: string; kind: unknown } | null {
+  const id: unknown = parent?.attrs.suggestionSplitId;
+  return typeof id === 'string' && id ? { id, kind: parent?.attrs.suggestionSplitKind } : null;
+}
+
+// Leaves out the markers a pending split or join copied into the blocks it inserts: a marker there
+// whose footnote the split's struck block cites too is that footnote's marker, read in the struck
+// block while the split is pending (DOCE-SUGGESTIONS-1.4), not a copy with a footnote of its own.
+function withoutSplitCopies(markers: { placed: Placed; parent: ProseMirrorNode | null }[]) {
+  const struck = new Set<string>();
+  for (const { placed, parent } of markers) {
+    const split = splitOf(parent);
+    if (split?.kind === 'deletion') struck.add(`${split.id}\n${placed.id}`);
+  }
+  return markers
+    .filter(({ placed, parent }) => {
+      const split = splitOf(parent);
+      return split?.kind !== 'insertion' || !struck.has(`${split.id}\n${placed.id}`);
+    })
+    .map(({ placed }) => placed);
+}
+
 // Every marker and entry in document order, each with its section, and every footnote area, in
 // one walk.
 function scan(doc: ProseMirrorNode): Scan {
   const found: Scan = { markers: [], entries: new Map(), areas: [] };
+  const markers: { placed: Placed; parent: ProseMirrorNode | null }[] = [];
   let section = 0;
   doc.descendants((node, pos, parent) => {
     if (parent === doc) section = pos;
     if (regionKind(node) === 'footnotes') found.areas.push({ pos, node });
     const id = idOf(node);
-    if (isFootnoteMarker(node) && id) found.markers.push({ id, pos, node, section });
+    if (isFootnoteMarker(node) && id) markers.push({ placed: { id, pos, node, section }, parent });
     if (node.type.name === 'footnote_entry' && id)
       found.entries.set(id, [...(found.entries.get(id) ?? []), { id, pos, node, section }]);
     return true;
   });
+  found.markers.push(...withoutSplitCopies(markers));
   return found;
 }
 
