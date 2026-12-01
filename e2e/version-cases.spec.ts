@@ -19,7 +19,61 @@ const blockBarLeft = (page: Page, selector: string, text: string) =>
         Number.parseFloat(getComputedStyle(element, '::after').left),
     );
 
+// Holds back what a busy page delays: animation frames, which run once released, and the browser's
+// reports of a selection change, which the view does not hear while held.
+interface Held {
+  frames: boolean;
+  selection: boolean;
+  queued: FrameRequestCallback[];
+}
+
+const holdFramesAndSelection = (page: Page) =>
+  page.addInitScript(() => {
+    const held: Held = { frames: false, selection: false, queued: [] };
+    Object.assign(window, { held });
+    const request = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) =>
+      request((time) => (held.frames ? held.queued.push(callback) : callback(time)));
+    document.addEventListener(
+      'selectionchange',
+      (event) => {
+        if (held.selection) event.stopImmediatePropagation();
+      },
+      true,
+    );
+  });
+
+const setHeld = (page: Page, on: boolean) =>
+  page.evaluate((value) => {
+    const { held } = window as unknown as { held: Held };
+    held.frames = value;
+    held.selection = value;
+    if (value) return;
+    for (const callback of held.queued.splice(0)) callback(performance.now());
+    document.dispatchEvent(new Event('selectionchange'));
+  }, on);
+
 test.describe('version cases lab', () => {
+  test("DOCE-PAGINATION-7.27 keeps a key's caret the browser has not reported as the change bars are drawn", async ({
+    page,
+  }) => {
+    await holdFramesAndSelection(page);
+    await openCase(page, 'move-edit');
+    const paragraph = content(page)
+      .locator('p:not([data-diff-deleted-block])', { hasText: 'Delta stays' })
+      .first();
+    await paragraph.click();
+    await page.keyboard.press('Home');
+    // The change bars are measured on the frame after the typed text is drawn; the browser has
+    // moved End's caret by then and not reported it yet.
+    await setHeld(page, true);
+    await page.keyboard.type('Z');
+    await page.keyboard.press('End');
+    await setHeld(page, false);
+    await page.keyboard.type('W');
+    await expect(paragraph).toHaveText('ZDelta stays as it is.W');
+  });
+
   test('DOCE-VERSIONS-1.11 DOCE-VERSIONS-2.4 DOCE-VERSIONS-3.7 marks a footnote edit in the footnote area, with its bar in the column', async ({
     page,
   }) => {
@@ -137,17 +191,47 @@ test.describe('version cases lab', () => {
     await expect(kept).not.toHaveAttribute('data-diff-deleted-block');
   });
 
+  test('DOCE-VERSIONS-2.7 lays a deleted code block out struck and unnumbered, every later mark in its own block', async ({
+    page,
+  }) => {
+    await openCase(page, 'code');
+    const deleted = content(page).locator('[data-diff-deleted-block]');
+    await expect(deleted).toHaveCount(1);
+    await expect(deleted).toContainText('deleted();');
+    await expect(deleted.locator('pre')).toHaveAttribute('data-diff-change', 'deletion');
+    // It takes no number, so the equation after it keeps the first.
+    await expect(content(page)).not.toContainText('1.2');
+    const equation = content(page).locator('.de-math[data-display="display"]');
+    await expect(equation).toHaveAttribute('data-diff-change', 'modification');
+    // Its number stays its number, and its bar is its `::before`.
+    const drawn = await equation.evaluate((element) => {
+      const after = getComputedStyle(element, '::after');
+      const before = getComputedStyle(element, '::before');
+      return [after.content, after.backgroundColor, before.content, before.position];
+    });
+    expect(drawn).toEqual([expect.stringContaining('1.1'), 'rgba(0, 0, 0, 0)', '""', 'absolute']);
+    // Each word marked sits in the block whose change it shows.
+    const marks = content(page).locator(
+      ':is(del, span)[data-diff-change]:not([data-diff-deleted-block] *)',
+    );
+    const owners = await marks.evaluateAll((elements) =>
+      elements.map((element) => {
+        const owner = element.closest('[data-id]');
+        return `${owner?.getAttribute('data-id') ?? '?'} ${element.textContent ?? ''}`;
+      }),
+    );
+    // A word marked takes no bar of its own.
+    const wordBars = await marks.evaluateAll((elements) =>
+      elements.map((element) => getComputedStyle(element, '::after').content),
+    );
+    expect(new Set(wordBars)).toEqual(new Set(['none']));
+    expect(owners).toEqual(['b0000002 25', 'b0000002 30', 'b0000005  was edited']);
+  });
+
   for (const layout of ['page', 'web'] as const) {
     const query = layout === 'web' ? '&layout=web' : '';
     const paragraph = (page: Page, text: string) =>
       content(page).locator('p:not([data-diff-deleted-block])', { hasText: text }).first();
-    // A key pressed while the pages are laid out again after typing is a fault of its own, not one
-    // of the comparison's, so each key after typing waits for the layout.
-    const settled = (page: Page) =>
-      expect(page.locator('[data-layout-state]').first()).toHaveAttribute(
-        'data-layout-state',
-        'settled',
-      );
     // The document's text blocks, as the reader sees them, without what shows deleted.
     const texts = (page: Page) =>
       content(page)
@@ -173,7 +257,6 @@ test.describe('version cases lab', () => {
       await page.keyboard.press('End');
       await page.keyboard.type('X');
       await expect.poll(() => texts(page)).toContain('This paragraph lost the wordsX');
-      await settled(page);
       await page.keyboard.press('Home');
       await page.keyboard.type('Y');
       await expect.poll(() => texts(page)).toContain('YThis paragraph lost the wordsX');
@@ -183,7 +266,6 @@ test.describe('version cases lab', () => {
       await page.keyboard.press('Home');
       await page.keyboard.type('Z');
       await expect.poll(() => texts(page)).toContain('Zthe rest of this paragraph stays.');
-      await settled(page);
       await page.keyboard.press('End');
       await page.keyboard.type('W');
       await expect.poll(() => texts(page)).toContain('Zthe rest of this paragraph stays.W');

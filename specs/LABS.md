@@ -141,7 +141,7 @@ Verification: `e2e/chrome-render.spec.ts`
 
 ### DOCE-LABS-2.9 - Typing budget with the chrome
 
-On the scale lab's 300 pages with a host's chrome (`chrome=host`, DOCE-LABS-2.4), the CI's timing job shall hold the 300-page typing budget (DOCE-LABS-2.3): p95 of each key's own work (`keystrokeWork`) over 60 keys at the end of block 3 within 32 ms, and a test fails on a miss. Beside 500 comment threads (DOCE-COMMENTS-3.7) the same measure is recorded, not held, until it meets the budget. On CI each reading is written into the file the timing job prints as its last step.
+On the scale lab's 300 pages with a host's chrome (`chrome=host`, DOCE-LABS-2.4), the CI's timing job shall hold the 300-page typing budget (DOCE-LABS-2.3): p95 of each key's own work (`keystrokeWork`) over 60 keys at the end of block 3 within 32 ms, and a test fails on a miss. With the find bar open on `the` (tens of thousands of matches, DOCE-SEARCH-1.1) the same budget is held. Beside 500 comment threads (DOCE-COMMENTS-3.7) the same measure is recorded, not held, until it meets the budget. On CI each reading is written into the file the timing job prints as its last step.
 
 Implementation: `e2e/budgets.ts`, `labs/src/stress/stress-lab.tsx`
 Verification: `e2e/chrome-typing.performance.spec.ts`

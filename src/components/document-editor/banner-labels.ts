@@ -70,6 +70,8 @@ const REFUSALS: Readonly<Record<SuggestionRefusalReason, string>> = {
   pending:
     'Suggestions cannot record splitting a paragraph that holds another writer’s suggestion, until that suggestion is decided.',
   other: 'Suggestions cannot record this change.',
+  othersFormatting:
+    'Suggestions cannot record this formatting over the suggestions already on this text, as when your own lies under another writer’s. Decide or withdraw one of them first.',
 };
 
 export const DEFAULT_BANNER_LABELS: BannerLabels = {

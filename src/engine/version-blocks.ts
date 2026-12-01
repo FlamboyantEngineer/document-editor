@@ -7,7 +7,8 @@
 import type { Attrs, Mark, Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
 import { CAPTION_HOLDER_TYPES } from '../model/schema/caption-content.js';
 import { isStructureNode } from '../model/schema/document-structure.js';
-import { blockBeforeFormatChange, marksBeforeFormatChange } from './suggested-formatting.js';
+import { marksBeforeFormatChange } from './format-change-marks.js';
+import { blockBeforeFormatChange } from './suggested-formatting.js';
 import { FOOTNOTE_MARKER } from './version-footnotes.js';
 
 /** How the versions' suggestions count: as if every one were rejected, or accepted. */
