@@ -9,6 +9,7 @@ import {
   templateProperties,
   validateTemplateFile,
 } from '../index.js';
+import { BASE_TEMPLATE } from '../templates/base-template.js';
 
 const TEMPLATE: TemplateFile = {
   formatVersion: 1,
@@ -226,10 +227,13 @@ describe('stored template format', () => {
       'template.sections[0].footer.content: [0]: a page header or footer does not allow columns',
     ]);
   });
-  it('DOCE-FORMAT-2.4 reports pages whose margins, header and footer leave no line for text', () => {
+  it('DOCE-FORMAT-2.4 reports pages whose margins, header and footer leave no three lines for text', () => {
     const tall = { content: [{ type: 'paragraph' }], height: '160mm' };
+    const roomDown =
+      'leaves no room for three lines of text between its margins, header and footer';
     // A4 less its margins is 246.2 mm: two regions of 160 mm leave nothing, on the template's
-    // pages and on a section's that takes its regions, but not on a section with its own short ones.
+    // pages, which a section taking the same pages does not report again, and on a section's own
+    // smaller pages, but not on a section with its own short regions.
     expect(
       validateTemplateFile({
         ...TEMPLATE,
@@ -239,12 +243,15 @@ describe('stored template format', () => {
           { name: 'body' },
           { name: 'wide', page: { size: 'A3' } },
           { name: 'short', header: { height: '20mm' }, footer: { inherit: false, height: '1mm' } },
+          {
+            name: 'small',
+            page: { size: 'A6' },
+            header: { height: '90mm' },
+            footer: { inherit: false, height: '1mm' },
+          },
         ],
       }),
-    ).toEqual([
-      'template.page leaves no room for a line of text between its margins, header and footer',
-      'template.sections[0].page leaves no room for a line of text between its margins, header and footer',
-    ]);
+    ).toEqual([`template.page ${roomDown}`, `template.sections[3].page ${roomDown}`]);
     // A region without content takes no room, whatever its least height.
     expect(
       validateTemplateFile({
@@ -264,8 +271,88 @@ describe('stored template format', () => {
     ).toEqual([]);
     expect(
       validateTemplateFile({ formatVersion: 1, id: 'child', header: tall, footer: tall }),
+    ).toEqual([`template.page ${roomDown}`]);
+  });
+  it('DOCE-FORMAT-2.5 reports margins that leave no ten characters of text across', () => {
+    const page = (left: string, right: string) => ({
+      size: 'A4' as const,
+      margins: { left, right },
+    });
+    const across = 'leave no room for ten characters of text between the left and right margins';
+    // A4 is 210 mm across; ten characters of the 11pt paragraph text take 29.1 mm.
+    expect(validateTemplateFile({ ...TEMPLATE, page: page('105mm', '105mm') })).toEqual([
+      `template.page.margins ${across}`,
+    ]);
+    expect(validateTemplateFile({ ...TEMPLATE, page: page('104.8mm', '104.8mm') })).toEqual([
+      `template.page.margins ${across}`,
+    ]);
+    expect(validateTemplateFile({ ...TEMPLATE, page: page('70mm', '70mm') })).toEqual([]);
+    // A section's own page, landscape, is measured across its long side.
+    expect(
+      validateTemplateFile({
+        ...TEMPLATE,
+        page: page('100mm', '100mm'),
+        sections: [{ name: 'wide', page: { orientation: 'landscape' } }],
+      }),
+    ).toEqual([`template.page.margins ${across}`]);
+  });
+  it('DOCE-FORMAT-2.5 bounds text sizes, line heights and lengths by the room for text', () => {
+    const errors = validateTemplateFile({
+      ...TEMPLATE,
+      styles: {
+        paragraph: { size: '0pt', lineHeight: 40, spaceBefore: '300mm', indentation: '400mm' },
+        heading1: { size: '900pt', spaceAfter: '161mm' },
+        heading2: { size: '0.5pt', lineHeight: 0.4 },
+        list: { indentation: '150mm' },
+        figure: { defaultWidth: '400mm' },
+        custom: { lead: { size: '1pt' } },
+      },
+      footnotes: { spacingToContent: '280mm', text: { size: '0.05em' } },
+    });
+    expect(errors).toEqual([
+      'template.styles.paragraph.size is too small to read: a font size must be at least 1pt',
+      'template.styles.paragraph.lineHeight must be from 0.5 to 5 times the font size',
+      'template.styles.paragraph.spaceBefore is larger than the room the page leaves for text',
+      'template.styles.paragraph.indentation leaves no room for ten characters of text between the margins',
+      'template.styles.heading1.size is too large: a line of it does not fit between the margins, header and footer',
+      'template.styles.heading1.spaceAfter is larger than the room the page leaves for text',
+      'template.styles.heading2.size is too small to read: a font size must be at least 1pt',
+      'template.styles.heading2.lineHeight must be from 0.5 to 5 times the font size',
+      'template.styles.list.indentation leaves no room for ten characters of text between the margins',
+      'template.footnotes.spacingToContent is larger than the room the page leaves for text',
+      'template.footnotes.text.size is too small to read: a font size must be at least 1pt',
+    ]);
+    // Generous bounds: the base template, a large heading, deep spacing and indentation that leaves
+    // text beside it.
+    expect(validateTemplateFile(BASE_TEMPLATE)).toEqual([]);
+    expect(
+      validateTemplateFile({
+        ...TEMPLATE,
+        styles: {
+          paragraph: { size: '300%', lineHeight: 5, spaceBefore: '5em', indentation: '80mm' },
+          heading1: { size: '10em', lineHeight: 0.5 },
+          custom: { lead: { size: '1pt' } },
+        },
+      }),
+    ).toEqual([]);
+  });
+  it('DOCE-FORMAT-2.5 reads the text bounds of a section on its own pages', () => {
+    // A heading that fits A4 is too tall for an A7 section that takes it, and a section's own
+    // small size is reported where it is.
+    expect(
+      validateTemplateFile({
+        ...TEMPLATE,
+        page: { size: 'A4', margins: { top: '10mm', bottom: '10mm', left: '10mm', right: '10mm' } },
+        styles: { heading1: { size: '250pt' } },
+        sections: [
+          { name: 'body' },
+          { name: 'pocket', page: { size: 'A7' } },
+          { name: 'notes', styles: { paragraph: { size: '0.5pt' } } },
+        ],
+      }),
     ).toEqual([
-      'template.page leaves no room for a line of text between its margins, header and footer',
+      'template.sections[1].styles.heading1.size is too large: a line of it does not fit between the margins, header and footer',
+      'template.sections[2].styles.paragraph.size is too small to read: a font size must be at least 1pt',
     ]);
   });
 });

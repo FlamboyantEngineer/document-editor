@@ -15,6 +15,7 @@ import { SelectField } from '@flamboyantengineer/ui-components/select-field';
 import type { ReactNode } from 'react';
 import { FontControl, LengthControl, NumberingControl, TextControl } from './draft-controls.js';
 import { templateEditorHooks as hooks } from './template-editor-hooks.js';
+import { useSettingProblem } from './template-problems.js';
 import {
   DEFAULT_TEMPLATE_SETTINGS_LABELS,
   type TemplateSetting,
@@ -24,6 +25,8 @@ import {
 /** What a row shows and changes. */
 export interface SettingRowProps {
   readonly setting: TemplateSetting;
+  /** The setting's path in the scope shown, by which the field shows a rule it breaks. */
+  readonly path?: readonly string[] | undefined;
   /** The template's own value, or undefined while it inherits one. */
   readonly value: unknown;
   /** The value the template inherits, shown while it has none of its own. */
@@ -79,6 +82,8 @@ export interface ControlProps extends SettingRowProps {
     readonly density: 'compact';
     /** Names the inherited value and where it comes from, while the field inherits one. */
     readonly help: string | undefined;
+    /** The rule of the template the setting breaks, in the validator's words. */
+    readonly errorMessage: string | undefined;
     readonly showHelpButton: false;
     /** The field's context menu: its own, then inheriting again while it has a value of its own. */
     readonly menu: readonly FieldMenuEntry[];
@@ -126,6 +131,7 @@ function ChoiceControl({ setting, value, onChange, common, placeholder }: Contro
       }))}
       value={own ?? placeholder ?? null}
       isInherited={own === null}
+      isInvalid={common.errorMessage !== undefined}
       isClearable
       onChange={(picked) => onChange(picked)}
     />
@@ -235,6 +241,7 @@ const CONTROLS = {
 export function SettingControl(props: SettingRowProps): ReactNode {
   const labels = props.fieldLabels ?? DEFAULT_TEMPLATE_SETTINGS_LABELS;
   const { inherited, value, setting } = props;
+  const problem = useSettingProblem(props.path, setting.label);
   const placeholder = hasNothing(inherited) ? undefined : shown(inherited);
   const inheritedText =
     setting.kind.type === 'points'
@@ -258,6 +265,7 @@ export function SettingControl(props: SettingRowProps): ReactNode {
         ? props.inheritedLabel(inheritedText, props.inheritedFrom)
         : undefined,
     showHelpButton: false as const,
+    errorMessage: problem,
     menu: [
       ...defaultFieldMenu,
       ...(isUnset(value) || hasNothing(inherited)

@@ -49,10 +49,15 @@ test.describe('templates lab', () => {
     await lab.open('templates');
     await page.getByLabel(/Compact/).check();
     await expect(page.locator('html')).toHaveAttribute('data-lab-laid-out', 'compact');
-    for (const box of await pageBoxes(page)) {
-      expect(box).toMatchObject({ width: 1056, height: 816 });
-      expect(box.used).toBeLessThanOrEqual(box.room + 1);
-    }
+    // The pages may be laid out more than once for the new template, as its engine loads its
+    // fonts: the last layout's pages each fit their room.
+    await expect
+      .poll(async () =>
+        (await pageBoxes(page)).every(
+          (box) => box.width === 1056 && box.height === 816 && box.used <= box.room + 1,
+        ),
+      )
+      .toBe(true);
     expect(await headingNumber(page)).toBe('"A. " / ""');
     const font = await page
       .locator('.lab-pages p')

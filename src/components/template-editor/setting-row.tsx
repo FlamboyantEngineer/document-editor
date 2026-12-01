@@ -102,6 +102,7 @@ export function rows(
       <SettingRow
         key={setting.id}
         setting={setting}
+        path={path}
         value={settingAt(target.own, path)}
         inherited={target.inherited ? settingAt(target.inherited, path) : undefined}
         onChange={(value) => target.set(path, value)}
