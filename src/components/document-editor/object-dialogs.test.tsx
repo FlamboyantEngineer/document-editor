@@ -131,6 +131,8 @@ describe('the dialog the editor shows', () => {
     await user.type(within(dialog).getByRole('textbox', { name: 'LaTeX' }), 'x^2');
     await user.click(document.body);
     expect(math()).toBeInTheDocument();
+    // The modal takes focus back from the stray click a frame later; Escape then reaches it.
+    await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
     await user.keyboard('{Escape}');
     await waitFor(() => expect(math()).not.toBeInTheDocument());
   });
