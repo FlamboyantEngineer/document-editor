@@ -1,4 +1,7 @@
 import { expect, type Page, test as base } from '@playwright/test';
+import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { ELEMENT_ID_PATTERN } from '../src/model/element-id.js';
+import { DELETED_COPY_ID } from '../src/model/pagination/deleted-copies.js';
 
 export interface LabFixture {
   /** Opens `labs/<name>.html` and waits until it has rendered and its stylesheet has loaded. */
@@ -7,10 +10,36 @@ export interface LabFixture {
   errors: string[];
 }
 
+/**
+ * The element ids of the lab's open documents that are not of the form the editor keeps, each with
+ * its node's kind (DOCE-LABS-1.8). The copies of deleted blocks a comparison draws are not elements.
+ */
+function invalidElementIds(page: Page): Promise<string[]> {
+  return page.evaluate(
+    ({ pattern, copy }) => {
+      const valid = new RegExp(pattern, 'u');
+      const invalid = new Set<string>();
+      for (const root of document.querySelectorAll('.ProseMirror')) {
+        // An editor's root element holds its view's description, and with it the document.
+        const doc = (root as Element & { pmViewDesc?: { node?: ProseMirrorNode } }).pmViewDesc
+          ?.node;
+        doc?.descendants((node) => {
+          const id: unknown = node.attrs.dataId;
+          if (typeof id === 'string' && !valid.test(id) && !id.startsWith(copy))
+            invalid.add(`${node.type.name} ${id}`);
+        });
+      }
+      return [...invalid];
+    },
+    { pattern: ELEMENT_ID_PATTERN.source, copy: DELETED_COPY_ID },
+  );
+}
+
 export async function waitForLab(page: Page): Promise<void> {
   const root = page.locator('html');
   await expect(root).toHaveAttribute('data-lab-ready', 'true');
   await expect(root).toHaveAttribute('data-lab-stylesheet-state', /^(none|loaded)$/);
+  expect(await invalidElementIds(page), 'element ids of another form').toEqual([]);
 }
 
 export const test = base.extend<{ lab: LabFixture; labErrors: string[] }>({
