@@ -461,6 +461,33 @@ describe('DOCE-COMMENTS-2.46 a decision taken back restores the state it found',
     );
   });
 
+  it('keeps a state another person set after the decision, in the room', async () => {
+    const join = openGuardedRoom();
+    const grace = await join('grace');
+    const ada = await join('ada');
+    await grace.store.setState('upkeep', THREAD, 'resolved');
+    await stored(grace.provider);
+    await vi.waitFor(async () => expect((await threadOf(ada.store))?.state).toBe('resolved'));
+    const decision = { threadId: THREAD, decision: 'accept' as const, suggestion: 'b0000001' };
+    expect((await ada.store.decide?.('upkeep', decision))?.ok).toBe(true);
+    await stored(ada.provider);
+    await vi.waitFor(async () => expect((await threadOf(grace.store))?.resolvedBy).toBe('ada'));
+    expect((await grace.store.setState('upkeep', THREAD, 'open')).ok).toBe(true);
+    await stored(grace.provider);
+    await vi.waitFor(async () => expect((await threadOf(ada.store))?.state).toBe('open'));
+    expect(await ada.store.undecide?.('upkeep', THREAD)).toMatchObject({
+      ok: true,
+      value: { state: 'open' },
+    });
+    await stored(ada.provider);
+    expect(ada.provider.getState().refusal).toBeNull();
+    await vi.waitFor(async () => {
+      const thread = await threadOf(grace.store);
+      expect(thread?.state).toBe('open');
+      expect(thread?.decision).toBeUndefined();
+    });
+  });
+
   it('lets a reader who may decide but not comment write back only the state the decision found', () => {
     const name = (kind: string) => JSON.stringify([kind, THREAD]);
     const thread = {
@@ -489,6 +516,13 @@ describe('DOCE-COMMENTS-2.46 a decision taken back restores the state it found',
     expect(takeBack(graceResolved)).toBe(true);
     expect(takeBack({ state: 'open', by: 'ada', at: 'c' })).toBe(false);
     expect(takeBack({ ...graceResolved, at: 'other' })).toBe(false);
+    // Once someone changed the thread's state after the decision, taking it back writes no state.
+    const reopened = new Map(decided).set(name('state'), { state: 'open', by: 'grace', at: 'c' });
+    const after = new Map(reopened).set(name('state'), graceResolved);
+    after.delete(name('decision'));
+    expect(checkCommentChanges({ before: reopened, after, actor: 'ada', permissions })).toBe(false);
+    after.set(name('state'), { state: 'open', by: 'grace', at: 'c' });
+    expect(checkCommentChanges({ before: reopened, after, actor: 'ada', permissions })).toBe(true);
     // A decision must keep the state it found: one that names another is refused.
     const open = new Map<string, unknown>([
       [name('thread'), thread],

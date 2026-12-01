@@ -217,7 +217,16 @@ function isDecisionState(key: RecordKey, options: CommentGuardOptions): boolean 
   if (fields(before).by !== options.actor) return false;
   const found = fields(before).before;
   if (found === undefined) return state.by === options.actor && state.state === 'open';
-  return found === null ? next === undefined : equal(next, found);
+  return (
+    isLeftByDecision(options.before.get(JSON.stringify(key)), fields(before)) &&
+    (found === null ? next === undefined : equal(next, found))
+  );
+}
+
+// Whether a thread's state is still the one its decision left: resolved by the decider, then.
+function isLeftByDecision(record: unknown, decision: Record<string, unknown>): boolean {
+  const state = fields(record);
+  return state.state === 'resolved' && state.by === decision.by && state.at === decision.at;
 }
 
 // A state written with a decision: the one the decision rule allows, on a thread still there.
