@@ -548,11 +548,14 @@ div.de-host-view {
    Nor do the pages next to it: the browser's line move jumps over a page it has not laid out. */
 :where(.de-document-editor[data-text-layout='pretext'])
   .de-document-editor__content
-  .pm-page:is(
-    [data-selection-page],
-    [data-selection-page] + .pm-page,
-    :has(+ [data-selection-page])
-  ) {
+  .pm-page[data-selection-page],
+:where(.de-document-editor[data-text-layout='pretext'])
+  .de-document-editor__content
+  .pm-page[data-selection-page]
+  + .pm-page,
+:where(.de-document-editor[data-text-layout='pretext'])
+  .de-document-editor__content
+  .pm-page:has(+ .pm-page[data-selection-page]) {
   content-visibility: visible;
 }
 
