@@ -29,8 +29,12 @@ export interface SuggestionPolicy {
   readonly canDecide: boolean;
   /** Whether the reader may withdraw (reject) their own suggestions, even while suggesting. */
   readonly canWithdraw?: boolean | undefined;
-  /** Narrows what a reader who may decide may do with each suggestion. Both by default. */
-  readonly decide?: ((suggestion: Suggestion, me: string) => SuggestionPermissions) | undefined;
+  /**
+   * Narrows what a reader who may decide may do with each suggestion, also for a reader it does
+   * not name (`me` null). Both by default.
+   */
+  readonly decide?:
+    ((suggestion: Suggestion, me: string | null) => SuggestionPermissions) | undefined;
   /** Who opened a thread, for the writer of a suggestion that records none. */
   readonly threadAuthor?: ((thread: string) => string | null | undefined) | undefined;
 }
@@ -48,8 +52,7 @@ export function suggestionPermissions(
 ): SuggestionPermissions {
   const { me } = policy;
   let granted = NOTHING;
-  if (policy.canDecide)
-    granted = me !== null && policy.decide ? policy.decide(suggestion, me) : EVERYTHING;
+  if (policy.canDecide) granted = policy.decide ? policy.decide(suggestion, me) : EVERYTHING;
   const author = suggestionAuthor(suggestion, policy.threadAuthor ?? (() => null));
   const own = Boolean(policy.canWithdraw) && me !== null && author === me;
   return { accept: granted.accept, reject: granted.reject || own };

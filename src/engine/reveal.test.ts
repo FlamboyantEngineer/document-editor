@@ -3,7 +3,7 @@ import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
-import { revealRange, selectionAddress } from './reveal.js';
+import { revealRange, scrollRangeIntoView, selectionAddress } from './reveal.js';
 
 const paragraph = (id: string, value: string): StoredNode => ({
   type: 'paragraph',
@@ -35,6 +35,25 @@ const selecting = (state: EditorState, from: number, to: number) =>
   state.apply(state.tr.setSelection(TextSelection.create(state.doc, from, to)));
 
 const originalScroll = Element.prototype.scrollIntoView;
+
+// A view in an area 300 pixels high and 400 wide at the window's top, inside another area that
+// scrolls, its text `top` down the window and 16 pixels high.
+function viewIn(state: EditorState, top: number) {
+  const outer = document.body.appendChild(document.createElement('div'));
+  outer.style.overflowY = 'auto';
+  const scroller = outer.appendChild(document.createElement('div'));
+  scroller.style.overflowY = 'auto';
+  Object.defineProperties(scroller, {
+    clientHeight: { value: 300 },
+    clientWidth: { value: 400 },
+    scrollWidth: { value: 400 },
+  });
+  scroller.getBoundingClientRect = () => new DOMRect(0, 0, 400, 300);
+  scroller.scrollTo = vi.fn();
+  const view = new EditorView(scroller.appendChild(document.createElement('div')), { state });
+  view.coordsAtPos = () => ({ top, bottom: top + 16, left: 10, right: 10 });
+  return { view, scroller };
+}
 
 afterEach(() => {
   Element.prototype.scrollIntoView = originalScroll;
@@ -85,20 +104,56 @@ describe('content addresses', () => {
 
   it('DOCE-OUTLINE-3.2 scrolls a range into view and selects it when asked', () => {
     const state = stateOf(paragraph('p0000001', 'Power budget'));
-    const view = new EditorView(document.body.appendChild(document.createElement('div')), {
-      state,
-    });
-    const scroll = vi.fn();
-    Element.prototype.scrollIntoView = scroll;
+    const { view, scroller } = viewIn(state, 900);
     expect(revealRange(view, { elementId: 'p0000001', from: 6, to: 12 }, { select: true })).toBe(
       true,
     );
-    expect(scroll).toHaveBeenCalledWith({ block: 'start', behavior: 'smooth' });
+    expect(scroller.scrollTo).toHaveBeenCalledWith({ top: 895, left: 0, behavior: 'smooth' });
     expect(view.state.doc.textBetween(view.state.selection.from, view.state.selection.to)).toBe(
       'budget',
     );
     expect(revealRange(view, { elementId: 'p0000001', from: 6, to: 40 })).toBe(false);
     expect(revealRange(view, { elementId: 'gone' })).toBe(false);
+    view.destroy();
+  });
+});
+
+describe('scrolling a range into view', () => {
+  it('DOCE-EDITING-2.12 scrolls only the area scrolling the document, as little as shows the range', () => {
+    const { view, scroller } = viewIn(stateOf(paragraph('p0000001', 'Power budget')), 900);
+    const outer = scroller.parentElement;
+    expect(scrollRangeIntoView(view, { from: 2, to: 4 })).toBe(true);
+    expect(scroller.scrollTop).toBe(621);
+    expect(outer?.scrollTop).toBe(0);
+    expect(window.scrollY).toBe(0);
+    view.destroy();
+  });
+
+  it('DOCE-EDITING-2.12 centres a range when asked, and scrolls nothing for one in view', () => {
+    const { view, scroller } = viewIn(stateOf(paragraph('p0000001', 'Power budget')), 900);
+    expect(scrollRangeIntoView(view, { from: 2, to: 4 }, { align: 'center' })).toBe(true);
+    expect(scroller.scrollTop).toBe(758);
+    scroller.scrollTop = 0;
+    const shown = viewIn(stateOf(paragraph('p0000001', 'Power budget')), 120);
+    expect(scrollRangeIntoView(shown.view, { from: 2, to: 4 }, { align: 'center' })).toBe(true);
+    expect(shown.scroller.scrollTop).toBe(0);
+    view.destroy();
+    shown.view.destroy();
+  });
+
+  it('DOCE-EDITING-2.12 keeps a range clear of what floats over the area, its scroll padding', () => {
+    const { view, scroller } = viewIn(stateOf(paragraph('p0000001', 'Power budget')), 60);
+    scroller.style.scrollPaddingTop = '80px';
+    scroller.scrollTop = 200;
+    expect(scrollRangeIntoView(view, { from: 2, to: 4 })).toBe(true);
+    expect(scroller.scrollTop).toBe(175);
+    view.destroy();
+  });
+
+  it('DOCE-EDITING-2.12 is refused where the view cannot place the range', () => {
+    const { view } = viewIn(stateOf(paragraph('p0000001', 'Power budget')), 900);
+    view.coordsAtPos = () => ({ top: 0, bottom: 0, left: 0, right: 0 });
+    expect(scrollRangeIntoView(view, { from: 2 })).toBe(false);
     view.destroy();
   });
 });

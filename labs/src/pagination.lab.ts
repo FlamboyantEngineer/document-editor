@@ -21,6 +21,7 @@ import {
 import { pageMap, type ProjectionView } from '../../src/pagination/index.js';
 import { applyTemplate } from './lab-document.js';
 import { showOnPages, templateOfWidth } from './lab-pages.js';
+import { sampleId } from './sample-ids.js';
 
 /** The content height of each page, in pixels. */
 const PAGE_HEIGHT = 360;
@@ -35,7 +36,7 @@ const SENTENCES = [
 const text = (value: string): StoredNode => ({ type: 'text', text: value });
 const paragraph = (id: string, sentences: number): StoredNode => ({
   type: 'paragraph',
-  attrs: { id },
+  attrs: { id: sampleId(id) },
   content: [
     text(
       Array.from({ length: sentences }, (_, index) => SENTENCES[index % SENTENCES.length]).join(
@@ -51,12 +52,12 @@ const footnote = (id: string, value: string): StoredNode => ({
 });
 const cited = (id: string, before: string, note: StoredNode): StoredNode => ({
   type: 'paragraph',
-  attrs: { id },
+  attrs: { id: sampleId(id) },
   content: [text(before), note, text(` ${SENTENCES[1] ?? ''} ${SENTENCES[2] ?? ''}`)],
 });
 const item = (id: string, value: string): StoredNode => ({
   type: 'listItem',
-  attrs: { id },
+  attrs: { id: sampleId(id) },
   content: [{ type: 'paragraph', content: [text(value)] }],
 });
 const row = (cell: 'tableCell' | 'tableHeader', values: string[]): StoredNode => ({
@@ -73,7 +74,11 @@ const SAMPLE: DocumentFile = {
     {
       name: null,
       content: [
-        { type: 'heading', attrs: { id: 'h1', level: 1 }, content: [text('Survey notes')] },
+        {
+          type: 'heading',
+          attrs: { id: sampleId('h1'), level: 1 },
+          content: [text('Survey notes')],
+        },
         paragraph('p1', 6),
         cited(
           'f1p',
@@ -84,17 +89,17 @@ const SAMPLE: DocumentFile = {
           ),
         ),
         paragraph('p2', 12),
-        { type: 'heading', attrs: { id: 'h2', level: 2 }, content: [text('Rooms')] },
+        { type: 'heading', attrs: { id: sampleId('h2'), level: 2 }, content: [text('Rooms')] },
         {
           type: 'orderedList',
-          attrs: { id: 'l1' },
+          attrs: { id: sampleId('l1') },
           content: Array.from({ length: 14 }, (_, index) =>
             item(`i${String(index)}`, `Room ${String(index + 1)}: ${SENTENCES[index % 4] ?? ''}`),
           ),
         },
         {
           type: 'codeBlock',
-          attrs: { id: 'c1' },
+          attrs: { id: sampleId('c1') },
           content: [
             text(
               Array.from(
@@ -106,7 +111,7 @@ const SAMPLE: DocumentFile = {
         },
         {
           type: 'table',
-          attrs: { id: 't1' },
+          attrs: { id: sampleId('t1') },
           content: [
             row('tableHeader', ['Room', 'Reading']),
             ...Array.from({ length: 16 }, (_, index) =>

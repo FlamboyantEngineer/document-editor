@@ -31,13 +31,24 @@ function withoutMarkers(node: ProseMirrorNode): ProseMirrorNode {
   return node.copy(Fragment.from(children));
 }
 
+// A block with the element id of a copy; a block that takes no element id (a caption's holder)
+// with the blocks it holds each given one, so the copy is still told as one (`isDeletedCopy`).
+function withCopyId(block: ProseMirrorNode, id: string): ProseMirrorNode {
+  if (block.type.spec.attrs?.dataId) {
+    return block.type.create({ ...block.attrs, dataId: id }, block.content, block.marks);
+  }
+  const children: ProseMirrorNode[] = [];
+  block.forEach((child, _offset, index) => {
+    children.push(child.isText ? child : withCopyId(child, `${id}.${String(index)}`));
+  });
+  return block.copy(Fragment.from(children));
+}
+
 function copyOf(block: ProseMirrorNode): ProseMirrorNode {
   let copy = copies.get(block);
   if (!copy) {
     copied += 1;
-    const id = `${DELETED_COPY_ID}${String(copied)}`;
-    const marked = block.type.create({ ...block.attrs, dataId: id }, block.content, block.marks);
-    copy = withoutMarkers(marked);
+    copy = withoutMarkers(withCopyId(block, `${DELETED_COPY_ID}${String(copied)}`));
     copies.set(block, copy);
   }
   return copy;

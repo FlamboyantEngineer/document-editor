@@ -4,7 +4,7 @@
 
 import type { Fragment, Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
 import { addMarkInOrder } from '../model/index.js';
-import { insertedBlock, markBlocksInserted } from './suggested-blocks.js';
+import { insertedBlock, isOwnInserted, markBlocksInserted } from './suggested-blocks.js';
 import { hasKindAttrs } from './suggested-objects.js';
 import { markOf, type Suggesting } from './suggestions.js';
 
@@ -53,8 +53,7 @@ function isEmptyBlock(doc: ProseMirrorNode, [from, to]: readonly [number, number
 }
 
 // Whether a block is the writer's own suggested insertion, which joins outright.
-const ownInserted = ({ node }: Block, author: string | null) =>
-  node.attrs.suggestionSplitKind === 'insertion' && node.attrs.dataAuthor === author;
+const ownInserted = ({ node }: Block, author: string | null) => isOwnInserted(node, author);
 
 // Removes the writer's own empty suggested blocks a join takes away, as Backspace after Enter
 // does, when one other block is left and nothing is typed. Returns the caret: where the join
@@ -107,7 +106,8 @@ function copiesCleanly(content: Fragment, author: string | null): boolean {
  * block they join into, the first block's type with the text before `from`, `inline` and the text
  * after `to`, as an insertion of the same suggestion. Accepting keeps the joined block, which takes
  * the first block's element (`keepSuggestedBlock`); rejecting keeps the blocks. The writer's own
- * suggested blocks join outright. Returns the caret, after `inline` in the joined block; null when
+ * suggested blocks join outright, and joining one with other blocks extends its suggestion: they
+ * are struck under its id and the joined block replaces it. Returns the caret, after `inline` in the joined block; null when
  * the join cannot be suggested, as across a list item or a block already suggested, of a block
  * with no text, which a shared room could not tell as the writer's, or when the joined text holds
  * another suggestion;
@@ -133,16 +133,51 @@ export function suggestJoin(
   }
   const outright = removeOwnEmpty(suggesting, blocks, { from, inline });
   if (outright !== null) return outright;
+  const content = joinedContent(blocks, { $from, $to, inline });
+  const id = joinId(suggesting, blocks);
+  if (id === null || !content || !copiesCleanly(content, author)) return null;
+  return strikeAndJoin(suggesting, blocks, { id, content }) + $from.parentOffset + inline.size;
+}
+
+// The text of the block the blocks join into: the first block's before the range, `inline`, and
+// the last block's after it; null when the first block's type cannot hold it.
+function joinedContent(
+  blocks: readonly Block[],
+  { $from, $to, inline }: { $from: ResolvedPos; $to: ResolvedPos; inline: Fragment },
+): Fragment | null {
   const first = blocks[0]?.node;
-  const last = blocks.at(-1);
-  if (!first || !last || !blocks.every(joinable)) return null;
+  const last = blocks.at(-1)?.node;
+  if (!first || !last) return null;
   const content = first.content
     .cut(0, $from.parentOffset)
     .append(inline)
-    .append(last.node.content.cut($to.parentOffset));
-  if (!first.type.validContent(content) || !copiesCleanly(content, author)) return null;
-  const id = suggesting.newId();
-  for (const { node, pos } of blocks) {
+    .append(last.content.cut($to.parentOffset));
+  return first.type.validContent(content) ? content : null;
+}
+
+// Strikes the blocks under the suggestion and adds the block they join into after them; the
+// writer's own suggested blocks among them go, the first one's attributes kept on the joined
+// block. Returns where the joined block's content starts.
+function strikeAndJoin(
+  suggesting: Suggesting,
+  blocks: readonly Block[],
+  { id, content }: { id: string; content: Fragment },
+): number {
+  const { tr, author } = suggesting;
+  const first = blocks[0] as Block;
+  const last = blocks.at(-1) as Block;
+  const end = last.pos + last.node.nodeSize;
+  const joined = ownInserted(first, author)
+    ? first.node.type.create(first.node.attrs, content, first.node.marks)
+    : insertedBlock(suggesting, first.node, { id, content });
+  tr.insert(end, joined);
+  markBlocksInserted(suggesting, [end, end + joined.nodeSize], id);
+  const start = tr.steps.length;
+  for (const { node, pos } of [...blocks].reverse()) {
+    if (ownInserted({ node, pos }, author)) {
+      tr.delete(pos, pos + node.nodeSize);
+      continue;
+    }
     tr.setNodeMarkup(pos, null, {
       ...node.attrs,
       suggestionSplitKind: 'deletion',
@@ -152,9 +187,16 @@ export function suggestJoin(
     if (range.from < range.to)
       addMarkInOrder(tr, range, markOf(suggesting, suggesting.deletion, id));
   }
-  const end = last.pos + last.node.nodeSize;
-  const joined = insertedBlock(suggesting, first, { id, content });
-  tr.insert(end, joined);
-  markBlocksInserted(suggesting, [end, end + joined.nodeSize], id);
-  return end + 1 + $from.parentOffset + inline.size;
+  return tr.mapping.slice(start).map(end) + 1;
+}
+
+// The suggestion a join records: the one the writer's own suggested blocks among the blocks belong
+// to, which the join extends, or a new one. Null when the blocks cannot be joined: when the
+// writer's own blocks belong to different suggestions, or another block is not joinable.
+function joinId(suggesting: Suggesting, blocks: readonly Block[]): string | null {
+  const own = blocks.filter((block) => ownInserted(block, suggesting.author));
+  const ids = new Set(own.map(({ node }) => String(node.attrs.suggestionSplitId)));
+  const others = blocks.filter((block) => !own.includes(block));
+  if (ids.size > 1 || !others.every(joinable)) return null;
+  return [...ids][0] ?? suggesting.newId();
 }

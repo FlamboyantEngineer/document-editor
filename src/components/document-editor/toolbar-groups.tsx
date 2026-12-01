@@ -6,8 +6,8 @@
 import { PageBreakGlyph, RedoGlyph, UndoGlyph } from '@flamboyantengineer/ui-components/core';
 import type { Schema } from 'prosemirror-model';
 import {
-  DEFAULT_SHORTCUTS,
   insertPageBreak,
+  platformShortcuts,
   redoCommand,
   shortcutLabel,
   type ShortcutTable,
@@ -74,7 +74,7 @@ function itemsByGroup(
   labels: DocumentEditorLabels,
   options: BuiltInGroupsOptions,
 ): Record<keyof typeof TOOLBAR_GROUPS, ToolbarItem[]> {
-  const { templateStyle, shortcuts = DEFAULT_SHORTCUTS, shell = {}, optional = [] } = options;
+  const { templateStyle, shortcuts = platformShortcuts(), shell = {}, optional = [] } = options;
   const features = options.features ?? {
     linkedCode: false,
     symbols: DEFAULT_SYMBOLS,
