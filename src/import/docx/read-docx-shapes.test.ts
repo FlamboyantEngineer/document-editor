@@ -365,4 +365,92 @@ describe('shapes of Word markup the reader takes in', () => {
       ]);
     });
   });
+
+  describe('text as Word shows it', () => {
+    it('DOCE-IMPORT-2.2 leaves out hidden text with a warning, reading a field through it', async () => {
+      const hidden = (inner: string) => `<w:r><w:rPr><w:vanish/></w:rPr>${inner}</w:r>`;
+      const result = await read(
+        paragraph(
+          [
+            run('Shown '),
+            hidden('<w:t>secret</w:t>'),
+            hidden('<w:fldChar w:fldCharType="begin"/>'),
+            '<w:r><w:instrText> PAGE </w:instrText></w:r>',
+            '<w:r><w:fldChar w:fldCharType="separate"/></w:r>',
+            run('3'),
+            '<w:r><w:fldChar w:fldCharType="end"/></w:r>',
+          ].join(''),
+        ),
+      );
+      expect(blocks(result)[0]?.content).toEqual([
+        { type: 'text', text: 'Shown ' },
+        { type: 'variable', attrs: { key: 'page.current' } },
+      ]);
+      expect(warnings(result)).toEqual([
+        { code: 'content-left-out', detail: 'hidden text', count: 1 },
+      ]);
+    });
+
+    it('DOCE-IMPORT-2.2 shows all-capital text upper-case and warns for what the template sets', async () => {
+      const result = await read(
+        [
+          paragraph(run('Loud words', '<w:caps/>')),
+          paragraph(run('Quiet', '<w:smallCaps/><w:sz w:val="40"/>')),
+          paragraph(run('Centred'), '<w:jc w:val="center"/>'),
+          paragraph(run('Left'), '<w:jc w:val="left"/><w:ind w:left="0"/>'),
+          paragraph(run('Indented'), '<w:ind w:left="720" w:hanging="360"/>'),
+        ].join(''),
+      );
+      expect(blocks(result).slice(0, 2)).toEqual([para('LOUD WORDS'), para('Quiet')]);
+      expect(warnings(result)).toEqual([
+        { code: 'formatting-left-out', detail: 'size', count: 1 },
+        { code: 'formatting-left-out', detail: 'small capitals', count: 1 },
+        { code: 'formatting-left-out', detail: 'alignment', count: 1 },
+        { code: 'formatting-left-out', detail: 'indentation', count: 1 },
+      ]);
+    });
+
+    it('DOCE-IMPORT-2.2 reads symbol-font characters as the characters they show', async () => {
+      const sym = (font: string, code: string) =>
+        `<w:r><w:sym w:font="${font}" w:char="${code}"/></w:r>`;
+      const result = await read(
+        paragraph(
+          [
+            sym('Symbol', 'F061'),
+            sym('Symbol', '00B3'),
+            sym('Wingdings', 'F0FC'),
+            sym('Wingdings', 'F0A7'),
+            sym('Wingdings', 'F021'),
+            sym('Arial', 'F041'),
+            sym('Arial', '2192'),
+            run('abg', '<w:rFonts w:ascii="Symbol" w:hAnsi="Symbol"/>'),
+          ].join(''),
+        ),
+      );
+      expect(blocks(result)[0]).toEqual(para('α≥✔▪A→αβγ'));
+      expect(warnings(result)).toEqual([
+        { code: 'content-left-out', detail: 'wingdings character F021', count: 1 },
+      ]);
+    });
+
+    it('DOCE-IMPORT-2.2 reads a heading that shows nothing as an empty paragraph', async () => {
+      const styles =
+        '<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/></w:style>';
+      const result = await read({
+        styles,
+        body: [
+          paragraph('', '<w:pStyle w:val="Heading1"/>'),
+          paragraph(run('   '), '<w:pStyle w:val="Heading1"/>'),
+          paragraph(run('Real heading'), '<w:pStyle w:val="Heading1"/>'),
+          paragraph('', '<w:outlineLvl w:val="0"/>'),
+        ].join(''),
+      });
+      expect(blocks(result)).toEqual([
+        { type: 'paragraph' },
+        para('   '),
+        { type: 'heading', content: [{ type: 'text', text: 'Real heading' }] },
+        { type: 'paragraph' },
+      ]);
+    });
+  });
 });

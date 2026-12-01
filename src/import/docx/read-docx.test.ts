@@ -353,7 +353,8 @@ describe('reading word processing documents', () => {
       { type: 'paragraph', attrs: { style: 'lead' }, content: [text('Level 9')] },
       { type: 'paragraph', attrs: { style: 'lead' }, content: [text('Level x')] },
       para(text('a')),
-      para(text('\uf0b7')),
+      // Symbol's bullet at its private-use code is the bullet it shows.
+      para(text('•')),
     ]);
   });
 

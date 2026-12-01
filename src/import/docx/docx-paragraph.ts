@@ -90,19 +90,27 @@ function objectBlock(content: readonly StoredNode[], display: boolean): StoredNo
   return null;
 }
 
-// The heading or paragraph a role gives content, or null for a role that is not a text block.
+// Whether inline content shows nothing: no text but white space and no inline object.
+const showsNothing = (content: readonly StoredNode[]) =>
+  content.every((node) => node.type === 'text' && !node.text?.trim());
+
+// The heading or paragraph a role gives content, or null for a role that is not a text block. A
+// heading that shows nothing is a paragraph, so it takes no number and no place in the contents.
 function textBlock(
   role: ParagraphRole,
   level: { outline: number | null; paragraph: number },
   content: StoredNode[],
 ): StoredNode | null {
+  const empty = showsNothing(content);
+  if (empty && (role.kind === 'heading' || role.kind === 'title'))
+    return withContent('paragraph', {}, content);
   switch (role.kind) {
     case 'heading':
       return withContent('heading', role.level > 1 ? { level: role.level } : {}, content);
     case 'title':
       return withContent('heading', { title: true }, content);
     case 'custom': {
-      const at = level.outline;
+      const at = empty ? null : level.outline;
       if (at !== null)
         return withContent(
           'heading',
@@ -251,6 +259,22 @@ function contentOf(
   return inContents ? null : content;
 }
 
+const NO_INDENT = new Set(['left', 'start']);
+
+// Warnings for a paragraph's own alignment and indentation, which the template sets instead; a
+// numbered paragraph's indentation is its list's.
+function warnParagraphFormatting(
+  pPr: XmlElement | null,
+  numbered: boolean,
+  reading: ParagraphReading,
+): void {
+  const align = childValue(pPr, 'w:jc');
+  if (align && !NO_INDENT.has(align)) reading.warnings.add('formatting-left-out', 'alignment');
+  const indent = childElement(pPr, 'w:ind');
+  const indented = Object.values(indent?.attrs ?? {}).some((value) => Number(value) !== 0);
+  if (indented && !numbered) reading.warnings.add('formatting-left-out', 'indentation');
+}
+
 /** The pieces a paragraph (`w:p`) gives (DOCE-IMPORT-2.2). */
 export function readParagraph(p: XmlElement, reading: ParagraphReading): Piece[] {
   const pPr = childElement(p, 'w:pPr');
@@ -279,6 +303,7 @@ export function readParagraph(p: XmlElement, reading: ParagraphReading): Piece[]
     display: !!childElement(p, 'm:oMathPara'),
     listParagraph: reading.styles.isListParagraph(styleId),
   };
+  warnParagraphFormatting(pPr, numbering !== null, reading);
   const empty = content.length ? null : emptyPieces(pPr);
   if (empty) return empty;
   const appendix = reading.styles.namesOf(styleId).some((name) => /appendix|annex/.test(name));
