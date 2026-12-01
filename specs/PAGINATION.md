@@ -623,10 +623,10 @@ Verification: `src/pagination/projection-session.test.ts`, `src/components/docum
 
 ### DOCE-PAGINATION-7.27 - A caret not yet reported kept over measured drawings
 
-A change the editor makes itself from what it measures after a render, such as the change bars it draws from the lines it measures, shall first have the view read the selection the browser shows, on the pages and in the web layout: a caret a key moved that the browser has not reported yet, such as End's or Home's right after typing while the pages are laid out again, stays, and the next key acts there.
+A change the editor makes itself from what it measures after a render, such as the change bars it draws from the lines it measures, shall first have the view read the selection the browser shows, on the pages and in the web layout: a caret a key moved that the browser has not reported yet, such as End's or Home's right after typing while the pages are laid out again, stays, and the next key acts there. The side of a forced line start the browser drew that caret on is noted before the view reads it, as from the browser's report (DOCE-PAGINATION-11.7), so a caret End put at a line's end stays there.
 
-Implementation: `src/components/document-editor/change-lines-measure.ts`
-Verification: `e2e/version-cases.spec.ts`
+Implementation: `src/components/document-editor/change-lines-measure.ts`, `src/utils/dom-selection.ts`, `src/pagination/forced-caret.ts`
+Verification: `e2e/version-cases.spec.ts`, `src/utils/dom-selection.test.ts`, `e2e/layout-invariant.spec.ts`
 
 ## DOCE-PAGINATION-8 - Page headers and footers
 

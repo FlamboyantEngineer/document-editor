@@ -2,7 +2,12 @@ import { EditorState, NodeSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseMarkup } from '../../test/document-markup.js';
-import { drawKeepingSelection, keepInputAfterFocus } from './dom-selection.js';
+import {
+  beforeDomSelectionRead,
+  drawKeepingSelection,
+  keepInputAfterFocus,
+  readDomSelection,
+} from './dom-selection.js';
 
 // A view whose reader of DOM changes, focus and drawn selection are watched. `shown` tells whether
 // the selection the browser shows is the one the view last read; `state` is what the view holds.
@@ -161,5 +166,19 @@ describe('drawKeepingSelection', () => {
     });
     expect(getSelection()?.focusNode).toBe(gone.first);
     expect(gone.flush).not.toHaveBeenCalled();
+  });
+});
+
+describe('readDomSelection', () => {
+  it("DOCE-PAGINATION-11.7 DOCE-PAGINATION-7.27 notes the browser's selection before the view reads it, until stopped", () => {
+    const { view, flush } = watchedView();
+    const order: string[] = [];
+    flush.mockImplementation(() => order.push('read'));
+    const stop = beforeDomSelectionRead(view, () => order.push('noted'));
+    readDomSelection(view);
+    expect(order).toEqual(['noted', 'read']);
+    stop();
+    readDomSelection(view);
+    expect(order).toEqual(['noted', 'read', 'read']);
   });
 });
