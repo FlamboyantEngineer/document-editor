@@ -155,9 +155,9 @@ Verification: `src/components/document-comments/document-comments.test.tsx`
 
 ### DOCE-COMMENTS-2.6 - Commenting from the keyboard
 
-Mod-Alt-M, the context menu's Comment and the handle's `startComment()` shall start a thread on the selected text, or, without a selection, on the text block holding the caret, while the editor shows comments and the reader may comment; `startComment({ text })` starts its opening comment with the text (DOCE-COMMENTS-4.9).
+Mod-Alt-M, the context menu's Comment and the handle's `startComment()` shall start a thread on the selected text, or, without a selection, on the text block holding the caret, while the editor shows comments and the reader may comment; `startComment({ text })` starts its opening comment with the text (DOCE-COMMENTS-4.9). Mod-Alt-M works too for a reader who may comment on a document they may not edit (`editable` false, `canComment` not false): their document then takes focus (`tabindex` 0) as they press or select in it, so the key reaches it.
 
-Implementation: `src/components/document-editor/document-editor.tsx`, `src/components/document-editor/context-entries.ts`, `src/components/document-editor/editor-handle.ts`, `src/components/document-comments/document-comments.tsx`
+Implementation: `src/components/document-editor/document-editor.tsx`, `src/components/document-editor/editor-body.tsx`, `src/components/document-editor/editor-keys.ts`, `src/components/document-editor/context-entries.ts`, `src/components/document-editor/editor-handle.ts`, `src/components/document-comments/document-comments.tsx`
 Verification: `e2e/comments.spec.ts`
 
 ### DOCE-COMMENTS-2.7 - Editing, deleting and reacting
@@ -393,11 +393,18 @@ Verification: `src/components/document-comments/reply-typing.test.tsx`, `e2e/com
 Implementation: `src/collab/comment-store.ts`
 Verification: `src/collab/comment-upkeep-guard.test.ts`, `e2e/session-room.spec.ts`
 
+### DOCE-COMMENTS-2.40 - Pressing a card's controls
+
+A press on a control of a margin card that is not the active one, such as Resolve, Accept, Reject or a header menu on a card below the active card, shall act on that control however long the press is held: the card becomes the active one only after the press is released and its click has run (ui-components UIC-ANNOTATION-LAYER-2.11), so the cards are not laid out again while the press is held, in the cards and the markers presentations alike. A press on such a card itself, not one of its controls, focuses its reply box once the card is the active one (DOCE-COMMENTS-2.25), unless focus left the card meanwhile.
+
+Implementation: `src/components/document-comments/margin-card.tsx`, `src/components/document-comments/use-open-cards.ts`
+Verification: `src/components/document-comments/comment-opening.test.tsx`, `e2e/comments.spec.ts`, `e2e/session-room.spec.ts`
+
 ## DOCE-COMMENTS-3 - Comments in the browser
 
 ### DOCE-COMMENTS-3.1 - Level with the text
 
-Each card shall sit level with its anchor's first line, the cards stacked without overlap, and the card of the anchor the caret is in shall be the active one.
+Each card shall sit level with its anchor's first line, the cards stacked without overlap, and the card of the anchor the caret is in shall be the active one. In the cards presentation every card of the margin takes the margin's one width, however short its content; the reference sheets let only the markers presentation's entries take their content's width (DOCE-COMMENTS-3.5).
 
 Implementation: `src/components/document-comments/document-comments.tsx`, `src/components/document-comments/anchor-rects.ts`, `labs/reference/document.css`, `labs/src/comments.lab.tsx`
 Verification: `e2e/comments.spec.ts`

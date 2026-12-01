@@ -26,7 +26,7 @@ import type { DocumentEditorProps } from './document-editor.js';
 import { useDocumentValues } from './document-values.js';
 import type { ObjectDialog } from './editor-context.js';
 import type { CommentRefs } from './editor-handle.js';
-import { editorKeys } from './editor-keys.js';
+import { editorKeys, isCommentsOnly, useReadOnlyCommentKey } from './editor-keys.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 import { Following } from './editor-store.js';
 import { figurePasteHandlers, figurePasteOptions } from './figure-paste.js';
@@ -111,6 +111,7 @@ function useBodyViewProps({
   held: boolean;
 }) {
   const { editable = true, assets, feedback, onCopyLink } = props;
+  const commentsOnly = isCommentsOnly(props);
   const scripts = Boolean(props.scriptRunner);
   const host = useHostViewProps(props);
   const decorations = useWritingDecorations(props, labels, held);
@@ -128,7 +129,9 @@ function useBodyViewProps({
       // Always given, so helpers turned off take their decorations off the pages too.
       decorations: decorations ?? noDecorations,
       // The host's proofer checks the text; the browser's own spelling check stays off.
-      attributes: { spellcheck: 'false', dir },
+      // The read-only document takes focus as the reader selects in it when they may comment, so
+      // the comment key reaches it.
+      attributes: { spellcheck: 'false', dir, ...(commentsOnly ? { tabindex: '0' } : {}) },
       handleKeyDown: (view: EditorView, event: KeyboardEvent) => {
         plain.keydown(view, event);
         if (menuTakesKey(menuKeys, event)) return true;
@@ -171,6 +174,7 @@ function useBodyViewProps({
     onCopyLink,
     plain,
     dir,
+    commentsOnly,
   ]);
 }
 
@@ -261,6 +265,7 @@ export function EditorBody({
   const { onStateChange, editable = true, suggesting = false } = props;
   const { held, handlers: bodyHandlers } = useBodyHandlers(commentPointerRef);
   const viewProps = useBodyViewProps({ props, labels, startCommentRef, onDialog, menuKeys, held });
+  useReadOnlyCommentKey(view, startCommentRef, isCommentsOnly(props));
   const engineProps = useEngineProps(props, { engine, paged, viewProps });
   const attributes = useContentAttributes(props, hooks.slot('content').className);
   useOpeningChanges(view, props);

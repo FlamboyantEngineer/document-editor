@@ -2000,9 +2000,10 @@ a.de-contents__entry {
 
 /*
  * DOCE-COMMENTS-3.5: with markers, each entry starts where its marker is placed beside its page,
- * and the card it opens hangs from the marker's start rather than its end.
+ * and the card it opens hangs from the marker's start rather than its end. Only the markers' entries:
+ * the cards presentation's cards keep the margin's one width (DOCE-COMMENTS-3.1).
  */
-.de-document-comments__margin > [role='listitem'] {
+.de-document-comments__margin[data-presentation='icons'] > [role='listitem'] {
   justify-items: start;
 }
 
