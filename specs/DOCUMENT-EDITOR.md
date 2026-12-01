@@ -672,6 +672,13 @@ A snapshot and a static render of a stored document shall carry the print rules 
 Implementation: `src/engine/print-view.ts`, `src/engine/snapshot.ts`, `src/document/print.ts`
 Verification: `src/engine/snapshot.test.ts`, `src/document/print.test.ts`
 
+### DOCE-EDITOR-6.34 - Characters typed through AltGr
+
+A key press that types a character through AltGr (µ on a German layout, ś, ł and Ł on a Polish one, @ and # on a French one) shall type it and run no shortcut: neither `matchesShortcut` nor the document's keymap matches it. A press is AltGr when the browser flags the AltGraph modifier, or, as Windows reports AltGr and a held Ctrl+Alt, when Ctrl and Alt are held and `key` is a character other than the letter or digit of its physical key (a Shift on a digit still matches, as it types the layout's own character). A press with Cmd held is never AltGr, so the Mac's Cmd+Option shortcuts still match by their physical key.
+
+Implementation: `src/engine/shortcuts.ts`
+Verification: `src/engine/shortcuts.test.ts`, `e2e/shortcut-matrix.spec.ts`
+
 ## DOCE-EDITOR-7 - Banners
 
 ### DOCE-EDITOR-7.1 - The banner region
@@ -729,6 +736,13 @@ While suggesting, when the writer makes a change a suggestion cannot record, whi
 
 Implementation: `src/components/document-editor/banners.tsx`, `src/components/document-editor/banner-labels.ts`
 Verification: `src/components/document-editor/suggestion-refused-banner.test.tsx`
+
+### DOCE-EDITOR-7.9 - A page header or footer cut off
+
+On pages, when the latest layout cut off a page header or footer taller than a third of the page between its margins (`clippedRegions`, DOCE-PAGINATION-11.10), the editor shall show a `warning` banner (`regions-clipped`, `regionsClipped`, "A page header or footer is cut off") naming which (`regionsClippedDetail(regions)`) and saying to shorten it in the template; the template workspace's preview, which is the document editor, shows it as the template changes. A layout that cuts off the same regions draws nothing in React; the banner goes with the next layout that cuts off none, and in the web layout. Dismissed, it stays hidden until other regions are cut off.
+
+Implementation: `src/components/document-editor/banners.tsx`, `src/components/document-editor/banner-labels.ts`, `src/components/document-editor/use-editor-layout.tsx`, `src/pagination/layout-marks.ts`
+Verification: `src/components/document-editor/banners.test.tsx`, `e2e/page-regions.spec.ts`
 
 ## DOCE-EDITOR-8 - Side panels
 
@@ -851,6 +865,7 @@ Verification: `src/components/document-panels/side-panel-counts.test.tsx`, `src/
 | `de-forced-lines`                       | root      |                                                                                   | A block drawn on the layout engine's lines (DOCE-PAGINATION-11.2).                                                 |
 | `de-forced-lines__end`                  | slot      |                                                                                   | A wrapped line's last character, or an empty element after an inline node ending it, then a line feed.             |
 | `de-forced-lines__hyphen`               | slot      |                                                                                   | A soft hyphen ending a line: a hyphen, then the line feed only with `de-forced-lines__end`.                        |
+| `de-forced-lines__part-end`             | slot      |                                                                                   | The space or tab inside inline code ending a continued part's last line: no line feed, kept fitting.               |
 | `de-forced-lines__start`                | slot      |                                                                                   | A line's first character, where the line starts in from the content edge.                                          |
 | `de-forced-lines__justified`            | slot      |                                                                                   | A wrapped justified line's text.                                                                                   |
 | `data-lines`                            | attribute | a number                                                                          | On `de-forced-lines`: how many lines the engine computed.                                                          |
