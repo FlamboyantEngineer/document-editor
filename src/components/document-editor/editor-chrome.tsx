@@ -107,6 +107,7 @@ const ShownBottomChrome = memo(function ShownBottomChrome({
  */
 function TopChrome({
   props,
+  labels,
   templateStyle,
   findRequest,
   onFindClose,
@@ -121,17 +122,23 @@ function TopChrome({
     () => ({ onModeChange, modeReasons, onMarkupChange, markupReasons, modes }),
     [onModeChange, modeReasons, onMarkupChange, markupReasons, modes],
   );
-  const { template, scriptRunner, session, onSave, glossary, variables } = props;
+  const { template, scriptRunner, session, onSave, glossary, variables, assets, feedback } = props;
   const documentMenu = useMemo<DocumentMenuFeatures>(() => {
     // The toolbar's Save does what the save key does (DOCE-SESSION-9.2).
     const save = session ? () => void session.save().catch(() => undefined) : onSave;
     return { template, scriptRunner, exports, save };
   }, [template, scriptRunner, exports, session, onSave]);
   const zoom = useEditorZoom(props);
+  const images = useMemo(
+    () => figurePasteOptions({ assets, feedback }, labels),
+    [assets, feedback, labels],
+  );
   const menubarMenus = useMemo(
     () => ({
       view,
       openFind: openFind ? () => openFind('find') : null,
+      openReplace: openFind ? () => openFind('replace') : null,
+      images,
       zoom,
       scriptRunner,
       glossary,
@@ -140,7 +147,7 @@ function TopChrome({
       shell,
       exports,
     }),
-    [view, openFind, zoom, scriptRunner, glossary, variables, template, shell, exports],
+    [view, openFind, images, zoom, scriptRunner, glossary, variables, template, shell, exports],
   );
   return (
     <>
