@@ -1878,6 +1878,17 @@ a.de-contents__entry {
   text-decoration: line-through;
 }
 
+/* A footnote entry whose marker a suggestion inserts or deletes, marked as its marker is. */
+.de-document-editor [data-footnote-suggestion='insertion'] .pm-footnote-entry-content {
+  color: #116329;
+  text-decoration: underline;
+}
+
+.de-document-editor [data-footnote-suggestion='deletion'] .pm-footnote-entry-content {
+  color: #a40e26;
+  text-decoration: line-through;
+}
+
 .de-document-editor [data-suggestion-split-kind='insertion'] {
   box-shadow: -6px 0 0 -3px #1a7f37;
 }

@@ -1,4 +1,5 @@
 import type { Command, EditorState } from 'prosemirror-state';
+import type { DecorationSet } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import {
   caretAt,
@@ -8,8 +9,10 @@ import {
   paragraph,
   runCommand,
   text,
+  textPos,
 } from '../../test/footnote-fixtures.js';
 import { insertFootnote } from './footnotes.js';
+import { createSuggestedFootnoteEntries } from './suggested-footnote-entries.js';
 import { acceptAllSuggestions, rejectAllSuggestions } from './suggestion-decisions.js';
 import { suggestTransaction } from './suggestions.js';
 
@@ -65,5 +68,49 @@ describe('a footnote suggested', () => {
     const rejected = runCommand(suggested(), rejectAllSuggestions);
     expect(footnoteParts(rejected)).toEqual(['marker:n1', 'entry:n1:Old']);
     expect(footnoteParts(rejected, 'number')).toEqual(['marker:1', 'entry:1:Old']);
+  });
+});
+
+describe('the entry of a suggested marker', () => {
+  const withEntries = (state: EditorState) =>
+    state.reconfigure({ plugins: [...state.plugins, createSuggestedFootnoteEntries()] });
+
+  // Each entry the view marks, as its footnote's id and the change its marker's suggestion makes.
+  const marked = (state: EditorState) => {
+    const plugin = state.plugins.at(-1);
+    const set = plugin?.getState(state) as DecorationSet | undefined;
+    return (set?.find() ?? []).map((decoration) => {
+      const node = state.doc.nodeAt(decoration.from);
+      const change = (decoration.spec as { footnoteSuggestion?: string }).footnoteSuggestion;
+      return `${String(node?.attrs.footnoteId)}:${change ?? ''}`;
+    });
+  };
+
+  const deleteMarker: Command = (state, dispatch) => {
+    const pos = textPos(state, ' and', 0) - 1;
+    dispatch?.(state.tr.delete(pos, pos + 1));
+    return true;
+  };
+
+  const start = () =>
+    withEntries(footnoteState([paragraph(text('One'), note('n1', 'First'), text(' and two.'))]));
+
+  it('DOCE-FOOTNOTES-1.8 marks the entry of a marker suggested for deletion, until it is decided', () => {
+    const state = suggest(start(), deleteMarker);
+    expect(markerMarks(state)).toEqual(['deletion']);
+    expect(marked(state)).toEqual(['n1:deletion']);
+    const typed = runCommand(caretAt(state, 'First', 5), (each, dispatch) => {
+      dispatch?.(each.tr.insertText('!'));
+      return true;
+    });
+    expect(marked(typed)).toEqual(['n1:deletion']);
+    expect(marked(runCommand(state, rejectAllSuggestions))).toEqual([]);
+    expect(marked(runCommand(state, acceptAllSuggestions))).toEqual([]);
+  });
+
+  it('DOCE-FOOTNOTES-1.8 marks the entry of a suggested footnote as inserted', () => {
+    const state = suggest(caretAt(start(), 'two', 3), insertFootnote({ newId: () => 'n0' }));
+    expect(marked(state)).toEqual(['n0:insertion']);
+    expect(marked(start())).toEqual([]);
   });
 });

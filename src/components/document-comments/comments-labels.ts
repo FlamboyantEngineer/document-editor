@@ -29,6 +29,13 @@ export interface DocumentCommentsLabels {
   whitespace: (text: string) => string;
   /** Describes a suggestion that only changes formatting. */
   format: string;
+  /**
+   * Names what a suggestion adds or deletes that is not text, by its node type's name: a
+   * footnote, a picture, an equation, an empty paragraph.
+   */
+  objectName: (type: string) => string;
+  /** Describes a suggestion that adds, or deletes, such objects alone: "Delete footnote". */
+  objectChange: (change: 'insert' | 'delete', name: string) => string;
   /** Names a suggestion's card. */
   suggestion: string;
   /** Names a suggestion's Accept and Reject. */
@@ -88,6 +95,21 @@ function nameWhitespace(text: string): string {
   return `(${parts.join(', ') || 'whitespace'})`;
 }
 
+const OBJECT_NAMES: Readonly<Record<string, string>> = {
+  footnote_reference: 'footnote',
+  image: 'picture',
+  math_inline: 'equation',
+  math_display: 'equation',
+  mention: 'mention',
+  template_variable: 'variable',
+  signature: 'signature',
+  abbreviation_reference: 'abbreviation',
+  embed_inline: 'embed',
+  hard_break: 'line break',
+  paragraph: 'paragraph',
+  heading: 'heading',
+};
+
 /** The labels of the comments margin unless the host gives its own. */
 export const DEFAULT_COMMENTS_LABELS: DocumentCommentsLabels = {
   comments: 'Comments',
@@ -105,6 +127,9 @@ export const DEFAULT_COMMENTS_LABELS: DocumentCommentsLabels = {
   blockBreak: ' ¶ ',
   whitespace: nameWhitespace,
   format: 'Change the formatting',
+  objectName: (type) =>
+    (Object.hasOwn(OBJECT_NAMES, type) ? OBJECT_NAMES[type] : undefined) ?? 'object',
+  objectChange: (change, name) => `${change === 'insert' ? 'Add' : 'Delete'} ${name}`,
   suggestion: 'Suggestion',
   decide: 'Decide',
   someone: 'Someone',

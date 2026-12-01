@@ -64,6 +64,13 @@ A double click on a marker shall show its entry, and a double click on an entry'
 Implementation: `src/engine/footnotes.ts`
 Verification: `src/engine/footnotes.test.ts`
 
+### DOCE-FOOTNOTES-1.8 - Entries of suggested markers
+
+A footnote entry whose marker a suggestion inserts or deletes shall carry `data-footnote-suggestion` (`insertion` or `deletion`) in every view, the pages' too, so a stylesheet marks the entry as it marks the marker: suggesting the deletion of a marker shows its entry struck, until the suggestion is decided. The hook is a decoration (`createSuggestedFootnoteEntries`), never content, found again after any change but typing.
+
+Implementation: `src/engine/suggested-footnote-entries.ts`, `src/engine/footnote-plugins.ts`, `labs/reference/document.css`
+Verification: `src/engine/suggested-footnotes.test.ts`
+
 ## DOCE-FOOTNOTES-2 - Numbers each view shows
 
 ### DOCE-FOOTNOTES-2.1 - Numbers through the document, in each section or on each page
@@ -91,6 +98,7 @@ Verification: `e2e/regression.spec.ts`
 
 ## Hooks
 
-| Hook               | Kind      | Values            | Description                                                                  |
-| ------------------ | --------- | ----------------- | ---------------------------------------------------------------------------- |
-| `data-de-revealed` | attribute | `entry`, `marker` | On the footnote entry or marker the reader was taken to, until they move on. |
+| Hook                       | Kind      | Values                  | Description                                                                            |
+| -------------------------- | --------- | ----------------------- | -------------------------------------------------------------------------------------- |
+| `data-de-revealed`         | attribute | `entry`, `marker`       | On the footnote entry or marker the reader was taken to, until they move on.           |
+| `data-footnote-suggestion` | attribute | `insertion`, `deletion` | On a footnote entry whose marker a suggestion inserts or deletes (DOCE-FOOTNOTES-1.8). |

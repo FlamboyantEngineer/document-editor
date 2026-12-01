@@ -12,6 +12,7 @@ const suggestion = (id: string, fields: Partial<Suggestion>): Suggestion => ({
   inserted: '',
   deleted: '',
   formatted: false,
+  objects: [],
   ...fields,
 });
 
@@ -89,6 +90,20 @@ describe('planSuggestionThreads', () => {
       recreate: [],
       remove: [],
     });
+  });
+
+  it('DOCE-COMMENTS-2.46 records a suggestion of objects alone by what it does to them', () => {
+    const picture = { change: 'insert', type: 'image', text: '' } as const;
+    const footnote = { change: 'delete', type: 'footnote_reference', text: 'A note.' } as const;
+    const plan = planSuggestionThreads(
+      [
+        suggestion('added', { objects: [picture] }),
+        suggestion('removed', { objects: [footnote], from: 4, to: 5 }),
+        suggestion('both', { objects: [picture, footnote], from: 6, to: 8 }),
+      ],
+      { me: 'ada', threads: new Map(), textOf: () => '' },
+    );
+    expect(plan.start.map((each) => each.change.kind)).toEqual(['insert', 'delete', 'replace']);
   });
 
   it('DOCE-COMMENTS-2.36 starts again a listed store’s missing thread, for any writer', () => {

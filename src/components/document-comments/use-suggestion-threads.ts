@@ -35,11 +35,18 @@ const otherDocument = (before: EditorState, after: EditorState) => before.doc !=
 // How long the reader pauses before the threads follow their suggestions, by default.
 const DEFAULT_DELAY = 800;
 
-/** What a suggestion does, as its thread records it: a change of formatting alone is `format`. */
-function suggestionChange({ inserted, deleted, formatted }: Suggestion): CommentChange {
+/**
+ * What a suggestion does, as its thread records it: a change of formatting alone is `format`, and
+ * one of objects alone, such as an added picture, is by what it does to them (DOCE-COMMENTS-2.46).
+ */
+function suggestionChange({ inserted, deleted, formatted, objects }: Suggestion): CommentChange {
   if (inserted && deleted) return { kind: 'replace', inserted, deleted };
   if (inserted) return { kind: 'insert', inserted };
-  return !deleted && formatted ? { kind: 'format' } : { kind: 'delete', deleted };
+  if (deleted) return { kind: 'delete', deleted };
+  const changes = new Set(objects.map((object) => object.change));
+  if (changes.size > 1) return { kind: 'replace', inserted, deleted };
+  if (changes.has('insert')) return { kind: 'insert', inserted };
+  return formatted && changes.size === 0 ? { kind: 'format' } : { kind: 'delete', deleted };
 }
 
 const sameChange = (a: CommentChange | null | undefined, b: CommentChange) =>
