@@ -17,6 +17,7 @@ import { DecorationSet, type EditorView } from 'prosemirror-view';
 import { viewOnlyInline } from '../utils/view-only-decorations.js';
 import { isEditRangeLocked } from './edit-lock.js';
 import { replaceMarkedText } from './replace-text.js';
+import { scrollRangeIntoView } from './reveal.js';
 import { searchHistoryKey, willCloseSearchHistory } from './search-history.js';
 import {
   findMatches,
@@ -275,7 +276,8 @@ export function setSearch(
   };
 }
 
-// Selects a match and makes it current.
+// Selects a match and makes it current; the selection reveal brings it into view, from the find
+// bar too (DOCE-EDITING-2.12).
 function selectAt(state: EditorState, index: number) {
   const match = searchKey.getState(state)?.matches[index];
   if (!match) return null;
@@ -305,13 +307,6 @@ export const selectNextMatch: Command = selectMatch(1);
 /** Selects the find bar's previous match, wrapping to the last. */
 export const selectPreviousMatch: Command = selectMatch(-1);
 
-// Scrolls a position's text into the middle of the view.
-function scrollTo(view: EditorView, pos: number) {
-  const { node } = view.domAtPos(pos);
-  const element = node.nodeType === 1 ? (node as Element) : node.parentElement;
-  if (element && 'scrollIntoView' in element) element.scrollIntoView({ block: 'center' });
-}
-
 /**
  * Makes a match of a search current and scrolls it into view, leaving the selection where it is,
  * so the writer's caret stays put while they look through the matches.
@@ -321,7 +316,7 @@ export function revealMatchAt(index: number, scope: SearchScope = 'find'): Comma
     const match = searchState(state, scope)?.matches[index];
     if (!match) return false;
     dispatch?.(state.tr.setMeta(keys[scope], { current: index }).setMeta('addToHistory', false));
-    if (view) scrollTo(view, match.from);
+    if (view) scrollRangeIntoView(view, match, { align: 'center' });
     return true;
   };
 }
