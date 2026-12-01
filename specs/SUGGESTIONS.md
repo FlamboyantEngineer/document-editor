@@ -67,6 +67,13 @@ Joining text blocks while suggesting, as Backspace at a block's start, Delete at
 Implementation: `src/engine/suggested-joins.ts`, `src/engine/suggestions.ts`, `src/engine/suggestion-decisions.ts`, `src/engine/suggestion-refusal.ts`
 Verification: `src/engine/suggestions.test.ts`, `src/engine/suggestion-refusal.test.ts`, `src/collab/room-changes.test.ts`, `e2e/suggestions.spec.ts`
 
+### DOCE-SUGGESTIONS-1.10 - Who suggests
+
+The document editor's suggestions shall be by its `author`, and, with no `author`, by the reader its `comments` identity names, the same person the editor decides suggestions as (`editorSuggestionPolicy`); with neither, a suggestion names no writer.
+
+Implementation: `src/components/document-editor/suggestion-policy.ts`, `src/components/document-editor/editor-body.tsx`, `src/components/document-editor/use-editor-layout.tsx`
+Verification: `src/components/document-editor/suggestion-policy.test.tsx`
+
 ## DOCE-SUGGESTIONS-2 - Deciding suggestions
 
 ### DOCE-SUGGESTIONS-2.1 - One suggestion

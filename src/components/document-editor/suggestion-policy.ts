@@ -5,6 +5,18 @@ import type { SuggestionPolicy } from '../../engine/index.js';
 import type { DocumentEditorProps } from './document-editor.js';
 import { canDecideSuggestions } from './save-status-item.js';
 
+/**
+ * Who the reader's suggestions are by: the editor's `author`, else the reader the comments know,
+ * the same person the policy decides as (DOCE-SUGGESTIONS-1.10).
+ */
+export function suggestionAuthor(
+  props: Pick<DocumentEditorProps, 'author'> & {
+    readonly comments?: Pick<NonNullable<DocumentEditorProps['comments']>, 'identity'> | undefined;
+  },
+): string | null {
+  return props.author ?? props.comments?.identity.currentPerson().id ?? null;
+}
+
 /** The policy for deciding suggestions in an editor with these props. */
 export function editorSuggestionPolicy(
   props: Pick<DocumentEditorProps, 'editable' | 'suggesting' | 'author' | 'capabilities'> & {
@@ -14,7 +26,7 @@ export function editorSuggestionPolicy(
 ): SuggestionPolicy {
   const { editable = true, suggesting = false, comments } = props;
   return {
-    me: props.author ?? comments?.identity.currentPerson().id ?? null,
+    me: suggestionAuthor(props),
     canDecide: canDecideSuggestions({ editable, suggesting, capabilities: props.capabilities }),
     canWithdraw: editable,
     decide: comments?.decide,

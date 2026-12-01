@@ -400,6 +400,13 @@ A press on a control of a margin card that is not the active one, such as Resolv
 Implementation: `src/components/document-comments/margin-card.tsx`, `src/components/document-comments/use-open-cards.ts`
 Verification: `src/components/document-comments/comment-opening.test.tsx`, `e2e/comments.spec.ts`, `e2e/session-room.spec.ts`
 
+### DOCE-COMMENTS-2.41 - A suggestion's thread
+
+A suggestion's thread shall be the thread that names it (`suggestion`), and, while none does, the thread its marks name (`commentId`); among several threads naming it, the one its marks name, else the first; a deleted thread names none. So a suggestion that changes formatting alone, a suggested block with no text, and a suggestion a reader who may only comment replied on, whose marks name no thread, show their thread on their card in the margin and the panel, have their decision recorded on it (DOCE-COMMENTS-2.19), and get no second thread from `suggestionThreads` (DOCE-COMMENTS-2.21, DOCE-COMMENTS-2.36). A reply on a suggestion's card that starts its thread stores the thread with the suggestion and the text it quotes (the text it formats, for a change of formatting alone), then names it on the suggestion's marks where the reader may change them; the thread stays when the marks cannot name it, since it holds the reader's comment.
+
+Implementation: `src/components/document-comments/suggestion-thread-lookup.ts`, `src/components/document-comments/comment-items.tsx`, `src/components/document-comments/use-suggestion-threads.ts`, `src/components/document-comments/use-decision-records.ts`
+Verification: `src/components/document-comments/suggestion-thread-lookup.test.tsx`, `e2e/comments.spec.ts`
+
 ## DOCE-COMMENTS-3 - Comments in the browser
 
 ### DOCE-COMMENTS-3.1 - Level with the text
