@@ -124,11 +124,9 @@ function updateIndex(index: AnchorIndex, tr: Transaction): AnchorIndex {
   if (blocks.size > rescanLimit) return buildIndex(tr.doc);
   // A stretch in a scanned block, or one a change spread over several blocks, is scanned again.
   const scanned = [...blocks].map(([at, block]) => ({ from: at, to: at + block.content.size }));
-  const inScanned = ({ from, to }: CommentRange) =>
-    scanned.some((block) => from <= block.to && to >= block.from);
   const next = new Map<string, IndexedRange[]>();
   for (const [thread, ranges] of index) {
-    const kept = keptRanges(ranges, tr, inScanned);
+    const kept = keptRanges(ranges, tr, scanned);
     if (kept.length > 0) next.set(thread, kept);
   }
   const rescanned = [...blocks].flatMap(([at, block]) => [...scanBlock(next, block, at)]);
@@ -141,16 +139,15 @@ function updateIndex(index: AnchorIndex, tr: Transaction): AnchorIndex {
 function keptRanges(
   ranges: readonly IndexedRange[],
   tr: Transaction,
-  inScanned: (range: CommentRange) => boolean,
+  scanned: readonly CommentRange[],
 ): IndexedRange[] {
-  const kept: IndexedRange[] = [];
-  for (const range of ranges) {
+  return ranges.flatMap((range) => {
     const from = tr.mapping.map(range.from, 1);
     const to = tr.mapping.map(range.to, -1);
     const mapped = from === range.from && to === range.to ? range : { ...range, from, to };
-    if (mapped.from < mapped.to && !inScanned(mapped)) kept.push(mapped);
-  }
-  return kept;
+    const rescanned = scanned.some((block) => from <= block.to && to >= block.from);
+    return from < to && !rescanned ? [mapped] : [];
+  });
 }
 
 // The marked anchors, the anchors placed by threads' targets where no mark anchors them, and the
@@ -319,9 +316,9 @@ function anchorsAround(
   const around = new Map<string, readonly IndexedRange[]>();
   for (const node of [$pos.nodeBefore, $pos.nodeAfter]) {
     for (const mark of node?.marks ?? []) {
-      const thread = isAnchorMark(mark) ? String(mark.attrs.commentId) : null;
-      const ranges = thread === null ? undefined : value.marks.get(thread);
-      if (thread !== null && ranges) around.set(thread, ranges);
+      const thread = String(mark.attrs.commentId);
+      const ranges = isAnchorMark(mark) ? value.marks.get(thread) : undefined;
+      if (ranges) around.set(thread, ranges);
     }
   }
   for (const [thread, ranges] of value.placed) {
@@ -369,9 +366,8 @@ export function createCommentAnchors(): Plugin<AnchorsState> {
       decorations(state) {
         const value = anchorsKey.getState(state);
         const thread = activeCommentThread(state);
-        const ranges =
-          thread === null ? null : (value?.marks.get(thread) ?? value?.placed.get(thread));
-        const active = (ranges ?? []).map(({ from, to }) =>
+        const anchor = thread === null ? null : commentAnchorByThread(state, thread);
+        const active = (anchor?.ranges ?? []).map(({ from, to }) =>
           Decoration.inline(from, to, { 'data-comment-active': 'true' }),
         );
         const placed = value ? placedDecorations(value.placed) : [];
