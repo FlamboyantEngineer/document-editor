@@ -51,13 +51,15 @@ function holdsOthers(node: Node, split: string, actor: string | null): boolean {
   return held;
 }
 
-// The inline content of blocks in order, as runs of text with their marks other than the split's
-// own suggestion marks, adjacent runs with the same marks joined.
-function runsOf(blocks: readonly Placed[], split: string): string {
+// The text of blocks that holds another writer's suggestion, in order: runs of text with their
+// marks other than the split's own suggestion marks, adjacent runs with the same marks joined. The
+// text around them is the writer's to change, as a paste in a split changes it (DOCE-SUGGESTIONS-1.12).
+function othersRunsOf(blocks: readonly Placed[], split: string, actor: string | null): string {
   const runs: { text: string; marks: string }[] = [];
   for (const { node } of blocks) {
     node.descendants((child) => {
       if (!child.isInline) return true;
+      if (!child.marks.some((mark) => othersSuggestion(mark, split, actor))) return false;
       const marks = JSON.stringify(
         child.marks.filter((mark) => !isSuggestion(mark) || mark.attrs.dataId !== split),
       );
@@ -73,12 +75,14 @@ function runsOf(blocks: readonly Placed[], split: string): string {
 
 /**
  * The document a change leaves, as the guard judges it: a writer's new suggested split or join
- * whose struck blocks hold another writer's pending suggestion must copy that text into the blocks
- * it inserts, marks and all, so the suggestion stays pending whichever way the split is decided
- * (DOCE-SUGGESTIONS-1.4). Those copies are read as the split's own text, which they are while it is
- * pending, so the rest of the guard judges a split that copies nothing. Null when such a split's
- * inserted blocks are not a faithful copy of the blocks it strikes, which would decide or change
- * the other writer's suggestion with it. A writer who may edit is judged on the document as it is.
+ * whose struck blocks hold another writer's pending suggestion must copy that suggestion's text
+ * into the blocks it inserts, marks and all and in order, so the suggestion stays pending whichever
+ * way the split is decided (DOCE-SUGGESTIONS-1.4); the text around it may change, as pasted
+ * paragraphs change it (DOCE-SUGGESTIONS-1.12). Those copies are read as the split's own text,
+ * which they are while it is pending, so the rest of the guard judges a split that copies nothing.
+ * Null when such a split's inserted blocks do not copy the other writer's suggestion faithfully,
+ * which would decide or change it with the split. A writer who may edit is judged on the document
+ * as it is.
  */
 export function readSplitCopies(
   before: Node,
@@ -91,7 +95,8 @@ export function readSplitCopies(
   for (const [id, split] of readSplits(after)) {
     if (!split.inserted.length || previous.has(id)) continue;
     if (!split.struck.some(({ node }) => holdsOthers(node, id, actor))) continue;
-    if (runsOf(split.struck, id) !== runsOf(split.inserted, id)) return null;
+    if (othersRunsOf(split.struck, id, actor) !== othersRunsOf(split.inserted, id, actor))
+      return null;
     copied.push({ split: id, blocks: split.inserted });
   }
   if (!copied.length) return after;
