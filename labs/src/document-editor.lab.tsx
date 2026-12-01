@@ -41,6 +41,7 @@ import { startCollaborators } from './collaborators.js';
 import { HOST_CONTEXT_MENU, isLockedParagraph } from './host-context-menu.js';
 import { HostPanel, useHostPanel } from './host-panel.js';
 import { HOST_TOOLBAR } from './host-toolbar.js';
+import { labBanners } from './lab-banners.js';
 import { sampleDocument } from './lab-document.js';
 import { markReadyWhenSettled } from './lab-ready.js';
 import { LAB_FONTS } from './served-fonts.js';
@@ -183,6 +184,12 @@ function Lab() {
   const [tableHandles, setTableHandles] = useState(true);
   const [hostItems, setHostItems] = useState(true);
   const [banner, setBanner] = useState(false);
+  const [moreBanners, setMoreBanners] = useState(false);
+  // The same array while the banners are, as a host keeps it.
+  const banners = useMemo(
+    () => labBanners({ banner, moreBanners, setBanner, setMoreBanners }),
+    [banner, moreBanners],
+  );
   const [view, setView] = useState<EditorView | null>(null);
   const handle = useRef<DocumentEditorHandle>(null);
   const host = useHostPanel(handle);
@@ -372,6 +379,15 @@ function Lab() {
           <label>
             <input
               type="checkbox"
+              name="more-banners"
+              checked={moreBanners}
+              onChange={(event) => setMoreBanners(event.currentTarget.checked)}
+            />{' '}
+            Notice stack
+          </label>
+          <label>
+            <input
+              type="checkbox"
               name="collaborators"
               checked={collaborators}
               onChange={(event) => setCollaborators(event.currentTarget.checked)}
@@ -420,19 +436,7 @@ function Lab() {
         lead={hostItems ? <p className="lab-lead">Sample document · draft</p> : undefined}
         placeholder={<p>Laying out the pages…</p>}
         overview
-        banners={
-          banner
-            ? [
-                {
-                  id: 'review',
-                  tone: 'info',
-                  title: 'In review',
-                  description: 'Reviewers are reading this version.',
-                  onDismiss: () => setBanner(false),
-                },
-              ]
-            : undefined
-        }
+        banners={banners}
         find
         repairIds
         zoom={zoom}

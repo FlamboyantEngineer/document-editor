@@ -838,6 +838,57 @@ test.describe('document editor lab', () => {
     expect(await target.boundingBox()).toEqual(before);
   });
 
+  test('DOCE-EDITOR-7.5 keeps a stack of banners opaque and within a share of the document', async ({
+    lab,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await lab.open('document-editor');
+    for (const name of ['Banner', 'Notice stack']) {
+      await page
+        .getByLabel(name, { exact: true })
+        .evaluate((input) => (input as HTMLInputElement).click());
+    }
+    const notices = page.getByRole('region', { name: 'Document notices' });
+    await expect(notices.locator('[data-banner]')).toHaveCount(3);
+    // Each banner hides what lies under it: its background has no transparency.
+    const alphas = await notices.locator('[data-banner]').evaluateAll((banners) =>
+      banners.map((banner) => {
+        const probe = document.createElement('canvas').getContext('2d');
+        if (!probe) return 0;
+        probe.fillStyle = getComputedStyle(banner).backgroundColor;
+        probe.fillRect(0, 0, 1, 1);
+        return probe.getImageData(0, 0, 1, 1).data[3];
+      }),
+    );
+    expect(alphas).toEqual([255, 255, 255]);
+    const share = () =>
+      page.evaluate(() => {
+        const region = document.querySelector('.de-document-editor__banners');
+        const column = document.querySelector('.de-document-editor__center');
+        const scroller = region?.querySelector('.ui-scroll-region__viewport');
+        if (!region || !column || !scroller) return null;
+        return {
+          region: region.getBoundingClientRect().height,
+          column: column.getBoundingClientRect().height,
+          scrolls: scroller.scrollHeight > scroller.clientHeight + 1,
+        };
+      });
+    // Wide, the three fit in a third of the document's height.
+    await expect.poll(async () => (await share())?.scrolls).toBe(false);
+    const wide = await share();
+    expect(wide && wide.region).toBeLessThanOrEqual((wide?.column ?? 0) / 3 + 1);
+    // Narrow and short, one banner's height shows and the rest scroll, never past half.
+    await page.setViewportSize({ width: 380, height: 760 });
+    await expect.poll(async () => (await share())?.scrolls).toBe(true);
+    const narrow = await share();
+    if (!narrow) throw new Error('The banners should show.');
+    expect(narrow.region).toBeLessThanOrEqual(
+      Math.max(narrow.column / 3, Math.min(72, narrow.column / 2)) + 1,
+    );
+    expect(narrow.region).toBeLessThanOrEqual(narrow.column / 2 + 1);
+  });
+
   test('DOCE-EDITOR-4.18 DOCE-EDITOR-4.19 shows the lead, then the pages, with the overview beside the native scrollbar', async ({
     lab,
     page,
