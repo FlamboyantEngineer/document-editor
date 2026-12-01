@@ -22,11 +22,14 @@ export interface SectionScope {
   readonly page: PageSettings;
   readonly header: StoredContent;
   readonly footer: StoredContent;
-  /**
-   * The room the header and the footer take at least, with their space to the body, in twips; null
-   * for one with no content, which takes none.
-   */
-  readonly reserved: { readonly header: number | null; readonly footer: number | null };
+  /** The room the header and the footer take; null for one with no content, which takes none. */
+  readonly reserved: { readonly header: RegionRoom | null; readonly footer: RegionRoom | null };
+}
+
+/** The height a page header or footer keeps at least, and its space to the body, in twips. */
+interface RegionRoom {
+  readonly height: number;
+  readonly gap: number;
 }
 
 /** How a section's properties are written: its regions' parts and the document's direction. */
@@ -61,12 +64,12 @@ function reservedOf(
   template: TemplateFile,
   scope: TemplateSection | null,
   region: 'header' | 'footer',
-): number {
+): RegionRoom {
   const twips = (length: string | null) => toTwips(length) ?? 0;
-  return (
-    twips(resolveRegionHeight(template, scope, region)) +
-    twips(resolveRegionSpacing(template, scope, region))
-  );
+  return {
+    height: twips(resolveRegionHeight(template, scope, region)),
+    gap: twips(resolveRegionSpacing(template, scope, region)),
+  };
 }
 
 /** What a stored section is written with, from its resolved template. */
@@ -86,22 +89,40 @@ export function resolveSectionScope(template: TemplateFile, section: StoredSecti
   };
 }
 
+// A page's width and height in twips, turned for landscape.
+function pageSize(page: PageSettings): { width: number; height: number } {
+  const size = PAGE_SIZE_DIMENSIONS[page.size ?? 'A4'] ?? A4;
+  const across = toTwips(size.width) ?? 11906;
+  const down = toTwips(size.height) ?? 16838;
+  return page.orientation === 'landscape'
+    ? { width: down, height: across }
+    : { width: across, height: down };
+}
+
+const marginOf = (page: PageSettings, side: 'top' | 'right' | 'bottom' | 'left') =>
+  toTwips(page.margins?.[side]) ?? 1440;
+
+/** The width a section's text takes, between its side margins, in twips. */
+export function sectionTextWidth(page: PageSettings): number {
+  return Math.max(1, pageSize(page).width - marginOf(page, 'left') - marginOf(page, 'right'));
+}
+
 /**
  * A section's margins. As in the editor, a header with content starts at the top margin and the
  * body after its height and its space to the body; a footer likewise above the bottom margin.
- * Word moves the body further when a region's content is taller than that. A section with no
- * header puts its empty one at the page's edge, where it takes no room from the body.
+ * The region ends in its space to the body (`writeRegionPart`), so where its content is taller
+ * than its height, Word moves the body past both. A section with no header puts its empty one at
+ * the page's edge, where it takes no room from the body.
  */
 function pageMargins(scope: Pick<SectionScope, 'page' | 'reserved'>): string {
-  const margin = (side: 'top' | 'right' | 'bottom' | 'left') =>
-    toTwips(scope.page.margins?.[side]) ?? 1440;
+  const margin = (side: 'top' | 'right' | 'bottom' | 'left') => marginOf(scope.page, side);
   const top = margin('top');
   const bottom = margin('bottom');
   const { header, footer } = scope.reserved;
   const attributes = [
-    ['top', top + (header ?? 0)],
+    ['top', top + (header ? header.height + header.gap : 0)],
     ['right', margin('right')],
-    ['bottom', bottom + (footer ?? 0)],
+    ['bottom', bottom + (footer ? footer.height + footer.gap : 0)],
     ['left', margin('left')],
     ['header', header === null ? 0 : top],
     ['footer', footer === null ? 0 : bottom],
@@ -117,12 +138,8 @@ export function sectionProperties(
 ): string {
   const { page } = scope;
   const parts = writing.parts ?? {};
-  const size = PAGE_SIZE_DIMENSIONS[page.size ?? 'A4'] ?? A4;
+  const { width, height } = pageSize(page);
   const landscape = page.orientation === 'landscape';
-  const across = toTwips(size.width) ?? 11906;
-  const down = toTwips(size.height) ?? 16838;
-  const width = landscape ? down : across;
-  const height = landscape ? across : down;
   return [
     '<w:sectPr>',
     parts.header ? `<w:headerReference w:type="default" r:id="${parts.header}"/>` : '',

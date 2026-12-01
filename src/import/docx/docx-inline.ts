@@ -57,6 +57,9 @@ export interface DocxReading {
 const MONOSPACE =
   /^(courier( new)?|consolas|menlo|monaco|lucida console|source code pro|monospace)$/i;
 
+// The character style the writer sets inline code in, whatever its font.
+const INLINE_CODE = 'InlineCode';
+
 // The run properties that turn a mark on, and the character styles that mean the same.
 const TOGGLES: readonly (readonly [string, readonly string[], string | null])[] = [
   ['bold', ['w:b'], 'Strong'],
@@ -74,7 +77,8 @@ function warnFormatting(rPr: XmlElement | null, reading: DocxReading): void {
     reading.warnings.add('formatting-left-out', 'highlight');
   }
   const font = childValue(rPr, 'w:rFonts', 'w:ascii');
-  if (font && !MONOSPACE.test(font)) reading.warnings.add('formatting-left-out', 'font');
+  const code = childValue(rPr, 'w:rStyle') === INLINE_CODE;
+  if (font && !code && !MONOSPACE.test(font)) reading.warnings.add('formatting-left-out', 'font');
 }
 
 // The marks a run's properties give.
@@ -87,7 +91,7 @@ function runMarks(rPr: XmlElement | null, reading: DocxReading): StoredMark[] {
   const align = childValue(rPr, 'w:vertAlign');
   if (align === 'superscript' || align === 'subscript') marks.push({ type: align });
   const font = childValue(rPr, 'w:rFonts', 'w:ascii');
-  if (font && MONOSPACE.test(font)) marks.push({ type: 'code' });
+  if ((font && MONOSPACE.test(font)) || style === INLINE_CODE) marks.push({ type: 'code' });
   warnFormatting(rPr, reading);
   return marks;
 }
