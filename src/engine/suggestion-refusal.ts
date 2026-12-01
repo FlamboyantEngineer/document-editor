@@ -16,6 +16,7 @@ import {
 } from 'prosemirror-transform';
 import { cannotRecordFormatting } from './format-change-marks.js';
 import { blockFormatOf, changesBlockFormat } from './suggested-formatting.js';
+import { hasKindAttrs } from './suggested-objects.js';
 import { inlineRuns } from './suggestions.js';
 
 /**
@@ -24,11 +25,20 @@ import { inlineRuns } from './suggestions.js';
  * item, or a block laid out across pages), a join of blocks a suggestion cannot join (in different
  * parents, or a block already suggested or laid out across pages), the insertion of a block that
  * cannot be suggested, a change of formatting a suggestion cannot record, the deletion of a whole
- * object nothing in it names as the writer's, a change of formatting another writer suggested
+ * object nothing in it names as the writer's, a split of a block that holds a pending suggestion
+ * the halves cannot copy, such as another writer's, a change of formatting another writer suggested
  * (DOCE-SUGGESTIONS-4.6), or another change.
  */
 export type SuggestionRefusalReason =
-  'structure' | 'split' | 'join' | 'block' | 'formatting' | 'object' | 'other' | 'othersFormatting';
+  | 'structure'
+  | 'split'
+  | 'join'
+  | 'block'
+  | 'formatting'
+  | 'object'
+  | 'pending'
+  | 'other'
+  | 'othersFormatting';
 
 /** The change suggest mode refused last, until the writer's next change. */
 export interface SuggestionRefusal {
@@ -71,6 +81,24 @@ function joins(doc: ProseMirrorNode, from: number, to: number): boolean {
   return Boolean(node?.isTextblock && !node.content.size && to === from + node.nodeSize);
 }
 
+// Whether a block's text holds a suggested insertion or deletion.
+function holdsSuggestion(node: ProseMirrorNode): boolean {
+  let held = false;
+  node.descendants((child) => {
+    held ||= child.marks.some((mark) => ['insertion', 'deletion'].includes(mark.type.name));
+    return !held;
+  });
+  return held;
+}
+
+// Why a split was refused: the block holds a suggestion its halves cannot copy, when it is a block
+// a suggestion can split otherwise, not a list item or a part of a block laid out across pages.
+function reasonOfSplit(doc: ProseMirrorNode, at: number): SuggestionRefusalReason {
+  const block = doc.resolve(at).parent;
+  const splittable = hasKindAttrs(block) && block.attrs.splitPartIndex == null;
+  return splittable && holdsSuggestion(block) ? 'pending' : 'split';
+}
+
 // Whether a step changes formatting a suggestion cannot record over the other writers' suggestions
 // there (`cannotRecordFormatting`), or a block holding another writer's block formatting record.
 function changesOthersFormatting(step: Step, doc: ProseMirrorNode, author: string | null): boolean {
@@ -102,7 +130,8 @@ function reasonOfStep(
   if (formatting) return 'formatting';
   if (!(step instanceof ReplaceStep)) return null;
   const { slice, from, to } = step;
-  if (slice.openStart > 0 && slice.openEnd > 0 && slice.content.childCount > 1) return 'split';
+  if (slice.openStart > 0 && slice.openEnd > 0 && slice.content.childCount > 1)
+    return reasonOfSplit(doc, from);
   let block = false;
   slice.content.descendants((node) => {
     block ||= node.isBlock && !node.isTextblock;

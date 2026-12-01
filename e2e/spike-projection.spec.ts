@@ -4,6 +4,7 @@
 // latency at 300 pages, is spike-projection.performance.spec.ts, which runs with nothing beside it.
 
 import type { Page } from '@playwright/test';
+import { sampleId } from '../labs/src/sample-ids.js';
 import { expect, test } from './fixtures.js';
 
 interface CanonicalSelection {
@@ -35,7 +36,8 @@ const stats = (page: Page) =>
 
 const layouts = async (page: Page) => (await stats(page)).layouts;
 
-const SPLIT = '.lab-pages p[data-id="p2-0"]';
+const SPLIT = `.lab-pages p[data-id="${sampleId('p2-0')}"]`;
+const TABLE = sampleId('t-0');
 
 // Puts the DOM caret in a fragment of the split paragraph: at the start of its second part, or the
 // end of its first, as a click there would.
@@ -192,7 +194,7 @@ test.describe('paged projection spike', () => {
     // Tall enough that both parts of the table, on facing pages, are in view.
     await page.setViewportSize({ width: 1280, height: 1400 });
     await lab.open('spike-projection');
-    const parts = page.locator('.lab-pages table[data-id="t-0"]');
+    const parts = page.locator(`.lab-pages table[data-id="${TABLE}"]`);
     await parts.nth(0).locator('td').first().scrollIntoViewIfNeeded();
     expect(await parts.count()).toBeGreaterThanOrEqual(2);
     const first = parts.nth(0).locator('td').first();
@@ -223,9 +225,10 @@ test.describe('paged projection spike', () => {
     await page.mouse.move(edge - 80, cell.y + cell.height / 2, { steps: 6 });
     await page.mouse.up();
     await expect
-      .poll(() => page.evaluate(() => window.projectionSpike?.columnWidths('t-0')))
+      .poll(() => page.evaluate((id) => window.projectionSpike?.columnWidths(id), TABLE))
       .toEqual(expect.arrayContaining([expect.any(Array)]));
-    const widths = (await page.evaluate(() => window.projectionSpike?.columnWidths('t-0'))) ?? [];
+    const widths =
+      (await page.evaluate((id) => window.projectionSpike?.columnWidths(id), TABLE)) ?? [];
     const firstColumn = widths.filter((_, index) => index % 2 === 0);
     expect(new Set(firstColumn.map((width) => JSON.stringify(width))).size).toBe(1);
     expect(firstColumn[0]?.[0]).toBeGreaterThan(0);

@@ -60,6 +60,7 @@ import romanCoverage from '../../../test/fixtures/documents/roman-numbering-cove
 import romanStress from '../../../test/fixtures/documents/roman-numbering-stress.json' with { type: 'json' };
 import scripts from '../../../test/fixtures/documents/scripts.json' with { type: 'json' };
 import sectionSettings from '../../../test/fixtures/documents/section-settings.json' with { type: 'json' };
+import splitCodeEnds from '../../../test/fixtures/documents/split-code-ends.json' with { type: 'json' };
 import tableBothHeaderModes from '../../../test/fixtures/documents/table-both-header-modes.json' with { type: 'json' };
 import tableLongHeaderless from '../../../test/fixtures/documents/table-long-headerless.json' with { type: 'json' };
 import tableLongRepeated from '../../../test/fixtures/documents/table-long-repeated-header.json' with { type: 'json' };
@@ -83,6 +84,7 @@ import regressionMonospace from '../../../test/fixtures/documents/templates/regr
 import regressionNumbering from '../../../test/fixtures/documents/templates/regression-numbering.json' with { type: 'json' };
 import regressionRegions from '../../../test/fixtures/documents/templates/regression-regions.json' with { type: 'json' };
 import regressionRoman from '../../../test/fixtures/documents/templates/regression-roman.json' with { type: 'json' };
+import regressionSplitCode from '../../../test/fixtures/documents/templates/regression-split-code.json' with { type: 'json' };
 import regressionTables from '../../../test/fixtures/documents/templates/regression-tables.json' with { type: 'json' };
 import regressionWideNodes from '../../../test/fixtures/documents/templates/regression-wide-nodes.json' with { type: 'json' };
 import unnamedSections from '../../../test/fixtures/documents/unnamed-sections.json' with { type: 'json' };
@@ -140,6 +142,7 @@ export const REGRESSION_DOCUMENTS = {
   'roman-numbering-stress': romanStress,
   scripts,
   'section-settings': sectionSettings,
+  'split-code-ends': splitCodeEnds,
   'table-both-header-modes': tableBothHeaderModes,
   'table-long-headerless': tableLongHeaderless,
   'table-long-repeated-header': tableLongRepeated,
@@ -172,6 +175,7 @@ const TEMPLATES = new Map<string, unknown>([
     regressionNumbering,
     regressionRegions,
     regressionRoman,
+    regressionSplitCode,
     regressionTables,
     regressionWideNodes,
   ].map((template) => [template.id, template] as const),

@@ -13,7 +13,7 @@ export type ImportWarningCode =
   | 'formatting-left-out'
   /** An image the reader could not take in, such as a linked one or one in an unknown format. */
   | 'image-left-out'
-  /** An equation kept as its text rather than as math. */
+  /** An equation the reader cannot read as math, kept as plain text. */
   | 'equation-as-text'
   /** A field whose result was kept as text, such as a date or a cross-reference. */
   | 'field-as-text'
@@ -27,6 +27,11 @@ export type ImportWarningCode =
   | 'caption-left-out'
   /** Tracked changes accepted, or comments left out, when a reader does not keep review history. */
   | 'review-left-out'
+  /**
+   * A tracked change applied when review history is kept, since the stored format has no suggestion
+   * of its kind, such as a paragraph mark's or a formatting change.
+   */
+  | 'review-change-applied'
   /** A caption joined to its figure or table, whose number the template now gives. */
   | 'caption-numbered'
   /** A title paragraph read as the document's title, which the template presents. */

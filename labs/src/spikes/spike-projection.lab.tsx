@@ -22,6 +22,7 @@ import {
 } from '../../../src/model/index.js';
 import { createProjectionView, type ProjectionView } from '../../../src/pagination/index.js';
 import { labTextLayout } from '../lab-pages.js';
+import { sampleId } from '../sample-ids.js';
 
 const PAGE_HEIGHT = 360;
 
@@ -53,7 +54,7 @@ const row = (cell: 'tableCell' | 'tableHeader', values: string[]): StoredNode =>
 // One copy of the sample: a heading, long paragraphs that split, a footnote and a table of rooms
 // that splits with its header repeated.
 function copy(index: number): StoredNode[] {
-  const id = (name: string) => `${name}-${String(index)}`;
+  const id = (name: string) => sampleId(`${name}-${String(index)}`);
   return [
     {
       type: 'heading',
@@ -68,7 +69,7 @@ function copy(index: number): StoredNode[] {
         text('Readings were taken with a calibrated meter.'),
         {
           type: 'footnote',
-          attrs: { id: id('n') },
+          attrs: { id: `n-${String(index)}` },
           content: [text('The meter was calibrated the morning of the survey.')],
         },
         text(` ${sentences(2, 1)}`),
