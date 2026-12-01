@@ -229,6 +229,21 @@ describe('DOCE-COLLAB-7.6 DOCE-COMMENTS-1.14 DOCE-COMMENTS-2.39 targets kept to 
     expect(sam.provider.getState().refusal).toBeNull();
   });
 
+  it('DOCE-COMMENTS-2.44 lets a writer store another person’s thread without a place once its text is deleted', async () => {
+    const join = openGuardedRoom();
+    const grace = await join('grace');
+    const ada = await join('ada');
+    ada.edit((state) => state.tr.delete(textStart(state) + 4, textStart(state) + 13));
+    await stored(ada.provider);
+    const target = { ranges: [], quote: 'operator' };
+    expect((await ada.store.update?.('upkeep', THREAD, { target, quote: 'operator' }))?.ok).toBe(
+      true,
+    );
+    await stored(ada.provider);
+    expect(ada.provider.getState().refusal).toBeNull();
+    await vi.waitFor(async () => expect((await threadOf(grace.store))?.target).toEqual(target));
+  });
+
   it('refuses in the store, never in the room, a target a reader who may only comment writes', async () => {
     const join = openGuardedRoom();
     await join('grace');

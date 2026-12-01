@@ -4,40 +4,42 @@
 
 import type { DocumentFile, StoredNode } from '../../src/model/index.js';
 import { text } from './lab-document.js';
+import { sampleId } from './sample-ids.js';
+import { VERSION_DRAWING_CASES } from './version-drawing-cases.js';
 
 const p = (id: string, value: string | StoredNode[]): StoredNode => ({
   type: 'paragraph',
-  attrs: { id },
+  attrs: { id: sampleId(id) },
   content: typeof value === 'string' ? [text(value)] : value,
 });
 const h = (id: string, value: string): StoredNode => ({
   type: 'heading',
-  attrs: { id, level: 1 },
+  attrs: { id: sampleId(id), level: 1 },
   content: [text(value)],
 });
 const cell = (id: string, value: string, header = false): StoredNode => ({
   type: header ? 'tableHeader' : 'tableCell',
-  attrs: { id: `c${id}` },
+  attrs: { id: sampleId(`c${id}`) },
   content: [p(`p${id}`, value)],
 });
 const row = (id: string, a: string, b: string, header = false): StoredNode => ({
   type: 'tableRow',
-  attrs: { id: `r${id}` },
+  attrs: { id: sampleId(`r${id}`) },
   content: [cell(`${id}a`, a, header), cell(`${id}b`, b, header)],
 });
 const table = (id: string, ...rows: StoredNode[]): StoredNode => ({
   type: 'table',
-  attrs: { id },
+  attrs: { id: sampleId(id) },
   content: rows,
 });
 const item = (id: string, value: string): StoredNode => ({
   type: 'listItem',
-  attrs: { id: `i${id}` },
+  attrs: { id: sampleId(`i${id}`) },
   content: [p(`q${id}`, value)],
 });
 const list = (id: string, ...items: StoredNode[]): StoredNode => ({
   type: 'bulletList',
-  attrs: { id },
+  attrs: { id: sampleId(id) },
   content: items,
 });
 const file = (...content: StoredNode[]): DocumentFile => ({
@@ -46,7 +48,7 @@ const file = (...content: StoredNode[]): DocumentFile => ({
 });
 const fruit = () =>
   table(
-    't0000001',
+    't1',
     row('1', 'Fruit', 'Colour', true),
     row('2', 'Apple', 'Red or green'),
     row('3', 'Lemon', 'Yellow'),
@@ -123,7 +125,7 @@ export const VERSION_CASES: Readonly<Record<string, VersionCase>> = {
       h('h1', 'Scope'),
       p('a1', 'Before the table.'),
       table(
-        't0000001',
+        't1',
         row('1', 'Fruit', 'Colour', true),
         row('2', 'Apple', 'Red'),
         row('4', 'Plum', 'Purple'),
@@ -142,7 +144,7 @@ export const VERSION_CASES: Readonly<Record<string, VersionCase>> = {
       h('h1', 'Scope'),
       p('a1', 'Before the table.'),
       p('a4', 'After the table.'),
-      table('t0000002', row('5', 'New', 'Table'), row('6', 'Second', 'Row')),
+      table('t2', row('5', 'New', 'Table'), row('6', 'Second', 'Row')),
     ),
   },
   lists: {
@@ -178,7 +180,7 @@ export const VERSION_CASES: Readonly<Record<string, VersionCase>> = {
   },
   'all-gone': {
     older: file(h('h1', 'Scope'), p('a1', 'Everything here was deleted.'), p('a2', 'This too.')),
-    newer: file({ type: 'paragraph', attrs: { id: 'z1' } }),
+    newer: file({ type: 'paragraph', attrs: { id: sampleId('z1') } }),
   },
   // Deleted paragraphs taller than a page together, so the pages make room for them.
   'page-gone': {
@@ -191,4 +193,5 @@ export const VERSION_CASES: Readonly<Record<string, VersionCase>> = {
     ),
     newer: file(h('h1', 'Scope'), p('a1', 'The paragraph kept after them.')),
   },
+  ...VERSION_DRAWING_CASES,
 };

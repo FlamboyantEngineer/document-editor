@@ -160,7 +160,9 @@
                     "id": "sample-dataId",
                     "author": "sample-dataAuthor",
                     "thread": "sample-commentId",
-                    "before": [{ "type": "bold" }]
+                    "before": [{ "type": "bold" }],
+                    "changed": ["bold"],
+                    "over": ["sample-over"]
                   }
                 }
               ]

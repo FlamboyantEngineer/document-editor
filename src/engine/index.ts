@@ -248,6 +248,7 @@ export {
   DEFAULT_SHORTCUTS,
   formatShortcut,
   matchesShortcut,
+  platformShortcuts,
   resolveShortcuts,
   shortcutLabel,
   shortcutsKey,

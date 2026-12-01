@@ -25,15 +25,19 @@ import {
   compareAnchors,
   listCommentAnchors,
 } from './comments.js';
+import {
+  type AnchorStretch,
+  type AnchorStretches,
+  type LostAnchor,
+  updateLostAnchors,
+  withoutPlaced,
+} from './lost-comment-anchors.js';
 
 // One stretch of an anchor, with its text and the state its mark gives.
-interface IndexedRange extends CommentRange {
-  readonly text: string;
-  readonly state: CommentState;
-}
+type IndexedRange = AnchorStretch;
 
 /** The anchors by thread, each with its stretches in reading order. */
-type AnchorIndex = ReadonlyMap<string, readonly IndexedRange[]>;
+type AnchorIndex = AnchorStretches;
 
 // How many text blocks a change may touch before the index is built again from the document.
 const rescanLimit = 64;
@@ -149,10 +153,12 @@ function keptRanges(
   return kept;
 }
 
-// The marked anchors, and the anchors placed by threads' targets where no mark anchors them.
+// The marked anchors, the anchors placed by threads' targets where no mark anchors them, and the
+// anchors an edit took away (`lostCommentThreads`).
 interface AnchorsState {
   readonly marks: AnchorIndex;
   readonly placed: AnchorIndex;
+  readonly lost: ReadonlyMap<string, LostAnchor>;
 }
 
 const anchorsKey = new PluginKey<AnchorsState>('comment-anchors');
@@ -202,10 +208,20 @@ export function placeCommentAnchors(
 }
 
 function applyAnchors(tr: Transaction, value: AnchorsState): AnchorsState {
-  const placed = tr.getMeta(anchorsKey) as AnchorIndex | undefined;
-  if (!tr.docChanged) return placed ? { ...value, placed } : value;
+  const given = tr.getMeta(anchorsKey) as AnchorIndex | undefined;
+  if (!tr.docChanged) {
+    return given ? { ...value, placed: given, lost: withoutPlaced(value.lost, given) } : value;
+  }
   const marks = updateIndex(value.marks, tr);
-  return { marks, placed: updatePlaced(placed ?? value.placed, marks, tr) };
+  const placed = updatePlaced(given ?? value.placed, marks, tr);
+  const kept = given ? updatePlaced(value.placed, marks, tr) : placed;
+  const { lost, restored } = updateLostAnchors(
+    value.lost,
+    { before: value, after: { marks, placed: kept } },
+    tr,
+  );
+  if (restored.size === 0) return { marks, placed, lost: withoutPlaced(lost, placed) };
+  return { marks, placed: new Map([...placed, ...restored]), lost };
 }
 
 const listed = new WeakMap<AnchorsState, CommentAnchor[]>();
@@ -259,6 +275,14 @@ export function commentAnchorByThread(state: EditorState, thread: string): Comme
     unindexed.set(state.doc, byThread);
   }
   return byThread.get(thread) ?? null;
+}
+
+/**
+ * The threads whose last anchor an edit, by the reader or another writer, took away and nothing has
+ * anchored again (DOCE-COMMENTS-2.44): their targets no longer place them.
+ */
+export function lostCommentThreads(state: EditorState): ReadonlySet<string> {
+  return new Set(anchorsKey.getState(state)?.lost.keys());
 }
 
 /** The ranges of the anchors placed by threads' targets (`placeCommentAnchors`), by thread. */
@@ -333,7 +357,11 @@ export function createCommentAnchors(): Plugin<AnchorsState> {
   return new Plugin<AnchorsState>({
     key: anchorsKey,
     state: {
-      init: (_config, state) => ({ marks: buildIndex(state.doc), placed: new Map() }),
+      init: (_config, state) => ({
+        marks: buildIndex(state.doc),
+        placed: new Map(),
+        lost: new Map(),
+      }),
       apply: applyAnchors,
     },
     props: {

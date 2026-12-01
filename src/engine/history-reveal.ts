@@ -1,17 +1,14 @@
 // Where an undo or a redo takes the reader (DOCE-EDITING-2.11): the change it makes comes into view
-// about a third of the way down the area that scrolls the document, and a change already in view
-// scrolls nothing.
+// about a third of the way down the area that scrolls the document, clear of what floats over it,
+// and a change already in view scrolls nothing.
 
 import type { Node } from 'prosemirror-model';
 import { Plugin, PluginKey, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { frameOf, scrollerOf } from '../utils/scroll-frame.js';
+import { revealBox, scrollerOf } from '../utils/scroll-frame.js';
 
 // The documents an undo or a redo made, which the view then reveals as one.
 const revealed = new WeakSet<Node>();
-
-// How far down the area the change is brought.
-const DOWN = 1 / 3;
 
 /**
  * Marks a transaction as an undo's or a redo's: it scrolls to its selection, which
@@ -35,10 +32,7 @@ export function revealHistoryChange(view: EditorView): boolean {
   if (!revealed.delete(doc)) return false;
   const scroller = scrollerOf(view.dom);
   if (!scroller) return false;
-  const caret = view.coordsAtPos(selection.head);
-  const frame = frameOf(scroller);
-  if (caret.top >= frame.top && caret.bottom <= frame.bottom) return true;
-  scroller.scrollTop += caret.top - (frame.top + (frame.bottom - frame.top) * DOWN);
+  revealBox(scroller, view.coordsAtPos(selection.head), { align: 'third' });
   return true;
 }
 
