@@ -139,6 +139,23 @@ function isAccounted(type: string, run: Run, options: FormatChangeOptions): bool
   );
 }
 
+/**
+ * Whether another writer's format changes a change rewrites in place are rewritten only as a
+ * decision the actor may make leaves them, as the guard asks of every writer, editors included.
+ */
+export function rewritesOthersRightly(
+  before: readonly Mark[],
+  after: readonly Mark[],
+  options: FormatChangeOptions,
+): boolean {
+  const run = { before, after };
+  return formatChangesOf(after).every((record) => {
+    const was = withId(before, idOf(record));
+    if (!was || was.eq(record) || record.attrs.dataAuthor === options.actor) return true;
+    return isRecordedRightly(record, run, options) && dropsRightly(was, run, options);
+  });
+}
+
 /** Whether a change of a run's format changes and formatting keeps to the module's rules. */
 export function canChangeFormatChanges(
   before: readonly Mark[],

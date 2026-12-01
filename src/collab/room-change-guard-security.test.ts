@@ -3251,6 +3251,7 @@ describe('DOCE-SUGGESTIONS-4.6 DOCE-COLLAB-7.2 two writers’ formatting in a gu
     const check = (actor: string, granted: typeof permissions) =>
       checkDocumentChange({ before: state.doc, after: decided, actor, permissions: granted });
     expect(check('carol', decide)).toBe(true);
+    expect(check('carol', { ...decide, edit: true })).toBe(true);
     // Ada may withdraw her own, but not Bob's, which goes with it.
     expect(check('ada', permissions)).toBe(false);
     // Nobody but a decision rewrites what Bob's change recorded.
@@ -3311,6 +3312,40 @@ describe('DOCE-SUGGESTIONS-4.6 DOCE-COLLAB-7.2 two writers’ formatting in a gu
       }
     });
   }
+
+  it('refuses an editor’s rewrite of what another writer’s format change recorded, and admits their direct bold', async () => {
+    const editor = { ...permissions, edit: true };
+    const room = await setup({ seeded, granted: editor });
+    try {
+      change(room.doc, (state) => {
+        const { from, to } = word(state.doc);
+        const graces = formatChange?.isInSet(state.doc.nodeAt(from)?.marks ?? []);
+        if (!formatChange || !graces) return state;
+        const rewritten = formatChange.create({
+          ...graces.attrs,
+          before: [{ type: 'strong', attrs: {} }],
+        });
+        return state.apply(state.tr.removeMark(from, to, graces).addMark(from, to, rewritten));
+      });
+      await room.provider.whenStored();
+      expect(room.provider.getState().refusal).toBe('unauthorized-write');
+      expect(formatChanges(room.snapshot())).toEqual(['grace["strong"]']);
+    } finally {
+      await room.close();
+    }
+    const direct = await setup({ seeded, granted: editor });
+    try {
+      change(direct.doc, (state) => {
+        const { from, to } = word(state.doc);
+        const em = schema.marks.em;
+        return em ? state.apply(state.tr.addMark(from, to, em.create())) : state;
+      });
+      await direct.provider.whenStored();
+      expect(direct.provider.getState().refusal).toBeNull();
+    } finally {
+      await direct.close();
+    }
+  });
 
   it('DOCE-COLLAB-6.6 admits a suggested heading, refuses re-attributing its record, and admits a decider’s rejection of it', () => {
     const heading = schema.nodes.heading;

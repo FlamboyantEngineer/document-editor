@@ -1,5 +1,9 @@
 import type { Mark } from 'prosemirror-model';
-import { canChangeFormatChanges, type FormatChangeOptions } from './guard-format-changes.js';
+import {
+  canChangeFormatChanges,
+  type FormatChangeOptions,
+  rewritesOthersRightly,
+} from './guard-format-changes.js';
 
 function hasAuthenticAdditions(
   before: readonly Mark[],
@@ -11,7 +15,7 @@ function hasAuthenticAdditions(
       !['insertion', 'deletion', 'format_change'].includes(mark.type.name) ||
       before.some((previous) => previous.eq(mark)) ||
       (actor !== null && mark.attrs.dataAuthor === actor) ||
-      // Another writer's format change a decision rewrites (DOCE-SUGGESTIONS-4.6).
+      // Another writer's format change rewritten in place, as `rewritesOthersRightly` admits it.
       (mark.type.name === 'format_change' &&
         before.some(
           (previous) =>
@@ -55,8 +59,10 @@ export function canChangeGuardMarks(
   after: readonly Mark[],
   options: FormatChangeOptions,
 ): boolean {
-  if (!options.permissions.manageProposals && !hasAuthenticAdditions(before, after, options.actor))
-    return false;
+  if (!options.permissions.manageProposals) {
+    if (!hasAuthenticAdditions(before, after, options.actor)) return false;
+    if (!rewritesOthersRightly(before, after, options)) return false;
+  }
   if (options.permissions.edit) return true;
   if (!mayCredit(before, after, options.actor)) return false;
   return canChangeFormatChanges(before, after, options);
