@@ -60,7 +60,9 @@ const shownPages = (variables: ReadonlyMap<string, string> | undefined) =>
 
 // A region's room as the pages read it; null when the engine cannot lay the region out.
 function roomOf(result: RegionGeometry): RegionRoom | null {
-  return result.ok ? { height: result.height, gap: result.gap, children: result.children } : null;
+  if (!result.ok) return null;
+  const { height, gap, children, clipped } = result;
+  return clipped ? { height, gap, children, clipped } : { height, gap, children };
 }
 
 /** The layouts kept for one footnote entry, under its different numbers, scopes and markup. */
