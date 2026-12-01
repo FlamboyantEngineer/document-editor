@@ -621,6 +621,13 @@ When the editor's dispatch body commits another transaction in place of one the 
 Implementation: `src/pagination/canonical-change.ts`, `src/pagination/projection-session.ts`, `src/components/document-editor/use-paged-projection.ts`
 Verification: `src/pagination/projection-session.test.ts`, `src/components/document-editor/use-paged-projection.test.ts`, `e2e/session-room.spec.ts`
 
+### DOCE-PAGINATION-7.27 - A key right after a drag
+
+A key the writer presses right after releasing a drag that selected text, on the pages or in the web layout, shall act on the caret or selection that key gives, never on the dragged selection: when the browser takes the key before the tasks the release queued, the view reads the selection the browser shows before the engine draws the one it held back during the drag, so that draw shows the key's caret and does not put the dragged selection back over it.
+
+Implementation: `src/utils/dom-selection.ts`
+Verification: `src/utils/dom-selection.test.ts`, `e2e/caret-keys.spec.ts`
+
 ## DOCE-PAGINATION-8 - Page headers and footers
 
 ### DOCE-PAGINATION-8.1 - Room for headers and footers

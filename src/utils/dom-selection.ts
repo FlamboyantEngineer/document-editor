@@ -140,6 +140,26 @@ export function drawKeepingSelection(view: EditorView, draw: () => void): void {
 }
 
 /**
+ * Has the view read the browser's selection in a task queued on the release of a press, ahead of
+ * the one ProseMirror queues there to draw the selection it held back during a drag. A key the
+ * browser takes before those tasks moves its caret; drawn first, the dragged selection would go
+ * back over that caret (DOCE-PAGINATION-7.27). The window's capturing listener runs before
+ * ProseMirror's on the document, so its task comes first.
+ */
+function readBeforeReleaseDraw(view: EditorView): void {
+  const owner = view.dom.ownerDocument.defaultView;
+  owner?.addEventListener(
+    'mouseup',
+    () => {
+      owner.setTimeout(() => {
+        if (!view.isDestroyed) readDomSelection(view);
+      }, 0);
+    },
+    { capture: true, once: true },
+  );
+}
+
+/**
  * Wraps a view's focus, mouse-down and key-down handlers to keep a click or key that follows focus
  * closely (DOCE-PAGINATION-7.22, 7.24). Twenty milliseconds after the view takes focus,
  * ProseMirror draws its own selection back over a different one the browser shows, so that focus
@@ -158,6 +178,7 @@ export function keepInputAfterFocus(handlers: DomHandlers | undefined): DomHandl
     mousedown(view, event) {
       if ((view as unknown as FocusedView).focused) note(view);
       else pressBeforeFocus(view);
+      readBeforeReleaseDraw(view);
       return handlers?.mousedown?.(view, event) === true;
     },
     keydown(view, event) {
