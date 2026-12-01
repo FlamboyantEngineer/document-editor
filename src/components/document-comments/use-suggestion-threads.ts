@@ -14,6 +14,7 @@ import type { CommentChange, CommentThread } from '../../host/index.js';
 import type { EditorContext, ShownStore } from '../document-editor/document-editor.js';
 import type { DocumentCommentsOptions } from './document-comments.js';
 import { followPauses } from './editor-pauses.js';
+import { suggestionThreadOf } from './suggestion-thread-lookup.js';
 import type { CommentThreads } from './use-comment-threads.js';
 
 /** What the editor does to keep the threads of the reader's suggestions. */
@@ -72,12 +73,13 @@ function classify(suggestion: Suggestion, options: PlanOptions, plan: Suggestion
   const { threads, me, textOf } = options;
   const change = suggestionChange(suggestion);
   const quote = suggestion.inserted || suggestion.deleted || (textOf?.(suggestion) ?? '');
-  const thread = suggestion.thread ? threads.get(suggestion.thread) : undefined;
+  // A thread naming the suggestion is its thread, whether the suggestion's marks name it or not.
+  const thread = suggestionThreadOf(suggestion, threads);
   // Any writer's suggestion whose thread went missing gets it back.
   if (suggestion.thread && !thread && options.listed)
     plan.recreate.push({ suggestion, quote, change });
   if (suggestion.author !== me) return;
-  if (!suggestion.thread) plan.start.push({ suggestion, quote, change });
+  if (!suggestion.thread && !thread) plan.start.push({ suggestion, quote, change });
   else if (thread?.automatic && thread.state === 'open' && !sameChange(thread.change, change))
     plan.update.push({ threadId: thread.id, quote, change });
 }
