@@ -34,14 +34,17 @@ declare global {
 
 const KINDS: readonly TemplateKind[] = ['base', 'random', 'sections'];
 
-/** The seeds that pass, by profile and template. */
+/**
+ * The seeds that pass, by profile and template: at most two of each, as a table's document takes
+ * some fifteen seconds; the weekly sweep runs the others.
+ */
 const LISTED: Readonly<Record<ProfileName, Readonly<Record<TemplateKind, readonly number[]>>>> = {
-  text: { base: [1, 2, 3, 6], random: [], sections: [] },
-  marks: { base: [], random: [], sections: [] },
+  text: { base: [1, 2], random: [1, 2], sections: [1, 2] },
+  marks: { base: [2, 8], random: [7], sections: [4, 7] },
   notes: { base: [], random: [], sections: [] },
-  tables: { base: [], random: [], sections: [] },
+  tables: { base: [1], random: [4], sections: [6] },
   lists: { base: [], random: [], sections: [] },
-  objects: { base: [], random: [], sections: [] },
+  objects: { base: [1, 2], random: [2, 5], sections: [1, 2] },
   all: { base: [], random: [], sections: [] },
 };
 
