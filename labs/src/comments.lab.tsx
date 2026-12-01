@@ -265,15 +265,6 @@ function Lab() {
         <label>
           <input
             type="checkbox"
-            name="commenting-only"
-            checked={commentingOnly}
-            onChange={(event) => setCommentingOnly(event.currentTarget.checked)}
-          />{' '}
-          Commenting only
-        </label>
-        <label>
-          <input
-            type="checkbox"
             name="resolved"
             checked={resolved}
             onChange={(event) => setResolved(event.currentTarget.checked)}
@@ -414,7 +405,7 @@ function Lab() {
         >
           Ask to confirm the selection
         </button>
-        {/* Last, so the controls before it keep their places beside the floating panel. */}
+        {/* Last, so the controls before these keep their places beside the floating panel. */}
         <label>
           <input
             type="checkbox"
@@ -426,6 +417,15 @@ function Lab() {
             }}
           />{' '}
           Full cards in the panel
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            name="commenting-only"
+            checked={commentingOnly}
+            onChange={(event) => setCommentingOnly(event.currentTarget.checked)}
+          />{' '}
+          Commenting only
         </label>
       </fieldset>
       {comments ? (
