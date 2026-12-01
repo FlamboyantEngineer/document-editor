@@ -13,7 +13,6 @@ import {
   childElements,
   childValue,
   findElement,
-  findElements,
   type XmlElement,
 } from '../xml-read.js';
 import type { OutputBudget } from './docx-checks.js';
@@ -27,10 +26,12 @@ import {
   inHiddenField,
   linkMark,
 } from './docx-fields.js';
-import { mathLatex } from './docx-math.js';
+import { mathNodes } from './docx-math.js';
 import type { DocxNumbering } from './docx-numbering.js';
 import type { DocxPart } from './docx-package.js';
+import { type RunText, runTextOf, scriptOf, shownText, symbolCharacter } from './docx-run-text.js';
 import { type DocxStyles, isOn } from './docx-styles.js';
+import { symbolFont } from './docx-symbols.js';
 
 /** What reading a part needs: the part, the document's styles and notes, and the state that runs on from one paragraph to the next. */
 export interface DocxReading {
@@ -48,15 +49,16 @@ export interface DocxReading {
    * The comments whose ranges are open, the fields being read, which may span paragraphs, and
    * whether the paragraph being read is part of a table of contents.
    */
-  readonly open: { comments: string[]; fields: Field[]; contents?: boolean };
+  readonly open: { comments: string[]; fields: Field[]; contents?: boolean; run?: RunText };
   /** Whether tracked changes and comments are kept as suggestions and comment marks. */
   readonly keepsReview: boolean;
   /** What the reading has made so far, which every run's content is counted against. */
   readonly budget: OutputBudget;
 }
 
+// Monospace fonts by name: the usual ones, and any named as a mono or monospace face.
 const MONOSPACE =
-  /^(courier( new)?|consolas|menlo|monaco|lucida console|source code pro|monospace)$/i;
+  /^(courier( new)?|consolas|menlo|monaco|lucida console|source code pro|fira code|cascadia (code|mono)|.+ mono|monospace)$/i;
 
 // The character style the writer sets inline code in, whatever its font.
 const INLINE_CODE = 'InlineCode';
@@ -79,7 +81,14 @@ function warnFormatting(rPr: XmlElement | null, reading: DocxReading): void {
   }
   const font = childValue(rPr, 'w:rFonts', 'w:ascii');
   const code = childValue(rPr, 'w:rStyle') === INLINE_CODE;
-  if (font && !code && !MONOSPACE.test(font)) reading.warnings.add('formatting-left-out', 'font');
+  if (font && !code && !MONOSPACE.test(font) && !symbolFont(font))
+    reading.warnings.add('formatting-left-out', 'font');
+  // Raised or lowered text in a size of its own is a script, its size the script's.
+  const raised = Number(childValue(rPr, 'w:position') ?? 0);
+  if (raised && !childElement(rPr, 'w:sz')) reading.warnings.add('formatting-left-out', 'position');
+  if (childElement(rPr, 'w:sz') && !raised) reading.warnings.add('formatting-left-out', 'size');
+  if (isOn(childElement(rPr, 'w:smallCaps')))
+    reading.warnings.add('formatting-left-out', 'small capitals');
 }
 
 // The marks a run's properties give.
@@ -89,9 +98,9 @@ function runMarks(rPr: XmlElement | null, reading: DocxReading): StoredMark[] {
     const direct = names.map((name) => childElement(rPr, name));
     return direct.some(Boolean) ? direct.some(isOn) : !!named && style === named;
   }).map(([type]) => ({ type }));
-  const align = childValue(rPr, 'w:vertAlign');
+  const align = childValue(rPr, 'w:vertAlign') ?? scriptOf(rPr);
   if (align === 'superscript' || align === 'subscript') marks.push({ type: align });
-  const font = childValue(rPr, 'w:rFonts', 'w:ascii');
+  const font = childValue(rPr, 'w:rFonts', 'w:ascii') ?? reading.styles.fontOf(style);
   if ((font && MONOSPACE.test(font)) || style === INLINE_CODE) marks.push({ type: 'code' });
   warnFormatting(rPr, reading);
   return marks;
@@ -109,9 +118,13 @@ type RunChildReader = (
   marks: StoredMark[],
 ) => StoredNode[];
 
-const text: RunChildReader = (element, _reading, marks) => [
-  textNode(element.children.filter((child) => typeof child === 'string').join(''), marks),
-];
+// Text, its edge white space dropped unless it is preserved (`xml:space="preserve"`), as Word does.
+const text: RunChildReader = (element, reading, marks) => {
+  const all = element.children.filter((child) => typeof child === 'string').join('');
+  const raw =
+    element.attrs['xml:space'] === 'preserve' ? all : all.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '');
+  return [textNode(shownText(raw, reading.open.run, reading.warnings), marks)];
+};
 
 // A review range applies to the run's non-text content just as it does to its text.
 const reviewAttrs = (marks: readonly StoredMark[]) => {
@@ -123,15 +136,14 @@ const reviewAttrs = (marks: readonly StoredMark[]) => {
 
 const breakOf: RunChildReader = (element, _reading, marks) => {
   if (element.attrs['w:type'] === 'page') return [{ type: 'pageBreak' }];
-  return element.attrs['w:type'] === 'column' ? [] : [{ type: 'lineBreak', ...reviewAttrs(marks) }];
+  // A column break, which the stored format has no columns for, parts the text as a line break.
+  return [{ type: 'lineBreak', ...reviewAttrs(marks) }];
 };
 
-// A symbol by its character code; a code no character has gives nothing.
-const symbol: RunChildReader = (element, _reading, marks) => {
-  const code = Number.parseInt(element.attrs['w:char'] ?? '', 16);
-  return Number.isInteger(code) && code >= 0 && code <= 0x10ffff
-    ? [textNode(String.fromCodePoint(code), marks)]
-    : [];
+// A symbol by its font and character code; one with no character gives nothing.
+const symbol: RunChildReader = (element, reading, marks) => {
+  const character = symbolCharacter(element, reading.warnings);
+  return character === null ? [] : [textNode(character, marks)];
 };
 
 const noteReference: RunChildReader = (element, reading, marks) => {
@@ -254,9 +266,26 @@ function readRun(run: XmlElement, reading: DocxReading, around: StoredMark[]): S
     const mark = reading.commentMark(id);
     if (mark) marks = withMark(marks, mark);
   }
+  const shown = runTextOf(childElement(run, 'w:rPr'));
+  if (shown.hidden) return hiddenRun(run, reading);
+  // A text box in the run reads runs of its own, so the run's own showing is put back after.
+  const outer = reading.open.run;
+  reading.open.run = shown;
   const content = readRunContent(run, reading, marks);
+  if (outer) reading.open.run = outer;
+  else delete reading.open.run;
   reading.budget.charge(content);
   return content;
+}
+
+// A hidden run: its field characters read, since a field may run through it, and its text left
+// out with a warning.
+function hiddenRun(run: XmlElement, reading: DocxReading): StoredNode[] {
+  if (findElement(run, 'w:t')) reading.warnings.add('content-left-out', 'hidden text');
+  for (const child of childElements(run)) {
+    if (child.name === 'w:fldChar' || child.name === 'w:instrText') runChild(child, reading, []);
+  }
+  return [];
 }
 
 function hyperlinkMark(element: XmlElement, reading: DocxReading): StoredMark | null {
@@ -279,18 +308,6 @@ function contentControl(
   const variable = /^variable:(.+)$/.exec(tag);
   if (variable) return [{ type: 'variable', attrs: { key: variable[1] } }];
   return readInlineContent(childElement(element, 'w:sdtContent'), reading, marks);
-}
-
-// An equation as math holding its LaTeX; one holding what the shared table does not know as its
-// text, plain, with a warning, so it is never drawn as a different equation.
-function mathOf(element: XmlElement, reading: DocxReading, marks: StoredMark[]): StoredNode[] {
-  const source = mathLatex(element);
-  if (source !== null) return [{ type: 'math', ...(source ? { attrs: { source } } : {}) }];
-  reading.warnings.add('equation-as-text');
-  const text = findElements(element, 'm:t')
-    .flatMap((each) => each.children)
-    .join('');
-  return text ? [textNode(text, marks)] : [];
 }
 
 const CONTAINERS = new Set(['w:smartTag', 'w:customXml', 'w:bdo', 'w:dir']);
@@ -338,7 +355,8 @@ function inlineChild(element: XmlElement, reading: DocxReading, marks: StoredMar
   }
   if (name === 'w:sdt') return contentControl(element, reading, marks);
   if (name === 'w:fldSimple') return simpleField(element, reading, marks);
-  if (name === 'm:oMath' || name === 'm:oMathPara') return mathOf(element, reading, marks);
+  if (name === 'm:oMath' || name === 'm:oMathPara')
+    return mathNodes(element, reading.warnings, marks);
   return CONTAINERS.has(name)
     ? readInlineContent(element, reading, marks)
     : leaveOut(element, reading);
