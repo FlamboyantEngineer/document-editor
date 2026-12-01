@@ -30,6 +30,15 @@ export interface TypedSearch {
   headedTo(shown: string): string;
 }
 
+// Each view's find bar search, so a find key pressed anywhere in the editor searches the query
+// typed before it steps.
+const typedSearches = new WeakMap<EditorView, TypedSearch>();
+
+/** Searches the query typed in a view's find bar and still waiting, before a key that steps. */
+export function flushTypedSearch(view: EditorView): void {
+  typedSearches.get(view)?.flush();
+}
+
 /** The find bar's search of typed queries on a view. */
 export function useTypedSearch(view: EditorView | null): TypedSearch {
   const waiting = useRef<Waiting | null>(null);
@@ -68,6 +77,12 @@ export function useTypedSearch(view: EditorView | null): TypedSearch {
     };
     return { search, flush, cancel, headedTo };
   }, [view]);
-  useEffect(() => typed.cancel, [typed]);
+  useEffect(() => {
+    if (view) typedSearches.set(view, typed);
+    return () => {
+      typed.cancel();
+      if (view && typedSearches.get(view) === typed) typedSearches.delete(view);
+    };
+  }, [view, typed]);
   return typed;
 }
