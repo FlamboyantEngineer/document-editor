@@ -13,6 +13,7 @@ import {
   isNode,
   joinCaptions,
 } from './docx-captions.js';
+import { leaveOut } from './docx-inline.js';
 import { type Piece, readParagraph } from './docx-paragraph.js';
 import { readTable } from './docx-tables.js';
 
@@ -134,6 +135,15 @@ const isContentsControl = (sdt: XmlElement) =>
       '',
   );
 
+// Alternative block content: its first choice's pieces, or its fallback's when the choice gives
+// none, as for run content.
+function alternativeBlocks(element: XmlElement, reading: BlockReading): Piece[] {
+  const pieces = (name: string) =>
+    childElements(childElement(element, name)).flatMap((child) => piecesOf(child, reading));
+  const choice = pieces('mc:Choice');
+  return choice.length ? choice : pieces('mc:Fallback');
+}
+
 // The pieces one block-level element gives.
 function piecesOf(element: XmlElement, reading: BlockReading): Piece[] {
   switch (element.name) {
@@ -165,11 +175,13 @@ function piecesOf(element: XmlElement, reading: BlockReading): Piece[] {
     case 'w:ins':
     case 'w:moveTo':
       return childElements(element).flatMap((child) => piecesOf(child, reading));
+    case 'mc:AlternateContent':
+      return alternativeBlocks(element, reading);
     case 'w:altChunk':
       reading.warnings.add('content-left-out', 'embedded document');
       return [];
     default:
-      return [];
+      return leaveOut(element, reading);
   }
 }
 

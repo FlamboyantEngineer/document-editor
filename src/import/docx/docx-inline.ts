@@ -181,6 +181,7 @@ const RUN_CHILDREN: ReadonlyMap<string, RunChildReader> = new Map(
       return preview.length ? preview : [textNode('[embedded object]', [])];
     },
     'mc:AlternateContent': (element, reading, marks) => alternative(element, reading, marks),
+    'w:ruby': (element, reading, marks) => ruby(element, reading, marks),
     ...Object.fromEntries(
       Object.entries(SYMBOLS).map(([name, value]): [string, RunChildReader] => [
         name,
@@ -190,10 +191,20 @@ const RUN_CHILDREN: ReadonlyMap<string, RunChildReader> = new Map(
   } satisfies Record<string, RunChildReader>),
 );
 
+/**
+ * Nothing for an element the reader does not read, with a `content-left-out` warning naming it
+ * when it holds text, so no text is lost without a word.
+ */
+export function leaveOut(element: XmlElement, reading: Pick<DocxReading, 'warnings'>): [] {
+  if (['w:t', 'w:delText', 'm:t'].some((name) => findElement(element, name)))
+    reading.warnings.add('content-left-out', element.name);
+  return [];
+}
+
 // One child of a run.
 function runChild(element: XmlElement, reading: DocxReading, marks: StoredMark[]): StoredNode[] {
   const read = RUN_CHILDREN.get(element.name);
-  if (!read) return [];
+  if (!read) return leaveOut(element, reading);
   if (element.name === 'w:fldChar' || element.name === 'w:instrText')
     return read(element, reading, marks);
   if (inHiddenField(reading)) return [];
@@ -214,6 +225,13 @@ function alternative(element: XmlElement, reading: DocxReading, marks: StoredMar
   if ((choice.length && !placeholder) || !fallback) return choice;
   const pictures = readRunContent(fallback, reading, marks).filter((node) => node.type === 'image');
   return pictures.length ? pictures : choice;
+}
+
+// Ruby: its base text, read as the run's; the annotation above it is left out with a warning.
+function ruby(element: XmlElement, reading: DocxReading, marks: StoredMark[]): StoredNode[] {
+  if (findElement(childElement(element, 'w:rt'), 'w:t'))
+    reading.warnings.add('content-left-out', 'ruby text');
+  return readInlineContent(childElement(element, 'w:rubyBase'), reading, marks);
 }
 
 function readRunContent(
@@ -317,7 +335,9 @@ function inlineChild(element: XmlElement, reading: DocxReading, marks: StoredMar
   if (name === 'w:sdt') return contentControl(element, reading, marks);
   if (name === 'w:fldSimple') return simpleField(element, reading, marks);
   if (name === 'm:oMath' || name === 'm:oMathPara') return mathText(element, reading);
-  return CONTAINERS.has(name) ? readInlineContent(element, reading, marks) : [];
+  return CONTAINERS.has(name)
+    ? readInlineContent(element, reading, marks)
+    : leaveOut(element, reading);
 }
 
 function simpleField(element: XmlElement, reading: DocxReading, marks: StoredMark[]): StoredNode[] {
