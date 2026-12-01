@@ -37,7 +37,7 @@ export {
   writeHtml,
   writeHtmlContent,
 } from './html.js';
-export type { SuggestionsMode } from './left-out.js';
+export type { LeftOutNode, SuggestionsMode } from './left-out.js';
 export { isLeftOut, keptContent } from './left-out.js';
 export type {
   FrontMatterValue,
