@@ -135,6 +135,80 @@ test.describe('DOCE-LABS-8.1 computed lines and pages are the drawn ones', () =>
     expect(first?.drawn?.length ?? 0).toBeGreaterThan(first?.computed.length ?? 0);
   });
 
+  test('DOCE-LABS-8.1 a superscript followed by text or a subscript stays on its line', async ({
+    page,
+  }) => {
+    const SCRIPTS = '5c12a975';
+    await open(page, 'long-mixed', 100);
+    // Runs that open with a superscript, whose text drops below the superscript's box, and a
+    // superscript straight before a subscript, wrapped over several lines.
+    await page.evaluate((id) => {
+      const file = window.regressionLab.stored();
+      const section = file?.sections[0];
+      if (!file || !section) throw new Error('The regression lab holds no document');
+      const content = Array.from({ length: 24 }, (_, at) => [
+        { type: 'text', text: `${String(at + 1)},000`, marks: [{ type: 'superscript' }] },
+        { type: 'text', text: ' internationalisation of the station x' },
+        { type: 'text', text: '2', marks: [{ type: 'superscript' }] },
+        { type: 'text', text: 'i', marks: [{ type: 'subscript' }] },
+        { type: 'text', text: ' and its logbook ' },
+      ]).flat();
+      window.regressionLab.load({
+        ...file,
+        sections: [{ ...section, content: [{ type: 'paragraph', attrs: { id }, content }] }],
+      });
+    }, SCRIPTS);
+    await waitForLab(page);
+    await page.evaluate(() => window.regressionLab.drawAllLines(true));
+    await settle(page);
+    const block = page.locator(`p.de-forced-lines[data-id="${SCRIPTS}"]`);
+    expect(Number(await block.getAttribute('data-lines'))).toBeGreaterThan(4);
+    await expectOneResult(page);
+  });
+
+  test('DOCE-LABS-8.1 an inline image alone on its line is a line', async ({ page }) => {
+    const IMAGES = '1a9e0b17';
+    await open(page, 'long-mixed', 100);
+    // Images between line breaks, each alone on a line of its own.
+    await page.evaluate((id) => {
+      const file = window.regressionLab.stored();
+      const section = file?.sections[0];
+      if (!file || !section) throw new Error('The regression lab holds no document');
+      const image = {
+        type: 'image',
+        attrs: {
+          src: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+          alt: 'dot',
+          width: 120,
+          height: 12,
+        },
+      };
+      const content = Array.from({ length: 4 }, () => [
+        { type: 'text', text: 'The station keeps its logbook of rainfall and pressure' },
+        { type: 'lineBreak' },
+        image,
+        { type: 'lineBreak' },
+        { type: 'text', text: 'every morning.' },
+      ]).flat();
+      window.regressionLab.load({
+        ...file,
+        sections: [{ ...section, content: [{ type: 'paragraph', attrs: { id }, content }] }],
+      });
+    }, IMAGES);
+    await waitForLab(page);
+    await page.evaluate(() => window.regressionLab.drawAllLines(true));
+    await settle(page);
+    const computed = await computedOf(page);
+    const block = computed
+      .flatMap(({ blocks }) => blocks)
+      .find((each) => each.elementId === IMAGES);
+    expect(
+      block?.lines?.filter((line) => line.text === ''),
+      'lines holding an image alone',
+    ).toHaveLength(4);
+    await expectOneResult(page);
+  });
+
   test('DOCE-LABS-8.1 linked code whose lines the engine wraps', async ({ page }) => {
     for (const zoom of [50, 100, 175]) {
       await open(page, 'linked-code', zoom);

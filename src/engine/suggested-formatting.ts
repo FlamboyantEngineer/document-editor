@@ -77,6 +77,39 @@ const same = (a: unknown, b: unknown) => stable(a) === stable(b);
 const canRecord = (node: ProseMirrorNode) =>
   Object.hasOwn(node.type.spec.attrs ?? {}, 'suggestionFormat');
 
+/**
+ * A run's marks as rejecting its format change would leave them: the formatting recorded before
+ * the change, with its review, authorship and reference marks; its own marks without one.
+ */
+export function marksBeforeFormatChange(node: ProseMirrorNode): readonly Mark[] {
+  const { schema } = node.type;
+  const mark = schema.marks.format_change?.isInSet(node.marks);
+  if (!mark) return node.marks;
+  let marks: readonly Mark[] = node.marks.filter((each) => UNTRACKED_MARKS.has(each.type.name));
+  for (const { type, attrs } of mark.attrs.before as RecordedMark[]) {
+    marks = schema.marks[type]?.create(attrs).addToSet(marks) ?? marks;
+  }
+  return marks;
+}
+
+/**
+ * A block's type and attributes as rejecting its suggested block formatting would leave them, its
+ * identity and layout attributes kept; null for a block without one.
+ */
+export function blockBeforeFormatChange(
+  node: ProseMirrorNode,
+): { readonly type: NodeType; readonly attrs: Attrs } | null {
+  const block = blockFormatOf(node);
+  const type = block ? node.type.schema.nodes[block.type] : undefined;
+  if (!block || !type) return null;
+  const kept = Object.entries(node.attrs).filter(([name]) => isUntrackedAttr(node.type, name));
+  try {
+    return { type, attrs: type.create({ ...block.attrs, ...Object.fromEntries(kept) }).attrs };
+  } catch {
+    return null;
+  }
+}
+
 /** A block's format record, when it has one. */
 export function blockFormatOf(node: ProseMirrorNode): BlockFormatRecord | null {
   const record: unknown = node.attrs.suggestionFormat;
@@ -225,11 +258,7 @@ export function decideFormatting(
   if (!node) return;
   const block = blockFormatOf(node);
   if (block && chosen(block.id, null)) {
-    const type = reject ? tr.doc.type.schema.nodes[block.type] : node.type;
-    const kept = Object.fromEntries(
-      Object.entries(node.attrs).filter(([name]) => isUntrackedAttr(node.type, name)),
-    );
-    const attrs = reject ? { ...block.attrs, ...kept } : node.attrs;
+    const { type, attrs } = (reject && blockBeforeFormatChange(node)) || node;
     try {
       tr.setNodeMarkup(pos, type, { ...attrs, suggestionFormat: null });
     } catch {
