@@ -795,6 +795,24 @@ test.describe('document editor lab', () => {
     await expect(page.getByLabel('Banner')).not.toBeChecked();
   });
 
+  test('DOCE-EDITOR-7.10 returns focus to the document when the last banner is dismissed by key', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('document-editor');
+    await page.getByLabel('Banner').check();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const notices = page.getByRole('region', { name: 'Document notices' });
+    const dismiss = notices.getByRole('button', { name: /dismiss/i });
+    await dismiss.focus();
+    await page.keyboard.press('Enter');
+    await expect(notices).toHaveCount(0);
+    await expect(page.getByRole('textbox', { name: 'Sample document' })).toBeFocused();
+    // The next keys reach the document.
+    await page.keyboard.press('ControlOrMeta+f');
+    await expect(page.getByRole('searchbox', { name: 'Find in document' })).toBeFocused();
+  });
+
   test('DOCE-EDITOR-4.28 keeps the selection drawn while a host field has focus', async ({
     lab,
     page,

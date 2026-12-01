@@ -134,6 +134,57 @@ describe('DocumentBanners', () => {
     expect(onDismiss).toHaveBeenCalledOnce();
   });
 
+  it('DOCE-EDITOR-7.10 moves focus to the next banner, then the one before, then the document', async () => {
+    const user = userEvent.setup();
+    function Dismissable() {
+      const [ids, setIds] = useState(['first', 'second', 'third']);
+      const banners = ids.map((id) => ({
+        id,
+        title: `Notice ${id}`,
+        onDismiss: () => setIds((current) => current.filter((each) => each !== id)),
+      }));
+      return <Harness banners={banners} />;
+    }
+    render(<Dismissable />);
+    const region = screen.getByRole('region', { name: 'Document notices' });
+    const dismissOf = (id: string) => {
+      const banner = region.querySelector(`[data-banner="${id}"]`);
+      if (!(banner instanceof HTMLElement)) throw new Error(`No banner ${id}`);
+      return within(banner).getByRole('button', { name: /dismiss/i });
+    };
+    dismissOf('second').focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(dismissOf('third')).toHaveFocus());
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(dismissOf('first')).toHaveFocus());
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Report' })).toHaveFocus());
+  });
+
+  it('DOCE-EDITOR-7.10 leaves focus where the reader moved it while the host removed the banner', async () => {
+    const user = userEvent.setup();
+    const later = deferred<undefined>();
+    function Slow() {
+      const [shown, setShown] = useState(true);
+      const slow = {
+        id: 'slow',
+        title: 'Slow',
+        onDismiss: () => void later.promise.then(() => setShown(false)),
+      };
+      return <Harness banners={[...(shown ? [slow] : []), { id: 'kept', title: 'Kept' }]} />;
+    }
+    render(<Slow />);
+    await user.click(screen.getByRole('button', { name: /dismiss/i }));
+    const region = screen.getByRole('region', { name: 'Document notices' });
+    region.focus();
+    await act(async () => {
+      later.resolve(undefined);
+      await later.promise;
+    });
+    expect(screen.queryByText('Slow')).not.toBeInTheDocument();
+    expect(region).toHaveFocus();
+  });
+
   it('DOCE-EDITOR-7.5 puts the banners over the top of the document, between the panels', () => {
     render(
       <Harness

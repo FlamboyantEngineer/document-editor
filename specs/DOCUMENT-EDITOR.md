@@ -744,6 +744,13 @@ On pages, when the latest layout cut off a page header or footer taller than a t
 Implementation: `src/components/document-editor/banners.tsx`, `src/components/document-editor/banner-labels.ts`, `src/components/document-editor/use-editor-layout.tsx`, `src/pagination/layout-marks.ts`
 Verification: `src/components/document-editor/banners.test.tsx`, `e2e/page-regions.spec.ts`
 
+### DOCE-EDITOR-7.10 - Focus after a dismissed banner
+
+A banner dismissed while focus was on it, by key or by pointer, shall hand focus on once it is gone (when the host stops passing it, or at once for the editor's own): to the first control of the banner that followed it, else of the one before it, else to the document (its view, or the document's scroller for a reader), never to the page's body. Focus the reader moved elsewhere while the host was removing the banner stays there.
+
+Implementation: `src/components/document-editor/banner-focus.ts`, `src/components/document-editor/banners.tsx`, `src/components/document-editor/document-focus.ts`
+Verification: `src/components/document-editor/banners.test.tsx`, `e2e/document-editor.spec.ts`
+
 ## DOCE-EDITOR-8 - Side panels
 
 ### DOCE-EDITOR-8.1 - A controlled side panel
