@@ -71,8 +71,8 @@ function joins(doc: ProseMirrorNode, from: number, to: number): boolean {
   return Boolean(node?.isTextblock && !node.content.size && to === from + node.nodeSize);
 }
 
-// Whether a step changes formatting another writer's pending suggestion changed: a type their
-// format change on a run changes, or a block holding their block formatting record.
+// Whether a step changes formatting a suggestion cannot record over the other writers' suggestions
+// there (`cannotRecordFormatting`), or a block holding another writer's block formatting record.
 function changesOthersFormatting(step: Step, doc: ProseMirrorNode, author: string | null): boolean {
   const after = step.apply(doc).doc;
   if (!after) return false;
