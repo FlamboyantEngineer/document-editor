@@ -386,6 +386,13 @@ While the store tells others who is writing (`setTyping`), a thread's reply box,
 Implementation: `src/components/document-comments/use-typing-signal.ts`, `src/components/document-comments/comment-cards.tsx`, `src/components/document-comments/suggestion-card.tsx`
 Verification: `src/components/document-comments/reply-typing.test.tsx`, `e2e/comments-host-options.spec.ts`
 
+### DOCE-COMMENTS-2.39 - Pressing a card's controls
+
+A press on a control of a margin card that is not the active one, such as Resolve, Accept, Reject or a header menu on a card below the active card, shall act on that control however long the press is held: the card becomes the active one only after the press is released and its click has run (ui-components UIC-ANNOTATION-LAYER-2.11), so the cards are not laid out again while the press is held, in the cards and the markers presentations alike. A press on such a card itself, not one of its controls, focuses its reply box once the card is the active one (DOCE-COMMENTS-2.25), unless focus left the card meanwhile.
+
+Implementation: `src/components/document-comments/margin-card.tsx`, `src/components/document-comments/use-open-cards.ts`
+Verification: `src/components/document-comments/comment-opening.test.tsx`, `e2e/comments.spec.ts`, `e2e/session-room.spec.ts`
+
 ## DOCE-COMMENTS-3 - Comments in the browser
 
 ### DOCE-COMMENTS-3.1 - Level with the text

@@ -109,4 +109,18 @@ describe('Opening comment cards', () => {
     await user.click(within(thread).getByText('Is blue right?'));
     expect(within(thread).getByRole('textbox', { name: 'Reply' })).toHaveFocus();
   });
+
+  it('DOCE-COMMENTS-2.39 makes a held card the active one once released, then focuses its reply box', async () => {
+    const user = userEvent.setup();
+    render(<Harness host={host()} />);
+    const thread = await within(margin()).findByRole('group', { name: 'Comment thread' });
+    const text = within(thread).getByText('Is blue right?');
+    await user.pointer({ keys: '[MouseLeft>]', target: text });
+    // Held, the card keeps its place and its size: no reply box yet.
+    expect(within(thread).queryByRole('textbox', { name: 'Reply' })).not.toBeInTheDocument();
+    await user.pointer({ keys: '[/MouseLeft]', target: text });
+    await waitFor(() =>
+      expect(within(thread).getByRole('textbox', { name: 'Reply' })).toHaveFocus(),
+    );
+  });
 });

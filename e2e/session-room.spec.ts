@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.js';
+import { holdPress } from './held-press.js';
 
 const status = (page: Page, name: string) => page.getByLabel(`${name}'s status`);
 const editor = (page: Page, name: string) =>
@@ -268,6 +269,29 @@ test.describe('rooms lab: comments, rights and the write guard', () => {
         editor(page, name).locator('span[data-au="grace"][data-ai="lab-session"]'),
       ).toHaveCount(1);
     await expect(editor(page, 'Grace').locator('ins')).toHaveCount(0);
+    await expect(roomLog(page)).toContainText('Nothing refused yet.');
+  });
+
+  test('DOCE-COMMENTS-2.39 takes a held Reject on a suggestion card below the active thread', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('session-room');
+    const region = page.getByRole('region', { name: 'Ada', exact: true });
+    const comments = region.getByRole('list', { name: 'Comments' });
+    await expect(comments).toContainText('Which operator?');
+    await expect(editorRoot(page, 'Ada')).toHaveAttribute('data-layout-state', 'settled');
+    await editor(page, 'Ada').locator('mark[data-comment-id]', { hasText: 'operator' }).click();
+    const thread = comments.locator(':scope > [role="listitem"]', { hasText: 'Which operator?' });
+    await expect(thread.getByRole('textbox', { name: 'Reply' })).toBeVisible();
+    const suggestion = comments.locator(':scope > [role="listitem"]', {
+      hasText: 'with their time',
+    });
+    await holdPress(page, suggestion.getByRole('button', { name: 'Reject' }));
+    for (const name of ['Ada', 'Grace'])
+      await expect(editor(page, name).locator('ins', { hasText: 'with their time' })).toHaveCount(
+        0,
+      );
     await expect(roomLog(page)).toContainText('Nothing refused yet.');
   });
 
