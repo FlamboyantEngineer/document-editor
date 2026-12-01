@@ -19,6 +19,10 @@ export const SUGGESTION_SPLIT_KIND_ATTR = 'data-suggestion-split-kind';
 export const SUGGESTION_SPLIT_ID_ATTR = 'data-suggestion-split-id';
 export const SUGGESTION_FORMAT_ATTR = 'data-suggestion-format';
 export const FORMAT_CHANGE_ATTR = 'data-format-change';
+/** The mark types a format change changes, as JSON. */
+export const FORMAT_CHANGED_ATTR = 'data-format-changed';
+/** The ids of the format changes a format change was recorded over, as JSON. */
+export const FORMAT_OVER_ATTR = 'data-format-over';
 export const PARAGRAPH_LEVEL_ATTR = 'data-paragraph-level';
 export const CODE_BLOCK_CONTINUED_ATTR = 'data-code-block-continued';
 export const CODE_LINE_START_ATTR = 'data-code-line-start';

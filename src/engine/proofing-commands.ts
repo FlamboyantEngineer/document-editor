@@ -8,7 +8,6 @@ import { type Command, type EditorState, NodeSelection, TextSelection } from 'pr
 import type { EditorView } from 'prosemirror-view';
 import { type AbbreviationIssue, listAbbreviationIssues } from './abbreviation-health.js';
 import {
-  PROOFING_ISSUE_ATTR,
   type ProofingIssueAt,
   proofingKey,
   type ProofingMeta,
@@ -17,6 +16,7 @@ import {
 import { issueFromDecoration } from './proofing-ranges.js';
 import { proofingRangeMatches } from './proofing-text.js';
 import { replaceMarkedText } from './replace-text.js';
+import { scrollRangeIntoView } from './reveal.js';
 import { isMatchReplaceable } from './search-text.js';
 
 /** The proofing state, or null when the document is not proofed. */
@@ -284,14 +284,6 @@ export const selectNextProofingIssue: Command = (state, dispatch) => {
   return true;
 };
 
-// The element drawing an issue: its decoration, or the abbreviation itself.
-function issueElement(view: EditorView, issue: ProofingIssueAt): Element | null {
-  if (issue.source < 0) return view.nodeDOM(issue.from) as Element | null;
-  const { node } = view.domAtPos(issue.from + 1);
-  const element = node.nodeType === node.ELEMENT_NODE ? (node as Element) : node.parentElement;
-  return element?.closest(`[${PROOFING_ISSUE_ATTR}]`) ?? null;
-}
-
 /** An issue revealed at the selection, and where it stands among the issues, from 0. */
 export interface RevealedProofingIssue {
   readonly issue: ProofingIssueAt;
@@ -319,7 +311,7 @@ export function revealSelectedProofingIssue(view: EditorView): RevealedProofingI
   );
   const issue = issues[index];
   if (!issue) return null;
-  issueElement(view, issue)?.scrollIntoView?.({ block: 'center' });
+  scrollRangeIntoView(view, issue, { align: 'center', always: true });
   // The flash is the issue's decoration, which the view draws, rather than an attribute set on
   // the drawn element, which the view would draw over.
   const flash = (key: string | null) =>

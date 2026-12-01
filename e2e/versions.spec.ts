@@ -184,6 +184,38 @@ test.describe('versions lab', () => {
     );
   });
 
+  test('DOCE-VERSIONS-3.3 DOCE-LABS-1.8 counts a new paragraph as one insertion, through undo and redo', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('versions');
+    await compareWith(page, 'Version 1');
+    const changes = page.getByLabel('Changes');
+    await expect(changes).toHaveText('8 changes');
+    const kinds = () =>
+      content(page)
+        .locator('[data-diff-change]')
+        .evaluateAll((all) => all.map((each) => each.getAttribute('data-diff-change')));
+    const before = await kinds();
+    await block(page, 'The log keeps').click();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('A new paragraph.');
+    // The new paragraph is one more change; the heading and the list keep their ids through the
+    // Enter, so the item that changed is still a modification, not deleted and inserted again.
+    await expect(changes).toHaveText('9 changes');
+    await expect(block(page, 'A new paragraph.')).toHaveAttribute('data-diff-change', 'insertion');
+    expect((await kinds()).toSorted()).toEqual([...before, 'insertion'].toSorted());
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(changes).toHaveText('8 changes');
+    await expect(block(page, 'A new paragraph.')).toHaveCount(0);
+    expect(await kinds()).toEqual(before);
+    await page.keyboard.press('ControlOrMeta+Shift+z');
+    await expect(changes).toHaveText('9 changes');
+    await expect(block(page, 'A new paragraph.')).toHaveAttribute('data-diff-change', 'insertion');
+    expect((await kinds()).toSorted()).toEqual([...before, 'insertion'].toSorted());
+  });
+
   test('DOCE-EDITOR-6.11 tells the host the change bars, measured on their pages', async ({
     lab,
     page,

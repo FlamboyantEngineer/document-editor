@@ -14,6 +14,8 @@ import {
   DATA_ID_ATTR,
   type DomAttributes,
   FORMAT_CHANGE_ATTR,
+  FORMAT_CHANGED_ATTR,
+  FORMAT_OVER_ATTR,
   readContributorAuthorAttr,
   safeHref,
 } from './dom-attributes.js';
@@ -203,24 +205,30 @@ function suggestionMark(tag: 'ins' | 'del'): MarkSpec {
   };
 }
 
-// The formatting a format change replaced, from its stored attribute.
-function readBefore(value: string | null): unknown {
+// A JSON list from a DOM attribute; `fallback` when it holds none.
+function readList<T>(value: string | null, fallback: T): unknown[] | T {
   try {
-    const parsed: unknown = value ? JSON.parse(value) : [];
-    return Array.isArray(parsed) ? parsed : [];
+    const parsed: unknown = value ? JSON.parse(value) : fallback;
+    return Array.isArray(parsed) ? parsed : fallback;
   } catch {
-    return [];
+    return fallback;
   }
 }
 
-/** A suggested formatting change, which records the formatting it replaced (`before`). */
+/**
+ * A suggested formatting change, which records the formatting it replaced (`before`) and the mark
+ * types it changes (`changed`). Each writer's change of a run is a mark of its own, so one run can
+ * carry several, beside each other or one over others it names (`over`) (DOCE-SUGGESTIONS-4.6).
+ */
 const formatChange: MarkSpec = {
-  excludes: 'format_change',
+  excludes: '',
   attrs: {
     dataId: { default: null },
     dataAuthor: { default: null },
     commentId: { default: null },
     before: { default: [] },
+    changed: { default: null },
+    over: { default: null },
   },
   parseDOM: [
     {
@@ -230,7 +238,9 @@ const formatChange: MarkSpec = {
         dataId: dom.getAttribute(DATA_ID_ATTR) || null,
         dataAuthor: readContributorAuthorAttr(dom),
         commentId: dom.getAttribute('data-comment-id') || null,
-        before: readBefore(dom.getAttribute(FORMAT_CHANGE_ATTR)),
+        before: readList(dom.getAttribute(FORMAT_CHANGE_ATTR), []),
+        changed: readList(dom.getAttribute(FORMAT_CHANGED_ATTR), null),
+        over: readList(dom.getAttribute(FORMAT_OVER_ATTR), null),
       }),
     },
   ],
@@ -239,6 +249,9 @@ const formatChange: MarkSpec = {
     if (mark.attrs.dataId) attrs[DATA_ID_ATTR] = String(mark.attrs.dataId);
     if (mark.attrs.dataAuthor) attrs[DATA_CONTRIBUTOR_ATTR] = String(mark.attrs.dataAuthor);
     if (mark.attrs.commentId) attrs['data-comment-id'] = String(mark.attrs.commentId);
+    if (Array.isArray(mark.attrs.changed))
+      attrs[FORMAT_CHANGED_ATTR] = JSON.stringify(mark.attrs.changed);
+    if (Array.isArray(mark.attrs.over)) attrs[FORMAT_OVER_ATTR] = JSON.stringify(mark.attrs.over);
     return ['span', attrs, 0];
   },
 };

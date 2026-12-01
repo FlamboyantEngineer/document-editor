@@ -110,6 +110,24 @@ describe('the selection toolbar', () => {
     await waitFor(() => expect(toolbar()).toBeInTheDocument());
   });
 
+  it('DOCE-EDITOR-4.21 DOCE-SEARCH-2.3 hides on Escape in the document before the find bar closes', async () => {
+    const { user, select } = await setup({ find: true });
+    const document = screen.getByRole('textbox', { name: 'Report' });
+    await user.keyboard('{Control>}f{/Control}');
+    expect(await screen.findByRole('searchbox')).toBeInTheDocument();
+    await user.click(document);
+    select('plain');
+    await waitFor(() => expect(toolbar()).toBeInTheDocument());
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(toolbar()).toBeNull());
+    expect(screen.getByRole('searchbox')).toBeInTheDocument();
+    expect(document).toHaveFocus();
+    // The next Escape closes the find bar.
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('searchbox')).not.toBeInTheDocument());
+    expect(document).toHaveFocus();
+  });
+
   it('DOCE-EDITOR-4.21 is off unless the host asks for it', async () => {
     const { select } = await setup({ selectionToolbar: false });
     select('plain');

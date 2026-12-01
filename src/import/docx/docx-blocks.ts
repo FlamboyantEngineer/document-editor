@@ -15,6 +15,7 @@ import {
 } from './docx-captions.js';
 import { leaveOut } from './docx-inline.js';
 import { type Piece, readParagraph } from './docx-paragraph.js';
+import { joinDeletedMarks, reportFormatChanges, rowChange, withChange } from './docx-review.js';
 import { readTable } from './docx-tables.js';
 
 interface OpenList {
@@ -148,12 +149,16 @@ function alternativeBlocks(element: XmlElement, reading: BlockReading): Piece[] 
 function piecesOf(element: XmlElement, reading: BlockReading): Piece[] {
   switch (element.name) {
     case 'w:p':
+      reportFormatChanges(element, reading);
       return readParagraph(element, reading);
     case 'w:tbl': {
+      reportFormatChanges(element, reading);
       const inTable = { ...reading, inTable: true };
       const table = readTable(element, {
-        readCell: (tc, header) => {
-          const blocks = readBlocks(tc, inTable);
+        readRow: (tr) => rowChange(tr, reading),
+        readCell: (tc, { header, mark }) => {
+          const read = readBlocks(tc, inTable);
+          const blocks = mark ? withChange(read, mark) : read;
           if (header) blocks.forEach(dropHeaderBold);
           return blocks;
         },
@@ -196,7 +201,7 @@ export function readBlockElements(
   reading: BlockReading,
 ): StoredNode[] {
   const assembly: Assembly = { out: [], lists: [] };
-  for (const element of elements) {
+  for (const element of joinDeletedMarks(elements, reading)) {
     for (const piece of piecesOf(element, reading)) place(assembly, piece, reading);
   }
   dropContents(assembly.out, reading);

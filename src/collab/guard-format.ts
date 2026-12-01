@@ -52,5 +52,15 @@ export function isGuardProposalMark(mark: Mark, schema: Schema): boolean {
     return false;
   if (mark.type.name !== 'format_change') return true;
   const before: unknown = mark.attrs.before;
-  return Array.isArray(before) && before.every((value) => isRecordedMark(value, schema));
+  const changed: unknown = mark.attrs.changed;
+  return (
+    Array.isArray(before) &&
+    before.every((value) => isRecordedMark(value, schema)) &&
+    (changed === null ||
+      (Array.isArray(changed) &&
+        changed.every(
+          (name) =>
+            typeof name === 'string' && !review.has(name) && schema.marks[name] !== undefined,
+        )))
+  );
 }

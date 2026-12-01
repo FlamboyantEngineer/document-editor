@@ -156,6 +156,23 @@ describe('DocumentBanners', () => {
     );
   });
 
+  it('DOCE-EDITOR-7.5 publishes the height of the banners on the editor while they show', () => {
+    const height = vi
+      .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+      .mockImplementation(function measured(this: HTMLElement) {
+        return this.classList.contains('de-document-editor__banners') ? 48 : 0;
+      });
+    const banners = [{ id: 'locked', title: 'Locked for review' }];
+    const { rerender } = render(<Harness banners={banners} />);
+    const editor = screen
+      .getByRole('textbox', { name: 'Report' })
+      .closest<HTMLElement>('.de-document-editor');
+    expect(editor?.style.getPropertyValue('--de-banners-height')).toBe('48px');
+    rerender(<Harness banners={[]} />);
+    expect(editor?.style.getPropertyValue('--de-banners-height')).toBe('');
+    height.mockRestore();
+  });
+
   it('DOCE-EDITOR-7.1 shows no region without banners', () => {
     render(<Harness />);
     expect(screen.queryByRole('region', { name: 'Document notices' })).not.toBeInTheDocument();

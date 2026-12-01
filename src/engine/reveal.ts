@@ -1,33 +1,97 @@
-// Taking the reader to an element of the document by its id, or to a range of its text: scrolling
-// it to the top of the view, smoothly, without moving the selection unless asked. And the address
-// of the selection, an element id with offsets in its text, which a host keeps to come back to.
+// Taking the reader to a place in the document: a range of positions (`scrollRangeIntoView`), the
+// one way every caret move, match and reveal is brought into view, scrolling only the area that
+// scrolls the document; an element by its id, or a range of its text, at the top of the view,
+// smoothly, without moving the selection unless asked. And the address of the selection, an
+// element id with offsets in its text, which a host keeps to come back to.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type EditorState, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import {
+  type RevealAlign,
+  revealBox,
+  type RevealBoxOptions,
+  scrollerOf,
+  type WindowBox,
+} from '../utils/scroll-frame.js';
 import { type EditAddress, textOf, textRange, wholeElement } from './automation-address.js';
 
 /** How `revealElement` takes the reader to an element. */
 export interface RevealOptions {
   /** Where the element comes to rest in the view. Defaults to `start`. */
-  readonly align?: ScrollLogicalPosition | undefined;
+  readonly align?: RevealAlign | undefined;
   /** Defaults to `smooth`. */
   readonly behavior?: ScrollBehavior | undefined;
   /** Puts the caret at the element's start too. Defaults to false. */
   readonly select?: boolean | undefined;
 }
 
+// A box with every side at 0 is one the view could not place, as in a document not shown.
+const isPlaced = (box: WindowBox) =>
+  box.top !== 0 || box.bottom !== 0 || box.left !== 0 || box.right !== 0;
+
+// The box a range takes in the window: from its start's line to its end's, and across at its
+// start; null when the view cannot place it.
+function rangeBox(view: EditorView, from: number, to: number): WindowBox | null {
+  try {
+    const start = view.coordsAtPos(from, 1);
+    const end = to === from ? start : view.coordsAtPos(to, -1);
+    const box = {
+      top: Math.min(start.top, end.top),
+      bottom: Math.max(start.bottom, end.bottom),
+      left: start.left,
+      right: Math.max(start.left, start.right),
+    };
+    return isPlaced(box) ? box : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Brings a range of the document into view, by default as little as shows it: scrolls the area
+ * that scrolls the document and nothing around it, vertically, clear of what floats over it (its
+ * scroll padding), and sideways only when the range's start is outside the width shown; whether
+ * the document has focus or not. False when the view cannot place the range.
+ */
+export function scrollRangeIntoView(
+  view: EditorView,
+  { from, to = from }: { readonly from: number; readonly to?: number | undefined },
+  options: RevealBoxOptions = {},
+): boolean {
+  const box = rangeBox(view, from, to);
+  const scroller = scrollerOf(view.dom);
+  if (!box || !scroller) return false;
+  revealBox(scroller, box, options);
+  return true;
+}
+
+// The box of a node's drawing: its element's, or its start's line when it draws no element.
+function nodeBox(view: EditorView, pos: number): WindowBox | null {
+  const dom = view.nodeDOM(pos);
+  if (dom?.nodeType === 1) {
+    const box = (dom as Element).getBoundingClientRect();
+    if (isPlaced(box)) return box;
+  }
+  return rangeBox(view, pos + 1, pos + 1);
+}
+
+// Moves the reader to a box at the top of the view, or where the options say.
+function revealAt(view: EditorView, box: WindowBox | null, options: RevealOptions) {
+  const scroller = scrollerOf(view.dom);
+  if (!box || !scroller) return;
+  revealBox(scroller, box, {
+    align: options.align ?? 'start',
+    behavior: options.behavior ?? 'smooth',
+    always: true,
+  });
+}
+
 /** Scrolls an element into view by its id; false when the document has no such element. */
 export function revealElement(view: EditorView, id: string, options: RevealOptions = {}): boolean {
   const found = wholeElement(view.state.doc, id);
   if (!found) return false;
-  const dom = view.nodeDOM(found.pos);
-  if (dom && 'scrollIntoView' in dom) {
-    (dom as Element).scrollIntoView({
-      block: options.align ?? 'start',
-      behavior: options.behavior ?? 'smooth',
-    });
-  }
+  revealAt(view, nodeBox(view, found.pos), options);
   if (options.select) {
     const selection = TextSelection.near(view.state.doc.resolve(found.pos + 1));
     view.dispatch(view.state.tr.setSelection(selection));
@@ -74,14 +138,11 @@ export function revealRange(
     ? textRange(found, address)
     : { from: found.pos, to: found.pos + found.node.nodeSize };
   if (!range) return false;
-  const { node } = view.domAtPos(range.from);
-  const element = node.nodeType === 1 ? (node as Element) : node.parentElement;
-  if (element && 'scrollIntoView' in element) {
-    element.scrollIntoView({
-      block: options.align ?? 'start',
-      behavior: options.behavior ?? 'smooth',
-    });
-  }
+  revealAt(
+    view,
+    found.node.isTextblock ? rangeBox(view, range.from, range.to) : nodeBox(view, found.pos),
+    options,
+  );
   if (options.select) {
     const selection = TextSelection.between(
       view.state.doc.resolve(range.from),
