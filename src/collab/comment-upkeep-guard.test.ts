@@ -436,6 +436,81 @@ describe('DOCE-COMMENTS-2.42 a decision taken back in a guarded room', () => {
   });
 });
 
+describe('DOCE-COMMENTS-2.46 a decision taken back restores the state it found', () => {
+  it('returns a thread another person resolved to resolved by them, in the room', async () => {
+    const join = openGuardedRoom();
+    const grace = await join('grace');
+    const ada = await join('ada');
+    const resolved = await grace.store.setState('upkeep', THREAD, 'resolved');
+    const { resolvedAt } = resolved.ok ? resolved.value : { resolvedAt: undefined };
+    await stored(grace.provider);
+    await vi.waitFor(async () => expect((await threadOf(ada.store))?.state).toBe('resolved'));
+    const decision = { threadId: THREAD, decision: 'accept' as const, suggestion: 'b0000001' };
+    expect(await ada.store.decide?.('upkeep', decision)).toMatchObject({
+      ok: true,
+      value: { resolvedBy: 'ada', decision: { before: { state: 'resolved', by: 'grace' } } },
+    });
+    expect(await ada.store.undecide?.('upkeep', THREAD)).toMatchObject({
+      ok: true,
+      value: { state: 'resolved', resolvedBy: 'grace', resolvedAt },
+    });
+    await stored(ada.provider);
+    expect(ada.provider.getState().refusal).toBeNull();
+    await vi.waitFor(async () =>
+      expect(await threadOf(grace.store)).toMatchObject({ state: 'resolved', resolvedBy: 'grace' }),
+    );
+  });
+
+  it('lets a reader who may decide but not comment write back only the state the decision found', () => {
+    const name = (kind: string) => JSON.stringify([kind, THREAD]);
+    const thread = {
+      id: THREAD,
+      quote: 'x',
+      suggestion: 's1',
+      state: 'open',
+      author: 'grace',
+      createdAt: 'a',
+    };
+    const graceResolved = { state: 'resolved', by: 'grace', at: 'a2' };
+    const decision = { decision: 'accept', suggestion: 's1', by: 'ada', at: 'b' };
+    const permissions = { edit: false, suggest: false, comment: false, decide: true };
+    const decided = new Map<string, unknown>([
+      [name('thread'), thread],
+      [name('state'), { state: 'resolved', by: 'ada', at: 'b' }],
+      [name('decision'), { ...decision, before: graceResolved }],
+    ]);
+    const takeBack = (state: unknown) => {
+      const after = new Map(decided);
+      after.delete(name('decision'));
+      if (state === undefined) after.delete(name('state'));
+      else after.set(name('state'), state);
+      return checkCommentChanges({ before: decided, after, actor: 'ada', permissions });
+    };
+    expect(takeBack(graceResolved)).toBe(true);
+    expect(takeBack({ state: 'open', by: 'ada', at: 'c' })).toBe(false);
+    expect(takeBack({ ...graceResolved, at: 'other' })).toBe(false);
+    // A decision must keep the state it found: one that names another is refused.
+    const open = new Map<string, unknown>([
+      [name('thread'), thread],
+      [name('state'), graceResolved],
+    ]);
+    const decide = (before: unknown) =>
+      checkCommentChanges({
+        before: open,
+        after: new Map([
+          ...open,
+          [name('state'), { state: 'resolved', by: 'ada', at: 'b' }],
+          [name('decision'), { ...decision, before }],
+        ]),
+        actor: 'ada',
+        permissions,
+      });
+    expect(decide(graceResolved)).toBe(true);
+    expect(decide(null)).toBe(false);
+    expect(decide({ state: 'resolved', by: 'cleo', at: 'z' })).toBe(false);
+  });
+});
+
 describe('DOCE-COLLAB-7.6 the guard’s rule for targets and quotes', () => {
   const name = (kind: string) => JSON.stringify([kind, THREAD]);
   const before = new Map<string, unknown>([

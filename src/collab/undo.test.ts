@@ -125,6 +125,29 @@ describe('shared document undo', () => {
     expect(run(a, undoCommand)).toBe(false);
   });
 
+  it('DOCE-COMMENTS-2.42 keeps a thread action queued behind unsent typing out of the room undo', async () => {
+    const { a, b, sync } = pair();
+    await sync();
+    type(b, 0, ' from B');
+    // Grace's change reaches Ada and waits for the flush: Ada's typing and thread action queue.
+    Y.applyUpdate(a.doc, Y.encodeStateAsUpdate(b.doc, Y.encodeStateVector(a.doc)), 'network');
+    type(a, 1, ' More.');
+    const end = paragraphEnd(a.state.doc, 0);
+    a.dispatch(a.state.tr.setSelection(TextSelection.create(a.state.doc, end - 5, end)));
+    expect(addCommentAnchor('t1')(a.state, a.dispatch)).toBe(true);
+    expect(setCommentState('t1', 'resolved')(a.state, a.dispatch)).toBe(true);
+    await sync();
+    expect(text(a)).toBe('Title from BFirst paragraph. More.');
+    expect(run(a, undoCommand)).toBe(true);
+    await sync();
+    expect(text(a)).toBe('Title from BFirst paragraph.');
+    expect(text(b)).toBe('Title from BFirst paragraph.');
+    for (const editor of [a, b])
+      expect(listCommentAnchors(editor.state.doc)).toMatchObject([
+        { thread: 't1', state: 'resolved', text: 'Title' },
+      ]);
+  });
+
   it.each(['Select All', 'backward range'])(
     'DOCE-COLLAB-6.3 keeps optional sections on both peers through room undo and redo of a %s replacement',
     async (scope) => {
