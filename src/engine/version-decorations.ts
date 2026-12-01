@@ -8,6 +8,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import type { VersionChange } from './version-compare.js';
+import { deletedBlockWidgets } from './version-deleted-widgets.js';
 import { deletedFootnotes } from './version-footnotes.js';
 import type { VersionSpan } from './version-scope.js';
 
@@ -287,14 +288,23 @@ function replacedText(change: VersionChange, doc: ProseMirrorNode, decorations: 
   });
 }
 
+/** How deleted blocks show in markup: between blocks, of their own kind, or as lines in a neighbour. */
+export type DeletedBlocksDisplay = 'blocks' | 'lines';
+
 // Marks the blocks before which, or after which, blocks were deleted; in markup, the deleted
-// blocks' text shows inside them, first or last, so it is measured with them.
-function deletionDecorations(changes: readonly VersionChange[], display: VersionChangeDisplay) {
-  const decorations: Decoration[] = [];
+// blocks show between blocks, each of its own kind, or their text inside those, first or last, so
+// it is measured with them.
+function deletionDecorations(
+  changes: readonly VersionChange[],
+  { display, blocks }: { display: VersionChangeDisplay; blocks: DeletedBlocksDisplay },
+) {
+  const asBlocks = display === 'markup' && blocks === 'blocks';
+  const shown = asBlocks ? changes.flatMap((change) => (change.shown ? [change.shown] : [])) : [];
+  const decorations: Decoration[] = deletedBlockWidgets(shown);
   // The deleted blocks' texts by where they show, in order.
   const places = new Map<string, { at: number; after: boolean; texts: string[]; ids: string[] }>();
   for (const change of changes) {
-    if (change.kind !== 'deletion' || !change.at) continue;
+    if (change.kind !== 'deletion' || !change.at || (asBlocks && change.shown)) continue;
     const { from, to, after } = change.at;
     const key = `${String(from)}-${String(after)}`;
     let place = places.get(key);
@@ -352,9 +362,15 @@ export function shownBlockChange(decorations: DecorationSet, block: VersionSpan)
 export function versionChangeDecorations(
   doc: ProseMirrorNode,
   changes: readonly VersionChange[],
-  display: VersionChangeDisplay = 'markup',
+  {
+    display = 'markup',
+    blocks = 'blocks',
+  }: {
+    display?: VersionChangeDisplay;
+    blocks?: DeletedBlocksDisplay;
+  } = {},
 ): DecorationSet {
-  const decorations = deletionDecorations(changes, display);
+  const decorations = deletionDecorations(changes, { display, blocks });
   for (const change of changes) {
     decorations.push(...blockChangeDecorations(change, { display, doc }));
   }

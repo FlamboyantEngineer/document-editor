@@ -41,7 +41,9 @@ describe('blocks that moved', () => {
   });
 
   it('DOCE-VERSIONS-2.1 marks the words a moved block gained and lost, under its move bar', () => {
-    const decorations = versionChangeDecorations(newer, compareVersions(older, newer), 'markup')
+    const decorations = versionChangeDecorations(newer, compareVersions(older, newer), {
+      display: 'markup',
+    })
       .find()
       .map(drawn);
     expect(decorations).toEqual(
@@ -147,7 +149,7 @@ describe('footnotes', () => {
     // The footnote's change counts with its paragraph's.
     expect(countVersionChanges(changes)).toMatchObject({ modification: 1, total: 1 });
     // The words it gained are marked in the footnote area.
-    const marked = versionChangeDecorations(newer, changes, 'markup')
+    const marked = versionChangeDecorations(newer, changes, { display: 'markup' })
       .find()
       .filter(({ from }) => from >= (changes[1]?.parts[0]?.from ?? Infinity))
       .map(drawn);
@@ -176,7 +178,7 @@ describe('footnotes', () => {
     const newer = read(noted(null), other);
     const changes = compareVersions(older, newer);
     expect(changes.map(({ kind, id }) => [kind, id])).toEqual([['modification', 'a0000001']]);
-    const titled = versionChangeDecorations(newer, changes, 'markup')
+    const titled = versionChangeDecorations(newer, changes, { display: 'markup' })
       .find()
       .map((decoration) => String((decoration.spec as { key?: string }).key))
       .filter((key) => key.endsWith('|The note about faults.'));

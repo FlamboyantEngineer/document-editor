@@ -171,7 +171,7 @@ describe('comparing versions', () => {
     const keys = (older: StoredNode, newer: StoredNode) => {
       const doc = read(newer);
       const changes = compareVersions(read(older), doc, { suggestions: 'accepted' });
-      return versionChangeDecorations(doc, changes, 'markup')
+      return versionChangeDecorations(doc, changes, { display: 'markup' })
         .find()
         .map((decoration) => String((decoration.spec as { key?: string }).key ?? ''));
     };
@@ -428,7 +428,7 @@ describe('showing version changes', () => {
 
   it('DOCE-VERSIONS-2.1 marks changed blocks and lines, and in markup the words and blocks they lost', () => {
     const changes = compareVersions(older, newer);
-    const markup = versionChangeDecorations(newer, changes, 'markup').find();
+    const markup = versionChangeDecorations(newer, changes, { display: 'markup' }).find();
     // A node or inline decoration's attributes (ProseMirror keeps them on its type).
     const attrsOf = (decorations: typeof markup) =>
       decorations.map(
@@ -439,12 +439,18 @@ describe('showing version changes', () => {
         { 'data-diff-change': 'modification', 'data-diff-lines': 'kept' },
         { 'data-diff-change': 'insertion', 'data-diff-line': 'modification' },
         { 'data-diff-change': 'insertion' },
-        { 'data-diff-deletion': 'after' },
       ]),
     );
-    // In bars, the replaced word is marked for its line's bar, and no deleted text shows.
-    const bars = versionChangeDecorations(newer, changes, 'bars').find();
+    // The deleted block shows as a block of its own, its neighbour unmarked.
+    const deleted = (decoration: (typeof markup)[number]) =>
+      (decoration.spec as { deletedBlock?: unknown }).deletedBlock !== undefined;
+    expect(markup.filter(deleted)).toHaveLength(1);
+    expect(attrsOf(markup)).not.toContainEqual({ 'data-diff-deletion': 'after' });
+    // In bars, the replaced word is marked for its line's bar, no deleted text shows, and the
+    // block after which blocks were deleted is marked.
+    const bars = versionChangeDecorations(newer, changes, { display: 'bars' }).find();
     expect(attrsOf(bars)).toContainEqual({ 'data-diff-line': 'modification' });
+    expect(attrsOf(bars)).toContainEqual({ 'data-diff-deletion': 'after' });
     expect(bars).toHaveLength(4);
     expect(markup.length).toBeGreaterThan(bars.length);
   });
@@ -470,7 +476,10 @@ describe('showing version changes', () => {
     // The words of each deleted text, by what the pages lay out, in drawing order.
     const words = (before: StoredNode[], after: StoredNode[]) => {
       const doc = read(...after);
-      return versionChangeDecorations(doc, compareVersions(read(...before), doc), 'markup')
+      return versionChangeDecorations(doc, compareVersions(read(...before), doc), {
+        display: 'markup',
+        blocks: 'lines',
+      })
         .find()
         .map((decoration) => decoration.spec as { insertedText?: string; side?: number })
         .filter((spec) => spec.insertedText !== undefined || spec.side !== undefined)

@@ -45,4 +45,41 @@ test.describe('version cases lab', () => {
     await expect(marker).toHaveCount(1);
     await expect(marker).toHaveAttribute('title', 'The note about apples.');
   });
+
+  test('DOCE-VERSIONS-1.3 DOCE-VERSIONS-2.7 draws deleted blocks in the web layout between blocks, each of its kind', async ({
+    page,
+  }) => {
+    const deleted = content(page).locator('[data-diff-deleted-block]');
+    // A deleted list item is an item of its list, beside the kept ones, which keep their bullets.
+    await openCase(page, 'lists', '&layout=web');
+    await expect(deleted).toHaveCount(1);
+    await expect(deleted).toHaveText('Second item is deleted');
+    expect(await deleted.evaluate((element) => element.tagName)).toBe('LI');
+    expect(await deleted.evaluate((element) => element.closest('ul') !== null)).toBe(true);
+    await expect(content(page).locator('li:not([data-diff-deleted-block])')).toHaveCount(3);
+    await expect(content(page).locator('[data-diff-deletion]')).toHaveCount(0);
+    // A deleted table row is a row of its table, as wide as the others.
+    await openCase(page, 'table-rows', '&layout=web');
+    const row = deleted.filter({ hasText: 'Lemon' });
+    expect(await row.evaluate((element) => element.tagName)).toBe('TR');
+    const widths = await content(page)
+      .locator('table tr')
+      .evaluateAll((rows) => rows.map((each) => Math.round(each.getBoundingClientRect().width)));
+    expect(new Set(widths).size).toBe(1);
+    // Deleted first and last blocks are blocks of their own, not inside the heading or the last
+    // paragraph kept, and the heading keeps its number.
+    await openCase(page, 'ends', '&layout=web');
+    await expect(deleted).toHaveCount(2);
+    const heading = content(page).locator('h1', { hasText: 'Scope' });
+    await expect(heading).not.toContainText('deleted');
+    expect(
+      await heading.evaluate((element) => getComputedStyle(element, '::before').content),
+    ).toContain('1');
+    // Everything deleted shows after the one new block, not inside it.
+    await openCase(page, 'all-gone', '&layout=web');
+    await expect(deleted).toHaveCount(3);
+    await expect(
+      content(page).locator('p:not([data-diff-deleted-block])', { hasText: 'deleted' }),
+    ).toHaveCount(0);
+  });
 });

@@ -27,6 +27,7 @@ import {
 } from './version-compare.js';
 import {
   blockChangeDecorations,
+  type DeletedBlocksDisplay,
   shownBlockChange,
   versionChangeDecorations,
   type VersionChangeDisplay,
@@ -42,7 +43,7 @@ import {
   type VersionSpan,
 } from './version-scope.js';
 
-export type { VersionChangeDisplay } from './version-decorations.js';
+export type { DeletedBlocksDisplay, VersionChangeDisplay } from './version-decorations.js';
 
 /** The older version a document is compared with, and how its changes show. */
 export interface VersionChangesOptions {
@@ -53,6 +54,11 @@ export interface VersionChangesOptions {
   previous: () => ProseMirrorNode | 'opened' | null;
   /** How changes show. Defaults to markup. */
   display?: (() => VersionChangeDisplay) | undefined;
+  /**
+   * How deleted blocks show in markup: between blocks, each of its own kind, or as lines in the
+   * block beside them, as pages lay them out. Defaults to blocks.
+   */
+  deletedBlocks?: (() => DeletedBlocksDisplay) | undefined;
   /** How the versions' suggestions count. Defaults to rejected. */
   suggestions?: (() => CompareSuggestions) | undefined;
   /** Whether a change only in what the document generates counts. Defaults to false. */
@@ -114,6 +120,7 @@ function askedBy(
     suggestions: options.suggestions?.() ?? 'rejected',
     generated: options.generated?.() ?? false,
     display: options.display?.() ?? 'markup',
+    blocks: options.deletedBlocks?.() ?? 'blocks',
     scope: ids.length ? resolveVersionScope(doc, ids) : null,
   };
 }
@@ -122,7 +129,8 @@ function compute(
   options: VersionChangesOptions,
   { doc, opened, older: read }: Pick<VersionChangesState, 'opened' | 'older'> & Shown,
 ): VersionChangesState {
-  const { previous, suggestions, generated, display, scope } = askedBy(options, { doc, opened });
+  const asked = askedBy(options, { doc, opened });
+  const { previous, suggestions, generated, display, blocks, scope } = asked;
   const outside = scope ? outsideScopeDecorations(doc, scope) : [];
   // The older version is read again only when another is asked for, or its suggestions count
   // otherwise.
@@ -140,7 +148,7 @@ function compute(
   const older = kept ?? readOlderVersion(previous, { suggestions, generated });
   const all = compareWithOlder(older, doc);
   const changes = scope ? all.filter((change) => isInVersionScope(change, scope)) : all;
-  const decorations = versionChangeDecorations(doc, changes, display).add(doc, outside);
+  const decorations = versionChangeDecorations(doc, changes, { display, blocks }).add(doc, outside);
   return { opened, older, display, scope, changes, decorations };
 }
 
