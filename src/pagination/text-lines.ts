@@ -4,7 +4,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import { footnoteNumberOf, footnoteNumbersKey } from '../engine/footnote-numbers.js';
-import type { LineTable } from '../layout-engine/line-table.js';
+import type { LineTable, TextLine } from '../layout-engine/line-table.js';
 import { shownRanges } from '../layout-engine/line-visibility.js';
 import { splitPartOf } from '../model/pagination/split-part.js';
 import { countPrefix } from '../utils/count-prefix.js';
@@ -107,7 +107,7 @@ function blockOf(reading: Reading, block: ForcedBlock, region?: ForcedRegion): B
     pos,
     start,
     lines:
-      table?.lines.map(({ from, to, side }, index) => ({
+      table?.lines.map(({ from, to, side, wordOffset }, index) => ({
         from: from + start,
         to: to + start,
         // A later part's caption is laid out over the text it shows, not its content.
@@ -117,7 +117,7 @@ function blockOf(reading: Reading, block: ForcedBlock, region?: ForcedRegion): B
             from,
             to,
             hidden: table.hidden,
-            sides: { from: side, to: table.lines[index + 1]?.side },
+            sides: { from: cutOf({ side, wordOffset }), to: cutOf(table.lines[index + 1]) },
             marker: (offset) => reading.markerAt(pos + 1 + offset),
             variable: (offset) => reading.variableAt(pos + 1 + offset),
           }),
@@ -144,33 +144,48 @@ interface TextBetween {
   /** The number drawn for the footnote marker at a content offset. */
   readonly marker: (offset: number) => string;
   /**
-   * The sides a line starting or ending among a variable's words starts after and ends before
-   * (`TextLine.side`): its own, and the next line's.
+   * Where a line starting or ending among or inside a variable's words starts and ends
+   * (`TextLine.side`, `TextLine.wordOffset`): its own start, and the next line's.
    */
-  readonly sides: { readonly from?: number | undefined; readonly to?: number | undefined };
+  readonly sides: { readonly from?: ValueCut | undefined; readonly to?: ValueCut | undefined };
   /** The words drawn for the template variable at a content offset. */
   readonly variable: (offset: number) => readonly ShownWord[];
 }
 
+// Where a line starts among a variable's words: after the element at an odd `side`, or `offset`
+// characters into the text of the word's element at `side`.
+interface ValueCut {
+  readonly side: number;
+  readonly offset?: number | undefined;
+}
+
+const cutOf = (line: Pick<TextLine, 'side' | 'wordOffset'> | undefined): ValueCut | undefined =>
+  line?.side === undefined ? undefined : { side: line.side, offset: line.wordOffset };
+
+// The index of the word a cut is in or before, and how far into its text: the words are ordered
+// by side, so the bound is found without rescanning the value.
+function wordAt(words: readonly ShownWord[], cut: ValueCut): readonly [number, number] {
+  const inside = cut.offset !== undefined;
+  const index = countPrefix(
+    words.length,
+    (at) => (words[at]?.side ?? Infinity) < cut.side + (inside ? 0 : 1),
+  );
+  return [index, cut.offset ?? 0];
+}
+
 // The words of a variable's value on a line, the variable's content starting at `inside`: past
-// the side the line starts after, when it starts inside it, and before the side the next line
-// starts after, when it ends inside it.
+// where the line starts, when it starts among or inside them, and before where the next line
+// starts, when it ends there.
 function valueOnLine(words: readonly ShownWord[], inside: number, at: TextBetween): string {
   const after = at.from === inside ? at.sides.from : undefined;
   const before = at.to === inside ? at.sides.to : undefined;
-  // The widget lookup orders the words by side, so find the bounds without rescanning the value.
-  const start =
-    after === undefined
-      ? 0
-      : countPrefix(words.length, (index) => (words[index]?.side ?? Infinity) <= after);
-  const end =
-    before === undefined
-      ? words.length
-      : countPrefix(words.length, (index) => (words[index]?.side ?? Infinity) < before);
-  return words
-    .slice(start, end)
-    .map((word) => word.text)
-    .join('');
+  const [first, skip] = after ? wordAt(words, after) : [0, 0];
+  const [last, keep] = before ? wordAt(words, before) : [words.length, 0];
+  const parts = words.slice(first, keep > 0 ? last + 1 : last).map((word) => word.text);
+  const end = parts.length - 1;
+  if (keep > 0) parts[end] = (parts[end] ?? '').slice(0, keep);
+  if (skip > 0) parts[0] = (parts[0] ?? '').slice(skip);
+  return parts.join('');
 }
 
 // A block's own text between two content offsets: its text nodes', its footnote markers' numbers

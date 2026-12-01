@@ -91,6 +91,12 @@ describe('renderPrintPage', () => {
     expect(typeof document).toBe('undefined');
   });
 
+  it('DOCE-EDITOR-6.27 DOCE-PAGINATION-2.2 marks the first and last block of each section as the pages do', () => {
+    const view = pageOf();
+    expect(view).toMatch(/<h1 [^>]*data-edge="start"/u);
+    expect(view.match(/data-edge="end"/gu)).toHaveLength(1);
+  });
+
   it('DOCE-EDITOR-6.27 uses the document direction before the template direction on the standalone page', () => {
     const rtl = { ...BASE_TEMPLATE, direction: 'rtl' as const };
     expect(renderPrintPage(FILE, rtl)).toMatch(/<html\b[^>]*\bdir="rtl"/);
