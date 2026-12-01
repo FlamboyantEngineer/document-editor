@@ -1233,6 +1233,35 @@ div.de-host-view {
 
 :where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) figure {
   margin: 0 0 var(--doc-paragraph-margin-bottom, 0);
+  /* No taller than a page's content between its header's and footer's least room: the image gives
+     way to the caption, its width kept and its picture drawn whole in it (DOCE-PAGINATION-10.4).
+     A figure of the page's own content is no taller than the room its page's header and footer
+     leave, below. */
+  max-height: calc(
+    var(--doc-page-height) - var(--doc-page-margin-top, 0px) - var(--doc-page-margin-bottom, 0px) -
+      var(--doc-page-header-height, 0px) - var(--doc-page-header-content-gap, 0px) -
+      var(--doc-page-footer-height, 0px) - var(--doc-page-footer-content-gap, 0px)
+  );
+}
+
+:where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) figure > * {
+  flex-shrink: 0;
+}
+
+:where(.de-document-editor) .pm-page-content:has(> figure) {
+  min-height: 0;
+}
+
+:where(.de-document-editor) .pm-page-content > figure {
+  max-height: 100%;
+}
+
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  figure
+  > .doc-figure-image {
+  flex-shrink: 1;
+  min-height: 0;
 }
 
 :where(.de-document-editor) .doc-figure-caption-slot {
