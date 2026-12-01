@@ -621,6 +621,13 @@ When the editor's dispatch body commits another transaction in place of one the 
 Implementation: `src/pagination/canonical-change.ts`, `src/pagination/projection-session.ts`, `src/components/document-editor/use-paged-projection.ts`
 Verification: `src/pagination/projection-session.test.ts`, `src/components/document-editor/use-paged-projection.test.ts`, `e2e/session-room.spec.ts`
 
+### DOCE-PAGINATION-7.27 - A caret not yet reported kept over measured drawings
+
+A change the editor makes itself from what it measures after a render, such as the change bars it draws from the lines it measures, shall first have the view read the selection the browser shows, on the pages and in the web layout: a caret a key moved that the browser has not reported yet, such as End's or Home's right after typing while the pages are laid out again, stays, and the next key acts there.
+
+Implementation: `src/components/document-editor/change-lines-measure.ts`
+Verification: `e2e/version-cases.spec.ts`
+
 ## DOCE-PAGINATION-8 - Page headers and footers
 
 ### DOCE-PAGINATION-8.1 - Room for headers and footers
