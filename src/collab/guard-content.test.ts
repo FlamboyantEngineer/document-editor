@@ -1,6 +1,7 @@
 import { EditorState } from 'prosemirror-state';
 import { expect, it } from 'vitest';
 import { readFixture } from '../../test/collab-fixtures.js';
+import { createElementIds } from '../engine/element-ids.js';
 import { insertedBlock, markBlocksInserted } from '../engine/suggested-blocks.js';
 import { decideSuggestions } from '../engine/suggestion-decisions.js';
 import { suggestTransaction } from '../engine/suggestions.js';
@@ -223,6 +224,33 @@ it('DOCE-COLLAB-7.2 accepts a suggested split that copies another writer’s pen
   expect(check(before, forged.doc)).toBe(false);
 });
 
+it('DOCE-COLLAB-7.2 accepts a suggested split in an editor that copies an assistant’s pending insertion, writer marks and all', () => {
+  const { contributor, insertion } = initialSchema();
+  const generated = [
+    contributor.create({ dataAuthor: 'assistant', dataAiSession: 's1' }),
+    insertion.create({ dataId: 'b0000001', dataAuthor: 'assistant' }),
+  ];
+  const initial = EditorState.create({ doc: readFixture(file) });
+  let start = 0;
+  initial.doc.descendants((node, pos) => {
+    if (node.isText) start = pos;
+  });
+  const end = start + 'Original text'.length;
+  const before = initial.tr.insert(end, initial.schema.text(' now', generated)).doc;
+  // The writer's editor, whose plugins mark the text the writer's changes insert as theirs.
+  const state = EditorState.create({
+    doc: before,
+    plugins: [createElementIds({ author: () => 'writer' })],
+  });
+  const split = suggestTransaction(state.tr.split(start + 4), state, {
+    author: 'writer',
+    newId: () => 'c0000001',
+  });
+  if (!split) throw new Error('Unsupported proposal.');
+  const after = state.applyTransaction(split).state.doc;
+  expect(checkDocumentChange({ before, after, actor: 'writer', permissions })).toBe(true);
+});
+
 it('DOCE-COLLAB-7.2 reads a struck block’s writer from the split’s own deletion, not another writer’s before it', () => {
   const initial = EditorState.create({ doc: readFixture(file) });
   let start = 0;
@@ -243,3 +271,9 @@ it('DOCE-COLLAB-7.2 reads a struck block’s writer from the split’s own delet
     true,
   );
 });
+
+function initialSchema() {
+  const { contributor, insertion } = EditorState.create({ doc: readFixture(file) }).schema.marks;
+  if (!contributor || !insertion) throw new Error('Missing marks.');
+  return { contributor, insertion };
+}
