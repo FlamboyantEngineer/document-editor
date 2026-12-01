@@ -23,6 +23,7 @@ import {
   outOfHistory,
   removeCommentAnchor,
 } from './comments.js';
+import { withoutSplitCopies } from './split-copies.js';
 
 /** Where a target was found: its ranges, and whether each was where the target said. */
 export interface ResolvedTarget {
@@ -60,12 +61,18 @@ const blockText = (block: ProseMirrorNode) =>
   block.textBetween(0, block.content.size, undefined, '￼');
 
 /**
- * The portable target of a thread's anchor in an editor's document; null when the document does
- * not anchor it, or a text block it marks has no element id.
+ * The portable target of a thread's anchor in an editor's document, with the anchor a pending
+ * split copied into its halves read once, in the struck block; null when the document does not
+ * anchor it, or a text block it marks has no element id.
  */
 export function describeCommentTarget(state: EditorState, thread: string): CommentTarget | null {
   const anchor = commentAnchorByThread(state, thread);
-  return anchor ? targetOf(state.doc, anchor.ranges, anchor.text) : null;
+  if (!anchor) return null;
+  // A pending split's copies of the anchor are read in its struck block, as rejecting it leaves it.
+  const ranges = withoutSplitCopies(state.doc, anchor.ranges);
+  if (ranges === anchor.ranges) return targetOf(state.doc, ranges, anchor.text);
+  const quote = ranges.map(({ from, to }) => state.doc.textBetween(from, to, ' ', '￼')).join(' ');
+  return targetOf(state.doc, ranges, quote);
 }
 
 /**

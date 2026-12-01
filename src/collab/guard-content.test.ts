@@ -183,3 +183,63 @@ it('DOCE-COLLAB-7.2 refuses a suggested split that takes another writer’s pend
     }),
   ).toBe(true);
 });
+
+it('DOCE-COLLAB-7.2 accepts a suggested split that copies another writer’s pending suggestion into its halves, and refuses a forged copy', () => {
+  const initial = EditorState.create({ doc: readFixture(file) });
+  let start = 0;
+  initial.doc.descendants((node, pos) => {
+    if (node.isText) start = pos;
+  });
+  const { insertion } = initial.schema.marks;
+  if (!insertion) throw new Error('Missing insertion.');
+  const foreign = insertion.create({ dataId: 'b0000001', dataAuthor: 'other' });
+  const before = initial.tr.insertText('X', start).addMark(start, start + 1, foreign).doc;
+  const state = EditorState.create({ doc: before });
+  const split = suggestTransaction(state.tr.split(start + 4), state, {
+    author: 'writer',
+    newId: () => 'c0000001',
+  });
+  if (!split) throw new Error('Unsupported proposal.');
+  const check = (from: typeof before, to: typeof before, more = {}) =>
+    checkDocumentChange({
+      before: from,
+      after: to,
+      actor: 'writer',
+      permissions: { ...permissions, ...more },
+    });
+  expect(check(before, split.doc)).toBe(true);
+  expect(check(split.doc, before)).toBe(true);
+  const accepted = EditorState.create({ doc: split.doc }).tr;
+  decideSuggestions(accepted, 'accept', { ids: new Set(['c0000001']) });
+  expect(check(split.doc, accepted.doc, { decide: true })).toBe(true);
+  // The same split with the other writer's insertion grown in a half, under their name.
+  const forged = EditorState.create({ doc: split.doc }).tr;
+  let half = -1;
+  split.doc.descendants((node, pos) => {
+    if (half < 0 && node.attrs.suggestionSplitKind === 'insertion') half = pos + 1;
+    return node.isBlock && !node.isTextblock;
+  });
+  forged.insertText('Y', half).addMark(half, half + 1, foreign);
+  expect(check(before, forged.doc)).toBe(false);
+});
+
+it('DOCE-COLLAB-7.2 reads a struck block’s writer from the split’s own deletion, not another writer’s before it', () => {
+  const initial = EditorState.create({ doc: readFixture(file) });
+  let start = 0;
+  initial.doc.descendants((node, pos) => {
+    if (node.isText) start = pos;
+  });
+  const { deletion } = initial.schema.marks;
+  if (!deletion) throw new Error('Missing deletion.');
+  const foreign = deletion.create({ dataId: 'b0000001', dataAuthor: 'other' });
+  const before = initial.tr.addMark(start, start + 'Original '.length, foreign).doc;
+  const state = EditorState.create({ doc: before });
+  const split = suggestTransaction(state.tr.split(start + 'Original te'.length), state, {
+    author: 'writer',
+    newId: () => 'c0000001',
+  });
+  if (!split) throw new Error('Unsupported proposal.');
+  expect(checkDocumentChange({ before, after: split.doc, actor: 'writer', permissions })).toBe(
+    true,
+  );
+});
