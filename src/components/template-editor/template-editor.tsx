@@ -11,6 +11,7 @@ import type { Ref } from 'react';
 import type { RegionChange } from '../../engine/index.js';
 import type { TemplateFile, TemplateSection } from '../../model/index.js';
 import type { DocumentLayout } from '../document-editor/document-editor.js';
+import { ProblemList } from './problem-list.js';
 import { DEFAULT_REGION_SOURCE_LABELS, type RegionSourceLabels } from './region-source.js';
 import { TemplateDrafts, type TemplateDraftState } from './setting-drafts.js';
 import type { TemplateReferenceType } from './settings-catalog.js';
@@ -26,6 +27,7 @@ import {
   type TemplateIdentityLabels,
   type TemplateParentOption,
 } from './template-identity.js';
+import { SettingProblemsContext, useTemplateProblems } from './template-problems.js';
 import { type Rows, SettingSections, type Target } from './template-rows.js';
 import {
   DEFAULT_TEMPLATE_SCOPE_LABELS,
@@ -51,6 +53,10 @@ export interface TemplateEditorLabels
   extends TemplateScopeLabels, TemplateIdentityLabels, TemplateSettingsLabels, RegionSourceLabels {
   readonly panel: string;
   readonly filter: string;
+  /** Titles the list of the rules the template breaks, which keep it from being saved. */
+  readonly problems: string;
+  /** Names the page in a rule its room for text breaks, said on its margins. */
+  readonly thePage: string;
   readonly textStyles: string;
   /** Names a section's heading numbering rows. */
   readonly headingNumbering: string;
@@ -97,6 +103,8 @@ export const DEFAULT_TEMPLATE_EDITOR_LABELS: TemplateEditorLabels = {
   ...DEFAULT_REGION_SOURCE_LABELS,
   panel: 'Template settings',
   filter: 'Filter settings',
+  problems: 'Not valid: correct these to save',
+  thePage: 'The page',
   textStyles: 'Text styles',
   headingNumbering: 'Heading numbering',
   numbering: 'Numbering',
@@ -182,7 +190,8 @@ export interface TemplateEditorProps extends TemplateScopeProps {
   /**
    * Hears the state of the fields' drafts: `pending` while a field holds a draft it has not
    * committed, so a host can offer to save, and `invalid` while one is not valid, such as a length
-   * that does not read as one, so the host can hold a save until it is corrected.
+   * that does not read as one, or while the template breaks a rule of `validateTemplateFile` over
+   * what it inherits, so the host can hold a save until it is corrected.
    */
   readonly onDraftsChange?: ((state: TemplateDraftState) => void) | undefined;
   readonly labels?: Partial<TemplateEditorLabels> | undefined;
@@ -253,8 +262,8 @@ export function withRegionChange(
   return withSetting(template, [change.region, 'content'], change.content);
 }
 
-// The sections of the panel that start open.
-const OPEN_SECTIONS = ['identity', 'scope', 'section'];
+// The sections of the panel that start open: the rules the template breaks show at once too.
+const OPEN_SECTIONS = ['problems', 'identity', 'scope', 'section'];
 
 /** Edits a template's settings, handing each change to the host. */
 export function TemplateEditor(props: TemplateEditorProps) {
@@ -263,6 +272,12 @@ export function TemplateEditor(props: TemplateEditorProps) {
   // The sections the picker and a section's rows show and change: the inherited ones too.
   const template = withListedSections(props.template, props.resolved);
   const [scope, setScope] = useTemplateScope(props, template.sections);
+  const { errors, problems } = useTemplateProblems(props.template, {
+    resolved: props.resolved,
+    referenceTypes: props.referenceTypes,
+    listed: template,
+    scope,
+  });
   const context: Rows = {
     props,
     labels,
@@ -281,47 +296,52 @@ export function TemplateEditor(props: TemplateEditorProps) {
   const slots = scope === null ? extensions : undefined;
   return (
     <TemplateDrafts onDraftsChange={props.onDraftsChange} scope={scope ?? ''}>
-      <PropertyPanel
-        searchable
-        {...hooks.root({
-          className: props.className,
-          // Each field locks itself while the editor is disabled, so the scope picker stays usable.
-          data: { scope: scope === null ? 'document' : 'section', disabled: isDisabled },
-        })}
-        aria-label={labels.panel}
-        searchPlaceholder={labels.filter}
-        // Only the identity, the scope and a section's own rows start open.
-        defaultExpandedKeys={OPEN_SECTIONS}
-      >
-        <TemplateIdentity
-          template={props.template}
-          onChange={onChange}
-          parentOptions={props.parentOptions}
-          parentError={props.parentError}
-          isNew={props.isNew}
-          idError={props.idError}
-          idInputRef={props.idInputRef}
-          isNameReadOnly={props.isNameReadOnly}
-          isDisabled={isDisabled}
-          labels={labels}
+      <SettingProblemsContext value={problems}>
+        <PropertyPanel
+          searchable
+          {...hooks.root({
+            className: props.className,
+            // Each field locks itself while the editor is disabled, so the scope picker stays usable.
+            data: { scope: scope === null ? 'document' : 'section', disabled: isDisabled },
+          })}
+          aria-label={labels.panel}
+          searchPlaceholder={labels.filter}
+          // Only the identity, the scope and a section's own rows start open.
+          defaultExpandedKeys={OPEN_SECTIONS}
         >
-          {slots?.rows?.identity ? extensionRows(context, slots.rows.identity) : null}
-        </TemplateIdentity>
-        {props.showsScopePicker === false ? null : (
-          <PropertySection id="scope" title={labels.scope} defaultExpanded>
-            <ScopePicker {...scoped} />
-          </PropertySection>
-        )}
-        {/* A scope's own rows are its own: turning to another scope commits their drafts. */}
-        <SectionRows key={`rows:${scope ?? ''}`} {...scoped} />
-        <SettingSections
-          context={context}
-          inSection={scope !== null}
-          onPages={props.layout !== 'web'}
-          extra={(id) => (slots?.rows?.[id] ? extensionRows(context, slots.rows[id] ?? []) : null)}
-        />
-        {slots ? <ExtensionSections context={context} slots={slots} /> : null}
-      </PropertyPanel>
+          <ProblemList errors={errors} title={labels.problems} />
+          <TemplateIdentity
+            template={props.template}
+            onChange={onChange}
+            parentOptions={props.parentOptions}
+            parentError={props.parentError}
+            isNew={props.isNew}
+            idError={props.idError}
+            idInputRef={props.idInputRef}
+            isNameReadOnly={props.isNameReadOnly}
+            isDisabled={isDisabled}
+            labels={labels}
+          >
+            {slots?.rows?.identity ? extensionRows(context, slots.rows.identity) : null}
+          </TemplateIdentity>
+          {props.showsScopePicker === false ? null : (
+            <PropertySection id="scope" title={labels.scope} defaultExpanded>
+              <ScopePicker {...scoped} />
+            </PropertySection>
+          )}
+          {/* A scope's own rows are its own: turning to another scope commits their drafts. */}
+          <SectionRows key={`rows:${scope ?? ''}`} {...scoped} />
+          <SettingSections
+            context={context}
+            inSection={scope !== null}
+            onPages={props.layout !== 'web'}
+            extra={(id) =>
+              slots?.rows?.[id] ? extensionRows(context, slots.rows[id] ?? []) : null
+            }
+          />
+          {slots ? <ExtensionSections context={context} slots={slots} /> : null}
+        </PropertyPanel>
+      </SettingProblemsContext>
     </TemplateDrafts>
   );
 }

@@ -84,6 +84,7 @@ const CONSUMERS = [
       'dist/components/template-workspace/template-open-list\\.js',
       'dist/components/template-workspace/template-preview-editor\\.js',
       'dist/components/document-editor/document-editor\\.js',
+      'dist/model/format/template-format-validate\\.js',
     ],
     holds: ['dist/components/template-workspace/template-workspace\\.js'],
   },

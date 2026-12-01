@@ -80,10 +80,25 @@ Verification: `src/model/format/template-format.test.ts`
 
 ### DOCE-FORMAT-2.4 - Template content
 
-Given a schema, `validateTemplateFile` shall read each content setting as stored content and report where it cannot be read. A header's or footer's content shall hold only what a page header or footer holds, blocks: a node it does not allow, such as a column layout, which only a section's content holds, shall be reported by its place, such as `template.header.content: [1]: a page header or footer does not allow columns`. `TEMPLATE_SHAPE` names a region's content as a kind of its own, `regionContent`. Without a schema the asset check shall visit recognizable image nodes and continue past malformed content. A missing section shall still report its name error. A scope whose page, less its top and bottom margins and the least room its header and footer take (each, when it holds content, its height and its spacing to the content), cannot hold a line of its paragraph text shall be reported by its page setting's place, such as `template.sections[0].page leaves no room for a line of text between its margins, header and footer`; what the template does not set is read from `parent`, the template it inherits, resolved, or else from the base template.
+Given a schema, `validateTemplateFile` shall read each content setting as stored content and report where it cannot be read. A header's or footer's content shall hold only what a page header or footer holds, blocks: a node it does not allow, such as a column layout, which only a section's content holds, shall be reported by its place, such as `template.header.content: [1]: a page header or footer does not allow columns`. `TEMPLATE_SHAPE` names a region's content as a kind of its own, `regionContent`. Without a schema the asset check shall visit recognizable image nodes and continue past malformed content. A missing section shall still report its name error. A scope whose page, less its top and bottom margins and the least room its header and footer take (each, when it holds content, its height and its spacing to the content), cannot hold three lines of its paragraph text (its size times its line height) shall be reported by its page setting's place, such as `template.sections[0].page leaves no room for three lines of text between its margins, header and footer`; what the template does not set is read from `parent`, the template it inherits, resolved, or else from the base template. A section whose pages and settings break a rule of this requirement or of DOCE-FORMAT-2.5 as the template's own pages do is not reported again.
 
 Implementation: `src/model/format/template-format-validate.ts`, `src/model/format/template-format-room.ts`, `src/model/format/template-format-shape.ts`, `src/model/format/template-format-values.ts`, `src/model/templates/template-property-values.ts`
 Verification: `src/model/format/template-format.test.ts`
+
+### DOCE-FORMAT-2.5 - Room for text
+
+Once a template's settings are of the right shape, `validateTemplateFile` shall report, for the template and each of its sections over what it inherits, each setting that leaves its pages unreadable, by its place in the scope:
+
+- the margins, at `page.margins`, when the page's width less its left and right margins holds fewer than ten characters of the paragraph text, each half its size (five times the size);
+- a font size anywhere in the scope's styles or footnote settings below 1pt, or one whose line (the size times the line height beside it, else 1) is taller than the room DOCE-FORMAT-2.4 measures down;
+- a line height below 0.5 or above 5 times the font size;
+- an indentation (a paragraph's, a list's, a list of contents level's, a numbering level's number or text indent, a quote's) that leaves fewer than those ten characters across;
+- any other length of the styles or footnote settings, such as a space before or a footnote area's spacing, as large as the room the page leaves for text, down or across; a figure's default width is not bounded, since a figure is scaled to the text's width.
+
+A relative size or length is read of the scope's paragraph size, and a paragraph's own of the root size, 16px. The bounds are generous: every template of the test fixtures and the base template meet them. A side the page leaves no room on is reported once, by its page, and not again by each length that exceeds it. Validation guards saving: a stored template that breaks a bound still loads, renders and lays out with its values as stored.
+
+Implementation: `src/model/format/template-format-room.ts`, `src/model/format/template-format-bounds.ts`
+Verification: `src/model/format/template-format.test.ts`, `test/fixtures/templates/template-fixtures.test.ts`, `test/fixtures/documents/regression-set.test.ts`
 
 ## DOCE-FORMAT-3 - Template inheritance
 

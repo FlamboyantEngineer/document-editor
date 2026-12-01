@@ -646,6 +646,18 @@
   font-size: 0.85em;
 }
 
+/* The rules the template breaks, at the top of its settings, one to a line in the danger tone. */
+.de-template-editor__problems {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0 0 0 1.1em;
+  color: var(--ref-danger, #d1242f);
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+}
+
 /* A strip of the template editor's fields shares its row, each field's short label above it. */
 .de-template-editor__strip {
   display: flex;

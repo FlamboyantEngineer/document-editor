@@ -102,6 +102,10 @@ function Workspace(props: TemplateWorkspaceProps) {
     saveError,
     idInput,
     onRestore,
+    onShowSettings: () => {
+      panel.onPaneChange('properties');
+      panel.onExpandedChange(true);
+    },
   });
   return (
     <div
