@@ -373,9 +373,10 @@
   line-height: inherit;
 }
 
-/* The menubar above the toolbar. */
+/* The menubar above the toolbar: its menus wrap to a second row when the editor is too narrow for them. */
 .de-document-editor__menubar {
   flex: none;
+  flex-wrap: wrap;
   padding: 2px 8px;
   border-bottom: 1px solid var(--ref-border, #d0d7de);
   background: var(--ref-raised, #fff);
