@@ -4,6 +4,7 @@
 // properties in its last paragraph, and the last with those of the body.
 
 import { PAGE_SIZE_DIMENSIONS } from '../../templates/template-css-values.js';
+import { resolveRegionHeight, resolveRegionSpacing } from '../../templates/template-scopes.js';
 import { findTemplateSection } from '../../templates/template-sections.js';
 import type { StoredContent, StoredSection } from '../document-format.js';
 import type {
@@ -21,6 +22,17 @@ export interface SectionScope {
   readonly page: PageSettings;
   readonly header: StoredContent;
   readonly footer: StoredContent;
+  /**
+   * The room the header and the footer take at least, with their space to the body, in twips; null
+   * for one with no content, which takes none.
+   */
+  readonly reserved: { readonly header: number | null; readonly footer: number | null };
+}
+
+/** How a section's properties are written: its regions' parts and the document's direction. */
+interface SectionWriting {
+  readonly parts?: SectionParts | undefined;
+  readonly direction?: 'ltr' | 'rtl' | undefined;
 }
 
 /** The relationship ids of a section's header and footer parts, when it has them. */
@@ -43,33 +55,81 @@ function regionOf(
   return resolved?.content ?? [];
 }
 
+// The room a region with content takes at least, its height and its space to the body, as the
+// editor reserves it (its height from the template section, whatever the section's own region).
+function reservedOf(
+  template: TemplateFile,
+  scope: TemplateSection | null,
+  region: 'header' | 'footer',
+): number {
+  const twips = (length: string | null) => toTwips(length) ?? 0;
+  return (
+    twips(resolveRegionHeight(template, scope, region)) +
+    twips(resolveRegionSpacing(template, scope, region))
+  );
+}
+
 /** What a stored section is written with, from its resolved template. */
 export function resolveSectionScope(template: TemplateFile, section: StoredSection): SectionScope {
   const templateSection = findTemplateSection(template, section.name);
+  const header = regionOf(template, { scope: templateSection, own: section }, 'header');
+  const footer = regionOf(template, { scope: templateSection, own: section }, 'footer');
   return {
     templateSection,
     page: mergeTemplateSettings<PageSettings>(template.page ?? {}, templateSection?.page),
-    header: regionOf(template, { scope: templateSection, own: section }, 'header'),
-    footer: regionOf(template, { scope: templateSection, own: section }, 'footer'),
+    header,
+    footer,
+    reserved: {
+      header: header.length ? reservedOf(template, templateSection, 'header') : null,
+      footer: footer.length ? reservedOf(template, templateSection, 'footer') : null,
+    },
   };
 }
 
+/**
+ * A section's margins. As in the editor, a header with content starts at the top margin and the
+ * body after its height and its space to the body; a footer likewise above the bottom margin.
+ * Word moves the body further when a region's content is taller than that. A section with no
+ * header puts its empty one at the page's edge, where it takes no room from the body.
+ */
+function pageMargins(scope: Pick<SectionScope, 'page' | 'reserved'>): string {
+  const margin = (side: 'top' | 'right' | 'bottom' | 'left') =>
+    toTwips(scope.page.margins?.[side]) ?? 1440;
+  const top = margin('top');
+  const bottom = margin('bottom');
+  const { header, footer } = scope.reserved;
+  const attributes = [
+    ['top', top + (header ?? 0)],
+    ['right', margin('right')],
+    ['bottom', bottom + (footer ?? 0)],
+    ['left', margin('left')],
+    ['header', header === null ? 0 : top],
+    ['footer', footer === null ? 0 : bottom],
+    ['gutter', 0],
+  ].map(([name, value]) => ` w:${String(name)}="${String(value)}"`);
+  return `<w:pgMar${attributes.join('')}/>`;
+}
+
 /** A section's properties: its regions' parts, its page size, orientation and margins. */
-export function sectionProperties(page: PageSettings, parts: SectionParts = {}): string {
+export function sectionProperties(
+  scope: Pick<SectionScope, 'page' | 'reserved'>,
+  writing: SectionWriting = {},
+): string {
+  const { page } = scope;
+  const parts = writing.parts ?? {};
   const size = PAGE_SIZE_DIMENSIONS[page.size ?? 'A4'] ?? A4;
   const landscape = page.orientation === 'landscape';
   const across = toTwips(size.width) ?? 11906;
   const down = toTwips(size.height) ?? 16838;
   const width = landscape ? down : across;
   const height = landscape ? across : down;
-  const margin = (side: 'top' | 'right' | 'bottom' | 'left') =>
-    String(toTwips(page.margins?.[side]) ?? 1440);
   return [
     '<w:sectPr>',
     parts.header ? `<w:headerReference w:type="default" r:id="${parts.header}"/>` : '',
     parts.footer ? `<w:footerReference w:type="default" r:id="${parts.footer}"/>` : '',
     `<w:pgSz w:w="${String(width)}" w:h="${String(height)}"${landscape ? ' w:orient="landscape"' : ''}/>`,
-    `<w:pgMar w:top="${margin('top')}" w:right="${margin('right')}" w:bottom="${margin('bottom')}" w:left="${margin('left')}" w:header="720" w:footer="720" w:gutter="0"/>`,
+    pageMargins(scope),
+    writing.direction === 'rtl' ? '<w:bidi/>' : '',
     '</w:sectPr>',
   ].join('');
 }

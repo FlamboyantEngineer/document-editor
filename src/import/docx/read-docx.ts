@@ -138,6 +138,16 @@ function readingFor(part: DocxPart, shared: Shared): BlockReading {
 
 const NOTE_SEPARATORS = new Set(['separator', 'continuationSeparator', 'continuationNotice']);
 
+// A note's paragraph without the runs in the footnote reference style, which hold the note's mark
+// and the text after it, as a template's suffix (DOCE-FORMAT-5.7), never the note's own text.
+function withoutReferenceRuns(paragraph: XmlElement): XmlElement {
+  const isReference = (child: XmlElement | string) =>
+    typeof child !== 'string' &&
+    child.name === 'w:r' &&
+    childElement(childElement(child, 'w:rPr'), 'w:rStyle')?.attrs['w:val'] === 'FootnoteReference';
+  return { ...paragraph, children: paragraph.children.filter((child) => !isReference(child)) };
+}
+
 // The notes of a note part, each read as inline content, its paragraphs joined by line breaks.
 function notesReader(part: DocxPart | null, shared: Shared) {
   const notes = new Map(
@@ -151,7 +161,7 @@ function notesReader(part: DocxPart | null, shared: Shared) {
     const reading = { ...readingFor(part, shared), note: () => null };
     return childElements(note, 'w:p').flatMap((p, index) => [
       ...(index > 0 ? [{ type: 'lineBreak' }] : []),
-      ...readInlineContent(p, reading),
+      ...readInlineContent(withoutReferenceRuns(p), reading),
     ]);
   };
 }
