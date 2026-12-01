@@ -6,7 +6,11 @@
 
 import type * as Y from '@y/y';
 import { type ReactNode, useMemo, useState } from 'react';
-import { createRoomCommentStore, readRoomComments } from '../../src/collab/index.js';
+import {
+  createRoomCommentStore,
+  readRoomComments,
+  type RoomPermissions,
+} from '../../src/collab/index.js';
 import type { DocumentCommentsOptions } from '../../src/components/index.js';
 import type { CommentThread, IdentityAdapter } from '../../src/host/index.js';
 
@@ -17,18 +21,26 @@ interface RoomCommentsProps {
   canComment: boolean;
   /** Whether the reader moderates: the store and the cards let them change anyone's comments. */
   moderates: boolean;
+  /**
+   * What the room's guard lets the reader do, read at each change, so the store makes no change the
+   * guard would refuse (DOCE-COMMENTS-2.39); left out, the store sends whatever the reader does.
+   */
+  permissions?: (() => RoomPermissions) | undefined;
   children: (comments: DocumentCommentsOptions) => ReactNode;
 }
 
 const MODERATOR = () => ({ moderate: true });
 
-// A thread's line in the export: its id, state, who started it and its comments, deleted ones too.
+// A thread's line in the export: its id, state, who started it, its comments, deleted ones too,
+// and where its stored target puts its text (DOCE-COMMENTS-1.14).
 function exportLine(thread: CommentThread): string {
   const deleted = thread.entries.filter((entry) => entry.deletedBy).length;
   const agent = thread.agent ? `, by ${thread.agent}` : '';
   const replies = `${String(thread.entries.length)} comments${deleted ? `, ${String(deleted)} deleted` : ''}`;
   const by = thread.deletedBy ? `, deleted by ${thread.deletedBy}` : '';
-  return `${thread.id}: ${thread.state}${by}${agent} (${replies})`;
+  const range = thread.target?.ranges[0];
+  const place = range ? `, on “${range.text}” at ${String(range.start)}` : '';
+  return `${thread.id}: ${thread.state}${by}${agent} (${replies})${place}`;
 }
 
 function ThreadExport({ doc, name }: { doc: Y.Doc; name: string }) {
@@ -53,10 +65,10 @@ const newId = () => Math.random().toString(16).slice(2, 10).padEnd(8, '0');
 
 /** The reader's comments over the room's threads, for the editor's `comments` prop. */
 export function RoomComments(props: RoomCommentsProps) {
-  const { doc, identity, moderates } = props;
+  const { doc, identity, moderates, permissions } = props;
   const store = useMemo(
-    () => createRoomCommentStore({ doc, identity, moderates }),
-    [doc, identity, moderates],
+    () => createRoomCommentStore({ doc, identity, moderates, permissions }),
+    [doc, identity, moderates, permissions],
   );
   const name = identity.currentPerson().name;
   const startAssistantThread = () =>

@@ -301,6 +301,13 @@ A suggestion's signature names the blocks it holds by their element ids, so ever
 Implementation: `src/collab/guard-element-ids.ts`, `src/collab/room-change-guard.ts`
 Verification: `src/collab/room-change-guard-security.test.ts`, `e2e/session-room.spec.ts`
 
+### DOCE-COLLAB-7.6 - Where a thread's text is, kept by any writer
+
+A thread's `target` and `quote` records say where its text is in the document, and a writer who may change that text moves it, so their editor writes them again for threads anyone started (DOCE-COMMENTS-1.14). The guard shall let a writer who may edit or suggest write the `target` and `quote` records of any thread that is not deleted, each well formed and with when it was set, a target with its ranges rather than none; taking either away, or setting a target to none, stays with the thread's author or a moderator, as does its `change`, which describes its writer's suggestion. A reader who may only comment writes them for their own threads only. So typing before or inside another person's commented text leaves the writer connected and the thread's stored target follows the text. The comment store keeps the writer from sending what the guard would refuse them (DOCE-COMMENTS-2.39).
+
+Implementation: `src/collab/guard-comments.ts`
+Verification: `src/collab/comment-upkeep-guard.test.ts`, `src/collab/room-change-guard-security.test.ts`, `e2e/session-room.spec.ts`
+
 ## Hooks
 
 | Hook                                    | Kind      | Values                                                                           | Description                                                                                                     |
