@@ -31,6 +31,8 @@ export interface NumberingScope {
   /** The paragraphs' number, renewed after each heading so that they count from 1 again. */
   paragraphs: number;
   readonly bullets: number;
+  /** The bullets' levels showing no bullet, for checklist items, whose box leads their text. */
+  readonly checklist: number;
   readonly numbersDefinition: number;
 }
 
@@ -99,6 +101,10 @@ export function addNumberingScope(
     paragraphDefinition,
     paragraphs: addNumber(numbering, paragraphDefinition, { levels: 6 }),
     bullets: addNumber(numbering, bullets),
+    checklist: addNumber(numbering, bullets, {
+      levels: 9,
+      replaced: bulletLevels(styles.list).map((level) => ({ ...level, format: 'none', text: '' })),
+    }),
     numbersDefinition,
   };
 }

@@ -40,8 +40,8 @@ import {
   rowsIn,
 } from './contents-view.js';
 
+export { CONTENTS_LABELS } from '../model/contents/contents-labels.js';
 export type { ContentsGroup } from './contents-listing.js';
-export { CONTENTS_LABELS } from './contents-look.js';
 export type { ContentsLabels } from './contents-view.js';
 
 /** How lists of contents are drawn. */

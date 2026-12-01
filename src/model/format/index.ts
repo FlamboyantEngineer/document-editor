@@ -22,6 +22,8 @@ export * from './document-format-convert.js';
 export * from './document-format-ids.js';
 export * from './document-format-write.js';
 export type {
+  DocxImage,
+  DocxImages,
   DocxOptions,
   WordCommentEntry,
   WordCommentOptions,

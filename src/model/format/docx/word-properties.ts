@@ -13,6 +13,8 @@ export interface ParagraphExtras {
   readonly shading?: string | null | undefined;
   /** The indent of every line, as a length. */
   readonly indent?: string | null | undefined;
+  /** Whether the indent applies at the end of each line too, as a quote's does. */
+  readonly bothSides?: boolean | undefined;
   /** The heading level an outline shows it at, from 1. */
   readonly outlineLevel?: number | undefined;
 }
@@ -75,7 +77,9 @@ export function paragraphProperties(
     extras.numbering ?? '',
     shading ? `<w:shd w:val="clear" w:color="auto" w:fill="${shading}"/>` : '',
     text ? spacing(text) : '',
-    indent === null ? '' : `<w:ind w:left="${String(indent)}"/>`,
+    indent === null
+      ? ''
+      : `<w:ind w:left="${String(indent)}"${extras.bothSides ? ` w:right="${String(indent)}"` : ''}/>`,
     justification ? `<w:jc w:val="${justification}"/>` : '',
     extras.outlineLevel ? `<w:outlineLvl w:val="${String(extras.outlineLevel - 1)}"/>` : '',
   ].join('');
