@@ -182,17 +182,18 @@ function checkReaction(
   return key[4] === actor && (next === true || next === undefined);
 }
 
+// Whether a state goes with the reader's own decision: resolved as they record it, or open again as
+// they take it back (DOCE-COMMENTS-2.42), which a reader who may decide but not comment does too.
 function isDecisionState(key: RecordKey, options: CommentGuardOptions): boolean {
   if (key[0] !== 'state' || !options.permissions.decide) return false;
   const decisionName = nameOf('decision', key[1]);
   const decision = options.after.get(decisionName);
+  const before = options.before.get(decisionName);
   const state = fields(options.after.get(JSON.stringify(key)));
-  return (
-    !equal(decision, options.before.get(decisionName)) &&
-    fields(decision).by === options.actor &&
-    state.state === 'resolved' &&
-    state.by === options.actor
-  );
+  if (equal(decision, before) || state.by !== options.actor) return false;
+  return decision === undefined
+    ? fields(before).by === options.actor && state.state === 'open'
+    : fields(decision).by === options.actor && state.state === 'resolved';
 }
 
 function checkRecord(name: string, options: CommentGuardOptions): boolean {

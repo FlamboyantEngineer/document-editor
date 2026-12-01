@@ -376,6 +376,51 @@ describe('DOCE-COLLAB-7.6 DOCE-COMMENTS-2.21 DOCE-COMMENTS-2.36 DOCE-COMMENTS-2.
   });
 });
 
+describe('DOCE-COMMENTS-2.42 a decision taken back in a guarded room', () => {
+  it('opens the thread again and drops the writer’s own decision, which the guard lets through', async () => {
+    const join = openGuardedRoom();
+    await join('grace');
+    const ada = await join('ada');
+    const decision = { threadId: THREAD, decision: 'accept' as const, suggestion: 'b0000001' };
+    expect((await ada.store.decide?.('upkeep', decision))?.ok).toBe(true);
+    const undone = await ada.store.undecide?.('upkeep', THREAD);
+    expect(undone).toMatchObject({ ok: true, value: { state: 'open' } });
+    expect(undone?.ok && undone.value.decision).toBeFalsy();
+    await stored(ada.provider);
+    expect(ada.provider.getState().refusal).toBeNull();
+  });
+
+  it('lets a reader who may decide but not comment take back only their own decision', () => {
+    const name = (kind: string) => JSON.stringify([kind, THREAD]);
+    const decided = (by: string) =>
+      new Map<string, unknown>([
+        [
+          name('thread'),
+          {
+            id: THREAD,
+            quote: 'x',
+            suggestion: 's1',
+            state: 'open',
+            author: 'grace',
+            createdAt: 'a',
+          },
+        ],
+        [name('state'), { state: 'resolved', by, at: 'b' }],
+        [name('decision'), { decision: 'accept', suggestion: 's1', by, at: 'b' }],
+      ]);
+    const takeBack = (by: string, actor: string) => {
+      const before = decided(by);
+      const after = new Map(before);
+      after.delete(name('decision'));
+      after.set(name('state'), { state: 'open', by: actor, at: 'c' });
+      const permissions = { edit: false, suggest: false, comment: false, decide: true };
+      return checkCommentChanges({ before, after, actor, permissions });
+    };
+    expect(takeBack('ada', 'ada')).toBe(true);
+    expect(takeBack('grace', 'ada')).toBe(false);
+  });
+});
+
 describe('DOCE-COLLAB-7.6 the guard’s rule for targets and quotes', () => {
   const name = (kind: string) => JSON.stringify([kind, THREAD]);
   const before = new Map<string, unknown>([

@@ -407,11 +407,25 @@ A suggestion's thread shall be the thread that names it (`suggestion`), and, whi
 Implementation: `src/components/document-comments/suggestion-thread-lookup.ts`, `src/components/document-comments/comment-items.tsx`, `src/components/document-comments/use-suggestion-threads.ts`, `src/components/document-comments/use-decision-records.ts`
 Verification: `src/components/document-comments/suggestion-thread-lookup.test.tsx`, `e2e/comments.spec.ts`
 
+### DOCE-COMMENTS-2.42 - Undo changes edits only
+
+Starting, resolving, opening and deleting a thread, and naming a suggestion's thread on its marks, change no content and the store keeps them, so undo and redo never take them back: the engine's commands for them (`addCommentAnchor`, `commitCommentDraft`, `setCommentState`, `removeCommentAnchor`, `reanchorThread`, `linkSuggestionThread`) make their changes outside the editing history, and in a shared room the sync plugin sends review-only changes (`isReviewOnlyChange`) under the origin the reader's undo manager does not track. Undoing or redoing the reader's edits (`isUndoOrRedo`) keeps the threads to them: a suggestion an undo brings back whose thread records a decision on it has the decision taken back and the thread opened again, through the store's `undecide` (with a store that records no decisions, the thread is opened), and a redo that decides it again records the decision again. The memory and room stores take a decision back; in a room only the person who recorded it may, and a reader who may decide but not comment may open the thread again as they take their decision back (DOCE-COLLAB-7.6).
+
+Implementation: `src/engine/comments.ts`, `src/engine/comment-draft.ts`, `src/engine/comment-targets.ts`, `src/engine/transaction-kind.ts`, `src/collab/sync.ts`, `src/collab/comment-store.ts`, `src/collab/guard-comments.ts`, `src/host/memory-comments.ts`, `src/components/document-comments/use-decision-records.ts`, `src/components/document-comments/comment-thread-actions.ts`
+Verification: `src/components/document-comments/review-undo.test.tsx`, `src/collab/undo.test.ts`, `src/collab/comment-upkeep-guard.test.ts`, `src/host/memory-host.test.ts`, `e2e/comments.spec.ts`
+
+### DOCE-COMMENTS-2.43 - The card at the caret and the quote of a thread being started
+
+The card the caret is in (`caretKey`) shall be that of the innermost thread or suggestion around it, the first in reading order among those of the same length, as the anchor drawn active is (`activeCommentThread`), so with one thread inside another the inner card is active when its anchor is. A thread being started shall quote the text of its ranges alone (`draftQuote`), as its target does, so a thread started on a column of cells quotes those cells and not the cells between them.
+
+Implementation: `src/components/document-comments/comment-items.tsx`, `src/engine/comment-draft.ts`, `src/engine/comment-targets.ts`
+Verification: `src/components/document-comments/comment-items.test.ts`
+
 ## DOCE-COMMENTS-3 - Comments in the browser
 
 ### DOCE-COMMENTS-3.1 - Level with the text
 
-Each card shall sit level with its anchor's first line, the cards stacked without overlap, and the card of the anchor the caret is in shall be the active one. In the cards presentation every card of the margin takes the margin's one width, however short its content; the reference sheets let only the markers presentation's entries take their content's width (DOCE-COMMENTS-3.5).
+Each card shall sit level with its anchor's first line, the cards stacked without overlap where they fit (DOCE-COMMENTS-3.10), and the card of the anchor the caret is in shall be the active one. In the cards presentation every card of the margin takes the margin's one width, however short its content; the reference sheets let only the markers presentation's entries take their content's width (DOCE-COMMENTS-3.5).
 
 Implementation: `src/components/document-comments/document-comments.tsx`, `src/components/document-comments/anchor-rects.ts`, `labs/reference/document.css`, `labs/src/comments.lab.tsx`
 Verification: `e2e/comments.spec.ts`
@@ -471,6 +485,13 @@ Every card of the margin and of the comments panel shall stay drawn, its comment
 
 Implementation: `src/components/document-comments/comment-cards.tsx`
 Verification: `e2e/comments.spec.ts`, `e2e/chrome-render.spec.ts`
+
+### DOCE-COMMENTS-3.10 - The active card level with its text
+
+The active card shall sit level with its anchor's first line however many threads are anchored before it. Where the cards before it do not fit in the margin above it, they give way: they are spread evenly between the top of the margin and the active card, each no lower than its own anchor, and each overlaps the one before it, so the reader sees where every earlier thread starts and brings one forward by making it active (ui-components UIC-ANNOTATION-LAYER-2.8, `crowding="overlap"`). The cards after the active one stack below it without overlap as before (DOCE-COMMENTS-3.1). So making a card active never scrolls the view away from the caret to reach it.
+
+Implementation: `src/components/document-comments/document-comments.tsx`
+Verification: `e2e/comments.spec.ts`
 
 ## DOCE-COMMENTS-4 - Reviewing
 

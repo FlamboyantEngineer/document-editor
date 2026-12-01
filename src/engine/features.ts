@@ -260,6 +260,7 @@ export {
   isLocalEdit,
   isRemoteTransaction,
   isSystemChange,
+  isUndoOrRedo,
   markDerived,
   markRemote,
   markSystemChange,

@@ -84,7 +84,9 @@ interface Room {
 // The changes to a thread's own fields: resolving, deciding and updating it. Each field is
 // written apart from the thread's record, with when it was set, so that two writers changing
 // different fields at once, or one changing a field while another removes the thread, undo nothing.
-function fieldChanges(room: Room): Pick<CommentStoreAdapter, 'setState' | 'decide' | 'update'> {
+function fieldChanges(
+  room: Room,
+): Pick<CommentStoreAdapter, 'setState' | 'decide' | 'undecide' | 'update'> {
   const { write, me, stamp, has, found } = room;
   const field = (threadId: string, kind: ThreadFieldKind, record: object): RecordChange => [
     keyOf([kind, threadId]),
@@ -103,6 +105,8 @@ function fieldChanges(room: Room): Pick<CommentStoreAdapter, 'setState' | 'decid
         state(threadId, 'resolved'),
         field(threadId, 'decision', { ...decision, by: me(), at: stamp() }),
       ]),
+    undecide: (_documentId, threadId) =>
+      change(threadId, [state(threadId, 'open'), [keyOf(['decision', threadId]), undefined]]),
     update: (_documentId, threadId, fields) =>
       change(
         threadId,
