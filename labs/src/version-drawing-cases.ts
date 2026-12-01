@@ -54,7 +54,7 @@ const footnote = (id: string, value: string): StoredNode => ({
 
 const cell = (id: string, value: string, colspan = 1): StoredNode => ({
   type: 'tableCell',
-  attrs: { id: `c${id}`, colspan },
+  attrs: { id: `c${id.slice(1)}`, colspan },
   content: [p(id, value)],
 });
 const table = (...rows: StoredNode[][]): StoredNode => ({
