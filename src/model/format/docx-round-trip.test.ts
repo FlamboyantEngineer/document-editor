@@ -39,9 +39,9 @@ const GAPS: Readonly<Record<string, string>> = {
   'code-block-stress': 'linked code is written as code',
   columns: 'columns are written as their blocks',
   'contents-lists': 'lists of contents are written as a field or left out',
-  'cross-references': 'figures are written as placeholders',
+  'cross-references': 'display math is written as a paragraph',
   'custom-styles-in-containers': 'columns are written as their blocks',
-  figures: 'figures are written as placeholders',
+  figures: 'a figure with no address is written as its alternative text',
   'linked-code': 'linked code is written as code',
   'long-mixed': 'lists of contents, figures and display math',
   math: 'display math is written as a paragraph',
@@ -74,6 +74,15 @@ function shapeOf(node: StoredNode): string {
   }
 }
 
+// A one-pixel PNG, the file the host hands in for every picture's address.
+const PIXEL = Uint8Array.from(
+  atob(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  ),
+  (char) => char.charCodeAt(0),
+);
+const images = () => ({ bytes: PIXEL });
+
 const shapes = (content: readonly StoredNode[]) => keptContent(content, 'accepted').map(shapeOf);
 
 function count(content: readonly StoredNode[], type: string): number {
@@ -88,7 +97,7 @@ describe.each(documents)(
   ({ name, file }) => {
     it('DOCE-FORMAT-5.8 keeps its sections, blocks and footnotes', async () => {
       const template = templateOf(file);
-      const read = await readDocx(writeDocx(file, { template }), { template });
+      const read = await readDocx(writeDocx(file, { template, images }), { template });
       if (!read.ok) throw new Error(read.message);
       expect(read.file.sections.map((section) => section.name ?? null)).toEqual(
         file.sections.map((section) => section.name ?? null),

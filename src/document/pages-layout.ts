@@ -5,6 +5,7 @@
 // not a stored format.
 
 import type { Node as ProseMirrorNode, Schema } from 'prosemirror-model';
+import type { PrintedContents } from '../engine/contents.js';
 import type { TypesetMath } from '../engine/math-typeset.js';
 import type { FontFiles } from '../host/font-files.js';
 import type { SuggestionMarkup } from '../layout-engine/hidden-suggestions.js';
@@ -100,6 +101,15 @@ export interface PagesLayoutObject {
   readonly baseline: number;
 }
 
+/**
+ * A list of contents block of the pages, by position, as the pages drew it (DOCE-PAGINATION-13.2):
+ * its title, its rows (a split part's range of them) with their numbers, texts, pages and the
+ * elements they link to, on the lines the layout engine laid them out on.
+ */
+export interface PagesLayoutContents extends PrintedContents {
+  readonly pos: number;
+}
+
 /** A document's pages as the editor laid them out on the text layout engine's lines. */
 export interface PagesLayout {
   readonly formatVersion: 1;
@@ -124,6 +134,11 @@ export interface PagesLayout {
    * not typeset yet, is drawn as its source. Absent in a layout of an older library version.
    */
   readonly math?: readonly PagesLayoutMath[] | undefined;
+  /**
+   * The lists of contents the pages draw, by position; absent where the pages hold none, and in a
+   * layout of an older library version.
+   */
+  readonly contents?: readonly PagesLayoutContents[] | undefined;
   /** The boxes of the nodes host rules sized, by position; absent where none was. */
   readonly objects?: readonly PagesLayoutObject[] | undefined;
   /**

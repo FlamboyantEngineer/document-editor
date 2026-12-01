@@ -33,6 +33,7 @@ const NAMES: readonly RegressionDocumentName[] = [
   'long-ordered-list',
   'code-blocks',
   'linked-code',
+  'contents-lists',
 ];
 
 async function open(page: Page, name: RegressionDocumentName) {

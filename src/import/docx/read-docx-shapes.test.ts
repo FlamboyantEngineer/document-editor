@@ -43,4 +43,66 @@ describe('shapes of Word markup the reader takes in', () => {
       { code: 'content-left-out', detail: 'empty table', count: 2 },
     ]);
   });
+
+  it('DOCE-IMPORT-2.4 reads rows and cells wrapped in content controls and custom markup', async () => {
+    const cell = (text: string) => `<w:tc>${paragraph(run(text))}</w:tc>`;
+    const result = await read(
+      `<w:tbl><w:tblGrid><w:gridCol w:w="1500"/><w:gridCol w:w="1500"/></w:tblGrid>${[
+        `<w:tr>${cell('a')}${cell('b')}</w:tr>`,
+        `<w:sdt><w:sdtPr/><w:sdtContent><w:tr>${cell('c')}${cell('d')}</w:tr></w:sdtContent></w:sdt>`,
+        `<w:customXml><w:tr><w:sdt><w:sdtContent>${cell('e')}</w:sdtContent></w:sdt><w:customXml>${cell('f')}</w:customXml></w:tr></w:customXml>`,
+      ].join('')}</w:tbl>`,
+    );
+    const rows = (blocks(result)[0]?.content ?? []).slice(1);
+    expect(rows.map((row) => (row.content ?? []).map((cell) => cell.content?.[0]))).toEqual([
+      [para('a'), para('b')],
+      [para('c'), para('d')],
+      [para('e'), para('f')],
+    ]);
+  });
+
+  it('DOCE-IMPORT-2.8 reads block-level alternative content, its choice or else its fallback', async () => {
+    const alternative = (choice: string, fallback: string) =>
+      `<mc:AlternateContent><mc:Choice Requires="w14">${choice}</mc:Choice><mc:Fallback>${fallback}</mc:Fallback></mc:AlternateContent>`;
+    const result = await read(
+      alternative(paragraph(run('Choice')), paragraph(run('Unused fallback'))) +
+        alternative('', paragraph(run('Fallback'))),
+    );
+    expect(blocks(result)).toEqual([para('Choice'), para('Fallback')]);
+  });
+
+  it('DOCE-IMPORT-2.8 reads ruby base text and leaves out its annotation with a warning', async () => {
+    const result = await read(
+      paragraph(
+        `${run('Read ')}<w:r><w:ruby><w:rubyPr/><w:rt><w:r><w:t>kan</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:b/></w:rPr><w:t>漢</w:t></w:r></w:rubyBase></w:ruby></w:r>`,
+      ),
+    );
+    expect(blocks(result)).toEqual([
+      {
+        type: 'paragraph',
+        content: [
+          { type: 'text', text: 'Read ' },
+          { type: 'text', text: '漢', marks: [{ type: 'bold' }] },
+        ],
+      },
+    ]);
+    expect(warnings(result)).toEqual([{ code: 'content-left-out', detail: 'ruby text', count: 1 }]);
+  });
+
+  it('DOCE-IMPORT-2.8 warns, naming the element, for markup it does not read that holds text', async () => {
+    const result = await read(
+      [
+        paragraph(`${run('Kept')}<w:unknownWrapper><w:r><w:t>lost</w:t></w:r></w:unknownWrapper>`),
+        '<w:unknownBlock><w:p><w:r><w:t>lost block</w:t></w:r></w:p></w:unknownBlock>',
+        paragraph('<w:r><w:unknownRunChild><w:t>lost run text</w:t></w:unknownRunChild></w:r>'),
+        '<w:bookmarkStart w:id="0" w:name="quiet"/><w:proofErr w:type="spellStart"/>',
+      ].join(''),
+    );
+    expect(blocks(result)).toEqual([para('Kept'), { type: 'paragraph' }]);
+    expect(warnings(result)).toEqual([
+      { code: 'content-left-out', detail: 'w:unknownWrapper', count: 1 },
+      { code: 'content-left-out', detail: 'w:unknownBlock', count: 1 },
+      { code: 'content-left-out', detail: 'w:unknownRunChild', count: 1 },
+    ]);
+  });
 });

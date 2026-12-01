@@ -30,18 +30,18 @@ import {
 import { kindsOf, listLook, listOf } from './contents-look.js';
 import { hasContents } from './contents-presence.js';
 import {
+  type ContentsDrawing,
   type ContentsLabels,
   type ContentsRows,
   copyRows,
   draw,
-  type Drawing,
   drawnIn,
   partRows,
   rowsIn,
 } from './contents-view.js';
 
+export { CONTENTS_LABELS } from '../model/contents/contents-labels.js';
 export type { ContentsGroup } from './contents-listing.js';
-export { CONTENTS_LABELS } from './contents-look.js';
 export type { ContentsLabels } from './contents-view.js';
 
 /** How lists of contents are drawn. */
@@ -170,13 +170,9 @@ export function contentsRowsAt(state: EditorState, pos: number): ContentsRows {
 function drawingWith(options: Omit<ContentsOptions, 'kinds'> & { kinds: Kinds }) {
   const { citationHref, fontStacks } = options;
   const look = listLook(options);
-  const href = (cites: Readonly<Record<string, unknown>>) =>
-    citationHref ? referencePrintHref(cites, citationHref) : null;
-  return (
-    node: ProseMirrorNode,
-    rows: ContentsRows,
-    navigate: (index: number) => void,
-  ): Drawing => {
+  const href = (entry: CatalogEntry) =>
+    citationHref && entry.cites ? referencePrintHref(entry.cites, citationHref) : null;
+  return (node: ProseMirrorNode, rows: ContentsRows): ContentsDrawing => {
     const { list, labels, leaders, showPage } = look(node);
     return {
       rows,
@@ -184,10 +180,51 @@ function drawingWith(options: Omit<ContentsOptions, 'kinds'> & { kinds: Kinds })
       leaders,
       properties: contentsListProperties(list, fontStacks),
       showPage,
-      navigate,
       href,
     };
   };
+}
+
+type DrawingOf = (node: ProseMirrorNode, decorations: readonly Decoration[]) => PrintedContents;
+
+/**
+ * What a list of contents block draws, as data a viewer or a print draws it from
+ * (DOCE-PAGINATION-13.2): its kind, labels, leaders and properties, its rows as its decorations
+ * hand them (a split part's range of them), each citation row's address, and the lines the layout
+ * engine laid them out on.
+ */
+export interface PrintedContents extends Omit<ContentsDrawing, 'href'> {
+  /** The list's kind (`data-contents-type`). */
+  readonly type: string;
+  /** Where each row opens, by index, for a row that stands for a citation; null otherwise. */
+  readonly hrefs: readonly (string | null)[];
+}
+
+// What a list block draws, as data, from the rows its decorations hand it, a split part's range of
+// them, and the lines the engine laid them out on.
+function printedWith(drawingFor: ReturnType<typeof drawingWith>, kinds: Kinds): DrawingOf {
+  return (node, decorations) => {
+    const { href, ...drawing } = drawingFor(node, partRows(rowsIn(decorations), node));
+    return {
+      ...drawing,
+      type: kinds.of(node),
+      hrefs: drawing.rows.entries.map((entry, index) => href(entry, index)),
+      drawn: drawnIn(decorations),
+    };
+  };
+}
+
+/**
+ * What the list of contents block draws with the decorations it is drawn with, as data; none
+ * without a contents plugin in the state.
+ */
+export function printedContents(
+  state: EditorState,
+  node: ProseMirrorNode,
+  decorations: readonly Decoration[],
+): PrintedContents | undefined {
+  const spec = contentsKey.get(state)?.spec as { drawingOf?: DrawingOf } | undefined;
+  return spec?.drawingOf?.(node, decorations);
 }
 
 /**
@@ -219,7 +256,7 @@ export function createContents({
       current = next;
       rows = partRows(rowsIn(decos), next);
       dom.dataset.contentsType = kinds.of(next);
-      draw(dom, next, { ...drawingFor(next, rows, navigate), drawn: drawnIn(decos) });
+      draw(dom, next, { ...drawingFor(next, rows), navigate, drawn: drawnIn(decos) });
     };
     render(node, decorations);
     return {
@@ -246,6 +283,7 @@ export function createContents({
       const value = contentsKey.getState(state);
       return value ? listGroups(value, node, kinds) : [];
     }) satisfies GroupsOf,
+    drawingOf: printedWith(drawingFor, kinds),
     listOf: ((state, node) => {
       const value = contentsKey.getState(state);
       return value ? listOf(node, { catalog: value.catalog, kinds, look }) : undefined;
