@@ -50,6 +50,9 @@ test.describe('math input', () => {
   }) => {
     await newParagraph(page, 'Power', '$$');
     await page.keyboard.press('Enter');
+    // Keys typed before the field shows are kept off the selected math (DOCE-OBJECTS-1.8), so the
+    // field would open empty, and committing it empty deletes the equation.
+    await expect(source(page)).toBeFocused();
     await page.keyboard.type('a+b');
     await page.keyboard.press('ControlOrMeta+Enter');
     const displays = content(page).locator('.de-math[data-display="display"]');

@@ -118,6 +118,13 @@ Verification: `src/engine/suggestions.test.ts`, `src/engine/accepted-credit.test
 Implementation: `src/engine/suggestion-policy.ts`
 Verification: `src/engine/suggestion-policy.test.ts`, `src/engine/suggested-tables.test.ts`
 
+### DOCE-SUGGESTIONS-2.9 - Text two writers suggested alike
+
+Text two writers suggested deleting alike, or inserting alike, as a shared room merges two writers' deletion of the same words, carries two suggestions of one kind. Deciding them shall remove the text once and no text beside it: accepting both deletions, or rejecting both insertions, in one paragraph or across blocks. Accepting one of the deletions, or rejecting one of the insertions, shall remove the text and report the other as a dependent (DOCE-SUGGESTIONS-2.6); deciding one the other way shall leave the other pending. Accepting both insertions shall credit the text to the first one's writer (DOCE-SUGGESTIONS-2.7).
+
+Implementation: `src/engine/suggestion-decisions.ts`
+Verification: `src/engine/suggestions.test.ts`
+
 ## DOCE-SUGGESTIONS-3 - Suggesting in the editor
 
 ### DOCE-SUGGESTIONS-3.1 - Suggesting
