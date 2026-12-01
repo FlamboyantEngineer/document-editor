@@ -64,13 +64,29 @@ const collabSyncKey = new PluginKey<LocalSteps>('collab-sync');
 
 const syncs = new WeakMap<Plugin, CollabSync>();
 
-const NOT_TRACKING: LocalSteps = { base: null, steps: [], own: true };
+const NOT_TRACKING: LocalSteps = { base: null, steps: [], own: true, review: [] };
 
 // Whether a transaction is the editor's own change, which the reader's undo takes back: neither one
 // the binding applied from the shared document, one derived from changes (`isDerivedTransaction`)
 // nor a review-only change, which the comments store keeps (DOCE-COMMENTS-2.42).
-const isOwnChange = (tr: Transaction) =>
-  tr.getMeta(collabSyncKey) === undefined && !isDerivedTransaction(tr) && !isReviewOnlyChange(tr);
+const isOwnChange = (tr: Transaction, review: boolean) =>
+  tr.getMeta(collabSyncKey) === undefined && !isDerivedTransaction(tr) && !review;
+
+// The local steps after a transaction, from the document the shared document last agreed with, so
+// those the binding has not sent yet can be moved after changes that reach the editor first.
+function tracked(tr: Transaction, value: LocalSteps, binding: Binding): LocalSteps {
+  const isReview = isReviewOnlyChange(tr);
+  const own = isOwnChange(tr, isReview);
+  const review = tr.steps.map(() => isReview);
+  if (binding.confirmed === tr.before) return { base: tr.before, steps: tr.steps, own, review };
+  if (value.base === null) return value;
+  return {
+    base: value.base,
+    steps: [...value.steps, ...tr.steps],
+    own: value.own || own,
+    review: [...value.review, ...review],
+  };
+}
 
 // Binds a view, or tells of a shared document the schema cannot read as it joins.
 function join(view: EditorView, source: BindingSource): Binding | null {
@@ -118,13 +134,7 @@ export function createCollabSync({
       init: () => NOT_TRACKING,
       // The steps since the document the shared document last agreed with, so local changes the
       // binding has not sent yet can be moved after changes that reach the editor first.
-      apply(tr, value) {
-        if (!tr.docChanged || !binding) return value;
-        const own = isOwnChange(tr);
-        if (binding.confirmed === tr.before) return { base: tr.before, steps: tr.steps, own };
-        if (value.base === null) return value;
-        return { base: value.base, steps: [...value.steps, ...tr.steps], own: value.own || own };
-      },
+      apply: (tr, value) => (tr.docChanged && binding ? tracked(tr, value, binding) : value),
     },
     view(view) {
       // One view at a time takes the shared document's changes: a second binding would replay

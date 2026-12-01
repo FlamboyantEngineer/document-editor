@@ -58,6 +58,13 @@ export interface CommentChange {
   deleted?: string | undefined;
 }
 
+/** A thread's state as a decision found it: open or resolved, by whom and when, where known. */
+export interface CommentStateBefore {
+  state: CommentThreadState;
+  by?: string | undefined;
+  at?: string | undefined;
+}
+
 /** How a suggestion a thread discusses was decided, by whom and when. */
 export interface CommentDecision {
   decision: 'accept' | 'reject';
@@ -68,6 +75,11 @@ export interface CommentDecision {
   at: string;
   /** The suggestion whose decision took this one with it, as when rejecting the text it was in. */
   dependsOn?: string | undefined;
+  /**
+   * The thread's state when the decision was recorded, which taking the decision back restores
+   * (DOCE-COMMENTS-2.46); null in a room where the thread's own record held its state.
+   */
+  before?: CommentStateBefore | null | undefined;
 }
 
 /** A comment thread on a document, anchored to its text or to a suggestion. */
@@ -180,16 +192,17 @@ export interface CommentStoreAdapter {
     reaction: { threadId: string; entryId?: string | undefined; emoji: string; reacted: boolean },
   ): Promise<HostResult<CommentThread>>;
   /**
-   * Records how the thread's suggestion was decided, by the reader and now, and resolves the
-   * thread.
+   * Records how the thread's suggestion was decided, by the reader and now, with the thread's
+   * state as it found it (`before`), and resolves the thread.
    */
   decide?(
     documentId: string,
     decision: Pick<CommentDecision, 'decision' | 'suggestion' | 'dependsOn'> & { threadId: string },
   ): Promise<HostResult<CommentThread>>;
   /**
-   * Takes back the decision recorded on a thread and opens it again, as when the reader undoes the
-   * decision they made (DOCE-COMMENTS-2.42).
+   * Takes back the decision recorded on a thread and returns the thread to the state the decision
+   * found (`CommentDecision.before`; open for a decision that kept none), as when the reader undoes
+   * the decision they made (DOCE-COMMENTS-2.42, DOCE-COMMENTS-2.46).
    */
   undecide?(documentId: string, threadId: string): Promise<HostResult<CommentThread>>;
   /** Changes what a thread is about: its quote, target or change, as its suggestion changes. */
