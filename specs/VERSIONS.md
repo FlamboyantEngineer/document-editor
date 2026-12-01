@@ -81,6 +81,13 @@ A footnote's text shall be compared as a block of its own: its entry in the foot
 Implementation: `src/engine/version-footnotes.ts`, `src/engine/version-blocks.ts`, `src/engine/version-collect.ts`, `src/engine/version-compare.ts`, `src/engine/version-decorations.ts`, `src/engine/version-scope.ts`
 Verification: `src/engine/version-blocks.test.ts`, `e2e/version-cases.spec.ts`
 
+### DOCE-VERSIONS-1.12 - Tables that come and go
+
+A table, with its caption, that only one version holds, none of whose blocks the other version holds, shall be one change marked `table`, with the table's element id: an `insertion` whose part is the whole table with its caption, or a `deletion` whose text holds a line per row, its cells separated by `|`, its caption's line first. In markup each line of a deleted table shows on lines of its own. A table that keeps a block of the other version shall be compared block by block.
+
+Implementation: `src/engine/version-tables.ts`, `src/engine/version-collect.ts`, `src/engine/version-compare.ts`, `src/engine/version-decorations.ts`
+Verification: `src/engine/version-blocks.test.ts`
+
 ## DOCE-VERSIONS-2 - Showing changes
 
 ### DOCE-VERSIONS-2.1 - Decorations

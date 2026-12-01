@@ -89,6 +89,28 @@ describe('blocks without ids', () => {
     );
     expect(edited.map(({ kind }) => kind)).toEqual(['modification']);
   });
+  it('DOCE-VERSIONS-1.12 counts a table that comes or goes whole once', () => {
+    const before = paragraph('a0000001', 'Before');
+    const after = paragraph('a0000002', 'After');
+    const older = read(before, table('t0000001', ['One', 'Two'], ['Three', 'Four']), after);
+    const newer = read(before, after, table('t0000002', ['Five', 'Six']));
+    const changes = compareVersions(older, newer);
+    expect(changes.map(({ kind, id, text, table }) => [kind, id, text, table])).toEqual([
+      ['deletion', 't0000001', 'One | Two\nThree | Four', true],
+      ['insertion', 't0000002', 'Five | Six', true],
+    ]);
+    expect(countVersionChanges(changes)).toMatchObject({ insertion: 1, deletion: 1, total: 2 });
+    // The insertion covers the whole table with its caption, for one bar beside it.
+    const [part] = changes[1]?.parts ?? [];
+    expect(newer.nodeAt(part?.from ?? -1)?.type.name).toBe('table_figure');
+    expect(part?.to).toBe((part?.from ?? 0) + (newer.nodeAt(part?.from ?? 0)?.nodeSize ?? 0));
+    // A table that keeps a block of the other version is compared block by block.
+    const rows = compareVersions(older, read(before, table('t0000001', ['One', 'Two']), after));
+    expect(rows.map(({ kind, table }) => [kind, table])).toEqual([
+      ['deletion', undefined],
+      ['deletion', undefined],
+    ]);
+  });
 });
 
 describe('footnotes', () => {

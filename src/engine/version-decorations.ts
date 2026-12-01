@@ -305,7 +305,8 @@ function deletionDecorations(changes: readonly VersionChange[], display: Version
         Decoration.node(from, to, { 'data-diff-deletion': after ? 'after' : 'before' }),
       );
     }
-    place.texts.push(change.text);
+    // A whole table's rows are each on lines of their own.
+    place.texts.push(...change.text.split('\n'));
     place.ids.push(change.id ?? change.text);
   }
   if (display !== 'markup') return decorations;

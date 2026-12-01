@@ -16,6 +16,7 @@ import {
   isFootnoteArea,
   readFootnoteTexts,
 } from './version-footnotes.js';
+import { tableOf, type VersionTable } from './version-tables.js';
 
 /** A block of a version: its identity, its parts, how it reads and the containers it sits in. */
 export interface VersionBlock extends VersionBlockReading {
@@ -39,6 +40,8 @@ export interface VersionBlock extends VersionBlockReading {
   readonly containerFormat: string;
   /** The element id of the innermost container that has one (`containersOf`). */
   readonly parent: string | null;
+  /** The outermost table it is in, with its caption, if that table has an id. */
+  readonly table: VersionTable | null;
 }
 
 // The regions drawn around the document's content, which no version holds; a footnote area holds
@@ -121,10 +124,9 @@ export function collectVersionBlocks(
     const id = splits.idOf(node);
     if (isFootnoteArea(node)) return true;
     if (!node.isBlock || !(node.isTextblock || node.isAtom)) return true;
-    const { container, containerFormat, generated, parent } = containersOf(
-      doc.resolve(pos),
-      suggestions,
-    );
+    const $pos = doc.resolve(pos);
+    const { container, containerFormat, generated, parent } = containersOf($pos, suggestions);
+    const table = tableOf($pos);
     const read = readVersionBlock(node, { pos, suggestions, generated });
     const part = { from: pos, to: pos + node.nodeSize };
     const last = blocks.at(-1);
@@ -139,7 +141,7 @@ export function collectVersionBlocks(
     const key = count ? `${base}#${String(count)}` : base;
     const type = node.type.name;
     const parts = [part];
-    blocks.push({ ...read, key, id, type, parts, container, containerFormat, parent, note });
+    blocks.push({ ...read, key, id, type, parts, container, containerFormat, parent, note, table });
     return false;
   });
   readFootnoteTexts(blocks);
