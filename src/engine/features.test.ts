@@ -43,8 +43,15 @@ const TABLE_KEYS = [
   'table-pointer',
   'plugin',
 ];
-// The gap cursor, the list joins, the emptied sections' paragraph, the document's keys with its shortcut table, and the base keymap.
-const LAST_KEYS = ['plugin', 'list-joins', 'section-fill', 'document-shortcuts', 'plugin'];
+// The gap cursor, the list joins, the emptied sections' paragraph, the paging keys, the document's keys with its shortcut table, and the base keymap.
+const LAST_KEYS = [
+  'plugin',
+  'list-joins',
+  'section-fill',
+  'page-keys',
+  'document-shortcuts',
+  'plugin',
+];
 // The typing shortcuts' input rules, the last shortcut they made, and Backspace taking it back.
 const TYPING_KEYS = ['plugin', 'typing-rules', 'plugin'];
 

@@ -203,3 +203,78 @@ test.describe('the caret and matches come into view', () => {
       .toBe(true);
   });
 });
+
+test.describe('paging keys', () => {
+  // The document's scroll offsets.
+  const offsets = (page: Page) =>
+    scroller(page).evaluate((element) => ({
+      top: element.scrollTop,
+      left: element.scrollLeft,
+      height: element.clientHeight,
+      end: element.scrollHeight - element.clientHeight,
+    }));
+
+  // Whether the caret, or a selection's head, shows in the document's scrolling area.
+  const headShown = (page: Page) =>
+    page.evaluate(() => {
+      const frame = document
+        .querySelector('.de-document-editor__viewport .ui-scroll-region__viewport')
+        ?.getBoundingClientRect();
+      const selection = document.getSelection();
+      if (!frame || !selection?.focusNode) return false;
+      const range = document.createRange();
+      range.setStart(selection.focusNode, selection.focusOffset);
+      const caret = range.getClientRects()[0] ?? range.getBoundingClientRect();
+      return caret.top >= frame.top && caret.bottom <= frame.bottom;
+    });
+
+  test('DOCE-EDITING-2.13 pages the caret down and up by the view, never sideways or the window', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('full-editor');
+    await content(page).locator('p').nth(4).click();
+    const outer = await outerScroll(page);
+    const start = await offsets(page);
+    for (const [key, sign] of [
+      ['PageDown', 1],
+      ['PageDown', 1],
+      ['PageDown', 1],
+      ['PageUp', -1],
+    ] as const) {
+      const before = await offsets(page);
+      await page.keyboard.press(key);
+      await expect.poll(() => headShown(page)).toBe(true);
+      const after = await offsets(page);
+      expect(Math.abs(after.top - before.top - sign * before.height)).toBeLessThan(40);
+      expect(after.left).toBe(start.left);
+    }
+    expect(await outerScroll(page)).toEqual(outer);
+    const selected = () => page.evaluate(() => document.getSelection()?.toString().length ?? 0);
+    expect(await selected()).toBe(0);
+    await page.keyboard.press('Shift+PageDown');
+    await expect.poll(selected).toBeGreaterThan(100);
+    await page.keyboard.press('ControlOrMeta+End');
+    await expect.poll(async () => (await offsets(page)).top).toBeGreaterThan(start.top + 2000);
+    await expect.poll(() => headShown(page)).toBe(true);
+    // The first text, after the list of contents, with as much of the document's top as shows it.
+    await page.keyboard.press('ControlOrMeta+Home');
+    await expect.poll(() => headShown(page)).toBe(true);
+    const home = await offsets(page);
+    expect(home.top).toBeLessThan(home.height);
+    expect((await offsets(page)).left).toBe(start.left);
+    expect(await outerScroll(page)).toEqual(outer);
+  });
+
+  test('DOCE-EDITING-2.13 scrolls by the paging keys in reading mode', async ({ lab, page }) => {
+    await lab.open('document-editor');
+    await page.getByLabel('Authoring').uncheck();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await content(page).locator('p').nth(3).click();
+    const before = await offsets(page);
+    await page.keyboard.press('PageDown');
+    await expect.poll(async () => (await offsets(page)).top).toBeGreaterThan(before.top + 100);
+    await page.keyboard.press('ControlOrMeta+Home');
+    await expect.poll(async () => (await offsets(page)).top).toBe(0);
+  });
+});
