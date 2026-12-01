@@ -56,8 +56,17 @@ export const PageJump = memo(function PageJump({
     if (view && to !== null && !cancelled.current) scrollToPage(view, to);
     setOpen(false);
   };
-  // Escape stops at the field, so a dialog around the editor stays open.
-  const cancel = (event: KeyboardEvent) => {
+  const trigger = useRef<HTMLButtonElement>(null);
+  // Escape stops at the field, so a dialog around the editor stays open. Tab and Shift+Tab leave
+  // it from the page status, as though it had not opened: focus goes back there, the field
+  // commits as it loses focus, and the key moves on from the status.
+  const keys = (event: KeyboardEvent) => {
+    if (event.key === 'Tab' && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault();
+      setOpen(false);
+      trigger.current?.focus();
+      return;
+    }
     if (event.key !== 'Escape') return;
     event.stopPropagation();
     event.preventDefault();
@@ -66,11 +75,11 @@ export const PageJump = memo(function PageJump({
   };
   return (
     <PopoverTrigger isOpen={isOpen} onOpenChange={open}>
-      <Button size="sm" variant="ghost" tooltip={labels.goToPage}>
+      <Button ref={trigger} size="sm" variant="ghost" tooltip={labels.goToPage}>
         {labels.pageStatus(page, pages)}
       </Button>
       <Popover placement="top start" aria-label={labels.goToPage} isNonModal>
-        <span onKeyDownCapture={cancel}>
+        <span onKeyDownCapture={keys}>
           <NumberField
             label={labels.goToPage}
             autoFocus

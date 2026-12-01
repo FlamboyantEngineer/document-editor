@@ -407,7 +407,7 @@ Verification: `src/engine/document-statistics.test.ts`, `src/engine/child-sums.t
 
 ### DOCE-EDITOR-5.3 - Going to a page and switching the layout
 
-On pages, the status bar's page status shall open a field that takes the reader to a page by its number (`scrollToPage`) once committed, by Enter or by leaving the field, scrolling only the area that scrolls the document so the page around the editor stays put; Escape closes the field without going anywhere, even as it then loses focus, and goes no further than the field, so a dialog holding the editor stays open; with `onLayoutChange`, the bar offers a switch (`de-document-editor__layout-toggle`, named by `layout`): a page view and a web view button, each an icon, the layout shown pressed.
+On pages, the status bar's page status shall open a field that takes the reader to a page by its number (`scrollToPage`) once committed, by Enter or by leaving the field, scrolling only the area that scrolls the document so the page around the editor stays put; Escape closes the field without going anywhere, even as it then loses focus, and goes no further than the field, so a dialog holding the editor stays open; Tab and Shift+Tab leave the field, which commits as it closes, and put focus back on the page status, from which the next Tab moves on; with `onLayoutChange`, the bar offers a switch (`de-document-editor__layout-toggle`, named by `layout`): a page view and a web view button, each an icon, the layout shown pressed.
 
 Implementation: `src/components/document-editor/status-controls.tsx`, `src/components/document-editor/document-status-bar.tsx`, `src/utils/scroll-frame.ts`
 Verification: `e2e/document-editor.spec.ts`

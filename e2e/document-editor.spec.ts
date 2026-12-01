@@ -1220,6 +1220,28 @@ test.describe('document editor lab', () => {
     ).toBe(0);
   });
 
+  test('DOCE-EDITOR-5.3 leaves the page field by Tab, going to the typed page, focus back on the status', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('document-editor');
+    const viewport = page.locator('.de-document-editor .ui-scroll-region__viewport').first();
+    const status = page.getByRole('group', { name: 'Document status' });
+    const field = page.getByRole('textbox', { name: 'Go to page' });
+    for (const key of ['Tab', 'Shift+Tab']) {
+      const before = await viewport.evaluate((element) => element.scrollTop);
+      await status.getByRole('button', { name: /^Page \d+ of/ }).click();
+      await field.fill(key === 'Tab' ? '3' : '1');
+      await field.press(key);
+      await expect(field).toHaveCount(0);
+      await expect(status.getByRole('button', { name: /^Page \d+ of/ })).toBeFocused();
+      await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).not.toBe(before);
+    }
+    // The next Tab moves on from the page status.
+    await page.keyboard.press('Tab');
+    await expect(status.getByRole('button', { name: /^Page \d+ of/ })).not.toBeFocused();
+  });
+
   test('DOCE-PAGINATION-7.4 shows what each page takes of its height while debugging', async ({
     lab,
     page,
