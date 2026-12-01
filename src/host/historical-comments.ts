@@ -27,6 +27,7 @@ export function createHistoricalComments(
     removeEntry: denied,
     react: denied,
     decide: denied,
+    undecide: denied,
     update: denied,
     settleEntry: denied,
   };

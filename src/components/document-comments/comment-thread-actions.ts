@@ -44,7 +44,7 @@ export function threadActions(
   }: { store: CommentStoreAdapter; documentId: string; change: ThreadChange },
   state: Pick<CommentThreads, 'threads' | 'listed' | 'people' | 'error' | 'activity'>,
 ): CommentThreads {
-  const { edit, removeEntry, react, decide, update, setTyping } = store;
+  const { edit, removeEntry, react, decide, undecide, update, setTyping } = store;
   // A reply keeps the id it was first asked with for each retry, so the store adds it once.
   const reply = async (
     threadId: string,
@@ -88,6 +88,10 @@ export function threadActions(
           present(await change(reaction.threadId, () => react.call(store, documentId, reaction)))
       : null,
     decide: decide ? async (decision) => present(await record(decision, decide)) : null,
+    undecide: undecide
+      ? async (threadId) =>
+          present(await change(threadId, () => undecide.call(store, documentId, threadId)))
+      : null,
     update: update
       ? async (threadId, fields) =>
           present(await change(threadId, () => update.call(store, documentId, threadId, fields)))
