@@ -1,0 +1,586 @@
+{
+  "formatVersion": 1,
+  "template": {
+    "id": "regression-split-code"
+  },
+  "values": {
+    "document.title": "A random title of some length"
+  },
+  "sections": [
+    {
+      "name": "case",
+      "content": [
+        {
+          "type": "orderedList",
+          "attrs": {
+            "id": "3d000001"
+          },
+          "content": [
+            {
+              "type": "listItem",
+              "attrs": {
+                "id": "3d000112"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "id": "3d000223"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "it re-read morning every xy morning … or Ta it’s do"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "attrs": {
+            "level": 6,
+            "id": "3d000334"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "it"
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "attrs": {
+            "id": "3d000445"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "long"
+            }
+          ]
+        },
+        {
+          "type": "bulletList",
+          "attrs": {
+            "id": "3d000556"
+          },
+          "content": [
+            {
+              "type": "listItem",
+              "attrs": {
+                "id": "3d000667"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "id": "3d000778"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "the every “quoted” waffle TOY "
+                    },
+                    {
+                      "type": "text",
+                      "text": "z no ridge words station no Yo. rainfall café Ta temperature ",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        },
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "footnote",
+                      "attrs": {
+                        "id": "fn-3d000889",
+                        "elementId": "3d00099a"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "like by evening https://example.com/a/very/long/path?query=1&more=2 or extraordinary $9.99 a/b re-read state-of-the-art … words z extraordinary visibility $9.99 every don’t pressure non-breaking co-operate don’tup co-operate so AVA keep and/or re-read re-read as humidity VA words of pressure fjords as internationalisation long in I barometer e-mail lantern long on of fjords https://example.com/a/very/long/path?query=1&more=2 or P.O. "
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "https://example.com/a/very/long/path?query=1&more=2"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "code",
+      "content": [
+        {
+          "type": "orderedList",
+          "attrs": {
+            "id": "3d000aab"
+          },
+          "content": [
+            {
+              "type": "listItem",
+              "attrs": {
+                "id": "3d000bbc"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "id": "3d000ccd"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "it re-read morning every xy morning … or Ta it’s do"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "attrs": {
+            "level": 6,
+            "id": "3d000dde"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "it"
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "attrs": {
+            "id": "3d000eef"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "long"
+            }
+          ]
+        },
+        {
+          "type": "bulletList",
+          "attrs": {
+            "id": "3d001000"
+          },
+          "content": [
+            {
+              "type": "listItem",
+              "attrs": {
+                "id": "3d001111"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "id": "3d001222"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "the every “quoted” waffle TOY "
+                    },
+                    {
+                      "type": "text",
+                      "text": "z no ridge words station no Yo. rainfall café Ta temperature ",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "footnote",
+                      "attrs": {
+                        "id": "fn-3d001333",
+                        "elementId": "3d001444"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "like by evening https://example.com/a/very/long/path?query=1&more=2 or extraordinary $9.99 a/b re-read state-of-the-art … words z extraordinary visibility $9.99 every don’t pressure non-breaking co-operate don’tup co-operate so AVA keep and/or re-read re-read as humidity VA words of pressure fjords as internationalisation long in I barometer e-mail lantern long on of fjords https://example.com/a/very/long/path?query=1&more=2 or P.O. "
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "https://example.com/a/very/long/path?query=1&more=2"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bold",
+      "content": [
+        {
+          "type": "orderedList",
+          "attrs": {
+            "id": "3d001555"
+          },
+          "content": [
+            {
+              "type": "listItem",
+              "attrs": {
+                "id": "3d001666"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "id": "3d001777"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "it re-read morning every xy morning … or Ta it’s do"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "attrs": {
+            "level": 6,
+            "id": "3d001888"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "it"
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "attrs": {
+            "id": "3d001999"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "long"
+            }
+          ]
+        },
+        {
+          "type": "bulletList",
+          "attrs": {
+            "id": "3d001aaa"
+          },
+          "content": [
+            {
+              "type": "listItem",
+              "attrs": {
+                "id": "3d001bbb"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "id": "3d001ccc"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "the every “quoted” waffle TOY "
+                    },
+                    {
+                      "type": "text",
+                      "text": "z no ridge words station no Yo. rainfall café Ta temperature ",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "footnote",
+                      "attrs": {
+                        "id": "fn-3d001ddd",
+                        "elementId": "3d001eee"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "like by evening https://example.com/a/very/long/path?query=1&more=2 or extraordinary $9.99 a/b re-read state-of-the-art … words z extraordinary visibility $9.99 every don’t pressure non-breaking co-operate don’tup co-operate so AVA keep and/or re-read re-read as humidity VA words of pressure fjords as internationalisation long in I barometer e-mail lantern long on of fjords https://example.com/a/very/long/path?query=1&more=2 or P.O. "
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "https://example.com/a/very/long/path?query=1&more=2"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "unnoted",
+      "content": [
+        {
+          "type": "orderedList",
+          "attrs": {
+            "id": "3d001fff"
+          },
+          "content": [
+            {
+              "type": "listItem",
+              "attrs": {
+                "id": "3d002110"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "id": "3d002221"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "it re-read morning every xy morning … or Ta it’s do"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "attrs": {
+            "level": 6,
+            "id": "3d002332"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "it"
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "attrs": {
+            "id": "3d002443"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "long"
+            }
+          ]
+        },
+        {
+          "type": "bulletList",
+          "attrs": {
+            "id": "3d002554"
+          },
+          "content": [
+            {
+              "type": "listItem",
+              "attrs": {
+                "id": "3d002665"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "id": "3d002776"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "the every “quoted” waffle TOY "
+                    },
+                    {
+                      "type": "text",
+                      "text": "z no ridge words station no Yo. rainfall café Ta temperature ",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        },
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " https://example.com/a/very/long/path?query=1&more=2"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cell",
+      "content": [
+        {
+          "type": "orderedList",
+          "attrs": {
+            "id": "3d002887"
+          },
+          "content": [
+            {
+              "type": "listItem",
+              "attrs": {
+                "id": "3d002998"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "id": "3d002aa9"
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "it re-read morning every xy morning … or Ta it’s do"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "attrs": {
+            "level": 6,
+            "id": "3d002bba"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "it"
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "attrs": {
+            "id": "3d002ccb"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "long"
+            }
+          ]
+        },
+        {
+          "type": "table",
+          "attrs": {
+            "id": "3d002ddc"
+          },
+          "content": [
+            {
+              "type": "caption"
+            },
+            {
+              "type": "tableRow",
+              "content": [
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "3d002eed"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "the every “quoted” waffle TOY "
+                        },
+                        {
+                          "type": "text",
+                          "text": "z no ridge words station no Yo. rainfall café Ta temperature ",
+                          "marks": [
+                            {
+                              "type": "bold"
+                            },
+                            {
+                              "type": "code"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "footnote",
+                          "attrs": {
+                            "id": "fn-3d002ffe",
+                            "elementId": "3d00310f"
+                          },
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "like by evening https://example.com/a/very/long/path?query=1&more=2 or extraordinary $9.99 a/b re-read state-of-the-art … words z extraordinary visibility $9.99 every don’t pressure non-breaking co-operate don’tup co-operate so AVA keep and/or re-read re-read as humidity VA words of pressure fjords as internationalisation long in I barometer e-mail lantern long on of fjords https://example.com/a/very/long/path?query=1&more=2 or P.O. "
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": "https://example.com/a/very/long/path?query=1&more=2"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "a"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

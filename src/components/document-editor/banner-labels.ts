@@ -67,6 +67,8 @@ const REFUSALS: Readonly<Record<SuggestionRefusalReason, string>> = {
   block: 'Suggestions cannot record inserting this kind of block.',
   formatting: 'Suggestions cannot record this formatting change.',
   object: 'Suggestions cannot record deleting this object whole.',
+  pending:
+    'Suggestions cannot record splitting a paragraph that holds another writer’s suggestion, until that suggestion is decided.',
   other: 'Suggestions cannot record this change.',
 };
 

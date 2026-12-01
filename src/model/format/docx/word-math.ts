@@ -26,7 +26,7 @@ export const MATH_STRUCTURES: Readonly<Record<string, readonly string[]>> = Obje
   'm:limUpp': ['\\overset{<lim>}{<e>}'],
   'm:groupChr': ['\\underbrace{<e>}', '\\overbrace{<e>} (chr ⏞, pos top)'],
   'm:m': ['\\begin{matrix} <e> & <e> \\\\ <e> & <e> \\end{matrix}'],
-  'm:eqArr': ['\\begin{aligned} <e> \\\\ <e> \\end{aligned}'],
+  'm:eqArr': ['\\begin{aligned} <e> \\\\ <e> \\end{aligned}', '& in <e> (an alignment point)'],
   'm:func': ['<function> <e>'],
   'm:box': ['<e>'],
   'm:borderBox': ['\\boxed{<e>}'],
@@ -36,7 +36,17 @@ export const MATH_STRUCTURES: Readonly<Record<string, readonly string[]>> = Obje
     '\\text{<text>} (m:nor)',
     '\\mathrm{<text>} (sty p)',
     '\\mathbf{<text>} (sty b)',
+    '<script>{<text>} (scr)',
   ],
+});
+
+/** Letter styles (`m:r`'s `m:scr`) as the LaTeX commands that set them. */
+export const MATH_SCRIPTS: Readonly<Record<string, string>> = Object.freeze({
+  'double-struck': '\\mathbb',
+  script: '\\mathcal',
+  fraktur: '\\mathfrak',
+  'sans-serif': '\\mathsf',
+  monospace: '\\mathtt',
 });
 
 /** Characters an equation's text holds, as LaTeX commands. */
