@@ -66,6 +66,7 @@ export {
   advanceParagraphCounters,
   hasParagraphNumberingContent,
   hasParagraphNumberingText,
+  numbersParagraphs,
   paragraphNumberingIndentationStyle,
   paragraphNumberWidth,
   resolveParagraphLevelStyle,

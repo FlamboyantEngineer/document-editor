@@ -2,6 +2,7 @@
 // does not hold: a variable's text, such as a document property, and an asset's address. A writer
 // runs without the editor, so the host passes these in.
 
+import type { DocumentValues } from '../document-values.js';
 import type { StoredNode } from './document-format.js';
 
 /** An asset a stored document names: a figure's or an image's, at a revision. */
@@ -20,10 +21,27 @@ export interface WriterValues {
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 
-/** A stored variable's text: its value, or its key in double braces when it has none. */
-export function variableText(node: StoredNode, values: WriterValues = {}): string {
+/**
+ * A stored variable's value: the host's, else the text the document stored when its variables were
+ * last refreshed (`values`, DOCE-FORMAT-1.7), a key of its own only; null when neither has one.
+ */
+export function variableValue(
+  node: StoredNode,
+  values: WriterValues = {},
+  stored: DocumentValues = {},
+): string | null {
   const key = text(node.attrs?.key);
-  return values.variable?.(key) ?? `{{${key}}}`;
+  const own = Object.hasOwn(stored, key) ? stored[key] : undefined;
+  return values.variable?.(key) ?? (typeof own === 'string' ? own : null);
+}
+
+/** A stored variable's text: its value, or its key in double braces when it has none. */
+export function variableText(
+  node: StoredNode,
+  values: WriterValues = {},
+  stored: DocumentValues = {},
+): string {
+  return variableValue(node, values, stored) ?? `{{${text(node.attrs?.key)}}}`;
 }
 
 /**

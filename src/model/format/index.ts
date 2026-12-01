@@ -37,7 +37,7 @@ export {
   writeHtml,
   writeHtmlContent,
 } from './html.js';
-export type { SuggestionsMode } from './left-out.js';
+export type { LeftOutNode, SuggestionsMode } from './left-out.js';
 export { isLeftOut, keptContent } from './left-out.js';
 export type {
   FrontMatterValue,
@@ -78,6 +78,6 @@ export {
   isTemplateWeight,
 } from './template-format-values.js';
 export type { WriterAsset, WriterValues } from './writer-values.js';
-export { assetAddress, variableText } from './writer-values.js';
+export { assetAddress, variableText, variableValue } from './writer-values.js';
 export type { ZipEntry } from './zip.js';
 export { writeZip } from './zip.js';

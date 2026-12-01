@@ -10,7 +10,10 @@ import {
   type NumberingStyleConfig,
   resolveCounterStyleToken,
 } from '../../numbering/numbering-format.js';
-import { resolveParagraphLevelStyle } from '../../numbering/paragraph-numbering.js';
+import {
+  numbersParagraphs,
+  resolveParagraphLevelStyle,
+} from '../../numbering/paragraph-numbering.js';
 import { resolveHeadingNumbering } from '../../templates/template-numbering.js';
 import type { ListSettings, TemplateStyles } from '../template-format.js';
 import { escapeXml, toTwips } from './word-xml.js';
@@ -104,6 +107,8 @@ export function paragraphLevels(
   context: ParagraphContext = { depth: 0, text: '', separated: false },
 ): WordLevel[] {
   const config = resolveParagraphNumberingConfig(styles.paragraph);
+  // A scope whose paragraph format is switched off numbers no level, whatever a level's own says.
+  if (!numbersParagraphs(config)) return [1, 2, 3, 4, 5, 6].map(() => NONE);
   return [1, 2, 3, 4, 5, 6].map((level) => {
     const style = resolveParagraphLevelStyle(config, level, context.depth);
     const format = style.styleConfig;
@@ -156,19 +161,21 @@ export function numberLevels(list: ListSettings | null | undefined): WordLevel[]
   }));
 }
 
-/** A level as Word writes it in an abstract numbering definition. */
+/** A level as Word writes it in an abstract numbering definition, its elements in the schema's order. */
 export function writeLevel(level: WordLevel, index: number): string {
   const indent = level.indent
     ? `<w:pPr><w:ind w:left="${String(level.indent.left)}" w:hanging="${String(level.indent.hanging)}"/></w:pPr>`
     : '';
+  const suffix = !level.text ? 'nothing' : level.indent ? null : 'space';
   return [
     `<w:lvl w:ilvl="${String(index)}">`,
     '<w:start w:val="1"/>',
     `<w:numFmt w:val="${level.format}"/>`,
+    // A number without a hanging indent is followed by a space, as the editor shows it; a level
+    // that shows nothing by nothing.
+    suffix ? `<w:suff w:val="${suffix}"/>` : '',
     `<w:lvlText w:val="${escapeXml(level.text)}"/>`,
     '<w:lvlJc w:val="left"/>',
-    // A number without a hanging indent is followed by a space, as the editor shows it.
-    level.indent ? '' : '<w:suff w:val="space"/>',
     indent,
     '</w:lvl>',
   ].join('');

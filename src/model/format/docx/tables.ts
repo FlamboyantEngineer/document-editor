@@ -48,13 +48,15 @@ const CAPTION_STYLES: Readonly<Record<CaptionKind, readonly [string, string]>> =
 };
 
 /**
- * An object's caption with its numbered label, in its kind's styles; empty when it has neither. The
+ * An object's caption with its numbered label, in its kind's styles; empty when it has neither; an
+ * object in a page region has no label. The
  * caption is written in its formats, with its footnotes and comments, its suggestions resolved as
  * any text's.
  */
 export function captionParagraph(node: StoredNode, kind: CaptionKind, writing: Writing): string {
   const captioned = node.attrs?.captionEnabled !== false;
-  const label = captioned ? countObject(writing.counting, kind) : '';
+  // An object in a page header or footer is not counted, as the editor counts the body's only.
+  const label = captioned && !writing.pageRegion ? countObject(writing.counting, kind) : '';
   const runs = captioned ? inlines(storedCaptionOf(node)?.content, writing) : '';
   if (!label && !runs) return '';
   const [style, labelStyle] = CAPTION_STYLES[kind];

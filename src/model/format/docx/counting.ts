@@ -2,7 +2,9 @@
 // of the document's structure, and the objects the template numbers, each scope by its own styles,
 // restarting where a section restarts numbering. Captions and equations show these numbers.
 
+import { resolveParagraphNumberingConfig } from '../../numbering/document-numbering.js';
 import { headingNumberText, objectNumberText } from '../../numbering/numbering-text.js';
+import { numbersParagraphs } from '../../numbering/paragraph-numbering.js';
 import {
   NUMBERED_OBJECT_KINDS,
   type NumberedObjectKind,
@@ -24,6 +26,8 @@ import {
 /** The numbering of the section being written, its counters and its Word numbers. */
 export interface Counting {
   styles: TemplateStyles;
+  /** Whether the scope numbers its paragraphs: its paragraph format is switched on. */
+  paragraphsNumbered: boolean;
   headingNumbering: ResolvedNumbering[];
   objectNumbering: Record<NumberedObjectKind, ObjectNumbering>;
   numbers: NumberingScope;
@@ -56,6 +60,7 @@ export function startSectionCounting(
   ) as Record<NumberedObjectKind, ObjectNumbering>;
   return {
     styles,
+    paragraphsNumbered: numbersParagraphs(resolveParagraphNumberingConfig(styles.paragraph)),
     headingNumbering: resolveHeadingNumbering(styles),
     objectNumbering,
     numbers: restart ? addNumberingScope(numbering, styles) : previous.numbers,
