@@ -116,7 +116,8 @@ export interface RoomGuardControls {
   breakNextSelfCheck(): void;
 }
 
-const permissionsOf = (rights: RoomRights | undefined): RoomPermissions => ({
+/** What the guard lets a writer with these rights do; none for a writer the room does not know. */
+export const permissionsOf = (rights: RoomRights | undefined): RoomPermissions => ({
   edit: rights?.edit ?? false,
   suggest: rights?.suggest ?? false,
   decide: rights?.decide ?? false,

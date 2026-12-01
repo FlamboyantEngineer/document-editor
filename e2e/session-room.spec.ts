@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.js';
+import { holdPress } from './held-press.js';
 
 const status = (page: Page, name: string) => page.getByLabel(`${name}'s status`);
 const editor = (page: Page, name: string) =>
@@ -111,7 +112,69 @@ test.describe('rooms lab: comments, rights and the write guard', () => {
     await expect(exported).toContainText('c0ffee03: deleted, deleted by grace (1 comments)');
   });
 
-  test('DOCE-COMMENTS-2.27 DOCE-COLLAB-6.7 takes an assistant’s thread only from a writer granted the label', async ({
+  test('DOCE-COLLAB-7.6 DOCE-COMMENTS-1.14 keeps a writer who types before and inside another person’s thread connected, the thread following the text', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('session-room');
+    const alarm = (name: string) =>
+      editor(page, name).locator('p', { hasText: 'acknowledges each alarm' });
+    await expect(margin(page, 'Ada')).toContainText('Which operator?');
+    await expect(editorRoot(page, 'Ada')).toHaveAttribute('data-layout-state', 'settled');
+    // Ada types before Grace's thread on "operator", then inside it.
+    await alarm('Ada').scrollIntoViewIfNeeded();
+    const box = await alarm('Ada').boundingBox();
+    if (!box) throw new Error('The paragraph is not shown.');
+    await page.mouse.click(box.x + 1, box.y + box.height / 2);
+    await page.keyboard.press('Home');
+    await page.keyboard.type('Now ');
+    const exported = reader(page, 'Grace').getByRole('list', { name: "Grace's exported threads" });
+    const exportGrace = async () => {
+      await reader(page, 'Grace')
+        .getByRole('button', { name: 'Export the room’s threads' })
+        .click();
+      return exported.innerText();
+    };
+    // Once Ada pauses, her editor moves the stored target of Grace's thread.
+    await expect
+      .poll(exportGrace)
+      .toContain('c0ffee01: open (3 comments, 1 deleted), on “operator” at 8');
+    // Inside the thread's text: the export took the focus, so Ada clicks into the line again and
+    // walks into the word.
+    // The thread's text in a reader's editor, without the other people's caret labels.
+    const anchorText = (name: string) =>
+      alarm(name)
+        .locator('mark[data-comment-id="c0ffee01"]')
+        .evaluateAll((marks) =>
+          marks
+            .map((mark) => {
+              const copy = mark.cloneNode(true) as HTMLElement;
+              for (const caret of copy.querySelectorAll('.de-presence-caret')) caret.remove();
+              return copy.textContent;
+            })
+            .join(''),
+        );
+    const lineText = (name: string) =>
+      alarm(name).evaluate((element) => {
+        const copy = element.cloneNode(true) as HTMLElement;
+        for (const caret of copy.querySelectorAll('.de-presence-caret')) caret.remove();
+        return copy.textContent;
+      });
+    await page.mouse.click(box.x + 1, box.y + box.height / 2);
+    await page.keyboard.press('Home');
+    for (const _ of 'Now The op') await page.keyboard.press('ArrowRight');
+    await page.keyboard.type('X');
+    await expect.poll(() => anchorText('Ada')).toBe('opXerator');
+    await expect.poll(exportGrace).toContain('on “opXerator” at 8');
+    await expect(roomLog(page)).toContainText('Nothing refused yet.');
+    for (const name of ['Ada', 'Grace']) {
+      await expect(page.getByLabel(`${name}'s connection`)).toHaveText('synced');
+      await expect.poll(() => lineText(name)).toBe('Now The opXerator acknowledges each alarm.');
+      await expect.poll(() => anchorText(name)).toBe('opXerator');
+    }
+  });
+
+  test('DOCE-COMMENTS-2.27 DOCE-COMMENTS-2.39 DOCE-COLLAB-6.7 takes an assistant’s thread only from a writer granted the label', async ({
     lab,
     page,
   }) => {
@@ -125,10 +188,17 @@ test.describe('rooms lab: comments, rights and the write guard', () => {
       /: open, by drafting-assistant \(1 comments\)[\s\S]*: open, by drafting-assistant/,
     );
     await expect(roomLog(page)).toContainText('Nothing refused yet.');
-    // Ada is not granted the label: the guard refuses her thread and cuts her off.
-    await reader(page, 'Ada')
-      .getByRole('button', { name: 'Start a thread as the assistant' })
-      .click();
+    // Ada is not granted the label: her comment store, which follows her rights, makes no such
+    // thread (DOCE-COMMENTS-2.39), so nothing reaches the room.
+    const assistant = reader(page, 'Ada').getByRole('button', {
+      name: 'Start a thread as the assistant',
+    });
+    await assistant.click();
+    await expect(page.getByLabel("Ada's connection")).toHaveText('synced');
+    await expect(roomLog(page)).toContainText('Nothing refused yet.');
+    // Once her editor no longer follows the rights, the guard refuses her thread and cuts her off.
+    await right(page, 'Ada', 'The editor follows the rights').uncheck();
+    await assistant.click();
     await expect(roomLog(page)).toContainText(
       'ada: A connection sent a change its access does not allow.',
     );
@@ -268,6 +338,29 @@ test.describe('rooms lab: comments, rights and the write guard', () => {
         editor(page, name).locator('span[data-au="grace"][data-ai="lab-session"]'),
       ).toHaveCount(1);
     await expect(editor(page, 'Grace').locator('ins')).toHaveCount(0);
+    await expect(roomLog(page)).toContainText('Nothing refused yet.');
+  });
+
+  test('DOCE-COMMENTS-2.40 takes a held Reject on a suggestion card below the active thread', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('session-room');
+    const region = page.getByRole('region', { name: 'Ada', exact: true });
+    const comments = region.getByRole('list', { name: 'Comments' });
+    await expect(comments).toContainText('Which operator?');
+    await expect(editorRoot(page, 'Ada')).toHaveAttribute('data-layout-state', 'settled');
+    await editor(page, 'Ada').locator('mark[data-comment-id]', { hasText: 'operator' }).click();
+    const thread = comments.locator(':scope > [role="listitem"]', { hasText: 'Which operator?' });
+    await expect(thread.getByRole('textbox', { name: 'Reply' })).toBeVisible();
+    const suggestion = comments.locator(':scope > [role="listitem"]', {
+      hasText: 'with their time',
+    });
+    await holdPress(page, suggestion.getByRole('button', { name: 'Reject' }));
+    for (const name of ['Ada', 'Grace'])
+      await expect(editor(page, name).locator('ins', { hasText: 'with their time' })).toHaveCount(
+        0,
+      );
     await expect(roomLog(page)).toContainText('Nothing refused yet.');
   });
 

@@ -58,6 +58,7 @@ const REFUSALS: Readonly<Record<SuggestionRefusalReason, string>> = {
   structure:
     'Suggestions cannot record wrapping blocks in a list, nesting them or lifting them out.',
   split: 'Suggestions cannot record splitting a list item or a block laid out across pages.',
+  join: 'Suggestions cannot record joining these blocks, such as a list item and the paragraph after its list, or a block already suggested.',
   block: 'Suggestions cannot record inserting this kind of block.',
   formatting: 'Suggestions cannot record this formatting change.',
   object: 'Suggestions cannot record deleting this object whole.',

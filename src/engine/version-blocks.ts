@@ -4,8 +4,10 @@
 // containers it sits in (lists, tables, quotes). Each is compared on its own, so a changed target,
 // a changed container and a generated value that changed alone are told apart from an edit.
 
-import type { Mark, Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
+import type { Attrs, Mark, Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
 import { isStructureNode } from '../model/schema/document-structure.js';
+import { blockBeforeFormatChange, marksBeforeFormatChange } from './suggested-formatting.js';
+import { FOOTNOTE_MARKER } from './version-footnotes.js';
 
 /** How the versions' suggestions count: as if every one were rejected, or accepted. */
 export type CompareSuggestions = 'rejected' | 'accepted';
@@ -27,6 +29,8 @@ export interface VersionBlockReading {
   readonly references: string;
   /** The values the document generates in it: generated text and attributes. */
   readonly generated: string;
+  /** The footnote each object character (`￼`) of `text` marks, null for another object. */
+  readonly objects: (string | null)[];
 }
 
 // The attributes that say where a block is or who wrote it, not how it looks.
@@ -37,6 +41,7 @@ const VOLATILE_ATTRS = new Set([
   'splitPartIndex',
   'suggestionSplitKind',
   'suggestionSplitId',
+  'suggestionFormat',
   'orphanedListContinuation',
   'continuationPlaceholder',
 ]);
@@ -53,7 +58,13 @@ const GENERATED_ATTRS = new Set([
 ]);
 
 // The marks that record a review rather than formatting.
-const REVIEW_MARKS = new Set(['comment_highlight', 'insertion', 'deletion', 'contributor']);
+const REVIEW_MARKS = new Set([
+  'comment_highlight',
+  'insertion',
+  'deletion',
+  'format_change',
+  'contributor',
+]);
 
 // A reference's attributes that say how it shows or whether it resolved, not what it cites.
 const REFERENCE_STATUS = new Set(['broken', 'referenceBaseline', 'libraryLabel']);
@@ -66,7 +77,13 @@ const GENERATED_CONTAINERS = new Set(['script_block', 'dynamic_template']);
 
 const PLACEHOLDER = '�';
 
-function attrsOf(node: { readonly attrs: Readonly<Record<string, unknown>> }, generated = false) {
+/** A node as a reading takes it: its kind's name and its attributes. */
+interface ReadNode {
+  readonly type: { readonly name: string };
+  readonly attrs: Attrs;
+}
+
+function attrsOf(node: ReadNode, generated = false) {
   return Object.entries(node.attrs).filter(
     ([name]) => !VOLATILE_ATTRS.has(name) && GENERATED_ATTRS.has(name) === generated,
   );
@@ -94,10 +111,10 @@ const PRESENTATION_ATTRS = new Set([
   'templateImageHeight',
 ]);
 
-const attrsFormat = (node: ProseMirrorNode) =>
+const attrsFormat = (node: ReadNode) =>
   JSON.stringify(attrsOf(node).filter(([name]) => PRESENTATION_ATTRS.has(name)));
 
-const attrsContent = (node: ProseMirrorNode) =>
+const attrsContent = (node: ReadNode) =>
   `${node.type.name}${JSON.stringify(attrsOf(node).filter(([name]) => !PRESENTATION_ATTRS.has(name)))}`;
 
 // A run's formatting by its marks; a link or a reference counts by its kind, its target aside.
@@ -118,6 +135,16 @@ function targetOf(marks: readonly Mark[], name: string): string | null {
   if (name === 'link') return `${String(mark.attrs.href)} ${String(mark.attrs.target)}`;
   return JSON.stringify(Object.entries(mark.attrs).filter(([attr]) => !REFERENCE_STATUS.has(attr)));
 }
+
+// A node as a reading takes it: with every suggestion rejected, a block whose formatting a
+// suggestion changed reads with its kind and attributes before the change.
+const blockRead = (node: ProseMirrorNode, suggestions: CompareSuggestions): ReadNode =>
+  (suggestions === 'rejected' && blockBeforeFormatChange(node)) || node;
+
+// A run's marks as a reading takes them: with every suggestion rejected, those before its pending
+// format change; with every suggestion accepted, its own.
+const marksRead = (node: ProseMirrorNode, suggestions: CompareSuggestions): readonly Mark[] =>
+  suggestions === 'rejected' ? marksBeforeFormatChange(node) : node.marks;
 
 // Whether a suggestion leaves the text out: an insertion rejected, or a deletion accepted.
 const isLeftOut = (node: ProseMirrorNode, suggestions: CompareSuggestions) =>
@@ -151,22 +178,30 @@ export function readVersionBlock(
   const runs: { format: string; length: number }[] = [];
   const links: string[] = [];
   const references: string[] = [];
-  const values: string[] = [JSON.stringify(attrsOf(node, true))];
-  const content: string[] = [attrsContent(node)];
+  const block = blockRead(node, suggestions);
+  const values: string[] = [JSON.stringify(attrsOf(block, true))];
+  const content: string[] = [attrsContent(block)];
+  const objects: (string | null)[] = [];
   let text = '';
   let authored = '';
   node.forEach((child, offset) => {
     if (isLeftOut(child, suggestions)) return;
     const value = child.isText ? (child.text ?? '') : child.isLeaf ? '￼' : child.textContent;
-    const format = marksFormat(child.marks) + (child.isText ? '' : attrsFormat(child));
+    const marks = marksRead(child, suggestions);
+    const inline = blockRead(child, suggestions);
+    const format = marksFormat(marks) + (child.isText ? '' : attrsFormat(inline));
     const last = runs.at(-1);
     if (last?.format === format) last.length += value.length;
     else runs.push({ format, length: value.length });
-    addTarget(links, targetOf(child.marks, 'link'));
-    addTarget(references, targetOf(child.marks, 'reference'));
+    addTarget(links, targetOf(marks, 'link'));
+    addTarget(references, targetOf(marks, 'reference'));
     if (!child.isText) {
-      values.push(JSON.stringify(attrsOf(child, true)));
-      content.push(attrsContent(child));
+      values.push(JSON.stringify(attrsOf(inline, true)));
+      content.push(attrsContent(inline));
+    }
+    if (value === '￼') {
+      const note: unknown = child.attrs.footnoteId;
+      objects.push(child.type.name === FOOTNOTE_MARKER && typeof note === 'string' ? note : null);
     }
     if (isGeneratedRun(child)) {
       values.push(value);
@@ -176,7 +211,7 @@ export function readVersionBlock(
     text += value;
   });
   const format =
-    attrsFormat(node) + runs.map((run) => `|${String(run.length)}:${run.format}`).join('');
+    attrsFormat(block) + runs.map((run) => `|${String(run.length)}:${run.format}`).join('');
   if (generated) {
     return {
       text,
@@ -187,6 +222,7 @@ export function readVersionBlock(
       links: '',
       references: '',
       generated: text + format,
+      objects,
     };
   }
   return {
@@ -198,6 +234,7 @@ export function readVersionBlock(
     links: links.join('\n'),
     references: references.join('\n'),
     generated: values.join(''),
+    objects,
   };
 }
 
@@ -209,19 +246,43 @@ interface VersionContainers {
   readonly containerFormat: string;
   /** Whether one of them holds content the document generates. */
   readonly generated: boolean;
+  /**
+   * The element id of the innermost one that has one, or of the object it holds, such as a
+   * table's for its caption; null for a block directly in a section.
+   */
+  readonly parent: string | null;
 }
 
-/** The containers a block sits in, from its position. */
-export function containersOf($pos: ResolvedPos): VersionContainers {
+const idOf = (node: ProseMirrorNode) =>
+  typeof node.attrs.dataId === 'string' ? node.attrs.dataId : null;
+
+// A container's element id: its own, or, for a holder such as a table's with its caption, the id of
+// the first object it holds that has one.
+function containerId(node: ProseMirrorNode): string | null {
+  let id = idOf(node);
+  node.forEach((child) => {
+    id ??= child.isTextblock ? null : idOf(child);
+  });
+  return id;
+}
+
+/** The containers a block sits in, from its position, read with the versions' suggestions. */
+export function containersOf(
+  $pos: ResolvedPos,
+  suggestions: CompareSuggestions,
+): VersionContainers {
   const built: string[] = [];
   const shown: string[] = [];
   let generated = false;
+  let parent: string | null = null;
   for (let depth = 1; depth <= $pos.depth; depth += 1) {
     const node = $pos.node(depth);
     if (isStructureNode(node)) continue;
     generated ||= GENERATED_CONTAINERS.has(node.type.name);
-    built.push(attrsContent(node));
-    shown.push(attrsFormat(node));
+    const read = blockRead(node, suggestions);
+    built.push(attrsContent(read));
+    shown.push(attrsFormat(read));
+    parent = containerId(node) ?? parent;
   }
-  return { container: built.join('>'), containerFormat: shown.join('>'), generated };
+  return { container: built.join('>'), containerFormat: shown.join('>'), generated, parent };
 }

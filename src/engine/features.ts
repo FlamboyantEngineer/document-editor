@@ -281,13 +281,10 @@ export {
   versionChanges,
   versionChangesKey,
 } from './version-changes.js';
-export type {
-  CompareSuggestions,
-  VersionBlock,
-  VersionChange,
-  VersionChangeKind,
-} from './version-compare.js';
-export { collectVersionBlocks, compareVersions } from './version-compare.js';
+export type { VersionBlock } from './version-collect.js';
+export { collectVersionBlocks } from './version-collect.js';
+export type { CompareSuggestions, VersionChange, VersionChangeKind } from './version-compare.js';
+export { compareVersions } from './version-compare.js';
 export type { ChangeLineMark, VersionChangeDisplay } from './version-decorations.js';
 export { changeLineMarks, versionChangeDecorations } from './version-decorations.js';
 export type { ContentLimit, DocumentCounts, WritingHelperOptions } from './writing-helpers.js';

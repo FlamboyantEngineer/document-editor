@@ -8,6 +8,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import type { VersionChange } from './version-compare.js';
+import { deletedFootnotes } from './version-footnotes.js';
 import type { VersionSpan } from './version-scope.js';
 
 /** How changes show: change bars only, or bars with the changed text marked in place. */
@@ -27,6 +28,8 @@ export interface ChangeLineMark {
   readonly to: number;
   /** For a deletion: the text deleted there. */
   readonly text: string;
+  /** For a deletion: the text of each footnote whose marker it deleted, in order. */
+  readonly notes?: readonly string[] | undefined;
 }
 
 // The positions of a change's segments in the newer version: where each starts, and its runs.
@@ -42,6 +45,7 @@ export function changeLineMarks(change: VersionChange): ChangeLineMark[] {
   const marks: ChangeLineMark[] = [];
   const start = (change.parts[0]?.from ?? 0) + 1;
   const { segments } = change;
+  const notes = deletedFootnotes(segments, change.previousNotes);
   let index = 0;
   segments.forEach((segment, at) => {
     const replaced =
@@ -50,7 +54,16 @@ export function changeLineMarks(change: VersionChange): ChangeLineMark[] {
     if (segment.kind === 'deleted') {
       const pos = segmentAt(change, index, start);
       // A replaced run's bar is its inserted run's.
-      if (!replaced) marks.push({ kind: 'deletion', from: pos, to: pos, text: segment.text });
+      if (!replaced) {
+        const deleted = notes.get(at);
+        marks.push({
+          kind: 'deletion',
+          from: pos,
+          to: pos,
+          text: segment.text,
+          ...(deleted ? { notes: deleted } : {}),
+        });
+      }
       return;
     }
     const length = segment.text.length;
@@ -91,6 +104,20 @@ interface DeletedWords {
   readonly own?: boolean | undefined;
   /** Sets the deleted words' other attributes. */
   readonly mark?: ((element: HTMLElement) => void) | undefined;
+  /** The text of each footnote whose marker the texts delete, in order: each struck marker's title. */
+  readonly notes?: readonly string[] | undefined;
+}
+
+// The title of each drawn word: the text of the footnotes whose markers it holds, if any.
+function footnoteTitles(drawn: readonly DrawnWord[], notes: readonly string[] = []) {
+  let next = 0;
+  return drawn.map((each) => {
+    if (each.word === null || !notes.length) return null;
+    const count = [...each.word].filter((character) => character === '￼').length;
+    const titles = notes.slice(next, next + count);
+    next += count;
+    return titles.length ? titles.join('\n') : null;
+  });
 }
 
 /** One element drawn among deleted words: a word, or a break before or after a deleted block. */
@@ -121,6 +148,7 @@ function drawnWords({ texts, key, alone }: DeletedWords): DrawnWord[] {
 function deletedWords(words: DeletedWords): Decoration[] {
   const { pos, key, alone } = words;
   const drawn = drawnWords(words);
+  const titles = footnoteTitles(drawn, words.notes);
   const sideOf = (index: number) =>
     alone === 'after' ? 1 + 2 * index : -2 * (drawn.length - index);
   return drawn.map((each, index) => {
@@ -137,11 +165,17 @@ function deletedWords(words: DeletedWords): Decoration[] {
       );
     }
     const { word, group } = each;
+    const title = titles[index] ?? null;
     return Decoration.widget(
       pos,
       (view) => {
         const element = deletedText(view.dom.ownerDocument, word, Boolean(alone));
         words.mark?.(element);
+        // A deleted footnote's marker names its text (`data-diff-footnote`).
+        if (title !== null) {
+          element.title = title;
+          element.setAttribute('data-diff-footnote', 'true');
+        }
         return element;
       },
       {
@@ -150,7 +184,7 @@ function deletedWords(words: DeletedWords): Decoration[] {
         insertedGroup: group,
         ...(alone ? { alone } : {}),
         side,
-        key: index === 0 ? key : `${key}#${String(index)}`,
+        key: `${index === 0 ? key : `${key}#${String(index)}`}${title === null ? '' : `|${title}`}`,
       },
     );
   });
@@ -204,7 +238,10 @@ function textDecorations(
     const key = `del-${display}-${String(withText)}-${String(from)}-${text}`;
     if (withText) {
       const line = (element: HTMLElement) => element.setAttribute(LINE_ATTR, 'deletion');
-      decorations.push(...deletedWords({ pos: from, texts: [text], key, own: true, mark: line }));
+      const { notes } = mark;
+      decorations.push(
+        ...deletedWords({ pos: from, texts: [text], key, own: true, mark: line, notes }),
+      );
       continue;
     }
     decorations.push(
@@ -225,6 +262,7 @@ function textDecorations(
 
 // The text a block lost where it was replaced, in place before the run that replaced it.
 function replacedText(change: VersionChange, doc: ProseMirrorNode, decorations: Decoration[]) {
+  const notes = deletedFootnotes(change.segments, change.previousNotes);
   let index = 0;
   const start = (change.parts[0]?.from ?? 0) + 1;
   change.segments.forEach((segment, at) => {
@@ -238,7 +276,13 @@ function replacedText(change: VersionChange, doc: ProseMirrorNode, decorations: 
     const text = segment.text;
     if (showsAsSuggestedDeletion(doc, pos, text)) return;
     decorations.push(
-      ...deletedWords({ pos, texts: [text], key: `del-${String(pos)}-${text}`, own: true }),
+      ...deletedWords({
+        pos,
+        texts: [text],
+        key: `del-${String(pos)}-${text}`,
+        own: true,
+        notes: notes.get(at),
+      }),
     );
   });
 }
@@ -261,7 +305,8 @@ function deletionDecorations(changes: readonly VersionChange[], display: Version
         Decoration.node(from, to, { 'data-diff-deletion': after ? 'after' : 'before' }),
       );
     }
-    place.texts.push(change.text);
+    // A whole table's rows are each on lines of their own.
+    place.texts.push(...change.text.split('\n'));
     place.ids.push(change.id ?? change.text);
   }
   if (display !== 'markup') return decorations;
@@ -289,7 +334,10 @@ export function blockChangeDecorations(
   for (const part of change.parts) {
     decorations.push(Decoration.node(part.from, part.to, attrs, OWN));
   }
-  if (lines) textDecorations(change, { display, doc }, decorations);
+  // A moved block keeps its bar; the words its text gained and lost show as a modification's do.
+  const movedWords = change.kind === 'move' && change.modified === true;
+  if (lines || (movedWords && change.segments.length > 0))
+    textDecorations(change, { display, doc }, decorations);
   return decorations;
 }
 

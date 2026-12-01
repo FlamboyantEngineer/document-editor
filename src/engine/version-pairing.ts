@@ -1,14 +1,21 @@
 // Pairing the blocks one version holds under a key the other does not: a block whose id was made
 // again reads as the same block when its kind and text are the same, and a block edited in a
 // version without ids when enough of its words are kept, not as one deleted and another inserted.
+// A block without an id pairs only inside the same container, as nothing else says it is the same.
 
-/** A block as pairing reads it: its key, whether it has an id, its kind and its text. */
+/** A block as pairing reads it: its key, whether it has an id, its kind, text and container. */
 interface PairedBlock {
   key: string;
   readonly id: string | null;
   readonly type: string;
   readonly authored: string;
+  /** The element id of the container it is in, or null directly in a section. */
+  readonly parent: string | null;
 }
+
+// Whether two blocks may pair: either has an id, or they are in the same container.
+const mayPair = (one: PairedBlock, other: PairedBlock) =>
+  Boolean(one.id ?? other.id) || one.parent === other.parent;
 
 // How alike two blocks' words must be, from 0 to 1, to pair them.
 const minLikeness = 0.5;
@@ -45,7 +52,9 @@ function pairSameText(free: PairedBlock[], unpaired: PairedBlock[]): void {
     byText.set(text, [...(byText.get(text) ?? []), block]);
   }
   for (const block of unpaired) {
-    const same = byText.get(`${block.type}\u0000${block.authored}`)?.shift();
+    const candidates = byText.get(`${block.type}\u0000${block.authored}`) ?? [];
+    const index = candidates.findIndex((candidate) => mayPair(candidate, block));
+    const [same] = index < 0 ? [] : candidates.splice(index, 1);
     if (same) block.key = same.key;
   }
 }
@@ -54,8 +63,8 @@ function pairSameText(free: PairedBlock[], unpaired: PairedBlock[]): void {
  * Gives each newer block whose key the older version does not hold the key of an older block the
  * newer version does not hold, so the two compare as one block: one of the same kind and text,
  * whatever their ids; else, for a block without an id, the older block without an id it is most
- * like, when they are alike enough, a block of the same kind winning a tie. Each older block pairs
- * once.
+ * like, when they are alike enough, a block of the same kind winning a tie. Two blocks without ids
+ * pair only in the same container. Each older block pairs once.
  */
 export function pairUnmatchedBlocks(
   older: readonly PairedBlock[],
@@ -82,7 +91,7 @@ function pairAlike(free: readonly PairedBlock[], unpaired: readonly PairedBlock[
     let best: PairedBlock | null = null;
     let bestScore = minLikeness;
     for (const candidate of free) {
-      if (taken.has(candidate)) continue;
+      if (taken.has(candidate) || candidate.parent !== block.parent) continue;
       const score =
         wordLikeness(candidate.authored, block.authored) +
         (candidate.type === block.type ? 0.01 : 0);

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en" data-reference-document>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <style>
+      html[data-lab-stylesheet-state='loading'] :is(#lab-root, #lab-index) {
+        visibility: hidden;
+      }
+    </style>
+    <script src="build/boot.js"></script>
+    <meta
+      name="description"
+      content="Version cases: corners of a version comparison, each newer version shown with its changes from the older."
+    />
+    <title>Version cases · Labs</title>
+    <script type="module" src="build/chrome.js"></script>
+    <script type="module" src="build/version-cases.js"></script>
+  </head>
+  <body>
+    <header id="lab-chrome"></header>
+    <main id="lab-root">
+      <h1>Version cases</h1>
+      <p>
+        Each case compares two versions of a short document and shows the newer one with its
+        changes: footnotes edited or deleted, a block moved and reworded, blocks deleted beside a
+        heading, a list or a table, and tables that come and go. Pick a case above the document.
+      </p>
+      <div id="lab-editor"></div>
+    </main>
+  </body>
+</html>

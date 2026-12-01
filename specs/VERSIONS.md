@@ -13,10 +13,10 @@ Verification: `src/engine/version-compare.test.ts`
 
 ### DOCE-VERSIONS-1.2 - Moves and formatting
 
-A block both versions hold that left the longest run of blocks kept in order shall be a `move`. One whose kind or whose attributes saying what it holds changed (a heading's level, a paragraph's outline level, an image's or an object's source, a caption, an inline object such as a mention or a footnote) shall be a `modification`, as an edit of its text is. One whose text and content are unchanged but whose presentation changed (its text's marks, its style class, alignment, colors, size or object layout) shall be `formatting`. A move's bar takes the modification's color.
+A block both versions hold that left the longest run of blocks kept in order shall be a `move`. One whose kind or whose attributes saying what it holds changed (a heading's level, a paragraph's outline level, an image's or an object's source, a caption, an inline object such as a mention or a footnote) shall be a `modification`, as an edit of its text is. One whose text and content are unchanged but whose presentation changed (its text's marks, its style class, alignment, colors, size or object layout) shall be `formatting`. A move's bar takes the modification's color. A move whose text, targets, kind or containers changed too shall be marked `modified`, with its text's `segments` and `formatChanged` as a modification's; in markup its words shall be marked as a modification's are (DOCE-VERSIONS-2.1), under its move bar.
 
-Implementation: `src/engine/version-compare.ts`, `src/engine/common-subsequence.ts`
-Verification: `src/engine/version-compare.test.ts`, `src/engine/common-subsequence.test.ts`
+Implementation: `src/engine/version-compare.ts`, `src/engine/common-subsequence.ts`, `src/engine/version-decorations.ts`
+Verification: `src/engine/version-compare.test.ts`, `src/engine/common-subsequence.test.ts`, `src/engine/version-blocks.test.ts`
 
 ### DOCE-VERSIONS-1.3 - Where deletions go
 
@@ -27,10 +27,10 @@ Verification: `src/engine/version-compare.test.ts`
 
 ### DOCE-VERSIONS-1.4 - Review marks left out
 
-A block's text shall be compared with every suggestion rejected, and comment anchors, suggestion marks and contributor marks shall not count as formatting.
+A block's text shall be compared with every suggestion rejected, and comment anchors, suggestion marks (format changes among them) and contributor marks shall not count as formatting. A pending formatting suggestion shall read as rejecting it would leave the text: a run with the marks recorded before the change, and a block, or a container, with the kind and attributes recorded before it; its record shall not count as an attribute.
 
-Implementation: `src/engine/version-compare.ts`
-Verification: `src/engine/version-compare.test.ts`
+Implementation: `src/engine/version-compare.ts`, `src/engine/version-blocks.ts`, `src/engine/suggested-formatting.ts`
+Verification: `src/engine/version-compare.test.ts`, `src/engine/version-suggestions.test.ts`
 
 ### DOCE-VERSIONS-1.5 - Word by word
 
@@ -41,10 +41,10 @@ Verification: `src/engine/version-compare.test.ts`, `src/engine/common-subsequen
 
 ### DOCE-VERSIONS-1.6 - Suggestions accepted
 
-Asked to (`compareVersions(older, newer, { suggestions: 'accepted' })`, or a comparison's `suggestions` in the editor), the versions shall be compared with every suggestion accepted: the text a suggestion deletes left out, the text and blocks it inserts compared. Inline markup shall not show text the document still shows as suggested for deletion a second time as deleted text: its line keeps the deletion's bar, and the struck suggestion stands for it.
+Asked to (`compareVersions(older, newer, { suggestions: 'accepted' })`, or a comparison's `suggestions` in the editor), the versions shall be compared with every suggestion accepted: the text a suggestion deletes left out, the text and blocks it inserts compared, formatting as suggested, and a suggested split read as accepting it leaves it: the block it replaces left out and its first half taking that block's element id. Read either way, a version with pending suggestions shall compare as the version with them all rejected, or all accepted, does. Inline markup shall not show text the document still shows as suggested for deletion a second time as deleted text: its line keeps the deletion's bar, and the struck suggestion stands for it.
 
 Implementation: `src/engine/version-compare.ts`, `src/engine/version-changes.ts`, `src/engine/version-decorations.ts`, `src/components/document-editor/use-document-layout.ts`
-Verification: `src/engine/version-compare.test.ts`, `src/engine/suggested-tables.test.ts`
+Verification: `src/engine/version-compare.test.ts`, `src/engine/version-suggestions.test.ts`, `src/engine/suggested-tables.test.ts`
 
 ### DOCE-VERSIONS-1.7 - Containers
 
@@ -55,10 +55,10 @@ Verification: `src/engine/version-compare.test.ts`
 
 ### DOCE-VERSIONS-1.8 - Blocks without ids or with new ones
 
-A block whose key (its element id) the older version does not hold shall be paired with a block of the older version whose key the newer one does not hold that has the same kind and text, whatever their ids, in order, so blocks whose ids were made again compare unchanged. Otherwise, a block without an element id that the older version does not hold alike shall be paired with the block without an id of the older version whose words it is likest, when at least half of their words are shared, and compared with it as one block. A block of the same kind shall win a tie, and each older block shall pair once.
+A block whose key (its element id) the older version does not hold shall be paired with a block of the older version whose key the newer one does not hold that has the same kind and text, whatever their ids, in order, so blocks whose ids were made again compare unchanged. Otherwise, a block without an element id that the older version does not hold alike shall be paired with the block without an id of the older version whose words it is likest, when at least half of their words are shared, and compared with it as one block. A block of the same kind shall win a tie, and each older block shall pair once. A block without an id shall be known, and paired, only inside its container (the innermost one with an element id, or holding an object with one, as a table's holder does for its caption): two such blocks in different containers, such as the captions of a deleted table and of a new one, are never one block.
 
-Implementation: `src/engine/version-pairing.ts`, `src/engine/version-compare.ts`
-Verification: `src/engine/version-compare.test.ts`
+Implementation: `src/engine/version-pairing.ts`, `src/engine/version-compare.ts`, `src/engine/version-blocks.ts`
+Verification: `src/engine/version-compare.test.ts`, `src/engine/version-blocks.test.ts`
 
 ### DOCE-VERSIONS-1.9 - Links and references
 
@@ -74,6 +74,20 @@ Values the document generates shall not count as a change: a reference's text, a
 Implementation: `src/engine/version-blocks.ts`, `src/engine/version-compare.ts`
 Verification: `src/engine/version-compare.test.ts`, `src/engine/version-changes.test.ts`
 
+### DOCE-VERSIONS-1.11 - Footnotes
+
+A footnote's text shall be compared as a block of its own: its entry in the footnote area, keyed by its footnote's id (`note`), with its words marked there as a block's are (DOCE-VERSIONS-2.1). The block holding a footnote's marker shall read its footnotes' text as part of what it holds, so it is a `modification` when one of them changed; a footnote's entry change shall count with that block, not on its own (DOCE-VERSIONS-2.6), and shall never be a move. A footnote deleted with its marker shall have no deletion of its own and shall not be a place for deleted blocks: in markup its struck marker (`data-diff-footnote`) shall carry the footnote's text as its title. A block holding a footnote's marker shall be compared with the whole version, not alone (DOCE-VERSIONS-2.5).
+
+Implementation: `src/engine/version-footnotes.ts`, `src/engine/version-blocks.ts`, `src/engine/version-collect.ts`, `src/engine/version-compare.ts`, `src/engine/version-decorations.ts`, `src/engine/version-scope.ts`
+Verification: `src/engine/version-blocks.test.ts`, `e2e/version-cases.spec.ts`
+
+### DOCE-VERSIONS-1.12 - Tables that come and go
+
+A table, with its caption, that only one version holds, none of whose blocks the other version holds, shall be one change marked `table`, with the table's element id: an `insertion` whose part is the whole table with its caption, or a `deletion` whose text holds a line per row, its cells separated by `|`, its caption's line first. In markup each line of a deleted table shows on lines of its own. A table that keeps a block of the other version shall be compared block by block.
+
+Implementation: `src/engine/version-tables.ts`, `src/engine/version-collect.ts`, `src/engine/version-compare.ts`, `src/engine/version-decorations.ts`
+Verification: `src/engine/version-blocks.test.ts`
+
 ## DOCE-VERSIONS-2 - Showing changes
 
 ### DOCE-VERSIONS-2.1 - Decorations
@@ -81,7 +95,7 @@ Verification: `src/engine/version-compare.test.ts`, `src/engine/version-changes.
 `versionChangeDecorations(doc, changes, display)` shall mark each changed block's parts with `data-diff-change` and the block before which, or after which, blocks were deleted with `data-diff-deletion`. A block whose text changed shall also be marked `data-diff-lines`, `formatting` when its formatting changed too, else `kept`, and what changed in it marked by kind (`data-diff-line`, from `changeLineMarks`): a run inserted (`insertion`), a run replacing deleted text (`modification`), and where text was deleted without a replacement (`deletion`). In `markup` it shall also mark inserted words (`data-diff-change="insertion"`), show deleted words where they were, each word with the white space after it a `del` element of its own, and show each deleted block's text the same way, its words marked `data-diff-block`, inside the block it is placed at, on lines of its own: a break element (`data-diff-block-break`) follows it before the block's content, or comes before it after the content. Each deleted word's widget names its word, its text and its side in its spec, so the pages lay it out on the block's lines (DOCE-PAGINATION-11.11). In `bars` it shall do neither.
 
 Implementation: `src/engine/version-decorations.ts`
-Verification: `src/engine/version-compare.test.ts`
+Verification: `src/engine/version-compare.test.ts`, `src/engine/version-blocks.test.ts`
 
 ### DOCE-VERSIONS-2.2 - Following the document
 
@@ -99,10 +113,10 @@ Verification: `e2e/versions.spec.ts`
 
 ### DOCE-VERSIONS-2.4 - Changed lines
 
-`createChangeLines()` shall draw, inside each block it is given lines for (`setChangeLines`), a bar for each line (`de-change-lines__line`) with its kind (`data-diff-line`) and its top and height from the block's top (`--de-change-line-top`, `--de-change-line-height`), and keep the lines where their blocks go until they are set again. Changes on one line merge into the strongest (`strongerChange`): a modification, then an insertion, a deletion, a formatting change and a pending suggestion. The document editor shall install it, and, while the document shows changes or the simple markup shows suggestions (DOCE-EDITOR-6.5), measure the lines of each block whose text changed, and in the simple markup of each text block holding a suggestion's text, after each render and whenever the editor's box changes size, as when a frame that was hidden shows or its width reflows the lines; a line holding suggested text, or where hidden suggested-deleted text sits, takes the kind `suggestion`, and the template's change bar settings never hide it; a line takes the strongest change marked on it, a deleted block's text the deletion, blocks deleted before or after a block whose text does not show its first or last line, and every line of a block whose formatting changed too at least the formatting; each line reaches halfway to the next, so the bars of successive lines meet. A kind of change the template's change bars turn off where the block is (its section's setting, or else the template's) shall not count, so it never hides a shown kind on the same line. With the lines, the editor shall measure how far each barred block, one with a bar of its own or with line bars, sits inside its page's content box (`--de-change-bar-inset-left`, `--de-change-bar-inset-right`, unscaled), so the reference sheet draws every bar in one column at the template's offset from the page's content, whatever the block's indent or nesting (a list item, a table cell, a quotation). In the web layout (`data-layout="web"`) the reference sheet shall draw no bar for a change from an older version, a block's or a line's, and keep a pending suggestion's line bars.
+`createChangeLines()` shall draw, inside each block it is given lines for (`setChangeLines`), a bar for each line (`de-change-lines__line`) with its kind (`data-diff-line`) and its top and height from the block's top (`--de-change-line-top`, `--de-change-line-height`), and keep the lines where their blocks go until they are set again. Changes on one line merge into the strongest (`strongerChange`): a modification, then an insertion, a deletion, a formatting change and a pending suggestion. The document editor shall install it, and, while the document shows changes or the simple markup shows suggestions (DOCE-EDITOR-6.5), measure the lines of each block whose text changed, and in the simple markup of each text block holding a suggestion's text, after each render and whenever the editor's box changes size, as when a frame that was hidden shows or its width reflows the lines; a line holding suggested text, or where hidden suggested-deleted text sits, takes the kind `suggestion`, and the template's change bar settings never hide it; a line takes the strongest change marked on it, a deleted block's text the deletion, blocks deleted before or after a block whose text does not show its first or last line, and every line of a block whose formatting changed too at least the formatting; each line reaches halfway to the next, so the bars of successive lines meet. A kind of change the template's change bars turn off where the block is (its section's setting, or else the template's) shall not count, so it never hides a shown kind on the same line. With the lines, the editor shall measure how far each barred block, one with a bar of its own or with line bars, sits inside its page's content box, or its footnote area for a footnote's entry (`--de-change-bar-inset-left`, `--de-change-bar-inset-right`, unscaled), so the reference sheet draws every bar in one column at the template's offset from the page's content, whatever the block's indent or nesting (a list item, a table cell, a quotation). In the web layout (`data-layout="web"`) the reference sheet shall draw no bar for a change from an older version, a block's or a line's, and keep a pending suggestion's line bars.
 
-Implementation: `src/engine/change-lines.ts`, `src/components/document-editor/change-lines-measure.ts`
-Verification: `src/engine/change-lines.test.ts`, `src/components/document-editor/change-lines-measure.test.ts`, `e2e/versions.spec.ts`, `e2e/template-workspace.spec.ts`
+Implementation: `src/engine/change-lines.ts`, `src/components/document-editor/change-lines-measure.ts`, `src/components/document-editor/change-bar-insets.ts`
+Verification: `src/engine/change-lines.test.ts`, `src/components/document-editor/change-lines-measure.test.ts`, `e2e/versions.spec.ts`, `e2e/template-workspace.spec.ts`, `e2e/version-cases.spec.ts`
 
 ### DOCE-VERSIONS-2.5 - Comparing only when needed
 
@@ -113,10 +127,10 @@ Verification: `src/engine/version-changes.test.ts`, `src/engine/hot-path.test.ts
 
 ### DOCE-VERSIONS-2.6 - Scope and counts
 
-Given a scope (`scope`, element ids), the version changes shall show only the changes inside it: a heading covers its headed section (`headingSectionSpan`, DOCE-OUTLINE-1.3) and another block itself. Each text block and leaf block outside the scope shall be marked `data-diff-scope="outside"`. `versionChangeCounts(state)` shall count the changes shown by kind and in all.
+Given a scope (`scope`, element ids), the version changes shall show only the changes inside it: a heading covers its headed section (`headingSectionSpan`, DOCE-OUTLINE-1.3) and another block itself. Each text block and leaf block outside the scope shall be marked `data-diff-scope="outside"`. `versionChangeCounts(state)` shall count the changes shown by kind and in all; a `modified` move counts as a move and as a modification, and once in all.
 
 Implementation: `src/engine/version-changes.ts`, `src/engine/version-scope.ts`
-Verification: `src/engine/version-changes.test.ts`, `e2e/versions.spec.ts`
+Verification: `src/engine/version-changes.test.ts`, `src/engine/version-blocks.test.ts`, `e2e/versions.spec.ts`
 
 ## DOCE-VERSIONS-3 - Versions in the browser
 
@@ -161,6 +175,13 @@ Scoping a comparison to a heading shall show only the changes in its headed sect
 
 Implementation: `labs/src/versions.lab.tsx`, `labs/reference/document.css`
 Verification: `e2e/versions.spec.ts`
+
+### DOCE-VERSIONS-3.7 - Version cases
+
+The version cases lab shall compare, one case at a time (`?case=`), two versions of a short document that each hold a corner of the comparison (footnotes edited or deleted, a block moved and reworded, blocks deleted beside a heading, a list or a table, tables that come and go, everything deleted) and show the newer with its changes and their counts by kind.
+
+Implementation: `labs/src/version-cases.lab.tsx`, `labs/src/version-cases.ts`
+Verification: `e2e/version-cases.spec.ts`
 
 ## DOCE-VERSIONS-4 - History
 
