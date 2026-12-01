@@ -58,3 +58,43 @@ for (const layout of ['page', 'web'] as const) {
     });
   }
 }
+
+// AltGr characters whose physical key the shortcut table binds with Ctrl+Alt: the comment, the
+// script dialog, math, the display math dialog and the code block.
+const ALT_GRAPH_CHARACTERS = [
+  { text: 'µ', code: 'KeyM', keyCode: 77 },
+  { text: 'ś', code: 'KeyS', keyCode: 83 },
+  { text: 'ł', code: 'KeyL', keyCode: 76 },
+  { text: 'Ł', code: 'KeyL', keyCode: 76, shift: true },
+  { text: 'ć', code: 'KeyC', keyCode: 67 },
+] as const;
+
+test('DOCE-EDITOR-6.34 leaves AltGr characters to the browser and runs no shortcut', async ({
+  lab,
+  page,
+}) => {
+  await lab.open('full-editor');
+  await content(page).locator('p', { hasText: 'Each requirement names' }).first().click();
+  const before = await content(page).evaluate((element) => element.innerHTML);
+  await page.evaluate(() => {
+    const prevented: boolean[] = [];
+    Object.assign(window, { prevented });
+    document.addEventListener('keydown', (event) => prevented.push(event.defaultPrevented));
+  });
+  // As Windows sends AltGr: Ctrl and Alt held, the layout's character in the key.
+  const session = await page.context().newCDPSession(page);
+  for (const { text, code, keyCode, ...rest } of ALT_GRAPH_CHARACTERS) {
+    const modifiers = 1 | 2 | ('shift' in rest ? 8 : 0);
+    const key = { modifiers, key: text, code, windowsVirtualKeyCode: keyCode };
+    await session.send('Input.dispatchKeyEvent', { type: 'keyDown', text, ...key });
+    await session.send('Input.dispatchKeyEvent', { type: 'keyUp', ...key });
+  }
+  // The browser got every key to type, and nothing opened or changed the document.
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { prevented: boolean[] }).prevented))
+    .toEqual(ALT_GRAPH_CHARACTERS.map(() => false));
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: /comment/i })).toHaveCount(0);
+  expect(await content(page).evaluate((element) => element.innerHTML)).toBe(before);
+  await expect(page.locator(':focus')).toHaveClass(/ProseMirror/);
+});

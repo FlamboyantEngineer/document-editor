@@ -101,10 +101,13 @@ export function createShortcuts(
   table: ShortcutTable,
   bindings: Readonly<Record<string, Command>>,
 ): Plugin<ShortcutTable> {
+  const handler = keydownHandler(bindings);
   return new Plugin({
     key: shortcutsKey,
     state: { init: () => table, apply: (_tr, value) => value },
-    props: { handleKeyDown: keydownHandler(bindings) },
+    props: {
+      handleKeyDown: (view, event) => !typesAltGraph(event) && handler(view, event),
+    },
   });
 }
 
@@ -131,15 +134,32 @@ export function shortcutLabel(table: ShortcutTable, id: ShortcutId): string | un
   return first === undefined ? undefined : formatShortcut(first);
 }
 
-// The physical key a key name means, for keys a held Alt turns into another character on a Mac.
+// The physical key a key name means, for keys a modifier turns into another character: Shift on a
+// digit, or a held Alt (Option) on a Mac.
 function codeOf(key: string): string | null {
   if (/^[a-z]$/i.test(key)) return `Key${key.toUpperCase()}`;
   if (/^[0-9]$/.test(key)) return `Digit${key}`;
   return null;
 }
 
-// Whether a key event presses a key name: its modifiers exactly, Mod as Ctrl or Cmd.
+// Whether a key event types a character through AltGr (µ, ś, ł, @): the writer means the character,
+// never a shortcut. Browsers flag AltGr as a modifier of its own, and Windows also reports it, as
+// it treats a held Ctrl+Alt, as Ctrl and Alt with the character in `key`. A held Cmd is never
+// AltGr, so the Mac's Cmd+Option keys stay shortcuts in every browser.
+function typesAltGraph(event: KeyboardEvent): boolean {
+  if (event.metaKey) return false;
+  if (event.getModifierState('AltGraph')) return true;
+  if (!event.ctrlKey || !event.altKey || [...event.key].length !== 1) return false;
+  // Shift turns a digit into a character of the layout's own (Ctrl+Alt+Shift+1 types `!`).
+  if (event.shiftKey && event.code.startsWith('Digit')) return false;
+  const base = /^(?:Key|Digit)(.)$/.exec(event.code)?.[1];
+  return base !== undefined && event.key.toLowerCase() !== base.toLowerCase();
+}
+
+// Whether a key event presses a key name: its modifiers exactly, Mod as Ctrl or Cmd, and the key by
+// the character it typed or by its physical key where a modifier changed that character.
 function matchesKey(event: KeyboardEvent, name: string): boolean {
+  if (typesAltGraph(event)) return false;
   const { key, modifiers } = partsOf(name);
   const has = (...names: string[]) => names.some((each) => modifiers.has(each));
   const mod = has('Mod');
