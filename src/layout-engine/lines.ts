@@ -164,6 +164,8 @@ interface Placed {
   readonly side: number | undefined;
   /** Whether the line starts inside a word inserted at `from` (`TextLine.inWord`). */
   readonly inWord: boolean;
+  /** How far into a value word's text the line starts (`TextLine.wordOffset`). */
+  readonly wordOffset?: number | undefined;
   readonly width: number;
   readonly height: number;
   readonly start: number;
@@ -188,12 +190,13 @@ function runLines(
   }
   return lines.map((line, index) => {
     const inLabel = first && index > 0 && line.item === input.label?.item;
-    const { from, side, inWord } = lineStart(run, line, index);
+    const { from, side, inWord, wordOffset } = lineStart(run, line, index);
     return {
       ...(inLabel ? { labelStart: line.sourceStart } : {}),
       from,
       side,
       inWord,
+      wordOffset,
       width: line.width,
       height: lineHeight(run, line, input.strut),
       start: index === 0 ? opening : restStart,
@@ -204,36 +207,50 @@ function runLines(
 }
 
 // Where a run's line starts: its content offset, and its side among the elements there.
-function lineStart(run: TextRun, line: RunLine, index: number) {
+function lineStart(run: TextRun, line: RunLine, index: number): LineStart {
   const offset = run.offsets[line.item] ?? -1;
-  // A line that starts among a variable's words starts before its first word's element.
-  const word = index > 0 && line.sourceStart > 0 ? valueWordAt(run, line) : undefined;
+  const value = index > 0 && line.sourceStart > 0 ? valueWordAt(run, line) : undefined;
+  if (value) return valueStart(offset < 0 ? run.start : offset, value);
   // A line that starts inside an inserted word starts at the word's offset, in no content.
   const inserted = (run.sides[line.item] ?? null) !== null;
-  const inWord = word === undefined && index > 0 && line.sourceStart > 0 && inserted;
+  const inWord = index > 0 && line.sourceStart > 0 && inserted;
   // A run's first line starts at the run, before any hidden content its first item follows.
   // Pretext can start inside a text atom's label, after its collapsed space. Its single
   // document node still starts at its own offset.
   const atom = run.nodes[line.item] != null;
-  const at = inWord || word !== undefined || atom ? 0 : line.sourceStart;
+  const at = inWord || atom ? 0 : line.sourceStart;
   return {
     from: offset < 0 || index === 0 ? run.start : offset + at,
-    side: word ?? (inWord ? undefined : insertedSide(run, line)),
+    side: inWord ? undefined : insertedSide(run, line),
     inWord,
   };
 }
 
-// The side a line that starts at a word of a variable's value inside its item breaks before, as
-// its first word's element; undefined for any other line, as one inside a word.
-function valueWordAt(run: TextRun, line: RunLine): number | undefined {
+interface LineStart {
+  readonly from: number;
+  readonly side: number | undefined;
+  readonly inWord: boolean;
+  readonly wordOffset?: number | undefined;
+}
+
+// A line that starts among a variable's words starts before its first word's element, and one
+// that starts inside a word of it, at that word's element and where in its text.
+function valueStart(from: number, { side, offset }: { side: number; offset: number }): LineStart {
+  if (offset === 0) return { from, side: side - 1, inWord: false };
+  return { from, side, inWord: true, wordOffset: offset };
+}
+
+// The word of a variable's value inside its item where a line starts, by its element's side, and
+// how far into its text; undefined for a line in no value.
+function valueWordAt(run: TextRun, line: RunLine): { side: number; offset: number } | undefined {
   const words = run.words?.[line.item];
   if (!words) return undefined;
   const index = countPrefix(
     words.length,
-    (at) => (words[at]?.start ?? Infinity) < line.sourceStart,
+    (at) => (words[at]?.start ?? Infinity) <= line.sourceStart,
   );
-  const word = words[index];
-  return word?.start === line.sourceStart ? word.side - 1 : undefined;
+  const word = words[index - 1];
+  return word && { side: word.side, offset: line.sourceStart - word.start };
 }
 
 // Where a line that starts among inserted text breaks from the line before: before its first
@@ -285,6 +302,7 @@ export function layoutLines(cache: LineCache, input: LineLayoutInput): LineTable
       end: line.lastOfRun ? (line.run.endsWithBreak ? 'break' : 'end') : 'wrap',
       ...(line.side === undefined ? {} : { side: line.side }),
       ...(line.inWord ? { inWord: true } : {}),
+      ...(line.wordOffset === undefined ? {} : { wordOffset: line.wordOffset }),
     });
     top += line.height;
   });

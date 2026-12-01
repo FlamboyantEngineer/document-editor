@@ -80,6 +80,45 @@ describe('lineMarks', () => {
     ]);
   });
 
+  it('DOCE-PAGINATION-9.5 DOCE-PAGINATION-11.2 breaks a line inside a value word where the engine starts it', () => {
+    // A variable at 0 whose value's word at side 2 is wider than the line: its second and third
+    // lines start 12 and 24 characters into it, the third indented by 5px.
+    const variable = documentSchema.node('template_variable', { variableKey: 'title' });
+    const node = documentSchema.node('paragraph', null, [variable]);
+    const line = (wordOffset: number, left = 0): TextLine => ({
+      from: 1,
+      to: 1,
+      width: 10,
+      left,
+      top: 0,
+      height: 20,
+      end: 'wrap',
+      side: 2,
+      inWord: true,
+      wordOffset,
+    });
+    const first: TextLine = {
+      ...line(0),
+      side: undefined,
+      inWord: undefined,
+      wordOffset: undefined,
+      from: 0,
+    };
+    const lines = [first, line(12), { ...line(24, 5), end: 'end' as const }];
+    const marks = lineMarks(node, { width: 100, lines, height: 60, overhead: 0, justify: false });
+    expect(marks).toEqual([
+      { from: 1, to: 1, side: 2, split: 12, class: 'de-forced-lines__break', style: undefined },
+      {
+        from: 1,
+        to: 1,
+        side: 2,
+        split: 24,
+        class: 'de-forced-lines__break',
+        style: '--de-line-indent: 5.000px',
+      },
+    ]);
+  });
+
   it('DOCE-PAGINATION-11.12 counts only the shown spaces of a justified line', () => {
     // The hidden range holds two spaces of the line's five; the shown three take its free room.
     const node = paragraph('a b x y c d');

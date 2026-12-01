@@ -31,6 +31,7 @@ import inlineCodeLines from '../../../test/fixtures/documents/inline-code-lines.
 import inlineGeometry from '../../../test/fixtures/documents/inline-geometry.json' with { type: 'json' };
 import inlineImages from '../../../test/fixtures/documents/inline-images.json' with { type: 'json' };
 import inlineLineEnds from '../../../test/fixtures/documents/inline-line-ends.json' with { type: 'json' };
+import inlineLongValues from '../../../test/fixtures/documents/inline-long-values.json' with { type: 'json' };
 import inlineMarks from '../../../test/fixtures/documents/inline-marks.json' with { type: 'json' };
 import inlineWideNodes from '../../../test/fixtures/documents/inline-wide-nodes.json' with { type: 'json' };
 import lineBreaksAndWritingSystems from '../../../test/fixtures/documents/line-breaks-and-writing-systems.json' with { type: 'json' };
@@ -75,6 +76,7 @@ import regressionEdges from '../../../test/fixtures/documents/templates/regressi
 import regressionFootnotes from '../../../test/fixtures/documents/templates/regression-footnotes.json' with { type: 'json' };
 import regressionInline from '../../../test/fixtures/documents/templates/regression-inline.json' with { type: 'json' };
 import regressionLocked from '../../../test/fixtures/documents/templates/regression-locked.json' with { type: 'json' };
+import regressionLongValues from '../../../test/fixtures/documents/templates/regression-long-values.json' with { type: 'json' };
 import regressionMixedGeometry from '../../../test/fixtures/documents/templates/regression-mixed-geometry.json' with { type: 'json' };
 import regressionMonospace from '../../../test/fixtures/documents/templates/regression-monospace.json' with { type: 'json' };
 import regressionNumbering from '../../../test/fixtures/documents/templates/regression-numbering.json' with { type: 'json' };
@@ -108,6 +110,7 @@ export const REGRESSION_DOCUMENTS = {
   'inline-images': inlineImages,
   'inline-code-lines': inlineCodeLines,
   'inline-line-ends': inlineLineEnds,
+  'inline-long-values': inlineLongValues,
   'inline-marks': inlineMarks,
   'inline-wide-nodes': inlineWideNodes,
   'line-breaks-and-writing-systems': lineBreaksAndWritingSystems,
@@ -160,6 +163,7 @@ const TEMPLATES = new Map<string, unknown>([
     regressionFootnotes,
     regressionInline,
     regressionLocked,
+    regressionLongValues,
     regressionMixedGeometry,
     regressionCodeLines,
     regressionMonospace,
