@@ -2,6 +2,8 @@
 // reference stylesheet never has them skip their layout. In a page that skips its layout the
 // browser moves a selection the editor wrote to that page's first text, so a block selected on a
 // page off screen, as a menu selects the whole of a split atom, would be read back as a caret there.
+// The stylesheet keeps the pages next to them laid out too: the browser's move up or down a line
+// jumps over a page it has not laid out.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { Plugin, PluginKey, type Selection } from 'prosemirror-state';

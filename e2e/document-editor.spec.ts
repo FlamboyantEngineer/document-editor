@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures.js';
 
 const editor = (page: Page) => page.locator('.de-document-editor');
@@ -1079,16 +1079,18 @@ test.describe('document editor lab', () => {
     await lab.open('document-editor');
     await expect(page.getByRole('status', { name: 'Host report' })).toContainText('ready');
     await expect(content(page)).toHaveAttribute('spellcheck', 'false');
-    // A page not holding the selection, which never skips its layout (DOCE-PAGINATION-11.6).
-    const containment = await page
-      .locator('.de-document-editor__content .pm-page:not([data-selection-page])')
-      .first()
-      .evaluate((element) => {
+    // The page holding the selection and the page next to it never skip their layout
+    // (DOCE-PAGINATION-11.6); the selection is on the first page, so the last is neither.
+    const others = page.locator('.de-document-editor__content .pm-page:not([data-selection-page])');
+    const containment = (one: Locator) =>
+      one.evaluate((element) => {
         const style = getComputedStyle(element);
         return `${style.contain}|${style.contentVisibility}`;
       });
+    await expect(pages(page).first()).toHaveAttribute('data-selection-page', 'true');
+    expect(await containment(others.first())).toBe('layout paint|visible');
     // Off screen a page skips its style and layout; the engine numbers it (DOCE-PAGINATION-11.9).
-    expect(containment).toBe('layout paint|auto');
+    expect(await containment(others.last())).toBe('layout paint|auto');
   });
 
   test('DOCE-EDITOR-5.3 goes to a page from the status bar and switches the layout', async ({
