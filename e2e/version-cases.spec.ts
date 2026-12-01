@@ -221,6 +221,34 @@ test.describe('version cases lab', () => {
       await expect(block.locator('[data-diff-line]').first()).toBeAttached();
     });
 
+    test(`DOCE-VERSIONS-1.3 shows a cell merged away struck inside the cell that took its place, in the ${layout}`, async ({
+      page,
+    }) => {
+      await openCase(page, 'merged', query);
+      const wide = content(page).locator('td', { hasText: 'Overheat and more' });
+      const deleted = wide.locator('[data-diff-deleted-block]');
+      await expect(deleted).toHaveText('Twenty five');
+      expect(
+        await deleted.evaluate((element) => getComputedStyle(element).textDecorationLine),
+      ).toContain('line-through');
+      // The row keeps the one cell, and the struck text sits inside the table.
+      await expect(content(page).locator('tr', { hasText: 'Overheat' }).locator('td')).toHaveCount(
+        1,
+      );
+      const inside = await content(page)
+        .locator('table')
+        .first()
+        .evaluate((table, text) => {
+          const box = table.getBoundingClientRect();
+          const struck = [...table.querySelectorAll('[data-diff-deleted-block]')].find(
+            (element) => element.textContent === text,
+          );
+          const at = struck?.getBoundingClientRect();
+          return Boolean(at && at.left >= box.left && at.right <= box.right);
+        }, 'Twenty five');
+      expect(inside).toBe(true);
+    });
+
     test(`DOCE-VERSIONS-2.1 DOCE-VERSIONS-2.7 marks figures on the picture, and deleted ones unnumbered, in the ${layout}`, async ({
       page,
     }) => {

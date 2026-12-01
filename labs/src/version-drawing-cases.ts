@@ -52,6 +52,21 @@ const footnote = (id: string, value: string): StoredNode => ({
   content: [text(value)],
 });
 
+const cell = (id: string, value: string, colspan = 1): StoredNode => ({
+  type: 'tableCell',
+  attrs: { id: `c${id}`, colspan },
+  content: [p(id, value)],
+});
+const table = (...rows: StoredNode[][]): StoredNode => ({
+  type: 'table',
+  attrs: { id: 'b0000061' },
+  content: rows.map((cells, index) => ({
+    type: 'tableRow',
+    attrs: { id: `b000006${String(index + 2)}` },
+    content: cells,
+  })),
+});
+
 // Text another writer suggests deleting or inserting.
 const suggested = (value: string, kind: 'deletion' | 'insertion'): StoredNode => ({
   type: 'text',
@@ -148,6 +163,21 @@ export const VERSION_DRAWING_CASES: Readonly<Record<string, VersionCase>> = {
         footnote('b0000045', 'Note three is new.'),
         text(' without notes.'),
       ]),
+    ),
+  },
+  // A cell merged away: the cell before it spans its column.
+  merged: {
+    older: file(
+      table(
+        [cell('b0000071', 'Condition'), cell('b0000072', 'Limit')],
+        [cell('b0000073', 'Overheat'), cell('b0000074', 'Twenty five')],
+      ),
+    ),
+    newer: file(
+      table(
+        [cell('b0000071', 'Condition'), cell('b0000072', 'Limit')],
+        [cell('b0000073', 'Overheat and more', 2)],
+      ),
     ),
   },
   // Compared with suggestions accepted: a pending replacement of more than the comparison deletes.

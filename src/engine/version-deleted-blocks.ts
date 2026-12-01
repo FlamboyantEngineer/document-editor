@@ -9,7 +9,10 @@ import type { VersionBlock } from './version-collect.js';
 
 /** Deleted blocks as they show in the newer version: between its blocks, each of its own kind. */
 export interface DeletedBlock {
-  /** Where they show: a position between the newer version's blocks. */
+  /**
+   * Where they show: a position between the newer version's blocks, or inside a cell for a cell
+   * merged away.
+   */
   readonly pos: number;
   /**
    * What shows: the older version's blocks deleted there, in the containers the newer version
@@ -96,12 +99,21 @@ function besideBlock(
   while (matched < most && sameContainer($older.node(matched + 1), $newer.node(matched + 1)))
     matched += 1;
   const edge = after ? part.to : part.from;
-  if (matched === $newer.depth) return { matched, pos: edge };
-  return { matched, pos: after ? $newer.after(matched + 1) : $newer.before(matched + 1) };
+  if (matched === $newer.depth) return { matched, pos: edge, within: null };
+  // The newer block's container below the matched ones, and where its content ends or starts.
+  const within = {
+    container: $newer.node(matched + 1),
+    pos: after ? $newer.end(matched + 1) : $newer.start(matched + 1),
+  };
+  return { matched, pos: after ? $newer.after(matched + 1) : $newer.before(matched + 1), within };
 }
 
+const isCell = (node: ProseMirrorNode) =>
+  node.type.spec.tableRole === 'cell' || node.type.spec.tableRole === 'header_cell';
+
 // A deleted node placed in the newer version: beside the neighbour that keeps more of its
-// containers, the next one when both keep as many, wrapped in those the newer one lost there.
+// containers, the next one when both keep as many, wrapped in those the newer one lost there; a
+// cell's blocks inside the cell beside it in its row.
 function placeDeleted(
   versions: { older: ProseMirrorNode; newer: ProseMirrorNode },
   outer: { pos: number; depth: number },
@@ -117,6 +129,15 @@ function placeDeleted(
     neighbours.before && besideBlock(versions.newer, at, { block: neighbours.before, after: true });
   const place = previous && (!next || previous.matched > next.matched) ? previous : next;
   if (!place) return null;
+  // A cell deleted from a row the newer version keeps, such as one merged away, has no column of
+  // its own there: its blocks show inside the cell beside it, which took its place.
+  if (
+    isCell(node) &&
+    place.matched === outer.depth - 1 &&
+    place.within &&
+    isCell(place.within.container)
+  )
+    return { pos: place.within.pos, content: withoutReview(node).content };
   let content = Fragment.from(withoutReview(node));
   for (let depth = outer.depth - 1; depth > place.matched; depth -= 1)
     content = Fragment.from($older.node(depth).copy(content));
