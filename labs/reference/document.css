@@ -544,10 +544,18 @@ div.de-host-view {
   content-visibility: auto;
 }
 
-/* A page holding the selection never skips its layout, so the selection stays where it was put. */
+/* A page holding the selection never skips its layout, so the selection stays where it was put.
+   Nor do the pages next to it: the browser's line move jumps over a page it has not laid out. */
 :where(.de-document-editor[data-text-layout='pretext'])
   .de-document-editor__content
-  .pm-page[data-selection-page] {
+  .pm-page[data-selection-page],
+:where(.de-document-editor[data-text-layout='pretext'])
+  .de-document-editor__content
+  .pm-page[data-selection-page]
+  + .pm-page,
+:where(.de-document-editor[data-text-layout='pretext'])
+  .de-document-editor__content
+  .pm-page:has(+ .pm-page[data-selection-page]) {
   content-visibility: visible;
 }
 
