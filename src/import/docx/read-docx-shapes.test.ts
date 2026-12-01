@@ -246,7 +246,12 @@ describe('shapes of Word markup the reader takes in', () => {
         run(text),
         `<w:pStyle w:val="${style}"/>${ilvl === undefined ? '' : `<w:numPr><w:ilvl w:val="${String(ilvl)}"/></w:numPr>`}`,
       );
-    const listOf = (node: StoredNode | undefined) => ({
+    interface ListShape {
+      type: string | undefined;
+      start: unknown;
+      items: { text: string | undefined; nested: ListShape[] | undefined }[];
+    }
+    const listOf = (node: StoredNode | undefined): ListShape => ({
       type: node?.type,
       start: node?.attrs?.start,
       items: (node?.content ?? []).map((each) => ({
