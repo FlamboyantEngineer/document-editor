@@ -27,7 +27,13 @@
         "spaceBefore": "12pt",
         "spaceAfter": "12pt"
       },
-      "plain": {}
+      "plain": {},
+      "small": {
+        "size": "8pt"
+      },
+      "large": {
+        "size": "18pt"
+      }
     }
   },
   "sections": [
