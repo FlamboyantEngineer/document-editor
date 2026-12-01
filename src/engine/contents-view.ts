@@ -5,16 +5,11 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Decoration, EditorView } from 'prosemirror-view';
 import type { ContentsDrawn } from '../layout-engine/blocks/types.js';
+import type { ContentsLabels } from '../model/contents/contents-labels.js';
 import type { CatalogEntry, ContentsListProperties, CustomProperties } from '../model/index.js';
 import { chooseEntryWith } from './contents-keys.js';
 
-/** A list's title, what it shows when it lists nothing, and the heading of each group it shows. */
-export interface ContentsLabels {
-  title: string;
-  empty: string;
-  /** The heading over each group of entries, by the group's name; a group without one has none. */
-  groups?: Readonly<Record<string, string>> | undefined;
-}
+export type { ContentsLabels } from '../model/contents/contents-labels.js';
 
 /** A list of contents' rows, as its block's decoration hands them to its view. */
 export interface ContentsRows {

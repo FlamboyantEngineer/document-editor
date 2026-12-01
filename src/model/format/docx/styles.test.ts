@@ -54,7 +54,9 @@ describe('writeStylesPart', () => {
     expect(lead).toContain('<w:i/>');
     expect(lead).toContain('<w:sz w:val="26"/>');
     expect(styleOf(part, 'Custom_quote')).toContain('<w:color w:val="4B5563"/>');
-    expect(styleOf(part, 'Quote')).toContain('<w:i/>');
+    // A quote stands in 40px on each side and is not italic, as the editor shows it.
+    expect(styleOf(part, 'Quote')).toContain('<w:ind w:left="600" w:right="600"/>');
+    expect(styleOf(part, 'Quote')).not.toContain('<w:i/>');
   });
 
   it('DOCE-FORMAT-5.4 writes block styles from the template', () => {
