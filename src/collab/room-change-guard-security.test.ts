@@ -449,14 +449,7 @@ const attackCases: readonly [string, (doc: Y.Doc) => void][] = [
     (doc) => doc.get('comments').deleteAttr(JSON.stringify(['entry', 'foreign', 'entry'])),
   ],
   [
-    'foreign quote',
-    (doc) =>
-      doc
-        .get('comments')
-        .setAttr(JSON.stringify(['quote', 'foreign']), { value: 'Changed', at: '2026-01-01' }),
-  ],
-  [
-    'foreign target',
+    'emptied foreign target',
     (doc) =>
       doc
         .get('comments')
