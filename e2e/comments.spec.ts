@@ -84,6 +84,36 @@ test.describe('comments lab', () => {
     expect(new Set(widths).size).toBe(1);
   });
 
+  test('DOCE-COMMENTS-3.10 keeps the active card level with its text below threads that do not fit above it', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('comments');
+    // Six threads before the first line's own, on the same line: their cards cannot all fit
+    // above it.
+    for (const word of ['The', 'system', 'shall', 'report', 'each', 'fault']) {
+      await selectText(page, word);
+      await margin(page).getByRole('button', { name: 'Comment' }).click();
+      await page.keyboard.type(`On ${word}`);
+      await margin(page).getByRole('button', { name: 'Comment' }).click();
+      await expect(card(page, `On ${word}`)).toBeVisible();
+    }
+    const thread = card(page, 'Is one second measured');
+    const anchor = content(page).locator('mark[data-comment-id]').filter({ hasText: 'one second' });
+    const box = await anchor.first().boundingBox();
+    if (!box) throw new Error('The anchor should be laid out.');
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(thread).toHaveAttribute('data-active', 'true');
+    await expect
+      .poll(async () => Math.abs((await top(thread)) - (await top(anchor.first()))))
+      .toBeLessThan(16);
+    // The view stays at the caret: the anchor is still on screen.
+    const viewport = page.viewportSize();
+    const at = await top(anchor.first());
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(at).toBeLessThan(viewport?.height ?? 720);
+  });
+
   test('DOCE-COMMENTS-3.7 measures an anchor again when text typed before it moves it', async ({
     lab,
     page,
