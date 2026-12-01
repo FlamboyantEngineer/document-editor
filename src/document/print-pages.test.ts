@@ -6,8 +6,10 @@ import { installFakeCanvas } from '../../test/canvas-fixtures.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { mathOf, standInMathLayouter } from '../../test/math-layout-fixtures.js';
 import { node, page, pagesDocument, pagesState, stubEngine } from '../../test/pages-fixtures.js';
+import { createContents, printedContents } from '../engine/contents.js';
 import { createObjectViews } from '../engine/object-views.js';
 import { createParagraphNumbering } from '../engine/paragraph-numbering.js';
+import type { ContentsDrawn } from '../layout-engine/blocks/types.js';
 import type { TextLine } from '../layout-engine/line-table.js';
 import { placeMath } from '../layout-engine/math-atoms.js';
 import { BASE_TEMPLATE, type TemplateFile } from '../model/index.js';
@@ -1103,5 +1105,88 @@ describe('footnotes drawn on more than one page', () => {
       ];
       expect(each.anchors).toEqual(ids.map((element) => element.id));
     }
+  });
+});
+
+describe('lists of contents drawn from the layout', () => {
+  // A list of contents before two headings, the pages laid out with the contents plugin, and the
+  // contents engine lines the engine gives.
+  function contentsPages(drawn: ContentsDrawn | null) {
+    const heading = (id: string, value: string) =>
+      node('heading', { level: 1, dataId: id }, [text(value)]);
+    const doc = pagesDocument([
+      page([node('toc_block', { tocType: 'toc', dataId: 'list' }), heading('h1', 'Scope')]),
+      page([heading('h2', 'Results of the survey')]),
+    ]);
+    const engine = { ...stubEngine(), contentsDrawn: () => drawn };
+    const state = pagesState(doc, engine, [createContents({ template: () => BASE_TEMPLATE })]);
+    const view = new EditorView(document.createElement('div'), { state, editable: () => false });
+    views.push(view);
+    const layout = pagesLayout(state, {
+      contentsOf: (list, decorations) => printedContents(state, list, decorations),
+    });
+    if (!layout) throw new Error('no layout');
+    return { view: view.dom, layout };
+  }
+  const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html');
+  // A drawn list's elements with their hooks and text, links taken out.
+  const shape = (list: Element | null) =>
+    [...(list?.querySelectorAll('*') ?? [])]
+      .filter((element) => element.tagName !== 'A' || element.hasAttribute('target'))
+      .map((element) => ({
+        tag: element.tagName,
+        className: element.className,
+        level: element.getAttribute('data-level'),
+        target: element.getAttribute('data-target'),
+        style: element.getAttribute('style'),
+        text: element.textContent,
+      }));
+
+  it('DOCE-PAGINATION-13.14 holds each list with its rows and the lines the engine laid them on', () => {
+    const drawn: ContentsDrawn = { pageWidths: [24], rows: [[0], [0, 8]], title: [0] };
+    const { layout } = contentsPages(drawn);
+    expect(layout.contents).toHaveLength(1);
+    const [list] = layout.contents ?? [];
+    expect(list?.type).toBe('toc');
+    expect(list?.drawn).toEqual(drawn);
+    expect(list?.rows.entries.map(({ text: shown, target }) => [shown, target])).toEqual([
+      ['Scope', 'h1'],
+      ['Results of the survey', 'h2'],
+    ]);
+    expect(JSON.parse(JSON.stringify(layout))).toEqual(layout);
+  });
+
+  it('DOCE-PAGINATION-13.14 prints and views each list as the pages view draws it, its rows linked', () => {
+    const drawn: ContentsDrawn = { pageWidths: [24], rows: [[0], [0, 8]], title: [0] };
+    const { view, layout } = contentsPages(drawn);
+    const printed = parse(renderLayoutPrintPage(layout, BASE_TEMPLATE));
+    const list = printed.querySelector('.de-contents');
+    expect(list?.getAttribute('data-contents-type')).toBe('toc');
+    expect(shape(list)).toEqual(shape(view.querySelector('.de-contents')));
+    expect(list?.querySelector('.de-contents__text')?.getAttribute('data-engine-lines')).toBe(
+      'true',
+    );
+    // Each row's number, text and page link to the heading it names.
+    const links = [...(list?.querySelectorAll('a[data-print-link="contents"]') ?? [])];
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '#h1',
+      '#h1',
+      '#h1',
+      '#h2',
+      '#h2',
+      '#h2',
+    ]);
+    expect(printed.getElementById('h2')?.tagName).toBe('H1');
+    // The viewer draws the page from the same drawing.
+    const [first] = drawLayoutPages(layout, BASE_TEMPLATE).sections[0]?.pages ?? [];
+    expect(shape(parse(first?.html() ?? '').querySelector('.de-contents'))).toEqual(shape(list));
+  });
+
+  it('DOCE-PAGINATION-13.14 draws an older layout without lists as empty lists', () => {
+    const { layout } = contentsPages(null);
+    const { contents: _, ...older } = layout;
+    const printed = parse(renderLayoutPrintPage(older, BASE_TEMPLATE));
+    expect(printed.querySelector('.de-contents')).toBeNull();
+    expect(printed.querySelector('.toc-block')?.textContent).toBe('');
   });
 });
