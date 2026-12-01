@@ -6,7 +6,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { countPrefix } from '../utils/count-prefix.js';
 import { clusterEnd, clusterStart } from './graphemes.js';
-import { atomAt, positionText } from './inline-content.js';
+import { atomAt, endsInCodeSpace, positionText } from './inline-content.js';
 import type { LineTable, TextLine, ValueWordAt } from './line-table.js';
 import { shownLine, shownRanges, shownText } from './line-visibility.js';
 import type { ReservedBox } from './reserved-boxes.js';
@@ -253,7 +253,9 @@ function marksOfLine(
   const hyphen = text.endsWith(SOFT_HYPHEN);
   // A part's last line, which a later part continues, ends where its block ends: it needs no line
   // feed, which would draw an empty line before what a view puts after a block's last inline node
-  // (DOCE-PAGINATION-3.7). It keeps its hyphen.
+  // (DOCE-PAGINATION-3.7). It keeps its hyphen. One that ends with a space in inline code marks
+  // that space, after which the stylesheet keeps it fitting, as the code's padding follows it: a
+  // mark, not an empty element, so the block still ends in text and a view adds nothing after it.
   if (!next) {
     if (hyphen)
       marks.push({
@@ -261,6 +263,8 @@ function marksOfLine(
         to: line.to,
         class: 'de-forced-lines__hyphen',
       });
+    if (endsInCodeSpace(node, line.from, line.to))
+      marks.push({ from: line.to - 1, to: line.to, class: 'de-forced-lines__part-end' });
     return marks;
   }
   // A line that ends at an inline node ends with an empty element after it, before the content and
