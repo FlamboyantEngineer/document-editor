@@ -5,6 +5,7 @@
 import type { DocumentFile, StoredNode } from '../../src/model/index.js';
 import { text } from './lab-document.js';
 import { sampleId } from './sample-ids.js';
+import { VERSION_DRAWING_CASES } from './version-drawing-cases.js';
 
 const p = (id: string, value: string | StoredNode[]): StoredNode => ({
   type: 'paragraph',
@@ -192,4 +193,5 @@ export const VERSION_CASES: Readonly<Record<string, VersionCase>> = {
     ),
     newer: file(h('h1', 'Scope'), p('a1', 'The paragraph kept after them.')),
   },
+  ...VERSION_DRAWING_CASES,
 };
