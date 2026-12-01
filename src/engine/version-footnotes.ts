@@ -35,6 +35,22 @@ interface NotedBlock {
   content: string;
   /** The text of the footnote of each object character of its text, null for another object. */
   objectNotes?: readonly (string | null)[];
+  /** The number of the footnote of each object character of its text, null for another object. */
+  objectNumbers?: readonly (number | null)[];
+}
+
+// Gives each block that marks footnotes their numbers: each footnote's place, from 1, in the order
+// of the version's first citations, as the document numbers them through.
+function numberFootnotes(blocks: readonly NotedBlock[]): void {
+  const numbers = new Map<string, number>();
+  for (const block of blocks) {
+    if (!block.objects.some((id) => id !== null)) continue;
+    block.objectNumbers = block.objects.map((id) => {
+      if (id === null) return null;
+      if (!numbers.has(id)) numbers.set(id, numbers.size + 1);
+      return numbers.get(id) ?? null;
+    });
+  }
 }
 
 /**
@@ -42,6 +58,7 @@ interface NotedBlock {
  * text of each object character's footnote, once every block of a version is read.
  */
 export function readFootnoteTexts(blocks: readonly NotedBlock[]): void {
+  numberFootnotes(blocks);
   const texts = new Map<string, string>();
   for (const block of blocks) if (block.note !== undefined) texts.set(block.note, block.authored);
   if (!texts.size) return;
@@ -51,28 +68,4 @@ export function readFootnoteTexts(blocks: readonly NotedBlock[]): void {
     block.objectNotes = notes;
     block.content += `\u0000${notes.filter((text) => text !== null).join('\u0000')}`;
   }
-}
-
-/**
- * For each deleted run of a block's text, by its index among the block's segments, the text of
- * the footnotes whose markers it deleted, in order; from the older version's `objectNotes`.
- */
-export function deletedFootnotes(
-  segments: readonly { readonly kind: string; readonly text: string }[],
-  objectNotes: readonly (string | null)[] | undefined,
-): Map<number, string[]> {
-  const found = new Map<number, string[]>();
-  if (!objectNotes?.some((text) => text !== null)) return found;
-  let object = 0;
-  segments.forEach((segment, index) => {
-    if (segment.kind === 'inserted') return;
-    for (const character of segment.text) {
-      if (character !== '￼') continue;
-      const text = objectNotes[object];
-      object += 1;
-      if (segment.kind === 'deleted' && typeof text === 'string')
-        found.set(index, [...(found.get(index) ?? []), text]);
-    }
-  });
-  return found;
 }

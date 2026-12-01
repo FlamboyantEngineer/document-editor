@@ -1920,8 +1920,14 @@ a.de-contents__entry {
 }
 
 /* A block's bar is its `::after`; a display equation's, whose `::after` is its number, its
-   `::before`. Words keep no bar of their own, so the rule's specificity stays below theirs. */
-.de-document-editor :where([data-diff-change], [data-diff-deletion]):not(.de-math)::after,
+   `::before`. A page break draws its own change (below), and a word or an object in a line never
+   takes a bar (`data-diff-line`); words keep none, so the rule's specificity stays below theirs. */
+.de-document-editor
+  :where([data-diff-change], [data-diff-deletion]):not(
+    .de-math,
+    [data-page-break],
+    [data-diff-line]
+  )::after,
 .de-document-editor
   .de-math[data-display='display']:is([data-diff-change], [data-diff-deletion])::before {
   content: '';
@@ -1996,6 +2002,42 @@ a.de-contents__entry {
   color: var(--doc-change-bar-deletions-color, #dd0000);
 }
 
+/* A footnote marker inserted reads as inserted text; one deleted shows the number it had, raised
+   and struck, over its object character (DOCE-VERSIONS-2.1). */
+.de-document-editor sup[data-diff-change='insertion'] {
+  background: color-mix(in srgb, var(--doc-change-bar-insertions-color, #00dd00) 18%, transparent);
+  text-decoration: underline;
+}
+
+.de-document-editor del[data-diff-footnote] {
+  position: relative;
+  color: transparent;
+  text-decoration: none;
+}
+
+.de-document-editor del[data-diff-footnote]::before {
+  content: attr(data-diff-footnote-number);
+  position: absolute;
+  inset-inline: 0;
+  top: -0.4em;
+  color: var(--doc-change-bar-deletions-color, #dd0000);
+  font-size: 0.75em;
+  text-align: center;
+  text-decoration: line-through;
+}
+
+/* An object in a line marked as a word, an equation, a picture or a mention, is outlined in its
+   change's color; one deleted is dimmed (DOCE-VERSIONS-2.1). */
+.de-document-editor [data-diff-line][data-diff-change]:is(img, .de-math, [data-diff-object]),
+.de-document-editor del[data-diff-object] > * {
+  outline: 1.5px solid var(--de-diff-bar-color, var(--doc-change-bar-deletions-color, #dd0000));
+  outline-offset: 1px;
+}
+
+.de-document-editor del[data-diff-object] > * {
+  opacity: 0.45;
+}
+
 .de-document-editor span[data-diff-change]::after,
 .de-document-editor del[data-diff-change]::after {
   content: none;
@@ -2023,6 +2065,77 @@ a.de-contents__entry {
 
 .de-document-editor :is(h1, h2, h3, h4, h5, h6)[data-diff-deleted-block]::before {
   content: none;
+}
+
+/* DOCE-VERSIONS-2.7: the counters of the content's captions pass over a deleted block, and its
+   caption shows no number, in the web layout as on the pages. */
+.de-document-editor .de-document-editor__content [data-diff-deleted-block],
+.de-document-editor .de-document-editor__content [data-diff-deleted-block] * {
+  counter-increment: none;
+  counter-set: none;
+}
+
+.de-document-editor
+  [data-diff-deleted-block]
+  :is(
+    .doc-table-caption-line,
+    .doc-figure-caption-line,
+    .doc-code-caption-line,
+    .doc-linked-code-caption-line
+  )::before {
+  content: none;
+}
+
+/* DOCE-VERSIONS-2.1: a block without lines of text of its own is marked whole, never changing its
+   box: a figure's picture and an equation outlined in the change's color, dimmed when deleted; a
+   rule drawn in the change's color, its bar over its spacing too; a page break's line and label in
+   the change's color, its label struck when deleted. An equation's view may be held by an element
+   the marks are on. */
+.de-document-editor figure[data-diff-object] > .doc-figure-image,
+.de-document-editor
+  :is(.de-math[data-diff-object], [data-diff-object] > .de-math)[data-display='display']
+  > :is(.de-math__drawing, math:only-child) {
+  outline: 2px solid var(--de-diff-bar-color);
+  outline-offset: 2px;
+}
+
+/* An equation drawn from its MathML outside the pages' layout is as wide as its formula, so its
+   outline is; a deleted one takes no number. */
+.de-document-editor
+  :is(.de-math[data-diff-object], [data-diff-object] > .de-math)[data-display='display']
+  > math:only-child {
+  display: inline-block;
+}
+
+.de-document-editor .de-math[data-display='display'][data-diff-deleted-block]::after {
+  content: none;
+}
+
+.de-document-editor figure[data-diff-object='deletion'] > .doc-figure-image > *,
+.de-document-editor .de-math[data-display='display'][data-diff-object='deletion'] > * {
+  opacity: 0.45;
+}
+
+.de-document-editor hr[data-diff-object]:not([data-page-break]) {
+  overflow: visible;
+  background: var(--de-diff-bar-color);
+}
+
+.de-document-editor hr[data-diff-object]:not([data-page-break])::after {
+  top: calc(-1 * var(--de-rule-spacing, 0px));
+  bottom: calc(-1 * var(--de-rule-spacing, 0px));
+}
+
+.de-document-editor .pm-page-content [data-page-break][data-diff-object]::before {
+  background: var(--de-diff-bar-color);
+}
+
+.de-document-editor .pm-page-content [data-page-break][data-diff-object]::after {
+  color: var(--de-diff-bar-color);
+}
+
+.de-document-editor .pm-page-content [data-page-break][data-diff-object='deletion']::after {
+  text-decoration: line-through;
 }
 
 /* The text of a block lost before a block, or after the last one, is on lines of its own: a break

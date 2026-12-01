@@ -31,6 +31,10 @@ export interface VersionBlockReading {
   readonly generated: string;
   /** The footnote each object character (`￼`) of `text` marks, null for another object. */
   readonly objects: (string | null)[];
+  /** What each object character (`￼`) of `text` holds: its object's attributes and content. */
+  readonly objectValues: string[];
+  /** The object of each object character (`￼`) of `text`. */
+  readonly objectNodes: ProseMirrorNode[];
 }
 
 // The attributes that say where a block is or who wrote it, not how it looks.
@@ -182,6 +186,8 @@ export function readVersionBlock(
   const values: string[] = [JSON.stringify(attrsOf(block, true))];
   const content: string[] = [attrsContent(block)];
   const objects: (string | null)[] = [];
+  const objectValues: string[] = [];
+  const objectNodes: ProseMirrorNode[] = [];
   let text = '';
   let authored = '';
   node.forEach((child, offset) => {
@@ -200,6 +206,8 @@ export function readVersionBlock(
       content.push(attrsContent(inline));
     }
     if (value === '￼') {
+      objectValues.push(JSON.stringify(attrsOf(inline, true)) + attrsContent(inline));
+      objectNodes.push(child);
       const note: unknown = child.attrs.footnoteId;
       objects.push(child.type.name === FOOTNOTE_MARKER && typeof note === 'string' ? note : null);
     }
@@ -223,6 +231,8 @@ export function readVersionBlock(
       references: '',
       generated: text + format,
       objects,
+      objectValues,
+      objectNodes,
     };
   }
   return {
@@ -235,6 +245,8 @@ export function readVersionBlock(
     references: references.join('\n'),
     generated: values.join(''),
     objects,
+    objectValues,
+    objectNodes,
   };
 }
 

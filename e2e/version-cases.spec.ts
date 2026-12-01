@@ -157,4 +157,120 @@ test.describe('version cases lab', () => {
     expect(new Set(wordBars)).toEqual(new Set(['none']));
     expect(owners).toEqual(['b0000002 25', 'b0000002 30', 'b0000005  was edited']);
   });
+
+  for (const layout of ['pages', 'web'] as const) {
+    const query = layout === 'web' ? '&layout=web' : '';
+
+    test(`DOCE-VERSIONS-2.1 marks objects in a line whole, as words, in the ${layout}`, async ({
+      page,
+    }) => {
+      await openCase(page, 'objects', query);
+      // The equation whose text changed, the picture and the mention, each outlined, no bar.
+      const changed = content(page).locator('[data-diff-object="modification"]');
+      await expect(changed).toHaveCount(3);
+      const drawn = await changed.evaluateAll((elements) =>
+        elements.map((element) => [
+          element.closest('[data-id]')?.getAttribute('data-id'),
+          element.getAttribute('data-diff-line'),
+          getComputedStyle(element).outlineStyle,
+          getComputedStyle(element, '::after').content,
+        ]),
+      );
+      expect(drawn).toEqual([
+        ['b0000011', 'modification', 'solid', 'none'],
+        ['b0000012', 'modification', 'solid', 'none'],
+        ['b0000013', 'modification', 'solid', 'none'],
+      ]);
+      // No word inside the equation is marked.
+      await expect(content(page).locator('.de-math [data-diff-change]')).toHaveCount(0);
+      const added = content(page).locator('[data-id="b0000014"] img');
+      await expect(added).toHaveAttribute('data-diff-change', 'insertion');
+    });
+
+    test(`DOCE-VERSIONS-2.1 marks a deleted footnote marker by its number, a new one as inserted text, in the ${layout}`, async ({
+      page,
+    }) => {
+      await openCase(page, 'markers', query);
+      const deleted = content(page).locator('del[data-diff-footnote]');
+      await expect(deleted).toHaveCount(1);
+      await expect(deleted).toHaveAttribute('data-diff-footnote-number', '2');
+      await expect(deleted).toHaveAttribute('title', 'Note two is deleted.');
+      expect(
+        await deleted.evaluate((element) => getComputedStyle(element, '::before').content),
+      ).toBe('"2"');
+      // The new marker is the second footnote now: its number reads as inserted text, no bar.
+      const added = content(page)
+        .locator('[data-id="b0000044"] [data-diff-change="insertion"]')
+        .filter({ hasText: /^2$/ });
+      await expect(added).toHaveCount(1);
+      expect(await added.evaluate((element) => getComputedStyle(element, '::after').content)).toBe(
+        'none',
+      );
+    });
+
+    test(`DOCE-VERSIONS-2.1 DOCE-VERSIONS-2.7 marks figures on the picture, and deleted ones unnumbered, in the ${layout}`, async ({
+      page,
+    }) => {
+      await openCase(page, 'figures', query);
+      const figure = (id: string) => content(page).locator(`figure[data-id="${id}"]`);
+      await expect(figure('b0000024')).toHaveAttribute('data-diff-object', 'modification');
+      await expect(figure('b0000025')).toHaveAttribute('data-diff-object', 'insertion');
+      // A caption edit marks the caption's words, not the picture.
+      await expect(figure('b0000021')).not.toHaveAttribute('data-diff-object');
+      const deleted = content(page).locator('figure[data-diff-deleted-block]');
+      await expect(deleted).toHaveAttribute('data-diff-object', 'deletion');
+      for (const each of [figure('b0000024'), figure('b0000025'), deleted]) {
+        const frame = each.locator('.doc-figure-image');
+        expect(await frame.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe(
+          'solid',
+        );
+      }
+      // The deleted figure moves no counter and shows no number.
+      expect(await deleted.evaluate((element) => getComputedStyle(element).counterIncrement)).toBe(
+        'none',
+      );
+      const caption = deleted.locator('.doc-figure-caption-line');
+      expect(
+        await caption.evaluate((element) => getComputedStyle(element, '::before').content),
+      ).toBe('none');
+    });
+  }
+
+  test('DOCE-VERSIONS-2.1 DOCE-VERSIONS-2.4 draws rules, page breaks and equation blocks whole on the pages', async ({
+    page,
+  }) => {
+    await openCase(page, 'breaks');
+    // A deleted rule in the deletions' color, its bar over its spacing.
+    const rule = content(page).locator('hr[data-diff-deleted-block]');
+    await expect(rule).toHaveAttribute('data-diff-object', 'deletion');
+    const ruleDrawn = await rule.evaluate((element) => {
+      const bar = getComputedStyle(element, '::after');
+      return {
+        color: getComputedStyle(element).backgroundColor,
+        bar: Number.parseFloat(bar.height) > element.getBoundingClientRect().height,
+      };
+    });
+    expect(ruleDrawn).toEqual({ color: 'rgb(221, 0, 0)', bar: true });
+    // A new page break keeps its label on one line, in the insertions' color.
+    const pageBreak = content(page).locator('hr[data-page-break]');
+    await expect(pageBreak).toHaveAttribute('data-diff-object', 'insertion');
+    const label = await pageBreak.evaluate((element) => {
+      const after = getComputedStyle(element, '::after');
+      return { height: after.height, color: after.color };
+    });
+    expect(label).toEqual({ height: '16px', color: 'rgb(0, 221, 0)' });
+    // A deleted equation is typeset and centered in the column, as a kept one is.
+    const equation = content(page).locator('.de-math[data-diff-deleted-block]');
+    await expect(equation).toHaveAttribute('data-diff-object', 'deletion');
+    const centered = await equation.evaluate((element) => {
+      const column = element.closest('.pm-page-content')?.getBoundingClientRect();
+      const drawing = element
+        .querySelector(':scope > .de-math__drawing, :scope > math')
+        ?.getBoundingClientRect();
+      if (!column || !drawing) return null;
+      return Math.abs(drawing.left + drawing.width / 2 - (column.left + column.width / 2));
+    });
+    expect(centered).not.toBeNull();
+    expect(centered ?? 99).toBeLessThan(2);
+  });
 });

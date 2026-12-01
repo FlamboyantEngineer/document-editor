@@ -34,6 +34,8 @@ export interface VersionBlock extends VersionBlockReading {
   readonly note?: string | undefined;
   /** The text of the footnote of each object character of its text (`readFootnoteTexts`). */
   objectNotes?: readonly (string | null)[];
+  /** The number of the footnote of each object character of its text (`readFootnoteTexts`). */
+  objectNumbers?: readonly (number | null)[];
   /** Its containers, outermost first, by kind and what they hold. */
   readonly container: string;
   /** Its containers' presentation, outermost first. */
@@ -76,6 +78,8 @@ function joinPart(
   block.generated += read.generated;
   block.positions.push(...read.positions);
   block.objects.push(...read.objects);
+  block.objectValues.push(...read.objectValues);
+  block.objectNodes.push(...read.objectNodes);
 }
 
 // The element ids of the blocks a suggested split replaces, by the split's suggestion id: with the

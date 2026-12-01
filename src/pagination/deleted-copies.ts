@@ -8,6 +8,7 @@ import { Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState, PluginKey } from 'prosemirror-state';
 import { Transform } from 'prosemirror-transform';
 import { Decoration, DecorationSet } from 'prosemirror-view';
+import { isObjectBlock } from '../engine/version-objects.js';
 import { DELETED_COPY_ID, isDeletedCopy } from '../model/index.js';
 
 interface DeletedBlockSpec {
@@ -133,9 +134,13 @@ export function deletedCopyDecorations(doc: ProseMirrorNode): DecorationSet {
       Decoration.node(pos, pos + node.nodeSize, {
         'data-diff-deleted-block': 'true',
         contenteditable: 'false',
+        // A block without lines of text of its own is marked whole, with a bar of its height.
+        ...(isObjectBlock(node)
+          ? { 'data-diff-change': 'deletion', 'data-diff-object': 'deletion' }
+          : {}),
       }),
     );
-    if (node.isTextblock) bar(node, pos);
+    if (node.isTextblock && !isObjectBlock(node)) bar(node, pos);
     node.descendants((child, offset) => {
       if (child.isTextblock) bar(child, pos + 1 + offset);
       return !child.isTextblock;
