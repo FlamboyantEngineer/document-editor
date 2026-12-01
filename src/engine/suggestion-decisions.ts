@@ -18,6 +18,7 @@ export interface Suggestion {
   readonly thread: string | null;
   readonly from: number;
   readonly to: number;
+  /** The text it inserts and the text it deletes, a line break between different blocks' text. */
   readonly inserted: string;
   readonly deleted: string;
   /** Whether it changes formatting: text marks, or a block's type or attributes. */
@@ -55,6 +56,28 @@ interface Collecting {
   deleted: string;
   formatted: boolean;
   keys: Set<string>;
+  /** Where the last inserted and the last deleted text end. */
+  insertedEnd: number;
+  deletedEnd: number;
+}
+
+// The separator before a part's text: a line break when the text before it is in another block.
+function separator(doc: ProseMirrorNode, [before, end]: [string, number], from: number): string {
+  if (!before || end === from) return '';
+  return doc.resolve(end).sameParent(doc.resolve(from)) ? '' : '\n';
+}
+
+// Adds a part's text to its suggestion's, a line break between the text of different blocks.
+function addText(entry: Collecting, piece: Piece, doc: ProseMirrorNode) {
+  if (piece.inserted) {
+    entry.inserted +=
+      separator(doc, [entry.inserted, entry.insertedEnd], piece.from) + piece.inserted;
+    entry.insertedEnd = piece.to;
+  }
+  if (piece.deleted) {
+    entry.deleted += separator(doc, [entry.deleted, entry.deletedEnd], piece.from) + piece.deleted;
+    entry.deletedEnd = piece.to;
+  }
 }
 
 /** The suggestions of a document, and the suggestion each part key belongs to. */
@@ -97,6 +120,8 @@ function buildIndex(doc: ProseMirrorNode): SuggestionIndex {
       deleted: '',
       formatted: false,
       keys: new Set<string>(),
+      insertedEnd: -1,
+      deletedEnd: -1,
     };
     entry.id ??= piece.dataId;
     entry.firstThreadId ??= piece.thread;
@@ -104,8 +129,7 @@ function buildIndex(doc: ProseMirrorNode): SuggestionIndex {
     entry.thread ??= piece.thread;
     entry.from = Math.min(entry.from, piece.from);
     entry.to = Math.max(entry.to, piece.to);
-    entry.inserted += piece.inserted;
-    entry.deleted += piece.deleted;
+    addText(entry, piece, doc);
     entry.formatted ||= Boolean(piece.formatted);
     entry.keys.add(piece.key);
     groups.set(root, entry);
@@ -249,7 +273,8 @@ export function decideSuggestions(
     if (kind && chosenOf(keyOf(split, null))) {
       if (kind === removedKind) {
         ranges.push([pos, pos + node.nodeSize]);
-        if (split && decision === 'accept') replaced.set(split, node.attrs);
+        // A joined block takes the first of the blocks it joins.
+        if (split && decision === 'accept' && !replaced.has(split)) replaced.set(split, node.attrs);
         return false;
       }
       keepSuggestedBlock(tr, { node, pos }, replaced);

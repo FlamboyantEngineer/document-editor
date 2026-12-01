@@ -24,7 +24,8 @@ async function replyBox(user: ReturnType<typeof userEvent.setup>) {
     name: 'Comment thread',
   });
   await user.click(within(card).getByText('Is blue right?'));
-  return { card, box: within(card).getByRole('textbox', { name: 'Reply' }) };
+  // The card becomes the active one, showing its reply box, once the press is over.
+  return { card, box: await within(card).findByRole('textbox', { name: 'Reply' }) };
 }
 
 describe('Telling others the reader is writing', () => {

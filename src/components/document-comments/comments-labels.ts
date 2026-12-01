@@ -21,6 +21,10 @@ export interface DocumentCommentsLabels {
   replace: string;
   /** Describes a suggestion that splits a paragraph. */
   split: string;
+  /** Describes a suggestion that joins paragraphs. */
+  join: string;
+  /** Shows where one block's text ends and the next one's starts in a suggestion's text. */
+  blockBreak: string;
   /** Names text a suggestion adds or deletes that is only spaces, tabs and line breaks. */
   whitespace: (text: string) => string;
   /** Describes a suggestion that only changes formatting. */
@@ -97,6 +101,8 @@ export const DEFAULT_COMMENTS_LABELS: DocumentCommentsLabels = {
   remove: 'Delete',
   replace: 'Replace',
   split: 'Split the paragraph',
+  join: 'Join the paragraphs',
+  blockBreak: ' ¶ ',
   whitespace: nameWhitespace,
   format: 'Change the formatting',
   suggestion: 'Suggestion',

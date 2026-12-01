@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures.js';
+import { holdPress } from './held-press.js';
 
 const content = (page: Page) => page.locator('.de-document-editor__content');
 const margin = (page: Page) => page.getByRole('list', { name: 'Comments' });
@@ -9,7 +10,30 @@ const card = (page: Page, text: string) =>
 
 // Selects a text in the document and waits until the editor's selection covers it.
 async function selectText(page: Page, value: string) {
+  const box = await textBox(page, value);
+  await dragAcross(page, { x: box.left + 1, y: box.y }, { x: box.right - 1, y: box.y });
+}
+
+// Drags the mouse from one point to another and waits until the editor's selection has moved.
+async function dragAcross(page: Page, start: Point, end: Point) {
   const before = await page.evaluate(() => document.documentElement.dataset.labCaret ?? '');
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(end.x, end.y, { steps: 4 });
+  await page.mouse.up();
+  await page.waitForFunction(
+    (previous) => (document.documentElement.dataset.labCaret ?? '') !== previous,
+    before,
+  );
+}
+
+interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
+// Where a text of the document is drawn: its left and right ends, and its middle line.
+async function textBox(page: Page, value: string) {
   const box = await content(page).evaluate((element, text) => {
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -24,14 +48,7 @@ async function selectText(page: Page, value: string) {
     return null;
   }, value);
   if (!box) throw new Error(`No text ${value}`);
-  await page.mouse.move(box.left + 1, box.y);
-  await page.mouse.down();
-  await page.mouse.move(box.right - 1, box.y, { steps: 4 });
-  await page.mouse.up();
-  await page.waitForFunction(
-    (previous) => (document.documentElement.dataset.labCaret ?? '') !== previous,
-    before,
-  );
+  return box;
 }
 
 async function top(locator: Locator) {
@@ -51,6 +68,20 @@ test.describe('comments lab', () => {
       .toBeLessThan(16);
     await expect(card(page, 'Grace Hopper')).toHaveCount(2);
     await expect(card(page, 'every').getByRole('button', { name: 'Accept' })).toBeVisible();
+  });
+
+  test('DOCE-COMMENTS-3.1 gives every card of the margin one width', async ({ lab, page }) => {
+    await lab.open('comments');
+    await selectText(page, 'log');
+    await margin(page).getByRole('button', { name: 'Comment' }).click();
+    await page.keyboard.type('Ok');
+    await margin(page).getByRole('button', { name: 'Comment' }).click();
+    const cards = margin(page).locator('.de-document-comments__card');
+    await expect(cards).toHaveCount(3);
+    const widths = await cards.evaluateAll((items) =>
+      items.map((item) => Math.round(item.getBoundingClientRect().width)),
+    );
+    expect(new Set(widths).size).toBe(1);
   });
 
   test('DOCE-COMMENTS-3.7 measures an anchor again when text typed before it moves it', async ({
@@ -101,6 +132,60 @@ test.describe('comments lab', () => {
     await expect
       .poll(async () => Math.abs((await top(thread)) - (await top(anchor))))
       .toBeLessThan(16);
+  });
+
+  test('DOCE-COMMENTS-2.40 acts on a held press on the controls of a card below the active one', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('comments');
+    await page.getByLabel('Copy-link action').check();
+    await selectText(page, 'operator console');
+    await margin(page).getByRole('button', { name: 'Comment' }).click();
+    await page.keyboard.type('Which console?');
+    await margin(page).getByRole('button', { name: 'Comment' }).click();
+    const below = card(page, 'Which console?');
+    await expect(below).toBeVisible();
+    // The first thread is the active one, its card taller with its reply box.
+    const anchor = content(page).locator('mark[data-comment-id]', { hasText: 'one second' });
+    const first = card(page, 'Is one second measured');
+    // Each time at another place in the text: clicks close in time and place make a double click,
+    // which selects a word.
+    let place = 0;
+    const activate = async () => {
+      place += 1;
+      await anchor.click({ position: { x: 12 * place, y: 4 } });
+      await expect(first.getByRole('textbox', { name: 'Reply' })).toBeVisible();
+    };
+    await activate();
+    await holdPress(page, below.getByRole('button', { name: 'More actions' }));
+    await expect(page.getByRole('menuitem', { name: 'Copy link to thread' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await activate();
+    await holdPress(page, below.getByRole('button', { name: 'Resolve' }));
+    await expect(below).toHaveCount(0);
+    await activate();
+    await holdPress(page, card(page, 'every').getByRole('button', { name: 'Reject' }));
+    await expect(content(page).locator('ins')).toHaveCount(0);
+    await expect(content(page)).toContainText('The log keeps every report');
+  });
+
+  test('DOCE-COMMENTS-2.40 acts on a held Accept on an open card below the active one, with markers', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('comments');
+    await page.getByLabel('Markers, cards on request').check();
+    await content(page).locator('ins', { hasText: 'each' }).click();
+    const suggestion = card(page, 'every');
+    await expect(suggestion).toBeVisible();
+    await content(page).locator('mark[data-comment-id]').first().click();
+    await expect(
+      card(page, 'Is one second measured').getByRole('textbox', { name: 'Reply' }),
+    ).toBeVisible();
+    await holdPress(page, suggestion.getByRole('button', { name: 'Accept' }));
+    await expect(content(page)).toContainText('The log keeps each report');
+    await expect(content(page).locator('del')).toHaveCount(0);
   });
 
   test('DOCE-COMMENTS-2.23 opens a card only on request with markers', async ({ lab, page }) => {
@@ -216,6 +301,25 @@ test.describe('comments lab', () => {
       content(page).locator('mark[data-comment-id]', { hasText: 'and to the log.' }),
     ).toHaveCount(1);
     await expect(card(page, 'Which log?')).toContainText('Ada Lovelace');
+  });
+
+  test('DOCE-COMMENTS-2.6 starts a thread with Mod-Alt-M for a reader who may comment but not edit', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('comments');
+    await page.getByLabel('Commenting only').check();
+    await expect(content(page)).toHaveAttribute('contenteditable', 'false');
+    await selectText(page, 'operator console');
+    await expect(content(page)).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+Alt+m');
+    await expect(margin(page).getByRole('textbox', { name: 'Add a comment' })).toBeFocused();
+    await page.keyboard.type('Which console?');
+    await margin(page).getByRole('button', { name: 'Comment' }).click();
+    await expect(
+      content(page).locator('mark[data-comment-id]', { hasText: 'operator console' }),
+    ).toHaveCount(1);
+    await expect(card(page, 'Which console?')).toContainText('Ada Lovelace');
   });
 
   test('DOCE-COMMENTS-2.7 edits the reader own comment and reacts to another', async ({
@@ -521,6 +625,27 @@ test.describe('comments lab', () => {
     await expect(card(page, 'Twice')).toBeVisible();
   });
 
+  test('DOCE-COMMENTS-2.4 names a suggested join, and shows a deletion across paragraphs among the words it keeps', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('comments');
+    await page.getByLabel('Suggesting', { exact: true }).check();
+    await selectText(page, 'Reports go');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('Backspace');
+    const joined = card(page, 'Join the paragraphs');
+    await expect(joined).toBeVisible();
+    await expect(joined.locator('del, ins')).toHaveCount(0);
+    await page.keyboard.press('Control+z');
+    await expect(joined).toHaveCount(0);
+    const [from, to] = [await textBox(page, 'detecting'), await textBox(page, 'Reports go')];
+    await dragAcross(page, { x: from.left + 1, y: from.y }, { x: to.right - 1, y: to.y });
+    await page.keyboard.press('Delete');
+    const across = card(page, 'Ada Lovelace').filter({ hasText: 'Replace' });
+    await expect(across.locator('del')).toHaveText('detecting it. ¶ Reports go');
+  });
+
   test('DOCE-COMMENTS-2.11 tells the host the panel filter the reader picks', async ({
     lab,
     page,
@@ -541,9 +666,29 @@ test.describe('comments lab', () => {
     const thread = await anchor.getAttribute('data-comment-id');
     const quote = (await anchor.textContent()) ?? '';
     await selectText(page, quote);
-    await page.keyboard.type('Z');
-    await expect(content(page).locator(`mark[data-comment-id="${thread ?? ''}"]`)).toHaveText('Z');
+    await page.keyboard.type('Zed');
+    await expect(content(page).locator(`mark[data-comment-id="${thread ?? ''}"]`)).toHaveText(
+      'Zed',
+    );
     await expect(card(page, 'Is one second measured')).toBeVisible();
+  });
+
+  test('DOCE-COMMENTS-1.16 keeps a thread on a suggested replacement typed over its whole anchor', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('comments');
+    await page.getByLabel('Suggesting', { exact: true }).check();
+    const anchor = content(page).locator('mark[data-comment-id]').first();
+    const thread = await anchor.getAttribute('data-comment-id');
+    const quote = (await anchor.textContent()) ?? '';
+    await selectText(page, quote);
+    await page.keyboard.type('two seconds');
+    const marks = content(page).locator(`mark[data-comment-id="${thread ?? ''}"]`);
+    await expect(marks).toHaveText([`${quote}two seconds`]);
+    await page.getByLabel('Suggesting', { exact: true }).uncheck();
+    await card(page, 'two seconds').getByRole('button', { name: 'Accept' }).click();
+    await expect(marks).toHaveText(['two seconds']);
   });
 
   test('DOCE-COMMENTS-3.6 changes no block’s height or lines with highlights or suggested text', async ({

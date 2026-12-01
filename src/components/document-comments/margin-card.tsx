@@ -2,9 +2,10 @@
 // hundreds of threads redraws the cards the caret moves between, not every card
 // (DOCE-COMMENTS-3.7). The panel's cards are compared the same way.
 
-import { type CSSProperties, memo, useLayoutEffect, useMemo, useRef } from 'react';
+import { type CSSProperties, memo, type RefObject, useLayoutEffect, useMemo, useRef } from 'react';
 import type { SuggestionPolicy } from '../../engine/index.js';
 import type { CommentThread } from '../../host/index.js';
+import { getComposedActiveElement } from '../../utils/composed-focus.js';
 import { useFocusHandOver } from './card-focus.js';
 import { hooks } from './comment-cards.js';
 import {
@@ -13,7 +14,7 @@ import {
   isSameItem,
   renderCommentCard,
 } from './comment-items.js';
-import { cardElementId, focusReplyOnPress } from './use-open-cards.js';
+import { cardElementId, focusCard, focusReplyOnPress } from './use-open-cards.js';
 
 /** A card as the margin and the panel draw one: its item and what it does. */
 export interface ShownCard {
@@ -47,6 +48,7 @@ const isSameCard = (previous: MarginCardProps, next: MarginCardProps) =>
 export const MarginCard = memo(function MarginCard({ item, offset = 0, actions }: MarginCardProps) {
   const ref = useRef<HTMLDivElement>(null);
   useFocusHandOver(ref);
+  const replyOnActive = useReplyOnceActive(ref, actions.isActive);
   return (
     <div
       ref={ref}
@@ -54,7 +56,9 @@ export const MarginCard = memo(function MarginCard({ item, offset = 0, actions }
       // Focused when its card opens from its text or a link; a press on the card itself, not one
       // of its controls, focuses its reply box.
       tabIndex={-1}
-      onClick={focusReplyOnPress}
+      onClick={(event) => {
+        if (focusReplyOnPress(event) === 'missed') replyOnActive();
+      }}
       {...hooks.slot('card')}
       style={{ '--de-comment-offset': `${String(offset)}px` } as CSSProperties}
     >
@@ -62,6 +66,27 @@ export const MarginCard = memo(function MarginCard({ item, offset = 0, actions }
     </div>
   );
 }, isSameCard);
+
+/**
+ * A press on an inactive card itself focuses its reply box once the press has made it the active
+ * one: the margin makes a pressed card active only after the press's click, so its controls stay
+ * under the pointer while it is held, and the box shows only on the active card (DOCE-COMMENTS-2.25,
+ * 2.34). The box takes focus only while focus is still on the card, so a caret moved into its text
+ * meanwhile keeps it. Returns what the press calls.
+ */
+function useReplyOnceActive(ref: RefObject<HTMLElement | null>, isActive: boolean) {
+  const pending = useRef(false);
+  useLayoutEffect(() => {
+    const card = ref.current;
+    const wanted = pending.current;
+    pending.current = false;
+    if (!wanted || !isActive || !card) return;
+    if (card.contains(getComposedActiveElement(card.ownerDocument))) focusCard(card, 'reply');
+  }, [ref, isActive]);
+  return () => {
+    pending.current = !isActive;
+  };
+}
 
 /**
  * The policy the suggestion cards decide by, its unattributed suggestions their thread's writer's

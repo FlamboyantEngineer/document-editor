@@ -111,9 +111,9 @@ Verification: `src/engine/footnote-comments.test.ts`, `src/components/document-c
 
 ### DOCE-COMMENTS-1.16 - Typing over commented text
 
-Text typed in place of a selection shall keep every comment anchor the replaced text was in, so a thread whose whole anchor is typed over stays on the typed text rather than losing its anchor; what is typed after an anchor is still no part of it. An anchor on an inline object, such as a glossary reference, covers the whole object, and resolving, reopening, deleting and removing the thread change the mark on it as on text.
+Text typed in place of a selection shall keep every comment anchor the replaced text was in, so a thread whose whole anchor is typed over stays on the typed text rather than losing its anchor. What the writer types on at the caret is part of the same replacement and keeps the anchor too, until the caret moves; what is typed after an anchor otherwise is still no part of it. While suggesting, the anchor covers the suggested deletion and the whole suggested insertion, so once the replacement is accepted the thread is on the typed text (DOCE-SUGGESTIONS-1.7). An anchor on an inline object, such as a glossary reference, covers the whole object, and resolving, reopening, deleting and removing the thread change the mark on it as on text.
 
-Implementation: `src/engine/comment-typing.ts`, `src/engine/comment-anchors.ts`
+Implementation: `src/engine/comment-typing.ts`, `src/engine/comment-anchors.ts`, `src/engine/suggestions.ts`
 Verification: `src/engine/comment-typing.test.ts`, `e2e/comments.spec.ts`
 
 ## DOCE-COMMENTS-2 - The comments margin
@@ -141,7 +141,7 @@ Verification: `src/components/document-comments/document-comments.test.tsx`, `sr
 
 ### DOCE-COMMENTS-2.4 - Suggestion cards
 
-A suggestion's card (the base library's `CommentThread`, named Suggestion) shall open with a post (`de-document-comments__change`) that shows its writer, named by the host's identity whether or not they wrote a comment, and as someone, never by an id, until then, with the time its thread started, what it does (Add, Delete, Replace or splitting the paragraph), the text it deletes and adds (`InlineTextDiff`), and the reactions to its thread as a whole, which the reader toggles (`react` without a comment); the thread's comments follow as replies. A reader who may edit, and is not suggesting, shall get Accept and Reject as icon buttons in the card's header, which decide the suggestion and resolve its thread. The card's header menu holds the host's `threadActions` for the suggestion, also before it has a thread (DOCE-COMMENTS-2.33). The active card shall offer to start the suggestion's thread with a reply, which is stored with the suggestion's id and named on its marks.
+A suggestion's card (the base library's `CommentThread`, named Suggestion) shall open with a post (`de-document-comments__change`) that shows its writer, named by the host's identity whether or not they wrote a comment, and as someone, never by an id, until then, with the time its thread started, what it does (Add, Delete, Replace, splitting the paragraph or joining the paragraphs), the text it deletes and adds (`InlineTextDiff`), a break between blocks shown by the `blockBreak` label and a change across blocks as the words it changes among those it keeps (`createInlineWordDiff`), and the reactions to its thread as a whole, which the reader toggles (`react` without a comment); the thread's comments follow as replies. A reader who may edit, and is not suggesting, shall get Accept and Reject as icon buttons in the card's header, which decide the suggestion and resolve its thread. The card's header menu holds the host's `threadActions` for the suggestion, also before it has a thread (DOCE-COMMENTS-2.33). The active card shall offer to start the suggestion's thread with a reply, which is stored with the suggestion's id and named on its marks.
 
 Implementation: `src/components/document-comments/comment-items.tsx`, `src/components/document-comments/suggestion-card.tsx`, `src/components/document-comments/comment-cards.tsx`
 Verification: `src/components/document-comments/document-comments.test.tsx`, `src/components/document-comments/comment-card-headers.test.tsx`, `e2e/comments-host-options.spec.ts`
@@ -155,9 +155,9 @@ Verification: `src/components/document-comments/document-comments.test.tsx`
 
 ### DOCE-COMMENTS-2.6 - Commenting from the keyboard
 
-Mod-Alt-M, the context menu's Comment and the handle's `startComment()` shall start a thread on the selected text, or, without a selection, on the text block holding the caret, while the editor shows comments and the reader may comment; `startComment({ text })` starts its opening comment with the text (DOCE-COMMENTS-4.9).
+Mod-Alt-M, the context menu's Comment and the handle's `startComment()` shall start a thread on the selected text, or, without a selection, on the text block holding the caret, while the editor shows comments and the reader may comment; `startComment({ text })` starts its opening comment with the text (DOCE-COMMENTS-4.9). Mod-Alt-M works too for a reader who may comment on a document they may not edit (`editable` false, `canComment` not false): their document then takes focus (`tabindex` 0) as they press or select in it, so the key reaches it.
 
-Implementation: `src/components/document-editor/document-editor.tsx`, `src/components/document-editor/context-entries.ts`, `src/components/document-editor/editor-handle.ts`, `src/components/document-comments/document-comments.tsx`
+Implementation: `src/components/document-editor/document-editor.tsx`, `src/components/document-editor/editor-body.tsx`, `src/components/document-editor/editor-keys.ts`, `src/components/document-editor/context-entries.ts`, `src/components/document-editor/editor-handle.ts`, `src/components/document-comments/document-comments.tsx`
 Verification: `e2e/comments.spec.ts`
 
 ### DOCE-COMMENTS-2.7 - Editing, deleting and reacting
@@ -388,16 +388,23 @@ Verification: `src/components/document-comments/reply-typing.test.tsx`, `e2e/com
 
 ### DOCE-COMMENTS-2.39 - A room store that sends only what the guard allows
 
-`createRoomCommentStore({ permissions })` shall take what the room's write guard lets the reader do (the guard's `permissions` for them, read at each change, `GuardPermissions`), and judge each change it is asked for by the guard's own rule for comment records (`checkCommentChanges`) on the records as the reader holds them, before writing anything: a change the guard would refuse is not made, the room never hears of it, and the store answers `denied`. So the margin's upkeep, which writes targets, quotes, suggestion threads, their changes and decisions without the reader asking (DOCE-COMMENTS-1.14, DOCE-COMMENTS-2.19, DOCE-COMMENTS-2.21, DOCE-COMMENTS-2.36), never costs the reader the connection, and a refused upkeep write is not asked again until what it describes changes. Each change the store makes is one transaction of the records it writes. Without `permissions` the store sends what the reader does, as before, and the guard judges it. A change another writer's crosses in the room, such as a target written to a thread its author deleted meanwhile, is judged on the room's records and may still be refused.
+`createRoomCommentStore({ permissions })` shall take what the room's write guard lets the reader do (the guard's `permissions` for them, read at each change, `GuardPermissions`), and judge each change it is asked for by the guard's own rule for comment records (`checkCommentChanges`) on the records as the reader holds them, before writing anything: a change the guard would refuse is not made, the room never hears of it, and the store answers `denied`. So the margin's upkeep, which writes targets, quotes, suggestion threads, their changes and decisions without the reader asking (DOCE-COMMENTS-1.14, DOCE-COMMENTS-2.19, DOCE-COMMENTS-2.21, DOCE-COMMENTS-2.36), never costs the reader the connection, and a refused upkeep write is not asked again until what it describes changes. Each change the store makes is one transaction of the records it writes. Without `permissions` the store sends what the reader does, as before, and the guard judges it. A change another writer's crosses in the room, such as a target written to a thread its author deleted meanwhile, is judged on the room's records: the room refuses it as a conflict, keeps the writer connected and reloads their document (DOCE-COLLAB-7.6).
 
 Implementation: `src/collab/comment-store.ts`
 Verification: `src/collab/comment-upkeep-guard.test.ts`, `e2e/session-room.spec.ts`
+
+### DOCE-COMMENTS-2.40 - Pressing a card's controls
+
+A press on a control of a margin card that is not the active one, such as Resolve, Accept, Reject or a header menu on a card below the active card, shall act on that control however long the press is held: the card becomes the active one only after the press is released and its click has run (ui-components UIC-ANNOTATION-LAYER-2.11), so the cards are not laid out again while the press is held, in the cards and the markers presentations alike. A press on such a card itself, not one of its controls, focuses its reply box once the card is the active one (DOCE-COMMENTS-2.25), unless focus left the card meanwhile.
+
+Implementation: `src/components/document-comments/margin-card.tsx`, `src/components/document-comments/use-open-cards.ts`
+Verification: `src/components/document-comments/comment-opening.test.tsx`, `e2e/comments.spec.ts`, `e2e/session-room.spec.ts`
 
 ## DOCE-COMMENTS-3 - Comments in the browser
 
 ### DOCE-COMMENTS-3.1 - Level with the text
 
-Each card shall sit level with its anchor's first line, the cards stacked without overlap, and the card of the anchor the caret is in shall be the active one.
+Each card shall sit level with its anchor's first line, the cards stacked without overlap, and the card of the anchor the caret is in shall be the active one. In the cards presentation every card of the margin takes the margin's one width, however short its content; the reference sheets let only the markers presentation's entries take their content's width (DOCE-COMMENTS-3.5).
 
 Implementation: `src/components/document-comments/document-comments.tsx`, `src/components/document-comments/anchor-rects.ts`, `labs/reference/document.css`, `labs/src/comments.lab.tsx`
 Verification: `e2e/comments.spec.ts`
