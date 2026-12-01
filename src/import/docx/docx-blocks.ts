@@ -31,6 +31,8 @@ type ItemNumbering = Extract<Piece, { kind: 'item' }>['list'];
 interface Assembly {
   readonly out: Entry[];
   lists: OpenList[];
+  /** The code block the last code line placed made, which a next line right after it joins. */
+  code: StoredNode | null;
 }
 
 // A bulleted item whose text starts with a box character and a space, as the writer writes a
@@ -123,11 +125,32 @@ function place(assembly: Assembly, piece: Piece, reading: BlockReading): void {
   assembly.lists = [];
   if (piece.kind === 'caption' || piece.kind === 'contents') assembly.out.push(piece);
   else if (piece.kind === 'quote') placeQuote(assembly.out, piece.node);
-  else {
-    assembly.out.push(piece.node);
-    const bookmarks = piece.kind === 'block' ? (piece.bookmarks ?? []) : [];
-    for (const name of bookmarks) reading.bookmarks.set(name, piece.node);
+  else placeBlock(assembly, piece, reading);
+}
+
+// A block, a code line joining the code block before it, its bookmarks marking it.
+function placeBlock(
+  assembly: Assembly,
+  piece: Extract<Piece, { kind: 'block' | 'more' }>,
+  reading: BlockReading,
+): void {
+  const node = piece.kind === 'block' && piece.line ? placeCodeLine(assembly, piece.node) : null;
+  if (!node) assembly.out.push(piece.node);
+  const bookmarks = piece.kind === 'block' ? (piece.bookmarks ?? []) : [];
+  for (const name of bookmarks) reading.bookmarks.set(name, node ?? piece.node);
+}
+
+// A code line, in the code block of the line just before it or a new one; the block it is in.
+function placeCodeLine(assembly: Assembly, line: StoredNode): StoredNode {
+  const last = assembly.code;
+  if (last && assembly.out.at(-1) === last) {
+    const text = [last, line].map((block) => block.content?.[0]?.text ?? '').join('\n');
+    last.content = [{ type: 'text', text }];
+    return last;
   }
+  assembly.out.push(line);
+  assembly.code = line;
+  return line;
 }
 
 // A quote paragraph, in the quote just before it or a new one.
@@ -219,7 +242,7 @@ export function readBlockElements(
   elements: readonly XmlElement[],
   reading: BlockReading,
 ): StoredNode[] {
-  const assembly: Assembly = { out: [], lists: [] };
+  const assembly: Assembly = { out: [], lists: [], code: null };
   for (const element of joinDeletedMarks(elements, reading)) {
     for (const piece of piecesOf(element, reading)) place(assembly, piece, reading);
   }

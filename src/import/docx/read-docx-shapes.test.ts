@@ -549,4 +549,120 @@ describe('shapes of Word markup the reader takes in', () => {
       expect(blocks(unset)[0]?.content?.[1]?.attrs).toMatchObject({ width: 624, height: 312 });
     });
   });
+
+  describe('files from other word processors', () => {
+    const styled = (id: string, name: string, type = 'paragraph', extra = '') =>
+      `<w:style w:type="${type}" w:styleId="${id}"><w:name w:val="${name}"/>${extra}</w:style>`;
+
+    it('DOCE-IMPORT-2.2 reads raised and lowered text in a size of its own as superscript and subscript', async () => {
+      const result = await read(
+        paragraph(
+          [
+            run('x'),
+            run('2', '<w:position w:val="8"/><w:sz w:val="19"/>'),
+            run('H'),
+            run('2', '<w:position w:val="-2"/><w:sz w:val="19"/>'),
+            run('O'),
+            run(' lifted', '<w:position w:val="6"/>'),
+          ].join(''),
+        ),
+      );
+      expect(blocks(result)[0]?.content).toEqual([
+        { type: 'text', text: 'x' },
+        { type: 'text', text: '2', marks: [{ type: 'superscript' }] },
+        { type: 'text', text: 'H' },
+        { type: 'text', text: '2', marks: [{ type: 'subscript' }] },
+        { type: 'text', text: 'O lifted' },
+      ]);
+      expect(warnings(result)).toEqual([
+        { code: 'formatting-left-out', detail: 'position', count: 1 },
+      ]);
+    });
+
+    it('DOCE-IMPORT-2.2 reads code set through a character style in a monospace font', async () => {
+      const result = await read({
+        styles:
+          styled(
+            'SourceText',
+            'Source Text',
+            'character',
+            '<w:rPr><w:rFonts w:ascii="Liberation Mono"/></w:rPr>',
+          ) +
+          styled('LocalCode', 'Local code', 'character', '<w:basedOn w:val="SourceText"/>') +
+          styled(
+            'Fancy',
+            'Fancy',
+            'character',
+            '<w:rPr><w:rFonts w:ascii="Monotype Corsiva"/></w:rPr>',
+          ),
+        body: paragraph(
+          [
+            run('a', '<w:rStyle w:val="SourceText"/>'),
+            run('b', '<w:rStyle w:val="LocalCode"/>'),
+            run('c', '<w:rStyle w:val="Fancy"/>'),
+            run('d', '<w:rFonts w:ascii="DejaVu Sans Mono"/>'),
+          ].join(''),
+        ),
+      });
+      expect(blocks(result)[0]?.content).toEqual([
+        { type: 'text', text: 'ab', marks: [{ type: 'code' }] },
+        { type: 'text', text: 'c' },
+        { type: 'text', text: 'd', marks: [{ type: 'code' }] },
+      ]);
+    });
+
+    it('DOCE-IMPORT-2.2 reads the quote, code, rule and text styles other word processors name', async () => {
+      const result = await read({
+        styles: [
+          styled('Quotations', 'Quotations'),
+          styled('BlockQuotation', 'Block Quotation'),
+          styled('PreformattedText', 'Preformatted Text'),
+          styled('HorizontalLine', 'Horizontal Line'),
+          styled('TextBody', 'Text Body'),
+          styled('Contents1', 'Contents 1'),
+        ].join(''),
+        body: [
+          paragraph(run('Quoted'), '<w:pStyle w:val="Quotations"/>'),
+          paragraph(run('More'), '<w:pStyle w:val="BlockQuotation"/>'),
+          paragraph(run('let x = 1;'), '<w:pStyle w:val="PreformattedText"/>'),
+          paragraph(run('  x += 1;'), '<w:pStyle w:val="PreformattedText"/>'),
+          paragraph('', '<w:pStyle w:val="HorizontalLine"/>'),
+          paragraph(run('Body'), '<w:pStyle w:val="TextBody"/>'),
+          paragraph(run('Entry 1'), '<w:pStyle w:val="Contents1"/>'),
+        ].join(''),
+      });
+      expect(blocks(result).map(({ type }) => type)).toEqual([
+        'blockquote',
+        'codeBlock',
+        'rule',
+        'paragraph',
+      ]);
+      expect(blocks(result)[0]?.content).toEqual([para('Quoted'), para('More')]);
+      // Each line of preformatted text is a paragraph of its own, read as one code block.
+      expect(blocks(result)[1]?.content).toEqual([{ type: 'text', text: 'let x = 1;\n  x += 1;' }]);
+      expect(warnings(result).filter(({ code }) => code === 'style-left-out')).toEqual([]);
+    });
+
+    it('DOCE-IMPORT-2.2 keeps the level of a paragraph style based on a paragraph level', async () => {
+      const result = await read({
+        styles:
+          styled('ParagraphLevel2', 'Paragraph Level 2') +
+          styled('Scoped2', 'Scoped level 2', 'paragraph', '<w:basedOn w:val="ParagraphLevel2"/>'),
+        body: paragraph(run('Deeper'), '<w:pStyle w:val="Scoped2"/>'),
+      });
+      expect(blocks(result)).toEqual([
+        { type: 'paragraph', attrs: { level: 2 }, content: [{ type: 'text', text: 'Deeper' }] },
+      ]);
+      expect(warnings(result)).toEqual([]);
+    });
+
+    it('DOCE-IMPORT-2.2 drops the edge white space of text Word does not preserve', async () => {
+      const result = await read(
+        paragraph(
+          '<w:r><w:t>  trimmed  </w:t></w:r><w:r><w:t xml:space="preserve"> kept </w:t></w:r>',
+        ),
+      );
+      expect(blocks(result)).toEqual([para('trimmed kept ')]);
+    });
+  });
 });

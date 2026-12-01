@@ -29,7 +29,7 @@ import {
 import { mathNodes } from './docx-math.js';
 import type { DocxNumbering } from './docx-numbering.js';
 import type { DocxPart } from './docx-package.js';
-import { type RunText, runTextOf, shownText, symbolCharacter } from './docx-run-text.js';
+import { type RunText, runTextOf, scriptOf, shownText, symbolCharacter } from './docx-run-text.js';
 import { type DocxStyles, isOn } from './docx-styles.js';
 import { symbolFont } from './docx-symbols.js';
 
@@ -56,8 +56,9 @@ export interface DocxReading {
   readonly budget: OutputBudget;
 }
 
+// Monospace fonts by name: the usual ones, and any named as a mono or monospace face.
 const MONOSPACE =
-  /^(courier( new)?|consolas|menlo|monaco|lucida console|source code pro|monospace)$/i;
+  /^(courier( new)?|consolas|menlo|monaco|lucida console|source code pro|fira code|cascadia (code|mono)|.+ mono|monospace)$/i;
 
 // The character style the writer sets inline code in, whatever its font.
 const INLINE_CODE = 'InlineCode';
@@ -82,7 +83,10 @@ function warnFormatting(rPr: XmlElement | null, reading: DocxReading): void {
   const code = childValue(rPr, 'w:rStyle') === INLINE_CODE;
   if (font && !code && !MONOSPACE.test(font) && !symbolFont(font))
     reading.warnings.add('formatting-left-out', 'font');
-  if (childElement(rPr, 'w:sz')) reading.warnings.add('formatting-left-out', 'size');
+  // Raised or lowered text in a size of its own is a script, its size the script's.
+  const raised = Number(childValue(rPr, 'w:position') ?? 0);
+  if (raised && !childElement(rPr, 'w:sz')) reading.warnings.add('formatting-left-out', 'position');
+  if (childElement(rPr, 'w:sz') && !raised) reading.warnings.add('formatting-left-out', 'size');
   if (isOn(childElement(rPr, 'w:smallCaps')))
     reading.warnings.add('formatting-left-out', 'small capitals');
 }
@@ -94,9 +98,9 @@ function runMarks(rPr: XmlElement | null, reading: DocxReading): StoredMark[] {
     const direct = names.map((name) => childElement(rPr, name));
     return direct.some(Boolean) ? direct.some(isOn) : !!named && style === named;
   }).map(([type]) => ({ type }));
-  const align = childValue(rPr, 'w:vertAlign');
+  const align = childValue(rPr, 'w:vertAlign') ?? scriptOf(rPr);
   if (align === 'superscript' || align === 'subscript') marks.push({ type: align });
-  const font = childValue(rPr, 'w:rFonts', 'w:ascii');
+  const font = childValue(rPr, 'w:rFonts', 'w:ascii') ?? reading.styles.fontOf(style);
   if ((font && MONOSPACE.test(font)) || style === INLINE_CODE) marks.push({ type: 'code' });
   warnFormatting(rPr, reading);
   return marks;
@@ -114,8 +118,11 @@ type RunChildReader = (
   marks: StoredMark[],
 ) => StoredNode[];
 
+// Text, its edge white space dropped unless it is preserved (`xml:space="preserve"`), as Word does.
 const text: RunChildReader = (element, reading, marks) => {
-  const raw = element.children.filter((child) => typeof child === 'string').join('');
+  const all = element.children.filter((child) => typeof child === 'string').join('');
+  const raw =
+    element.attrs['xml:space'] === 'preserve' ? all : all.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '');
   return [textNode(shownText(raw, reading.open.run, reading.warnings), marks)];
 };
 

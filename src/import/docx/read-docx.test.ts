@@ -138,7 +138,7 @@ describe('reading word processing documents', () => {
     const result = await read({
       body: paragraph(
         '<w:r><w:fldChar w:fldCharType="begin"/><w:instrText>HYPERLINK "https://example.com"</w:instrText>' +
-          '<w:fldChar w:fldCharType="separate"/><w:t>Site</w:t><w:fldChar w:fldCharType="end"/><w:t> here</w:t></w:r>',
+          '<w:fldChar w:fldCharType="separate"/><w:t>Site</w:t><w:fldChar w:fldCharType="end"/><w:t xml:space="preserve"> here</w:t></w:r>',
       ),
     });
     expect(blocks(result)).toEqual([

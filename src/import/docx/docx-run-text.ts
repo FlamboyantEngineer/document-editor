@@ -14,6 +14,16 @@ export interface RunText {
   readonly font: ReturnType<typeof symbolFont>;
 }
 
+/**
+ * The script raised or lowered text (`w:position`) set in a size of its own is, as other word
+ * processors write superscript and subscript; null for text at its own size.
+ */
+export function scriptOf(rPr: XmlElement | null): 'superscript' | 'subscript' | null {
+  const position = Number(childValue(rPr, 'w:position') ?? 0);
+  if (!position || !childElement(rPr, 'w:sz')) return null;
+  return position > 0 ? 'superscript' : 'subscript';
+}
+
 /** How a run's direct properties (`w:rPr`) show its text. */
 export function runTextOf(rPr: XmlElement | null): RunText {
   return {

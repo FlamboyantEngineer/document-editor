@@ -22,7 +22,13 @@ import { isOn, type ParagraphRole } from './docx-styles.js';
 
 /** A piece of a paragraph, before lists, quotes and captions are put together. */
 export type Piece =
-  | { readonly kind: 'block'; readonly node: StoredNode; readonly bookmarks?: readonly string[] }
+  | {
+      readonly kind: 'block';
+      readonly node: StoredNode;
+      readonly bookmarks?: readonly string[];
+      /** A code block that is one line of the code block right before it. */
+      readonly line?: boolean;
+    }
   | {
       readonly kind: 'item';
       readonly list: Extract<NumberingRole, { kind: 'list' }>;
@@ -197,18 +203,22 @@ function textPiece(
   };
 }
 
+// A code paragraph's text as a code block, or as a line of the code block before it.
+function codePiece(content: StoredNode[], role: Extract<ParagraphRole, { kind: 'code' }>): Piece {
+  const text = plainText(content);
+  return {
+    kind: 'block',
+    node: withContent('codeBlock', {}, text ? [{ type: 'text', text }] : []),
+    ...(role.lines ? { line: true } : {}),
+  };
+}
+
 // The piece one part of a paragraph, between page breaks, gives.
 function pieceOf(content: StoredNode[], shape: ParagraphShape): Piece {
   const object = objectBlock(content, shape.display);
   if (object) return { kind: 'block', node: object };
   const { role } = shape;
-  if (role.kind === 'code') {
-    const text = plainText(content);
-    return {
-      kind: 'block',
-      node: withContent('codeBlock', {}, text ? [{ type: 'text', text }] : []),
-    };
-  }
+  if (role.kind === 'code') return codePiece(content, role);
   if (role.kind === 'caption' || content.some(isLabel)) {
     return captionOf(content, true, shape.bookmarks) ?? textPiece(content, shape);
   }
@@ -223,12 +233,12 @@ function pieceOf(content: StoredNode[], shape: ParagraphShape): Piece {
 
 // What an empty paragraph gives when it is not an empty paragraph: nothing when its only content is
 // its section's properties, which the writer adds for an empty section or one ending in a table,
-// and a rule when its only border is the bottom one.
-function emptyPieces(pPr: XmlElement | null): Piece[] | null {
+// and a rule when its only border is the bottom one or its style is a rule's.
+function emptyPieces(pPr: XmlElement | null, role: ParagraphRole): Piece[] | null {
   if (isOn(childElement(pPr, 'w:pageBreakBefore'))) return null;
   if (childElement(pPr, 'w:sectPr')) return [];
   const borders = childElements(childElement(pPr, 'w:pBdr'));
-  if (borders.length === 1 && borders[0]?.name === 'w:bottom')
+  if (role.kind === 'rule' || (borders.length === 1 && borders[0]?.name === 'w:bottom'))
     return [{ kind: 'block', node: { type: 'rule' } }];
   return null;
 }
@@ -309,7 +319,7 @@ export function readParagraph(p: XmlElement, reading: ParagraphReading): Piece[]
   warnParagraphFormatting(pPr, numbering !== null, reading);
   // A paragraph that held only pictures, objects or shapes left out goes with them.
   if (!content.length && PICTURES.some((name) => findElement(p, name))) return [];
-  const empty = content.length ? null : emptyPieces(pPr);
+  const empty = content.length ? null : emptyPieces(pPr, role);
   if (empty) return empty;
   const appendix = reading.styles.namesOf(styleId).some((name) => /appendix|annex/.test(name));
   const pieces: Piece[] = isOn(childElement(pPr, 'w:pageBreakBefore'))
