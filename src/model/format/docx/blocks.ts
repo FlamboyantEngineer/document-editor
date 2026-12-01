@@ -70,7 +70,7 @@ function codeOf(source: string, node: StoredNode, writing: Writing): string {
 
 // Display math as its source, centred, with its number at the right margin.
 function mathOf(node: StoredNode, writing: Writing): string {
-  const label = countObject(writing.counting, 'equation');
+  const label = writing.pageRegion ? '' : countObject(writing.counting, 'equation');
   const number = label ? `<w:r><w:tab/></w:r>${run(label)}` : '';
   const tabs = label ? '<w:tabs><w:tab w:val="right" w:pos="9000"/></w:tabs>' : '';
   return paragraph(
@@ -131,7 +131,10 @@ export function writeBlocks(content: readonly StoredNode[] | undefined, writing:
   return keptContent(content, writing.suggestions)
     .map((node) => {
       const write = BLOCKS[node.type];
-      return write ? write(node, writing) : writeBlocks(node.content, writing);
+      if (write) return write(node, writing);
+      // A container the writer does not know is written as its content; one with none is reported.
+      if (!node.content) writing.leftOut({ type: node.type, reason: 'unknown' });
+      return writeBlocks(node.content, writing);
     })
     .join('');
 }

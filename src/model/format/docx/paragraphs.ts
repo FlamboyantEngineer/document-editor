@@ -51,12 +51,19 @@ function hasNumberedContent(content: readonly StoredNode[] | undefined): boolean
   );
 }
 
-/** A paragraph in its level's or custom style, numbered at its level where it is structure. */
+/**
+ * A paragraph in its level's or custom style, numbered at its level where it is structure and its
+ * scope numbers paragraphs.
+ */
 export function writeParagraph(node: StoredNode, writing: Writing): string {
   const level = levelOf(node.attrs?.level);
   const custom = customStyle(node, writing);
   const style = custom ? customStyleId(custom) : paragraphLevelStyleId(level);
-  const numbered = writing.structural && hasNumberedContent(node.content);
+  // A paragraph of a scope that numbers none keeps its place in the paragraphs' numbering only
+  // where its style cannot tell its level, a custom style's below level 1; that numbering shows
+  // nothing (`paragraphLevels`).
+  const placed = writing.counting.paragraphsNumbered || (custom !== null && level > 1);
+  const numbered = writing.structural && placed && hasNumberedContent(node.content);
   const numbering = numbered
     ? numberingProperties(writing.counting.numbers.paragraphs, level - 1)
     : '';

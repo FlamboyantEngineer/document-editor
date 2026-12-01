@@ -5,12 +5,15 @@
 // suggestions are accepted or rejected by the writers' rule. The parts are written by the modules
 // in `docx/`, by the style ids and numbering names a reader shares (FORMAT §5).
 
+import { canonicalLanguage, FALLBACK_LANGUAGE } from '../document-values.js';
 import { BASE_TEMPLATE } from '../templates/base-template.js';
+import { templateScopeStyles } from '../templates/template-properties.js';
+import { resolveFootnoteSettings } from '../templates/template-scopes.js';
 import type { DocumentFile, StoredSection } from './document-format.js';
 import { writeBlocks } from './docx/blocks.js';
 import { createWordComments, type WordCommentOptions, writeCommentParts } from './docx/comments.js';
 import { type Counting, startSectionCounting } from './docx/counting.js';
-import { writeFootnotesPart, writeSettingsPart } from './docx/notes.js';
+import { writeFootnotesPart, writeSettingsPart, type WrittenFootnote } from './docx/notes.js';
 import { createWordNumbering, writeNumberingPart } from './docx/numbering.js';
 import {
   CONTENT_TYPES,
@@ -23,6 +26,12 @@ import {
 } from './docx/package.js';
 import { writeRegionPart } from './docx/regions.js';
 import {
+  applyScopedStyles,
+  type ScopedStyles,
+  scopeStyles,
+  TEMPLATE_STYLES,
+} from './docx/section-styles.js';
+import {
   endSection,
   resolveSectionScope,
   type SectionParts,
@@ -32,8 +41,8 @@ import {
 import { writeStylesPart } from './docx/styles.js';
 import { WORD_NAMESPACES, XML_DECLARATION } from './docx/word-xml.js';
 import type { Writing } from './docx/writing.js';
-import type { SuggestionsMode } from './left-out.js';
-import type { TemplateFile } from './template-format.js';
+import type { LeftOutNode, SuggestionsMode } from './left-out.js';
+import type { TemplateFile, TemplateSection } from './template-format.js';
 import { mergeTemplateFiles } from './template-format-resolve.js';
 import type { WriterValues } from './writer-values.js';
 import { writeZip } from './zip.js';
@@ -50,18 +59,36 @@ export interface DocxOptions {
   readonly values?: WriterValues | undefined;
   /** The comment threads the document anchors, from the host's comment store, with authors' names. */
   readonly comments?: WordCommentOptions | undefined;
+  /** Called with each stored node the writer leaves out because it cannot write it. */
+  readonly onLeftOut?: ((node: LeftOutNode) => void) | undefined;
 }
 
 interface WrittenSection {
   readonly body: string;
   readonly scope: SectionScope;
   readonly writing: Writing;
+  /** The styles its template section changes, which its paragraphs take. */
+  readonly scoped: ScopedStyles;
 }
 
 /** The written parts and the document part's relationships to them. */
 interface Parts {
   readonly parts: PackagePart[];
   readonly relationships: PartRelationship[];
+}
+
+// The styles of each template section that sets its own, by its name, each under its own prefix.
+function sectionStyles(template: TemplateFile, file: DocumentFile) {
+  const scoped = new Map<string, ScopedStyles>();
+  for (const { name } of file.sections) {
+    const section = (template.sections ?? []).find((each) => each.name === name);
+    if (!section?.styles || scoped.has(section.name)) continue;
+    const prefix = `Section${String(scoped.size + 1)}`;
+    const styles = templateScopeStyles(template, section);
+    scoped.set(section.name, scopeStyles(template, { name: section.name, prefix, styles }));
+  }
+  return (section: TemplateSection | null) =>
+    (section && scoped.get(section.name)) ?? TEMPLATE_STYLES;
 }
 
 function writeSections(file: DocumentFile, template: TemplateFile, options: DocxOptions) {
@@ -71,12 +98,18 @@ function writeSections(file: DocumentFile, template: TemplateFile, options: Docx
   const shared = {
     suggestions,
     values: options.values ?? {},
+    storedValues: file.values ?? {},
+    leftOut: options.onLeftOut ?? (() => undefined),
     links: [],
     footnotes: [],
     footnoteLinks: [],
     comments: createWordComments(content, { ...options.comments, suggestions }),
     structural: true,
+    pageRegion: false,
   };
+  const scopedOf = sectionStyles(template, file);
+  // The text after each footnote's number in its note, its section's.
+  const suffixes: string[] = [];
   let counting: Counting | null = null;
   const sections = file.sections.map((section: StoredSection): WrittenSection => {
     const scope = resolveSectionScope(template, section);
@@ -86,9 +119,15 @@ function writeSections(file: DocumentFile, template: TemplateFile, options: Docx
       numbering,
     );
     const writing: Writing = { ...shared, counting };
-    return { body: writeBlocks(section.content, writing), scope, writing };
+    const scoped = scopedOf(scope.templateSection);
+    const body = applyScopedStyles(writeBlocks(section.content, writing), scoped);
+    const { suffix } = resolveFootnoteSettings(template, scope.templateSection);
+    while (suffixes.length < shared.footnotes.length) suffixes.push(suffix);
+    return { body, scope, writing, scoped };
   });
-  return { sections, numbering, shared };
+  const footnotes = (): WrittenFootnote[] =>
+    shared.footnotes.map((runs: string, index) => ({ runs, suffix: suffixes[index] ?? '' }));
+  return { sections, numbering, shared, footnotes };
 }
 
 // Each section's header and footer parts, one part for each distinct content, once any has one.
@@ -97,13 +136,14 @@ function regionParts(sections: readonly WrittenSection[], parts: Parts): Section
   if (!has) return sections.map(() => ({}));
   const written = new Map<string, string>();
   const partOf = (kind: 'header' | 'footer', section: WrittenSection) => {
-    const key = `${kind}:${JSON.stringify(section.scope[kind])}`;
+    const key = `${kind}:${section.scoped.styles[0]?.id ?? ''}:${JSON.stringify(section.scope[kind])}`;
     const known = written.get(key);
     if (known) return known;
     const id = `rId${kind === 'header' ? 'Header' : 'Footer'}${String(written.size + 1)}`;
     const path = `word/${kind}${String(written.size + 1)}.xml`;
     const region = writeRegionPart(kind, section.scope[kind], section.writing);
-    parts.parts.push({ path, type: CONTENT_TYPES[kind], data: region.data });
+    const data = applyScopedStyles(region.data, section.scoped);
+    parts.parts.push({ path, type: CONTENT_TYPES[kind], data });
     parts.parts.push({
       path: path.replace('word/', 'word/_rels/').replace(/\.xml$/, '.xml.rels'),
       type: '',
@@ -135,22 +175,32 @@ export function writeDocx(file: DocumentFile, options: DocxOptions = {}): Uint8A
   const template = options.template
     ? mergeTemplateFiles(BASE_TEMPLATE, options.template)
     : BASE_TEMPLATE;
-  const { sections, numbering, shared } = writeSections(file, template, options);
+  const { sections, numbering, shared, footnotes } = writeSections(file, template, options);
+  const direction = file.direction ?? template.direction ?? 'ltr';
   const parts: Parts = { parts: [], relationships: [] };
   const regions = regionParts(sections, parts);
   const body = sections
     .map((section, index) => {
-      const properties = sectionProperties(section.scope.page, regions[index]);
+      const properties = sectionProperties(section.scope, { parts: regions[index], direction });
       return index < sections.length - 1
         ? endSection(section.body, properties)
         : section.body + properties;
     })
     .join('');
-  addPart(parts, { kind: 'styles', data: writeStylesPart(template) });
+  const styles = writeStylesPart(template, {
+    direction,
+    language:
+      canonicalLanguage(file.language) ?? canonicalLanguage(template.language) ?? FALLBACK_LANGUAGE,
+    sectionStyles: [...new Set(sections.map((section) => section.scoped))].flatMap(
+      (scoped) => scoped.styles,
+    ),
+  });
+  addPart(parts, { kind: 'styles', data: styles });
   addPart(parts, { kind: 'numbering', data: writeNumberingPart(numbering) });
   const names = file.sections.map((section) => section.name ?? '');
   addPart(parts, { kind: 'settings', data: writeSettingsPart(template.footnotes, names) });
-  addPart(parts, { kind: 'footnotes', data: writeFootnotesPart(shared.footnotes) });
+  const notes = writeFootnotesPart(footnotes(), resolveFootnoteSettings(template));
+  addPart(parts, { kind: 'footnotes', data: notes });
   const comments = writeCommentParts(shared.comments);
   if (comments) {
     addPart(parts, { kind: 'comments', data: comments.comments });

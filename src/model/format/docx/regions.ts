@@ -40,7 +40,10 @@ function expandTokens(content: readonly StoredNode[]): StoredNode[] {
   });
 }
 
-/** A header or footer part with a region's content, which is never counted or numbered. */
+/**
+ * A header or footer part with a region's content, which is never counted or numbered: its
+ * headings and paragraphs take no number, and its tables, code, figures and equations no label.
+ */
 export function writeRegionPart(
   kind: 'header' | 'footer',
   content: readonly StoredNode[],
@@ -49,8 +52,12 @@ export function writeRegionPart(
   const links: string[] = [];
   const style = kind === 'header' ? 'Header' : 'Footer';
   const body =
-    writeBlocks(expandTokens(content), { ...writing, links, structural: false }) ||
-    `<w:p><w:pPr><w:pStyle w:val="${style}"/></w:pPr></w:p>`;
+    writeBlocks(expandTokens(content), {
+      ...writing,
+      links,
+      structural: false,
+      pageRegion: true,
+    }) || `<w:p><w:pPr><w:pStyle w:val="${style}"/></w:pPr></w:p>`;
   const element = kind === 'header' ? 'w:hdr' : 'w:ftr';
   return { data: `${XML_DECLARATION}<${element} ${WORD_NAMESPACES}>${body}</${element}>`, links };
 }
