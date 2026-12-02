@@ -97,6 +97,27 @@ describe('the selection toolbar', () => {
     await waitFor(() => expect(toolbar()).toBeNull());
   });
 
+  it('DOCE-EDITOR-4.21 shows once a press on the document ends, let go or cancelled', async () => {
+    const { view, select } = await setup();
+    for (const end of ['pointerup', 'pointercancel']) {
+      // A press on the document holds the toolbar back while the reader selects.
+      act(() => {
+        view.dom.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+      });
+      select('plain');
+      await waitFor(() => expect(toolbar()).toBeNull());
+      // The browser cancels a press when a touch turns into a scroll; that ends it too.
+      act(() => {
+        window.dispatchEvent(new PointerEvent(end, { bubbles: true }));
+      });
+      await waitFor(() => expect(toolbar()).toBeInTheDocument());
+      act(() => {
+        view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 2)));
+      });
+      await waitFor(() => expect(toolbar()).toBeNull());
+    }
+  });
+
   it('DOCE-EDITOR-4.21 takes focus on Alt+F10 and hides on Escape until the selection changes', async () => {
     const { user, select } = await setup();
     select('plain');

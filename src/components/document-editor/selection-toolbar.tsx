@@ -107,16 +107,20 @@ function useDocumentFocus(view: EditorView | null) {
     const onDown = (event: PointerEvent) => {
       if (event.button === 0) setPressing(true);
     };
+    // A press ends when it is let go, or when the browser cancels it, as it does when a touch turns
+    // into a scroll: otherwise the toolbar would wait for a release that never comes.
     const onUp = () => setPressing(false);
     dom.addEventListener('focusin', onFocusIn);
     dom.addEventListener('focusout', onFocusOut);
     dom.addEventListener('pointerdown', onDown);
     owner?.addEventListener('pointerup', onUp);
+    owner?.addEventListener('pointercancel', onUp);
     return () => {
       dom.removeEventListener('focusin', onFocusIn);
       dom.removeEventListener('focusout', onFocusOut);
       dom.removeEventListener('pointerdown', onDown);
       owner?.removeEventListener('pointerup', onUp);
+      owner?.removeEventListener('pointercancel', onUp);
     };
   }, [view]);
   return { focused, pressing };
