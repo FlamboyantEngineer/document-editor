@@ -3,6 +3,7 @@
 // binding, and with it the realtime library, loads only now (DOCE-SESSION-3.1).
 
 import type { Node as ProseMirrorNode, Schema } from 'prosemirror-model';
+import type { RefusedReading } from '../collab/refused-content.js';
 import type { EditorHost, HostError, HostResult } from '../host/adapters.js';
 import type { EditorCapabilities } from '../host/capabilities.js';
 import type { DocumentDraft, RoomConnection, RoomState } from '../host/session-adapters.js';
@@ -35,6 +36,12 @@ export interface OpenedRoom {
   unreadable: WritableStore<HostError | null>;
   /** Whether a replacement room document is waiting for its template. */
   reloading: WritableStore<boolean>;
+  /**
+   * What the writer typed that the room refused (DOCE-SESSION-3.11): the readings of reloads not
+   * shown yet, written again when a reload is shown, and the insertions written again so, which a
+   * later reload does not write again.
+   */
+  refusedTyping: { pending: RefusedReading[]; restored: Set<string> };
 }
 
 /** An error as a failure of the room's: its content cannot be read, or it cannot be reached. */
@@ -139,6 +146,7 @@ export async function openRoom(
     draft: draft ?? null,
     unreadable,
     reloading: createValueStore(false),
+    refusedTyping: { pending: [], restored: new Set<string>() },
   };
   return { ok: true, value: opened };
 }

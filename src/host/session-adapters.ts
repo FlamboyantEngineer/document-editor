@@ -107,6 +107,12 @@ export interface RoomReload<Doc = unknown> {
   reason: string;
   doc: Doc;
   previous: Doc;
+  /**
+   * The insertions of `previous` the room refused, as collaboration-tools' provider names them (a
+   * Yjs id set), when the connection knows them: the editor writes the text its writer typed in
+   * their own pending insertion there again (DOCE-SESSION-3.11).
+   */
+  refused?: unknown;
 }
 
 /** What a room connection starts from: a draft's state and unconfirmed changes. */
