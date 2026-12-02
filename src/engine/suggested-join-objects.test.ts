@@ -199,3 +199,78 @@ describe('A join across objects while suggesting', () => {
     expect(suggestionRefusalReason(tr)).not.toBeNull();
   });
 });
+
+describe('A join over another writer’s suggestion while suggesting', () => {
+  const inserted = (value: string, author: string): StoredNode => ({
+    type: 'text',
+    text: value,
+    marks: [{ type: 'insertion', attrs: { id: `s-${author}`, author } }],
+  });
+  const marked = (...content: StoredNode[]): StoredNode => ({ type: 'paragraph', content });
+
+  // Deletes from `from` (plus an offset) to `to` (plus an offset) as Ada, and gives what suggest
+  // mode made of it and why it refused, if it did.
+  function deleteAcross(
+    content: StoredNode[],
+    [from, fromOffset]: [string, number],
+    [to, toOffset]: [string, number],
+  ) {
+    const state = stateOf(content);
+    const tr = state.tr.delete(at(state.doc, from, fromOffset), at(state.doc, to, toOffset));
+    const suggested = suggestTransaction(tr, state, { author: 'ada', newId: () => 'sada0001' });
+    return { suggested, reason: suggested ? null : suggestionRefusalReason(tr, { author: 'ada' }) };
+  }
+
+  it('DOCE-SUGGESTIONS-1.9 DOCE-SUGGESTIONS-1.5 refuses a join whose deleted text holds another writer’s pending insertion, as pending', () => {
+    const { suggested, reason } = deleteAcross(
+      [
+        paragraph('The system shall report each fault.'),
+        marked(text('The '), inserted('new ', 'grace'), text('operator acknowledges each alarm.')),
+      ],
+      ['each fault', 10],
+      ['acknowledges', 12],
+    );
+    expect(suggested).toBeNull();
+    expect(reason).toBe('pending');
+  });
+
+  it('DOCE-SUGGESTIONS-1.14 DOCE-SUGGESTIONS-1.5 refuses a join across a list into an assistant’s pending insertion, as pending', () => {
+    const { suggested, reason } = deleteAcross(
+      [
+        paragraph('The operator acknowledges each alarm.'),
+        list,
+        marked(text('Reports follow'), inserted(' with their time', 'assistant'), text('.')),
+      ],
+      ['acknowledges', 12],
+      ['their time', 10],
+    );
+    expect(suggested).toBeNull();
+    expect(reason).toBe('pending');
+  });
+
+  it('DOCE-SUGGESTIONS-1.14 DOCE-SUGGESTIONS-1.5 says pending, not object, when the joined text would copy another writer’s suggestion', () => {
+    const { suggested, reason } = deleteAcross(
+      [
+        paragraph('The operator acknowledges each alarm.'),
+        list,
+        marked(text('Reports follow'), inserted(' with their time', 'assistant'), text('.')),
+      ],
+      ['acknowledges', 12],
+      ['Reports follow', 7],
+    );
+    expect(suggested).toBeNull();
+    expect(reason).toBe('pending');
+  });
+
+  it('DOCE-SUGGESTIONS-1.9 joins over the writer’s own pending insertion, which goes with the join', () => {
+    const { suggested } = deleteAcross(
+      [
+        paragraph('The system shall report each fault.'),
+        marked(text('The '), inserted('new ', 'ada'), text('operator acknowledges each alarm.')),
+      ],
+      ['each fault', 10],
+      ['acknowledges', 12],
+    );
+    expect(suggested).not.toBeNull();
+  });
+});

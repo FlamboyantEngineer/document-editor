@@ -524,14 +524,6 @@ div.de-host-view {
   display: none;
 }
 
-/* An offered completion takes no room on a forced line: its text overflows from the caret, so the
-   line keeps the engine's breaks (DOCE-PAGINATION-11.8). */
-:where(.de-document-editor[data-text-layout='pretext']) .de-forced-lines .de-inline-completion {
-  display: inline-block;
-  width: 0;
-  white-space: pre;
-}
-
 /* Inline code on a forced line keeps its padding on each line piece, as the engine lays it out
    (DOCE-PAGINATION-11.2), so a continuation line's text starts where the engine put it. */
 :where(.de-document-editor) :is(.de-forced-lines:not(pre), .de-forced-lines :not(pre)) > code {

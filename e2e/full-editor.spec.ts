@@ -111,9 +111,10 @@ test.describe('full editor lab', () => {
     await page.keyboard.press('End');
     await page.keyboard.press('Enter');
     await page.keyboard.type('Recovery takes');
-    await expect(content(page).locator('.de-inline-completion')).toHaveText(
-      ' less than one second.',
-    );
+    // The offer is drawn word by word.
+    await expect
+      .poll(() => content(page).locator('.de-inline-completion').allTextContents())
+      .toEqual([' less ', 'than ', 'one ', 'second.']);
     await page.keyboard.press('Tab');
     await expect(content(page).locator('.de-inline-completion')).toHaveCount(0);
     await expect(
@@ -130,7 +131,7 @@ test.describe('full editor lab', () => {
     await page.keyboard.press('End');
     await page.keyboard.press('Enter');
     await page.keyboard.type('Recovery takes');
-    await expect(content(page).locator('.de-inline-completion')).toHaveCount(1);
+    await expect(content(page).locator('.de-inline-completion').first()).toBeVisible();
     await page.keyboard.press('Tab');
     await expect(
       content(page).locator('span[data-au="ada"][data-ai="lab-completion"]', {

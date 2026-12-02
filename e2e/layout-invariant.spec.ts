@@ -356,15 +356,13 @@ test.describe('DOCE-LABS-8.3 the caret at forced line starts', () => {
   });
 });
 
-test.describe('DOCE-LABS-8.4 inline offers keep the drawn lines', () => {
-  test('DOCE-LABS-8.4 DOCE-PAGINATION-11.8 an inline completion offer inside a full line wraps nothing', async ({
-    page,
-  }, testInfo) => {
-    test.skip(testInfo.project.name !== 'chromium', 'checked at a device pixel ratio of 1');
+test.describe('DOCE-LABS-8.4 inline offers are laid out with their lines', () => {
+  // Opens the long lab with lines forced on the pages near the screen, and the line starts of
+  // its first paragraph of three lines or more.
+  async function openLong(page: Page) {
     await page.goto('stress-long.html');
     await waitForLab(page);
     await settle(page);
-    // Lines are forced on the pages near the screen: bring the body text after the contents there.
     await page
       .locator('.de-document-editor__content .pm-page')
       .nth(2)
@@ -377,15 +375,19 @@ test.describe('DOCE-LABS-8.4 inline offers keep the drawn lines', () => {
       )
       .toBe(true);
     const starts = await lineStartsOf(page, 3);
-    const [first] = starts ?? [];
-    if (!first) throw new Error('No paragraph with three lines.');
-    // At the end of a full first line, so the offer drawn after the caret has no room on it.
-    await page.mouse.click(first.x, first.y);
-    await page.keyboard.press('End');
-    await page.keyboard.type(' and');
+    const [first, second] = starts ?? [];
+    if (!first || !second) throw new Error('No paragraph with three lines.');
+    return { first, second };
+  }
+
+  // Types after the caret, waits for the offer, and reads the lines its block draws against
+  // those the engine computed, and the words of the block's own text the offer lies over.
+  async function offerAfter(page: Page, typed: string) {
+    await page.keyboard.type(typed);
     const offer = page.locator('.de-document-editor__content .de-inline-completion');
-    await expect(offer).toHaveCount(1);
-    const block = await offer.evaluate((element) => {
+    await expect(offer.first()).toBeVisible();
+    await expect.poll(async () => (await offer.allTextContents()).join('')).toBe(' as planned.');
+    const block = await offer.first().evaluate((element) => {
       const forced = element.closest('.de-forced-lines');
       return {
         page: [...document.querySelectorAll('.pm-page')].findIndex((each) =>
@@ -397,7 +399,62 @@ test.describe('DOCE-LABS-8.4 inline offers keep the drawn lines', () => {
       };
     });
     const [drawn] = await readDrawnLines(page, [block]);
-    expect(drawn?.length, 'lines drawn with the offer showing').toBe(block.computed);
+    const covered = await offer.evaluateAll((words) => {
+      const forced = words[0]?.closest('.de-forced-lines');
+      if (!forced) return ['no block'];
+      const boxes = words.flatMap((word) => [...word.getClientRects()]);
+      const range = document.createRange();
+      const hits: string[] = [];
+      const walker = document.createTreeWalker(forced, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (words.some((word) => word.contains(node))) continue;
+        const text = node.textContent ?? '';
+        for (let at = 0; at < text.length; at += 1) {
+          if (!text[at]?.trim()) continue;
+          range.setStart(node, at);
+          range.setEnd(node, at + 1);
+          const glyph = range.getBoundingClientRect();
+          const over = boxes.some(
+            (box) =>
+              glyph.left < box.right - 1 &&
+              glyph.right > box.left + 1 &&
+              glyph.top < box.bottom - 2 &&
+              glyph.bottom > box.top + 2,
+          );
+          if (over) hits.push(text.slice(Math.max(0, at - 4), at + 4));
+        }
+      }
+      return hits;
+    });
+    return { drawn: drawn?.length, computed: block.computed, covered };
+  }
+
+  test('DOCE-LABS-8.4 DOCE-PAGINATION-11.8 an offer at the end of a full line goes on to the next', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium', 'checked at a device pixel ratio of 1');
+    const { first } = await openLong(page);
+    // At the end of a full first line, so the offer drawn after the caret has no room on it.
+    await page.mouse.click(first.x, first.y);
+    await page.keyboard.press('End');
+    const shown = await offerAfter(page, ' and');
+    expect(shown.drawn, 'lines drawn with the offer showing').toBe(shown.computed);
+    expect(shown.covered, 'text the offer lies over').toEqual([]);
+  });
+
+  test('DOCE-LABS-8.4 DOCE-PAGINATION-11.8 an offer inside a line moves the text after it along', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium', 'checked at a device pixel ratio of 1');
+    const { second } = await openLong(page);
+    // Inside the second line, with text after the caret on it.
+    await page.mouse.click(second.x + 60, second.y);
+    const shown = await offerAfter(page, ' and');
+    expect(shown.drawn, 'lines drawn with the offer showing').toBe(shown.computed);
+    expect(shown.covered, 'text the offer lies over').toEqual([]);
+    // Dismissed, the line is as it was.
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.de-document-editor__content .de-inline-completion')).toHaveCount(0);
   });
 });
 

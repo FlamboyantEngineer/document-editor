@@ -129,6 +129,52 @@ function textToStrike(node: ProseMirrorNode, pos: number): { from: number; to: n
   return runs;
 }
 
+const SUGGESTION_MARKS = new Set(['insertion', 'deletion', 'format_change']);
+
+// Whether a node is another writer's pending suggestion: a suggestion mark, a block suggested
+// inserted, or a block formatting record that is not the writer's. A block suggested deleted keeps
+// its own author, and its writer is its deletion marks'.
+function isOthersSuggestion(node: ProseMirrorNode, author: string | null): boolean {
+  const record: unknown = node.attrs.suggestionFormat;
+  const recordAuthor =
+    record && typeof record === 'object' ? (record as { author?: unknown }).author : undefined;
+  const kind: unknown = node.attrs.suggestionSplitKind;
+  return (
+    node.marks.some(
+      (mark) => SUGGESTION_MARKS.has(mark.type.name) && mark.attrs.dataAuthor !== author,
+    ) ||
+    (Boolean(kind) && kind !== 'deletion' && node.attrs.dataAuthor !== author) ||
+    (recordAuthor !== undefined && recordAuthor !== author)
+  );
+}
+
+// Whether a block holds another writer's pending suggestion, which striking the block with a join
+// would decide unread: accepting the join removes it, whoever decides (DOCE-SUGGESTIONS-1.9).
+function holdsOthersSuggestion(block: ProseMirrorNode, author: string | null): boolean {
+  let held = isOthersSuggestion(block, author);
+  block.descendants((node) => {
+    held ||= isOthersSuggestion(node, author);
+    return !held;
+  });
+  return held;
+}
+
+/**
+ * Whether a range runs from one text block into a later sibling whose blocks hold another
+ * writer's pending suggestion, so a join cannot be suggested over it (the reason `pending`).
+ */
+export function joinsOverOthersSuggestion(
+  doc: ProseMirrorNode,
+  [from, to]: readonly [number, number],
+  author: string | null,
+): boolean {
+  const $from = doc.resolve(from);
+  const $to = doc.resolve(to);
+  if ($from.sameParent($to)) return false;
+  const blocks = siblingBlocks($from, $to);
+  return Boolean(blocks?.some(({ node }) => holdsOthersSuggestion(node, author)));
+}
+
 // Whether the joined text holds no suggestion but the writer's own insertions: another writer's
 // suggestion or a pending deletion cannot be copied into the joined block, whose text is all the
 // writer's insertion.
@@ -173,6 +219,7 @@ export function suggestJoin(
   if ($from.sameParent($to)) return undefined;
   const blocks = siblingBlocks($from, $to);
   if (!blocks) return holdsContent(tr.doc, [from, to]) ? undefined : null;
+  if (blocks.some(({ node }) => holdsOthersSuggestion(node, author))) return null;
   if (blocks.every((block) => ownInserted(block, author))) {
     tr.replaceWith(from, to, inline);
     return from + inline.size;
