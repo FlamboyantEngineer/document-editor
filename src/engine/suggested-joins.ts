@@ -4,6 +4,7 @@
 
 import type { Fragment, Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
 import { addMarkInOrder } from '../model/index.js';
+import { noteCopiedStep } from './provenance.js';
 import { insertedBlock, isOwnInserted, markBlocksInserted } from './suggested-blocks.js';
 import { hasKindAttrs } from './suggested-objects.js';
 import { markOf, type Suggesting } from './suggestions.js';
@@ -170,6 +171,7 @@ function strikeAndJoin(
   const joined = ownInserted(first, author)
     ? first.node.type.create(first.node.attrs, content, first.node.marks)
     : insertedBlock(suggesting, first.node, { id, content });
+  noteCopiedStep(tr);
   tr.insert(end, joined);
   markBlocksInserted(suggesting, [end, end + joined.nodeSize], id);
   const start = tr.steps.length;
