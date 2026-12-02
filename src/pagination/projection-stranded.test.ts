@@ -2,13 +2,16 @@
 // marker, or with a table whose rows differ in length, as the change arrives from elsewhere.
 
 import type { Node } from 'prosemirror-model';
+import { TextSelection } from 'prosemirror-state';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { installFakeCanvas } from '../../test/canvas-fixtures.js';
 import { footnoteState, note, paragraph, text, textPos } from '../../test/footnote-fixtures.js';
 import { heldEngine } from '../../test/pages-fixtures.js';
 import { edit, mount } from '../../test/projection-fixtures.js';
 import { markRemote } from '../engine/transaction-kind.js';
-import { BASE_TEMPLATE, type StoredNode } from '../model/index.js';
+import { BASE_TEMPLATE, projectDocument, type StoredNode } from '../model/index.js';
+import { createProjectionMap } from './projection-map.js';
+import { projectionSelection } from './selection-mirror.js';
 import { createPagesTextEngine } from './text-engine.js';
 
 beforeEach(() => {
@@ -52,7 +55,7 @@ const notes = () =>
   ]);
 
 describe('a footnote entry without its marker', () => {
-  it('DOCE-PAGINATION-7.29 draws it without a number on its section’s first page, as a fresh layout does', () => {
+  it('DOCE-PAGINATION-7.29 draws no entry for a footnote no marker cites, as a fresh layout of the document does', () => {
     let after: ReturnType<typeof notes> | null = null;
     const drawn = withPages(notes(), ({ projection, drain }) => {
       expect(drawnEntries(projection.view.dom)).toEqual([['1|First note'], ['2|Second note']]);
@@ -62,26 +65,38 @@ describe('a footnote entry without its marker', () => {
       after = projection.state;
       return drawnEntries(projection.view.dom);
     });
-    expect(drawn).toEqual([['1|First note', '|Second note'], []]);
+    expect(drawn).toEqual([['1|First note'], []]);
     if (!after) throw new Error('No state');
     expect(withPages(after, ({ projection }) => drawnEntries(projection.view.dom))).toEqual(drawn);
   });
 
-  it('DOCE-PAGINATION-7.29 draws no entry left empty without its marker', () => {
+  it('DOCE-PAGINATION-7.29 maps a caret inside such an entry to no place of the pages, without an error', () => {
     const state = footnoteState([
-      paragraph(text('Alpha '), note('n1', 'First note'), text(' Beta '), {
-        type: 'footnote',
-        attrs: { id: 'n2' },
-        content: [],
-      }),
+      paragraph(text('Alpha '), note('n1', 'First note'), text(' Beta')),
+      paragraph(text('Gamma '), note('n2', 'Second note, which runs on')),
     ]);
-    const drawn = withPages(state, ({ projection, drain }) => {
-      const at = textPos(projection.state, ' Beta ') + ' Beta '.length;
-      edit(projection, (each) => markRemote(each.tr.delete(at, at + 1)));
-      drain();
-      return drawnEntries(projection.view.dom);
+    let marker = -1;
+    state.doc.descendants((node, pos) => {
+      if (node.type.name === 'footnote_reference' && node.attrs.footnoteId === 'n2') marker = pos;
     });
-    expect(drawn).toEqual([['1|First note']]);
+    const canonical = state.apply(markRemote(state.tr.delete(marker, marker + 1))).doc;
+    const blocks: Node[] = [];
+    canonical.descendants((node) => {
+      if (node.type.name !== 'page_content') return true;
+      node.forEach((block) => blocks.push(block));
+      return false;
+    });
+    const projection = projectDocument(canonical, [[blocks]]);
+    const map = createProjectionMap(projection);
+    let inEntry = -1;
+    canonical.descendants((node, pos) => {
+      if (node.type.name === 'footnote_entry' && node.attrs.footnoteId === 'n2') inEntry = pos + 21;
+    });
+    expect(inEntry).toBeGreaterThan(projection.content.size);
+    expect(map.toProjection(inEntry, 1)).toBeNull();
+    const caret = TextSelection.create(canonical, inEntry);
+    const near = TextSelection.atStart(projection);
+    expect(projectionSelection(map, caret, near).head).toBe(near.head);
   });
 });
 
