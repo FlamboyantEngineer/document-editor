@@ -230,6 +230,24 @@ describe('the shortcut table', () => {
     expect(matchesShortcut(zooming, 'zoom-in', press({ key: '=', ctrlKey: true }))).toBe(true);
   });
 
+  it('DOCE-EDITING-2.14 lists the region keys, remappable and unbindable', () => {
+    const table = DEFAULT_SHORTCUTS;
+    expect(matchesShortcut(table, 'next-region', press({ key: 'F6' }))).toBe(true);
+    expect(matchesShortcut(table, 'previous-region', press({ key: 'F6', shiftKey: true }))).toBe(
+      true,
+    );
+    expect(matchesShortcut(table, 'focus-toolbar', press({ key: 'F10', altKey: true }))).toBe(true);
+    expect(matchesShortcut(table, 'focus-document', press({ key: 'Escape' }))).toBe(true);
+    const remapped = resolveShortcuts({ 'next-region': 'Mod-F6', 'focus-toolbar': null });
+    expect(matchesShortcut(remapped, 'next-region', press({ key: 'F6' }))).toBe(false);
+    expect(matchesShortcut(remapped, 'next-region', press({ key: 'F6', ctrlKey: true }))).toBe(
+      true,
+    );
+    expect(matchesShortcut(remapped, 'focus-toolbar', press({ key: 'F10', altKey: true }))).toBe(
+      false,
+    );
+  });
+
   it('DOCE-EDITOR-6.2 binds the remapped keys in the document keymap and holds the table', () => {
     const shortcuts = { bold: 'Mod-Shift-b' } as const;
     const state = EditorState.create({
