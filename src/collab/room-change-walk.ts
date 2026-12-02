@@ -152,10 +152,12 @@ function readAttrs(tally: Tally, a: Node, b: Node): void {
 }
 
 // A change of a block's suggested break: setting one proposes it; clearing a break taken away
-// withdraws or rejects it, clearing a break added accepts it, a decision.
+// withdraws or rejects it, clearing a break added accepts it, a decision. A break rewritten in
+// place clears the one it had too, so another writer's break is never taken over as one's own.
 function readBreak(tally: Tally, was: SuggestedBreak | null, is: SuggestedBreak | null): void {
   if (is) tally.proposed(is.author);
-  else if (was?.change === 'delete') tally.withdrawn(was.author);
+  if (!was) return;
+  if (was.change === 'delete') tally.withdrawn(was.author);
   else tally.need('decide');
 }
 

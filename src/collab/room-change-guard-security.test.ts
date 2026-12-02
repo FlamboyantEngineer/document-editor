@@ -65,6 +65,7 @@ import { diffNodes } from './diff.js';
 import { checkDocumentChange } from './guard-content.js';
 import { wholeValuesOf } from './guard-shape.js';
 import { openRoomChangeGuard, type RoomChangeGuardOptions } from './room-change-guard.js';
+import { readContentChange } from './room-change-walk.js';
 import { createRoomScope } from './room-scope.js';
 
 const file = (text: string): DocumentFile => ({
@@ -3689,6 +3690,33 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 what stays refused around anothe
     ] as const) {
       expect(checkDocumentChange({ before, after: taken, actor, permissions })).toBe(false);
       expect(checkDocumentChange({ before, after: added, actor, permissions })).toBe(false);
+    }
+  });
+
+  it('refuses a suggester rewriting another writer’s suggested break as their own', () => {
+    const before = linSplit().doc;
+    const pos = brokenBlock(before);
+    const state = EditorState.create({ doc: before });
+    const rewritten = (change: string) =>
+      state.tr.setNodeAttribute(pos, 'suggestionBreak', {
+        change,
+        id: 'c0000077',
+        author: 'grace',
+      }).doc;
+    // Lin's break added, taken over as grace's, or turned into grace's break taken away: the walk
+    // reads lin's break cleared, a decision, beside grace's proposal, and the guard refuses it.
+    for (const change of ['insert', 'delete']) {
+      const read = readContentChange(before, rewritten(change));
+      expect([...read.needs]).toContain('decide');
+      expect(read.proposed).toEqual(new Set(['grace']));
+      expect(
+        checkDocumentChange({
+          before,
+          after: rewritten(change),
+          actor: 'grace',
+          permissions: suggester,
+        }),
+      ).toBe(false);
     }
   });
 
