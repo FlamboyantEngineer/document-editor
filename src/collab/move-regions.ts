@@ -26,7 +26,7 @@ const blockMoves = new WeakMap<Y.Transaction, boolean>();
  * blocks that stay the same shared blocks inserts its writer's own text, which no repair reads as a
  * copy of anything.
  */
-export function movesBlocks(transaction: Y.Transaction, schema: Schema): boolean {
+function movesBlocks(transaction: Y.Transaction, schema: Schema): boolean {
   const known = blockMoves.get(transaction);
   if (known !== undefined) return known;
   let moves = false;
