@@ -122,6 +122,8 @@ function applyKeeping(
   const pieces = inline ? textPieces(tr.doc, range, inside) : between(range, blocks);
   // Nothing to keep inside, and for text, all of it in one block: the step applies as it is.
   if (inside.length === 0 && (!inline || isWhole(pieces, range))) return applyExactly(tr, step);
+  // Blocks kept whole while the step puts back what they replaced would hold the text twice.
+  if (blocks.length > 0 && step.slice.size > 0) return 'failed';
   for (const [from, to] of pieces.reverse()) tr.delete(from, to);
   if (step.slice.size > 0) tr.replace(step.from, step.from, step.slice);
   return blocks.length > 0 ? 'kept' : 'applied';

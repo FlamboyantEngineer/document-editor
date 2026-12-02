@@ -316,6 +316,25 @@ describe('undo after another writer changed the same place', () => {
     expect(ada.state.doc.eq(before)).toBe(true);
   });
 
+  it.each(['- ', '# ', '> '])(
+    'DOCE-COLLAB-6.11 redoes the typing rule %s without doubling a paragraph another writer typed in since',
+    async (rule) => {
+      const { ada, grace, sync } = await room();
+      ada.caret('one');
+      ada.write(rule);
+      await sync();
+      expect(ada.undo()).toBe(true);
+      await sync();
+      grace.caret('five');
+      grace.write('GRACE ');
+      await sync();
+      expect(ada.redo()).toBe(true);
+      await sync();
+      expect(count(ada, 'one two three four')).toBe(1);
+      expect(count(ada, 'GRACE')).toBeLessThanOrEqual(1);
+    },
+  );
+
   it('DOCE-COLLAB-6.11 answers false when everything it would take back is already gone', async () => {
     const { ada, grace, sync } = await room();
     ada.caret('five');

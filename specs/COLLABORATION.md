@@ -339,7 +339,7 @@ A writer's undo (DOCE-COLLAB-6.3) shall take back only that writer's own change,
 - Text another writer typed since stays where it is, outside what the undo deletes; a block that holds it, such as a table they typed in, stays whole, and the editor tells the reader so through `feedback` (`undoKeptForOthers`). Such an undo uses its step even when it kept everything.
 - A paragraph break taken back joins the two paragraphs again with another writer's text in place; a join taken back splits the paragraph again at the same place; another writer's own paragraph break stays.
 - A change that only gives a block another element id or writer is left as it is, so no two blocks share an id.
-- Where a step taken back no longer applies to the document, the whole change is reverted by its items instead, never taken back in part.
+- Where a step taken back no longer applies to the document, or would put back blocks beside the ones kept for another writer's text, so the text would show twice, the whole change is reverted by its items instead, never taken back in part.
 
 The undo shall reach the shared document as the writer's undo, so their redo puts it back: redo after undo, with no other change between, gives the document before the undo. An undo or a redo with nothing left to take back shall answer false and leave the document as it is. Changes from the shared document that wait shall come in before the undo, so it maps through them.
 
