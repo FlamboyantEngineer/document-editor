@@ -356,6 +356,43 @@ test.describe('full editor lab', () => {
     await expect(dialog.getByText('How many blocks the document holds.')).toBeVisible();
   });
 
+  test("DOCE-EDITOR-4.10 lines up each menu's labels and opens the find bar at Replace from Edit", async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('full-editor');
+    await content(page).locator('p').filter({ hasText: 'Each requirement names' }).first().click();
+    const menubar = page.getByRole('menubar');
+    // Where each item's label text starts, for the menu open.
+    const starts = () =>
+      page
+        .getByRole('menu')
+        .last()
+        .locator('.ui-menu-item__label')
+        .evaluateAll((labels) =>
+          labels.map((label) => {
+            const range = document.createRange();
+            range.selectNodeContents(label);
+            return Math.round(range.getBoundingClientRect().left);
+          }),
+        );
+    for (const name of ['Edit', 'Insert', 'Format', 'View', 'Tools']) {
+      await menubar.getByRole('menuitem', { name }).click();
+      const shown = await starts();
+      expect(shown.length, name).toBeGreaterThan(2);
+      expect(new Set(shown).size, `${name} starts its labels at ${shown.join(', ')}`).toBe(1);
+      await page.keyboard.press('Escape');
+    }
+    await menubar.getByRole('menuitem', { name: 'Edit' }).click();
+    const edit = page.getByRole('menu').last();
+    for (const label of ['Cut', 'Copy', 'Paste', 'Paste as plain text'])
+      await expect(
+        edit.getByRole('menuitem', { name: new RegExp(`^${label} Control`) }),
+      ).toHaveCount(1);
+    await edit.getByRole('menuitem', { name: /^Replace in document/ }).click();
+    await expect(page.getByRole('textbox', { name: 'Replace with' })).toBeFocused();
+  });
+
   test('DOCE-EDITOR-4.10 offers the editor commands and the host File menu in a menubar', async ({
     lab,
     page,

@@ -17,10 +17,10 @@ Verification: `test/start-labs.test.ts`
 
 ### DOCE-LABS-1.2 - Lab toolbar
 
-Every lab page and the lab index shall start with the lab bar of `@flamboyantengineer/ui-components/labs` (UIC-LABS-4), which stays at the top of the page as it scrolls, named Lab settings: on a lab page an All labs link back to the index and the lab's title (the page title without ` · Labs`), on the index the title Labs, then the bar's Stylesheet picker and Theme switch. Each page loads the bar from `labs/build/chrome.js` beside its own bundle, mounted with `mountLabBar` in a shadow root, so neither the chosen stylesheet nor the lab restyles it. Each lab still marks itself ready (`data-lab-ready` on the root) once it has rendered; the chrome marks only the index ready.
+Every lab page and the lab index shall start with the lab bar of `@flamboyantengineer/ui-components/labs` (UIC-LABS-4), which stays at the top of the page as it scrolls, named Lab settings: on a lab page an All labs link back to the index and the lab's title (the page title without ` · Labs`), on the index the title Labs, then the bar's Stylesheet picker and Theme switch. Each page loads the bar from `labs/build/chrome.js` beside its own bundle, mounted with `mountLabBar` in a shadow root, so neither the chosen stylesheet nor the lab restyles it. Each lab still marks itself ready (`data-lab-ready` on the root) once it has rendered; the chrome marks only the index ready. Each page's head shall declare the phone viewport (`width=device-width, initial-scale=1`) and at most one description, its own, so the browser warns of no viewport key it does not know and no two labs share a description.
 
-Implementation: `labs/src/chrome/mount.tsx`, `scripts/build-labs.mjs`, `labs/index.html`
-Verification: `e2e/labs.spec.ts`
+Implementation: `labs/src/chrome/mount.tsx`, `scripts/build-labs.mjs`, `labs/index.html`, `labs/full-editor.html`, `labs/panels.html`, `labs/automation.html`, `labs/import-export.html`, `labs/template-editor.html`
+Verification: `e2e/labs.spec.ts`, `test/lab-pages.test.ts`
 
 ### DOCE-LABS-1.3 - Stylesheet
 

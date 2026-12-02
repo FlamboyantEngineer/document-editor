@@ -28,6 +28,9 @@ function scrollToPage(view: EditorView, page: number): boolean {
   return true;
 }
 
+// A page is a whole number: the field takes no fraction.
+const WHOLE_PAGES: Intl.NumberFormatOptions = { maximumFractionDigits: 0 };
+
 /**
  * The page status, which opens a field to go to a page by its number; drawn again only when the
  * page or the count changes (DOCE-EDITOR-1.7).
@@ -47,8 +50,12 @@ export const PageJump = memo(function PageJump({
   const [target, setTarget] = useState<number | null>(null);
   // Escape cancels: the field's commit as it then loses focus goes nowhere.
   const cancelled = useRef(false);
+  // The field opens empty each time, not with the page it went to last.
   const open = (next: boolean) => {
-    if (next) cancelled.current = false;
+    if (next) {
+      cancelled.current = false;
+      setTarget(null);
+    }
     setOpen(next);
   };
   // The field commits the page on Enter, or as it loses focus, which the editor scrolls to.
@@ -85,6 +92,8 @@ export const PageJump = memo(function PageJump({
             autoFocus
             minValue={1}
             maxValue={pages}
+            step={1}
+            formatOptions={WHOLE_PAGES}
             value={target}
             onChange={setTarget}
             onCommit={go}
