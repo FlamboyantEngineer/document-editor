@@ -10,11 +10,13 @@ import type { EditorState, Transaction } from 'prosemirror-state';
 import { type Step, Transform } from 'prosemirror-transform';
 import type { EditorView } from 'prosemirror-view';
 import { assignElementIds } from '../engine/element-ids.js';
+import { markChangeNotMerged } from '../engine/suggestion-refusal.js';
 import { markRemote, markSystemChange, ROOM_HISTORY_META } from '../engine/transaction-kind.js';
 import { type AnyDelta, readContent, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import { rebasedPart, rebaseSteps } from './rebase.js';
 import { replayChange } from './replay.js';
+import { changedRanges } from './step-ranges.js';
 
 /** What kind of change from the shared document a transaction brings. */
 export type CollabChangeKind = 'remote' | 'undo' | 'system';
@@ -78,6 +80,11 @@ export interface Binding {
   destroy(send?: boolean): void;
 }
 
+interface SendOptions {
+  readonly by?: object | undefined;
+  readonly steps?: readonly Step[] | undefined;
+}
+
 interface Waiting {
   /** The shared document's changes since `confirmed`, as steps. */
   readonly tr: Transform;
@@ -93,7 +100,8 @@ const strongest = (a: CollabChangeKind, b: CollabChangeKind): CollabChangeKind =
       : 'undo';
 
 // The editor's transaction that brings what waits: steps on the document both sides agreed on,
-// with the local steps since then moved after them; the document shared when they do not apply.
+// with the local steps since then moved after them, as `rebased` from the shared document; the
+// document shared when they do not apply. `lost` tells of local steps that could not be kept.
 function bring(
   state: EditorState,
   waiting: Waiting,
@@ -103,27 +111,37 @@ function bring(
   const shared = waiting.tr.steps;
   if (state.doc === binding.confirmed) {
     for (const step of shared) tr.step(step);
-    return { tr, local: false };
+    return { tr, local: false, rebased: [], lost: false };
   }
   const tracked = binding.source.tracked(state);
   const rebased =
     tracked.base === binding.confirmed
       ? rebaseSteps(tr, { base: binding.confirmed, local: tracked.steps, shared })
       : null;
-  if (rebased) return { tr: tr.setSelection(state.selection.map(tr.doc, rebased)), local: true };
+  if (rebased) {
+    tr.setSelection(state.selection.map(tr.doc, rebased.mapping));
+    return { tr, local: true, rebased: rebased.steps, lost: rebased.lost };
+  }
   const replaced = state.tr.replaceWith(0, state.doc.content.size, waiting.tr.doc.content);
   for (const [key, value] of Object.entries(waiting.tr.doc.attrs))
     replaced.setDocAttribute(key, value);
-  return { tr: replaced, local: false };
+  return { tr: replaced, local: false, rebased: [], lost: true };
 }
 
-// Sends the change between two documents to the shared document, under an origin.
+// Sends the change between two documents to the shared document, under an origin; `steps`, when
+// known to lead from one to the other, place inline changes where the editor made them.
 function sendChange(
   { doc, type }: BindingSource,
-  { from, to, by }: { from: Node; to: Node; by: object },
+  {
+    from,
+    to,
+    by,
+    steps,
+  }: { from: Node; to: Node; by: object; steps?: readonly Step[] | undefined },
 ): void {
   if (to.eq(from)) return;
-  const change = diffNodes(from, to);
+  const places = steps && { ranges: changedRanges(steps), a: -1, b: -1 };
+  const change = diffNodes(from, to, places);
   doc.transact(() => {
     type.applyDelta(change as never);
   }, by);
@@ -185,7 +203,7 @@ function localSends(
   source: BindingSource,
   state: EditorState,
   { confirmed, waiting }: { confirmed: Node; waiting: Waiting },
-): { by: object; own: Node | null } {
+): { by: object; own: { doc: Node; steps: readonly Step[] } | null } {
   const by = originOfLocal(source, state, confirmed);
   const tracked = source.tracked(state);
   if (by !== source.origin || tracked.base !== confirmed || !tracked.review.some(Boolean))
@@ -201,6 +219,51 @@ function originOfLocal(source: BindingSource, state: EditorState, confirmed: Nod
   return tracked.base === confirmed && !tracked.own ? source.derivedOrigin : source.origin;
 }
 
+// Dispatches a change the binding brings, flagged as under way while the view applies it, so the
+// plugin view's update sends nothing in the middle of it.
+function dispatchFlagged(view: EditorView, tr: Transaction, flag: (on: boolean) => void): void {
+  flag(true);
+  try {
+    view.dispatch(tr);
+  } finally {
+    flag(false);
+  }
+}
+
+// The local steps since the shared document last agreed, `confirmed`, when the plugin recorded
+// them all.
+function stepsSince(source: BindingSource, state: EditorState, confirmed: Node) {
+  const tracked = source.tracked(state);
+  return tracked.base === confirmed ? tracked.steps : undefined;
+}
+
+// Brings what waits into the view, and gives what goes out after it: the origin of the local
+// changes, whether there were any, the own steps to send first when review-only steps wait with
+// them, and the steps from the shared document to the view's document when they are known: the
+// local steps rebased, then what the editor's plugins appended.
+function bringWaiting(
+  view: EditorView,
+  source: BindingSource,
+  {
+    confirmed,
+    brought,
+    dispatch,
+  }: { confirmed: Node; brought: Waiting; dispatch: (tr: Transaction) => void },
+) {
+  const { by, own } = localSends(source, view.state, { confirmed, waiting: brought });
+  const before =
+    view.state.doc === confirmed ? 0 : (stepsSince(source, view.state, confirmed)?.length ?? null);
+  const { tr, local, rebased, lost } = bring(view.state, brought, { confirmed, source });
+  markChange(tr, brought, source);
+  if (lost) markChangeNotMerged(tr);
+  dispatch(tr);
+  const appended =
+    before === null
+      ? undefined
+      : stepsSince(source, view.state, confirmed)?.slice(before + tr.steps.length);
+  return { by, local, own, steps: !own && appended ? [...rebased, ...appended] : undefined };
+}
+
 /**
  * Binds a view to the shared document: the shared content wins, and an empty one takes the view's.
  * Throws on a shared document the schema cannot read.
@@ -214,12 +277,18 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
   let flushing = false;
   let destroyed = false;
 
-  // Sends under the origin of the local changes unless told another.
-  const send = (next: Node, by = originOfLocal(source, view.state, confirmed)) => {
-    sendChange(source, { from: synced, to: next, by });
+  // Sends under the origin of the local changes unless told another; `steps`, when known, lead
+  // from what was sent last to `next`.
+  const send = (
+    next: Node,
+    { by = originOfLocal(source, view.state, confirmed), steps }: SendOptions = {},
+  ) => {
+    sendChange(source, { from: synced, to: next, by, steps });
     confirmed = next;
     synced = next;
   };
+
+  const ownSteps = () => stepsSince(source, view.state, confirmed);
 
   const wait = (kind: CollabChangeKind, from: unknown, replay: (tr: Transform) => void) => {
     waiting ??= { tr: new Transform(synced), origins: [], kind };
@@ -235,19 +304,13 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
     if (flushing) return later();
     const brought = waiting;
     waiting = null;
-    const { by, own } = localSends(source, view.state, { confirmed, waiting: brought });
-    const { tr, local } = bring(view.state, brought, { confirmed, source });
-    markChange(tr, brought, source);
-    flushing = true;
-    try {
-      view.dispatch(tr);
-    } finally {
-      flushing = false;
-    }
+    const flag = (on: boolean) => void (flushing = on);
+    const dispatch = (tr: Transaction) => dispatchFlagged(view, tr, flag);
+    const { by, local, own, steps } = bringWaiting(view, source, { confirmed, brought, dispatch });
     // The reader's own steps go out under the origin the undo manager tracks, then the review-only
     // steps queued with them under the derived one (DOCE-COMMENTS-2.42).
-    if (local && own) send(own, origin);
-    send(view.state.doc, local && !own ? by : derivedOrigin);
+    if (local && own) send(own.doc, { by: origin, steps: own.steps });
+    send(view.state.doc, { by: local && !own ? by : derivedOrigin, steps });
   };
 
   // A scheduled flush waits while the reader's gesture holds it: the gesture's end flushes.
@@ -288,12 +351,13 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
     },
     update() {
       if (flushing || destroyed || waiting) return;
-      if (view.state.doc !== confirmed) send(view.state.doc);
+      if (view.state.doc !== confirmed) send(view.state.doc, { steps: ownSteps() });
     },
     flush,
     destroy(sending = true) {
       if (destroyed) return;
-      if (sending && !waiting && !flushing && view.state.doc !== confirmed) send(view.state.doc);
+      if (sending && !waiting && !flushing && view.state.doc !== confirmed)
+        send(view.state.doc, { steps: ownSteps() });
       destroyed = true;
       type.unobserveDeep(observer as never);
     },

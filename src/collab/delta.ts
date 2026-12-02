@@ -34,7 +34,8 @@ function markKey(mark: Mark): string {
     : `${mark.type.name}${KEY_SEPARATOR}${JSON.stringify(mark.attrs)}`;
 }
 
-function markFormat(marks: readonly Mark[]): Format | undefined {
+/** A run's marks as the format of its text in the shared document; undefined for none. */
+export function markFormat(marks: readonly Mark[]): Format | undefined {
   if (marks.length === 0) return undefined;
   const format: Format = {};
   for (const mark of marks) format[markKey(mark)] = mark.attrs;

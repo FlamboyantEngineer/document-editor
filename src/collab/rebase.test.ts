@@ -1,0 +1,198 @@
+import * as Y from '@y/y';
+import type { Mark, Node } from 'prosemirror-model';
+import { findWrapping } from 'prosemirror-transform';
+import { describe, expect, it } from 'vitest';
+import {
+  type HeadlessEditor,
+  headlessEditor,
+  readFixture,
+  sharedDocument,
+} from '../../test/collab-fixtures.js';
+import { documentSchema } from '../../test/document-markup.js';
+import { createDocumentEditing } from '../engine/document-editing.js';
+import { suggestionRefusalOf } from '../engine/suggestion-refusal.js';
+
+const SENTENCE = 'one two three four five six';
+
+const start = (): Node =>
+  readFixture({
+    formatVersion: 1,
+    sections: [
+      {
+        name: null,
+        content: [
+          {
+            type: 'paragraph',
+            attrs: { id: 'a0000001' },
+            content: [{ type: 'text', text: SENTENCE }],
+          },
+          {
+            type: 'paragraph',
+            attrs: { id: 'a0000002' },
+            content: [{ type: 'text', text: 'alpha beta' }],
+          },
+        ],
+      },
+    ],
+  });
+
+function markType(name: string) {
+  const type = documentSchema.marks[name];
+  if (!type) throw new Error(`No mark type ${name}.`);
+  return type;
+}
+
+// Where a text starts in a document, the first time.
+function positionOf(doc: Node, value: string): number {
+  let at = -1;
+  doc.descendants((node, pos) => {
+    if (at < 0 && node.isText && node.text?.includes(value)) at = pos + node.text.indexOf(value);
+    return at < 0;
+  });
+  if (at < 0) throw new Error(`No text ${value}.`);
+  return at;
+}
+
+/**
+ * Ada and Grace with the editing plugins, each on a Yjs document of their own. `grace` edits and
+ * her change reaches Ada's shared document, where it waits, as during Ada's gesture, while Ada
+ * edits; then Ada's waiting changes reach her editor and everyone hears of everything.
+ */
+function heldWhileAdaEdits(
+  grace: (editor: HeadlessEditor) => void,
+  ada: (editor: HeadlessEditor) => void,
+) {
+  const plugins = createDocumentEditing(documentSchema);
+  const adaEditor = headlessEditor(start(), { manual: true, plugins });
+  const graceDoc = new Y.Doc();
+  Y.applyUpdate(graceDoc, Y.encodeStateAsUpdate(adaEditor.doc));
+  const graceEditor = headlessEditor(start(), { manual: true, doc: graceDoc, plugins });
+  const pass = (from: HeadlessEditor, to: HeadlessEditor) => {
+    Y.applyUpdate(to.doc, Y.encodeStateAsUpdate(from.doc, Y.encodeStateVector(to.doc)), 'network');
+  };
+  grace(graceEditor);
+  pass(graceEditor, adaEditor);
+  ada(adaEditor);
+  adaEditor.runScheduled();
+  const held = adaEditor.state;
+  for (let round = 0; round < 3; round += 1) {
+    pass(adaEditor, graceEditor);
+    pass(graceEditor, adaEditor);
+    adaEditor.runScheduled();
+    graceEditor.runScheduled();
+  }
+  expect(graceEditor.state.doc.toJSON()).toEqual(adaEditor.state.doc.toJSON());
+  expect(sharedDocument(adaEditor.doc)?.toJSON()).toEqual(adaEditor.state.doc.toJSON());
+  return { held, doc: adaEditor.state.doc };
+}
+
+const typeAt = (editor: HeadlessEditor, before: string, value: string) => {
+  editor.dispatch(editor.state.tr.insertText(value, positionOf(editor.state.doc, before)));
+};
+
+const remove = (editor: HeadlessEditor, value: string) => {
+  const at = positionOf(editor.state.doc, value);
+  editor.dispatch(editor.state.tr.delete(at, at + value.length));
+};
+
+const mark = (value: string, added: Mark) => (editor: HeadlessEditor) => {
+  const at = positionOf(editor.state.doc, value);
+  editor.dispatch(editor.state.tr.addMark(at, at + value.length, added));
+};
+
+// A document's first paragraph.
+function firstParagraph(doc: Node): Node {
+  let found: Node | null = null;
+  doc.descendants((node) => {
+    found ??= node.type.name === 'paragraph' ? node : null;
+    return !found;
+  });
+  if (!found) throw new Error('No paragraph.');
+  return found;
+}
+
+// The text of a document's first paragraph, with the runs that carry a mark in braces.
+function marked(doc: Node, name: string): string {
+  let text = '';
+  firstParagraph(doc).forEach((run) => {
+    const value = run.text ?? '';
+    text += run.marks.some((each) => each.type.name === name) ? `{${value}}` : value;
+  });
+  return text;
+}
+
+describe('local changes made while another writer’s change waits', () => {
+  it('DOCE-COLLAB-4.9 keeps text typed inside a sentence another writer bolds meanwhile', () => {
+    const { doc } = heldWhileAdaEdits(mark('two three four', markType('strong').create()), (ada) =>
+      typeAt(ada, 'three', 'NEW '),
+    );
+    expect(marked(doc, 'strong')).toBe('one {two }NEW {three four} five six');
+  });
+
+  it('DOCE-COLLAB-4.9 keeps a word deleted inside a sentence another writer bolds meanwhile', () => {
+    const { doc } = heldWhileAdaEdits(mark('two three four', markType('strong').create()), (ada) =>
+      remove(ada, 'three '),
+    );
+    expect(marked(doc, 'strong')).toBe('one {two four} five six');
+  });
+
+  it('DOCE-COLLAB-4.9 keeps text typed inside words another writer comments on meanwhile', () => {
+    const anchor = markType('comment_highlight').create({ commentId: 'c0000001' });
+    const { doc } = heldWhileAdaEdits(mark('two three four', anchor), (ada) =>
+      typeAt(ada, 'three', 'NEW '),
+    );
+    expect(marked(doc, 'comment_highlight')).toBe('one {two }NEW {three four} five six');
+  });
+
+  it('DOCE-COLLAB-4.9 keeps text another writer typed beside a word deleted meanwhile', () => {
+    const { doc } = heldWhileAdaEdits(
+      (grace) => typeAt(grace, 'three', 'that '),
+      (ada) => remove(ada, 'three '),
+    );
+    expect(firstParagraph(doc).textBetween(0, firstParagraph(doc).content.size)).toBe(
+      'one two that four five six',
+    );
+  });
+
+  it('DOCE-COLLAB-4.9 keeps a word another writer typed over the word deleted meanwhile', () => {
+    const { doc } = heldWhileAdaEdits(
+      (grace) => {
+        const at = positionOf(grace.state.doc, 'three');
+        grace.dispatch(grace.state.tr.insertText('3', at, at + 'three'.length));
+      },
+      (ada) => remove(ada, 'three '),
+    );
+    expect(firstParagraph(doc).textBetween(0, firstParagraph(doc).content.size)).toBe(
+      'one two 3four five six',
+    );
+  });
+
+  it('DOCE-COLLAB-4.9 puts text typed among words another writer deleted meanwhile where they were', () => {
+    const { held, doc } = heldWhileAdaEdits(
+      (grace) => remove(grace, 'two three four '),
+      (ada) => typeAt(ada, 'three', 'NEW '),
+    );
+    expect(firstParagraph(doc).textBetween(0, firstParagraph(doc).content.size)).toBe(
+      'one NEW five six',
+    );
+    expect(suggestionRefusalOf(held)).toBeNull();
+  });
+
+  it('DOCE-COLLAB-4.9 DOCE-EDITOR-7.8 tells the writer of a change that no longer fits', () => {
+    const { held, doc } = heldWhileAdaEdits(
+      (grace) => {
+        const at = positionOf(grace.state.doc, 'alpha') - 1;
+        grace.dispatch(grace.state.tr.delete(at, at + 'alpha beta'.length + 2));
+      },
+      (ada) => {
+        const range = ada.state.doc.resolve(positionOf(ada.state.doc, 'alpha')).blockRange();
+        const quote = documentSchema.nodes.blockquote;
+        const wrapping = range && quote && findWrapping(range, quote);
+        if (!range || !wrapping) throw new Error('The paragraph cannot be quoted.');
+        ada.dispatch(ada.state.tr.wrap(range, wrapping));
+      },
+    );
+    expect(doc.textBetween(0, doc.content.size)).toBe(SENTENCE);
+    expect(suggestionRefusalOf(held)?.reason).toBe('merge');
+  });
+});

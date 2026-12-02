@@ -74,14 +74,16 @@ const REFUSALS: Readonly<Record<SuggestionRefusalReason, string>> = {
     'Suggestions cannot record this formatting over the suggestions already on this text, as when your own lies under another writer’s. Decide or withdraw one of them first.',
   struck:
     'This paragraph is suggested for deletion, so accepting the suggestion would remove what you change in it. Edit the paragraphs suggested in its place, or decide the suggestion first.',
+  merge:
+    'Another writer changed the same place at the same moment, so your last change no longer fitted there. Check the text and make it again.',
 };
 
 export const DEFAULT_BANNER_LABELS: BannerLabels = {
   banners: 'Document notices',
   suggestionRefused: 'This change was not made',
   suggestionRefusedDetail: (reason) =>
-    reason === 'struck'
-      ? REFUSALS.struck
+    reason === 'struck' || reason === 'merge'
+      ? REFUSALS[reason]
       : `${REFUSALS[reason]} Stop suggesting to make it directly, if you may edit.`,
   templateDrift: 'This document is out of step with its template',
   templateDriftDetail: (drift, nameOf) =>
