@@ -635,6 +635,13 @@ A key the writer presses right after releasing a drag that selected text, on the
 Implementation: `src/utils/dom-selection.ts`
 Verification: `src/utils/dom-selection.test.ts`, `e2e/caret-keys.spec.ts`
 
+### DOCE-PAGINATION-7.29 - Entries without a marker
+
+A footnote entry that no marker cites (DOCE-FOOTNOTES-1.9) shall not be drawn on the pages, by any reader: a writer whose pages drew it while its marker was there takes it off when the marker goes, as a fresh layout of the document leaves it out, and as the stored document, which keeps a footnote's text with its marker (DOCE-FORMAT-1.1), cannot hold it. A position inside such an entry, such as the writer's caret, maps to no place of the pages (`ProjectionMap.toProjection` gives null, as for any position outside the other document), so the pages keep the caret near where it was and lay out without an error.
+
+Implementation: `src/pagination/projection-map.ts`, `src/model/pagination/page-projection.ts`
+Verification: `src/pagination/projection-stranded.test.ts`
+
 ## DOCE-PAGINATION-8 - Page headers and footers
 
 ### DOCE-PAGINATION-8.1 - Room for headers and footers

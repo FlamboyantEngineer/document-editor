@@ -27,6 +27,7 @@ import { createClipboard, type PasteFilter } from './clipboard.js';
 import { createCommentAnchors } from './comment-anchors.js';
 import { createCommentDraft } from './comment-draft.js';
 import { createCustomStyles } from './custom-styles.js';
+import { decisionsAtOnce } from './decision-repair.js';
 import { createEditLock, type EditLockOptions } from './edit-lock.js';
 import {
   changeParagraphLevel,
@@ -303,6 +304,7 @@ export function createDocumentEditingExtension<C = unknown>(
       { name: 'comment-draft', priority: 495, build: () => [createCommentDraft()] },
       { name: 'comment-anchors', priority: 496, build: () => [createCommentAnchors()] },
       { name: 'suggestion-refusal', priority: 497, build: () => [createSuggestionRefusal()] },
+      decisionsAtOnce({ author, isRemote }),
       ...objectPlugins(options),
       {
         name: 'clipboard',
