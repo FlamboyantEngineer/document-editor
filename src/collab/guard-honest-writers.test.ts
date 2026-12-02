@@ -10,7 +10,11 @@ import {
   textAt,
   type WriterRights,
 } from '../../test/guarded-writers.js';
-import { listSuggestions, rejectSuggestion } from '../engine/suggestion-decisions.js';
+import {
+  acceptSuggestion,
+  listSuggestions,
+  rejectSuggestion,
+} from '../engine/suggestion-decisions.js';
 import type { StoredNode } from '../model/index.js';
 
 const EDITOR: WriterRights = { edit: true, suggest: true, comment: true, decide: true };
@@ -132,6 +136,21 @@ describe('DOCE-COLLAB-7.2 text typed right after another writer’s suggestion',
     const [suggestion] = listSuggestions(shared() as Node);
     expect(suggestion).toMatchObject({ author: 'grace', inserted: 'GRACE ' });
     expect(textOf(shared())).toContain('alpha GRACE NNbeta');
+  });
+
+  it('DOCE-COLLAB-6.10 admits text another suggester types in a paragraph a writer suggested', () => {
+    const { writers, sync, refused, room: shared } = room({ grace: SUGGESTER, lin: SUGGESTER });
+    const { grace, lin } = writers;
+    grace.select(textAt(grace.state.doc, 'delta') + 5);
+    grace.key('Enter');
+    sync();
+    const end = lin.state.doc.resolve(textAt(lin.state.doc, 'delta') + 5).after();
+    lin.select(end + 1);
+    lin.type('LIN');
+    sync();
+    expect(refused).toEqual([]);
+    expect(listSuggestions(shared() as Node).map(({ author }) => author)).toEqual(['grace', 'lin']);
+    expect(textOf(shared())).toContain('deltaLIN');
   });
 });
 
@@ -337,6 +356,40 @@ describe('DOCE-COLLAB-7.4 DOCE-SUGGESTIONS-2.11 typing in one’s own suggestion
   });
 });
 
+describe('DOCE-COLLAB-7.4 DOCE-SUGGESTIONS-2.11 typing in one’s own suggestion while it is accepted', () => {
+  // Grace types inside or at the end of her pending "promptly " while ada accepts it; ada's
+  // acceptance reaches the room first, so grace's text arrives as plain text, which she may not
+  // write: an honest change that no longer merges.
+  it.each([
+    ['inside it', 'mpt', 'MID'],
+    ['at its end', 'ly ', 'LY '],
+  ])('answers the suggester typing %s with a conflict, not a cut-off', (_where, at, typed) => {
+    const {
+      writers,
+      sync,
+      refused,
+      conflicted,
+      room: shared,
+    } = room({
+      ada: EDITOR,
+      grace: SUGGESTER,
+    });
+    const { ada, grace } = writers;
+    grace.select(textAt(grace.state.doc, 'gamma'));
+    grace.type('promptly ');
+    sync();
+    const [suggestion] = listSuggestions(ada.state.doc);
+    grace.select(textAt(grace.state.doc, at));
+    grace.type(typed);
+    ada.run(acceptSuggestion(String(suggestion?.id)));
+    sync();
+    expect(refused).toEqual([]);
+    expect(conflicted).toEqual(['grace']);
+    expect(textOf(shared())).toContain('alpha beta promptly gamma delta');
+    expect(listSuggestions(shared() as Node)).toEqual([]);
+  });
+});
+
 describe('DOCE-COLLAB-7.4 what stays refused beside text another writer’s change took away', () => {
   const plainAt = (writer: GuardedWriter, pos: number, text: string) =>
     writer.raw(writer.state.tr.insertText(text, pos));
@@ -365,6 +418,20 @@ describe('DOCE-COLLAB-7.4 what stays refused beside text another writer’s chan
     const at = textAt(ada.state.doc, 'plain');
     ada.dispatch(ada.state.tr.delete(at, at + 6));
     plainAt(grace, textAt(grace.state.doc, 'plain') + 2, 'X');
+    sync();
+    expect(refused).toEqual(['grace']);
+    expect(conflicted).toEqual([]);
+    expect(room()?.textContent).not.toContain('X');
+  });
+
+  it('cuts off plain text a suggester types inside her own pending insertion', () => {
+    const { writers, sync, refused, conflicted, room } = seeded();
+    const { grace } = writers;
+    grace.select(textAt(grace.state.doc, 'gamma'));
+    grace.type('mine ');
+    sync();
+    const at = textAt(grace.state.doc, 'mine') + 2;
+    grace.raw(grace.state.tr.insert(at, schema.text('X')));
     sync();
     expect(refused).toEqual(['grace']);
     expect(conflicted).toEqual([]);

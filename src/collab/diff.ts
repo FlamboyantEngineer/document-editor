@@ -11,6 +11,7 @@ import { appendFlowChange, type FlowDiffer, type FlowPlaces, passed } from './fl
 import { diffInlineByRanges } from './inline-change.js';
 import { isFlowContainer, ROOM_LAYOUT, type RoomLayout } from './room-layout.js';
 import type { ChangedRange } from './step-ranges.js';
+import { keptTextChange } from './suggested-match.js';
 
 type Builder = delta.DeltaBuilderAny;
 
@@ -88,13 +89,42 @@ function diffChildren(
   }
   let fromA = start;
   let fromB = start;
+  const gap = (toA: number, toB: number) => {
+    if (samePartsBetween(a, b, { fromA, toA, fromB, toB }))
+      for (let index = 0; index < toA - fromA; index += 1) {
+        const [atA, atB] = [fromA + index, fromB + index];
+        if (a.child(atA) === b.child(atB)) change.retain(1);
+        else
+          change.modify(
+            diffNodes(a.child(atA), b.child(atB), { places: within(atA, atB), layout }),
+          );
+      }
+    else appendGap(change, { a, b, fromA, toA, fromB, toB, layout });
+  };
   for (const [atA, atB] of pairedById(a, b, { start, endA, endB })) {
-    appendGap(change, { a, b, fromA, toA: atA, fromB, toB: atB, layout });
+    gap(atA, atB);
     change.modify(diffNodes(a.child(atA), b.child(atB), { places: within(atA, atB), layout }));
     fromA = atA + 1;
     fromB = atB + 1;
   }
-  appendGap(change, { a, b, fromA, toA: endA, fromB, toB: endB, layout });
+  gap(endA, endB);
+}
+
+// Whether the children between two kept ones are the same parts of their parent on both sides, as
+// a page's content and its footnotes: as many, each of the type of its place and without an element
+// id. Each is then changed in place; lib0's diff would compare their texts by character across
+// them, keeping one writer's suggested character for another's equal one (DOCE-COLLAB-7.2).
+function samePartsBetween(
+  a: Fragment,
+  b: Fragment,
+  { fromA, toA, fromB, toB }: { fromA: number; toA: number; fromB: number; toB: number },
+): boolean {
+  if (toA - fromA !== toB - fromB || toA === fromA) return false;
+  for (let index = 0; index < toA - fromA; index += 1) {
+    const [x, y] = [a.child(fromA + index), b.child(fromB + index)];
+    if (x.type !== y.type || x.isTextblock || idOf(x) !== null || idOf(y) !== null) return false;
+  }
+  return true;
 }
 
 // The children between two kept ones, compared as lib0 compares them, passed whole so the kept
@@ -229,7 +259,10 @@ function diffInline(
     a.textBetween(Math.max(0, start - 1), Math.min(a.size, endA + 1), '', '') +
     b.textBetween(Math.max(0, start - 1), Math.min(b.size, endB + 1), '', '');
   if (!SURROGATE.test(touched))
-    return delta.diff(contentToDelta(a, layout), contentToDelta(b, layout));
+    return (
+      keptTextChange(a, b, { ...range, layout }) ??
+      delta.diff(contentToDelta(a, layout), contentToDelta(b, layout))
+    );
   const change = delta.create();
   if (start > 0) change.retain(start);
   if (endA > start) change.delete(endA - start);

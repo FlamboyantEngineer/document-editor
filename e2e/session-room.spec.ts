@@ -308,7 +308,7 @@ test.describe('rooms lab: comments, rights and the write guard', () => {
     await expect(page.getByLabel("Grace's connection")).toHaveText('synced');
   });
 
-  test('DOCE-SESSION-1.4 DOCE-HOST-1.16 DOCE-COLLAB-6.6 DOCE-COLLAB-6.7 follows the room’s rights live, and refuses a writer past them', async ({
+  test('DOCE-SESSION-1.4 DOCE-HOST-1.16 DOCE-COLLAB-6.6 DOCE-COLLAB-6.7 DOCE-SESSION-3.12 follows the room’s rights live, refuses a writer past them, and lets them back in', async ({
     lab,
     page,
   }) => {
@@ -327,6 +327,18 @@ test.describe('rooms lab: comments, rights and the write guard', () => {
     );
     await expect(page.getByLabel("Grace's connection")).toHaveText('refused');
     await expect.poll(() => textOf(page, 'Ada')).toBe(SENTENCE);
+    // Retry opens the room again on a new connection, showing what the room holds
+    // (DOCE-SESSION-3.12).
+    await right(page, 'Grace', 'The editor follows the rights').check();
+    await page
+      .getByRole('region', { name: 'Grace', exact: true })
+      .getByRole('button', { name: 'Retry' })
+      .click();
+    await expect(roomLog(page)).toContainText(
+      'Grace opened the room again after a refusal (unauthorized-write): the editor reloaded.',
+    );
+    await expect(page.getByLabel("Grace's connection")).toHaveText('synced');
+    await expect.poll(() => textOf(page, 'Grace')).toBe(SENTENCE);
   });
 
   test('DOCE-COLLAB-6.7 DOCE-PAGINATION-7.26 DOCE-SESSION-1.6 DOCE-TEMPLATES-8.3 keeps a suggester who types connected and in sync', async ({
