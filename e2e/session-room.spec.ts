@@ -250,7 +250,7 @@ test.describe('rooms lab: comments, rights and the write guard', () => {
     page,
   }) => {
     await lab.open('session-room');
-    await page.getByRole('button', { name: 'Delete both list items at once' }).click();
+    await page.getByRole('button', { name: 'Empty a table cell from both sides' }).click();
     await expect(roomLog(page)).toContainText(
       'grace: A connection sent a change that does not merge with the room.',
     );
@@ -258,9 +258,24 @@ test.describe('rooms lab: comments, rights and the write guard', () => {
       "Grace's change was refused for its merge (conflict): the editor reloaded.",
     );
     for (const name of ['Ada', 'Grace']) {
-      await expect(editor(page, name).locator('li')).toHaveText(['Raise the alarm']);
+      await expect(editor(page, name).locator('td p')).toHaveText(['Reset the panel']);
       await expect(page.getByLabel(`${name}'s connection`)).toHaveText('synced');
     }
+    await typeAtEnd(page, 'Grace', ' Kept.');
+    await expect.poll(() => textOf(page, 'Ada')).toBe(`${SENTENCE} Kept.`);
+  });
+
+  test('DOCE-COLLAB-4.10 deletes a list both writers emptied at once, and nothing is refused', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('session-room');
+    await page.getByRole('button', { name: 'Delete both list items at once' }).click();
+    for (const name of ['Ada', 'Grace']) {
+      await expect(editor(page, name).locator('ul')).toHaveCount(0);
+      await expect(page.getByLabel(`${name}'s connection`)).toHaveText('synced');
+    }
+    await expect(roomLog(page)).toContainText('Nothing refused yet.');
     await typeAtEnd(page, 'Grace', ' Kept.');
     await expect.poll(() => textOf(page, 'Ada')).toBe(`${SENTENCE} Kept.`);
   });

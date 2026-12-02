@@ -1,6 +1,6 @@
 // The session-in-a-room lab's document and the threads its room starts with: a paragraph with a
-// thread on it, a sentence an assistant suggested, a list of two items two writers can each delete
-// one of, and threads written into the room with `writeRoomComments` (DOCE-COLLAB-6.8), among them
+// thread on it, a sentence an assistant suggested, a list of two items and a table cell of two
+// paragraphs two writers can each delete one of, and threads written into the room with `writeRoomComments` (DOCE-COLLAB-6.8), among them
 // one an assistant started, a deleted thread and a deleted reply kept as records.
 
 import * as Y from '@y/y';
@@ -53,6 +53,26 @@ const WRITTEN: DocumentFile = {
           content: [
             item(['a0000006', 'a0000007'], 'Log the fault'),
             item(['a0000008', 'a0000009'], 'Raise the alarm'),
+          ],
+        },
+        {
+          type: 'table',
+          attrs: { id: 'a000000a' },
+          content: [
+            {
+              type: 'tableRow',
+              attrs: { id: 'a000000b' },
+              content: [
+                {
+                  type: 'tableCell',
+                  attrs: { id: 'a000000c' },
+                  content: [
+                    paragraph('a000000d', [text('Check the panel')]),
+                    paragraph('a000000e', [text('Reset the panel')]),
+                  ],
+                },
+              ],
+            },
           ],
         },
         // Last, so that no block a writer moves passes another writer's suggestion.
