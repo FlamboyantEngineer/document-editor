@@ -119,6 +119,10 @@ describe('collab sync', () => {
     b.dispatch(b.state.tr.setNodeAttribute(title.from - 1, 'level', 2));
     sync();
     await settle();
+    // The split, made with no element ids plugin, kept its block's id on both halves: the reader
+    // gives the second half a fresh one (DOCE-COLLAB-4.11), which takes one more exchange back.
+    sync();
+    await settle();
     expectConverged(a, b);
     expect(block(a.state.doc, 0).node.attrs.level).toBe(2);
     expect(textblocks(a.state.doc)).toHaveLength(4);

@@ -294,6 +294,72 @@ describe('changes made one after the other (DOCE-COLLAB-4.9)', () => {
   });
 });
 
+describe('element ids after a rebase (DOCE-COLLAB-4.9)', () => {
+  it('gives a fresh id to a block a waiting split made in text another writer joined', () => {
+    const room = openRoom(PARAGRAPHS);
+    const { relay, ada, grace } = room;
+    EDITS['join into the paragraph above']?.run(ada, 'ADA');
+    relay.send(ada.doc);
+    relay.receive(grace.doc);
+    // As the editor splits: the new block copies the old one's attributes, then takes its own id
+    // in a step of its own.
+    apply(grace, (doc) => {
+      const end = at(doc, 'four', true);
+      const tr = grace.state.tr.split(end);
+      return tr.setNodeMarkup(tr.mapping.map(end) + 1, null, {
+        ...tr.doc.resolve(tr.mapping.map(end) + 2).parent.attrs,
+        dataId: '0000000n',
+      });
+    });
+    settle(room);
+    const shared = sharedDocument(relay.room) as Node;
+    const ids: string[] = [];
+    shared.descendants((node) => {
+      if (typeof node.attrs.dataId === 'string') ids.push(node.attrs.dataId);
+      return !node.isTextblock;
+    });
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(faults(room, ['join into the paragraph above'])).toEqual([]);
+  });
+});
+
+describe('element ids two changes repeat (DOCE-COLLAB-4.11)', () => {
+  const idsOf = (doc: Node) => {
+    const ids: string[] = [];
+    doc.descendants((node) => {
+      if (typeof node.attrs.dataId === 'string') ids.push(node.attrs.dataId);
+      return !node.isTextblock;
+    });
+    return ids;
+  };
+
+  it('gives one of two blocks made at once with one id a fresh id, the same on every client', () => {
+    for (const first of ['ada', 'grace'] as const) {
+      const room = openRoom(PARAGRAPHS);
+      const add = (editor: HeadlessEditor, word: string, text: string) =>
+        apply(editor, (doc) => {
+          const { node, start } = blockAt(doc, at(doc, word));
+          const block = nodeType('paragraph').create(
+            { dataId: '0000000d' },
+            documentSchema.text(text),
+          );
+          return editor.state.tr.insert(start + node.nodeSize, block);
+        });
+      add(room.ada, 'one', 'Ada wrote this');
+      add(room.grace, 'omega', 'Grace wrote this');
+      const order = first === 'ada' ? [room.ada, room.grace] : [room.grace, room.ada];
+      for (const editor of order) room.relay.send(editor.doc);
+      settle(room);
+      const shared = sharedDocument(room.relay.room) as Node;
+      const ids = idsOf(shared);
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(room.ada.state.doc.eq(shared) && room.grace.state.doc.eq(shared)).toBe(true);
+      expect(wordCount(shared, 'Ada wrote this')).toBe(1);
+      expect(wordCount(shared, 'Grace wrote this')).toBe(1);
+    }
+  });
+});
+
 describe('a container two changes leave empty (DOCE-COLLAB-4.10)', () => {
   it('deletes a list both writers emptied, once, so editors and room agree', () => {
     for (const first of ['ada', 'grace'] as const) {

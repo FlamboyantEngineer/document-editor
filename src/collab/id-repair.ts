@@ -1,0 +1,65 @@
+// Element ids two honest changes leave on two blocks (DOCE-COLLAB-4.11): a writer's undo bringing
+// back a block whose text another writer's change had copied on, under the same id, or two copies
+// of one block made at once. Every client that receives such a change finds the same blocks and
+// gives the later one an id made from its shared item, the same on every client, so clients
+// repairing at once write one value and the room keeps unique ids.
+
+import * as Y from '@y/y';
+import { isVisible, unitsOf } from './shared-units.js';
+
+const ID = 'dataId';
+
+// Blocks whose content the editor renders and identifies as it renders it, and settles between
+// writers itself (DOCE-TEMPLATES-9.1): their content's ids are not repaired here.
+const GENERATED_CONTAINERS = new Set(['script_block', 'dynamic_template']);
+
+// The child types a type holds that everyone sees, in order.
+const childTypes = (type: Y.Type): Y.Type[] =>
+  unitsOf(type)
+    .filter(isVisible)
+    .flatMap(({ item }) => (item.content instanceof Y.ContentType ? [item.content.type] : []));
+
+// Whether a change can have given a block an id another holds: it inserted a block or set an id.
+function mayRepeat(transaction: Y.Transaction): boolean {
+  for (const keys of transaction.changed.values()) if (keys.has(ID)) return true;
+  let inserted = false;
+  Y.iterateStructsByIdSet(transaction, transaction.insertSet, (struct) => {
+    inserted ||= struct instanceof Y.Item && struct.content instanceof Y.ContentType;
+  });
+  return inserted;
+}
+
+// An element id made from a shared item's id: eight hexadecimal digits of its FNV-1a hash.
+function idOfItem(item: Y.Item): string {
+  let hash = 0x811c9dc5;
+  for (const char of `${String(item.id.client)}:${String(item.id.clock)}`) {
+    hash ^= char.charCodeAt(0);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, '0');
+}
+
+/**
+ * The blocks a change left with an id an earlier block holds, in document order, with the id each
+ * takes; none when the change inserted no block and set no id.
+ */
+export function repeatedIdRepairs(
+  transaction: Y.Transaction,
+  root: Y.Type,
+): { type: Y.Type; id: string }[] {
+  if (!mayRepeat(transaction)) return [];
+  const seen = new Set<string>();
+  const repairs: { type: Y.Type; id: string }[] = [];
+  const walk = (type: Y.Type) => {
+    const id: unknown = type.getAttr(ID);
+    if (typeof id === 'string' && seen.has(id) && type._item) {
+      const fresh = idOfItem(type._item);
+      repairs.push({ type, id: fresh });
+      seen.add(fresh);
+    } else if (typeof id === 'string') seen.add(id);
+    if (GENERATED_CONTAINERS.has(String(type.name))) return;
+    for (const child of childTypes(type)) walk(child);
+  };
+  walk(root);
+  return repairs;
+}

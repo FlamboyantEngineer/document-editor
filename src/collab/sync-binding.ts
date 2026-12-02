@@ -13,10 +13,11 @@ import { assignElementIds } from '../engine/element-ids.js';
 import { markRemote, markSystemChange, ROOM_HISTORY_META } from '../engine/transaction-kind.js';
 import { type AnyDelta, readContent, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
+import { repeatedIdRepairs } from './id-repair.js';
 import { editsToDelta } from './move-edits.js';
 import { createMoveJournal, type MoveJournal } from './move-journal.js';
 import { findMoveRepairs } from './move-repair.js';
-import { rebasedPart, rebaseSteps } from './rebase.js';
+import { freshRepeatedIds, rebasedPart, rebaseSteps } from './rebase.js';
 import { replayChange } from './replay.js';
 import { repairEmptyContainers } from './shape-repair.js';
 import type { SharedUnit } from './shared-units.js';
@@ -127,6 +128,7 @@ function bring(
   const shared = waiting.tr.steps;
   if (state.doc === binding.confirmed) {
     for (const step of shared) tr.step(step);
+    if (waiting.kind === 'undo') freshRepeatedIds(tr, state.doc);
     return { tr, local: false };
   }
   const tracked = binding.source.tracked(state);
@@ -134,7 +136,10 @@ function bring(
     tracked.base === binding.confirmed
       ? rebaseSteps(tr, { base: binding.confirmed, local: tracked.steps, shared })
       : null;
-  if (rebased) return { tr: tr.setSelection(state.selection.map(tr.doc, rebased)), local: true };
+  if (rebased) {
+    freshRepeatedIds(tr, waiting.kind === 'undo' ? state.doc : waiting.tr.doc);
+    return { tr: tr.setSelection(state.selection.map(tr.doc, rebased)), local: true };
+  }
   const replaced = state.tr.replaceWith(0, state.doc.content.size, waiting.tr.doc.content);
   for (const [key, value] of Object.entries(waiting.tr.doc.attrs))
     replaced.setDocAttribute(key, value);
@@ -183,9 +188,11 @@ function repairMoves(
 ): void {
   const edits = findMoveRepairs({ ...input, root: source.type, client: source.doc.clientID });
   repairEmptyContainers({ ...input, schema: input.after.type.schema }, edits);
-  if (edits.size === 0) return;
+  const ids = repeatedIdRepairs(input.transaction, source.type);
+  if (edits.size === 0 && ids.length === 0) return;
   source.doc.transact((transaction) => {
     for (const [type, list] of edits) type.applyDelta(editsToDelta(list) as never);
+    for (const { type, id } of ids) type.setAttr('dataId', id);
     input.journal.record(transaction);
   }, by);
 }

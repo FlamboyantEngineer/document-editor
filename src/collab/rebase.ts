@@ -4,6 +4,7 @@
 // steps inserted map exactly. A local step that no longer applies is dropped.
 
 import type { Node } from 'prosemirror-model';
+import type { Transaction } from 'prosemirror-state';
 import {
   Mapping,
   ReplaceAroundStep,
@@ -11,6 +12,7 @@ import {
   type Step,
   Transform,
 } from 'prosemirror-transform';
+import { assignElementIds } from '../engine/element-ids.js';
 
 /** Local steps from a document both sides held, and the shared document's steps since it. */
 interface Rebase {
@@ -126,4 +128,28 @@ export function rebasedPart(
   }
   const tr = new Transform(doc);
   return rebaseSteps(tr, { base, local: picked, shared }) ? tr.doc : null;
+}
+
+// The element ids more than one block of a document holds.
+function repeatedIds(doc: Node): Set<string> {
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  doc.descendants((node) => {
+    const id = node.attrs.dataId as unknown;
+    if (typeof id === 'string') (seen.has(id) ? repeated : seen).add(id);
+    return !node.isTextblock;
+  });
+  return repeated;
+}
+
+/**
+ * Gives fresh ids to the blocks a change brought from the shared document left with an id another
+ * block holds, where `before` held no such pair: local steps rebased after another writer's change,
+ * such as a split moved onto text that writer joined, whose block took its own id in a step that no
+ * longer lands on it, or the reader's own undo bringing back a block whose text another change
+ * copied on. Ids `before` already repeats are left to the writer who made them.
+ */
+export function freshRepeatedIds(tr: Transaction, before: Node): void {
+  const was = repeatedIds(before);
+  if ([...repeatedIds(tr.doc)].some((id) => !was.has(id))) assignElementIds(tr, {});
 }
