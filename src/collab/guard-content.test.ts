@@ -451,3 +451,34 @@ it.each([
     expect(checkDocumentChange({ before, after, actor: 'writer', permissions })).toBe(true);
   },
 );
+
+it('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.12 accepts paragraphs pasted beside an assistant’s pending insertion, its writer kept on the copy', () => {
+  const initial = EditorState.create({ doc: readFixture(file) });
+  let start = 0;
+  initial.doc.descendants((node, pos) => {
+    if (node.isText) start = pos;
+  });
+  const { insertion, contributor } = initial.schema.marks;
+  const { paragraph } = initial.schema.nodes;
+  if (!insertion || !contributor || !paragraph) throw new Error('Missing schema parts.');
+  const end = start + 'Original text'.length;
+  const written = initial.tr
+    .insertText(' with their time', end)
+    .addMark(end, end + 16, contributor.create({ dataAuthor: 'assistant', dataAiSession: 's1' }))
+    .addMark(end, end + 16, insertion.create({ dataId: 'b0000001', dataAuthor: 'assistant' }));
+  const before = written.doc;
+  // The writer's editor, whose plugins mark what the writer inserts as theirs.
+  const state = EditorState.create({
+    doc: before,
+    plugins: [createElementIds({ author: () => 'writer' })],
+  });
+  const lines = ['one', 'two'].map((value) => paragraph.create(null, initial.schema.text(value)));
+  const paste = state.tr.replace(start + 3, start + 3, new Slice(Fragment.from(lines), 1, 1));
+  const suggested = suggestTransaction(paste, state, {
+    author: 'writer',
+    newId: () => 'c0000001',
+  });
+  if (!suggested) throw new Error('Unsupported proposal.');
+  const after = state.applyTransaction(suggested).state.doc;
+  expect(checkDocumentChange({ before, after, actor: 'writer', permissions })).toBe(true);
+});

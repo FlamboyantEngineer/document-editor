@@ -5,7 +5,12 @@
 // its caption first.
 
 import type { Fragment, NodeSpec, Schema } from 'prosemirror-model';
-import { SPLIT_PART_INDEX_ATTR } from './dom-attributes.js';
+import {
+  DATA_CONTRIBUTOR_ATTR,
+  SPLIT_PART_INDEX_ATTR,
+  SUGGESTION_SPLIT_ID_ATTR,
+  SUGGESTION_SPLIT_KIND_ATTR,
+} from './dom-attributes.js';
 import type { IdentityAttribute } from './element-attributes.js';
 
 // What only the pages draw, cleared on a copy, so a pasted object is whole.
@@ -14,6 +19,17 @@ const SPLIT_PART: IdentityAttribute = {
   dom: SPLIT_PART_INDEX_ATTR,
   onCopy: 'clear',
 };
+
+/**
+ * An object suggested whole, a table or a code block: the suggestion and its writer, on the holder,
+ * which a reader accepts or rejects with its caption and object. A copy is a new object, by its
+ * paster, no suggestion's.
+ */
+export const SUGGESTED_WHOLE: readonly IdentityAttribute[] = [
+  { name: 'suggestionSplitKind', dom: SUGGESTION_SPLIT_KIND_ATTR, onCopy: 'clear' },
+  { name: 'suggestionSplitId', dom: SUGGESTION_SPLIT_ID_ATTR, onCopy: 'clear' },
+  { name: 'dataAuthor', dom: DATA_CONTRIBUTOR_ATTR, onCopy: 'clear' },
+];
 
 // The part of a split object a holder is, as the pages mark it.
 function readPart(dom: HTMLElement): number | null {

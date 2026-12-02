@@ -64,6 +64,10 @@ test.describe('references', () => {
     page,
   }) => {
     await newParagraph(page, 'Power', 'See ');
+    // Mod-K opens the toolbar's reference menu while the toolbar shows it enabled, else the
+    // reference dialog (DOCE-EDITOR-6.2). The toolbar draws the render after the document's, so on
+    // a slow machine it can still show the heading's state, where the menu is disabled.
+    await expect(toolbar(page).getByRole('button', { name: 'Reference' })).toBeEnabled();
     // Mod-K opens the toolbar's reference menu on its first kind of reference.
     await page.keyboard.press('ControlOrMeta+k');
     await expect(item(page, 'Reference in this document')).toBeFocused();
