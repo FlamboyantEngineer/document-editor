@@ -6,6 +6,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { previousVersion } from './child-sums.js';
+import type { SuggestedFormat } from './format-change-marks.js';
 import { formatPartsOf } from './suggested-formatting.js';
 
 /** An object a part adds or deletes without text: an inline object, or a block holding no text. */
@@ -25,6 +26,8 @@ export interface Piece {
   readonly inserted: string;
   readonly deleted: string;
   readonly formatted?: boolean;
+  /** What its formatting change does to each type (DOCE-COMMENTS-2.49). */
+  readonly formats?: readonly SuggestedFormat[];
   /** What the part adds or deletes that is not text (DOCE-COMMENTS-2.48). */
   readonly objects?: readonly PieceObject[];
   /** For a suggested block's own part, whether it is suggested inserted or deleted. */

@@ -145,7 +145,8 @@ describe('the rules a template keeps', () => {
     // No error names the missing id, which the host asks for.
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(states.at(-1)).toBe('clean');
-  });
+    // The whole editor renders twice here, which takes over 5 s on a shared CI runner.
+  }, 15_000);
 });
 
 describe('typed margins', () => {

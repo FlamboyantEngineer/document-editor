@@ -49,8 +49,18 @@ export interface IdentityAttribute {
 /** The deepest paragraph level. */
 export const MAX_PARAGRAPH_LEVEL = 6;
 
-/** The node types a suggestion can split, which record the split they came from. */
-const SPLIT_SUGGESTION_NODES = ['paragraph', 'heading', 'figure', 'layout_section'];
+/**
+ * The node types a suggestion can split, which record the split they came from, or insert or delete
+ * whole: an equation block and linked code, whose text takes no suggestion marks, among them.
+ */
+const SPLIT_SUGGESTION_NODES = [
+  'paragraph',
+  'heading',
+  'figure',
+  'layout_section',
+  'math_display',
+  'linked_code_block',
+];
 
 // The built-in identity attributes, which a copy clears: it is a new element, by its paster.
 const BUILT_IN_IDENTITY: readonly IdentityAttribute[] = [
