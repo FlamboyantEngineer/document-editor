@@ -3,6 +3,7 @@
 
 import type { Fragment, Node as ProseMirrorNode, Slice } from 'prosemirror-model';
 import { addMarkInOrder } from '../model/index.js';
+import { noteCopiedStep } from './provenance.js';
 import { hasKindAttrs } from './suggested-objects.js';
 import { inlineRuns, markInserted, markOf, type Suggesting } from './suggestions.js';
 
@@ -107,6 +108,7 @@ export function suggestSplit(suggesting: Suggesting, pos: number, slice: Slice):
     suggestionSplitId: id,
   });
   addMarkInOrder(tr, { from: start + 1, to: end - 1 }, markOf(suggesting, suggesting.deletion, id));
+  noteCopiedStep(tr);
   tr.insert(end, [leading, trailing]);
   markBlocksCopied(suggesting, [end, end + leading.nodeSize + trailing.nodeSize], id);
   return end + leading.nodeSize + 1;
