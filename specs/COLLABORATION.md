@@ -215,7 +215,7 @@ Verification: `src/collab/move-repair.test.ts`, `src/engine/decision-repair.test
 A local change of text shall reach the shared document at the places the editor's steps changed, not where a comparison of the old and new text would put it: the binding composes the steps since it last sent into the ranges they replaced (`changedRanges`), and in each text block that holds such ranges whole, it deletes each range's old content whole and inserts its new content whole, and changes only the formatting of the text between them. So a word typed beside a word another writer deletes at the same moment stays whole where it was typed, two writers who retype one number at once both keep their value side by side, never letters of both mixed into a number nobody typed, and typing over a selection deletes every letter it held. A run of typing may still go as one update. A range that reaches past its text block, as a split or a join does, and a change the editor did not record as steps, go as the difference of the two blocks, as before.
 
 Implementation: `src/collab/sync-binding.ts`, `src/collab/step-ranges.ts`, `src/collab/diff.ts`, `src/collab/inline-change.ts`
-Verification: `src/collab/step-ranges.test.ts`, `src/collab/diff.test.ts`, `src/collab/sync-text-fuzz.test.ts`
+Verification: `src/collab/step-ranges.test.ts`, `src/collab/diff.test.ts`, `src/collab/sync-text-fuzz.test.ts`, `src/collab/text-sends-room.test.ts`
 
 ### DOCE-COLLAB-4.13 - Local changes kept across changes that waited
 
@@ -223,6 +223,13 @@ A change of the shared document shall reach the editor as the steps its writer m
 
 Implementation: `src/collab/replay.ts`, `src/collab/rebase.ts`, `src/collab/sync-binding.ts`, `src/engine/suggestion-refusal.ts`
 Verification: `src/collab/replay.test.ts`, `src/collab/rebase.test.ts`, `src/collab/sync-text-fuzz.test.ts`, `e2e/session-room.spec.ts`
+
+### DOCE-COLLAB-4.14 - A run another writer takes off at once
+
+A writer's insertion or change of formatting inside a run of a format it does not carry, such as a plain paste inside bold text or inside another writer's pending insertion, shall not spread that run when another writer takes the run off before the first change reaches them, as an acceptance takes an insertion's mark off. The shared document keeps a run's format as markers at its ends: the change writes a marker after itself that restores the run's value, and the removal deletes the run's opener and its closer, so the restore would carry the value on to the next marker of its key, over text neither writer gave it. A restore is found by its provenance, the markers and content its writer wrote in one operation, and is stale when the format before that operation is no longer the value it restores and the change at hand wrote the restore or removed the closer of the run it restored. Every reader's editor shows the change with each stale restore's run taking the format that preceded the operation, and puts that format there in the shared document in a change of its own; a run another writer took off only in part keeps the rest. The repair needs a reader's editor to receive the second of the two changes: each writer's editor receives the other's once connected, and every reader's editor online receives both. A restore left stale in a stored room that no editor received the second change for, as when the only writer sends their change and leaves before the room answers, stays as stored: the shared document alone cannot tell it from a run a writer formatted, so a reader who opens the room later shows it as the run it reads. Text the writer of a pending insertion typed is marked again only when a change deleted some of that insertion (DOCE-SUGGESTIONS-2.11), so an acceptance the shared document brings as several mark steps leaves it accepted.
+
+Implementation: `src/collab/stale-restores.ts`, `src/collab/restore-readings.ts`, `src/collab/sync-binding.ts`, `src/engine/kept-typing.ts`
+Verification: `src/collab/stale-restores.test.ts`, `src/collab/stale-restores-room.test.ts`
 
 ## DOCE-COLLAB-5 - Connection
 
@@ -320,8 +327,10 @@ A room's content shall have one layout, chosen in one place (`ROOM_LAYOUT`), whi
 
 Every reader shall read three shapes two writers' changes can leave the same way, with nothing written to the room: content with no marker before it, at the flow's start or after an embedded block, as one writer deletes a paragraph another types in, is a paragraph of its own with no attributes and the id made from its first unit's item (`orphanIdOf`), while text typed in a deleted paragraph after another block ends that block; a wrapper whose blocks two changes leave in two groups, as when one writer presses Enter inside a list another writer is making, is a wrapper per group, each group after the first in the flow with an id made from the wrapper's and its first block's (`derivedId`); and a flow left with nothing where its container needs a block, as when two writers each delete one of a cell's two paragraphs, is one empty paragraph with an id made from the container's.
 
-Implementation: `src/collab/room-layout.ts`, `src/collab/flow.ts`, `src/collab/delta.ts`
-Verification: `src/collab/flow.test.ts`
+The binding shall send a change of a flow as one change of its units (`appendFlowChange`). Blocks a transaction left alone are found by identity, so a change in a long flow compares only the blocks it changed. A change inside one textblock is its marker's attributes and its inline change, sent where the editor's steps made it as DOCE-COLLAB-4.12 says, as is the change of an embedded block. Any other change is matched unit by unit, a marker by its block's element id and text by its characters, so a split, a join or a change of type or nesting inserts, deletes or changes markers and keeps every character another writer may be editing. A reader shall replay a change of a flow from elsewhere as steps (`replayFlow`): a change that inserts, deletes or changes no marker or block is replayed inside each block it touches, so typing and formatting stay steps of their own; any other change reads the flow again and replaces the blocks that differ with a step whose map keeps each unit of text in place, so carets and the reader's held steps follow text that moved. A format over a marker, an embedded block or an inline node is read from the flow rather than from the change. On the flowing layout the binding makes none of the repairs of DOCE-COLLAB-4.9 to 4.11: every pair of moving edits in their matrix, made at once in either order or with one writer behind, keeps each word once with no repair. Nor does it yet repair or read stale restores (DOCE-COLLAB-4.14), whose runs are placed by the textblock their shared type is, which a flow's text is not; the flowing layout takes them before `ROOM_LAYOUT` changes. While the layout is built beside the tree the binding takes it as an option (`layout`), which goes when `ROOM_LAYOUT` changes.
+
+Implementation: `src/collab/room-layout.ts`, `src/collab/flow.ts`, `src/collab/delta.ts`, `src/collab/flow-diff.ts`, `src/collab/diff.ts`, `src/collab/flow-replay.ts`, `src/collab/replay.ts`, `src/collab/kept-text.ts`, `src/collab/sync-binding.ts`, `src/collab/sync.ts`
+Verification: `src/collab/flow.test.ts`, `src/collab/flow-diff.test.ts`, `src/collab/flow-replay.test.ts`, `src/collab/move-repair.test.ts`
 
 ## DOCE-COLLAB-7 - Embedded documents and server enforcement
 
@@ -373,6 +382,13 @@ The guard shall let a writer bring back a suggestion that one of their own admit
 
 Implementation: `src/collab/guard-decisions.ts`, `src/collab/guard-content.ts`, `src/collab/room-change-guard.ts`
 Verification: `src/collab/decision-undo-guard.test.ts`
+
+### DOCE-COLLAB-7.8 - Runs a merge spread
+
+The guard shall judge a change on its content with each restore the change, or an earlier one, left stale (DOCE-COLLAB-4.14) as its repair leaves it: the run taking the format that preceded the operation that wrote the restore. So neither the writer whose insertion raced another's removal of a run nor the writer of the removal is cut off for a run their two changes spread, and an editor's repair of it, whoever's editor sends it, reads as no change. The guard notes each stale restore while the change that left it stale is applied to its shadow, before the shadow collects the deleted markers it reads, and forgets it once a change takes the restore away. The guard's memory of stale restores lives as long as its shadow: a guard opened again after the room reloads reads a restore left stale before as the run it is, so a repair that reaches it later is judged as the change of formatting it then is.
+
+Implementation: `src/collab/guard-restores.ts`, `src/collab/guard-snapshots.ts`
+Verification: `src/collab/stale-restores-room.test.ts`
 
 ## Hooks
 

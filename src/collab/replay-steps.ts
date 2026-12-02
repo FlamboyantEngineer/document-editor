@@ -7,6 +7,7 @@ import type { Mark, MarkType, Node, Schema } from 'prosemirror-model';
 import type { Transform } from 'prosemirror-transform';
 import { addMarkInOrder } from '../model/schema/mark-order.js';
 import { deltaToFragment } from './delta.js';
+import type { RoomLayout } from './room-layout.js';
 
 // Where a unit of the shared text falls in a node's inline content, which counts an inline node as
 // one unit whatever it holds.
@@ -63,8 +64,12 @@ export function replayFormat(
 }
 
 // The content an insertion of the shared text brings, and how many units it holds.
-export function insertedContent(schema: Schema, op: delta.TextOp | delta.InsertOp<unknown>) {
+export function insertedContent(
+  schema: Schema,
+  op: delta.TextOp | delta.InsertOp<unknown>,
+  layout: RoomLayout,
+) {
   const inserted = delta.create();
   inserted.insert(op.insert as never, op.format);
-  return { content: deltaToFragment(schema, inserted.done()), units: op.insert.length };
+  return { content: deltaToFragment(schema, inserted.done(), { layout }), units: op.insert.length };
 }

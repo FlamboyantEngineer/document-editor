@@ -3,6 +3,7 @@ import type { Node, Schema } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
 import { type AnyDelta, readContent } from './delta.js';
 import { captureGuardAnchors, type GuardAnchor } from './guard-anchors.js';
+import { watchStaleRestores } from './guard-restores.js';
 import { replayChange } from './replay.js';
 import type { RoomScope } from './room-scope.js';
 
@@ -31,6 +32,12 @@ export function watchGuardSnapshots(
   // What an editor would show of a change the strict replay refused: the reading fitted to the
   // schema, for judging the writer's rights on it (DOCE-COLLAB-7.4).
   const fitted = new Map<RoomScope, Node>();
+  // Each scope's stale restores, read as their repair leaves them (DOCE-COLLAB-7.8).
+  const restores = new Map(
+    options.scopes.map((scope) => [scope, watchStaleRestores(scope, options.schema)] as const),
+  );
+  const repaired = <T extends Node | null | undefined>(scope: RoomScope, reading: T): T =>
+    (restores.get(scope)?.read(reading) ?? reading) as T;
   const stops = options.scopes.map((scope) => {
     content.set(scope, readContent(options.schema, scope.content));
     const replay = (held: Node, delta: AnyDelta, strict: boolean) => {
@@ -49,6 +56,7 @@ export function watchGuardSnapshots(
       }
     };
     const observer = (event: Y.YEvent<never>) => {
+      restores.get(scope)?.note(event.transaction);
       const held = content.get(scope);
       const delta = event.deltaDeep as unknown as AnyDelta;
       try {
@@ -66,7 +74,7 @@ export function watchGuardSnapshots(
   });
   const capture = (scope: RoomScope): GuardSnapshot => ({
     scope,
-    content: content.get(scope) ?? null,
+    content: repaired(scope, content.get(scope) ?? null),
     // A reading the replay could not keep matches the shared content no more: its anchors cannot
     // be placed, and the change is judged on the fitted reading or refused (DOCE-COLLAB-7.4).
     anchors: invalid.has(scope) ? [] : captureGuardAnchors(scope, content.get(scope) ?? null),
@@ -78,9 +86,11 @@ export function watchGuardSnapshots(
   doc.on('beforeTransaction', remember);
   return {
     before: (transaction: Y.Transaction) => before.get(transaction),
-    content: (scope: RoomScope) => (invalid.has(scope) ? undefined : content.get(scope)),
+    content: (scope: RoomScope) =>
+      invalid.has(scope) ? undefined : repaired(scope, content.get(scope)),
     /** The reading fitted to the schema of a change the strict replay refused, if one could be. */
-    fitted: (scope: RoomScope) => (invalid.has(scope) ? fitted.get(scope) : undefined),
+    fitted: (scope: RoomScope) =>
+      invalid.has(scope) ? repaired(scope, fitted.get(scope)) : undefined,
     /** Whether the kept reading of every scope equals a reading of its content from scratch. */
     verify: () =>
       options.scopes.every((scope) => {
