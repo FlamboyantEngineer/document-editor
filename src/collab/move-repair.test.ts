@@ -277,6 +277,23 @@ const liftItem = (editor: HeadlessEditor, word: string) => {
   if (!lifted) throw new Error(`Cannot lift ${word}.`);
 };
 
+describe('changes made one after the other (DOCE-COLLAB-4.9)', () => {
+  it('repairs nothing when a writer types, letter by letter, into a paragraph joined before', () => {
+    for (const edit of ['join into the paragraph above', 'make it a heading']) {
+      const room = openRoom(PARAGRAPHS);
+      EDITS[edit]?.run(room.ada, 'ADA');
+      settle(room);
+      for (const letter of 'GRACE ') {
+        const pos = at(room.grace.state.doc, 'gamma');
+        room.grace.dispatch(room.grace.state.tr.insertText(letter, pos));
+      }
+      settle(room);
+      expect(faults(room, [edit])).toEqual([]);
+      expect(wordCount(sharedDocument(room.relay.room) as Node, 'alpha beta GRACE gamma')).toBe(1);
+    }
+  });
+});
+
 describe('a container two changes leave empty (DOCE-COLLAB-4.10)', () => {
   it('deletes a list both writers emptied, once, so editors and room agree', () => {
     for (const first of ['ada', 'grace'] as const) {

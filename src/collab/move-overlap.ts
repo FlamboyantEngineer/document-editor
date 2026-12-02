@@ -115,6 +115,14 @@ function losingTargets(
   return targets;
 }
 
+// Whether a run the change inserted can be a copy of the reader's text: in a block it inserted, as
+// a split's, or whole in a block it kept, as a join appends it. Typing beside the reader's moved
+// text in a block that was already there copies nothing.
+function isCopy(transaction: Y.Transaction, first: CopiedUnit, whole: boolean): boolean {
+  const block = first.type._item;
+  return whole || (!!block && isInsertedIn(transaction, { item: block, offset: 0 }));
+}
+
 function overlapRun(input: OverlapInput, run: readonly CopiedUnit[], doc: Y.Doc): void {
   const first = run[0] as CopiedUnit;
   const theirs = first.unit.item.id.client;
@@ -126,7 +134,8 @@ function overlapRun(input: OverlapInput, run: readonly CopiedUnit[], doc: Y.Doc)
       keys,
       run.map((copy) => input.keyOf(copy.unit)),
     );
-    if (pairs.length === 0) continue;
+    if (pairs.length === 0 || !isCopy(input.transaction, first, pairs.length === run.length))
+      continue;
     const matched: SharedUnit[] = [];
     for (const [index, other] of pairs) {
       const unit = block[index] as SharedUnit;

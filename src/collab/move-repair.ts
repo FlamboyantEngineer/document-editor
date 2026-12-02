@@ -276,8 +276,9 @@ export function findMoveRepairs(input: MoveRepairInput): Edits {
     const type = parentOf(unit.item);
     if (type) addEdit(edits, type, { kind: 'delete', at: at.indexOf(type, unit) });
   };
+  // Runs as long as the text the reader had: a few letters typed beside it are not a copy of it.
   const match = (a: readonly string[], b: readonly string[]) =>
-    inRuns(matchUnits(a, b) ?? [], Math.min(3, a.length, b.length));
+    inRuns(matchUnits(a, b) ?? [], Math.min(3, a.length));
   settleOverlaps({ ...input, copies, used, match, keyOf, remove }, input.root);
   return edits;
 }
