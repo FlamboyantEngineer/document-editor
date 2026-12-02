@@ -50,10 +50,11 @@ afterEach(async () => {
   rooms = null;
 });
 
-// A guarded room in which Grace may only suggest. The guard answers what she types inside her
-// insertion while another writer decides it as a conflict, as the room guard does (#660 for a
-// rejection, #664 for an acceptance), so the session's part is tested whatever the guard's rule.
-function guardedRoom() {
+// A guarded room in which Grace may only suggest. The room guard answers what she types inside her
+// insertion while another writer rejects it as a conflict (DOCE-COLLAB-7.4). `asConflict` turns
+// each of her refusals into a conflict too, as the guard does beside an acceptance once that rule
+// lands, so the session's part is tested now.
+function guardedRoom(asConflict = false) {
   rooms = createSessionRooms({
     documents: [{ id: 'doc', content: DOCUMENT }],
     rules: {
@@ -62,6 +63,7 @@ function guardedRoom() {
           schema: documentSchema,
           permissions: (actor) => (actor.id === 'grace' ? SUGGESTER : EDITOR),
         });
+        if (!asConflict) return guard;
         return {
           ...guard,
           check: (change) => {
@@ -134,7 +136,7 @@ describe('typing in an insertion the room refused', () => {
   // Grace suggests "promptly "; offline, Ada decides it while Grace types inside it; Grace comes
   // back and the room refuses her typing as a conflict.
   async function typedWhileDecided(decide: typeof rejectSuggestion, typed: string) {
-    const room = guardedRoom();
+    const room = guardedRoom(decide === acceptSuggestion);
     const ada = openAs('ada');
     const grace = openAs('grace');
     await Promise.all([ada.ready, grace.ready]);
