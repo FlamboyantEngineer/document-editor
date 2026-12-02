@@ -1,11 +1,22 @@
-import type { Node } from 'prosemirror-model';
+import type { Mark, Node } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
-import { decideSuggestions, listSuggestions } from '../engine/suggestion-decisions.js';
+import {
+  decideSuggestions,
+  listSuggestions,
+  type Suggestion,
+} from '../engine/suggestion-decisions.js';
 import { canChangeGuardAttributes, canInsertGuardNode } from './guard-attributes.js';
 import type { GuardPermissions } from './guard-comments.js';
 import { restoredSuggestions } from './guard-decisions.js';
 import { citedFootnotes, settleRejectedFootnotes } from './guard-footnotes.js';
 import { canChangeGuardMarks } from './guard-marks.js';
+import {
+  growsInPlace,
+  holdsOthersSuggestion,
+  holdsSuggestedBlock,
+  holdsSuggestionMark,
+  mayChangeOthersSuggestions,
+} from './guard-others.js';
 import { readGuardProposals } from './guard-proposals.js';
 import { readSplitCopies } from './guard-splits.js';
 import { readContentChange } from './room-change-walk.js';
@@ -85,12 +96,18 @@ function canChangeProposals(options: ContentGuardOptions): boolean {
     (suggestion) => !previous.signatures.has(next.byId.get(suggestion.id)?.signature ?? ''),
   );
   const decides = keptByDecision(options, { previous, next });
+  // A writer who may edit and decide may change another writer's suggestion the content holds,
+  // which stays that writer's (DOCE-COLLAB-7.2).
+  const others = mayChangeOthersSuggestions(permissions);
+  const keepsWriter = (suggestion: Suggestion) =>
+    permissions.manageProposals === true ||
+    (others && previous.byId.get(suggestion.id)?.suggestion.author === suggestion.author);
   for (const suggestion of previous.list) {
     if (actor !== null && suggestion.author === actor) continue;
     const candidate = next.byId.get(suggestion.id);
     if (
       candidate
-        ? !permissions.manageProposals &&
+        ? !keepsWriter(candidate.suggestion) &&
           candidate.signature !== previous.byId.get(suggestion.id)?.signature &&
           !decides(suggestion.id, candidate.signature)
         : !permissions.decide
@@ -100,7 +117,7 @@ function canChangeProposals(options: ContentGuardOptions): boolean {
   if (
     changed.some(
       (suggestion) =>
-        !permissions.manageProposals &&
+        !keepsWriter(suggestion) &&
         (actor === null || suggestion.author !== actor) &&
         !decides(suggestion.id, next.byId.get(suggestion.id)?.signature ?? ''),
     )
@@ -140,21 +157,43 @@ function isRestoration({ before, after, actor, permissions, taken }: ContentGuar
   return checkDocumentChange({ before: after, after: before, actor, permissions });
 }
 
-function checkJudgedChange({ before, after, actor, permissions }: ContentGuardOptions): boolean {
-  if (before.eq(after)) return true;
-  let marksAllowed = true;
+// Reads a change with its marks, attributes and inserted nodes inspected: what it needs, or null
+// when one of them, or how far it extends other writers' suggestions, is not the writer's to make.
+function readInspectedChange({ before, after, actor, permissions }: ContentGuardOptions) {
+  let allowed = true;
+  const held = (mark: Mark) => holdsSuggestionMark(before, mark);
+  const othersId = (mark: Mark) => holdsOthersSuggestion(before, mark);
+  const grown = new Map<string, boolean>();
+  const extended = (mark: Mark) => {
+    const id = String(mark.attrs.dataId);
+    grown.set(id, grown.get(id) === true || mark.type.name === 'deletion');
+  };
+  // A writer who may change other writers' suggestions may carry their parts to other blocks.
+  const heldBlock = mayChangeOthersSuggestions(permissions)
+    ? (node: Node) => holdsSuggestedBlock(before, node, actor)
+    : undefined;
+  const nodeOptions = { actor, permissions, held: heldBlock };
   const change = readContentChange(before, after, {
     marks: (a, b) => {
-      if (!canChangeGuardMarks(a, b, { actor, permissions })) marksAllowed = false;
+      if (!canChangeGuardMarks(a, b, { actor, permissions, held, othersId, extended }))
+        allowed = false;
     },
     nodes: (a, b) => {
-      if (!canChangeGuardAttributes(a, b, { actor, permissions })) marksAllowed = false;
+      if (!canChangeGuardAttributes(a, b, nodeOptions)) allowed = false;
     },
     inserted: (node) => {
-      if (!permissions.manageProposals && !canInsertGuardNode(node, actor)) marksAllowed = false;
+      if (!permissions.manageProposals && !canInsertGuardNode(node, actor, heldBlock))
+        allowed = false;
     },
   });
-  if (!marksAllowed) return false;
+  return allowed && growsInPlace(before, after, grown) ? change : null;
+}
+
+function checkJudgedChange(options: ContentGuardOptions): boolean {
+  const { before, after, actor, permissions } = options;
+  if (before.eq(after)) return true;
+  const change = readInspectedChange(options);
+  if (!change) return false;
   if (change.needs.has('comment') && !permissions.comment) return false;
   if (!canChangeProposals({ before, after, actor, permissions })) return false;
   if (change.proposed.size > 0 && !permissions.suggest) return false;

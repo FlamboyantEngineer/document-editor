@@ -1,6 +1,7 @@
 import type { Node } from 'prosemirror-model';
-import { listSuggestions } from '../engine/suggestion-decisions.js';
+import { listSuggestions, type Suggestion } from '../engine/suggestion-decisions.js';
 import type { GuardPermissions } from './guard-comments.js';
+import { mayChangeOthersSuggestions } from './guard-others.js';
 import { createGuardPositions } from './guard-positions.js';
 import type { RoomScope } from './room-scope.js';
 
@@ -11,7 +12,25 @@ export interface GuardAnchor {
   readonly to: unknown;
 }
 
-/** Anchors follow surrounding edits and decisions, while a deleted/reinserted proposal loses its place. */
+// Which way a suggestion's end sticks: to its last character, so text typed right after it, which
+// is not part of it, does not stretch it; for a change of text formatting alone, whose mark text
+// typed at its end takes, to what follows, as the mark does.
+function endAssociation(content: Node, suggestion: Suggestion): number {
+  const formatsText =
+    suggestion.formatted &&
+    !suggestion.inserted &&
+    !suggestion.deleted &&
+    suggestion.objects.length === 0 &&
+    content.resolve(suggestion.to).parent.inlineContent;
+  return formatsText ? 0 : -1;
+}
+
+/**
+ * Anchors follow surrounding edits and decisions, while a deleted/reinserted proposal loses its
+ * place. A suggestion's start sticks to its first character and its end as `endAssociation` says,
+ * so text typed right before or right after it that is not part of it moves neither
+ * (DOCE-COLLAB-7.2).
+ */
 export function captureGuardAnchors(
   scope: RoomScope,
   content: Node | null,
@@ -24,7 +43,7 @@ export function captureGuardAnchors(
     id: suggestion.id,
     author: suggestion.author,
     from: positions.toRelativeJSON(suggestion.from),
-    to: positions.toRelativeJSON(suggestion.to),
+    to: positions.toRelativeJSON(suggestion.to, endAssociation(content, suggestion)),
   }));
 }
 
@@ -88,7 +107,8 @@ export function hasGuardAnchors(
   content: Node | null,
   options: AnchorCheck,
 ): boolean {
-  if (!content || !anchors.length || options.permissions.manageProposals) return true;
+  // A writer who may change other writers' suggestions may move them too (DOCE-COLLAB-7.2).
+  if (!content || !anchors.length || mayChangeOthersSuggestions(options.permissions)) return true;
   const positions = options.fitted ? null : createGuardPositions(options.scope.content, content);
   const remaining = new Map(
     listSuggestions(content).map((suggestion) => [suggestion.id, suggestion]),

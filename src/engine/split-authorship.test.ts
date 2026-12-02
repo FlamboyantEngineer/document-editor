@@ -106,4 +106,12 @@ describe('split authorship', () => {
     state = state.apply(state.tr.insertText('X'));
     expect(writers(state)).toEqual(['One :ada', 'X:grace', 'two:ada']);
   });
+
+  it('DOCE-EDITING-1.8 DOCE-SUGGESTIONS-1.15 leaves both halves of a block suggested for insertion its suggestion’s writer’s', () => {
+    const suggested = { author: 'ada', suggestionKind: 'insertion', suggestionId: 'c0000001' };
+    const insertion = [{ type: 'insertion', attrs: { id: 'c0000001', author: 'ada' } }];
+    const doc = read(paragraph(suggested, text('Alpha beta', insertion)));
+    const state = splitAt(doc, positionOf(doc, 'beta'), 'grace');
+    expect(blockAuthors(state)).toEqual(['ada', 'ada']);
+  });
 });
