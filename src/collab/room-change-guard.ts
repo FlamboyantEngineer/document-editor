@@ -7,6 +7,7 @@ import {
   isCrossedCommentChange,
 } from './guard-comments.js';
 import { checkDocumentChange } from './guard-content.js';
+import { createGuardDecisions } from './guard-decisions.js';
 import { hasElementIdFault } from './guard-element-ids.js';
 import { hasGuardedShape } from './guard-shape.js';
 import { type GuardSnapshot, readGuardRecords, watchGuardSnapshots } from './guard-snapshots.js';
@@ -62,6 +63,7 @@ function checkSnapshot(
     actor: string;
     author: string | null;
     permissions: GuardPermissions;
+    taken: ReadonlyMap<string, string>;
   },
 ): RoomGuardAnswer {
   const exact = options.snapshots.content(before.scope);
@@ -84,6 +86,7 @@ function allowedChange(
     actor: string;
     author: string | null;
     permissions: GuardPermissions;
+    taken: ReadonlyMap<string, string>;
     fitted: boolean;
   },
 ): RoomGuardAnswer {
@@ -100,6 +103,7 @@ function allowedChange(
     after: after ?? options.empty,
     actor: author,
     permissions,
+    taken: options.taken,
   });
   if (!contentAllowed) return false;
   const comments = {
@@ -126,6 +130,8 @@ export function openRoomChangeGuard(
   const empty = options.schema.topNodeType.createAndFill();
   if (!empty) throw new Error('The schema cannot create a neutral document.');
   const snapshots = watchGuardSnapshots(shadow, { scopes, schema: options.schema });
+  // What each writer's admitted changes took away, which they may bring back (DOCE-COLLAB-7.7).
+  const decisions = createGuardDecisions();
   let destroyed = false;
   return {
     check(change) {
@@ -147,10 +153,16 @@ export function openRoomChangeGuard(
             actor: change.actor.id,
             author,
             permissions,
+            taken: decisions.takenBy(change.actor.id),
           }),
         );
         if (answers.includes(false)) return false;
-        return answers.includes('conflict') ? 'conflict' : true;
+        if (answers.includes('conflict')) return 'conflict';
+        for (const snapshot of before) {
+          const after = snapshots.content(snapshot.scope) ?? empty;
+          decisions.record(change.actor.id, { before: snapshot.content ?? empty, after });
+        }
+        return true;
       } catch {
         return false;
       }

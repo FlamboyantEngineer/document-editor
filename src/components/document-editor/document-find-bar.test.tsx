@@ -188,4 +188,75 @@ describe('DocumentFindBar shortcuts', () => {
     expect(withoutFind.current?.openFind()).toBe(false);
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
   });
+
+  it('DOCE-SEARCH-2.3 steps through the matches with F3, Shift+F3 and Mod-G from the document and the box', async () => {
+    const user = userEvent.setup();
+    const handleRef = createRef<DocumentEditorHandle>();
+    render(<Harness handleRef={handleRef} />);
+    const current = () => {
+      const view = handleRef.current?.view();
+      return view ? searchState(view.state)?.current : undefined;
+    };
+    const box = await openFindBar(user);
+    await user.keyboard('e');
+    expect(await screen.findByText(/of 3$/)).toBeInTheDocument();
+    const start = current() ?? 0;
+    await user.keyboard('{F3}');
+    expect(current()).toBe((start + 1) % 3);
+    expect(box).toHaveFocus();
+    await user.keyboard('{Shift>}{F3}{/Shift}');
+    expect(current()).toBe(start);
+    const document = screen.getByRole('textbox', { name: 'Report' });
+    await user.click(document);
+    await user.keyboard('{Control>}g{/Control}');
+    expect(current()).toBe((start + 1) % 3);
+    await user.keyboard('{Control>}{Shift>}g{/Shift}{/Control}');
+    expect(current()).toBe(start);
+    expect(document).toHaveFocus();
+  });
+
+  it('DOCE-SEARCH-2.3 searches a query typed just before F3, then steps from it', async () => {
+    const user = userEvent.setup();
+    const handleRef = createRef<DocumentEditorHandle>();
+    render(<Harness handleRef={handleRef} />);
+    await openFindBar(user);
+    const view = handleRef.current?.view();
+    if (!view) throw new Error('Expected a mounted editor');
+    // Where the search of `e` alone would start, from the same selection.
+    let searched = view.state;
+    setSearch('e')(view.state, (tr) => {
+      searched = view.state.apply(tr);
+    });
+    const start = searchState(searched)?.current ?? 0;
+    await user.keyboard('e{F3}');
+    expect(searchState(view.state)?.query).toBe('e');
+    expect(searchState(view.state)?.current).toBe((start + 1) % 3);
+    expect(await screen.findByText(`${((start + 1) % 3) + 1} of 3`)).toBeInTheDocument();
+  });
+
+  it('DOCE-SEARCH-2.3 leaves the find keys to the browser while the bar is closed', async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    const document = screen.getByRole('textbox', { name: 'Report' });
+    await user.click(document);
+    const event = new KeyboardEvent('keydown', { key: 'F3', bubbles: true, cancelable: true });
+    document.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  it('DOCE-SEARCH-2.3 closes the find bar with Escape in the document, focus staying there', async () => {
+    const user = userEvent.setup();
+    const handleRef = createRef<DocumentEditorHandle>();
+    render(<Harness handleRef={handleRef} />);
+    await openFindBar(user);
+    await user.keyboard('there');
+    expect(await screen.findByText('1 of 1')).toBeInTheDocument();
+    const document = screen.getByRole('textbox', { name: 'Report' });
+    await user.click(document);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('searchbox')).not.toBeInTheDocument());
+    const view = handleRef.current?.view();
+    expect(view && searchState(view.state)?.query).toBe('');
+    expect(document).toHaveFocus();
+  });
 });

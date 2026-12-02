@@ -17,6 +17,7 @@ import { createDocumentValues } from '../engine/document-values.js';
 import { assignElementIds } from '../engine/element-ids.js';
 import { idOf } from '../engine/footnote-model.js';
 import { createFootnotes, insertFootnote } from '../engine/footnotes.js';
+import { decideSuggestions, listSuggestions } from '../engine/suggestion-decisions.js';
 import { suggestTransaction } from '../engine/suggestions.js';
 import type { DocumentFile } from '../model/format/document-format.js';
 import { writeRoomDocument } from './convert.js';
@@ -220,6 +221,46 @@ describe('room change guard', () => {
     expect(roomText(room.handle)).not.toContain('Plain.');
     expect(roomText(room.handle)).not.toContain('Proposed.');
     expect(roomText(room.handle)).toContain('Kept. Paragraph 1');
+    room.handle.release();
+  });
+
+  it('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.4 lets a decider accept a split that carries a third writer’s pending suggestion', async () => {
+    const room = await serveRoom(2);
+    const owner = joinAs(room, 'owner');
+    const suggester = joinAs(room, 'suggester');
+    await settle();
+    owner.edit((state) => state.tr.insertText(' last', positionOf(state.doc, '1 of') + 1), 'owner');
+    await settle();
+    // The suggester joins after the owner's suggestion and splits the paragraph that holds it.
+    const splitter = joinAs(room, 'suggester');
+    await settle();
+    splitter.edit((state) => state.tr.split(positionOf(state.doc, 'graph 1')), 'suggester');
+    await settle();
+    // A decider who joins now accepts the split; the owner's suggestion is read in its copy.
+    const decider = joinAs(room, 'decider');
+    await settle();
+    decider.edit((state) => {
+      const tr = state.tr;
+      const split = listSuggestions(state.doc).find((each) => each.author === 'suggester');
+      decideSuggestions(tr, 'accept', { ids: new Set([String(split?.id)]) });
+      return tr;
+    });
+    await settle();
+
+    expect([owner.closed, suggester.closed, splitter.closed, decider.closed]).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
+    const doc = readContent(schema, roomDoc(room.handle).get(CONTENT_TYPE));
+    const left = doc
+      ? listSuggestions(doc).map((each) => `${String(each.author)}:${each.inserted}`)
+      : [];
+    expect(left).toEqual(['owner: last']);
+    expect(doc?.textBetween(0, doc.content.size, '|')).toBe(
+      'Paragraph 0 of the sample text.|Para|graph 1 last of the sample text.',
+    );
     room.handle.release();
   });
 

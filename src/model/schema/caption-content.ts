@@ -6,7 +6,12 @@ import type { Attrs, Node as ProseMirrorNode, Schema } from 'prosemirror-model';
 import type { StoredNode } from '../format/document-format.js';
 import { normalizeCaptionText } from './caption-text.js';
 
-const CAPTION_TYPES = new Set(['figure_caption', 'table_caption', 'code_caption']);
+/** The node types of a figure's, a table's and a code block's caption. */
+export const CAPTION_TYPES: ReadonlySet<string> = new Set([
+  'figure_caption',
+  'table_caption',
+  'code_caption',
+]);
 
 // The objects held after their caption.
 const HELD_TYPES = new Set(['table', 'code_block']);

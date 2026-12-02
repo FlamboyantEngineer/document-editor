@@ -3,7 +3,7 @@
 // as the rest of the document is.
 
 import type { Mark, NodeType, Schema } from 'prosemirror-model';
-import { STORED_NODE_TYPES } from './document-format.js';
+import { STORED_MARK_TYPES, STORED_NODE_TYPES } from './document-format.js';
 
 type Attrs = Record<string, unknown>;
 
@@ -28,6 +28,27 @@ export function writeRecordedMarks(
     return type && isRecord(each) ? writeMark(type.create(each.attrs as Attrs)) : each;
   });
 }
+
+const SCHEMA_MARK_NAMES = new Map(
+  Object.entries(STORED_MARK_TYPES).map(([name, mapping]) => [mapping.type, name]),
+);
+
+/** The mark types a format change changes, by their stored names. */
+export function writeChangedTypes(value: unknown): unknown {
+  return Array.isArray(value)
+    ? value.map((name: unknown) =>
+        typeof name === 'string' ? (STORED_MARK_TYPES[name]?.type ?? name) : name,
+      )
+    : value;
+}
+
+// The stored mark types a format change changes, by the schema's names.
+const readChangedTypes = (value: unknown): unknown =>
+  Array.isArray(value)
+    ? value.map((name: unknown) =>
+        typeof name === 'string' ? (SCHEMA_MARK_NAMES.get(name) ?? name) : name,
+      )
+    : value;
 
 /** The stored marks a format change replaced, read back by `readMark`; unknown ones are left out. */
 function readRecordedMarks(
@@ -64,6 +85,7 @@ interface RecordReaders {
 /** A stored node's or mark's attributes with the format records they hold read back. */
 export function readFormatRecords(attrs: Attrs, schema: Schema, readers: RecordReaders): Attrs {
   if (attrs.before) attrs.before = readRecordedMarks(attrs.before, readers.readMark);
+  if (attrs.changed) attrs.changed = readChangedTypes(attrs.changed);
   if (attrs.suggestionFormat) {
     attrs.suggestionFormat = convertBlockRecord(attrs.suggestionFormat, (shape) => {
       const name = SCHEMA_NODE_NAMES.get(shape.type) ?? shape.type;

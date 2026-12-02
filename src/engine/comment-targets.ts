@@ -1,7 +1,8 @@
 // Portable comment targets: where a thread's text is, by the element id of each text block it
 // marks and offsets inside it, with the text, so a thread can be found again without its marks,
 // as a shared room's commenters keep it, and a thread whose marks were lost can be anchored again.
-// A text block's offsets count each character and each inline object as one, as positions do.
+// A text block's offsets count positions: each character as one, and each inline object as the
+// positions it takes.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Command, EditorState } from 'prosemirror-state';
@@ -24,6 +25,7 @@ import {
   outOfHistory,
   removeCommentAnchor,
 } from './comments.js';
+import { withoutSplitCopies } from './split-copies.js';
 
 /** Where a target was found: its ranges, and whether each was where the target said. */
 export interface ResolvedTarget {
@@ -56,17 +58,30 @@ export interface ThreadReconcileReport {
   readonly unknown: string[];
 }
 
-// The text of a text block with each inline object as one character, so offsets are positions.
-const blockText = (block: ProseMirrorNode) =>
-  block.textBetween(0, block.content.size, undefined, '￼');
+// The text of a text block with each position an inline object takes as one character, so
+// offsets are positions: one for a picture or a mention, as many as an equation with its LaTeX
+// inside takes.
+function blockText(block: ProseMirrorNode): string {
+  let text = '';
+  block.forEach((child) => {
+    text += child.isText ? (child.text ?? '') : '￼'.repeat(child.nodeSize);
+  });
+  return text;
+}
 
 /**
- * The portable target of a thread's anchor in an editor's document; null when the document does
- * not anchor it, or a text block it marks has no element id.
+ * The portable target of a thread's anchor in an editor's document, with the anchor a pending
+ * split copied into its halves read once, in the struck block; null when the document does not
+ * anchor it, or a text block it marks has no element id.
  */
 export function describeCommentTarget(state: EditorState, thread: string): CommentTarget | null {
   const anchor = commentAnchorByThread(state, thread);
-  return anchor ? targetOf(state.doc, anchor.ranges, anchor.text) : null;
+  if (!anchor) return null;
+  // A pending split's copies of the anchor are read in its struck block, as rejecting it leaves it.
+  const ranges = withoutSplitCopies(state.doc, anchor.ranges);
+  if (ranges === anchor.ranges) return targetOf(state.doc, ranges, anchor.text);
+  const quote = ranges.map(({ from, to }) => state.doc.textBetween(from, to, ' ', '￼')).join(' ');
+  return targetOf(state.doc, ranges, quote);
 }
 
 /**

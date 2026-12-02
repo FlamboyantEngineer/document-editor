@@ -70,6 +70,11 @@ export interface DocumentEditorLabels
   /** Copies the math's drawing as a picture. */
   readonly copyEquationImage: string;
   readonly addComment: string;
+  /**
+   * Says why the comment key started no comment: there is no text, equation, picture or mention
+   * selected, and the caret's paragraph is empty (DOCE-COMMENTS-2.47).
+   */
+  readonly commentCannotStart: string;
   readonly copyLink: string;
   readonly clearFormatting: string;
   readonly acceptSuggestion: string;
@@ -206,6 +211,8 @@ export const DEFAULT_EDITOR_LABELS: DocumentEditorLabels = {
   copyEquationLatex: "Copy equation's LaTeX",
   copyEquationImage: 'Copy equation as image',
   addComment: 'Comment',
+  commentCannotStart:
+    'Nothing to comment on here: select text, an equation, a picture or a mention first.',
   copyLink: 'Copy link',
   clearFormatting: 'Clear formatting',
   acceptSuggestion: 'Accept suggestion',
