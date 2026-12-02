@@ -707,6 +707,13 @@ Where the editor scrolls the document in an area of its own, the reader's place 
 Implementation: `src/components/document-editor/document-place.ts`, `src/components/document-editor/document-editor.tsx`
 Verification: `src/components/document-editor/document-place.test.ts`, `e2e/document-place.spec.ts`
 
+### DOCE-EDITOR-6.36 - Clicking an atom in the text
+
+A click on an atom set in the editable text as one piece, which the browser could focus on its own (a mention, which carries `tabindex="-1"` for assistive technology), shall leave focus in the document's text, with the caret beside the atom on the side clicked: after it from its middle on, before it left of its middle. The keys typed next, and Select All with typing after it, go into the document. An atom in a part that is not text, such as a table of contents' rows, and a document that cannot be edited keep the browser's focus.
+
+Implementation: `src/components/document-editor/atom-focus.ts`
+Verification: `e2e/editor-options.spec.ts`
+
 ## DOCE-EDITOR-7 - Banners
 
 ### DOCE-EDITOR-7.1 - The banner region
