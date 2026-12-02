@@ -8,7 +8,7 @@ import { FloatingToolbar } from '@flamboyantengineer/ui-components/floating-tool
 import { type EditorState, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { memo, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { canStartComment } from '../../engine/index.js';
+import { canStartComment, matchesShortcut, shortcutsOf } from '../../engine/index.js';
 import { isKeyTaken, takeKey } from '../../engine/taken-keys.js';
 import { createHooks } from '../../utils/hooks.js';
 import { ToolbarItemGroups } from './document-toolbar.js';
@@ -122,7 +122,8 @@ function useDocumentFocus(view: EditorView | null) {
   return { focused, pressing };
 }
 
-// Alt+F10 in the document moves focus to the toolbar's first control, while it shows; Escape there
+// The table's `focus-toolbar` key (Alt+F10) in the document moves focus to the toolbar's first
+// control, while it shows, before the editor's toolbar would take it; Escape there
 // hides it (`onEscape`), before anything else around the document takes Escape.
 function useFocusKey(
   view: EditorView | null,
@@ -142,7 +143,7 @@ function useFocusKey(
         onEscape(view);
       } else if (event.defaultPrevented) {
         return;
-      } else if (event.key === 'F10' && event.altKey) {
+      } else if (matchesShortcut(shortcutsOf(view.state), 'focus-toolbar', event)) {
         event.preventDefault();
         first.focus();
       }

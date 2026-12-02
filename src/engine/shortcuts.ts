@@ -53,6 +53,10 @@ export const DEFAULT_SHORTCUTS = {
   'zoom-in': [],
   'zoom-out': [],
   'zoom-reset': [],
+  'next-region': ['F6'],
+  'previous-region': ['Shift-F6'],
+  'focus-toolbar': ['Alt-F10'],
+  'focus-document': ['Escape'],
   save: ['Mod-s'],
   debug: ['Mod-Alt-b', 'Mod-Alt-Shift-b'],
 } as const satisfies Readonly<Record<string, readonly string[]>>;

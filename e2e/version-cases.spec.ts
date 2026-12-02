@@ -457,10 +457,37 @@ test.describe('version cases lab', () => {
     expect(drawn).toEqual({ bar: '16px', label: 'rgb(148, 163, 184)' });
   });
 
+  test('DOCE-VERSIONS-2.4 draws no bar for a changed page break in the web layout', async ({
+    page,
+  }) => {
+    await openCase(page, 'breaks', '&layout=web');
+    const pageBreak = content(page).locator('hr[data-page-break]');
+    await expect(pageBreak).toHaveAttribute('data-diff-change', 'insertion');
+    // Its line stays a line across the page, and no bar is drawn beside it.
+    const line = await pageBreak.evaluate(
+      (element) => getComputedStyle(element, '::before').height,
+    );
+    expect(line).toBe('1px');
+  });
+
   for (const layout of ['page', 'web'] as const) {
     const query = layout === 'web' ? '&layout=web' : '';
     const paragraph = (page: Page, text: string) =>
       content(page).locator('p:not([data-diff-deleted-block])', { hasText: text }).first();
+    test(`DOCE-VERSIONS-2.7 moves no counter with a deleted captioned code block, in the ${layout}`, async ({
+      page,
+    }) => {
+      await openCase(page, 'counted-once', query);
+      const deleted = content(page).locator('.doc-code-figure[data-diff-deleted-block]');
+      await expect(deleted).toHaveCount(1);
+      const counted = await deleted.evaluate((holder) =>
+        [holder, ...holder.querySelectorAll('*')]
+          .map((element) => getComputedStyle(element).counterIncrement)
+          .filter((increment) => increment !== 'none'),
+      );
+      expect(counted).toEqual([]);
+    });
+
     // The document's text blocks, as the reader sees them, without what shows deleted.
     const texts = (page: Page) =>
       content(page)

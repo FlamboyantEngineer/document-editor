@@ -94,7 +94,7 @@ Verification: `e2e/editing.spec.ts`
 
 ### DOCE-EDITING-2.5 - Paragraph levels
 
-Outside a list, where the template numbers paragraphs, Tab and Shift-Tab shall move the selected top-level paragraphs one level deeper or shallower, between 1 and 6; the parts of a split paragraph keep one level. Tab and Shift-Tab shall never move the focus out of the document. A whole paragraph changes at its selected position, even if another unrepaired paragraph repeats its id. Only a laid-out part shares the level change with other parts of its id.
+Outside a list, where the template numbers paragraphs, Tab and Shift-Tab shall move the selected top-level paragraphs one level deeper or shallower, between 1 and 6; the parts of a split paragraph keep one level. Tab and Shift-Tab shall never move the focus out of the document; the region keys do (DOCE-EDITING-2.14). A whole paragraph changes at its selected position, even if another unrepaired paragraph repeats its id. Only a laid-out part shares the level change with other parts of its id.
 
 Implementation: `src/engine/editing-commands.ts`
 Verification: `src/engine/document-editing.test.ts`
@@ -162,6 +162,13 @@ PageDown and PageUp shall move the caret a page down or up and the document with
 
 Implementation: `src/engine/page-keys.ts`, `src/engine/body-edge.ts`, `src/utils/scroll-frame.ts`, `src/engine/document-editing.ts`
 Verification: `src/engine/page-keys.test.ts`, `e2e/reveal.spec.ts`
+
+### DOCE-EDITING-2.14 - Leaving the document by key
+
+As Tab stays in the document, the shortcut table's region keys (DOCE-EDITOR-6.2) shall take a keyboard user from the document to every part of the editor's chrome and back, in editing and in reading: `next-region` (F6) and `previous-region` (Shift+F6) cycle the document, the menubar, the toolbar, the find bar, the banners, the panels and panes beside the document (a collapsed panel by its rail) and the status bar, in that order, skipping a part not shown or with nothing to focus; `focus-toolbar` (Alt+F10) goes to the toolbar over selected text while it shows (DOCE-EDITOR-4.21), else to the toolbar, else to the menubar; `focus-document` (Escape) in any part of the chrome returns to the document, unless something there took that Escape first, such as an open menu or a field it cancels. Entering a part focuses the control last focused in it while it still shows, else its first (a panel's content before its resize handle); entering the document focuses the editor, or for a reader the document's scroller. A host remaps or unbinds each key through the table.
+
+Implementation: `src/components/document-editor/chrome-regions.ts`, `src/components/document-editor/document-focus.ts`, `src/components/document-editor/selection-toolbar.tsx`, `src/engine/shortcuts.ts`
+Verification: `src/engine/shortcuts.test.ts`, `e2e/chrome-keys.spec.ts`
 
 ## DOCE-EDITING-3 - Installing editing
 
