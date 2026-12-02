@@ -45,13 +45,18 @@ const samePiece = (a: Piece | undefined, b: Piece | undefined) =>
     ? a.node.eq(b?.node as ProseMirrorNode)
     : a?.node.sameMarkup(b?.node as ProseMirrorNode));
 
-// The id of the writer's own insertion a piece of text belongs to, or null.
-function ownInsertion(piece: Piece, author: string): string | null {
+// The id of the writer's own insertion a piece of text belongs to, '' for plain text of a writer
+// who may only suggest, whose every typed text is a suggestion (another reader's acceptance at the
+// same moment can leave it plain), or null.
+function ownInsertion(piece: Piece, owner: Owner): string | null {
   if (piece.char === null) return null;
-  const mark = piece.node.marks.find(
-    (each) => each.type.name === 'insertion' && each.attrs.dataAuthor === author,
+  const { marks } = piece.node;
+  const mark = marks.find(
+    (each) => each.type.name === 'insertion' && each.attrs.dataAuthor === owner.author,
   );
-  return mark ? String(mark.attrs.dataId ?? '') : null;
+  if (mark) return String(mark.attrs.dataId ?? '');
+  const plain = !marks.some((each) => SUGGESTION_MARKS.has(each.type.name));
+  return plain && owner.suggestsOnly ? '' : null;
 }
 
 // The ids of a writer's insertions in a document.
@@ -87,7 +92,7 @@ function blockRuns(before: ProseMirrorNode, without: ProseMirrorNode, owner: Own
       next += 1;
       continue;
     }
-    const insertion = ownInsertion(piece, owner.author);
+    const insertion = ownInsertion(piece, owner);
     if (insertion === null || owner.restored.has(insertion)) {
       close();
       continue;
@@ -114,6 +119,8 @@ const textblocksById = (doc: ProseMirrorNode) => {
 /** The writer, and the insertions a reload already wrote again for them, which it never repeats. */
 interface Owner {
   readonly author: string;
+  /** Whether the writer may only suggest, so that all they type is a suggestion. */
+  readonly suggestsOnly: boolean;
   readonly restored: ReadonlySet<string>;
 }
 

@@ -9,8 +9,13 @@ import { documentSchema } from '../../test/document-markup.js';
 import { createSessionRooms, type SessionRooms } from '../../test/session-rooms.js';
 import { readContent } from '../collab/delta.js';
 import { openRoomChangeGuard } from '../collab/room-change-guard.js';
-import { listSuggestions, rejectSuggestion } from '../engine/suggestion-decisions.js';
+import {
+  acceptSuggestion,
+  listSuggestions,
+  rejectSuggestion,
+} from '../engine/suggestion-decisions.js';
 import { suggestTransaction } from '../engine/suggestions.js';
+import { FULL_CAPABILITIES } from '../host/capabilities.js';
 import { createMemoryHost } from '../host/memory-host.js';
 import type { DocumentFile } from '../model/format/document-format.js';
 import { readDocumentFile } from '../model/format/document-format-convert.js';
@@ -45,9 +50,9 @@ afterEach(async () => {
   rooms = null;
 });
 
-// A guarded room in which Grace may only suggest. The guard answers her typing inside a rejected
-// insertion as a conflict, as a guarded room does for a writer whose text lost its formatting to
-// another writer's rejection at the same moment.
+// A guarded room in which Grace may only suggest. The guard answers what she types inside her
+// insertion while another writer decides it as a conflict, as the room guard does (#660 for a
+// rejection, #664 for an acceptance), so the session's part is tested whatever the guard's rule.
 function guardedRoom() {
   rooms = createSessionRooms({
     documents: [{ id: 'doc', content: DOCUMENT }],
@@ -71,7 +76,8 @@ function guardedRoom() {
 }
 
 function openAs(person: string) {
-  const host = createMemoryHost({ person: { id: person, name: person } });
+  const capabilities = person === 'grace' ? { ...FULL_CAPABILITIES, edit: false } : undefined;
+  const host = createMemoryHost({ person: { id: person, name: person }, capabilities });
   const session = createDocumentSession({
     host: { ...host, collaboration: rooms?.adapter(person) },
     documentId: 'doc',
@@ -125,7 +131,9 @@ const readOf = (doc: EditorView['state']['doc'] | null) => ({
 });
 
 describe('typing in an insertion the room refused', () => {
-  it('DOCE-SESSION-3.11 DOCE-SUGGESTIONS-2.11 writes the refused typing again as the writer’s pending insertion', async () => {
+  // Grace suggests "promptly "; offline, Ada decides it while Grace types inside it; Grace comes
+  // back and the room refuses her typing as a conflict.
+  async function typedWhileDecided(decide: typeof rejectSuggestion, typed: string) {
     const room = guardedRoom();
     const ada = openAs('ada');
     const grace = openAs('grace');
@@ -139,24 +147,42 @@ describe('typing in an insertion the room refused', () => {
 
     room.providerOf('grace')?.disconnect();
     const id = listSuggestions(adaView.state.doc)[0]?.id ?? '';
-    rejectSuggestion(id)(adaView.state, adaView.dispatch, adaView);
-    await vi.waitFor(() => expect(roomDoc(room)?.textContent).toBe(TEXT));
+    decide(id)(adaView.state, adaView.dispatch, adaView);
+    await vi.waitFor(() => expect(listSuggestions(roomDoc(room) ?? adaView.state.doc)).toEqual([]));
     graceView.dispatch(
-      graceView.state.tr.insertText('LY ', at(graceView, 'promptly') + 'prompt'.length),
+      graceView.state.tr.insertText(typed, at(graceView, 'promptly') + 'prompt'.length),
     );
     room.providerOf('grace')?.connect();
-
     await vi.waitFor(() => expect(grace.reloads.get()?.reason).toBe('conflict'));
-    const expected = {
-      text: 'The system shall report each fault LY within one second.',
-      suggestions: [{ author: 'grace', inserted: 'LY ' }],
-    };
+    return { room, adaView, graceView };
+  }
+
+  async function expectEverywhere(
+    { room, adaView, graceView }: Awaited<ReturnType<typeof typedWhileDecided>>,
+    expected: ReturnType<typeof readOf>,
+  ) {
     await vi.waitFor(() => expect(readOf(roomDoc(room))).toEqual(expected));
     await vi.waitFor(() => expect(readOf(adaView.state.doc)).toEqual(expected));
     expect(readOf(graceView.state.doc)).toEqual(expected);
     expect(room.providerOf('grace')?.getState()).toMatchObject({
       refusal: null,
       refusedChanges: 1,
+    });
+  }
+
+  it('DOCE-SESSION-3.11 DOCE-SUGGESTIONS-2.11 writes typing refused beside a rejection again as the writer’s pending insertion', async () => {
+    const opened = await typedWhileDecided(rejectSuggestion, 'LY ');
+    await expectEverywhere(opened, {
+      text: 'The system shall report each fault LY within one second.',
+      suggestions: [{ author: 'grace', inserted: 'LY ' }],
+    });
+  });
+
+  it('DOCE-SESSION-3.11 DOCE-SUGGESTIONS-2.11 writes typing refused beside an acceptance again as the writer’s pending insertion', async () => {
+    const opened = await typedWhileDecided(acceptSuggestion, 'MID ');
+    await expectEverywhere(opened, {
+      text: 'The system shall report each fault promptMID ly within one second.',
+      suggestions: [{ author: 'grace', inserted: 'MID ' }],
     });
   });
 
@@ -169,7 +195,7 @@ describe('typing in an insertion the room refused', () => {
     });
     if (!typed) throw new Error('Suggest mode refused the typing.');
     const reading = { before: state.apply(typed).doc, without: doc };
-    const owner = { author: 'grace', restored: new Set<string>() };
+    const owner = { author: 'grace', suggestsOnly: true, restored: new Set<string>() };
     const first = withRefusedTyping(state, reading, owner);
     expect(readOf(first.state.doc).suggestions).toEqual([{ author: 'grace', inserted: 'LY ' }]);
     expect(first.added).toHaveLength(1);

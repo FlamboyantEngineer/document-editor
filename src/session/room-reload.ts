@@ -1,5 +1,6 @@
 import type { EditorState } from 'prosemirror-state';
 import type { HostError, SavedState } from '../host/adapters.js';
+import type { EditorCapabilities } from '../host/capabilities.js';
 import type { RoomReload } from '../host/session-adapters.js';
 import type { TemplateFile, TemplatePin } from '../model/format/template-format.js';
 import type { SessionDocument } from './document-session.js';
@@ -43,14 +44,19 @@ function completeReload(context: ReloadingRoom) {
 // The shown state with what the writer typed in their own insertion that the room refused, in the
 // reloads not shown yet, written again as new insertions of theirs and sent to the room as one
 // change (DOCE-SESSION-3.11). Called only for the reload that is shown.
-function restoreRefused({ run, room, binding }: ReloadingRoom, state: EditorState): EditorState {
+function restoreRefused(
+  { run, room, binding }: ReloadingRoom,
+  state: EditorState,
+  capabilities: EditorCapabilities,
+): EditorState {
   const { pending, restored } = room.refusedTyping;
+  const suggestsOnly = !capabilities.edit && capabilities.suggest;
   const author = run.options.host.identity.currentPerson().id;
   if (!pending.length || !author) return state;
   let next = state;
   const added: string[] = [];
   for (const reading of pending.splice(0)) {
-    const made = withRefusedTyping(next, reading, { author, restored });
+    const made = withRefusedTyping(next, reading, { author, suggestsOnly, restored });
     next = made.state;
     added.push(...made.added);
   }
@@ -82,7 +88,7 @@ function showReload(
   const kept = keepRoomSelection(made, previous.state.selection);
   const shown = stores.document.get();
   if (!shown || !isCurrentReload(context) || !samePin(binding.pin(), pin)) return;
-  const state = restoreRefused(context, kept);
+  const state = restoreRefused(context, kept, shown.capabilities);
   const changed = !samePin(shown.pin, pin);
   watchRoomPin(run, binding);
   stores.document.set({
