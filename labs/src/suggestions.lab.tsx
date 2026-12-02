@@ -170,7 +170,9 @@ function Lab() {
                 ? null
                 : suggestion.formatted
                   ? ' changed formatting'
-                  : ' split a paragraph'}
+                  : suggestion.breaks.includes('delete')
+                    ? ' joined paragraphs'
+                    : ' split a paragraph'}
               <div>
                 <button type="button" onClick={() => run(acceptSuggestion(suggestion.id))}>
                   Accept
