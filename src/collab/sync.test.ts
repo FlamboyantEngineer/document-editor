@@ -20,6 +20,7 @@ import { insertFootnote } from '../engine/footnotes.js';
 import { createSectionTextSelection } from '../engine/section-text-selection.js';
 import { isRemoteTransaction, isSystemChange, markDerived } from '../engine/transaction-kind.js';
 import { BASE_TEMPLATE, type DocumentFile } from '../model/index.js';
+import type { RoomLayout } from './room-layout.js';
 import { readCollabChange } from './sync.js';
 
 const FILE: DocumentFile = {
@@ -97,14 +98,16 @@ function pair(options: { manual?: boolean } = {}, content = start()) {
 
 const settle = () => new Promise<void>((resolve) => queueMicrotask(resolve));
 
-function expectConverged(...editors: HeadlessEditor[]) {
+function expectConvergedOn(layout: RoomLayout | undefined, editors: readonly HeadlessEditor[]) {
   const [first] = editors;
   if (!first) return;
   for (const editor of editors) {
     expect(editor.state.doc.toJSON()).toEqual(first.state.doc.toJSON());
-    expect(sharedDocument(editor.doc)?.toJSON()).toEqual(editor.state.doc.toJSON());
+    expect(sharedDocument(editor.doc, layout)?.toJSON()).toEqual(editor.state.doc.toJSON());
   }
 }
+
+const expectConverged = (...editors: HeadlessEditor[]) => expectConvergedOn(undefined, editors);
 
 describe('collab sync', () => {
   it('DOCE-COLLAB-4.1 sends typing, splits, marks and attributes both ways', async () => {
@@ -128,44 +131,50 @@ describe('collab sync', () => {
     expect(textblocks(a.state.doc)).toHaveLength(4);
   });
 
-  it('DOCE-COLLAB-4.1 converges five writers typing, splitting and marking at once', async () => {
-    const first = headlessEditor(start());
-    const editors = [first];
-    for (let index = 1; index < 5; index += 1) {
-      const doc = new Y.Doc();
-      Y.applyUpdate(doc, Y.encodeStateAsUpdate(first.doc));
-      editors.push(headlessEditor(start(), { doc }));
-    }
-    const syncAll = () => {
-      for (const from of editors) {
-        for (const to of editors) {
-          if (from === to) continue;
-          const update = Y.encodeStateAsUpdate(from.doc, Y.encodeStateVector(to.doc));
-          Y.applyUpdate(to.doc, update, 'network');
-        }
+  it.each(['tree', 'flow'] as const)(
+    'DOCE-COLLAB-4.1 DOCE-COLLAB-4.11 converges five writers typing, splitting and marking at once (%s layout)',
+    async (layout) => {
+      const first = headlessEditor(start(), { layout });
+      const editors = [first];
+      for (let index = 1; index < 5; index += 1) {
+        const doc = new Y.Doc();
+        Y.applyUpdate(doc, Y.encodeStateAsUpdate(first.doc));
+        editors.push(headlessEditor(start(), { doc, layout }));
       }
-    };
-    for (let round = 0; round < 3; round += 1) {
-      editors.forEach((editor, index) => {
-        const n = (index + round) % 3;
-        typeAtEnd(editor, n, ` w${String(index)}r${String(round)}`);
-        if (index === round)
-          editor.dispatch(editor.state.tr.split(block(editor.state.doc, 1).from + 2 + index));
-        if (index === 4) {
-          const { from } = block(editor.state.doc, 0);
-          editor.dispatch(editor.state.tr.addMark(from, from + 2, markType('em').create()));
+      const syncAll = () => {
+        for (const from of editors) {
+          for (const to of editors) {
+            if (from === to) continue;
+            const update = Y.encodeStateAsUpdate(from.doc, Y.encodeStateVector(to.doc));
+            Y.applyUpdate(to.doc, update, 'network');
+          }
         }
-      });
-      syncAll();
-      await settle();
-    }
-    expectConverged(...editors);
-    const text = textOf(first.state.doc);
-    for (let index = 0; index < 5; index += 1) {
-      for (let round = 0; round < 3; round += 1)
-        expect(text).toContain(`w${String(index)}r${String(round)}`);
-    }
-  });
+      };
+      for (let round = 0; round < 3; round += 1) {
+        editors.forEach((editor, index) => {
+          const n = (index + round) % 3;
+          typeAtEnd(editor, n, ` w${String(index)}r${String(round)}`);
+          if (index === round) {
+            // Inside the second block, however short earlier splits left it.
+            const { from, to } = block(editor.state.doc, 1);
+            editor.dispatch(editor.state.tr.split(Math.min(from + 2 + index, to)));
+          }
+          if (index === 4) {
+            const { from } = block(editor.state.doc, 0);
+            editor.dispatch(editor.state.tr.addMark(from, from + 2, markType('em').create()));
+          }
+        });
+        syncAll();
+        await settle();
+      }
+      expectConvergedOn(layout, editors);
+      const text = textOf(first.state.doc);
+      for (let index = 0; index < 5; index += 1) {
+        for (let round = 0; round < 3; round += 1)
+          expect(text).toContain(`w${String(index)}r${String(round)}`);
+      }
+    },
+  );
 
   it('DOCE-COLLAB-4.1 keeps the local selection on its text when a shared change lands', async () => {
     const { a, b, sync } = pair();

@@ -12,13 +12,14 @@ import type { EditorView } from 'prosemirror-view';
 import { assignElementIds } from '../engine/element-ids.js';
 import { type AnyDelta, readContent, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
+import { settleFlowsOnPath } from './flow-settle.js';
 import { repeatedIdRepairs } from './id-repair.js';
-import { editsToDelta } from './move-edits.js';
+import { type Edits, editsToDelta } from './move-edits.js';
 import { createMoveJournal, type MoveJournal } from './move-journal.js';
 import { findMoveRepairs } from './move-repair.js';
 import { replayChange } from './replay.js';
 import { readRepaired, restoreRuns } from './restore-readings.js';
-import type { RoomLayout } from './room-layout.js';
+import { ROOM_LAYOUT, type RoomLayout } from './room-layout.js';
 import { repairEmptyContainers } from './shape-repair.js';
 import type { SharedUnit } from './shared-units.js';
 import { repairRestores, staleRestores } from './stale-restores.js';
@@ -136,7 +137,10 @@ function sendChange(
   if (to.eq(from)) return;
   const places = steps && { ranges: changedRanges(steps), a: -1, b: -1 };
   const change = diffNodes(from, to, { places, layout });
+  const schema = to.type.schema;
   doc.transact((transaction) => {
+    if ((layout ?? ROOM_LAYOUT) === 'flow')
+      settleFlowsOnPath(schema, { type, node: schema.topNodeType }, change);
     type.applyDelta(change as never);
     journal?.record(transaction);
   }, by);
@@ -172,9 +176,14 @@ function repairMoves(
   // a commenter's repair would be refused by a room's guard and cut them off.
   const mayEdit = source.mayEdit?.() ?? true;
   const root = source.type;
-  const edits = findMoveRepairs({ ...input, root, client: source.doc.clientID, mayEdit });
-  if (mayEdit) repairEmptyContainers({ ...input, schema: input.after.type.schema }, edits);
-  const ids = mayEdit ? repeatedIdRepairs(input.transaction, source.type) : [];
+  const layout = source.layout ?? ROOM_LAYOUT;
+  // The flowing layout keeps text where it was typed and moves none (DOCE-COLLAB-6.10).
+  const edits: Edits =
+    layout === 'flow'
+      ? new Map()
+      : findMoveRepairs({ ...input, root, client: source.doc.clientID, mayEdit });
+  if (mayEdit) repairEmptyContainers({ ...input, schema: input.after.type.schema, layout }, edits);
+  const ids = mayEdit ? repeatedIdRepairs(input.transaction, source.type, layout) : [];
   // Every reader repairs a stale restore, the same way: a guard reads the repair as no change.
   const restores = staleRestores(input.transaction);
   if (edits.size === 0 && ids.length === 0 && restores.length === 0) return;
@@ -197,10 +206,9 @@ function watchMoves(source: BindingSource, synced: () => Node) {
   const befores = new WeakMap<Y.Transaction, Node>();
   const repair = (transaction: Y.Transaction) => {
     // Only a change from elsewhere that the observer replayed: the editor's own sends, which
-    // every origin being remote by default would count, and the repairs themselves are not. The
-    // flowing layout keeps text where it was typed and needs none (DOCE-COLLAB-6.10).
+    // every origin being remote by default would count, and the repairs themselves are not.
     const before = befores.get(transaction);
-    if (!before || transaction.origin === by || source.layout === 'flow') return;
+    if (!before || transaction.origin === by) return;
     const unconfirmed = unconfirmedOf(source);
     repairMoves(source, { transaction, journal, before, after: synced(), unconfirmed }, by);
   };
@@ -252,8 +260,7 @@ function joinChange(
 // their repair leaves them (DOCE-COLLAB-4.14); throws on what the schema cannot read.
 function replayEvent(schema: Schema, event: Y.YEvent<never>, source: BindingSource) {
   const { type: shared, layout } = source;
-  // Placed by the textblock a run's shared type is, which a flow's text is not: not yet read there.
-  const runs = layout === 'flow' ? [] : restoreRuns(staleRestores(event.transaction), shared);
+  const runs = restoreRuns(staleRestores(event.transaction), shared, layout);
   return (tr: Transform) => {
     replayChange({ tr, schema, at: -1, shared, layout }, event.deltaDeep as unknown as AnyDelta);
     readRepaired(tr, schema, runs);

@@ -10,7 +10,7 @@ import { isReviewOnlyChange } from '../engine/review-changes.js';
 import { suggestionDecisionOf } from '../engine/suggestion-decisions.js';
 import { isDerivedTransaction } from '../engine/transaction-kind.js';
 import { holdDuringGestures } from './gesture-hold.js';
-import type { RoomLayout } from './room-layout.js';
+import { ROOM_LAYOUT, type RoomLayout } from './room-layout.js';
 import { resolveRoomScope, type RoomScope } from './room-scope.js';
 import {
   type Binding,
@@ -71,6 +71,8 @@ export interface CollabSync {
   readonly scope: RoomScope;
   /** The shared type that holds the document. */
   readonly type: Y.Type;
+  /** The layout of the room's content (DOCE-COLLAB-6.10). */
+  readonly layout: RoomLayout;
   /** The origin of the editor's own changes: the one its undo manager tracks. */
   readonly origin: object;
   /** The origin of changes the binding makes for the editor, such as derived writes. */
@@ -220,6 +222,7 @@ export function createCollabSync({
     doc,
     scope: resolved,
     type,
+    layout: layout ?? ROOM_LAYOUT,
     origin,
     derivedOrigin,
     get bound() {

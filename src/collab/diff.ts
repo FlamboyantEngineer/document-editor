@@ -7,7 +7,7 @@ import * as delta from 'lib0/delta';
 import type { Fragment, Node } from 'prosemirror-model';
 import { diffFragments } from '../utils/fragment-diff.js';
 import { type AnyDelta, contentToDelta, deltaAttrs, nodeToDelta } from './delta.js';
-import { appendFlowChange, type FlowDiffer, type FlowPlaces } from './flow-diff.js';
+import { appendFlowChange, type FlowDiffer, type FlowPlaces, passed } from './flow-diff.js';
 import { diffInlineByRanges } from './inline-change.js';
 import { isFlowContainer, ROOM_LAYOUT, type RoomLayout } from './room-layout.js';
 import type { ChangedRange } from './step-ranges.js';
@@ -95,17 +95,6 @@ function diffChildren(
     fromB = atB + 1;
   }
   appendGap(change, { a, b, fromA, toA: endA, fromB, toB: endB, layout });
-}
-
-// How many of the old children a delta passes: lib0 leaves out a retain at its end.
-function passed(change: AnyDelta): number {
-  const { children = [] } = change.toJSON() as {
-    children?: { type?: string; retain?: number; delete?: number }[];
-  };
-  return children.reduce(
-    (sum, op) => sum + (op.retain ?? op.delete ?? (op.type === 'modify' ? 1 : 0)),
-    0,
-  );
 }
 
 // The children between two kept ones, compared as lib0 compares them, passed whole so the kept

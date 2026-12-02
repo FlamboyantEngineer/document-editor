@@ -78,8 +78,10 @@ it('DOCE-COLLAB-7.2 batches the same relative anchors at every boundary, UTF-16 
   const anchors: unknown[] = [];
   for (let pos = 0; pos <= content.content.size; pos++) {
     const relative = positions.toRelativeJSON(pos);
-    expect(relative).toEqual(toRelativeJSON(type, content, pos));
-    expect(positions.fromRelativeJSON(relative)).toBe(fromRelativeJSON(type, content, relative));
+    expect(relative).toEqual(toRelativeJSON({ type }, content, pos));
+    expect(positions.fromRelativeJSON(relative)).toBe(
+      fromRelativeJSON({ type }, content, relative),
+    );
     anchors.push(relative);
   }
   let at = 0;
@@ -90,7 +92,7 @@ it('DOCE-COLLAB-7.2 batches the same relative anchors at every boundary, UTF-16 
   type.applyDelta(diffNodes(content, next) as never);
   const after = createGuardPositions(type, next);
   for (const anchor of anchors)
-    expect(after.fromRelativeJSON(anchor)).toBe(fromRelativeJSON(type, next, anchor));
+    expect(after.fromRelativeJSON(anchor)).toBe(fromRelativeJSON({ type }, next, anchor));
   const unrelated = doc.get('other');
   unrelated.insert(0, 'Other');
   expect(

@@ -8,7 +8,15 @@ import type * as Y from '@y/y';
 import * as delta from 'lib0/delta';
 import { type Fragment, type Node, type Schema, Slice } from 'prosemirror-model';
 import { type AnyDelta, flowContentOf, nodeToDelta } from './delta.js';
-import { isWrapper, MARKER } from './room-layout.js';
+import {
+  blockAt,
+  bordersInlineNode,
+  formatsTextOnly,
+  inlineOffset,
+  type Placed,
+  placedBlocks,
+} from './flow-units.js';
+import { MARKER } from './room-layout.js';
 
 type ChildOp = NonNullable<delta.DeltaAny['children']['start']>;
 
@@ -29,73 +37,12 @@ interface FlowReplay {
   replace(range: { from: number; to: number }, slice: Slice): void;
 }
 
-// A block of the flow with where it starts in the document and in the flow, and its units.
-interface Placed {
-  readonly node: Node;
-  readonly pos: number;
-  readonly start: number;
-  readonly units: number;
-}
-
-function inlineUnits(node: Node): number {
-  let units = 0;
-  node.content.forEach((child) => {
-    units += child.isText ? (child.text ?? '').length : 1;
-  });
-  return units;
-}
-
-function placedBlocks(content: Fragment, at: { pos: number; start: number }, into: Placed[]) {
-  let { pos, start } = at;
-  content.forEach((child) => {
-    if (isWrapper(child.type)) {
-      start = placedBlocks(child.content, { pos: pos + 1, start }, into);
-    } else {
-      const units = child.isTextblock ? 1 + inlineUnits(child) : 1;
-      into.push({ node: child, pos, start, units });
-      start += units;
-    }
-    pos += child.nodeSize;
-  });
-  return start;
-}
-
-// The block holding unit `unit` (for an insertion, the block it ends, so text typed at a block's
-// end goes into it), by binary search; null past the flow.
-function blockAt(blocks: readonly Placed[], unit: number, inserting: boolean): Placed | null {
-  let low = 0;
-  let high = blocks.length - 1;
-  let found: Placed | null = null;
-  while (low <= high) {
-    const middle = (low + high) >> 1;
-    const block = blocks[middle] as Placed;
-    const starts = inserting ? block.start < unit : block.start <= unit;
-    if (starts) {
-      found = block;
-      low = middle + 1;
-    } else high = middle - 1;
-  }
-  return found;
-}
-
 const isStructural = (inserted: readonly unknown[], schema: Schema): boolean =>
   inserted.some((child) => {
     if (typeof child === 'string') return false;
     const name = String((child as AnyDelta).name);
     return name === MARKER || schema.nodes[name]?.isInline !== true;
   });
-
-// Whether unit `offset` of a textblock's inline content is a character.
-function isTextUnit(node: Node, offset: number): boolean {
-  let at = 0;
-  for (let index = 0; index < node.childCount; index += 1) {
-    const child = node.child(index);
-    const units = child.isText ? (child.text ?? '').length : 1;
-    if (offset < at + units) return child.isText;
-    at += units;
-  }
-  return false;
-}
 
 // A touched block and the ops of the change inside it, at their units in the flow.
 interface Touch {
@@ -116,15 +63,16 @@ function touchOp(op: ChildOp, unit: number, at: TouchAt): number | null {
   if (delta.$retainOp.check(op)) return touchRetain(op, unit, at);
   if (delta.$deleteOp.check(op)) {
     const block = blockAt(at.blocks, unit, false);
-    const inside = block?.node.isTextblock && unit > block.start;
+    const inside = block?.node.isTextblock && inlineOffset(block, unit) >= 0;
     if (!block || !inside || unit + op.delete > block.start + block.units) return null;
     at.touch(block, unit, op);
     return op.delete;
   }
   if (delta.$insertOp.check(op) || delta.$textOp.check(op)) return touchInsert(op, unit, at);
   if (!delta.$modifyOp.check(op)) return null;
+  // A change of an inline node, whose mark Yjs may leave out of it, is read from the flow too.
   const block = blockAt(at.blocks, unit, false);
-  if (!block || (block.node.isTextblock && unit === block.start)) return null;
+  if (!block || block.node.isTextblock) return null;
   at.touch(block, unit, op);
   return 1;
 }
@@ -132,6 +80,9 @@ function touchOp(op: ChildOp, unit: number, at: TouchAt): number | null {
 function touchRetain(op: delta.RetainOp, unit: number, at: TouchAt): number | null {
   if (!op.format) return op.retain;
   if (!formatsTextOnly(at.blocks, { unit, count: op.retain })) return null;
+  // Yjs may leave out the inline node a format reaches next to the range it reports.
+  const bordered = (from: number, step: number) => bordersInlineNode(at.blocks, from, step);
+  if (bordered(unit - 1, -1) || bordered(unit + op.retain, 1)) return null;
   splitRetain(at.blocks, { unit, count: op.retain, op, touch: at.touch });
   return op.retain;
 }
@@ -161,21 +112,6 @@ function touchesOf(change: AnyDelta, at: { blocks: readonly Placed[]; schema: Sc
   return [...touches.values()];
 }
 
-// Whether a format over units of the flow formats only characters: a marker or an embedded block
-// takes no format, and an inline node's mark is read from the flow.
-function formatsTextOnly(
-  blocks: readonly Placed[],
-  { unit, count }: { unit: number; count: number },
-) {
-  for (let at = unit; at < unit + count; at += 1) {
-    const block = blockAt(blocks, at, false);
-    if (!block) return false;
-    if (at === block.start) continue;
-    if (!isTextUnit(block.node, at - block.start - 1)) return false;
-  }
-  return true;
-}
-
 // A format over several blocks, as one retain per block, leaving out their markers.
 function splitRetain(
   blocks: readonly Placed[],
@@ -192,7 +128,7 @@ function splitRetain(
   const end = at.unit + at.count;
   while (unit < end) {
     const block = blockAt(blocks, unit, false) as Placed;
-    const from = unit === block.start ? unit + 1 : unit;
+    const from = inlineOffset(block, unit) < 0 ? unit + 1 : unit;
     const to = Math.min(end, block.start + block.units);
     if (to > from) {
       const part = delta
@@ -212,7 +148,7 @@ function blockChange({ block, ops }: Touch): AnyDelta {
     return (op as { value: AnyDelta } | null)?.value ?? delta.create().done();
   }
   const change = delta.create();
-  let at = block.start + 1;
+  let at = block.start + Number(block.marker);
   for (const { unit, op } of ops) {
     if (unit > at) change.retain(unit - at);
     at = unit;
@@ -277,10 +213,10 @@ function replaceChanged(replay: FlowReplay, change: AnyDelta): void {
 
 /** Replays a deep change of a flow container's flow. */
 export function replayFlow(replay: FlowReplay, change: AnyDelta): void {
-  const blocks: Placed[] = [];
-  placedBlocks(replay.node.content, { pos: replay.start, start: 0 }, blocks);
-  const touches = touchesOf(change, { blocks, schema: replay.schema });
-  if (!touches) {
+  const blocks = placedBlocks(replay, replay);
+  const touches = blocks && touchesOf(change, { blocks, schema: replay.schema });
+  // Content with no marker before it takes its id from its first unit, so it is read again.
+  if (!touches || touches.some(({ block }) => block.node.isTextblock && !block.marker)) {
     replaceChanged(replay, change);
     return;
   }
@@ -289,13 +225,6 @@ export function replayFlow(replay: FlowReplay, change: AnyDelta): void {
   for (const touched of touches) {
     const at = touched.block.pos;
     if (touched.block.node.isTextblock) replay.inline(at, blockChange(touched));
-    else {
-      const child: unknown = replay.shared?.get(touched.block.start);
-      const shared =
-        child !== null && typeof child === 'object' && 'toDelta' in child
-          ? (child as Y.Type)
-          : undefined;
-      replay.block(at, blockChange(touched), shared);
-    }
+    else replay.block(at, blockChange(touched), touched.block.shared);
   }
 }

@@ -79,7 +79,7 @@ export function appendFlow(
 }
 
 /** An element id made from a text, the same for every reader: eight hex digits of its FNV-1a hash. */
-function derivedId(text: string): string {
+export function derivedId(text: string): string {
   let hash = 0x811c9dc5;
   for (const char of text) {
     hash ^= char.charCodeAt(0);
@@ -89,7 +89,7 @@ function derivedId(text: string): string {
 }
 
 /** The element id of content with no marker before it, made from its first unit's id. */
-const orphanIdOf = ({ item, offset }: SharedUnit): string =>
+export const orphanIdOf = ({ item, offset }: SharedUnit): string =>
   derivedId(`${String(item.id.client)}:${String(item.id.clock + offset)}`);
 
 /** The unit at `index` of a shared type's content, counting what is not deleted; null past it. */

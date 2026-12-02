@@ -24,6 +24,8 @@ import {
   yjsToDocument,
 } from './convert.js';
 import { readContent } from './delta.js';
+import { flowBlocksOf } from './flow.js';
+import { ROOM_LAYOUT } from './room-layout.js';
 
 const fixtures = join(dirname(fileURLToPath(import.meta.url)), '../../test/fixtures/documents');
 const documents = readdirSync(fixtures)
@@ -241,16 +243,21 @@ describe('room updates', () => {
     return peer;
   };
 
-  // The text type of the paragraph at `index` in the room's first page.
-  const paragraphAt = (doc: Y.Doc, index: number): Y.Type => {
-    let type: Y.Type = doc.get('content');
-    for (const step of [0, 0, 1, index]) type = type.get(step) as Y.Type;
-    return type;
+  // The shared type and index of a unit of the paragraph at `index` in the room's first page: its
+  // text type, or the page's flow (DOCE-COLLAB-6.10).
+  const placeIn = (doc: Y.Doc, index: number, offset: number) => {
+    let page: Y.Type = doc.get('content');
+    for (const step of [0, 0, 1]) page = page.get(step) as Y.Type;
+    if (ROOM_LAYOUT === 'tree') return { type: page.get(index) as Y.Type, index: offset };
+    const block = flowBlocksOf(schema, page)[index];
+    if (!block) throw new Error(`No block ${String(index)}.`);
+    return { type: page, index: block.start + 1 + offset };
   };
 
   it('DOCE-COLLAB-6.5 writes only what changed, as one transaction under its origin', () => {
     const doc = seeded(three);
-    const position = Y.createRelativePositionFromTypeIndex(paragraphAt(doc, 2), 3);
+    const place = placeIn(doc, 2, 3);
+    const position = Y.createRelativePositionFromTypeIndex(place.type, place.index);
     const origins: unknown[] = [];
     doc.on('afterTransaction', (transaction: Y.Transaction) => origins.push(transaction.origin));
     updateRoomDocument(doc, changed, { schema, origin: 'server' });
@@ -258,8 +265,8 @@ describe('room updates', () => {
     expect(readRoomDocument(doc, { schema })).toEqual(changed);
     // The paragraphs it did not change are the same shared types, so places in them hold.
     const absolute = Y.createAbsolutePositionFromRelativePosition(position, doc);
-    expect(absolute?.type).toBe(paragraphAt(doc, 2));
-    expect(absolute?.index).toBe(3);
+    expect(absolute?.type).toBe(placeIn(doc, 2, 3).type);
+    expect(absolute?.index).toBe(placeIn(doc, 2, 3).index);
   });
 
   it('DOCE-COLLAB-6.5 DOCE-SCHEMA-3.14 refuses a figure without its size, or keeps it whole as stored', () => {
@@ -457,7 +464,8 @@ describe('room updates', () => {
   it('DOCE-COLLAB-6.5 keeps a writer’s concurrent change in another block', () => {
     const doc = seeded(three);
     const peer = peerOf(doc);
-    paragraphAt(peer, 1).insert(4, '!');
+    const place = placeIn(peer, 1, 4);
+    place.type.insert(place.index, '!');
     updateRoomDocument(doc, changed, { schema });
     Y.applyUpdate(doc, Y.encodeStateAsUpdate(peer));
     Y.applyUpdate(peer, Y.encodeStateAsUpdate(doc));

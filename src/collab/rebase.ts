@@ -9,6 +9,7 @@
 import { type Node, Slice } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import {
+  AddMarkStep,
   Mapping,
   ReplaceAroundStep,
   ReplaceStep,
@@ -16,6 +17,7 @@ import {
   Transform,
 } from 'prosemirror-transform';
 import { assignElementIds } from '../engine/element-ids.js';
+import { addMarkInOrder, overlapsItself } from '../model/schema/mark-order.js';
 import { changedRanges } from './step-ranges.js';
 
 /** Local steps from a document both sides held, and the shared document's steps since it. */
@@ -53,10 +55,17 @@ function outside(range: Span, spans: readonly Span[]): Span[] {
   return parts;
 }
 
+// A step as applied to `doc`: a mark of a type that overlaps itself added in canonical order
+// (DOCE-SCHEMA-5.1), as the shared document's reader orders it, and any other step as it is.
+function inOrder(doc: Node, step: Step): Step[] {
+  if (!(step instanceof AddMarkStep) || !overlapsItself(step.mark.type)) return [step];
+  return addMarkInOrder(new Transform(doc), step, step.mark).steps;
+}
+
 // A mapped replacement inside one textblock as steps that delete only what was there before the
 // shared steps, then insert its content; the step itself elsewhere.
 function placedSteps(tr: Transform, step: Step, spans: readonly Span[]): Step[] {
-  if (!(step instanceof ReplaceStep) || step.from === step.to) return [step];
+  if (!(step instanceof ReplaceStep) || step.from === step.to) return inOrder(tr.doc, step);
   const $from = tr.doc.resolve(step.from);
   if (!$from.parent.inlineContent || !$from.sameParent(tr.doc.resolve(step.to))) return [step];
   const parts = outside(step, spans);
@@ -94,7 +103,8 @@ export function rebaseSteps(tr: Transform, { base, local, shared }: Rebase): Reb
   const mapping = new Mapping();
   for (let index = local.length - 1; index >= 0; index -= 1) {
     const inverted = (local[index] as Step).invert(docs[index] as Node);
-    if (tr.maybeStep(inverted).failed) return null;
+    // One map for each local step, as the mirrors below count them; a mark's steps map nothing.
+    for (const each of inOrder(tr.doc, inverted)) if (tr.maybeStep(each).failed) return null;
     mapping.appendMap(inverted.getMap());
   }
   for (const step of shared) {
