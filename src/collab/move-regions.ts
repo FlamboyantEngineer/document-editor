@@ -2,7 +2,7 @@
 // reads them (DOCE-COLLAB-4.9): each unit with how it stood for the reader before the change.
 
 import * as Y from '@y/y';
-import type { Node } from 'prosemirror-model';
+import type { Node, Schema } from 'prosemirror-model';
 import type { MoveJournal } from './move-journal.js';
 import { unitById } from './move-overlap.js';
 import {
@@ -17,6 +17,28 @@ import {
   unitsOf,
   wasVisible,
 } from './shared-units.js';
+
+const blockMoves = new WeakMap<Y.Transaction, boolean>();
+
+/**
+ * Whether a change inserted or deleted a block, as a split, a join, a change of type or a list move
+ * does on the tree layout. Only such a change copies text; one that deletes and inserts text inside
+ * blocks that stay the same shared blocks inserts its writer's own text, which no repair reads as a
+ * copy of anything.
+ */
+export function movesBlocks(transaction: Y.Transaction, schema: Schema): boolean {
+  const known = blockMoves.get(transaction);
+  if (known !== undefined) return known;
+  let moves = false;
+  const visit = (struct: Y.Item | Y.GC | Y.Skip) => {
+    if (moves || !(struct instanceof Y.Item) || !(struct.content instanceof Y.ContentType)) return;
+    moves = schema.nodes[String(struct.content.type.name)]?.isBlock ?? false;
+  };
+  Y.iterateStructsByIdSet(transaction, transaction.insertSet, visit);
+  Y.iterateStructsByIdSet(transaction, transaction.deleteSet, visit);
+  blockMoves.set(transaction, moves);
+  return moves;
+}
 
 /** What a repair reads: the change from elsewhere and the documents before and after it. */
 export interface MoveRepairInput {
@@ -83,6 +105,8 @@ function roleOf(input: MoveRepairInput, unit: SharedUnit): Role {
     const entry = journal.deleted(unitIdOf(unit));
     // Text the reader moved and the change took from where it went is the change's to copy.
     if (!entry || (entry.target && isTakenOnward(input, entry.target))) return 'other';
+    // Only a change that moved blocks can have copied text the reader deleted back.
+    if (!entry.target && !movesBlocks(transaction, input.after.type.schema)) return 'other';
     return 'deleted';
   }
   if (unit.item.id.client !== client) return 'kept';

@@ -319,6 +319,20 @@ describe('changes made one after the other (DOCE-COLLAB-4.9)', () => {
       'send 10 today',
     ],
     ['a space by a word sharing letters with the deleted one', 'Wa40Q ', 'Wa40Q', ' ', 'Za45Y'],
+    [
+      'the paragraph’s text by its old text',
+      'one two three four',
+      'three ',
+      'one two four',
+      'one two three four',
+    ],
+    [
+      'the paragraph’s text by its old text, a part of it deleted',
+      'alpha beta gamma delta',
+      'beta gamma ',
+      'alpha delta',
+      'alpha beta gamma delta',
+    ],
   ])(
     'keeps typing that replaces %s, after another writer deleted it',
     (_name, text, word, old, typed) => {
