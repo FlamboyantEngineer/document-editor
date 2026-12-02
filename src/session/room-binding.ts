@@ -12,7 +12,7 @@ import {
 } from '../collab/awareness.js';
 import { readContent, writeContent } from '../collab/delta.js';
 import { diffNodes } from '../collab/diff.js';
-import { readRefused,type RefusedReading } from '../collab/refused-content.js';
+import { readRefused, type RefusedReading } from '../collab/refused-content.js';
 import { createRoomScope, resolveRoomScope, type RoomScope } from '../collab/room-scope.js';
 import { createCollabSync, getCollabSync } from '../collab/sync.js';
 import { createCollabUndo } from '../collab/undo.js';
