@@ -7,10 +7,11 @@
 import type { RichTextEngineEvents } from '@flamboyantengineer/ui-components/rich-text-editor';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import { type DirectEditorProps, EditorView } from 'prosemirror-view';
-import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { drawKeepingSelection, readDomSelection } from '../../utils/dom-selection.js';
 import { canvasPageView, type DocumentRendering } from './canvas-page-view.js';
 import type { DocumentEditorProps } from './document-editor.js';
+import { createHeldKeys, type HeldKeys, inputWaits } from './held-keys.js';
 import { type HostNodeViews, useHostNodeViews } from './host-node-views.js';
 import { hideFromSelectionRead } from './selection-read.js';
 import { insertTypedText } from './typed-text.js';
@@ -46,6 +47,8 @@ interface PagesViewProps {
 interface ViewTies {
   readonly dispatch: (this: EditorView, tr: Transaction) => void;
   readonly catchUp: (view: EditorView) => void;
+  /** Inserts a key's typed text (`insertTypedText`); whether it did. */
+  readonly typed: (view: EditorView, event: InputEvent) => boolean;
 }
 
 // The view's props: the editor's, the document element's attributes over theirs, the host's node
@@ -55,7 +58,7 @@ interface ViewTies {
 function directProps(
   { viewProps, attributes }: Pick<PagesViewProps, 'viewProps' | 'attributes'>,
   nodeViews: DirectEditorProps['nodeViews'],
-  { dispatch, catchUp }: ViewTies,
+  { dispatch, catchUp, typed }: ViewTies,
 ): Omit<DirectEditorProps, 'state'> {
   const own = typeof viewProps.attributes === 'object' ? viewProps.attributes : {};
   const handlers = viewProps.handleDOMEvents;
@@ -67,7 +70,7 @@ function directProps(
       ...handlers,
       beforeinput(view, event) {
         catchUp(view);
-        return handlers?.beforeinput?.(view, event) === true || insertTypedText(view, event);
+        return handlers?.beforeinput?.(view, event) === true || typed(view, event);
       },
     },
     dispatchTransaction: dispatch,
@@ -91,9 +94,14 @@ function mountView(element: HTMLElement, props: DirectEditorProps) {
 function showState(
   view: EditorView,
   state: EditorState,
-  { byTransaction, events }: { byTransaction: boolean; events: PagesViewProps['events'] },
+  {
+    byTransaction,
+    events,
+    held,
+  }: { byTransaction: boolean; events: PagesViewProps['events']; held: HeldKeys },
 ) {
-  const before = view.state;
+  // A state taken without drawing it is drawn from the one drawn last (DOCE-EDITOR-1.11).
+  const before = held.release(view) ?? view.state;
   if (before === state) return;
   // A state the writer did not make keeps a click's caret the view has not read yet.
   if (byTransaction) view.updateState(state);
@@ -159,13 +167,62 @@ function useShownStates(
   }, [paged, show, viewRef, receiving]);
 }
 
+// The view's ties to the projection, and how it shows a state: each transaction goes to the
+// projection, whose state the view then shows, except a typed key's while more keys wait, which it
+// takes without drawing (DOCE-EDITOR-1.11); typed text acts on the projection's latest state.
+function tieView(first: PagesViewProps) {
+  // The latest props, which the editor follows after each render.
+  let latest = first;
+  const props = () => latest;
+  const follow = (next: PagesViewProps) => {
+    latest = next;
+  };
+  const held = createHeldKeys((view) => show(view, props().paged.projection.projection, true));
+  const show = (view: EditorView, state: EditorState, byTransaction: boolean) =>
+    showState(view, state, { byTransaction, events: props().events, held });
+  // While the view's own transaction is received, which shows its state after; while a key's
+  // typed text is inserted.
+  const receiving = { current: false };
+  let typing = false;
+  function dispatch(this: EditorView, tr: Transaction) {
+    const { paged: current, events } = props();
+    events.onTransaction?.(tr, this);
+    const holding = typing && inputWaits(this);
+    receiving.current = true;
+    try {
+      current.projection.receive(tr);
+    } finally {
+      receiving.current = false;
+    }
+    if (holding) held.hold(this, current.projection.projection);
+    else show(this, current.projection.projection, true);
+  }
+  const ties: ViewTies = {
+    dispatch,
+    catchUp(view) {
+      // The selection the browser shows goes first, so drawing the latest state keeps it.
+      readDomSelection(view);
+      const { projection: current } = props().paged.projection;
+      if (view.state.doc !== current.doc) show(view, current, false);
+    },
+    typed(view, event) {
+      typing = true;
+      try {
+        return insertTypedText(view, event);
+      } finally {
+        typing = false;
+      }
+    },
+  };
+  return { ties, show, held, receiving, props, follow };
+}
+
 /** The projection's pages in a plain view, the host's node views drawn by React into it. */
 export function PagesView(props: PagesViewProps) {
   const { paged } = props;
   const { projection } = paged;
   const mount = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
-  const latest = useRef(props);
   const host = useHostNodeViews(props.drawing.nodeViews);
   const canvas = props.drawing.rendering === 'html-canvas';
   // The host's node views over the page's, so a host that draws pages itself keeps them.
@@ -173,34 +230,11 @@ export function PagesView(props: PagesViewProps) {
     () => (canvas ? { page: canvasPageView, ...host.nodeViews } : host.nodeViews),
     [canvas, host.nodeViews],
   );
+  const tied = useState(() => tieView(props))[0];
+  const { ties, show, held, receiving } = tied;
   useLayoutEffect(() => {
-    latest.current = props;
+    tied.follow(props);
   });
-  const show = useRef((view: EditorView, state: EditorState, byTransaction: boolean) =>
-    showState(view, state, { byTransaction, events: latest.current.events }),
-  ).current;
-  // While the view's own transaction is received, which shows its state after.
-  const receiving = useRef(false);
-  const dispatch = useRef(function dispatch(this: EditorView, tr: Transaction) {
-    const { paged: current, events } = latest.current;
-    events.onTransaction?.(tr, this);
-    receiving.current = true;
-    try {
-      current.projection.receive(tr);
-    } finally {
-      receiving.current = false;
-    }
-    show(this, current.projection.projection, true);
-  }).current;
-  const ties = useRef<ViewTies>({
-    dispatch,
-    catchUp(view) {
-      // The selection the browser shows goes first, so drawing the latest state keeps it.
-      readDomSelection(view);
-      const { projection: current } = latest.current.paged.projection;
-      if (view.state.doc !== current.doc) show(view, current, false);
-    },
-  }).current;
   const nodeViews = useRef(shownViews);
   useLayoutEffect(() => {
     nodeViews.current = shownViews;
@@ -210,24 +244,26 @@ export function PagesView(props: PagesViewProps) {
     if (!element) return undefined;
     const { view, destroy } = mountView(element, {
       state: projection.projection,
-      ...directProps(latest.current, nodeViews.current, ties),
+      ...directProps(tied.props(), nodeViews.current, ties),
     });
     viewRef.current = view;
+    const unwatch = held.watch(view);
     return () => {
+      unwatch();
       viewRef.current = null;
-      latest.current.events.onUnmounted?.();
+      tied.props().events.onUnmounted?.();
       destroy();
     };
-  }, [projection, ties]);
+  }, [projection, tied, ties, held]);
   // The view is told mounted after the commit's other effects, and unmounted before them, so the
   // engine's view it takes over from, or hands over to, goes first and comes after.
   useEffect(() => {
     const view = viewRef.current;
     if (!view) return;
-    const { events } = latest.current;
+    const { events } = tied.props();
     events.afterCommit?.(view);
     events.onMounted?.(view);
-  }, [projection]);
+  }, [projection, tied]);
   const { viewProps, attributes } = props;
   useLayoutEffect(() => {
     viewRef.current?.setProps(directProps({ viewProps, attributes }, shownViews, ties));

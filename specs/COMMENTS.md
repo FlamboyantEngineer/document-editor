@@ -449,6 +449,13 @@ A comment shall start on an inline object selected alone, as text does: an equat
 Implementation: `src/engine/comments.ts`, `src/engine/comment-draft.ts`, `src/engine/comment-targets.ts`, `src/components/document-comments/comments-labels.ts`, `src/components/document-comments/use-target-write-back.ts`, `src/components/document-editor/editor-keys.ts`
 Verification: `src/engine/comment-objects.test.ts`, `src/components/document-editor/editor-keys.test.ts`
 
+### DOCE-COMMENTS-2.48 - Suggestions without text
+
+A suggestion that adds or deletes something that is not text shall say what: `listSuggestions` gives each suggestion its `objects` in reading order, each an inline object a suggestion's mark covers, such as a footnote marker, a picture, an equation or a mention, or a suggested block that holds no text of its own, such as an empty paragraph, with its change (`insert` or `delete`), its node type's name and the text it shows (a footnote marker its entry's text, a picture its description, a mention its name, an equation its source, or none). The card of a suggestion with objects and no text names them: one kind of object added or deleted by `labels.objectChange` and `labels.objectName` ("Delete footnote", "Add picture", "Add paragraph"), several kinds as an addition, a deletion or a replacement, with each object's text shown as the text it adds or removes, or among several its name; it never shows an empty "Add". Its thread records it as an insertion or a deletion by what it does to its objects (DOCE-COMMENTS-2.21), the panel's row quotes the objects' text, and the card is drawn again when an object's text changes. Text a suggestion adds or deletes with objects inside it shows as its text alone.
+
+Implementation: `src/engine/suggestion-pieces.ts`, `src/engine/suggestion-objects.ts`, `src/engine/suggestion-decisions.ts`, `src/components/document-comments/suggestion-card.tsx`, `src/components/document-comments/comments-labels.ts`, `src/components/document-comments/use-suggestion-threads.ts`, `src/components/document-comments/panel-rows.tsx`, `src/components/document-comments/same-items.ts`
+Verification: `src/engine/suggestion-objects.test.ts`, `src/components/document-comments/suggestion-objects-card.test.tsx`, `src/components/document-comments/use-suggestion-threads.test.ts`
+
 ## DOCE-COMMENTS-3 - Comments in the browser
 
 ### DOCE-COMMENTS-3.1 - Level with the text

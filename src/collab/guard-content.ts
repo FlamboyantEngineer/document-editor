@@ -37,19 +37,62 @@ function original(node: Node, actor?: string | null): Node {
   return tr.doc;
 }
 
-function canChangeProposals({ before, after, actor, permissions }: ContentGuardOptions): boolean {
+// The proposals of `before` as they read once the suggestions a change decided are all accepted,
+// or all rejected, as `fates` allows: a split that carries a decided suggestion
+// (DOCE-SUGGESTIONS-1.4) changes with it, as deciding it in the struck block and the copies does.
+function decidedReadings(
+  before: Node,
+  decided: ReadonlySet<string>,
+  fates: readonly ('accept' | 'reject')[],
+) {
+  return fates.map((how) => {
+    const tr = EditorState.create({ doc: before }).tr;
+    decideSuggestions(tr, how, { ids: decided });
+    return readGuardProposals(tr.doc);
+  });
+}
+
+type Proposals = ReturnType<typeof readGuardProposals>;
+
+/**
+ * Whether a proposal the change rewrote reads as it would once the suggestions the change decided
+ * are decided: a decider may accept or reject them, a writer withdraw their own.
+ */
+function keptByDecision(
+  { before, actor, permissions }: ContentGuardOptions,
+  { previous, next }: { previous: Proposals; next: Proposals },
+): (id: string, signature: string) => boolean {
+  const gone = previous.list.filter((each) => !next.byId.has(each.id));
+  const own = actor !== null && gone.every((each) => each.author === actor);
+  const fates = permissions.decide
+    ? (['accept', 'reject'] as const)
+    : own
+      ? (['reject'] as const)
+      : [];
+  let readings: Proposals[] | null = null;
+  return (id, signature) => {
+    if (!gone.length || !fates.length) return false;
+    readings ??= decidedReadings(before, new Set(gone.map((each) => each.id)), fates);
+    return readings.some((reading) => reading.byId.get(id)?.signature === signature);
+  };
+}
+
+function canChangeProposals(options: ContentGuardOptions): boolean {
+  const { before, after, actor, permissions } = options;
   const previous = readGuardProposals(before);
   const next = readGuardProposals(after);
   const changed = next.list.filter(
     (suggestion) => !previous.signatures.has(next.byId.get(suggestion.id)?.signature ?? ''),
   );
+  const decides = keptByDecision(options, { previous, next });
   for (const suggestion of previous.list) {
     if (actor !== null && suggestion.author === actor) continue;
     const candidate = next.byId.get(suggestion.id);
     if (
       candidate
         ? !permissions.manageProposals &&
-          candidate.signature !== previous.byId.get(suggestion.id)?.signature
+          candidate.signature !== previous.byId.get(suggestion.id)?.signature &&
+          !decides(suggestion.id, candidate.signature)
         : !permissions.decide
     )
       return false;
@@ -57,7 +100,9 @@ function canChangeProposals({ before, after, actor, permissions }: ContentGuardO
   if (
     changed.some(
       (suggestion) =>
-        !permissions.manageProposals && (actor === null || suggestion.author !== actor),
+        !permissions.manageProposals &&
+        (actor === null || suggestion.author !== actor) &&
+        !decides(suggestion.id, next.byId.get(suggestion.id)?.signature ?? ''),
     )
   )
     return false;
@@ -88,7 +133,10 @@ export function checkDocumentChange(options: ContentGuardOptions): boolean {
 // their decision does: each as it was when it went, no other suggestion brought in or changed, and
 // taking them away again a change the writer may make (DOCE-COLLAB-7.7).
 function isRestoration({ before, after, actor, permissions, taken }: ContentGuardOptions): boolean {
-  if (!taken || restoredSuggestions(before, after, taken) === null) return false;
+  if (!taken) return false;
+  // A split brought back copies the other suggestions it carried, read as its own text.
+  const judged = readSplitCopies(before, after, { actor, edit: permissions.edit });
+  if (judged === null || restoredSuggestions(before, judged, taken) === null) return false;
   return checkDocumentChange({ before: after, after: before, actor, permissions });
 }
 

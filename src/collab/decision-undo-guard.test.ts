@@ -41,6 +41,7 @@ const WRITER: GuardPermissions = { edit: true, suggest: true, comment: true, dec
 const DECIDER: GuardPermissions = { edit: false, suggest: false, comment: true, decide: true };
 const RIGHTS: Record<string, GuardPermissions> = { ada: WRITER, grace: WRITER, dora: DECIDER };
 const TEXT = 'The operator acknowledges each alarm.';
+const NEXT = 'The panel shows every fault.';
 
 const file: DocumentFile = {
   formatVersion: 1,
@@ -50,6 +51,7 @@ const file: DocumentFile = {
       name: null,
       content: [
         { type: 'paragraph', attrs: { id: 'a0000001' }, content: [{ type: 'text', text: TEXT }] },
+        { type: 'paragraph', attrs: { id: 'a0000002' }, content: [{ type: 'text', text: NEXT }] },
       ],
     },
   ],
@@ -154,6 +156,10 @@ const suggestions = {
     const typed = state.tr.split(at(state.doc, 'acknowledges'));
     return suggestTransaction(typed, state, { author: 'ada', newId: () => 'b0000001' });
   },
+  join: (state: EditorState) => {
+    const typed = state.tr.join(at(state.doc, 'The panel') - 1);
+    return suggestTransaction(typed, state, { author: 'ada', newId: () => 'b0000001' });
+  },
   deletion: (state: EditorState) => {
     const from = at(state.doc, 'each ');
     const typed = state.tr.delete(from, from + 'each '.length);
@@ -175,11 +181,8 @@ const pending = (reader: Reader) =>
   listSuggestions(sharedDocument(reader.provider.doc) as Node).map((each) => each.id);
 
 describe('DOCE-COLLAB-7.7 a decision on another writer’s suggestion taken back in a guarded room', () => {
-  // An accepted split is left out: the room's undo of it brings the first half back without its
-  // suggestion's marks, a change of the suggestion the guard rightly refuses (see the spec).
-  const cases = (['insertion', 'deletion', 'formatting', 'split'] as const)
+  const cases = (['insertion', 'deletion', 'formatting', 'split', 'join'] as const)
     .flatMap((kind) => (['accept', 'reject'] as const).map((decision) => ({ kind, decision })))
-    .filter(({ kind, decision }) => kind !== 'split' || decision === 'reject')
     .flatMap((each) => (['grace', 'dora'] as const).map((decider) => ({ ...each, decider })));
   it.each(cases)(
     'undoes and redoes $decider’s $decision of a suggested $kind, both documents equal',
@@ -200,6 +203,34 @@ describe('DOCE-COLLAB-7.7 a decision on another writer’s suggestion taken back
       other.undo.redo();
       await settled(ada, other);
       expect(pending(ada)).toEqual([]);
+    },
+  );
+
+  it.each(['accept', 'reject'] as const)(
+    'DOCE-SUGGESTIONS-1.4 undoes and redoes a %s of a split that carries another writer’s suggestion',
+    async (decision) => {
+      const join = openGuardedRoom();
+      const ada = await join('ada');
+      const grace = await join('grace');
+      const dora = await join('dora');
+      grace.run((state) => {
+        const typed = state.tr.insertText(' at once', at(state.doc, '.'));
+        return suggestTransaction(typed, state, { author: 'grace', newId: () => 'b0000002' });
+      });
+      await settled(ada, grace, dora);
+      ada.run(suggestions.split);
+      await settled(ada, grace, dora);
+      // Ada may edit: her split copies Grace's suggestion into its halves and is admitted.
+      const split = sharedDocument(ada.provider.doc) as Node;
+      dora.run((state) => decide(state, decision));
+      await settled(ada, grace, dora);
+      expect(pending(ada)).toEqual(['b0000002']);
+      dora.undo.undo();
+      await settled(ada, grace, dora);
+      expect(sharedDocument(ada.provider.doc)?.eq(split)).toBe(true);
+      dora.undo.redo();
+      await settled(ada, grace, dora);
+      expect(pending(ada)).toEqual(['b0000002']);
     },
   );
 

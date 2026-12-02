@@ -121,17 +121,19 @@ function readMarks(tally: Tally, a: readonly Mark[], b: readonly Mark[]): void {
   if (changed.length === 0) return;
   const isSuggestion = (mark: Mark) => SUGGESTION_MARKS.has(mark.type.name);
   for (const mark of added.filter(isSuggestion)) tally.proposed(authorOf(mark.attrs));
-  // Text still suggested as an insertion after the change moved from one suggestion to another:
-  // it withdraws the first, as rewriting it does.
-  const stillInserted = b.some((mark) => mark.type.name === 'insertion');
+  // Text the change suggests as another insertion moved from one suggestion to another: it
+  // withdraws the first, as rewriting it does. An insertion taken off text that keeps another it
+  // had, as a split's copy of another writer's suggestion keeps the split's own, is accepted
+  // (DOCE-SUGGESTIONS-1.4).
+  const moved = added.some((mark) => mark.type.name === 'insertion');
   for (const mark of removed.filter(isSuggestion)) {
     const name = mark.type.name;
-    if (name === 'deletion' || (name === 'insertion' && stillInserted))
+    if (name === 'deletion' || (name === 'insertion' && moved))
       tally.withdrawn(authorOf(mark.attrs));
     else tally.need('decide');
   }
   // Accepting an insertion leaves its writer's contributor mark in its place.
-  const accepted = removed.some((mark) => mark.type.name === 'insertion') && !stillInserted;
+  const accepted = removed.some((mark) => mark.type.name === 'insertion') && !moved;
   const others = changed.filter(
     (mark) => !isSuggestion(mark) && !(accepted && mark.type.name === 'contributor'),
   );

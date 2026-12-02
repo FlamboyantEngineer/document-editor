@@ -74,6 +74,13 @@ The document editor's suggestions shall be by its `author`, and, with no `author
 Implementation: `src/components/document-editor/suggestion-policy.ts`, `src/components/document-editor/editor-body.tsx`, `src/components/document-editor/use-editor-layout.tsx`
 Verification: `src/components/document-editor/suggestion-policy.test.tsx`
 
+### DOCE-SUGGESTIONS-1.11 - Replacing whole blocks while suggesting
+
+A change that puts closed text blocks in place of whole blocks of one parent, as Select All then Delete or typing does in each page's body, shall be suggested, not refused: the writer's own suggested text blocks go outright; the rest is suggested deleted as a deletion records it (DOCE-SUGGESTIONS-1.2), each text block whole, as a join deletes it (DOCE-SUGGESTIONS-1.9), when its text starts with that deletion, and a figure, table or layout section as a block (DOCE-SUGGESTIONS-1.4); and the new text blocks, with what was typed, go before them as a suggested insertion of the same suggestion, the caret at the end of what was typed. Accepting leaves the new blocks; rejecting leaves the document as it was. A block that cannot be deleted whole, such as a list or a code block, keeps its place, its text suggested deleted, and a deletion that cannot be suggested, such as a figure with no text that would name the writer, is refused with its own reason (DOCE-SUGGESTIONS-1.5). A shared room reads it as it reads a join (DOCE-COLLAB-6.6).
+
+Implementation: `src/engine/suggested-replacement.ts`, `src/engine/suggestions.ts`
+Verification: `src/engine/suggested-replacement.test.ts`, `src/collab/room-change-guard-security.test.ts`
+
 ## DOCE-SUGGESTIONS-2 - Deciding suggestions
 
 ### DOCE-SUGGESTIONS-2.1 - One suggestion
