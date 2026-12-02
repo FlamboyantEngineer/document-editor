@@ -37,6 +37,7 @@ import type { LayoutTrace, PageDebugParts } from '../../pagination/index.js';
 import type { LoadProgress } from '../../session/load-progress.js';
 import { createHooks } from '../../utils/hooks.js';
 import type { DocumentCommentsOptions } from '../document-comments/document-comments.js';
+import { useAtomFocus } from './atom-focus.js';
 import type { DocumentBanner } from './banners.js';
 import { useChromeRegions } from './chrome-regions.js';
 import type { DocumentContextMenuOptions } from './context-providers.js';
@@ -404,6 +405,7 @@ export function DocumentEditor(given: DocumentEditorProps) {
   useChromeRegions(root, view);
   useMenuFocusReturn(root, view);
   useDocumentPlace(view, (props.zoom ?? 100) / 100);
+  useAtomFocus(root);
   const refs = useCommentRefs();
   const [menuKeys] = useState<MenuKeys>(() => new Set());
   useReviewNotifications(view, props);
