@@ -1293,6 +1293,33 @@ test.describe('document editor lab', () => {
     await expect(status.getByRole('button', { name: /^Page \d+ of/ })).not.toBeFocused();
   });
 
+  test('DOCE-EDITOR-5.3 takes a whole page in range, and opens the field empty each time', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('document-editor');
+    const status = page.getByRole('group', { name: 'Document status' });
+    const pageStatus = status.getByRole('button', { name: /Page \d+ of/ });
+    const count = Number((await pageStatus.textContent())?.match(/of (\d+)/)?.[1]);
+    expect(count).toBeGreaterThan(3);
+    await pageStatus.click();
+    const field = page.getByRole('textbox', { name: 'Go to page' });
+    await field.pressSequentially('2.5');
+    await expect(field).toHaveValue('25');
+    await field.press('Escape');
+    await pageStatus.click();
+    await expect(field).toHaveValue('');
+    await field.pressSequentially('3');
+    await field.press('Enter');
+    await expect(field).toHaveCount(0);
+    await expect(pageStatus).toHaveText(/Page 3 of/);
+    await pageStatus.click();
+    await expect(field).toHaveValue('');
+    await field.pressSequentially(String(count + 5));
+    await field.press('Enter');
+    await expect(pageStatus).toHaveText(new RegExp(`Page ${String(count)} of`));
+  });
+
   test('DOCE-PAGINATION-7.4 shows what each page takes of its height while debugging', async ({
     lab,
     page,

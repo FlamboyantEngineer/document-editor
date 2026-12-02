@@ -7,6 +7,9 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 // The blocks that only hold other blocks, and go when what they hold goes.
 const CONTAINERS = new Set(['blockquote', 'bullet_list', 'ordered_list', 'list_item']);
 
+/** Whether a block only holds other blocks, as a list, a list item or a quote does. */
+export const isContainer = (node: ProseMirrorNode) => CONTAINERS.has(node.type.name);
+
 interface Tally {
   /** Whether every block in it goes, an empty text block going with the others. */
   readonly all: boolean;
@@ -19,7 +22,7 @@ function tally(node: ProseMirrorNode, goes: (block: ProseMirrorNode) => boolean)
   node.forEach((child) => {
     if (!all) return;
     if (goes(child)) some = true;
-    else if (CONTAINERS.has(child.type.name)) {
+    else if (isContainer(child)) {
       const inner = tally(child, goes);
       all = inner.all;
       some ||= inner.some;
@@ -36,7 +39,7 @@ export function goesWithBlocks(
   node: ProseMirrorNode,
   goes: (block: ProseMirrorNode) => boolean,
 ): boolean {
-  if (!CONTAINERS.has(node.type.name)) return false;
+  if (!isContainer(node)) return false;
   const { all, some } = tally(node, goes);
   return all && some;
 }

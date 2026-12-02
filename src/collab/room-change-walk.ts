@@ -50,8 +50,20 @@ interface ContentInspection {
   inserted?: (node: Node) => void;
 }
 
-// What a change records as it is read.
-function createTally(inspection: ContentInspection = {}, footnotes?: FootnoteSuggestions) {
+interface Writers {
+  readonly before: ReadonlyMap<string, string | null>;
+  readonly after: ReadonlyMap<string, string | null>;
+}
+
+// What a change records as it is read. `writers` names the writer of each suggested deletion by its
+// id, from its marks, for a block deleted whole that holds none of its own: a suggestion that goes
+// by the marks before the change, one that comes by the marks after it, so a change cannot claim
+// another writer's suggestion by adding marks with its id.
+function createTally(
+  inspection: ContentInspection = {},
+  footnotes?: FootnoteSuggestions,
+  writers: Writers = { before: new Map(), after: new Map() },
+) {
   const needs = new Set<RoomChangePermission>();
   const proposed = new Set<string | null>();
   const withdrawn = new Set<string | null>();
@@ -60,6 +72,7 @@ function createTally(inspection: ContentInspection = {}, footnotes?: FootnoteSug
     inspectNode: inspection.nodes ?? (() => undefined),
     inspectInserted: inspection.inserted ?? (() => undefined),
     footnotes: footnotes ?? { come: new Map<string, string | null>(), gone: new Map() },
+    writers,
     need(permission: RoomChangePermission | null) {
       if (permission) needs.add(permission);
     },
@@ -84,8 +97,10 @@ const authorOf = (attrs: Readonly<Record<string, unknown>>): string | null =>
   typeof attrs.dataAuthor === 'string' ? attrs.dataAuthor : null;
 
 // The writer of a block's suggestion: the block's own author for a suggested insertion; for a
-// block suggested for deletion, which keeps its original author, the writer of its deletion marks.
-function suggestionAuthor(node: Node): string | null {
+// block suggested for deletion, which keeps its original author, the writer of its deletion marks,
+// or, for a block with none, as an equation or an empty paragraph deleted with others, the writer of
+// its suggestion's deletion marks elsewhere (DOCE-SUGGESTIONS-1.14).
+function suggestionAuthor(writers: ReadonlyMap<string, string | null>, node: Node): string | null {
   if (node.attrs.suggestionSplitKind !== 'deletion') return authorOf(node.attrs);
   let author: string | null = null;
   node.descendants((child) => {
@@ -93,7 +108,23 @@ function suggestionAuthor(node: Node): string | null {
     if (mark && author === null) author = authorOf(mark.attrs);
     return author === null;
   });
-  return author;
+  return author ?? writers.get(String(node.attrs.suggestionSplitId)) ?? null;
+}
+
+// The writers of the suggested deletions in a document, by suggestion id: null for an id two
+// writers' marks share, which names no one.
+function deletionWriters(doc: Node): Map<string, string | null> {
+  const writers = new Map<string, string | null>();
+  doc.descendants((node) => {
+    for (const mark of node.marks) {
+      if (mark.type.name !== 'deletion' || typeof mark.attrs.dataId !== 'string') continue;
+      const author = authorOf(mark.attrs);
+      const known = writers.get(mark.attrs.dataId);
+      writers.set(mark.attrs.dataId, known === undefined || known === author ? author : null);
+    }
+    return true;
+  });
+  return writers;
 }
 
 // A node's attribute change: setting a suggestion's attributes proposes it; clearing them accepts
@@ -104,8 +135,10 @@ function readAttrs(tally: Tally, a: Node, b: Node): void {
   const changed = [...names].filter((name) => !sameValue(a.attrs[name], b.attrs[name]));
   if (changed.length === 0) return;
   if (!changed.some((name) => SUGGESTION_ATTRS.has(name))) return tally.need('edit');
-  if (b.attrs.suggestionSplitKind || b.attrs.suggestionFormat) tally.proposed(suggestionAuthor(b));
-  else if (a.attrs.suggestionSplitKind === 'deletion') tally.withdrawn(suggestionAuthor(a));
+  if (b.attrs.suggestionSplitKind || b.attrs.suggestionFormat)
+    tally.proposed(suggestionAuthor(tally.writers.after, b));
+  else if (a.attrs.suggestionSplitKind === 'deletion')
+    tally.withdrawn(suggestionAuthor(tally.writers.before, a));
   else tally.need('decide');
 }
 
@@ -161,7 +194,7 @@ function readGoneBlock(tally: Tally, node: Node): void {
   if (footnote !== null && tally.footnotes.gone.has(footnote))
     return tally.withdrawn(tally.footnotes.gone.get(footnote) ?? null);
   if (kind === 'deletion') return tally.need('decide');
-  if (kind) return tally.withdrawn(suggestionAuthor(node));
+  if (kind) return tally.withdrawn(suggestionAuthor(tally.writers.before, node));
   if (!isSuggestedBlock(node)) return tally.need('edit');
   node.descendants((child) => {
     if (child.isInline)
@@ -258,11 +291,24 @@ const idOf = (node: Node): unknown => node.attrs.dataId ?? null;
 const isSameElement = (a: Node, b: Node): boolean =>
   a.type === b.type && idOf(a) !== null && idOf(a) === idOf(b);
 
-// A run of text blocks, read as one text when it is short enough to align: whether it was.
+// Whether a block's text aligns with other text blocks': a text block whose text takes suggestion
+// marks, unlike an equation's, which is suggested whole.
+function alignsAsText(node: Node): boolean {
+  const { deletion } = node.type.schema.marks;
+  return node.isTextblock && (!deletion || node.type.allowsMarkType(deletion));
+}
+
+// A run of text blocks, read as one text when it is short enough to align: whether it was. Suggested
+// objects, lists and quotes among the blocks that go, as a join across them suggests deleting
+// (DOCE-SUGGESTIONS-1.14), go on their own, and the text blocks around them align as one text.
 function readTextRun(tally: Tally, gone: readonly Node[], come: readonly Node[]): boolean {
-  if (![...gone, ...come].every((node) => node.isTextblock)) return false;
-  const units = (nodes: readonly Node[]) => nodes.flatMap((node) => unitsOf(node, true));
-  return readAligned(tally, units(gone), units(come));
+  const others = gone.filter((node) => !alignsAsText(node));
+  if (!come.every(alignsAsText) || !others.every(isSuggestedBlock)) return false;
+  const units = (nodes: readonly Node[]) =>
+    nodes.filter(alignsAsText).flatMap((node) => unitsOf(node, true));
+  if (!readAligned(tally, units(gone), units(come))) return false;
+  for (const node of others) readGoneBlock(tally, node);
+  return true;
 }
 
 // A run of changed children between two that stay: pairs by place when it holds as many children
@@ -318,7 +364,8 @@ export function readContentChange(
   after: Node,
   inspection: ContentInspection = {},
 ): ContentChange {
-  const tally = createTally(inspection, readFootnoteSuggestions(before, after));
+  const writers = { before: deletionWriters(before), after: deletionWriters(after) };
+  const tally = createTally(inspection, readFootnoteSuggestions(before, after), writers);
   readNode(tally, before, after);
   return tally.result();
 }

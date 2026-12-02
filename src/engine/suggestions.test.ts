@@ -369,11 +369,17 @@ describe('joining blocks while suggesting', () => {
       ),
     });
     expect(suggest(select(other, positionOf(other.doc, 'Gamma')), joinBackward)).toBeNull();
-    // An empty block's deletion would name no writer.
+    // Deleting an empty block alone, as Backspace after an empty line does, would name no writer.
     const empty = EditorState.create({ doc: read({ type: 'paragraph' }, paragraph('second')) });
     expect(suggest(select(empty, positionOf(empty.doc, 'second')), joinBackward)).toBeNull();
+  });
+
+  it('DOCE-SUGGESTIONS-1.9 joins an empty block into one with text, which names the writer', () => {
     const before = EditorState.create({ doc: read(paragraph('first'), { type: 'paragraph' }) });
-    expect(suggest(select(before, positionOf(before.doc, 'first') + 5), joinForward)).toBeNull();
+    const forward = suggest(select(before, positionOf(before.doc, 'first') + 5), joinForward);
+    if (!forward) throw new Error('The join should be suggested.');
+    expect(decide(forward, acceptAllSuggestions)?.doc.textContent).toBe('first');
+    expect(decide(forward, rejectAllSuggestions)?.doc.eq(before.doc)).toBe(true);
   });
 });
 
