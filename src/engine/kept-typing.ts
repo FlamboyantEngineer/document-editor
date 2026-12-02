@@ -7,7 +7,7 @@
 
 import type { Fragment, Mark, Node as ProseMirrorNode } from 'prosemirror-model';
 import { Plugin, PluginKey, type Transaction } from 'prosemirror-state';
-import { RemoveMarkStep, ReplaceStep } from 'prosemirror-transform';
+import { RemoveMarkStep, ReplaceStep, type Step } from 'prosemirror-transform';
 import { addMarkInOrder } from '../model/index.js';
 import { isRemoteTransaction } from './transaction-kind.js';
 
@@ -103,24 +103,41 @@ function unmarkedRun(step: RemoveMarkStep, tr: Transaction, author: string): Unm
   return kept + (step.to - step.from) < was ? { from: step.from, to: step.to, mark } : null;
 }
 
+// Whether a step changes text inside one text block only, as a rejection brought as its writer's
+// steps does; a change of blocks moves text between them, and its mark steps name no typing.
+function insideTextblock(step: Step, doc: ProseMirrorNode | undefined): boolean {
+  if (!(step instanceof ReplaceStep)) return true;
+  if (!doc || step.slice.openStart > 0 || step.slice.openEnd > 0) return false;
+  const $from = doc.resolve(step.from);
+  return $from.parent.isTextblock && $from.sameParent(doc.resolve(step.to));
+}
+
 // The writer's runs one step of a remote transaction left plain, in the document before it.
-function unmarkedByStep(tr: Transaction, index: number, author: string): Unmarked[] {
+function unmarkedByStep(
+  tr: Transaction,
+  index: number,
+  { author, inline }: { author: string; inline: boolean },
+) {
   const step = tr.steps[index];
   const before = tr.docs[index];
   if (step instanceof ReplaceStep && before) return unmarkedRuns(step, before, author);
-  const run = step instanceof RemoveMarkStep ? unmarkedRun(step, tr, author) : null;
+  const run = inline && step instanceof RemoveMarkStep ? unmarkedRun(step, tr, author) : null;
   return run ? [run] : [];
 }
 
-// The writer's runs a remote transaction left plain, mapped to its document.
+// The writer's runs a remote transaction left plain, mapped to its document, each still holding
+// the text it held when the step left it plain.
 function unmarkedBy(tr: Transaction, author: string): Unmarked[] {
   const runs: Unmarked[] = [];
+  const inline = tr.steps.every((step, index) => insideTextblock(step, tr.docs[index]));
   tr.steps.forEach((_step, index) => {
     const after = tr.mapping.slice(index + 1);
-    for (const run of unmarkedByStep(tr, index, author)) {
+    const at = tr.docs[index + 1] ?? tr.doc;
+    for (const run of unmarkedByStep(tr, index, { author, inline })) {
       const from = after.map(run.from, 1);
       const to = after.map(run.to, -1);
-      if (from < to) runs.push({ ...run, from, to });
+      const text = at.textBetween(run.from, run.to);
+      if (from < to && tr.doc.textBetween(from, to) === text) runs.push({ ...run, from, to });
     }
   });
   return runs;
