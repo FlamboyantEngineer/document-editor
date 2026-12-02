@@ -795,6 +795,24 @@ test.describe('document editor lab', () => {
     await expect(page.getByLabel('Banner')).not.toBeChecked();
   });
 
+  test('DOCE-EDITOR-7.10 returns focus to the document when the last banner is dismissed by key', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('document-editor');
+    await page.getByLabel('Banner').check();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const notices = page.getByRole('region', { name: 'Document notices' });
+    const dismiss = notices.getByRole('button', { name: /dismiss/i });
+    await dismiss.focus();
+    await page.keyboard.press('Enter');
+    await expect(notices).toHaveCount(0);
+    await expect(page.getByRole('textbox', { name: 'Sample document' })).toBeFocused();
+    // The next keys reach the document.
+    await page.keyboard.press('ControlOrMeta+f');
+    await expect(page.getByRole('searchbox', { name: 'Find in document' })).toBeFocused();
+  });
+
   test('DOCE-EDITOR-4.28 keeps the selection drawn while a host field has focus', async ({
     lab,
     page,
@@ -836,6 +854,57 @@ test.describe('document editor lab', () => {
     await toggle();
     await expect(notices).toHaveCount(0);
     expect(await target.boundingBox()).toEqual(before);
+  });
+
+  test('DOCE-EDITOR-7.5 keeps a stack of banners opaque and within a share of the document', async ({
+    lab,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await lab.open('document-editor');
+    for (const name of ['Banner', 'Notice stack']) {
+      await page
+        .getByLabel(name, { exact: true })
+        .evaluate((input) => (input as HTMLInputElement).click());
+    }
+    const notices = page.getByRole('region', { name: 'Document notices' });
+    await expect(notices.locator('[data-banner]')).toHaveCount(3);
+    // Each banner hides what lies under it: its background has no transparency.
+    const alphas = await notices.locator('[data-banner]').evaluateAll((banners) =>
+      banners.map((banner) => {
+        const probe = document.createElement('canvas').getContext('2d');
+        if (!probe) return 0;
+        probe.fillStyle = getComputedStyle(banner).backgroundColor;
+        probe.fillRect(0, 0, 1, 1);
+        return probe.getImageData(0, 0, 1, 1).data[3];
+      }),
+    );
+    expect(alphas).toEqual([255, 255, 255]);
+    const share = () =>
+      page.evaluate(() => {
+        const region = document.querySelector('.de-document-editor__banners');
+        const column = document.querySelector('.de-document-editor__center');
+        const scroller = region?.querySelector('.ui-scroll-region__viewport');
+        if (!region || !column || !scroller) return null;
+        return {
+          region: region.getBoundingClientRect().height,
+          column: column.getBoundingClientRect().height,
+          scrolls: scroller.scrollHeight > scroller.clientHeight + 1,
+        };
+      });
+    // Wide, the three fit in a third of the document's height.
+    await expect.poll(async () => (await share())?.scrolls).toBe(false);
+    const wide = await share();
+    expect(wide && wide.region).toBeLessThanOrEqual((wide?.column ?? 0) / 3 + 1);
+    // Narrow and short, one banner's height shows and the rest scroll, never past half.
+    await page.setViewportSize({ width: 380, height: 760 });
+    await expect.poll(async () => (await share())?.scrolls).toBe(true);
+    const narrow = await share();
+    if (!narrow) throw new Error('The banners should show.');
+    expect(narrow.region).toBeLessThanOrEqual(
+      Math.max(narrow.column / 3, Math.min(72, narrow.column / 2)) + 1,
+    );
+    expect(narrow.region).toBeLessThanOrEqual(narrow.column / 2 + 1);
   });
 
   test('DOCE-EDITOR-4.18 DOCE-EDITOR-4.19 shows the lead, then the pages, with the overview beside the native scrollbar', async ({
@@ -1200,6 +1269,28 @@ test.describe('document editor lab', () => {
     expect(
       await page.evaluate(() => (window as unknown as { seen: { escapes: number } }).seen.escapes),
     ).toBe(0);
+  });
+
+  test('DOCE-EDITOR-5.3 leaves the page field by Tab, going to the typed page, focus back on the status', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('document-editor');
+    const viewport = page.locator('.de-document-editor .ui-scroll-region__viewport').first();
+    const status = page.getByRole('group', { name: 'Document status' });
+    const field = page.getByRole('textbox', { name: 'Go to page' });
+    for (const key of ['Tab', 'Shift+Tab']) {
+      const before = await viewport.evaluate((element) => element.scrollTop);
+      await status.getByRole('button', { name: /^Page \d+ of/ }).click();
+      await field.fill(key === 'Tab' ? '3' : '1');
+      await field.press(key);
+      await expect(field).toHaveCount(0);
+      await expect(status.getByRole('button', { name: /^Page \d+ of/ })).toBeFocused();
+      await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).not.toBe(before);
+    }
+    // The next Tab moves on from the page status.
+    await page.keyboard.press('Tab');
+    await expect(status.getByRole('button', { name: /^Page \d+ of/ })).not.toBeFocused();
   });
 
   test('DOCE-PAGINATION-7.4 shows what each page takes of its height while debugging', async ({

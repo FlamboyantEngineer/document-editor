@@ -114,6 +114,11 @@ export interface LayoutRule {
   readonly keepsWithHeading?: boolean | undefined;
   /** Whether the page ends after the block, as a page break's does. */
   readonly endsPage?: boolean | undefined;
+  /**
+   * A block that cannot split, alone on a page with less room than it takes, fit to that room;
+   * placed as it is, past the room, without one. A figure's image gives way (DOCE-PAGINATION-10.4).
+   */
+  readonly fit?: ((block: LayoutBlock, height: number) => LayoutBlock) | undefined;
   /** The block split to fit a height, or null when it cannot split there; never with `size`. */
   readonly split?:
     ((block: LayoutBlock, height: number, context: SplitContext) => SplitBlock | null) | undefined;
@@ -136,6 +141,11 @@ const KEEPS_WITH_HEADING: LayoutRule = { keepsWithHeading: true };
 const CODE: LayoutRule = { keepsWithHeading: true, split: splitCode };
 const LIST: LayoutRule = { keepsWithHeading: true, split: splitList };
 const CONTAINER: LayoutRule = { keepsWithHeading: true, split: splitContainer };
+
+// A block fit to the room a page has for it: as tall as that room, the stylesheet drawing it there
+// (a figure's image giving way to its caption).
+const fitToRoom = (block: LayoutBlock, height: number): LayoutBlock =>
+  block.height <= height ? block : { ...block, height: Math.max(0, height) };
 
 /** What the layout rules follow from a document's template. */
 export interface LayoutRuleOptions {
@@ -160,7 +170,7 @@ export function createLayoutRules({
     bullet_list: LIST,
     ordered_list: LIST,
     list_item: { split: splitListItem },
-    figure: KEEPS_WITH_HEADING,
+    figure: { keepsWithHeading: true, fit: fitToRoom },
     embed: CONTAINER,
     math_display: KEEPS_WITH_HEADING,
     table: { keepsWithHeading: true, split: splitTableWith(repeatTableHeader) },
@@ -344,10 +354,15 @@ function placeNext(page: PageFill, queue: LayoutBlock[]): boolean {
   if (!block) return false;
   const rule = ruleFor(page.rules, block.node);
   const { remaining } = remainingHeight(page, [block]);
-  if (rule.endsPage || block.height <= remaining || (!page.blocks.length && !rule.split)) {
+  if (rule.endsPage || block.height <= remaining) {
     page.blocks.push(block);
     queue.shift();
     return !rule.endsPage;
+  }
+  if (!page.blocks.length && !rule.split) {
+    page.blocks.push(rule.fit ? rule.fit(block, remaining) : block);
+    queue.shift();
+    return true;
   }
   const parts = splitToRoom(page, block);
   if (parts) {

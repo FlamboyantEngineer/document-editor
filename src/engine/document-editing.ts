@@ -39,6 +39,7 @@ import { createHistoryReveal } from './history-reveal.js';
 import { createListJoins } from './list-joins.js';
 import type { InvalidMathText } from './math-views.js';
 import { type EditingMathOptions, objectPlugins } from './object-plugins.js';
+import { createPageKeys } from './page-keys.js';
 import { createParagraphNumbering } from './paragraph-numbering.js';
 import { createDocumentHistory as history } from './search-history.js';
 import { createSelectionReveal } from './selection-reveal.js';
@@ -339,6 +340,8 @@ export function createDocumentEditingExtension<C = unknown>(
         when: () => Boolean(options.limit),
         build: () => (options.limit ? [createContentLimit(options.limit, { isRemote })] : []),
       },
+      // PageDown, PageUp, Mod-Home and Mod-End scroll the document only (DOCE-EDITING-2.13).
+      { name: 'page-keys', priority: 880, build: () => [createPageKeys()] },
       {
         name: 'keymap',
         priority: 900,

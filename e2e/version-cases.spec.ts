@@ -401,6 +401,27 @@ test.describe('version cases lab', () => {
       return { height: after.height, color: after.color };
     });
     expect(label).toEqual({ height: '16px', color: 'rgb(0, 221, 0)' });
+    // Its bar is the label's height, in the column of the other bars.
+    const barOf = (selector: string) =>
+      content(page)
+        .locator(selector)
+        .first()
+        .evaluate((element) => {
+          const bar = getComputedStyle(element, '::before');
+          return {
+            height: bar.height,
+            left: element.getBoundingClientRect().left + Number.parseFloat(bar.left),
+            color: bar.backgroundColor,
+          };
+        });
+    const breakBar = await barOf('hr[data-page-break]');
+    expect(breakBar).toMatchObject({ height: '16px', color: 'rgb(0, 221, 0)' });
+    const ruleBar = await rule.evaluate(
+      (element) =>
+        element.getBoundingClientRect().left +
+        Number.parseFloat(getComputedStyle(element, '::after').left),
+    );
+    expect(Math.abs(breakBar.left - ruleBar)).toBeLessThan(1);
     // A deleted equation is typeset and centered in the column, as a kept one is.
     const equation = content(page).locator('.de-math[data-diff-deleted-block]');
     await expect(equation).toHaveAttribute('data-diff-object', 'deletion');
@@ -414,6 +435,26 @@ test.describe('version cases lab', () => {
     });
     expect(centered).not.toBeNull();
     expect(centered ?? 99).toBeLessThan(2);
+  });
+
+  test('DOCE-VERSIONS-3.2 draws a changed object as bars with its bar alone, never outlined', async ({
+    page,
+  }) => {
+    await openCase(page, 'figures', '&display=bars');
+    const figure = content(page).locator('figure[data-id="b0000024"]');
+    await expect(figure).toHaveAttribute('data-diff-change', 'modification');
+    await expect(figure).not.toHaveAttribute('data-diff-object');
+    const frame = figure.locator('.doc-figure-image');
+    expect(await frame.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe('none');
+    // A page break takes its bar, its line and label as they are.
+    await openCase(page, 'breaks', '&display=bars');
+    const pageBreak = content(page).locator('hr[data-page-break]');
+    await expect(pageBreak).toHaveAttribute('data-diff-change', 'insertion');
+    const drawn = await pageBreak.evaluate((element) => ({
+      bar: getComputedStyle(element, '::before').height,
+      label: getComputedStyle(element, '::after').color,
+    }));
+    expect(drawn).toEqual({ bar: '16px', label: 'rgb(148, 163, 184)' });
   });
 
   for (const layout of ['page', 'web'] as const) {

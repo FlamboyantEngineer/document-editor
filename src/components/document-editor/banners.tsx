@@ -32,6 +32,7 @@ import type { FontsAdapter, HostResult } from '../../host/index.js';
 import { findTemplateSection, type TemplateFile } from '../../model/index.js';
 import type { BrowserLayoutReason, PageRegionName } from '../../pagination/index.js';
 import { createHooks } from '../../utils/hooks.js';
+import { useFocusAfterDismiss } from './banner-focus.js';
 import type { EditorContext } from './editor-context.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 import { DocumentEditorStoreContext, useEditorPart } from './editor-store.js';
@@ -168,6 +169,8 @@ export function useReportedFonts(fonts: FontsAdapter | undefined, timeout?: numb
       // The font files and shaper of Pretext layout pass through unchanged (DOCE-HOST-1.14.1).
       ...(fonts.files ? { files: fonts.files.bind(fonts) } : {}),
       ...(fonts.shaper ? { shaper: fonts.shaper.bind(fonts) } : {}),
+      // So does the report of the characters no served face draws (DOCE-HOST-1.14.3).
+      ...(fonts.unserved ? { unserved: fonts.unserved.bind(fonts) } : {}),
       async load(families, options) {
         const request = ++newest;
         const result = await Promise.resolve()
@@ -326,7 +329,8 @@ function usePublishedHeight(root: RefObject<HTMLElement | null>, isShown: boolea
  */
 export const DocumentBanners = memo(function DocumentBanners(props: DocumentBannersProps) {
   const own = useEditorBanners(props);
-  const shown = useHeldDuringGesture(props.root, [...(props.banners ?? []), ...own]);
+  const held = useHeldDuringGesture(props.root, [...(props.banners ?? []), ...own]);
+  const shown = useFocusAfterDismiss(props.root, props.view, held);
   const region = usePublishedHeight(props.root, shown.length > 0);
   if (shown.length === 0) return null;
   return (
