@@ -348,6 +348,43 @@ describe('changes made one after the other (DOCE-COLLAB-4.9)', () => {
     expect(textsOf(shared)).toEqual(['one Zl44Y end']);
     expect(room.ada.state.doc.eq(shared) && room.grace.state.doc.eq(shared)).toBe(true);
   });
+
+  // The limit of the tree layout that the flowing layout removes (DOCE-COLLAB-6.10): the deleted
+  // word typed again in one insert with a change that copies the text around it, as a paste does.
+  // These fail on the tree layout and must pass once the flowing layout takes the room.
+  it.fails.each([
+    [
+      'turning the paragraph into a heading',
+      'three ',
+      (editor: HeadlessEditor) =>
+        apply(editor, (doc) => {
+          const { node, start } = blockAt(doc, at(doc, 'one'));
+          return editor.state.tr
+            .setNodeMarkup(start, nodeType('heading'), { level: 1, dataId: node.attrs.dataId })
+            .insertText('three ', at(doc, 'four'));
+        }),
+    ],
+    [
+      'typing over a selection across paragraphs',
+      'beta ',
+      (editor: HeadlessEditor) =>
+        apply(editor, (doc) =>
+          editor.state.tr.insertText('beta ', at(doc, 'four'), at(doc, 'gamma')),
+        ),
+    ],
+  ])('keeps a deleted word pasted again while %s (tree layout limit)', (_name, word, paste) => {
+    const room = openRoom([
+      paragraph('0000000a', 'intro'),
+      paragraph('0000000b', 'one two three four'),
+      paragraph('0000000c', 'alpha beta gamma delta'),
+    ]);
+    replaceText(room.grace, word, '');
+    settle(room);
+    paste(room.ada);
+    const shown = textsOf(room.ada.state.doc);
+    settle(room);
+    expect(textsOf(sharedDocument(room.relay.room) as Node)).toEqual(shown);
+  });
 });
 
 describe('element ids after a rebase (DOCE-COLLAB-4.9)', () => {
