@@ -49,6 +49,7 @@ export function headlessEditor(start: Node, options: HeadlessOptions = {}): Head
     isRemoteOrigin: options.isRemoteOrigin,
     schedule,
     onUnreadable: options.onUnreadable,
+    unconfirmedUpdates: options.unconfirmedUpdates,
   });
   let state = EditorState.create({ doc: start, plugins: [...(options.plugins ?? []), sync] });
   const dispatched: Transaction[] = [];
@@ -119,20 +120,60 @@ export function undoManagerOf(editor: HeadlessEditor): Y.UndoManager {
   });
 }
 
+// The updates a peer made that the room has not echoed back yet, as the room provider tracks them
+// (collaboration-tools `getUnconfirmedUpdates()`): each update's content until an update from the
+// room holds it.
+function trackUnconfirmed(doc: Y.Doc) {
+  let pending: Y.ContentIds[] = [];
+  return {
+    record(update: Uint8Array) {
+      pending.push(Y.createContentIdsFromUpdate(update));
+    },
+    confirm(update: Uint8Array) {
+      const received = Y.createContentIdsFromUpdate(update);
+      pending = pending
+        .map((ids) => Y.excludeContentIds(ids, received))
+        .filter((ids) => !(ids.inserts.isEmpty() && ids.deletes.isEmpty()));
+    },
+    updates(): Uint8Array[] {
+      if (pending.length === 0) return [];
+      const state = Y.encodeStateAsUpdate(doc);
+      return pending.map((ids) => Y.intersectUpdateWithContentIds(state, ids));
+    },
+  };
+}
+
+interface RelayPeer {
+  readonly doc: Y.Doc;
+  readonly toRoom: Uint8Array[];
+  readonly fromRoom: Uint8Array[];
+  readonly unconfirmed: ReturnType<typeof trackUnconfirmed>;
+}
+
 /**
  * A shared room in one process: each peer's updates reach the room in the order they were made,
- * and the room's reach each peer in the room's order, both when `deliver` lets them through.
+ * and the room's reach each peer in the room's order, both when `deliver` lets them through. With
+ * `echo`, the room sends each update to its sender too, as a room server does, and each peer
+ * knows which of its updates the room has not echoed yet (`unconfirmed`).
  */
-export function createRelayRoom(seed: Y.Doc) {
+export function createRelayRoom(seed: Y.Doc, { echo = false }: { echo?: boolean } = {}) {
   const room = new Y.Doc();
   Y.applyUpdate(room, Y.encodeStateAsUpdate(seed));
-  const peers: { doc: Y.Doc; toRoom: Uint8Array[]; fromRoom: Uint8Array[] }[] = [];
+  const peers: RelayPeer[] = [];
   room.on('update', (update: Uint8Array, origin: unknown) => {
-    for (const peer of peers) if (peer !== origin) peer.fromRoom.push(update);
+    for (const peer of peers) if (echo || peer !== origin) peer.fromRoom.push(update);
   });
   const take = (queue: Uint8Array[], count: number, apply: (update: Uint8Array) => void) => {
     for (let n = 0; n < count && queue.length > 0; n += 1) apply(queue.shift() as Uint8Array);
   };
+  const peerOf = (doc: Y.Doc) => peers.find((peer) => peer.doc === doc) as RelayPeer;
+  const send = (peer: RelayPeer, count = Infinity) =>
+    take(peer.toRoom, count, (update) => Y.applyUpdate(room, update, peer));
+  const receive = (peer: RelayPeer, count = Infinity) =>
+    take(peer.fromRoom, count, (update) => {
+      peer.unconfirmed.confirm(update);
+      Y.applyUpdate(peer.doc, update, 'network');
+    });
   return {
     room,
     /** A peer's document, synced with the room. */
@@ -140,20 +181,25 @@ export function createRelayRoom(seed: Y.Doc) {
       const doc = new Y.Doc();
       doc.clientID = clientID;
       Y.applyUpdate(doc, Y.encodeStateAsUpdate(room), 'network');
-      const peer = { doc, toRoom: [] as Uint8Array[], fromRoom: [] as Uint8Array[] };
+      const peer: RelayPeer = { doc, toRoom: [], fromRoom: [], unconfirmed: trackUnconfirmed(doc) };
       doc.on('update', (update: Uint8Array, origin: unknown) => {
-        if (origin !== 'network') peer.toRoom.push(update);
+        if (origin === 'network') return;
+        peer.toRoom.push(update);
+        if (echo) peer.unconfirmed.record(update);
       });
       peers.push(peer);
       return doc;
     },
+    /** The updates of a peer's the room has not echoed yet, oldest first. */
+    unconfirmed: (doc: Y.Doc) => () => peerOf(doc).unconfirmed.updates(),
+    /** Lets a peer's updates reach the room. */
+    send: (doc: Y.Doc) => send(peerOf(doc)),
+    /** Lets the room's updates reach a peer. */
+    receive: (doc: Y.Doc) => receive(peerOf(doc)),
     /** Lets up to `count()` updates through each way for each peer. */
     deliver(count: () => number): void {
-      for (const peer of peers)
-        take(peer.toRoom, count(), (update) => Y.applyUpdate(room, update, peer));
-      for (const peer of peers) {
-        take(peer.fromRoom, count(), (update) => Y.applyUpdate(peer.doc, update, 'network'));
-      }
+      for (const peer of peers) send(peer, count());
+      for (const peer of peers) receive(peer, count());
     },
   };
 }

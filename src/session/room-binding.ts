@@ -67,6 +67,8 @@ interface RoomBindingOptions {
   fieldKey?: string | undefined;
   schema: Schema;
   isRemoteOrigin: (origin: unknown) => boolean;
+  /** The reader's changes the room has not echoed back yet (DOCE-COLLAB-4.9). */
+  unconfirmedUpdates?: (() => readonly Uint8Array[]) | undefined;
   /** The room's awareness, a `@y/protocols` awareness, when the connection has one. */
   awareness: unknown;
   /** The reader as the others see them, and the page's lifecycle (DOCE-SESSION-3.9). */
@@ -91,7 +93,7 @@ function withContent(state: EditorState, content: ProseMirrorNode): EditorState 
 
 /** Binds a session to a room's shared document, a Y.Doc of `@y/y`. */
 export function bindRoom(shared: unknown, options: RoomBindingOptions): RoomBinding {
-  const { schema, isRemoteOrigin } = options;
+  const { schema, isRemoteOrigin, unconfirmedUpdates } = options;
   const doc = shared as Y.Doc;
   const scope = resolveRoomScope(doc, options.scope ?? createRoomScope(doc, options.fieldKey));
   const meta = scope.meta;
@@ -135,7 +137,7 @@ export function bindRoom(shared: unknown, options: RoomBindingOptions): RoomBind
         ...options,
         presence: { ...options.presence, field: scope.presence || undefined },
       }),
-      createCollabSync({ doc, scope, isRemoteOrigin, onUnreadable }),
+      createCollabSync({ doc, scope, isRemoteOrigin, onUnreadable, unconfirmedUpdates }),
       createCollabUndo(),
     ],
     pin: () => asPin(meta.getAttr(TEMPLATE_ATTR)),

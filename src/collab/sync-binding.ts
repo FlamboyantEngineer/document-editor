@@ -13,8 +13,13 @@ import { assignElementIds } from '../engine/element-ids.js';
 import { markRemote, markSystemChange, ROOM_HISTORY_META } from '../engine/transaction-kind.js';
 import { type AnyDelta, readContent, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
+import { editsToDelta } from './move-edits.js';
+import { createMoveJournal, type MoveJournal } from './move-journal.js';
+import { findMoveRepairs } from './move-repair.js';
 import { rebasedPart, rebaseSteps } from './rebase.js';
 import { replayChange } from './replay.js';
+import { repairEmptyContainers } from './shape-repair.js';
+import type { SharedUnit } from './shared-units.js';
 
 /** What kind of change from the shared document a transaction brings. */
 export type CollabChangeKind = 'remote' | 'undo' | 'system';
@@ -45,6 +50,12 @@ export interface BindingSource {
   readonly tracked: (state: EditorState) => LocalSteps;
   /** Told once, as the binding stops, of a shared document the schema cannot read. */
   readonly onUnreadable: (error: unknown) => void;
+  /**
+   * The editor's changes the room has not echoed back yet, as a room provider keeps them. Without
+   * it, the binding takes every change as taken, and repairs only what does not depend on the
+   * room's order.
+   */
+  readonly unconfirmed?: (() => readonly Uint8Array[]) | undefined;
 }
 
 /** The local steps since a document, `base`; `null` while the plugin records none. */
@@ -85,6 +96,19 @@ interface Waiting {
   kind: CollabChangeKind;
 }
 
+// Adds a change from the shared document to those waiting for the editor, replayed after them.
+function addWaiting(
+  waiting: Waiting | null,
+  synced: Node,
+  change: { kind: CollabChangeKind; from: unknown; replay: (tr: Transform) => void },
+): Waiting {
+  const next = waiting ?? { tr: new Transform(synced), origins: [], kind: change.kind };
+  next.kind = strongest(next.kind, change.kind);
+  next.origins.push(change.from);
+  change.replay(next.tr);
+  return next;
+}
+
 const strongest = (a: CollabChangeKind, b: CollabChangeKind): CollabChangeKind =>
   a === 'remote' || b === 'remote'
     ? 'remote'
@@ -117,16 +141,84 @@ function bring(
   return { tr: replaced, local: false };
 }
 
-// Sends the change between two documents to the shared document, under an origin.
+// Sends the change between two documents to the shared document, under an origin, and records
+// what it deleted and formatted in the journal.
 function sendChange(
   { doc, type }: BindingSource,
-  { from, to, by }: { from: Node; to: Node; by: object },
+  { from, to, by, journal }: { from: Node; to: Node; by: object; journal: MoveJournal },
 ): void {
   if (to.eq(from)) return;
   const change = diffNodes(from, to);
-  doc.transact(() => {
+  doc.transact((transaction) => {
     type.applyDelta(change as never);
+    journal.record(transaction);
   }, by);
+}
+
+// Whether the room had not yet taken a unit of the reader's: the provider's record of what it has
+// not echoed, read once a repair asks. Without it the room's order is unknown, so every unit
+// counts as taken and only the repairs that do not depend on that order run.
+function unconfirmedOf(source: BindingSource): (unit: SharedUnit) => boolean {
+  const read = source.unconfirmed;
+  if (!read) return () => false;
+  let ids: Y.IdSet[] | null = null;
+  return ({ item, offset }) => {
+    ids ??= read().map((update) => Y.createContentIdsFromUpdate(update).inserts);
+    return ids.some((each) => each.has(item.id.client, item.id.clock + offset));
+  };
+}
+
+// Carries the reader's own changes over to text a change from elsewhere copied without them
+// (DOCE-COLLAB-4.9), in a change of its own that the binding replays as it does any.
+function repairMoves(
+  source: BindingSource,
+  input: {
+    transaction: Y.Transaction;
+    journal: MoveJournal;
+    before: Node;
+    after: Node;
+    unconfirmed: (unit: SharedUnit) => boolean;
+  },
+  by: object,
+): void {
+  const edits = findMoveRepairs({ ...input, root: source.type, client: source.doc.clientID });
+  repairEmptyContainers({ ...input, schema: input.after.type.schema }, edits);
+  if (edits.size === 0) return;
+  source.doc.transact((transaction) => {
+    for (const [type, list] of edits) type.applyDelta(editsToDelta(list) as never);
+    input.journal.record(transaction);
+  }, by);
+}
+
+// The repairs of the reader's moves (DOCE-COLLAB-4.9) and of empty containers (DOCE-COLLAB-4.10)
+// after each change from elsewhere, with the journal of the reader's own changes they read. They
+// run once the change is in, before Yjs drops deleted content: typing that arrives inside a block
+// the reader's move deleted changes nothing an observer sees.
+function watchMoves(source: BindingSource, synced: () => Node) {
+  const journal = createMoveJournal(source.type);
+  const by = {};
+  const befores = new WeakMap<Y.Transaction, Node>();
+  const repair = (transaction: Y.Transaction) => {
+    // Only a change from elsewhere that the observer replayed: the editor's own sends, which
+    // every origin being remote by default would count, and the repairs themselves are not.
+    const before = befores.get(transaction);
+    if (!before || transaction.origin === by) return;
+    const unconfirmed = unconfirmedOf(source);
+    repairMoves(source, { transaction, journal, before, after: synced(), unconfirmed }, by);
+  };
+  source.doc.on('afterTransaction', repair);
+  return {
+    journal,
+    /**
+     * Notes the editor's document before a change from elsewhere is replayed, and records an undo
+     * of the reader's own in the journal.
+     */
+    remember: (transaction: Y.Transaction, kind: CollabChangeKind) => {
+      if (kind === 'remote') befores.set(transaction, synced());
+      if (kind === 'undo') journal.record(transaction);
+    },
+    stop: () => source.doc.off('afterTransaction', repair),
+  };
 }
 
 // The kind of change a Yjs transaction origin makes.
@@ -213,19 +305,17 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
   let scheduled = false;
   let flushing = false;
   let destroyed = false;
+  const moves = watchMoves(source, () => synced);
 
   // Sends under the origin of the local changes unless told another.
   const send = (next: Node, by = originOfLocal(source, view.state, confirmed)) => {
-    sendChange(source, { from: synced, to: next, by });
+    sendChange(source, { from: synced, to: next, by, journal: moves.journal });
     confirmed = next;
     synced = next;
   };
 
   const wait = (kind: CollabChangeKind, from: unknown, replay: (tr: Transform) => void) => {
-    waiting ??= { tr: new Transform(synced), origins: [], kind };
-    waiting.kind = strongest(waiting.kind, kind);
-    waiting.origins.push(from);
-    replay(waiting.tr);
+    waiting = addWaiting(waiting, synced, { kind, from, replay });
     synced = waiting.tr.doc;
   };
 
@@ -261,6 +351,7 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
     const from = transaction.origin;
     if (from === origin || from === derivedOrigin) return;
     const kind = kindOf(from, source);
+    moves.remember(transaction, kind);
     try {
       wait(kind, from, replayEvent(view.state.schema, event, type));
     } catch (error) {
@@ -269,17 +360,15 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
       // where the editor's changes would land in the wrong places.
       destroyed = true;
       type.unobserveDeep(observer as never);
+      moves.stop();
       return source.onUnreadable(error);
     }
-    if (kind === 'undo') flush();
-    else later();
+    (kind === 'undo' ? flush : later)();
   };
 
   const joined = joinChange(view, source);
-  if (joined) {
-    wait(joined.kind, null, joined.replay);
-    later();
-  }
+  if (joined) wait(joined.kind, null, joined.replay);
+  if (joined) later();
   type.observeDeep(observer as never);
 
   return {
@@ -296,6 +385,7 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
       if (sending && !waiting && !flushing && view.state.doc !== confirmed) send(view.state.doc);
       destroyed = true;
       type.unobserveDeep(observer as never);
+      moves.stop();
     },
   };
 }

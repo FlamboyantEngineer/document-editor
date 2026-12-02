@@ -40,6 +40,14 @@ export interface CollabSyncOptions {
    * schema, as the plugin stops taking and sending changes. Throws the error by default.
    */
   onUnreadable?: ((error: unknown) => void) | undefined;
+  /**
+   * The editor's changes the room has not echoed back yet, as a room provider keeps them
+   * (`getUnconfirmedUpdates`). Typing that another writer's split or join took with its block
+   * before the room held it is put back by this editor, and typing the room held by the writer of
+   * the split (DOCE-COLLAB-4.9). Without it, every change counts as held, and the repairs that
+   * depend on the room's order do not run.
+   */
+  unconfirmedUpdates?: (() => readonly Uint8Array[]) | undefined;
 }
 
 /** A sync plugin's shared document and the origins of the changes it makes there. */
@@ -113,6 +121,7 @@ export function createCollabSync({
   onUnreadable = (error) => {
     throw error;
   },
+  unconfirmedUpdates,
 }: CollabSyncOptions): Plugin<LocalSteps> {
   const resolved = resolveRoomScope(doc, scope);
   const type = resolved.content;
@@ -150,6 +159,7 @@ export function createCollabSync({
         schedule,
         held: hold.held,
         onUnreadable: stop,
+        unconfirmed: unconfirmedUpdates,
         tag: (tr, change) => tr.setMeta(collabSyncKey, change),
         tracked: (state) => collabSyncKey.getState(state) ?? NOT_TRACKING,
       });

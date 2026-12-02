@@ -174,6 +174,35 @@ When the shared document holds what the editor's schema cannot read, such as a b
 Implementation: `src/collab/sync.ts`, `src/collab/sync-binding.ts`
 Verification: `src/collab/sync.test.ts`, `src/session/room-session.test.ts`, `e2e/session-room.spec.ts`
 
+### DOCE-COLLAB-4.8 - Text that moves keeps its place
+
+Yjs cannot move content, and a type's name cannot change, so a split, a join, a change of a block's type, wrapping blocks in a list or lifting them out reaches the shared document as text deleted from one block and copied into another. When the binding replays such a change, a run of blocks it deletes and inserts shall replace the editor's blocks whole while every unit of text, and every leaf, the two sides share keeps its place: a position beside a kept unit, such as the reader's selection, a decoration or a local step being rebased (DOCE-COLLAB-4.4), maps beside it in its new block. Units are matched by their characters and leaves alone, so a copy whose marks differ, as when the writer's client marks the text it carried, still keeps its text in place. A local step rebased after such a change that no longer applies is made again where its ends map: a replacement or deletion fitted to the new structure, and a change of one block's type or attributes, such as the id a split gives its new block, on the block it now maps to; a step that carries existing text along, as joining a block into a list item does, is dropped rather than copied.
+
+Implementation: `src/collab/replay.ts`, `src/collab/kept-text.ts`, `src/collab/rebase.ts`
+Verification: `src/collab/move-repair.test.ts`, `src/collab/sync.test.ts`
+
+### DOCE-COLLAB-4.9 - Changes made while text moved
+
+When another writer's change copies text that the reader changed at the same moment, the reader's change shall survive in the copy, once, whichever change the room took first. The binding journals what each of the reader's own changes deleted, which units it copied where, and which format keys it set (`createMoveJournal`), and after each change from elsewhere it repairs, in a change of its own:
+
+- typing of the reader's that the change took with its block, or left beside the text it took, goes to the same place in the copy, after the copy of the unit before it or before that of the next; typing inside text the change deleted rather than copied goes with it;
+- text the reader deleted that the change copied is deleted again in the copy;
+- formatting and decisions the reader made on text the change copied are made again on the copy;
+- typing and formatting another writer made in text the reader had moved, without seeing the move, go to the reader's copy;
+- when both changes moved the same text, the copy that moved less text stays, and on a tie the one by the lower client.
+
+Which side repairs follows the room's order, which the echo of each change to its sender gives (`unconfirmedUpdates`, the provider's unconfirmed updates): the writer of a change the room had not taken when the other arrived carries it over, and a change the room took first is carried by the writer of the move. So exactly one side acts in every order, and nothing is repaired when the two changes were made one after the other. Without the provider's record the room's order is unknown: every change counts as taken, and only the repairs that do not depend on that order run, so two sides never both act. The binding keeps what a move of the reader's deleted from Yjs' garbage collection, so typing that arrives inside a moved block still holds its text.
+
+Implementation: `src/collab/move-journal.ts`, `src/collab/move-repair.ts`, `src/collab/move-regions.ts`, `src/collab/move-strays.ts`, `src/collab/move-overlap.ts`, `src/collab/move-edits.ts`, `src/collab/shared-units.ts`, `src/collab/sync-binding.ts`, `src/collab/sync.ts`, `src/session/room-binding.ts`, `src/session/room-open.ts`
+Verification: `src/collab/move-repair.test.ts`
+
+### DOCE-COLLAB-4.10 - Containers two changes leave empty
+
+Two honest changes can merge into a shape the schema refuses, such as a list both writers emptied by lifting out its items. After each change from elsewhere the binding shall delete a container the shared document holds with no content its schema allows, or else the nearest ancestor whose parent can do without it: a table both writers emptied of rows goes with its figure and caption. A table cell is left, since the row would be shorter than the others without it; a merge that empties one stays a conflict for the room (DOCE-COLLAB-7.4). The binding repairs only after a change from elsewhere, never after its own. It reads the shared document rather than the editor's, which fills such a shape as it replays it. Every client finds the same container and deletes the same item, so clients repairing at once leave one result, and the editors keep matching the room.
+
+Implementation: `src/collab/shape-repair.ts`, `src/collab/sync-binding.ts`
+Verification: `src/collab/move-repair.test.ts`, `src/session/room-reload.test.ts`
+
 ## DOCE-COLLAB-5 - Connection
 
 ### DOCE-COLLAB-5.1 - Connection phases
