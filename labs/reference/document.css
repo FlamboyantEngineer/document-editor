@@ -1945,12 +1945,12 @@ a.de-contents__entry {
 /* A suggested paragraph break: the block after it and the block before it barred in the color of
    an insertion when the break is added, of a deletion when it is taken away, the text shown once. */
 .de-document-editor [data-suggestion-break-change='insert'],
-.de-document-editor :has(+ [data-suggestion-break-change='insert']) {
+.de-document-editor :is(p, h1, h2, h3, h4, h5, h6):has(+ [data-suggestion-break-change='insert']) {
   box-shadow: -6px 0 0 -3px #1a7f37;
 }
 
 .de-document-editor [data-suggestion-break-change='delete'],
-.de-document-editor :has(+ [data-suggestion-break-change='delete']) {
+.de-document-editor :is(p, h1, h2, h3, h4, h5, h6):has(+ [data-suggestion-break-change='delete']) {
   box-shadow: -6px 0 0 -3px #cf222e;
 }
 
