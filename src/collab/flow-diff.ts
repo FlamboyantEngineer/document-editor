@@ -128,8 +128,6 @@ function tokensOf(entries: readonly Entry[]): Token[] {
   return tokens;
 }
 
-// The format that turns one set of marks into another: each mark added, and each taken away as null.
-
 // The attribute writes that turn one set of attributes into another.
 function attrChange(was: Format, is: Format): AnyDelta | null {
   const change = delta.create();

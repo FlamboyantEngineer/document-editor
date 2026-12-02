@@ -2,7 +2,7 @@ import type * as Y from '@y/y';
 import type { Node, Schema } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
 import { type AnyDelta, readContent } from './delta.js';
-import { captureGuardAnchors, type GuardAnchor, type GuardAnchorCache } from './guard-anchors.js';
+import { captureGuardAnchors, createGuardAnchorCache, type GuardAnchor } from './guard-anchors.js';
 import { watchStaleRestores } from './guard-restores.js';
 import { replayChange } from './replay.js';
 import type { RoomScope } from './room-scope.js';
@@ -73,7 +73,7 @@ export function watchGuardSnapshots(
     return () => scope.content.unobserveDeep(observer as never);
   });
   // The anchors each scope's last capture placed, which the next keeps where nothing moved them.
-  const caches = new Map(options.scopes.map((scope) => [scope, new Map() as GuardAnchorCache]));
+  const caches = new Map(options.scopes.map((scope) => [scope, createGuardAnchorCache()]));
   const capture = (scope: RoomScope): GuardSnapshot => ({
     scope,
     content: repaired(scope, content.get(scope) ?? null),
