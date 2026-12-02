@@ -102,14 +102,19 @@ describe('deleted blocks laid out on the pages', () => {
       content: [text(value)],
     });
     const after = paragraph('a0000002', text('After'));
-    const older = read(code('c0000001', 'kept();'), code('c0000002', 'deleted();'), after);
+    const captioned: StoredNode = {
+      type: 'codeBlock',
+      attrs: { id: 'c0000002' },
+      content: [{ type: 'caption', content: [text('The old call')] }, text('deleted();')],
+    };
+    const older = read(code('c0000001', 'kept();'), captioned, after);
     const state = comparing(older, read(code('c0000001', 'kept();'), after));
     const shown = withDeletedCopies(state);
-    expect(copiesIn(shown)).toEqual(['code_figure: deleted();']);
+    expect(copiesIn(shown)).toEqual(['code_figure: The old calldeleted();']);
     const tr = new Transform(shown);
     dropDeletedCopies(tr);
     expect(tr.doc.eq(state.doc)).toBe(true);
-    // Struck whole, its caption and its code each with a bar.
+    // Struck whole, with one bar beside its caption and its code.
     const marked = deletedCopyDecorations(shown)
       .find()
       .map((decoration) => {
@@ -117,9 +122,29 @@ describe('deleted blocks laid out on the pages', () => {
         return `${String(shown.nodeAt(decoration.from)?.type.name)} ${JSON.stringify(attrs)}`;
       });
     expect(marked).toEqual([
-      'code_figure {"data-diff-deleted-block":"true","contenteditable":"false"}',
-      'code_caption {"data-diff-change":"deletion"}',
-      'code_block {"data-diff-change":"deletion"}',
+      'code_figure {"data-diff-deleted-block":"true","contenteditable":"false","data-diff-change":"deletion"}',
     ]);
+  });
+
+  it('DOCE-VERSIONS-2.7 shows a deleted code block with an empty caption without its caption', () => {
+    const code = (id: string, value: string): StoredNode => ({
+      type: 'codeBlock',
+      attrs: { id },
+      content: [text(value)],
+    });
+    const after = paragraph('a0000002', text('After'));
+    const older = read(code('c0000001', 'kept();'), code('c0000002', 'deleted();'), after);
+    const state = comparing(older, read(code('c0000001', 'kept();'), after));
+    const shown = withDeletedCopies(state);
+    expect(copiesIn(shown)).toEqual(['code_figure: deleted();']);
+    let enabled: unknown = null;
+    shown.descendants((node) => {
+      if (node.type.name === 'code_block' && node.textContent === 'deleted();')
+        enabled = node.attrs.captionEnabled;
+    });
+    expect(enabled).toBe(false);
+    const tr = new Transform(shown);
+    dropDeletedCopies(tr);
+    expect(tr.doc.eq(state.doc)).toBe(true);
   });
 });
