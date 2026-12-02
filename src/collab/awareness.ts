@@ -318,7 +318,11 @@ function presenceView(view: EditorView, options: AwarenessPresenceOptions, gate:
       const before = activityKey.getState(previous);
       const now = activityKey.getState(view.state);
       if (before && now && now.local !== before.local) status.input(now.kind);
-      if (view.state.selection !== previous.selection || view.state.doc !== previous.doc) publish();
+      // A changed document reaches the shared type in the sync plugin's view, which updates after
+      // this one: the caret is turned into a relative position once it has, or it names the
+      // character that the reader's own typing then moves on.
+      if (view.state.doc !== previous.doc) schedule(publish);
+      else if (view.state.selection !== previous.selection) publish();
       // The others' relative positions name text that moved: place them again.
       if (before && now && now.remote !== before.remote) refresh();
     },
