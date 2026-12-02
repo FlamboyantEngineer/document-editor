@@ -86,17 +86,25 @@ describe('a change suggest mode cannot record', () => {
     expect(reason).toBe('block');
   });
 
-  it('DOCE-SUGGESTIONS-1.5 tells a join it cannot record: of an empty block, or of a block already suggested', () => {
+  it('DOCE-SUGGESTIONS-1.5 tells a join it cannot record: out of a list, a change of structure, or over another writer’s pending break', () => {
     const atStart = (state: EditorState) =>
       state.apply(state.tr.setSelection(TextSelection.create(state.doc, state.selection.from - 1)));
-    const empty = atStart(caretIn(stateOf({ type: 'paragraph' }, paragraph('Second')), 'Second'));
-    const refused = suggested(empty, joinBackward);
-    expect(refused.doc.eq(empty.doc)).toBe(true);
-    expect(suggestionRefusalOf(refused)).toEqual({ reason: 'join', count: 1 });
+    const listed = stateOf(
+      { type: 'bulletList', content: [{ type: 'listItem', content: [paragraph('One')] }] },
+      paragraph('After'),
+    );
+    const out = atStart(caretIn(listed, 'After'));
+    const refused = suggested(out, joinBackward);
+    expect(refused.doc.eq(out.doc)).toBe(true);
+    expect(suggestionRefusalOf(refused)?.reason).toBe('structure');
     const two = atStart(caretIn(stateOf(paragraph('First'), paragraph('Second')), 'Second'));
-    const joined = suggested(two, joinBackward);
+    let joined = two;
+    joinBackward(two, (tr) => {
+      const made = suggestTransaction(tr, two, { author: 'grace' });
+      if (made) joined = two.apply(made);
+    });
     const again = suggested(atStart(caretIn(joined, 'Second')), joinBackward);
-    expect(suggestionRefusalOf(again)).toEqual({ reason: 'join', count: 1 });
+    expect(suggestionRefusalOf(again)).toEqual({ reason: 'pending', count: 1 });
   });
 
   it('DOCE-SUGGESTIONS-1.5 forgets the refusal at the writer’s next change, and counts a new one', () => {

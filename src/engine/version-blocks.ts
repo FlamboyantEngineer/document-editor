@@ -23,6 +23,10 @@ export interface VersionBlockReading {
   readonly authored: string;
   /** The block's presentation and its runs of text by their marks, targets and review marks aside. */
   readonly format: string;
+  /** The block's presentation alone, which `format` starts with. */
+  readonly presentation: string;
+  /** Its runs of text by their marks, which `format` ends with. */
+  readonly runs: readonly FormatRun[];
   /** Its kind and the attributes that say what it holds, its inline objects' among them. */
   readonly content: string;
   /** Where its links point, in order. */
@@ -48,6 +52,7 @@ const VOLATILE_ATTRS = new Set([
   'suggestionSplitKind',
   'suggestionSplitId',
   'suggestionFormat',
+  'suggestionBreak',
   'orphanedListContinuation',
   'continuationPlaceholder',
 ]);
@@ -172,6 +177,48 @@ function addTarget(targets: string[], target: string | null) {
  * A text block's or leaf block's reading, from its position. In a container whose content the
  * document generates, all its text and formatting count as generated.
  */
+/** A run of text by its marks, and its length. */
+export interface FormatRun {
+  readonly format: string;
+  readonly length: number;
+}
+
+/** The format runs of two blocks read as one, as a paragraph break taken away joins them. */
+export function joinedRuns(first: readonly FormatRun[], second: readonly FormatRun[]): FormatRun[] {
+  const [head, ...rest] = second;
+  const last = first.at(-1);
+  if (!head || last?.format !== head.format) return [...first, ...second];
+  return [
+    ...first.slice(0, -1),
+    { format: last.format, length: last.length + head.length },
+    ...rest,
+  ];
+}
+
+/** A block's format: its presentation and its runs. */
+export const formatOf = (presentation: string, runs: readonly FormatRun[]) =>
+  presentation + runs.map((run) => `|${String(run.length)}:${run.format}`).join('');
+
+// The reading of a generated block, such as a list of contents: its text and format are one
+// generated value, compared as a whole.
+const generatedReading = (
+  read: Pick<
+    VersionBlockReading,
+    'text' | 'positions' | 'objects' | 'objectValues' | 'objectNodes'
+  >,
+  format: string,
+): VersionBlockReading => ({
+  ...read,
+  authored: '',
+  format: '',
+  presentation: '',
+  runs: [],
+  content: '',
+  links: '',
+  references: '',
+  generated: read.text + format,
+});
+
 export function readVersionBlock(
   node: ProseMirrorNode,
   {
@@ -220,28 +267,17 @@ export function readVersionBlock(
     for (let index = 0; index < value.length; index += 1) positions.push(pos + 1 + offset + index);
     text += value;
   });
-  const format =
-    attrsFormat(block) + runs.map((run) => `|${String(run.length)}:${run.format}`).join('');
-  if (generated) {
-    return {
-      text,
-      positions,
-      authored: '',
-      format: '',
-      content: '',
-      links: '',
-      references: '',
-      generated: text + format,
-      objects,
-      objectValues,
-      objectNodes,
-    };
-  }
+  const presentation = attrsFormat(block);
+  const format = formatOf(presentation, runs);
+  if (generated)
+    return generatedReading({ text, positions, objects, objectValues, objectNodes }, format);
   return {
     text,
     positions,
     authored,
     format,
+    presentation,
+    runs,
     content: content.join(''),
     links: links.join('\n'),
     references: references.join('\n'),

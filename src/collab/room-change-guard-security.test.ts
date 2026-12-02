@@ -3636,7 +3636,7 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 what stays refused around anothe
     expect(check(laid('beta', graceDeletes))).toBe(false);
   });
 
-  // Lin's suggested split of "alpha beta gamma" before "gamma": the struck block and two copies.
+  // Lin's suggested split of "alpha beta gamma" before "gamma": a break the second block records.
   const linSplit = () => {
     let state = suggestingState([
       { type: 'paragraph', content: [{ type: 'text', text: seededText }] },
@@ -3660,23 +3660,29 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 what stays refused around anothe
     });
     return found;
   };
-  const insertedBlock = (doc: ProseMirrorNode) =>
-    blocksAt(doc).find(({ node }) => node.attrs.suggestionSplitKind === 'insertion')?.pos ?? -1;
+  const brokenBlock = (doc: ProseMirrorNode) =>
+    blocksAt(doc).find(({ node }) => node.attrs.suggestionBreak)?.pos ?? -1;
 
-  it('refuses giving another writer’s suggested block to someone else, or a new one in their name', () => {
+  it('refuses giving another writer’s suggested break to someone else, or a new one in their name', () => {
     const before = linSplit().doc;
-    const pos = insertedBlock(before);
+    const pos = brokenBlock(before);
     expect(pos).toBeGreaterThanOrEqual(0);
-    const state = EditorState.create({ doc: before });
-    const taken = state.tr.setNodeAttribute(pos, 'dataAuthor', 'grace').doc;
     const block = before.nodeAt(pos);
-    if (!block) throw new Error('No inserted block.');
+    if (!block) throw new Error('No block after the break.');
+    const record = block.attrs.suggestionBreak as Record<string, unknown>;
+    const state = EditorState.create({ doc: before });
+    const taken = state.tr.setNodeAttribute(pos, 'suggestionBreak', {
+      ...record,
+      author: 'grace',
+    }).doc;
     const last = blocksAt(before).at(-1);
     if (!last) throw new Error('No blocks.');
-    const added = state.tr.insert(
-      last.pos + last.node.nodeSize,
-      block.type.create({ ...block.attrs, suggestionSplitId: 'c0000099' }, schema.text('new')),
-    ).doc;
+    const added = state.tr.split(last.pos + 2, 1, [
+      {
+        type: block.type,
+        attrs: { ...block.attrs, dataId: null, suggestionBreak: { ...record, id: 'c0000099' } },
+      },
+    ]).doc;
     for (const [actor, permissions] of [
       ['grace', suggester],
       ['ada', decides],
@@ -3686,7 +3692,7 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 what stays refused around anothe
     }
   });
 
-  it('refuses a suggester moving a paragraph in among the blocks their pending join strikes', () => {
+  it('refuses a suggester moving a paragraph in among the blocks their pending join takes in', () => {
     let state = suggestingState(
       ['First words.', 'Second words.', 'Third words.'].map((value) => ({
         type: 'paragraph',
@@ -3702,21 +3708,14 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 what stays refused around anothe
       'grace',
     );
     const before = state.doc;
-    expect(blocksOf(before)).toEqual([
-      'deletion:First words.',
-      'deletion:Second words.',
-      'insertion:First words.Second words.',
-      '-:Third words.',
-    ]);
-    const [first, second, copy, third] = blocksAt(before);
-    if (!first || !second || !copy || !third) throw new Error('Four blocks expected.');
+    expect(blocksOf(before)).toEqual(['-:First words.', '¶-:Second words.', '-:Third words.']);
+    const [first, second, third] = blocksAt(before);
+    if (!first || !second || !third) throw new Error('Three blocks expected.');
     const moved = (to: number) => {
       const tr = EditorState.create({ doc: before }).tr;
       tr.delete(third.pos, third.pos + third.node.nodeSize).insert(to, third.node);
       return tr.doc;
     };
-    // Between the struck blocks and their copy, it reads as the writer's own copy moved after it.
-    expect(copy.pos).toBeGreaterThan(second.pos);
     for (const to of [first.pos, second.pos]) {
       expect(
         checkDocumentChange({ before, after: moved(to), actor: 'grace', permissions: suggester }),

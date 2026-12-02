@@ -6,6 +6,7 @@ import type { Mark, MarkType, Node as ProseMirrorNode } from 'prosemirror-model'
 import { type Command, PluginKey, type Transaction } from 'prosemirror-state';
 import { keepAuthor } from './accepted-credit.js';
 import type { SuggestedFormat } from './format-change-marks.js';
+import { type BreakChange, breakOf, joinBreak, setBreak } from './suggested-breaks.js';
 import { goesWithBlocks } from './suggested-containers.js';
 import { decideFormatting } from './suggested-formatting.js';
 import { keepSuggestedBlock, type ReplacedBlocks } from './suggested-split.js';
@@ -31,6 +32,8 @@ export interface Suggestion {
   readonly formats: readonly SuggestedFormat[];
   /** What it adds or deletes that is not text, in reading order (DOCE-COMMENTS-2.48). */
   readonly objects: readonly SuggestedObject[];
+  /** The paragraph breaks it adds or takes away, in reading order (DOCE-SUGGESTIONS-1.4). */
+  readonly breaks: readonly BreakChange[];
 }
 
 // Joins the keys of parts that belong together, by the thread they share.
@@ -96,13 +99,13 @@ function buildIndex(doc: ProseMirrorNode): SuggestionIndex {
   const shown = objectText(doc);
   for (const entry of groups.values()) {
     const id = entry.id ?? entry.firstThreadId ?? '';
-    const { author, thread, from, to, inserted, deleted, formatted, formats } = entry;
+    const { author, thread, from, to, inserted, deleted, formatted, formats, breaks } = entry;
     const objects = entry.objects.map(({ change, node }) =>
       Object.freeze({ change, type: node.type.name, text: shown(node) }),
     );
     suggestions.push({
       ...{ id, author, thread, from, to, inserted, deleted, formatted },
-      ...{ formats, objects },
+      ...{ formats, objects, breaks },
     });
     for (const key of entry.keys) ofKey.set(key, id);
     keysOf.set(id, entry.keys);
@@ -199,11 +202,29 @@ function dependentsOf(
   return dependents;
 }
 
+// Removes the decided ranges, from the end, then joins the blocks whose decided break goes, last
+// and from the end too, so a join moves no range or block before it.
+function removeAndJoin(tr: Transaction, ranges: [number, number][], joins: number[]) {
+  const removing = tr.steps.length;
+  for (const [from, to] of ranges.reverse()) {
+    try {
+      tr.delete(from, to);
+    } catch {
+      // A block its parent cannot do without stays; its marks are already decided.
+    }
+  }
+  const shifted = tr.mapping.slice(removing);
+  for (const pos of joins.reverse()) {
+    const at = shifted.mapResult(pos, 1);
+    if (!at.deleted) joinBreak(tr, at.pos);
+  }
+}
+
 /**
  * Accepts or rejects suggestions, every one or those with the given ids: accepting keeps what a
  * suggestion inserts, attributed to its writer (generated text to the `decider`, still marked as
  * generated), and removes what it deletes; rejecting the reverse.
- * The first half of an accepted split is the element it split (`keepSuggestedBlock`).
+ * A decided paragraph break clears its record or joins its block into the one before.
  * Returns what it decided, which the transaction also carries (`suggestionDecisionOf`), or null
  * when the document did not change.
  */
@@ -229,6 +250,7 @@ export function decideSuggestions(
   const removedKind = decision === 'accept' ? 'deletion' : 'insertion';
   const ranges: [number, number][] = [];
   const replaced: ReplacedBlocks = new Map();
+  const joins: number[] = [];
   const start = tr.steps.length;
   const goes = (node: ProseMirrorNode) =>
     node.attrs.suggestionSplitKind === removedKind &&
@@ -237,6 +259,12 @@ export function decideSuggestions(
     if (goesWithBlocks(node, goes)) {
       ranges.push([pos, pos + node.nodeSize]);
       return false;
+    }
+    const pending = breakOf(node);
+    if (pending && chosenOf(keyOf(pending.id, null))) {
+      // Accepting a break taken away, or rejecting one added, joins the block into the one before.
+      if ((pending.change === 'delete') === (decision === 'accept')) joins.push(pos);
+      else setBreak(tr, pos, null);
     }
     const kind: unknown = node.attrs.suggestionSplitKind;
     const split = text(node.attrs.suggestionSplitId);
@@ -263,13 +291,7 @@ export function decideSuggestions(
       ranges.push([pos, pos + node.nodeSize]);
     return false;
   });
-  for (const [from, to] of ranges.reverse()) {
-    try {
-      tr.delete(from, to);
-    } catch {
-      // A block its parent cannot do without stays; its marks are already decided.
-    }
-  }
+  removeAndJoin(tr, ranges, joins);
   if (tr.steps.length === start) return null;
   const report: SuggestionDecisionReport = {
     decision,

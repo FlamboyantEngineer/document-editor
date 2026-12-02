@@ -7,6 +7,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { previousVersion } from './child-sums.js';
 import type { SuggestedFormat } from './format-change-marks.js';
+import { type BreakChange, breakOf } from './suggested-breaks.js';
 import { formatPartsOf } from './suggested-formatting.js';
 
 /** An object a part adds or deletes without text: an inline object, or a block holding no text. */
@@ -32,6 +33,8 @@ export interface Piece {
   readonly objects?: readonly PieceObject[];
   /** For a suggested block's own part, whether it is suggested inserted or deleted. */
   readonly block?: 'insertion' | 'deletion';
+  /** For a suggested paragraph break's part, whether it adds the break or takes it away. */
+  readonly break?: BreakChange;
 }
 
 /** A string attribute's value, or null for none or an empty one. */
@@ -116,6 +119,12 @@ function addOwnPieces(node: ProseMirrorNode, pos: number, pieces: Piece[]): bool
       block: kind === 'insertion' ? 'insertion' : 'deletion',
       ...(objects ? { objects } : {}),
     });
+  }
+  const pending = breakOf(node);
+  if (pending) {
+    const at = { from: pos, to: pos + 1, inserted: '', deleted: '' };
+    const { id, author, change } = pending;
+    pieces.push({ key: `id:${id}`, dataId: id, thread: null, author, ...at, break: change });
   }
   for (const part of formatPartsOf(node)) {
     const key = keyOf(part.dataId, part.thread);

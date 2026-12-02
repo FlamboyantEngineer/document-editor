@@ -31,6 +31,25 @@ describe('isLeftOut', () => {
     expect(keptContent([inserted, plain, deleted], 'rejected')).toEqual([plain, deleted]);
     expect(keptContent(undefined, 'accepted')).toEqual([]);
   });
+
+  it('DOCE-FORMAT-5.3 DOCE-SUGGESTIONS-1.4 writes a block whose suggested break goes joined into the one before', () => {
+    const text = (value: string): StoredNode => ({ type: 'text', text: value });
+    const head: StoredNode = { type: 'heading', attrs: { level: 2 }, content: [text('Head ')] };
+    const breakOf = (change: string) => ({ change, id: 'b1', author: 'ada' });
+    const added: StoredNode = {
+      type: 'paragraph',
+      attrs: { suggestionBreak: breakOf('insert') },
+      content: [text('tail')],
+    };
+    const taken: StoredNode = { ...added, attrs: { suggestionBreak: breakOf('delete') } };
+    const joined = { ...head, content: [text('Head '), text('tail')] };
+    expect(keptContent([head, added], 'accepted')).toEqual([head, added]);
+    expect(keptContent([head, added], 'rejected')).toEqual([joined]);
+    expect(keptContent([head, taken], 'accepted')).toEqual([joined]);
+    expect(keptContent([head, taken], 'rejected')).toEqual([head, taken]);
+    // A block with no text block before it keeps its place.
+    expect(keptContent([inserted, taken], 'accepted')).toEqual([inserted, taken]);
+  });
 });
 
 describe('writer values', () => {

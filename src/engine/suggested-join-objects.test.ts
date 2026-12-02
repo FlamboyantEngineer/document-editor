@@ -5,8 +5,10 @@ import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import {
   acceptAllSuggestions,
+  acceptSuggestion,
   listSuggestions,
   rejectAllSuggestions,
+  rejectSuggestion,
 } from './suggestion-decisions.js';
 import { suggestionRefusalReason } from './suggestion-refusal.js';
 import { suggestTransaction } from './suggestions.js';
@@ -71,14 +73,17 @@ function suggest(state: EditorState, change: (tr: Transaction) => void): EditorS
   return suggested ? state.apply(suggested) : null;
 }
 
-// The body's blocks, outermost first, each with its suggested-block kind.
+// The body's blocks, outermost first, each with its suggested-block kind, and ¶+ or ¶- after a
+// suggested paragraph break.
 function shape(doc: ProseMirrorNode): string[] {
   const shown: string[] = [];
   doc.descendants((node) => {
     if (['page_section', 'page', 'page_content'].includes(node.type.name)) return true;
     if (node.type.name.startsWith('page_')) return false;
     const kind: unknown = node.attrs.suggestionSplitKind;
-    const name = typeof kind === 'string' ? `${node.type.name}[${kind}]` : node.type.name;
+    const pending = node.attrs.suggestionBreak as { change: string } | null;
+    const lead = pending ? (pending.change === 'insert' ? '¶+' : '¶-') : '';
+    const name = typeof kind === 'string' ? `${node.type.name}[${kind}]` : node.type.name + lead;
     shown.push(node.isTextblock ? `${name} ${node.textContent}` : name);
     return !node.isTextblock && !kind;
   });
@@ -114,10 +119,9 @@ describe('A join across objects while suggesting', () => {
       const after = suggest(state, change);
       if (!after) throw new Error('The deletion should be suggested.');
       expect(shape(after.doc)).toEqual([
-        'paragraph[deletion] The alarm sounds',
+        'paragraph The alarm sounds',
         struck,
-        'paragraph[deletion] Text after it',
-        'paragraph[insertion] The alarm it',
+        'paragraph¶- Text after it',
       ]);
       const suggestions = listSuggestions(after.doc);
       expect(suggestions).toHaveLength(1);
@@ -145,8 +149,8 @@ describe('A join across objects while suggesting', () => {
     const after = suggest(state, change);
     if (!after) throw new Error('The deletion should be suggested.');
     expect(shape(after.doc)).toEqual([
-      'paragraph[deletion] Start',
-      'paragraph[deletion] ',
+      'paragraph Start',
+      'paragraph¶- ',
       'figure[deletion]',
       'math_display[deletion] a^2',
       'code_figure[deletion]',
@@ -158,8 +162,7 @@ describe('A join across objects while suggesting', () => {
       'list_item',
       'paragraph ',
       'table_figure[deletion]',
-      'paragraph[deletion] Finish',
-      'paragraph[insertion] ',
+      'paragraph¶- Finish',
     ]);
     expect(listSuggestions(after.doc)).toHaveLength(1);
     expect(shape(decided(after, acceptAllSuggestions).doc)).toEqual(['paragraph ']);
@@ -221,45 +224,48 @@ describe('A join over another writer’s suggestion while suggesting', () => {
     return { suggested, reason: suggested ? null : suggestionRefusalReason(tr, { author: 'ada' }) };
   }
 
-  it('DOCE-SUGGESTIONS-1.9 DOCE-SUGGESTIONS-1.5 refuses a join whose deleted text holds another writer’s pending insertion, as pending', () => {
-    const { suggested, reason } = deleteAcross(
-      [
-        paragraph('The system shall report each fault.'),
-        marked(text('The '), inserted('new ', 'grace'), text('operator acknowledges each alarm.')),
-      ],
-      ['each fault', 10],
-      ['acknowledges', 12],
-    );
-    expect(suggested).toBeNull();
-    expect(reason).toBe('pending');
+  // Ada's suggestion alone, accepted or rejected.
+  const decideAda = (state: EditorState, accept: boolean) => {
+    const id = listSuggestions(state.doc).find((each) => each.author === 'ada')?.id ?? '';
+    let next = state;
+    (accept ? acceptSuggestion(id) : rejectSuggestion(id))(state, (tr) => (next = state.apply(tr)));
+    return next;
+  };
+
+  it('DOCE-SUGGESTIONS-1.9 joins over another writer’s pending insertion, which nothing copies and stays theirs', () => {
+    const content = [
+      paragraph('The system shall report each fault.'),
+      marked(text('The '), inserted('new ', 'grace'), text('operator acknowledges each alarm.')),
+    ];
+    const { suggested } = deleteAcross(content, ['each fault', 10], ['acknowledges', 12]);
+    if (!suggested) throw new Error('The join should be suggested.');
+    const state = stateOf(content);
+    const after = state.apply(suggested);
+    expect(listSuggestions(after.doc).map((each) => each.author)).toEqual(['ada', 'grace']);
+    expect(decideAda(after, false).doc.eq(state.doc)).toBe(true);
+    expect(shape(decideAda(after, true).doc)).toEqual([
+      'paragraph The system shall report each fault each alarm.',
+    ]);
   });
 
-  it('DOCE-SUGGESTIONS-1.14 DOCE-SUGGESTIONS-1.5 refuses a join across a list into an assistant’s pending insertion, as pending', () => {
-    const { suggested, reason } = deleteAcross(
-      [
-        paragraph('The operator acknowledges each alarm.'),
-        list,
-        marked(text('Reports follow'), inserted(' with their time', 'assistant'), text('.')),
-      ],
-      ['acknowledges', 12],
+  it('DOCE-SUGGESTIONS-1.14 joins across a list into an assistant’s pending insertion, which stays theirs', () => {
+    const content = [
+      paragraph('The operator acknowledges each alarm.'),
+      list,
+      marked(text('Reports follow'), inserted(' with their time', 'assistant'), text('.')),
+    ];
+    for (const end of [
       ['their time', 10],
-    );
-    expect(suggested).toBeNull();
-    expect(reason).toBe('pending');
-  });
-
-  it('DOCE-SUGGESTIONS-1.14 DOCE-SUGGESTIONS-1.5 says pending, not object, when the joined text would copy another writer’s suggestion', () => {
-    const { suggested, reason } = deleteAcross(
-      [
-        paragraph('The operator acknowledges each alarm.'),
-        list,
-        marked(text('Reports follow'), inserted(' with their time', 'assistant'), text('.')),
-      ],
-      ['acknowledges', 12],
       ['Reports follow', 7],
-    );
-    expect(suggested).toBeNull();
-    expect(reason).toBe('pending');
+    ] as [string, number][]) {
+      const { suggested } = deleteAcross(content, ['acknowledges', 12], end);
+      if (!suggested) throw new Error('The join should be suggested.');
+      const state = stateOf(content);
+      const after = state.apply(suggested);
+      expect(listSuggestions(after.doc).map((each) => each.author)).toContain('assistant');
+      expect(decideAda(after, false).doc.eq(state.doc)).toBe(true);
+      expect(shape(decideAda(after, true).doc)).toHaveLength(1);
+    }
   });
 
   it('DOCE-SUGGESTIONS-1.9 joins over the writer’s own pending insertion, which goes with the join', () => {

@@ -1,7 +1,8 @@
 // What a writer leaves out of a stored document by its suggestions: written as if accepted, a
 // suggested deletion goes; written as if rejected, a suggested insertion goes. A block suggested
-// whole, such as a figure or the halves of a split paragraph, goes with its own block attribute;
-// inline content with its insertion or deletion mark. Every writer applies this one rule.
+// whole, such as a figure, goes with its own block attribute; inline content with its insertion or
+// deletion mark; a suggested paragraph break by its record on the block after it. Every writer
+// applies this one rule.
 
 import type { StoredMark, StoredNode } from './document-format.js';
 
@@ -32,12 +33,44 @@ export function isLeftOut(node: StoredNode, suggestions: SuggestionsMode): boole
   return (node.marks ?? []).some((mark) => mark.type === out.mark);
 }
 
-/** The nodes of stored content a writer keeps, as its suggestions are accepted or rejected. */
+// The text blocks a suggested paragraph break stands before (DOCE-SUGGESTIONS-1.4).
+const BREAK_BLOCKS = new Set(['paragraph', 'heading']);
+
+// Whether a stored text block's suggested break before it goes in a mode: accepted, a break taken
+// away; rejected, a break added. The block then joins the one before it.
+function joinsBefore(node: StoredNode, suggestions: SuggestionsMode): boolean {
+  const record: unknown = node.attrs?.suggestionBreak;
+  const change =
+    record && typeof record === 'object' ? (record as { change?: unknown }).change : null;
+  return change === (suggestions === 'accepted' ? 'delete' : 'insert');
+}
+
+/**
+ * The nodes of stored content a writer keeps, as its suggestions are accepted or rejected: a text
+ * block whose suggested break goes is written joined into the text block before it, which keeps
+ * its type and attributes.
+ */
 export function keptContent(
   content: readonly StoredNode[] | undefined,
   suggestions: SuggestionsMode,
 ): StoredNode[] {
-  return (content ?? []).filter((node) => !isLeftOut(node, suggestions));
+  const kept: StoredNode[] = [];
+  for (const node of content ?? []) {
+    if (isLeftOut(node, suggestions)) continue;
+    const last = kept.at(-1);
+    const joins =
+      last &&
+      BREAK_BLOCKS.has(last.type) &&
+      BREAK_BLOCKS.has(node.type) &&
+      joinsBefore(node, suggestions);
+    if (last && joins)
+      kept[kept.length - 1] = {
+        ...last,
+        content: [...(last.content ?? []), ...(node.content ?? [])],
+      };
+    else kept.push(node);
+  }
+  return kept;
 }
 
 const isStoredMark = (value: unknown): value is StoredMark =>

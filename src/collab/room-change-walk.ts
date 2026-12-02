@@ -5,6 +5,7 @@
 
 import type { Mark, Node } from 'prosemirror-model';
 import { UNTRACKED_MARKS } from '../engine/format-change-marks.js';
+import { breakOf, type SuggestedBreak } from '../engine/suggested-breaks.js';
 import {
   entryFootnote,
   type FootnoteSuggestions,
@@ -44,6 +45,7 @@ const SUGGESTION_ATTRS: ReadonlySet<string> = new Set([
   'suggestionSplitKind',
   'suggestionSplitId',
   'suggestionFormat',
+  'suggestionBreak',
 ]);
 
 interface ContentInspection {
@@ -137,13 +139,23 @@ function deletionWriters(doc: Node): Map<string, string | null> {
 // edit.
 function readAttrs(tally: Tally, a: Node, b: Node): void {
   const names = new Set([...Object.keys(a.attrs), ...Object.keys(b.attrs)]);
-  const changed = [...names].filter((name) => !sameValue(a.attrs[name], b.attrs[name]));
+  const all = [...names].filter((name) => !sameValue(a.attrs[name], b.attrs[name]));
+  if (all.includes('suggestionBreak')) readBreak(tally, breakOf(a), breakOf(b));
+  const changed = all.filter((name) => name !== 'suggestionBreak');
   if (changed.length === 0) return;
   if (!changed.some((name) => SUGGESTION_ATTRS.has(name))) return tally.need('edit');
   if (b.attrs.suggestionSplitKind || b.attrs.suggestionFormat)
     tally.proposed(suggestionAuthor(tally.writers.after, b));
   else if (a.attrs.suggestionSplitKind === 'deletion')
     tally.withdrawn(suggestionAuthor(tally.writers.before, a));
+  else tally.need('decide');
+}
+
+// A change of a block's suggested break: setting one proposes it; clearing a break taken away
+// withdraws or rejects it, clearing a break added accepts it, a decision.
+function readBreak(tally: Tally, was: SuggestedBreak | null, is: SuggestedBreak | null): void {
+  if (is) tally.proposed(is.author);
+  else if (was?.change === 'delete') tally.withdrawn(was.author);
   else tally.need('decide');
 }
 
@@ -206,6 +218,11 @@ function readGoneBlock(tally: Tally, node: Node): void {
     return tally.withdrawn(tally.footnotes.gone.get(footnote) ?? null);
   if (kind === 'deletion') return tally.need('decide');
   if (kind) return tally.withdrawn(suggestionAuthor(tally.writers.before, node));
+  // A block start that goes with a suggested break: accepting a break taken away, a decision, or
+  // withdrawing or rejecting one added.
+  const pending = breakOf(node);
+  if (pending?.change === 'delete') return tally.need('decide');
+  if (pending) return tally.withdrawn(pending.author);
   if (!isSuggestedBlock(node)) return tally.need('edit');
   node.descendants((child) => {
     if (child.isInline)
@@ -223,6 +240,8 @@ function comeAuthor(unit: Unit, footnotes: FootnoteSuggestions): string | null |
   }
   const footnote = entryFootnote(unit.node);
   if (footnote !== null && footnotes.come.has(footnote)) return footnotes.come.get(footnote);
+  const pending = breakOf(unit.node);
+  if (pending?.change === 'insert') return pending.author;
   if (unit.node.attrs.suggestionSplitKind !== 'insertion') return undefined;
   return authorOf(unit.node.attrs);
 }
