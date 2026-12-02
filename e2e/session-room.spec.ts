@@ -80,6 +80,99 @@ test.describe('session in a room lab', () => {
     await expect.poll(() => textOf(page, 'Grace')).toBe(`${SENTENCE} Later.`);
     await expect(status(page, 'Ada')).toHaveText('ready · saved');
   });
+
+  test('DOCE-COLLAB-4.13 DOCE-COLLAB-2.3 keeps text composed while another writer bolds the sentence', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('session-room');
+    // The sentence, the document's first paragraph, found by its place: the composed word and the
+    // other writer's caret label change its text.
+    const sentence = (name: string) => editor(page, name).locator('p').first();
+    const sentenceText = (name: string) =>
+      sentence(name).evaluate((element) => {
+        const copy = element.cloneNode(true) as HTMLElement;
+        for (const caret of copy.querySelectorAll('.de-presence-caret')) caret.remove();
+        return copy.textContent;
+      });
+    // Where a text of the sentence starts, or ends, in a reader's editor.
+    const pointAt = async (name: string, value: string, end = false) => {
+      await expect(editorRoot(page, name)).toHaveAttribute('data-layout-state', 'settled');
+      await sentence(name).scrollIntoViewIfNeeded();
+      const point = await sentence(name).evaluate(
+        (element, [text, after]) => {
+          const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            const at = node.textContent?.indexOf(text) ?? -1;
+            if (at < 0) continue;
+            const range = document.createRange();
+            range.setStart(node, after ? at + text.length - 1 : at);
+            range.setEnd(node, after ? at + text.length : at + 1);
+            const rect = range.getBoundingClientRect();
+            return { x: after ? rect.right - 1 : rect.left + 1, y: rect.top + rect.height / 2 };
+          }
+          return null;
+        },
+        [value, end] as const,
+      );
+      if (!point) throw new Error(`"${value}" is not shown.`);
+      return point;
+    };
+    // Grace selects "shall … within", a selection her editor keeps once Ada takes the focus.
+    await expect(
+      page
+        .getByRole('region', { name: 'Grace', exact: true })
+        .getByRole('list', { name: 'Comments' }),
+    ).toContainText('Which operator?');
+    const from = await pointAt('Grace', 'shall');
+    await page.mouse.click(from.x, from.y);
+    const to = await pointAt('Grace', 'within', true);
+    await page.keyboard.down('Shift');
+    await page.mouse.click(to.x, to.y);
+    await page.keyboard.up('Shift');
+    // Ada starts composing before "each fault".
+    await expect(
+      page
+        .getByRole('region', { name: 'Ada', exact: true })
+        .getByRole('list', { name: 'Comments' }),
+    ).toContainText('Which operator?');
+    const point = await pointAt('Ada', 'each fault');
+    await page.mouse.click(point.x, point.y);
+    const cdp = await page.context().newCDPSession(page);
+    try {
+      await cdp.send('Input.imeSetComposition', { text: 'に', selectionStart: 1, selectionEnd: 1 });
+      await cdp.send('Input.imeSetComposition', {
+        text: 'にほ',
+        selectionStart: 2,
+        selectionEnd: 2,
+      });
+      await expect.poll(() => sentenceText('Ada')).toContain('にほ');
+      // Grace bolds it mid-composition with her bold key, sent to her editor without taking the
+      // focus from Ada's: both writers share this page, and a press there would end the composition.
+      await editor(page, 'Grace').evaluate((element) => {
+        const mac = navigator.platform.startsWith('Mac');
+        const key = { key: 'b', code: 'KeyB', ctrlKey: !mac, metaKey: mac };
+        element.dispatchEvent(
+          new KeyboardEvent('keydown', { ...key, bubbles: true, cancelable: true }),
+        );
+      });
+      await expect(sentence('Grace').locator('strong')).not.toHaveCount(0);
+      await expect(status(page, 'Grace')).toHaveText('ready · saved');
+      await cdp.send('Input.imeSetComposition', {
+        text: 'にほん',
+        selectionStart: 3,
+        selectionEnd: 3,
+      });
+      await cdp.send('Input.insertText', { text: '日本 ' });
+    } finally {
+      await cdp.detach();
+    }
+    const composed = 'The system shall report 日本 each fault within one second.';
+    for (const name of ['Ada', 'Grace']) {
+      await expect.poll(() => sentenceText(name)).toBe(composed);
+      await expect(sentence(name).locator('strong').first()).toHaveText('shall report ');
+    }
+  });
 });
 
 const reader = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
@@ -119,7 +212,11 @@ test.describe('rooms lab: comments, rights and the write guard', () => {
     await lab.open('session-room');
     const alarm = (name: string) =>
       editor(page, name).locator('p', { hasText: 'acknowledges each alarm' });
-    await expect(margin(page, 'Ada')).toContainText('Which operator?');
+    await expect(
+      page
+        .getByRole('region', { name: 'Ada', exact: true })
+        .getByRole('list', { name: 'Comments' }),
+    ).toContainText('Which operator?');
     await expect(editorRoot(page, 'Ada')).toHaveAttribute('data-layout-state', 'settled');
     // Ada types before Grace's thread on "operator", then inside it.
     await alarm('Ada').scrollIntoViewIfNeeded();

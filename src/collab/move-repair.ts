@@ -116,10 +116,12 @@ function deleteAgain(
   if (deleted.length === 0 || range.to <= range.from) return matched;
   const keys = deleted.map((each) => repair.input.journal.deleted(unitIdOf(each.unit))?.key ?? '');
   const candidates = repair.copies.slice(range.from, range.to);
-  for (const [index, other] of matchUnits(
+  const pairs = matchUnits(
     keys,
     candidates.map((c) => keyOf(c.unit)),
-  ) ?? []) {
+  );
+  // Only runs: a few letters of later text that match deleted ones are no copy of them.
+  for (const [index, other] of inRuns(pairs ?? [], Math.min(3, keys.length))) {
     const copy = candidates[other] as CopyUnit;
     matched.set(deleted[index] as Placed, range.from + other);
     repair.used.add(range.from + other);
@@ -205,7 +207,7 @@ function inRuns(pairs: readonly [number, number][], least: number): [number, num
 // Where each unit of a region went in the copy. The units the change took and those the reader
 // deleted are matched together when that places as many taken units as matching the taken ones
 // alone, so a deleted unit is matched only with a unit no taken one stands for; otherwise the taken
-// units alone are matched.
+// units alone are matched. None when no run of the taken units is placed.
 function counterpartsOf(repair: RegionRepair, region: readonly Placed[]): Map<Placed, number> {
   const { journal } = repair.input;
   const copyKeys = repair.copies.map((copy) => keyOf(copy.unit));
@@ -218,15 +220,18 @@ function counterpartsOf(repair: RegionRepair, region: readonly Placed[]): Map<Pl
         : keyOf(each.unit),
     );
     const found = new Map<Placed, number>();
-    for (const [index, other] of inRuns(matchUnits(keys, copyKeys) ?? [], least))
-      found.set(units[index] as Placed, other);
+    const runs = inRuns(matchUnits(keys, copyKeys) ?? [], Math.min(3, units.length));
+    for (const [index, other] of runs) found.set(units[index] as Placed, other);
     return found;
   };
   const placedCount = (found: Map<Placed, number>) =>
     taken.filter((each) => found.has(each)).length;
   const both = match(region.filter((each) => ['taken', 'unseen', 'deleted'].includes(each.role)));
   const alone = match(taken);
-  return placedCount(both) >= placedCount(alone) ? both : alone;
+  const found = placedCount(both) >= placedCount(alone) ? both : alone;
+  // A copy holds a run of what the change took: text typed after the reader's deletion, which only
+  // shares letters with the taken text or the deleted text, copies nothing.
+  return placedCount(found) >= least ? found : new Map();
 }
 
 function repairRegion(repair: RegionRepair, region: readonly Placed[]): void {

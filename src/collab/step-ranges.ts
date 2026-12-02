@@ -1,0 +1,92 @@
+// The ranges a run of steps changed, in the document they started from and in the one they led to,
+// so a change can be sent where the editor made it rather than where a comparison of the two
+// documents would place it.
+
+import type { Step } from 'prosemirror-transform';
+
+/** A range the steps replaced: `fromA`–`toA` before them, `fromB`–`toB` after them. */
+export interface ChangedRange {
+  readonly fromA: number;
+  readonly toA: number;
+  readonly fromB: number;
+  readonly toB: number;
+}
+
+// A range the current step replaced, in the positions before it and after it.
+interface StepRange {
+  readonly from: number;
+  readonly to: number;
+  readonly fromAfter: number;
+  readonly toAfter: number;
+}
+
+// The position before the steps of a position outside every changed range, from the ranges before
+// it.
+function startPosition(ranges: readonly ChangedRange[], pos: number): number {
+  let shift = 0;
+  for (const range of ranges) {
+    if (range.toB > pos) break;
+    shift += range.toB - range.fromB - (range.toA - range.fromA);
+  }
+  return pos - shift;
+}
+
+// The changed ranges after one more step: each step range joins the changed ranges it overlaps or
+// touches, which then cover what it replaced too.
+function addStep(ranges: readonly ChangedRange[], step: readonly StepRange[], map: Step) {
+  const stepMap = map.getMap();
+  const merged: ChangedRange[] = [];
+  let index = 0;
+  for (const added of step) {
+    while (index < ranges.length && (ranges[index] as ChangedRange).toB < added.from) {
+      const kept = ranges[index] as ChangedRange;
+      merged.push({ ...kept, fromB: stepMap.map(kept.fromB, -1), toB: stepMap.map(kept.toB, 1) });
+      index += 1;
+    }
+    let fromA = startPosition(ranges, added.from);
+    let toA = startPosition(ranges, added.to);
+    let { fromAfter, toAfter } = added;
+    const previous = merged.at(-1);
+    if (previous && previous.toB >= fromAfter) {
+      merged.pop();
+      fromA = previous.fromA;
+      fromAfter = previous.fromB;
+      if (previous.toB > toAfter) {
+        toA = previous.toA;
+        toAfter = previous.toB;
+      }
+    }
+    while (index < ranges.length && (ranges[index] as ChangedRange).fromB <= added.to) {
+      const joined = ranges[index] as ChangedRange;
+      fromA = Math.min(fromA, joined.fromA);
+      if (joined.fromB < added.from) fromAfter = stepMap.map(joined.fromB, -1);
+      if (joined.toB > added.to) {
+        toA = joined.toA;
+        toAfter = stepMap.map(joined.toB, 1);
+      } else toA = Math.max(toA, joined.toA);
+      index += 1;
+    }
+    merged.push({ fromA, toA, fromB: fromAfter, toB: toAfter });
+  }
+  for (; index < ranges.length; index += 1) {
+    const kept = ranges[index] as ChangedRange;
+    merged.push({ ...kept, fromB: stepMap.map(kept.fromB, -1), toB: stepMap.map(kept.toB, 1) });
+  }
+  return merged;
+}
+
+/**
+ * The ranges `steps` replaced, in order and apart from each other, with where each lies before the
+ * first step and after the last. Steps that move no position, as mark steps, replace no range.
+ */
+export function changedRanges(steps: readonly Step[]): ChangedRange[] {
+  let ranges: ChangedRange[] = [];
+  for (const step of steps) {
+    const replaced: StepRange[] = [];
+    step.getMap().forEach((from, to, ...[fromAfter = from, toAfter = to]: number[]) => {
+      replaced.push({ from, to, fromAfter, toAfter });
+    });
+    if (replaced.length > 0) ranges = addStep(ranges, replaced, step);
+  }
+  return ranges;
+}

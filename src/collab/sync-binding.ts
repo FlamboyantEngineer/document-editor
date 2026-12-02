@@ -7,20 +7,27 @@
 import * as Y from '@y/y';
 import type { Node, Schema } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
-import { type Step, Transform } from 'prosemirror-transform';
+import type { Step, Transform } from 'prosemirror-transform';
 import type { EditorView } from 'prosemirror-view';
 import { assignElementIds } from '../engine/element-ids.js';
-import { markRemote, markSystemChange, ROOM_HISTORY_META } from '../engine/transaction-kind.js';
 import { type AnyDelta, readContent, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import { repeatedIdRepairs } from './id-repair.js';
 import { editsToDelta } from './move-edits.js';
 import { createMoveJournal, type MoveJournal } from './move-journal.js';
 import { findMoveRepairs } from './move-repair.js';
-import { freshRepeatedIds, rebasedPart, rebaseSteps } from './rebase.js';
 import { replayChange } from './replay.js';
 import { repairEmptyContainers } from './shape-repair.js';
 import type { SharedUnit } from './shared-units.js';
+import { changedRanges } from './step-ranges.js';
+import {
+  addWaiting,
+  bringWaiting,
+  kindOf,
+  originOfLocal,
+  stepsSince,
+  type Waiting,
+} from './sync-bring.js';
 
 /** What kind of change from the shared document a transaction brings. */
 export type CollabChangeKind = 'remote' | 'undo' | 'system';
@@ -97,70 +104,33 @@ export interface Binding {
   destroy(send?: boolean): void;
 }
 
-interface Waiting {
-  /** The shared document's changes since `confirmed`, as steps. */
-  readonly tr: Transform;
-  readonly origins: unknown[];
-  kind: CollabChangeKind;
-}
-
-// Adds a change from the shared document to those waiting for the editor, replayed after them.
-function addWaiting(
-  waiting: Waiting | null,
-  synced: Node,
-  change: { kind: CollabChangeKind; from: unknown; replay: (tr: Transform) => void },
-): Waiting {
-  const next = waiting ?? { tr: new Transform(synced), origins: [], kind: change.kind };
-  next.kind = strongest(next.kind, change.kind);
-  next.origins.push(change.from);
-  change.replay(next.tr);
-  return next;
-}
-
-const strongest = (a: CollabChangeKind, b: CollabChangeKind): CollabChangeKind =>
-  a === 'remote' || b === 'remote'
-    ? 'remote'
-    : a === 'system' || b === 'system'
-      ? 'system'
-      : 'undo';
-
-// The editor's transaction that brings what waits: steps on the document both sides agreed on,
-// with the local steps since then moved after them; the document shared when they do not apply.
-function bring(
-  state: EditorState,
-  waiting: Waiting,
-  binding: { confirmed: Node; source: BindingSource },
-) {
-  const tr = state.tr;
-  const shared = waiting.tr.steps;
-  if (state.doc === binding.confirmed) {
-    for (const step of shared) tr.step(step);
-    if (waiting.kind === 'undo') freshRepeatedIds(tr, state.doc);
-    return { tr, local: false };
-  }
-  const tracked = binding.source.tracked(state);
-  const rebased =
-    tracked.base === binding.confirmed
-      ? rebaseSteps(tr, { base: binding.confirmed, local: tracked.steps, shared })
-      : null;
-  if (rebased) {
-    freshRepeatedIds(tr, waiting.kind === 'undo' ? state.doc : waiting.tr.doc);
-    return { tr: tr.setSelection(state.selection.map(tr.doc, rebased)), local: true };
-  }
-  const replaced = state.tr.replaceWith(0, state.doc.content.size, waiting.tr.doc.content);
-  for (const [key, value] of Object.entries(waiting.tr.doc.attrs))
-    replaced.setDocAttribute(key, value);
-  return { tr: replaced, local: false };
+interface SendOptions {
+  readonly by?: object | undefined;
+  readonly steps?: readonly Step[] | undefined;
 }
 
 // Sends the change between two documents to the shared document, under an origin, and records
-// what it deleted and formatted in the journal.
+// what it deleted and formatted in the journal; `steps`, when known to lead from one to the
+// other, place inline changes where the editor made them (DOCE-COLLAB-4.12).
 function sendChange(
   { doc, type }: BindingSource,
-  { from, to, by, journal }: { from: Node; to: Node; by: object; journal: MoveJournal | null },
+  {
+    from,
+    to,
+    by,
+    journal,
+    steps,
+  }: {
+    from: Node;
+    to: Node;
+    by: object;
+    journal: MoveJournal | null;
+    steps?: readonly Step[] | undefined;
+  },
 ): void {
   if (to.eq(from)) return;
-  const change = diffNodes(from, to);
+  const places = steps && { ranges: changedRanges(steps), a: -1, b: -1 };
+  const change = diffNodes(from, to, places);
   doc.transact((transaction) => {
     type.applyDelta(change as never);
     journal?.record(transaction);
@@ -239,21 +209,6 @@ function watchMoves(source: BindingSource, synced: () => Node) {
   };
 }
 
-// The kind of change a Yjs transaction origin makes.
-function kindOf(from: unknown, source: BindingSource): CollabChangeKind {
-  if (from instanceof Y.UndoManager) return 'undo';
-  return source.isRemoteOrigin(from) ? 'remote' : 'system';
-}
-
-// Marks a transaction that brings changes from the shared document as their kind, out of the
-// history.
-function markChange(tr: Transaction, { kind, origins }: Waiting, source: BindingSource): void {
-  source.tag(tr.setMeta('addToHistory', false), { kind, origins });
-  if (kind === 'remote') markRemote(tr);
-  if (kind === 'system') markSystemChange(tr);
-  if (kind === 'undo') tr.setMeta(ROOM_HISTORY_META, true);
-}
-
 // What the editor takes from the shared document as it binds: the content it holds, or, when it is
 // empty, the element ids its seed gave the editor's document; `null` when there is nothing to take.
 function joinChange(
@@ -288,27 +243,15 @@ const replayEvent = (schema: Schema, event: Y.YEvent<never>, shared: Y.Type) => 
   replayChange({ tr, schema, at: -1, shared }, event.deltaDeep as unknown as AnyDelta);
 };
 
-// The origin the local changes go out under as the shared document's waiting changes are brought
-// in, and, when review-only steps are queued with the reader's own, the shared document with only
-// the own steps rebased after its changes, to go out first; else null, and all go out as one.
-function localSends(
-  source: BindingSource,
-  state: EditorState,
-  { confirmed, waiting }: { confirmed: Node; waiting: Waiting },
-): { by: object; own: Node | null } {
-  const by = originOfLocal(source, state, confirmed);
-  const tracked = source.tracked(state);
-  if (by !== source.origin || tracked.base !== confirmed || !tracked.review.some(Boolean))
-    return { by, own: null };
-  const local = { base: confirmed, local: tracked.steps, shared: waiting.tr.steps };
-  return { by, own: rebasedPart(local, (index) => !tracked.review[index]) };
-}
-
-// The origin of the local changes since the shared document last agreed, `confirmed`: the one the
-// undo manager tracks when one is the editor's own, or when the plugin did not record them.
-function originOfLocal(source: BindingSource, state: EditorState, confirmed: Node): object {
-  const tracked = source.tracked(state);
-  return tracked.base === confirmed && !tracked.own ? source.derivedOrigin : source.origin;
+// Dispatches a change the binding brings, flagged as under way while the view applies it, so the
+// plugin view's update sends nothing in the middle of it.
+function dispatchFlagged(view: EditorView, tr: Transaction, flag: (on: boolean) => void): void {
+  flag(true);
+  try {
+    view.dispatch(tr);
+  } finally {
+    flag(false);
+  }
 }
 
 /**
@@ -325,13 +268,19 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
   let destroyed = false;
   const moves = watchMoves(source, () => synced);
 
-  // Sends under the origin of the local changes unless told another.
-  const send = (next: Node, by = originOfLocal(source, view.state, confirmed)) => {
+  // Sends under the origin of the local changes unless told another; `steps`, when known, lead
+  // from what was sent last to `next`.
+  const send = (
+    next: Node,
+    { by = originOfLocal(source, view.state, confirmed), steps }: SendOptions = {},
+  ) => {
     const journal = source.tracked(view.state).decidesSplit ? null : moves.journal;
-    sendChange(source, { from: synced, to: next, by, journal });
+    sendChange(source, { from: synced, to: next, by, journal, steps });
     confirmed = next;
     synced = next;
   };
+
+  const ownSteps = () => stepsSince(source, view.state, confirmed);
 
   const wait = (kind: CollabChangeKind, from: unknown, replay: (tr: Transform) => void) => {
     waiting = addWaiting(waiting, synced, { kind, from, replay });
@@ -344,19 +293,13 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
     if (flushing) return later();
     const brought = waiting;
     waiting = null;
-    const { by, own } = localSends(source, view.state, { confirmed, waiting: brought });
-    const { tr, local } = bring(view.state, brought, { confirmed, source });
-    markChange(tr, brought, source);
-    flushing = true;
-    try {
-      view.dispatch(tr);
-    } finally {
-      flushing = false;
-    }
+    const flag = (on: boolean) => void (flushing = on);
+    const dispatch = (tr: Transaction) => dispatchFlagged(view, tr, flag);
+    const { by, local, own, steps } = bringWaiting(view, source, { confirmed, brought, dispatch });
     // The reader's own steps go out under the origin the undo manager tracks, then the review-only
     // steps queued with them under the derived one (DOCE-COMMENTS-2.42).
-    if (local && own) send(own, origin);
-    send(view.state.doc, local && !own ? by : derivedOrigin);
+    if (local && own) send(own.doc, { by: origin, steps: own.steps });
+    send(view.state.doc, { by: local && !own ? by : derivedOrigin, steps });
   };
 
   // A scheduled flush waits while the reader's gesture holds it: the gesture's end flushes.
@@ -396,12 +339,13 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
     },
     update() {
       if (flushing || destroyed || waiting) return;
-      if (view.state.doc !== confirmed) send(view.state.doc);
+      if (view.state.doc !== confirmed) send(view.state.doc, { steps: ownSteps() });
     },
     flush,
     destroy(sending = true) {
       if (destroyed) return;
-      if (sending && !waiting && !flushing && view.state.doc !== confirmed) send(view.state.doc);
+      if (sending && !waiting && !flushing && view.state.doc !== confirmed)
+        send(view.state.doc, { steps: ownSteps() });
       destroyed = true;
       type.unobserveDeep(observer as never);
       moves.stop();
