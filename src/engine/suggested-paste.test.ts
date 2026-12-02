@@ -13,12 +13,14 @@ import {
   suggestingState,
   typing,
 } from '../../test/suggesting.js';
+import { createElementIds } from './element-ids.js';
 import {
   acceptAllSuggestions,
   listSuggestions,
   rejectAllSuggestions,
 } from './suggestion-decisions.js';
 import { suggestionRefusalOf } from './suggestion-refusal.js';
+import { suggestTransaction } from './suggestions.js';
 
 // Pastes paragraphs, as the clipboard gives them: open at both ends by one level.
 const pasting =
@@ -158,5 +160,75 @@ describe('why a paste of paragraphs is refused while suggesting', () => {
     const state = at(original(), ' second');
     const pasted = suggest(state, (s, d) => (d?.(s.tr.replaceSelection(slice)), true), 'ada');
     expect(suggestionRefusalOf(pasted)?.reason).toBe('block');
+  });
+
+  it('DOCE-SUGGESTIONS-1.12 names pasted paragraphs a caption cannot hold as blocks, not a change of structure', () => {
+    const state = suggestingState([
+      {
+        type: 'figure',
+        attrs: { src: 'sample.png', width: 10, height: 10 },
+        content: [{ type: 'caption', content: [{ type: 'text', text: 'Valve caption' }] }],
+      },
+    ]);
+    const pasted = suggest(at(state, ' caption'), pasting('one', 'two'), 'ada');
+    expect(suggestionRefusalOf(pasted)?.reason).toBe('block');
+  });
+
+  it('DOCE-SUGGESTIONS-1.12 names a paste in a paragraph that starts with another writer’s struck text as their pending suggestion', () => {
+    const state = suggestingState([
+      {
+        type: 'paragraph',
+        content: [
+          {
+            type: 'text',
+            text: 'Struck',
+            marks: [{ type: 'deletion', attrs: { id: 'g1', author: 'grace' } }],
+          },
+          { type: 'text', text: ' rest of it' },
+        ],
+      },
+    ]);
+    const pasted = suggest(at(state, ' of it'), pasting('one', 'two'), 'ada');
+    expect(suggestionRefusalOf(pasted)?.reason).toBe('pending');
+  });
+});
+
+describe('who wrote the text a paste copies', () => {
+  it('DOCE-SUGGESTIONS-1.12 keeps the writer of the text a paste copies into its blocks, as a split keeps it', () => {
+    const contributor = {
+      type: 'contributor',
+      attrs: { author: 'assistant', aiSession: 'session-1' },
+    };
+    const insertion = { type: 'insertion', attrs: { id: 'b0000001', author: 'assistant' } };
+    const state = suggestingState(
+      [
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'text', text: 'Faults are logged' },
+            { type: 'text', text: ' with their time', marks: [contributor, insertion] },
+          ],
+        },
+      ],
+      [createElementIds({ author: () => 'ada' })],
+    );
+    // As the editor applies it, with the plugins that mark what the writer inserted as theirs.
+    const caret = at(state, ' are logged');
+    let pasted = caret;
+    void pasting('one', 'two')(caret, (tr) => {
+      const suggested = suggestTransaction(tr, caret, { author: 'ada', newId: () => 'c0000001' });
+      if (suggested) pasted = caret.applyTransaction(suggested).state;
+    });
+    const copies: string[] = [];
+    pasted.doc.descendants((node, _pos, parent) => {
+      if (node.isText && parent?.attrs.suggestionSplitKind === 'insertion')
+        copies.push(
+          `${node.text ?? ''}:${node.marks.map(({ type, attrs }) => `${type.name}=${String(attrs.dataAuthor ?? '')}`).join(',')}`,
+        );
+      return true;
+    });
+    expect(copies).toContain(
+      ' with their time:contributor=assistant,insertion=assistant,insertion=ada',
+    );
   });
 });
