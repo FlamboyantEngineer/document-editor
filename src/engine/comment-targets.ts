@@ -77,11 +77,35 @@ function blockText(block: ProseMirrorNode): string {
 export function describeCommentTarget(state: EditorState, thread: string): CommentTarget | null {
   const anchor = commentAnchorByThread(state, thread);
   if (!anchor) return null;
-  // A pending split's copies of the anchor are read in its struck block, as rejecting it leaves it.
-  const ranges = withoutSplitCopies(state.doc, anchor.ranges);
+  // A pending split's copies of the anchor, and a pending move's pasted copy, are read as
+  // rejecting them leaves them.
+  const ranges = rangesAsRejected(state.doc, withoutSplitCopies(state.doc, anchor.ranges));
   if (ranges === anchor.ranges) return targetOf(state.doc, ranges, anchor.text);
   const quote = ranges.map(({ from, to }) => state.doc.textBetween(from, to, ' ', '￼')).join(' ');
   return targetOf(state.doc, ranges, quote);
+}
+
+// Whether a suggestion inserts all of a range's text.
+function isInserted(doc: ProseMirrorNode, { from, to }: CommentRange): boolean {
+  let inserted = true;
+  doc.nodesBetween(from, to, (node) => {
+    if (node.isInline && !node.marks.some((mark) => mark.type.name === 'insertion')) {
+      inserted = false;
+    }
+    return inserted;
+  });
+  return inserted;
+}
+
+// The ranges a thread's target describes: an anchor on text moved while suggesting stands both in
+// the suggested deletion and in the suggested insertion (DOCE-COMMENTS-2.45), and until they are
+// decided the target reads them as rejected, from the ranges no suggestion inserts.
+function rangesAsRejected(
+  doc: ProseMirrorNode,
+  ranges: readonly CommentRange[],
+): readonly CommentRange[] {
+  const kept = ranges.filter((range) => !isInserted(doc, range));
+  return kept.length > 0 && kept.length < ranges.length ? kept : ranges;
 }
 
 /**

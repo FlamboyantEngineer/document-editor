@@ -75,6 +75,7 @@ export {
 } from './embeds.js';
 export { pinFigureSnapshot, setFigureSize, setObjectLayout } from './figure-commands.js';
 export { laidOutFigureSize } from './figure-measure.js';
+export type { SuggestedFormat } from './format-change-marks.js';
 export {
   convertMath,
   insertCharacter,
@@ -201,8 +202,7 @@ export {
   selectionActionEdits,
   selectionPassages,
 } from './selection-actions.js';
-export type { SnapshotOptions } from './snapshot.js';
-export { documentSnapshot } from './snapshot.js';
+export { documentSnapshot, type SnapshotOptions } from './snapshot.js';
 export type {
   DecideOptions,
   DependentSuggestion,
@@ -220,6 +220,7 @@ export {
   suggestionAuthor,
   suggestionDecisionOf,
 } from './suggestion-decisions.js';
+export type { SuggestedObject } from './suggestion-objects.js';
 export type { SuggestionPermissions, SuggestionPolicy } from './suggestion-policy.js';
 export { decideWithPolicy, suggestionPermissions } from './suggestion-policy.js';
 export type { SuggestionRefusal, SuggestionRefusalReason } from './suggestion-refusal.js';

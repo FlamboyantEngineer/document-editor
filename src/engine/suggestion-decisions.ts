@@ -5,8 +5,11 @@
 import type { Mark, MarkType, Node as ProseMirrorNode } from 'prosemirror-model';
 import { type Command, PluginKey, type Transaction } from 'prosemirror-state';
 import { keepAuthor } from './accepted-credit.js';
+import type { SuggestedFormat } from './format-change-marks.js';
 import { decideFormatting } from './suggested-formatting.js';
 import { keepSuggestedBlock, type ReplacedBlocks } from './suggested-split.js';
+import { type Collecting, collectPiece, startCollecting } from './suggestion-collecting.js';
+import { objectText, type SuggestedObject } from './suggestion-objects.js';
 import { copiedPieces, keyOf, type Piece, piecesOf, text } from './suggestion-pieces.js';
 import { suggestionsKey } from './suggestions.js';
 
@@ -23,6 +26,10 @@ export interface Suggestion {
   readonly deleted: string;
   /** Whether it changes formatting: text marks, or a block's type or attributes. */
   readonly formatted: boolean;
+  /** What it does to each type of formatting it changes, once each (DOCE-COMMENTS-2.49). */
+  readonly formats: readonly SuggestedFormat[];
+  /** What it adds or deletes that is not text, in reading order (DOCE-COMMENTS-2.48). */
+  readonly objects: readonly SuggestedObject[];
 }
 
 // Joins the keys of parts that belong together, by the thread they share.
@@ -43,41 +50,6 @@ function joinParts(pieces: readonly Piece[]): (key: string) => string {
     if (a !== b) parent.set(b, a);
   }
   return find;
-}
-
-interface Collecting {
-  id: string | null;
-  firstThreadId: string | null;
-  author: string | null;
-  thread: string | null;
-  from: number;
-  to: number;
-  inserted: string;
-  deleted: string;
-  formatted: boolean;
-  keys: Set<string>;
-  /** Where the last inserted and the last deleted text end. */
-  insertedEnd: number;
-  deletedEnd: number;
-}
-
-// The separator before a part's text: a line break when the text before it is in another block.
-function separator(doc: ProseMirrorNode, [before, end]: [string, number], from: number): string {
-  if (!before || end === from) return '';
-  return doc.resolve(end).sameParent(doc.resolve(from)) ? '' : '\n';
-}
-
-// Adds a part's text to its suggestion's, a line break between the text of different blocks.
-function addText(entry: Collecting, piece: Piece, doc: ProseMirrorNode) {
-  if (piece.inserted) {
-    entry.inserted +=
-      separator(doc, [entry.inserted, entry.insertedEnd], piece.from) + piece.inserted;
-    entry.insertedEnd = piece.to;
-  }
-  if (piece.deleted) {
-    entry.deleted += separator(doc, [entry.deleted, entry.deletedEnd], piece.from) + piece.deleted;
-    entry.deletedEnd = piece.to;
-  }
 }
 
 /** The suggestions of a document, and the suggestion each part key belongs to. */
@@ -110,40 +82,27 @@ function buildIndex(doc: ProseMirrorNode): SuggestionIndex {
   const groups = new Map<string, Collecting>();
   for (const piece of pieces) {
     const root = find(piece.key);
-    const entry = groups.get(root) ?? {
-      id: null,
-      firstThreadId: null,
-      author: null,
-      thread: null,
-      from: piece.from,
-      to: piece.to,
-      inserted: '',
-      deleted: '',
-      formatted: false,
-      keys: new Set<string>(),
-      insertedEnd: -1,
-      deletedEnd: -1,
-    };
+    const entry = groups.get(root) ?? startCollecting(piece);
     entry.keys.add(piece.key);
     groups.set(root, entry);
     // A copy in a pending split's halves is read where it was copied from.
     if (copies.has(piece)) continue;
-    entry.id ??= piece.dataId;
-    entry.firstThreadId ??= piece.thread;
-    entry.author ??= piece.author;
-    entry.thread ??= piece.thread;
-    entry.from = Math.min(entry.from, piece.from);
-    entry.to = Math.max(entry.to, piece.to);
-    addText(entry, piece, doc);
-    entry.formatted ||= Boolean(piece.formatted);
+    collectPiece(entry, piece, doc);
   }
   const suggestions: Suggestion[] = [];
   const ofKey = new Map<string, string>();
   const keysOf = new Map<string, ReadonlySet<string>>();
+  const shown = objectText(doc);
   for (const entry of groups.values()) {
     const id = entry.id ?? entry.firstThreadId ?? '';
-    const { author, thread, from, to, inserted, deleted, formatted } = entry;
-    suggestions.push({ id, author, thread, from, to, inserted, deleted, formatted });
+    const { author, thread, from, to, inserted, deleted, formatted, formats } = entry;
+    const objects = entry.objects.map(({ change, node }) =>
+      Object.freeze({ change, type: node.type.name, text: shown(node) }),
+    );
+    suggestions.push({
+      ...{ id, author, thread, from, to, inserted, deleted, formatted },
+      ...{ formats, objects },
+    });
     for (const key of entry.keys) ofKey.set(key, id);
     keysOf.set(id, entry.keys);
   }

@@ -74,6 +74,20 @@ The document editor's suggestions shall be by its `author`, and, with no `author
 Implementation: `src/components/document-editor/suggestion-policy.ts`, `src/components/document-editor/editor-body.tsx`, `src/components/document-editor/use-editor-layout.tsx`
 Verification: `src/components/document-editor/suggestion-policy.test.tsx`
 
+### DOCE-SUGGESTIONS-1.11 - Replacing whole blocks while suggesting
+
+A change that puts closed text blocks in place of whole blocks of one parent, as Select All then Delete or typing does in each page's body, shall be suggested, not refused: the writer's own suggested text blocks go outright; the rest is suggested deleted as a deletion records it (DOCE-SUGGESTIONS-1.2), each text block whole, as a join deletes it (DOCE-SUGGESTIONS-1.9), when its text starts with that deletion, and a figure, table or layout section as a block (DOCE-SUGGESTIONS-1.4); and the new text blocks, with what was typed, go before them as a suggested insertion of the same suggestion, the caret at the end of what was typed. Accepting leaves the new blocks; rejecting leaves the document as it was. A block that cannot be deleted whole, such as a list or a code block, keeps its place, its text suggested deleted, and a deletion that cannot be suggested, such as a figure with no text that would name the writer, is refused with its own reason (DOCE-SUGGESTIONS-1.5). A shared room reads it as it reads a join (DOCE-COLLAB-6.6).
+
+Implementation: `src/engine/suggested-replacement.ts`, `src/engine/suggestions.ts`
+Verification: `src/engine/suggested-replacement.test.ts`, `src/collab/room-change-guard-security.test.ts`
+
+### DOCE-SUGGESTIONS-1.12 - Pasting paragraphs while suggesting
+
+Pasting more than one paragraph into text while suggesting, as a paste or a cut and paste does, shall be suggested as a split is (DOCE-SUGGESTIONS-1.4), not refused: inside a block, or over a selection across sibling blocks, the blocks the paste touches are kept as suggested deletions, whole, and after them come the blocks the paste makes, as suggested insertions of one suggestion: the first block's text before the paste with the first pasted text, the pasted blocks between, and the last pasted text with the last block's text after the paste. The text they keep is copied with the suggestions it holds (`markBlocksCopied`) and the pasted text is the writer's insertion. At the end of a block, the first pasted text joins it as a suggested insertion and the other pasted blocks follow it as suggested blocks; at its start, the last pasted text joins it and the others come before it. The writer's own suggested block takes the paste outright, the pasted blocks joining its suggestion. The caret ends after the pasted text. Accepting leaves the document as the paste made directly would; rejecting leaves it as it was. A shared room accepts the paste when its blocks copy every other writer's suggestion in the struck blocks, in order, with its marks (DOCE-COLLAB-7.2). A paste shall be refused (DOCE-SUGGESTIONS-1.5) when a pasted block cannot be suggested, as a list or a table (the reason `block`), when it would replace another writer's pending suggestion (the reason `pending`), and where a split or a join cannot be suggested: across blocks that are not siblings, in a block suggested for deletion or by another writer, or in a block that starts with text suggested for deletion.
+
+Implementation: `src/engine/suggested-paste.ts`, `src/engine/suggestions.ts`, `src/engine/suggestion-refusal.ts`, `src/collab/guard-splits.ts`
+Verification: `src/engine/suggested-paste.test.ts`, `src/collab/guard-content.test.ts`
+
 ## DOCE-SUGGESTIONS-2 - Deciding suggestions
 
 ### DOCE-SUGGESTIONS-2.1 - One suggestion

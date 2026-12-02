@@ -24,7 +24,9 @@ function describe(item: RowItem, { comments, labels }: CardContext) {
   const text =
     item.kind === 'thread'
       ? item.thread.quote
-      : item.suggestion.inserted || item.suggestion.deleted;
+      : item.suggestion.inserted ||
+        item.suggestion.deleted ||
+        item.suggestion.objects.map((object) => object.text).join(' ');
   const title = item.kind === 'thread' ? labels.threadRow(name) : labels.suggestionRow(name);
   const excerpt = text.replace(/\s+/g, ' ').trim();
   return { title, meta: excerpt ? labels.onText(excerpt) : labels.showInDocument };

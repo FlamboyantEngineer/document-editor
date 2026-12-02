@@ -61,7 +61,7 @@ export function caretBox(view: EditorView): WindowBox | null {
  * prop): as little as shows it, clear of what floats over the document. False, leaving the scroll
  * to the view, when the caret cannot be found.
  */
-function revealCaret(view: EditorView): boolean {
+export function revealCaret(view: EditorView): boolean {
   const box = caretBox(view);
   const scroller = scrollerOf(view.dom);
   if (!box || !scroller) return false;

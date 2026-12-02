@@ -15,6 +15,7 @@ import {
   type Step,
 } from 'prosemirror-transform';
 import { cannotRecordFormatting } from './format-change-marks.js';
+import { isSplit } from './suggested-blocks.js';
 import { blockFormatOf, changesBlockFormat } from './suggested-formatting.js';
 import { hasKindAttrs } from './suggested-objects.js';
 import { inlineRuns } from './suggestions.js';
@@ -26,9 +27,9 @@ import { inlineRuns } from './suggestions.js';
  * parents, or a block already suggested or laid out across pages), the insertion of a block that
  * cannot be suggested, a change of formatting a suggestion cannot record, the deletion of a whole
  * object nothing in it names as the writer's, a split of a block suggested for deletion or by
- * another writer, or text typed in a block suggested for deletion, which the block's suggestion
- * would decide, a change of formatting another writer suggested (DOCE-SUGGESTIONS-4.6), or
- * another change.
+ * another writer, blocks pasted over a pending suggestion, or text typed in a block suggested for
+ * deletion, which the block's suggestion would decide, a change of formatting another writer
+ * suggested (DOCE-SUGGESTIONS-4.6), or another change.
  */
 export type SuggestionRefusalReason =
   | 'structure'
@@ -90,6 +91,28 @@ function reasonOfSplit(doc: ProseMirrorNode, at: number): SuggestionRefusalReaso
   return splittable && block.attrs.suggestionSplitKind ? 'pending' : 'split';
 }
 
+const SUGGESTION_MARKS = new Set(['insertion', 'deletion']);
+
+// Why pasted blocks were refused, when that is not why a split is: a pasted block no suggestion
+// can insert, as a list or a table, or a pending suggestion the pasted text would replace.
+function reasonOfPaste(
+  doc: ProseMirrorNode,
+  { from, to, slice }: ReplaceStep,
+): SuggestionRefusalReason | null {
+  if (isSplit(slice)) return null;
+  let insertable = true;
+  slice.content.forEach((node) => {
+    insertable &&= hasKindAttrs(node);
+  });
+  if (!insertable) return 'block';
+  let pending = false;
+  doc.nodesBetween(from, to, (node) => {
+    pending ||= node.marks.some((mark) => SUGGESTION_MARKS.has(mark.type.name));
+    return !pending;
+  });
+  return pending ? 'pending' : null;
+}
+
 // Whether a step puts content in a block suggested for deletion, which takes none.
 const typesInStruckBlock = (doc: ProseMirrorNode, { from, slice }: ReplaceStep) =>
   slice.size > 0 && doc.resolve(from).parent.attrs.suggestionSplitKind === 'deletion';
@@ -131,7 +154,7 @@ function reasonOfStep(
 function reasonOfReplace(step: ReplaceStep, doc: ProseMirrorNode): SuggestionRefusalReason | null {
   const { slice, from, to } = step;
   if (slice.openStart > 0 && slice.openEnd > 0 && slice.content.childCount > 1)
-    return reasonOfSplit(doc, from);
+    return reasonOfPaste(doc, step) ?? reasonOfSplit(doc, from);
   let block = false;
   slice.content.descendants((node) => {
     block ||= node.isBlock && !node.isTextblock;

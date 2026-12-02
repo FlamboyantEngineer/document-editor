@@ -135,4 +135,26 @@ describe('block metrics', () => {
       }
     }
   });
+  it("DOCE-PAGINATION-10.4 plans a page's content height as the stylesheet draws it, with no page size none", () => {
+    const template = mergeTemplateFiles(BASE_TEMPLATE, {
+      formatVersion: 1,
+      id: 'regions',
+      header: { height: '24pt', spacingToContent: '8pt' },
+      footer: { height: '12pt', spacingToContent: '6pt' },
+    });
+    const drawn = templateProperties(template);
+    const px = (name: string) => Number.parseFloat(lengthToCssPx(drawn[name]) ?? '0px');
+    const body =
+      px('--doc-page-height') -
+      px('--doc-page-margin-top') -
+      px('--doc-page-margin-bottom') -
+      px('--doc-page-header-height') -
+      px('--doc-page-header-content-gap') -
+      px('--doc-page-footer-height') -
+      px('--doc-page-footer-content-gap');
+    expect(body).toBeGreaterThan(0);
+    expect(blockMetrics(template).pageBody).toBeCloseTo(body);
+    const sizeless: TemplateFile = { formatVersion: 1, id: 'sizeless' };
+    expect(blockMetrics(sizeless).pageBody).toBe(Infinity);
+  });
 });

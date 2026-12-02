@@ -6,7 +6,14 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { previousVersion } from './child-sums.js';
+import type { SuggestedFormat } from './format-change-marks.js';
 import { formatPartsOf } from './suggested-formatting.js';
+
+/** An object a part adds or deletes without text: an inline object, or a block holding no text. */
+export interface PieceObject {
+  readonly change: 'insert' | 'delete';
+  readonly node: ProseMirrorNode;
+}
 
 /** One part of a suggestion where it occurs: a mark on a run of inline content, or a block. */
 export interface Piece {
@@ -19,6 +26,10 @@ export interface Piece {
   readonly inserted: string;
   readonly deleted: string;
   readonly formatted?: boolean;
+  /** What its formatting change does to each type (DOCE-COMMENTS-2.49). */
+  readonly formats?: readonly SuggestedFormat[];
+  /** What the part adds or deletes that is not text (DOCE-COMMENTS-2.48). */
+  readonly objects?: readonly PieceObject[];
   /** For a suggested block's own part, whether it is suggested inserted or deleted. */
   readonly block?: 'insertion' | 'deletion';
 }
@@ -32,31 +43,37 @@ export function keyOf(dataId: string | null, thread: string | null): string | nu
   return thread ? `thread:${thread}` : null;
 }
 
-// Adds the parts a node holds itself, at `pos`: its block's, its formatting's, and an inline node's
-// marks. Returns whether its children can hold more.
-function addOwnPieces(node: ProseMirrorNode, pos: number, pieces: Piece[]): boolean {
+const REVIEW_MARKS: ReadonlySet<string> = new Set(['insertion', 'deletion']);
+
+// Whether a block holds inline content a suggestion inserts or deletes, which shows as its text.
+function holdsSuggestedInline(node: ProseMirrorNode): boolean {
+  let found = false;
+  node.descendants((child) => {
+    found ||= child.isInline && child.marks.some((mark) => REVIEW_MARKS.has(mark.type.name));
+    return !found && !child.isInline;
+  });
+  return found;
+}
+
+// The object a suggested block is, when nothing in it shows as the suggestion's text: an empty
+// paragraph, or a block whose content no mark of the suggestion's covers.
+function blockObject(node: ProseMirrorNode, kind: unknown): readonly PieceObject[] | undefined {
+  if (holdsSuggestedInline(node)) return undefined;
+  return [{ change: kind === 'insertion' ? 'insert' : 'delete', node }];
+}
+
+/** Where a node is, with no text yet. */
+interface Range {
+  readonly from: number;
+  readonly to: number;
+  readonly inserted: '';
+  readonly deleted: '';
+}
+
+// Adds the parts an inline node's insertion and deletion marks make: its text, or, for an inline
+// object with none of its own, such as a footnote marker or a picture, the object.
+function addMarkPieces(node: ProseMirrorNode, range: Range, pieces: Piece[]) {
   const { insertion, deletion } = node.type.schema.marks;
-  const block = text(node.attrs.suggestionSplitId);
-  const kind: unknown = node.attrs.suggestionSplitKind;
-  const range = { from: pos, to: pos + node.nodeSize, inserted: '', deleted: '' };
-  if (kind && block) {
-    // An inserted block is the suggester's own; a block suggested for deletion is its writer's.
-    const author = kind === 'insertion' ? text(node.attrs.dataAuthor) : null;
-    const blockKind = kind === 'insertion' ? 'insertion' : 'deletion';
-    pieces.push({
-      key: `id:${block}`,
-      dataId: block,
-      thread: null,
-      author,
-      ...range,
-      block: blockKind,
-    });
-  }
-  for (const part of formatPartsOf(node)) {
-    const key = keyOf(part.dataId, part.thread);
-    if (key) pieces.push({ key, ...part, ...range, formatted: true });
-  }
-  if (!node.isInline) return true;
   for (const mark of node.marks) {
     if (mark.type !== insertion && mark.type !== deletion) continue;
     const dataId = text(mark.attrs.dataId);
@@ -64,11 +81,48 @@ function addOwnPieces(node: ProseMirrorNode, pos: number, pieces: Piece[]): bool
     const key = keyOf(dataId, thread);
     if (!key) continue;
     const value = node.text ?? '';
-    const inserted = mark.type === insertion ? value : '';
-    const deleted = mark.type === deletion ? value : '';
+    const inserting = mark.type === insertion;
     const author = text(mark.attrs.dataAuthor);
-    pieces.push({ key, dataId, thread, author, ...range, inserted, deleted });
+    const objects: readonly PieceObject[] = [{ change: inserting ? 'insert' : 'delete', node }];
+    pieces.push({
+      key,
+      dataId,
+      thread,
+      author,
+      ...range,
+      inserted: inserting ? value : '',
+      deleted: inserting ? '' : value,
+      ...(node.isText ? {} : { objects }),
+    });
   }
+}
+
+// Adds the parts a node holds itself, at `pos`: its block's, its formatting's, and an inline node's
+// marks. Returns whether its children can hold more.
+function addOwnPieces(node: ProseMirrorNode, pos: number, pieces: Piece[]): boolean {
+  const block = text(node.attrs.suggestionSplitId);
+  const kind: unknown = node.attrs.suggestionSplitKind;
+  const range: Range = { from: pos, to: pos + node.nodeSize, inserted: '', deleted: '' };
+  if (kind && block) {
+    // An inserted block is the suggester's own; a block suggested for deletion is its writer's.
+    const author = kind === 'insertion' ? text(node.attrs.dataAuthor) : null;
+    const objects = blockObject(node, kind);
+    pieces.push({
+      key: `id:${block}`,
+      dataId: block,
+      thread: null,
+      author,
+      ...range,
+      block: kind === 'insertion' ? 'insertion' : 'deletion',
+      ...(objects ? { objects } : {}),
+    });
+  }
+  for (const part of formatPartsOf(node)) {
+    const key = keyOf(part.dataId, part.thread);
+    if (key) pieces.push({ key, ...part, ...range, formatted: true });
+  }
+  if (!node.isInline) return true;
+  addMarkPieces(node, range, pieces);
   return false;
 }
 
