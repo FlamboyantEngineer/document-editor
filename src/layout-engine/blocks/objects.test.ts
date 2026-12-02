@@ -7,6 +7,8 @@ import {
 } from '../../../test/layout-engine-fixtures.js';
 import type { LayoutBlock } from '../../model/index.js';
 import { createDocumentSchema } from '../../model/schema/document-schema.js';
+import { BASE_TEMPLATE } from '../../model/templates/base-template.js';
+import { blockMetrics } from './metrics.js';
 import { fixedImageBox } from './objects.js';
 import type { BlockGeometry, BlockTextLayout } from './types.js';
 
@@ -42,6 +44,27 @@ describe('figures', () => {
       width: 300,
       height: 200,
     });
+  });
+
+  it('DOCE-PAGINATION-10.4 cuts a box taller than the room to it, keeping its width', () => {
+    const tall = figure({ width: 300, height: 5000 });
+    expect(fixedImageBox(tall, 600, 800)).toEqual({ width: 300, height: 800 });
+    expect(fixedImageBox(tall, 600, -5)).toEqual({ width: 300, height: 0 });
+    expect(fixedImageBox(figure({ width: 300, height: 200 }), 600, 800)).toEqual({
+      width: 300,
+      height: 200,
+    });
+  });
+
+  it('DOCE-PAGINATION-10.4 lays a figure out no taller than a page’s content, its image giving way to the caption', () => {
+    const { layout } = standInBlockLayout();
+    const { pageBody } = blockMetrics(BASE_TEMPLATE);
+    expect(pageBody).toBeLessThan(9000);
+    const tall = blockOf(layout.layoutBlock(figure({ width: 300, height: 9000 }, 10), place));
+    expect(tall.height).toBeCloseTo(pageBody);
+    // Without its caption, the image takes the whole room.
+    const bare = figure({ width: 300, height: 9000, captionEnabled: false }, 10);
+    expect(blockOf(layout.layoutBlock(bare, place)).height).toBeCloseTo(pageBody);
   });
 
   it('DOCE-LABS-4.14 DOCE-PAGINATION-11.2 lays a caption out aligned where its figure is, one across the page width as its own', () => {

@@ -41,7 +41,8 @@ function suggested(state: EditorState, command: Command) {
   let after = state;
   command(state, (tr) => {
     const made =
-      suggestTransaction(tr, state, { author: 'writer' }) ?? markSuggestionRefused(state, tr);
+      suggestTransaction(tr, state, { author: 'writer' }) ??
+      markSuggestionRefused(state, tr, { author: 'writer' });
     after = state.apply(made);
   });
   return after;

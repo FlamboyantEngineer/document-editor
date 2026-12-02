@@ -21,8 +21,8 @@ import {
   type StoredTypeSpec,
 } from './document-format.js';
 import { copyAttribute } from './document-format-attrs.js';
-import { convertBlockRecord, writeRecordedMarks } from './format-records.js';
-import { withTableSuggestion } from './stored-table-suggestion.js';
+import { convertBlockRecord, writeChangedTypes, writeRecordedMarks } from './format-records.js';
+import { withHolderSuggestion } from './stored-holder-suggestion.js';
 import type { RegionSettings, TemplatePin } from './template-format.js';
 
 type Attrs = Record<string, unknown>;
@@ -72,6 +72,7 @@ function writeMark(mark: Mark): StoredMark {
   const mapping = STORED_MARK_TYPES[mark.type.name];
   const attrs = writeAttrs(mark.attrs, mark.type.spec, mapping);
   if (attrs?.before) attrs.before = writeRecordedMarks(attrs.before, mark.type.schema, writeMark);
+  if (attrs?.changed) attrs.changed = writeChangedTypes(attrs.changed);
   return { type: mapping?.type ?? mark.type.name, ...(attrs ? { attrs } : {}) };
 }
 
@@ -103,8 +104,8 @@ function writeHolder(node: ProseMirrorNode, context: WriteContext): StoredNode {
   if (!caption || !object || node.childCount !== 2) return writeElement(node, context);
   const stored = { ...writeElement(object, context), ...writeMarks(object) };
   stored.content = [writeNode(caption, context), ...(stored.content ?? [])];
-  // A table suggested whole keeps the suggestion on the table.
-  const attrs = withTableSuggestion(stored.attrs, node.attrs);
+  // A table or a code block suggested whole keeps the suggestion on the object.
+  const attrs = withHolderSuggestion(stored.attrs, node.attrs);
   if (attrs) stored.attrs = attrs;
   return stored;
 }

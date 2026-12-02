@@ -134,6 +134,57 @@ describe('DocumentBanners', () => {
     expect(onDismiss).toHaveBeenCalledOnce();
   });
 
+  it('DOCE-EDITOR-7.10 moves focus to the next banner, then the one before, then the document', async () => {
+    const user = userEvent.setup();
+    function Dismissable() {
+      const [ids, setIds] = useState(['first', 'second', 'third']);
+      const banners = ids.map((id) => ({
+        id,
+        title: `Notice ${id}`,
+        onDismiss: () => setIds((current) => current.filter((each) => each !== id)),
+      }));
+      return <Harness banners={banners} />;
+    }
+    render(<Dismissable />);
+    const region = screen.getByRole('region', { name: 'Document notices' });
+    const dismissOf = (id: string) => {
+      const banner = region.querySelector(`[data-banner="${id}"]`);
+      if (!(banner instanceof HTMLElement)) throw new Error(`No banner ${id}`);
+      return within(banner).getByRole('button', { name: /dismiss/i });
+    };
+    dismissOf('second').focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(dismissOf('third')).toHaveFocus());
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(dismissOf('first')).toHaveFocus());
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Report' })).toHaveFocus());
+  });
+
+  it('DOCE-EDITOR-7.10 leaves focus where the reader moved it while the host removed the banner', async () => {
+    const user = userEvent.setup();
+    const later = deferred<undefined>();
+    function Slow() {
+      const [shown, setShown] = useState(true);
+      const slow = {
+        id: 'slow',
+        title: 'Slow',
+        onDismiss: () => void later.promise.then(() => setShown(false)),
+      };
+      return <Harness banners={[...(shown ? [slow] : []), { id: 'kept', title: 'Kept' }]} />;
+    }
+    render(<Slow />);
+    await user.click(screen.getByRole('button', { name: /dismiss/i }));
+    const region = screen.getByRole('region', { name: 'Document notices' });
+    region.focus();
+    await act(async () => {
+      later.resolve(undefined);
+      await later.promise;
+    });
+    expect(screen.queryByText('Slow')).not.toBeInTheDocument();
+    expect(region).toHaveFocus();
+  });
+
   it('DOCE-EDITOR-7.5 puts the banners over the top of the document, between the panels', () => {
     render(
       <Harness
@@ -154,6 +205,23 @@ describe('DocumentBanners', () => {
     expect(region?.nextElementSibling).toContainElement(
       screen.getByRole('textbox', { name: 'Report' }),
     );
+  });
+
+  it('DOCE-EDITOR-7.5 publishes the height of the banners on the editor while they show', () => {
+    const height = vi
+      .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+      .mockImplementation(function measured(this: HTMLElement) {
+        return this.classList.contains('de-document-editor__banners') ? 48 : 0;
+      });
+    const banners = [{ id: 'locked', title: 'Locked for review' }];
+    const { rerender } = render(<Harness banners={banners} />);
+    const editor = screen
+      .getByRole('textbox', { name: 'Report' })
+      .closest<HTMLElement>('.de-document-editor');
+    expect(editor?.style.getPropertyValue('--de-banners-height')).toBe('48px');
+    rerender(<Harness banners={[]} />);
+    expect(editor?.style.getPropertyValue('--de-banners-height')).toBe('');
+    height.mockRestore();
   });
 
   it('DOCE-EDITOR-7.1 shows no region without banners', () => {
@@ -289,6 +357,22 @@ describe('DocumentBanners', () => {
     const { result: plain } = renderHook(() => useReportedFonts(fonts));
     await act(() => plain.current.fonts?.load(['Geist'], { timeout: FONT_TIMEOUT }));
     expect(asked).toEqual([8000, 5000]);
+  });
+
+  it('DOCE-HOST-1.14.3 passes the report of characters no served face draws on to the host', () => {
+    const told: unknown[] = [];
+    const fonts: FontsAdapter = {
+      load: (families) => Promise.resolve({ ok: true, value: [...families] }),
+      unserved(report) {
+        told.push({ report, adapter: this === fonts });
+      },
+    };
+    const { result } = renderHook(() => useReportedFonts(fonts));
+    result.current.fonts?.unserved?.({ characters: 'مر', scripts: ['Arabic'] });
+    expect(told).toEqual([{ report: { characters: 'مر', scripts: ['Arabic'] }, adapter: true }]);
+    const plain: FontsAdapter = { load: fonts.load };
+    const { result: without } = renderHook(() => useReportedFonts(plain));
+    expect(without.current.fonts?.unserved).toBeUndefined();
   });
 
   it('DOCE-EDITOR-7.3 reports the template fonts that did not load', async () => {

@@ -8,6 +8,7 @@ import { Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState, PluginKey } from 'prosemirror-state';
 import { Transform } from 'prosemirror-transform';
 import { Decoration, DecorationSet } from 'prosemirror-view';
+import { isObjectBlock } from '../engine/version-objects.js';
 import { DELETED_COPY_ID, isDeletedCopy } from '../model/index.js';
 
 interface DeletedBlockSpec {
@@ -31,13 +32,24 @@ function withoutMarkers(node: ProseMirrorNode): ProseMirrorNode {
   return node.copy(Fragment.from(children));
 }
 
+// A block with the element id of a copy; a block that takes no element id (a caption's holder)
+// with the blocks it holds each given one, so the copy is still told as one (`isDeletedCopy`).
+function withCopyId(block: ProseMirrorNode, id: string): ProseMirrorNode {
+  if (block.type.spec.attrs?.dataId) {
+    return block.type.create({ ...block.attrs, dataId: id }, block.content, block.marks);
+  }
+  const children: ProseMirrorNode[] = [];
+  block.forEach((child, _offset, index) => {
+    children.push(child.isText ? child : withCopyId(child, `${id}.${String(index)}`));
+  });
+  return block.copy(Fragment.from(children));
+}
+
 function copyOf(block: ProseMirrorNode): ProseMirrorNode {
   let copy = copies.get(block);
   if (!copy) {
     copied += 1;
-    const id = `${DELETED_COPY_ID}${String(copied)}`;
-    const marked = block.type.create({ ...block.attrs, dataId: id }, block.content, block.marks);
-    copy = withoutMarkers(marked);
+    copy = withoutMarkers(withCopyId(block, `${DELETED_COPY_ID}${String(copied)}`));
     copies.set(block, copy);
   }
   return copy;
@@ -118,13 +130,22 @@ export function deletedCopyDecorations(doc: ProseMirrorNode): DecorationSet {
     found.push(Decoration.node(pos, pos + node.nodeSize, { 'data-diff-change': 'deletion' }));
   doc.descendants((node, pos) => {
     if (!isDeletedCopy(node)) return !node.isTextblock;
+    // A block held with its caption, such as code, has one bar beside the caption and the block.
+    const held = node.type.spec.unstored === true;
     found.push(
       Decoration.node(pos, pos + node.nodeSize, {
         'data-diff-deleted-block': 'true',
         contenteditable: 'false',
+        // A block without lines of text of its own is marked whole, with a bar of its height.
+        ...(isObjectBlock(node)
+          ? { 'data-diff-change': 'deletion', 'data-diff-object': 'deletion' }
+          : held
+            ? { 'data-diff-change': 'deletion' }
+            : {}),
       }),
     );
-    if (node.isTextblock) bar(node, pos);
+    if (held) return false;
+    if (node.isTextblock && !isObjectBlock(node)) bar(node, pos);
     node.descendants((child, offset) => {
       if (child.isTextblock) bar(child, pos + 1 + offset);
       return !child.isTextblock;

@@ -28,6 +28,9 @@ function scrollToPage(view: EditorView, page: number): boolean {
   return true;
 }
 
+// A page is a whole number: the field takes no fraction.
+const WHOLE_PAGES: Intl.NumberFormatOptions = { maximumFractionDigits: 0 };
+
 /**
  * The page status, which opens a field to go to a page by its number; drawn again only when the
  * page or the count changes (DOCE-EDITOR-1.7).
@@ -47,8 +50,12 @@ export const PageJump = memo(function PageJump({
   const [target, setTarget] = useState<number | null>(null);
   // Escape cancels: the field's commit as it then loses focus goes nowhere.
   const cancelled = useRef(false);
+  // The field opens empty each time, not with the page it went to last.
   const open = (next: boolean) => {
-    if (next) cancelled.current = false;
+    if (next) {
+      cancelled.current = false;
+      setTarget(null);
+    }
     setOpen(next);
   };
   // The field commits the page on Enter, or as it loses focus, which the editor scrolls to.
@@ -56,8 +63,17 @@ export const PageJump = memo(function PageJump({
     if (view && to !== null && !cancelled.current) scrollToPage(view, to);
     setOpen(false);
   };
-  // Escape stops at the field, so a dialog around the editor stays open.
-  const cancel = (event: KeyboardEvent) => {
+  const trigger = useRef<HTMLButtonElement>(null);
+  // Escape stops at the field, so a dialog around the editor stays open. Tab and Shift+Tab leave
+  // it from the page status, as though it had not opened: focus goes back there, the field
+  // commits as it loses focus, and the key moves on from the status.
+  const keys = (event: KeyboardEvent) => {
+    if (event.key === 'Tab' && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault();
+      setOpen(false);
+      trigger.current?.focus();
+      return;
+    }
     if (event.key !== 'Escape') return;
     event.stopPropagation();
     event.preventDefault();
@@ -66,16 +82,18 @@ export const PageJump = memo(function PageJump({
   };
   return (
     <PopoverTrigger isOpen={isOpen} onOpenChange={open}>
-      <Button size="sm" variant="ghost" tooltip={labels.goToPage}>
+      <Button ref={trigger} size="sm" variant="ghost" tooltip={labels.goToPage}>
         {labels.pageStatus(page, pages)}
       </Button>
       <Popover placement="top start" aria-label={labels.goToPage} isNonModal>
-        <span onKeyDownCapture={cancel}>
+        <span onKeyDownCapture={keys}>
           <NumberField
             label={labels.goToPage}
             autoFocus
             minValue={1}
             maxValue={pages}
+            step={1}
+            formatOptions={WHOLE_PAGES}
             value={target}
             onChange={setTarget}
             onCommit={go}

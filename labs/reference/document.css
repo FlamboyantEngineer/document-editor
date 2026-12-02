@@ -524,17 +524,9 @@ div.de-host-view {
   display: none;
 }
 
-/* An offered completion takes no room on a forced line: its text overflows from the caret, so the
-   line keeps the engine's breaks (DOCE-PAGINATION-11.8). */
-:where(.de-document-editor[data-text-layout='pretext']) .de-forced-lines .de-inline-completion {
-  display: inline-block;
-  width: 0;
-  white-space: pre;
-}
-
 /* Inline code on a forced line keeps its padding on each line piece, as the engine lays it out
    (DOCE-PAGINATION-11.2), so a continuation line's text starts where the engine put it. */
-:where(.de-document-editor) .de-forced-lines :not(pre) > code {
+:where(.de-document-editor) :is(.de-forced-lines:not(pre), .de-forced-lines :not(pre)) > code {
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
@@ -544,10 +536,18 @@ div.de-host-view {
   content-visibility: auto;
 }
 
-/* A page holding the selection never skips its layout, so the selection stays where it was put. */
+/* A page holding the selection never skips its layout, so the selection stays where it was put.
+   Nor do the pages next to it: the browser's line move jumps over a page it has not laid out. */
 :where(.de-document-editor[data-text-layout='pretext'])
   .de-document-editor__content
-  .pm-page[data-selection-page] {
+  .pm-page[data-selection-page],
+:where(.de-document-editor[data-text-layout='pretext'])
+  .de-document-editor__content
+  .pm-page[data-selection-page]
+  + .pm-page,
+:where(.de-document-editor[data-text-layout='pretext'])
+  .de-document-editor__content
+  .pm-page:has(+ .pm-page[data-selection-page]) {
   content-visibility: visible;
 }
 
@@ -692,8 +692,10 @@ div.de-host-view {
 
 /* The empty end after an inline node takes back more room than any line takes, so its line always
    fits at it: the browser never breaks between a node wider than its column and its end, which
-   would draw an empty line. */
-:where(.de-document-editor) .de-forced-lines__end:empty::before {
+   would draw an empty line. So does the space ending a part's last line inside inline code, which
+   a later part continues, so the code's padding after it never wraps its last word. */
+:where(.de-document-editor) .de-forced-lines__end:empty::before,
+:where(.de-document-editor) .de-forced-lines__part-end::after {
   content: '';
   margin-inline-end: -100000px;
 }
@@ -1074,14 +1076,21 @@ div.de-host-view {
  * and its caption line reads "<label> <number> - <text>": the label and number from the template's
  * counter content, then a later part's continued suffix. Tables, figures and code place their
  * caption above or below as the template says. A table is counted by what holds it with its
- * caption, which comes first.
+ * caption, which comes first, whether the table is its child or a view holds it in an element of
+ * its own, as the web layout's does (DOCE-NUMBERING-6.4).
  */
 :where(.de-document-editor)
   .pm-page-content
-  .doc-table-figure:not([data-split-part-index]):has(> table:not([data-caption-enabled='false'])),
+  .doc-table-figure:not([data-split-part-index], [data-diff-deleted-block]):has(
+    > table:not([data-caption-enabled='false']),
+    > * > table:not([data-caption-enabled='false'])
+  ),
 :where(.de-document-editor)
   .pm-page-content
-  .doc-table-figure[data-split-part-index='0']:has(> table:not([data-caption-enabled='false'])) {
+  .doc-table-figure[data-split-part-index='0']:not([data-diff-deleted-block]):has(
+    > table:not([data-caption-enabled='false']),
+    > * > table:not([data-caption-enabled='false'])
+  ) {
   counter-increment: table;
 }
 
@@ -1100,16 +1109,20 @@ div.de-host-view {
     [data-code-block-continued='true'],
     [data-code-block-continued='true'] > pre,
     [data-caption-enabled='false'],
-    .doc-code-figure > pre
+    .doc-code-figure > pre,
+    .doc-code-figure > * > pre
   ) {
   counter-increment: codeblock;
 }
 
-/* A code block is counted by what holds it with its caption, which comes first. */
+/* A code block is counted by what holds it with its caption, which comes first, whether the code
+   is its child or a view holds it in an element of its own, as the web layout's does; a deleted
+   copy is never counted (DOCE-VERSIONS-2.7). */
 :where(.de-document-editor)
   .pm-page-content
-  .doc-code-figure:has(
-    > pre:not([data-code-block-continued='true'], [data-caption-enabled='false'])
+  .doc-code-figure:not([data-diff-deleted-block]):has(
+    > pre:not([data-code-block-continued='true'], [data-caption-enabled='false']),
+    > * > pre:not([data-code-block-continued='true'], [data-caption-enabled='false'])
   ) {
   counter-increment: codeblock;
 }
@@ -1223,6 +1236,35 @@ div.de-host-view {
 
 :where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) figure {
   margin: 0 0 var(--doc-paragraph-margin-bottom, 0);
+  /* No taller than a page's content between its header's and footer's least room: the image gives
+     way to the caption, its width kept and its picture drawn whole in it (DOCE-PAGINATION-10.4).
+     A figure of the page's own content is no taller than the room its page's header and footer
+     leave, below. */
+  max-height: calc(
+    var(--doc-page-height) - var(--doc-page-margin-top, 0px) - var(--doc-page-margin-bottom, 0px) -
+      var(--doc-page-header-height, 0px) - var(--doc-page-header-content-gap, 0px) -
+      var(--doc-page-footer-height, 0px) - var(--doc-page-footer-content-gap, 0px)
+  );
+}
+
+:where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) figure > * {
+  flex-shrink: 0;
+}
+
+:where(.de-document-editor) .pm-page-content:has(> figure) {
+  min-height: 0;
+}
+
+:where(.de-document-editor) .pm-page-content > figure {
+  max-height: 100%;
+}
+
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  figure
+  > .doc-figure-image {
+  flex-shrink: 1;
+  min-height: 0;
 }
 
 :where(.de-document-editor) .doc-figure-caption-slot {
@@ -1306,16 +1348,29 @@ div.de-host-view {
 }
 
 :where(.de-document-editor) .doc-table-caption-line::before {
-  content: var(--doc-table-counter-content, 'Table ' counter(table)) ' - ';
+  content: var(--doc-table-counter-content, 'Table ' counter(table))
+    var(--de-caption-separator, ' - ');
 }
 
 :where(.de-document-editor) .doc-figure-caption-line::before {
-  content: var(--doc-figure-counter-content, 'Figure ' counter(figure)) ' - ';
+  content: var(--doc-figure-counter-content, 'Figure ' counter(figure))
+    var(--de-caption-separator, ' - ');
 }
 
 /* Linked code reads as code does, its text the name of its source. */
 :where(.de-document-editor) :is(.doc-code-caption-line, .doc-linked-code-caption-line)::before {
-  content: var(--doc-code-counter-content, counter(codeblock)) ' - ';
+  content: var(--doc-code-counter-content, counter(codeblock)) var(--de-caption-separator, ' - ');
+}
+
+/* The separator belongs to the caption's text: a caption without any shows its label alone, as
+   the pages do (DOCE-NUMBERING-6.4, DOCE-PAGINATION-10.7). */
+:where(.de-document-editor)
+  .doc-caption-line:not(.doc-linked-code-caption-line):has(> .doc-caption-text:empty),
+:where(.de-document-editor)
+  .doc-caption-line:not(.doc-linked-code-caption-line):has(
+    > .doc-caption-text > br.ProseMirror-trailingBreak:only-child
+  ) {
+  --de-caption-separator: '';
 }
 
 /* With the layout engine, each page contains its style while off screen, which scopes counters to
@@ -1868,12 +1923,58 @@ a.de-contents__entry {
   text-decoration: line-through;
 }
 
+/* A footnote entry whose marker a suggestion inserts or deletes, marked as its marker is. */
+.de-document-editor [data-footnote-suggestion='insertion'] .pm-footnote-entry-content {
+  color: #116329;
+  text-decoration: underline;
+}
+
+.de-document-editor [data-footnote-suggestion='deletion'] .pm-footnote-entry-content {
+  color: #a40e26;
+  text-decoration: line-through;
+}
+
 .de-document-editor [data-suggestion-split-kind='insertion'] {
   box-shadow: -6px 0 0 -3px #1a7f37;
 }
 
 .de-document-editor [data-suggestion-split-kind='deletion'] {
   box-shadow: -6px 0 0 -3px #cf222e;
+}
+
+/* A code block or an equation suggested deleted whole has no struck text of its own: its code is
+   struck as deleted text is, and its formula drawn in the deletion's color with a line through. */
+.de-document-editor [data-suggestion-split-kind='deletion'] pre > code {
+  color: #a40e26;
+  text-decoration: line-through;
+}
+
+.de-document-editor
+  .de-math[data-display='display'][data-suggestion-split-kind='deletion']
+  > :is(.de-math__drawing, math) {
+  color: #a40e26;
+  background: linear-gradient(currentcolor, currentcolor) center / 100% 1px no-repeat;
+}
+
+/* An equation's box is only its formula's, so its bar is drawn over its spacing too, as tall as a
+   line's beside it. */
+.de-document-editor .de-math[data-display='display'][data-suggestion-split-kind] {
+  position: relative;
+  box-shadow: none;
+}
+
+.de-document-editor .de-math[data-display='display'][data-suggestion-split-kind]::before {
+  content: '';
+  position: absolute;
+  inset-block: calc(3px - var(--de-equation-spacing, 6px));
+  inset-inline-start: -3px;
+  width: 3px;
+  background: #1a7f37;
+}
+
+.de-document-editor
+  .de-math[data-display='display'][data-suggestion-split-kind='deletion']::before {
+  background: #cf222e;
 }
 
 /* Tracked formatting: changed text underlined dotted, a changed block barred. */
@@ -1893,10 +1994,33 @@ a.de-contents__entry {
 .de-document-editor [data-diff-change],
 .de-document-editor [data-diff-deletion] {
   position: relative;
+  --de-diff-bar-color: var(--doc-change-bar-modifications-color, #0000dd);
 }
 
-.de-document-editor [data-diff-change]::after,
-.de-document-editor [data-diff-deletion]:not([data-diff-change])::after {
+.de-document-editor [data-diff-change='insertion'] {
+  --de-diff-bar-color: var(--doc-change-bar-insertions-color, #00dd00);
+}
+
+.de-document-editor [data-diff-deletion]:not([data-diff-change]),
+.de-document-editor [data-diff-change='deletion'] {
+  --de-diff-bar-color: var(--doc-change-bar-deletions-color, #dd0000);
+}
+
+.de-document-editor [data-diff-change='formatting'] {
+  --de-diff-bar-color: var(--doc-change-bar-formatting-color, #dd00dd);
+}
+
+/* A block's bar is its `::after`; a display equation's, whose `::after` is its number, its
+   `::before`. A page break draws its own change (below), and a word or an object in a line never
+   takes a bar (`data-diff-line`); words keep none, so the rule's specificity stays below theirs. */
+.de-document-editor
+  :where([data-diff-change], [data-diff-deletion]):not(
+    .de-math,
+    [data-page-break],
+    [data-diff-line]
+  )::after,
+.de-document-editor
+  .de-math[data-display='display']:is([data-diff-change], [data-diff-deletion])::before {
   content: '';
   position: absolute;
   top: 0;
@@ -1904,27 +2028,14 @@ a.de-contents__entry {
   left: calc(var(--doc-change-bar-left, -12px) - var(--de-change-bar-inset-left, 0px));
   right: calc(var(--doc-change-bar-right, auto) - var(--de-change-bar-inset-right, 0px));
   width: var(--doc-change-bar-width, 4px);
-  background: var(--doc-change-bar-modifications-color, #0000dd);
-}
-
-.de-document-editor [data-diff-change='insertion']::after {
-  background: var(--doc-change-bar-insertions-color, #00dd00);
-}
-
-.de-document-editor [data-diff-deletion]:not([data-diff-change])::after,
-.de-document-editor [data-diff-change='deletion']::after {
-  background: var(--doc-change-bar-deletions-color, #dd0000);
-}
-
-.de-document-editor [data-diff-change='formatting']::after {
-  background: var(--doc-change-bar-formatting-color, #dd00dd);
+  background: var(--de-diff-bar-color);
 }
 
 /* Bars keep one column at the template's offset from the page's content: a block's measured inset
    (--de-change-bar-inset-left/right) cancels its indent. `auto` on the other side stays `auto`. */
 
 /* A block whose text changed has a bar beside each line that changed instead of one beside it. */
-.de-document-editor [data-diff-change][data-diff-lines]::after {
+.de-document-editor [data-diff-change][data-diff-lines]:not(.de-math)::after {
   content: none;
 }
 
@@ -1953,8 +2064,10 @@ a.de-contents__entry {
 
 /* The web layout shows no bars for changes from an older version; a pending suggestion's bar in
    the change bars markup stays, as it is the only sign of the suggestion there. */
-.de-document-editor[data-layout='web'] [data-diff-change]::after,
-.de-document-editor[data-layout='web'] [data-diff-deletion]::after,
+.de-document-editor[data-layout='web']
+  :is([data-diff-change], [data-diff-deletion]):not(.de-math)::after,
+.de-document-editor[data-layout='web']
+  .de-math:is([data-diff-change], [data-diff-deletion])::before,
 .de-document-editor[data-layout='web'] .de-change-lines__line:not([data-diff-line='suggestion']) {
   display: none;
 }
@@ -1978,6 +2091,42 @@ a.de-contents__entry {
 .de-document-editor del[data-diff-change='deletion'] {
   position: static;
   color: var(--doc-change-bar-deletions-color, #dd0000);
+}
+
+/* A footnote marker inserted reads as inserted text; one deleted shows the number it had, raised
+   and struck, over its object character (DOCE-VERSIONS-2.1). */
+.de-document-editor sup[data-diff-change='insertion'] {
+  background: color-mix(in srgb, var(--doc-change-bar-insertions-color, #00dd00) 18%, transparent);
+  text-decoration: underline;
+}
+
+.de-document-editor del[data-diff-footnote] {
+  position: relative;
+  color: transparent;
+  text-decoration: none;
+}
+
+.de-document-editor del[data-diff-footnote]::before {
+  content: attr(data-diff-footnote-number);
+  position: absolute;
+  inset-inline: 0;
+  top: -0.4em;
+  color: var(--doc-change-bar-deletions-color, #dd0000);
+  font-size: 0.75em;
+  text-align: center;
+  text-decoration: line-through;
+}
+
+/* An object in a line marked as a word, an equation, a picture or a mention, is outlined in its
+   change's color; one deleted is dimmed (DOCE-VERSIONS-2.1). */
+.de-document-editor [data-diff-line][data-diff-change]:is(img, .de-math, [data-diff-object]),
+.de-document-editor del[data-diff-object] > * {
+  outline: 1.5px solid var(--de-diff-bar-color, var(--doc-change-bar-deletions-color, #dd0000));
+  outline-offset: 1px;
+}
+
+.de-document-editor del[data-diff-object] > * {
+  opacity: 0.45;
 }
 
 .de-document-editor span[data-diff-change]::after,
@@ -2007,6 +2156,110 @@ a.de-contents__entry {
 
 .de-document-editor :is(h1, h2, h3, h4, h5, h6)[data-diff-deleted-block]::before {
   content: none;
+}
+
+/* DOCE-VERSIONS-2.7: the counters of the content's captions pass over a deleted block, and its
+   caption shows no number, in the web layout as on the pages. */
+.de-document-editor .de-document-editor__content [data-diff-deleted-block],
+.de-document-editor .de-document-editor__content [data-diff-deleted-block] * {
+  counter-increment: none;
+  counter-set: none;
+}
+
+.de-document-editor
+  [data-diff-deleted-block]
+  :is(
+    .doc-table-caption-line,
+    .doc-figure-caption-line,
+    .doc-code-caption-line,
+    .doc-linked-code-caption-line
+  )::before {
+  content: none;
+}
+
+/* DOCE-VERSIONS-2.1: a block without lines of text of its own is marked whole, never changing its
+   box: a figure's picture and an equation outlined in the change's color, dimmed when deleted; a
+   rule drawn in the change's color, its bar over its spacing too; a page break's line and label in
+   the change's color, its label struck when deleted. An equation's view may be held by an element
+   the marks are on. */
+.de-document-editor figure[data-diff-object] > .doc-figure-image,
+.de-document-editor
+  :is(.de-math[data-diff-object], [data-diff-object] > .de-math)[data-display='display']
+  > :is(.de-math__drawing, math:only-child) {
+  outline: 2px solid var(--de-diff-bar-color);
+  outline-offset: 2px;
+}
+
+/* An equation drawn from its MathML outside the pages' layout is as wide as its formula, so its
+   outline is; a deleted one takes no number. */
+.de-document-editor
+  :is(.de-math[data-diff-object], [data-diff-object] > .de-math)[data-display='display']
+  > math:only-child {
+  display: inline-block;
+}
+
+.de-document-editor .de-math[data-display='display'][data-diff-deleted-block]::after {
+  content: none;
+}
+
+.de-document-editor figure[data-diff-object='deletion'] > .doc-figure-image > *,
+.de-document-editor .de-math[data-display='display'][data-diff-object='deletion'] > * {
+  opacity: 0.45;
+}
+
+.de-document-editor hr[data-diff-object]:not([data-page-break]) {
+  overflow: visible;
+  background: var(--de-diff-bar-color);
+}
+
+.de-document-editor hr[data-diff-change]:not([data-page-break])::after {
+  top: calc(-1 * var(--de-rule-spacing, 0px));
+  bottom: calc(-1 * var(--de-rule-spacing, 0px));
+}
+
+/* A page break's line and label are its own two marks, so the line of one that changed is drawn
+   as its border's image and its bar, the label's height, takes its `::before`, in the column of
+   the other bars. The web layout draws no bar for a change, so it keeps its line there. */
+.de-document-editor:not([data-layout='web']) .pm-page-content [data-page-break][data-diff-change] {
+  border-image: linear-gradient(
+      to right,
+      transparent,
+      rgb(148 163 184 / 90%) 15%,
+      rgb(148 163 184 / 90%) 85%,
+      transparent
+    )
+    1 0 0 / 1px 0 0 / 0 0 1px stretch;
+}
+
+.de-document-editor:not([data-layout='web'])
+  .pm-page-content
+  [data-page-break][data-diff-change]::before {
+  top: -8px;
+  bottom: -8px;
+  left: calc(var(--doc-change-bar-left, -12px) - var(--de-change-bar-inset-left, 0px));
+  right: calc(var(--doc-change-bar-right, auto) - var(--de-change-bar-inset-right, 0px));
+  width: var(--doc-change-bar-width, 4px);
+  height: auto;
+  background: var(--de-diff-bar-color);
+}
+
+.de-document-editor:not([data-layout='web']) .pm-page-content [data-page-break][data-diff-object] {
+  border-image-source: linear-gradient(var(--de-diff-bar-color), var(--de-diff-bar-color));
+}
+
+/* In the web layout, a changed page break's line stays its `::before`, in the change's color. */
+.de-document-editor[data-layout='web']
+  .pm-page-content
+  [data-page-break][data-diff-object]::before {
+  background: var(--de-diff-bar-color);
+}
+
+.de-document-editor .pm-page-content [data-page-break][data-diff-object]::after {
+  color: var(--de-diff-bar-color);
+}
+
+.de-document-editor .pm-page-content [data-page-break][data-diff-object='deletion']::after {
+  text-decoration: line-through;
 }
 
 /* The text of a block lost before a block, or after the last one, is on lines of its own: a break
@@ -2053,6 +2306,19 @@ a.de-contents__entry {
 .de-document-comments__card {
   position: relative;
   left: var(--de-comment-offset, 0px);
+}
+
+/*
+ * A card away from the viewport skips its rendering, keeping the height it was last drawn at (a
+ * one-comment card's until it is first drawn): beside 500 threads the cards hold 16,000 elements,
+ * which the browser otherwise lays out and hit-tests again after each key, about 4 ms a key
+ * (DOCE-COMMENTS-3.7). The card inside is moved by its offset and draws its frame and focus rings
+ * just outside itself, so nothing it draws is clipped.
+ */
+.de-document-comments__margin[data-presentation='cards'] > .ui-annotation-layer__card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 138px;
+  overflow-clip-margin: 100vw;
 }
 
 /*

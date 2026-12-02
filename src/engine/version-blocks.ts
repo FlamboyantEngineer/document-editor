@@ -5,8 +5,10 @@
 // a changed container and a generated value that changed alone are told apart from an edit.
 
 import type { Attrs, Mark, Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
+import { CAPTION_HOLDER_TYPES } from '../model/schema/caption-content.js';
 import { isStructureNode } from '../model/schema/document-structure.js';
-import { blockBeforeFormatChange, marksBeforeFormatChange } from './suggested-formatting.js';
+import { marksBeforeFormatChange } from './format-change-marks.js';
+import { blockBeforeFormatChange } from './suggested-formatting.js';
 import { FOOTNOTE_MARKER } from './version-footnotes.js';
 
 /** How the versions' suggestions count: as if every one were rejected, or accepted. */
@@ -31,6 +33,10 @@ export interface VersionBlockReading {
   readonly generated: string;
   /** The footnote each object character (`￼`) of `text` marks, null for another object. */
   readonly objects: (string | null)[];
+  /** What each object character (`￼`) of `text` holds: its object's attributes and content. */
+  readonly objectValues: string[];
+  /** The object of each object character (`￼`) of `text`. */
+  readonly objectNodes: ProseMirrorNode[];
 }
 
 // The attributes that say where a block is or who wrote it, not how it looks.
@@ -182,6 +188,8 @@ export function readVersionBlock(
   const values: string[] = [JSON.stringify(attrsOf(block, true))];
   const content: string[] = [attrsContent(block)];
   const objects: (string | null)[] = [];
+  const objectValues: string[] = [];
+  const objectNodes: ProseMirrorNode[] = [];
   let text = '';
   let authored = '';
   node.forEach((child, offset) => {
@@ -200,6 +208,8 @@ export function readVersionBlock(
       content.push(attrsContent(inline));
     }
     if (value === '￼') {
+      objectValues.push(JSON.stringify(attrsOf(inline, true)) + attrsContent(inline));
+      objectNodes.push(child);
       const note: unknown = child.attrs.footnoteId;
       objects.push(child.type.name === FOOTNOTE_MARKER && typeof note === 'string' ? note : null);
     }
@@ -223,6 +233,8 @@ export function readVersionBlock(
       references: '',
       generated: text + format,
       objects,
+      objectValues,
+      objectNodes,
     };
   }
   return {
@@ -235,6 +247,8 @@ export function readVersionBlock(
     references: references.join('\n'),
     generated: values.join(''),
     objects,
+    objectValues,
+    objectNodes,
   };
 }
 
@@ -256,12 +270,13 @@ interface VersionContainers {
 const idOf = (node: ProseMirrorNode) =>
   typeof node.attrs.dataId === 'string' ? node.attrs.dataId : null;
 
-// A container's element id: its own, or, for a holder such as a table's with its caption, the id of
-// the first object it holds that has one.
+// A container's element id: its own, or, for a holder such as a table's or a code block's with its
+// caption, the id of the first object it holds that has one, which for a code block is a text block.
 function containerId(node: ProseMirrorNode): string | null {
+  const holder = CAPTION_HOLDER_TYPES.has(node.type.name);
   let id = idOf(node);
   node.forEach((child) => {
-    id ??= child.isTextblock ? null : idOf(child);
+    id ??= child.isTextblock && !holder ? null : idOf(child);
   });
   return id;
 }

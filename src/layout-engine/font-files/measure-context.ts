@@ -333,7 +333,21 @@ export function createFontFileContext(
   return context;
 }
 
-/** An empty problem record. */
-export function createMeasureProblems(): MeasureProblems {
-  return { missingGlyphs: new Set(), unservedFonts: new Set() };
+// The missing code points, telling each the first time it is added.
+function tellingSet(tell: (code: number) => void): Set<number> {
+  const set = new Set<number>();
+  const add = set.add.bind(set);
+  set.add = (code) => {
+    if (!set.has(code)) tell(code);
+    return add(code);
+  };
+  return set;
+}
+
+/** An empty problem record; `missing` is told each code point the first time it is missing. */
+export function createMeasureProblems(missing?: (code: number) => void): MeasureProblems {
+  return {
+    missingGlyphs: missing ? tellingSet(missing) : new Set(),
+    unservedFonts: new Set(),
+  };
 }

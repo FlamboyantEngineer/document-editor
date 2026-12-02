@@ -38,6 +38,59 @@ test.describe('full editor lab', () => {
     await expect(content(page).locator('ins', { hasText: 'operating state' })).toHaveCount(1);
   });
 
+  test('DOCE-EDITOR-5.8 keeps the status bar on one line from 320 px, moving items to its more popover', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('full-editor');
+    const status = page.getByRole('group', { name: 'Document status' });
+    const shown = () =>
+      status
+        .locator('.de-document-editor__status-item')
+        .evaluateAll((items) => items.map((item) => (item as HTMLElement).dataset.status));
+    // The bar's items: everything at a wide window.
+    await expect.poll(shown).toEqual(['page', 'words', 'proofing', 'mode', 'zoom']);
+    const more = status.getByRole('button', { name: 'More status' });
+    await expect(more).toHaveCount(0);
+    // Narrower, they give way in order, and the bar stays one line inside the editor.
+    const expected = [
+      [700, ['page', 'mode', 'zoom']],
+      [560, ['page', 'mode', 'zoom']],
+      [380, ['page', 'mode']],
+      [320, ['page', 'mode']],
+    ] as const;
+    for (const [width, items] of expected) {
+      await page.setViewportSize({ width, height: 760 });
+      await expect.poll(shown, `items at ${width} px`).toEqual(items);
+      await expect(async () => {
+        const fit = await page.evaluate(() => {
+          const root = document.querySelector('.de-document-editor');
+          const bar = document.querySelector('.de-document-editor__status-bar');
+          return {
+            root: root && root.scrollWidth - root.clientWidth,
+            bar: bar && bar.scrollWidth - bar.clientWidth,
+            height: bar?.getBoundingClientRect().height,
+          };
+        });
+        expect(fit.root, `editor overflow at ${width} px`).toBe(0);
+        expect(fit.bar, `bar overflow at ${width} px`).toBe(0);
+        expect(fit.height, `bar height at ${width} px`).toBeLessThan(34);
+      }).toPass();
+    }
+    // The items that gave way work from the popover.
+    await more.click();
+    const overflow = page.locator('.de-document-editor__status-overflow');
+    await expect(overflow.locator('[data-status="words"]')).toContainText(/[\d,]+ words/);
+    await expect(overflow.locator('.de-document-editor__proofing-status')).toHaveText('3 issues');
+    await overflow.getByRole('button', { name: 'Zoom in' }).click();
+    await expect(overflow.getByText('125%')).toBeVisible();
+    await page.keyboard.press('Escape');
+    // Wide again, every item comes back and the button goes.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect.poll(shown).toEqual(['page', 'words', 'proofing', 'mode', 'zoom']);
+    await expect(more).toHaveCount(0);
+  });
+
   test('DOCE-EDITOR-6.9 exports a snapshot of the pages for printing', async ({ lab, page }) => {
     await lab.open('full-editor');
     const pages = await content(page).locator('.pm-page').count();
@@ -58,9 +111,10 @@ test.describe('full editor lab', () => {
     await page.keyboard.press('End');
     await page.keyboard.press('Enter');
     await page.keyboard.type('Recovery takes');
-    await expect(content(page).locator('.de-inline-completion')).toHaveText(
-      ' less than one second.',
-    );
+    // The offer is drawn word by word.
+    await expect
+      .poll(() => content(page).locator('.de-inline-completion').allTextContents())
+      .toEqual([' less ', 'than ', 'one ', 'second.']);
     await page.keyboard.press('Tab');
     await expect(content(page).locator('.de-inline-completion')).toHaveCount(0);
     await expect(
@@ -77,7 +131,7 @@ test.describe('full editor lab', () => {
     await page.keyboard.press('End');
     await page.keyboard.press('Enter');
     await page.keyboard.type('Recovery takes');
-    await expect(content(page).locator('.de-inline-completion')).toHaveCount(1);
+    await expect(content(page).locator('.de-inline-completion').first()).toBeVisible();
     await page.keyboard.press('Tab');
     await expect(
       content(page).locator('span[data-au="ada"][data-ai="lab-completion"]', {
@@ -301,6 +355,43 @@ test.describe('full editor lab', () => {
     await dialog.getByRole('searchbox', { name: 'Filter the reference' }).fill('blocks');
     await expect(dialog.getByText('render.heading(text, level)')).toBeHidden();
     await expect(dialog.getByText('How many blocks the document holds.')).toBeVisible();
+  });
+
+  test("DOCE-EDITOR-4.10 lines up each menu's labels and opens the find bar at Replace from Edit", async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('full-editor');
+    await content(page).locator('p').filter({ hasText: 'Each requirement names' }).first().click();
+    const menubar = page.getByRole('menubar');
+    // Where each item's label text starts, for the menu open.
+    const starts = () =>
+      page
+        .getByRole('menu')
+        .last()
+        .locator('.ui-menu-item__label')
+        .evaluateAll((labels) =>
+          labels.map((label) => {
+            const range = document.createRange();
+            range.selectNodeContents(label);
+            return Math.round(range.getBoundingClientRect().left);
+          }),
+        );
+    for (const name of ['Edit', 'Insert', 'Format', 'View', 'Tools']) {
+      await menubar.getByRole('menuitem', { name }).click();
+      const shown = await starts();
+      expect(shown.length, name).toBeGreaterThan(2);
+      expect(new Set(shown).size, `${name} starts its labels at ${shown.join(', ')}`).toBe(1);
+      await page.keyboard.press('Escape');
+    }
+    await menubar.getByRole('menuitem', { name: 'Edit' }).click();
+    const edit = page.getByRole('menu').last();
+    for (const label of ['Cut', 'Copy', 'Paste', 'Paste as plain text'])
+      await expect(
+        edit.getByRole('menuitem', { name: new RegExp(`^${label} Control`) }),
+      ).toHaveCount(1);
+    await edit.getByRole('menuitem', { name: /^Replace in document/ }).click();
+    await expect(page.getByRole('textbox', { name: 'Replace with' })).toBeFocused();
   });
 
   test('DOCE-EDITOR-4.10 offers the editor commands and the host File menu in a menubar', async ({

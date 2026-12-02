@@ -8,6 +8,7 @@ import { Decoration } from 'prosemirror-view';
 import { regionKind } from '../model/index.js';
 import { headingSectionSpan } from './outline.js';
 import type { VersionChange, VersionChangeKind } from './version-compare.js';
+import { countGroupOf } from './version-count-groups.js';
 
 /** A span of the document. */
 export interface VersionSpan {
@@ -65,14 +66,21 @@ export function outsideScopeDecorations(
 /** Counts changes by kind. */
 export function countVersionChanges(changes: readonly VersionChange[]): VersionChangeCounts {
   const counts = { insertion: 0, deletion: 0, modification: 0, formatting: 0, move: 0 };
+  const counted = new Set<string>();
+  let total = 0;
   for (const change of changes) {
     // A footnote's change counts with the block holding its marker.
     if (change.note !== undefined) continue;
+    // Changes of one kind that count together count once.
+    const group = countGroupOf(change);
+    const key = group === null ? null : `${change.kind}\u0000${group}`;
+    if (key !== null && counted.has(key)) continue;
+    if (key !== null) counted.add(key);
     counts[change.kind] += 1;
+    total += 1;
     // A block that moved and changed counts as both.
     if (change.kind === 'move' && change.modified) counts.modification += 1;
   }
-  const total = changes.filter((change) => change.note === undefined).length;
   return { ...counts, total };
 }
 

@@ -7,6 +7,7 @@ import writing from '../../../../test/fixtures/documents/line-breaks-and-writing
 import mixed from '../../../../test/fixtures/documents/long-mixed.json' with { type: 'json' };
 import math from '../../../../test/fixtures/documents/math.json' with { type: 'json' };
 import lists from '../../../../test/fixtures/documents/nested-lists.json' with { type: 'json' };
+import { sampleId } from '../../sample-ids.js';
 import { shortListsDocument, singleSectionDocument } from '../../stress/scale-documents.js';
 import { paginationDocument } from '../../stress/stress-documents.js';
 
@@ -18,7 +19,7 @@ export function requireValue<T>(value: T | null | undefined, description: string
 export const schema = createDocumentSchema();
 const text = (id: string, value: string) => ({
   type: 'paragraph',
-  attrs: { id },
+  attrs: { id: sampleId(id) },
   content: [{ type: 'text', text: value }],
 });
 const mixedBlocks = requireValue(mixed.sections[0], 'mixed fixture section').content.filter(
@@ -37,17 +38,20 @@ const marksBlocks = requireValue(marks.sections[0], 'marks fixture section').con
 const columnWidths = [120, 210];
 const table = {
   type: 'table',
-  attrs: { id: 'explicit-table', captionEnabled: false },
+  attrs: { id: sampleId('explicit-table'), captionEnabled: false },
   content: [
     ['Station', 'Reading'],
     ['West ridge', 'Rainfall increased through the afternoon after the gusts died down.'],
     ['North beacon', 'Noisy reports were filtered.'],
   ].map((cells, row) => ({
     type: 'tableRow',
-    attrs: { id: `row-${String(row)}` },
+    attrs: { id: sampleId(`row-${String(row)}`) },
     content: cells.map((value, column) => ({
       type: row === 0 ? 'tableHeader' : 'tableCell',
-      attrs: { id: `cell-${String(row)}-${String(column)}`, colwidth: [columnWidths[column]] },
+      attrs: {
+        id: sampleId(`cell-${String(row)}-${String(column)}`),
+        colwidth: [columnWidths[column]],
+      },
       content: [text(`cell-text-${String(row)}-${String(column)}`, value)],
     })),
   })),
@@ -61,7 +65,7 @@ const examples = [
   ...marksBlocks,
   {
     type: 'paragraph',
-    attrs: { id: 'mixed-wrap' },
+    attrs: { id: sampleId('mixed-wrap') },
     content: Array.from({ length: 8 }, () => [
       { type: 'text', text: 'Log the ' },
       { type: 'text', text: 'overnight readings', marks: [{ type: 'bold' }] },
@@ -85,7 +89,7 @@ const examples = [
   ...requireValue(lists.sections[0], 'lists fixture section').content,
   {
     type: 'codeBlock',
-    attrs: { id: 'code-lines', captionEnabled: false },
+    attrs: { id: sampleId('code-lines'), captionEnabled: false },
     content: [
       { type: 'text', text: 'for day in range(7):\n    print(day)\n\n    # spaced\tcolumns' },
     ],
@@ -93,7 +97,7 @@ const examples = [
   {
     type: 'figure',
     attrs: {
-      id: 'fixed-image',
+      id: sampleId('fixed-image'),
       width: 160,
       height: 88,
       alt: 'Gauge marker',
@@ -131,7 +135,7 @@ function mixedStressDocument(): DocumentFile {
 // Give repeated fixtures distinct identities and vary their explicit object sizes.
 function stressCopy(node: StoredNode, copy: number): StoredNode {
   const attrs = { ...node.attrs };
-  if (typeof attrs.id === 'string') attrs.id = `mixed-${String(copy)}-${attrs.id}`;
+  if (typeof attrs.id === 'string') attrs.id = sampleId(`mixed-${String(copy)}-${attrs.id}`);
   if (node.type === 'figure') {
     attrs.width = 120 + 12 * (copy % 8);
     attrs.height = 50 + 17 * (copy % 6);
@@ -157,10 +161,10 @@ const stressFixtures = {
       {
         name: null,
         content: [
-          { type: 'paragraph', attrs: { id: 'empty-paragraph' } },
+          { type: 'paragraph', attrs: { id: sampleId('empty-paragraph') } },
           {
             type: 'paragraph',
-            attrs: { id: 'hard-breaks' },
+            attrs: { id: sampleId('hard-breaks') },
             content: Array.from({ length: 80 }, (_, line) => [
               { type: 'text', text: '   Line ' + String(line + 1) },
               { type: 'lineBreak' },
@@ -171,7 +175,7 @@ const stressFixtures = {
           },
           {
             type: 'paragraph',
-            attrs: { id: 'split-inlines' },
+            attrs: { id: sampleId('split-inlines') },
             content: Array.from({ length: 160 }, () => [
               { type: 'text', text: 'A station reports ' },
               {
@@ -234,7 +238,7 @@ export function fixture(name: Workload): DocumentFile {
             content: [
               text('normal-text', 'Text before unsupported content.'),
               text('only-whitespace', '  \t \n '),
-              { type: 'rule', attrs: { id: 'unsupported-rule' } },
+              { type: 'rule', attrs: { id: sampleId('unsupported-rule') } },
             ],
           },
         ],
@@ -248,7 +252,7 @@ export function fixture(name: Workload): DocumentFile {
           mixedBlocks[index % mixedBlocks.length],
           'workload fixture block',
         );
-        return { ...block, attrs: { ...block.attrs, id: `workload-${String(index)}` } };
+        return { ...block, attrs: { ...block.attrs, id: sampleId(`workload-${String(index)}`) } };
       });
       return { formatVersion: 1, sections: [{ name: null, content }] };
     }

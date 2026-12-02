@@ -113,4 +113,15 @@ describe('caption labels', () => {
       'Table 2 - ',
     ]);
   });
+
+  it('DOCE-PAGINATION-10.7 reads one document under one template once', () => {
+    const file = readRegressionDocument('caption-numbering');
+    const template = readRegressionTemplate(file.template?.id ?? 'regression-base');
+    const { doc } = readDocumentFile(file, schema);
+    const numbers = captionNumbers(doc, template);
+    expect(captionNumbers(doc, template)).toBe(numbers);
+    const other = captionNumbers(doc, BASE_TEMPLATE);
+    expect(other).not.toBe(numbers);
+    expect(captionNumbers(doc, BASE_TEMPLATE)).toBe(other);
+  });
 });

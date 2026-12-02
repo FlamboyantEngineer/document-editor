@@ -787,12 +787,15 @@
         "dataId": { "default": null },
         "dataAuthor": { "default": null },
         "dataAiSession": { "default": null },
-        "splitPartIndex": { "default": null }
+        "splitPartIndex": { "default": null },
+        "suggestionSplitKind": { "default": null },
+        "suggestionSplitId": { "default": null },
+        "suggestionFormat": { "default": null }
       },
       "parseDOM": [{ "tag": "div[data-linked-code-block=\"true\"]", "getAttrs": "function" }],
       "toDOM": {
         "defaults": "<div data-linked-code-block=\"true\" data-url=\"\" data-code-language=\"plaintext\" data-start-line=\"1\" class=\"linked-code-block\"><pre data-code-language=\"plaintext\" spellcheck=\"false\"><div class=\"doc-caption-line doc-linked-code-caption-line\" data-caption-kind=\"linked-code\"><span class=\"doc-caption-text\" data-doc-caption-text=\"true\">linked source</span><span class=\"doc-caption-continued\" data-doc-caption-continued=\"true\"></span></div><code spellcheck=\"false\"></code></pre></div>",
-        "filled": "<div data-linked-code-block=\"true\" data-url=\"sample-url\" data-code-language=\"sample-language\" data-start-line=\"3\" class=\"linked-code-block\" data-code-block-continued=\"true\" data-code-line-continued=\"true\" data-id=\"sample-dataId\" data-au=\"sample-dataAuthor\" data-ai=\"sample-dataAiSession\"><pre data-code-language=\"sample-language\" spellcheck=\"false\"><div class=\"doc-caption-line doc-linked-code-caption-line\" data-caption-kind=\"linked-code\"><span class=\"doc-caption-text\" data-doc-caption-text=\"true\">sample-url</span><span class=\"doc-caption-continued\" data-doc-caption-continued=\"true\"></span></div><code spellcheck=\"false\">sample-code</code></pre></div>"
+        "filled": "<div data-linked-code-block=\"true\" data-url=\"sample-url\" data-code-language=\"sample-language\" data-start-line=\"3\" class=\"linked-code-block\" data-code-block-continued=\"true\" data-code-line-continued=\"true\" data-id=\"sample-dataId\" data-au=\"sample-dataAuthor\" data-ai=\"sample-dataAiSession\" data-suggestion-split-kind=\"sample-suggestionSplitKind\" data-suggestion-split-id=\"sample-suggestionSplitId\" data-suggestion-format=\"&quot;sample-suggestionFormat&quot;\"><pre data-code-language=\"sample-language\" spellcheck=\"false\"><div class=\"doc-caption-line doc-linked-code-caption-line\" data-caption-kind=\"linked-code\"><span class=\"doc-caption-text\" data-doc-caption-text=\"true\">sample-url</span><span class=\"doc-caption-continued\" data-doc-caption-continued=\"true\"></span></div><code spellcheck=\"false\">sample-code</code></pre></div>"
       }
     },
     {
@@ -844,7 +847,10 @@
         "dataId": { "default": null },
         "dataAuthor": { "default": null },
         "dataAiSession": { "default": null },
-        "splitPartIndex": { "default": null }
+        "splitPartIndex": { "default": null },
+        "suggestionSplitKind": { "default": null },
+        "suggestionSplitId": { "default": null },
+        "suggestionFormat": { "default": null }
       },
       "parseDOM": [
         {
@@ -868,7 +874,7 @@
       ],
       "toDOM": {
         "defaults": "<div data-block-type=\"latex\" data-latex-content=\"\"></div>",
-        "filled": "<div data-block-type=\"latex\" data-latex-content=\"\" data-id=\"sample-dataId\" data-au=\"sample-dataAuthor\" data-ai=\"sample-dataAiSession\"></div>"
+        "filled": "<div data-block-type=\"latex\" data-latex-content=\"\" data-id=\"sample-dataId\" data-au=\"sample-dataAuthor\" data-ai=\"sample-dataAiSession\" data-suggestion-split-kind=\"sample-suggestionSplitKind\" data-suggestion-split-id=\"sample-suggestionSplitId\" data-suggestion-format=\"&quot;sample-suggestionFormat&quot;\"></div>"
       }
     },
     {
@@ -1087,14 +1093,19 @@
       "content": "code_caption code_block",
       "marks": null,
       "flags": { "defining": true, "isolating": true },
-      "attrs": { "splitPartIndex": { "default": null } },
+      "attrs": {
+        "splitPartIndex": { "default": null },
+        "suggestionSplitKind": { "default": null },
+        "suggestionSplitId": { "default": null },
+        "dataAuthor": { "default": null }
+      },
       "parseDOM": [
         { "tag": "div.doc-code-figure", "getAttrs": "function" },
         { "tag": "pre", "priority": 60, "getAttrs": "function", "getContent": "function" }
       ],
       "toDOM": {
         "defaults": "<div class=\"doc-code-figure\"></div>",
-        "filled": "<div class=\"doc-code-figure\"></div>"
+        "filled": "<div class=\"doc-code-figure\" data-suggestion-split-kind=\"sample-suggestionSplitKind\" data-suggestion-split-id=\"sample-suggestionSplitId\" data-au=\"sample-dataAuthor\"></div>"
       }
     },
     {
@@ -1323,14 +1334,16 @@
       "name": "format_change",
       "ordinal": 12,
       "inclusive": null,
-      "excludes": "format_change",
+      "excludes": "",
       "group": null,
       "spanning": null,
       "attrs": {
         "dataId": { "default": null },
         "dataAuthor": { "default": null },
         "commentId": { "default": null },
-        "before": { "default": [] }
+        "before": { "default": [] },
+        "changed": { "default": null },
+        "over": { "default": null }
       },
       "parseDOM": [{ "tag": "span[data-format-change]", "priority": 60, "getAttrs": "function" }],
       "toDOM": {

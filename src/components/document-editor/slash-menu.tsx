@@ -18,7 +18,7 @@ import {
 } from '../../engine/index.js';
 import { createHooks } from '../../utils/hooks.js';
 import { blockStyles } from './block-styles.js';
-import type { EditorContext } from './editor-context.js';
+import { contextOnState, type EditorContext } from './editor-context.js';
 import type { InsertFeatures } from './insert-controls.js';
 import { builtInToolbarGroups } from './toolbar-groups.js';
 import {
@@ -179,37 +179,44 @@ function useSlashItems(
       }),
     [schema, labels, templateStyle, features, shortcuts],
   );
-  if (!match) return [];
-  const all = [
+  if (!match) return { items: [], withIcons: false };
+  const joined = [
     ...builtInSlashItems(context, groups, features.customStyles ?? []),
     ...(options.items ?? []),
   ];
-  return matching(options.arrange ? options.arrange(all) : all, match.query, context);
+  const all = options.arrange ? options.arrange(joined) : joined;
+  return {
+    items: matching(all, match.query, context),
+    withIcons: all.every((item) => item.icon !== undefined),
+  };
 }
 
 /**
  * The slash menu (DOCE-EDITOR-4.22): a `/` typed while the writer can edit opens the editor's
- * options and the host's, narrowed by the text typed after it; the option chosen replaces it.
+ * options and the host's, narrowed by the text typed after it; the option chosen replaces it. The
+ * options show their icons only while every option offered has one.
  */
 export function DocumentSlashMenu(props: DocumentSlashMenuProps) {
   const { context, view, menuKeys } = props;
   const isEnabled = context.editable && !context.locked && view !== null;
   const { match, dismiss } = useTriggerMatch(context.state, SLASH, isEnabled);
-  const items = useSlashItems(props, match);
+  const { items, withIcons } = useSlashItems(props, match);
+  // The options draw their icons only while every option has one, so the labels line up.
   const listItems = useMemo(
     () =>
       items.map((item): CompletionListItem => ({
         id: item.id,
         label: item.label,
-        icon: item.icon,
+        ...(withIcons ? { icon: item.icon } : {}),
       })),
-    [items],
+    [items, withIcons],
   );
   const choose = (key: Key, at: TriggerMatch) => {
     const item = items.find((each) => each.id === key);
     if (!item) return;
     context.run(replaceTrigger(at));
-    item.run(context);
+    // The option runs on the document without the typed text, not on the state the menu showed.
+    item.run(view ? contextOnState(context, view.state) : context);
   };
   if (!view || !match) return null;
   return (

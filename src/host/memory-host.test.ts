@@ -273,6 +273,38 @@ describe('createMemoryHost', () => {
     ).resolves.toMatchObject({ ok: false, error: { kind: 'not-found' } });
   });
 
+  it('DOCE-COMMENTS-2.46 keeps the state a decision found, and goes back to it when the decision is taken back', async () => {
+    let minute = 0;
+    const { comments } = createMemoryHost({
+      person: { id: 'p1', name: 'Ada' },
+      comments: { now: () => new Date(Date.UTC(2026, 0, 2, 3, (minute += 1))) },
+    });
+    if (!comments?.decide || !comments.undecide) throw new Error('The store should decide.');
+    await comments.create('doc', { id: 's1', quote: 'red', text: 'Sure?', suggestion: 'sug-1' });
+    const resolved = await comments.setState('doc', 's1', 'resolved');
+    const { resolvedAt } = resolved.ok ? resolved.value : { resolvedAt: undefined };
+    const decided = await comments.decide('doc', {
+      threadId: 's1',
+      suggestion: 'sug-1',
+      decision: 'accept',
+    });
+    expect(decided).toMatchObject({
+      ok: true,
+      value: { decision: { before: { state: 'resolved', by: 'p1', at: resolvedAt } } },
+    });
+    await expect(comments.undecide('doc', 's1')).resolves.toMatchObject({
+      ok: true,
+      value: { state: 'resolved', resolvedBy: 'p1', resolvedAt, decision: undefined },
+    });
+    // A thread somebody opened since the decision stays open.
+    await comments.decide('doc', { threadId: 's1', suggestion: 'sug-1', decision: 'accept' });
+    await comments.setState('doc', 's1', 'open');
+    await expect(comments.undecide('doc', 's1')).resolves.toMatchObject({
+      ok: true,
+      value: { state: 'open', decision: undefined },
+    });
+  });
+
   it('DOCE-HOST-3.4 refuses a duplicate thread and reports a missing one', async () => {
     const { comments } = createMemoryHost();
     if (!comments) throw new Error('The host should keep comments.');

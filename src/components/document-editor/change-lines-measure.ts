@@ -23,6 +23,7 @@ import {
   versionChanges,
 } from '../../engine/index.js';
 import { findTemplateSection, sectionAt, type TemplateFile } from '../../model/index.js';
+import { readDomSelection } from '../../utils/dom-selection.js';
 import { measureChangeInsets } from './change-bar-insets.js';
 import type { DocumentMarkup } from './editor-context.js';
 
@@ -276,6 +277,10 @@ export function useChangeLines(
     if (!view || !owner || !drawsChangeLines(view.state)) return undefined;
     const frame = owner.requestAnimationFrame(() => {
       if (view.isDestroyed) return;
+      // The view first reads a caret the browser moved and has not reported yet, such as End's
+      // right after typing, so drawing the bars does not put the one before it back
+      // (DOCE-PAGINATION-7.27).
+      readDomSelection(view);
       const drawn =
         changes.length || suggestions
           ? measureChangeLines(view, { scale: zoom / 100, template, suggestions })

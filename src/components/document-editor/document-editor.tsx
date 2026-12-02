@@ -37,14 +37,17 @@ import type { LayoutTrace, PageDebugParts } from '../../pagination/index.js';
 import type { LoadProgress } from '../../session/load-progress.js';
 import { createHooks } from '../../utils/hooks.js';
 import type { DocumentCommentsOptions } from '../document-comments/document-comments.js';
+import { useAtomFocus } from './atom-focus.js';
 import type { DocumentBanner } from './banners.js';
+import { useChromeRegions } from './chrome-regions.js';
 import type { DocumentContextMenuOptions } from './context-providers.js';
 import { useDebugShortcut } from './debug-modes.js';
 import type { HostDialogProps } from './dialog-parts.js';
+import { useDocumentPlace } from './document-place.js';
 import type { DocumentStatusBarOptions } from './document-status-bar.js';
 import type { ToolbarMenus } from './document-toolbar.js';
 import { EditorBody } from './editor-body.js';
-import { type ChromeProps, useWheelZoom } from './editor-chrome.js';
+import { type ChromeProps, useRootScrollReset, useWheelZoom } from './editor-chrome.js';
 import type { EditorContentsOptions } from './editor-contents.js';
 import {
   type DocumentMarkup,
@@ -58,6 +61,7 @@ import { DEFAULT_EDITOR_LABELS, type DocumentEditorLabels } from './editor-label
 import type { DocumentOverviewOptions } from './editor-overview.js';
 import { EditorScope } from './editor-scope.js';
 import { EditorSurface } from './editor-surface.js';
+import { useMenuFocusReturn } from './menu-focus.js';
 import type { DocumentMenubarOptions } from './menubar-menus.js';
 import { ObjectDialogs, useObjectDialog } from './object-dialogs.js';
 import { rootData, rootStyle } from './root-data.js';
@@ -80,6 +84,7 @@ import { useHostReach } from './use-host-reach.js';
 import { usePagesStore } from './use-paged-projection.js';
 import { useShownFonts } from './use-pages-fonts.js';
 import type { VisibleElement } from './visible-elements.js';
+import { useZoomKeys } from './zoom-keys.js';
 
 /** How the editor repairs the element ids of the documents it is given. */
 export interface DocumentEditorIdRepair {
@@ -385,6 +390,7 @@ export function DocumentEditor(given: DocumentEditorProps) {
   const { props, ...fonts } = useShownFonts(authored, root);
   const { state, template, editable = true, className } = props;
   useWheelZoom(root, props);
+  useRootScrollReset(root);
   useSaveShortcut(root, props);
   useDebugShortcut(root, props);
   const { tap, ready } = useLayoutTap(props.telemetry, props.onLayoutReady);
@@ -395,6 +401,11 @@ export function DocumentEditor(given: DocumentEditorProps) {
     ready,
   });
   useElementIdRepair(editable ? view : null, state, props.repairIds);
+  useZoomKeys(root, view, props);
+  useChromeRegions(root, view);
+  useMenuFocusReturn(root, view);
+  useDocumentPlace(view, (props.zoom ?? 100) / 100);
+  useAtomFocus(root);
   const refs = useCommentRefs();
   const [menuKeys] = useState<MenuKeys>(() => new Set());
   useReviewNotifications(view, props);

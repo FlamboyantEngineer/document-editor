@@ -17,7 +17,10 @@ export type ParagraphRole =
   | { readonly kind: 'title' }
   | { readonly kind: 'paragraph'; readonly level: number }
   | { readonly kind: 'quote' }
-  | { readonly kind: 'code' }
+  /** A code block; `lines` when each of its lines is a paragraph of its own, as other editors write. */
+  | { readonly kind: 'code'; readonly lines?: boolean }
+  /** A rule when the paragraph is empty, else a plain paragraph. */
+  | { readonly kind: 'rule' }
   | { readonly kind: 'caption' }
   | { readonly kind: 'custom'; readonly key: string; readonly level: number | null }
   /** A table of contents' entry or heading, which the template's lists of contents replace. */
@@ -31,6 +34,7 @@ interface Style {
   readonly basedOn: string | null;
   readonly outline: number | null;
   readonly numPr: XmlElement | null;
+  readonly font: string | null;
 }
 
 /** A document's styles, as the roles they give paragraphs. */
@@ -38,6 +42,8 @@ export interface DocxStyles {
   readonly roleOf: (styleId: string | null) => ParagraphRole;
   /** The numbering a paragraph style gives, itself or through the styles it is based on. */
   readonly numberingOf: (styleId: string | null) => XmlElement | null;
+  /** The font a character style sets, itself or through the styles it is based on. */
+  readonly fontOf: (styleId: string | null) => string | null;
   /** Whether a character style is one the writer's caption label runs carry. */
   readonly isCaptionLabel: (styleId: string | null) => boolean;
   /** Whether a paragraph style is Word's list paragraph style, which list items carry. */
@@ -51,14 +57,20 @@ const PLAIN: ParagraphRole = { kind: 'paragraph', level: 1 };
 // The character styles the writer's caption labels carry, a figure's, a table's and a code block's.
 const CAPTION_LABEL_STYLES = new Set(['CaptionLabel', 'TableCaptionLabel', 'CodeCaptionLabel']);
 
-// Built-in styles by their lower-case names, which Word keeps whatever the style id.
+// Built-in styles by their lower-case names, which Word keeps whatever the style id, and the names
+// other word processors give the same styles.
 const NAMED: ReadonlyMap<string, ParagraphRole> = new Map<string, ParagraphRole>([
   ['normal', PLAIN],
   ['title', { kind: 'title' }],
   ['quote', { kind: 'quote' }],
   ['intense quote', { kind: 'quote' }],
+  ['block text', { kind: 'quote' }],
+  ['quotations', { kind: 'quote' }],
+  ['block quotation', { kind: 'quote' }],
   ['code', { kind: 'code' }],
-  ['html preformatted', { kind: 'code' }],
+  ['html preformatted', { kind: 'code', lines: true }],
+  ['preformatted text', { kind: 'code', lines: true }],
+  ['horizontal line', { kind: 'rule' }],
   ['caption', { kind: 'caption' }],
 ]);
 
@@ -75,7 +87,17 @@ const PLAIN_NAMES = new Set([
   'table header',
   'table paragraph',
   'plain text',
+  'default paragraph style',
+  'default style',
+  'text body',
+  'table contents',
+  'table heading',
+  'footnote',
+  'endnote',
+  'frame contents',
 ]);
+
+const isPlain = (role: ParagraphRole) => role.kind === 'paragraph' && role.level === 1;
 
 // A heading at a level from 1, the levels past six read at six.
 function headingRole(level: number): ParagraphRole {
@@ -96,7 +118,8 @@ function byName(name: string): ParagraphRole | null {
   const lower = name.toLowerCase();
   const heading = /^heading ([1-9])$/.exec(lower);
   if (heading) return headingRole(Number(heading[1]));
-  if (/^(toc [1-9]|toc heading|table of figures)$/.test(lower)) return { kind: 'contents' };
+  if (/^(toc [1-9]|toc heading|table of figures|contents (?:[1-9]|10|heading))$/.test(lower))
+    return { kind: 'contents' };
   if (PLAIN_NAMES.has(lower) || /^list( bullet| number)?( \d)?$/.test(lower)) return PLAIN;
   return NAMED.get(lower) ?? null;
 }
@@ -119,6 +142,7 @@ function stylesOf(root: XmlElement | null): Map<string, Style> {
       basedOn: childValue(element, 'w:basedOn'),
       outline: outline === null ? null : Number(outline),
       numPr: childElement(pPr, 'w:numPr'),
+      font: childValue(childElement(element, 'w:rPr'), 'w:rFonts', 'w:ascii'),
     });
   }
   return styles;
@@ -132,14 +156,19 @@ export function readStyles(root: XmlElement | null): DocxStyles {
     if (!styleId || depth > 10) return PLAIN;
     const own = byId(styleId) ?? (style ? byName(style.name) : null) ?? outlineRole(style);
     if (own) return own;
-    const parent = style?.basedOn ? roleOf(style.basedOn, depth + 1) : null;
-    if (parent && parent.kind !== 'paragraph') return parent;
-    return { kind: 'other', name: style?.name ?? styleId };
+    // A style based on one with a role takes it, a paragraph level below the first included.
+    const parent = style?.basedOn ? roleOf(style.basedOn, depth + 1) : PLAIN;
+    return isPlain(parent) ? { kind: 'other', name: style?.name ?? styleId } : parent;
   };
   const numberingOf = (styleId: string | null, depth = 0): XmlElement | null => {
     const style = styleId ? styles.get(styleId) : undefined;
     if (!style || depth > 10) return null;
     return style.numPr ?? numberingOf(style.basedOn, depth + 1);
+  };
+  const fontOf = (styleId: string | null, depth = 0): string | null => {
+    const style = styleId ? styles.get(styleId) : undefined;
+    if (!style || depth > 10) return null;
+    return style.font ?? fontOf(style.basedOn, depth + 1);
   };
   const namesOf = (styleId: string | null): string[] => {
     const names: string[] = [];
@@ -154,6 +183,7 @@ export function readStyles(root: XmlElement | null): DocxStyles {
     roleOf: (styleId) => roleOf(styleId),
     namesOf,
     numberingOf: (styleId) => numberingOf(styleId),
+    fontOf: (styleId) => fontOf(styleId),
     isCaptionLabel: (styleId) => CAPTION_LABEL_STYLES.has(styleId ?? ''),
     isListParagraph: (styleId) =>
       !!styleId &&

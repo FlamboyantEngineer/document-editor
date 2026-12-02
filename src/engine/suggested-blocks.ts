@@ -3,6 +3,7 @@
 
 import type { Fragment, Node as ProseMirrorNode, Slice } from 'prosemirror-model';
 import { addMarkInOrder } from '../model/index.js';
+import { noteCopiedStep } from './provenance.js';
 import { hasKindAttrs } from './suggested-objects.js';
 import { inlineRuns, markInserted, markOf, type Suggesting } from './suggestions.js';
 
@@ -23,6 +24,10 @@ export function insertedBlock(
   return node.type.create(attrs, content, node.marks);
 }
 
+/** Whether a block is the writer's own suggested insertion. */
+export const isOwnInserted = (node: ProseMirrorNode, author: string | null) =>
+  node.attrs.suggestionSplitKind === 'insertion' && node.attrs.dataAuthor === author;
+
 /** Marks the inline content of every block in a range as inserted. */
 export function markBlocksInserted(
   suggesting: Suggesting,
@@ -35,9 +40,38 @@ export function markBlocksInserted(
 }
 
 /**
+ * Marks the inline content of the blocks in a range as one suggested insertion, keeping the
+ * suggestions it holds: a split's halves copy the text with its pending suggestions, so they stay
+ * pending whichever way the split is decided and are decided once for the original and the halves.
+ */
+export function markBlocksCopied(
+  suggesting: Suggesting,
+  [from, to]: readonly [number, number],
+  id: string,
+) {
+  const mark = markOf(suggesting, suggesting.insertion, id);
+  for (const run of inlineRuns(suggesting.tr.doc, from, to))
+    addMarkInOrder(suggesting.tr, run, mark);
+}
+
+// Splits the writer's own suggested block outright, as Enter does: both parts stay blocks of its
+// suggestion, so one decision keeps or removes them together.
+function splitOwnBlock(suggesting: Suggesting, pos: number, after: ProseMirrorNode): number {
+  const source = suggesting.tr.doc.resolve(pos).parent;
+  const model = hasKindAttrs(after) ? after : source;
+  const id = String(source.attrs.suggestionSplitId);
+  const { attrs } = insertedBlock(suggesting, model.type.create(model.attrs), { id });
+  suggesting.tr.split(pos, 1, [{ type: model.type, attrs }]);
+  return pos + 2;
+}
+
+/**
  * Suggests splitting a text block at a position, as Enter does: at either end an empty block is
  * suggested before or after it; inside it, the block is suggested for deletion and its two halves
- * as insertions after it. Returns the caret's position, or null when it cannot be suggested.
+ * as insertions after it. The writer's own suggested block splits outright (`splitOwnBlock`).
+ * The halves copy the block's text with the suggestions it holds (`markBlocksCopied`). Returns the
+ * caret's position, or null when it cannot be suggested, as anywhere in a block suggested for
+ * deletion or by another writer, which a split would decide or nest.
  */
 export function suggestSplit(suggesting: Suggesting, pos: number, slice: Slice): number | null {
   const { tr } = suggesting;
@@ -45,6 +79,8 @@ export function suggestSplit(suggesting: Suggesting, pos: number, slice: Slice):
   const source = $pos.parent;
   const after = slice.content.lastChild;
   if (!source.isTextblock || !after || source.attrs.splitPartIndex != null) return null;
+  if (source.attrs.suggestionSplitKind)
+    return isOwnInserted(source, suggesting.author) ? splitOwnBlock(suggesting, pos, after) : null;
   const id = suggesting.newId();
   const start = $pos.before();
   const end = $pos.after();
@@ -72,8 +108,9 @@ export function suggestSplit(suggesting: Suggesting, pos: number, slice: Slice):
     suggestionSplitId: id,
   });
   addMarkInOrder(tr, { from: start + 1, to: end - 1 }, markOf(suggesting, suggesting.deletion, id));
+  noteCopiedStep(tr);
   tr.insert(end, [leading, trailing]);
-  markBlocksInserted(suggesting, [end, end + leading.nodeSize + trailing.nodeSize], id);
+  markBlocksCopied(suggesting, [end, end + leading.nodeSize + trailing.nodeSize], id);
   return end + leading.nodeSize + 1;
 }
 

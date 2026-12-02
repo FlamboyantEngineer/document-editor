@@ -16,7 +16,15 @@
             "startLine": 3,
             "id": "linkedCode-1",
             "author": "author-1",
-            "aiSession": "session-1"
+            "aiSession": "session-1",
+            "suggestionKind": "sample-suggestionSplitKind",
+            "suggestionId": "sample-suggestionSplitId",
+            "suggestionFormat": {
+              "id": "sample-suggestionFormat",
+              "author": "sample-dataAuthor",
+              "type": "linkedCode",
+              "attrs": {}
+            }
           }
         }
       ]

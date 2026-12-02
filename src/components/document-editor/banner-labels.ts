@@ -67,7 +67,11 @@ const REFUSALS: Readonly<Record<SuggestionRefusalReason, string>> = {
   block: 'Suggestions cannot record inserting this kind of block.',
   formatting: 'Suggestions cannot record this formatting change.',
   object: 'Suggestions cannot record deleting this object whole.',
+  pending:
+    'Suggestions cannot record splitting a paragraph another writer suggested, pasting paragraphs over their suggestion, deleting across paragraphs that hold it, or splitting or typing in a paragraph suggested for deletion, until that suggestion is decided.',
   other: 'Suggestions cannot record this change.',
+  othersFormatting:
+    'Suggestions cannot record this formatting over the suggestions already on this text, as when your own lies under another writer’s. Decide or withdraw one of them first.',
 };
 
 export const DEFAULT_BANNER_LABELS: BannerLabels = {

@@ -1,10 +1,12 @@
 // Keeps each stored thread's target and quote to where its text now is: once the writer pauses,
 // the threads whose text moved or changed are described again from their anchors and the store
 // told, so a reader who finds the threads by their targets (DOCE-COMMENTS-1.12) finds them where
-// the text now is.
+// the text now is, and a thread whose text an edit deleted is stored without a place
+// (DOCE-COMMENTS-2.44), so no reader places it on other text.
 
 import type { EditorState } from 'prosemirror-state';
 import { useLayoutEffect, useRef } from 'react';
+import { lostCommentThreads } from '../../engine/comment-anchors.js';
 import { describeCommentTarget } from '../../engine/index.js';
 import type { CommentTarget, CommentThread } from '../../host/index.js';
 import type { EditorContext, ShownStore } from '../document-editor/document-editor.js';
@@ -17,18 +19,35 @@ const DELAY = 800;
 
 const keyOf = (target: CommentTarget) => JSON.stringify([target.quote, target.ranges]);
 
-/** The threads whose anchors now describe another target than the one stored, with that target. */
+// The quote a thread takes from its target: the target's, unless that is blank, as for a thread on
+// an object alone, whose quote names the object (DOCE-COMMENTS-2.47).
+const quoteOf = (thread: CommentThread, target: CommentTarget) =>
+  target.quote.trim() ? target.quote : thread.quote;
+
+// The target of a thread whose text an edit deleted: its quote, and no place.
+function lostTarget(thread: CommentThread): CommentTarget | null {
+  if (!thread.target?.ranges.length) return null;
+  return { ranges: [], quote: thread.target.quote };
+}
+
+/**
+ * The threads whose anchors now describe another target than the one stored, with that target, and
+ * those whose anchor an edit took away while their stored target still places them, without one.
+ */
 function movedTargets(
   state: EditorState,
   threads: ReadonlyMap<string, CommentThread>,
 ): { threadId: string; target: CommentTarget }[] {
   const moved: { threadId: string; target: CommentTarget }[] = [];
+  const lost = lostCommentThreads(state);
   for (const thread of threads.values()) {
     if (thread.state === 'deleted' || thread.scope === 'document') continue;
-    const target = describeCommentTarget(state, thread.id);
+    const target =
+      describeCommentTarget(state, thread.id) ?? (lost.has(thread.id) ? lostTarget(thread) : null);
     if (!target) continue;
     const stored = thread.target;
-    if (stored && keyOf(stored) === keyOf(target) && thread.quote === target.quote) continue;
+    if (stored && keyOf(stored) === keyOf(target) && quoteOf(thread, target) === thread.quote)
+      continue;
     moved.push({ threadId: thread.id, target });
   }
   return moved;
@@ -74,7 +93,9 @@ export function useTargetWriteBack({
           const key = keyOf(target);
           asked.current.set(threadId, key);
           if (previous.get(threadId) === key) continue;
-          void update?.(threadId, { target, quote: target.quote }).catch(() => undefined);
+          const thread = threads.get(threadId);
+          const quote = thread ? quoteOf(thread, target) : target.quote;
+          void update?.(threadId, { target, quote }).catch(() => undefined);
         }
         return false;
       },

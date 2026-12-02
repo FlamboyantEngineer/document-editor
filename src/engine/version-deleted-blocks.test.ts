@@ -133,6 +133,38 @@ describe('deleted blocks between blocks', () => {
     expect(shownBetween(older, last)).toEqual([{ in: 'table', nodes: ['table_row: LimeGreen'] }]);
   });
 
+  it('DOCE-VERSIONS-1.3 shows a cell merged away inside the cell that took its place', () => {
+    const merged = (id: string, value: string, at: 'first' | 'last'): StoredNode => {
+      const wide: StoredNode = {
+        type: 'tableCell',
+        attrs: { id: `c${id}${at === 'first' ? '0' : '1'}`, colspan: 2 },
+        content: [paragraph(`p${id}${at === 'first' ? '0' : '1'}`, value)],
+      };
+      return { type: 'tableRow', attrs: { id: `r${id}` }, content: [wide] };
+    };
+    const older = read(
+      table('t0000001', row('1', 'Fruit', 'Colour'), row('2', 'Apple', 'Red')),
+      kept,
+    );
+    // The second cell merged into the first: its text shows in the first, after its own.
+    const left = read(
+      table('t0000001', row('1', 'Fruit', 'Colour'), merged('2', 'Apple', 'first')),
+      kept,
+    );
+    expect(shownBetween(older, left)).toEqual([{ in: 'table_cell', nodes: ['paragraph: Red'] }]);
+    const [shown] = compareVersions(older, left).flatMap((change) =>
+      change.shown ? [change.shown] : [],
+    );
+    expect(left.resolve(shown?.pos ?? 0).parent.attrs.dataId).toBe('c20');
+    expect(left.resolve(shown?.pos ?? 0).nodeBefore?.textContent).toBe('Apple');
+    // The first cell merged into the second: its text shows in the second, before its own.
+    const right = read(
+      table('t0000001', row('1', 'Fruit', 'Colour'), merged('2', 'Red', 'last')),
+      kept,
+    );
+    expect(shownBetween(older, right)).toEqual([{ in: 'table_cell', nodes: ['paragraph: Apple'] }]);
+  });
+
   it('DOCE-VERSIONS-1.3 DOCE-VERSIONS-2.7 shows everything deleted after the one new block, in order', () => {
     const older = read(heading('h0000001', 'Title'), paragraph('a0000001', 'Body'));
     const newer = read(paragraph('z0000001', ''));

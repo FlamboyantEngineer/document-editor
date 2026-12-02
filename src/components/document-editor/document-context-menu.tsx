@@ -20,6 +20,7 @@ import { composeContextMenu, type DocumentContextMenuOptions } from './context-p
 import { resolveContextTarget } from './context-target.js';
 import { createEditorContext, type EditorContextOptions } from './editor-context.js';
 import { DocumentEditorStoreContext } from './editor-store.js';
+import { runnableEntries } from './runnable-entries.js';
 import type { EditorSession } from './save-status-item.js';
 
 interface DocumentContextMenuProps extends Omit<ContextEntriesOptions, 'startComment'> {
@@ -224,6 +225,38 @@ function keepClipboardTarget(target: RefObject<unknown>) {
   return () => target.current === original;
 }
 
+/** Where the menu opens: the position, whether on a proofing mark, and the selection it left. */
+interface MenuAt {
+  readonly pos: number;
+  readonly mark?: boolean | undefined;
+  readonly left?: ReturnType<typeof selectionLeft> | undefined;
+}
+
+// The menu's entries at a position, on the state the view holds: for a reader, only those that
+// run.
+function menuItemsAt(
+  view: EditorView,
+  inputs: { props: DocumentContextMenuProps; clipboardTarget: RefObject<object> },
+  { pos, mark, left = null }: MenuAt,
+) {
+  const { startCommentRef, options: menu, shown, ...options } = inputs.props;
+  const { state } = view;
+  const target = targetAt(state, pos, { editable: options.editable, mark });
+  // The providers get the editor as its other controls see it, on the state the menu opens on; at
+  // a locked position the writer cannot edit.
+  const context = createEditorContext(view, state, {
+    ...shown,
+    editable: options.editable && !target.locked,
+  });
+  const entries = {
+    ...options,
+    ...commentOnLeft(view, left, startCommentRef.current),
+    isClipboardCurrent: keepClipboardTarget(inputs.clipboardTarget),
+  };
+  const items = composeContextMenu(view, target, { context, entries, menu });
+  return options.editable ? items : runnableEntries(items);
+}
+
 /** Opens the editor's context menu on the document of `view`. */
 export function DocumentContextMenu(props: DocumentContextMenuProps) {
   const { view } = props;
@@ -236,26 +269,11 @@ export function DocumentContextMenu(props: DocumentContextMenuProps) {
     // The opening that waits for the button's release or the next frame, cancelled on unmount.
     const pending = { cancel: () => undefined as void };
     let frame = 0;
-    const show = (
-      anchor: MenuPoint,
-      pos: number,
-      { mark, left = null }: { mark?: boolean; left?: ReturnType<typeof selectionLeft> } = {},
-    ) => {
-      const { startCommentRef, options: menu, shown, ...options } = latestRef.current;
-      const { state } = view;
-      const target = targetAt(state, pos, { editable: options.editable, mark });
-      // The providers get the editor as its other controls see it, on the state the menu opens
-      // on; at a locked position the writer cannot edit.
-      const context = createEditorContext(view, state, {
-        ...shown,
-        editable: options.editable && !target.locked,
-      });
-      const entries = {
-        ...options,
-        ...commentOnLeft(view, left, startCommentRef.current),
-        isClipboardCurrent: keepClipboardTarget(clipboardTargetRef),
-      };
-      const items = composeContextMenu(view, target, { context, entries, menu });
+    const itemsAt = (at: MenuAt) =>
+      menuItemsAt(view, { props: latestRef.current, clipboardTarget: clipboardTargetRef }, at);
+    const show = (anchor: MenuPoint, at: MenuAt) => {
+      const items = itemsAt(at);
+      const { pos } = at;
       if (items.length === 0) return;
       holdRef.current = holdAt(view, anchor, pos);
       controller.open(anchor, { items });
@@ -269,19 +287,21 @@ export function DocumentContextMenu(props: DocumentContextMenuProps) {
     };
     const onContextMenu = (event: MouseEvent) => {
       if (event.defaultPrevented) return;
-      event.preventDefault();
       const anchor = { x: event.clientX, y: event.clientY };
       const mark = onProofingMark(event.target);
       const point = { left: event.clientX, top: event.clientY };
       const left = keeps(event) ? null : selectionLeft(view, point);
       const { pos } = keeps(event) ? { pos: view.state.selection.head } : selectAt(view, point);
+      // Where a reader can run nothing, the browser's own menu comes instead.
+      if (!latestRef.current.editable && itemsAt({ pos, mark, left }).length === 0) return;
+      event.preventDefault();
       // A moved selection reaches the view once the editor commits it, a frame later. Where the
       // menu opens on the press, it opens once the button is released, or the release would land
       // outside the menu just opened and close it.
       pending.cancel();
       const open = () => {
         owner.removeEventListener('mouseup', open, true);
-        frame = owner.requestAnimationFrame(() => show(anchor, pos, { mark, left }));
+        frame = owner.requestAnimationFrame(() => show(anchor, { pos, mark, left }));
       };
       pending.cancel = () => {
         owner.removeEventListener('mouseup', open, true);
@@ -295,7 +315,7 @@ export function DocumentContextMenu(props: DocumentContextMenuProps) {
       event.preventDefault();
       const { head } = view.state.selection;
       const caret = view.coordsAtPos(head);
-      show({ x: caret.left, y: caret.bottom }, head);
+      show({ x: caret.left, y: caret.bottom }, { pos: head });
     };
     view.dom.addEventListener('mousedown', onMouseDown, true);
     view.dom.addEventListener('contextmenu', onContextMenu);

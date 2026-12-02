@@ -8,7 +8,8 @@ import { FloatingToolbar } from '@flamboyantengineer/ui-components/floating-tool
 import { type EditorState, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { memo, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { canStartComment } from '../../engine/index.js';
+import { canStartComment, matchesShortcut, shortcutsOf } from '../../engine/index.js';
+import { isKeyTaken, takeKey } from '../../engine/taken-keys.js';
 import { createHooks } from '../../utils/hooks.js';
 import { ToolbarItemGroups } from './document-toolbar.js';
 import type { EditorContext } from './editor-context.js';
@@ -106,35 +107,54 @@ function useDocumentFocus(view: EditorView | null) {
     const onDown = (event: PointerEvent) => {
       if (event.button === 0) setPressing(true);
     };
+    // A press ends when it is let go, or when the browser cancels it, as it does when a touch turns
+    // into a scroll: otherwise the toolbar would wait for a release that never comes.
     const onUp = () => setPressing(false);
     dom.addEventListener('focusin', onFocusIn);
     dom.addEventListener('focusout', onFocusOut);
     dom.addEventListener('pointerdown', onDown);
     owner?.addEventListener('pointerup', onUp);
+    owner?.addEventListener('pointercancel', onUp);
     return () => {
       dom.removeEventListener('focusin', onFocusIn);
       dom.removeEventListener('focusout', onFocusOut);
       dom.removeEventListener('pointerdown', onDown);
       owner?.removeEventListener('pointerup', onUp);
+      owner?.removeEventListener('pointercancel', onUp);
     };
   }, [view]);
   return { focused, pressing };
 }
 
-// Alt+F10 in the document moves focus to the toolbar's first control, while it shows.
-function useFocusKey(view: EditorView | null, row: RefObject<HTMLDivElement | null>) {
+// The table's `focus-toolbar` key (Alt+F10) in the document moves focus to the toolbar's first
+// control, while it shows, before the editor's toolbar would take it; Escape there
+// hides it (`onEscape`), before anything else around the document takes Escape.
+function useFocusKey(
+  view: EditorView | null,
+  row: RefObject<HTMLDivElement | null>,
+  onEscape: (view: EditorView) => void,
+) {
   useEffect(() => {
     if (!view) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'F10' || !event.altKey) return;
       const first = row.current?.querySelector<HTMLElement>('button:not([disabled])');
       if (!first) return;
-      event.preventDefault();
-      first.focus();
+      // The engine prevents every Escape's default, so a taken one is told apart (`takeKey`).
+      if (event.key === 'Escape' && !event.altKey && !event.ctrlKey && !event.metaKey) {
+        if (isKeyTaken(event)) return;
+        event.preventDefault();
+        takeKey(event);
+        onEscape(view);
+      } else if (event.defaultPrevented) {
+        return;
+      } else if (matchesShortcut(shortcutsOf(view.state), 'focus-toolbar', event)) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     view.dom.addEventListener('keydown', onKeyDown);
     return () => view.dom.removeEventListener('keydown', onKeyDown);
-  }, [view, row]);
+  }, [view, row, onEscape]);
 }
 
 /** What the selection toolbar reads. */
@@ -215,7 +235,11 @@ export const DocumentSelectionToolbar = memo(function DocumentSelectionToolbar(
   const { focused, pressing } = useDocumentFocus(view);
   const [inside, setInside] = useState(false);
   const [dismissed, setDismissed] = useState<string | null>(null);
-  useFocusKey(view, row);
+  const dismiss = useCallback((shown: EditorView) => {
+    const range = selectedText(shown.state);
+    setDismissed(range ? `${range.from}:${range.to}` : '');
+  }, []);
+  useFocusKey(view, row, dismiss);
   if (!placement) return null;
   const { range, shown, label } = placement;
   const key = range ? `${range.from}:${range.to}` : '';

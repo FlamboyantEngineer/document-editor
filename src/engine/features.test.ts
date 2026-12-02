@@ -20,9 +20,11 @@ const keysOf = (plugins: readonly Plugin[]) =>
 const EDITING_KEYS = [
   'history',
   'history-reveal',
+  'selection-reveal',
   'element-ids',
   'footnotes',
   'footnote-numbers',
+  'suggested-footnote-entries',
   'body-selection-view',
   'comment-draft',
   'comment-anchors',
@@ -42,8 +44,15 @@ const TABLE_KEYS = [
   'table-pointer',
   'plugin',
 ];
-// The gap cursor, the list joins, the emptied sections' paragraph, the document's keys with its shortcut table, and the base keymap.
-const LAST_KEYS = ['plugin', 'list-joins', 'section-fill', 'document-shortcuts', 'plugin'];
+// The gap cursor, the list joins, the emptied sections' paragraph, the paging keys, the document's keys with its shortcut table, and the base keymap.
+const LAST_KEYS = [
+  'plugin',
+  'list-joins',
+  'section-fill',
+  'page-keys',
+  'document-shortcuts',
+  'plugin',
+];
 // The typing shortcuts' input rules, the last shortcut they made, and Backspace taking it back.
 const TYPING_KEYS = ['plugin', 'typing-rules', 'plugin'];
 
@@ -59,10 +68,11 @@ describe('plugin order', () => {
   });
 
   it('DOCE-FORMAT-7.3 places the template plugins before table editing', () => {
-    const [first, reveal, ...rest] = EDITING_KEYS;
+    const [first, reveal, selectionReveal, ...rest] = EDITING_KEYS;
     expect(keysOf(createDocumentEditing(documentSchema, { template: () => TEMPLATE }))).toEqual([
       first,
       reveal,
+      selectionReveal,
       'edit-lock',
       ...rest,
       'custom-styles',

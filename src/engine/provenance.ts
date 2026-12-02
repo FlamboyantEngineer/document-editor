@@ -55,14 +55,28 @@ function laysOut(step: ReplaceStep): boolean {
   return pages;
 }
 
+const COPIED_STEPS = 'copiedSteps';
+
+/**
+ * Notes that the next step of `tr` inserts text copied from the document rather than written, as a
+ * suggested split's halves copy the block it strikes (DOCE-SUGGESTIONS-1.4): the copy keeps its
+ * writers' contributor marks (`markContributors`).
+ */
+export function noteCopiedStep(tr: Transaction): void {
+  const copied = (tr.getMeta(COPIED_STEPS) as readonly number[] | undefined) ?? [];
+  tr.setMeta(COPIED_STEPS, [...copied, tr.steps.length]);
+}
+
 // The ranges each of the writer's own changes inserted, in the document after every change.
 function insertedRanges(transactions: readonly Transaction[], own: (tr: Transaction) => boolean) {
   const ranges: Inserted[] = [];
   transactions.forEach((tr, index) => {
     if (!own(tr)) return;
     const later = transactions.slice(index + 1);
+    const copied = new Set((tr.getMeta(COPIED_STEPS) as readonly number[] | undefined) ?? []);
     tr.steps.forEach((step, stepIndex) => {
       if (!(step instanceof ReplaceStep) || step.slice.size === 0 || laysOut(step)) return;
+      if (copied.has(stepIndex)) return;
       const before = tr.docs[stepIndex];
       const part = before && newPart(before, tr.docs[stepIndex + 1] ?? tr.doc);
       if (!part) return;

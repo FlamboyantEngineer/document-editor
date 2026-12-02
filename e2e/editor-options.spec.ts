@@ -206,4 +206,29 @@ test.describe('editor options', () => {
     await expect(item).toContainText('In heading');
     expect(await draws()).toBe(before + 1);
   });
+  test('DOCE-EDITOR-6.36 keeps focus in the text when a mention is clicked, the caret on the side clicked', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('editor-options');
+    await settled(page);
+    const mention = content(page).locator('[data-mention-user-id]').first();
+    const text = page.locator('.de-document-editor__content[contenteditable="true"]').first();
+    const paragraph = content(page).locator('p:has([data-mention-user-id])').first();
+    const box = await mention.boundingBox();
+    if (!box) throw new Error('Expected the mention to show');
+    await page.mouse.click(box.x + box.width * 0.85, box.y + box.height / 2);
+    await expect(text).toBeFocused();
+    await page.keyboard.type('xy');
+    await expect(paragraph).toContainText('@Alex Doexy');
+    await page.mouse.click(box.x + box.width * 0.15, box.y + box.height / 2);
+    await expect(text).toBeFocused();
+    await page.keyboard.type('vw');
+    await expect(paragraph).toContainText('vw@Alex Doe');
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('New text');
+    await expect(text).toBeFocused();
+    await expect(content(page)).toContainText('New text');
+    await expect(mention).toHaveCount(0);
+  });
 });

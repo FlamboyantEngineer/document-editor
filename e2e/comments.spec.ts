@@ -300,7 +300,12 @@ test.describe('comments lab', () => {
     await suggestion.getByRole('textbox', { name: 'Reply' }).fill('Agreed.');
     await suggestion.getByRole('button', { name: 'Reply' }).click();
     await expect(suggestion).toContainText('Agreed.');
-    await expect(content(page).locator('ins[data-comment-id]')).toHaveText('each');
+    // Grace Hopper's suggestion keeps its marks as she left them; the reply's thread names it
+    // (DOCE-COMMENTS-2.41).
+    await expect(content(page).locator('ins', { hasText: 'each' })).not.toHaveAttribute(
+      'data-comment-id',
+      /./,
+    );
     await suggestion.getByRole('button', { name: 'Accept' }).click();
     await expect(content(page)).toContainText('The log keeps each report');
     await expect(card(page, 'Agreed.')).toHaveCount(0);
@@ -694,7 +699,7 @@ test.describe('comments lab', () => {
     await page.getByLabel('A thread for each suggestion').check();
     await selectText(page, 'keeps');
     await page.keyboard.press('Control+b');
-    const formatted = card(page, 'Change the formatting');
+    const formatted = card(page, 'Bold');
     await expect(formatted.locator('time')).toBeVisible();
     // Later pauses find the thread by the suggestion it names and start no other.
     for (const typed of [' One', ' Two']) {
@@ -704,7 +709,7 @@ test.describe('comments lab', () => {
       await expect(card(page, typed.trim()).locator('time')).toBeVisible();
     }
     await expect(formatted).toHaveCount(1);
-    await formatted.getByText('Change the formatting').click();
+    await formatted.getByText('Bold', { exact: true }).click();
     await formatted.getByRole('textbox', { name: 'Reply' }).fill('Why bold?');
     await formatted.getByRole('button', { name: 'Reply' }).click();
     await expect(formatted.getByText('Why bold?')).toBeVisible();

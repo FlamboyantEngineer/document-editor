@@ -3,7 +3,14 @@
 // restores that formatting and accepting it drops the record. Text marks record it in a format
 // change mark; blocks in their `suggestionFormat` attribute.
 
-import type { Attrs, Mark, Node as ProseMirrorNode, NodeType } from 'prosemirror-model';
+import {
+  type Attrs,
+  Mark,
+  type MarkType,
+  type Node as ProseMirrorNode,
+  type NodeType,
+  type Schema,
+} from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import {
   AddMarkStep,
@@ -14,13 +21,26 @@ import {
   type Step,
 } from 'prosemirror-transform';
 import { identityAttributesOf } from '../model/schema/element-attributes.js';
+import { addMarkInOrder } from '../model/schema/mark-order.js';
+import { decideFormatChange } from './format-change-decisions.js';
+import {
+  cannotRecordFormatting,
+  chainOf,
+  changedTypesOf,
+  formatChangesOf,
+  formatsOf,
+  formattingMarkOf,
+  formattingOf,
+  overOf,
+  type RecordedMark,
+  recordedMarkOf,
+  same,
+  sameRecorded,
+  type SuggestedFormat,
+  typesBetween,
+  UNTRACKED_MARKS,
+} from './format-change-marks.js';
 import { inlineRuns, type Suggesting } from './suggestions.js';
-
-/** A mark as a format change records it. */
-interface RecordedMark {
-  readonly type: string;
-  readonly attrs: Attrs;
-}
 
 /** What a block's `suggestionFormat` holds: the suggestion, and the type and attributes before. */
 export interface BlockFormatRecord {
@@ -30,16 +50,6 @@ export interface BlockFormatRecord {
   readonly attrs: Attrs;
 }
 
-// Marks that are not formatting: review, authorship and references.
-const UNTRACKED_MARKS = new Set([
-  'insertion',
-  'deletion',
-  'format_change',
-  'comment_highlight',
-  'contributor',
-  'reference',
-]);
-
 // Block attributes the pagination sets: layout, not formatting.
 const layoutAttrs = new Set(['orphanedListContinuation', 'continuationPlaceholder']);
 
@@ -47,11 +57,6 @@ const layoutAttrs = new Set(['orphanedListContinuation', 'continuationPlaceholde
 // schema declares it, which covers the review attributes and a host's own (DOCE-SCHEMA-2.3).
 const isUntrackedAttr = (type: NodeType, name: string) =>
   layoutAttrs.has(name) || identityAttributesOf(type).some((attribute) => attribute.name === name);
-
-const formattingOf = (marks: readonly Mark[]): RecordedMark[] =>
-  marks
-    .filter((mark) => !UNTRACKED_MARKS.has(mark.type.name))
-    .map((mark) => ({ type: mark.type.name, attrs: mark.attrs }));
 
 // A block's formatting attributes that differ from their defaults, as a record keeps them.
 function formatAttrsOf(node: ProseMirrorNode): Attrs {
@@ -65,32 +70,8 @@ function formatAttrsOf(node: ProseMirrorNode): Attrs {
   );
 }
 
-// JSON with object keys sorted, so equal values read back in another order compare equal.
-const stable = (value: unknown): string =>
-  JSON.stringify(value, (_key, each: unknown) =>
-    each && typeof each === 'object' && !Array.isArray(each)
-      ? Object.fromEntries(Object.entries(each).sort(([x], [y]) => x.localeCompare(y)))
-      : each,
-  );
-const same = (a: unknown, b: unknown) => stable(a) === stable(b);
-
 const canRecord = (node: ProseMirrorNode) =>
   Object.hasOwn(node.type.spec.attrs ?? {}, 'suggestionFormat');
-
-/**
- * A run's marks as rejecting its format change would leave them: the formatting recorded before
- * the change, with its review, authorship and reference marks; its own marks without one.
- */
-export function marksBeforeFormatChange(node: ProseMirrorNode): readonly Mark[] {
-  const { schema } = node.type;
-  const mark = schema.marks.format_change?.isInSet(node.marks);
-  if (!mark) return node.marks;
-  let marks: readonly Mark[] = node.marks.filter((each) => UNTRACKED_MARKS.has(each.type.name));
-  for (const { type, attrs } of mark.attrs.before as RecordedMark[]) {
-    marks = schema.marks[type]?.create(attrs).addToSet(marks) ?? marks;
-  }
-  return marks;
-}
 
 /**
  * A block's type and attributes as rejecting its suggested block formatting would leave them, its
@@ -124,31 +105,85 @@ function isOwnInsertion(suggesting: Suggesting, marks: readonly Mark[]) {
   return Boolean(inserted && inserted.attrs.dataAuthor === suggesting.author);
 }
 
-// Records a mark step's change on each run it touched.
+// A run's formatting with the recorded types as recorded, in the schema's mark order.
+function recordedList(
+  marks: readonly Mark[],
+  recorded: ReadonlyMap<string, RecordedMark | null>,
+  schema: Schema,
+): RecordedMark[] {
+  const list = formattingOf(marks).filter((mark) => !recorded.has(mark.type));
+  for (const mark of recorded.values()) if (mark) list.push(mark);
+  return formattingOf(
+    Mark.setFrom(list.flatMap(({ type, attrs }) => schema.marks[type]?.create(attrs) ?? [])),
+  );
+}
+
+// The ids a writer's format change is over: those it was over, and every other format change on
+// the run that changes one of its types.
+function overFor(own: Mark | undefined, marks: readonly Mark[], types: Iterable<string>) {
+  const over = new Set(own ? overOf(own) : []);
+  for (const type of types)
+    for (const other of chainOf(marks, type))
+      if (other !== own) over.add(String(other.attrs.dataId));
+  return over;
+}
+
+// The format change a writer's change leaves on a run: the writer's own change, if any, with the
+// types this change changed added, each recorded as it was before the writer first changed it,
+// and the types back as recorded dropped; null when none is left.
+function ownRecord(
+  suggesting: Suggesting,
+  run: { readonly marks: readonly Mark[]; readonly now: readonly Mark[] },
+  { own, id, type: formatChange }: { own: Mark | undefined; id: string; type: MarkType },
+): Mark | null {
+  const { schema } = suggesting.tr.doc.type;
+  const ownTypes = own ? changedTypesOf(own, run.marks) : new Set<string>();
+  const types = new Set([
+    ...ownTypes,
+    ...typesBetween(formattingOf(run.marks), formattingOf(run.now)),
+  ]);
+  const recorded = new Map<string, RecordedMark | null>();
+  for (const type of types) {
+    const was =
+      own && ownTypes.has(type) ? recordedMarkOf(own, type) : formattingMarkOf(run.marks, type);
+    if (!sameRecorded(was, formattingMarkOf(run.now, type))) recorded.set(type, was);
+  }
+  if (!recorded.size) return null;
+  const before = recordedList(run.now, recorded, schema);
+  const over = overFor(own, run.marks, recorded.keys());
+  return formatChange.create({
+    dataId: own ? own.attrs.dataId : id,
+    dataAuthor: suggesting.author,
+    commentId: own?.attrs.commentId ?? null,
+    before,
+    changed: [...recorded.keys()].sort(),
+    over: over.size ? [...over].sort() : null,
+  });
+}
+
+// Records a mark step's change on each run it touched, beside or over any other writer's format
+// change.
+// False when the step failed, or cannot be recorded over the others (`cannotRecordFormatting`).
 function recordMarks(suggesting: Suggesting, step: AddMarkStep | RemoveMarkStep): boolean {
   const { tr } = suggesting;
   const formatChange = tr.doc.type.schema.marks.format_change;
   const before = inlineRuns(tr.doc, step.from, step.to);
   if (tr.maybeStep(step).failed) return false;
   if (!formatChange) return true;
-  const own = before
-    .map((run) => formatChange.isInSet(run.marks))
-    .find((mark) => mark?.attrs.dataAuthor === suggesting.author);
-  const id = own ? String(own.attrs.dataId) : suggesting.newId();
-  for (const run of before) {
-    if (isOwnInsertion(suggesting, run.marks)) continue;
-    const recorded = formatChange.isInSet(run.marks);
-    const original = recorded ? (recorded.attrs.before as RecordedMark[]) : formattingOf(run.marks);
-    const now = formattingOf(tr.doc.nodeAt(run.from)?.marks ?? []);
-    tr.removeMark(run.from, run.to, formatChange);
-    if (same(original, now)) continue;
-    const attrs = {
-      dataId: recorded?.attrs.dataAuthor === suggesting.author ? recorded.attrs.dataId : id,
-      dataAuthor: suggesting.author,
-      commentId: recorded?.attrs.commentId ?? null,
-      before: original,
-    };
-    tr.addMark(run.from, run.to, formatChange.create(attrs));
+  const mine = (record: Mark) => record.attrs.dataAuthor === suggesting.author;
+  const runs = before
+    .filter((run) => !isOwnInsertion(suggesting, run.marks))
+    .map((run) => ({ ...run, now: tr.doc.nodeAt(run.from)?.marks ?? [] }));
+  if (runs.some((run) => cannotRecordFormatting(run.marks, run.now, suggesting.author)))
+    return false;
+  const existing = runs.flatMap((run) => formatChangesOf(run.marks)).find(mine);
+  const id = existing ? String(existing.attrs.dataId) : suggesting.newId();
+  for (const run of runs) {
+    if (!typesBetween(formattingOf(run.marks), formattingOf(run.now)).size) continue;
+    const own = formatChangesOf(run.marks).find(mine);
+    const next = ownRecord(suggesting, run, { own, id, type: formatChange });
+    if (own) tr.removeMark(run.from, run.to, own);
+    if (next) addMarkInOrder(tr, run, next);
   }
   return true;
 }
@@ -160,6 +195,15 @@ function isLeftAlone(suggesting: Suggesting, step: Step, node: ProseMirrorNode |
   if (step instanceof AttrStep && isUntrackedAttr(node.type, step.attr)) return true;
   const { suggestionSplitKind, dataAuthor } = node.attrs;
   return suggestionSplitKind === 'insertion' && dataAuthor === suggesting.author;
+}
+
+/** Whether a block's type or formatting attributes differ between two versions of it. */
+export function changesBlockFormat(
+  was: ProseMirrorNode | null | undefined,
+  now: ProseMirrorNode | null | undefined,
+): boolean {
+  if (!was || !now) return false;
+  return was.type !== now.type || !same(formatAttrsOf(was), formatAttrsOf(now));
 }
 
 // Records a block step's change of type or attributes on the block. False for a step that failed,
@@ -179,6 +223,8 @@ function recordBlock(suggesting: Suggesting, step: Step, pos: number): boolean {
   const now = { type: after.type.name, attrs: formatAttrsOf(after) };
   const before = { type: original.type, attrs: original.attrs };
   if (!canRecord(after)) return same(before, now);
+  // Another writer's suggested block formatting is theirs to keep: a change over it is not made.
+  if (record && record.author !== suggesting.author) return !changesBlockFormat(node, after);
   const next: BlockFormatRecord | null = same(before, now)
     ? null
     : { id: record?.id ?? suggesting.newId(), author: suggesting.author, ...before };
@@ -212,34 +258,29 @@ export function suggestFormatting(
   return false;
 }
 
-/** A node's format change parts: its run's format change mark, or its block record. */
+/** A node's format change parts: its run's format change marks, and its block record. */
 export function formatPartsOf(node: ProseMirrorNode) {
-  const parts: { dataId: string | null; thread: string | null; author: string | null }[] = [];
+  const parts: {
+    dataId: string | null;
+    thread: string | null;
+    author: string | null;
+    formats: readonly SuggestedFormat[];
+  }[] = [];
   const block = blockFormatOf(node);
-  if (block) parts.push({ dataId: block.id, thread: null, author: block.author });
-  const mark = node.type.schema.marks.format_change?.isInSet(node.marks);
-  if (mark) {
-    const text = (value: unknown) => (typeof value === 'string' && value ? value : null);
+  if (block) {
+    const formats = [{ change: 'set' as const, type: node.type.name }];
+    parts.push({ dataId: block.id, thread: null, author: block.author, formats });
+  }
+  const text = (value: unknown) => (typeof value === 'string' && value ? value : null);
+  for (const mark of formatChangesOf(node.marks)) {
     parts.push({
       dataId: text(mark.attrs.dataId),
       thread: text(mark.attrs.commentId),
       author: text(mark.attrs.dataAuthor),
+      formats: formatsOf(mark, node.marks),
     });
   }
   return parts;
-}
-
-// Puts a run's formatting back as a format change recorded it.
-function restoreMarks(tr: Transaction, [from, to]: readonly [number, number], mark: Mark) {
-  const { schema } = tr.doc.type;
-  const node = tr.doc.nodeAt(from);
-  for (const each of node?.marks ?? []) {
-    if (!UNTRACKED_MARKS.has(each.type.name)) tr.removeMark(from, to, each);
-  }
-  for (const { type, attrs } of mark.attrs.before as RecordedMark[]) {
-    const markType = schema.marks[type];
-    if (markType) tr.addMark(from, to, markType.create(attrs));
-  }
 }
 
 /**
@@ -265,10 +306,16 @@ export function decideFormatting(
       tr.setNodeAttribute(pos, 'suggestionFormat', null);
     }
   }
-  const mark = tr.doc.type.schema.marks.format_change?.isInSet(node.marks);
-  if (!mark || !chosen(mark.attrs.dataId as string | null, mark.attrs.commentId as string | null))
-    return;
   const range = [pos, pos + node.nodeSize] as const;
-  if (reject) restoreMarks(tr, range, mark);
-  tr.removeMark(range[0], range[1], mark);
+  const decided = new Set<Mark>();
+  for (;;) {
+    const record = formatChangesOf(tr.doc.nodeAt(pos)?.marks ?? []).find(
+      (mark) =>
+        ![...decided].some((each) => each.attrs.dataId === mark.attrs.dataId) &&
+        chosen(mark.attrs.dataId as string | null, mark.attrs.commentId as string | null),
+    );
+    if (!record) return;
+    decided.add(record);
+    decideFormatChange(tr, range, { record, reject });
+  }
 }

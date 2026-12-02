@@ -1,4 +1,6 @@
+import { joinBackward, splitBlock } from 'prosemirror-commands';
 import type { Command, EditorState } from 'prosemirror-state';
+import type { DecorationSet } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import {
   caretAt,
@@ -8,8 +10,10 @@ import {
   paragraph,
   runCommand,
   text,
+  textPos,
 } from '../../test/footnote-fixtures.js';
 import { insertFootnote } from './footnotes.js';
+import { createSuggestedFootnoteEntries } from './suggested-footnote-entries.js';
 import { acceptAllSuggestions, rejectAllSuggestions } from './suggestion-decisions.js';
 import { suggestTransaction } from './suggestions.js';
 
@@ -65,5 +69,93 @@ describe('a footnote suggested', () => {
     const rejected = runCommand(suggested(), rejectAllSuggestions);
     expect(footnoteParts(rejected)).toEqual(['marker:n1', 'entry:n1:Old']);
     expect(footnoteParts(rejected, 'number')).toEqual(['marker:1', 'entry:1:Old']);
+  });
+});
+
+describe('the entry of a suggested marker', () => {
+  const withEntries = (state: EditorState) =>
+    state.reconfigure({ plugins: [...state.plugins, createSuggestedFootnoteEntries()] });
+
+  // Each entry the view marks, as its footnote's id and the change its marker's suggestion makes.
+  const marked = (state: EditorState) => {
+    const plugin = state.plugins.at(-1);
+    const set = plugin?.getState(state) as DecorationSet | undefined;
+    return (set?.find() ?? []).map((decoration) => {
+      const node = state.doc.nodeAt(decoration.from);
+      const change = (decoration.spec as { footnoteSuggestion?: string }).footnoteSuggestion;
+      return `${String(node?.attrs.footnoteId)}:${change ?? ''}`;
+    });
+  };
+
+  const deleteMarker: Command = (state, dispatch) => {
+    const pos = textPos(state, ' and', 0) - 1;
+    dispatch?.(state.tr.delete(pos, pos + 1));
+    return true;
+  };
+
+  const start = () =>
+    withEntries(footnoteState([paragraph(text('One'), note('n1', 'First'), text(' and two.'))]));
+
+  it('DOCE-FOOTNOTES-1.8 marks the entry of a marker suggested for deletion, until it is decided', () => {
+    const state = suggest(start(), deleteMarker);
+    expect(markerMarks(state)).toEqual(['deletion']);
+    expect(marked(state)).toEqual(['n1:deletion']);
+    const typed = runCommand(caretAt(state, 'First', 5), (each, dispatch) => {
+      dispatch?.(each.tr.insertText('!'));
+      return true;
+    });
+    expect(marked(typed)).toEqual(['n1:deletion']);
+    expect(marked(runCommand(state, rejectAllSuggestions))).toEqual([]);
+    expect(marked(runCommand(state, acceptAllSuggestions))).toEqual([]);
+  });
+
+  it('DOCE-FOOTNOTES-1.8 marks the entry of a suggested footnote as inserted', () => {
+    const state = suggest(caretAt(start(), 'two', 3), insertFootnote({ newId: () => 'n0' }));
+    expect(marked(state)).toEqual(['n0:insertion']);
+    expect(marked(start())).toEqual([]);
+  });
+});
+
+describe('a footnote in a suggested split or join', () => {
+  let ids = 0;
+  const suggestAs = (state: EditorState, command: Command): EditorState => {
+    let next = state;
+    command(state, (tr) => {
+      const rewritten = suggestTransaction(tr, state, {
+        author: 'writer',
+        newId: () => `s${String((ids += 1)).padStart(7, '0')}`,
+      });
+      if (!rewritten) throw new Error('The change was not suggested.');
+      next = state.apply(rewritten);
+    });
+    return next;
+  };
+  const noted = () =>
+    footnoteState([
+      paragraph(text('A note follows this sentence'), note('n1', 'Source'), text(' and goes on.')),
+      paragraph(text('Second paragraph.')),
+    ]);
+
+  it('DOCE-FOOTNOTES-1.3 DOCE-SUGGESTIONS-1.4 lists the note once while a split is pending, its id kept whichever way it goes', () => {
+    const split = suggestAs(caretAt(noted(), ' goes'), splitBlock);
+    expect(footnoteParts(split)).toEqual(['marker:n1', 'marker:n1', 'entry:n1:Source']);
+    expect(footnoteParts(split, 'number')).toEqual(['marker:1', 'marker:1', 'entry:1:Source']);
+    expect(footnoteParts(runCommand(split, acceptAllSuggestions))).toEqual([
+      'marker:n1',
+      'entry:n1:Source',
+    ]);
+    expect(footnoteParts(runCommand(split, rejectAllSuggestions))).toEqual([
+      'marker:n1',
+      'entry:n1:Source',
+    ]);
+  });
+
+  it('DOCE-FOOTNOTES-1.3 DOCE-SUGGESTIONS-1.9 lists the note once while a join is pending, its id kept once accepted', () => {
+    const joined = suggestAs(caretAt(noted(), 'Second'), joinBackward);
+    expect(footnoteParts(joined)).toEqual(['marker:n1', 'marker:n1', 'entry:n1:Source']);
+    expect(footnoteParts(runCommand(joined, acceptAllSuggestions))).toEqual([
+      'marker:n1',
+      'entry:n1:Source',
+    ]);
   });
 });

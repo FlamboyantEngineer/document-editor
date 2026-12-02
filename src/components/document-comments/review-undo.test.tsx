@@ -10,6 +10,7 @@ import {
   redoCommand,
   undoCommand,
 } from '../../engine/index.js';
+import { acceptSuggestion } from '../../engine/suggestion-decisions.js';
 import type { DocumentEditorHandle } from '../document-editor/editor-handle.js';
 
 installEditorDom();
@@ -107,5 +108,35 @@ describe('Undo and the comment threads', () => {
         decision: { decision: 'accept' },
       }),
     );
+  });
+  it('DOCE-COMMENTS-2.46 returns a thread resolved before its suggestion was accepted to resolved on undo', async () => {
+    const user = userEvent.setup();
+    const store = host();
+    const handle = createRef<DocumentEditorHandle>();
+    render(<Harness host={store} handleRef={handle} />);
+    const margin = screen.getByRole('list', { name: 'Comments' });
+    const card = (await within(margin).findByText('epsilon')).closest('[role="listitem"]');
+    if (!(card instanceof HTMLElement)) throw new Error('The suggestion should show.');
+    await user.click(within(card).getByText('epsilon'));
+    await user.type(within(card).getByRole('textbox', { name: 'Reply' }), 'Fine as is.');
+    await user.click(within(card).getByRole('button', { name: 'Reply' }));
+    await within(card).findByText('Fine as is.');
+    const discussed = async () => (await threadsOf(store)).find((each) => each.suggestion === 's1');
+    const id = (await discussed())?.id ?? '';
+    await act(async () => {
+      await store.comments?.setState('doc', id, 'resolved');
+    });
+    const resolved = await discussed();
+    step(handle.current, acceptSuggestion('s1'));
+    await waitFor(async () =>
+      expect(await discussed()).toMatchObject({ decision: { decision: 'accept' } }),
+    );
+    step(handle.current, undoCommand);
+    await waitFor(async () => expect((await discussed())?.decision ?? null).toBeNull());
+    expect(await discussed()).toMatchObject({
+      state: 'resolved',
+      resolvedBy: resolved?.resolvedBy,
+      resolvedAt: resolved?.resolvedAt,
+    });
   });
 });

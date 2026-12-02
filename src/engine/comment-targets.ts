@@ -1,7 +1,8 @@
 // Portable comment targets: where a thread's text is, by the element id of each text block it
 // marks and offsets inside it, with the text, so a thread can be found again without its marks,
 // as a shared room's commenters keep it, and a thread whose marks were lost can be anchored again.
-// A text block's offsets count each character and each inline object as one, as positions do.
+// A text block's offsets count positions: each character as one, and each inline object as the
+// positions it takes.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Command, EditorState } from 'prosemirror-state';
@@ -9,6 +10,7 @@ import type { CommentTarget, CommentTargetRange } from '../host/index.js';
 import {
   commentAnchorByThread,
   commentAnchors,
+  lostCommentThreads,
   placeCommentAnchors,
   type PlacedAnchor,
   placedCommentRanges,
@@ -23,6 +25,7 @@ import {
   outOfHistory,
   removeCommentAnchor,
 } from './comments.js';
+import { withoutSplitCopies } from './split-copies.js';
 
 /** Where a target was found: its ranges, and whether each was where the target said. */
 export interface ResolvedTarget {
@@ -55,17 +58,54 @@ export interface ThreadReconcileReport {
   readonly unknown: string[];
 }
 
-// The text of a text block with each inline object as one character, so offsets are positions.
-const blockText = (block: ProseMirrorNode) =>
-  block.textBetween(0, block.content.size, undefined, '￼');
+// The text of a text block with each position an inline object takes as one character, so
+// offsets are positions: one for a picture or a mention, as many as an equation with its LaTeX
+// inside takes.
+function blockText(block: ProseMirrorNode): string {
+  let text = '';
+  block.forEach((child) => {
+    text += child.isText ? (child.text ?? '') : '￼'.repeat(child.nodeSize);
+  });
+  return text;
+}
 
 /**
- * The portable target of a thread's anchor in an editor's document; null when the document does
- * not anchor it, or a text block it marks has no element id.
+ * The portable target of a thread's anchor in an editor's document, with the anchor a pending
+ * split copied into its halves read once, in the struck block; null when the document does not
+ * anchor it, or a text block it marks has no element id.
  */
 export function describeCommentTarget(state: EditorState, thread: string): CommentTarget | null {
   const anchor = commentAnchorByThread(state, thread);
-  return anchor ? targetOf(state.doc, anchor.ranges, anchor.text) : null;
+  if (!anchor) return null;
+  // A pending split's copies of the anchor, and a pending move's pasted copy, are read as
+  // rejecting them leaves them.
+  const ranges = rangesAsRejected(state.doc, withoutSplitCopies(state.doc, anchor.ranges));
+  if (ranges === anchor.ranges) return targetOf(state.doc, ranges, anchor.text);
+  const quote = ranges.map(({ from, to }) => state.doc.textBetween(from, to, ' ', '￼')).join(' ');
+  return targetOf(state.doc, ranges, quote);
+}
+
+// Whether a suggestion inserts all of a range's text.
+function isInserted(doc: ProseMirrorNode, { from, to }: CommentRange): boolean {
+  let inserted = true;
+  doc.nodesBetween(from, to, (node) => {
+    if (node.isInline && !node.marks.some((mark) => mark.type.name === 'insertion')) {
+      inserted = false;
+    }
+    return inserted;
+  });
+  return inserted;
+}
+
+// The ranges a thread's target describes: an anchor on text moved while suggesting stands both in
+// the suggested deletion and in the suggested insertion (DOCE-COMMENTS-2.45), and until they are
+// decided the target reads them as rejected, from the ranges no suggestion inserts.
+function rangesAsRejected(
+  doc: ProseMirrorNode,
+  ranges: readonly CommentRange[],
+): readonly CommentRange[] {
+  const kept = ranges.filter((range) => !isInserted(doc, range));
+  return kept.length > 0 && kept.length < ranges.length ? kept : ranges;
 }
 
 /**
@@ -136,10 +176,31 @@ function blocksById(doc: ProseMirrorNode) {
   return blocks;
 }
 
-// The occurrence of a text in a block's text nearest an offset, or -1.
+// A letter or a digit of any script, which a word is made of.
+const wordCharacter = /[\p{L}\p{N}\p{M}]/u;
+
+// Whether a text found in a block's text at an offset stands as whole words there: where the text
+// begins or ends with a letter, the block's text does not go on with another.
+function isWholeWords(text: string, value: string, at: number): boolean {
+  const joins = (inside: string | undefined, outside: string | undefined) =>
+    inside !== undefined &&
+    outside !== undefined &&
+    wordCharacter.test(inside) &&
+    wordCharacter.test(outside);
+  return !joins(value.at(0), text[at - 1]) && !joins(value.at(-1), text[at + value.length]);
+}
+
+// The offsets of a text in a block's text where it stands as whole words.
+function* wholeWordsIn(text: string, value: string): Generator<number> {
+  for (let at = text.indexOf(value); at >= 0; at = text.indexOf(value, at + 1)) {
+    if (isWholeWords(text, value, at)) yield at;
+  }
+}
+
+// The occurrence of a text as whole words in a block's text nearest an offset, or -1.
 function nearest(text: string, value: string, near: number): number {
   let best = -1;
-  for (let at = text.indexOf(value); at >= 0; at = text.indexOf(value, at + 1)) {
+  for (const at of wholeWordsIn(text, value)) {
     if (best < 0 || Math.abs(at - near) < Math.abs(best - near)) best = at;
   }
   return best;
@@ -147,7 +208,8 @@ function nearest(text: string, value: string, near: number): number {
 
 type Blocks = ReturnType<typeof blocksById>;
 
-// A target range in its element: at its offsets when its text is there, else its text nearest.
+// A target range in its element: at its offsets when its text is there, else its text nearest as
+// whole words.
 function resolveRange(blocks: Blocks, range: CommentTargetRange) {
   const block = blocks.get(range.element);
   if (!block || !range.text) return null;
@@ -160,32 +222,38 @@ function resolveRange(blocks: Blocks, range: CommentTargetRange) {
   return { from: block.start + at, to: block.start + at + range.text.length, exact: false };
 }
 
-// The quote's first occurrence inside one text block of a document.
-function findQuote(blocks: Blocks, quote: string): CommentRange | null {
+// The quote's first occurrence as whole words inside one text block of a document: in the
+// target's own elements first, in their order, then in any other.
+function findQuote(blocks: Blocks, target: CommentTarget): CommentRange | null {
+  const { quote } = target;
   if (!quote.trim()) return null;
-  for (const { node, start } of blocks.values()) {
-    const at = blockText(node).indexOf(quote);
-    if (at >= 0) return { from: start + at, to: start + at + quote.length };
+  const own = target.ranges.flatMap(({ element }) => blocks.get(element) ?? []);
+  for (const { node, start } of new Set([...own, ...blocks.values()])) {
+    const at = wholeWordsIn(blockText(node), quote).next();
+    if (!at.done) return { from: start + at.value, to: start + at.value + quote.length };
   }
   return null;
 }
 
+// A target without ranges is a thread whose text was deleted: it keeps its quote and places
+// nowhere (DOCE-COMMENTS-2.44).
 function resolveIn(blocks: Blocks, target: CommentTarget): ResolvedTarget | null {
+  if (target.ranges.length === 0) return null;
   const found = target.ranges.map((range) => resolveRange(blocks, range));
-  if (found.length > 0 && found.every((range) => range !== null)) {
+  if (found.every((range) => range !== null)) {
     return {
       ranges: found.map(({ from, to }) => ({ from, to })).sort((a, b) => a.from - b.from),
       exact: found.every((range) => range.exact),
     };
   }
-  const quoted = findQuote(blocks, target.quote);
+  const quoted = findQuote(blocks, target);
   return quoted ? { ranges: [quoted], exact: false } : null;
 }
 
 /**
  * Finds a target in a document: each range at its offsets in its element when its text is still
- * there, else its text nearest them in that element, else the quote in any one text block; null
- * when none is found.
+ * there, else its text nearest them as whole words in that element, else the quote as whole words
+ * in one text block, its own elements first; null when none is found or the target has no ranges.
  */
 export function resolveCommentTarget(
   doc: ProseMirrorNode,
@@ -259,11 +327,13 @@ const isPlaceable = (thread: AnchoredThread) => thread.scope !== 'document' && !
 export function anchorThreads(threads: readonly AnchoredThread[]): Command {
   return (state, dispatch) => {
     const marked = new Set(listCommentAnchors(state.doc).map((anchor) => anchor.thread));
+    const lost = lostCommentThreads(state);
     const before = placedCommentRanges(state);
     let blocks: Blocks | null = null;
     const placed = new Map<string, PlacedAnchor>();
     for (const thread of threads) {
-      if (!isPlaceable(thread) || marked.has(thread.id) || !thread.target) continue;
+      if (!isPlaceable(thread) || marked.has(thread.id) || lost.has(thread.id)) continue;
+      if (!thread.target) continue;
       const kept = before.get(thread.id);
       blocks ??= kept ? null : blocksById(state.doc);
       const ranges = kept ?? (blocks && resolveIn(blocks, thread.target)?.ranges);
@@ -280,7 +350,8 @@ export function anchorThreads(threads: readonly AnchoredThread[]): Command {
  */
 export function unplacedThreads(state: EditorState, threads: readonly AnchoredThread[]): string[] {
   const anchored = new Set(commentAnchors(state).map((anchor) => anchor.thread));
+  const lost = lostCommentThreads(state);
   return threads
-    .filter((thread) => isPlaceable(thread) && !anchored.has(thread.id))
+    .filter((thread) => isPlaceable(thread) && !anchored.has(thread.id) && !lost.has(thread.id))
     .map(({ id }) => id);
 }

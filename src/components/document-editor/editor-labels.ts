@@ -70,6 +70,11 @@ export interface DocumentEditorLabels
   /** Copies the math's drawing as a picture. */
   readonly copyEquationImage: string;
   readonly addComment: string;
+  /**
+   * Says why the comment key started no comment: there is no text, equation, picture or mention
+   * selected, and the caret's paragraph is empty (DOCE-COMMENTS-2.47).
+   */
+  readonly commentCannotStart: string;
   readonly copyLink: string;
   readonly clearFormatting: string;
   readonly acceptSuggestion: string;
@@ -102,6 +107,8 @@ export interface DocumentEditorLabels
   /** Names a column's handle, such as `Column 3`. */
   readonly columnHandle: (column: number) => string;
   readonly statusBar: string;
+  /** Names the status bar's button that shows the items it has no room for. */
+  readonly moreStatus: string;
   /** Names the frame that scrolls the document. */
   readonly viewport: string;
   /** Shown in place of the pages when they could not be laid out for the first time. */
@@ -146,6 +153,8 @@ export interface DocumentEditorLabels
     Record<'editing' | 'reviewing' | 'viewing' | 'idle' | 'away', string>
   >;
   readonly find: string;
+  /** The Edit menu's entry that opens the find bar at its replacement. */
+  readonly replaceInDocument: string;
   /** Names the search pane's query box, apart from the find bar's. */
   readonly searchDocument: string;
   /** Names where a search result is when no heading comes before it. */
@@ -204,6 +213,8 @@ export const DEFAULT_EDITOR_LABELS: DocumentEditorLabels = {
   copyEquationLatex: "Copy equation's LaTeX",
   copyEquationImage: 'Copy equation as image',
   addComment: 'Comment',
+  commentCannotStart:
+    'Nothing to comment on here: select text, an equation, a picture or a mention first.',
   copyLink: 'Copy link',
   clearFormatting: 'Clear formatting',
   acceptSuggestion: 'Accept suggestion',
@@ -234,6 +245,7 @@ export const DEFAULT_EDITOR_LABELS: DocumentEditorLabels = {
   rowHandle: (row) => `Row ${String(row)}`,
   columnHandle: (column) => `Column ${String(column)}`,
   statusBar: 'Document status',
+  moreStatus: 'More status',
   viewport: 'Document view',
   layoutFailed: 'The pages could not be laid out.',
   pageStatus: (page, pages) => `Page ${count.format(page)} of ${count.format(pages)}`,
@@ -267,6 +279,7 @@ export const DEFAULT_EDITOR_LABELS: DocumentEditorLabels = {
     away: 'Away',
   },
   find: 'Find in document',
+  replaceInDocument: 'Replace in document',
   searchDocument: 'Search the document',
   searchNoSection: 'Untitled section',
   matchCase: 'Match case',
