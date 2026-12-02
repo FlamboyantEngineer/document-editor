@@ -300,6 +300,15 @@ A room shall keep the variable texts a document stores (the top node's `values`,
 Implementation: `src/collab/delta.ts`, `src/collab/replay.ts`, `src/collab/guard-shape.ts`, `docs/collaboration.md`
 Verification: `src/collab/document-values-room.test.ts`, `src/collab/room-change-guard-security.test.ts`
 
+### DOCE-COLLAB-6.10 - Flowing text with a marker per block
+
+A room's content shall have one layout, chosen in one place (`ROOM_LAYOUT`), which every writer and reader of it uses: the tree, where every block is a shared type of its own, or the flowing layout, built beside it until the binding, the guard and every room reader take it. In the flowing layout a flow container, a node holding blocks with a paragraph among them that is no wrapper (the document, a page's content, header and footer, a table cell or header cell, a column, an embed, a script block and a template block), shall hold its blocks as one flow: each textblock a marker, a shared type named `¶` of one unit that starts its block, holding the block's node type (`#type`) and stored attributes, followed by its inline content as a textblock holds it in the tree; any other block a shared type of its own, laid out by these same rules. Wrappers (bullet and ordered lists, list items and quotes) shall hold no shared type: every block they hold names them, from the outside in, with their stored attributes, in its `#in` attribute, and a reader makes one wrapper of consecutive blocks naming the same type and element id at a depth, its attributes those of the first. So a split, a join and a change of a block's type or nesting are a marker inserted, a marker deleted and an attribute set, and no structure change deletes text and writes a copy of it; a list or list item with no block cannot exist in a room. A character, an inline node, a marker and an embedded block shall count one unit each, and a wrapper or a block's end none. No writer formats a marker or an embedded block, and a reader ignores a format on one.
+
+Every reader shall read three shapes two writers' changes can leave the same way, with nothing written to the room: content with no marker before it, at the flow's start or after an embedded block, as one writer deletes a paragraph another types in, is a paragraph of its own with no attributes and the id made from its first unit's item (`orphanIdOf`), while text typed in a deleted paragraph after another block ends that block; a wrapper whose blocks two changes leave in two groups, as when one writer presses Enter inside a list another writer is making, is a wrapper per group, each group after the first in the flow with an id made from the wrapper's and its first block's (`derivedId`); and a flow left with nothing where its container needs a block, as when two writers each delete one of a cell's two paragraphs, is one empty paragraph with an id made from the container's.
+
+Implementation: `src/collab/room-layout.ts`, `src/collab/flow.ts`, `src/collab/delta.ts`
+Verification: `src/collab/flow.test.ts`
+
 ## DOCE-COLLAB-7 - Embedded documents and server enforcement
 
 ### DOCE-COLLAB-7.1 - Independent fields in one room
