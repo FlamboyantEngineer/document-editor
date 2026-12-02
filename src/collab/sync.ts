@@ -9,6 +9,7 @@ import type { EditorView } from 'prosemirror-view';
 import { isReviewOnlyChange } from '../engine/review-changes.js';
 import { isDerivedTransaction } from '../engine/transaction-kind.js';
 import { holdDuringGestures } from './gesture-hold.js';
+import { readHistoryChange } from './history-sends.js';
 import { resolveRoomScope, type RoomScope } from './room-scope.js';
 import {
   type Binding,
@@ -64,7 +65,13 @@ const collabSyncKey = new PluginKey<LocalSteps>('collab-sync');
 
 const syncs = new WeakMap<Plugin, CollabSync>();
 
-const NOT_TRACKING: LocalSteps = { base: null, steps: [], own: true, review: [] };
+const NOT_TRACKING: LocalSteps = {
+  base: null,
+  steps: [],
+  own: true,
+  review: [],
+  history: undefined,
+};
 
 // Whether a transaction is the editor's own change, which the reader's undo takes back: neither one
 // the binding applied from the shared document, one derived from changes (`isDerivedTransaction`)
@@ -78,13 +85,19 @@ function tracked(tr: Transaction, value: LocalSteps, binding: Binding): LocalSte
   const isReview = isReviewOnlyChange(tr);
   const own = isOwnChange(tr, isReview);
   const review = tr.steps.map(() => isReview);
-  if (binding.confirmed === tr.before) return { base: tr.before, steps: tr.steps, own, review };
+  // Whether every own change is the undo plugin's undo, or every one its redo (DOCE-COLLAB-6.10).
+  const marked = readHistoryChange(tr);
+  const history = (was: LocalSteps['history']) =>
+    !own ? was : was === undefined || was === marked ? marked : null;
+  if (binding.confirmed === tr.before)
+    return { base: tr.before, steps: tr.steps, own, review, history: history(undefined) };
   if (value.base === null) return value;
   return {
     base: value.base,
     steps: [...value.steps, ...tr.steps],
     own: value.own || own,
     review: [...value.review, ...review],
+    history: history(value.history),
   };
 }
 

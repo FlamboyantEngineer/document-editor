@@ -2,13 +2,23 @@
 // changes the editor's sync plugin sends as the editor's own, so undo and redo touch only that
 // person's changes, never another person's, a derived write or a system change. The editor's keys,
 // toolbar and menus run it through `undoCommand` and `redoCommand` when the state's history is off.
+// The manager reverts the shared items a change made; where another writer has since changed the
+// blocks it changed, the change is taken back as steps on the document as it now is instead
+// (DOCE-COLLAB-6.10).
 
 import * as Y from '@y/y';
 import type { Node } from 'prosemirror-model';
-import { type Command, Plugin, PluginKey, Selection, type Transaction } from 'prosemirror-state';
+import { type Command, Plugin, Selection, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import type { HistoryDirection } from '../engine/edit-lock.js';
+import { ROOM_HISTORY_META } from '../engine/transaction-kind.js';
 import { provideUndoCommands } from '../engine/undo-commands.js';
+import { markHistoryChange, provideHistorySend } from './history-sends.js';
 import { getCollabSync } from './sync.js';
+import { buildInverse, needsInverse } from './undo-inverse.js';
+import { collabUndoKey, type UndoState } from './undo-kept.js';
+import { linkTransaction } from './undo-log.js';
+import { createUndoRecords, type UndoRecords } from './undo-records.js';
 
 /** How a shared document's undo groups changes. */
 export interface CollabUndoOptions {
@@ -19,7 +29,8 @@ export interface CollabUndoOptions {
   captureTimeout?: number | undefined;
 }
 
-const collabUndoKey = new PluginKey('collab-undo');
+// Marks an undo or a redo that kept a block for another writer's text.
+const KEPT_META = 'collab-undo-kept';
 
 // The caret put at the end of what an undo or a redo changed in the view's document, which was
 // `before`, so the change comes into view (DOCE-EDITING-2.11); the sync plugin keeps the caret
@@ -34,16 +45,70 @@ function caretAtChange(view: EditorView, before: Node, dispatch: (tr: Transactio
   dispatch(state.tr.setSelection(Selection.near(state.doc.resolve(at), -1)));
 }
 
+// The manager's undo or redo of the top stack item alone, as it reverts items; whether it changed
+// anything.
+function revertTop(manager: Y.UndoManager, direction: HistoryDirection): boolean {
+  const key = direction === 'undo' ? 'undoStack' : 'redoStack';
+  const rest = manager[key].slice(0, -1);
+  manager[key] = manager[key].slice(-1);
+  try {
+    return manager[direction]() !== null;
+  } finally {
+    manager[key] = [...rest, ...manager[key]];
+  }
+}
+
+// Takes back the top stack item, as steps where its items no longer stand for it, else as the
+// manager reverts them, going on to the item before while one changes nothing.
+function stepBack(
+  view: EditorView,
+  {
+    manager,
+    records,
+    direction,
+  }: { manager: Y.UndoManager; records: UndoRecords; direction: HistoryDirection },
+): boolean {
+  // The manager's stack, read again each time: a revert replaces it.
+  const stack = () => (direction === 'undo' ? manager.undoStack : manager.redoStack);
+  records.reach(view.state);
+  for (let item = stack().at(-1); item; item = stack().at(-1)) {
+    const own = records.of(item);
+    const change =
+      own && needsInverse(records.log, own)
+        ? buildInverse(records.log, { own, state: view.state })
+        : null;
+    if (!change) {
+      if (revertTop(manager, direction)) return true;
+      continue;
+    }
+    stack().pop();
+    // A change that only kept blocks for other writers still uses the step, and says why.
+    if (!change.tr.docChanged && !change.kept) continue;
+    const tr = markHistoryChange(change.tr, direction)
+      .setMeta(ROOM_HISTORY_META, true)
+      .setMeta('addToHistory', false);
+    view.dispatch(change.kept ? tr.setMeta(KEPT_META, true) : tr);
+    return true;
+  }
+  return false;
+}
+
 // The manager's undo or redo, with the caret at what it changed.
-function stepping(manager: () => Y.UndoManager | null, direction: 'undo' | 'redo'): Command {
-  return (_state, dispatch, view) => {
-    const own = manager();
-    if (!own || !(direction === 'undo' ? own.canUndo() : own.canRedo())) return false;
+function stepping(
+  undo: () => { manager: Y.UndoManager; records: UndoRecords } | null,
+  direction: HistoryDirection,
+): Command {
+  return (state, dispatch, view) => {
+    const own = undo();
+    if (!own || !(direction === 'undo' ? own.manager.canUndo() : own.manager.canRedo()))
+      return false;
     if (!dispatch) return true;
-    const before = view?.state.doc;
-    // The sync plugin applies the step to the editor at once, as its own transaction.
-    own[direction]();
-    if (view && before) caretAtChange(view, before, dispatch);
+    if (!view) return own.manager[direction]() !== null;
+    // Changes from the shared document that wait come first, so the undo maps through them.
+    getCollabSync(state)?.flush();
+    const before = view.state.doc;
+    if (!stepBack(view, { ...own, direction })) return false;
+    caretAtChange(view, before, dispatch);
     return true;
   };
 }
@@ -58,11 +123,20 @@ export function createCollabUndo({ captureTimeout = 500 }: CollabUndoOptions = {
   // The shared type the manager tracks, and whether a view keeps it.
   let tracked: ReturnType<typeof getCollabSync> = null;
   let kept = false;
-  const plugin = new Plugin({
+  const records = createUndoRecords((state) => collabUndoKey.getState(state)?.link);
+  const plugin = new Plugin<UndoState>({
     key: collabUndoKey,
     // Kept out of the state the paged layout lays out from, which runs no sync plugin
     // (DOCE-COLLAB-4.1).
     measured: false,
+    state: {
+      init: () => ({ link: { parent: null, steps: [] }, kept: 0 }),
+      apply(tr, current) {
+        const link = linkTransaction(tr, current.link);
+        const kept = current.kept + (tr.getMeta(KEPT_META) === true ? 1 : 0);
+        return link === current.link && kept === current.kept ? current : { link, kept };
+      },
+    },
     view(view) {
       // One view at a time keeps the undo manager, as the sync plugin binds one view at a time.
       if (kept) return {};
@@ -76,6 +150,7 @@ export function createCollabUndo({ captureTimeout = 500 }: CollabUndoOptions = {
       if (left && tracked && sync.origin !== tracked.origin) {
         left.removeTrackedOrigin(tracked.origin);
         left.addTrackedOrigin(sync.origin);
+        provideHistorySend(tracked.origin, null);
       }
       if (!left) manager?.destroy();
       const own =
@@ -84,13 +159,17 @@ export function createCollabUndo({ captureTimeout = 500 }: CollabUndoOptions = {
       manager = own;
       tracked = sync;
       kept = true;
+      const stop = records.watch({ manager: own, sync, state: () => view.state });
       return {
+        update: () => records.reach(view.state),
         destroy() {
           kept = false;
+          stop();
           // The manager goes once no view has taken it over by the end of this change.
           queueMicrotask(() => {
             if (kept || manager !== own) return;
             own.destroy();
+            provideHistorySend(sync.origin, null);
             manager = null;
             tracked = null;
           });
@@ -98,8 +177,9 @@ export function createCollabUndo({ captureTimeout = 500 }: CollabUndoOptions = {
       };
     },
   });
+  const current = () => (manager ? { manager, records } : null);
   return provideUndoCommands(plugin, {
-    undo: stepping(() => manager, 'undo'),
-    redo: stepping(() => manager, 'redo'),
+    undo: stepping(current, 'undo'),
+    redo: stepping(current, 'redo'),
   });
 }

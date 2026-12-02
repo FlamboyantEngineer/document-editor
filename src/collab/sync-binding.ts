@@ -9,10 +9,12 @@ import type { Node, Schema } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import { type Step, Transform } from 'prosemirror-transform';
 import type { EditorView } from 'prosemirror-view';
+import type { HistoryDirection } from '../engine/edit-lock.js';
 import { assignElementIds } from '../engine/element-ids.js';
 import { markRemote, markSystemChange, ROOM_HISTORY_META } from '../engine/transaction-kind.js';
 import { type AnyDelta, readContent, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
+import { historySendOf } from './history-sends.js';
 import { rebasedPart, rebaseSteps } from './rebase.js';
 import { replayChange } from './replay.js';
 
@@ -61,7 +63,28 @@ export interface LocalSteps {
    * thread, which the undo manager leaves alone.
    */
   readonly review: readonly boolean[];
+  /**
+   * The direction when every own step is the undo plugin's undo, or every one its redo, which go
+   * out as the undo manager's (`markHistoryChange`); null when one is not; undefined before any.
+   */
+  readonly history: HistoryDirection | null | undefined;
 }
+
+/**
+ * How a transaction that brings the shared document's changes moved the local steps after them
+ * (`readCollabRebase`): its first `undone` steps undo the local steps since the document both sides
+ * held, the next `shared` steps are the shared document's, and the rest are the local steps again.
+ */
+interface CollabRebase {
+  readonly undone: number;
+  readonly shared: number;
+}
+
+const REBASE_META = 'collab-rebase';
+
+/** How a transaction from the shared document moved the local steps after its changes, if it did. */
+export const readCollabRebase = (tr: Transaction): CollabRebase | null =>
+  (tr.getMeta(REBASE_META) as CollabRebase | undefined) ?? null;
 
 /** A view's binding to the shared document. */
 export interface Binding {
@@ -110,7 +133,11 @@ function bring(
     tracked.base === binding.confirmed
       ? rebaseSteps(tr, { base: binding.confirmed, local: tracked.steps, shared })
       : null;
-  if (rebased) return { tr: tr.setSelection(state.selection.map(tr.doc, rebased)), local: true };
+  if (rebased) {
+    const rebase: CollabRebase = { undone: tracked.steps.length, shared: shared.length };
+    tr.setMeta(REBASE_META, rebase);
+    return { tr: tr.setSelection(state.selection.map(tr.doc, rebased)), local: true };
+  }
   const replaced = state.tr.replaceWith(0, state.doc.content.size, waiting.tr.doc.content);
   for (const [key, value] of Object.entries(waiting.tr.doc.attrs))
     replaced.setDocAttribute(key, value);
@@ -201,6 +228,37 @@ function originOfLocal(source: BindingSource, state: EditorState, confirmed: Nod
   return tracked.base === confirmed && !tracked.own ? source.derivedOrigin : source.origin;
 }
 
+// Sends changes to the shared document: the undo plugin's own undo or redo, the local changes since
+// `confirmed` when all of the editor's own are one, as the undo manager's (DOCE-COLLAB-6.10), which
+// the binding then does not take back as a change of the shared document.
+function createSender(source: BindingSource) {
+  let sendingHistory = false;
+  const historyOf = (state: EditorState, confirmed: Node) => {
+    const tracked = source.tracked(state);
+    return tracked.base === confirmed ? (tracked.history ?? null) : null;
+  };
+  return {
+    /** Whether a change of the shared document is one this binding is sending or has sent. */
+    isOwn: (origin: unknown) =>
+      origin === source.origin || origin === source.derivedOrigin || sendingHistory,
+    send(
+      change: { from: Node; to: Node; by: object },
+      local: { state: EditorState; confirmed: Node },
+    ): void {
+      const direction =
+        change.by === source.origin ? historyOf(local.state, local.confirmed) : null;
+      const history = direction ? historySendOf(source.origin) : null;
+      if (!history || !direction) return sendChange(source, change);
+      sendingHistory = true;
+      try {
+        history(direction, (by) => sendChange(source, { ...change, by }));
+      } finally {
+        sendingHistory = false;
+      }
+    },
+  };
+}
+
 /**
  * Binds a view to the shared document: the shared content wins, and an empty one takes the view's.
  * Throws on a shared document the schema cannot read.
@@ -213,10 +271,11 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
   let scheduled = false;
   let flushing = false;
   let destroyed = false;
+  const sender = createSender(source);
 
   // Sends under the origin of the local changes unless told another.
   const send = (next: Node, by = originOfLocal(source, view.state, confirmed)) => {
-    sendChange(source, { from: synced, to: next, by });
+    sender.send({ from: synced, to: next, by }, { state: view.state, confirmed });
     confirmed = next;
     synced = next;
   };
@@ -257,9 +316,8 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
     source.schedule(() => (source.held?.() ? undefined : flush()));
   };
 
-  const observer = (event: Y.YEvent<never>, transaction: Y.Transaction) => {
-    const from = transaction.origin;
-    if (from === origin || from === derivedOrigin) return;
+  const observer = (event: Y.YEvent<never>, { origin: from }: Y.Transaction) => {
+    if (sender.isOwn(from)) return;
     const kind = kindOf(from, source);
     try {
       wait(kind, from, replayEvent(view.state.schema, event, type));

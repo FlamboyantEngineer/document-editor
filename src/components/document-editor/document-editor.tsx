@@ -65,7 +65,12 @@ import { useMenuFocusReturn } from './menu-focus.js';
 import type { DocumentMenubarOptions } from './menubar-menus.js';
 import { ObjectDialogs, useObjectDialog } from './object-dialogs.js';
 import { rootData, rootStyle } from './root-data.js';
-import { type EditorSession, useRoomReloadNotice, useSaveShortcut } from './save-status-item.js';
+import {
+  type EditorSession,
+  useRoomReloadNotice,
+  useSaveShortcut,
+  useUndoKeptNotice,
+} from './save-status-item.js';
 import { usePinnedScripts } from './script-entries.js';
 import type { TextChromeProps } from './text-chrome.js';
 import type { DocumentToolbarOptions } from './toolbar-items.js';
@@ -413,6 +418,7 @@ export function DocumentEditor(given: DocumentEditorProps) {
   const host = useHostProps(props);
   const labels = useMemo(() => ({ ...DEFAULT_EDITOR_LABELS, ...host.labels }), [host.labels]);
   useRoomReloadNotice(props.session, props.feedback, labels.roomChangeRefused);
+  useUndoKeptNotice(state, props.feedback, labels.undoKeptForOthers);
   const reach = { root, refs, progress, transactions: engine.transactions, drawn: template };
   const { find, scope, exports } = useHostReach(authored, view, reach);
   const templateStyle = useMemo(() => templateProperties(template), [template]);

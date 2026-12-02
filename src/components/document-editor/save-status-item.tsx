@@ -4,7 +4,8 @@
 
 import { SaveStatus } from '@flamboyantengineer/ui-components/save-status';
 import type { EditorState } from 'prosemirror-state';
-import { type RefObject, useEffect, useSyncExternalStore } from 'react';
+import { type RefObject, useEffect, useRef, useSyncExternalStore } from 'react';
+import { undoKeptCount } from '../../collab/undo-kept.js';
 import { matchesShortcut, shortcutsOf } from '../../engine/index.js';
 import type { EditorCapabilities, FeedbackAdapter, SavedState } from '../../host/index.js';
 import type { TemplatePin } from '../../model/index.js';
@@ -107,6 +108,23 @@ export function useRoomReloadNotice(
       if (reload) feedback.notify({ tone: 'warning', text });
     });
   }, [reloads, feedback, text]);
+}
+
+/**
+ * Tells the reader through `feedback` each time an undo or a redo in a shared room kept a block for
+ * another person's text in place of taking it back (DOCE-COLLAB-6.10).
+ */
+export function useUndoKeptNotice(
+  state: EditorState,
+  feedback: FeedbackAdapter | undefined,
+  text: string,
+) {
+  const kept = undoKeptCount(state);
+  const told = useRef(kept);
+  useEffect(() => {
+    if (kept > told.current) feedback?.notify({ tone: 'info', text });
+    told.current = kept;
+  }, [kept, feedback, text]);
 }
 
 /**
