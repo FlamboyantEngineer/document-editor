@@ -171,10 +171,11 @@ describe('typing in an insertion the room refused', () => {
     const reading = { before: state.apply(typed).doc, without: doc };
     const owner = { author: 'grace', restored: new Set<string>() };
     const first = withRefusedTyping(state, reading, owner);
-    expect(readOf(first.doc).suggestions).toEqual([{ author: 'grace', inserted: 'LY ' }]);
-    expect(owner.restored.size).toBe(1);
+    expect(readOf(first.state.doc).suggestions).toEqual([{ author: 'grace', inserted: 'LY ' }]);
+    expect(first.added).toHaveLength(1);
+    for (const id of first.added) owner.restored.add(id);
     // Refused again, the insertion written again is not written a second time.
-    const again = { before: first.doc, without: doc };
-    expect(withRefusedTyping(state, again, owner)).toBe(state);
+    const again = { before: first.state.doc, without: doc };
+    expect(withRefusedTyping(state, again, owner)).toEqual({ state, added: [] });
   });
 });

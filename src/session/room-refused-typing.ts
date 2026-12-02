@@ -114,7 +114,7 @@ const textblocksById = (doc: ProseMirrorNode) => {
 /** The writer, and the insertions a reload already wrote again for them, which it never repeats. */
 interface Owner {
   readonly author: string;
-  readonly restored: Set<string>;
+  readonly restored: ReadonlySet<string>;
 }
 
 // The writer's own typed text the room refused, by text block.
@@ -128,17 +128,18 @@ function refusedRuns(reading: RefusedReading, owner: Owner): RefusedRun[] {
 
 /**
  * The state with the refused runs written again as a new pending insertion of the writer's, each
- * where the room's text block now has its place, once: the insertion joins `owner.restored`, so a
- * second refusal of it is not written again. The state itself when there are none or suggest mode
- * refuses them.
+ * where the room's text block now has its place, and the ids of the insertions it made, which the
+ * caller adds to `owner.restored` once it writes them, so a second refusal of them is not written
+ * again. The state itself, with none, when there are no runs or suggest mode refuses them.
  */
 export function withRefusedTyping(
   state: EditorState,
   reading: RefusedReading,
   owner: Owner,
-): EditorState {
+): { state: EditorState; added: string[] } {
+  const unchanged = { state, added: [] };
   const runs = refusedRuns(reading, owner);
-  if (!runs.length) return state;
+  if (!runs.length) return unchanged;
   const room = textblocksById(state.doc);
   const without = textblocksById(reading.without);
   const tr = state.tr;
@@ -151,12 +152,11 @@ export function withRefusedTyping(
   });
   for (const { at, run } of placed.toSorted((a, b) => b.at - a.at))
     tr.insert(at, state.schema.text(run.text, run.marks));
-  if (!tr.docChanged) return state;
+  if (!tr.docChanged) return unchanged;
   const suggested = suggestTransaction(tr, state, { author: owner.author });
-  if (!suggested) return state;
+  if (!suggested) return unchanged;
   const restored = state.apply(suggested);
   const had = insertionIds(state.doc, owner.author);
-  for (const id of insertionIds(restored.doc, owner.author))
-    if (!had.has(id)) owner.restored.add(id);
-  return restored;
+  const added = [...insertionIds(restored.doc, owner.author)].filter((id) => !had.has(id));
+  return { state: restored, added };
 }

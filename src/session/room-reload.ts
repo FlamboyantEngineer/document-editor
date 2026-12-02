@@ -40,16 +40,24 @@ function completeReload(context: ReloadingRoom) {
   if (isCurrentReload(context)) run.options.onRoomReload?.(notice);
 }
 
-// The state with what the writer typed in their own insertion that the room refused written again
-// as a new insertion of theirs, sent to the room as one change (DOCE-SESSION-3.11).
-function restoreRefused(context: ReloadingRoom, state: EditorState): EditorState {
-  const { run, room, binding, reload } = context;
-  const reading = binding.refused(reload.previous, reload.refused);
+// The shown state with what the writer typed in their own insertion that the room refused, in the
+// reloads not shown yet, written again as new insertions of theirs and sent to the room as one
+// change (DOCE-SESSION-3.11). Called only for the reload that is shown.
+function restoreRefused({ run, room, binding }: ReloadingRoom, state: EditorState): EditorState {
+  const { pending, restored } = room.refusedTyping;
   const author = run.options.host.identity.currentPerson().id;
-  if (!reading || !author) return state;
-  const restored = withRefusedTyping(state, reading, { author, restored: room.restoredTyping });
-  if (restored !== state) binding.write(restored);
-  return restored;
+  if (!pending.length || !author) return state;
+  let next = state;
+  const added: string[] = [];
+  for (const reading of pending.splice(0)) {
+    const made = withRefusedTyping(next, reading, { author, restored });
+    next = made.state;
+    added.push(...made.added);
+  }
+  if (next === state) return state;
+  binding.write(next);
+  for (const id of added) restored.add(id);
+  return next;
 }
 
 function showReload(
@@ -71,9 +79,10 @@ function showReload(
   const made = stores.withTemplate(template, () =>
     create(doc, { ...stores.context, room: { plugins: binding.plugins } }),
   );
-  const state = restoreRefused(context, keepRoomSelection(made, previous.state.selection));
+  const kept = keepRoomSelection(made, previous.state.selection);
   const shown = stores.document.get();
   if (!shown || !isCurrentReload(context) || !samePin(binding.pin(), pin)) return;
+  const state = restoreRefused(context, kept);
   const changed = !samePin(shown.pin, pin);
   watchRoomPin(run, binding);
   stores.document.set({
@@ -125,6 +134,9 @@ export function reloadRoom(run: RoomRun, room: OpenedRoom, reload: RoomReload) {
   run.drafts.stop();
   const binding = room.rebind(reload.doc);
   room.binding = binding;
+  // Read now, while the previous document still holds the refused text; written once shown.
+  const refused = binding.refused(reload.previous, reload.refused);
+  if (refused) room.refusedTyping.pending.push(refused);
   void run.drafts.start(room, null);
   followReloadTemplate({ run, room, binding, previous, reload });
 }
