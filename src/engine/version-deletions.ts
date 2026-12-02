@@ -5,6 +5,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { VersionBlock } from './version-collect.js';
 import type { VersionChange } from './version-compare.js';
+import { captionOwner } from './version-count-groups.js';
 import { type DeletedBlock, placeDeletedBlocks } from './version-deleted-blocks.js';
 import { tableText } from './version-tables.js';
 
@@ -16,14 +17,24 @@ interface DeletionPlaces {
   readonly tables: ReadonlySet<string>;
 }
 
-// A whole table deleted, from its blocks, in order, is one deletion.
+// A whole table deleted, from its blocks, in order, is one deletion; a caption counts with its
+// object.
 function deletionsTogether(pending: readonly VersionBlock[], tables: ReadonlySet<string>) {
-  const groups: { id: string | null; text: string; first: VersionBlock; table?: boolean }[] = [];
+  const groups: {
+    id: string | null;
+    text: string;
+    first: VersionBlock;
+    table?: boolean;
+    countsWith?: string;
+  }[] = [];
   for (const block of pending) {
     const table = block.table && tables.has(block.table.id) ? block.table.id : null;
     const last = groups.at(-1);
-    if (table === null) groups.push({ id: block.id, text: block.text, first: block });
-    else if (last?.table && last.id === table) continue;
+    const owner = captionOwner(block);
+    if (table === null) {
+      const group = { id: block.id, text: block.text, first: block };
+      groups.push(owner === null ? group : { ...group, countsWith: owner });
+    } else if (last?.table && last.id === table) continue;
     else {
       const blocks = pending.filter((each) => each.table?.id === table);
       groups.push({ id: table, text: tableText(blocks), first: block, table: true });
@@ -59,7 +70,7 @@ export function deletionsOf(
     // With no block kept, they show after the newer version's last block, as they are placed.
     const neighbours = { before: before ?? (after ? undefined : last), after };
     const shown = placeDeletedBlocks(versions, { deleted: pending, kept, neighbours });
-    for (const { id, text, table, first } of deletionsTogether(pending, tables)) {
+    for (const { id, text, table, first, countsWith } of deletionsTogether(pending, tables)) {
       const block: DeletedBlock | undefined = shown.get(first);
       changes.push({
         kind: 'deletion',
@@ -72,6 +83,7 @@ export function deletionsOf(
         segments: [],
         positions: [],
         ...(table ? { table } : {}),
+        ...(countsWith === undefined ? {} : { countsWith }),
       });
     }
     pending = [];

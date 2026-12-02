@@ -14,7 +14,10 @@ import {
   ReplaceStep,
   type Step,
 } from 'prosemirror-transform';
+import { cannotRecordFormatting } from './format-change-marks.js';
+import { blockFormatOf, changesBlockFormat } from './suggested-formatting.js';
 import { hasKindAttrs } from './suggested-objects.js';
+import { inlineRuns } from './suggestions.js';
 
 /**
  * Why a change could not be made as a suggestion: a change of structure around blocks (wrapping
@@ -22,11 +25,21 @@ import { hasKindAttrs } from './suggested-objects.js';
  * item, or a block laid out across pages), a join of blocks a suggestion cannot join (in different
  * parents, or a block already suggested or laid out across pages), the insertion of a block that
  * cannot be suggested, a change of formatting a suggestion cannot record, the deletion of a whole
- * object nothing in it names as the writer's, a split of a block that holds a pending suggestion
- * the halves cannot copy, such as another writer's, or another change.
+ * object nothing in it names as the writer's, a split of a block suggested for deletion or by
+ * another writer, or text typed in a block suggested for deletion, which the block's suggestion
+ * would decide, a change of formatting another writer suggested (DOCE-SUGGESTIONS-4.6), or
+ * another change.
  */
 export type SuggestionRefusalReason =
-  'structure' | 'split' | 'join' | 'block' | 'formatting' | 'object' | 'pending' | 'other';
+  | 'structure'
+  | 'split'
+  | 'join'
+  | 'block'
+  | 'formatting'
+  | 'object'
+  | 'pending'
+  | 'other'
+  | 'othersFormatting';
 
 /** The change suggest mode refused last, until the writer's next change. */
 export interface SuggestionRefusal {
@@ -69,28 +82,53 @@ function joins(doc: ProseMirrorNode, from: number, to: number): boolean {
   return Boolean(node?.isTextblock && !node.content.size && to === from + node.nodeSize);
 }
 
-// Whether a block's text holds a suggested insertion or deletion.
-function holdsSuggestion(node: ProseMirrorNode): boolean {
-  let held = false;
-  node.descendants((child) => {
-    held ||= child.marks.some((mark) => ['insertion', 'deletion'].includes(mark.type.name));
-    return !held;
-  });
-  return held;
-}
-
-// Why a split was refused: the block holds a suggestion its halves cannot copy, when it is a block
-// a suggestion can split otherwise, not a list item or a part of a block laid out across pages.
+// Why a split was refused: the block is a suggested block, when it is a block a suggestion can
+// split otherwise, not a list item or a part of a block laid out across pages.
 function reasonOfSplit(doc: ProseMirrorNode, at: number): SuggestionRefusalReason {
   const block = doc.resolve(at).parent;
   const splittable = hasKindAttrs(block) && block.attrs.splitPartIndex == null;
-  return splittable && holdsSuggestion(block) ? 'pending' : 'split';
+  return splittable && block.attrs.suggestionSplitKind ? 'pending' : 'split';
 }
 
-function reasonOfStep(step: Step, doc: ProseMirrorNode): SuggestionRefusalReason | null {
+// Whether a step puts content in a block suggested for deletion, which takes none.
+const typesInStruckBlock = (doc: ProseMirrorNode, { from, slice }: ReplaceStep) =>
+  slice.size > 0 && doc.resolve(from).parent.attrs.suggestionSplitKind === 'deletion';
+
+// Whether a step changes formatting a suggestion cannot record over the other writers' suggestions
+// there (`cannotRecordFormatting`), or a block holding another writer's block formatting record.
+function changesOthersFormatting(step: Step, doc: ProseMirrorNode, author: string | null): boolean {
+  const after = step.apply(doc).doc;
+  if (!after) return false;
+  if (step instanceof AddMarkStep || step instanceof RemoveMarkStep) {
+    return inlineRuns(doc, step.from, step.to).some((run) =>
+      cannotRecordFormatting(run.marks, after.nodeAt(run.from)?.marks ?? [], author),
+    );
+  }
+  const pos = step instanceof AttrStep ? step.pos : 'from' in step ? Number(step.from) : -1;
+  const node = pos >= 0 ? doc.nodeAt(pos) : null;
+  const record = node ? blockFormatOf(node) : null;
+  return Boolean(record && record.author !== author && changesBlockFormat(node, after.nodeAt(pos)));
+}
+
+function reasonOfStep(
+  step: Step,
+  doc: ProseMirrorNode,
+  author: string | null,
+): SuggestionRefusalReason | null {
+  const formatting = FORMATTING_STEPS.some((type) => step instanceof type);
+  if (
+    (formatting || step instanceof ReplaceAroundStep) &&
+    changesOthersFormatting(step, doc, author)
+  )
+    return 'othersFormatting';
   if (step instanceof ReplaceAroundStep) return 'structure';
-  if (FORMATTING_STEPS.some((type) => step instanceof type)) return 'formatting';
-  if (!(step instanceof ReplaceStep)) return null;
+  if (formatting) return 'formatting';
+  return step instanceof ReplaceStep ? reasonOfReplace(step, doc) : null;
+}
+
+// Why a replacement could not be suggested: a split, a block, typing in a struck block, an object
+// deleted whole or a join.
+function reasonOfReplace(step: ReplaceStep, doc: ProseMirrorNode): SuggestionRefusalReason | null {
   const { slice, from, to } = step;
   if (slice.openStart > 0 && slice.openEnd > 0 && slice.content.childCount > 1)
     return reasonOfSplit(doc, from);
@@ -100,14 +138,20 @@ function reasonOfStep(step: Step, doc: ProseMirrorNode): SuggestionRefusalReason
     return !block;
   });
   if (block) return 'block';
+  if (typesInStruckBlock(doc, step)) return 'pending';
   if (from < to && coversObject(doc, from, to)) return 'object';
   return from < to && joins(doc, from, to) ? 'join' : null;
 }
 
-/** Why a local change could not be made as a suggestion, from what its steps do. */
-export function suggestionRefusalReason(tr: Transaction): SuggestionRefusalReason {
+/**
+ * Why a local change could not be made as a suggestion by `author`, from what its steps do.
+ */
+export function suggestionRefusalReason(
+  tr: Transaction,
+  { author = null }: { author?: string | null } = {},
+): SuggestionRefusalReason {
   for (const [index, step] of tr.steps.entries()) {
-    const reason = reasonOfStep(step, tr.docs[index] ?? tr.doc);
+    const reason = reasonOfStep(step, tr.docs[index] ?? tr.doc, author);
     if (reason) return reason;
   }
   return 'other';
@@ -123,9 +167,13 @@ export function suggestionRefusalOf(state: EditorState): SuggestionRefusal | nul
  * A change that records why suggest mode refused a local change, to dispatch in its place: it
  * changes nothing but what the editor tells the writer.
  */
-export function markSuggestionRefused(state: EditorState, refused: Transaction): Transaction {
+export function markSuggestionRefused(
+  state: EditorState,
+  refused: Transaction,
+  options: { author?: string | null } = {},
+): Transaction {
   return state.tr
-    .setMeta(refusalKey, suggestionRefusalReason(refused))
+    .setMeta(refusalKey, suggestionRefusalReason(refused, options))
     .setMeta('addToHistory', false);
 }
 

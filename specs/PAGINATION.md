@@ -517,10 +517,10 @@ Verification: `src/pagination/projection-view.test.ts`, `src/pagination/projecti
 
 ### DOCE-PAGINATION-7.13 - Canonical decorations on the pages
 
-The projection shall draw every decoration the canonical state's plugins draw (search, proofing, comments, changes), mapped onto its pages, including one that crosses a page break; a node decoration on a block split across pages is drawn on each of its parts, including a leaf block such as a list of contents, whose parts after the first map to no canonical content; a decoration on content only the projection holds, such as a repeated header row, is not drawn there; a node decoration in a page header or footer, which the canonical state holds once for its section, is drawn on that region's copy on every page of the section. A set unchanged on pages unchanged shall be drawn as it was, not merged or mapped again, so a state of the pages that changes neither, such as a selection's, costs nothing more for them. Whatever renders the projection (`createPagedProjection`, without a view of its own) shall render it with the plugins its state carries, pass each of its transactions to `receive`, and take each new projection state from `onProjection`.
+The projection shall draw every decoration the canonical state's plugins draw (search, proofing, comments, changes), mapped onto its pages, including one that crosses a page break; a node decoration on a block split across pages is drawn on each of its parts, including a leaf block such as a list of contents, whose parts after the first map to no canonical content; a decoration on content only the projection holds, such as a repeated header row, is not drawn there; a node decoration in a page header or footer, which the canonical state holds once for its section, is drawn on that region's copy on every page of the section. A set unchanged on pages unchanged shall be drawn as it was, not merged or mapped again, so a state of the pages that changes neither, such as a selection's, costs nothing more for them. A set a plugin records as redrawn from the one the pages drew only in some ranges (`noteRedrawn`), as a search does as the writer types, shall be drawn again only there and where the pages changed, the rest of the drawn set mapped by the pages' change, and shall draw just as mapping the whole set would; the whole set is mapped again only when the chain of recorded changes is broken. Whatever renders the projection (`createPagedProjection`, without a view of its own) shall render it with the plugins its state carries, pass each of its transactions to `receive`, and take each new projection state from `onProjection`.
 
-Implementation: `src/pagination/canonical-decorations.ts`, `src/pagination/projection.ts`
-Verification: `src/pagination/projection-view.test.ts`, `src/pagination/canonical-decorations.test.ts`
+Implementation: `src/pagination/canonical-decorations.ts`, `src/pagination/redrawn-decorations.ts`, `src/utils/decoration-changes.ts`, `src/pagination/projection.ts`
+Verification: `src/pagination/projection-view.test.ts`, `src/pagination/canonical-decorations.test.ts`, `src/pagination/redrawn-decorations.test.ts`
 
 ### DOCE-PAGINATION-7.14 - The pages' view as a canonical view
 
@@ -620,6 +620,13 @@ When the editor's dispatch body commits another transaction in place of one the 
 
 Implementation: `src/pagination/canonical-change.ts`, `src/pagination/projection-session.ts`, `src/components/document-editor/use-paged-projection.ts`
 Verification: `src/pagination/projection-session.test.ts`, `src/components/document-editor/use-paged-projection.test.ts`, `e2e/session-room.spec.ts`
+
+### DOCE-PAGINATION-7.27 - A caret not yet reported kept over measured drawings
+
+A change the editor makes itself from what it measures after a render, such as the change bars it draws from the lines it measures, shall first have the view read the selection the browser shows, on the pages and in the web layout: a caret a key moved that the browser has not reported yet, such as End's or Home's right after typing while the pages are laid out again, stays, and the next key acts there. The side of a forced line start the browser drew that caret on is noted before the view reads it, as from the browser's report (DOCE-PAGINATION-11.7), so a caret End put at a line's end stays there.
+
+Implementation: `src/components/document-editor/change-lines-measure.ts`, `src/utils/dom-selection.ts`, `src/pagination/forced-caret.ts`
+Verification: `e2e/version-cases.spec.ts`, `src/utils/dom-selection.test.ts`, `e2e/layout-invariant.spec.ts`
 
 ## DOCE-PAGINATION-8 - Page headers and footers
 

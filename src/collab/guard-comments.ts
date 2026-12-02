@@ -182,18 +182,62 @@ function checkReaction(
   return key[4] === actor && (next === true || next === undefined);
 }
 
-// Whether a state goes with the reader's own decision: resolved as they record it, or open again as
-// they take it back (DOCE-COMMENTS-2.42), which a reader who may decide but not comment does too.
+// Whether a change records or takes back a decision on a thread.
+const changesDecision = (thread: string, { before, after }: CommentGuardOptions) =>
+  !equal(before.get(nameOf('decision', thread)), after.get(nameOf('decision', thread)));
+
+// Whether a decision recorded keeps the state record it found, or null where there was none, so
+// taking it back returns the thread to that state (DOCE-COMMENTS-2.46). A decision of an earlier
+// editor keeps none.
+function keepsStateFound(thread: string, { before, after }: CommentGuardOptions): boolean {
+  const decision = after.get(nameOf('decision', thread));
+  const found = fields(decision).before;
+  if (decision === undefined || found === undefined) return true;
+  return equal(found, before.get(nameOf('state', thread)) ?? null);
+}
+
+// Whether a state goes with the reader's own decision: resolved by them as they record it, or, as
+// they take it back, the state the decision found, which a reader who may decide but not comment
+// writes too (DOCE-COMMENTS-2.42, DOCE-COMMENTS-2.46). A decision that kept no state leaves the
+// thread open by them.
 function isDecisionState(key: RecordKey, options: CommentGuardOptions): boolean {
   if (key[0] !== 'state' || !options.permissions.decide) return false;
   const decisionName = nameOf('decision', key[1]);
   const decision = options.after.get(decisionName);
   const before = options.before.get(decisionName);
-  const state = fields(options.after.get(JSON.stringify(key)));
-  if (equal(decision, before) || state.by !== options.actor) return false;
-  return decision === undefined
-    ? fields(before).by === options.actor && state.state === 'open'
-    : fields(decision).by === options.actor && state.state === 'resolved';
+  const next = options.after.get(JSON.stringify(key));
+  const state = fields(next);
+  if (decision !== undefined) {
+    return (
+      fields(decision).by === options.actor &&
+      state.by === options.actor &&
+      state.state === 'resolved'
+    );
+  }
+  if (fields(before).by !== options.actor) return false;
+  const found = fields(before).before;
+  if (found === undefined) return state.by === options.actor && state.state === 'open';
+  return (
+    isLeftByDecision(options.before.get(JSON.stringify(key)), fields(before)) &&
+    (found === null ? next === undefined : equal(next, found))
+  );
+}
+
+// Whether a thread's state is still the one its decision left: resolved by the decider, then.
+function isLeftByDecision(record: unknown, decision: Record<string, unknown>): boolean {
+  const state = fields(record);
+  return state.state === 'resolved' && state.by === decision.by && state.at === decision.at;
+}
+
+// A state written with a decision: the one the decision rule allows, on a thread still there.
+function checkDecisionState(key: RecordKey, options: CommentGuardOptions): boolean {
+  const next = options.after.get(JSON.stringify(key));
+  return (
+    isDecisionState(key, options) &&
+    options.after.has(nameOf('thread', key[1])) &&
+    !isDeleted(options.after, key[1]) &&
+    (next === undefined || isDiscussionField('state', next))
+  );
 }
 
 function checkRecord(name: string, options: CommentGuardOptions): boolean {
@@ -202,9 +246,12 @@ function checkRecord(name: string, options: CommentGuardOptions): boolean {
   if (equal(before.get(name), next)) return true;
   const key = parseKey(name);
   if (!key) return false;
-  if (key[0] === 'decision') return checkOwnedField(key, options);
+  if (key[0] === 'decision')
+    return checkOwnedField(key, options) && keepsStateFound(key[1], options);
   if (key[0] === 'target' || key[0] === 'quote') return checkPlacement(key, options);
-  if (!permissions.comment) return isDecisionState(key, options) && checkOwnedField(key, options);
+  if (key[0] === 'state' && changesDecision(key[1], options))
+    return checkDecisionState(key, options);
+  if (!permissions.comment) return false;
   if (key[0] === 'entry') return checkEntry(key, options);
   if (key[0] === 'thread') return checkThread(key, options);
   if (key[0] === 'reaction') return checkReaction(key, options);

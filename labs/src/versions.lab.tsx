@@ -17,7 +17,6 @@ import {
   createDocumentEditing,
   versionChangeCounts,
   type VersionChangeDisplay,
-  versionChanges,
 } from '../../src/engine/index.js';
 import { createMemoryHost, type DocumentVersion } from '../../src/host/index.js';
 import {
@@ -246,7 +245,7 @@ function Lab({ versions }: { versions: readonly DocumentVersion[] }) {
           </label>
           <output aria-label="Changes">
             {shown
-              ? `${String(versionChanges(state).length)} changes`
+              ? `${String(versionChangeCounts(state).total)} changes`
               : 'Pick a version to compare with'}
           </output>
           <output aria-label="Counts">{shown ? countsText(state) : ''}</output>

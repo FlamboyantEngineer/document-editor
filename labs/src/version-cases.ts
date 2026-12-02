@@ -1,6 +1,7 @@
 // The pairs of versions the version cases lab compares, one per case: the older version and the
 // newer one shown with its changes. Each case is a corner of the comparison: footnotes, blocks
-// deleted beside headings, lists and tables, tables that come and go, moved blocks that changed.
+// deleted beside headings, lists and tables, tables that come and go, moved blocks that changed,
+// changes shown over several blocks and counted once.
 
 import type { DocumentFile, StoredNode } from '../../src/model/index.js';
 import { text } from './lab-document.js';
@@ -31,6 +32,17 @@ const table = (id: string, ...rows: StoredNode[]): StoredNode => ({
   type: 'table',
   attrs: { id: sampleId(id) },
   content: rows,
+});
+const caption = (value: string): StoredNode => ({ type: 'caption', content: [text(value)] });
+const captioned = (title: string, ...rows: StoredNode[]): StoredNode => ({
+  type: 'table',
+  attrs: { id: sampleId('t3') },
+  content: [caption(title), ...rows],
+});
+const code = (title: string, value: string): StoredNode => ({
+  type: 'codeBlock',
+  attrs: { id: sampleId('k1') },
+  content: [caption(title), text(value)],
 });
 const item = (id: string, value: string): StoredNode => ({
   type: 'listItem',
@@ -183,6 +195,46 @@ export const VERSION_CASES: Readonly<Record<string, VersionCase>> = {
   'all-gone': {
     older: file(h('h1', 'Scope'), p('a1', 'Everything here was deleted.'), p('a2', 'This too.')),
     newer: file({ type: 'paragraph', attrs: { id: sampleId('z1') } }),
+  },
+  // Words deleted at a paragraph's end and at another's start, where the caret goes beside them.
+  'words-at-ends': {
+    older: file(
+      h('h1', 'Scope'),
+      p('a1', 'This paragraph lost the words at its end.'),
+      p('a2', 'Gone first, the rest of this paragraph stays.'),
+      p('a3', 'The last paragraph stays.'),
+    ),
+    newer: file(
+      h('h1', 'Scope'),
+      p('a1', 'This paragraph lost the words'),
+      p('a2', 'the rest of this paragraph stays.'),
+      p('a3', 'The last paragraph stays.'),
+    ),
+  },
+  // A caption edited past likeness, a row moved whole and a code block deleted with its caption:
+  // each one change, counted once.
+  'counted-once': {
+    older: file(
+      h('h1', 'Scope'),
+      captioned(
+        'Fruit',
+        row('1', 'Fruit', 'Colour', true),
+        row('2', 'Apple', 'Red'),
+        row('3', 'Lemon', 'Yellow'),
+      ),
+      code('Start the pump', 'pump.start();'),
+      p('a1', 'The paragraph after them stays.'),
+    ),
+    newer: file(
+      h('h1', 'Scope'),
+      captioned(
+        'Fruit we grow, by colour',
+        row('1', 'Fruit', 'Colour', true),
+        row('3', 'Lemon', 'Yellow'),
+        row('2', 'Apple', 'Red'),
+      ),
+      p('a1', 'The paragraph after them stays.'),
+    ),
   },
   // Deleted paragraphs taller than a page together, so the pages make room for them.
   'page-gone': {

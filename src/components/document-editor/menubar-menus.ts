@@ -138,12 +138,16 @@ function editEntries(context: EditorContext, features: MenubarFeatures): MenuEnt
   ];
 }
 
-// Zooming in and out steps to the next of the zoom levels, as the status bar's control does.
-function zoomEntries(zoom: EditorZoom, labels: EditorContext['labels']): MenuEntry[] {
+// Zooming in and out steps to the next of the zoom levels, as the status bar's control does; each
+// entry shows its key while the table binds one.
+function zoomEntries(zoom: EditorZoom, context: EditorContext): MenuEntry[] {
+  const { labels } = context;
+  const shortcuts = shortcutsOf(context.state);
   const step = (direction: 1 | -1) => findNextZoomLevel(zoom.levels, zoom.value, direction);
-  const entry = (id: string, label: string, next: number | undefined): MenuEntry => ({
+  const entry = (id: 'zoom-in' | 'zoom-out', label: string, next: number | undefined) => ({
     id,
     label,
+    shortcut: shortcutLabel(shortcuts, id),
     isDisabled: next === undefined,
     onAction: () => {
       if (next !== undefined) zoom.onChange(next);
@@ -152,14 +156,19 @@ function zoomEntries(zoom: EditorZoom, labels: EditorContext['labels']): MenuEnt
   return [
     entry('zoom-in', labels.zoomIn, step(1)),
     entry('zoom-out', labels.zoomOut, step(-1)),
-    { id: 'zoom-reset', label: labels.zoomReset, onAction: () => zoom.onChange(100) },
+    {
+      id: 'zoom-reset',
+      label: labels.zoomReset,
+      shortcut: shortcutLabel(shortcuts, 'zoom-reset'),
+      onAction: () => zoom.onChange(100),
+    },
   ];
 }
 
 function viewEntries(context: EditorContext, features: MenubarFeatures): MenuEntry[] {
   const { labels } = context;
   const { zoom } = features;
-  const zooms: MenuEntry[] = zoom ? zoomEntries(zoom, labels) : [];
+  const zooms: MenuEntry[] = zoom ? zoomEntries(zoom, context) : [];
   const shell = features.shell ?? {};
   const modes: MenuEntry[] = [
     ...(shell.onModeChange

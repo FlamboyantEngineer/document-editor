@@ -2,7 +2,13 @@
 // Shapes of Word markup that other word processors and hand-made files write, and that the reader
 // must take in without failing the editor: each document read is read back by the editor.
 import { describe, expect, it } from 'vitest';
-import { buildDocx, paragraph, run } from '../../../test/fixtures/docx/build-docx-fixture.js';
+import {
+  A4,
+  buildDocx,
+  type DocxFixture,
+  paragraph,
+  run,
+} from '../../../test/fixtures/docx/build-docx-fixture.js';
 import type { StoredNode } from '../../model/format/document-format.js';
 import { readDocumentFile } from '../../model/format/document-format-convert.js';
 import { createDocumentSchema } from '../../model/schema/document-schema.js';
@@ -13,8 +19,8 @@ type Read = Extract<DocxRead, { ok: true }>;
 const schema = createDocumentSchema();
 
 // The body read, checked to read in the editor with no problem (DOCE-IMPORT-2.9).
-async function read(body: string, options: DocxReadOptions = {}): Promise<Read> {
-  const result = await readDocx(buildDocx({ body }), options);
+async function read(body: string | DocxFixture, options: DocxReadOptions = {}): Promise<Read> {
+  const result = await readDocx(buildDocx(typeof body === 'string' ? { body } : body), options);
   if (!result.ok) throw new Error(result.message);
   expect(readDocumentFile(result.file, schema).problems).toEqual([]);
   return result;
@@ -203,6 +209,460 @@ describe('shapes of Word markup the reader takes in', () => {
         { code: 'review-change-applied', detail: 'table row', count: 2 },
         { code: 'table-style-applied', detail: '', count: 1 },
       ]);
+    });
+  });
+
+  describe('lists', () => {
+    const level = (ilvl: number, format: string, style = '') =>
+      `<w:lvl w:ilvl="${String(ilvl)}"><w:start w:val="1"/><w:numFmt w:val="${format}"/>${style ? `<w:pStyle w:val="${style}"/>` : ''}</w:lvl>`;
+    const numbering = [
+      `<w:abstractNum w:abstractNumId="1">${level(0, 'decimal')}${level(1, 'lowerLetter')}</w:abstractNum>`,
+      `<w:abstractNum w:abstractNumId="2">${level(0, 'bullet', 'ListBullet')}</w:abstractNum>`,
+      `<w:abstractNum w:abstractNumId="3">${level(0, 'bullet', 'ListBullet2')}</w:abstractNum>`,
+      `<w:abstractNum w:abstractNumId="4">${level(0, 'decimal')}${level(1, 'decimal', 'Step2')}</w:abstractNum>`,
+      '<w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num>',
+      '<w:num w:numId="2"><w:abstractNumId w:val="2"/></w:num>',
+      '<w:num w:numId="3"><w:abstractNumId w:val="3"/></w:num>',
+      '<w:num w:numId="4"><w:abstractNumId w:val="4"/></w:num>',
+      '<w:num w:numId="5"><w:abstractNumId w:val="1"/></w:num>',
+    ].join('');
+    const styles = [
+      ['ListBullet', 'List Bullet', '2'],
+      ['ListBullet2', 'List Bullet 2', '3'],
+      ['Step2', 'Step two', '4'],
+      ['Steps', 'Steps', '1'],
+    ]
+      .map(
+        ([id, name, numId]) =>
+          `<w:style w:type="paragraph" w:styleId="${id ?? ''}"><w:name w:val="${name ?? ''}"/><w:pPr><w:numPr><w:numId w:val="${numId ?? ''}"/></w:numPr></w:pPr></w:style>`,
+      )
+      .join('');
+    const item = (text: string, numId: string, ilvl = 0) =>
+      paragraph(
+        run(text),
+        `<w:numPr><w:ilvl w:val="${String(ilvl)}"/><w:numId w:val="${numId}"/></w:numPr>`,
+      );
+    const styled = (text: string, style: string, ilvl?: number) =>
+      paragraph(
+        run(text),
+        `<w:pStyle w:val="${style}"/>${ilvl === undefined ? '' : `<w:numPr><w:ilvl w:val="${String(ilvl)}"/></w:numPr>`}`,
+      );
+    interface ListShape {
+      type: string | undefined;
+      start: unknown;
+      items: { text: string | undefined; nested: ListShape[] | undefined }[];
+    }
+    const listOf = (node: StoredNode | undefined): ListShape => ({
+      type: node?.type,
+      start: node?.attrs?.start,
+      items: (node?.content ?? []).map((each) => ({
+        text: each.content?.[0]?.content?.[0]?.text,
+        nested: each.content?.slice(1).map(listOf),
+      })),
+    });
+
+    it('DOCE-IMPORT-2.3 goes on counting a numbered list that resumes after other blocks', async () => {
+      const result = await read({
+        numbering,
+        styles,
+        body: [
+          item('one', '1'),
+          item('two', '1'),
+          item('two-a', '1', 1),
+          paragraph(run('Between')),
+          item('three', '1'),
+          item('three-a', '1', 1),
+          paragraph(run('Between again')),
+          item('four', '1'),
+          item('other instance', '5'),
+        ].join(''),
+      });
+      expect(
+        blocks(result)
+          .filter((block) => block.type.endsWith('List'))
+          .map(listOf),
+      ).toEqual([
+        {
+          type: 'orderedList',
+          start: undefined,
+          items: [
+            { text: 'one', nested: [] },
+            {
+              text: 'two',
+              nested: [
+                { type: 'orderedList', start: undefined, items: [{ text: 'two-a', nested: [] }] },
+              ],
+            },
+          ],
+        },
+        // The deeper level restarts after "three", as in Word.
+        {
+          type: 'orderedList',
+          start: 3,
+          items: [
+            {
+              text: 'three',
+              nested: [
+                { type: 'orderedList', start: undefined, items: [{ text: 'three-a', nested: [] }] },
+              ],
+            },
+          ],
+        },
+        { type: 'orderedList', start: 4, items: [{ text: 'four', nested: [] }] },
+        { type: 'orderedList', start: undefined, items: [{ text: 'other instance', nested: [] }] },
+      ]);
+    });
+
+    it("DOCE-IMPORT-2.3 takes a list item's level from its style's numbering and Word's built-in list styles", async () => {
+      const result = await read({
+        numbering,
+        styles,
+        body: [
+          styled('bullet', 'ListBullet'),
+          styled('second-level bullet', 'ListBullet2'),
+          styled('step', 'Steps'),
+          styled('sub-step by its style level', 'Step2'),
+          styled('sub-step by its own level', 'Steps', 1),
+        ].join(''),
+      });
+      expect(blocks(result).map(listOf)).toEqual([
+        {
+          type: 'bulletList',
+          start: undefined,
+          items: [
+            {
+              text: 'bullet',
+              nested: [
+                {
+                  type: 'bulletList',
+                  start: undefined,
+                  items: [{ text: 'second-level bullet', nested: [] }],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          type: 'orderedList',
+          start: undefined,
+          items: [
+            {
+              text: 'step',
+              nested: [
+                {
+                  type: 'orderedList',
+                  start: undefined,
+                  items: [{ text: 'sub-step by its style level', nested: [] }],
+                },
+                {
+                  type: 'orderedList',
+                  start: undefined,
+                  items: [{ text: 'sub-step by its own level', nested: [] }],
+                },
+              ],
+            },
+          ],
+        },
+      ]);
+    });
+  });
+
+  describe('text as Word shows it', () => {
+    it('DOCE-IMPORT-2.2 leaves out hidden text with a warning, reading a field through it', async () => {
+      const hidden = (inner: string) => `<w:r><w:rPr><w:vanish/></w:rPr>${inner}</w:r>`;
+      const result = await read(
+        paragraph(
+          [
+            run('Shown '),
+            hidden('<w:t>secret</w:t>'),
+            hidden('<w:fldChar w:fldCharType="begin"/>'),
+            '<w:r><w:instrText> PAGE </w:instrText></w:r>',
+            '<w:r><w:fldChar w:fldCharType="separate"/></w:r>',
+            run('3'),
+            '<w:r><w:fldChar w:fldCharType="end"/></w:r>',
+          ].join(''),
+        ),
+      );
+      expect(blocks(result)[0]?.content).toEqual([
+        { type: 'text', text: 'Shown ' },
+        { type: 'variable', attrs: { key: 'page.current' } },
+      ]);
+      expect(warnings(result)).toEqual([
+        { code: 'content-left-out', detail: 'hidden text', count: 1 },
+      ]);
+    });
+
+    it('DOCE-IMPORT-2.2 shows all-capital text upper-case and warns for what the template sets', async () => {
+      const result = await read(
+        [
+          paragraph(run('Loud words', '<w:caps/>')),
+          paragraph(run('Quiet', '<w:smallCaps/><w:sz w:val="40"/>')),
+          paragraph(run('Centred'), '<w:jc w:val="center"/>'),
+          paragraph(run('Left'), '<w:jc w:val="left"/><w:ind w:left="0"/>'),
+          paragraph(run('Indented'), '<w:ind w:left="720" w:hanging="360"/>'),
+        ].join(''),
+      );
+      expect(blocks(result).slice(0, 2)).toEqual([para('LOUD WORDS'), para('Quiet')]);
+      expect(warnings(result)).toEqual([
+        { code: 'formatting-left-out', detail: 'size', count: 1 },
+        { code: 'formatting-left-out', detail: 'small capitals', count: 1 },
+        { code: 'formatting-left-out', detail: 'alignment', count: 1 },
+        { code: 'formatting-left-out', detail: 'indentation', count: 1 },
+      ]);
+    });
+
+    it('DOCE-IMPORT-2.2 reads symbol-font characters as the characters they show', async () => {
+      const sym = (font: string, code: string) =>
+        `<w:r><w:sym w:font="${font}" w:char="${code}"/></w:r>`;
+      const result = await read(
+        paragraph(
+          [
+            sym('Symbol', 'F061'),
+            sym('Symbol', '00B3'),
+            sym('Wingdings', 'F0FC'),
+            sym('Wingdings', 'F0A7'),
+            sym('Wingdings', 'F021'),
+            sym('Arial', 'F041'),
+            sym('Arial', '2192'),
+            run('abg', '<w:rFonts w:ascii="Symbol" w:hAnsi="Symbol"/>'),
+          ].join(''),
+        ),
+      );
+      expect(blocks(result)[0]).toEqual(para('α≥✔▪A→αβγ'));
+      expect(warnings(result)).toEqual([
+        { code: 'content-left-out', detail: 'wingdings character F021', count: 1 },
+      ]);
+    });
+
+    it('DOCE-IMPORT-2.2 reads a heading that shows nothing as an empty paragraph', async () => {
+      const styles =
+        '<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/></w:style>';
+      const result = await read({
+        styles,
+        body: [
+          paragraph('', '<w:pStyle w:val="Heading1"/>'),
+          paragraph(run('   '), '<w:pStyle w:val="Heading1"/>'),
+          paragraph(run('Real heading'), '<w:pStyle w:val="Heading1"/>'),
+          paragraph('', '<w:outlineLvl w:val="0"/>'),
+        ].join(''),
+      });
+      expect(blocks(result)).toEqual([
+        { type: 'paragraph' },
+        para('   '),
+        { type: 'heading', content: [{ type: 'text', text: 'Real heading' }] },
+        { type: 'paragraph' },
+      ]);
+    });
+  });
+
+  describe('links, breaks and pictures', () => {
+    // A picture drawn at a size in inches, related as `rId<id>`.
+    const picture = (id: string, inches: readonly [number, number]) =>
+      `<w:r><w:drawing><wp:inline><wp:extent cx="${String(inches[0] * 914400)}" cy="${String(inches[1] * 914400)}"/><wp:docPr id="1" name="p"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:blipFill><a:blip r:embed="rId${id}"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+    const media = { 'plot.png': new Uint8Array([137, 80, 78, 71]) };
+
+    it('DOCE-IMPORT-2.2 points a link to a bookmark at the block it marks, and drops one nothing marks', async () => {
+      const result = await read(
+        [
+          paragraph(
+            `<w:hyperlink w:anchor="_Ref1">${run('see below')}</w:hyperlink>${run(' and ')}<w:hyperlink w:anchor="gone">${run('nowhere')}</w:hyperlink>`,
+          ),
+          paragraph(
+            `<w:bookmarkStart w:id="4" w:name="_Ref1"/>${run('Target')}<w:bookmarkEnd w:id="4"/>`,
+          ),
+        ].join(''),
+        { newId: () => 'a1b2c3d4' },
+      );
+      expect(blocks(result)).toEqual([
+        {
+          type: 'paragraph',
+          content: [
+            {
+              type: 'text',
+              text: 'see below',
+              marks: [{ type: 'link', attrs: { href: '#a1b2c3d4' } }],
+            },
+            { type: 'text', text: ' and nowhere' },
+          ],
+        },
+        {
+          type: 'paragraph',
+          attrs: { id: 'a1b2c3d4' },
+          content: [{ type: 'text', text: 'Target' }],
+        },
+      ]);
+      expect(warnings(result)).toEqual([
+        { code: 'content-left-out', detail: 'bookmark link', count: 1 },
+      ]);
+    });
+
+    it('DOCE-IMPORT-2.2 reads a column break as a line break', async () => {
+      const result = await read(
+        paragraph(`${run('left')}<w:r><w:br w:type="column"/></w:r>${run('right')}`),
+      );
+      expect(blocks(result)).toEqual([
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'text', text: 'left' },
+            { type: 'lineBreak' },
+            { type: 'text', text: 'right' },
+          ],
+        },
+      ]);
+    });
+
+    it('DOCE-IMPORT-2.8 warns for a picture whose bytes the file lacks, and drops the paragraph it emptied', async () => {
+      const result = await read({
+        media,
+        body: [
+          paragraph(run('Before')),
+          paragraph(picture('lost', [1, 1])),
+          paragraph(run('After')),
+        ].join(''),
+      });
+      expect(blocks(result)).toEqual([para('Before'), para('After')]);
+      expect(warnings(result)).toEqual([
+        { code: 'image-left-out', detail: 'missing picture', count: 1 },
+      ]);
+    });
+
+    it('DOCE-IMPORT-2.8 makes a picture wider than its page as wide as the page leaves it', async () => {
+      const wide = picture('plot', [20, 10]);
+      const fitted = (result: Read) =>
+        blocks(result).map(({ type, attrs }) => [type, attrs?.width, attrs?.height]);
+      // An A4 page with margins of 0.79 in leaves 642 px; a section with no page, 6.5 in.
+      const a4 = await read({
+        media,
+        body: paragraph(wide) + paragraph(picture('plot', [2, 1])) + A4,
+      });
+      expect(fitted(a4)).toEqual([
+        ['figure', 642, 321],
+        ['figure', 192, 96],
+      ]);
+      expect(warnings(a4)).toContainEqual({
+        code: 'formatting-left-out',
+        detail: 'picture size',
+        count: 1,
+      });
+      const unset = await read({ media, body: paragraph(run('Inline ') + wide) });
+      expect(blocks(unset)[0]?.content?.[1]?.attrs).toMatchObject({ width: 624, height: 312 });
+    });
+  });
+
+  describe('files from other word processors', () => {
+    const styled = (id: string, name: string, type = 'paragraph', extra = '') =>
+      `<w:style w:type="${type}" w:styleId="${id}"><w:name w:val="${name}"/>${extra}</w:style>`;
+
+    it('DOCE-IMPORT-2.2 reads raised and lowered text in a size of its own as superscript and subscript', async () => {
+      const result = await read(
+        paragraph(
+          [
+            run('x'),
+            run('2', '<w:position w:val="8"/><w:sz w:val="19"/>'),
+            run('H'),
+            run('2', '<w:position w:val="-2"/><w:sz w:val="19"/>'),
+            run('O'),
+            run(' lifted', '<w:position w:val="6"/>'),
+          ].join(''),
+        ),
+      );
+      expect(blocks(result)[0]?.content).toEqual([
+        { type: 'text', text: 'x' },
+        { type: 'text', text: '2', marks: [{ type: 'superscript' }] },
+        { type: 'text', text: 'H' },
+        { type: 'text', text: '2', marks: [{ type: 'subscript' }] },
+        { type: 'text', text: 'O lifted' },
+      ]);
+      expect(warnings(result)).toEqual([
+        { code: 'formatting-left-out', detail: 'position', count: 1 },
+      ]);
+    });
+
+    it('DOCE-IMPORT-2.2 reads code set through a character style in a monospace font', async () => {
+      const result = await read({
+        styles:
+          styled(
+            'SourceText',
+            'Source Text',
+            'character',
+            '<w:rPr><w:rFonts w:ascii="Liberation Mono"/></w:rPr>',
+          ) +
+          styled('LocalCode', 'Local code', 'character', '<w:basedOn w:val="SourceText"/>') +
+          styled(
+            'Fancy',
+            'Fancy',
+            'character',
+            '<w:rPr><w:rFonts w:ascii="Monotype Corsiva"/></w:rPr>',
+          ),
+        body: paragraph(
+          [
+            run('a', '<w:rStyle w:val="SourceText"/>'),
+            run('b', '<w:rStyle w:val="LocalCode"/>'),
+            run('c', '<w:rStyle w:val="Fancy"/>'),
+            run('d', '<w:rFonts w:ascii="DejaVu Sans Mono"/>'),
+          ].join(''),
+        ),
+      });
+      expect(blocks(result)[0]?.content).toEqual([
+        { type: 'text', text: 'ab', marks: [{ type: 'code' }] },
+        { type: 'text', text: 'c' },
+        { type: 'text', text: 'd', marks: [{ type: 'code' }] },
+      ]);
+    });
+
+    it('DOCE-IMPORT-2.2 reads the quote, code, rule and text styles other word processors name', async () => {
+      const result = await read({
+        styles: [
+          styled('Quotations', 'Quotations'),
+          styled('BlockQuotation', 'Block Quotation'),
+          styled('PreformattedText', 'Preformatted Text'),
+          styled('HorizontalLine', 'Horizontal Line'),
+          styled('TextBody', 'Text Body'),
+          styled('Contents1', 'Contents 1'),
+        ].join(''),
+        body: [
+          paragraph(run('Quoted'), '<w:pStyle w:val="Quotations"/>'),
+          paragraph(run('More'), '<w:pStyle w:val="BlockQuotation"/>'),
+          paragraph(run('let x = 1;'), '<w:pStyle w:val="PreformattedText"/>'),
+          paragraph(run('  x += 1;'), '<w:pStyle w:val="PreformattedText"/>'),
+          paragraph('', '<w:pStyle w:val="HorizontalLine"/>'),
+          paragraph(run('Body'), '<w:pStyle w:val="TextBody"/>'),
+          paragraph(run('Entry 1'), '<w:pStyle w:val="Contents1"/>'),
+        ].join(''),
+      });
+      expect(blocks(result).map(({ type }) => type)).toEqual([
+        'blockquote',
+        'codeBlock',
+        'rule',
+        'paragraph',
+      ]);
+      expect(blocks(result)[0]?.content).toEqual([para('Quoted'), para('More')]);
+      // Each line of preformatted text is a paragraph of its own, read as one code block.
+      expect(blocks(result)[1]?.content).toEqual([{ type: 'text', text: 'let x = 1;\n  x += 1;' }]);
+      expect(warnings(result).filter(({ code }) => code === 'style-left-out')).toEqual([]);
+    });
+
+    it('DOCE-IMPORT-2.2 keeps the level of a paragraph style based on a paragraph level', async () => {
+      const result = await read({
+        styles:
+          styled('ParagraphLevel2', 'Paragraph Level 2') +
+          styled('Scoped2', 'Scoped level 2', 'paragraph', '<w:basedOn w:val="ParagraphLevel2"/>'),
+        body: paragraph(run('Deeper'), '<w:pStyle w:val="Scoped2"/>'),
+      });
+      expect(blocks(result)).toEqual([
+        { type: 'paragraph', attrs: { level: 2 }, content: [{ type: 'text', text: 'Deeper' }] },
+      ]);
+      expect(warnings(result)).toEqual([]);
+    });
+
+    it('DOCE-IMPORT-2.2 drops the edge white space of text Word does not preserve', async () => {
+      const result = await read(
+        paragraph(
+          '<w:r><w:t>  trimmed  </w:t></w:r><w:r><w:t xml:space="preserve"> kept </w:t></w:r>',
+        ),
+      );
+      expect(blocks(result)).toEqual([para('trimmed kept ')]);
     });
   });
 });

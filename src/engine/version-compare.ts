@@ -14,6 +14,7 @@ import {
   type VersionBlock,
   withoutLengths,
 } from './version-collect.js';
+import { captionOwner, rowsMovedWhole } from './version-count-groups.js';
 import type { DeletedBlock } from './version-deleted-blocks.js';
 import { deletionsOf } from './version-deletions.js';
 import { pairUnmatchedBlocks } from './version-pairing.js';
@@ -71,6 +72,12 @@ export interface VersionChange {
    * Its id is the table's, and its text holds a line per row, its cells separated by ` | `.
    */
   readonly table?: boolean | undefined;
+  /**
+   * What the change counts with, when not its element id alone: changes of one kind that share it
+   * count once (DOCE-VERSIONS-1.13), such as the moves of a table row's blocks, or a caption
+   * inserted or deleted with its object, which shares the object's id. Opaque otherwise.
+   */
+  readonly countsWith?: string | undefined;
   /**
    * For a footnote's entry: its footnote's id. Its change shows in the footnote area and counts
    * with the block holding the footnote's marker; a deleted entry shows as its struck marker.
@@ -227,17 +234,21 @@ function changedObjectsOf(
   return changed.filter((pos) => pos >= 0);
 }
 
-const insertionOf = (block: VersionBlock): VersionChange => ({
-  kind: 'insertion',
-  id: block.id,
-  parts: block.parts,
-  at: null,
-  text: block.text,
-  previousText: null,
-  segments: [],
-  positions: block.positions,
-  ...(block.note === undefined ? {} : { note: block.note }),
-});
+const insertionOf = (block: VersionBlock): VersionChange => {
+  const owner = captionOwner(block);
+  return {
+    kind: 'insertion',
+    id: block.id,
+    parts: block.parts,
+    at: null,
+    text: block.text,
+    previousText: null,
+    segments: [],
+    positions: block.positions,
+    ...(owner === null ? {} : { countsWith: owner }),
+    ...(block.note === undefined ? {} : { note: block.note }),
+  };
+};
 
 // A table only the newer version holds, whole: one insertion over it and its caption.
 function tableInsertion(table: VersionTable, blocks: readonly VersionBlock[]): VersionChange {
@@ -302,7 +313,14 @@ export function compareBlockWithOlder(
   if (shown?.kind === 'insertion') return insertionOf(block);
   const previous = older.byKey.get(id);
   if (!previous) return undefined;
-  return changeOf(block, previous, { moved: shown?.kind === 'move', options: older.options });
+  const change = changeOf(block, previous, {
+    moved: shown?.kind === 'move',
+    options: older.options,
+  });
+  // Typing moves no block, so a move keeps what it counted with.
+  return change?.kind === 'move' && shown?.countsWith !== undefined
+    ? { ...change, countsWith: shown.countsWith }
+    : change;
 }
 
 /** Where a change is among a version's changes: a deletion comes before the block it is placed at. */
@@ -339,6 +357,11 @@ export function compareWithOlder(older: OlderVersion, newer: ProseMirrorNode): V
     after.filter((block) => olderByKey.has(block.key)).map((block) => block.key),
   );
   const tables = wholeTables(before, after);
+  const moved = (block: VersionBlock) => olderByKey.has(block.key) && !kept.has(block.key);
+  const rows = rowsMovedWhole(
+    after.filter((block) => !block.note),
+    moved,
+  );
   const changes: VersionChange[] = [];
   const tablesShown = new Set<string>();
   for (const block of after) {
@@ -352,7 +375,8 @@ export function compareWithOlder(older: OlderVersion, newer: ProseMirrorNode): V
     const change = previous
       ? changeOf(block, previous, { moved: !kept.has(block.key) && !block.note, options })
       : insertionOf(block);
-    if (change) changes.push(change);
+    const row = change?.kind === 'move' ? rows.get(block.table?.row ?? -1) : undefined;
+    if (change) changes.push(row === undefined ? change : { ...change, countsWith: row });
   }
   const last = after.findLast((block) => block.note === undefined);
   const versions = { older: older.doc, newer };

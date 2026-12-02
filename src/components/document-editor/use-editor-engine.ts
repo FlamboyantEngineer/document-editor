@@ -64,7 +64,7 @@ export function useDispatchBody(
           ? (suggest(tr) ?? asTyped())
           : tr;
       // A change a suggestion cannot record is not made: the editor tells the writer why instead.
-      const made = next ?? markSuggestionRefused(view.state, tr);
+      const made = next ?? markSuggestionRefused(view.state, tr, { author });
       if (body) body(made, view, commit);
       else if (made === tr) commit.applyDefault();
       else commit.applyDefault(made);

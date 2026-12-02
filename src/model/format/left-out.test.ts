@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { StoredNode } from './document-format.js';
-import { isLeftOut, keptContent } from './left-out.js';
+import { isLeftOut, keptContent, writtenFormats } from './left-out.js';
 import { assetAddress, variableText } from './writer-values.js';
 
 const inserted: StoredNode = {
@@ -52,5 +52,40 @@ describe('writer values', () => {
     expect(assetAddress(figure, { asset })).toBe('https://assets.example/a1/r2');
     expect(assetAddress(figure)).toBe('stored.png');
     expect(assetAddress({ type: 'figure' }, { asset })).toBe('');
+  });
+});
+
+describe('writtenFormats', () => {
+  const change = (id: string, before: StoredNode['marks'], extra: Record<string, unknown>) => ({
+    type: 'formatChange',
+    attrs: { id, author: id, before, ...extra },
+  });
+  it('DOCE-SUGGESTIONS-4.6 writes each type as its oldest format change recorded it when rejected', () => {
+    // Grace bolded the text, Ada unbolded it over her and made it italic.
+    const text: StoredNode = {
+      type: 'text',
+      text: 'word',
+      marks: [
+        { type: 'italic' },
+        change('grace', [], { changed: ['bold'] }),
+        change('ada', [{ type: 'bold' }], { changed: ['bold', 'italic'], over: ['grace'] }),
+      ],
+    };
+    expect(writtenFormats(text, 'rejected').map((mark) => mark.type)).toEqual([]);
+    expect(writtenFormats(text, 'accepted').map((mark) => mark.type)).toEqual([
+      'italic',
+      'formatChange',
+      'formatChange',
+    ]);
+    const graces: StoredNode = {
+      ...text,
+      marks: [{ type: 'bold' }, change('grace', [], { changed: ['bold'] })],
+    };
+    expect(writtenFormats(graces, 'rejected')).toEqual([]);
+    const legacy: StoredNode = {
+      ...text,
+      marks: [{ type: 'bold' }, change('grace', [{ type: 'underline' }], {})],
+    };
+    expect(writtenFormats(legacy, 'rejected')).toEqual([{ type: 'underline' }]);
   });
 });
