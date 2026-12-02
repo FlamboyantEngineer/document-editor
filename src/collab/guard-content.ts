@@ -6,7 +6,7 @@ import type { GuardPermissions } from './guard-comments.js';
 import { citedFootnotes, settleRejectedFootnotes } from './guard-footnotes.js';
 import { canChangeGuardMarks } from './guard-marks.js';
 import { readGuardProposals } from './guard-proposals.js';
-import { splitsOverOthers } from './guard-splits.js';
+import { readSplitCopies } from './guard-splits.js';
 import { readContentChange } from './room-change-walk.js';
 
 interface ContentGuardOptions {
@@ -68,23 +68,18 @@ function canChangeProposals({ before, after, actor, permissions }: ContentGuardO
   return true;
 }
 
-// Whether the writer may comment, as the change needs, and may suggest the splits and joins it
-// makes: one copying another writer's suggestion into its new blocks would decide it.
-function mayCommentAndSplit(
-  { before, after, actor, permissions }: ContentGuardOptions,
-  needsComment: boolean,
-): boolean {
-  if (needsComment && !permissions.comment) return false;
-  return permissions.edit || !splitsOverOthers(before, after, actor);
+/**
+ * Structural permission checks independent of update encoding and transaction origins. A writer's
+ * new suggested split is judged with the other suggestions it copies read as its own text, and
+ * refused when it does not copy them faithfully (`readSplitCopies`).
+ */
+export function checkDocumentChange(options: ContentGuardOptions): boolean {
+  const { before, after, actor, permissions } = options;
+  const judged = readSplitCopies(before, after, { actor, edit: permissions.edit });
+  return judged !== null && checkJudgedChange({ ...options, after: judged });
 }
 
-/** Structural permission checks independent of update encoding and transaction origins. */
-export function checkDocumentChange({
-  before,
-  after,
-  actor,
-  permissions,
-}: ContentGuardOptions): boolean {
+function checkJudgedChange({ before, after, actor, permissions }: ContentGuardOptions): boolean {
   if (before.eq(after)) return true;
   let marksAllowed = true;
   const change = readContentChange(before, after, {
@@ -99,8 +94,7 @@ export function checkDocumentChange({
     },
   });
   if (!marksAllowed) return false;
-  if (!mayCommentAndSplit({ before, after, actor, permissions }, change.needs.has('comment')))
-    return false;
+  if (change.needs.has('comment') && !permissions.comment) return false;
   if (!canChangeProposals({ before, after, actor, permissions })) return false;
   if (change.proposed.size > 0 && !permissions.suggest) return false;
   if (permissions.edit) return true;

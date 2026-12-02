@@ -34,7 +34,7 @@ const recordFields: Readonly<Record<string, readonly string[]>> = {
   ],
   removed: ['by', 'at'],
   state: ['state', 'by', 'at'],
-  decision: ['decision', 'suggestion', 'by', 'at', 'dependsOn'],
+  decision: ['decision', 'suggestion', 'by', 'at', 'dependsOn', 'before'],
   quote: ['value', 'at'],
   target: ['value', 'at'],
   change: ['value', 'at'],
@@ -77,17 +77,28 @@ function isChange(value: unknown): boolean {
   );
 }
 
+// A state record: open or resolved, by whom and when.
+function isStateRecord(record: unknown): boolean {
+  const value = fieldsOf(record);
+  return (
+    hasOnly(record, recordFields.state ?? []) &&
+    typeof value.at === 'string' &&
+    (value.state === 'open' || value.state === 'resolved') &&
+    typeof value.by === 'string'
+  );
+}
+
 /** A field record must be readable rather than silently discarded by the discussion reader. */
 export function isDiscussionField(kind: string, record: unknown): boolean {
   const value = fieldsOf(record);
   if (typeof value.at !== 'string') return false;
-  if (kind === 'state')
-    return (value.state === 'open' || value.state === 'resolved') && typeof value.by === 'string';
+  if (kind === 'state') return isStateRecord(record);
   if (kind === 'decision')
     return (
       (value.decision === 'accept' || value.decision === 'reject') &&
       typeof value.by === 'string' &&
-      typeof value.suggestion === 'string'
+      typeof value.suggestion === 'string' &&
+      (value.before === undefined || value.before === null || isStateRecord(value.before))
     );
   if (kind === 'quote') return typeof value.value === 'string';
   return kind === 'target' ? isTarget(value.value) : isChange(value.value);

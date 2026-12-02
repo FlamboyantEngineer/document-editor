@@ -161,10 +161,11 @@ export interface DocumentCommentsOptions {
   suggestionThreads?: boolean | { delay?: number | undefined } | undefined;
   /**
    * Whether the reader may accept a suggestion, and reject it, while they may decide at all; both
-   * by default.
+   * by default. Called for a reader the editor does not name too, with `me` null.
    */
   decide?:
-    ((suggestion: Suggestion, me: string) => { accept: boolean; reject: boolean }) | undefined;
+    | ((suggestion: Suggestion, me: string | null) => { accept: boolean; reject: boolean })
+    | undefined;
 }
 
 interface DocumentCommentsProps extends DocumentCommentsOptions {

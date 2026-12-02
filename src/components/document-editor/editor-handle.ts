@@ -175,7 +175,8 @@ function rangeOf(view: EditorView, address: EditAddress) {
   return textRange(element, address);
 }
 
-// Selects what an address names in the view and scrolls it into view.
+// Selects what an address names in the view; the selection reveal scrolls it into view, though
+// focus is in the host's chrome (DOCE-EDITING-2.12).
 function selectIn(view: EditorView | null, address: EditAddress): boolean {
   if (!view) return false;
   const range = rangeOf(view, address);
