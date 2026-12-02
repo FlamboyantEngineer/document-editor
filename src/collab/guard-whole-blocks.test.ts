@@ -7,12 +7,14 @@ import { acceptAllSuggestions, rejectAllSuggestions } from '../engine/suggestion
 import { suggestTransaction } from '../engine/suggestions.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { checkDocumentChange } from './guard-content.js';
+import { readContentChange } from './room-change-walk.js';
 
 const text = (value: string): StoredNode => ({ type: 'text', text: value });
 const paragraph = (words: string): StoredNode => ({ type: 'paragraph', content: [text(words)] });
 
 const CONTENT: StoredNode[] = [
   paragraph('Intro'),
+  { type: 'paragraph' },
   { type: 'mathBlock', attrs: { source: 'a^2' } },
   {
     type: 'codeBlock',
@@ -44,7 +46,7 @@ function seeded() {
 const writer = { edit: false, suggest: true, comment: false, decide: false };
 const decider = { edit: false, suggest: false, comment: false, decide: true };
 
-it('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.13 admits deleting equations, code, quotes and lists with everything, and a decider’s decision on it', () => {
+it('DOCE-COLLAB-6.6 DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.13 admits deleting equations, code, quotes and lists with everything, and a decider’s decision on it', () => {
   const before = seeded();
   const state = EditorState.create({ doc: before });
   const all = createBodySelection(before);
@@ -58,6 +60,8 @@ it('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.13 admits deleting equations, code, quote
   assignElementIds(suggested, { newId: () => 'b0000099' });
   const after = suggested.doc;
   expect(checkDocumentChange({ before, after, actor: 'writer', permissions: writer })).toBe(true);
+  // The equation and the empty paragraph, which hold no deletion marks, are the writer's too.
+  expect(readContentChange(before, after).proposed).toEqual(new Set(['writer']));
   expect(checkDocumentChange({ before, after, actor: 'reader', permissions: writer })).toBe(false);
   for (const command of [acceptAllSuggestions, rejectAllSuggestions]) {
     const pending = EditorState.create({ doc: after });
@@ -71,5 +75,50 @@ it('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.13 admits deleting equations, code, quote
         permissions: decider,
       }),
     ).toBe(true);
+  }
+});
+
+it('DOCE-COLLAB-6.6 DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.14 admits a deletion from one paragraph into another across equations, code, quotes and lists, and a decider’s decision on it', () => {
+  const before = seeded();
+  const state = EditorState.create({ doc: before });
+  const positions: number[] = [];
+  before.descendants((node, pos) => {
+    if (node.isText && (node.text === 'Intro' || node.text === 'End')) positions.push(pos + 2);
+    return true;
+  });
+  const [from, to] = positions;
+  if (from === undefined || to === undefined) throw new Error('Both paragraphs should be found.');
+  const suggested = suggestTransaction(state.tr.delete(from, to), state, {
+    author: 'writer',
+    newId: () => 's0000001',
+  });
+  if (!suggested) throw new Error('The deletion should be suggested.');
+  assignElementIds(suggested, { newId: () => 'b0000099' });
+  const after = suggested.doc;
+  expect(checkDocumentChange({ before, after, actor: 'writer', permissions: writer })).toBe(true);
+  // The equation and the empty paragraph, which hold no deletion marks, are the writer's too.
+  expect(readContentChange(before, after).proposed).toEqual(new Set(['writer']));
+  expect(checkDocumentChange({ before, after, actor: 'reader', permissions: writer })).toBe(false);
+  for (const command of [acceptAllSuggestions, rejectAllSuggestions]) {
+    const pending = EditorState.create({ doc: after });
+    let decided = pending.tr;
+    command(pending, (tr) => (decided = tr));
+    expect(
+      checkDocumentChange({
+        before: after,
+        after: decided.doc,
+        actor: 'grace',
+        permissions: decider,
+      }),
+    ).toBe(true);
+    // Only a decider decides it.
+    expect(
+      checkDocumentChange({
+        before: after,
+        after: decided.doc,
+        actor: 'grace',
+        permissions: writer,
+      }),
+    ).toBe(false);
   }
 });
