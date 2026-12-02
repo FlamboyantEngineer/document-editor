@@ -735,7 +735,7 @@ test.describe('comments lab', () => {
     const [from, to] = [await textBox(page, 'detecting'), await textBox(page, 'Reports go')];
     await dragAcross(page, { x: from.left + 1, y: from.y }, { x: to.right - 1, y: to.y });
     await page.keyboard.press('Delete');
-    const across = card(page, 'Ada Lovelace').filter({ hasText: 'Replace' });
+    const across = card(page, 'Ada Lovelace').filter({ hasText: 'Delete' });
     await expect(across.locator('del')).toHaveText('detecting it. ¶ Reports go');
   });
 

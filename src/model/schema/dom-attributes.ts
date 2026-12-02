@@ -18,6 +18,10 @@ export const CONTINUATION_PLACEHOLDER_ATTR = 'data-continuation-placeholder';
 export const SUGGESTION_SPLIT_KIND_ATTR = 'data-suggestion-split-kind';
 export const SUGGESTION_SPLIT_ID_ATTR = 'data-suggestion-split-id';
 export const SUGGESTION_FORMAT_ATTR = 'data-suggestion-format';
+/** A suggested paragraph break before a text block, as JSON (`SuggestedBreak`). */
+export const SUGGESTION_BREAK_ATTR = 'data-suggestion-break';
+/** Whether that break is added (`insert`) or taken away (`delete`): a hook, never read back. */
+export const SUGGESTION_BREAK_CHANGE_ATTR = 'data-suggestion-break-change';
 export const FORMAT_CHANGE_ATTR = 'data-format-change';
 /** The mark types a format change changes, as JSON. */
 export const FORMAT_CHANGED_ATTR = 'data-format-changed';

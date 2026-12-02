@@ -22,6 +22,26 @@ describe('storedDocumentText', () => {
     );
   });
 
+  it('DOCE-FORMAT-9.2 DOCE-SUGGESTIONS-1.4 reads a paragraph break suggested taken away as accepted', () => {
+    const paragraph = (text: string, attrs: Record<string, unknown> = {}) => ({
+      type: 'paragraph',
+      attrs,
+      content: [{ type: 'text', text }],
+    });
+    const taken = { suggestionBreak: { change: 'delete', id: 'b1', author: 'ada' } };
+    const added = { suggestionBreak: { change: 'insert', id: 'b2', author: 'ada' } };
+    const file: DocumentFile = {
+      formatVersion: 1,
+      sections: [
+        {
+          name: null,
+          content: [paragraph('First '), paragraph('joined.', taken), paragraph('Split.', added)],
+        },
+      ],
+    };
+    expect(storedDocumentText(file, documentSchema)).toBe('First joined.\nSplit.');
+  });
+
   it('DOCE-FORMAT-9.2 includes the stored text of fixed variables in a server projection', () => {
     const file: DocumentFile = {
       formatVersion: 1,

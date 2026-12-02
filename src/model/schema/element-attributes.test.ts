@@ -87,6 +87,7 @@ describe('element attributes', () => {
       'suggestionSplitKind',
       'suggestionSplitId',
       'suggestionFormat',
+      'suggestionBreak',
     ]);
     expect(
       identityAttributesOf(documentSchema.nodes.paragraph ?? documentSchema.topNodeType).every(

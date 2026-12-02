@@ -92,10 +92,23 @@ function formatAction({ formats }: Suggestion, labels: DocumentCommentsLabels): 
   return phrases.length ? labels.formatList(phrases) : labels.format;
 }
 
+// Whether a suggestion only adds or takes away paragraph breaks, the text staying as it is.
+const isBreaksOnly = (suggestion: Suggestion) =>
+  suggestion.breaks.length > 0 &&
+  !suggestion.inserted &&
+  !suggestion.deleted &&
+  !suggestion.objects.length &&
+  !suggestion.formatted;
+
 // What a suggestion does, and whether it shows no text change: a split or a join keeps the text
 // and only moves the breaks between blocks.
 function summaryOf(suggestion: Suggestion, { labels }: CardContext) {
   if (isObjectsOnly(suggestion)) return { split: false, action: objectsAction(suggestion, labels) };
+  if (isBreaksOnly(suggestion))
+    return {
+      split: true,
+      action: suggestion.breaks.includes('delete') ? labels.join : labels.split,
+    };
   const [inserted, deleted] = [blocksOf(suggestion.inserted), blocksOf(suggestion.deleted)];
   const moved = suggestion.inserted !== '' && inserted.flat === deleted.flat;
   const join = moved && inserted.count < deleted.count;

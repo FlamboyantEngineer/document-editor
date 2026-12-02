@@ -294,13 +294,13 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 another writer’s pending sugge
     expect(listSuggestions(shared() as Node)).toMatchObject([{ author: 'grace', inserted: 'GE ' }]);
   });
 
-  it('admits Enter inside it, both halves staying the suggester’s', () => {
+  it('admits Enter inside it, the text and the break staying the suggester’s', () => {
     const { writers, sync, refused, room: shared } = withGraceInsertion();
     const { ada, grace } = writers;
     grace.select(textAt(grace.state.doc, ' delta'));
     grace.key('Enter');
     sync();
-    ada.select(textAt(ada.state.doc, 'gamma', 1));
+    ada.select(textAt(ada.state.doc, 'gamma'));
     ada.key('Enter');
     sync();
     expect(refused).toEqual([]);
@@ -310,25 +310,53 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 another writer’s pending sugge
     ]);
   });
 
-  it('admits an editor joining the copies of it another writer’s pending split made, then typing', () => {
-    const {
-      writers,
-      sync,
-      refused,
-      room: shared,
-    } = room({
-      ada: EDITOR,
-      grace: SUGGESTER,
-      lin: SUGGESTER,
+  it('admits an editor joining the copies of it a pending split made, then typing', () => {
+    const ins = (id: string, author: string) => ({ type: 'insertion', attrs: { id, author } });
+    const del = { type: 'deletion', attrs: { id: 'c9b81e74', author: 'lin' } };
+    const grace = ins('39e285f9', 'grace');
+    const lin = ins('c9b81e74', 'lin');
+    const split = (id: string, kind: string, author?: string) => ({
+      id,
+      ...(author ? { author } : {}),
+      suggestionKind: kind,
+      suggestionId: 'c9b81e74',
     });
-    const { ada, grace, lin } = writers;
-    grace.select(textAt(grace.state.doc, 'beta'));
-    grace.type('GRACE ');
-    sync();
-    lin.select(textAt(lin.state.doc, 'GRACE') + 3);
-    lin.key('Enter');
-    sync();
-    // The start of the split's second copy, after the struck paragraph and the first copy.
+    // Lin's pending split of the second paragraph inside Grace's "GRACE ", struck and copied.
+    const opened = guardedWriters(
+      [
+        withBold('a0000001'),
+        {
+          type: 'paragraph',
+          attrs: split('a0000002', 'deletion'),
+          content: [
+            { type: 'text', text: 'alpha ', marks: [del] },
+            { type: 'text', text: 'GRACE ', marks: [grace, del] },
+            { type: 'text', text: 'beta gamma delta', marks: [del] },
+          ],
+        },
+        {
+          type: 'paragraph',
+          attrs: split('a0000003', 'insertion', 'lin'),
+          content: [
+            { type: 'text', text: 'alpha ', marks: [lin] },
+            { type: 'text', text: 'GRA', marks: [grace, lin] },
+          ],
+        },
+        {
+          type: 'paragraph',
+          attrs: split('a0000004', 'insertion', 'lin'),
+          content: [
+            { type: 'text', text: 'CE ', marks: [grace, lin] },
+            { type: 'text', text: 'beta gamma delta', marks: [lin] },
+          ],
+        },
+      ],
+      { ada: EDITOR },
+    );
+    opened.sync();
+    const { writers, sync, refused, room: shared } = opened;
+    const { ada } = writers;
+    // The start of the second copy: joining the copies moves its text into the first.
     ada.select(textAt(ada.state.doc, 'CE ', 1));
     ada.key('Backspace');
     sync();
@@ -427,8 +455,9 @@ describe('DOCE-COLLAB-7.2 a suggested join that takes in long paragraphs', () =>
     grace.key('Backspace');
     opened.sync();
     expect(opened.refused).toEqual([]);
-    const [join] = listSuggestions(opened.room() as Node);
-    expect(join?.inserted).toBe(`${long('First')}${long('Second')}${long('Third')}`);
+    expect(listSuggestions(opened.room() as Node)).toMatchObject([
+      { author: 'grace', inserted: '', deleted: '', breaks: ['delete', 'delete'] },
+    ]);
   });
 });
 

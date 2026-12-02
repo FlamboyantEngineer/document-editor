@@ -24,6 +24,7 @@ const suggestion = (id: string, fields: Partial<Suggestion> = {}): Suggestion =>
   formatted: true,
   formats: [],
   objects: [],
+  breaks: [],
   ...fields,
 });
 

@@ -76,11 +76,18 @@ export const typing =
   };
 
 /** Each text block's suggested kind, or `-` for none, and its text. */
+// How a block's line starts: ¶+ or ¶- after a suggested paragraph break added or taken away, the
+// kind of a block suggested whole, or '-'.
+function blockLead(node: Node): string {
+  const pending = node.attrs.suggestionBreak as { change?: string } | null;
+  if (pending) return pending.change === 'insert' ? '¶+' : '¶-';
+  return String(node.attrs.suggestionSplitKind ?? '-');
+}
+
 export function blocksOf(doc: Node): string[] {
   const blocks: string[] = [];
   doc.descendants((node) => {
-    if (node.isTextblock)
-      blocks.push(`${String(node.attrs.suggestionSplitKind ?? '-')}:${node.textContent}`);
+    if (node.isTextblock) blocks.push(`${blockLead(node)}:${node.textContent}`);
     return !node.isTextblock;
   });
   return blocks;
