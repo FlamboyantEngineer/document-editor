@@ -9,9 +9,11 @@ import type { Node, Schema } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import type { Step, Transform } from 'prosemirror-transform';
 import type { EditorView } from 'prosemirror-view';
+import type { HistoryDirection } from '../engine/edit-lock.js';
 import { assignElementIds } from '../engine/element-ids.js';
 import { type AnyDelta, readContent, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
+import { historySendOf } from './history-sends.js';
 import { repeatedIdRepairs } from './id-repair.js';
 import { editsToDelta } from './move-edits.js';
 import { createMoveJournal, type MoveJournal } from './move-journal.js';
@@ -87,6 +89,11 @@ export interface LocalSteps {
    * thread, which the undo manager leaves alone.
    */
   readonly review: readonly boolean[];
+  /**
+   * The direction when every own step is the undo plugin's undo, or every one its redo, which go
+   * out as the undo manager's (`markHistoryChange`); null when one is not; undefined before any.
+   */
+  readonly history: HistoryDirection | null | undefined;
   /**
    * Whether one of them decided a suggested split or join, whose copies the decision repair keeps
    * in one form (DOCE-SUGGESTIONS-2.10): they are not journaled as moves of the reader's.
@@ -271,6 +278,37 @@ function dispatchFlagged(view: EditorView, tr: Transaction, flag: (on: boolean) 
   }
 }
 
+// Sends changes to the shared document: the undo plugin's own undo or redo, the local changes since
+// `confirmed` when all of the editor's own are one, as the undo manager's (DOCE-COLLAB-6.11), which
+// the binding then does not take back as a change of the shared document.
+function createSender(source: BindingSource) {
+  let sendingHistory = false;
+  const historyOf = (state: EditorState, confirmed: Node) => {
+    const tracked = source.tracked(state);
+    return tracked.base === confirmed ? (tracked.history ?? null) : null;
+  };
+  return {
+    /** Whether a change of the shared document is one this binding is sending or has sent. */
+    isOwn: (origin: unknown) =>
+      origin === source.origin || origin === source.derivedOrigin || sendingHistory,
+    send(
+      change: Parameters<typeof sendChange>[1],
+      local: { state: EditorState; confirmed: Node },
+    ): void {
+      const direction =
+        change.by === source.origin ? historyOf(local.state, local.confirmed) : null;
+      const history = direction ? historySendOf(source.origin) : null;
+      if (!history || !direction) return sendChange(source, change);
+      sendingHistory = true;
+      try {
+        history(direction, (by) => sendChange(source, { ...change, by }));
+      } finally {
+        sendingHistory = false;
+      }
+    },
+  };
+}
+
 /**
  * Binds a view to the shared document: the shared content wins, and an empty one takes the view's.
  * Throws on a shared document the schema cannot read.
@@ -283,6 +321,7 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
   let scheduled = false;
   let flushing = false;
   let destroyed = false;
+  const sender = createSender(source);
   const moves = watchMoves(source, () => synced);
 
   // Sends under the origin of the local changes unless told another; `steps`, when known, lead
@@ -292,7 +331,7 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
     { by = originOfLocal(source, view.state, confirmed), steps }: SendOptions = {},
   ) => {
     const journal = source.tracked(view.state).decidesSplit ? null : moves.journal;
-    sendChange(source, { from: synced, to: next, by, journal, steps });
+    sender.send({ from: synced, to: next, by, journal, steps }, { state: view.state, confirmed });
     confirmed = next;
     synced = next;
   };
@@ -328,7 +367,7 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
 
   const observer = (event: Y.YEvent<never>, transaction: Y.Transaction) => {
     const from = transaction.origin;
-    if (from === origin || from === derivedOrigin) return;
+    if (sender.isOwn(from)) return;
     const kind = kindOf(from, source);
     moves.remember(transaction, kind);
     try {

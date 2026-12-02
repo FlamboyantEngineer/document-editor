@@ -334,6 +334,20 @@ The room's guard (DOCE-COLLAB-7.2) shall read a flow as every reader does. A mar
 Implementation: `src/collab/room-layout.ts`, `src/collab/flow.ts`, `src/collab/delta.ts`, `src/collab/flow-diff.ts`, `src/collab/diff.ts`, `src/collab/children-gap.ts`, `src/collab/flow-replay.ts`, `src/collab/replay.ts`, `src/collab/kept-text.ts`, `src/collab/sync-binding.ts`, `src/collab/sync.ts`, `src/collab/suggested-match.ts`, `src/collab/guard-shape.ts`, `src/collab/guard-positions.ts`, `src/collab/guard-items.ts`, `src/collab/guard-anchors.ts`
 Verification: `src/collab/flow.test.ts`, `src/collab/flow-diff.test.ts`, `src/collab/flow-replay.test.ts`, `src/collab/move-repair.test.ts`, `src/collab/guard-positions.test.ts`, `src/collab/guard-items.test.ts`, `src/collab/room-change-guard-security.test.ts`, `src/collab/guard-honest-writers.test.ts`
 
+### DOCE-COLLAB-6.11 - Undo after another writer changed the same place
+
+A writer's undo (DOCE-COLLAB-6.3) shall take back only that writer's own change, on the document as it now is: never remove, move or strand what another writer did since, and never use up the step while changing nothing. Where another writer has since changed the blocks the change changed, and either change added, removed, joined, split, retyped or wrapped blocks (a paragraph break, a join, a heading or list typing rule, a table inserted), the undo shall be made as the writer's own steps taken back and mapped through every change since, in place of reverting the shared items the change made:
+
+- Text another writer typed since stays where it is, outside what the undo deletes; a block that holds it, such as a table they typed in, stays whole, and the editor tells the reader so through `feedback` (`undoKeptForOthers`). Such an undo uses its step even when it kept everything.
+- A paragraph break taken back joins the two paragraphs again with another writer's text in place; a join taken back splits the paragraph again at the same place; another writer's own paragraph break stays.
+- A change that only gives a block another element id or writer is left as it is, so no two blocks share an id.
+- Where a step taken back no longer applies to the document, or would put back blocks beside the ones kept for another writer's text, so the text would show twice, the whole change is reverted by its items instead, never taken back in part.
+
+The undo shall reach the shared document as the writer's undo, so their redo puts it back: redo after undo, with no other change between, gives the document before the undo. An undo or a redo with nothing left to take back shall answer false and leave the document as it is. Changes from the shared document that wait shall come in before the undo, so it maps through them.
+
+Implementation: `src/collab/undo.ts`, `src/collab/undo-log.ts`, `src/collab/undo-inverse.ts`, `src/collab/undo-records.ts`, `src/collab/undo-kept.ts`, `src/collab/history-sends.ts`, `src/collab/sync.ts`, `src/collab/sync-binding.ts`, `src/components/document-editor/save-status-item.tsx`
+Verification: `src/collab/undo-across-writers.test.ts`, `src/components/document-editor/save-status-item.test.tsx`
+
 ## DOCE-COLLAB-7 - Embedded documents and server enforcement
 
 ### DOCE-COLLAB-7.1 - Independent fields in one room

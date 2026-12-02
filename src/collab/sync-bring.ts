@@ -33,6 +33,24 @@ export function addWaiting(
   return next;
 }
 
+/**
+ * How a transaction that brings the shared document's changes moved the local steps after them
+ * (`readCollabRebase`): its first `undone` steps undo the local steps since the document both sides
+ * held, the next `shared` steps are the shared document's, the next `again` are the local steps
+ * applied again, and any after give repeated ids fresh ones.
+ */
+interface CollabRebase {
+  readonly undone: number;
+  readonly shared: number;
+  readonly again: number;
+}
+
+const REBASE_META = 'collab-rebase';
+
+/** How a transaction from the shared document moved the local steps after its changes, if it did. */
+export const readCollabRebase = (tr: Transaction): CollabRebase | null =>
+  (tr.getMeta(REBASE_META) as CollabRebase | undefined) ?? null;
+
 const strongest = (a: CollabChangeKind, b: CollabChangeKind): CollabChangeKind =>
   a === 'remote' || b === 'remote'
     ? 'remote'
@@ -63,6 +81,12 @@ function bring(
       : null;
   if (rebased) {
     const count = tr.steps.length;
+    const rebase = {
+      undone: tracked.steps.length,
+      shared: shared.length,
+      again: rebased.steps.length,
+    };
+    tr.setMeta(REBASE_META, rebase satisfies CollabRebase);
     freshRepeatedIds(tr, waiting.kind === 'undo' ? state.doc : waiting.tr.doc);
     tr.setSelection(state.selection.map(tr.doc, rebased.mapping));
     const steps = [...rebased.steps, ...tr.steps.slice(count)];
