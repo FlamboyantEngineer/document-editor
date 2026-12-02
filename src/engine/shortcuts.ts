@@ -3,6 +3,10 @@
 // them, the editor's own keys read them, the toolbar and menus show them, and a host remaps any of
 // them through the editing's `shortcuts` option.
 
+import {
+  getShortcutPlatform,
+  type ShortcutPlatform,
+} from '@flamboyantengineer/ui-components/shortcut';
 import { keydownHandler } from 'prosemirror-keymap';
 import { type Command, type EditorState, Plugin, PluginKey } from 'prosemirror-state';
 
@@ -44,9 +48,22 @@ export const DEFAULT_SHORTCUTS = {
   'paste-plain': ['Mod-Shift-v'],
   find: ['Mod-f'],
   replace: ['Mod-h'],
+  'find-next': ['F3', 'Mod-g'],
+  'find-previous': ['Shift-F3', 'Mod-Shift-g'],
+  'zoom-in': [],
+  'zoom-out': [],
+  'zoom-reset': [],
   save: ['Mod-s'],
   debug: ['Mod-Alt-b', 'Mod-Alt-Shift-b'],
 } as const satisfies Readonly<Record<string, readonly string[]>>;
+
+/**
+ * The keys that differ on a Mac, over `DEFAULT_SHORTCUTS`: Cmd+H hides the application there
+ * before the page sees it, so replacing is Cmd+Shift+H.
+ */
+const MAC_SHORTCUTS = {
+  replace: ['Mod-Shift-h'],
+} as const satisfies Readonly<Partial<Record<keyof typeof DEFAULT_SHORTCUTS, readonly string[]>>>;
 
 /** An action the shortcut table binds. */
 export type ShortcutId = keyof typeof DEFAULT_SHORTCUTS;
@@ -83,9 +100,21 @@ const SHOWN_MODIFIERS: Readonly<Record<string, string>> = {
 // The order the notation lists modifiers in.
 const MODIFIER_ORDER = ['Ctrl', 'Meta', 'Alt', 'Shift'];
 
-/** The library's table with a host's remapping applied. */
-export function resolveShortcuts(overrides: ShortcutOverrides = {}): ShortcutTable {
-  const table: Record<string, readonly string[]> = { ...DEFAULT_SHORTCUTS };
+const MAC_TABLE: ShortcutTable = { ...DEFAULT_SHORTCUTS, ...MAC_SHORTCUTS };
+
+/** The library's table on a platform, by default the browser's: on a Mac with `MAC_SHORTCUTS`. */
+export function platformShortcuts(
+  platform: ShortcutPlatform = getShortcutPlatform(),
+): ShortcutTable {
+  return platform === 'mac' ? MAC_TABLE : DEFAULT_SHORTCUTS;
+}
+
+/** The library's table on the platform with a host's remapping applied. */
+export function resolveShortcuts(
+  overrides: ShortcutOverrides = {},
+  platform: ShortcutPlatform = getShortcutPlatform(),
+): ShortcutTable {
+  const table: Record<string, readonly string[]> = { ...platformShortcuts(platform) };
   for (const [id, keys] of Object.entries(overrides)) {
     if (keys === undefined) continue;
     table[id] = keys === null ? [] : typeof keys === 'string' ? [keys] : keys;
@@ -111,9 +140,9 @@ export function createShortcuts(
   });
 }
 
-/** The table a state's editing installed, or the library's own. */
+/** The table a state's editing installed, or the library's own on the platform. */
 export function shortcutsOf(state: EditorState): ShortcutTable {
-  return shortcutsKey.getState(state) ?? DEFAULT_SHORTCUTS;
+  return shortcutsKey.getState(state) ?? platformShortcuts();
 }
 
 /**

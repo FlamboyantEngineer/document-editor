@@ -138,7 +138,7 @@ describe('reading word processing documents', () => {
     const result = await read({
       body: paragraph(
         '<w:r><w:fldChar w:fldCharType="begin"/><w:instrText>HYPERLINK "https://example.com"</w:instrText>' +
-          '<w:fldChar w:fldCharType="separate"/><w:t>Site</w:t><w:fldChar w:fldCharType="end"/><w:t> here</w:t></w:r>',
+          '<w:fldChar w:fldCharType="separate"/><w:t>Site</w:t><w:fldChar w:fldCharType="end"/><w:t xml:space="preserve"> here</w:t></w:r>',
       ),
     });
     expect(blocks(result)).toEqual([
@@ -155,22 +155,30 @@ describe('reading word processing documents', () => {
   });
 
   it('DOCE-IMPORT-2.2 reads a native hyperlink bookmark and gives a specified relationship precedence', async () => {
-    const result = await read({
-      body: paragraph(
-        `<w:hyperlink w:anchor="section1">${run('Here')}</w:hyperlink>` +
-          `<w:hyperlink r:id="other" w:anchor="section2">${run('There')}</w:hyperlink>`,
-      ),
-      links: { other: 'https://example.test/other' },
-    });
+    const result = await read(
+      {
+        body:
+          paragraph(
+            `<w:hyperlink w:anchor="section1">${run('Here')}</w:hyperlink>` +
+              `<w:hyperlink r:id="other" w:anchor="section2">${run('There')}</w:hyperlink>`,
+          ) +
+          paragraph(
+            `<w:bookmarkStart w:id="1" w:name="section1"/>${run('Target')}<w:bookmarkEnd w:id="1"/>`,
+          ),
+        links: { other: 'https://example.test/other' },
+      },
+      { newId: () => 'b00k0001' },
+    );
     expect(blocks(result)).toEqual([
       para(
-        { type: 'text', text: 'Here', marks: [{ type: 'link', attrs: { href: '#section1' } }] },
+        { type: 'text', text: 'Here', marks: [{ type: 'link', attrs: { href: '#b00k0001' } }] },
         {
           type: 'text',
           text: 'There',
           marks: [{ type: 'link', attrs: { href: 'https://example.test/other' } }],
         },
       ),
+      { type: 'paragraph', attrs: { id: 'b00k0001' }, content: [text('Target')] },
     ]);
   });
 
@@ -208,13 +216,15 @@ describe('reading word processing documents', () => {
     });
     expect(blocks(result)).toEqual([
       para(text('See '), link('the site', 'https://example.com')),
-      para(link('the start', '#intro')),
+      para(text('the start')),
       para(link('simple', 'https://example.org/a')),
       para(text('unsafe')),
     ]);
+    // The start holds no bookmark named intro, so its link has nothing to answer it.
     expect(result.warnings).toEqual([
       warning('content-left-out', 'unsafe link', 1),
       warning('field-as-text', 'HYPERLINK', 1),
+      warning('content-left-out', 'bookmark link', 1),
     ]);
   });
 
@@ -353,7 +363,8 @@ describe('reading word processing documents', () => {
       { type: 'paragraph', attrs: { style: 'lead' }, content: [text('Level 9')] },
       { type: 'paragraph', attrs: { style: 'lead' }, content: [text('Level x')] },
       para(text('a')),
-      para(text('\uf0b7')),
+      // Symbol's bullet at its private-use code is the bullet it shows.
+      para(text('•')),
     ]);
   });
 
@@ -772,8 +783,7 @@ describe('reading word processing documents', () => {
       ['figure', 96, 48],
       // A VML side in a unit with no pixel size (a percentage) falls to the image's bytes.
       ['figure', 30, 20],
-      // The paragraph that held the picture left out stays, as for any image left out.
-      ['paragraph', undefined, undefined],
+      // The paragraph that held only the picture left out goes with it.
     ]);
     expect(result.warnings).toContainEqual(
       warning('image-left-out', 'word/media/blank.png (no size)', 1),

@@ -10,6 +10,11 @@ import type { CaptionPiece, ParagraphReading } from './docx-paragraph.js';
 export interface BlockReading extends ParagraphReading {
   /** Each bookmark's block, so cross-references to it can name it once the document is read. */
   readonly bookmarks: Map<string, StoredNode>;
+  /**
+   * How many items each numbering instance has numbered at each depth (`<numId>/<depth>`) so far
+   * in the part, so a list that resumes after other blocks goes on counting.
+   */
+  readonly listCounts: Map<string, number>;
 }
 
 /** Part of a table of contents, left out once its heading and instructions are found. */

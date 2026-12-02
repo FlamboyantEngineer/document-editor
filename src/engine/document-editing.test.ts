@@ -315,6 +315,7 @@ describe('the editing extension', () => {
       'element-ids',
       'footnotes',
       'footnote-numbers',
+      'suggested-footnotes',
       'body-selection',
       'comment-draft',
       'comment-anchors',

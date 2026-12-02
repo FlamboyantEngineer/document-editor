@@ -300,7 +300,12 @@ test.describe('comments lab', () => {
     await suggestion.getByRole('textbox', { name: 'Reply' }).fill('Agreed.');
     await suggestion.getByRole('button', { name: 'Reply' }).click();
     await expect(suggestion).toContainText('Agreed.');
-    await expect(content(page).locator('ins[data-comment-id]')).toHaveText('each');
+    // Grace Hopper's suggestion keeps its marks as she left them; the reply's thread names it
+    // (DOCE-COMMENTS-2.41).
+    await expect(content(page).locator('ins', { hasText: 'each' })).not.toHaveAttribute(
+      'data-comment-id',
+      /./,
+    );
     await suggestion.getByRole('button', { name: 'Accept' }).click();
     await expect(content(page)).toContainText('The log keeps each report');
     await expect(card(page, 'Agreed.')).toHaveCount(0);

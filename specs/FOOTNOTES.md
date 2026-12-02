@@ -26,6 +26,7 @@ After each of the writer's changes, `createFootnotes()`, which the editing plugi
 - a marker with no entry gets one in its page's footnote area, with its kept text or empty;
 - a marker in another section than its entry, as after its paragraph is moved there, takes the entry to its own footnote area, with its text;
 - a marker repeated for one id, as a copy and paste makes, keeps its id where the original was, and each copy becomes a footnote of its own with a new id and a copy of the text;
+- a marker a pending suggested split or join copied into the blocks it inserts (DOCE-SUGGESTIONS-1.4), whose footnote its struck block cites too, is that footnote's marker, not a copy: it keeps the footnote's id, and the footnote keeps one entry, listed and numbered once, whichever way the suggestion is decided;
 - an entry repeated for one id is deleted;
 - each footnote area lists its entries in marker order.
 
@@ -34,7 +35,7 @@ It sets no number: each view numbers the footnotes it shows (DOCE-FOOTNOTES-2.2)
 Changes that only type or delete text inside one text block (`isInlineTextOnly`) shall not walk the document, and remote changes (`isRemote`, `isRemoteTransaction` by default) are left to the writer who made them.
 
 Implementation: `src/engine/footnotes.ts`, `src/engine/footnote-reconcile.ts`, `src/engine/document-editing.ts`
-Verification: `src/engine/footnote-reconcile.test.ts`, `e2e/shared-room.spec.ts`
+Verification: `src/engine/footnote-reconcile.test.ts`, `src/engine/suggested-footnotes.test.ts`, `e2e/shared-room.spec.ts`
 
 ### DOCE-FOOTNOTES-1.4 - Finding, editing and deleting
 
@@ -64,6 +65,13 @@ A double click on a marker shall show its entry, and a double click on an entry'
 Implementation: `src/engine/footnotes.ts`
 Verification: `src/engine/footnotes.test.ts`
 
+### DOCE-FOOTNOTES-1.8 - Entries of suggested markers
+
+A footnote entry whose marker a suggestion inserts or deletes shall carry `data-footnote-suggestion` (`insertion` or `deletion`) in every view, the pages' too, so a stylesheet marks the entry as it marks the marker: suggesting the deletion of a marker shows its entry struck, until the suggestion is decided. The hook is a decoration (`createSuggestedFootnoteEntries`), never content, found again after any change but typing.
+
+Implementation: `src/engine/suggested-footnote-entries.ts`, `src/engine/footnote-plugins.ts`, `labs/reference/document.css`
+Verification: `src/engine/suggested-footnotes.test.ts`
+
 ## DOCE-FOOTNOTES-2 - Numbers each view shows
 
 ### DOCE-FOOTNOTES-2.1 - Numbers through the document, in each section or on each page
@@ -91,6 +99,7 @@ Verification: `e2e/regression.spec.ts`
 
 ## Hooks
 
-| Hook               | Kind      | Values            | Description                                                                  |
-| ------------------ | --------- | ----------------- | ---------------------------------------------------------------------------- |
-| `data-de-revealed` | attribute | `entry`, `marker` | On the footnote entry or marker the reader was taken to, until they move on. |
+| Hook                       | Kind      | Values                  | Description                                                                            |
+| -------------------------- | --------- | ----------------------- | -------------------------------------------------------------------------------------- |
+| `data-de-revealed`         | attribute | `entry`, `marker`       | On the footnote entry or marker the reader was taken to, until they move on.           |
+| `data-footnote-suggestion` | attribute | `insertion`, `deletion` | On a footnote entry whose marker a suggestion inserts or deletes (DOCE-FOOTNOTES-1.8). |

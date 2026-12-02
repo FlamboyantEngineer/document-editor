@@ -91,6 +91,13 @@ test.describe('the caret and matches come into view', () => {
   }) => {
     test.setTimeout(120_000);
     await page.goto('stress-scale.html?size=3&chrome=host');
+    // 300 pages take longer to open than a lab's usual wait on a busy machine. A plain function
+    // polled: each failed poll of an expectation reads the page's accessibility tree.
+    await page.waitForFunction(
+      () => document.documentElement.getAttribute('data-lab-ready') === 'true',
+      null,
+      { timeout: 90_000, polling: 100 },
+    );
     await waitForLab(page);
     await find(page, content(page).locator('.pm-page-content > p').nth(3), 'river');
     // From the first matches back past the first to the last, on the 300th page, and on again.

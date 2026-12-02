@@ -326,17 +326,20 @@ const EMPTY_MARGIN: MarginDocument = { items: [], caret: null, selection: null }
 const isSamePending = (a: CommentItem | null, b: CommentItem | null) =>
   a === null || b === null ? a === b : isSameItem(a, b);
 
-function useMarginDocument(options: Parameters<typeof marginDocument>[1]) {
-  const { threads, canComment, filter } = options;
+function useMarginDocument(
+  options: Parameters<typeof marginDocument>[1] & Pick<DocumentCommentsLabels, 'quoteObject'>,
+) {
+  const { threads, canComment, filter, quoteObject } = options;
   const selectPending = useMemo(
-    () => (editor: EditorContext) => pendingItem(editor.state, threads),
-    [threads],
+    () => (editor: EditorContext) => pendingItem(editor.state, threads, quoteObject),
+    [threads, quoteObject],
   );
   // The thread being started follows at once, the rest in a later render.
   const pending = useEditorPart(selectPending, isSamePending, { urgent: true });
   const select = useMemo(
-    () => (editor: EditorContext) => marginDocument(editor.state, { threads, canComment, filter }),
-    [threads, canComment, filter],
+    () => (editor: EditorContext) =>
+      marginDocument(editor.state, { threads, canComment, filter, quoteObject }),
+    [threads, canComment, filter, quoteObject],
   );
   const shown = useEditorPart(select, isSameMarginDocument) ?? EMPTY_MARGIN;
   return useMemo(() => withPendingItem(shown, pending), [shown, pending]);
@@ -363,6 +366,7 @@ function CommentsMargin(props: DocumentCommentsProps) {
     threads: comments.threads,
     canComment,
     filter,
+    quoteObject: labels.quoteObject,
   });
   const cards = useMarginOpening(props, {
     items,

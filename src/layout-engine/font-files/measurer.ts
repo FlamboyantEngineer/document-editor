@@ -45,6 +45,11 @@ export interface FontFileMeasurer {
   addFaces(faces: readonly ReadFace[], generics?: FontFiles['generics']): void;
   /** Measures `name` with a served family's faces (DOCE-PAGINATION-12.8). */
   alias(name: string, family: string): void;
+  /**
+   * Tells `listener` each code point no served face draws, the first time it is measured or a
+   * cluster holding it is reserved (DOCE-HOST-1.14.3); gives the function that stops telling.
+   */
+  onMissing(listener: (code: number) => void): () => void;
 }
 
 const unpacked = (faces: readonly ServedFace[]) =>
@@ -57,7 +62,22 @@ export async function createFontFileMeasurer({
 }: FontFileMeasurerOptions): Promise<FontFileMeasurer> {
   const harfBuzz = await createHarfBuzz(wasm);
   const faceSet = createFaceSet(harfBuzz, await unpacked(faces), generics);
-  const problems = createMeasureProblems();
+  const listeners = new Set<(code: number) => void>();
+  const tell = (code: number) => {
+    for (const listener of [...listeners]) listener(code);
+  };
+  const problems = createMeasureProblems(tell);
+  const reserve = reserveUnserved(faceSet);
+  // A cluster no served face draws whole takes a reserved box; its characters are missing.
+  const reserving = Object.assign(
+    (cluster: string, font: string) => {
+      const width = reserve(cluster, font);
+      if (width !== null)
+        for (const character of cluster) problems.missingGlyphs.add(character.codePointAt(0) ?? 0);
+      return width;
+    },
+    { none: reserve.none },
+  );
   const kept = new Set<string>();
   const addFaces: FontFileMeasurer['addFaces'] = (faces, generics) => {
     const fresh = uniqueFontFaces(faces, (face) => face.key).filter((face) => !kept.has(face.key));
@@ -67,7 +87,7 @@ export async function createFontFileMeasurer({
   return {
     createContext: () => createFontFileContext(faceSet, problems),
     problems,
-    reserve: reserveUnserved(faceSet),
+    reserve: reserving,
     heapBytes: () => harfBuzz.heapBytes(),
     async addFiles(files) {
       const { faces, problems } = await readHostFaces(files);
@@ -76,6 +96,10 @@ export async function createFontFileMeasurer({
     },
     addFaces,
     alias: (name, family) => faceSet.alias(name, family),
+    onMissing(listener) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
   };
 }
 

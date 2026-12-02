@@ -15,6 +15,7 @@ import type { EditorView } from 'prosemirror-view';
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import type { CanonicalChange, CanonicalTaken, PagedProjection } from '../../pagination/index.js';
 import type { ShownStore } from './editor-store.js';
+import { holdUpdates } from './held-keys.js';
 import type { EngineViewEvents } from './use-editor-engine.js';
 
 /**
@@ -224,6 +225,8 @@ export function usePagedEditor(options: PagedEditorOptions) {
   });
   return useMemo(() => {
     const own: OwnHostStates = { order: new WeakMap(), sent: 0, taken: 0 };
+    // The host draws the keys that waited for the page in one render (DOCE-EDITOR-1.11).
+    const holdUpdate = holdUpdates<Parameters<CanonicalCommit['onStateChange']>[0]>();
     // Shows the host's state again on the pages. After a transaction the host did not commit, as
     // proofing results it takes as an update of its own, that is the state before the transaction,
     // not the state React last drew, which may predate a selection the pages have since sent, as
@@ -241,8 +244,10 @@ export function usePagedEditor(options: PagedEditorOptions) {
       ): CanonicalTaken | undefined {
         const { view, host: held } = targetRef.current;
         if (!view) return undefined;
-        const { body, onStateChange, events } = latestRef.current;
+        const { body, events, onStateChange: send } = latestRef.current;
         events.onTransaction?.(tr, view);
+        const onStateChange: CanonicalCommit['onStateChange'] = (update) =>
+          holdUpdate(update, send, view);
         const host = hostCommit(tr, { onStateChange, resync, made, own });
         // The body sees the state the transaction was made on: the host's, or, while the host has
         // not yet drawn the one the pages made it on, that one (DOCE-PAGINATION-7.26).

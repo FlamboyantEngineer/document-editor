@@ -80,6 +80,7 @@ import { useHostReach } from './use-host-reach.js';
 import { usePagesStore } from './use-paged-projection.js';
 import { useShownFonts } from './use-pages-fonts.js';
 import type { VisibleElement } from './visible-elements.js';
+import { useZoomKeys } from './zoom-keys.js';
 
 /** How the editor repairs the element ids of the documents it is given. */
 export interface DocumentEditorIdRepair {
@@ -396,6 +397,7 @@ export function DocumentEditor(given: DocumentEditorProps) {
     ready,
   });
   useElementIdRepair(editable ? view : null, state, props.repairIds);
+  useZoomKeys(root, view, props);
   const refs = useCommentRefs();
   const [menuKeys] = useState<MenuKeys>(() => new Set());
   useReviewNotifications(view, props);
