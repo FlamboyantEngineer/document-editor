@@ -4,7 +4,7 @@
 
 import type { Node as ProseMirrorNode, Slice } from 'prosemirror-model';
 import { insertedBlock, markBlocksInserted } from './suggested-blocks.js';
-import { cannotSuggestDeleting, hasKindAttrs } from './suggested-objects.js';
+import { cannotSuggestDeleting, hasKindAttrs, isWholeBlock } from './suggested-objects.js';
 import { suggestDeletion, type Suggesting } from './suggestions.js';
 
 interface Block {
@@ -40,6 +40,19 @@ export function replacesWholeBlocks(
     textBlocks &&= node.isTextblock && hasKindAttrs(node);
   });
   return textBlocks;
+}
+
+// The text blocks a range covers whole, in a list or a quote too, but not those of a block
+// suggested whole, as a figure's caption.
+function textBlocksIn(doc: ProseMirrorNode, [from, to]: readonly [number, number]): Block[] {
+  const blocks: Block[] = [];
+  doc.nodesBetween(from, to, (node, pos) => {
+    if (isWholeBlock(node)) return false;
+    if (!node.isTextblock) return true;
+    if (pos >= from && pos + node.nodeSize <= to) blocks.push({ node, pos });
+    return false;
+  });
+  return blocks;
 }
 
 const isOwnInserted = (node: ProseMirrorNode, author: string | null) =>
@@ -87,7 +100,7 @@ export function suggestWholeBlocks(
   const at = map.map(range[0], -1);
   const id = group ?? suggesting.newId();
   if (group) {
-    for (const { node, pos } of blocksIn(tr.doc, [at, map.map(range[1], 1)])) {
+    for (const { node, pos } of textBlocksIn(tr.doc, [at, map.map(range[1], 1)])) {
       if (!deletesWhole(node, group)) continue;
       tr.setNodeMarkup(pos, null, {
         ...node.attrs,

@@ -17,7 +17,7 @@ import {
 import { cannotRecordFormatting } from './format-change-marks.js';
 import { isSplit } from './suggested-blocks.js';
 import { blockFormatOf, changesBlockFormat } from './suggested-formatting.js';
-import { hasKindAttrs } from './suggested-objects.js';
+import { hasKindAttrs, isWholeBlock } from './suggested-objects.js';
 import { inlineRuns } from './suggestions.js';
 
 /**
@@ -65,13 +65,14 @@ const FORMATTING_STEPS = [
   AttrStep,
 ];
 
-// Whether a range of a document covers a whole block that holds other blocks, such as a table.
+// Whether a range of a document covers a whole object: a block that holds other blocks, such as a
+// table, or an equation block, whose text takes no suggestion marks.
 function coversObject(doc: ProseMirrorNode, from: number, to: number): boolean {
   let found = false;
   doc.nodesBetween(from, to, (node, pos) => {
-    if (found || node.isTextblock || node.isInline) return false;
+    if (found || node.isInline || (node.isTextblock && !isWholeBlock(node))) return false;
     if (pos >= from && pos + node.nodeSize <= to) found = true;
-    return !found;
+    return !found && !node.isTextblock;
   });
   return found;
 }

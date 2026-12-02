@@ -6,6 +6,7 @@ import type { Mark, MarkType, Node as ProseMirrorNode } from 'prosemirror-model'
 import { type Command, PluginKey, type Transaction } from 'prosemirror-state';
 import { keepAuthor } from './accepted-credit.js';
 import type { SuggestedFormat } from './format-change-marks.js';
+import { goesWithBlocks } from './suggested-containers.js';
 import { decideFormatting } from './suggested-formatting.js';
 import { keepSuggestedBlock, type ReplacedBlocks } from './suggested-split.js';
 import { type Collecting, collectPiece, startCollecting } from './suggestion-collecting.js';
@@ -229,7 +230,14 @@ export function decideSuggestions(
   const ranges: [number, number][] = [];
   const replaced: ReplacedBlocks = new Map();
   const start = tr.steps.length;
+  const goes = (node: ProseMirrorNode) =>
+    node.attrs.suggestionSplitKind === removedKind &&
+    chosenOf(keyOf(text(node.attrs.suggestionSplitId), null)) !== null;
   tr.doc.descendants((node, pos, parent) => {
+    if (goesWithBlocks(node, goes)) {
+      ranges.push([pos, pos + node.nodeSize]);
+      return false;
+    }
     const kind: unknown = node.attrs.suggestionSplitKind;
     const split = text(node.attrs.suggestionSplitId);
     if (kind && chosenOf(keyOf(split, null))) {
