@@ -13,6 +13,7 @@ import {
   type PagesLayout,
   renderLayoutPrintPage,
 } from '../../../src/document/index.js';
+import type { UnservedCharacters } from '../../../src/host/index.js';
 import {
   type DocumentFile,
   joinDocumentPages,
@@ -26,7 +27,7 @@ import {
   type PageTextLines,
   type WrappedBlock,
 } from '../../../src/pagination/index.js';
-import { cousineFiles, LAB_FONT_REQUESTS } from '../served-fonts.js';
+import { cousineFiles, LAB_FONT_REQUESTS, LAB_UNSERVED } from '../served-fonts.js';
 
 /** Where a caret goes at a fragment boundary: the head fragment's end or its continuation's start. */
 export type FragmentEdge = 'head-end' | 'continuation-start';
@@ -77,6 +78,8 @@ export interface RegressionProbe {
   setFonts(fonts: LabFonts): void;
   /** How many file requests the lab's fonts hosts were asked, and how many they have answered. */
   fontRequests(): { asked: number; answered: number };
+  /** What the editor told the lab's fonts host no served face draws, in order. */
+  unserved(): readonly UnservedCharacters[];
   /** The pages' layout as data (`pagesLayout()`), or null. */
   layout(markup?: LayoutMarkup): PagesLayout | null;
   /**
@@ -311,6 +314,7 @@ export function useRegressionProbe(
       },
       setFonts,
       fontRequests: () => ({ ...LAB_FONT_REQUESTS }),
+      unserved: () => [...LAB_UNSERVED],
       layout: (markup) => handle.current?.pagesLayout({ markup }) ?? null,
       load,
       setZoom,

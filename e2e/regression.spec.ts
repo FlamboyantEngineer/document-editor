@@ -583,6 +583,111 @@ test.describe('cell colours', () => {
   });
 });
 
+test.describe('figures taller than the page', () => {
+  test('DOCE-PAGINATION-10.4 draws a figure taller than the page within its page, caption and footer included, on the pages and in both prints', async ({
+    page,
+  }) => {
+    await openDocument(page, 'minimal-paragraph');
+    const pixel =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const paragraph = (text: string) => ({
+      type: 'paragraph',
+      content: [{ type: 'text', text }],
+    });
+    const file = {
+      formatVersion: 1,
+      sections: [
+        {
+          content: [
+            paragraph('Before the figure.'),
+            {
+              type: 'figure',
+              attrs: { src: pixel, alt: 'Tall', width: 500, height: 9000 },
+              content: [{ type: 'caption', content: [{ type: 'text', text: 'Tall' }] }],
+            },
+            paragraph('After the figure.'),
+          ],
+        },
+      ],
+    } as unknown as DocumentFile;
+    await page.evaluate((stored) => window.regressionLab.load(stored), file);
+    await waitForLab(page);
+    await settle(page);
+    // Where the figure's page ends its content, and where the figure, its image and caption and
+    // the page's footer end, from the page's top.
+    const read = () => {
+      const figure = document.querySelector('.pm-page-content figure');
+      const sheet = figure?.closest('.pm-page');
+      if (!figure || !sheet) return null;
+      const top = sheet.getBoundingClientRect().top;
+      const bottom = (element: Element | null | undefined) =>
+        element ? element.getBoundingClientRect().bottom - top : 0;
+      const style = getComputedStyle(sheet);
+      return {
+        contentEnd: sheet.getBoundingClientRect().height - Number.parseFloat(style.paddingBottom),
+        figure: bottom(figure),
+        image: figure.querySelector('.doc-figure-image')?.getBoundingClientRect().height ?? 0,
+        caption: bottom(figure.querySelector('.doc-figure-caption-slot')),
+        footer: bottom(sheet.querySelector('.pm-page-footer')),
+      };
+    };
+    const drawn = await page.evaluate(read);
+    expect(drawn).not.toBeNull();
+    if (!drawn) return;
+    expect(drawn.image).toBeGreaterThan(100);
+    expect(drawn.image).toBeLessThan(9000);
+    for (const end of [drawn.figure, drawn.caption, drawn.footer]) {
+      expect(end).toBeLessThanOrEqual(drawn.contentEnd + 0.5);
+    }
+    const href = new URL('build/reference.css', page.url()).href;
+    const prints = await page.evaluate(
+      (stylesheet) => [
+        window.regressionLab.snapshot({ stylesheets: [stylesheet] }) ?? '',
+        window.regressionLab.layoutPrint({ stylesheets: [stylesheet] }) ?? '',
+      ],
+      href,
+    );
+    for (const html of prints) {
+      expect(html).not.toBe('');
+      const printed = await page.context().newPage();
+      await printed.setContent(html);
+      await printed.emulateMedia({ media: 'print' });
+      const shown = await printed.evaluate(read);
+      expect(shown?.image).toBeCloseTo(drawn.image, 1);
+      expect(shown?.caption).toBeLessThanOrEqual((shown?.contentEnd ?? 0) + 0.5);
+      expect(shown?.footer).toBeLessThanOrEqual((shown?.contentEnd ?? 0) + 0.5);
+      await printed.close();
+    }
+  });
+});
+
+test.describe('unserved characters', () => {
+  test('DOCE-HOST-1.14.3 tells the host the characters no served face draws, with their script, and nothing for text it serves', async ({
+    page,
+  }) => {
+    await openDocument(page, 'minimal-paragraph');
+    expect(await page.evaluate(() => window.regressionLab.unserved())).toEqual([]);
+    const file = {
+      formatVersion: 1,
+      sections: [
+        {
+          content: [
+            { type: 'paragraph', content: [{ type: 'text', text: 'Latin text, then مرحبا' }] },
+          ],
+        },
+      ],
+    } as unknown as DocumentFile;
+    await page.evaluate((stored) => window.regressionLab.load(stored), file);
+    await waitForLab(page);
+    await settle(page);
+    await expect
+      .poll(() => page.evaluate(() => window.regressionLab.unserved()))
+      .toContainEqual({ characters: expect.stringContaining('م'), scripts: ['Arabic'] });
+    const told = await page.evaluate(() => window.regressionLab.unserved());
+    expect(told.map(({ characters }) => characters).join('')).not.toMatch(/[A-Za-z]/);
+  });
+});
+
 test.describe('list split stress', () => {
   test('DOCE-LABS-4.3 DOCE-PAGINATION-4.1 splits a long ordered list between items, each item once', async ({
     page,

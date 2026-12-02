@@ -169,6 +169,8 @@ export function useReportedFonts(fonts: FontsAdapter | undefined, timeout?: numb
       // The font files and shaper of Pretext layout pass through unchanged (DOCE-HOST-1.14.1).
       ...(fonts.files ? { files: fonts.files.bind(fonts) } : {}),
       ...(fonts.shaper ? { shaper: fonts.shaper.bind(fonts) } : {}),
+      // So does the report of the characters no served face draws (DOCE-HOST-1.14.3).
+      ...(fonts.unserved ? { unserved: fonts.unserved.bind(fonts) } : {}),
       async load(families, options) {
         const request = ++newest;
         const result = await Promise.resolve()
