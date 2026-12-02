@@ -1,0 +1,265 @@
+// A writer's insertion or format change inside a run of a format the change does not carry ends
+// with a marker that restores the run's value after it. Another writer's removal of that run, made
+// before the first change reached them, deletes the run's opener and its closer, so the restore
+// would carry the value on to the next marker of its key: a run spread over text no writer gave it
+// (DOCE-COLLAB-4.14). A restore is found by its provenance, the writer's own markers and content
+// written in one operation, and is stale when the format before that operation is no longer the
+// value it restores.
+
+import * as Y from '@y/y';
+import * as delta from 'lib0/delta';
+
+export type Item = InstanceType<typeof Y.Item>;
+
+/** A restore marker the change made stale, and the run it governs, in units of its text. */
+export interface StaleRestore {
+  readonly marker: Item;
+  readonly type: Y.Type;
+  readonly key: string;
+  /** The format the run takes: what preceded the operation that wrote the restore. */
+  readonly value: unknown;
+  readonly from: number;
+  readonly to: number;
+}
+
+interface Format {
+  readonly key: string;
+  readonly value: unknown;
+}
+
+function formatOf(item: Item | null | undefined): Format | null {
+  const content = item?.content as { key?: unknown; value?: unknown } | undefined;
+  return item && item.content.getRef() === 6 && typeof content?.key === 'string'
+    ? { key: content.key, value: content.value ?? null }
+    : null;
+}
+
+// One canonical form of a format value, so values written by different peers compare equal.
+function canonical(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value ?? null);
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+  const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) =>
+    a < b ? -1 : a > b ? 1 : 0,
+  );
+  return `{${entries.map(([key, each]) => `${JSON.stringify(key)}:${canonical(each)}`).join(',')}}`;
+}
+
+const sameValue = (a: unknown, b: unknown): boolean => canonical(a) === canonical(b);
+
+// The item holding a client's clock, when the document has it as an item.
+function itemAt(doc: Y.Doc, client: number, clock: number): Item | null {
+  const structs = doc.store.clients.get(client);
+  if (!structs || clock < 0) return null;
+  try {
+    const struct = structs[Y.findIndexSS(structs, clock)];
+    return struct instanceof Y.Item ? struct : null;
+  } catch {
+    return null;
+  }
+}
+
+// Whether an item was written right after the one before it in its writer's clock, in one
+// operation: its left origin is that item's last unit.
+const follows = (item: Item, previous: Item): boolean =>
+  item.origin !== null &&
+  item.origin.client === previous.id.client &&
+  item.origin.clock === previous.id.clock + previous.length - 1;
+
+// The first of a run of markers an operation wrote together, from the last one: one marker for
+// each key, each written right after the one before it.
+function firstMarker(doc: Y.Doc, last: Item): Item {
+  let first = last;
+  const keys = new Set([formatOf(last)?.key]);
+  for (;;) {
+    const previous = itemAt(doc, first.id.client, first.id.clock - 1);
+    const key = formatOf(previous)?.key;
+    if (!previous || key === undefined || keys.has(key) || !follows(first, previous)) return first;
+    keys.add(key);
+    first = previous;
+  }
+}
+
+// Whether a marker opens content its operation wrote right after it, as an insertion's openers
+// do, rather than restoring a run after it.
+function opensContent(doc: Y.Doc, marker: Item): boolean {
+  const keys = new Set<string>();
+  for (let item = marker; ;) {
+    const key = formatOf(item)?.key;
+    if (key === undefined || keys.has(key)) return false;
+    keys.add(key);
+    const next = itemAt(doc, item.id.client, item.id.clock + item.length);
+    if (!next || !follows(next, item)) return false;
+    if (!formatOf(next)) return true;
+    item = next;
+  }
+}
+
+/** The items of a shared type in order, each with its index. */
+function orderOf(type: Y.Type): { items: Item[]; index: Map<Item, number> } {
+  const items: Item[] = [];
+  const index = new Map<Item, number>();
+  for (let item = type._start as Item | null; item !== null; item = item.right as Item | null) {
+    index.set(item, items.length);
+    items.push(item);
+  }
+  return { items, index };
+}
+
+type Order = ReturnType<typeof orderOf>;
+
+// The last opener of an insertion whose content ends at `content`: the marker the content was
+// written right after.
+function insertionOpener(doc: Y.Doc, content: Item): Item | null {
+  let first = content;
+  for (;;) {
+    const earlier = itemAt(doc, first.id.client, first.id.clock - 1);
+    if (!earlier || formatOf(earlier) || !follows(first, earlier)) break;
+    first = earlier;
+  }
+  const opener = itemAt(doc, first.id.client, first.id.clock - 1);
+  return opener && formatOf(opener) && follows(first, opener) ? opener : null;
+}
+
+// The last opener of the operation whose restores start at `first`: a format change's stands
+// before the range it changed; an insertion's restores follow its content, with only deleted items
+// between.
+function lastOpenerOf(doc: Y.Doc, first: Item, order: Order): Item | null {
+  const previous = itemAt(doc, first.id.client, first.id.clock - 1);
+  const at = order.index.get(first);
+  const before = previous ? order.index.get(previous) : undefined;
+  if (!previous || at === undefined || before === undefined || before >= at) return null;
+  if (formatOf(previous)) return previous;
+  for (let index = before + 1; index < at; index += 1)
+    if (!order.items[index]?.deleted) return null;
+  return insertionOpener(doc, previous);
+}
+
+// The openers of the operation that wrote a restore; null when the marker restores no run the
+// operation interrupted.
+function openersOf(doc: Y.Doc, restore: Item, order: Order): Item[] | null {
+  if (opensContent(doc, restore)) return null;
+  const last = lastOpenerOf(doc, firstMarker(doc, restore), order);
+  if (!last) return null;
+  const openers: Item[] = [];
+  for (let item: Item | null = firstMarker(doc, last); item;) {
+    openers.push(item);
+    if (item === last) break;
+    item = itemAt(doc, item.id.client, item.id.clock + item.length);
+  }
+  return openers;
+}
+
+// The value of a format key in effect just before an item: the nearest live marker of the key.
+function valueBefore(order: Order, at: number, key: string): unknown {
+  for (let index = at - 1; index >= 0; index -= 1) {
+    const item = order.items[index];
+    const format = item && !item.deleted ? formatOf(item) : null;
+    if (format?.key === key) return format.value;
+  }
+  return null;
+}
+
+const unitsOf = (item: Item): number => (item.countable && !item.deleted ? item.length : 0);
+
+// The run a marker of `key` at `at` governs: the units up to the next live marker of its key, and
+// whether it passes a marker of its key that `removed` holds.
+function runAfter(
+  order: Order,
+  at: number,
+  { key, removed }: { key: string; removed: (item: Item) => boolean },
+) {
+  let units = 0;
+  let passesRemoved = false;
+  for (let index = at + 1; index < order.items.length; index += 1) {
+    const item = order.items[index] as Item;
+    if (formatOf(item)?.key === key) {
+      if (!item.deleted) break;
+      if (removed(item)) passesRemoved = true;
+    }
+    units += unitsOf(item);
+  }
+  return { units, passesRemoved };
+}
+
+// The stale restores of one shared type after a transaction.
+function staleIn(transaction: Y.Transaction, type: Y.Type): StaleRestore[] {
+  const doc = transaction.doc;
+  const order = orderOf(type);
+  const removed = (item: Item) => transaction.deleteSet.has(item.id.client, item.id.clock);
+  const found: StaleRestore[] = [];
+  let unit = 0;
+  order.items.forEach((marker, at) => {
+    unit += unitsOf(marker);
+    const format = marker.deleted ? null : formatOf(marker);
+    if (!format || format.value === null) return;
+    const { units, passesRemoved } = runAfter(order, at, { key: format.key, removed });
+    // Only a change made without the restore can leave it stale: one that wrote the restore, or
+    // one that removed the closer of the run it restored.
+    const written = transaction.insertSet.has(marker.id.client, marker.id.clock);
+    if (!written && !passesRemoved) return;
+    const openers = openersOf(doc, marker, order);
+    if (!openers?.some((opener) => formatOf(opener)?.key === format.key)) return;
+    const first = order.index.get(openers[0] as Item);
+    if (first === undefined) return;
+    const value = valueBefore(order, first, format.key);
+    if (sameValue(value, format.value)) return;
+    found.push({ marker, type, key: format.key, value, from: unit, to: unit + units });
+  });
+  return found;
+}
+
+/** Where a marker's run lies in its text, in units: from the marker to the next of its key. */
+export function runOf(marker: Item): { from: number; to: number } | null {
+  const format = formatOf(marker);
+  if (!format || marker.deleted || !(marker.parent instanceof Y.Type)) return null;
+  const order = orderOf(marker.parent);
+  const at = order.index.get(marker);
+  if (at === undefined) return null;
+  let from = 0;
+  for (let index = 0; index < at; index += 1) from += unitsOf(order.items[index] as Item);
+  return { from, to: from + runAfter(order, at, { key: format.key, removed: () => false }).units };
+}
+
+/**
+ * The restore markers a transaction left stale in the shared types it changed, each with the run
+ * it governs and the format that run takes. Read while the transaction's deleted markers still
+ * hold their content: in an observer or `afterTransaction`, before Yjs collects them.
+ */
+export function staleRestores(transaction: Y.Transaction): readonly StaleRestore[] {
+  let found = detected.get(transaction);
+  if (!found) {
+    found = [...formatParents(transaction)].flatMap((type) => staleIn(transaction, type));
+    detected.set(transaction, found);
+  }
+  return found;
+}
+
+// What each transaction left stale, read once: its observers, its repair and a guard all ask.
+const detected = new WeakMap<Y.Transaction, readonly StaleRestore[]>();
+
+// The shared types where a transaction wrote or deleted a format marker, which a stale restore
+// needs.
+function formatParents(transaction: Y.Transaction): Set<Y.Type> {
+  const types = new Set<Y.Type>();
+  const visit = (set: Y.IdSet) => {
+    Y.iterateStructsByIdSet(transaction, set, (struct) => {
+      if (struct instanceof Y.Item && formatOf(struct) && struct.parent instanceof Y.Type)
+        types.add(struct.parent);
+    });
+  };
+  visit(transaction.insertSet);
+  visit(transaction.deleteSet);
+  return types;
+}
+
+/** Gives each stale restore's run the format that preceded the operation that wrote it. */
+export function repairRestores(restores: readonly StaleRestore[]): void {
+  // A format change moves no unit, so each run keeps its place while the others are repaired.
+  for (const { type, key, value, from, to } of restores) {
+    if (to <= from) continue;
+    const change = delta.create() as delta.DeltaBuilderAny;
+    if (from > 0) change.retain(from);
+    change.retain(to - from, { [key]: value });
+    type.applyDelta(change.done() as never);
+  }
+}

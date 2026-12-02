@@ -11,6 +11,7 @@ import { createGuardDecisions } from './guard-decisions.js';
 import { hasElementIdFault } from './guard-element-ids.js';
 import { hasGuardedShape } from './guard-shape.js';
 import { type GuardSnapshot, readGuardRecords, watchGuardSnapshots } from './guard-snapshots.js';
+import { typesBesideOwnTakenText } from './guard-taken-typing.js';
 import { resolveRoomScope, type RoomScope } from './room-scope.js';
 
 /** Authoritative server admission attached to a candidate already applied to the server's shadow. */
@@ -156,7 +157,10 @@ export function openRoomChangeGuard(
             taken: decisions.takenBy(change.actor.id),
           }),
         );
-        if (answers.includes(false)) return false;
+        // Typing beside one's own text while another writer's change takes it away does not merge;
+        // the writer had the right to it (DOCE-COLLAB-7.4).
+        if (answers.includes(false))
+          return typesBesideOwnTakenText(change.transaction) ? 'conflict' : false;
         if (answers.includes('conflict')) return 'conflict';
         for (const snapshot of before) {
           const after = snapshots.content(snapshot.scope) ?? empty;

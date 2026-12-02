@@ -17,9 +17,11 @@ import { editsToDelta } from './move-edits.js';
 import { createMoveJournal, type MoveJournal } from './move-journal.js';
 import { findMoveRepairs } from './move-repair.js';
 import { replayChange } from './replay.js';
+import { readRepaired, restoreRuns } from './restore-readings.js';
 import type { RoomLayout } from './room-layout.js';
 import { repairEmptyContainers } from './shape-repair.js';
 import type { SharedUnit } from './shared-units.js';
+import { repairRestores, staleRestores } from './stale-restores.js';
 import { changedRanges } from './step-ranges.js';
 import {
   addWaiting,
@@ -173,8 +175,12 @@ function repairMoves(
   const edits = findMoveRepairs({ ...input, root, client: source.doc.clientID, mayEdit });
   if (mayEdit) repairEmptyContainers({ ...input, schema: input.after.type.schema }, edits);
   const ids = mayEdit ? repeatedIdRepairs(input.transaction, source.type) : [];
-  if (edits.size === 0 && ids.length === 0) return;
+  // Every reader repairs a stale restore, the same way: a guard reads the repair as no change.
+  const restores = staleRestores(input.transaction);
+  if (edits.size === 0 && ids.length === 0 && restores.length === 0) return;
   source.doc.transact((transaction) => {
+    // First, as a format change moves no unit the other repairs count.
+    repairRestores(restores);
     for (const [type, list] of edits) type.applyDelta(editsToDelta(list) as never);
     for (const { type, id } of ids) type.setAttr('dataId', id);
     input.journal.record(transaction);
@@ -242,12 +248,17 @@ function joinChange(
   return { kind: 'system', replay };
 }
 
-// Replays a change of the shared document as steps; throws on what the schema cannot read.
-const replayEvent =
-  (schema: Schema, event: Y.YEvent<never>, source: BindingSource) => (tr: Transform) => {
-    const { type: shared, layout } = source;
+// Replays a change of the shared document as steps, with the runs of the restores it left stale as
+// their repair leaves them (DOCE-COLLAB-4.14); throws on what the schema cannot read.
+function replayEvent(schema: Schema, event: Y.YEvent<never>, source: BindingSource) {
+  const { type: shared, layout } = source;
+  // Placed by the textblock a run's shared type is, which a flow's text is not: not yet read there.
+  const runs = layout === 'flow' ? [] : restoreRuns(staleRestores(event.transaction), shared);
+  return (tr: Transform) => {
     replayChange({ tr, schema, at: -1, shared, layout }, event.deltaDeep as unknown as AnyDelta);
+    readRepaired(tr, schema, runs);
   };
+}
 
 // Dispatches a change the binding brings, flagged as under way while the view applies it, so the
 // plugin view's update sends nothing in the middle of it.

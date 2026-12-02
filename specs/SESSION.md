@@ -179,6 +179,13 @@ A partial text selection between two section bodies shall keep its mapped endpoi
 Implementation: `src/session/room-session.ts`, `src/session/room-reload.ts`, `src/session/room-selection.ts`, `src/session/room-text-map.ts`, `src/session/room-open.ts`, `src/collab/room-connection.ts`, `src/components/document-editor/save-status-item.tsx`
 Verification: `src/session/room-reload.test.ts`, `src/session/room-selection.test.ts`, `src/session/room-text-map.test.ts`, `src/components/document-editor/save-status-item.test.tsx`, `e2e/session-room.spec.ts`
 
+### DOCE-SESSION-3.12 - Rejoining after a refusal for the reader's rights
+
+When the room refuses a local change because it is outside the reader's rights (`unauthorized-write`, DOCE-COLLAB-7.2), it closes the connection and the provider stops reconnecting; the session's status shows a save `error` of kind `denied`, and the editor's save status says so in plain words (`roomWriteRefused`, replaceable by the host) instead of the room's code, with its Retry. Nothing reconnects by itself, so a writer the room keeps refusing cannot loop. `save()` on a session whose room refused the reader for their rights, as Retry calls it, shall leave that room and open it again on a new connection without the reader's room draft, which holds the refused change, and show what the room holds; the session keeps the new connection's draft as opening does. Once the room is open again, the reader's document as it was before goes to the `reloads` store and the host's `onRoomReload` with the refusal as its reason, as a reload does (DOCE-SESSION-3.11), so nothing the reader typed is lost silently. A failed rejoin fails the session's load as a failed opening does.
+
+Implementation: `src/session/room-session.ts`, `src/components/document-editor/save-status-item.tsx`, `src/components/document-editor/editor-labels.ts`
+Verification: `src/session/room-rejoin.test.ts`, `src/components/document-editor/save-status-item.test.tsx`
+
 ## DOCE-SESSION-4 - Merging another writer's saves
 
 In store mode two readers can edit the same stored document. When a save is refused as `conflict`, or the store tells of a save made elsewhere (DOCE-SESSION-7), the session merges the reader's unsaved changes into the stored document (D28) rather than asking the reader to choose a whole document.
