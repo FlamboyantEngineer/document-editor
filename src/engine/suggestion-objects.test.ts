@@ -23,7 +23,7 @@ const listed = (doc: ReturnType<typeof read>) =>
   }));
 
 describe('listSuggestions, objects without text', () => {
-  it('DOCE-COMMENTS-2.46 names a footnote marker, a picture, an equation and a mention a suggestion adds or deletes, with the text each shows', () => {
+  it('DOCE-COMMENTS-2.48 names a footnote marker, a picture, an equation and a mention a suggestion adds or deletes, with the text each shows', () => {
     const doc = read({
       type: 'paragraph',
       content: [
@@ -54,7 +54,7 @@ describe('listSuggestions, objects without text', () => {
     ]);
   });
 
-  it('DOCE-COMMENTS-2.46 names an empty block a suggestion adds, and keeps text it adds or deletes as its text', () => {
+  it('DOCE-COMMENTS-2.48 names an empty block a suggestion adds, and keeps text it adds or deletes as its text', () => {
     let state = EditorState.create({
       doc: read({ type: 'paragraph', content: [text('Hello there')] }),
     });

@@ -20,6 +20,7 @@ const keysOf = (plugins: readonly Plugin[]) =>
 const EDITING_KEYS = [
   'history',
   'history-reveal',
+  'selection-reveal',
   'element-ids',
   'footnotes',
   'footnote-numbers',
@@ -60,10 +61,11 @@ describe('plugin order', () => {
   });
 
   it('DOCE-FORMAT-7.3 places the template plugins before table editing', () => {
-    const [first, reveal, ...rest] = EDITING_KEYS;
+    const [first, reveal, selectionReveal, ...rest] = EDITING_KEYS;
     expect(keysOf(createDocumentEditing(documentSchema, { template: () => TEMPLATE }))).toEqual([
       first,
       reveal,
+      selectionReveal,
       'edit-lock',
       ...rest,
       'custom-styles',

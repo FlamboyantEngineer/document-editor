@@ -23,7 +23,7 @@ async function cardTexts(): Promise<string[]> {
 }
 
 describe('The card of a suggestion without text', () => {
-  it('DOCE-COMMENTS-2.46 names the footnote, picture or equation a suggestion deletes or adds, with the text it shows', async () => {
+  it('DOCE-COMMENTS-2.48 names the footnote, picture or equation a suggestion deletes or adds, with the text it shows', async () => {
     const content: readonly StoredNode[] = [
       text('A note'),
       {

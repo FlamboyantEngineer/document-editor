@@ -7,6 +7,7 @@
 // move from there loses its column. This draws it the browser's way.
 
 import type { EditorView } from 'prosemirror-view';
+import { beforeDomSelectionRead } from '../utils/dom-selection.js';
 
 /** Keeps a view's caret on the browser's side of its forced line starts. */
 interface ForcedCaret {
@@ -86,7 +87,10 @@ export function keepForcedCaret(view: EditorView): ForcedCaret {
     const atEnd = current.isCollapsed ? nextLineStart(view, anchorNode, anchorOffset) : null;
     atLineEnd = atEnd?.pos ?? null;
   };
+  // The view can read the browser's selection before its report, as to draw the change bars: the
+  // caret's side is noted then too, so a caret End put at a line's end stays there.
   document.addEventListener('selectionchange', watch);
+  const stopNoting = beforeDomSelectionRead(view, watch);
   return {
     update(updated) {
       const { empty, head } = updated.state.selection;
@@ -97,6 +101,9 @@ export function keepForcedCaret(view: EditorView): ForcedCaret {
       current.collapse(start.next, 0);
       (updated as unknown as ObservedView).domObserver?.setCurSelection();
     },
-    destroy: () => document.removeEventListener('selectionchange', watch),
+    destroy() {
+      document.removeEventListener('selectionchange', watch);
+      stopNoting();
+    },
   };
 }

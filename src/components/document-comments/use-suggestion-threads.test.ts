@@ -92,7 +92,7 @@ describe('planSuggestionThreads', () => {
     });
   });
 
-  it('DOCE-COMMENTS-2.46 records a suggestion of objects alone by what it does to them', () => {
+  it('DOCE-COMMENTS-2.48 records a suggestion of objects alone by what it does to them', () => {
     const picture = { change: 'insert', type: 'image', text: '' } as const;
     const footnote = { change: 'delete', type: 'footnote_reference', text: 'A note.' } as const;
     const plan = planSuggestionThreads(

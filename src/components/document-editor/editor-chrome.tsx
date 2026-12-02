@@ -328,3 +328,22 @@ export function useWheelZoom(
     return () => element.removeEventListener('wheel', onWheel);
   }, [root, zoom, onZoomChange, zoomLevels]);
 }
+
+/**
+ * The editor's root never keeps a scroll offset of its own (DOCE-EDITOR-4.2): its box clips, but a
+ * focus or an element's `scrollIntoView` inside it, a host's too, scrolls it as any area that
+ * clips, cutting off the chrome at its top and leaving a blank band at its bottom. Any scroll of it
+ * is put back at once.
+ */
+export function useRootScrollReset(root: RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    const element = root.current;
+    if (!element) return undefined;
+    const reset = () => {
+      if (element.scrollTop !== 0) element.scrollTop = 0;
+      if (element.scrollLeft !== 0) element.scrollLeft = 0;
+    };
+    element.addEventListener('scroll', reset);
+    return () => element.removeEventListener('scroll', reset);
+  }, [root]);
+}

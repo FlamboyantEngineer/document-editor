@@ -35,7 +35,7 @@ const isObjectsOnly = (suggestion: Suggestion) =>
   !suggestion.inserted && !suggestion.deleted && suggestion.objects.length > 0;
 
 // What a suggestion with no text adds and deletes, each object as the text it shows, or by name
-// among several (DOCE-COMMENTS-2.46).
+// among several (DOCE-COMMENTS-2.48).
 function objectsOf(
   suggestion: Suggestion,
   labels: DocumentCommentsLabels,

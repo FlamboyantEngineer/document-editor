@@ -1,11 +1,18 @@
 // The text of the comments margin and panel.
 
+import type { QuotedObject } from '../../engine/comment-draft.js';
+
 /** The text the comments margin shows. */
 export interface DocumentCommentsLabels {
   /** Names the margin. */
   comments: string;
   /** Starts a thread on the selected text. */
   comment: string;
+  /**
+   * Quotes an equation, a picture, a mention or another inline object a thread is started on
+   * alone, by its kind and label (DOCE-COMMENTS-2.47).
+   */
+  quoteObject: (object: QuotedObject) => string;
   /** Posts a thread's opening comment. */
   submitComment: string;
   accept: string;
@@ -114,6 +121,16 @@ const OBJECT_NAMES: Readonly<Record<string, string>> = {
 export const DEFAULT_COMMENTS_LABELS: DocumentCommentsLabels = {
   comments: 'Comments',
   comment: 'Comment',
+  quoteObject: ({ kind, label }) =>
+    kind === 'equation'
+      ? 'Equation'
+      : kind === 'picture'
+        ? label
+          ? `Picture: ${label}`
+          : 'Picture'
+        : kind === 'mention'
+          ? `@${label}`
+          : label || 'Object',
   submitComment: 'Comment',
   accept: 'Accept',
   reject: 'Reject',

@@ -4,13 +4,17 @@
 // changes stand at its start;
 // the layout switch and the zoom at its end. The host rearranges the items and adds its own.
 
+import { Button } from '@flamboyantengineer/ui-components/button';
+import { MoreGlyph } from '@flamboyantengineer/ui-components/core';
 import { StatusBar } from '@flamboyantengineer/ui-components/layout';
+import { Popover, PopoverTrigger } from '@flamboyantengineer/ui-components/popover';
 import { ZoomControl } from '@flamboyantengineer/ui-components/zoom-control';
 import { memo, type ReactNode } from 'react';
 import { createHooks } from '../../utils/hooks.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 import { ConnectionStatusItem, type EditorSession, SaveStatusItem } from './save-status-item.js';
 import { LayoutToggle } from './status-controls.js';
+import { useStatusFit } from './status-fit.js';
 import {
   DocumentModeStatus,
   DocumentPageStatus,
@@ -21,7 +25,14 @@ import {
 import type { DocumentLayout } from './use-document-layout.js';
 
 // The status bar's slots, in the editor's hooks.
-const hooks = createHooks('document-editor', ['status-start', 'status-end', 'status-item', 'zoom']);
+const hooks = createHooks('document-editor', [
+  'status-start',
+  'status-end',
+  'status-item',
+  'status-more',
+  'status-overflow',
+  'zoom',
+]);
 
 /** The document's zoom, the levels the reader steps through and how they change it. */
 export interface EditorZoom {
@@ -135,30 +146,70 @@ function editorItems({
   return items;
 }
 
+// The items as the bar draws them, each naming what it reports.
+function itemElements(items: readonly StatusBarItem[]) {
+  return items.map((item) => (
+    <span key={item.id} {...hooks.slot('status-item', { status: item.id })}>
+      {item.content}
+    </span>
+  ));
+}
+
 // The items at one end of the bar.
-function itemsAt(items: readonly StatusBarItem[], side: StatusBarItem['side']) {
-  return items
-    .filter((item) => item.side === side)
-    .map((item) => (
-      <span key={item.id} {...hooks.slot('status-item', { status: item.id })}>
-        {item.content}
-      </span>
-    ));
+const itemsAt = (items: readonly StatusBarItem[], side: StatusBarItem['side']) =>
+  itemElements(items.filter((item) => item.side === side));
+
+// The button at the bar's end that shows the items the bar has no room for.
+function MoreStatus({
+  items,
+  labels,
+}: {
+  items: readonly StatusBarItem[];
+  labels: DocumentEditorLabels;
+}) {
+  return (
+    <PopoverTrigger>
+      <Button
+        {...hooks.slot('status-more')}
+        size="sm"
+        variant="ghost"
+        icon={MoreGlyph}
+        aria-label={labels.moreStatus}
+        tooltip={labels.moreStatus}
+      />
+      <Popover
+        {...hooks.slot('status-overflow')}
+        placement="top end"
+        aria-label={labels.moreStatus}
+      >
+        {itemElements(items)}
+      </Popover>
+    </PopoverTrigger>
+  );
 }
 
 /**
  * The editor's status bar, reporting on the editor it is in: its items follow the editor's states
  * and the pages' layouts themselves, so the bar is drawn again only when its own props change
- * (DOCE-EDITOR-1.7).
+ * (DOCE-EDITOR-1.7). The items it has no room for on one line move to its "more" popover, in the
+ * order they give way in (DOCE-EDITOR-5.8).
  */
 export const DocumentStatusBar = memo(function DocumentStatusBar(props: DocumentStatusBarProps) {
   const { options, labels, className } = props;
   const builtIn = editorItems(props);
   const items = options.arrange ? options.arrange(builtIn) : builtIn;
+  const { collapsed, barRef, startRef, endRef } = useStatusFit(items.map((item) => item.id));
+  const shown = items.filter((item) => !collapsed.includes(item.id));
+  const moved = items.filter((item) => collapsed.includes(item.id));
   return (
-    <StatusBar className={className} aria-label={labels.statusBar}>
-      <span {...hooks.slot('status-start')}>{itemsAt(items, 'start')}</span>
-      <span {...hooks.slot('status-end')}>{itemsAt(items, 'end')}</span>
+    <StatusBar ref={barRef} className={className} aria-label={labels.statusBar}>
+      <span ref={startRef} {...hooks.slot('status-start')}>
+        {itemsAt(shown, 'start')}
+      </span>
+      <span ref={endRef} {...hooks.slot('status-end')}>
+        {itemsAt(shown, 'end')}
+        {moved.length > 0 ? <MoreStatus items={moved} labels={labels} /> : null}
+      </span>
     </StatusBar>
   );
 });

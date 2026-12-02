@@ -6,17 +6,17 @@ Finding and replacing text in a document. Two searches run side by side, each a 
 
 ### DOCE-SEARCH-1.1 - Matches
 
-`createSearch()` shall keep a query (`setSearch(query, { caseSensitive, wholeWord })`, out of the history) and its matches in every text block of the document, page headers, footers and footnote areas left out, an inline node read as the text it shows (DOCE-SEARCH-1.6) and matched whole, ignoring case unless asked and matching whole words only when asked, a word going on through letters, numbers and the marks combining with them; each match is marked by a decoration carrying `data-search-match`, `current` for the current match and `match` otherwise. The first current match is the first at or after the selection, and the matches follow every change; a change that only types text (`isInlineTextOnly`) searches again only the text blocks it touched and maps the other matches, walking no other block. Search maps displayed offsets by inline child so long text runs use one position range each. An empty query, or one of spaces alone, clears them.
+`createSearch()` shall keep a query (`setSearch(query, { caseSensitive, wholeWord })`, out of the history) and its matches in every text block of the document, page headers, footers and footnote areas left out, an inline node read as the text it shows (DOCE-SEARCH-1.6) and matched whole, ignoring case unless asked and matching whole words only when asked, a word going on through letters, numbers and the marks combining with them; each match is marked by a decoration carrying `data-search-match`, `current` for the current match and `match` otherwise. The first current match is the first at or after the selection, and the matches follow every change; a change that only types text (`isInlineTextOnly`) searches again only the text blocks it touched and maps the other matches, walking no other block. Search maps displayed offsets by inline child so long text runs use one position range each. An empty query, or one of spaces alone, clears them. The matches are kept in runs of a few hundred (`list`, read by `matchAt(list, index)`; `matches` gives them all as one array, built when first read), so a change that only types text costs the same however many matches the document holds: the matches before the first typed block are kept, those after the last are moved whole by the change in size, and only the typed blocks' are found again. The count, the current match and replacing stay exact. The marks are redrawn only in the typed blocks and around the current match that moved.
 
-Implementation: `src/engine/search.ts`, `src/engine/search-text.ts`
-Verification: `src/engine/search.test.ts`, `src/engine/host-domain-recipe.test.ts`
+Implementation: `src/engine/search.ts`, `src/engine/search-state.ts`, `src/engine/search-matches.ts`, `src/engine/search-text.ts`
+Verification: `src/engine/search.test.ts`, `src/engine/search-matches.test.ts`, `src/engine/search-drawn.test.ts`, `src/engine/host-domain-recipe.test.ts`, `e2e/chrome-typing.performance.spec.ts`
 
 ### DOCE-SEARCH-1.2 - Moving between matches
 
-`selectNextMatch` and `selectPreviousMatch` shall make the next or previous match current, wrapping around, select it and scroll it into view; both are refused without matches.
+`selectNextMatch` and `selectPreviousMatch` shall make the next or previous match current, wrapping around, select it and scroll it into view, from the find bar too, where the selection reveal brings it to the middle of the view (DOCE-EDITING-2.12); both are refused without matches.
 
 Implementation: `src/engine/search.ts`
-Verification: `src/engine/search.test.ts`
+Verification: `src/engine/search.test.ts`, `e2e/reveal.spec.ts`
 
 ### DOCE-SEARCH-1.3 - Replacing
 
@@ -53,30 +53,44 @@ Verification: `src/engine/search.test.ts`
 Implementation: `src/engine/search-text.ts`
 Verification: `src/engine/search.test.ts`
 
+### DOCE-SEARCH-1.8 - Marks near the view
+
+Above a thousand matches (`MARKED_ALL_LIMIT`), a search shall mark only the matches of a drawn range around the part of the document the reader sees, a screen's worth of matches before and after it, and always the current match; the count and every command still read all the matches. As the reader scrolls or the view is resized past the drawn range, the next frame moves it to where the reader now is, out of the history. Before a view tells where the reader is, the thousand matches around the current one are marked. At a thousand matches or fewer every match is marked. Each search keeps its own drawn range, so the find bar's and the search pane's follow the reader alike.
+
+Implementation: `src/engine/search-drawn.ts`, `src/engine/search-shown.ts`, `src/engine/search-state.ts`
+Verification: `src/engine/search-drawn.test.ts`, `e2e/search.spec.ts`
+
 ## DOCE-SEARCH-2 - The find bar
 
 ### DOCE-SEARCH-2.1 - Finding in the editor
 
-With `find`, the editor shall show the base library's `FindBar` below the toolbar (`de-document-editor__find`, named by the `find` label) when asked (DOCE-SEARCH-2.2): it searches as the reader types, counts the matches and shows the current one, steps through them with Enter and Shift+Enter, offers matching case and whole words, and, while the writer can edit, Replace and Replace all, each disabled while no match it would change may be replaced (DOCE-SEARCH-1.4, DOCE-SEARCH-1.6). It takes focus only when asked to show, never as the document changes, so the writer can go on typing in the document. Its query and options are the find bar's search (DOCE-SEARCH-1.5), which a host may also set, apart from the search pane's. The box shall show each key where the writer typed it, at once, though the bar follows the document a render later (DOCE-EDITOR-1.7), and a search set otherwise once the bar follows it. Closing it clears its matches and returns focus to the document.
+With `find`, the editor shall show the base library's `FindBar` below the toolbar (`de-document-editor__find`, named by the `find` label) when asked (DOCE-SEARCH-2.2): it searches as the reader types, counts the matches and shows the current one, steps through them with Enter and Shift+Enter, offers matching case and whole words, and, while the writer can edit, Replace and Replace all, each disabled while no match it would change may be replaced (DOCE-SEARCH-1.4, DOCE-SEARCH-1.6). It takes focus only when asked to show, never as the document changes, so the writer can go on typing in the document. Its query and options are the find bar's search (DOCE-SEARCH-1.5), which a host may also set, apart from the search pane's. The box shall show each key where the writer typed it, at once, though the bar follows the document a render later (DOCE-EDITOR-1.7), and a search set otherwise once the bar follows it. The search of what the writer types runs after the box has drawn the key, in the next frame, and only for the latest query typed by then, so a letter shows at once however long searching a long document takes; a search set meanwhile by a host wins over the one waiting, and stepping, replacing or closing first runs or drops it. Closing it clears its matches and returns focus to the document: to the editor's view while it takes focus, else, for a reader, to the document's scroller, so the editor's keys still reach it.
 
-Implementation: `src/components/document-editor/document-find-bar.tsx`, `src/components/document-editor/editor-chrome.tsx`, `src/utils/search-options.ts`, `labs/reference/editor-chrome.css`
+Implementation: `src/components/document-editor/document-find-bar.tsx`, `src/components/document-editor/find-bar-search.ts`, `src/components/document-editor/editor-chrome.tsx`, `src/utils/search-options.ts`, `labs/reference/editor-chrome.css`
 Verification: `src/components/document-editor/document-find-bar.test.tsx`, `e2e/search.spec.ts`
 
 ### DOCE-SEARCH-2.2 - Opening the find bar
 
-The shortcut table's `find` key (Mod-F by default) anywhere in the editor, in the document, the toolbar, a side panel or the find bar itself, shall show the find bar with its find box focused and its text selected, and its `replace` key (Mod-H by default) shows it with its replacement box focused while the writer can edit, its find box otherwise; a key something inside the editor already handled is left alone, as the search pane takes Mod-F and Mod-H to its own boxes. Opening seeds the find bar's search with the selected text (DOCE-SEARCH-1.7), keeping its options. The menubar's Find and the handle's `openFind(mode)` (`find` or `replace`) open it the same way; `openFind` returns false while the editor has no find bar. With `find: 'pane'` the same keys, the menubar's Find and `openFind` go to the side panel's search pane instead and no find bar shows: the panel holding the pane expands and selects it, and once it shows, its query is focused with its text selected (`find`) or its replace controls shown with the replacement focused (`replace`), its search seeded with the selected text and searched at once; while no panel holding the pane has room to expand, the key is left to the browser and `openFind` returns false. With room again, the next key press opens and focuses the search pane. Changing an open inline bar to pane routing or disabling Find closes the bar and clears its matches. Enabling the inline bar again waits for a new request.
+The shortcut table's `find` key (Mod-F by default) anywhere in the editor, in the document, the toolbar, a side panel or the find bar itself, shall show the find bar with its find box focused and its text selected, and its `replace` key (Mod-H by default, Cmd+Shift+H on a Mac) shows it with its replacement box focused while the writer can edit, its find box otherwise; a key something inside the editor already handled is left alone, as the search pane takes Mod-F and Mod-H to its own boxes. Opening seeds the find bar's search with the selected text (DOCE-SEARCH-1.7), keeping its options. The menubar's Find and the handle's `openFind(mode)` (`find` or `replace`) open it the same way; `openFind` returns false while the editor has no find bar. With `find: 'pane'` the same keys, the menubar's Find and `openFind` go to the side panel's search pane instead and no find bar shows: the panel holding the pane expands and selects it, and once it shows, its query is focused with its text selected (`find`) or its replace controls shown with the replacement focused (`replace`), its search seeded with the selected text and searched at once; while no panel holding the pane has room to expand, the key is left to the browser and `openFind` returns false. With room again, the next key press opens and focuses the search pane. Changing an open inline bar to pane routing or disabling Find closes the bar and clears its matches. Enabling the inline bar again waits for a new request.
 
 Implementation: `src/components/document-editor/document-find-bar.tsx`, `src/components/document-editor/document-editor.tsx`, `src/components/document-editor/editor-handle.ts`, `src/components/document-editor/use-editor-engine.ts`, `src/components/document-panels/document-panels.ts`
 Verification: `src/components/document-editor/document-find-bar.test.tsx`, `src/components/document-panels/document-search-routing.test.tsx`, `e2e/search.spec.ts`, `e2e/panels.spec.ts`
+
+### DOCE-SEARCH-2.3 - Stepping and closing by key
+
+While the find bar shows a query, the shortcut table's `find-next` key (F3 and Mod-G by default) and `find-previous` key (Shift+F3 and Mod-Shift-G) anywhere in the editor, in the document or the find bar's boxes, shall select the next or the previous match as the bar's own buttons do; without a query, or with the bar closed, the keys are left to the browser. Escape in the document shall close an open find bar, keeping focus in the document, unless something in the document took that Escape first: a typed menu (DOCE-EDITOR-4.22), the host's keymap, the toolbar over selected text (DOCE-EDITOR-4.21), an inline completion or a table drag. As the engine prevents the default of every Escape that reaches it, each of these notes the key press it took (`takeKey`), and the find bar reads that (`isKeyTaken`), not `defaultPrevented`.
+
+Implementation: `src/components/document-editor/document-find-bar.tsx`, `src/components/document-editor/find-bar-search.ts`, `src/components/document-editor/selection-toolbar.tsx`, `src/components/document-editor/document-focus.ts`, `src/engine/taken-keys.ts`, `src/components/document-editor/editor-body.tsx`, `src/components/document-editor/use-table-drag.ts`
+Verification: `src/components/document-editor/document-find-bar.test.tsx`, `e2e/search.spec.ts`
 
 ## DOCE-SEARCH-3 - The search pane
 
 ### DOCE-SEARCH-3.1 - Results
 
-`searchResults(state, { scope, template })` shall give each match of a search, the find bar's by default, in the text of its block as search reads it, where it starts and ends there, under the heading it is under (its number, as the template numbers it, and its text), and whether the writer may replace it, placing every match in one walk through the headings. `revealMatchAt(index, scope)` makes a match current and scrolls it into the middle of the view, leaving the selection where it was.
+`searchResults(state, { scope, template })` shall give each match of a search, the find bar's by default, in the text of its block as search reads it, where it starts and ends there, under the heading it is under (its number, as the template numbers it, and its text), and whether the writer may replace it, placing every match in one walk through the headings. `revealMatchAt(index, scope)` makes a match current and scrolls it into the middle of the view unless it shows already, scrolling only the area that scrolls the document (`scrollRangeIntoView`, DOCE-EDITING-2.12), leaving the selection where it was.
 
 Implementation: `src/engine/search-results.ts`, `src/engine/search.ts`
-Verification: `src/engine/search.test.ts`
+Verification: `src/engine/search.test.ts`, `e2e/reveal.spec.ts`
 
 ### DOCE-SEARCH-3.2 - The pane
 

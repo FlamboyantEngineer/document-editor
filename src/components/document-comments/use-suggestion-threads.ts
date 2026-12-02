@@ -37,7 +37,7 @@ const DEFAULT_DELAY = 800;
 
 /**
  * What a suggestion does, as its thread records it: a change of formatting alone is `format`, and
- * one of objects alone, such as an added picture, is by what it does to them (DOCE-COMMENTS-2.46).
+ * one of objects alone, such as an added picture, is by what it does to them (DOCE-COMMENTS-2.48).
  */
 function suggestionChange({ inserted, deleted, formatted, objects }: Suggestion): CommentChange {
   if (inserted && deleted) return { kind: 'replace', inserted, deleted };

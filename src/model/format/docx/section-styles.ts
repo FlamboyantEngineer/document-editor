@@ -56,6 +56,22 @@ function flatten(
 const written = (flat: Flat) =>
   writeParagraphStyle({ id: '', name: '', text: flat.text, extras: flat.extras, basedOn: null });
 
+// The caption styles, which the editor draws in the document's text color, not in the color a
+// section gives its paragraphs: a section's caption takes its own color, else the template's.
+const CAPTIONS = new Set(['Caption', 'TableCaption', 'CodeCaption']);
+
+function captionFlat(
+  style: ParagraphStyle,
+  own: ReadonlyMap<string, ParagraphStyle>,
+  inherited: ReadonlyMap<string, ParagraphStyle>,
+): Flat {
+  const flat = flatten(style, own);
+  const captions = new Map([...own].filter(([id]) => CAPTIONS.has(id)));
+  const template = flatten(inherited.get(style.id), inherited);
+  const color = flatten(style, captions).text.color ?? template.text.color;
+  return { ...flat, text: { ...flat.text, color } };
+}
+
 /** The paragraph styles a template section changes, under its prefix; none when it changes none. */
 export function scopeStyles(template: TemplateFile, scope: StyleScope): ScopedStyles {
   const byId = (list: readonly ParagraphStyle[]) => new Map(list.map((style) => [style.id, style]));
@@ -64,7 +80,7 @@ export function scopeStyles(template: TemplateFile, scope: StyleScope): ScopedSt
   const styles: ParagraphStyle[] = [];
   const ids = new Map<string, string>();
   for (const style of own.values()) {
-    const flat = flatten(style, own);
+    const flat = CAPTIONS.has(style.id) ? captionFlat(style, own, inherited) : flatten(style, own);
     if (written(flat) === written(flatten(inherited.get(style.id), inherited))) continue;
     const id = `${scope.prefix}${style.id}`;
     ids.set(style.id, id);

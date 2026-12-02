@@ -14,6 +14,7 @@ import {
   type VersionBlock,
   withoutLengths,
 } from './version-collect.js';
+import { captionOwner, rowsMovedWhole } from './version-count-groups.js';
 import type { DeletedBlock } from './version-deleted-blocks.js';
 import { deletionsOf } from './version-deletions.js';
 import { pairUnmatchedBlocks } from './version-pairing.js';
@@ -72,6 +73,12 @@ export interface VersionChange {
    */
   readonly table?: boolean | undefined;
   /**
+   * What the change counts with, when not its element id alone: changes of one kind that share it
+   * count once (DOCE-VERSIONS-1.13), such as the moves of a table row's blocks, or a caption
+   * inserted or deleted with its object, which shares the object's id. Opaque otherwise.
+   */
+  readonly countsWith?: string | undefined;
+  /**
    * For a footnote's entry: its footnote's id. Its change shows in the footnote area and counts
    * with the block holding the footnote's marker; a deleted entry shows as its struck marker.
    */
@@ -81,6 +88,15 @@ export interface VersionChange {
    * its older text, null for another object, when it marked footnotes.
    */
   readonly previousNotes?: readonly (string | null)[] | undefined;
+  /** For the same block: the number each of those footnotes had in the older version. */
+  readonly previousNoteNumbers?: readonly (number | null)[] | undefined;
+  /**
+   * For a block both versions hold: the positions of the objects in its text both versions keep
+   * whose attributes or content changed, such as a mention's person or a picture's source.
+   */
+  readonly changedObjects?: readonly number[] | undefined;
+  /** For a block both versions hold: the object of each object character of its older text. */
+  readonly previousObjects?: readonly ProseMirrorNode[] | undefined;
 }
 
 /** An older version read once, so newer versions are compared with it without reading it again. */
@@ -128,30 +144,38 @@ function kindOf(
   return facts.generated && options.generated ? 'modification' : null;
 }
 
+// What changed in a block both versions hold, apart from its text. A changed kind, container or
+// object, such as a heading's level, a list's kind, a cell's span or an image's source, changes
+// what the block holds, as an edit of its text does.
+function editsOf(newer: VersionBlock, older: VersionBlock) {
+  const targets = changedTargets(newer, older);
+  const structureChanged = newer.container !== older.container;
+  const formatChanged =
+    newer.containerFormat !== older.containerFormat ||
+    withoutLengths(newer.format) !== withoutLengths(older.format);
+  const edited =
+    newer.authored !== older.authored ||
+    targets.length > 0 ||
+    structureChanged ||
+    newer.content !== older.content;
+  return { targets, structureChanged, formatChanged, edited };
+}
+
 function changeOf(
   newer: VersionBlock,
   older: VersionBlock,
   { moved, options }: { moved: boolean; options: CompareOptions },
 ): VersionChange | null {
   const textChanged = newer.text !== older.text;
-  const targets = changedTargets(newer, older);
-  const structureChanged = newer.container !== older.container;
-  const formatChanged =
-    newer.containerFormat !== older.containerFormat ||
-    withoutLengths(newer.format) !== withoutLengths(older.format);
-  // A changed kind, container or object, such as a heading's level, a list's kind, a cell's span or
-  // an image's source, changes what the block holds, as an edit of its text does.
-  const edited =
-    newer.authored !== older.authored ||
-    targets.length > 0 ||
-    structureChanged ||
-    newer.content !== older.content;
+  const { targets, structureChanged, formatChanged, edited } = editsOf(newer, older);
   const generated = textChanged || newer.generated !== older.generated;
   // Without a text change, runs that changed length were formatted apart or together.
   const formatted = formatChanged || (!textChanged && newer.format !== older.format);
   const kind = kindOf({ moved, edited, formatted, generated }, options);
   if (!kind) return null;
   const modified = kind === 'modification' || (kind === 'move' && edited);
+  const segments = textChanged ? diffText(older.text, newer.text) : [];
+  const changedObjects = modified ? changedObjectsOf(newer, older, segments) : [];
   return {
     kind,
     id: newer.id,
@@ -159,7 +183,7 @@ function changeOf(
     at: null,
     text: newer.text,
     previousText: older.text,
-    segments: textChanged ? diffText(older.text, newer.text) : [],
+    segments,
     positions: newer.positions,
     formatChanged: modified && formatChanged,
     ...(kind === 'move' ? { modified } : {}),
@@ -167,6 +191,7 @@ function changeOf(
     targets,
     generated: kind === 'modification' && !edited,
     ...footnotesOf(newer, older),
+    ...(changedObjects.length ? { changedObjects } : {}),
   };
 }
 
@@ -174,19 +199,56 @@ function changeOf(
 const footnotesOf = (newer: VersionBlock, older: VersionBlock) => ({
   ...(newer.note === undefined ? {} : { note: newer.note }),
   ...(older.objectNotes ? { previousNotes: older.objectNotes } : {}),
+  ...(older.objectNumbers ? { previousNoteNumbers: older.objectNumbers } : {}),
+  ...(older.objectNodes.length ? { previousObjects: older.objectNodes } : {}),
 });
 
-const insertionOf = (block: VersionBlock): VersionChange => ({
-  kind: 'insertion',
-  id: block.id,
-  parts: block.parts,
-  at: null,
-  text: block.text,
-  previousText: null,
-  segments: [],
-  positions: block.positions,
-  ...(block.note === undefined ? {} : { note: block.note }),
-});
+/**
+ * The positions of the objects a block's text keeps whose value changed: each object character
+ * the segments keep, or every one when the text is unchanged, paired with its older one.
+ */
+function changedObjectsOf(
+  newer: VersionBlock,
+  older: VersionBlock,
+  segments: readonly TextSegment[],
+): number[] {
+  const values = (block: VersionBlock) => block.objectValues.join('\u0000');
+  if (values(newer) === values(older)) return [];
+  const changed: number[] = [];
+  const at = { older: 0, newer: 0, index: 0 };
+  const read = segments.length ? segments : [{ kind: 'kept' as const, text: newer.text }];
+  for (const { kind, text } of read) {
+    for (const character of text) {
+      const object = character === '￼';
+      if (
+        kind === 'kept' &&
+        object &&
+        older.objectValues[at.older] !== newer.objectValues[at.newer]
+      )
+        changed.push(newer.positions[at.index] ?? -1);
+      if (object && kind !== 'inserted') at.older += 1;
+      if (object && kind !== 'deleted') at.newer += 1;
+      if (kind !== 'deleted') at.index += 1;
+    }
+  }
+  return changed.filter((pos) => pos >= 0);
+}
+
+const insertionOf = (block: VersionBlock): VersionChange => {
+  const owner = captionOwner(block);
+  return {
+    kind: 'insertion',
+    id: block.id,
+    parts: block.parts,
+    at: null,
+    text: block.text,
+    previousText: null,
+    segments: [],
+    positions: block.positions,
+    ...(owner === null ? {} : { countsWith: owner }),
+    ...(block.note === undefined ? {} : { note: block.note }),
+  };
+};
 
 // A table only the newer version holds, whole: one insertion over it and its caption.
 function tableInsertion(table: VersionTable, blocks: readonly VersionBlock[]): VersionChange {
@@ -251,7 +313,14 @@ export function compareBlockWithOlder(
   if (shown?.kind === 'insertion') return insertionOf(block);
   const previous = older.byKey.get(id);
   if (!previous) return undefined;
-  return changeOf(block, previous, { moved: shown?.kind === 'move', options: older.options });
+  const change = changeOf(block, previous, {
+    moved: shown?.kind === 'move',
+    options: older.options,
+  });
+  // Typing moves no block, so a move keeps what it counted with.
+  return change?.kind === 'move' && shown?.countsWith !== undefined
+    ? { ...change, countsWith: shown.countsWith }
+    : change;
 }
 
 /** Where a change is among a version's changes: a deletion comes before the block it is placed at. */
@@ -288,6 +357,11 @@ export function compareWithOlder(older: OlderVersion, newer: ProseMirrorNode): V
     after.filter((block) => olderByKey.has(block.key)).map((block) => block.key),
   );
   const tables = wholeTables(before, after);
+  const moved = (block: VersionBlock) => olderByKey.has(block.key) && !kept.has(block.key);
+  const rows = rowsMovedWhole(
+    after.filter((block) => !block.note),
+    moved,
+  );
   const changes: VersionChange[] = [];
   const tablesShown = new Set<string>();
   for (const block of after) {
@@ -301,7 +375,8 @@ export function compareWithOlder(older: OlderVersion, newer: ProseMirrorNode): V
     const change = previous
       ? changeOf(block, previous, { moved: !kept.has(block.key) && !block.note, options })
       : insertionOf(block);
-    if (change) changes.push(change);
+    const row = change?.kind === 'move' ? rows.get(block.table?.row ?? -1) : undefined;
+    if (change) changes.push(row === undefined ? change : { ...change, countsWith: row });
   }
   const last = after.findLast((block) => block.note === undefined);
   const versions = { older: older.doc, newer };

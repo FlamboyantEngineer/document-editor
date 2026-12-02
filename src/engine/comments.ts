@@ -41,6 +41,25 @@ export interface CommentAnchor {
 const anchorType = (schema: EditorState['schema']): MarkType | undefined =>
   schema.marks.comment_highlight;
 
+/**
+ * Whether an inline node is an object a comment can be about on its own, such as an equation, a
+ * picture or a mention: an inline atom other than a line break (DOCE-COMMENTS-2.47).
+ */
+export const isCommentableObject = (node: ProseMirrorNode): boolean =>
+  node.isInline && !node.isText && node.isAtom && node.type.name !== 'hard_break';
+
+/** Whether a range holds what a comment can be about: text other than blanks, or an object. */
+export function holdsCommentable(doc: ProseMirrorNode, { from, to }: CommentRange): boolean {
+  if (from >= to) return false;
+  if (doc.textBetween(from, to).trim() !== '') return true;
+  let found = false;
+  doc.nodesBetween(from, to, (node, pos) => {
+    found ||= isCommentableObject(node) && pos >= from && pos + node.nodeSize <= to;
+    return !found;
+  });
+  return found;
+}
+
 interface FoundAnchor {
   thread: string;
   state: CommentState;
@@ -107,13 +126,13 @@ export interface AnchorOptions {
 
 /**
  * The stretches of text a selection covers in reading order: one for a text selection, one per
- * cell for a cell selection; only those holding text.
+ * cell for a cell selection; only those holding text or an inline object.
  */
 export function selectionRanges(state: EditorState): CommentRange[] {
   if (state.selection.empty) return [];
   return state.selection.ranges
     .map(({ $from, $to }) => ({ from: $from.pos, to: $to.pos }))
-    .filter(({ from, to }) => from < to && state.doc.textBetween(from, to).trim() !== '')
+    .filter((range) => holdsCommentable(state.doc, range))
     .sort((a, b) => a.from - b.from);
 }
 
@@ -130,7 +149,8 @@ export const outOfHistory = (tr: Transaction): Transaction => tr.setMeta('addToH
 
 /**
  * Anchors a comment thread to ranges of a transaction's document, under one new element id;
- * returns whether it could, which needs text in a range and comment anchors in the schema.
+ * returns whether it could, which needs text or an inline object in a range (`holdsCommentable`)
+ * and comment anchors in the schema.
  */
 export function anchorCommentRanges(
   tr: Transaction,
@@ -138,9 +158,7 @@ export function anchorCommentRanges(
   { newId = createElementId }: AnchorOptions = {},
 ): boolean {
   const type = anchorType(tr.doc.type.schema);
-  const marked = ranges.filter(
-    ({ from, to }) => from < to && tr.doc.textBetween(from, to).trim() !== '',
-  );
+  const marked = ranges.filter((range) => holdsCommentable(tr.doc, range));
   if (!type || marked.length === 0) return false;
   const mark = type.create({ dataId: newId(), commentId: thread, commentState: 'open' });
   for (const range of marked) addMarkInOrder(tr, range, mark);

@@ -1,4 +1,4 @@
-// What a suggestion adds or deletes that is not text, as its card names it (DOCE-COMMENTS-2.46):
+// What a suggestion adds or deletes that is not text, as its card names it (DOCE-COMMENTS-2.48):
 // an inline object, such as a footnote marker or a picture, or a block that holds no text.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';

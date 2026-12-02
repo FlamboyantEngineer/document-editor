@@ -79,7 +79,15 @@ function Lab() {
         onStateChange={setState}
         template={TEMPLATE}
         author="ada"
-        compare={older ? { previous: older, display: DISPLAY } : null}
+        compare={
+          older
+            ? {
+                previous: older,
+                display: DISPLAY,
+                ...(CASE?.suggestions ? { suggestions: CASE.suggestions } : {}),
+              }
+            : null
+        }
         layout={params.get('layout') === 'web' ? 'web' : 'page'}
         aria-label="Compared document"
       />

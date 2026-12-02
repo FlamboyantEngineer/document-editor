@@ -169,6 +169,7 @@ export {
 } from './scripts.js';
 export type { SearchMatch, SearchOptions, SearchScope, SearchState } from './search.js';
 export {
+  anyReplaceable,
   createSearch,
   isMatchReplaceable,
   leaveSearch,
@@ -186,6 +187,8 @@ export {
   setSearch,
 } from './search.js';
 export { createDocumentHistory } from './search-history.js';
+export type { MatchList } from './search-matches.js';
+export { matchAt } from './search-matches.js';
 export type { SearchResult, SearchResultsOptions } from './search-results.js';
 export { searchResults } from './search-results.js';
 export type {
