@@ -9,6 +9,7 @@ import {
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type Command, type EditorState, NodeSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { useCallback, useRef } from 'react';
 import type { DocumentEditorLabels } from './editor-labels.js';
 import { runCommand } from './table-actions.js';
 
@@ -49,27 +50,54 @@ export const applying = (
   },
 });
 
+// Whether the writer has changed a field of the dialog: any input or change event inside it, from
+// a text field, a check box, a code or math editor alike.
+function useEdited() {
+  const edited = useRef(false);
+  const watch = useCallback((element: HTMLDivElement | null) => {
+    if (!element) return undefined;
+    const mark = () => {
+      edited.current = true;
+    };
+    element.addEventListener('input', mark);
+    element.addEventListener('change', mark);
+    return () => {
+      element.removeEventListener('input', mark);
+      element.removeEventListener('change', mark);
+    };
+  }, []);
+  return { watch, isEdited: () => edited.current };
+}
+
 /**
- * A dialog of the editor's, open until it closes, handing focus back to the document. A host's own
- * dialog renders it too, so it looks and behaves as the editor's.
+ * A dialog of the editor's, open until it closes, handing focus back to the document. A press
+ * outside closes it only until the writer changes one of its fields; after that only Cancel, Escape
+ * or its close button do, so a stray click does not throw their input away (DOCE-EDITOR-4.16). A
+ * host's own dialog renders it too, so it looks and behaves as the editor's.
  */
 export function EditorModal({
   view,
   onClose,
   children,
   ...rest
-}: Omit<LibraryDialogProps, 'isOpen' | 'onOpenChange' | 'children'> & {
+}: Omit<
+  LibraryDialogProps,
+  'isOpen' | 'onOpenChange' | 'children' | 'ref' | 'shouldCloseOnInteractOutside'
+> & {
   view: EditorView;
   onClose: () => void;
   children: LibraryDialogProps['children'];
 }) {
+  const { watch, isEdited } = useEdited();
   return (
     <Dialog
       {...rest}
+      ref={watch}
       isOpen
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
+      shouldCloseOnInteractOutside={() => !isEdited()}
       finalFocus={() => view.dom}
     >
       {children}

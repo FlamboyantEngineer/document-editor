@@ -278,6 +278,38 @@ test.describe('objects', () => {
     await expect(link).toHaveCount(0);
   });
 
+  test('DOCE-EDITOR-4.5 refuses a link to text that is not an address, and DOCE-EDITOR-4.16 keeps the edited dialog through a stray click', async ({
+    page,
+  }) => {
+    await newParagraph(page, 'Power', 'See the datasheet');
+    await page.keyboard.press('Shift+ControlOrMeta+ArrowLeft');
+    await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toBe('datasheet');
+    const link = toolbar(page).getByRole('button', { name: 'Link' });
+    // Untouched, a press outside closes the dialog.
+    await link.click();
+    await expect(dialog(page)).toHaveCount(1);
+    await page.mouse.click(8, 8);
+    await expect(dialog(page)).toHaveCount(0);
+    await link.click();
+    const address = dialog(page).getByRole('textbox', { name: 'Address' });
+    await address.fill('not a url');
+    await address.press('Enter');
+    await expect(dialog(page)).toHaveCount(1);
+    await expect(address).toHaveAccessibleErrorMessage(
+      'Enter a whole web, mail or telephone address, such as https://example.com.',
+    );
+    // Edited, a press outside keeps it and what was typed.
+    await page.mouse.click(8, 8);
+    await expect(dialog(page)).toHaveCount(1);
+    await expect(address).toHaveValue('not a url');
+    await address.fill('https://example.com/sheet');
+    await address.press('Enter');
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(
+      content(page).locator('a[href="https://example.com/sheet"]', { hasText: 'datasheet' }),
+    ).toHaveCount(1);
+  });
+
   test('DOCE-EDITOR-4.5 inserts an uploaded figure, and DOCE-EDITOR-3.8 aligns it', async ({
     page,
   }) => {
