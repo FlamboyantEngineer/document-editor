@@ -62,7 +62,8 @@ function keepWriter(
   });
 }
 
-// Gives the text blocks of a split to the splitter, their unmarked text kept as the former writer's.
+// Gives the text blocks of a split to the splitter, their unmarked text kept as the former writer's;
+// a block suggested for insertion stays its suggestion's writer's.
 function attributeSplit(tr: Transaction, source: SplitSource, splitter: string | null): void {
   const blocks: { node: ProseMirrorNode; pos: number }[] = [];
   tr.doc.nodesBetween(source.from, Math.min(source.to, tr.doc.content.size), (node, pos) => {
@@ -70,6 +71,9 @@ function attributeSplit(tr: Transaction, source: SplitSource, splitter: string |
     return !node.isTextblock;
   });
   for (const block of blocks) {
+    // A block suggested for insertion is its suggestion's writer's, whoever splits it, so both of
+    // its halves stay part of that suggestion (DOCE-SUGGESTIONS-1.15).
+    if (block.node.attrs.suggestionSplitKind === 'insertion') continue;
     if (source.former && source.former !== splitter) keepWriter(tr, block, source.former);
     if (named(block.node.attrs.dataAuthor) === splitter) continue;
     tr.setNodeMarkup(block.pos, null, {

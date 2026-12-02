@@ -103,10 +103,14 @@ function freshAttrs(walk: Walk, node: ProseMirrorNode): ProseMirrorNode['attrs']
     walk.seen.add(id);
     return null;
   }
+  // A copy of a block suggested for insertion, as a split of it makes, stays its suggestion's
+  // writer's.
+  const suggested = node.attrs.suggestionSplitKind === 'insertion' && node.attrs.dataAuthor;
   return {
     ...node.attrs,
     dataId: walk.freshId(),
-    dataAuthor: copied || !node.attrs.dataAuthor ? walk.author : node.attrs.dataAuthor,
+    dataAuthor:
+      (copied && !suggested) || !node.attrs.dataAuthor ? walk.author : node.attrs.dataAuthor,
     dataAiSession: copied ? null : node.attrs.dataAiSession,
   };
 }
@@ -114,7 +118,8 @@ function freshAttrs(walk: Walk, node: ProseMirrorNode): ProseMirrorNode['attrs']
 /**
  * Gives each element without a valid id, or with one an earlier element holds, a fresh id, one
  * step each, and returns whether it changed the document. Elements that get one are attributed to
- * `author` when they have no author, or when they copied another element's id, as a split does.
+ * `author` when they have no author, or when they copied another element's id, as a split does,
+ * unless they are suggested for insertion, which stay their suggestion's writer's.
  */
 export function assignElementIds(tr: Transaction, options: AssignOptions): boolean {
   const walk = walkOf(tr.doc, options);

@@ -287,7 +287,12 @@ describe('a guard whose kept reading the room no longer matches', () => {
 
   it('DOCE-COLLAB-7.4 still refuses a change on an exact reading whose shared positions cannot be built', async () => {
     const shadow = await suggestedRoom();
-    const guard = open(shadow);
+    // A writer who may not decide, for whom the guard keeps carol's suggestion where it was; one
+    // who may also decide may move it (DOCE-COLLAB-7.2).
+    const guard = openRoomChangeGuard(shadow, {
+      schema,
+      permissions: () => ({ edit: true, suggest: true, comment: true, decide: false }),
+    });
     const answers: unknown[] = [];
     const listen = (transaction: Y.Transaction) =>
       answers.push(guard.check({ transaction, actor: { id: 'dave' }, capabilities: new Set() }));

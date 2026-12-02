@@ -1,0 +1,304 @@
+// Honest writers in a guarded room: edits their rights allow reach the room and leave everyone
+// connected, and an edit the room's rules refuse is refused in the editor with a notice before it
+// is sent (DOCE-COLLAB-7.2, DOCE-SUGGESTIONS-1.15).
+import type { Node } from 'prosemirror-model';
+import { describe, expect, it } from 'vitest';
+import { documentSchema as schema } from '../../test/document-markup.js';
+import { guardedWriters, textAt, type WriterRights } from '../../test/guarded-writers.js';
+import { listSuggestions } from '../engine/suggestion-decisions.js';
+import type { StoredNode } from '../model/index.js';
+
+const EDITOR: WriterRights = { edit: true, suggest: true, comment: true, decide: true };
+const SUGGESTER: WriterRights = {
+  edit: false,
+  suggest: true,
+  comment: true,
+  decide: false,
+  suggesting: true,
+};
+// A writer who may edit but not accept or reject suggestions.
+const EDITS_ONLY: WriterRights = { edit: true, suggest: true, comment: true, decide: false };
+
+const plain = (id: string, text: string): StoredNode => ({
+  type: 'paragraph',
+  attrs: { id },
+  content: [{ type: 'text', text }],
+});
+
+// "one two three four" with "two" bold.
+const withBold = (id: string): StoredNode => ({
+  type: 'paragraph',
+  attrs: { id },
+  content: [
+    { type: 'text', text: 'one ' },
+    { type: 'text', text: 'two', marks: [{ type: 'strong' }] },
+    { type: 'text', text: ' three four' },
+  ],
+});
+
+const content = (): StoredNode[] => [
+  withBold('a0000001'),
+  plain('a0000002', 'alpha beta gamma delta'),
+];
+
+const textOf = (doc: Node | null) => doc?.textContent ?? '';
+
+const marksAt = (doc: Node, text: string) =>
+  doc
+    .nodeAt(textAt(doc, text))
+    ?.marks.map(
+      (mark) =>
+        `${mark.type.name}${mark.attrs.dataAuthor ? `:${String(mark.attrs.dataAuthor)}` : ''}`,
+    )
+    .sort() ?? [];
+
+const room = <Name extends string>(rights: Record<Name, WriterRights>) => {
+  const opened = guardedWriters(content(), rights);
+  opened.sync();
+  return opened;
+};
+
+describe('DOCE-COLLAB-7.2 a suggester’s own text takes the formatting around it', () => {
+  it('admits text typed inside and right after a bold word, which is bold', () => {
+    const { writers, sync, refused, room: shared } = room({ ada: EDITOR, grace: SUGGESTER });
+    const { grace } = writers;
+    grace.select(textAt(grace.state.doc, 'two') + 1);
+    grace.type('X');
+    sync();
+    grace.select(textAt(grace.state.doc, ' three'));
+    grace.type('Y');
+    sync();
+    expect(refused).toEqual([]);
+    expect(marksAt(shared() as Node, 'X')).toEqual(['insertion:grace', 'strong']);
+    expect(marksAt(shared() as Node, 'Y')).toEqual(['insertion:grace', 'strong']);
+    expect(writers.ada.state.doc.eq(grace.state.doc)).toBe(true);
+  });
+
+  it('admits Enter in a paragraph that holds a bold word, its copies bold as the original', () => {
+    const { writers, sync, refused, room: shared } = room({ ada: EDITOR, grace: SUGGESTER });
+    const { grace } = writers;
+    grace.select(textAt(grace.state.doc, ' four'));
+    grace.key('Enter');
+    sync();
+    expect(refused).toEqual([]);
+    expect(listSuggestions(shared() as Node)).toHaveLength(1);
+    expect(writers.ada.state.doc.eq(grace.state.doc)).toBe(true);
+  });
+
+  it('admits formatting the writer’s own suggested text later, and taking it off again', () => {
+    const { writers, sync, refused, room: shared } = room({ ada: EDITOR, grace: SUGGESTER });
+    const { grace } = writers;
+    grace.select(textAt(grace.state.doc, 'gamma'));
+    grace.type('new ');
+    sync();
+    const at = textAt(grace.state.doc, 'new');
+    grace.dispatch(grace.state.tr.addMark(at, at + 3, schema.mark('em')));
+    sync();
+    grace.dispatch(grace.state.tr.removeMark(at, at + 3, schema.mark('em')));
+    grace.dispatch(grace.state.tr.addMark(at, at + 3, schema.mark('strong')));
+    sync();
+    expect(refused).toEqual([]);
+    expect(marksAt(shared() as Node, 'new')).toEqual(['insertion:grace', 'strong']);
+  });
+});
+
+describe('DOCE-COLLAB-7.2 text typed right after another writer’s suggestion', () => {
+  it('admits it from an editor, and the suggestion keeps its own text', () => {
+    const {
+      writers,
+      sync,
+      refused,
+      room: shared,
+    } = room({
+      ada: EDITOR,
+      max: EDITS_ONLY,
+      grace: SUGGESTER,
+    });
+    const { grace, ada, max } = writers;
+    grace.select(textAt(grace.state.doc, 'beta'));
+    grace.type('GRACE ');
+    sync();
+    for (const writer of [ada, max]) {
+      writer.select(textAt(writer.state.doc, 'beta'));
+      writer.type('N');
+      sync();
+    }
+    expect(refused).toEqual([]);
+    const [suggestion] = listSuggestions(shared() as Node);
+    expect(suggestion).toMatchObject({ author: 'grace', inserted: 'GRACE ' });
+    expect(textOf(shared())).toContain('alpha GRACE NNbeta');
+  });
+});
+
+describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 another writer’s pending suggestion', () => {
+  const withGraceInsertion = () => {
+    const opened = room({ ada: EDITOR, max: EDITS_ONLY, grace: SUGGESTER });
+    const { grace } = opened.writers;
+    grace.select(textAt(grace.state.doc, 'beta'));
+    grace.type('GRACE ');
+    opened.sync();
+    return opened;
+  };
+
+  it('admits an editor who may decide typing inside it, which stays the suggester’s', () => {
+    const { writers, sync, refused, room: shared } = withGraceInsertion();
+    const { ada } = writers;
+    ada.select(textAt(ada.state.doc, 'GRACE') + 2);
+    ada.type('N');
+    sync();
+    expect(refused).toEqual([]);
+    expect(listSuggestions(shared() as Node)).toMatchObject([
+      { author: 'grace', inserted: 'GRNACE ' },
+    ]);
+  });
+
+  it('admits an editor who may decide deleting part of it, or bolding across it', () => {
+    const { writers, sync, refused, room: shared } = withGraceInsertion();
+    const { ada } = writers;
+    const at = textAt(ada.state.doc, 'RAC');
+    ada.select(at, at + 3);
+    ada.key('Backspace');
+    sync();
+    ada.dispatch(ada.state.tr.addMark(0, ada.state.doc.content.size, schema.mark('em')));
+    sync();
+    expect(refused).toEqual([]);
+    expect(listSuggestions(shared() as Node)).toMatchObject([{ author: 'grace', inserted: 'GE ' }]);
+  });
+
+  it('admits Enter inside it, both halves staying the suggester’s', () => {
+    const { writers, sync, refused, room: shared } = withGraceInsertion();
+    const { ada, grace } = writers;
+    grace.select(textAt(grace.state.doc, ' delta'));
+    grace.key('Enter');
+    sync();
+    ada.select(textAt(ada.state.doc, 'gamma', 1));
+    ada.key('Enter');
+    sync();
+    expect(refused).toEqual([]);
+    expect(listSuggestions(shared() as Node).map((each) => each.author)).toEqual([
+      'grace',
+      'grace',
+    ]);
+  });
+
+  it('refuses it in the editor of a writer who may not decide, sending nothing', () => {
+    const { writers, sync, refused, room: shared } = withGraceInsertion();
+    const { max } = writers;
+    const before = max.state.doc;
+    max.select(textAt(max.state.doc, 'GRACE') + 2);
+    max.type('N');
+    expect(max.refusal()).toBe('othersSuggestion');
+    const at = textAt(max.state.doc, 'RAC');
+    max.select(at, at + 3);
+    max.key('Backspace');
+    max.dispatch(max.state.tr.addMark(0, max.state.doc.content.size, schema.mark('em')));
+    expect(max.refusal()).toBe('othersSuggestion');
+    sync();
+    expect(max.state.doc.eq(before)).toBe(true);
+    expect(refused).toEqual([]);
+    expect((shared() as Node).eq(before)).toBe(true);
+    // Beside the suggestion, the same writer edits as before.
+    max.select(textAt(max.state.doc, 'gamma'));
+    max.type('Z');
+    sync();
+    expect(max.refusal()).toBeNull();
+    expect(textOf(shared())).toContain('Zgamma');
+  });
+
+  it('admits an editor who may decide typing in text another writer suggested formatting', () => {
+    const {
+      writers,
+      sync,
+      refused,
+      room: shared,
+    } = room({
+      ada: EDITOR,
+      max: EDITS_ONLY,
+      grace: SUGGESTER,
+    });
+    const { ada, grace, max } = writers;
+    const at = textAt(grace.state.doc, 'beta');
+    grace.dispatch(grace.state.tr.addMark(at, at + 4, schema.mark('strong')));
+    sync();
+    ada.select(textAt(ada.state.doc, 'beta') + 2);
+    ada.type('N');
+    sync();
+    max.select(textAt(max.state.doc, 'beN') + 3);
+    max.type('Q');
+    expect(max.refusal()).toBe('othersSuggestion');
+    sync();
+    expect(refused).toEqual([]);
+    expect(listSuggestions(shared() as Node)).toMatchObject([{ author: 'grace', formatted: true }]);
+    expect(marksAt(shared() as Node, 'N')).toContain('format_change:grace');
+  });
+
+  it('admits an editor suggesting Enter in a paragraph another writer suggested formatting', () => {
+    const { writers, sync, refused } = room({
+      lin: { ...EDITOR, suggesting: true },
+      grace: SUGGESTER,
+    });
+    const { grace, lin } = writers;
+    const at = textAt(grace.state.doc, 'three');
+    grace.dispatch(grace.state.tr.addMark(at, at + 5, schema.mark('em')));
+    sync();
+    lin.select(textAt(lin.state.doc, 'four'));
+    lin.key('Enter');
+    sync();
+    expect(refused).toEqual([]);
+    expect(lin.state.doc.eq(grace.state.doc)).toBe(true);
+  });
+});
+
+describe('DOCE-COLLAB-7.2 a suggested join that takes in long paragraphs', () => {
+  const long = (word: string) => `${word} ${'and so on '.repeat(40)}end.`;
+
+  it('admits joining the next paragraph into the writer’s own pending join', () => {
+    const opened = guardedWriters(
+      [
+        plain('b0000001', long('First')),
+        plain('b0000002', long('Second')),
+        plain('b0000003', long('Third')),
+      ],
+      { ada: EDITOR, grace: SUGGESTER },
+    );
+    opened.sync();
+    const { grace } = opened.writers;
+    grace.select(textAt(grace.state.doc, 'Second'));
+    grace.key('Backspace');
+    opened.sync();
+    grace.select(textAt(grace.state.doc, 'Third'));
+    grace.key('Backspace');
+    opened.sync();
+    expect(opened.refused).toEqual([]);
+    const [join] = listSuggestions(opened.room() as Node);
+    expect(join?.inserted).toBe(`${long('First')}${long('Second')}${long('Third')}`);
+  });
+});
+
+describe('DOCE-COLLAB-6.6 DOCE-COLLAB-7.2 a suggestion over a long paragraph', () => {
+  const long = `${'and so on '.repeat(70)}end.`;
+
+  it('admits typing over all of a long paragraph, and striking all of it', () => {
+    const {
+      writers,
+      sync,
+      refused,
+      room: shared,
+    } = guardedWriters([plain('c0000001', long), plain('c0000002', long)], {
+      ada: EDITOR,
+      grace: SUGGESTER,
+    });
+    sync();
+    const { grace } = writers;
+    const first = textAt(grace.state.doc, 'and so on');
+    grace.select(first, first + long.length);
+    grace.type('Short.');
+    sync();
+    const second = textAt(grace.state.doc, 'and so on', 1);
+    grace.select(second, second + long.length);
+    grace.key('Backspace');
+    sync();
+    expect(refused).toEqual([]);
+    expect(listSuggestions(shared() as Node).map((each) => each.deleted)).toEqual([long, long]);
+  });
+});

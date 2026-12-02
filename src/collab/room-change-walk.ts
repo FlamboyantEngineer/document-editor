@@ -4,11 +4,13 @@
 // inserting a plain one after it for a character typed before its twin.
 
 import type { Mark, Node } from 'prosemirror-model';
+import { UNTRACKED_MARKS } from '../engine/format-change-marks.js';
 import {
   entryFootnote,
   type FootnoteSuggestions,
   readFootnoteSuggestions,
 } from './room-change-footnotes.js';
+import { inJoinOrder, isSameElement } from './room-change-joins.js';
 import {
   type Alignment,
   alignUnits,
@@ -88,6 +90,9 @@ function createTally(
 
 type Tally = ReturnType<typeof createTally>;
 
+// A formatting mark, which a format change records (`UNTRACKED_MARKS` are not).
+const isFormatting = (mark: Mark) => !UNTRACKED_MARKS.has(mark.type.name);
+
 const hasMark = (marks: readonly Mark[], names: ReadonlySet<string>): boolean =>
   marks.some((mark) => names.has(mark.type.name));
 
@@ -145,8 +150,8 @@ function readAttrs(tally: Tally, a: Node, b: Node): void {
 // A change of marks. A suggestion mark added proposes it; an insertion mark taken off accepts it
 // and a format suggestion taken off decides it, both decisions; a deletion mark taken off
 // withdraws or rejects it. Formatting beside a format suggestion is the suggestion's own, as is the
-// contributor mark an accepted insertion leaves; any other mark is an edit, and comment highlights
-// alone are a comment.
+// contributor mark an accepted insertion leaves, and formatting of text that stays a pending
+// insertion; any other mark is an edit, and comment highlights alone are a comment.
 function readMarks(tally: Tally, a: readonly Mark[], b: readonly Mark[]): void {
   const added = b.filter((mark) => !mark.isInSet(a));
   const removed = a.filter((mark) => !mark.isInSet(b));
@@ -171,8 +176,14 @@ function readMarks(tally: Tally, a: readonly Mark[], b: readonly Mark[]): void {
     (mark) => !isSuggestion(mark) && !(accepted && mark.type.name === 'contributor'),
   );
   if (changed.some((mark) => mark.type.name === 'format_change')) return;
-  if (others.some((mark) => !COMMENT_MARKS.has(mark.type.name))) tally.need('edit');
-  else if (others.length > 0) tally.need('comment');
+  // Formatting text that stays a pending insertion is part of what the insertion suggests: who may
+  // set it is the marks' inspection to judge (DOCE-COLLAB-7.2).
+  const pending = a.some((mark) => mark.type.name === 'insertion' && mark.isInSet(b));
+  const edits = others.filter(
+    (mark) => !COMMENT_MARKS.has(mark.type.name) && !(pending && isFormatting(mark)),
+  );
+  if (edits.length > 0) tally.need('edit');
+  else if (others.some((mark) => COMMENT_MARKS.has(mark.type.name))) tally.need('comment');
 }
 
 // What a unit that goes needs: text or a block suggested as an insertion (or a suggested split)
@@ -287,10 +298,6 @@ function readInserted(tally: Tally, node: Node): void {
   readUnits(tally, { pairs: [], gone: [], come: units });
 }
 
-const idOf = (node: Node): unknown => node.attrs.dataId ?? null;
-const isSameElement = (a: Node, b: Node): boolean =>
-  a.type === b.type && idOf(a) !== null && idOf(a) === idOf(b);
-
 // Whether a block's text aligns with other text blocks': a text block whose text takes suggestion
 // marks, unlike an equation's, which is suggested whole.
 function alignsAsText(node: Node): boolean {
@@ -328,7 +335,7 @@ function readRun(tally: Tally, gone: readonly Node[], come: readonly Node[]): vo
 function readChildren(tally: Tally, a: readonly Node[], b: readonly Node[]): void {
   const ends = commonEnds(a, b, (x, y) => x.eq(y));
   const gone = a.slice(ends.start, a.length - ends.end);
-  const come = b.slice(ends.start, b.length - ends.end);
+  const come = inJoinOrder(gone, b.slice(ends.start, b.length - ends.end));
   if (readTextRun(tally, gone, come)) return;
   let from = 0;
   let to = 0;
