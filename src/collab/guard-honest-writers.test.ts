@@ -4,8 +4,13 @@
 import type { Node } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import { documentSchema as schema } from '../../test/document-markup.js';
-import { guardedWriters, textAt, type WriterRights } from '../../test/guarded-writers.js';
-import { listSuggestions } from '../engine/suggestion-decisions.js';
+import {
+  type GuardedWriter,
+  guardedWriters,
+  textAt,
+  type WriterRights,
+} from '../../test/guarded-writers.js';
+import { listSuggestions, rejectSuggestion } from '../engine/suggestion-decisions.js';
 import type { StoredNode } from '../model/index.js';
 
 const EDITOR: WriterRights = { edit: true, suggest: true, comment: true, decide: true };
@@ -300,5 +305,88 @@ describe('DOCE-COLLAB-6.6 DOCE-COLLAB-7.2 a suggestion over a long paragraph', (
     sync();
     expect(refused).toEqual([]);
     expect(listSuggestions(shared() as Node).map((each) => each.deleted)).toEqual([long, long]);
+  });
+});
+
+describe('DOCE-COLLAB-7.4 DOCE-SUGGESTIONS-2.11 typing in one’s own suggestion while it is rejected', () => {
+  it('answers the suggester with a conflict, not a cut-off, and the room keeps none of it', () => {
+    const {
+      writers,
+      sync,
+      refused,
+      conflicted,
+      room: shared,
+    } = room({
+      ada: EDITOR,
+      grace: SUGGESTER,
+    });
+    const { ada, grace } = writers;
+    grace.select(textAt(grace.state.doc, 'gamma'));
+    grace.type('promptly ');
+    sync();
+    const [suggestion] = listSuggestions(ada.state.doc);
+    expect(suggestion).toMatchObject({ author: 'grace', inserted: 'promptly ' });
+    grace.select(textAt(grace.state.doc, 'ly '));
+    grace.type('LY ');
+    ada.run(rejectSuggestion(String(suggestion?.id)));
+    sync();
+    expect(refused).toEqual([]);
+    expect(conflicted).toEqual(['grace']);
+    expect(textOf(shared())).toContain('alpha beta gamma delta');
+    expect(textOf(shared())).not.toContain('LY');
+  });
+});
+
+describe('DOCE-COLLAB-7.4 what stays refused beside text another writer’s change took away', () => {
+  const plainAt = (writer: GuardedWriter, pos: number, text: string) =>
+    writer.raw(writer.state.tr.insertText(text, pos));
+  const seeded = () => {
+    const opened = guardedWriters(
+      [
+        {
+          type: 'paragraph',
+          attrs: { id: 'a0000001' },
+          content: [{ type: 'text', text: 'alpha beta gamma' }],
+        },
+      ],
+      { ada: EDITOR, grace: SUGGESTER },
+    );
+    opened.sync();
+    return opened;
+  };
+
+  it('cuts off plain text a suggester types beside another writer’s deleted text', () => {
+    const { writers, sync, refused, conflicted, room } = seeded();
+    const { ada, grace } = writers;
+    ada.select(textAt(ada.state.doc, 'gamma'));
+    ada.type('plain ');
+    sync();
+    // Ada deletes her own text while grace types plain text inside it.
+    const at = textAt(ada.state.doc, 'plain');
+    ada.dispatch(ada.state.tr.delete(at, at + 6));
+    plainAt(grace, textAt(grace.state.doc, 'plain') + 2, 'X');
+    sync();
+    expect(refused).toEqual(['grace']);
+    expect(conflicted).toEqual([]);
+    expect(room()?.textContent).not.toContain('X');
+  });
+
+  it('cuts off a suggester’s change that also takes away text the room holds', () => {
+    const { writers, sync, refused, conflicted, room } = seeded();
+    const { ada, grace } = writers;
+    grace.select(textAt(grace.state.doc, 'gamma'));
+    grace.type('mine ');
+    sync();
+    const [suggestion] = listSuggestions(ada.state.doc);
+    ada.run(rejectSuggestion(String(suggestion?.id)));
+    // Beside her own text the rejection takes away, and deleting "alpha", which the room holds.
+    const alpha = textAt(grace.state.doc, 'alpha');
+    grace.raw(
+      grace.state.tr.insertText('LY', textAt(grace.state.doc, 'mine') + 2).delete(alpha, alpha + 5),
+    );
+    sync();
+    expect(refused).toEqual(['grace']);
+    expect(conflicted).toEqual([]);
+    expect(room()?.textContent).toContain('alpha beta gamma');
   });
 });

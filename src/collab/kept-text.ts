@@ -5,8 +5,8 @@
 // plugin keeps would lose their place in text that only moved. The text both sides hold is matched
 // unit by unit, and the replacement's map says where each kept unit went.
 
-import type { Node } from 'prosemirror-model';
-import { StepMap } from 'prosemirror-transform';
+import type { Node, Slice } from 'prosemirror-model';
+import { ReplaceStep, StepMap } from 'prosemirror-transform';
 
 // The furthest two runs of units may differ for a match to be looked for: past it, the change is
 // mostly new text and the replacement maps as a whole.
@@ -136,7 +136,7 @@ export function matchUnits(a: readonly string[], b: readonly string[]): [number,
  * unit of text or leaf the two share in place: a position beside a kept unit maps beside it, wherever
  * the change moved it. Null when they share too little to tell.
  */
-export function keptTextMap(before: Node, after: Node, from: number): StepMap | null {
+function keptTextMap(before: Node, after: Node, from: number): StepMap | null {
   const a = unitsOf(before);
   const b = unitsOf(after);
   const pairs = matchUnits(a.keys, b.keys);
@@ -159,4 +159,21 @@ export function keptTextMap(before: Node, after: Node, from: number): StepMap | 
   }
   gap(before.content.size, after.content.size);
   return new StepMap(ranges);
+}
+
+/**
+ * A step that replaces a range of `container`'s children whole while its map keeps each unit of text
+ * the two sides share in place (DOCE-COLLAB-4.8), so positions inside text that only moved map into
+ * its new block. Null when they share too little to tell.
+ */
+export function keptTextStep(
+  container: Node,
+  range: { from: number; to: number; removed: Node['content'] },
+  slice: Slice,
+): ReplaceStep | null {
+  const map = keptTextMap(container.copy(range.removed), container.copy(slice.content), range.from);
+  if (!map) return null;
+  const step = new ReplaceStep(range.from, range.to, slice);
+  Object.defineProperty(step, 'getMap', { value: () => map });
+  return step;
 }

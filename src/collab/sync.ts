@@ -10,6 +10,7 @@ import { isReviewOnlyChange } from '../engine/review-changes.js';
 import { suggestionDecisionOf } from '../engine/suggestion-decisions.js';
 import { isDerivedTransaction } from '../engine/transaction-kind.js';
 import { holdDuringGestures } from './gesture-hold.js';
+import type { RoomLayout } from './room-layout.js';
 import { resolveRoomScope, type RoomScope } from './room-scope.js';
 import {
   type Binding,
@@ -56,6 +57,12 @@ export interface CollabSyncOptions {
    * True by default.
    */
   mayEdit?: (() => boolean) | undefined;
+  /**
+   * The layout of the room's content (DOCE-COLLAB-6.10), `ROOM_LAYOUT` when not given. Scaffolding
+   * while the flowing layout is built beside the tree: on the flowing layout the editor makes none
+   * of the repairs of DOCE-COLLAB-4.9 to 4.11, which that layout makes needless.
+   */
+  layout?: RoomLayout | undefined;
 }
 
 /** A sync plugin's shared document and the origins of the changes it makes there. */
@@ -148,6 +155,7 @@ export function createCollabSync({
   },
   unconfirmedUpdates,
   mayEdit,
+  layout,
 }: CollabSyncOptions): Plugin<LocalSteps> {
   const resolved = resolveRoomScope(doc, scope);
   const type = resolved.content;
@@ -187,6 +195,7 @@ export function createCollabSync({
         onUnreadable: stop,
         unconfirmed: unconfirmedUpdates,
         mayEdit,
+        layout,
         tag: (tr, change) => tr.setMeta(collabSyncKey, change),
         tracked: (state) => collabSyncKey.getState(state) ?? NOT_TRACKING,
       });

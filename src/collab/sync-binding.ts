@@ -17,8 +17,11 @@ import { editsToDelta } from './move-edits.js';
 import { createMoveJournal, type MoveJournal } from './move-journal.js';
 import { findMoveRepairs } from './move-repair.js';
 import { replayChange } from './replay.js';
+import { readRepaired, restoreRuns } from './restore-readings.js';
+import type { RoomLayout } from './room-layout.js';
 import { repairEmptyContainers } from './shape-repair.js';
 import type { SharedUnit } from './shared-units.js';
+import { repairRestores, staleRestores } from './stale-restores.js';
 import { changedRanges } from './step-ranges.js';
 import {
   addWaiting,
@@ -66,6 +69,8 @@ export interface BindingSource {
   readonly unconfirmed?: (() => readonly Uint8Array[]) | undefined;
   /** Whether the reader may change content directly; true when the source cannot say. */
   readonly mayEdit?: (() => boolean) | undefined;
+  /** The layout of the room's content; `ROOM_LAYOUT` when not given. */
+  readonly layout?: RoomLayout | undefined;
 }
 
 /** The local steps since a document, `base`; `null` while the plugin records none. */
@@ -113,7 +118,7 @@ interface SendOptions {
 // what it deleted and formatted in the journal; `steps`, when known to lead from one to the
 // other, place inline changes where the editor made them (DOCE-COLLAB-4.12).
 function sendChange(
-  { doc, type }: BindingSource,
+  { doc, type, layout }: BindingSource,
   {
     from,
     to,
@@ -130,7 +135,7 @@ function sendChange(
 ): void {
   if (to.eq(from)) return;
   const places = steps && { ranges: changedRanges(steps), a: -1, b: -1 };
-  const change = diffNodes(from, to, places);
+  const change = diffNodes(from, to, { places, layout });
   doc.transact((transaction) => {
     type.applyDelta(change as never);
     journal?.record(transaction);
@@ -170,8 +175,12 @@ function repairMoves(
   const edits = findMoveRepairs({ ...input, root, client: source.doc.clientID, mayEdit });
   if (mayEdit) repairEmptyContainers({ ...input, schema: input.after.type.schema }, edits);
   const ids = mayEdit ? repeatedIdRepairs(input.transaction, source.type) : [];
-  if (edits.size === 0 && ids.length === 0) return;
+  // Every reader repairs a stale restore, the same way: a guard reads the repair as no change.
+  const restores = staleRestores(input.transaction);
+  if (edits.size === 0 && ids.length === 0 && restores.length === 0) return;
   source.doc.transact((transaction) => {
+    // First, as a format change moves no unit the other repairs count.
+    repairRestores(restores);
     for (const [type, list] of edits) type.applyDelta(editsToDelta(list) as never);
     for (const { type, id } of ids) type.setAttr('dataId', id);
     input.journal.record(transaction);
@@ -188,9 +197,10 @@ function watchMoves(source: BindingSource, synced: () => Node) {
   const befores = new WeakMap<Y.Transaction, Node>();
   const repair = (transaction: Y.Transaction) => {
     // Only a change from elsewhere that the observer replayed: the editor's own sends, which
-    // every origin being remote by default would count, and the repairs themselves are not.
+    // every origin being remote by default would count, and the repairs themselves are not. The
+    // flowing layout keeps text where it was typed and needs none (DOCE-COLLAB-6.10).
     const before = befores.get(transaction);
-    if (!before || transaction.origin === by) return;
+    if (!before || transaction.origin === by || source.layout === 'flow') return;
     const unconfirmed = unconfirmedOf(source);
     repairMoves(source, { transaction, journal, before, after: synced(), unconfirmed }, by);
   };
@@ -213,9 +223,9 @@ function watchMoves(source: BindingSource, synced: () => Node) {
 // empty, the element ids its seed gave the editor's document; `null` when there is nothing to take.
 function joinChange(
   view: EditorView,
-  { doc, type, derivedOrigin }: BindingSource,
+  { doc, type, derivedOrigin, layout }: BindingSource,
 ): { kind: CollabChangeKind; replay: (tr: Transform) => void } | null {
-  const held = readContent(view.state.schema, type);
+  const held = readContent(view.state.schema, type, layout);
   if (held) {
     if (held.eq(view.state.doc)) return null;
     const replay = (tr: Transform) => {
@@ -229,7 +239,7 @@ function joinChange(
   const seeded = view.state.tr;
   assignElementIds(seeded, {});
   doc.transact(() => {
-    writeContent(type, seeded.doc);
+    writeContent(type, seeded.doc, layout);
   }, derivedOrigin);
   if (!seeded.docChanged) return null;
   const replay = (tr: Transform) => {
@@ -238,10 +248,17 @@ function joinChange(
   return { kind: 'system', replay };
 }
 
-// Replays a change of the shared document as steps; throws on what the schema cannot read.
-const replayEvent = (schema: Schema, event: Y.YEvent<never>, shared: Y.Type) => (tr: Transform) => {
-  replayChange({ tr, schema, at: -1, shared }, event.deltaDeep as unknown as AnyDelta);
-};
+// Replays a change of the shared document as steps, with the runs of the restores it left stale as
+// their repair leaves them (DOCE-COLLAB-4.14); throws on what the schema cannot read.
+function replayEvent(schema: Schema, event: Y.YEvent<never>, source: BindingSource) {
+  const { type: shared, layout } = source;
+  // Placed by the textblock a run's shared type is, which a flow's text is not: not yet read there.
+  const runs = layout === 'flow' ? [] : restoreRuns(staleRestores(event.transaction), shared);
+  return (tr: Transform) => {
+    replayChange({ tr, schema, at: -1, shared, layout }, event.deltaDeep as unknown as AnyDelta);
+    readRepaired(tr, schema, runs);
+  };
+}
 
 // Dispatches a change the binding brings, flagged as under way while the view applies it, so the
 // plugin view's update sends nothing in the middle of it.
@@ -315,7 +332,7 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
     const kind = kindOf(from, source);
     moves.remember(transaction, kind);
     try {
-      wait(kind, from, replayEvent(view.state.schema, event, type));
+      wait(kind, from, replayEvent(view.state.schema, event, source));
     } catch (error) {
       // The shared document holds what the schema cannot read, such as a block of a newer schema:
       // the editor no longer shows what it holds, so nothing more is taken from it or sent to it,

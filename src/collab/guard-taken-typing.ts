@@ -1,0 +1,51 @@
+// Text a writer typed beside their own earlier text while another writer's change took that text
+// away, as typing in one's own pending insertion while it is rejected does: the room answers it as
+// a conflict, never as a change outside the writer's rights (DOCE-COLLAB-7.4).
+
+import * as Y from '@y/y';
+
+const isFormat = (item: Y.Item) => item.content instanceof Y.ContentFormat;
+
+// The nearest item beside one, past the formats the change itself inserted.
+function besideOf(item: Y.Item, side: 'left' | 'right', inserted: Y.IdSet): Y.Item | null {
+  let next = item[side];
+  while (next && isFormat(next) && inserted.hasId(next.id)) next = next[side];
+  return next;
+}
+
+// Whether an item sits beside text the same writer's client inserted and another change deleted
+// before this one, or after the change's own text there. A room may have dropped what the deleted
+// text was, its formats too, but keeps which client wrote it.
+function besideOwnDeleted(item: Y.Item, transaction: Y.Transaction): boolean {
+  const { insertSet, deleteSet } = transaction;
+  const ownGone = (other: Y.Item | null) =>
+    other !== null &&
+    other.deleted &&
+    !deleteSet.hasId(other.id) &&
+    insertSet.clients.has(other.id.client);
+  const left = besideOf(item, 'left', insertSet);
+  const typed = left !== null && !isFormat(left) && insertSet.hasId(left.id);
+  return ownGone(left) || typed || ownGone(besideOf(item, 'right', insertSet));
+}
+
+/**
+ * Whether a change only types text beside the writer's own earlier text that another writer's
+ * change has taken away meanwhile, as typing in one's own pending insertion while it is rejected
+ * does: an honest change that no longer merges, which the room answers as a conflict, never as a
+ * change outside the writer's rights.
+ */
+export function typesBesideOwnTakenText(transaction: Y.Transaction): boolean {
+  let typed = false;
+  let only = true;
+  Y.iterateStructsByIdSet(transaction, transaction.insertSet, (struct) => {
+    if (!only) return;
+    if (!(struct instanceof Y.Item)) return void (only = false);
+    if (isFormat(struct)) return;
+    only = struct.content instanceof Y.ContentString && besideOwnDeleted(struct, transaction);
+    typed ||= only;
+  });
+  Y.iterateStructsByIdSet(transaction, transaction.deleteSet, (struct) => {
+    if (struct instanceof Y.Item && !isFormat(struct)) only = false;
+  });
+  return typed && only;
+}

@@ -29,6 +29,7 @@ import {
 import { CONNECTING, createRoomPause } from './room-pause.js';
 import { reloadRoom } from './room-reload.js';
 import { keepRoomSelection } from './room-selection.js';
+import { roomRefusal } from './room-status.js';
 import { followSession, withCapabilities } from './session-follow.js';
 import { createSessionStores, defaultState, type SessionStores } from './store-session.js';
 import { changeTemplate, type TemplateCommit } from './template-change.js';
@@ -132,7 +133,7 @@ function followRoom(run: RoomRun, room: OpenedRoom, shown: SessionDocument) {
     try {
       leaveRoom(run);
     } finally {
-      loadRoom(run, draft).catch((error: unknown) => {
+      loadRoom(run, { merged: draft, skipDraft: true }).catch((error: unknown) => {
         status.set({ ...status.get(), load: 'failed', error: roomFailure(error) });
         leaveRoom(run);
       });
@@ -141,14 +142,22 @@ function followRoom(run: RoomRun, room: OpenedRoom, shown: SessionDocument) {
   current.stops.push(run.drafts.follow(room, reopen));
 }
 
+// How the session opens its room: first on the reader's draft, if any; again without it, merging
+// a draft of an older generation in (`merged`), or after a refusal for the reader's rights.
+interface RoomOpening {
+  merged: RoomDraft | null;
+  skipDraft: boolean;
+}
+const FIRST_OPENING: RoomOpening = { merged: null, skipDraft: false };
+
 // Opens the room; on a draft of an older generation, again without it, merging it in
-// (DOCE-SESSION-6.10).
-async function loadRoom(run: RoomRun, merged: RoomDraft | null = null): Promise<boolean> {
+// (DOCE-SESSION-6.10); after a refusal for the reader's rights, again without it (`skipDraft`).
+async function loadRoom(run: RoomRun, how: RoomOpening = FIRST_OPENING): Promise<boolean> {
+  const { merged, skipDraft } = how;
   const { options, signal, stores, current } = run;
   const { host, documentId, schema } = options;
   const { status } = stores;
   const syncing = () => status.set({ ...status.get(), load: 'syncing' });
-  const skipDraft = merged !== null;
   const opened = await hostResult(() =>
     openRoom(host, { documentId, schema, signal, skipDraft, fieldKey: options.fieldKey }, syncing),
   );
@@ -178,6 +187,37 @@ async function loadRoom(run: RoomRun, merged: RoomDraft | null = null): Promise<
   if (signal.aborted || current.room !== room) return false;
   status.set({ ...status.get(), load: 'ready' });
   return true;
+}
+
+// After the room cut the reader off for a change outside their rights, which closes the connection,
+// opens the room again on a new one without the refused draft and shows what the room holds; the
+// reader's document as it was goes to the reloads notice, so nothing they typed is lost silently
+// (DOCE-SESSION-3.12). Null when the room has not refused the reader for their rights.
+function rejoinRefusedRoom(run: RoomRun): Promise<boolean> | null {
+  const { stores, current, signal } = run;
+  const state = current.room?.connection.state();
+  if (!state || roomRefusal(state)?.kind !== 'denied') return null;
+  const previous = stores.document.get()?.state.doc;
+  leaveRoom(run);
+  stores.connection.set(CONNECTING);
+  const reason = state.refusal ?? 'denied';
+  return loadRoom(run, { merged: null, skipDraft: true }).then(
+    (joined) => {
+      if (joined && previous && !signal.aborted) {
+        const notice = { reason, previous };
+        stores.reloads.set(notice);
+        run.options.onRoomReload?.(notice);
+      }
+      return joined;
+    },
+    (error: unknown) => {
+      if (!signal.aborted) {
+        stores.status.set({ ...stores.status.get(), load: 'failed', error: roomFailure(error) });
+        leaveRoom(run);
+      }
+      return false;
+    },
+  );
 }
 
 // With no editor bound nothing keeps the state and the room the same: the change is made on what
@@ -291,7 +331,8 @@ export function createRoomSession(options: DocumentSessionOptions): DocumentSess
     ready: signal.aborted ? Promise.resolve(false) : loadRoom(run),
     update: roomUpdate(run),
     setTemplate: roomSetTemplate(run),
-    save: () => flush().then(() => undefined),
+    // After a refusal for the reader's rights, saving is the reader asking to open the room again.
+    save: () => (rejoinRefusedRoom(run) ?? flush()).then(() => undefined),
     flush,
     ...pause,
     hasUnsavedChanges: () => room()?.connection.state().hasUnconfirmedChanges ?? false,

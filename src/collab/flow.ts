@@ -44,7 +44,11 @@ interface FlowReader {
 
 const markers = new WeakMap<Node, AnyDelta>();
 
-function markerOf(node: Node, at: { writer: FlowWriter; wrappers: readonly Wrapper[] }): AnyDelta {
+/** A textblock's marker, holding its type, its stored attributes and its wrappers. */
+export function markerOf(
+  node: Node,
+  at: { writer: FlowWriter; wrappers: readonly Wrapper[] },
+): AnyDelta {
   const plain = at.wrappers.length === 0;
   const cached = plain ? markers.get(node) : undefined;
   if (cached) return cached;
