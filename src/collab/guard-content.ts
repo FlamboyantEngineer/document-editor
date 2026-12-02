@@ -3,10 +3,11 @@ import { EditorState } from 'prosemirror-state';
 import { decideSuggestions, listSuggestions } from '../engine/suggestion-decisions.js';
 import { canChangeGuardAttributes, canInsertGuardNode } from './guard-attributes.js';
 import type { GuardPermissions } from './guard-comments.js';
+import { restoredSuggestions } from './guard-decisions.js';
 import { citedFootnotes, settleRejectedFootnotes } from './guard-footnotes.js';
 import { canChangeGuardMarks } from './guard-marks.js';
 import { readGuardProposals } from './guard-proposals.js';
-import { splitsOverOthers } from './guard-splits.js';
+import { readSplitCopies } from './guard-splits.js';
 import { readContentChange } from './room-change-walk.js';
 
 interface ContentGuardOptions {
@@ -14,6 +15,8 @@ interface ContentGuardOptions {
   after: Node;
   actor: string | null;
   permissions: GuardPermissions;
+  /** The suggestions the writer took away and may bring back (`GuardDecisions.takenBy`). */
+  taken?: ReadonlyMap<string, string> | undefined;
 }
 
 function original(node: Node, actor?: string | null): Node {
@@ -68,23 +71,28 @@ function canChangeProposals({ before, after, actor, permissions }: ContentGuardO
   return true;
 }
 
-// Whether the writer may comment, as the change needs, and may suggest the splits and joins it
-// makes: one copying another writer's suggestion into its new blocks would decide it.
-function mayCommentAndSplit(
-  { before, after, actor, permissions }: ContentGuardOptions,
-  needsComment: boolean,
-): boolean {
-  if (needsComment && !permissions.comment) return false;
-  return permissions.edit || !splitsOverOthers(before, after, actor);
+/**
+ * Structural permission checks independent of update encoding and transaction origins. A writer's
+ * new suggested split is judged with the other suggestions it copies read as its own text, and
+ * refused when it does not copy them faithfully (`readSplitCopies`). A change that brings back
+ * suggestions the writer took away is judged as taking them away again (`isRestoration`).
+ */
+export function checkDocumentChange(options: ContentGuardOptions): boolean {
+  const { before, after, actor, permissions } = options;
+  const judged = readSplitCopies(before, after, { actor, edit: permissions.edit });
+  if (judged !== null && checkJudgedChange({ ...options, after: judged })) return true;
+  return isRestoration(options);
 }
 
-/** Structural permission checks independent of update encoding and transaction origins. */
-export function checkDocumentChange({
-  before,
-  after,
-  actor,
-  permissions,
-}: ContentGuardOptions): boolean {
+// A change that brings back suggestions the writer's own admitted changes took away, as undoing
+// their decision does: each as it was when it went, no other suggestion brought in or changed, and
+// taking them away again a change the writer may make (DOCE-COLLAB-7.7).
+function isRestoration({ before, after, actor, permissions, taken }: ContentGuardOptions): boolean {
+  if (!taken || restoredSuggestions(before, after, taken) === null) return false;
+  return checkDocumentChange({ before: after, after: before, actor, permissions });
+}
+
+function checkJudgedChange({ before, after, actor, permissions }: ContentGuardOptions): boolean {
   if (before.eq(after)) return true;
   let marksAllowed = true;
   const change = readContentChange(before, after, {
@@ -99,8 +107,7 @@ export function checkDocumentChange({
     },
   });
   if (!marksAllowed) return false;
-  if (!mayCommentAndSplit({ before, after, actor, permissions }, change.needs.has('comment')))
-    return false;
+  if (change.needs.has('comment') && !permissions.comment) return false;
   if (!canChangeProposals({ before, after, actor, permissions })) return false;
   if (change.proposed.size > 0 && !permissions.suggest) return false;
   if (permissions.edit) return true;

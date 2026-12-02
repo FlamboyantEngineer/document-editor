@@ -1,7 +1,10 @@
 // Pairing the blocks one version holds under a key the other does not: a block whose id was made
 // again reads as the same block when its kind and text are the same, and a block edited in a
 // version without ids when enough of its words are kept, not as one deleted and another inserted.
-// A block without an id pairs only inside the same container, as nothing else says it is the same.
+// A block without an id pairs only inside the same container, as nothing else says it is the same;
+// a caption, which has none, pairs with the caption of the same object, which has one.
+
+import { CAPTION_TYPES } from '../model/schema/caption-content.js';
 
 /** A block as pairing reads it: its key, whether it has an id, its kind, text and container. */
 interface PairedBlock {
@@ -59,12 +62,28 @@ function pairSameText(free: PairedBlock[], unpaired: PairedBlock[]): void {
   }
 }
 
+// Pairs each unpaired caption with the free caption of the same kind in the same object (its
+// table's, figure's or code block's element id): an object has one caption, however much of its text
+// changed.
+function pairCaptions(free: PairedBlock[], unpaired: readonly PairedBlock[]): void {
+  for (const block of unpaired) {
+    if (block.id || block.parent === null || !CAPTION_TYPES.has(block.type)) continue;
+    const index = free.findIndex(
+      (candidate) =>
+        !candidate.id && candidate.type === block.type && candidate.parent === block.parent,
+    );
+    const [same] = index < 0 ? [] : free.splice(index, 1);
+    if (same) block.key = same.key;
+  }
+}
+
 /**
  * Gives each newer block whose key the older version does not hold the key of an older block the
  * newer version does not hold, so the two compare as one block: one of the same kind and text,
- * whatever their ids; else, for a block without an id, the older block without an id it is most
- * like, when they are alike enough, a block of the same kind winning a tie. Two blocks without ids
- * pair only in the same container. Each older block pairs once.
+ * whatever their ids; else, for a caption, the caption of the same object; else, for a block
+ * without an id, the older block without an id it is most like, when they are alike enough, a block
+ * of the same kind winning a tie. Two blocks without ids pair only in the same container. Each older
+ * block pairs once.
  */
 export function pairUnmatchedBlocks(
   older: readonly PairedBlock[],
@@ -75,11 +94,21 @@ export function pairUnmatchedBlocks(
   const free = older.filter((block) => !newerKeys.has(block.key));
   const unpaired = newer.filter((block) => !olderKeys.has(block.key));
   if (!free.length || !unpaired.length) return;
+  // The blocks still unpaired on each side.
+  const left = () => {
+    const paired = new Set(unpaired.map((block) => block.key));
+    return {
+      free: free.filter((block) => !paired.has(block.key)),
+      unpaired: unpaired.filter((block) => !olderKeys.has(block.key)),
+    };
+  };
   pairSameText(free, unpaired);
-  const paired = new Set(unpaired.map((block) => block.key));
+  const captions = left();
+  pairCaptions(captions.free, captions.unpaired);
+  const rest = left();
   pairAlike(
-    free.filter((block) => !block.id && !paired.has(block.key)),
-    unpaired.filter((block) => !block.id && !olderKeys.has(block.key)),
+    rest.free.filter((block) => !block.id),
+    rest.unpaired.filter((block) => !block.id),
   );
 }
 

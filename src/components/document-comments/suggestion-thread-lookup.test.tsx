@@ -142,6 +142,36 @@ describe('A suggestion’s thread in the margin', () => {
     expect(await within(card).findByText('Why bold?')).toBeInTheDocument();
   });
 
+  it.each([
+    { reader: 'grace', named: null },
+    { reader: 'ada', named: 'stored' },
+  ])(
+    'DOCE-COMMENTS-2.41 names a reply’s thread on the marks of the reader’s own suggestion only ($reader replies on Ada’s)',
+    async ({ reader, named }) => {
+      const store = createMemoryHost({
+        person: { id: reader, name: reader },
+        comments: { threads: { doc: [] } },
+      });
+      const user = userEvent.setup();
+      const content = [
+        text('Alpha '),
+        text('blue', [{ type: 'insertion', attrs: { id: 's1', author: 'ada' } }]),
+      ];
+      render(<Harness host={store} content={content} />);
+      const card = await suggestionCard();
+      await user.click(within(card).getByText('blue'));
+      await user.type(within(card).getByRole('textbox', { name: 'Reply' }), 'Why blue?');
+      await user.click(within(card).getByRole('button', { name: 'Reply' }));
+      await waitFor(async () => expect(await stored(store)).toHaveLength(1));
+      const [created] = await stored(store);
+      expect(created).toMatchObject({ suggestion: 's1' });
+      // Another writer's proposal marks stay as they left them, as a shared room's guard requires.
+      const marked = seen.state ? findCommentItems(seen.state, new Map())[0] : undefined;
+      expect(marked).toMatchObject({ suggestion: { thread: named && created?.id } });
+      expect(await within(card).findByText('Why blue?')).toBeInTheDocument();
+    },
+  );
+
   it('DOCE-COMMENTS-2.41 starts one thread for a suggestion of formatting alone, however many pauses follow', async () => {
     const store = storeWith([]);
     render(<Harness host={store} content={BOLDED} options={{ suggestionThreads: { delay: 0 } }} />);

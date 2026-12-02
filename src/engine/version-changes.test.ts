@@ -190,6 +190,31 @@ describe('typing while changes show', () => {
     },
   );
 
+  it('DOCE-VERSIONS-1.13 still counts a row that moved whole once after typing in it', () => {
+    const row = (id: string, a: string, b: string): StoredNode => ({
+      type: 'tableRow',
+      attrs: { id: `r${id}` },
+      content: [a, b].map((value, index) => ({
+        type: 'tableCell',
+        attrs: { id: `c${id}${String(index)}` },
+        content: [node('paragraph', `p${id}${String(index)}`, value)],
+      })),
+    });
+    const tableOf = (...rows: StoredNode[]) =>
+      read({ type: 'table', attrs: { id: 't0000001' }, content: rows });
+    const one = row('000001', 'One', 'Two');
+    const three = row('000003', 'Three', 'Four');
+    const plugin = createVersionChanges({ previous: () => tableOf(one, three) });
+    let state = stateWith(plugin, tableOf(three, one));
+    expect(versionChangeCounts(state)).toMatchObject({ move: 1, total: 1 });
+    state = typeIn(state, ['One']);
+    expect(versionChanges(state).map((change) => [change.kind, change.text])).toEqual([
+      ['move', 'New One'],
+      ['move', 'Two'],
+    ]);
+    expect(versionChangeCounts(state)).toMatchObject({ move: 1, modification: 1, total: 1 });
+  });
+
   it('DOCE-VERSIONS-2.6 shows after typing in the scope what comparing the versions shows', () => {
     const whole = vi.mocked(compare.compareWithOlder);
     const plugin = () =>

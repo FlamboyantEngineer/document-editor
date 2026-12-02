@@ -12,6 +12,12 @@ import { footnoteNumbersKey } from '../engine/footnote-numbers.js';
 import { withReservedWords } from './inserted-reserved.js';
 import type { PageMap } from './page-map.js';
 import type { ProjectionMap } from './projection-map.js';
+import {
+  createPagesChanges,
+  type PagesChanges,
+  type ProjectedSet,
+  redrawnOnPages,
+} from './redrawn-decorations.js';
 
 /** What the drawn decorations read: the canonical state and the map onto the projection. */
 export interface DecorationSource {
@@ -28,7 +34,7 @@ const drawnOnPages: ReadonlySet<Plugin['spec']['key']> = new Set([
 ]);
 
 // Each canonical set as mapped onto one projection map, so an unchanged set maps once.
-const mapped = new WeakMap<DecorationSet, { map: ProjectionMap; set: DecorationSet }>();
+const mapped = new WeakMap<DecorationSet, ProjectedSet>();
 
 // What ProseMirror keeps of a decoration and does not type: whether it is inline, and its attributes.
 interface DecorationParts {
@@ -161,9 +167,22 @@ function regionCopies(decoration: Decoration, map: ProjectionMap): Decoration[] 
   return copies;
 }
 
-function onProjection(set: DecorationSet, map: ProjectionMap): DecorationSet {
+// Where a canonical set is drawn: on the pages of a map, from a canonical document.
+interface Drawing {
+  readonly doc: Node;
+  readonly map: ProjectionMap;
+  readonly pages: PagesChanges;
+}
+
+function onProjection(set: DecorationSet, { doc, map, pages }: Drawing): DecorationSet {
   const cached = mapped.get(set);
   if (cached?.map === map) return cached.set;
+  const drawn = (each: DecorationSet) => mapped.get(each);
+  const redrawn = redrawnOnPages(set, { doc, map, drawn, pages });
+  if (redrawn) {
+    mapped.set(set, { doc, map, set: redrawn });
+    return redrawn;
+  }
   let moved = set.map(map.toProjectionMapping(), map.projection);
   // Deleted blocks drawn between blocks are laid out on the pages as copies of their own.
   const deletedBlocks = moved.find(undefined, undefined, drawsDeletedBlock);
@@ -192,7 +211,7 @@ function onProjection(set: DecorationSet, map: ProjectionMap): DecorationSet {
     split.push(...parts);
   }
   const projected = split.length > 0 ? moved.add(map.projection, split) : moved;
-  mapped.set(set, { map, set: projected });
+  mapped.set(set, { doc, map, set: projected });
   return projected;
 }
 
@@ -213,7 +232,16 @@ const sameSets = (left: readonly DecorationSet[], right: readonly DecorationSet[
  */
 export function canonicalDecorations(source: DecorationSource): Plugin {
   let merged: Merged | null = null;
+  const pages = createPagesChanges();
   return new Plugin({
+    // The pages' changes, so a set drawn on them before can follow them (`redrawnOnPages`).
+    state: {
+      init: () => null,
+      apply: (tr) => {
+        pages.note(tr);
+        return null;
+      },
+    },
     props: {
       decorations(state) {
         const map = source.map();
@@ -228,7 +256,7 @@ export function canonicalDecorations(source: DecorationSource): Plugin {
               ? contentsDecorations(canonical, source.pages())
               : plugin.props.decorations?.call(plugin, canonical);
           if (set instanceof DecorationSet && set !== DecorationSet.empty) {
-            sets.push(onProjection(set, map));
+            sets.push(onProjection(set, { doc: canonical.doc, map, pages }));
           }
         }
         if (sets.length === 0) return null;

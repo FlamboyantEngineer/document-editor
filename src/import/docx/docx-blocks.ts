@@ -26,9 +26,13 @@ interface OpenList {
   readonly list: string;
 }
 
+type ItemNumbering = Extract<Piece, { kind: 'item' }>['list'];
+
 interface Assembly {
   readonly out: Entry[];
   lists: OpenList[];
+  /** The code block the last code line placed made, which a next line right after it joins. */
+  code: StoredNode | null;
 }
 
 // A bulleted item whose text starts with a box character and a space, as the writer writes a
@@ -60,11 +64,27 @@ function checklistItem(paragraph: StoredNode, ordered: boolean): StoredNode {
   };
 }
 
+// Counts an item of a numbering at its depth, which restarts the numbering's deeper levels, as
+// Word's do, and gives how many items it numbered there before.
+function countItem(counts: Map<string, number>, { list, depth }: ItemNumbering): number {
+  const key = `${list}/${String(depth)}`;
+  const before = counts.get(key) ?? 0;
+  counts.set(key, before + 1);
+  for (let deeper = depth + 1; deeper <= 8; deeper += 1) counts.delete(`${list}/${String(deeper)}`);
+  return before;
+}
+
 // A list item placed in the open lists: in the list at its depth when it is of the same kind and
-// numbering, a new one nested in the last item above it, or a new list at the top.
-function placeItem(assembly: Assembly, piece: Extract<Piece, { kind: 'item' }>): void {
+// numbering, a new one nested in the last item above it, or a new list at the top. A new numbered
+// list of a numbering that numbered items at its depth before goes on from them.
+function placeItem(
+  assembly: Assembly,
+  piece: Extract<Piece, { kind: 'item' }>,
+  counts: Map<string, number>,
+): void {
   const { depth, ordered, start, list: numbering } = piece.list;
   const item = checklistItem(piece.node, ordered);
+  const before = countItem(counts, piece.list);
   let lists = assembly.lists.filter((list) => list.depth <= depth);
   const top = lists[lists.length - 1];
   if (top?.depth === depth && top.ordered === ordered && top.list === numbering) {
@@ -73,9 +93,10 @@ function placeItem(assembly: Assembly, piece: Extract<Piece, { kind: 'item' }>):
     return;
   }
   if (top?.depth === depth) lists = lists.slice(0, -1);
+  const first = start + before;
   const node = {
     type: ordered ? 'orderedList' : 'bulletList',
-    ...(ordered && start !== 1 ? { attrs: { start } } : {}),
+    ...(ordered && first !== 1 ? { attrs: { start: first } } : {}),
     content: [item],
   };
   const parent = lists[lists.length - 1]?.node.content.at(-1);
@@ -93,7 +114,7 @@ function itemBlock(item: StoredNode, node: StoredNode): StoredNode {
 
 function place(assembly: Assembly, piece: Piece, reading: BlockReading): void {
   if (piece.kind === 'item') {
-    placeItem(assembly, piece);
+    placeItem(assembly, piece, reading.listCounts);
     return;
   }
   const item = assembly.lists.at(-1)?.node.content.at(-1);
@@ -104,11 +125,32 @@ function place(assembly: Assembly, piece: Piece, reading: BlockReading): void {
   assembly.lists = [];
   if (piece.kind === 'caption' || piece.kind === 'contents') assembly.out.push(piece);
   else if (piece.kind === 'quote') placeQuote(assembly.out, piece.node);
-  else {
-    assembly.out.push(piece.node);
-    const bookmarks = piece.kind === 'block' ? (piece.bookmarks ?? []) : [];
-    for (const name of bookmarks) reading.bookmarks.set(name, piece.node);
+  else placeBlock(assembly, piece, reading);
+}
+
+// A block, a code line joining the code block before it, its bookmarks marking it.
+function placeBlock(
+  assembly: Assembly,
+  piece: Extract<Piece, { kind: 'block' | 'more' }>,
+  reading: BlockReading,
+): void {
+  const node = piece.kind === 'block' && piece.line ? placeCodeLine(assembly, piece.node) : null;
+  if (!node) assembly.out.push(piece.node);
+  const bookmarks = piece.kind === 'block' ? (piece.bookmarks ?? []) : [];
+  for (const name of bookmarks) reading.bookmarks.set(name, node ?? piece.node);
+}
+
+// A code line, in the code block of the line just before it or a new one; the block it is in.
+function placeCodeLine(assembly: Assembly, line: StoredNode): StoredNode {
+  const last = assembly.code;
+  if (last && assembly.out.at(-1) === last) {
+    const text = [last, line].map((block) => block.content?.[0]?.text ?? '').join('\n');
+    last.content = [{ type: 'text', text }];
+    return last;
   }
+  assembly.out.push(line);
+  assembly.code = line;
+  return line;
 }
 
 // A quote paragraph, in the quote just before it or a new one.
@@ -200,7 +242,7 @@ export function readBlockElements(
   elements: readonly XmlElement[],
   reading: BlockReading,
 ): StoredNode[] {
-  const assembly: Assembly = { out: [], lists: [] };
+  const assembly: Assembly = { out: [], lists: [], code: null };
   for (const element of joinDeletedMarks(elements, reading)) {
     for (const piece of piecesOf(element, reading)) place(assembly, piece, reading);
   }

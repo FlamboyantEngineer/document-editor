@@ -10,7 +10,7 @@ import { type EditorState, PluginKey, TextSelection, type Transaction } from 'pr
 import { Mapping, ReplaceAroundStep, ReplaceStep, type Step } from 'prosemirror-transform';
 import { addMarkInOrder } from '../model/index.js';
 import { createElementId } from './element-ids.js';
-import { isSplit, suggestBlocks, suggestSplit } from './suggested-blocks.js';
+import { isOwnInserted, isSplit, suggestBlocks, suggestSplit } from './suggested-blocks.js';
 import { footnoteStep } from './suggested-footnotes.js';
 import { suggestFormatting } from './suggested-formatting.js';
 import { suggestJoin } from './suggested-joins.js';
@@ -40,11 +40,27 @@ export interface Suggesting {
 const suggestionOf = (marks: readonly Mark[], type: MarkType) =>
   marks.find((mark) => mark.type === type) ?? null;
 
-// The id of a suggestion of a type by the same writer that touches a position, to extend it.
+// Whether inline content is text a pending split copied into the block it inserts: it carries the
+// split's insertion beside the suggestion it copies (`markBlocksCopied`).
+function isCopied(node: ProseMirrorNode, block: ProseMirrorNode, insertion: MarkType): boolean {
+  const split: unknown = block.attrs.suggestionSplitId;
+  if (block.attrs.suggestionSplitKind !== 'insertion' || !split) return false;
+  const marks = node.marks.filter(
+    (mark) => mark.type.name === 'insertion' || mark.type.name === 'deletion',
+  );
+  return (
+    marks.some((mark) => mark.type === insertion && mark.attrs.dataId === split) &&
+    marks.some((mark) => mark.attrs.dataId !== split)
+  );
+}
+
+// The id of a suggestion of a type by the same writer that touches a position, to extend it; text
+// a split copied is the suggestion it was copied from, which does not grow there.
 function adjacentId(suggesting: Suggesting, pos: number, type: MarkType): string | null {
   const $pos = suggesting.tr.doc.resolve(pos);
   for (const node of [$pos.nodeBefore, $pos.nodeAfter]) {
-    const mark = node ? suggestionOf(node.marks, type) : null;
+    if (!node || isCopied(node, $pos.parent, suggesting.insertion)) continue;
+    const mark = suggestionOf(node.marks, type);
     if (mark && mark.attrs.dataAuthor === suggesting.author) return String(mark.attrs.dataId);
   }
   return null;
@@ -98,7 +114,15 @@ function suggestDeletion(suggesting: Suggesting, [from, to]: readonly [number, n
       suggestionSplitId: group,
     });
   }
-  const own = runs.filter((run) => suggestionOf(run.marks, insertion)?.attrs.dataAuthor === author);
+  // The writer's own inserted text goes, unless it holds another suggestion, as a split's copy does.
+  const own = runs.filter(
+    (run) =>
+      run.marks.every(
+        (mark) =>
+          (mark.type !== insertion && mark.type !== deletion) ||
+          (mark.type === insertion && mark.attrs.dataAuthor === author),
+      ) && suggestionOf(run.marks, insertion) !== null,
+  );
   for (const run of runs) {
     if (own.includes(run) || suggestionOf(run.marks, deletion)) continue;
     addMarkInOrder(tr, run, markOf(suggesting, deletion, group));
@@ -155,6 +179,20 @@ function everyInlineMarked(doc: ProseMirrorNode, range: readonly [number, number
   return marked;
 }
 
+// The suggestion text typed at a position joins: the writer's own suggested block's, as a
+// paragraph they added; the deletion it replaces; the writer's suggestion it touches, as typing
+// beside their own deletion after Backspace replaces what it deletes; or a new one.
+function insertionGroup(suggesting: Suggesting, at: number, deleted: string | null): string {
+  const block = suggesting.tr.doc.resolve(at).parent;
+  return (
+    (isOwnInserted(block, suggesting.author) ? String(block.attrs.suggestionSplitId) : null) ??
+    deleted ??
+    adjacentId(suggesting, at, suggesting.insertion) ??
+    adjacentId(suggesting, at, suggesting.deletion) ??
+    suggesting.newId()
+  );
+}
+
 // Suggests replacing a range with inline content, and gives where the caret goes, or null when it
 // cannot be suggested.
 function suggestInline(
@@ -171,12 +209,9 @@ function suggestInline(
   const map = tr.mapping.slice(before);
   if (!inline.size) return backward || from === to ? map.map(from, -1) : map.map(to, 1);
   const at = map.map(to, 1);
-  // Typing beside the writer's own deletion, as after Backspace, replaces what it deletes.
-  const group =
-    id ??
-    adjacentId(suggesting, at, suggesting.insertion) ??
-    adjacentId(suggesting, at, suggesting.deletion) ??
-    suggesting.newId();
+  // A block suggested for deletion takes no text: a decision on it would drop or keep it unread.
+  if (tr.doc.resolve(at).parent.attrs.suggestionSplitKind === 'deletion') return null;
+  const group = insertionGroup(suggesting, at, id);
   tr.insert(at, inline);
   markInserted(suggesting, [at, at + inline.size], group);
   // Inline content the insertion mark cannot hold, such as a variable, cannot be suggested.

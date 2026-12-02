@@ -1,5 +1,5 @@
 import { setBlockType, toggleMark } from 'prosemirror-commands';
-import type { Node } from 'prosemirror-model';
+import type { Mark, Node } from 'prosemirror-model';
 import { type Command, EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema, parseMarkup } from '../../test/document-markup.js';
@@ -16,6 +16,7 @@ import {
   listSuggestions,
   rejectAllSuggestions,
 } from './suggestion-decisions.js';
+import { suggestionRefusalReason } from './suggestion-refusal.js';
 import { suggestTransaction } from './suggestions.js';
 import { markSystemChange } from './transaction-kind.js';
 
@@ -242,5 +243,200 @@ describe('tracked formatting', () => {
     expect(report?.dependents).toEqual([
       { suggestion: expect.objectContaining({ id: format?.id }), dependsOn: insertion?.id },
     ]);
+  });
+});
+
+describe("two writers' formatting", () => {
+  const { em } = documentSchema.marks;
+  // Grace's suggested bold on "blue".
+  const graceBold = () =>
+    suggest(
+      selectText(EditorState.create({ doc: read(paragraph('Alpha blue gamma')) }), 'blue'),
+      toggleMark(strong as never),
+      'grace',
+    );
+  // Each run's format changes, by writer and the types they change.
+  const records = (doc: Node) => {
+    const out: string[] = [];
+    doc.descendants((node) => {
+      if (!node.isText) return true;
+      const changes = node.marks.filter((mark) => mark.type.name === 'format_change');
+      if (changes.length)
+        out.push(
+          `${node.text}: ${changes.map((mark) => `${String(mark.attrs.dataAuthor)}${JSON.stringify(mark.attrs.changed)}`).join(' ')}`,
+        );
+      return false;
+    });
+    return out;
+  };
+  const formatChanges = (doc: Node) => {
+    const out: Mark[] = [];
+    doc.descendants((node) => {
+      out.push(...node.marks.filter((mark) => mark.type.name === 'format_change'));
+    });
+    return out;
+  };
+  // The reason suggest mode refuses a command's change by a writer, or null when it records it.
+  function refusal(state: EditorState, command: Command, author: string) {
+    let reason: string | null = 'not dispatched';
+    command(state, (tr) => {
+      reason = suggestTransaction(tr, state, { author })
+        ? null
+        : suggestionRefusalReason(tr, { author });
+    });
+    return reason;
+  }
+  const decide = (state: EditorState, decision: 'accept' | 'reject', author: string) => {
+    const tr = state.tr;
+    const ids = listSuggestions(state.doc)
+      .filter((each) => each.author === author)
+      .map((each) => each.id);
+    decideSuggestions(tr, decision, { ids: new Set(ids) });
+    return tr.doc;
+  };
+
+  it('DOCE-SUGGESTIONS-4.6 records italic over another writer’s suggested bold beside it, each decided by itself', () => {
+    const both = suggest(selectText(graceBold(), 'blue'), toggleMark(em as never), 'ada');
+    expect(runs(both.doc)).toEqual(['Alpha ', 'blue<em,strong,format,format>', ' gamma']);
+    expect(records(both.doc)).toEqual(['blue: grace["strong"] ada["em"]']);
+    expect(listSuggestions(both.doc).map((each) => [each.author, each.formatted])).toEqual([
+      ['grace', true],
+      ['ada', true],
+    ]);
+    expect(runs(decide(both, 'reject', 'grace'))).toEqual(['Alpha ', 'blue<em,format>', ' gamma']);
+    expect(runs(decide(both, 'accept', 'grace'))).toEqual([
+      'Alpha ',
+      'blue<em,strong,format>',
+      ' gamma',
+    ]);
+    expect(runs(decide(both, 'reject', 'ada'))).toEqual([
+      'Alpha ',
+      'blue<strong,format>',
+      ' gamma',
+    ]);
+    expect(records(decide(both, 'reject', 'ada'))).toEqual(['blue: grace["strong"]']);
+    expect(runs(decide(both, 'accept', 'ada'))).toEqual([
+      'Alpha ',
+      'blue<em,strong,format>',
+      ' gamma',
+    ]);
+    expect(runs(decided(both, 'reject'))).toEqual(['Alpha blue gamma']);
+  });
+
+  it('DOCE-SUGGESTIONS-4.6 keeps another writer’s record whole when a change covers part of it', () => {
+    const state = graceBold();
+    const from = positionOf(state.doc, 'blue') + 2;
+    const half = state.apply(
+      state.tr.setSelection(TextSelection.create(state.doc, from, from + 6)),
+    );
+    const both = suggest(half, toggleMark(em as never), 'ada');
+    expect(records(both.doc)).toEqual([
+      'bl: grace["strong"]',
+      'ue: grace["strong"] ada["em"]',
+      ' gam: ada["em"]',
+    ]);
+    expect(runs(decide(both, 'reject', 'ada'))).toEqual([
+      'Alpha ',
+      'blue<strong,format>',
+      ' gamma',
+    ]);
+    expect(records(decide(both, 'reject', 'grace'))).toEqual(['ue: ada["em"]', ' gam: ada["em"]']);
+    expect(runs(decided(both, 'reject'))).toEqual(['Alpha blue gamma']);
+  });
+
+  it('DOCE-SUGGESTIONS-4.6 records unbolding another writer’s suggested bold over it, each decided by itself', () => {
+    const over = suggest(selectText(graceBold(), 'blue'), toggleMark(strong as never), 'ada');
+    expect(runs(over.doc)).toEqual(['Alpha ', 'blue<format,format>', ' gamma']);
+    expect(records(over.doc)).toEqual(['blue: grace["strong"] ada["strong"]']);
+    const ada = formatChanges(over.doc).find((mark) => mark.attrs.dataAuthor === 'ada');
+    expect(ada?.attrs.over).toEqual([
+      formatChanges(over.doc).find((mark) => mark.attrs.dataAuthor === 'grace')?.attrs.dataId,
+    ]);
+    // Rejecting the unbolding brings Grace's bold back; accepting it settles bold as gone.
+    expect(runs(decide(over, 'reject', 'ada'))).toEqual([
+      'Alpha ',
+      'blue<strong,format>',
+      ' gamma',
+    ]);
+    expect(records(decide(over, 'reject', 'ada'))).toEqual(['blue: grace["strong"]']);
+    expect(runs(decide(over, 'accept', 'ada'))).toEqual(['Alpha blue gamma']);
+    // Rejecting Grace's bold leaves nothing to unbold; accepting it leaves Ada's unbolding pending.
+    expect(runs(decide(over, 'reject', 'grace'))).toEqual(['Alpha blue gamma']);
+    expect(runs(decide(over, 'accept', 'grace'))).toEqual(['Alpha ', 'blue<format>', ' gamma']);
+    expect(records(decide(over, 'accept', 'grace'))).toEqual(['blue: ada["strong"]']);
+    const settled = EditorState.create({ doc: decide(over, 'accept', 'grace') });
+    expect(runs(apply(settled, rejectAllSuggestions).doc)).toEqual([
+      'Alpha ',
+      'blue<strong>',
+      ' gamma',
+    ]);
+    expect(runs(decided(over, 'accept'))).toEqual(['Alpha blue gamma']);
+  });
+
+  it('DOCE-SUGGESTIONS-4.6 relinks a third writer’s change when the one under it is rejected', () => {
+    const ada = suggest(selectText(graceBold(), 'blue'), toggleMark(strong as never), 'ada');
+    const bob = suggest(selectText(ada, 'blue'), toggleMark(strong as never), 'bob');
+    expect(records(bob.doc)).toEqual(['blue: grace["strong"] ada["strong"] bob["strong"]']);
+    // Without Ada's unbolding, Bob's bold changes nothing over Grace's, so it goes.
+    expect(records(decide(bob, 'reject', 'ada'))).toEqual(['blue: grace["strong"]']);
+    expect(runs(decide(bob, 'reject', 'ada'))).toEqual(['Alpha ', 'blue<strong,format>', ' gamma']);
+    expect(runs(decide(bob, 'reject', 'bob'))).toEqual(['Alpha ', 'blue<format,format>', ' gamma']);
+    expect(runs(decided(bob, 'reject'))).toEqual(['Alpha blue gamma']);
+    expect(runs(decided(bob, 'accept'))).toEqual(['Alpha ', 'blue<strong>', ' gamma']);
+  });
+
+  it('DOCE-SUGGESTIONS-4.6 refuses changing a type where the writer’s own change lies under another writer’s', () => {
+    const over = suggest(selectText(graceBold(), 'blue'), toggleMark(strong as never), 'ada');
+    expect(refusal(selectText(over, 'blue'), toggleMark(strong as never), 'grace')).toBe(
+      'othersFormatting',
+    );
+    // A type nobody else changed is still Grace's to add to her own change.
+    expect(refusal(selectText(over, 'blue'), toggleMark(em as never), 'grace')).toBeNull();
+  });
+
+  it('DOCE-SUGGESTIONS-4.6 refuses a change over another writer’s suggested block formatting', () => {
+    const heading = documentSchema.nodes.heading;
+    const graces = suggest(
+      selectText(EditorState.create({ doc: read(paragraph('Alpha blue gamma')) }), 'blue'),
+      setBlockType(heading as never, { level: 2 }),
+      'grace',
+    );
+    const state = selectText(graces, 'blue');
+    expect(refusal(state, setBlockType(heading as never, { level: 3 }), 'ada')).toBe(
+      'othersFormatting',
+    );
+    const block = graces.doc.nodeAt(positionOf(graces.doc, 'Alpha') - 1);
+    expect(block?.attrs.suggestionFormat).toEqual(expect.objectContaining({ author: 'grace' }));
+    // Text formatting inside the block is still recorded beside it.
+    expect(refusal(state, toggleMark(em as never), 'ada')).toBeNull();
+  });
+
+  it('DOCE-SUGGESTIONS-4.6 reads a stored format change that names no types as changing what its record holds otherwise', () => {
+    const doc = read({
+      type: 'paragraph',
+      content: [
+        {
+          type: 'text',
+          text: 'Bold',
+          marks: [
+            { type: 'bold' },
+            { type: 'formatChange', attrs: { id: 'f0000001', author: 'grace', before: [] } },
+          ],
+        },
+      ],
+    });
+    const state = selectText(EditorState.create({ doc }), 'Bold');
+    expect(refusal(state, toggleMark(em as never), 'ada')).toBe('othersFormatting');
+    expect(runs(apply(state, rejectAllSuggestions).doc)).toEqual(['Bold']);
+    const own = suggest(state, toggleMark(em as never), 'grace');
+    expect(records(own.doc)).toEqual(['Bold: grace["em","strong"]']);
+    expect(runs(apply(own, rejectAllSuggestions).doc)).toEqual(['Bold']);
+  });
+
+  it('DOCE-SUGGESTIONS-4.4 DOCE-SUGGESTIONS-4.6 stores each writer’s format change with its types and reads them back', () => {
+    const both = suggest(selectText(graceBold(), 'blue'), toggleMark(em as never), 'ada');
+    const stored = writeDocumentFile(both.doc);
+    expect(JSON.stringify(stored)).toContain('"changed":["italic"]');
+    expect(readDocumentFile(stored, documentSchema).doc.eq(both.doc)).toBe(true);
   });
 });

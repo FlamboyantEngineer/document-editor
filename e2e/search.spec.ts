@@ -202,4 +202,122 @@ test.describe('find bar and search pane', () => {
     await page.keyboard.press('Control+h');
     await expect(page.getByRole('textbox', { name: /Replace/ })).toBeFocused();
   });
+
+  test('DOCE-SEARCH-2.1 DOCE-SEARCH-2.3 keeps the find keys working for a reader after the bar closes', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('document-editor');
+    await page.getByLabel('Authoring').uncheck();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const scroller = page.locator('.de-document-editor__viewport .ui-scroll-region__viewport');
+    await content(page).locator('h1', { hasText: 'Timing' }).click();
+    // The replace key opens the find bar at its find box, as a reader cannot replace.
+    await page.keyboard.press('Control+h');
+    const find = page.getByRole('searchbox', { name: 'Find in document' });
+    await expect(find).toBeFocused();
+    await expect(page.getByRole('textbox', { name: /Replace/ })).toHaveCount(0);
+    await find.fill('the');
+    await expect(matches(page).first()).toBeAttached();
+    const status = page.locator('.de-document-editor__find').getByText(/ of \d+$/);
+    const before = await status.textContent();
+    await page.keyboard.press('F3');
+    await expect(status).not.toHaveText(before ?? '');
+    await page.keyboard.press('Shift+F3');
+    await expect(status).toHaveText(before ?? '');
+    // Closed, focus is back on the document, where the find key opens the bar again.
+    await page.keyboard.press('Escape');
+    await expect(find).toHaveCount(0);
+    await expect(scroller).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+f');
+    await expect(page.getByRole('searchbox', { name: 'Find in document' })).toBeFocused();
+  });
+
+  test('DOCE-SEARCH-2.3 DOCE-EDITOR-4.21 closes the find bar by Escape in the document, after the selection toolbar', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('document-editor');
+    await page.getByLabel('Selection toolbar').check();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const document = page.getByRole('textbox', { name: 'Sample document' });
+    const heading = content(page).locator('h1', { hasText: 'Timing' });
+    await heading.click();
+    await page.keyboard.press('ControlOrMeta+f');
+    const find = page.getByRole('searchbox', { name: 'Find in document' });
+    await find.fill('Timing');
+    await expect(matches(page).first()).toBeAttached();
+    await selectWord(page, heading, 'Timing');
+    const toolbar = page.getByRole('toolbar', { name: 'Selection formatting' });
+    await expect(toolbar).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(toolbar).toHaveCount(0);
+    await expect(find).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(find).toHaveCount(0);
+    await expect(matches(page)).toHaveCount(0);
+    await expect(document).toBeFocused();
+  });
+
+  test('DOCE-SEARCH-2.3 leaves Escape to an open slash menu before closing the find bar', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('document-editor');
+    await page.getByLabel('Slash menu').check();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await content(page).locator('h1', { hasText: 'Timing' }).click();
+    await page.keyboard.press('ControlOrMeta+f');
+    const find = page.getByRole('searchbox', { name: 'Find in document' });
+    await find.fill('Timing');
+    await content(page).locator('h1', { hasText: 'Timing' }).click();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('/');
+    const menu = page.getByRole('listbox').or(page.getByRole('menu'));
+    await expect(menu.first()).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await expect(find).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(find).toHaveCount(0);
+  });
+});
+
+test.describe('find bar on a long document', () => {
+  test('DOCE-SEARCH-1.8 marks the matches the reader sees as the document scrolls, and counts every one', async ({
+    page,
+  }) => {
+    await page.goto('stress-scale.html?size=2&chrome=host');
+    await page.waitForFunction(
+      () => document.documentElement.getAttribute('data-lab-ready') === 'true',
+      null,
+      { timeout: 60_000, polling: 100 },
+    );
+    await content(page).locator('.pm-page-content > p').nth(3).click();
+    await page.keyboard.press('ControlOrMeta+f');
+    await page.getByRole('searchbox', { name: 'Find in document' }).fill('the');
+    const bar = page.locator('.de-document-editor__find');
+    await expect(bar).toContainText(/\d+ of \d{4,}/);
+    const total = Number(/of (\d+)/.exec((await bar.textContent()) ?? '')?.[1]);
+    // The marks on screen.
+    const shown = () =>
+      matches(page).evaluateAll(
+        (all) =>
+          all.filter((each) => {
+            const rect = each.getBoundingClientRect();
+            return rect.bottom > 0 && rect.top < window.innerHeight;
+          }).length,
+      );
+    const scroller = page.locator('.de-document-editor__viewport .ui-scroll-region__viewport');
+    for (const share of [0.5, 0.95, 0.2]) {
+      await scroller.evaluate((element, at) => {
+        element.scrollTop = element.scrollHeight * at;
+      }, share);
+      await expect.poll(shown).toBeGreaterThan(10);
+    }
+    // Fewer marks are drawn than there are matches; the count is every match.
+    expect(await matches(page).count()).toBeLessThan(total);
+    await expect(bar).toContainText(`of ${String(total)}`);
+  });
 });

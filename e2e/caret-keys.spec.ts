@@ -150,6 +150,46 @@ test.describe('caret keys across pages', () => {
     expect(clicked.selected.length).toBeGreaterThan(20);
   });
 
+  test('DOCE-PAGINATION-7.21 DOCE-PAGINATION-11.6 moves up a line onto a page the browser has not laid out yet', async ({
+    lab,
+    page,
+  }) => {
+    await openEditor(lab, page);
+    await blocks(page, 0).nth(1).click();
+    const count = await pages(page).count();
+    // The last two pages have been off screen since the editor opened, so they skip their layout.
+    const laidOut = (index: number) =>
+      blocks(page, index)
+        .first()
+        .evaluate((block) => block.checkVisibility({ contentVisibilityAuto: true }));
+    expect([await laidOut(count - 2), await laidOut(count - 1)]).toEqual([false, false]);
+    // The caret goes to the last page's first line and up a line in the frame of the scroll that
+    // shows that page, before the browser lays out the pages come on screen: where a key lands
+    // that comes right after a click there. No key can be timed to that frame, so the page makes
+    // the browser's own line move, after the key press that has the editor read the caret.
+    const reached = await pages(page)
+      .nth(count - 1)
+      .evaluate((last) => {
+        const first = last.querySelector('.pm-page-content > *');
+        const text = first && document.createTreeWalker(first, NodeFilter.SHOW_TEXT).nextNode();
+        const chosen = getSelection();
+        if (!first || !text || !chosen) return -1;
+        first.scrollIntoView({ block: 'center' });
+        chosen.collapse(text, 0);
+        last
+          .closest('.de-document-editor__content')
+          ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true }));
+        chosen.modify('extend', 'backward', 'line');
+        const all = [...document.querySelectorAll('.de-document-editor__content .pm-page')];
+        const at = chosen.focusNode?.parentElement?.closest('.pm-page');
+        return at ? all.indexOf(at) : -1;
+      });
+    expect(reached).toBe(count - 2);
+    const up = await selection(page);
+    expect(up.anchor.page).toBe(count - 1);
+    expect(up.selected.length).toBeGreaterThan(0);
+  });
+
   test('DOCE-PAGINATION-7.21 DOCE-PAGINATION-7.25 moves with Home, End and Page Down, and deletes words with Mod-Backspace and Mod-Delete', async ({
     lab,
     page,
@@ -247,7 +287,7 @@ test.describe('caret keys across pages', () => {
     await expect(content(page).locator('p', { hasText: /^Splitch requirement/ })).toHaveCount(1);
   });
 
-  test('DOCE-PAGINATION-7.27 keeps the caret a key moves right after a drag', async ({
+  test('DOCE-PAGINATION-7.28 keeps the caret a key moves right after a drag', async ({
     lab,
     page,
   }) => {

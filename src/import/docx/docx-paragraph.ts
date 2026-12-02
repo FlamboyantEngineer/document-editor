@@ -9,6 +9,7 @@ import {
   childElement,
   childElements,
   childValue,
+  findElement,
   findElements,
   type XmlElement,
 } from '../xml-read.js';
@@ -21,7 +22,13 @@ import { isOn, type ParagraphRole } from './docx-styles.js';
 
 /** A piece of a paragraph, before lists, quotes and captions are put together. */
 export type Piece =
-  | { readonly kind: 'block'; readonly node: StoredNode; readonly bookmarks?: readonly string[] }
+  | {
+      readonly kind: 'block';
+      readonly node: StoredNode;
+      readonly bookmarks?: readonly string[];
+      /** A code block that is one line of the code block right before it. */
+      readonly line?: boolean;
+    }
   | {
       readonly kind: 'item';
       readonly list: Extract<NumberingRole, { kind: 'list' }>;
@@ -90,19 +97,27 @@ function objectBlock(content: readonly StoredNode[], display: boolean): StoredNo
   return null;
 }
 
-// The heading or paragraph a role gives content, or null for a role that is not a text block.
+// Whether inline content shows nothing: no text but white space and no inline object.
+const showsNothing = (content: readonly StoredNode[]) =>
+  content.every((node) => node.type === 'text' && !node.text?.trim());
+
+// The heading or paragraph a role gives content, or null for a role that is not a text block. A
+// heading that shows nothing is a paragraph, so it takes no number and no place in the contents.
 function textBlock(
   role: ParagraphRole,
   level: { outline: number | null; paragraph: number },
   content: StoredNode[],
 ): StoredNode | null {
+  const empty = showsNothing(content);
+  if (empty && (role.kind === 'heading' || role.kind === 'title'))
+    return withContent('paragraph', {}, content);
   switch (role.kind) {
     case 'heading':
       return withContent('heading', role.level > 1 ? { level: role.level } : {}, content);
     case 'title':
       return withContent('heading', { title: true }, content);
     case 'custom': {
-      const at = level.outline;
+      const at = empty ? null : level.outline;
       if (at !== null)
         return withContent(
           'heading',
@@ -188,18 +203,22 @@ function textPiece(
   };
 }
 
+// A code paragraph's text as a code block, or as a line of the code block before it.
+function codePiece(content: StoredNode[], role: Extract<ParagraphRole, { kind: 'code' }>): Piece {
+  const text = plainText(content);
+  return {
+    kind: 'block',
+    node: withContent('codeBlock', {}, text ? [{ type: 'text', text }] : []),
+    ...(role.lines ? { line: true } : {}),
+  };
+}
+
 // The piece one part of a paragraph, between page breaks, gives.
 function pieceOf(content: StoredNode[], shape: ParagraphShape): Piece {
   const object = objectBlock(content, shape.display);
   if (object) return { kind: 'block', node: object };
   const { role } = shape;
-  if (role.kind === 'code') {
-    const text = plainText(content);
-    return {
-      kind: 'block',
-      node: withContent('codeBlock', {}, text ? [{ type: 'text', text }] : []),
-    };
-  }
+  if (role.kind === 'code') return codePiece(content, role);
   if (role.kind === 'caption' || content.some(isLabel)) {
     return captionOf(content, true, shape.bookmarks) ?? textPiece(content, shape);
   }
@@ -214,12 +233,12 @@ function pieceOf(content: StoredNode[], shape: ParagraphShape): Piece {
 
 // What an empty paragraph gives when it is not an empty paragraph: nothing when its only content is
 // its section's properties, which the writer adds for an empty section or one ending in a table,
-// and a rule when its only border is the bottom one.
-function emptyPieces(pPr: XmlElement | null): Piece[] | null {
+// and a rule when its only border is the bottom one or its style is a rule's.
+function emptyPieces(pPr: XmlElement | null, role: ParagraphRole): Piece[] | null {
   if (isOn(childElement(pPr, 'w:pageBreakBefore'))) return null;
   if (childElement(pPr, 'w:sectPr')) return [];
   const borders = childElements(childElement(pPr, 'w:pBdr'));
-  if (borders.length === 1 && borders[0]?.name === 'w:bottom')
+  if (role.kind === 'rule' || (borders.length === 1 && borders[0]?.name === 'w:bottom'))
     return [{ kind: 'block', node: { type: 'rule' } }];
   return null;
 }
@@ -251,6 +270,24 @@ function contentOf(
   return inContents ? null : content;
 }
 
+const NO_INDENT = new Set(['left', 'start']);
+
+const PICTURES = ['w:drawing', 'w:pict', 'w:object'];
+
+// Warnings for a paragraph's own alignment and indentation, which the template sets instead; a
+// numbered paragraph's indentation is its list's.
+function warnParagraphFormatting(
+  pPr: XmlElement | null,
+  numbered: boolean,
+  reading: ParagraphReading,
+): void {
+  const align = childValue(pPr, 'w:jc');
+  if (align && !NO_INDENT.has(align)) reading.warnings.add('formatting-left-out', 'alignment');
+  const indent = childElement(pPr, 'w:ind');
+  const indented = Object.values(indent?.attrs ?? {}).some((value) => Number(value) !== 0);
+  if (indented && !numbered) reading.warnings.add('formatting-left-out', 'indentation');
+}
+
 /** The pieces a paragraph (`w:p`) gives (DOCE-IMPORT-2.2). */
 export function readParagraph(p: XmlElement, reading: ParagraphReading): Piece[] {
   const pPr = childElement(p, 'w:pPr');
@@ -260,9 +297,12 @@ export function readParagraph(p: XmlElement, reading: ParagraphReading): Piece[]
   if (read === null) return [{ kind: 'contents' }];
   const content = read;
   const outlineValue = childValue(pPr, 'w:outlineLvl');
-  const numbering = reading.numbering.roleOf(
-    numberingOf(pPr) ?? reading.styles.numberingOf(styleId),
-  );
+  const numbering = reading.numbering.roleOf({
+    own: numberingOf(pPr),
+    style: reading.styles.numberingOf(styleId),
+    styleId,
+    styleName: reading.styles.namesOf(styleId)[0] ?? null,
+  });
   const role = titleRole(styled, { numbered: numbering?.kind === 'list', content }, reading);
   if (isClamped(role, outlineValue)) reading.warnings.add('heading-level-clamped');
   // A numbered heading takes the template's heading numbering instead of its own.
@@ -276,7 +316,10 @@ export function readParagraph(p: XmlElement, reading: ParagraphReading): Piece[]
     display: !!childElement(p, 'm:oMathPara'),
     listParagraph: reading.styles.isListParagraph(styleId),
   };
-  const empty = content.length ? null : emptyPieces(pPr);
+  warnParagraphFormatting(pPr, numbering !== null, reading);
+  // A paragraph that held only pictures, objects or shapes left out goes with them.
+  if (!content.length && PICTURES.some((name) => findElement(p, name))) return [];
+  const empty = content.length ? null : emptyPieces(pPr, role);
   if (empty) return empty;
   const appendix = reading.styles.namesOf(styleId).some((name) => /appendix|annex/.test(name));
   const pieces: Piece[] = isOn(childElement(pPr, 'w:pageBreakBefore'))

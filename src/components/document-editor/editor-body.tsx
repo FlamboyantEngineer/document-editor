@@ -13,7 +13,8 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { matchesShortcut, shortcutsOf } from '../../engine/index.js';
+import { inlineCompletion, matchesShortcut, shortcutsOf } from '../../engine/index.js';
+import { takeKey } from '../../engine/taken-keys.js';
 import { documentDirection } from '../../model/index.js';
 import { keepInputAfterFocus } from '../../utils/dom-selection.js';
 import { createHooks } from '../../utils/hooks.js';
@@ -135,12 +136,16 @@ function useBodyViewProps({
       attributes: { spellcheck: 'false', dir, ...(commentsOnly ? { tabindex: '0' } : {}) },
       handleKeyDown: (view: EditorView, event: KeyboardEvent) => {
         plain.keydown(view, event);
-        if (menuTakesKey(menuKeys, event)) return true;
-        if (host.handleKeyDown?.(view, event)) return true;
+        // An Escape the menu, the host or an inline completion takes is not left for the chrome
+        // (`takeKey`); the completion's own plugin dismisses it.
+        if (menuTakesKey(menuKeys, event)) return takeKey(event);
+        if (host.handleKeyDown?.(view, event)) return takeKey(event);
+        if (event.key === 'Escape' && inlineCompletion(view.state)) takeKey(event);
         if (refuseInFootnote(view, event, { labels, feedback })) return true;
         const table = shortcutsOf(view.state);
         const action = editorKeys({
           startComment: startCommentRef.current,
+          cannotComment: () => feedback?.notify({ tone: 'info', text: labels.commentCannotStart }),
           onDialog,
           scripts,
           copyLink: onCopyLink ? () => copyContentLink(view, onCopyLink) : null,
