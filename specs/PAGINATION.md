@@ -628,6 +628,13 @@ A change the editor makes itself from what it measures after a render, such as t
 Implementation: `src/components/document-editor/change-lines-measure.ts`, `src/utils/dom-selection.ts`, `src/pagination/forced-caret.ts`
 Verification: `e2e/version-cases.spec.ts`, `src/utils/dom-selection.test.ts`, `e2e/layout-invariant.spec.ts`
 
+### DOCE-PAGINATION-7.28 - A key right after a drag
+
+A key the writer presses right after releasing a drag that selected text, on the pages or in the web layout, shall act on the caret or selection that key gives, never on the dragged selection: when the browser takes the key before the tasks the release queued, the view reads the selection the browser shows before the engine draws the one it held back during the drag, so that draw shows the key's caret and does not put the dragged selection back over it.
+
+Implementation: `src/utils/dom-selection.ts`
+Verification: `src/utils/dom-selection.test.ts`, `e2e/caret-keys.spec.ts`
+
 ## DOCE-PAGINATION-8 - Page headers and footers
 
 ### DOCE-PAGINATION-8.1 - Room for headers and footers

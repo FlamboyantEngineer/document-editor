@@ -145,6 +145,7 @@ function useBodyViewProps({
         const table = shortcutsOf(view.state);
         const action = editorKeys({
           startComment: startCommentRef.current,
+          cannotComment: () => feedback?.notify({ tone: 'info', text: labels.commentCannotStart }),
           onDialog,
           scripts,
           copyLink: onCopyLink ? () => copyContentLink(view, onCopyLink) : null,

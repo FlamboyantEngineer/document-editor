@@ -117,6 +117,26 @@ describe('keepInputAfterFocus', () => {
     expect(focus).toHaveBeenCalledTimes(2);
   });
 
+  it('DOCE-PAGINATION-7.28 reads the browser selection in a task queued ahead of those a press queues on its release', () => {
+    const { view, flush } = watchedView();
+    const handlers = keepInputAfterFocus(undefined);
+    handlers.focus?.(view, new FocusEvent('focus'));
+    vi.advanceTimersByTime(20);
+    handlers.mousedown?.(view, new MouseEvent('mousedown'));
+    // The engine's own draw is queued on the document, after the window's capturing listener.
+    const order: string[] = [];
+    flush.mockImplementation(() => order.push('read'));
+    const draw = () => setTimeout(() => order.push('draw'), 0);
+    document.addEventListener('mouseup', draw, { once: true });
+    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    vi.advanceTimersByTime(0);
+    expect(order).toEqual(['read', 'draw']);
+    // Once: a later release queues no read of its own.
+    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    vi.advanceTimersByTime(0);
+    expect(flush).toHaveBeenCalledTimes(1);
+  });
+
   it('DOCE-PAGINATION-7.22 shares what it noted between handlers wrapped twice, and passes events on', () => {
     const { view, flush } = watchedView();
     const own = vi.fn(() => true);
