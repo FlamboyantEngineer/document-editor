@@ -1,7 +1,8 @@
 // Portable comment targets: where a thread's text is, by the element id of each text block it
 // marks and offsets inside it, with the text, so a thread can be found again without its marks,
 // as a shared room's commenters keep it, and a thread whose marks were lost can be anchored again.
-// A text block's offsets count each character and each inline object as one, as positions do.
+// A text block's offsets count positions: each character as one, and each inline object as the
+// positions it takes.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Command, EditorState } from 'prosemirror-state';
@@ -57,9 +58,16 @@ export interface ThreadReconcileReport {
   readonly unknown: string[];
 }
 
-// The text of a text block with each inline object as one character, so offsets are positions.
-const blockText = (block: ProseMirrorNode) =>
-  block.textBetween(0, block.content.size, undefined, '￼');
+// The text of a text block with each position an inline object takes as one character, so
+// offsets are positions: one for a picture or a mention, as many as an equation with its LaTeX
+// inside takes.
+function blockText(block: ProseMirrorNode): string {
+  let text = '';
+  block.forEach((child) => {
+    text += child.isText ? (child.text ?? '') : '￼'.repeat(child.nodeSize);
+  });
+  return text;
+}
 
 /**
  * The portable target of a thread's anchor in an editor's document, with the anchor a pending
