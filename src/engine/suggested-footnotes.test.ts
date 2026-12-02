@@ -72,21 +72,21 @@ describe('a footnote suggested', () => {
   });
 });
 
+const withEntries = (state: EditorState) =>
+  state.reconfigure({ plugins: [...state.plugins, createSuggestedFootnoteEntries()] });
+
+// Each entry the view marks, as its footnote's id and the change its marker's suggestion makes.
+const marked = (state: EditorState) => {
+  const plugin = state.plugins.at(-1);
+  const set = plugin?.getState(state) as DecorationSet | undefined;
+  return (set?.find() ?? []).map((decoration) => {
+    const node = state.doc.nodeAt(decoration.from);
+    const change = (decoration.spec as { footnoteSuggestion?: string }).footnoteSuggestion;
+    return `${String(node?.attrs.footnoteId)}:${change ?? ''}`;
+  });
+};
+
 describe('the entry of a suggested marker', () => {
-  const withEntries = (state: EditorState) =>
-    state.reconfigure({ plugins: [...state.plugins, createSuggestedFootnoteEntries()] });
-
-  // Each entry the view marks, as its footnote's id and the change its marker's suggestion makes.
-  const marked = (state: EditorState) => {
-    const plugin = state.plugins.at(-1);
-    const set = plugin?.getState(state) as DecorationSet | undefined;
-    return (set?.find() ?? []).map((decoration) => {
-      const node = state.doc.nodeAt(decoration.from);
-      const change = (decoration.spec as { footnoteSuggestion?: string }).footnoteSuggestion;
-      return `${String(node?.attrs.footnoteId)}:${change ?? ''}`;
-    });
-  };
-
   const deleteMarker: Command = (state, dispatch) => {
     const pos = textPos(state, ' and', 0) - 1;
     dispatch?.(state.tr.delete(pos, pos + 1));
@@ -131,10 +131,16 @@ describe('a footnote in a suggested split or join', () => {
     return next;
   };
   const noted = () =>
-    footnoteState([
-      paragraph(text('A note follows this sentence'), note('n1', 'Source'), text(' and goes on.')),
-      paragraph(text('Second paragraph.')),
-    ]);
+    withEntries(
+      footnoteState([
+        paragraph(
+          text('A note follows this sentence'),
+          note('n1', 'Source'),
+          text(' and goes on.'),
+        ),
+        paragraph(text('Second paragraph.')),
+      ]),
+    );
 
   it('DOCE-FOOTNOTES-1.3 DOCE-SUGGESTIONS-1.4 lists the note once while a split is pending, its id kept whichever way it goes', () => {
     const split = suggestAs(caretAt(noted(), ' goes'), splitBlock);
@@ -157,5 +163,22 @@ describe('a footnote in a suggested split or join', () => {
       'marker:n1',
       'entry:n1:Source',
     ]);
+  });
+
+  it('DOCE-FOOTNOTES-1.8 DOCE-SUGGESTIONS-1.4 leaves the entry unmarked while a split or join copies its marker', () => {
+    const split = suggestAs(caretAt(noted(), ' goes'), splitBlock);
+    expect(markerMarks(split)).toEqual(['deletion', 'insertion']);
+    expect(marked(split)).toEqual([]);
+    expect(marked(suggestAs(caretAt(noted(), 'Second'), joinBackward))).toEqual([]);
+  });
+
+  it('DOCE-FOOTNOTES-1.8 keeps the entry of a suggested footnote marked inserted when a split copies it', () => {
+    const inserted = suggestAs(
+      caretAt(noted(), 'Second', 'Second'.length),
+      insertFootnote({ newId: () => 'n0' }),
+    );
+    expect(marked(inserted)).toEqual(['n0:insertion']);
+    const split = suggestAs(caretAt(inserted, 'paragraph'), splitBlock);
+    expect(marked(split)).toEqual(['n0:insertion']);
   });
 });
