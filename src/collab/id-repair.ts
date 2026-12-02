@@ -39,6 +39,14 @@ function idOfItem(item: Y.Item): string {
   return hash.toString(16).padStart(8, '0');
 }
 
+// Whether a block is the twin of the one before it, the same id and the same content: two readers
+// each putting back one block at once leave such twins, and the repair that put them back removes
+// one (DOCE-SUGGESTIONS-2.10), which a fresh id would keep it from finding.
+const isTwin = (type: Y.Type, previous: Y.Type | undefined): boolean =>
+  previous !== undefined &&
+  previous.getAttr(ID) === type.getAttr(ID) &&
+  JSON.stringify(previous.toDelta({ deep: true })) === JSON.stringify(type.toDelta({ deep: true }));
+
 /**
  * The blocks a change left with an id an earlier block holds, in document order, with the id each
  * takes; none when the change inserted no block and set no id.
@@ -50,15 +58,19 @@ export function repeatedIdRepairs(
   if (!mayRepeat(transaction)) return [];
   const seen = new Set<string>();
   const repairs: { type: Y.Type; id: string }[] = [];
-  const walk = (type: Y.Type) => {
+  const walk = (type: Y.Type, previous?: Y.Type) => {
     const id: unknown = type.getAttr(ID);
-    if (typeof id === 'string' && seen.has(id) && type._item) {
+    if (typeof id === 'string' && seen.has(id) && type._item && !isTwin(type, previous)) {
       const fresh = idOfItem(type._item);
       repairs.push({ type, id: fresh });
       seen.add(fresh);
     } else if (typeof id === 'string') seen.add(id);
     if (GENERATED_CONTAINERS.has(String(type.name))) return;
-    for (const child of childTypes(type)) walk(child);
+    let before: Y.Type | undefined;
+    for (const child of childTypes(type)) {
+      walk(child, before);
+      before = child;
+    }
   };
   walk(root);
   return repairs;

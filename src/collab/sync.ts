@@ -7,6 +7,7 @@ import type * as Y from '@y/y';
 import { Plugin, PluginKey, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { isReviewOnlyChange } from '../engine/review-changes.js';
+import { suggestionDecisionOf } from '../engine/suggestion-decisions.js';
 import { isDerivedTransaction } from '../engine/transaction-kind.js';
 import { holdDuringGestures } from './gesture-hold.js';
 import { resolveRoomScope, type RoomScope } from './room-scope.js';
@@ -87,19 +88,36 @@ const NOT_TRACKING: LocalSteps = { base: null, steps: [], own: true, review: [] 
 const isOwnChange = (tr: Transaction, review: boolean) =>
   tr.getMeta(collabSyncKey) === undefined && !isDerivedTransaction(tr) && !review;
 
+// Whether a transaction decided a suggested split or join: it decided a suggestion that a block
+// before it records as one (DOCE-SUGGESTIONS-2.10).
+function decidesSplit(tr: Transaction): boolean {
+  const report = suggestionDecisionOf(tr);
+  if (!report) return false;
+  const ids = new Set(report.suggestions.map((suggestion) => suggestion.id));
+  let found = false;
+  tr.before.descendants((node) => {
+    found ||= ids.has(String(node.attrs.suggestionSplitId));
+    return !found && !node.isTextblock;
+  });
+  return found;
+}
+
 // The local steps after a transaction, from the document the shared document last agreed with, so
 // those the binding has not sent yet can be moved after changes that reach the editor first.
 function tracked(tr: Transaction, value: LocalSteps, binding: Binding): LocalSteps {
   const isReview = isReviewOnlyChange(tr);
   const own = isOwnChange(tr, isReview);
   const review = tr.steps.map(() => isReview);
-  if (binding.confirmed === tr.before) return { base: tr.before, steps: tr.steps, own, review };
+  const decided = decidesSplit(tr);
+  if (binding.confirmed === tr.before)
+    return { base: tr.before, steps: tr.steps, own, review, decidesSplit: decided };
   if (value.base === null) return value;
   return {
     base: value.base,
     steps: [...value.steps, ...tr.steps],
     own: value.own || own,
     review: [...value.review, ...review],
+    decidesSplit: value.decidesSplit === true || decided,
   };
 }
 

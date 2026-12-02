@@ -75,6 +75,11 @@ export interface LocalSteps {
    * thread, which the undo manager leaves alone.
    */
   readonly review: readonly boolean[];
+  /**
+   * Whether one of them decided a suggested split or join, whose copies the decision repair keeps
+   * in one form (DOCE-SUGGESTIONS-2.10): they are not journaled as moves of the reader's.
+   */
+  readonly decidesSplit?: boolean | undefined;
 }
 
 /** A view's binding to the shared document. */
@@ -152,13 +157,13 @@ function bring(
 // what it deleted and formatted in the journal.
 function sendChange(
   { doc, type }: BindingSource,
-  { from, to, by, journal }: { from: Node; to: Node; by: object; journal: MoveJournal },
+  { from, to, by, journal }: { from: Node; to: Node; by: object; journal: MoveJournal | null },
 ): void {
   if (to.eq(from)) return;
   const change = diffNodes(from, to);
   doc.transact((transaction) => {
     type.applyDelta(change as never);
-    journal.record(transaction);
+    journal?.record(transaction);
   }, by);
 }
 
@@ -322,7 +327,8 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
 
   // Sends under the origin of the local changes unless told another.
   const send = (next: Node, by = originOfLocal(source, view.state, confirmed)) => {
-    sendChange(source, { from: synced, to: next, by, journal: moves.journal });
+    const journal = source.tracked(view.state).decidesSplit ? null : moves.journal;
+    sendChange(source, { from: synced, to: next, by, journal });
     confirmed = next;
     synced = next;
   };
