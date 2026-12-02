@@ -185,10 +185,10 @@ Verification: `src/engine/decision-repair.test.ts`
 
 ### DOCE-SUGGESTIONS-2.11 - Typing in an insertion as it is rejected
 
-Text a writer types into their own pending insertion while another reader rejects it, before either change reaches the other, shall stay the writer's pending insertion, the rest of the insertion rejected. A shared room keeps an insertion's formatting at its two ends, which the rejection deletes with the text, so the typed text arrives with no formatting: the writer's editor, which finds text it held as part of its own insertion left plain by a change that deleted some of that insertion, marks it as that insertion again. Text typed inside an insertion another reader accepts at the same moment is accepted with it.
+Text a writer types into their own pending insertion while another reader rejects it, before either change reaches the other, shall stay the writer's pending insertion, the rest of the insertion rejected. A shared room keeps an insertion's formatting at its two ends, which the rejection deletes with the text, so the typed text arrives with no formatting: the writer's editor, which finds text it held as part of its own insertion left plain by a change that deleted some of that insertion, marks it as that insertion again. Text typed inside an insertion another reader accepts at the same moment is accepted with it. A change that brings back every character of the insertion's text unmarked and in order, in however many runs and with whatever other writers typed between them, is an acceptance and is never marked again: a writer who only receives another reader's decision on their insertion, or on a suggestion beside it, sends nothing back for it. The same words typed plain by another writer as a rejection lands stay plain.
 
 Implementation: `src/engine/kept-typing.ts`
-Verification: `src/engine/kept-typing.test.ts`
+Verification: `src/engine/kept-typing.test.ts`, `src/collab/guard-decided-insertion.test.ts`
 
 ## DOCE-SUGGESTIONS-3 - Suggesting in the editor
 

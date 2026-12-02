@@ -43,6 +43,14 @@ function readInline(content: Fragment, author: string) {
   return { own, plain };
 }
 
+// Whether every character of `part` is in `whole`, in order.
+function holdsInOrder(whole: string, part: string): boolean {
+  let at = 0;
+  for (let index = 0; index < whole.length && at < part.length; index += 1)
+    if (whole[index] === part[at]) at += 1;
+  return at >= part.length;
+}
+
 /** A run of the writer's text a change left without their insertion, where the change put it. */
 interface Unmarked {
   readonly from: number;
@@ -51,13 +59,15 @@ interface Unmarked {
 }
 
 // The runs one replacement inside a text block left plain that were the writer's insertion before
-// it, where it also deleted some of that insertion: what a rejection does to text typed inside it.
+// it, where it also left out some of that insertion's text: what a rejection does to text typed
+// inside it. A replacement that brings the whole text back unmarked is an acceptance.
 function unmarkedRuns(step: ReplaceStep, before: ProseMirrorNode, author: string): Unmarked[] {
   const $from = before.resolve(step.from);
   if (!$from.parent.isTextblock || !$from.sameParent(before.resolve(step.to))) return [];
   if (step.slice.openStart > 0 || step.slice.openEnd > 0) return [];
   const was = readInline(before.slice(step.from, step.to).content, author);
-  const is = readInline(step.slice.content, author);
+  const content = step.slice.content;
+  const added = content.textBetween(0, content.size, '');
   const runs: Unmarked[] = [];
   let offset = step.from;
   step.slice.content.forEach((node) => {
@@ -65,9 +75,11 @@ function unmarkedRuns(step: ReplaceStep, before: ProseMirrorNode, author: string
     const start = offset;
     offset += node.nodeSize;
     if (!typed || !isPlain(node) || was.plain.includes(typed)) return;
-    for (const [id, { mark, text }] of was.own) {
-      const kept = is.own.get(id)?.text ?? '';
-      if (kept.length + typed.length >= text.length || !text.includes(typed)) continue;
+    for (const { mark, text } of was.own.values()) {
+      // An acceptance, or a change of other marks, brings back every character of the insertion
+      // in order, in however many runs and with whatever others typed between them; only a
+      // rejection leaves some of it out.
+      if (holdsInOrder(added, text) || !text.includes(typed)) continue;
       runs.push({ from: start, to: start + typed.length, mark });
       return;
     }
