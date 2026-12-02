@@ -11,6 +11,7 @@ import {
   type LayoutRules,
   resolveFootnoteSettings,
   type SectionPages,
+  strandedFootnotes,
 } from '../model/index.js';
 import { hasBodyPageVariable } from './body-variables.js';
 import { type FootnoteArea, footnoteAreaHeight } from './footnote-area.js';
@@ -110,6 +111,8 @@ interface SectionFill {
   /** The room the header and the footer take on each page. */
   readonly regions: SectionRegions;
   readonly rules: LayoutRules | undefined;
+  /** The entries no marker cites, which its first page holds (`strandedFootnotes`). */
+  readonly stranded: readonly string[];
 }
 
 // Where a pass lays a section out: the number of its first page through the document, the
@@ -145,7 +148,7 @@ function fillKey(
   const { reads } = fill.regions;
   const numbers = `${reads.current ? start.page : '-'}/${reads.total ? start.pages.join(',') : '-'}`;
   const head = [fill.pageHeight, rulesId(fill.rules), numbers, perPage, fill.area?.overhead ?? '-'];
-  return [...head, ...entries].join('|');
+  return [...head, ...entries, `stranded:${fill.stranded.join(',')}`].join('|');
 }
 
 function layoutSection(
@@ -170,7 +173,8 @@ function layoutSection(
   const pageHeight = (blocks: readonly LayoutBlock[], index: number) => {
     if (!area) return baseHeight(index);
     const fresh = cited(blocks, { skip: perPage ? undefined : (id) => shown.has(id), hidden });
-    return baseHeight(index) - footnoteAreaHeight(area, fresh);
+    const held = index === 0 ? [...fresh, ...fill.stranded] : fresh;
+    return baseHeight(index) - footnoteAreaHeight(area, held);
   };
   const measuredPage = (page: readonly LayoutBlock[], index: number): PageKept => {
     const available = pageHeight(page, index);
@@ -202,6 +206,13 @@ function layoutSection(
   return { result, metrics };
 }
 
+// The entries with text no marker of a section cites, which its first page holds.
+function strandedOf(doc: ProseMirrorNode, at: { content: number; footnotes: number | null }) {
+  const area = at.footnotes === null ? null : doc.nodeAt(at.footnotes);
+  const content = area?.childCount ? doc.nodeAt(at.content) : null;
+  return area && content ? strandedFootnotes(content.children, area.children) : [];
+}
+
 // The blocks, footnote area, page height and regions of each section of the state.
 function sectionFills(state: EditorState, options: DocumentLayoutOptions) {
   const { engine } = options;
@@ -225,7 +236,8 @@ function sectionFills(state: EditorState, options: DocumentLayoutOptions) {
     const blocks = contentNode ? engine.measureContent(contentNode, scope, inserted) : [];
     const blocksMeasured = laidSoFar() - before;
     const area = footnoteArea(state, footnotes, at);
-    const fill: SectionFill = { blocks, area, pageHeight, regions, rules };
+    const stranded = strandedOf(state.doc, { content, footnotes });
+    const fill: SectionFill = { blocks, area, pageHeight, regions, rules, stranded };
     return { fill, blocksMeasured };
   });
 }

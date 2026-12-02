@@ -1,7 +1,9 @@
 // Builds the paged document from the whole document and each section's page layout: every page gets
 // its section's header and footer numbered through the document, its blocks, and the entries of the
 // footnotes its blocks are first to cite, or of all they cite when footnotes are numbered on each
-// page. The footnote numbers are not content: the view of the pages draws them.
+// page; a section's first page also holds, after those, the entries with text that no marker of the
+// section cites, which two changes at once can leave (DOCE-PAGINATION-7.29). The footnote numbers
+// are not content: the view of the pages draws them.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 
@@ -27,6 +29,8 @@ interface SectionParts {
   readonly regions: ReadonlyMap<string, ProseMirrorNode>;
   readonly blocks: ProseMirrorNode[];
   readonly entries: ReadonlyMap<string, ProseMirrorNode>;
+  /** The entries with text no marker of the section cites, by id, in the area's order. */
+  readonly stranded: readonly string[];
 }
 
 function footnoteId(node: ProseMirrorNode): string | null {
@@ -51,7 +55,42 @@ function sectionParts(section: ProseMirrorNode): SectionParts | null {
       });
     });
   });
-  return { page, regions, blocks, entries };
+  return { page, regions, blocks, entries, stranded: strandedFootnotes(blocks, entries.values()) };
+}
+
+const citations = new WeakMap<ProseMirrorNode, readonly string[]>();
+
+// The footnotes a block cites, under any mark; remembered by block, which most changes keep.
+function citedIn(block: ProseMirrorNode): readonly string[] {
+  const known = citations.get(block);
+  if (known) return known;
+  const ids: string[] = [];
+  block.descendants((node) => {
+    const id = node.type.name === 'footnote_reference' ? footnoteId(node) : null;
+    if (id) ids.push(id);
+  });
+  citations.set(block, ids);
+  return ids;
+}
+
+/**
+ * The footnote entries with text that none of a section's blocks cites, by id, in order: what two
+ * writers' changes at once can leave when one takes a marker another just added. The pages draw
+ * them, without a number, after the entries of the section's first page (DOCE-PAGINATION-7.29).
+ */
+export function strandedFootnotes(
+  blocks: Iterable<ProseMirrorNode>,
+  entries: Iterable<ProseMirrorNode>,
+): string[] {
+  const candidates: string[] = [];
+  for (const entry of entries) {
+    const id = footnoteId(entry);
+    if (id && entry.content.size && !candidates.includes(id)) candidates.push(id);
+  }
+  if (!candidates.length) return [];
+  const cited = new Set<string>();
+  for (const block of blocks) for (const id of citedIn(block)) cited.add(id);
+  return candidates.filter((id) => !cited.has(id));
 }
 
 // The footnotes blocks cite where the markup shows it: not under the suggestion mark it hides.
@@ -88,12 +127,17 @@ function footnoteEntries(parts: SectionParts, ids: readonly string[]) {
   });
 }
 
-function projectPage(parts: SectionParts, blocks: readonly ProseMirrorNode[], placing: Placing) {
+function projectPage(
+  parts: SectionParts,
+  blocks: readonly ProseMirrorNode[],
+  { placing, first }: { placing: Placing; first: boolean },
+) {
   placing.page += 1;
   if (placing.perPage) placing.placed.clear();
   // A footnote's entry goes on the first page that cites it, or on each page numbered on its own.
-  const ids = citedFootnotes(blocks, placing.hidden).filter((id) => !placing.placed.has(id));
-  for (const id of ids) placing.placed.add(id);
+  const cited = citedFootnotes(blocks, placing.hidden).filter((id) => !placing.placed.has(id));
+  for (const id of cited) placing.placed.add(id);
+  const ids = first ? [...cited, ...parts.stranded] : cited;
   const pageNumbers = { pageNumber: placing.page, totalPages: placing.totalPages };
   const regions = parts.page.children.map((region) => {
     const name = region.type.name;
@@ -136,7 +180,9 @@ export function projectDocument(
     sectionIndex += 1;
     const section = parts[index];
     if (!section) return child;
-    const pages = pagesFor(index).map((blocks) => projectPage(section, blocks, placing));
+    const pages = pagesFor(index).map((blocks, page) =>
+      projectPage(section, blocks, { placing, first: page === 0 }),
+    );
     return child.type.create(child.attrs, pages, child.marks);
   });
   return whole.type.create(whole.attrs, content, whole.marks);

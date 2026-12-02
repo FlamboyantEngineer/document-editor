@@ -53,6 +53,19 @@ The repair that keeps every row of a table as wide as the table, which comes wit
 Implementation: `src/engine/tables.ts`
 Verification: `src/engine/tables.test.ts`
 
+### DOCE-TABLES-1.8 - Rows kept even when two writers change a table at once
+
+When two writers change one table's rows and columns at the same moment, such as one adding or deleting a column while the other adds a row, the shared document merges both and can leave rows of different lengths. Every writer shall end with the same table, every row as wide as the others, and no column a writer deleted shall come back. `createTableEvenness`, which table editing installs before the repair of DOCE-TABLES-1.7, shall remember the last 16 tables whose rows or columns the writer's own changes added or deleted, and when a change from elsewhere leaves one of them uneven, make its rows even again. Any writer's change inside a table that arrived uneven shall do the same, in place of the repair of DOCE-TABLES-1.7, so a writer who only types in a cell never widens it back. Every editor that repairs makes the same change:
+
+- the rows take the width most rows have, ties going to the first row's width, else to the narrowest;
+- a short row gets empty cells at the columns that are empty in every full row, such as a column added at the same moment, and otherwise at its end;
+- a long row loses its empty cells from its end, then its last cells, whose content moves, with its blocks' ids, into the last cell the row keeps.
+
+Repairs that cross add a cell twice or move a block twice: the next repair takes the extra empty cell, or the second of two equal blocks with one id side by side in a cell, out again, which every editor does alike, so the deletions meet. A table whose cells span rows or columns is repaired by the table library's own repair instead. Until the repair arrives, the pages draw an uneven table as it is, every row with its own cells.
+
+Implementation: `src/engine/table-evenness.ts`, `src/engine/tables.ts`
+Verification: `src/engine/table-evenness.test.ts`, `src/pagination/projection-stranded.test.ts`
+
 ## DOCE-TABLES-2 - Table handles in the editor
 
 ### DOCE-TABLES-2.1 - Handles

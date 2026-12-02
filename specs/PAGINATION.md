@@ -635,6 +635,13 @@ A key the writer presses right after releasing a drag that selected text, on the
 Implementation: `src/utils/dom-selection.ts`
 Verification: `src/utils/dom-selection.test.ts`, `e2e/caret-keys.spec.ts`
 
+### DOCE-PAGINATION-7.29 - Entries without a marker
+
+A footnote entry with text that no marker of its section cites (DOCE-FOOTNOTES-1.9) shall be drawn on the section's first page, after the entries of the footnotes that page cites, without a number, and that page shall leave room for it. Every reader's pages draw it the same way, whether they were laid out before its marker went or afresh after (`strandedFootnotes`). An empty entry without a marker is not drawn.
+
+Implementation: `src/model/pagination/page-projection.ts`, `src/pagination/layout-document.ts`
+Verification: `src/pagination/projection-stranded.test.ts`
+
 ## DOCE-PAGINATION-8 - Page headers and footers
 
 ### DOCE-PAGINATION-8.1 - Room for headers and footers
