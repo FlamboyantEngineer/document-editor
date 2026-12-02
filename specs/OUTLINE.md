@@ -45,10 +45,10 @@ Verification: `src/engine/outline.test.ts`, `src/components/document-panels/side
 
 ### DOCE-OUTLINE-2.1 - Navigating by heading
 
-`DocumentOutline`, inside an editor or given its context, shall show the document's headings with element ids as the base library's `Outline`, each with its number and text, the one the selection is under current, collapsing below `collapseBelowLevel`, leaving out the headings `include` refuses (each entry’s `active` reflects the current selection, as in DOCE-OUTLINE-1.1); choosing one takes the reader to it without moving the selection (`revealElement`), at the heading's place when it is chosen. It shall draw again only when the headings it shows (their ids, numbers, texts and levels) or the current one change, so a letter typed outside a heading draws nothing (DOCE-EDITOR-1.7), and ask `include` again only when the document's headings or the heading the selection is under change.
+`DocumentOutline`, inside an editor or given its context, shall show the document's headings with element ids as the base library's `Outline`, each with its number and text, the one the selection is under current, collapsing below `collapseBelowLevel`, leaving out the headings `include` refuses (each entry’s `active` reflects the current selection, as in DOCE-OUTLINE-1.1); choosing one takes the reader to it without moving the selection (`revealElement`), at the heading's place when it is chosen, scrolling only the area that scrolls the document, vertically (DOCE-EDITING-2.12). It shall draw again only when the headings it shows (their ids, numbers, texts and levels) or the current one change, so a letter typed outside a heading draws nothing (DOCE-EDITOR-1.7), and ask `include` again only when the document's headings or the heading the selection is under change.
 
 Implementation: `src/components/document-panels/document-outline.tsx`
-Verification: `e2e/document-panels.spec.ts`, `src/components/document-panels/document-outline.test.tsx`, `src/components/document-panels/side-panel-counts.test.tsx`
+Verification: `e2e/document-panels.spec.ts`, `src/components/document-panels/document-outline.test.tsx`, `src/components/document-panels/side-panel-counts.test.tsx`, `e2e/reveal.spec.ts`
 
 ## DOCE-OUTLINE-3 - Content addresses
 

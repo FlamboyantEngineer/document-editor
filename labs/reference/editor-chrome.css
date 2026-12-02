@@ -53,6 +53,12 @@
   --ref-scroll-region-shade: transparent;
 }
 
+/* What the document's area brings into view, the caret included, rests 8px below the banners
+   floating over its top; with no banner the property is unset and the padding 0. */
+.de-document-editor__viewport > .ui-scroll-region__viewport {
+  scroll-padding-top: calc(var(--de-banners-height, -8px) + 8px);
+}
+
 .de-document-editor[data-scrollable] .de-document-editor__body {
   padding-block: 16px;
 }
@@ -290,9 +296,13 @@
   color: var(--doc-heading-6-color, inherit);
 }
 
-/* The status bar below the document: the caret's page and the words, then the writer's mode. */
+/* The status bar below the document: the caret's page and the words, then the writer's mode. One
+   line that never widens the editor: the items it has no room for move to its "more" popover. */
 .de-document-editor__status-bar {
   flex: none;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
   padding: 2px 12px;
   border-top: 1px solid var(--ref-border, #d0d7de);
   background: var(--ref-raised, #fff);
@@ -318,6 +328,22 @@
 
 .de-document-editor__status-end {
   margin-inline-start: auto;
+}
+
+/* The button showing the items the status bar has no room for, and those items in its popover,
+   one under the other. */
+.de-document-editor__status-more {
+  flex: none;
+}
+
+.de-document-editor__status-overflow .ui-popover__body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+  color: var(--ref-muted);
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 .de-document-editor__layout-toggle {
@@ -353,9 +379,10 @@
   line-height: inherit;
 }
 
-/* The menubar above the toolbar. */
+/* The menubar above the toolbar: its menus wrap to a second row when the editor is too narrow for them. */
 .de-document-editor__menubar {
   flex: none;
+  flex-wrap: wrap;
   padding: 2px 8px;
   border-bottom: 1px solid var(--ref-border, #d0d7de);
   background: var(--ref-raised, #fff);

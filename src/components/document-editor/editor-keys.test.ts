@@ -98,4 +98,25 @@ describe('editor keys', () => {
     });
     expect(ids(keys)).toEqual(['comment', 'copy-link']);
   });
+  it('DOCE-COMMENTS-2.47 says why the comment key starts no comment in an empty paragraph', () => {
+    const said: string[] = [];
+    const keys = (state: EditorState) =>
+      editorKeys({
+        startComment: () => said.push('started'),
+        cannotComment: () => said.push('cannot'),
+        onDialog: null,
+        scripts: false,
+        copyLink: null,
+        run: () => undefined,
+        state,
+      });
+    const markup = '<p>Alpha</p><p></p>';
+    const inEmpty = stateAt(markup, parseMarkup(markup).content.size - 1);
+    expect(inEmpty.selection.$from.parent.type.name).toBe('paragraph');
+    const [, empty] = keys(inEmpty)[0] ?? [];
+    empty?.();
+    const [, text] = keys(stateAt(markup, 2))[0] ?? [];
+    text?.();
+    expect(said).toEqual(['cannot', 'started']);
+  });
 });

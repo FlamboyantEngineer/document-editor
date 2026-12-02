@@ -202,6 +202,24 @@ describe('comparing versions', () => {
       ],
     });
     expect(replaced.filter((key) => key.endsWith('-every'))).toEqual([]);
+    // A suggestion that replaces more than the comparison deletes: "one" of "one second" replaced
+    // by "two seconds" is not drawn again beside the struck "one second".
+    const insertion = { type: 'insertion', attrs: { id: 's2', author: 'w' } };
+    const partly = keys(paragraph('a0000001', 'Within one second of it'), {
+      type: 'paragraph',
+      attrs: { id: 'a0000001' },
+      content: [
+        { type: 'text', text: 'Within ' },
+        {
+          type: 'text',
+          text: 'one second',
+          marks: [{ ...deletion, attrs: { id: 's2', author: 'w' } }],
+        },
+        { type: 'text', text: 'two seconds', marks: [insertion] },
+        { type: 'text', text: ' of it' },
+      ],
+    });
+    expect(partly.filter((key) => key.startsWith('del-') && key.endsWith('-one'))).toEqual([]);
     // Text deleted outright, with no suggestion, still shows as deleted text.
     const plain = keys(
       paragraph('a0000001', 'Keep every word'),

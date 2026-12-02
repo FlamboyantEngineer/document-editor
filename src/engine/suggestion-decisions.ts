@@ -7,7 +7,15 @@ import { type Command, PluginKey, type Transaction } from 'prosemirror-state';
 import { keepAuthor } from './accepted-credit.js';
 import { decideFormatting } from './suggested-formatting.js';
 import { keepSuggestedBlock, type ReplacedBlocks } from './suggested-split.js';
-import { keyOf, type Piece, piecesOf, text } from './suggestion-pieces.js';
+import { objectText, type SuggestedObject } from './suggestion-objects.js';
+import {
+  copiedPieces,
+  keyOf,
+  type Piece,
+  type PieceObject,
+  piecesOf,
+  text,
+} from './suggestion-pieces.js';
 import { suggestionsKey } from './suggestions.js';
 
 /** One suggestion: the text it inserts and deletes, and who suggested it. */
@@ -23,6 +31,8 @@ export interface Suggestion {
   readonly deleted: string;
   /** Whether it changes formatting: text marks, or a block's type or attributes. */
   readonly formatted: boolean;
+  /** What it adds or deletes that is not text, in reading order (DOCE-COMMENTS-2.48). */
+  readonly objects: readonly SuggestedObject[];
 }
 
 // Joins the keys of parts that belong together, by the thread they share.
@@ -55,6 +65,7 @@ interface Collecting {
   inserted: string;
   deleted: string;
   formatted: boolean;
+  objects: PieceObject[];
   keys: Set<string>;
   /** Where the last inserted and the last deleted text end. */
   insertedEnd: number;
@@ -106,6 +117,7 @@ function indexSuggestions(doc: ProseMirrorNode): SuggestionIndex {
 function buildIndex(doc: ProseMirrorNode): SuggestionIndex {
   const pieces = piecesOf(doc);
   const find = joinParts(pieces);
+  const copies = copiedPieces(pieces);
   const groups = new Map<string, Collecting>();
   for (const piece of pieces) {
     const root = find(piece.key);
@@ -119,10 +131,15 @@ function buildIndex(doc: ProseMirrorNode): SuggestionIndex {
       inserted: '',
       deleted: '',
       formatted: false,
+      objects: [],
       keys: new Set<string>(),
       insertedEnd: -1,
       deletedEnd: -1,
     };
+    entry.keys.add(piece.key);
+    groups.set(root, entry);
+    // A copy in a pending split's halves is read where it was copied from.
+    if (copies.has(piece)) continue;
     entry.id ??= piece.dataId;
     entry.firstThreadId ??= piece.thread;
     entry.author ??= piece.author;
@@ -131,16 +148,19 @@ function buildIndex(doc: ProseMirrorNode): SuggestionIndex {
     entry.to = Math.max(entry.to, piece.to);
     addText(entry, piece, doc);
     entry.formatted ||= Boolean(piece.formatted);
-    entry.keys.add(piece.key);
-    groups.set(root, entry);
+    if (piece.objects) entry.objects.push(...piece.objects);
   }
   const suggestions: Suggestion[] = [];
   const ofKey = new Map<string, string>();
   const keysOf = new Map<string, ReadonlySet<string>>();
+  const shown = objectText(doc);
   for (const entry of groups.values()) {
     const id = entry.id ?? entry.firstThreadId ?? '';
     const { author, thread, from, to, inserted, deleted, formatted } = entry;
-    suggestions.push({ id, author, thread, from, to, inserted, deleted, formatted });
+    const objects = entry.objects.map(({ change, node }) =>
+      Object.freeze({ change, type: node.type.name, text: shown(node) }),
+    );
+    suggestions.push({ id, author, thread, from, to, inserted, deleted, formatted, objects });
     for (const key of entry.keys) ofKey.set(key, id);
     keysOf.set(id, entry.keys);
   }
@@ -267,7 +287,7 @@ export function decideSuggestions(
   const ranges: [number, number][] = [];
   const replaced: ReplacedBlocks = new Map();
   const start = tr.steps.length;
-  tr.doc.descendants((node, pos) => {
+  tr.doc.descendants((node, pos, parent) => {
     const kind: unknown = node.attrs.suggestionSplitKind;
     const split = text(node.attrs.suggestionSplitId);
     if (kind && chosenOf(keyOf(split, null))) {
@@ -284,7 +304,12 @@ export function decideSuggestions(
       chosen: (dataId, thread) => chosenOf(keyOf(dataId, thread)) !== null,
     });
     if (!node.isInline) return true;
-    if (decideText(tr, { node, pos }, { kept, removed, chosenOf, authors, decider }))
+    const copiedInto =
+      parent?.attrs.suggestionSplitKind === 'insertion'
+        ? text(parent.attrs.suggestionSplitId)
+        : null;
+    const deciding = { kept, removed, chosenOf, authors, decider };
+    if (decideText(tr, { node, pos, copiedInto }, deciding))
       ranges.push([pos, pos + node.nodeSize]);
     return false;
   });
@@ -317,20 +342,26 @@ interface DecidingText {
 // Decides the suggestion marks of an inline node: removes the kept kind's marks, crediting kept
 // insertions to their writer, and says whether the node goes. Text two writers inserted or
 // deleted alike carries two marks of a kind: the first writer keeps the credit, and it goes once.
+// Text a split copied into its halves (`markBlocksCopied`) carries the split's insertion beside the
+// one it copies, whose writer the text stays: the split's insertion credits no one.
 function decideText(
   tr: Transaction,
-  at: { node: ProseMirrorNode; pos: number },
+  at: { node: ProseMirrorNode; pos: number; copiedInto: string | null },
   { kept, removed, chosenOf, authors, decider }: DecidingText,
 ): boolean {
-  const { node, pos } = at;
+  const { node, pos, copiedInto } = at;
+  const isCopy = (mark: Mark) =>
+    text(mark.attrs.dataId) === copiedInto &&
+    node.marks.some((other) => other !== mark && other.type === kept);
   let [credited, goes] = [kept.name !== 'insertion', false];
-  for (const mark of node.marks) {
-    const id = chosenOf(markKey(mark));
-    if (id === null) continue;
+  const chosen = node.marks.filter((mark) => chosenOf(markKey(mark)) !== null);
+  for (const mark of [...chosen].sort((a, b) => Number(isCopy(a)) - Number(isCopy(b)))) {
     goes ||= mark.type === removed;
     if (mark.type !== kept) continue;
     tr.removeMark(pos, pos + node.nodeSize, mark);
-    if (!credited) keepAuthor(tr, at, { author: authors.get(id) ?? null, decider });
+    if (credited || isCopy(mark)) continue;
+    const id = chosenOf(markKey(mark)) ?? '';
+    keepAuthor(tr, { node, pos }, { author: authors.get(id) ?? null, decider });
     credited = true;
   }
   return goes;

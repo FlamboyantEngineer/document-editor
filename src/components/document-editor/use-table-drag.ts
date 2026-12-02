@@ -11,6 +11,7 @@ import {
   useState,
 } from 'react';
 import { moveTableLine, type TableAxis, type TableLine } from '../../engine/index.js';
+import { takeKey } from '../../engine/taken-keys.js';
 import { runCommand } from './table-actions.js';
 import { gapAt, gapTarget, type TableGeometry } from './table-geometry.js';
 import type { TableTarget } from './use-table-target.js';
@@ -97,6 +98,7 @@ export function useTableDrag(options: TableDragOptions) {
     const key = (pressed: KeyboardEvent) => {
       if (pressed.key !== 'Escape' || !state.active) return;
       pressed.preventDefault();
+      takeKey(pressed);
       end(false);
     };
     const doc = layer.ownerDocument;

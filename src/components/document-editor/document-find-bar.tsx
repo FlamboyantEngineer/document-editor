@@ -22,11 +22,13 @@ import {
   setSearch,
   shortcutsOf,
 } from '../../engine/index.js';
+import { isKeyTaken } from '../../engine/taken-keys.js';
 import { searchControlState, searchOptionsOf } from '../../utils/search-options.js';
 import type { EditorPanes } from '../document-panels/document-panels.js';
+import { focusDocument } from './document-focus.js';
 import type { EditorContext } from './editor-context.js';
 import { useEditorPart } from './editor-store.js';
-import { type TypedSearch, useTypedSearch } from './find-bar-search.js';
+import { flushTypedSearch, type TypedSearch, useTypedSearch } from './find-bar-search.js';
 
 /** Which box of the find bar a request focuses: the find box, or the replacement box. */
 export type FindBarMode = 'find' | 'replace';
@@ -91,36 +93,71 @@ export function useFindBar(
       return true;
     };
   }, [find, panes, view]);
-  useFindShortcuts(rootRef, view, open);
   const close = useCallback(() => {
     opened.current = false;
     setRequest(null);
   }, []);
+  useFindShortcuts(rootRef, view, { open, close: request ? close : null });
   return { request, open, close };
 }
 
-// Opens the find bar from anywhere in the editor: Mod-F at its find box, Mod-H at its replacement.
-// A key something inside the editor already handled, as the search pane does these, is left alone.
+// The find bar's keys, which the table holds, besides those the document already took.
+type FindKey = 'find' | 'replace' | 'find-next' | 'find-previous';
+const FIND_KEYS: readonly FindKey[] = ['find', 'replace', 'find-next', 'find-previous'];
+
+// The find bar's keys anywhere in the editor: the find key opens it at its find box, the replace
+// key at its replacement (at the find box while the reader cannot replace); while it searches,
+// find next and previous step through its matches, and Esc in the document closes it. A key
+// something inside the editor already handled, as the search pane does these, is left alone.
 function useFindShortcuts(
   rootRef: RefObject<HTMLElement | null>,
   view: EditorView | null,
-  open: ((mode?: FindBarMode) => boolean) | null,
+  bar: { open: ((mode?: FindBarMode) => boolean) | null; close: (() => void) | null },
 ) {
+  const { open, close } = bar;
   useEffect(() => {
     const root = rootRef.current;
-    if (!root || !open) return undefined;
+    if (!root || !open || !view) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
+      if (view.isDestroyed) return;
+      // The engine prevents every Escape's default in the document, so one something there took
+      // is told apart (`takeKey`).
+      if (event.key === 'Escape' && view.dom.contains(event.target as Node | null)) {
+        if (close && !isKeyTaken(event)) closeFindBar(view, close);
+        return;
+      }
       if (event.defaultPrevented) return;
-      const table = view ? shortcutsOf(view.state) : null;
-      const mode = table
-        ? (['find', 'replace'] as const).find((id) => matchesShortcut(table, id, event))
-        : undefined;
+      const table = shortcutsOf(view.state);
+      const id = FIND_KEYS.find((each) => matchesShortcut(table, each, event));
       // A key nothing opens on is left to the browser, as its own find.
-      if (mode && open(mode)) event.preventDefault();
+      if (id && runFindKey(view, id, { open, searching: close !== null })) event.preventDefault();
     };
     root.addEventListener('keydown', onKeyDown);
     return () => root.removeEventListener('keydown', onKeyDown);
-  }, [rootRef, view, open]);
+  }, [rootRef, view, open, close]);
+}
+
+// Runs a find key: whether it did anything. Next and previous step only while the bar searches.
+function runFindKey(
+  view: EditorView,
+  id: FindKey,
+  { open, searching }: { open: (mode?: FindBarMode) => boolean; searching: boolean },
+) {
+  if (id === 'find' || id === 'replace') return open(id);
+  if (!searching) return false;
+  // A query typed in the box and not yet searched is searched first, and stepped through.
+  flushTypedSearch(view);
+  if (!searchState(view.state)?.query) return false;
+  const step = id === 'find-next' ? selectNextMatch : selectPreviousMatch;
+  step(view.state, view.dispatch, view);
+  return true;
+}
+
+// Closes the find bar: its matches go, and focus returns to the document.
+function closeFindBar(view: EditorView, close: () => void) {
+  setSearch('')(view.state, view.dispatch, view);
+  close();
+  focusDocument(view);
 }
 
 // What the find box shows: what the writer typed, at once, until the context shows it. The context
@@ -248,9 +285,8 @@ function ShownFindBar({
       inputRef={findRef}
       onClose={() => {
         searching.cancel();
-        run(setSearch(''));
-        onClose();
-        view?.focus();
+        if (view) closeFindBar(view, onClose);
+        else onClose();
       }}
     />
   );
