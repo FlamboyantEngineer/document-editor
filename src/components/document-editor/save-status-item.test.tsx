@@ -1,10 +1,11 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, renderHook, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
-import { EditorState } from 'prosemirror-state';
+import { EditorState, Plugin } from 'prosemirror-state';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
+import { collabUndoKey } from '../../collab/undo-kept.js';
 import { createDocumentEditing, type ShortcutOverrides } from '../../engine/index.js';
 import { createMemoryHost, type EditorCapabilities, FULL_CAPABILITIES } from '../../host/index.js';
 import { readDocumentFile, type TemplateFile } from '../../model/index.js';
@@ -14,7 +15,7 @@ import { createValueStore } from '../../session/value-store.js';
 import { CONNECTION_STATUS_LABELS } from './connection-status.js';
 import { DocumentEditor, type DocumentEditorProps } from './document-editor.js';
 import { DEFAULT_EDITOR_LABELS } from './editor-labels.js';
-import type { EditorSession } from './save-status-item.js';
+import { type EditorSession, useUndoKeptNotice } from './save-status-item.js';
 
 const TEMPLATE: TemplateFile = { formatVersion: 1, id: 'article' };
 
@@ -283,5 +284,31 @@ describe('SaveStatusItem', () => {
     );
     act(() => reloads.set({ reason: 'conflict' }));
     expect(notify).toHaveBeenLastCalledWith({ tone: 'warning', text: 'Not kept' });
+  });
+
+  it('DOCE-COLLAB-6.11 tells the reader each time an undo kept a block for another person’s text', () => {
+    // The shared undo's state as it counts the undos that kept a block.
+    const counting = new Plugin({
+      key: collabUndoKey,
+      state: {
+        init: () => ({ link: { parent: null, steps: [] }, kept: 0 }),
+        apply: (tr, current) =>
+          tr.getMeta('kept') === true ? { ...current, kept: current.kept + 1 } : current,
+      },
+    });
+    let state = EditorState.create({ schema: documentSchema, plugins: [counting] });
+    const notify = vi.fn();
+    const { rerender } = renderHook(
+      ({ shown }: { shown: EditorState }) => useUndoKeptNotice(shown, { notify }, 'Kept'),
+      { initialProps: { shown: state } },
+    );
+    state = state.apply(state.tr.insertText('a', 1));
+    rerender({ shown: state });
+    expect(notify).not.toHaveBeenCalled();
+    state = state.apply(state.tr.setMeta('kept', true));
+    rerender({ shown: state });
+    expect(notify).toHaveBeenCalledExactlyOnceWith({ tone: 'info', text: 'Kept' });
+    rerender({ shown: state.apply(state.tr.insertText('b', 1)) });
+    expect(notify).toHaveBeenCalledTimes(1);
   });
 });

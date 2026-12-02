@@ -1,0 +1,276 @@
+// The steps applied to the document an undo plugin's view shows, in order: the writer's own, other
+// writers' and derived ones, so an undo can take back the writer's own steps on the document as it
+// now is, mapped through everything since (DOCE-COLLAB-6.11). The plugin's state links each
+// transaction to the one before; the log takes in the links its view's state reached, so a state
+// that was only tried, never shown, leaves no trace.
+
+import type { Attrs, Node, NodeType, Slice } from 'prosemirror-model';
+import type { Transaction } from 'prosemirror-state';
+import {
+  AddMarkStep,
+  AttrStep,
+  RemoveMarkStep,
+  ReplaceAroundStep,
+  ReplaceStep,
+  type Step,
+  type StepMap,
+} from 'prosemirror-transform';
+import { isReviewOnlyChange } from '../engine/review-changes.js';
+import { DERIVED_META } from '../engine/transaction-kind.js';
+import { identityAttributesOf } from '../model/schema/element-attributes.js';
+import { readCollabChange } from './sync.js';
+import { readCollabRebase } from './sync-bring.js';
+
+/**
+ * Whose a logged step is: the writer's own (an undo takes it back), another writer's, derived
+ * (mapped through, but nobody's), or a local step a rebase took back before the shared changes,
+ * which its moved copy replaces.
+ */
+type LoggedKind = 'own' | 'other' | 'derived' | 'undone';
+
+/** A range of positions, from and to. */
+export type Range = readonly [number, number];
+
+/** A step applied to the view's document. */
+export interface LoggedStep {
+  readonly map: StepMap;
+  readonly kind: LoggedKind;
+  /** Whether it adds, removes, joins, retypes or wraps blocks, not only text and formatting. */
+  readonly structural: boolean;
+  /** The text blocks it changed, whole, in the document after it; null for none. */
+  readonly blocks: Range | null;
+  /** The writer's own steps: the step that takes it back, on the document after it. */
+  readonly inverse: Step | null;
+  /** Another writer's steps: what it inserted, in the document after it. */
+  readonly inserted: readonly Range[];
+}
+
+/** The plugin state: the last transaction's steps, linked to those before. */
+export interface LogLink {
+  parent: LogLink | null;
+  readonly steps: readonly LoggedStep[];
+}
+
+/** The log of one plugin: steps by number, the first kept at `start`. */
+export interface StepLog {
+  /** The number of the first step kept. */
+  readonly start: number;
+  /** The number the next step takes. */
+  readonly end: number;
+  /** Changes each time the log starts again, which makes the numbers given before mean nothing. */
+  readonly generation: number;
+  at(index: number): LoggedStep | undefined;
+  /** Takes in the steps of the links up to `link`, as its view's state reached them. */
+  reach(link: LogLink): void;
+  /** The numbers of the writer's own steps taken in since the last call. */
+  takeOwn(): number[];
+  /** Forgets the steps before `index`. */
+  forget(index: number): void;
+}
+
+// The deepest text block around a position, as [start, end] of the block, or the position itself.
+function blockAround(doc: Node, pos: number, end: boolean): number {
+  const $pos = doc.resolve(Math.min(Math.max(pos, 0), doc.content.size));
+  for (let depth = $pos.depth; depth > 0; depth -= 1) {
+    if ($pos.node(depth).isTextblock) return end ? $pos.after(depth) : $pos.before(depth);
+  }
+  return pos;
+}
+
+// What a step changed, in the document after it.
+function changed(step: Step, map: StepMap, after: Node): Range | null {
+  if (step instanceof AddMarkStep || step instanceof RemoveMarkStep) return [step.from, step.to];
+  if (step instanceof AttrStep)
+    return [step.pos, step.pos + (after.nodeAt(step.pos)?.nodeSize ?? 0)];
+  let from = Infinity;
+  let to = -Infinity;
+  map.forEach((...range) => {
+    from = Math.min(from, range[2]);
+    to = Math.max(to, range[3]);
+  });
+  return from <= to ? [from, to] : null;
+}
+
+// Whether a slice is text and inline nodes that land inside one text block.
+function isInlineSlice(slice: Slice): boolean {
+  if (slice.openStart !== slice.openEnd) return false;
+  let content = slice.content;
+  for (let depth = 0; depth < slice.openStart; depth += 1) {
+    if (content.childCount !== 1 || !content.firstChild) return false;
+    content = content.firstChild.content;
+  }
+  let inline = true;
+  content.forEach((child) => {
+    inline &&= child.isInline;
+  });
+  return inline;
+}
+
+// Whether only attributes a copy clears differ between two attribute sets of a node type: which
+// element a block is and who wrote it, which the editor gives a block, not the writer.
+function differsInIdentity(type: NodeType, was: Attrs, is: Attrs): boolean {
+  const identity = new Set(
+    identityAttributesOf(type).flatMap((attr) => (attr.onCopy === 'clear' ? [attr.name] : [])),
+  );
+  return Object.keys(is).every((key) => identity.has(key) || was[key] === is[key]);
+}
+
+// Whether a step only gives a block another element id or writer, as the editor does after a
+// split, a paste or a typed block: an undo leaves such a step alone, since putting an id back could
+// give two blocks one id.
+function isIdentityStep(step: Step, before: Node): boolean {
+  if (step instanceof AttrStep) {
+    const node = before.nodeAt(step.pos);
+    return (
+      !!node && differsInIdentity(node.type, node.attrs, { ...node.attrs, [step.attr]: step.value })
+    );
+  }
+  if (!(step instanceof ReplaceAroundStep)) return false;
+  const node = before.nodeAt(step.from);
+  const next = step.slice.content.firstChild;
+  const markup =
+    step.gapFrom === step.from + 1 &&
+    step.gapTo === step.to - 1 &&
+    step.insert === 1 &&
+    step.slice.openStart === 0 &&
+    step.slice.content.childCount === 1;
+  return (
+    markup &&
+    !!node &&
+    !!next &&
+    node.type === next.type &&
+    differsInIdentity(node.type, node.attrs, next.attrs)
+  );
+}
+
+// Whether a step changes blocks rather than only the text and formatting inside one.
+function isStructural(step: Step, before: Node): boolean {
+  if (step instanceof ReplaceAroundStep) return true;
+  if (!(step instanceof ReplaceStep)) return false;
+  const $from = before.resolve(step.from);
+  const $to = before.resolve(step.to);
+  if (!$from.sameParent($to) || !$from.parent.inlineContent) return true;
+  return step.slice.size > 0 && !isInlineSlice(step.slice);
+}
+
+// Whose the steps of a transaction a plugin appended are: its root's.
+function localKind(tr: Transaction): LoggedKind {
+  const root = tr.getMeta('appendedTransaction') as Transaction | undefined;
+  const source = root ?? tr;
+  if (readCollabChange(source)) return 'derived';
+  return source.getMeta(DERIVED_META) === true || isReviewOnlyChange(source) ? 'derived' : 'own';
+}
+
+// Whose each step of a transaction is.
+function kindsOf(tr: Transaction): LoggedKind[] {
+  const change = readCollabChange(tr);
+  if (!change) return tr.steps.map(() => localKind(tr));
+  const shared: LoggedKind = change.kind === 'undo' ? 'own' : 'other';
+  const rebase = readCollabRebase(tr);
+  if (!rebase) return tr.steps.map(() => shared);
+  return tr.steps.map((_, index) => {
+    if (index < rebase.undone) return 'undone';
+    if (index < rebase.undone + rebase.shared) return shared;
+    return index < rebase.undone + rebase.shared + rebase.again ? 'own' : 'derived';
+  });
+}
+
+// One step as the log keeps it.
+function logStep(
+  step: Step,
+  { kind, before, after }: { kind: LoggedKind; before: Node; after: Node },
+) {
+  const map = step.getMap();
+  const range = changed(step, map, after);
+  const inserted: Range[] = [];
+  if (kind === 'other')
+    map.forEach((...range) => {
+      if (range[3] > range[2]) inserted.push([range[2], range[3]]);
+    });
+  const identity = isIdentityStep(step, before);
+  const logged: LoggedStep = {
+    map,
+    kind,
+    structural: !identity && isStructural(step, before),
+    blocks: range && [blockAround(after, range[0], false), blockAround(after, range[1], true)],
+    inverse: kind === 'own' && !identity ? step.invert(before) : null,
+    inserted,
+  };
+  return logged;
+}
+
+/** The link a transaction adds after `parent`. */
+export function linkTransaction(tr: Transaction, parent: LogLink): LogLink {
+  if (!tr.docChanged) return parent;
+  const kinds = kindsOf(tr);
+  const steps = tr.steps.map((step, index) =>
+    logStep(step, {
+      kind: kinds[index] ?? 'derived',
+      before: tr.docs[index] ?? tr.before,
+      after: tr.docs[index + 1] ?? tr.doc,
+    }),
+  );
+  return { parent, steps };
+}
+
+/** A log that has taken in nothing. */
+export function createStepLog(): StepLog {
+  let steps: LoggedStep[] = [];
+  let start = 0;
+  let generation = 0;
+  let reached: LogLink | null = null;
+  let own: number[] = [];
+  // Local steps since the last shared change, which a rebase may take back.
+  let local: number[] = [];
+  const take = (link: LogLink) => {
+    for (const step of link.steps) {
+      const index = start + steps.length;
+      steps.push(step);
+      if (step.kind === 'own' || step.kind === 'derived') local.push(index);
+      if (step.kind === 'own') own.push(index);
+      if (step.kind === 'undone') {
+        const back = local.pop();
+        own = own.filter((each) => each !== back);
+      }
+      if (step.kind === 'other') local = [];
+    }
+  };
+  return {
+    get start() {
+      return start;
+    },
+    get end() {
+      return start + steps.length;
+    },
+    get generation() {
+      return generation;
+    },
+    at: (index) => steps[index - start],
+    reach(link) {
+      const fresh: LogLink[] = [];
+      let at: LogLink | null = link;
+      for (; at && at !== reached; at = at.parent) fresh.push(at);
+      // A state that does not follow the last one reached, as after a state was set anew.
+      if (!at && reached) {
+        start += steps.length;
+        steps = [];
+        own = [];
+        local = [];
+        generation += 1;
+      }
+      for (const each of fresh.reverse()) take(each);
+      link.parent = null;
+      reached = link;
+    },
+    takeOwn() {
+      const taken = own;
+      own = [];
+      return taken;
+    },
+    forget(index) {
+      if (index <= start) return;
+      steps = steps.slice(index - start);
+      start = index;
+    },
+  };
+}

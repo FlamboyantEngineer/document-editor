@@ -9,6 +9,7 @@ import { joinBackward, setBlockType, splitBlock } from 'prosemirror-commands';
 import type { MarkType, Node } from 'prosemirror-model';
 import { liftListItem, sinkListItem, wrapInList } from 'prosemirror-schema-list';
 import { type Command, EditorState, type Transaction } from 'prosemirror-state';
+import { Transform } from 'prosemirror-transform';
 import { describe, expect, it } from 'vitest';
 import { readFixture } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
@@ -234,6 +235,19 @@ describe('an embedded block with no id of its own', () => {
   it('DOCE-COLLAB-6.10 keeps each table in its own shared type when one is inserted before it', () => {
     const a = file([table('b000000', 'cell text')]);
     const b = file([table('c000000', 'new'), table('b000000', 'cell text more')]);
+    expect(send(a, b)).toBe(0);
+  });
+
+  it('DOCE-COLLAB-6.10 changes a table’s caption in place when it gains an element id as its cell changes', () => {
+    const a = file([table('b000000', 'cell text')]);
+    let at = -1;
+    a.descendants((node, pos) => {
+      if (node.type.name === 'table_caption') at = pos;
+      return at < 0;
+    });
+    const b = new Transform(a)
+      .setNodeAttribute(at, 'dataId', 'd0000001')
+      .insert(positionOf(a, 'cell text') + 'cell text'.length, schema.text(' more')).doc;
     expect(send(a, b)).toBe(0);
   });
 

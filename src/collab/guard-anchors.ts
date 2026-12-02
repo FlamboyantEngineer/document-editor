@@ -64,12 +64,53 @@ function endAssociation(content: Node, suggestion: Suggestion): number {
   return formatsText ? 0 : -1;
 }
 
-/** Anchors an earlier capture placed, by suggestion id, with the one textblock that held each. */
-export type GuardAnchorCache = Map<string, { readonly block: Node; readonly anchor: GuardAnchor }>;
+/**
+ * Anchors an earlier capture placed, by suggestion id, with the one textblock that held each, and
+ * the suggestions whose marks each textblock of that capture held.
+ */
+interface GuardAnchorCache {
+  readonly anchors: Map<string, { readonly block: Node; readonly anchor: GuardAnchor }>;
+  blocks: Map<Node, readonly string[]>;
+}
+
+/** An empty anchor cache, for the captures of one scope. */
+export const createGuardAnchorCache = (): GuardAnchorCache => ({
+  anchors: new Map(),
+  blocks: new Map(),
+});
+
+// The suggestions whose marks a textblock's inline content holds.
+function suggestionsIn(block: Node): readonly string[] {
+  const ids = new Set<string>();
+  block.forEach((child) => {
+    for (const mark of child.marks)
+      if (SUGGESTED_TEXT.has(mark.type.name)) ids.add(String(mark.attrs.dataId));
+  });
+  return [...ids];
+}
+
+// The suggestions with marks in a textblock that is new to this capture or that it no longer
+// holds, whose runs may have changed anywhere; the capture's textblocks go to the cache.
+function touchedSuggestions(blocks: readonly Node[], cache: GuardAnchorCache): Set<string> {
+  const touched = new Set<string>();
+  const next = new Map<Node, readonly string[]>();
+  for (const block of blocks) {
+    let ids = cache.blocks.get(block);
+    if (!ids) for (const id of (ids = suggestionsIn(block))) touched.add(id);
+    next.set(block, ids);
+  }
+  for (const [block, ids] of cache.blocks)
+    if (!next.has(block)) for (const id of ids) touched.add(id);
+  cache.blocks = next;
+  return touched;
+}
 
 // The textblock that holds the whole of a stretch of a document, if one does, found by search over
 // one walk of the document's textblocks.
-function textblocksOf(content: Node): (stretch: { from: number; to: number }) => Node | null {
+function textblocksOf(content: Node): {
+  blocks: readonly Node[];
+  holder: (stretch: { from: number; to: number }) => Node | null;
+} {
   const starts: number[] = [];
   const blocks: Node[] = [];
   content.descendants((node, pos) => {
@@ -78,7 +119,7 @@ function textblocksOf(content: Node): (stretch: { from: number; to: number }) =>
     blocks.push(node);
     return false;
   });
-  return ({ from, to }) => {
+  const holder = ({ from, to }: { from: number; to: number }) => {
     let [low, high] = [0, starts.length];
     while (low < high) {
       const middle = (low + high) >> 1;
@@ -88,6 +129,7 @@ function textblocksOf(content: Node): (stretch: { from: number; to: number }) =>
     const block = blocks[low - 1];
     return block && to <= (starts[low - 1] as number) + block.content.size ? block : null;
   };
+  return { blocks, holder };
 }
 
 /**
@@ -96,17 +138,19 @@ function textblocksOf(content: Node): (stretch: { from: number; to: number }) =>
  * so text typed right before or right after it that is not part of it moves neither
  * (DOCE-COLLAB-7.2). Each run of text its marks cover is held the same way, for where text the room
  * held may carry it after a change (`laysOthersSuggestion`). A suggestion whose textblock a change
- * left as it was keeps the anchor `cache` holds for it: its text is the same shared text, which the
- * anchor follows, so only the suggestions the change touched are placed again.
+ * left as it was keeps the anchor `cache` holds for it while no textblock the change made or took
+ * away holds its marks: its text is the same shared text, which the anchor follows, so only the
+ * suggestions the change touched are placed again.
  */
 export function captureGuardAnchors(
   scope: RoomScope,
   content: Node | null,
-  cache: GuardAnchorCache = new Map(),
+  cache: GuardAnchorCache = createGuardAnchorCache(),
 ): readonly GuardAnchor[] {
   const suggestions = content ? suggestionsOf(content) : [];
   if (!content || !suggestions.length) {
-    cache.clear();
+    cache.anchors.clear();
+    cache.blocks.clear();
     return [];
   }
   let positions: GuardPositions | null = null;
@@ -116,14 +160,16 @@ export function captureGuardAnchors(
     runs ??= markRunsOf(content);
     return anchorOf(suggestion, { content, positions, runs });
   };
-  const textblockOf = textblocksOf(content);
+  const { blocks, holder } = textblocksOf(content);
+  const touched = touchedSuggestions(blocks, cache);
   const placed = suggestions.map((suggestion) => {
-    const block = textblockOf(suggestion);
-    const kept = block && cache.get(suggestion.id);
+    const block = holder(suggestion);
+    const kept = block && !touched.has(suggestion.id) && cache.anchors.get(suggestion.id);
     return { block, anchor: kept && kept.block === block ? kept.anchor : place(suggestion) };
   });
-  cache.clear();
-  for (const { block, anchor } of placed) if (block) cache.set(anchor.id, { block, anchor });
+  cache.anchors.clear();
+  for (const { block, anchor } of placed)
+    if (block) cache.anchors.set(anchor.id, { block, anchor });
   return placed.map(({ anchor }) => anchor);
 }
 
@@ -240,8 +286,8 @@ function endsInSameBlock(
 // under the same marks, which its anchor still names.
 function keptTextblocks(before: Node | null, after: Node) {
   if (!before) return () => false;
-  const blockBefore = textblocksOf(before);
-  const blockAfter = textblocksOf(after);
+  const blockBefore = textblocksOf(before).holder;
+  const blockAfter = textblocksOf(after).holder;
   return (was: Suggestion, is: Suggestion) => {
     const block = blockAfter(is);
     return block !== null && block === blockBefore(was);

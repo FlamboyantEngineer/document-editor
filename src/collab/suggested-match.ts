@@ -25,18 +25,45 @@ export function suggestionKey(marks: readonly Mark[]): string {
     .join(',');
 }
 
+const partsOf = (unit: MatchUnit): string[] => (unit.writer ?? '').split(',').filter(Boolean);
+
+// The suggestions keeping one character as another lays on it.
+const addedParts = (was: MatchUnit, is: MatchUnit): string[] => {
+  const before = partsOf(was);
+  return partsOf(is).filter((part) => !before.includes(part));
+};
+
 // Whether keeping a character as another would lay a suggestion on it that only text its writer
 // inserts carries: a suggested insertion, or a suggestion in place of another.
 const laysSuggestion = (was: MatchUnit, is: MatchUnit): boolean => {
-  const before = (was.writer ?? '').split(',').filter(Boolean);
-  const after = (is.writer ?? '').split(',').filter(Boolean);
-  const added = after.filter((part) => !before.includes(part));
+  const added = addedParts(was, is);
   return (
     added.length > 0 &&
     (added.some((part) => part.startsWith('insertion:')) ||
-      before.some((part) => !after.includes(part)))
+      partsOf(was).some((part) => !partsOf(is).includes(part)))
   );
 };
+
+// The pairs left once no kept character takes a suggested deletion that also covers new text. A
+// suggested deletion marks text the room holds, all of it kept; one over text the change inserts
+// moved, as text a join carries into another block does, and an equal character the room held
+// elsewhere kept under it would lay that suggestion on text it never covered (DOCE-COLLAB-7.2).
+function withoutMovedDeletions(
+  pairs: [number, number][],
+  a: readonly MatchUnit[],
+  b: readonly MatchUnit[],
+): [number, number][] {
+  const kept = new Set(pairs.map(([, y]) => y));
+  const moved = new Set(
+    b.flatMap((unit, y) =>
+      kept.has(y) ? [] : partsOf(unit).filter((part) => part.startsWith('deletion:')),
+    ),
+  );
+  if (moved.size === 0) return pairs;
+  return pairs.filter(
+    ([x, y]) => !addedParts(a[x] as MatchUnit, b[y] as MatchUnit).some((part) => moved.has(part)),
+  );
+}
 
 /**
  * The units two runs share, as index pairs in increasing order. Characters under the same
@@ -61,7 +88,7 @@ export function matchKept(a: readonly MatchUnit[], b: readonly MatchUnit[]): [nu
       .map(([x, y]): [number, number] => [x + from[0], y + from[1]])
       .filter(([x, y]) => !laysSuggestion(a[x] as MatchUnit, b[y] as MatchUnit));
   const ends: [number, number] = [a.length, b.length];
-  if (!first) return plain([0, 0], ends);
+  if (!first) return withoutMovedDeletions(plain([0, 0], ends), a, b);
   const pairs: [number, number][] = [];
   let at: [number, number] = [0, 0];
   for (const [x, y] of first) {
@@ -69,28 +96,34 @@ export function matchKept(a: readonly MatchUnit[], b: readonly MatchUnit[]): [nu
     at = [x + 1, y + 1];
   }
   pairs.push(...plain(at, ends));
-  return pairs;
+  return withoutMovedDeletions(pairs, a, b);
 }
 
-// The characters of inline content from one offset to another, each with its marks and the
-// suggestions it is under; null where it holds an inline node.
-function textUnits(content: Fragment, from: number, to: number) {
+// The units of inline content from one offset to another, each with its marks and the suggestions
+// it is under: a character, or an inline node, which matches only an equal node.
+function inlineUnits(content: Fragment, from: number, to: number) {
   const units: (MatchUnit & { readonly marks: readonly Mark[] })[] = [];
-  let text = true;
   content.nodesBetween(from, to, (node, pos) => {
-    if (!node.isText) text = false;
-    const value = node.text ?? '';
     const writer = suggestionKey(node.marks);
-    for (let at = Math.max(from, pos); text && at < Math.min(to, pos + value.length); at += 1)
+    if (!node.isText) {
+      units.push({
+        key: `\uFFFC${node.type.name}${JSON.stringify(node.attrs)}`,
+        writer,
+        marks: node.marks,
+      });
+      return false;
+    }
+    const value = node.text ?? '';
+    for (let at = Math.max(from, pos); at < Math.min(to, pos + value.length); at += 1)
       units.push({ key: value.charAt(at - pos), writer, marks: node.marks });
     return false;
   });
-  return text ? units : null;
+  return units;
 }
 
 /**
- * The change of inline content between two offsets, its text matched as `matchKept` matches it;
- * null where the changed range holds no suggestion, or an inline node. lib0's diff matches text by
+ * The change of inline content between two offsets, its units matched as `matchKept` matches them;
+ * null where the changed range holds no suggestion. lib0's diff matches text by
  * its characters alone, so where a change deletes a character under one writer's suggestion beside
  * an equal one under another's, it can keep the first and move it under the second's suggestion,
  * which the room's guard refuses (DOCE-COLLAB-7.2).
@@ -100,9 +133,9 @@ export function keptTextChange(
   b: Fragment,
   { start, endA, endB, layout }: { start: number; endA: number; endB: number; layout: RoomLayout },
 ): AnyDelta | null {
-  const was = textUnits(a, start, endA);
-  const is = textUnits(b, start, endB);
-  if (!was || !is || ![...was, ...is].some((unit) => unit.writer)) return null;
+  const was = inlineUnits(a, start, endA);
+  const is = inlineUnits(b, start, endB);
+  if (![...was, ...is].some((unit) => unit.writer)) return null;
   const change = delta.create();
   if (start > 0) change.retain(start);
   let [atA, atB] = [0, 0];

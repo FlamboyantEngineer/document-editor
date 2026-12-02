@@ -6,8 +6,9 @@
 import * as delta from 'lib0/delta';
 import type { Fragment, Node } from 'prosemirror-model';
 import { diffFragments } from '../utils/fragment-diff.js';
+import { appendChildrenGap } from './children-gap.js';
 import { type AnyDelta, contentToDelta, deltaAttrs, nodeToDelta } from './delta.js';
-import { appendFlowChange, type FlowDiffer, type FlowPlaces, passed } from './flow-diff.js';
+import { appendFlowChange, type FlowDiffer, type FlowPlaces } from './flow-diff.js';
 import { diffInlineByRanges } from './inline-change.js';
 import { isFlowContainer, ROOM_LAYOUT, type RoomLayout } from './room-layout.js';
 import type { ChangedRange } from './step-ranges.js';
@@ -33,16 +34,6 @@ function diffAttrs(change: Builder, { a, b, layout }: { a: Node; b: Node; layout
     if (JSON.stringify(was[key]) !== JSON.stringify(value)) change.setAttr(key, value);
   }
   for (const key of Object.keys(was)) if (!(key in is)) change.deleteAttr(key);
-}
-
-function insertAll(
-  content: Fragment,
-  { from, to, layout }: { from: number; to: number; layout: RoomLayout },
-): AnyDelta {
-  const inserted = delta.create();
-  for (let index = from; index < to; index += 1)
-    inserted.insert([nodeToDelta(content.child(index), layout)]);
-  return inserted.done();
 }
 
 // Where the children at two indexes stand, for the step places of a changed child.
@@ -89,67 +80,17 @@ function diffChildren(
   }
   let fromA = start;
   let fromB = start;
-  const gap = (toA: number, toB: number) => {
-    if (samePartsBetween(a, b, { fromA, toA, fromB, toB }))
-      for (let index = 0; index < toA - fromA; index += 1) {
-        const [atA, atB] = [fromA + index, fromB + index];
-        if (a.child(atA) === b.child(atB)) change.retain(1);
-        else
-          change.modify(
-            diffNodes(a.child(atA), b.child(atB), { places: within(atA, atB), layout }),
-          );
-      }
-    else appendGap(change, { a, b, fromA, toA, fromB, toB, layout });
-  };
+  const change1 = (atA: number, atB: number) =>
+    diffNodes(a.child(atA), b.child(atB), { places: within(atA, atB), layout });
+  const gap = (toA: number, toB: number) =>
+    appendChildrenGap(change, { a, b, fromA, toA, fromB, toB, layout, change: change1 });
   for (const [atA, atB] of pairedById(a, b, { start, endA, endB })) {
     gap(atA, atB);
-    change.modify(diffNodes(a.child(atA), b.child(atB), { places: within(atA, atB), layout }));
+    change.modify(change1(atA, atB));
     fromA = atA + 1;
     fromB = atB + 1;
   }
   gap(endA, endB);
-}
-
-// Whether the children between two kept ones are the same parts of their parent on both sides, as
-// a page's content and its footnotes: as many, each of the type of its place and without an element
-// id. Each is then changed in place; lib0's diff would compare their texts by character across
-// them, keeping one writer's suggested character for another's equal one (DOCE-COLLAB-7.2).
-function samePartsBetween(
-  a: Fragment,
-  b: Fragment,
-  { fromA, toA, fromB, toB }: { fromA: number; toA: number; fromB: number; toB: number },
-): boolean {
-  if (toA - fromA !== toB - fromB || toA === fromA) return false;
-  for (let index = 0; index < toA - fromA; index += 1) {
-    const [x, y] = [a.child(fromA + index), b.child(fromB + index)];
-    if (x.type !== y.type || x.isTextblock || idOf(x) !== null || idOf(y) !== null) return false;
-  }
-  return true;
-}
-
-// The children between two kept ones, compared as lib0 compares them, passed whole so the kept
-// child after them is changed where it is.
-function appendGap(
-  change: Builder,
-  gap: {
-    a: Fragment;
-    b: Fragment;
-    fromA: number;
-    toA: number;
-    fromB: number;
-    toB: number;
-    layout: RoomLayout;
-  },
-): void {
-  const { a, b, fromA, toA, fromB, toB, layout } = gap;
-  if (toA === fromA && toB === fromB) return;
-  const between = delta.diff(
-    insertAll(a, { from: fromA, to: toA, layout }),
-    insertAll(b, { from: fromB, to: toB, layout }),
-  );
-  change.append(between);
-  const left = toA - fromA - passed(between);
-  if (left > 0) change.retain(left);
 }
 
 // A child's element id, or null when it has none.
