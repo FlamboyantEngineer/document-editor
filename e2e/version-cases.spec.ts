@@ -416,6 +416,11 @@ test.describe('version cases lab', () => {
         });
     const breakBar = await barOf('hr[data-page-break]');
     expect(breakBar).toMatchObject({ height: '16px', color: 'rgb(0, 221, 0)' });
+    // Its line, drawn as its border's image, is in the insertions' color too.
+    const breakLine = await pageBreak.evaluate(
+      (element) => getComputedStyle(element).borderImageSource,
+    );
+    expect(breakLine).toBe('linear-gradient(rgb(0, 221, 0), rgb(0, 221, 0))');
     const ruleBar = await rule.evaluate(
       (element) =>
         element.getBoundingClientRect().left +
