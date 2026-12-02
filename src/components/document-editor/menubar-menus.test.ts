@@ -1,10 +1,36 @@
+import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
 import { EditorState } from 'prosemirror-state';
+import { EditorView } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
+import { installEditorDom } from '../../../test/editor-dom.js';
 import { createEditLock } from '../../engine/index.js';
 import { createEditorContext } from './editor-context.js';
 import { DEFAULT_EDITOR_LABELS } from './editor-labels.js';
 import { menubarMenus } from './menubar-menus.js';
+
+installEditorDom();
+
+// The Edit menu's items, apart from its separators, for a view the writer can edit or reads.
+function editItems(editable: boolean) {
+  const state = EditorState.create({ schema: documentSchema });
+  const view = new EditorView(document.body.appendChild(document.createElement('div')), { state });
+  const context = createEditorContext(view, state, { editable, labels: DEFAULT_EDITOR_LABELS });
+  const menus = menubarMenus(context, {
+    view,
+    groups: [],
+    openFind: () => undefined,
+    openReplace: () => undefined,
+    zoom: null,
+  });
+  const entries = menus.find((menu) => menu.id === 'edit')?.entries(context) ?? [];
+  view.destroy();
+  return entries.filter((entry) => entry.type !== 'separator');
+}
+
+// Whether each item starts its label where the others do: with an icon, or inset as if it had one.
+const linedUp = (entries: readonly MenuEntry[]) =>
+  entries.every((entry) => entry.type === 'separator' || 'icon' in entry || entry.inset === true);
 
 function zoomEntries(value: number, levels: readonly number[]) {
   const onChange = vi.fn<(zoom: number) => void>();
@@ -88,5 +114,55 @@ describe('menubarMenus', () => {
         });
       }
     }
+  });
+
+  it('DOCE-EDITOR-4.10 offers the clipboard, finding and replacing in Edit, labels lined up', () => {
+    const items = editItems(true);
+    expect(items.map((entry) => entry.id)).toEqual([
+      'cut',
+      'copy',
+      'paste',
+      'paste-text',
+      'select-all',
+      'find',
+      'replace',
+    ]);
+    expect(linedUp(items)).toBe(true);
+    expect(items.find((entry) => entry.id === 'paste-text')).toMatchObject({ inset: true });
+  });
+
+  it('DOCE-EDITOR-4.10 leaves Replace out while the document is read', () => {
+    const items = editItems(false);
+    expect(items.map((entry) => entry.id)).not.toContain('replace');
+    expect(items.find((entry) => entry.id === 'cut')).toMatchObject({ isDisabled: true });
+  });
+
+  it("DOCE-EDITOR-4.10 lines up a host's menu and leaves a menu without icons as it is", () => {
+    const state = EditorState.create({ schema: documentSchema });
+    const context = createEditorContext(null, state, {
+      editable: true,
+      labels: DEFAULT_EDITOR_LABELS,
+    });
+    const icon = () => null;
+    const menus = menubarMenus(
+      context,
+      { view: null, groups: [], openFind: null, zoom: null },
+      {
+        items: [
+          {
+            menu: 'host',
+            label: 'Host',
+            entries: () => [
+              { id: 'one', label: 'One', icon },
+              { id: 'two', label: 'Two', items: [{ id: 'three', label: 'Three' }] },
+            ],
+          },
+        ],
+      },
+    );
+    const host = menus.find((menu) => menu.id === 'host')?.entries(context) ?? [];
+    expect(host[1]).toMatchObject({ inset: true, items: [{ id: 'three' }] });
+    const submenu = host[1]?.type === undefined ? (host[1]?.items ?? []) : [];
+    expect(submenu[0]).not.toHaveProperty('inset');
   });
 });

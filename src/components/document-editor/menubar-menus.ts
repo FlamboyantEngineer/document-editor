@@ -1,8 +1,10 @@
-// The menubar's menus as data: File, with the host's exports, Edit, View, Insert, Format and Tools. They are built from the
-// toolbar's own items, so the menus and the toolbar run the same commands, beside entries the
-// toolbar has no room for: selecting everything, finding, the layouts, the zoom and the tools. The
-// host adds entries to any menu, or a menu of its own, and arranges them.
+// The menubar's menus as data: File, with the host's exports, Edit, View, Insert, Format and
+// Tools. They are built from the toolbar's own items, so the menus and the toolbar run the same
+// commands, beside entries the toolbar has no room for: the clipboard, selecting everything,
+// finding and replacing, the layouts, the zoom and the tools. The host adds entries to any menu, or
+// a menu of its own, and arranges them.
 
+import { TableGlyph } from '@flamboyantengineer/ui-components/core';
 import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
 import { findNextZoomLevel } from '@flamboyantengineer/ui-components/zoom-control';
 import {
@@ -13,9 +15,12 @@ import {
   shortcutLabel,
   shortcutsOf,
 } from '../../engine/index.js';
+import { clipboardEntries } from './clipboard-entries.js';
 import { exportEntries } from './document-menu.js';
 import type { EditorZoom } from './document-status-bar.js';
 import { type EditorContext, unavailableReason } from './editor-context.js';
+import type { FigurePasteOptions } from './figure-paste.js';
+import { alignMenuIcons } from './menu-icons.js';
 import { markupEntries, modeEntries, type ShellFeatures } from './mode-controls.js';
 import { itemAvailability, type ToolbarGroup, type ToolbarItem } from './toolbar-items.js';
 import { toolsEntries, type ToolsFeatures } from './tools-entries.js';
@@ -49,6 +54,10 @@ export interface DocumentMenubarOptions {
 export interface MenubarFeatures extends ToolsFeatures {
   readonly groups: readonly ToolbarGroup[];
   readonly openFind: (() => void) | null;
+  /** Opens the find bar at its replacement; null while the editor has no find bar. */
+  readonly openReplace?: (() => void) | null | undefined;
+  /** How Edit > Paste takes images, as a paste from the keyboard does. */
+  readonly images?: FigurePasteOptions | null | undefined;
   readonly zoom?: EditorZoom | null;
   /** What the mode and markup controls change, while the host offers them. */
   readonly shell?: ShellFeatures | undefined;
@@ -113,11 +122,22 @@ function fileEntries(context: EditorContext, exports: DocumentExports | undefine
   return items.length === 0 ? [] : [{ id: 'export', label: context.labels.exportMenu, items }];
 }
 
+// Edit's entries: the history, the clipboard as the context menu offers it, then selecting all,
+// finding and replacing.
 function editEntries(context: EditorContext, features: MenubarFeatures): MenuEntry[] {
-  const { labels } = context;
+  const { labels, view } = context;
   const shortcuts = shortcutsOf(context.state);
+  const editable = context.editable && !context.locked;
+  const finding = (id: 'find' | 'replace', label: string, open: (() => void) | null | undefined) =>
+    open ? [{ id, label, shortcut: shortcutLabel(shortcuts, id), onAction: open }] : [];
   return [
     ...groupEntries(features, 'history', context),
+    ...(view
+      ? [
+          separator('edit-clipboard'),
+          ...clipboardEntries(view, { labels, editable, images: features.images }),
+        ]
+      : []),
     separator('edit-select'),
     {
       id: 'select-all',
@@ -125,16 +145,8 @@ function editEntries(context: EditorContext, features: MenubarFeatures): MenuEnt
       shortcut: shortcutLabel(shortcuts, 'select-all'),
       onAction: () => context.run(selectDocumentContent),
     },
-    ...(features.openFind
-      ? [
-          {
-            id: 'find',
-            label: labels.find,
-            shortcut: shortcutLabel(shortcuts, 'find'),
-            onAction: features.openFind,
-          },
-        ]
-      : []),
+    ...finding('find', labels.find, features.openFind),
+    ...finding('replace', labels.replaceInDocument, editable ? features.openReplace : null),
   ];
 }
 
@@ -228,6 +240,7 @@ const insertEntries = (context: EditorContext, features: MenubarFeatures): MenuE
   {
     id: 'insert-table',
     label: context.labels.insertTable,
+    icon: TableGlyph,
     ...unavailable(context, !context.canRun(insertTable({ rows: 3, columns: 3 }))),
     onAction: () => context.run(insertTable({ rows: 3, columns: 3 })),
   },
@@ -250,7 +263,8 @@ const BUILT_IN_MENUS = {
 
 /**
  * The menubar's menus, with the host's entries, arranged as the host asks. A menu builds its entries
- * when asked for them (`entries`); a menu without entries at `context` is left out.
+ * when asked for them (`entries`), its labels lined up whether or not an item draws an icon; a menu
+ * without entries at `context` is left out.
  */
 export function menubarMenus(
   context: EditorContext,
@@ -279,6 +293,9 @@ export function menubarMenus(
       menus[index] = { ...menu, entries: (shown) => [...entries(shown), ...item.entries(shown)] };
     } else menus.push({ id: item.menu, label: item.label ?? item.menu, entries: item.entries });
   }
-  const arranged = options.arrange ? options.arrange(menus) : menus;
+  const arranged = (options.arrange ? options.arrange(menus) : menus).map((menu) => {
+    const { entries } = menu;
+    return { ...menu, entries: (shown: EditorContext) => alignMenuIcons(entries(shown)) };
+  });
   return arranged.filter((menu) => menu.entries(context).length > 0);
 }
