@@ -43,6 +43,14 @@ function readInline(content: Fragment, author: string) {
   return { own, plain };
 }
 
+// Whether every character of `part` is in `whole`, in order.
+function holdsInOrder(whole: string, part: string): boolean {
+  let at = 0;
+  for (let index = 0; index < whole.length && at < part.length; index += 1)
+    if (whole[index] === part[at]) at += 1;
+  return at >= part.length;
+}
+
 /** A run of the writer's text a change left without their insertion, where the change put it. */
 interface Unmarked {
   readonly from: number;
@@ -68,9 +76,10 @@ function unmarkedRuns(step: ReplaceStep, before: ProseMirrorNode, author: string
     offset += node.nodeSize;
     if (!typed || !isPlain(node) || was.plain.includes(typed)) return;
     for (const { mark, text } of was.own.values()) {
-      // An acceptance, or a change of other marks, brings back every character of the insertion,
-      // in however many runs; only a rejection leaves some of it out.
-      if (added.includes(text) || !text.includes(typed)) continue;
+      // An acceptance, or a change of other marks, brings back every character of the insertion
+      // in order, in however many runs and with whatever others typed between them; only a
+      // rejection leaves some of it out.
+      if (holdsInOrder(added, text) || !text.includes(typed)) continue;
       runs.push({ from: start, to: start + typed.length, mark });
       return;
     }
