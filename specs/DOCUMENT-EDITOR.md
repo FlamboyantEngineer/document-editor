@@ -433,6 +433,13 @@ While the editing keeps a content limit (DOCE-EDITING-10.2), the words item shal
 Implementation: `src/components/document-editor/status-items.tsx`
 Verification: `src/components/document-editor/writing-decorations.test.tsx`
 
+### DOCE-EDITOR-5.8 - A narrow status bar
+
+The status bar shall keep its items on one line and never make the editor wider than its frame. While its start and end do not fit beside each other, its items give way one at a time, in this order: the words (`words`), the proofing menu and status (`proofing`), the zoom (`zoom`) and the layout switch (`layout`); the page, the mode, the connection, the save status and the host's own items stay. An item that gave way moves, as the bar would show it, to the popover of a button at the bar's end (`de-document-editor__status-more`, named by the `moreStatus` label; the popover `de-document-editor__status-overflow`), which shows only while an item has given way; it comes back to the bar, the last to leave first, once the room it took is free again. The bar measures itself as it is drawn and whenever it or its ends change size. In the reference sheet the menubar above the toolbar wraps its menus to a second row rather than make the editor wider.
+
+Implementation: `src/components/document-editor/document-status-bar.tsx`, `src/components/document-editor/status-fit.ts`, `labs/reference/editor-chrome.css`
+Verification: `e2e/full-editor.spec.ts`
+
 ## DOCE-EDITOR-6 - Host integration
 
 ### DOCE-EDITOR-6.1 - Notifications
@@ -844,6 +851,8 @@ Verification: `src/components/document-panels/side-panel-counts.test.tsx`, `src/
 | `de-document-editor__status-end`        | slot      |                                                                                   | The items at the status bar's end, the layout switch and the zoom by default.                                      |
 | `de-document-editor__layout-toggle`     | slot      |                                                                                   | The status bar's page and web view buttons.                                                                        |
 | `de-document-editor__status-item`       | slot      |                                                                                   | An item of the status bar.                                                                                         |
+| `de-document-editor__status-more`       | slot      |                                                                                   | The status bar's button showing the items it has no room for (DOCE-EDITOR-5.8).                                    |
+| `de-document-editor__status-overflow`   | slot      |                                                                                   | The popover holding the status items the bar has no room for (DOCE-EDITOR-5.8).                                    |
 | `de-document-editor__proofing-status`   | slot      |                                                                                   | The status bar's proofing status and its button (DOCE-PROOFING-3.1).                                               |
 | `de-document-editor__proofing-language` | slot      |                                                                                   | The status bar's proofing menu (DOCE-PROOFING-3.5).                                                                |
 | `de-document-editor__presence`          | slot      |                                                                                   | The toolbar's avatars of the other people (DOCE-COLLAB-1.3).                                                       |

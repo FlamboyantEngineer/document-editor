@@ -11,6 +11,7 @@ import type { ReserveCluster } from '../layout-engine/reserved-boxes.js';
 import { askBefore } from '../utils/ask-before.js';
 import { familyKey } from '../utils/font-keys.js';
 import { createServedFaces, type ServedFontDrawing } from './served-faces.js';
+import { reportUnserved } from './unserved-characters.js';
 
 /** Why the document is shown in the web layout, with the browser's own lines. */
 export type BrowserLayoutReason =
@@ -246,6 +247,8 @@ function servedFonts(
 ): ServedFonts {
   const files = fonts.files?.bind(fonts);
   const widths = widthSource(measurer);
+  // The characters no served face draws, told to the host (DOCE-HOST-1.14.3).
+  const stopReport = reportUnserved(fonts, measurer.onMissing);
   let destroyed = false;
   const isDone = () => destroyed || signal?.aborted;
   let installing = Promise.resolve<FontBatch>(NOTHING);
@@ -300,6 +303,7 @@ function servedFonts(
     add: (wanted) => (isDone() ? Promise.resolve(false) : families.request(wanted)),
     destroy() {
       destroyed = true;
+      stopReport();
       families.stop();
       widths.stop();
       faces.destroy();

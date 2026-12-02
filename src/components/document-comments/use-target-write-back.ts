@@ -19,6 +19,11 @@ const DELAY = 800;
 
 const keyOf = (target: CommentTarget) => JSON.stringify([target.quote, target.ranges]);
 
+// The quote a thread takes from its target: the target's, unless that is blank, as for a thread on
+// an object alone, whose quote names the object (DOCE-COMMENTS-2.47).
+const quoteOf = (thread: CommentThread, target: CommentTarget) =>
+  target.quote.trim() ? target.quote : thread.quote;
+
 // The target of a thread whose text an edit deleted: its quote, and no place.
 function lostTarget(thread: CommentThread): CommentTarget | null {
   if (!thread.target?.ranges.length) return null;
@@ -41,7 +46,8 @@ function movedTargets(
       describeCommentTarget(state, thread.id) ?? (lost.has(thread.id) ? lostTarget(thread) : null);
     if (!target) continue;
     const stored = thread.target;
-    if (stored && keyOf(stored) === keyOf(target) && thread.quote === target.quote) continue;
+    if (stored && keyOf(stored) === keyOf(target) && quoteOf(thread, target) === thread.quote)
+      continue;
     moved.push({ threadId: thread.id, target });
   }
   return moved;
@@ -87,7 +93,9 @@ export function useTargetWriteBack({
           const key = keyOf(target);
           asked.current.set(threadId, key);
           if (previous.get(threadId) === key) continue;
-          void update?.(threadId, { target, quote: target.quote }).catch(() => undefined);
+          const thread = threads.get(threadId);
+          const quote = thread ? quoteOf(thread, target) : target.quote;
+          void update?.(threadId, { target, quote }).catch(() => undefined);
         }
         return false;
       },
