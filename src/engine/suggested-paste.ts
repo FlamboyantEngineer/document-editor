@@ -4,6 +4,7 @@
 import type { Fragment, Mark, Node as ProseMirrorNode, Slice } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
 import { addMarkInOrder } from '../model/index.js';
+import { noteCopiedStep } from './provenance.js';
 import {
   insertedBlock,
   isOwnInserted,
@@ -185,11 +186,18 @@ function strikeAndPaste(
       addMarkInOrder(tr, range, markOf(suggesting, suggesting.deletion, id));
   }
   const size = inserted.reduce((sum, node) => sum + node.nodeSize, 0);
+  // The blocks copy the struck text, which keeps its writers' contributor marks, as a split's
+  // halves do; the pasted text between is inserted again in a step of its own, as the writer's.
+  noteCopiedStep(tr);
   tr.insert(end, inserted);
-  markBlocksCopied(suggesting, [end, end + size], id);
   // The pasted text, between the first block's text before the range and the last's after it.
   const pastedFrom = end + 1 + tr.doc.resolve(from).parentOffset;
   const pastedTo = end + size - 1 - (last.node.content.size - tr.doc.resolve(to).parentOffset);
+  if (pastedFrom < pastedTo) {
+    const pasted = tr.doc.slice(pastedFrom, pastedTo);
+    tr.delete(pastedFrom, pastedTo).replace(pastedFrom, pastedFrom, pasted);
+  }
+  markBlocksCopied(suggesting, [end, end + size], id);
   if (pastedFrom < pastedTo) markBlocksInserted(suggesting, [pastedFrom, pastedTo], id);
   return pastedTo;
 }

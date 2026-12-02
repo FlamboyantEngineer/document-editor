@@ -57,6 +57,8 @@ export interface ObjectLabels {
   readonly editLink: string;
   readonly removeLink: string;
   readonly linkAddress: string;
+  /** Says the link dialog's text is not a whole address it can link to. */
+  readonly linkAddressInvalid: string;
   readonly footnote: string;
   readonly editFootnote: string;
   readonly goToFootnoteReference: string;
@@ -208,6 +210,7 @@ export const DEFAULT_OBJECT_LABELS: ObjectLabels = {
   editLink: 'Edit link…',
   removeLink: 'Remove link',
   linkAddress: 'Address',
+  linkAddressInvalid: 'Enter a whole web, mail or telephone address, such as https://example.com.',
   footnote: 'Footnote',
   editFootnote: 'Edit footnote',
   goToFootnoteReference: 'Go to footnote reference',

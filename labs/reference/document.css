@@ -2275,6 +2275,19 @@ a.de-contents__entry {
 }
 
 /*
+ * A card away from the viewport skips its rendering, keeping the height it was last drawn at (a
+ * one-comment card's until it is first drawn): beside 500 threads the cards hold 16,000 elements,
+ * which the browser otherwise lays out and hit-tests again after each key, about 4 ms a key
+ * (DOCE-COMMENTS-3.7). The card inside is moved by its offset and draws its frame and focus rings
+ * just outside itself, so nothing it draws is clipped.
+ */
+.de-document-comments__margin[data-presentation='cards'] > .ui-annotation-layer__card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 138px;
+  overflow-clip-margin: 100vw;
+}
+
+/*
  * DOCE-COMMENTS-3.5: with markers, each entry starts where its marker is placed beside its page,
  * and the card it opens hangs from the marker's start rather than its end. Only the markers' entries:
  * the cards presentation's cards keep the margin's one width (DOCE-COMMENTS-3.1).

@@ -1,7 +1,9 @@
 // What a change of the annotation layer's content can have moved, so the margin measures again
 // only the anchors it can have moved (DOCE-COMMENTS-3.7): a change inside a block of the pages
 // whose height stays the same moves no line outside that block, so only the anchors in it can
-// have moved; any other change, or a block whose height changed, can have moved them all.
+// have moved; a block whose height changed moves the lines of its own page alone, while that page
+// keeps its height, since lines that move to another page change that page's blocks; any other
+// change can have moved them all.
 
 import type { AnnotationRect } from '@flamboyantengineer/ui-components/annotation-layer';
 import { isElement } from '../../utils/is-element.js';
@@ -10,11 +12,17 @@ import type { AnchorTarget, LayerMeasurement } from './anchor-rects.js';
 // A block of a page's content: what typing changes without moving the lines of any other block.
 const BLOCK = '.pm-page-content > *';
 
+// A page, whose lines a block of another height moves; a page's own height holds the next pages.
+const PAGE = '.pm-page';
+
 // The layer's own output, which moves no anchor: its marks and its margin of cards (the base
 // library's hook classes).
 const OWN_OUTPUT = '.ui-annotation-layer__marks, .ui-annotation-layer__margin';
 
-/** The blocks of the pages a change touched, or `whole` when it can have moved any anchor. */
+/**
+ * The blocks of the pages a change touched, and the content of each page whose blocks it added or
+ * removed, or `whole` when it can have moved any anchor.
+ */
 export type ContentChange = 'whole' | ReadonlySet<Element>;
 
 const elementOf = (node: Node): Element | null => (isElement(node) ? node : node.parentElement);
@@ -25,19 +33,28 @@ const isUnchanged = (record: MutationRecord, element: Element) =>
   record.attributeName !== null &&
   record.oldValue === element.getAttribute(record.attributeName);
 
+// The content of a page, whose blocks the editor adds, removes or replaces in place.
+const PAGE_CONTENT = '.pm-page-content';
+
 /**
- * The blocks a set of mutations of the layer's content touched; `whole` when one touched what
- * holds the blocks (a page, its regions, the blocks' list, the layer); null when only the layer's
- * own marks and cards changed, which move no anchor.
+ * The blocks a set of mutations of the layer's content touched, with the content of a page whose
+ * blocks were added, removed or replaced, which moves the lines of that page alone; `whole` when one
+ * touched what holds the pages' content (a page, its regions, the pages' list, the layer); null
+ * when only the layer's own marks and cards changed, which move no anchor. A node no longer in the
+ * document moves nothing itself: its removal is recorded where it was.
  */
 export function changedBlocks(records: readonly MutationRecord[]): ContentChange | null {
   const blocks = new Set<Element>();
   let own = true;
   for (const record of records) {
     const element = elementOf(record.target);
-    if (!element || element.closest(OWN_OUTPUT) || isUnchanged(record, element)) continue;
+    if (!element?.isConnected || element.closest(OWN_OUTPUT) || isUnchanged(record, element)) {
+      continue;
+    }
     own = false;
-    const block = element.closest(BLOCK);
+    const block =
+      element.closest(BLOCK) ??
+      (record.type === 'childList' && element.matches(PAGE_CONTENT) ? element : null);
     if (!block) return 'whole';
     blocks.add(block);
   }
@@ -56,6 +73,17 @@ export function selectionBlock(layer: HTMLElement): Element | null {
   const node = selection?.rangeCount ? selection.getRangeAt(0).startContainer : null;
   const element = node && layer.contains(node) ? elementOf(node) : null;
   return element?.closest(BLOCK) ?? null;
+}
+
+/** The pages holding the blocks, each once; null when one of them is on no page. */
+export function pagesOf(blocks: Iterable<Element | null>): Element[] | null {
+  const pages = new Set<Element>();
+  for (const block of blocks) {
+    const page = block?.closest(PAGE);
+    if (!page) return null;
+    pages.add(page);
+  }
+  return [...pages];
 }
 
 /**
@@ -94,23 +122,29 @@ const overlaps = (rect: AnnotationRect, box: AnnotationRect) =>
   rect.left <= box.left + box.width &&
   box.left <= rect.left + rect.width;
 
-// The key of each target by what marks it in the document.
-const markName = (target: AnchorTarget) =>
-  target.kind === 'selection' ? 'selection' : `${target.kind}:${target.id}`;
-
-// The marks inside a block, by the target name each one marks.
-function marksIn(block: Element): string[] {
-  const names: string[] = [];
+// The ids marked inside a block, by the kind of target each mark marks.
+function marksIn(block: Element, found: { comment: Set<string>; suggestion: Set<string> }) {
   for (const mark of block.querySelectorAll('mark[data-comment-id]')) {
-    names.push(`comment:${mark.getAttribute('data-comment-id') ?? ''}`);
+    found.comment.add(mark.getAttribute('data-comment-id') ?? '');
   }
   for (const mark of block.querySelectorAll(
     'ins[data-id], del[data-id], [data-suggestion-split-id]',
   )) {
     const id = mark.getAttribute('data-suggestion-split-id') ?? mark.getAttribute('data-id');
-    names.push(`suggestion:${id ?? ''}`);
+    found.suggestion.add(id ?? '');
   }
-  return names;
+}
+
+// Whether any of an anchor's rectangles overlaps any of the boxes.
+function overlapsAny(
+  rects: readonly AnnotationRect[] | undefined,
+  boxes: readonly AnnotationRect[],
+) {
+  if (!rects) return false;
+  for (const rect of rects) {
+    for (const box of boxes) if (overlaps(rect, box)) return true;
+  }
+  return false;
 }
 
 /**
@@ -122,14 +156,14 @@ export function targetsIn(
   targets: ReadonlyMap<string, AnchorTarget>,
   rects: LayerMeasurement['rects'],
 ): Map<string, AnchorTarget> {
-  const names = new Set(blocks.flatMap(marksIn));
+  const marked = { comment: new Set<string>(), suggestion: new Set<string>() };
+  for (const block of blocks) marksIn(block, marked);
   const moved = new Map<string, AnchorTarget>();
   for (const [key, target] of targets) {
-    const was = rects.get(key) ?? [];
     const inside =
       target.kind === 'selection' ||
-      names.has(markName(target)) ||
-      was.some((rect) => boxes.some((box) => overlaps(rect, box)));
+      marked[target.kind].has(target.id) ||
+      overlapsAny(rects.get(key), boxes);
     if (inside) moved.set(key, target);
   }
   return moved;
