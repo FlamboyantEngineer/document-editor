@@ -168,4 +168,44 @@ describe('the slash menu', () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(menu()).toBeNull();
   });
+
+  it("DOCE-EDITOR-4.22 runs the host's option on the document without the typed text", async () => {
+    const seen: string[] = [];
+    const { user, type } = await setup({
+      slashMenu: {
+        items: [
+          {
+            id: 'sample',
+            label: 'Sample block',
+            keywords: ['demo'],
+            run: (context) => seen.push(context.state.doc.textContent),
+          },
+        ],
+      },
+    });
+    type('/demo');
+    await screen.findByRole('option', { name: 'Sample block' });
+    await user.keyboard('{Enter}');
+    expect(seen).toEqual(['Intro']);
+  });
+
+  it('DOCE-EDITOR-4.22 draws the icons only while every option offered has one', async () => {
+    const icons = () => document.querySelectorAll('[role="option"] svg').length;
+    const { type } = await setup();
+    type('/');
+    await screen.findByRole('listbox', { name: 'Insert' });
+    expect(screen.getByRole('option', { name: /Bulleted list/ })).toBeInTheDocument();
+    expect(icons()).toBe(0);
+  });
+
+  it('DOCE-EDITOR-4.22 draws them when the host keeps only options with icons', async () => {
+    const { type } = await setup({
+      slashMenu: { arrange: (items) => items.filter((item) => item.icon !== undefined) },
+    });
+    type('/');
+    await screen.findByRole('listbox', { name: 'Insert' });
+    const options = screen.getAllByRole('option');
+    expect(options.length).toBeGreaterThan(1);
+    for (const option of options) expect(option.querySelector('svg')).not.toBeNull();
+  });
 });

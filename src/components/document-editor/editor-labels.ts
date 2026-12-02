@@ -153,6 +153,8 @@ export interface DocumentEditorLabels
     Record<'editing' | 'reviewing' | 'viewing' | 'idle' | 'away', string>
   >;
   readonly find: string;
+  /** The Edit menu's entry that opens the find bar at its replacement. */
+  readonly replaceInDocument: string;
   /** Names the search pane's query box, apart from the find bar's. */
   readonly searchDocument: string;
   /** Names where a search result is when no heading comes before it. */
@@ -277,6 +279,7 @@ export const DEFAULT_EDITOR_LABELS: DocumentEditorLabels = {
     away: 'Away',
   },
   find: 'Find in document',
+  replaceInDocument: 'Replace in document',
   searchDocument: 'Search the document',
   searchNoSection: 'Untitled section',
   matchCase: 'Match case',

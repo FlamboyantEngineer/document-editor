@@ -122,32 +122,46 @@ function runOn(view: EditorView | null): (command: Command) => void {
   };
 }
 
+// What a context reads from its state: the state, whether its selection is locked, and the
+// commands and marks that apply there.
+function stateParts(view: EditorView | null, state: EditorState, editable: boolean) {
+  const locked = isPositionLocked(state, state.selection.head);
+  return {
+    state,
+    locked,
+    canRun: (command: Command) =>
+      editable && !locked && view !== null && command(state, undefined, view),
+    isActive: (name: string, attrs?: Attrs) => isActive(state, name, attrs),
+  };
+}
+
 /** The editor context for a view and a state. */
 export function createEditorContext(
   view: EditorView | null,
   state: EditorState,
   options: EditorContextOptions,
 ): EditorContext {
-  const locked = isPositionLocked(state, state.selection.head);
   const { openDialog = () => undefined, editable, labels, run = runOn(view) } = options;
   return {
     view,
-    state,
+    ...stateParts(view, state, editable),
     editable,
     labels,
-    locked,
     mode: editingModeOf(options),
     suggesting: editable && (options.suggesting ?? false),
     markup: options.markup ?? 'all',
     layout: options.layout ?? 'page',
     zoom: options.zoom ?? 100,
     openDialog,
-    canRun: (command) =>
-      options.editable && !locked && view !== null && command(state, undefined, view),
-    isActive: (name, attrs) => isActive(state, name, attrs),
     run,
   };
 }
+
+/** The same editor context on another state of its view, as once a command has run. */
+export const contextOnState = (context: EditorContext, state: EditorState): EditorContext => ({
+  ...context,
+  ...stateParts(context.view, state, context.editable),
+});
 
 /**
  * Why the writer cannot change the document at the selection, for a control's disabled reason:
