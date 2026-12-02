@@ -1,21 +1,32 @@
 // Text a writer typed beside their own earlier text while another writer's change took that text
-// away, as typing in one's own pending insertion while it is rejected does: the room answers it as
-// a conflict, never as a change outside the writer's rights (DOCE-COLLAB-7.4).
+// away, or took its insertion mark off, as typing in one's own pending insertion while it is
+// rejected or accepted does: the room answers it as a conflict, never as a change outside the
+// writer's rights (DOCE-COLLAB-7.4).
 
 import * as Y from '@y/y';
 
 const isFormat = (item: Y.Item) => item.content instanceof Y.ContentFormat;
 
-// The nearest item beside one, past the formats the change itself inserted.
+// Text the writer's client wrote before the change, which the room still holds.
+const isOwnKeptText = (item: Y.Item, inserted: Y.IdSet) =>
+  !item.deleted &&
+  item.content instanceof Y.ContentString &&
+  !inserted.hasId(item.id) &&
+  inserted.clients.has(item.id.client);
+
+// The nearest item beside one, past the formats the change itself inserted and past text the
+// writer's client wrote before, as the rest of an insertion one types inside.
 function besideOf(item: Y.Item, side: 'left' | 'right', inserted: Y.IdSet): Y.Item | null {
   let next = item[side];
-  while (next && isFormat(next) && inserted.hasId(next.id)) next = next[side];
+  while (next && (isFormat(next) ? inserted.hasId(next.id) : isOwnKeptText(next, inserted)))
+    next = next[side];
   return next;
 }
 
-// Whether an item sits beside text the same writer's client inserted and another change deleted
-// before this one, or after the change's own text there. A room may have dropped what the deleted
-// text was, its formats too, but keeps which client wrote it.
+// Whether an item sits beside text or a format the same writer's client inserted and another change
+// deleted before this one, or after the change's own text there. A rejection deletes the writer's
+// text; an acceptance keeps it but deletes the formats that marked it as their insertion. A room may
+// have dropped what the deleted text or format was, but keeps which client wrote it.
 function besideOwnDeleted(item: Y.Item, transaction: Y.Transaction): boolean {
   const { insertSet, deleteSet } = transaction;
   const ownGone = (other: Y.Item | null) =>
@@ -30,8 +41,8 @@ function besideOwnDeleted(item: Y.Item, transaction: Y.Transaction): boolean {
 
 /**
  * Whether a change only types text beside the writer's own earlier text that another writer's
- * change has taken away meanwhile, as typing in one's own pending insertion while it is rejected
- * does: an honest change that no longer merges, which the room answers as a conflict, never as a
+ * change has taken away, or taken its insertion mark off, meanwhile, as typing in one's own pending
+ * insertion while it is rejected or accepted does: an honest change that no longer merges, which the room answers as a conflict, never as a
  * change outside the writer's rights.
  */
 export function typesBesideOwnTakenText(transaction: Y.Transaction): boolean {
