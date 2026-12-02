@@ -8,6 +8,7 @@ import {
   readFixture,
   sharedDocument,
 } from '../../test/collab-fixtures.js';
+import { documentSchema } from '../../test/document-markup.js';
 
 // A document of one paragraph holding `text`.
 const paragraph = (text: string): Node =>
@@ -113,6 +114,18 @@ describe.each([
     typeOver(grace, 'grey', 'green');
     exchange();
     expect(['a graygreen wall', 'a greengray wall']).toContain(agreed(ada, grace));
+  });
+
+  it('DOCE-COLLAB-4.8 keeps the place of text typed after inline math', () => {
+    const { ada, grace, exchange } = writers('one two three', { graceFirst });
+    const math = documentSchema.nodes.math_inline?.create(null, documentSchema.text('x^2'));
+    if (!math) throw new Error('No inline math.');
+    ada.dispatch(ada.state.tr.insert(positionOf(ada.state.doc, 'two'), math));
+    exchange();
+    typeKeys(ada, positionOf(ada.state.doc, 'three'), 'big ');
+    typeKeys(grace, positionOf(grace.state.doc, 'one'), 'so ');
+    exchange();
+    expect(agreed(ada, grace)).toBe('so one x^2two big three');
   });
 
   it('DOCE-COLLAB-4.8 deletes every old letter when a writer types over the whole text', () => {

@@ -118,13 +118,16 @@ function appendKept(change: Builder, kept: RangedInline): boolean {
     const x = a.child(left);
     const y = b.child(right);
     if (x.isText !== y.isText) return false;
-    let count = 1;
-    if (x.isText) {
-      count = Math.min(x.nodeSize - inLeft, y.nodeSize - inRight);
-      const text = (node: Node, at: number) => (node.text ?? '').slice(at, at + count);
-      if (text(x, inLeft) !== text(y, inRight)) return false;
-      retain(change, count, { was: x.marks, is: y.marks });
-    } else if (!retainNode(change, { a: x, b: y, modify: kept.modify })) return false;
+    if (!x.isText) {
+      // An inline node is one unit of the shared text, whatever its size in the document.
+      if (!retainNode(change, { a: x, b: y, modify: kept.modify })) return false;
+      [left, right] = [left + 1, right + 1];
+      continue;
+    }
+    const count = Math.min(x.nodeSize - inLeft, y.nodeSize - inRight);
+    const text = (node: Node, at: number) => (node.text ?? '').slice(at, at + count);
+    if (text(x, inLeft) !== text(y, inRight)) return false;
+    retain(change, count, { was: x.marks, is: y.marks });
     [inLeft, inRight] = [inLeft + count, inRight + count];
     if (inLeft === x.nodeSize) [left, inLeft] = [left + 1, 0];
     if (inRight === y.nodeSize) [right, inRight] = [right + 1, 0];

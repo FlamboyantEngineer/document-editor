@@ -7,7 +7,7 @@
 
 import type { Fragment, Mark, Node as ProseMirrorNode } from 'prosemirror-model';
 import { Plugin, PluginKey, type Transaction } from 'prosemirror-state';
-import { ReplaceStep } from 'prosemirror-transform';
+import { RemoveMarkStep, ReplaceStep } from 'prosemirror-transform';
 import { addMarkInOrder } from '../model/index.js';
 import { isRemoteTransaction } from './transaction-kind.js';
 
@@ -75,14 +75,49 @@ function unmarkedRuns(step: ReplaceStep, before: ProseMirrorNode, author: string
   return runs;
 }
 
+// How much text of the writer's insertion `id` a document holds.
+function insertedLength(doc: ProseMirrorNode, author: string, id: string): number {
+  let length = 0;
+  doc.descendants((node) => {
+    const own = node.marks.some(
+      (mark) =>
+        mark.type.name === 'insertion' &&
+        mark.attrs.dataAuthor === author &&
+        String(mark.attrs.dataId ?? '') === id,
+    );
+    if (node.isText && own) length += node.text?.length ?? 0;
+    return true;
+  });
+  return length;
+}
+
+// The run a step that takes the writer's insertion mark off text leaves plain, where the same
+// transaction also deleted some of that insertion: the form a rejection takes when the shared
+// document's change is brought as its writer's own steps (DOCE-COLLAB-4.9).
+function unmarkedRun(step: RemoveMarkStep, tr: Transaction, author: string): Unmarked | null {
+  const { mark } = step;
+  if (mark.type.name !== 'insertion' || mark.attrs.dataAuthor !== author) return null;
+  const id = String(mark.attrs.dataId ?? '');
+  const kept = insertedLength(tr.doc, author, id);
+  const was = insertedLength(tr.before, author, id);
+  return kept + (step.to - step.from) < was ? { from: step.from, to: step.to, mark } : null;
+}
+
+// The writer's runs one step of a remote transaction left plain, in the document before it.
+function unmarkedByStep(tr: Transaction, index: number, author: string): Unmarked[] {
+  const step = tr.steps[index];
+  const before = tr.docs[index];
+  if (step instanceof ReplaceStep && before) return unmarkedRuns(step, before, author);
+  const run = step instanceof RemoveMarkStep ? unmarkedRun(step, tr, author) : null;
+  return run ? [run] : [];
+}
+
 // The writer's runs a remote transaction left plain, mapped to its document.
 function unmarkedBy(tr: Transaction, author: string): Unmarked[] {
   const runs: Unmarked[] = [];
-  tr.steps.forEach((step, index) => {
-    const before = tr.docs[index];
-    if (!(step instanceof ReplaceStep) || !before) return;
+  tr.steps.forEach((_step, index) => {
     const after = tr.mapping.slice(index + 1);
-    for (const run of unmarkedRuns(step, before, author)) {
+    for (const run of unmarkedByStep(tr, index, author)) {
       const from = after.map(run.from, 1);
       const to = after.map(run.to, -1);
       if (from < to) runs.push({ ...run, from, to });
