@@ -50,12 +50,19 @@ interface ContentInspection {
   inserted?: (node: Node) => void;
 }
 
+interface Writers {
+  readonly before: ReadonlyMap<string, string | null>;
+  readonly after: ReadonlyMap<string, string | null>;
+}
+
 // What a change records as it is read. `writers` names the writer of each suggested deletion by its
-// id, from its marks, for a block deleted whole that holds none of its own.
+// id, from its marks, for a block deleted whole that holds none of its own: a suggestion that goes
+// by the marks before the change, one that comes by the marks after it, so a change cannot claim
+// another writer's suggestion by adding marks with its id.
 function createTally(
   inspection: ContentInspection = {},
   footnotes?: FootnoteSuggestions,
-  writers: ReadonlyMap<string, string | null> = new Map(),
+  writers: Writers = { before: new Map(), after: new Map() },
 ) {
   const needs = new Set<RoomChangePermission>();
   const proposed = new Set<string | null>();
@@ -93,7 +100,7 @@ const authorOf = (attrs: Readonly<Record<string, unknown>>): string | null =>
 // block suggested for deletion, which keeps its original author, the writer of its deletion marks,
 // or, for a block with none, as an equation or an empty paragraph deleted with others, the writer of
 // its suggestion's deletion marks elsewhere (DOCE-SUGGESTIONS-1.14).
-function suggestionAuthor(tally: Tally, node: Node): string | null {
+function suggestionAuthor(writers: ReadonlyMap<string, string | null>, node: Node): string | null {
   if (node.attrs.suggestionSplitKind !== 'deletion') return authorOf(node.attrs);
   let author: string | null = null;
   node.descendants((child) => {
@@ -101,24 +108,22 @@ function suggestionAuthor(tally: Tally, node: Node): string | null {
     if (mark && author === null) author = authorOf(mark.attrs);
     return author === null;
   });
-  return author ?? tally.writers.get(String(node.attrs.suggestionSplitId)) ?? null;
+  return author ?? writers.get(String(node.attrs.suggestionSplitId)) ?? null;
 }
 
-// The writers of the suggested deletions in documents, by suggestion id: null for an id two writers'
-// marks share, which names no one.
-function deletionWriters(...docs: readonly Node[]): Map<string, string | null> {
+// The writers of the suggested deletions in a document, by suggestion id: null for an id two
+// writers' marks share, which names no one.
+function deletionWriters(doc: Node): Map<string, string | null> {
   const writers = new Map<string, string | null>();
-  for (const doc of docs) {
-    doc.descendants((node) => {
-      for (const mark of node.marks) {
-        if (mark.type.name !== 'deletion' || typeof mark.attrs.dataId !== 'string') continue;
-        const author = authorOf(mark.attrs);
-        const known = writers.get(mark.attrs.dataId);
-        writers.set(mark.attrs.dataId, known === undefined || known === author ? author : null);
-      }
-      return true;
-    });
-  }
+  doc.descendants((node) => {
+    for (const mark of node.marks) {
+      if (mark.type.name !== 'deletion' || typeof mark.attrs.dataId !== 'string') continue;
+      const author = authorOf(mark.attrs);
+      const known = writers.get(mark.attrs.dataId);
+      writers.set(mark.attrs.dataId, known === undefined || known === author ? author : null);
+    }
+    return true;
+  });
   return writers;
 }
 
@@ -131,8 +136,9 @@ function readAttrs(tally: Tally, a: Node, b: Node): void {
   if (changed.length === 0) return;
   if (!changed.some((name) => SUGGESTION_ATTRS.has(name))) return tally.need('edit');
   if (b.attrs.suggestionSplitKind || b.attrs.suggestionFormat)
-    tally.proposed(suggestionAuthor(tally, b));
-  else if (a.attrs.suggestionSplitKind === 'deletion') tally.withdrawn(suggestionAuthor(tally, a));
+    tally.proposed(suggestionAuthor(tally.writers.after, b));
+  else if (a.attrs.suggestionSplitKind === 'deletion')
+    tally.withdrawn(suggestionAuthor(tally.writers.before, a));
   else tally.need('decide');
 }
 
@@ -188,7 +194,7 @@ function readGoneBlock(tally: Tally, node: Node): void {
   if (footnote !== null && tally.footnotes.gone.has(footnote))
     return tally.withdrawn(tally.footnotes.gone.get(footnote) ?? null);
   if (kind === 'deletion') return tally.need('decide');
-  if (kind) return tally.withdrawn(suggestionAuthor(tally, node));
+  if (kind) return tally.withdrawn(suggestionAuthor(tally.writers.before, node));
   if (!isSuggestedBlock(node)) return tally.need('edit');
   node.descendants((child) => {
     if (child.isInline)
@@ -358,7 +364,7 @@ export function readContentChange(
   after: Node,
   inspection: ContentInspection = {},
 ): ContentChange {
-  const writers = deletionWriters(before, after);
+  const writers = { before: deletionWriters(before), after: deletionWriters(after) };
   const tally = createTally(inspection, readFootnoteSuggestions(before, after), writers);
   readNode(tally, before, after);
   return tally.result();

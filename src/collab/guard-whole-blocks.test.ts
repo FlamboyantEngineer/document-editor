@@ -122,3 +122,47 @@ it('DOCE-COLLAB-6.6 DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.14 admits a deletion from
     ).toBe(false);
   }
 });
+
+it.each([
+  ['whose suggestion has marks elsewhere', 'grace' as string | null],
+  ['whose suggestion has no marks anywhere', null],
+])(
+  'DOCE-COLLAB-6.6 DOCE-SUGGESTIONS-1.14 refuses withdrawing another writer’s equation deletion, %s, by adding marks with its id',
+  (_name, marked) => {
+    const seed = EditorState.create({ doc: seeded() }).tr;
+    const { deletion } = seed.doc.type.schema.marks;
+    if (!deletion) throw new Error('The schema should have deletion marks.');
+    let equation = -1;
+    const words = new Map<string, number>();
+    seed.doc.descendants((node, pos) => {
+      if (node.type.name === 'math_display') equation = pos;
+      if (node.isText && node.text) words.set(node.text, pos);
+      return true;
+    });
+    const math = seed.doc.nodeAt(equation);
+    const [intro, end] = [words.get('Intro'), words.get('End')];
+    if (!math || intro === undefined || end === undefined) throw new Error('Blocks missing.');
+    // Grace's pending deletion of the equation, named by her mark on Intro or by none.
+    seed.setNodeMarkup(equation, null, {
+      ...math.attrs,
+      suggestionSplitKind: 'deletion',
+      suggestionSplitId: 'sgrace01',
+    });
+    if (marked)
+      seed.addMark(intro, intro + 5, deletion.create({ dataId: 'sgrace01', dataAuthor: marked }));
+    const before = seed.doc;
+    // The writer clears the equation's deletion and marks End with Grace's suggestion id as theirs.
+    const forged = EditorState.create({ doc: before }).tr;
+    forged.setNodeMarkup(equation, null, {
+      ...math.attrs,
+      suggestionSplitKind: null,
+      suggestionSplitId: null,
+    });
+    forged.addMark(end, end + 3, deletion.create({ dataId: 'sgrace01', dataAuthor: 'writer' }));
+    const after = forged.doc;
+    expect(readContentChange(before, after).withdrawn).not.toContain('writer');
+    expect(checkDocumentChange({ before, after, actor: 'writer', permissions: writer })).toBe(
+      false,
+    );
+  },
+);
