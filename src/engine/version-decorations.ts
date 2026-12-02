@@ -148,10 +148,11 @@ function textDecorations(
   const edits = objectEdits(change, doc);
   for (const mark of changeLineMarks(change, doc)) {
     if (mark.from !== mark.to) {
-      // An object marked whole is outlined in its change's color; a run of text as inserted.
+      // In markup, an object marked whole is outlined in its change's color; a run of text is
+      // marked as inserted.
       const attrs: Record<string, string> = { [LINE_ATTR]: mark.kind };
       if (markup) attrs[CHANGE_ATTR] = mark.object ? mark.kind : 'insertion';
-      if (mark.object) attrs['data-diff-object'] = mark.kind;
+      if (markup && mark.object) attrs['data-diff-object'] = mark.kind;
       // An object is marked as a node: an inline decoration passes over an object with content.
       const decorate = mark.object ? Decoration.node : Decoration.inline;
       decorations.push(decorate(mark.from, mark.to, attrs, OWN));
@@ -282,18 +283,23 @@ export function blockChangeDecorations(
   const lines = change.kind === 'modification' && worded;
   const attrs: Record<string, string> = { [CHANGE_ATTR]: change.kind };
   if (lines) attrs['data-diff-lines'] = change.formatChanged ? 'formatting' : 'kept';
-  if (objects.whole) attrs['data-diff-object'] = change.kind;
+  const object = objectMark(change, display);
+  if (objects.whole) Object.assign(attrs, object);
   for (const part of change.parts) {
     decorations.push(Decoration.node(part.from, part.to, attrs, OWN));
   }
   for (const { from, to } of objects.holders) {
-    const marked = { [CHANGE_ATTR]: change.kind, 'data-diff-object': change.kind };
-    decorations.push(Decoration.node(from, to, marked, OWN));
+    decorations.push(Decoration.node(from, to, { [CHANGE_ATTR]: change.kind, ...object }, OWN));
   }
   // A moved block keeps its bar; the words its text gained and lost show as a modification's do.
   const movedWords = change.kind === 'move' && change.modified === true;
   if (lines || (movedWords && worded)) textDecorations(change, { display, doc }, decorations);
   return decorations;
+}
+
+// In markup an object is drawn in its change's color; as bars it takes its bar alone.
+function objectMark(change: VersionChange, display: VersionChangeDisplay): Record<string, string> {
+  return display === 'markup' ? { 'data-diff-object': change.kind } : {};
 }
 
 /**

@@ -227,6 +227,29 @@ describe('awareness presence', () => {
     expect(a.state.doc.textBetween(head, head + 4)).toBe('word');
   });
 
+  it('DOCE-COLLAB-1.5 shows a writer’s caret where it is after they type, not a character late', async () => {
+    const { a, b, sync } = await pair();
+    select(a, wordAt(a.state.doc, 'word'));
+    await settle();
+    for (const typed of ['M', 'o', 're']) {
+      a.dispatch(a.state.tr.insertText(typed));
+      await settle();
+      sync();
+      await settle();
+      await settle();
+      const head = listPeers(b.state)[0]?.head ?? -1;
+      expect(b.state.doc.textBetween(head - 4, head + 4)).toBe(
+        a.state.doc.textBetween(a.state.selection.head - 4, a.state.selection.head + 4),
+      );
+    }
+    expect(
+      b.state.doc.textBetween(
+        listPeers(b.state)[0]?.head ?? 0,
+        (listPeers(b.state)[0]?.head ?? 0) + 4,
+      ),
+    ).toBe('word');
+  });
+
   it('DOCE-COLLAB-1.5 lists a person who left no more', async () => {
     const { b, awarenessA } = await pair();
     expect(listPeers(b.state)).toHaveLength(1);
