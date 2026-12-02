@@ -167,6 +167,48 @@ test.describe('suggestions lab', () => {
     );
   });
 
+  test('DOCE-SUGGESTIONS-3.6 suggests deleting across an equation and a code block, struck as deleted', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('suggestions');
+    // Selected backwards, so the selection's start moves as the caret helper waits for.
+    await caretBefore(page, 'ends here');
+    await page.keyboard.down('Shift');
+    await caretBefore(page, 'notes come');
+    await page.keyboard.up('Shift');
+    await page.keyboard.press('Delete');
+    const kinds = content(page).locator('[data-suggestion-split-kind]');
+    await expect(kinds).toHaveCount(5);
+    await expect(kinds.last()).toHaveText('Closing ends here.');
+    // The code is struck, and the formula drawn in the deletion's color beside a bar as tall as
+    // its line.
+    const code = content(page).locator('[data-suggestion-split-kind="deletion"] pre > code');
+    await expect(code).toHaveCSS('text-decoration-line', 'line-through');
+    const equation = content(page).locator('.de-math[data-suggestion-split-kind="deletion"]');
+    await expect(equation.locator('.de-math__drawing')).toHaveCSS('color', 'rgb(164, 14, 38)');
+    const bar = await equation.evaluate((element) => {
+      const style = getComputedStyle(element, '::before');
+      return { height: parseFloat(style.height), box: element.getBoundingClientRect().height };
+    });
+    expect(bar.height).toBeGreaterThan(bar.box);
+    const writer = suggestions(page).getByRole('listitem').filter({ hasText: 'Writer' });
+    await writer.getByRole('button', { name: 'Reject', exact: true }).click();
+    await expect(kinds).toHaveCount(0);
+    await expect(content(page).locator('.de-math')).toHaveCount(1);
+    // Selected backwards, so the selection's start moves as the caret helper waits for.
+    await caretBefore(page, 'ends here');
+    await page.keyboard.down('Shift');
+    await caretBefore(page, 'notes come');
+    await page.keyboard.up('Shift');
+    await page.keyboard.press('Delete');
+    await expect(kinds).toHaveCount(5);
+    await writer.getByRole('button', { name: 'Accept', exact: true }).click();
+    await expect(kinds).toHaveCount(0);
+    await expect(content(page).locator('.de-math, pre')).toHaveCount(0);
+    await expect(block(page, 'Closing')).toHaveText('Closing ends here.');
+  });
+
   test('DOCE-SUGGESTIONS-3.3 accepts and rejects suggestions from the list', async ({
     lab,
     page,
