@@ -7,12 +7,26 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 export const hasKindAttrs = (node: ProseMirrorNode) =>
   Object.hasOwn(node.type.spec.attrs ?? {}, 'suggestionSplitKind');
 
+/**
+ * Whether a block is suggested whole, never through marks on its text: a figure, a table, a code
+ * block or a layout section, and an equation block, whose text takes no suggestion marks.
+ */
+export const isWholeBlock = (node: ProseMirrorNode): boolean =>
+  hasKindAttrs(node) && (!node.isTextblock || !takesSuggestionMarks(node));
+
+// Whether a block's text takes suggestion marks, unlike an equation's or code's.
+function takesSuggestionMarks(block: ProseMirrorNode): boolean {
+  const { deletion } = block.type.schema.marks;
+  return Boolean(deletion && block.type.allowsMarkType(deletion));
+}
+
 // The blocks a range covers whole that a suggestion deletes as blocks, outermost first: a figure, a
-// table or a layout section, which a reader accepts or rejects whole rather than leaving it empty.
+// table, a code block, an equation or a layout section, which a reader accepts or rejects whole
+// rather than leaving it empty.
 export function wholeBlocks(doc: ProseMirrorNode, [from, to]: readonly [number, number]) {
   const blocks: { node: ProseMirrorNode; pos: number }[] = [];
   doc.nodesBetween(from, to, (node, pos) => {
-    if (node.isTextblock || !hasKindAttrs(node)) return true;
+    if (!isWholeBlock(node)) return true;
     if (pos < from || pos + node.nodeSize > to) return true;
     blocks.push({ node, pos });
     return false;
@@ -20,10 +34,16 @@ export function wholeBlocks(doc: ProseMirrorNode, [from, to]: readonly [number, 
   return blocks;
 }
 
-// Whether a text takes the writer's deletion mark: it is neither the writer's own suggested
-// insertion, which goes outright, nor already suggested for deletion.
-const takesWritersMark = (node: ProseMirrorNode, author: string | null) =>
+// Whether a text takes the writer's deletion mark: its block takes suggestion marks, unlike an
+// equation's or code's, and it is neither the writer's own suggested insertion, which goes
+// outright, nor already suggested for deletion.
+const takesWritersMark = (
+  node: ProseMirrorNode,
+  parent: ProseMirrorNode | null,
+  author: string | null,
+) =>
   node.isText &&
+  Boolean(parent && takesSuggestionMarks(parent)) &&
   !node.marks.some(
     (mark) =>
       mark.type.name === 'deletion' ||
@@ -61,14 +81,14 @@ export function cannotSuggestDeleting(
   if (cutsTable(doc, from, to)) return true;
   let block = false;
   let named = false;
-  doc.nodesBetween(from, to, (node, pos) => {
+  doc.nodesBetween(from, to, (node, pos, parent) => {
     const whole = pos >= from && pos + node.nodeSize <= to;
-    if (whole && !node.isTextblock && hasKindAttrs(node)) {
+    if (whole && isWholeBlock(node)) {
       // The writer's own block goes outright, its text with it.
       if (isOwnBlock(node, author)) return false;
       if (!node.attrs.suggestionSplitKind) block = true;
     }
-    if (takesWritersMark(node, author)) named = true;
+    if (takesWritersMark(node, parent, author)) named = true;
     return true;
   });
   return block && !named;

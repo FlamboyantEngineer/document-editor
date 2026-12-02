@@ -44,7 +44,7 @@ export function markBlocksInserted(
  * suggestions it holds: a split's halves copy the text with its pending suggestions, so they stay
  * pending whichever way the split is decided and are decided once for the original and the halves.
  */
-function markBlocksCopied(
+export function markBlocksCopied(
   suggesting: Suggesting,
   [from, to]: readonly [number, number],
   id: string,

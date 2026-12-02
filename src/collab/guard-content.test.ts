@@ -1,4 +1,4 @@
-import type { Node } from 'prosemirror-model';
+import { Fragment, type Node, Slice } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 import { expect, it } from 'vitest';
 import { readFixture } from '../../test/collab-fixtures.js';
@@ -375,6 +375,50 @@ it('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.4 lets a suggester withdraw their own sug
   expect(accepted.allowed).toBe(false);
 });
 
+it('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.12 accepts suggested pasted paragraphs beside another writer’s pending suggestion, and refuses a paste that drops it', () => {
+  const initial = EditorState.create({ doc: readFixture(file) });
+  let start = 0;
+  initial.doc.descendants((node, pos) => {
+    if (node.isText) start = pos;
+  });
+  const { insertion } = initial.schema.marks;
+  const { paragraph } = initial.schema.nodes;
+  if (!insertion || !paragraph) throw new Error('Missing schema parts.');
+  const foreign = insertion.create({ dataId: 'b0000001', dataAuthor: 'other' });
+  const before = initial.tr.insertText('X', start).addMark(start, start + 1, foreign).doc;
+  const state = EditorState.create({ doc: before });
+  const pasted = (from: number, to = from) =>
+    suggestTransaction(
+      state.tr.replace(
+        from,
+        to,
+        new Slice(
+          Fragment.from(
+            ['one', 'two'].map((value) => paragraph.create(null, initial.schema.text(value))),
+          ),
+          1,
+          1,
+        ),
+      ),
+      state,
+      { author: 'writer', newId: () => 'c0000001' },
+    );
+  const check = (after: typeof before) =>
+    checkDocumentChange({ before, after, actor: 'writer', permissions });
+  const kept = pasted(start + 'XOriginal'.length);
+  if (!kept) throw new Error('Unsupported proposal.');
+  expect(check(kept.doc)).toBe(true);
+  // A paste whose copies leave out the other writer's insertion would decide it with the paste.
+  const forged = EditorState.create({ doc: kept.doc }).tr;
+  let copy = -1;
+  kept.doc.descendants((node, pos) => {
+    if (copy < 0 && node.attrs.suggestionSplitKind === 'insertion') copy = pos + 1;
+    return node.isBlock && !node.isTextblock;
+  });
+  forged.delete(copy, copy + 1);
+  expect(check(forged.doc)).toBe(false);
+});
+
 it.each([
   ['may only suggest', false],
   ['may edit', true],
@@ -407,3 +451,34 @@ it.each([
     expect(checkDocumentChange({ before, after, actor: 'writer', permissions })).toBe(true);
   },
 );
+
+it('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.12 accepts paragraphs pasted beside an assistant’s pending insertion, its writer kept on the copy', () => {
+  const initial = EditorState.create({ doc: readFixture(file) });
+  let start = 0;
+  initial.doc.descendants((node, pos) => {
+    if (node.isText) start = pos;
+  });
+  const { insertion, contributor } = initial.schema.marks;
+  const { paragraph } = initial.schema.nodes;
+  if (!insertion || !contributor || !paragraph) throw new Error('Missing schema parts.');
+  const end = start + 'Original text'.length;
+  const written = initial.tr
+    .insertText(' with their time', end)
+    .addMark(end, end + 16, contributor.create({ dataAuthor: 'assistant', dataAiSession: 's1' }))
+    .addMark(end, end + 16, insertion.create({ dataId: 'b0000001', dataAuthor: 'assistant' }));
+  const before = written.doc;
+  // The writer's editor, whose plugins mark what the writer inserts as theirs.
+  const state = EditorState.create({
+    doc: before,
+    plugins: [createElementIds({ author: () => 'writer' })],
+  });
+  const lines = ['one', 'two'].map((value) => paragraph.create(null, initial.schema.text(value)));
+  const paste = state.tr.replace(start + 3, start + 3, new Slice(Fragment.from(lines), 1, 1));
+  const suggested = suggestTransaction(paste, state, {
+    author: 'writer',
+    newId: () => 'c0000001',
+  });
+  if (!suggested) throw new Error('Unsupported proposal.');
+  const after = state.applyTransaction(suggested).state.doc;
+  expect(checkDocumentChange({ before, after, actor: 'writer', permissions })).toBe(true);
+});

@@ -74,20 +74,20 @@ const run = (state: EditorState, command: typeof acceptAllSuggestions) => {
 };
 
 describe('Select All while suggesting', () => {
-  it('DOCE-SUGGESTIONS-1.11 suggests deleting every block, each text block whole, and accepting leaves one empty paragraph', () => {
+  it('DOCE-SUGGESTIONS-1.11 DOCE-SUGGESTIONS-1.13 suggests deleting every block, each text block whole, and accepting leaves one empty paragraph', () => {
     const state = suggest(selectedAll(), (tr) => tr.deleteSelection());
     if (!state) throw new Error('The deletion should be suggested.');
     expect(blocks(state)).toEqual([
       'paragraph[insertion] ',
       'heading[deletion] -{Scope}',
       'paragraph[deletion] -{Reports go }-{to}-{ the log.}',
-      'paragraph -{Listed}',
+      'paragraph[deletion] -{Listed}',
       'paragraph[deletion] -{Closing words.}',
     ]);
     expect(listSuggestions(state.doc)).toHaveLength(1);
     expect(state.selection.from).toBe(state.doc.resolve(state.selection.from).start());
     const accepted = run(state, acceptAllSuggestions);
-    expect(blocks(accepted)).toEqual(['paragraph ', 'paragraph ']);
+    expect(blocks(accepted)).toEqual(['paragraph ']);
     const rejected = run(state, rejectAllSuggestions);
     expect(rejected.doc.eq(selectedAll().doc)).toBe(true);
   });
@@ -101,7 +101,7 @@ describe('Select All while suggesting', () => {
     expect(suggestion).toMatchObject({ inserted: 'Z', author: 'ada' });
     const { $from } = typed.selection;
     expect($from.parent.textBetween(0, $from.parentOffset)).toBe('Z');
-    expect(blocks(run(typed, acceptAllSuggestions))).toEqual(['paragraph Z', 'paragraph ']);
+    expect(blocks(run(typed, acceptAllSuggestions))).toEqual(['paragraph Z']);
   });
 
   it('DOCE-SUGGESTIONS-1.11 takes the writer’s own suggested paragraph away outright, and deletes again over what is deleted', () => {

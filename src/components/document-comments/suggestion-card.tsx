@@ -83,6 +83,15 @@ function objectsAction(suggestion: Suggestion, labels: DocumentCommentsLabels): 
   return change === 'insert' ? labels.insert : labels.remove;
 }
 
+// What a formatting suggestion does, type by type: "Bold", "Remove bold, italic"
+// (DOCE-COMMENTS-2.49); one that names no type changes the formatting.
+function formatAction({ formats }: Suggestion, labels: DocumentCommentsLabels): string {
+  const phrases = formats.map(({ change, type }) =>
+    labels.formatChange(change, labels.formatName(type)),
+  );
+  return phrases.length ? labels.formatList(phrases) : labels.format;
+}
+
 // What a suggestion does, and whether it shows no text change: a split or a join keeps the text
 // and only moves the breaks between blocks.
 function summaryOf(suggestion: Suggestion, { labels }: CardContext) {
@@ -96,7 +105,7 @@ function summaryOf(suggestion: Suggestion, { labels }: CardContext) {
     : moved
       ? labels.split
       : formatOnly
-        ? labels.format
+        ? formatAction(suggestion, labels)
         : suggestion.deleted && suggestion.inserted
           ? labels.replace
           : suggestion.deleted

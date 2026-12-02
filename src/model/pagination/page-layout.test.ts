@@ -115,6 +115,22 @@ describe('page layout', () => {
     expect(heights(pages)).toEqual([[50], [120]]);
   });
 
+  it('DOCE-PAGINATION-10.4 fits a figure alone on a page with less room than it takes to that room', () => {
+    const node = documentSchema.nodes.figure?.createAndFill({ width: 400, height: 600 });
+    if (!node) throw new Error('figure');
+    const figure = (height: number): LayoutBlock => ({
+      node,
+      height,
+      marginTop: 0,
+      marginBottom: 0,
+    });
+    const pages = layoutPages([paragraph(50), figure(120), figure(80)], { pageHeight: 100 });
+    expect(heights(pages)).toEqual([[50], [100], [80]]);
+    // Only a block alone on its page: one that would fit there whole moves on as it is.
+    const shorter = layoutPages([paragraph(50), figure(80)], { pageHeight: 100 });
+    expect(heights(shorter)).toEqual([[50], [80]]);
+  });
+
   it('DOCE-PAGINATION-2.2 collapses the margins between blocks and leaves out the outer ones', () => {
     const blocks = [
       paragraph(10, { marginTop: 50, marginBottom: 8 }),

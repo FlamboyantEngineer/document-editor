@@ -1084,14 +1084,21 @@ div.de-host-view {
  * and its caption line reads "<label> <number> - <text>": the label and number from the template's
  * counter content, then a later part's continued suffix. Tables, figures and code place their
  * caption above or below as the template says. A table is counted by what holds it with its
- * caption, which comes first.
+ * caption, which comes first, whether the table is its child or a view holds it in an element of
+ * its own, as the web layout's does (DOCE-NUMBERING-6.4).
  */
 :where(.de-document-editor)
   .pm-page-content
-  .doc-table-figure:not([data-split-part-index]):has(> table:not([data-caption-enabled='false'])),
+  .doc-table-figure:not([data-split-part-index]):has(
+    > table:not([data-caption-enabled='false']),
+    > * > table:not([data-caption-enabled='false'])
+  ),
 :where(.de-document-editor)
   .pm-page-content
-  .doc-table-figure[data-split-part-index='0']:has(> table:not([data-caption-enabled='false'])) {
+  .doc-table-figure[data-split-part-index='0']:has(
+    > table:not([data-caption-enabled='false']),
+    > * > table:not([data-caption-enabled='false'])
+  ) {
   counter-increment: table;
 }
 
@@ -1110,16 +1117,19 @@ div.de-host-view {
     [data-code-block-continued='true'],
     [data-code-block-continued='true'] > pre,
     [data-caption-enabled='false'],
-    .doc-code-figure > pre
+    .doc-code-figure > pre,
+    .doc-code-figure > * > pre
   ) {
   counter-increment: codeblock;
 }
 
-/* A code block is counted by what holds it with its caption, which comes first. */
+/* A code block is counted by what holds it with its caption, which comes first, whether the code
+   is its child or a view holds it in an element of its own, as the web layout's does. */
 :where(.de-document-editor)
   .pm-page-content
   .doc-code-figure:has(
-    > pre:not([data-code-block-continued='true'], [data-caption-enabled='false'])
+    > pre:not([data-code-block-continued='true'], [data-caption-enabled='false']),
+    > * > pre:not([data-code-block-continued='true'], [data-caption-enabled='false'])
   ) {
   counter-increment: codeblock;
 }
@@ -1233,6 +1243,35 @@ div.de-host-view {
 
 :where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) figure {
   margin: 0 0 var(--doc-paragraph-margin-bottom, 0);
+  /* No taller than a page's content between its header's and footer's least room: the image gives
+     way to the caption, its width kept and its picture drawn whole in it (DOCE-PAGINATION-10.4).
+     A figure of the page's own content is no taller than the room its page's header and footer
+     leave, below. */
+  max-height: calc(
+    var(--doc-page-height) - var(--doc-page-margin-top, 0px) - var(--doc-page-margin-bottom, 0px) -
+      var(--doc-page-header-height, 0px) - var(--doc-page-header-content-gap, 0px) -
+      var(--doc-page-footer-height, 0px) - var(--doc-page-footer-content-gap, 0px)
+  );
+}
+
+:where(.de-document-editor) :is(.pm-page-content, .pm-page-header, .pm-page-footer) figure > * {
+  flex-shrink: 0;
+}
+
+:where(.de-document-editor) .pm-page-content:has(> figure) {
+  min-height: 0;
+}
+
+:where(.de-document-editor) .pm-page-content > figure {
+  max-height: 100%;
+}
+
+:where(.de-document-editor)
+  :is(.pm-page-content, .pm-page-header, .pm-page-footer)
+  figure
+  > .doc-figure-image {
+  flex-shrink: 1;
+  min-height: 0;
 }
 
 :where(.de-document-editor) .doc-figure-caption-slot {
@@ -1316,16 +1355,29 @@ div.de-host-view {
 }
 
 :where(.de-document-editor) .doc-table-caption-line::before {
-  content: var(--doc-table-counter-content, 'Table ' counter(table)) ' - ';
+  content: var(--doc-table-counter-content, 'Table ' counter(table))
+    var(--de-caption-separator, ' - ');
 }
 
 :where(.de-document-editor) .doc-figure-caption-line::before {
-  content: var(--doc-figure-counter-content, 'Figure ' counter(figure)) ' - ';
+  content: var(--doc-figure-counter-content, 'Figure ' counter(figure))
+    var(--de-caption-separator, ' - ');
 }
 
 /* Linked code reads as code does, its text the name of its source. */
 :where(.de-document-editor) :is(.doc-code-caption-line, .doc-linked-code-caption-line)::before {
-  content: var(--doc-code-counter-content, counter(codeblock)) ' - ';
+  content: var(--doc-code-counter-content, counter(codeblock)) var(--de-caption-separator, ' - ');
+}
+
+/* The separator belongs to the caption's text: a caption without any shows its label alone, as
+   the pages do (DOCE-NUMBERING-6.4, DOCE-PAGINATION-10.7). */
+:where(.de-document-editor)
+  .doc-caption-line:not(.doc-linked-code-caption-line):has(> .doc-caption-text:empty),
+:where(.de-document-editor)
+  .doc-caption-line:not(.doc-linked-code-caption-line):has(
+    > .doc-caption-text > br.ProseMirror-trailingBreak:only-child
+  ) {
+  --de-caption-separator: '';
 }
 
 /* With the layout engine, each page contains its style while off screen, which scopes counters to
@@ -2132,13 +2184,37 @@ a.de-contents__entry {
   background: var(--de-diff-bar-color);
 }
 
-.de-document-editor hr[data-diff-object]:not([data-page-break])::after {
+.de-document-editor hr[data-diff-change]:not([data-page-break])::after {
   top: calc(-1 * var(--de-rule-spacing, 0px));
   bottom: calc(-1 * var(--de-rule-spacing, 0px));
 }
 
-.de-document-editor .pm-page-content [data-page-break][data-diff-object]::before {
+/* A page break's line and label are its own two marks, so the line of one that changed is drawn
+   as its border's image and its bar, the label's height, takes its `::before`, in the column of
+   the other bars. */
+.de-document-editor .pm-page-content [data-page-break][data-diff-change] {
+  border-image: linear-gradient(
+      to right,
+      transparent,
+      rgb(148 163 184 / 90%) 15%,
+      rgb(148 163 184 / 90%) 85%,
+      transparent
+    )
+    1 0 0 / 1px 0 0 / 0 0 1px stretch;
+}
+
+.de-document-editor .pm-page-content [data-page-break][data-diff-change]::before {
+  top: -8px;
+  bottom: -8px;
+  left: calc(var(--doc-change-bar-left, -12px) - var(--de-change-bar-inset-left, 0px));
+  right: calc(var(--doc-change-bar-right, auto) - var(--de-change-bar-inset-right, 0px));
+  width: var(--doc-change-bar-width, 4px);
+  height: auto;
   background: var(--de-diff-bar-color);
+}
+
+.de-document-editor .pm-page-content [data-page-break][data-diff-object] {
+  border-image-source: linear-gradient(var(--de-diff-bar-color), var(--de-diff-bar-color));
 }
 
 .de-document-editor .pm-page-content [data-page-break][data-diff-object]::after {
@@ -2193,6 +2269,19 @@ a.de-contents__entry {
 .de-document-comments__card {
   position: relative;
   left: var(--de-comment-offset, 0px);
+}
+
+/*
+ * A card away from the viewport skips its rendering, keeping the height it was last drawn at (a
+ * one-comment card's until it is first drawn): beside 500 threads the cards hold 16,000 elements,
+ * which the browser otherwise lays out and hit-tests again after each key, about 4 ms a key
+ * (DOCE-COMMENTS-3.7). The card inside is moved by its offset and draws its frame and focus rings
+ * just outside itself, so nothing it draws is clipped.
+ */
+.de-document-comments__margin[data-presentation='cards'] > .ui-annotation-layer__card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 138px;
+  overflow-clip-margin: 100vw;
 }
 
 /*

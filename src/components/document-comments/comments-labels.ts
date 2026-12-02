@@ -34,8 +34,17 @@ export interface DocumentCommentsLabels {
   blockBreak: string;
   /** Names text a suggestion adds or deletes that is only spaces, tabs and line breaks. */
   whitespace: (text: string) => string;
-  /** Describes a suggestion that only changes formatting. */
+  /** Describes a suggestion that only changes formatting, when it names no type of formatting. */
   format: string;
+  /** Names a type of formatting by its mark or block type's name: bold, italic, link, heading. */
+  formatName: (type: string) => string;
+  /**
+   * Describes what a formatting suggestion does to one type (DOCE-COMMENTS-2.49): adds it ("Bold"),
+   * removes it ("Remove bold"), changes it ("Change link") or sets a block's ("Turn into heading").
+   */
+  formatChange: (change: 'add' | 'remove' | 'change' | 'set', name: string) => string;
+  /** Joins what a formatting suggestion does to several types: "Bold, remove italic". */
+  formatList: (phrases: readonly string[]) => string;
   /**
    * Names what a suggestion adds or deletes that is not text, by its node type's name: a
    * footnote, a picture, an equation, an empty paragraph.
@@ -117,6 +126,22 @@ const OBJECT_NAMES: Readonly<Record<string, string>> = {
   heading: 'heading',
 };
 
+const FORMAT_NAMES: Readonly<Record<string, string>> = {
+  strong: 'bold',
+  em: 'italic',
+  underline: 'underline',
+  strike: 'strikethrough',
+  code: 'code',
+  link: 'link',
+  superscript: 'superscript',
+  subscript: 'subscript',
+  paragraph: 'paragraph',
+  heading: 'heading',
+  code_block: 'code block',
+};
+
+const FORMAT_CHANGES = { remove: 'Remove', change: 'Change', set: 'Turn into' } as const;
+
 /** The labels of the comments margin unless the host gives its own. */
 export const DEFAULT_COMMENTS_LABELS: DocumentCommentsLabels = {
   comments: 'Comments',
@@ -144,6 +169,16 @@ export const DEFAULT_COMMENTS_LABELS: DocumentCommentsLabels = {
   blockBreak: ' ¶ ',
   whitespace: nameWhitespace,
   format: 'Change the formatting',
+  formatName: (type) =>
+    (Object.hasOwn(FORMAT_NAMES, type) ? FORMAT_NAMES[type] : undefined) ?? 'formatting',
+  formatChange: (change, name) =>
+    change === 'add'
+      ? `${name.charAt(0).toUpperCase()}${name.slice(1)}`
+      : `${FORMAT_CHANGES[change]} ${name}`,
+  formatList: (phrases) =>
+    phrases
+      .map((phrase, at) => (at ? `${phrase.charAt(0).toLowerCase()}${phrase.slice(1)}` : phrase))
+      .join(', '),
   objectName: (type) =>
     (Object.hasOwn(OBJECT_NAMES, type) ? OBJECT_NAMES[type] : undefined) ?? 'object',
   objectChange: (change, name) => `${change === 'insert' ? 'Add' : 'Delete'} ${name}`,

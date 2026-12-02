@@ -10,6 +10,10 @@ import { type MathRenderer, renderKatexMath } from '@flamboyantengineer/ui-compo
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type Command, type EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import type { Decoration, EditorView, NodeView, NodeViewConstructor } from 'prosemirror-view';
+import {
+  SUGGESTION_SPLIT_ID_ATTR,
+  SUGGESTION_SPLIT_KIND_ATTR,
+} from '../model/schema/dom-attributes.js';
 import { drawnMathIn } from './math-drawing.js';
 import {
   cancelMath,
@@ -33,6 +37,21 @@ export type { InvalidMathText } from './math-typesetter.js';
 // What a math view draws with: the typesetter every view of the plugin shares.
 interface MathDrawing {
   readonly typesets: MathTypesetter;
+}
+
+// The suggestion an equation block is suggested whole in, as the schema writes it on the block
+// (DOCE-SUGGESTIONS-1.4), so the view shows it as it shows another suggested block.
+const SUGGESTED = [
+  ['suggestionSplitKind', SUGGESTION_SPLIT_KIND_ATTR],
+  ['suggestionSplitId', SUGGESTION_SPLIT_ID_ATTR],
+] as const;
+
+function showSuggested(dom: HTMLElement, node: ProseMirrorNode) {
+  for (const [name, attribute] of SUGGESTED) {
+    const value: unknown = node.attrs[name];
+    if (typeof value === 'string' && value) dom.setAttribute(attribute, value);
+    else dom.removeAttribute(attribute);
+  }
 }
 
 // Draws one math node as its source typeset, and again when the source changes.
@@ -61,6 +80,7 @@ function mathView(
   };
   const draw = (next: ProseMirrorNode) => {
     current = next;
+    showSuggested(dom, next);
     const latex = next.textContent;
     if (latex === source) return;
     source = latex;

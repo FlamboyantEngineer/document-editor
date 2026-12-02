@@ -43,10 +43,14 @@ function isLeftOut(node: ProseMirrorNode, copiedKept: ReadonlySet<string>): bool
   );
 }
 
-/** The comment threads whose anchors a fragment holds, deleted threads' records too. */
-export function commentThreadsIn(fragment: Fragment): Set<string> {
+/**
+ * The comment threads whose anchors a fragment holds, deleted threads' records too; with `standing`,
+ * only those with an anchor on text no suggestion deletes, as text cut while suggesting is.
+ */
+export function commentThreadsIn(fragment: Fragment, { standing = false } = {}): Set<string> {
   const threads = new Set<string>();
   fragment.descendants((node) => {
+    if (standing && node.marks.some((mark) => mark.type.name === deletion)) return true;
     for (const mark of node.marks) {
       const thread: unknown = mark.attrs.commentId;
       if (mark.type.name === 'comment_highlight' && typeof thread === 'string') threads.add(thread);

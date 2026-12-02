@@ -14,6 +14,11 @@ const isSameObjects = (a: Suggestion['objects'], b: Suggestion['objects']) =>
       object.text === b[index].text,
   );
 
+// Whether a suggestion's formatting reads the same: each type with what it does to it.
+const isSameFormats = (a: Suggestion['formats'], b: Suggestion['formats']) =>
+  a.length === b.length &&
+  a.every((format, index) => format.change === b[index]?.change && format.type === b[index].type);
+
 // Whether a suggestion reads the same on its card, wherever the document now has it.
 function isSameSuggestion(a: Suggestion, b: Suggestion): boolean {
   return (
@@ -22,6 +27,8 @@ function isSameSuggestion(a: Suggestion, b: Suggestion): boolean {
     a.thread === b.thread &&
     a.inserted === b.inserted &&
     a.deleted === b.deleted &&
+    a.formatted === b.formatted &&
+    isSameFormats(a.formats, b.formats) &&
     isSameObjects(a.objects, b.objects)
   );
 }

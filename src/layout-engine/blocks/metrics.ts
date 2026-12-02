@@ -61,6 +61,11 @@ export interface BlockMetrics {
   /** A page header's and footer's least height and the space between it and the content. */
   readonly header: RegionMetrics;
   readonly footer: RegionMetrics;
+  /**
+   * The height of a page's content between its header's and footer's least room, which no figure
+   * outgrows (DOCE-PAGINATION-10.4); infinite for a page of no size.
+   */
+  readonly pageBody: number;
   readonly footnotes: {
     /** The separator line above the footnote area; 0 when the template switches it off. */
     readonly separator: number;
@@ -135,9 +140,13 @@ function regionNumbers(template: TemplateFile, section: TemplateSection | null, 
     maxHeight,
     gap: pixels(resolveRegionSpacing(template, section, name)),
   });
+  const header = region('header');
+  const footer = region('footer');
+  const regions = header.minHeight + header.gap + footer.minHeight + footer.gap;
   return {
-    header: region('header'),
-    footer: region('footer'),
+    header,
+    footer,
+    pageBody: height ? height - margins.top - margins.bottom - regions : Infinity,
     footnotes: {
       separator: footnotes.separator.enabled ? inArea(footnotes.separator.thickness) : 0,
       spacing: inArea(footnotes.spacingToContent),
