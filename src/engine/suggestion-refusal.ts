@@ -17,6 +17,7 @@ import {
 import { cannotRecordFormatting } from './format-change-marks.js';
 import { isSplit } from './suggested-blocks.js';
 import { blockFormatOf, changesBlockFormat } from './suggested-formatting.js';
+import { joinsOverOthersSuggestion } from './suggested-joins.js';
 import { hasKindAttrs, isWholeBlock } from './suggested-objects.js';
 import { inlineRuns } from './suggestions.js';
 
@@ -162,12 +163,16 @@ function reasonOfStep(
   // A paste the document can only fit around its blocks, as paragraphs pasted into a caption.
   if (step instanceof ReplaceAroundStep) return holdsText(step.slice) ? 'block' : 'structure';
   if (formatting) return 'formatting';
-  return step instanceof ReplaceStep ? reasonOfReplace(step, doc) : null;
+  return step instanceof ReplaceStep ? reasonOfReplace(step, doc, author) : null;
 }
 
-// Why a replacement could not be suggested: a split, a block, typing in a struck block, an object
-// deleted whole or a join.
-function reasonOfReplace(step: ReplaceStep, doc: ProseMirrorNode): SuggestionRefusalReason | null {
+// Why a replacement could not be suggested: a split, a block, typing in a struck block, a join over
+// another writer's suggestion, an object deleted whole or a join.
+function reasonOfReplace(
+  step: ReplaceStep,
+  doc: ProseMirrorNode,
+  author: string | null,
+): SuggestionRefusalReason | null {
   const { slice, from, to } = step;
   if (slice.openStart > 0 && slice.openEnd > 0 && slice.content.childCount > 1)
     return reasonOfPaste(doc, step) ?? reasonOfSplit(doc, from);
@@ -178,6 +183,8 @@ function reasonOfReplace(step: ReplaceStep, doc: ProseMirrorNode): SuggestionRef
   });
   if (block) return 'block';
   if (typesInStruckBlock(doc, step)) return 'pending';
+  // A join over another writer's suggestion would decide it.
+  if (from < to && joinsOverOthersSuggestion(doc, [from, to], author)) return 'pending';
   if (from < to && coversObject(doc, from, to)) return 'object';
   return from < to && joins(doc, from, to) ? 'join' : null;
 }

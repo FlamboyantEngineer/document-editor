@@ -463,11 +463,17 @@ test.describe('version cases lab', () => {
     await openCase(page, 'breaks', '&layout=web');
     const pageBreak = content(page).locator('hr[data-page-break]');
     await expect(pageBreak).toHaveAttribute('data-diff-change', 'insertion');
-    // Its line stays a line across the page, and no bar is drawn beside it.
-    const line = await pageBreak.evaluate(
-      (element) => getComputedStyle(element, '::before').height,
-    );
-    expect(line).toBe('1px');
+    // Its line stays a line across the page, in the change's color as in markup, and no bar is
+    // drawn beside it.
+    const line = await pageBreak.evaluate((element) => {
+      const before = getComputedStyle(element, '::before');
+      return {
+        height: before.height,
+        color: before.backgroundColor,
+        image: before.backgroundImage,
+      };
+    });
+    expect(line).toEqual({ height: '1px', color: 'rgb(0, 221, 0)', image: 'none' });
   });
 
   for (const layout of ['page', 'web'] as const) {

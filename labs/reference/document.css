@@ -2247,6 +2247,13 @@ a.de-contents__entry {
   border-image-source: linear-gradient(var(--de-diff-bar-color), var(--de-diff-bar-color));
 }
 
+/* In the web layout, a changed page break's line stays its `::before`, in the change's color. */
+.de-document-editor[data-layout='web']
+  .pm-page-content
+  [data-page-break][data-diff-object]::before {
+  background: var(--de-diff-bar-color);
+}
+
 .de-document-editor .pm-page-content [data-page-break][data-diff-object]::after {
   color: var(--de-diff-bar-color);
 }
