@@ -12,6 +12,7 @@ import {
 } from '../collab/awareness.js';
 import { readContent, writeContent } from '../collab/delta.js';
 import { diffNodes } from '../collab/diff.js';
+import { readRefused,type RefusedReading } from '../collab/refused-content.js';
 import { createRoomScope, resolveRoomScope, type RoomScope } from '../collab/room-scope.js';
 import { createCollabSync, getCollabSync } from '../collab/sync.js';
 import { createCollabUndo } from '../collab/undo.js';
@@ -54,6 +55,11 @@ export interface RoomBinding {
    * connection sends and the editor takes once it binds. A bound editor sends its changes itself.
    */
   write(state: EditorState): void;
+  /**
+   * The content of a reload's previous document, with and without the insertions the room
+   * refused (`RoomReload.refused`), or null when the reload does not name them.
+   */
+  refused(previous: unknown, refused: unknown): RefusedReading | null;
 }
 
 const asPin = (value: unknown): TemplatePin | null =>
@@ -134,6 +140,10 @@ export function bindRoom(shared: unknown, options: RoomBindingOptions): RoomBind
         else writeContent(scope.content, state.doc);
       });
     },
+    refused: (previous, refused) =>
+      readRefused(previous, refused, (other) =>
+        readContent(schema, resolveRoomScope(other, scope).content),
+      ),
     plugins: [
       ...presencePlugins({
         ...options,

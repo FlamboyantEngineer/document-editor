@@ -35,6 +35,11 @@ export interface OpenedRoom {
   unreadable: WritableStore<HostError | null>;
   /** Whether a replacement room document is waiting for its template. */
   reloading: WritableStore<boolean>;
+  /**
+   * The writer's insertions a reload wrote again after the room refused them (DOCE-SESSION-3.11),
+   * which a later reload does not write again.
+   */
+  restoredTyping: Set<string>;
 }
 
 /** An error as a failure of the room's: its content cannot be read, or it cannot be reached. */
@@ -139,6 +144,7 @@ export async function openRoom(
     draft: draft ?? null,
     unreadable,
     reloading: createValueStore(false),
+    restoredTyping: new Set<string>(),
   };
   return { ok: true, value: opened };
 }

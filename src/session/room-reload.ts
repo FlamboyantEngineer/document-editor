@@ -1,3 +1,4 @@
+import type { EditorState } from 'prosemirror-state';
 import type { HostError, SavedState } from '../host/adapters.js';
 import type { RoomReload } from '../host/session-adapters.js';
 import type { TemplateFile, TemplatePin } from '../model/format/template-format.js';
@@ -5,6 +6,7 @@ import type { SessionDocument } from './document-session.js';
 import { loadPinnedTemplate, samePin } from './open-document.js';
 import type { RoomBinding } from './room-binding.js';
 import { type OpenedRoom, roomContent } from './room-open.js';
+import { withRefusedTyping } from './room-refused-typing.js';
 import { keepRoomSelection } from './room-selection.js';
 import { type RoomRun, watchRoomPin } from './room-session.js';
 import { defaultState } from './store-session.js';
@@ -38,6 +40,18 @@ function completeReload(context: ReloadingRoom) {
   if (isCurrentReload(context)) run.options.onRoomReload?.(notice);
 }
 
+// The state with what the writer typed in their own insertion that the room refused written again
+// as a new insertion of theirs, sent to the room as one change (DOCE-SESSION-3.11).
+function restoreRefused(context: ReloadingRoom, state: EditorState): EditorState {
+  const { run, room, binding, reload } = context;
+  const reading = binding.refused(reload.previous, reload.refused);
+  const author = run.options.host.identity.currentPerson().id;
+  if (!reading || !author) return state;
+  const restored = withRefusedTyping(state, reading, { author, restored: room.restoredTyping });
+  if (restored !== state) binding.write(restored);
+  return restored;
+}
+
 function showReload(
   context: ReloadingRoom,
   {
@@ -57,7 +71,7 @@ function showReload(
   const made = stores.withTemplate(template, () =>
     create(doc, { ...stores.context, room: { plugins: binding.plugins } }),
   );
-  const state = keepRoomSelection(made, previous.state.selection);
+  const state = restoreRefused(context, keepRoomSelection(made, previous.state.selection));
   const shown = stores.document.get();
   if (!shown || !isCurrentReload(context) || !samePin(binding.pin(), pin)) return;
   const changed = !samePin(shown.pin, pin);
