@@ -174,6 +174,22 @@ Text two writers suggested deleting alike, or inserting alike, as a shared room 
 Implementation: `src/engine/suggestion-decisions.ts`
 Verification: `src/engine/suggestions.test.ts`
 
+### DOCE-SUGGESTIONS-2.10 - One suggestion decided twice at once
+
+Whatever two readers do to one suggestion at the same moment, each deciding it as they see it pending before the other's decision reaches them, as two readers in a shared room do while offline or on a slow connection, everyone shall end with exactly its accepted form or exactly its rejected form, each word once. The same decision made twice leaves that decision's form. An acceptance and a rejection of an insertion leave the text out, and of a deletion leave the text out too. An acceptance and a rejection of a suggested split or join (DOCE-SUGGESTIONS-1.4, DOCE-SUGGESTIONS-1.9) leave its accepted form.
+
+A split's halves and a join's joined block copy the blocks they replace, and a shared room cannot move text from one block to another, so the two decisions cannot be sent in a way that keeps both forms whole: an acceptance and a rejection of a split each delete the copy of the second half the other keeps, and two acceptances of a join each add the joined text. The editor of each reader that decides a split or join remembers its two forms, for the last sixteen it decided, while the editor stays open. When a change from elsewhere leaves a split's later halves gone, their text not at the end of its first block, after the change deleted those halves or cut exactly the second half's text from the first block, the editor puts the halves back after the first block, as the change found them or, where it never had them, as accepting leaves them. When a change from elsewhere adds a joined block's text a second time to the joined block it accepted, the editor removes the second copy. Both editors that decided may repair at once: two halves put back alike are one too many, and each editor removes the later one, so every editor makes the same change. In a guarded room the second half put back is refused as a second holder of its element id (DOCE-COLLAB-7.5), and its writer reloads the room's document (DOCE-SESSION-3.11), which holds the accepted form. A reader who deletes a whole second half while the editor of a reader who accepted it remembers it sees it put back once, the change that cannot be told from a rejection made at the same moment.
+
+Implementation: `src/engine/decision-repair.ts`, `src/engine/decided-blocks.ts`
+Verification: `src/engine/decision-repair.test.ts`
+
+### DOCE-SUGGESTIONS-2.11 - Typing in an insertion as it is rejected
+
+Text a writer types into their own pending insertion while another reader rejects it, before either change reaches the other, shall stay the writer's pending insertion, the rest of the insertion rejected. A shared room keeps an insertion's formatting at its two ends, which the rejection deletes with the text, so the typed text arrives with no formatting: the writer's editor, which finds text it held as part of its own insertion left plain by a change that deleted some of that insertion, marks it as that insertion again. Text typed inside an insertion another reader accepts at the same moment is accepted with it.
+
+Implementation: `src/engine/kept-typing.ts`
+Verification: `src/engine/kept-typing.test.ts`
+
 ## DOCE-SUGGESTIONS-3 - Suggesting in the editor
 
 ### DOCE-SUGGESTIONS-3.1 - Suggesting

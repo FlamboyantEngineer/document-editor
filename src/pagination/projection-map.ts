@@ -59,6 +59,12 @@ export interface Mirrored {
 
 // A mirror recovers offsets inside the new ranges. A browser step can remove page wrappers
 // along with the old text while its canonical step inserts the same content.
+// A position, or null when it is outside the document: a position inside content one document holds
+// and the other does not, such as a footnote entry no marker cites (DOCE-FOOTNOTES-1.9), which the
+// pages leave out, maps to no place of the other.
+const inside = (doc: ProseMirrorNode, pos: number | null) =>
+  pos === null || pos < 0 || pos > doc.content.size ? null : pos;
+
 function sameInsertions(left: StepMap, right: StepMap): boolean {
   const sizes = (map: StepMap) => {
     const all: number[] = [];
@@ -94,8 +100,18 @@ function mapFrom(
     canonical,
     length: forward.maps.length,
     toCanonical: (pos, assoc) =>
-      mapPosition(positions(), { pos, assoc: assoc ?? textSide(projection, pos) }, 'toCanonical'),
-    toProjection: (pos, assoc = 1) => mapPosition(positions(), { pos, assoc }, 'toProjection'),
+      inside(
+        canonical,
+        inside(projection, pos) === null
+          ? null
+          : mapPosition(
+              positions(),
+              { pos, assoc: assoc ?? textSide(projection, pos) },
+              'toCanonical',
+            ),
+      ),
+    toProjection: (pos, assoc = 1) =>
+      inside(projection, mapPosition(positions(), { pos, assoc }, 'toProjection')),
     toProjectionMapping: () => positions().backward,
     mapStep: (step, direction) =>
       mapStepRange(step, {
