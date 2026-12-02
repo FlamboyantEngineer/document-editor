@@ -28,6 +28,7 @@ import {
   chainOf,
   changedTypesOf,
   formatChangesOf,
+  formatsOf,
   formattingMarkOf,
   formattingOf,
   overOf,
@@ -35,6 +36,7 @@ import {
   recordedMarkOf,
   same,
   sameRecorded,
+  type SuggestedFormat,
   typesBetween,
   UNTRACKED_MARKS,
 } from './format-change-marks.js';
@@ -258,15 +260,24 @@ export function suggestFormatting(
 
 /** A node's format change parts: its run's format change marks, and its block record. */
 export function formatPartsOf(node: ProseMirrorNode) {
-  const parts: { dataId: string | null; thread: string | null; author: string | null }[] = [];
+  const parts: {
+    dataId: string | null;
+    thread: string | null;
+    author: string | null;
+    formats: readonly SuggestedFormat[];
+  }[] = [];
   const block = blockFormatOf(node);
-  if (block) parts.push({ dataId: block.id, thread: null, author: block.author });
+  if (block) {
+    const formats = [{ change: 'set' as const, type: node.type.name }];
+    parts.push({ dataId: block.id, thread: null, author: block.author, formats });
+  }
   const text = (value: unknown) => (typeof value === 'string' && value ? value : null);
   for (const mark of formatChangesOf(node.marks)) {
     parts.push({
       dataId: text(mark.attrs.dataId),
       thread: text(mark.attrs.commentId),
       author: text(mark.attrs.dataAuthor),
+      formats: formatsOf(mark, node.marks),
     });
   }
   return parts;

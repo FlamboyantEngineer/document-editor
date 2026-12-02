@@ -11,6 +11,7 @@ const suggestion = (id: string, thread: string | null): Suggestion => ({
   inserted: 'x',
   deleted: '',
   formatted: false,
+  formats: [],
   objects: [],
 });
 
