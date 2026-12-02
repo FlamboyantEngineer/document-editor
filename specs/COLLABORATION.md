@@ -308,6 +308,13 @@ A thread's `target` and `quote` records say where its text is in the document, a
 Implementation: `src/collab/guard-comments.ts`, `src/collab/room-change-guard.ts`
 Verification: `src/collab/comment-upkeep-guard.test.ts`, `src/collab/room-change-guard-security.test.ts`, `e2e/session-room.spec.ts`
 
+### DOCE-COLLAB-7.7 - Decisions taken back
+
+The guard shall let a writer bring back a suggestion that one of their own admitted changes took away, by deciding it or by deleting its text, as undoing that change does: each such suggestion exactly as it was when it went (its id, its writer, its text and the blocks it holds, the signature DOCE-COLLAB-7.2 compares), no other suggestion brought in or changed with it, and only when taking it away again is a change the writer may make, so a reader who may decide but not edit brings back what they decided and nothing else. The guard remembers, for each writer, the suggestions their admitted changes took away, at most five hundred, the oldest forgotten first, and forgets one once it is brought back; a writer may not bring back what another writer's change took away, which would let them write a suggestion in its writer's name. So after a reader accepts or rejects another writer's suggestion, their undo and redo reach the room, both readers' documents stay equal and nobody is cut off. The memory lives as long as the guard's shadow: once the room is unloaded, what a writer took away before is no longer theirs to bring back. A suggested split the reader accepted is not brought back by the room's undo as it was (the first half returns without the suggestion's marks), so the guard refuses that undo as a change of the other writer's suggestion.
+
+Implementation: `src/collab/guard-decisions.ts`, `src/collab/guard-content.ts`, `src/collab/room-change-guard.ts`
+Verification: `src/collab/decision-undo-guard.test.ts`
+
 ## Hooks
 
 | Hook                                    | Kind      | Values                                                                           | Description                                                                                                     |

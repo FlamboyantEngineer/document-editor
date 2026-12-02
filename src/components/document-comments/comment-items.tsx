@@ -247,8 +247,10 @@ function renderSuggestion(
     const quote = suggestion.inserted || suggestion.deleted || textOf(run, suggestion.id);
     const created = await context.comments.create({ id, quote, text, suggestion: suggestion.id });
     // The thread is found by the suggestion it names, so it stays whether or not the suggestion's
-    // marks can name it too: it holds the reader's comment (DOCE-COMMENTS-2.41).
-    run(inDocument(linkSuggestionThread(suggestion.id, id)));
+    // marks can name it too: it holds the reader's comment (DOCE-COMMENTS-2.41). Only the reader's
+    // own suggestion's marks name it; another writer's stay as they left them, which a shared
+    // room's guard requires of every writer's change.
+    if (suggestion.author === context.me) run(inDocument(linkSuggestionThread(suggestion.id, id)));
     return created;
   };
   return (
