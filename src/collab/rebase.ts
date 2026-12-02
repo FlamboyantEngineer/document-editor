@@ -4,8 +4,7 @@
 // steps inserted map exactly. A local step that no longer applies is dropped.
 
 import type { Node } from 'prosemirror-model';
-import type { Transaction } from 'prosemirror-state';
-import { Mapping, type Step } from 'prosemirror-transform';
+import { Mapping, type Step, Transform } from 'prosemirror-transform';
 
 /** Local steps from a document both sides held, and the shared document's steps since it. */
 interface Rebase {
@@ -23,7 +22,7 @@ interface Rebase {
  * on, with each local step mirrored by its inverse, or `null` when the steps do not apply as
  * recorded, which leaves `tr` to be dropped.
  */
-export function rebaseSteps(tr: Transaction, { base, local, shared }: Rebase): Mapping | null {
+export function rebaseSteps(tr: Transform, { base, local, shared }: Rebase): Mapping | null {
   const docs: Node[] = [];
   let doc = base;
   for (const step of local) {
@@ -48,4 +47,24 @@ export function rebaseSteps(tr: Transaction, { base, local, shared }: Rebase): M
     if (mapped && !tr.maybeStep(mapped).failed) mapping.appendMap(mapped.getMap(), mirror);
   });
   return mapping;
+}
+
+/**
+ * The document the shared steps lead to with only the local steps `keeps` picks, rebased after
+ * them; null when they do not apply. Leaving out steps that move no position, such as mark steps,
+ * leaves the positions of the others as they are.
+ */
+export function rebasedPart(
+  { base, local, shared }: Rebase,
+  keeps: (index: number) => boolean,
+): Node | null {
+  const picked = local.filter((_, index) => keeps(index));
+  let doc = base;
+  for (const step of picked) {
+    const applied = step.apply(doc);
+    if (!applied.doc) return null;
+    doc = applied.doc;
+  }
+  const tr = new Transform(doc);
+  return rebaseSteps(tr, { base, local: picked, shared }) ? tr.doc : null;
 }

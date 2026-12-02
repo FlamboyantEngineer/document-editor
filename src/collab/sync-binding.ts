@@ -13,7 +13,7 @@ import { assignElementIds } from '../engine/element-ids.js';
 import { markRemote, markSystemChange, ROOM_HISTORY_META } from '../engine/transaction-kind.js';
 import { type AnyDelta, readContent, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
-import { rebaseSteps } from './rebase.js';
+import { rebasedPart, rebaseSteps } from './rebase.js';
 import { replayChange } from './replay.js';
 
 /** What kind of change from the shared document a transaction brings. */
@@ -56,6 +56,11 @@ export interface LocalSteps {
    * a render: only own changes are sent under the origin its undo manager tracks.
    */
   readonly own: boolean;
+  /**
+   * Whether each step is of a review-only change (`isReviewOnlyChange`), such as resolving a
+   * thread, which the undo manager leaves alone.
+   */
+  readonly review: readonly boolean[];
 }
 
 /** A view's binding to the shared document. */
@@ -173,6 +178,22 @@ const replayEvent = (schema: Schema, event: Y.YEvent<never>, shared: Y.Type) => 
   replayChange({ tr, schema, at: -1, shared }, event.deltaDeep as unknown as AnyDelta);
 };
 
+// The origin the local changes go out under as the shared document's waiting changes are brought
+// in, and, when review-only steps are queued with the reader's own, the shared document with only
+// the own steps rebased after its changes, to go out first; else null, and all go out as one.
+function localSends(
+  source: BindingSource,
+  state: EditorState,
+  { confirmed, waiting }: { confirmed: Node; waiting: Waiting },
+): { by: object; own: Node | null } {
+  const by = originOfLocal(source, state, confirmed);
+  const tracked = source.tracked(state);
+  if (by !== source.origin || tracked.base !== confirmed || !tracked.review.some(Boolean))
+    return { by, own: null };
+  const local = { base: confirmed, local: tracked.steps, shared: waiting.tr.steps };
+  return { by, own: rebasedPart(local, (index) => !tracked.review[index]) };
+}
+
 // The origin of the local changes since the shared document last agreed, `confirmed`: the one the
 // undo manager tracks when one is the editor's own, or when the plugin did not record them.
 function originOfLocal(source: BindingSource, state: EditorState, confirmed: Node): object {
@@ -214,7 +235,7 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
     if (flushing) return later();
     const brought = waiting;
     waiting = null;
-    const by = originOfLocal(source, view.state, confirmed);
+    const { by, own } = localSends(source, view.state, { confirmed, waiting: brought });
     const { tr, local } = bring(view.state, brought, { confirmed, source });
     markChange(tr, brought, source);
     flushing = true;
@@ -223,7 +244,10 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
     } finally {
       flushing = false;
     }
-    send(view.state.doc, local ? by : derivedOrigin);
+    // The reader's own steps go out under the origin the undo manager tracks, then the review-only
+    // steps queued with them under the derived one (DOCE-COMMENTS-2.42).
+    if (local && own) send(own, origin);
+    send(view.state.doc, local && !own ? by : derivedOrigin);
   };
 
   // A scheduled flush waits while the reader's gesture holds it: the gesture's end flushes.

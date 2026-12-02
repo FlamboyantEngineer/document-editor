@@ -1,9 +1,12 @@
-// What is resolved once a whole document is read: cross-references pointed at the blocks their
-// bookmarks mark, and how many headings, tables, images and footnotes it holds, with its title.
+// What is resolved once a whole document is read: cross-references and links to bookmarks pointed
+// at the blocks their bookmarks mark, pictures fitted to their pages, and how many headings,
+// tables, images and footnotes it holds, with its title.
 
 import type { StoredNode, StoredSection } from '../../model/format/document-format.js';
 import type { ImportWarnings } from '../import-warnings.js';
+import { joinText } from '../stored-inline.js';
 import { BOOKMARK_TARGET } from './docx-fields.js';
+import type { ImportedPage } from './docx-sections.js';
 
 /** How many of each kind of object a read document holds. */
 export interface DocxCounts {
@@ -75,6 +78,81 @@ export function resolveReferences(
           }
         : mark,
     );
+  });
+}
+
+/**
+ * Links to a bookmark (`#<name>`) pointed at the element id of the block the bookmark marks, the
+ * block given one; a link to a bookmark no block holds keeps its text without the link, with a
+ * `content-left-out` warning `bookmark link`, as nothing would answer it.
+ */
+export function resolveBookmarkLinks(
+  sections: readonly StoredSection[],
+  { bookmarks, warnings, newId }: References,
+): void {
+  const pointed = (node: StoredNode): StoredNode => {
+    const link = node.marks?.find(
+      (mark) => mark.type === 'link' && String(mark.attrs?.href ?? '').startsWith('#'),
+    );
+    if (!link) return node;
+    const block = bookmarks.get(String(link.attrs?.href).slice(1));
+    if (!block) {
+      warnings.add('content-left-out', 'bookmark link');
+      const { marks, ...rest } = node;
+      const kept = (marks ?? []).filter((mark) => mark !== link);
+      return kept.length ? { ...rest, marks: kept } : rest;
+    }
+    if (typeof block.attrs?.id !== 'string') block.attrs = { ...block.attrs, id: newId() };
+    const href = `#${String(block.attrs?.id)}`;
+    return {
+      ...node,
+      marks: node.marks?.map((mark) =>
+        mark === link ? { ...mark, attrs: { ...mark.attrs, href } } : mark,
+      ),
+    };
+  };
+  eachNode(sections, (node) => {
+    if (!node.content?.some((child) => child.type === 'text')) return;
+    node.content = joinText(node.content.map(pointed));
+  });
+}
+
+/** The text width a page leaves a picture, in CSS pixels, when a section sets no page: 6.5 in. */
+const DEFAULT_TEXT_WIDTH = 624;
+
+// The width between a page's margins in CSS pixels, from its lengths in points.
+function textWidth(page: ImportedPage | null): number {
+  const points = (length: string | null | undefined) => Number.parseFloat(length ?? '') || 0;
+  const width = page
+    ? (points(page.width) - points(page.margins?.left) - points(page.margins?.right)) * (96 / 72)
+    : 0;
+  return width >= 48 ? Math.floor(width) : DEFAULT_TEXT_WIDTH;
+}
+
+/**
+ * Pictures wider than their section's page leaves them made as wide as it, their proportions
+ * kept, each with a `formatting-left-out` warning `picture size`; a section that sets no page
+ * takes a 6.5 in text width.
+ */
+export function fitPictures(
+  sections: readonly StoredSection[],
+  pages: readonly (ImportedPage | null)[],
+  warnings: ImportWarnings,
+): void {
+  sections.forEach((section, index) => {
+    const most = textWidth(pages[index] ?? null);
+    eachNode([section], (node) => {
+      if (node.type !== 'image' && node.type !== 'figure') return;
+      const width = Number(node.attrs?.width);
+      const height = Number(node.attrs?.height);
+      if (!(width > most) || !(height > 0)) return;
+      node.attrs = {
+        ...node.attrs,
+        width: most,
+        height: Math.max(1, Math.round((height * most) / width)),
+      };
+      warnings.add('formatting-left-out', 'picture size');
+    });
   });
 }
 

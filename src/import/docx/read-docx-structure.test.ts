@@ -224,8 +224,7 @@ describe('reading the structure of word processing documents', () => {
           { type: 'reference', attrs: { referenceType: 'internal-heading', target: '00000002' } },
         ],
       },
-      { type: 'text', text: ' or ' },
-      { type: 'text', text: 'gone' },
+      { type: 'text', text: ' or gone' },
     ]);
     expect(codes(result)).toContain('not-imported field-as-text 1');
   });

@@ -100,7 +100,9 @@ export function readDrawing(
     return { kind };
   }
   const image = part.images.get(id);
-  // The package already warned about an image it could not take in.
+  // The package already warned about an image it could not take in; one the part does not relate
+  // at all is a picture lost.
+  if (!image && !part.relationships.has(id)) warnings.add('image-left-out', 'missing picture');
   if (!image) return { kind: 'none' };
   const size = drawnSize(element) ?? imageSizeOf(image.bytes);
   if (!size) {
