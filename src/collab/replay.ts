@@ -1,6 +1,7 @@
-// A change from the shared document, replayed as ProseMirror steps. Inline content is rebuilt from
-// its delta and replaced where it differs; block content is walked op by op, so the steps touch
-// only what changed and positions map through them.
+// A change from the shared document, replayed as ProseMirror steps. Inline content and block
+// content are walked op by op, so the steps touch only what changed and positions map through
+// them: a change of formatting comes back as mark steps, and text as the insertions and deletions
+// its writer made (DOCE-COLLAB-4.13).
 
 import type * as Y from '@y/y';
 import * as delta from 'lib0/delta';
@@ -15,6 +16,10 @@ import {
   isWholeRecordAttr,
   keyedAttrOf,
 } from './delta.js';
+import { replayFlow } from './flow-replay.js';
+import { keptTextStep } from './kept-text.js';
+import { insertedContent, positionOfUnit, replayFormat } from './replay-steps.js';
+import { isFlowContainer, ROOM_LAYOUT, type RoomLayout } from './room-layout.js';
 
 type AttrOp = { key: string; value?: unknown };
 
@@ -28,7 +33,11 @@ interface Place {
   readonly at: number;
   readonly strict?: boolean | undefined;
   readonly shared?: Y.Type | undefined;
+  /** The room's layout; `ROOM_LAYOUT` when not given. */
+  readonly layout?: RoomLayout | undefined;
 }
+
+const layoutOf = (place: Place): RoomLayout => place.layout ?? ROOM_LAYOUT;
 
 // The shared type of a container's child at `index`, when the container's own is known.
 function sharedChild(shared: Y.Type | undefined, index: number): Y.Type | undefined {
@@ -42,15 +51,17 @@ function sharedChild(shared: Y.Type | undefined, index: number): Y.Type | undefi
 // as a footnote marker's suggestion mark, to the other peers as a deletion of the embed or without
 // the format, though it holds the change; so where the shared type is known, its content is read.
 function changedInline(place: Place, node: Node, change: AnyDelta): Fragment {
+  const reading = { layout: layoutOf(place) };
   if (place.shared) {
     return deltaToFragment(
       place.schema,
       place.shared.toDelta({ deep: true }) as unknown as AnyDelta,
+      reading,
     );
   }
-  const next = delta.clone(contentToDelta(node.content)) as delta.DeltaBuilderAny;
+  const next = delta.clone(contentToDelta(node.content, reading.layout)) as delta.DeltaBuilderAny;
   next.apply(change, { final: true });
-  return deltaToFragment(place.schema, next.done());
+  return deltaToFragment(place.schema, next.done(), reading);
 }
 
 // Replaces a range with content: exactly, for a strict replay, or fitted to the schema.
@@ -112,12 +123,46 @@ function replayAttrs(place: Place, change: AnyDelta): void {
   }
 }
 
+// Walks an inline change op by op: formatting as mark steps, deletions and insertions where the
+// shared text has them. An inline node changed in place is left for the comparison after.
+function replayInlineOps(place: Place, change: AnyDelta): void {
+  const start = place.at + 1;
+  let unit = 0;
+  for (let op = change.children.start; op !== null; op = op.next) {
+    const node = nodeAt(place);
+    const from = start + positionOfUnit(node, unit);
+    if (delta.$retainOp.check(op)) {
+      unit += op.retain;
+      if (op.format !== undefined) {
+        replayFormat(place, { from, to: start + positionOfUnit(node, unit) }, op.format);
+      }
+    } else if (delta.$deleteOp.check(op)) {
+      replaceRange(
+        place,
+        { from, to: start + positionOfUnit(node, unit + op.delete) },
+        Slice.empty,
+      );
+    } else if (delta.$textOp.check(op) || delta.$insertOp.check(op)) {
+      const { content, units } = insertedContent(place.schema, op, layoutOf(place));
+      replaceRange(place, { from, to: from }, new Slice(content, 0, 0));
+      unit += units;
+    } else {
+      unit += 1;
+    }
+  }
+}
+
+// Replays a change of inline content as the steps its delta names, then puts right what they leave
+// unlike the content the change gives the node, as an inline node changed in place, an embed whose
+// format Yjs reports as its deletion or marks out of canonical order.
 function replayInline(place: Place, node: Node, change: AnyDelta): void {
   const content = changedInline(place, node, change);
-  const diff = diffFragments(node.content, content);
+  replayInlineOps(place, change);
+  const current = nodeAt(place);
+  const diff = diffFragments(current.content, content);
   if (!diff) return;
-  const from = snap(node.content, diff.start, false);
-  const endA = snap(node.content, diff.endA, true);
+  const from = snap(current.content, diff.start, false);
+  const endA = snap(current.content, diff.endA, true);
   const endB = snap(content, diff.endB, true);
   const start = place.at + 1;
   const range = { from: start + from, to: start + endA };
@@ -151,7 +196,10 @@ function replayBlocks(place: Place, change: AnyDelta): void {
     if (delta.$deleteOp.check(op)) {
       deleted += op.delete;
     } else if (delta.$insertOp.check(op)) {
-      inserted.push(...(op.insert as AnyDelta[]).map((child) => deltaToNode(schema, child)));
+      const reading = { layout: layoutOf(place) };
+      inserted.push(
+        ...(op.insert as AnyDelta[]).map((child) => deltaToNode(schema, child, reading)),
+      );
     } else {
       replace();
       if (delta.$retainOp.check(op)) {
@@ -169,10 +217,108 @@ function replayBlocks(place: Place, change: AnyDelta): void {
   replace();
 }
 
+// Replaces a run of a container's children, from `index`, by the shared type's children there.
+function replaceRun(
+  place: Place,
+  run: { pos: number; index: number; removed: number; added: number },
+): void {
+  const container = nodeAt(place);
+  let to = run.pos;
+  for (let count = 0; count < run.removed; count += 1)
+    to += container.child(run.index + count).nodeSize;
+  const added: Node[] = [];
+  for (let count = 0; count < run.added; count += 1) {
+    const shared = sharedChild(place.shared, run.index + count);
+    if (!shared) throw new Error('The shared document lost a block it replaced.');
+    const value = shared.toDelta({ deep: true }) as unknown as AnyDelta;
+    added.push(deltaToNode(place.schema, value, { layout: layoutOf(place), shared: () => shared }));
+  }
+  const slice = new Slice(Fragment.from(added), 0, 0);
+  replaceKeepingText(place, { from: run.pos, to }, slice);
+}
+
+type ChildOp = delta.DeltaAny['children']['start'];
+
+// The ops of a change of a container's children, as runs of changed children between retains.
+function changeRuns(change: AnyDelta) {
+  const runs: { retain: number; ops: NonNullable<ChildOp>[] }[] = [{ retain: 0, ops: [] }];
+  for (let op = change.children.start; op !== null; op = op.next) {
+    if (delta.$retainOp.check(op)) runs.push({ retain: op.retain, ops: [] });
+    else (runs.at(-1) as { ops: NonNullable<ChildOp>[] }).ops.push(op);
+  }
+  return runs;
+}
+
+// Walks a container's children by runs of changed children. A run of changed children only is
+// replayed child by child; a run that deletes or inserts children, which a split, a join or a
+// change of a block's type gives, is replaced whole with the shared type's children, its text kept
+// in place (DOCE-COLLAB-4.8).
+function replayBlocksKeepingText(place: Place, change: AnyDelta): void {
+  let pos = place.at + 1;
+  let index = 0;
+  const advance = (count: number) => {
+    const container = nodeAt(place);
+    for (let end = index + count; index < end; index += 1) pos += container.child(index).nodeSize;
+  };
+  for (const { retain, ops } of changeRuns(change)) {
+    advance(retain);
+    if (ops.every((op) => delta.$modifyOp.check(op))) {
+      for (const op of ops) {
+        const shared = sharedChild(place.shared, index);
+        replayChange({ ...place, at: pos, shared }, op.value as AnyDelta);
+        advance(1);
+      }
+      continue;
+    }
+    let removed = 0;
+    let added = 0;
+    for (const op of ops) {
+      if (delta.$deleteOp.check(op)) removed += op.delete;
+      else if (delta.$insertOp.check(op)) added += (op.insert as unknown[]).length;
+      else if (delta.$modifyOp.check(op)) {
+        removed += 1;
+        added += 1;
+      } else throw new Error('A shared document holds text in block content.');
+    }
+    replaceRun(place, { pos, index, removed, added });
+    advance(added);
+  }
+}
+
+// Replaces a range of a flow container's children, each unit of text the two share kept in place.
+function replaceKeepingText(place: Place, range: { from: number; to: number }, slice: Slice) {
+  const removed = place.tr.doc.slice(range.from, range.to).content;
+  const step = keptTextStep(nodeAt(place), { ...range, removed }, slice);
+  if (step && !place.tr.maybeStep(step).failed) return;
+  replaceRange(place, range, slice);
+}
+
+// A flow container's change replayed block by block, or its changed blocks read again.
+function replayFlowOf(place: Place, node: Node, change: AnyDelta): void {
+  replayFlow(
+    {
+      schema: place.schema,
+      node,
+      start: place.at + 1,
+      shared: place.shared,
+      inline: (at, inline) => {
+        const block = { ...place, at, shared: undefined };
+        replayInline(block, nodeAt(block), inline);
+      },
+      block: (at, value, shared) => replayChange({ ...place, at, shared }, value),
+      replace: (range, slice) => replaceKeepingText(place, range, slice),
+    },
+    change,
+  );
+}
+
 /** Replays a deep change of the shared document on `tr`, on the node at `at` (-1: the document). */
 export function replayChange(place: Place, change: AnyDelta): void {
   replayAttrs(place, change);
   const node = nodeAt(place);
   if (node.inlineContent) replayInline(place, node, change);
+  else if (layoutOf(place) === 'flow' && isFlowContainer(node.type))
+    replayFlowOf(place, node, change);
+  else if (place.shared && !place.strict) replayBlocksKeepingText(place, change);
   else replayBlocks(place, change);
 }

@@ -1,4 +1,4 @@
-// Each writer's undo in a room where another writer changed the same place since (DOCE-COLLAB-6.10):
+// Each writer's undo in a room where another writer changed the same place since (DOCE-COLLAB-6.11):
 // one writer acts at a time and everything is delivered in between, as two people take turns.
 
 import * as Y from '@y/y';
@@ -154,7 +154,7 @@ const count = (editor: HeadlessEditor, text: string) =>
   editor.state.doc.textContent.split(text).length - 1;
 
 describe('undo after another writer changed the same place', () => {
-  it('DOCE-COLLAB-6.10 takes back typing in a paragraph another writer split since (U1)', async () => {
+  it('DOCE-COLLAB-6.11 takes back typing in a paragraph another writer split since (U1)', async () => {
     const { ada, grace, sync } = await room();
     ada.caret('five');
     ada.write('NEW ');
@@ -170,7 +170,7 @@ describe('undo after another writer changed the same place', () => {
     ]);
   });
 
-  it('DOCE-COLLAB-6.10 takes back typing in a paragraph another writer made a heading since (U2)', async () => {
+  it('DOCE-COLLAB-6.11 takes back typing in a paragraph another writer made a heading since (U2)', async () => {
     const { ada, grace, sync } = await room();
     ada.caret('five');
     ada.write('NEW ');
@@ -183,7 +183,7 @@ describe('undo after another writer changed the same place', () => {
     expect(blocks(ada)[0]).toBe('heading: one two three four five six');
   });
 
-  it('DOCE-COLLAB-6.10 brings a deleted word back where its paragraph now is (U3)', async () => {
+  it('DOCE-COLLAB-6.11 brings a deleted word back where its paragraph now is (U3)', async () => {
     const { ada, grace, sync } = await room();
     ada.select('five ');
     ada.press('Backspace');
@@ -199,7 +199,7 @@ describe('undo after another writer changed the same place', () => {
     ]);
   });
 
-  it('DOCE-COLLAB-6.10 joins the paragraphs back and keeps what another writer typed in the new one (U4)', async () => {
+  it('DOCE-COLLAB-6.11 joins the paragraphs back and keeps what another writer typed in the new one (U4)', async () => {
     const { ada, grace, sync } = await room();
     ada.caret('four');
     ada.press('Enter');
@@ -212,7 +212,7 @@ describe('undo after another writer changed the same place', () => {
     expect(blocks(ada)[0]).toBe('paragraph: one two three four five GRACE six');
   });
 
-  it('DOCE-COLLAB-6.10 keeps an inserted table that another writer has written in since (U5)', async () => {
+  it('DOCE-COLLAB-6.11 keeps an inserted table that another writer has written in since (U5)', async () => {
     const { ada, grace, sync } = await room();
     ada.caret('omega');
     expect(insertTable({ rows: 2, columns: 2 })(ada.state, ada.dispatch, ada.view)).toBe(true);
@@ -232,7 +232,7 @@ describe('undo after another writer changed the same place', () => {
     expect(ada.undo()).toBe(false);
   });
 
-  it('DOCE-COLLAB-6.10 splits a joined paragraph again with another writer’s word in place (U6)', async () => {
+  it('DOCE-COLLAB-6.11 splits a joined paragraph again with another writer’s word in place (U6)', async () => {
     const { ada, grace, sync } = await room();
     ada.caret('alpha');
     ada.press('Backspace');
@@ -248,7 +248,7 @@ describe('undo after another writer changed the same place', () => {
     ]);
   });
 
-  it('DOCE-COLLAB-6.10 keeps another writer’s word through every undo of a typed paragraph (U7)', async () => {
+  it('DOCE-COLLAB-6.11 keeps another writer’s word through every undo of a typed paragraph (U7)', async () => {
     const { ada, grace, sync } = await room();
     ada.caret('six', true);
     ada.press('Enter');
@@ -264,7 +264,7 @@ describe('undo after another writer changed the same place', () => {
     expect(count(ada, 'alpha beta gamma delta')).toBe(1);
   });
 
-  it('DOCE-COLLAB-6.10 takes back the writer’s own paragraph break and keeps another writer’s (U10)', async () => {
+  it('DOCE-COLLAB-6.11 takes back the writer’s own paragraph break and keeps another writer’s (U10)', async () => {
     const { ada, grace, sync } = await room();
     ada.caret('three');
     ada.press('Enter');
@@ -285,7 +285,7 @@ describe('undo after another writer changed the same place', () => {
     ['heading', '# '],
     ['list', '- '],
   ])(
-    'DOCE-COLLAB-6.10 takes back a %s typing rule and keeps what another writer typed (U11, U12)',
+    'DOCE-COLLAB-6.11 takes back a %s typing rule and keeps what another writer typed (U11, U12)',
     async (_kind, rule) => {
       const { ada, grace, sync } = await room();
       ada.caret('one');
@@ -300,7 +300,7 @@ describe('undo after another writer changed the same place', () => {
     },
   );
 
-  it('DOCE-COLLAB-6.10 redoes an undo the other writer did not touch back to the same document', async () => {
+  it('DOCE-COLLAB-6.11 redoes an undo the other writer did not touch back to the same document', async () => {
     const { ada, grace, sync } = await room();
     ada.caret('four');
     ada.press('Enter');
@@ -316,7 +316,7 @@ describe('undo after another writer changed the same place', () => {
     expect(ada.state.doc.eq(before)).toBe(true);
   });
 
-  it('DOCE-COLLAB-6.10 answers false when everything it would take back is already gone', async () => {
+  it('DOCE-COLLAB-6.11 answers false when everything it would take back is already gone', async () => {
     const { ada, grace, sync } = await room();
     ada.caret('five');
     ada.write('WORD ');

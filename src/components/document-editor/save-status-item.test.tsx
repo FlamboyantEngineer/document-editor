@@ -194,6 +194,24 @@ describe('SaveStatusItem', () => {
     expect(screen.getByText('No store')).toBeInTheDocument();
   });
 
+  it('DOCE-SESSION-3.12 says in plain words that the room stopped taking changes, and Retry asks to open it again', async () => {
+    const user = userEvent.setup();
+    const { session, setStatus } = stubSession();
+    const connection = createValueStore<SessionConnection | null>({
+      phase: 'offline',
+      gate: { editable: false, locked: false },
+    });
+    const words = 'Plus de modifications acceptées.';
+    const { rerender } = render(<Harness session={{ ...session, connection }} />);
+    setStatus({ save: 'error', error: { kind: 'denied', message: 'unauthorized-write' } });
+    expect(screen.getByText(DEFAULT_EDITOR_LABELS.roomWriteRefused)).toBeInTheDocument();
+    expect(screen.queryByText('unauthorized-write')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(session.save).toHaveBeenCalledTimes(1);
+    rerender(<Harness session={{ ...session, connection }} labels={{ roomWriteRefused: words }} />);
+    expect(screen.getByText(words)).toBeInTheDocument();
+  });
+
   it('DOCE-SESSION-9.2 saves the session with Mod-S in the editor', async () => {
     const user = userEvent.setup();
     const { session } = stubSession();
@@ -268,7 +286,7 @@ describe('SaveStatusItem', () => {
     expect(notify).toHaveBeenLastCalledWith({ tone: 'warning', text: 'Not kept' });
   });
 
-  it('DOCE-COLLAB-6.10 tells the reader each time an undo kept a block for another person’s text', () => {
+  it('DOCE-COLLAB-6.11 tells the reader each time an undo kept a block for another person’s text', () => {
     // The shared undo's state as it counts the undos that kept a block.
     const counting = new Plugin({
       key: collabUndoKey,

@@ -1,6 +1,6 @@
 // The steps applied to the document an undo plugin's view shows, in order: the writer's own, other
 // writers' and derived ones, so an undo can take back the writer's own steps on the document as it
-// now is, mapped through everything since (DOCE-COLLAB-6.10). The plugin's state links each
+// now is, mapped through everything since (DOCE-COLLAB-6.11). The plugin's state links each
 // transaction to the one before; the log takes in the links its view's state reached, so a state
 // that was only tried, never shown, leaves no trace.
 
@@ -19,7 +19,7 @@ import { isReviewOnlyChange } from '../engine/review-changes.js';
 import { DERIVED_META } from '../engine/transaction-kind.js';
 import { identityAttributesOf } from '../model/schema/element-attributes.js';
 import { readCollabChange } from './sync.js';
-import { readCollabRebase } from './sync-binding.js';
+import { readCollabRebase } from './sync-bring.js';
 
 /**
  * Whose a logged step is: the writer's own (an undo takes it back), another writer's, derived
@@ -170,7 +170,8 @@ function kindsOf(tr: Transaction): LoggedKind[] {
   if (!rebase) return tr.steps.map(() => shared);
   return tr.steps.map((_, index) => {
     if (index < rebase.undone) return 'undone';
-    return index < rebase.undone + rebase.shared ? shared : 'own';
+    if (index < rebase.undone + rebase.shared) return shared;
+    return index < rebase.undone + rebase.shared + rebase.again ? 'own' : 'derived';
   });
 }
 

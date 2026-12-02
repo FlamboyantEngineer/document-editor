@@ -1,6 +1,6 @@
 // How an undo or a redo the undo plugin makes as a change of the editor's own reaches the shared
 // document: as the undo manager's own undo or redo, so the manager records it on the other stack
-// and the editor receives it as an undo, never back as another writer's change (DOCE-COLLAB-6.10).
+// and the editor receives it as an undo, never back as another writer's change (DOCE-COLLAB-6.11).
 
 import type { Transaction } from 'prosemirror-state';
 import type { HistoryDirection } from '../engine/edit-lock.js';

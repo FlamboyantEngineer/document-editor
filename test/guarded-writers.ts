@@ -1,0 +1,230 @@
+// Writers in a guarded room, in one process: each runs the engine's editing plugins and makes its
+// changes as the editor's dispatch body makes them (`writerChange`), and the room admits each
+// update only once the room change guard passes it on a shadow, as a guarded room server does.
+// A refused writer is cut off: nothing more of theirs reaches the room.
+
+import * as Y from '@y/y';
+import type { Node } from 'prosemirror-model';
+import { type Command, EditorState, TextSelection, type Transaction } from 'prosemirror-state';
+import { CONTENT_TYPE, readContent, writeContent } from '../src/collab/delta.js';
+import type { GuardPermissions } from '../src/collab/guard-comments.js';
+import { openRoomChangeGuard } from '../src/collab/room-change-guard.js';
+import { createCollabSync } from '../src/collab/sync.js';
+import { withElementIds } from '../src/engine/element-ids.js';
+import { createDocumentEditing, documentKeys } from '../src/engine/index.js';
+import { suggestionRefusalOf } from '../src/engine/suggestion-refusal.js';
+import { isRemoteTransaction } from '../src/engine/transaction-kind.js';
+import { writerChange } from '../src/engine/writer-change.js';
+import { readDocumentFile, type StoredNode } from '../src/model/index.js';
+import { documentSchema } from './document-markup.js';
+
+/** A writer's rights in the room, and whether their editor suggests. */
+export interface WriterRights extends GuardPermissions {
+  readonly suggesting?: boolean;
+}
+
+/** One writer's editor in the room. */
+export interface GuardedWriter {
+  readonly state: EditorState;
+  /** Makes a local change as the editor's dispatch body makes it. */
+  dispatch(tr: Transaction): void;
+  /** Makes a local change as it is, as a writer's own client could send it. */
+  raw(tr: Transaction): void;
+  /** Puts the caret, or a selection, at document positions. */
+  select(from: number, to?: number): void;
+  /** Types text over the selection, taking the marks there as typing does. */
+  type(text: string): void;
+  /** Runs one of the document's editing keys, such as Enter or Backspace. */
+  key(name: string): void;
+  /** Runs a command as the writer. */
+  run(command: Command): void;
+  /** Why the editor refused the writer's last change, if it did. */
+  refusal(): string | null;
+}
+
+/** Where a text occurs in a document, the first time or the `nth` from 0, or -1. */
+export function textAt(doc: Node, value: string, nth = 0): number {
+  let found = -1;
+  let seen = 0;
+  doc.descendants((node, pos) => {
+    if (found < 0 && node.isText && node.text?.includes(value)) {
+      if (seen === nth) found = pos + node.text.indexOf(value);
+      seen += 1;
+    }
+    return found < 0;
+  });
+  return found;
+}
+
+function guardedRelay(seed: Y.Doc, rights: Readonly<Record<string, GuardPermissions>>) {
+  const room = new Y.Doc();
+  Y.applyUpdate(room, Y.encodeStateAsUpdate(seed));
+  const copy = () => {
+    const shadow = new Y.Doc();
+    Y.applyUpdate(shadow, Y.encodeStateAsUpdate(room));
+    return shadow;
+  };
+  const open = (shadow: Y.Doc) =>
+    openRoomChangeGuard(shadow, {
+      schema: documentSchema,
+      permissions: (actor) =>
+        rights[actor.id] ?? { edit: false, suggest: false, comment: false, decide: false },
+    });
+  let shadow = copy();
+  let guard = open(shadow);
+  const refused: string[] = [];
+  const conflicted: string[] = [];
+  const peers: { name: string; doc: Y.Doc; outbox: Uint8Array[]; cut: boolean }[] = [];
+  const admit = (peer: (typeof peers)[number], update: Uint8Array) => {
+    if (peer.cut) return;
+    const transaction = shadow.transact((tr) => {
+      Y.applyUpdate(shadow, update);
+      return tr;
+    });
+    const answer = guard.check({ actor: { id: peer.name }, capabilities: new Set(), transaction });
+    if (answer === true) {
+      Y.applyUpdate(room, update, peer);
+      for (const other of peers) if (other !== peer) Y.applyUpdate(other.doc, update, 'network');
+      return;
+    }
+    // A conflict keeps the writer connected; their editor reloads from the room (DOCE-COLLAB-7.4).
+    if (answer === 'conflict') conflicted.push(peer.name);
+    else {
+      refused.push(peer.name);
+      peer.cut = true;
+    }
+    guard.destroy();
+    shadow.destroy();
+    shadow = copy();
+    guard = open(shadow);
+  };
+  return {
+    room,
+    refused,
+    conflicted,
+    join(name: string, clientID: number) {
+      const doc = new Y.Doc();
+      doc.clientID = clientID;
+      Y.applyUpdate(doc, Y.encodeStateAsUpdate(room), 'network');
+      const peer = { name, doc, outbox: [] as Uint8Array[], cut: false };
+      doc.on('update', (update: Uint8Array, origin: unknown) => {
+        if (origin !== 'network') peer.outbox.push(update);
+      });
+      peers.push(peer);
+      return doc;
+    },
+    send() {
+      for (const peer of peers) for (const update of peer.outbox.splice(0)) admit(peer, update);
+    },
+  };
+}
+
+function writerOf(start: Node, doc: Y.Doc, name: string, rights: WriterRights) {
+  const scheduled: (() => void)[] = [];
+  let state = EditorState.create({
+    doc: start,
+    plugins: [
+      ...createDocumentEditing(documentSchema, {
+        author: () => name,
+        history: false,
+        isRemote: isRemoteTransaction,
+      }),
+      createCollabSync({
+        doc,
+        isRemoteOrigin: (origin) => origin === 'network',
+        schedule: (run) => scheduled.push(run),
+      }),
+    ],
+  });
+  // Plugin views that paint, such as code highlighting, read the view's document.
+  const view = {
+    dom: document.createElement('div'),
+    get state() {
+      return state;
+    },
+    dispatch: (tr: Transaction) => apply(tr),
+  };
+  const views = state.plugins.flatMap((plugin) =>
+    plugin.spec.view ? [plugin.spec.view(view as never)] : [],
+  );
+  const apply = (tr: Transaction) => {
+    const previous = state;
+    state = state.apply(tr);
+    for (const each of views) each.update?.(view as never, previous);
+  };
+  const options = {
+    suggesting: rights.suggesting ?? false,
+    author: name,
+    decides: rights.edit && rights.decide,
+  };
+  const keys = documentKeys(documentSchema);
+  const writer: GuardedWriter = {
+    get state() {
+      return state;
+    },
+    dispatch: (tr) => apply(writerChange(tr, state, options)),
+    raw: apply,
+    select(from, to = from) {
+      apply(state.tr.setSelection(TextSelection.create(state.doc, from, to)));
+    },
+    type(text) {
+      writer.dispatch(state.tr.insertText(text));
+    },
+    key(name) {
+      const command = keys[name];
+      if (!command) throw new Error(`No key ${name}.`);
+      command(state, writer.dispatch);
+    },
+    run(command) {
+      command(state, writer.dispatch);
+    },
+    refusal: () => suggestionRefusalOf(state)?.reason ?? null,
+  };
+  return { writer, flush: () => scheduled.splice(0).forEach((run) => run()) };
+}
+
+/**
+ * A guarded room holding `content`, with one writer for each entry of `rights`, and `sync`, which
+ * sends each writer's changes through the guard and brings everyone up to date.
+ */
+export function guardedWriters<Name extends string>(
+  content: StoredNode[],
+  rights: Readonly<Record<Name, WriterRights>>,
+) {
+  const stored = readDocumentFile(
+    { formatVersion: 1, sections: [{ name: null, content }] },
+    documentSchema,
+  );
+  let next = 0;
+  // Every element has its id, as a room a host seeds holds them (DOCE-COLLAB-7.5).
+  const start = withElementIds(stored.doc, {
+    newId: () => (next += 1).toString(16).padStart(8, 'e'),
+  });
+  const seed = new Y.Doc();
+  writeContent(seed.get(CONTENT_TYPE), start);
+  const relay = guardedRelay(seed, rights);
+  const names = Object.keys(rights) as Name[];
+  const made = names.map((name, index) =>
+    writerOf(start, relay.join(name, index + 1), name, rights[name]),
+  );
+  const sync = () => {
+    for (let pass = 0; pass < 3; pass += 1) {
+      for (const each of made) each.flush();
+      relay.send();
+    }
+    for (const each of made) each.flush();
+  };
+  const writers = Object.fromEntries(
+    names.map((name, index) => [name, made[index]?.writer]),
+  ) as Record<Name, GuardedWriter>;
+  return {
+    writers,
+    sync,
+    /** The writers the room cut off, in order. */
+    refused: relay.refused,
+    /** The writers whose change the room refused as a conflict, in order. */
+    conflicted: relay.conflicted,
+    /** The document the room holds. */
+    room: () => readContent(documentSchema, relay.room.get(CONTENT_TYPE)),
+  };
+}

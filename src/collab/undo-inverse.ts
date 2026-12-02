@@ -1,7 +1,7 @@
 // An undo of the writer's own change as the steps that take it back, mapped onto the document as it
 // now is, for a change the undo manager cannot revert by its items: a change of blocks another
 // writer has edited in since, or a change another writer's change of blocks re-created
-// (DOCE-COLLAB-6.10). What another writer inserted since stays: text is kept out of what the undo
+// (DOCE-COLLAB-6.11). What another writer inserted since stays: text is kept out of what the undo
 // deletes, and a block holding it, such as a table they typed in, stays whole.
 
 import type { Node } from 'prosemirror-model';

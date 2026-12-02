@@ -1,5 +1,5 @@
 // The undo plugin's state, apart from the plugin, so the editor can read how many undos kept a block
-// for another writer's text without loading the shared document (DOCE-COLLAB-6.10).
+// for another writer's text without loading the shared document (DOCE-COLLAB-6.11).
 
 import { type EditorState, PluginKey } from 'prosemirror-state';
 import type { LogLink } from './undo-log.js';

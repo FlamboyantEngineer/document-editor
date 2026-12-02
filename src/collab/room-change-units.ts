@@ -115,19 +115,8 @@ function costTable(gone: readonly Unit[], come: readonly Unit[], costs: UnitCost
   return { at, leave, keep };
 }
 
-/**
- * Aligns two runs of units, past the units they share at both ends, at the least cost: the
- * cheapest way to read one run as made from the other. `null` when what lies between is too long
- * to align.
- */
-export function alignUnits(
-  before: readonly Unit[],
-  after: readonly Unit[],
-  costs: UnitCosts,
-): Alignment | null {
-  const ends = commonEnds(before, after, isEqualUnit);
-  const gone = before.slice(ends.start, before.length - ends.end);
-  const come = after.slice(ends.start, after.length - ends.end);
+// The cheapest alignment of two runs by cost, or null when they are too long to align so.
+function alignMiddle(gone: readonly Unit[], come: readonly Unit[], costs: UnitCosts) {
   if (gone.length * come.length > ALIGN_LIMIT) return null;
   const { at, leave, keep } = costTable(gone, come, costs);
   const pairs: [Unit, Unit][] = [];
@@ -144,4 +133,91 @@ export function alignUnits(
     else right.push(come[j++] as Unit);
   }
   return { pairs, gone: [...left, ...gone.slice(i)], come: [...right, ...come.slice(j)] };
+}
+
+// The most units a long run may leave out and take in to be aligned without costs.
+const SCRIPT_LIMIT = 256;
+
+// How far each diagonal `k` of a difference script reaches along the run before, by round.
+type Reach = (k: number) => number;
+
+// The diagonal a script's round `d` reaches `k` from: the one above, taking a unit in, or the one
+// below, leaving one out.
+const fromDiagonal = (reach: Reach, d: number, k: number) =>
+  k === -d || (k !== d && reach(k - 1) < reach(k + 1)) ? k + 1 : k - 1;
+
+// The shortest way to read one run as the other, keeping the most units that are the same but for
+// their marks (Myers' difference): for a run too long to align by cost, whose units mostly stay,
+// as a long block struck whole. Null when more than `SCRIPT_LIMIT` units go or come.
+function alignByScript(gone: readonly Unit[], come: readonly Unit[]): Alignment | null {
+  const n = gone.length;
+  const m = come.length;
+  const offset = SCRIPT_LIMIT + 1;
+  const reach = new Int32Array(2 * offset + 1);
+  const at: Reach = (k) => reach[offset + k] ?? 0;
+  const rounds: Reach[] = [];
+  for (let d = 0; d <= Math.min(n + m, SCRIPT_LIMIT); d += 1) {
+    const kept = reach.slice(offset - d - 1, offset + d + 2);
+    const base = offset - d - 1;
+    rounds.push((k) => kept[offset + k - base] ?? 0);
+    for (let k = -d; k <= d; k += 2) {
+      const from = fromDiagonal(at, d, k);
+      let x = at(from) + (from === k - 1 ? 1 : 0);
+      let y = x - k;
+      while (x < n && y < m && isSameUnit(gone[x] as Unit, come[y] as Unit)) {
+        x += 1;
+        y += 1;
+      }
+      reach[offset + k] = x;
+      if (x >= n && y >= m) return scriptOf(gone, come, rounds);
+    }
+  }
+  return null;
+}
+
+// The alignment a difference script's rounds lead to, read back from the end of both runs.
+function scriptOf(
+  gone: readonly Unit[],
+  come: readonly Unit[],
+  rounds: readonly Reach[],
+): Alignment {
+  const pairs: [Unit, Unit][] = [];
+  const left: Unit[] = [];
+  const right: Unit[] = [];
+  let x = gone.length;
+  let y = come.length;
+  for (let d = rounds.length - 1; d >= 0; d -= 1) {
+    const k = x - y;
+    const from = d === 0 ? 0 : fromDiagonal(rounds[d] as Reach, d, k);
+    const fromX = d === 0 ? 0 : (rounds[d] as Reach)(from);
+    const startX = d > 0 && from === k - 1 ? fromX + 1 : fromX;
+    while (x > startX) {
+      x -= 1;
+      y -= 1;
+      pairs.push([gone[x] as Unit, come[y] as Unit]);
+    }
+    if (d === 0) break;
+    if (from === k - 1) left.push(gone[fromX] as Unit);
+    else right.push(come[fromX - from] as Unit);
+    x = fromX;
+    y = fromX - from;
+  }
+  return { pairs: pairs.reverse(), gone: left.reverse(), come: right.reverse() };
+}
+
+/**
+ * Aligns two runs of units, past the units they share at both ends, at the least cost: the
+ * cheapest way to read one run as made from the other. A run too long to align so, as a long
+ * block whose text is struck or formatted whole, is read instead by the shortest script that keeps
+ * the most units the same but for their marks. `null` when that leaves out or takes in too many.
+ */
+export function alignUnits(
+  before: readonly Unit[],
+  after: readonly Unit[],
+  costs: UnitCosts,
+): Alignment | null {
+  const ends = commonEnds(before, after, isEqualUnit);
+  const gone = before.slice(ends.start, before.length - ends.end);
+  const come = after.slice(ends.start, after.length - ends.end);
+  return alignMiddle(gone, come, costs) ?? alignByScript(gone, come);
 }

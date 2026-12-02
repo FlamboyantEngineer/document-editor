@@ -6,13 +6,7 @@ import { Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import { Mapping } from 'prosemirror-transform';
 import { regionKind } from '../model/index.js';
-import {
-  footnoteAreaAt,
-  type FootnoteAt,
-  idOf,
-  isFootnoteMarker,
-  listFootnotes,
-} from './footnote-model.js';
+import { footnoteAreaAt, idOf, isFootnoteMarker, listFootnotes } from './footnote-model.js';
 
 /** What a reconcile reads besides the document. */
 interface FootnoteReconcileContext {
@@ -80,20 +74,24 @@ function scan(doc: ProseMirrorNode): Scan {
   return found;
 }
 
-// The marker of each id that was there before the changes: the one at the old marker's place.
+// The markers of each id that were there before the changes: those at an old marker's place, or the
+// first when none is. Two markers that already cited one footnote before the changes, as two
+// writers' changes at once can leave them, both stay its markers, so every editor reads them alike.
 function originalMarkers(scanned: Scan, context: FootnoteReconcileContext): Set<Placed> {
   const counts = new Map<string, number>();
   for (const marker of scanned.markers) counts.set(marker.id, (counts.get(marker.id) ?? 0) + 1);
   const keep = new Set<Placed>();
-  const repeated = [...counts].filter(([, count]) => count > 1).map(([id]) => id);
-  const old: Map<string, FootnoteAt> = repeated.length ? listFootnotes(context.before) : new Map();
+  const repeated = new Set([...counts].filter(([, count]) => count > 1).map(([id]) => id));
+  const old = repeated.size ? scan(context.before).markers : [];
   const mapping = new Mapping();
   for (const tr of context.transactions) mapping.appendMapping(tr.mapping);
   for (const id of new Set(scanned.markers.map((marker) => marker.id))) {
     const same = scanned.markers.filter((marker) => marker.id === id);
-    const before = old.get(id)?.marker ?? null;
-    const at = before === null ? null : mapping.map(before, 1);
-    keep.add(same.find((marker) => marker.pos === at) ?? (same[0] as Placed));
+    const places = new Set(
+      old.filter((each) => each.id === id).map((each) => mapping.map(each.pos, 1)),
+    );
+    const kept = same.filter((marker) => places.has(marker.pos));
+    for (const marker of kept.length ? kept : same.slice(0, 1)) keep.add(marker);
   }
   return keep;
 }
@@ -112,13 +110,19 @@ interface Ranked {
   readonly settled: Set<string>;
   /** The entries to make: a marker's that has none, or has it in another section. */
   readonly missing: Missing[];
+  /** The footnotes whose entry stays without a marker, as it came (`strandedEntries`). */
+  readonly stranded: ReadonlySet<string>;
 }
 
 // Each marker's rank, a new id for each copied one, and the entries the markers lack where they
 // are: a marker moved to another section takes its entry, with its text, along.
 function rankMarkers(tr: Transaction, scanned: Scan, context: FootnoteReconcileContext): Ranked {
   const originals = originalMarkers(scanned, context);
-  const ranked: Ranked = { ranks: new Map(), settled: new Set(), missing: [] };
+  const ranked = {
+    ranks: new Map<string, number>(),
+    settled: new Set<string>(),
+    missing: [] as Missing[],
+  };
   for (const marker of scanned.markers) {
     const entry = scanned.entries.get(marker.id)?.[0];
     const id = originals.has(marker) ? marker.id : context.newId();
@@ -132,7 +136,23 @@ function rankMarkers(tr: Transaction, scanned: Scan, context: FootnoteReconcileC
     const body = entry?.node.content ?? context.bodies.get(marker.id) ?? Fragment.empty;
     ranked.missing.push({ id, area: footnoteAreaAt(tr.doc, marker.pos), body });
   }
-  return ranked;
+  return { ...ranked, stranded: strandedEntries(scanned, ranked.ranks, context.before) };
+}
+
+// The entries with text that had no marker before the changes either, as an entry whose marker
+// another writer's change took at the same moment arrives (DOCE-FOOTNOTES-1.9): the writer's own
+// change did not take its marker, so it does not take the entry and its text; only an empty one goes.
+function strandedEntries(
+  scanned: Scan,
+  ranks: ReadonlyMap<string, number>,
+  before: ProseMirrorNode,
+): Set<string> {
+  const unmarked = [...scanned.entries].filter(
+    ([id, entries]) => !ranks.has(id) && entries[0]?.node.content.size,
+  );
+  if (!unmarked.length) return new Set();
+  const old = listFootnotes(before);
+  return new Set(unmarked.filter(([id]) => old.get(id)?.marker === null).map(([id]) => id));
 }
 
 // A footnote area's entries: the first entry of each footnote cited in its section and the missing
@@ -141,12 +161,13 @@ function areaContent(
   area: Scan['areas'][number],
   { scanned, ranked }: { scanned: Scan; ranked: Ranked },
 ): Fragment {
-  const { ranks, settled, missing } = ranked;
+  const { ranks, settled, missing, stranded } = ranked;
   const listed: ProseMirrorNode[] = [];
   area.node.forEach((entry, offset) => {
     const id = idOf(entry);
     const first = id ? scanned.entries.get(id)?.[0] : undefined;
-    if (id && settled.has(id) && first?.pos === area.pos + 1 + offset) listed.push(entry);
+    const stays = id && (settled.has(id) || stranded.has(id));
+    if (stays && first?.pos === area.pos + 1 + offset) listed.push(entry);
   });
   const entryType = area.node.type.schema.nodes.footnote_entry;
   for (const add of missing.filter((item) => item.area === area.pos))
@@ -156,7 +177,8 @@ function areaContent(
 }
 
 /**
- * Puts the footnotes back in order: an entry whose marker is gone is removed and its text kept, a
+ * Puts the footnotes back in order: an entry whose marker the changes took is removed and its text
+ * kept, an entry with text that came without a marker stays, after the others (DOCE-FOOTNOTES-1.9), a
  * marker with no entry gets one (with its kept text, if any), a marker in another section than its
  * entry takes the entry there with its text, a copied marker gets a new id and a copy of the text,
  * an entry repeated for one id is removed, and each footnote area lists its entries in marker
@@ -170,7 +192,8 @@ export function reconcileFootnotes(
   const ranked = rankMarkers(tr, scanned, context);
   const kept = new Map<string, Fragment>();
   for (const [id, entries] of scanned.entries) {
-    if (!ranked.ranks.has(id) && entries[0]) kept.set(id, entries[0].node.content);
+    if (!ranked.ranks.has(id) && !ranked.stranded.has(id) && entries[0])
+      kept.set(id, entries[0].node.content);
   }
   let changed = tr.docChanged;
   for (const area of [...scanned.areas].reverse()) {

@@ -22,6 +22,17 @@ function recorded(node: Node, record: BlockFormatRecord): string | null {
   return type ? formatting(type.create(record.attrs)) : null;
 }
 
+/** Who changes a block, and what they may do. */
+interface NodeOptions {
+  actor: string | null;
+  permissions: GuardPermissions;
+  /**
+   * Whether the content before the change holds every suggestion part a block carries, for a
+   * writer who may change other writers' suggestions (`holdsSuggestedBlock`, DOCE-COLLAB-7.2).
+   */
+  held?: ((node: Node) => boolean) | undefined;
+}
+
 function hasOwnNodeMarkers(node: Node, actor: string | null): boolean {
   if (
     node.attrs.suggestionSplitKind === 'insertion' &&
@@ -32,11 +43,19 @@ function hasOwnNodeMarkers(node: Node, actor: string | null): boolean {
   return !format || (actor !== null && format.author === actor);
 }
 
-/** Suggested inserted blocks always retain their authenticated proposer. */
-export function canInsertGuardNode(node: Node, actor: string | null): boolean {
-  let own = hasOwnNodeMarkers(node, actor);
+/**
+ * Suggested inserted blocks always retain their authenticated proposer, or, from a writer who may
+ * change other writers' suggestions, carry parts of suggestions the content already holds.
+ */
+export function canInsertGuardNode(
+  node: Node,
+  actor: string | null,
+  held?: (node: Node) => boolean,
+): boolean {
+  const kept = (each: Node) => hasOwnNodeMarkers(each, actor) || Boolean(held?.(each));
+  let own = kept(node);
   node.descendants((child) => {
-    if (!hasOwnNodeMarkers(child, actor)) own = false;
+    if (!kept(child)) own = false;
     return own;
   });
   return own;
@@ -51,37 +70,29 @@ function hasChangedInsertion(before: Node, after: Node): boolean {
   );
 }
 
-function canProposeFormat(
-  author: string | null,
-  options: { actor: string | null; permissions: GuardPermissions },
-): boolean {
+function canProposeFormat(author: string | null, options: NodeOptions): boolean {
   return (
     options.permissions.suggest &&
     (options.permissions.manageProposals === true || author === options.actor)
   );
 }
 
-function canChangeNodeMarkers(
-  before: Node,
-  after: Node,
-  options: { actor: string | null; permissions: GuardPermissions },
-): boolean {
+function canChangeNodeMarkers(before: Node, after: Node, options: NodeOptions): boolean {
   if (options.permissions.manageProposals) return true;
-  if (hasChangedInsertion(before, after) && !hasOwnNodeMarkers(after, options.actor)) return false;
+  const held = Boolean(options.held?.(after));
+  if (hasChangedInsertion(before, after) && !hasOwnNodeMarkers(after, options.actor) && !held)
+    return false;
   const previous = blockFormatOf(before);
   const next = blockFormatOf(after);
   if (!next || JSON.stringify(previous) === JSON.stringify(next)) return true;
-  // Another writer's record stays theirs: it is decided, never rewritten (DOCE-SUGGESTIONS-4.6).
-  if (previous && previous.author !== options.actor) return false;
-  return options.actor !== null && next.author === options.actor;
+  // Another writer's record stays theirs: it is decided, never rewritten (DOCE-SUGGESTIONS-4.6),
+  // though it may move to another block as it is.
+  if (previous && previous.author !== options.actor) return held;
+  return (options.actor !== null && next.author === options.actor) || held;
 }
 
 /** A decision restores or keeps recorded formatting without granting unrelated attribute edits. */
-export function canChangeGuardAttributes(
-  before: Node,
-  after: Node,
-  options: { actor: string | null; permissions: GuardPermissions },
-): boolean {
+export function canChangeGuardAttributes(before: Node, after: Node, options: NodeOptions): boolean {
   if (!canChangeNodeMarkers(before, after, options)) return false;
   if (options.permissions.edit || formatting(before) === formatting(after)) return true;
   const previous = blockFormatOf(before);

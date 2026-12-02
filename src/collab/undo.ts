@@ -4,7 +4,7 @@
 // toolbar and menus run it through `undoCommand` and `redoCommand` when the state's history is off.
 // The manager reverts the shared items a change made; where another writer has since changed the
 // blocks it changed, the change is taken back as steps on the document as it now is instead
-// (DOCE-COLLAB-6.10).
+// (DOCE-COLLAB-6.11).
 
 import * as Y from '@y/y';
 import type { Node } from 'prosemirror-model';

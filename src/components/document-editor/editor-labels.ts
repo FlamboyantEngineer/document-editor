@@ -150,9 +150,14 @@ export interface DocumentEditorLabels
   readonly roomChangeRefused: string;
   /**
    * Told through `feedback` when an undo or a redo in a shared room left a block in place, such as
-   * a table, because another person has written in it since (DOCE-COLLAB-6.10).
+   * a table, because another person has written in it since (DOCE-COLLAB-6.11).
    */
   readonly undoKeptForOthers: string;
+  /**
+   * The save status after the shared room stopped taking the reader's changes for one outside
+   * their rights; its Retry opens the room again (DOCE-SESSION-3.12).
+   */
+  readonly roomWriteRefused: string;
   /** What another person is doing, on their avatar and card: their activity, or idle or away. */
   readonly presenceActivity: Readonly<
     Record<'editing' | 'reviewing' | 'viewing' | 'idle' | 'away', string>
@@ -278,6 +283,8 @@ export const DEFAULT_EDITOR_LABELS: DocumentEditorLabels = {
     'Your last change clashed with another person’s and was not kept. The document shows the shared version.',
   undoKeptForOthers:
     'Undo left part of your change in place because another person has written in it since.',
+  roomWriteRefused:
+    'The shared document stopped taking your changes. Retry to open it again; your last version is kept for you.',
   presenceActivity: {
     editing: 'Editing',
     reviewing: 'Reviewing',

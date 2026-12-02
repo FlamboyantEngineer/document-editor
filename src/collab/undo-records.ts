@@ -1,5 +1,5 @@
 // Which of the logged steps each of the undo manager's stack items made, kept in the item's `meta`
-// as the manager captures it, so an undo can take an item back as steps (DOCE-COLLAB-6.10). The
+// as the manager captures it, so an undo can take an item back as steps (DOCE-COLLAB-6.11). The
 // undo plugin's own undo or redo goes out through the binding as the manager's (`HistorySend`), so
 // the manager records it on the other stack with its steps, as it records its own.
 
