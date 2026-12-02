@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { changedBlocks, createBlockHeights, targetsIn } from './anchor-changes.js';
+import { changedBlocks, createBlockHeights, pagesOf, targetsIn } from './anchor-changes.js';
 import type { AnchorTarget } from './anchor-rects.js';
 
 // A page of two blocks, one holding a thread's anchor, beside the layer's own marks and margin.
@@ -61,15 +61,29 @@ describe('what a change of the layer can have moved', () => {
     ).toBeNull();
   });
 
-  it('DOCE-COMMENTS-3.7 counts a block added or a page changed as moving every anchor', () => {
+  it('DOCE-COMMENTS-3.7 counts a block added as moving its page’s anchors, and a page changed as moving every anchor', () => {
     const root = layer();
     const content = root.querySelector('.pm-page-content');
     const added = recorded(root, () => content?.append(document.createElement('p')));
-    expect(changedBlocks(added)).toBe('whole');
+    expect(changedBlocks(added)).toEqual(new Set([content]));
+    expect(pagesOf([content])).toEqual([root.querySelector('.pm-page')]);
     const page = root.querySelector('.pm-page');
     expect(changedBlocks(recorded(root, () => page?.setAttribute('style', 'height: 1px')))).toBe(
       'whole',
     );
+    expect(pagesOf([root.querySelector('.ui-annotation-layer__margin')])).toBeNull();
+  });
+
+  it('DOCE-COMMENTS-3.7 takes a node no longer in the document as moving nothing itself', () => {
+    const root = layer();
+    const first = byId(root, 'first');
+    const mark = first.querySelector('mark');
+    const removed = recorded(root, () => {
+      mark?.replaceChildren('gone');
+      mark?.remove();
+    });
+    // The mark's own change is not followed; its removal is the first block's.
+    expect(changedBlocks(removed)).toEqual(new Set([first]));
   });
 
   it('DOCE-COMMENTS-3.7 measures again the anchors marked in a block or drawn there, and the selection', () => {
