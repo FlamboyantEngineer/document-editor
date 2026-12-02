@@ -29,6 +29,8 @@ const EDITING_KEYS = [
   'comment-draft',
   'comment-anchors',
   'suggestion-refusal',
+  'decision-repair',
+  'kept-typing',
   'math-views',
   'object-views',
   'clipboard',
@@ -36,10 +38,11 @@ const EDITING_KEYS = [
   'embeds',
   'checklists',
 ];
-// Column and row resizing, cell selection, the table pointer and the table keys.
+// Column and row resizing, the rows made even, cell selection, the table pointer and the table keys.
 const TABLE_KEYS = [
   'table-column-resize',
   'table-row-resize',
+  'table-evenness',
   'selectingCells',
   'table-pointer',
   'plugin',

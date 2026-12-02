@@ -22,10 +22,10 @@ Verification: `src/engine/footnotes.test.ts`, `src/engine/document-editing.test.
 
 After each of the writer's changes, `createFootnotes()`, which the editing plugins install, shall reconcile the footnotes in one walk of the document:
 
-- an entry whose marker is gone is deleted, and its text kept for the session, so a marker that is cut and pasted gets its text back;
+- an entry whose marker the writer's change took is deleted, and its text kept for the session, so a marker that is cut and pasted gets its text back; an entry that had no marker before the change stays (DOCE-FOOTNOTES-1.9);
 - a marker with no entry gets one in its page's footnote area, with its kept text or empty;
 - a marker in another section than its entry, as after its paragraph is moved there, takes the entry to its own footnote area, with its text;
-- a marker repeated for one id, as a copy and paste makes, keeps its id where the original was, and each copy becomes a footnote of its own with a new id and a copy of the text;
+- a marker repeated for one id, as a copy and paste makes, keeps its id where the original was, and each copy becomes a footnote of its own with a new id and a copy of the text; markers that already shared one id before the change keep it (DOCE-FOOTNOTES-1.9);
 - a marker a pending suggested split or join copied into the blocks it inserts (DOCE-SUGGESTIONS-1.4), whose footnote its struck block cites too, is that footnote's marker, not a copy: it keeps the footnote's id, and the footnote keeps one entry, listed and numbered once, whichever way the suggestion is decided;
 - an entry repeated for one id is deleted;
 - each footnote area lists its entries in marker order.
@@ -71,6 +71,16 @@ A footnote entry whose marker a suggestion inserts or deletes shall carry `data-
 
 Implementation: `src/engine/suggested-footnote-entries.ts`, `src/engine/footnote-plugins.ts`, `labs/reference/document.css`
 Verification: `src/engine/suggested-footnotes.test.ts`
+
+### DOCE-FOOTNOTES-1.9 - Entries and markers two changes at once leave
+
+Two writers' changes at the same moment, or a room stored before markers were kept with their paragraphs, can leave a footnote entry without its marker, as when one writer adds a footnote in a paragraph another joins, or two markers for one footnote. Every writer's editor shall treat them alike, so one writer's unrelated change never decides for the others:
+
+- an entry with text that had no marker before a writer's change stays where it is, after the entries of its footnote area, with its text, whatever that writer changes elsewhere, so a marker that comes back with its id finds it; an empty one is deleted with the writer's next change. No reader's pages draw it (DOCE-PAGINATION-7.29), and the stored document, which keeps a footnote's text with its marker, leaves it out;
+- two or more markers that cite one footnote before a writer's change keep citing it: the footnote keeps its one entry, listed at its first marker and numbered by it, and every marker of it shows that number.
+
+Implementation: `src/engine/footnote-reconcile.ts`
+Verification: `src/engine/stranded-footnotes.test.ts`
 
 ## DOCE-FOOTNOTES-2 - Numbers each view shows
 
