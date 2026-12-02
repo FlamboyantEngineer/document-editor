@@ -160,7 +160,12 @@ test.describe('rooms lab: comments, rights and the write guard', () => {
         for (const caret of copy.querySelectorAll('.de-presence-caret')) caret.remove();
         return copy.textContent;
       });
-    await page.mouse.click(box.x + 1, box.y + box.height / 2);
+    // The export list grew meanwhile and may have moved the line, so it is found again.
+    await alarm('Ada').scrollIntoViewIfNeeded();
+    const line = await alarm('Ada').boundingBox();
+    if (!line) throw new Error('The paragraph is not shown.');
+    await page.mouse.click(line.x + 1, line.y + line.height / 2);
+    await expect(editor(page, 'Ada')).toBeFocused();
     await page.keyboard.press('Home');
     for (const _ of 'Now The op') await page.keyboard.press('ArrowRight');
     await page.keyboard.type('X');
