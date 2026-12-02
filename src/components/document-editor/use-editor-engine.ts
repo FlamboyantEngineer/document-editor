@@ -16,6 +16,7 @@ import {
   suggestTransaction,
   typedAsWritten,
 } from '../../engine/index.js';
+import { keepStruckBlocks } from '../../engine/suggestion-refusal.js';
 import { readDomSelection } from '../../utils/dom-selection.js';
 import {
   contentChangeCause,
@@ -35,8 +36,9 @@ type DispatchBody = NonNullable<RichTextEngineEvents['dispatchTransaction']>;
 
 // The dispatch body. A transaction that only brings proofing results commits on the latest state,
 // which the view may not show yet. While suggesting, each local change is rewritten as a
-// suggestion, and one a suggestion cannot record is dropped, recording why in its place; the
-// host's own body, if any, then decides what commits.
+// suggestion, and one a suggestion cannot record is dropped, recording why in its place, as is a
+// direct edit inside a block suggested for deletion; the host's own body, if any, then decides
+// what commits.
 export function useDispatchBody(
   props: EnginePlumbingProps,
   suggesting: boolean,
@@ -59,10 +61,11 @@ export function useDispatchBody(
         const typed = typedAsWritten(tr, view.state);
         return typed && suggest(typed);
       };
-      const next =
-        suggesting && !automationActor(tr) && !isReviewOnlyChange(tr)
-          ? (suggest(tr) ?? asTyped())
-          : tr;
+      // Without suggesting, an edit inside a block suggested for deletion is refused, since
+      // accepting the suggestion would remove it unseen.
+      const writers = !automationActor(tr) && !isReviewOnlyChange(tr);
+      const direct = () => (writers ? keepStruckBlocks(tr, view.state) : tr);
+      const next = suggesting && writers ? (suggest(tr) ?? asTyped()) : direct();
       // A change a suggestion cannot record is not made: the editor tells the writer why instead.
       const made = next ?? markSuggestionRefused(view.state, tr, { author });
       if (body) body(made, view, commit);

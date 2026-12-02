@@ -1,16 +1,17 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { splitBlock } from 'prosemirror-commands';
 import { wrapInList } from 'prosemirror-schema-list';
 import { type Command, EditorState, TextSelection } from 'prosemirror-state';
 import { createRef, type Ref, useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
-import { createDocumentEditing } from '../../engine/index.js';
+import { createDocumentEditing, suggestTransaction } from '../../engine/index.js';
 import { BASE_TEMPLATE, readDocumentFile } from '../../model/index.js';
 import { DocumentEditor } from './document-editor.js';
 import type { DocumentEditorHandle } from './editor-handle.js';
 
-const initial = () =>
+const initial = (text = 'Body') =>
   EditorState.create({
     doc: readDocumentFile(
       {
@@ -18,7 +19,7 @@ const initial = () =>
         sections: [
           {
             name: null,
-            content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Body' }] }],
+            content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
           },
         ],
       },
@@ -27,15 +28,21 @@ const initial = () =>
     plugins: createDocumentEditing(documentSchema),
   });
 
-function Harness({ handle }: { handle: Ref<DocumentEditorHandle> }) {
-  const [state, setState] = useState(initial);
+interface HarnessProps {
+  readonly handle: Ref<DocumentEditorHandle>;
+  readonly start?: EditorState;
+  readonly suggesting?: boolean;
+}
+
+function Harness({ handle, start = initial(), suggesting = true }: HarnessProps) {
+  const [state, setState] = useState(start);
   return (
     <DocumentEditor
       state={state}
       onStateChange={setState}
       template={BASE_TEMPLATE}
       layout="web"
-      suggesting
+      suggesting={suggesting}
       author="writer"
       handleRef={handle}
       aria-label="Report"
@@ -51,6 +58,30 @@ function textStart(state: EditorState): number {
     return !at;
   });
   return at;
+}
+
+// Where a text occurs in a document, the first time.
+function positionOf(state: EditorState, value: string): number {
+  let at = -1;
+  state.doc.descendants((node, pos) => {
+    if (at < 0 && node.isText && node.text?.includes(value)) at = pos + node.text.indexOf(value);
+    return at < 0;
+  });
+  return at;
+}
+
+// A paragraph another writer suggested splitting before " the desk": its struck original first.
+function pendingSplit(): EditorState {
+  const state = initial('Reports go to the desk.');
+  const before = state.apply(
+    state.tr.setSelection(TextSelection.create(state.doc, positionOf(state, ' the desk'))),
+  );
+  let split = before;
+  splitBlock(before, (tr) => {
+    const suggested = suggestTransaction(tr, before, { author: 'ada' });
+    if (suggested) split = before.apply(suggested);
+  });
+  return split;
 }
 
 // Wraps the selected blocks in a bulleted list.
@@ -92,5 +123,36 @@ describe('a change suggest mode refused', () => {
     await waitFor(() =>
       expect(document.querySelector('[data-banner="suggestion-refused"]')).not.toBeInTheDocument(),
     );
+  });
+
+  it('DOCE-EDITOR-7.8 DOCE-SUGGESTIONS-1.8 refuses typing in the struck original of a pending split without suggesting', async () => {
+    const handle = createRef<DocumentEditorHandle>();
+    const start = pendingSplit();
+    render(<Harness handle={handle} start={start} suggesting={false} />);
+    await act(() => handle.current?.whenSettled());
+    act(() => {
+      handle.current?.run((state, dispatch) => {
+        dispatch?.(state.tr.insertText('XX', positionOf(state, 'go')));
+        return true;
+      });
+    });
+    const region = await screen.findByRole('region', { name: 'Document notices' });
+    expect(
+      within(region).getByText(/accepting the suggestion would remove what you change in it/),
+    ).toBeInTheDocument();
+    expect(handle.current?.view()?.state.doc.textContent).not.toContain('XX');
+    // Typing in a half the split suggests is made as it is.
+    act(() => {
+      handle.current?.run((state, dispatch) => {
+        let half = -1;
+        state.doc.descendants((node, pos) => {
+          if (half < 0 && node.attrs.suggestionSplitKind === 'insertion') half = pos + 1;
+          return half < 0;
+        });
+        dispatch?.(state.tr.insertText('YY', half));
+        return true;
+      });
+    });
+    expect(handle.current?.view()?.state.doc.textContent).toContain('YYReports');
   });
 });
