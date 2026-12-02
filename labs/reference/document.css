@@ -1343,9 +1343,10 @@ div.de-host-view {
 /* The separator belongs to the caption's text: a caption without any shows its label alone, as
    the pages do (DOCE-NUMBERING-6.4, DOCE-PAGINATION-10.7). */
 :where(.de-document-editor)
-  .doc-caption-line:not(.doc-linked-code-caption-line):is(
-    :has(> .doc-caption-text:empty),
-    :has(> .doc-caption-text > br.ProseMirror-trailingBreak:only-child)
+  .doc-caption-line:not(.doc-linked-code-caption-line):has(> .doc-caption-text:empty),
+:where(.de-document-editor)
+  .doc-caption-line:not(.doc-linked-code-caption-line):has(
+    > .doc-caption-text > br.ProseMirror-trailingBreak:only-child
   ) {
   --de-caption-separator: '';
 }
