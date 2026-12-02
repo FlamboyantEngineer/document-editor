@@ -66,9 +66,11 @@ function outerFrameOf(scroller: Element): WindowBox {
   return { top, left, bottom: top + scroller.clientHeight, right: left + scroller.clientWidth };
 }
 
-// The part of the window a scroller shows on every side, less its scroll padding: where content
-// brought into view may rest, clear of what floats over the scroller's edges.
-function viewingFrameOf(scroller: Element): WindowBox {
+/**
+ * The part of the window a scroller shows on every side, less its scroll padding: where content
+ * brought into view may rest, clear of what floats over the scroller's edges.
+ */
+export function viewingFrameOf(scroller: Element): WindowBox {
   const outer = outerFrameOf(scroller);
   const style = scroller.ownerDocument.defaultView?.getComputedStyle(scroller);
   return {

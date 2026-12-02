@@ -15,6 +15,7 @@ import { footnoteStep } from './suggested-footnotes.js';
 import { suggestFormatting } from './suggested-formatting.js';
 import { suggestJoin } from './suggested-joins.js';
 import { cannotSuggestDeleting, wholeBlocks } from './suggested-objects.js';
+import { replacesWholeBlocks, suggestWholeBlocks } from './suggested-replacement.js';
 import { isSystemChange } from './transaction-kind.js';
 
 /** Marks a transaction a suggestion built or decided, which suggest mode leaves as it is. */
@@ -91,7 +92,10 @@ export function inlineRuns(doc: ProseMirrorNode, from: number, to: number) {
  * rest is marked as a suggested deletion, a figure or layout section it covers whole as a block.
  * Returns the suggestion's id, or null when the range holds no text or block.
  */
-function suggestDeletion(suggesting: Suggesting, [from, to]: readonly [number, number]) {
+export function suggestDeletion(
+  suggesting: Suggesting,
+  [from, to]: readonly [number, number],
+): string | null {
   const { tr, insertion, deletion, author } = suggesting;
   const blocks = wholeBlocks(tr.doc, [from, to]);
   const ownBlocks = blocks.filter(
@@ -229,10 +233,12 @@ function suggestReplace(
   const inline = inlineContent(slice);
   if (inline) return suggestInline(suggesting, [from, to], { inline, backward });
   // A block put in place of an empty text block, as a new block takes a blank line, goes after it.
-  if (from !== to)
-    return isEmptyBlock(suggesting.tr.doc, [from, to])
-      ? suggestBlocks(suggesting, to, slice)
-      : null;
+  if (from !== to && isEmptyBlock(suggesting.tr.doc, [from, to]))
+    return suggestBlocks(suggesting, to, slice);
+  // Text blocks put in place of whole blocks, as typing over Select All does.
+  if (replacesWholeBlocks(suggesting.tr.doc, [from, to], slice))
+    return suggestWholeBlocks(suggesting, [from, to], slice);
+  if (from !== to) return null;
   return isSplit(slice)
     ? suggestSplit(suggesting, from, slice)
     : suggestBlocks(suggesting, from, slice);

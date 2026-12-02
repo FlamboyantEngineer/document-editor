@@ -27,6 +27,7 @@ import {
   text,
 } from '../../test/footnote-fixtures.js';
 import { setTextblockType } from '../engine/block-type.js';
+import { createBodySelection } from '../engine/body-selection.js';
 import { assignElementIds, createElementIds } from '../engine/element-ids.js';
 import { insertFootnote, listFootnotes } from '../engine/footnotes.js';
 import { identifyOutput } from '../engine/script-output.js';
@@ -3390,5 +3391,59 @@ describe('DOCE-SUGGESTIONS-4.6 DOCE-COLLAB-7.2 two writers’ formatting in a gu
         permissions: decide,
       }),
     ).toBe(true);
+  });
+});
+
+describe('DOCE-SUGGESTIONS-1.11 DOCE-COLLAB-7.2 Select All while suggesting in a guarded room', () => {
+  const seeded = () => {
+    const stored: DocumentFile = {
+      formatVersion: 1,
+      template: null,
+      sections: [
+        {
+          name: null,
+          content: ['Alpha one.', 'Beta two.', 'Gamma three.'].map((words, index) => ({
+            type: 'paragraph',
+            attrs: { id: `b000000${String(index)}` },
+            content: [{ type: 'text', text: words }],
+          })),
+        },
+      ],
+    };
+    return readDocumentFile(stored, schema).doc;
+  };
+  const writer = { edit: false, suggest: true, comment: false, decide: false };
+  const decider = { edit: false, suggest: false, comment: false, decide: true };
+
+  it('admits typing over everything as the writer’s suggestion, and a decider’s decision on it', () => {
+    const before = seeded();
+    const state = EditorState.create({ doc: before });
+    const all = createBodySelection(before);
+    if (!all) throw new Error('The document should have a body.');
+    const typed = state.tr.setSelection(all).replaceSelectionWith(schema.text('Z'));
+    const suggested = suggestTransaction(typed, state, {
+      author: 'writer',
+      newId: () => 's0000001',
+    });
+    if (!suggested) throw new Error('Typing over everything should be suggested.');
+    assignElementIds(suggested, { newId: () => 'b0000009' });
+    const after = suggested.doc;
+    expect(checkDocumentChange({ before, after, actor: 'writer', permissions: writer })).toBe(true);
+    expect(checkDocumentChange({ before, after, actor: 'reader', permissions: writer })).toBe(
+      false,
+    );
+    for (const command of [acceptAllSuggestions, rejectAllSuggestions]) {
+      const pending = EditorState.create({ doc: after });
+      let decided = pending.tr;
+      command(pending, (tr) => (decided = tr));
+      expect(
+        checkDocumentChange({
+          before: after,
+          after: decided.doc,
+          actor: 'grace',
+          permissions: decider,
+        }),
+      ).toBe(true);
+    }
   });
 });

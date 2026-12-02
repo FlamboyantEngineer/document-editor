@@ -89,6 +89,101 @@ describe('blocks without ids', () => {
     );
     expect(edited.map(({ kind }) => kind)).toEqual(['modification']);
   });
+  it('DOCE-VERSIONS-1.8 pairs a caption with the caption of the same object, however edited', () => {
+    const caption = (value: string): StoredNode => ({
+      type: 'caption',
+      content: [{ type: 'text', text: value }],
+    });
+    const captioned = (table: string, figure: string, code: string) =>
+      read(
+        {
+          type: 'table',
+          attrs: { id: 'a0000001' },
+          content: [
+            caption(table),
+            { type: 'tableRow', attrs: { id: 'a0000004' }, content: [cell('1', 'One')] },
+          ],
+        },
+        {
+          type: 'figure',
+          attrs: {
+            id: 'a0000002',
+            src: 'data:image/png;base64,AA==',
+            alt: 'Drawing',
+            width: 30,
+            height: 20,
+          },
+          content: [caption(figure)],
+        },
+        {
+          type: 'codeBlock',
+          attrs: { id: 'a0000003' },
+          content: [caption(code), { type: 'text', text: 'run();' }],
+        },
+      );
+    const older = captioned('Limits', 'The valve', 'Start');
+    const newer = captioned('Limits of the valve', 'Seen from its side', 'How the pump starts');
+    const changes = compareVersions(older, newer);
+    expect(changes.map(({ kind, text }) => [kind, text])).toEqual([
+      ['modification', 'Limits of the valve'],
+      ['modification', 'Seen from its side'],
+      ['modification', 'How the pump starts'],
+    ]);
+    expect(countVersionChanges(changes)).toMatchObject({ modification: 3, total: 3 });
+  });
+  it('DOCE-VERSIONS-1.13 counts a table row that moved whole as one move', () => {
+    const rows: [string, string][] = [
+      ['One', 'Two'],
+      ['Three', 'Four'],
+      ['Five', 'Six'],
+    ];
+    const older = read(table('a0000009', ...rows));
+    // The third row moves first: its two cells are two moves of one row.
+    const newer = read({
+      type: 'table',
+      attrs: { id: 'a0000009' },
+      content: [2, 0, 1].map((index) => {
+        const [a, b] = rows[index] ?? ['', ''];
+        return {
+          type: 'tableRow',
+          attrs: { id: `ra0000009${String(index)}` },
+          content: [cell(`a0000009${String(index)}a`, a), cell(`a0000009${String(index)}b`, b)],
+        };
+      }),
+    });
+    const changes = compareVersions(older, newer);
+    expect(changes.map(({ kind, text }) => [kind, text])).toEqual([
+      ['move', 'Five'],
+      ['move', 'Six'],
+    ]);
+    expect(countVersionChanges(changes)).toMatchObject({ move: 1, total: 1 });
+  });
+
+  it('DOCE-VERSIONS-1.13 counts a code block that comes or goes with its caption once', () => {
+    const before = paragraph('a0000001', 'Before');
+    const after = paragraph('a0000002', 'After');
+    const code: StoredNode = {
+      type: 'codeBlock',
+      attrs: { id: 'a0000003' },
+      content: [
+        { type: 'caption', content: [{ type: 'text', text: 'Start' }] },
+        { type: 'text', text: 'run();' },
+      ],
+    };
+    const deleted = compareVersions(read(before, code, after), read(before, after));
+    expect(deleted.map(({ kind, text }) => [kind, text])).toEqual([
+      ['deletion', 'Start'],
+      ['deletion', 'run();'],
+    ]);
+    expect(countVersionChanges(deleted)).toMatchObject({ deletion: 1, total: 1 });
+    const inserted = compareVersions(read(before, after), read(before, code, after));
+    expect(countVersionChanges(inserted)).toMatchObject({ insertion: 1, total: 1 });
+    // A caption deleted from a code block that stays counts on its own.
+    const bare = { ...code, content: [{ type: 'caption' }, { type: 'text', text: 'run();' }] };
+    const captionOnly = compareVersions(read(before, code, after), read(before, bare, after));
+    expect(countVersionChanges(captionOnly)).toMatchObject({ total: 1 });
+  });
+
   it('DOCE-VERSIONS-1.12 counts a table that comes or goes whole once', () => {
     const before = paragraph('a0000001', 'Before');
     const after = paragraph('a0000002', 'After');
