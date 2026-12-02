@@ -54,7 +54,7 @@ describe('listSuggestions, objects without text', () => {
     ]);
   });
 
-  it('DOCE-COMMENTS-2.48 names an empty block a suggestion adds, and keeps text it adds or deletes as its text', () => {
+  it('DOCE-COMMENTS-2.48 names no object for a paragraph break a suggestion adds, and keeps text it adds or deletes as its text', () => {
     let state = EditorState.create({
       doc: read({ type: 'paragraph', content: [text('Hello there')] }),
     });
@@ -68,7 +68,8 @@ describe('listSuggestions, objects without text', () => {
       const suggested = suggestTransaction(tr, state, { author: 'ada', newId: () => 'b1' });
       if (suggested) state = state.apply(suggested);
     });
-    expect(listed(state.doc)).toEqual([{ id: 'b1', text: '+-', objects: ['insert paragraph ""'] }]);
+    expect(listed(state.doc)).toEqual([{ id: 'b1', text: '+-', objects: [] }]);
+    expect(listSuggestions(state.doc)[0]?.breaks).toEqual(['insert']);
     const words = read({
       type: 'paragraph',
       content: [

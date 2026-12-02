@@ -24,6 +24,11 @@
               "author": "sample-dataAuthor",
               "type": "linkedCode",
               "attrs": {}
+            },
+            "suggestionBreak": {
+              "change": "insert",
+              "id": "sample-suggestionBreak",
+              "author": "sample-dataAuthor"
             }
           }
         }

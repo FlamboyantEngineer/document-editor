@@ -4,9 +4,13 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { regionKind } from '../model/index.js';
+import { breakOf } from './suggested-breaks.js';
 import {
   type CompareSuggestions,
   containersOf,
+  formatOf,
+  type FormatRun,
+  joinedRuns,
   readVersionBlock,
   type VersionBlockReading,
 } from './version-blocks.js';
@@ -30,6 +34,8 @@ export interface VersionBlock extends VersionBlockReading {
   authored: string;
   generated: string;
   content: string;
+  format: string;
+  runs: readonly FormatRun[];
   /** For a footnote's entry: its footnote's id. */
   readonly note?: string | undefined;
   /** The text of the footnote of each object character of its text (`readFootnoteTexts`). */
@@ -110,6 +116,35 @@ function splitIdentities(suggestions: CompareSuggestions) {
   };
 }
 
+// Whether a block's suggested paragraph break goes in the reading: one added, read rejected, or
+// one taken away, read accepted. The block then joins the block before it.
+function breakTakenBack(node: ProseMirrorNode, suggestions: CompareSuggestions): boolean {
+  const pending = breakOf(node);
+  return Boolean(pending && (pending.change === 'insert') === (suggestions === 'rejected'));
+}
+
+// How a block joins the last block read, or null when it does not: as a later part of the same
+// block laid out across pages, or as a block whose suggested break the reading takes back.
+function joiningOf(
+  last: VersionBlock,
+  node: ProseMirrorNode,
+  { id, suggestions }: { id: string | null; suggestions: CompareSuggestions },
+) {
+  if (id && last.id === id && node.attrs.splitPartIndex !== null) return joinPart;
+  return breakTakenBack(node, suggestions) ? joinTakenBreak : null;
+}
+
+// Joins a block into the block before it, text and format.
+function joinTakenBreak(
+  last: VersionBlock,
+  read: VersionBlockReading,
+  part: { from: number; to: number },
+) {
+  joinPart(last, read, part);
+  last.runs = joinedRuns(last.runs, read.runs);
+  last.format = formatOf(last.presentation, last.runs);
+}
+
 /**
  * A version's blocks in reading order: text blocks and leaf blocks, split parts joined, with their
  * suggestions rejected unless they are to count as accepted.
@@ -134,8 +169,9 @@ export function collectVersionBlocks(
     const read = readVersionBlock(node, { pos, suggestions, generated });
     const part = { from: pos, to: pos + node.nodeSize };
     const last = blocks.at(-1);
-    if (id && last?.id === id && node.attrs.splitPartIndex !== null) {
-      joinPart(last, read, part);
+    const joining = last ? joiningOf(last, node, { id, suggestions }) : null;
+    if (last && joining) {
+      joining(last, read, part);
       return false;
     }
     const note = footnoteOfEntry(node) ?? undefined;

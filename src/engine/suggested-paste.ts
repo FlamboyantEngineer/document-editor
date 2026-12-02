@@ -1,7 +1,13 @@
 // Pasting paragraphs while suggesting (DOCE-SUGGESTIONS-1.12): more than one paragraph pasted into
 // text is suggested as a split is, the pasted paragraphs between the halves, rather than refused.
 
-import type { Fragment, Mark, Node as ProseMirrorNode, Slice } from 'prosemirror-model';
+import type {
+  Fragment,
+  Mark,
+  Node as ProseMirrorNode,
+  ResolvedPos,
+  Slice,
+} from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
 import { addMarkInOrder } from '../model/index.js';
 import { noteCopiedStep } from './provenance.js';
@@ -12,6 +18,7 @@ import {
   markBlocksCopied,
   markBlocksInserted,
 } from './suggested-blocks.js';
+import { breakRecord, ownBreakTyping } from './suggested-breaks.js';
 import { type Block, siblingBlocks } from './suggested-joins.js';
 import { hasKindAttrs } from './suggested-objects.js';
 import { inlineRuns, markInserted, markOf, type Suggesting } from './suggestions.js';
@@ -120,6 +127,34 @@ function pasteInOwn(
   return map.map(to, 1);
 }
 
+// Pastes outright into a block the writer added by Enter and typed (`ownBreakTyping`): each block
+// the paste adds after it records a break of the same suggestion, and all its text is inserted.
+// Returns the caret, after the pasted text.
+function pasteInOwnBreak(
+  suggesting: Suggesting,
+  [from, to]: readonly [number, number],
+  { slice, id }: { slice: Slice; id: string },
+): number | null {
+  const { tr } = suggesting;
+  const start = tr.steps.length;
+  const block = tr.doc.resolve(from).before();
+  const end = block + tr.doc.resolve(from).parent.nodeSize;
+  tr.replace(from, to, slice);
+  const map = tr.mapping.slice(start);
+  const pasted = blocksBetween(tr.doc, block, map.map(end, 1));
+  if (!pasted.every(({ node }) => 'suggestionBreak' in node.attrs)) return null;
+  const record = breakRecord('insert', id, suggesting.author);
+  for (const { node, pos } of pasted.slice(1))
+    tr.setNodeMarkup(pos, null, {
+      ...node.attrs,
+      dataId: null,
+      dataAuthor: suggesting.author,
+      suggestionBreak: record,
+    });
+  markBlocksInserted(suggesting, [block, map.map(end, 1)], id);
+  return map.map(to, 1);
+}
+
 /**
  * Suggests pasting blocks (`isBlocksPaste`) over the range from `from` to `to` in sibling text
  * blocks, as a split is suggested (DOCE-SUGGESTIONS-1.4): at the end or the start of a block, the
@@ -146,17 +181,34 @@ export function suggestPaste(
   if (!blocks?.length) return null;
   if (blocks.every(({ node }) => isOwnInserted(node, author)))
     return pasteInOwn(suggesting, [from, to], { slice, blocks });
-  const only = blocks.length === 1 && from === to ? blocks[0] : undefined;
-  if (only && !only.node.attrs.suggestionSplitKind && hasKindAttrs(only.node)) {
-    if ($from.parentOffset === only.node.content.size)
-      return pasteAtEdge(suggesting, { pos: from, block: only, atEnd: true }, slice);
-    if ($from.parentOffset === 0)
-      return pasteAtEdge(suggesting, { pos: from, block: only, atEnd: false }, slice);
-  }
+  const typed =
+    blocks.length === 1 && blocks[0] ? ownBreakTyping(blocks[0].node, suggesting) : null;
+  if (typed) return pasteInOwnBreak(suggesting, [from, to], { slice, id: typed });
+  const edge =
+    from === to && blocks.length === 1 ? pasteAtBlockEdge(suggesting, $from, slice) : undefined;
+  if (edge !== undefined) return edge;
   if (!blocks.every(strikable)) return null;
   if (inlineRuns(tr.doc, from, to).some((run) => run.marks.some((m) => isOthers(m, author))))
     return null;
   return strikeAndPaste(suggesting, [from, to], { slice, blocks });
+}
+
+// A paste at the end or start of a block that is no suggested block, which joins it as an
+// insertion beside inserted blocks; undefined anywhere else.
+function pasteAtBlockEdge(
+  suggesting: Suggesting,
+  $at: ResolvedPos,
+  slice: Slice,
+): number | null | undefined {
+  const node = $at.parent;
+  if (node.attrs.suggestionSplitKind || !hasKindAttrs(node)) return undefined;
+  const atEnd = $at.parentOffset === node.content.size;
+  if (!atEnd && $at.parentOffset !== 0) return undefined;
+  return pasteAtEdge(
+    suggesting,
+    { pos: $at.pos, block: { node, pos: $at.before() }, atEnd },
+    slice,
+  );
 }
 
 // Strikes the blocks a paste touches and adds after them the blocks the paste makes of them.

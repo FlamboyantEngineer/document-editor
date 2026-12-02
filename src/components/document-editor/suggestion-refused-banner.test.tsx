@@ -1,5 +1,5 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
-import { splitBlock } from 'prosemirror-commands';
+import { Fragment, Slice } from 'prosemirror-model';
 import { wrapInList } from 'prosemirror-schema-list';
 import { type Command, EditorState, TextSelection } from 'prosemirror-state';
 import { createRef, type Ref, useState } from 'react';
@@ -75,17 +75,16 @@ function positionOf(state: EditorState, value: string): number {
 }
 
 // A paragraph another writer suggested splitting before " the desk": its struck original first.
-function pendingSplit(): EditorState {
+// A pending paste of two paragraphs into a paragraph by another writer, which strikes the
+// paragraph whole and adds the blocks the paste makes of it after it.
+function pendingPaste(): EditorState {
   const state = initial('Reports go to the desk.');
-  const before = state.apply(
-    state.tr.setSelection(TextSelection.create(state.doc, positionOf(state, ' the desk'))),
-  );
-  let split = before;
-  splitBlock(before, (tr) => {
-    const suggested = suggestTransaction(tr, before, { author: 'ada' });
-    if (suggested) split = before.apply(suggested);
-  });
-  return split;
+  const at = positionOf(state, ' the desk');
+  const paragraph = (text: string) =>
+    state.schema.nodes.paragraph?.create(null, state.schema.text(text)) ?? state.schema.text(text);
+  const slice = new Slice(Fragment.from([paragraph('first'), paragraph('second')]), 1, 1);
+  const suggested = suggestTransaction(state.tr.replace(at, at, slice), state, { author: 'ada' });
+  return suggested ? state.apply(suggested) : state;
 }
 
 // Wraps the selected blocks in a bulleted list.
@@ -129,9 +128,9 @@ describe('a change suggest mode refused', () => {
     );
   });
 
-  it('DOCE-EDITOR-7.8 DOCE-SUGGESTIONS-1.8 refuses typing in the struck original of a pending split without suggesting', async () => {
+  it('DOCE-EDITOR-7.8 DOCE-SUGGESTIONS-1.8 refuses typing in the struck original of a pending paste without suggesting', async () => {
     const handle = createRef<DocumentEditorHandle>();
-    const start = pendingSplit();
+    const start = pendingPaste();
     render(<Harness handle={handle} start={start} suggesting={false} />);
     await act(() => handle.current?.whenSettled());
     act(() => {
@@ -145,7 +144,7 @@ describe('a change suggest mode refused', () => {
       within(region).getByText(/accepting the suggestion would remove what you change in it/),
     ).toBeInTheDocument();
     expect(handle.current?.view()?.state.doc.textContent).not.toContain('XX');
-    // Typing in a half the split suggests is made as it is.
+    // Typing in a block the paste suggests is made as it is.
     act(() => {
       handle.current?.run((state, dispatch) => {
         let half = -1;

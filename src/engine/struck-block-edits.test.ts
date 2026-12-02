@@ -21,6 +21,24 @@ function adaSplits(): EditorState {
   return suggest(select(state, positionOf(state.doc, ' the desk')), splitBlock, 'ada');
 }
 
+// "Reports go to the desk." suggested deleted whole by Ada, before a plain paragraph.
+function adaStrikes(): EditorState {
+  return suggestingState([
+    {
+      type: 'paragraph',
+      attrs: { suggestionKind: 'deletion', suggestionId: 'd1' },
+      content: [
+        {
+          type: 'text',
+          text: 'Reports go to the desk.',
+          marks: [{ type: 'deletion', attrs: { id: 'd1', author: 'ada' } }],
+        },
+      ],
+    },
+    paragraph('Alarms ring.'),
+  ]);
+}
+
 // Runs a command as a writer who is not suggesting: the state after it, or with the refusal
 // recorded in its place.
 function edit(state: EditorState, command: Command): EditorState {
@@ -29,49 +47,45 @@ function edit(state: EditorState, command: Command): EditorState {
   return next;
 }
 
-// The struck original is the first block, the halves the two after it.
-const inOriginal = (state: EditorState, value: string) =>
-  select(state, positionOf(state.doc, value, 0));
-
-describe('editing a pending split without suggesting', () => {
-  it('DOCE-SUGGESTIONS-1.8 refuses typing in the struck original, which accepting the split would lose', () => {
-    const split = adaSplits();
-    const typed = edit(inOriginal(split, 'go'), typing('XX'));
-    expect(typed.doc.eq(split.doc)).toBe(true);
+describe('editing a block suggested deleted whole without suggesting', () => {
+  it('DOCE-SUGGESTIONS-1.8 refuses typing in it, which accepting the deletion would lose', () => {
+    const struck = adaStrikes();
+    const typed = edit(select(struck, positionOf(struck.doc, 'go')), typing('XX'));
+    expect(typed.doc.eq(struck.doc)).toBe(true);
     expect(suggestionRefusalOf(typed)?.reason).toBe('struck');
-    // Nothing the writer typed is lost whichever way the split is decided.
-    expect(blocksOf(run(typed, acceptAllSuggestions).doc)).toEqual([
-      '-:Reports go to',
-      '-: the desk.',
-    ]);
-    expect(blocksOf(run(typed, rejectAllSuggestions).doc)).toEqual(['-:Reports go to the desk.']);
   });
 
-  it('DOCE-SUGGESTIONS-1.8 refuses deleting inside the struck original', () => {
-    const split = adaSplits();
-    const from = positionOf(split.doc, 'go');
-    const deleted = edit(select(split, from, from + 2), deleteSelection);
-    expect(deleted.doc.eq(split.doc)).toBe(true);
+  it('DOCE-SUGGESTIONS-1.8 refuses deleting inside it', () => {
+    const struck = adaStrikes();
+    const from = positionOf(struck.doc, 'go');
+    const deleted = edit(select(struck, from, from + 2), deleteSelection);
+    expect(deleted.doc.eq(struck.doc)).toBe(true);
     expect(suggestionRefusalOf(deleted)?.reason).toBe('struck');
   });
 
-  it('DOCE-SUGGESTIONS-1.8 keeps typing in a half of the split, which accepting it keeps', () => {
-    const split = adaSplits();
-    const typed = edit(select(split, positionOf(split.doc, 'go', 1)), typing('XX'));
-    expect(suggestionRefusalOf(typed)).toBeNull();
-    expect(blocksOf(run(typed, acceptAllSuggestions).doc)).toEqual([
-      '-:Reports XXgo to',
-      '-: the desk.',
-    ]);
+  it('DOCE-SUGGESTIONS-1.8 lets a remote change and a decision edit it', () => {
+    const struck = adaStrikes();
+    const at = positionOf(struck.doc, 'go');
+    const remote = markRemote(struck.tr.insertText('XX', at));
+    expect(keepStruckBlocks(remote, struck)).toBe(remote);
+    let decided = struck;
+    acceptAllSuggestions(struck, (tr) => (decided = struck.apply(keepStruckBlocks(tr, struck))));
+    expect(blocksOf(decided.doc)).toEqual(['-:Alarms ring.']);
   });
+});
 
-  it('DOCE-SUGGESTIONS-1.8 lets a remote change and a decision edit the struck original', () => {
+describe('editing a pending split without suggesting', () => {
+  it('DOCE-SUGGESTIONS-1.8 keeps typing on either side of the break, which either decision keeps', () => {
     const split = adaSplits();
-    const at = positionOf(split.doc, 'go');
-    const remote = markRemote(split.tr.insertText('XX', at));
-    expect(keepStruckBlocks(remote, split)).toBe(remote);
-    let decided = split;
-    acceptAllSuggestions(split, (tr) => (decided = split.apply(keepStruckBlocks(tr, split))));
-    expect(blocksOf(decided.doc)).toEqual(['-:Reports go to', '-: the desk.']);
+    const cases = [
+      ['go', 'Reports XXgo to', ' the desk.'],
+      ['desk', 'Reports go to', ' the XXdesk.'],
+    ] as const;
+    for (const [value, head, tail] of cases) {
+      const typed = edit(select(split, positionOf(split.doc, value)), typing('XX'));
+      expect(suggestionRefusalOf(typed)).toBeNull();
+      expect(blocksOf(run(typed, acceptAllSuggestions).doc)).toEqual([`-:${head}`, `-:${tail}`]);
+      expect(blocksOf(run(typed, rejectAllSuggestions).doc)).toEqual([`-:${head}${tail}`]);
+    }
   });
 });

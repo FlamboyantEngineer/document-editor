@@ -1,9 +1,10 @@
-// Suggested blocks: a block split as Enter does, suggested as the block deleted beside its two
-// halves inserted, and whole blocks inserted (DOCE-SUGGESTIONS-1.4).
+// Suggested blocks: a block split as Enter does, suggested as a paragraph break the block after it
+// records, and whole blocks inserted (DOCE-SUGGESTIONS-1.4).
 
 import type { Fragment, Node as ProseMirrorNode, Slice } from 'prosemirror-model';
 import { addMarkInOrder } from '../model/index.js';
 import { noteCopiedStep } from './provenance.js';
+import { breakRecord, ownBreakTyping } from './suggested-breaks.js';
 import { hasKindAttrs } from './suggested-objects.js';
 import { inlineRuns, markInserted, markOf, type Suggesting } from './suggestions.js';
 
@@ -66,52 +67,34 @@ function splitOwnBlock(suggesting: Suggesting, pos: number, after: ProseMirrorNo
 }
 
 /**
- * Suggests splitting a text block at a position, as Enter does: at either end an empty block is
- * suggested before or after it; inside it, the block is suggested for deletion and its two halves
- * as insertions after it. The writer's own suggested block splits outright (`splitOwnBlock`).
- * The halves copy the block's text with the suggestions it holds (`markBlocksCopied`). Returns the
- * caret's position, or null when it cannot be suggested, as anywhere in a block suggested for
- * deletion or by another writer, which a split would decide or nest.
+ * Suggests splitting a text block at a position, as Enter does: the block is split for real, and
+ * the block after the break records the suggested break (`suggestionBreak`), so the text is never
+ * copied; rejecting it joins the two blocks again (DOCE-SUGGESTIONS-1.4). The writer's own
+ * suggested block splits outright (`splitOwnBlock`). Returns the caret's position, or null when it
+ * cannot be suggested, as anywhere in a block suggested whole, which a split would decide or nest.
  */
 export function suggestSplit(suggesting: Suggesting, pos: number, slice: Slice): number | null {
   const { tr } = suggesting;
-  const $pos = tr.doc.resolve(pos);
-  const source = $pos.parent;
+  const source = tr.doc.resolve(pos).parent;
   const after = slice.content.lastChild;
   if (!source.isTextblock || !after || source.attrs.splitPartIndex != null) return null;
   if (source.attrs.suggestionSplitKind)
     return isOwnInserted(source, suggesting.author) ? splitOwnBlock(suggesting, pos, after) : null;
-  const id = suggesting.newId();
-  const start = $pos.before();
-  const end = $pos.after();
-  if ($pos.parentOffset === source.content.size) {
-    if (!hasKindAttrs(after)) return null;
-    tr.insert(end, insertedBlock(suggesting, after.type.create(after.attrs), { id }));
-    return end + 1;
-  }
-  if (!hasKindAttrs(source)) return null;
-  if ($pos.parentOffset === 0) {
-    tr.insert(start, insertedBlock(suggesting, source.type.create(source.attrs), { id }));
-    return start + 3;
-  }
-  const leading = insertedBlock(suggesting, source, {
-    id,
-    content: source.content.cut(0, $pos.parentOffset),
-  });
-  const trailing = insertedBlock(suggesting, hasKindAttrs(after) ? after : source, {
-    id,
-    content: source.content.cut($pos.parentOffset),
-  });
-  tr.setNodeMarkup(start, null, {
-    ...source.attrs,
-    suggestionSplitKind: 'deletion',
-    suggestionSplitId: id,
-  });
-  addMarkInOrder(tr, { from: start + 1, to: end - 1 }, markOf(suggesting, suggesting.deletion, id));
+  if (!('suggestionBreak' in source.attrs) || !('suggestionBreak' in after.attrs)) return null;
+  const id = ownBreakTyping(source, suggesting) ?? suggesting.newId();
+  const record = breakRecord('insert', id, suggesting.author);
+  // The second block is a new element, by its writer, as after a split made directly.
+  const attrs = {
+    ...after.attrs,
+    dataId: null,
+    dataAuthor: suggesting.author,
+    splitPartIndex: null,
+    suggestionBreak: record,
+  };
+  // The split moves text into the new block; it writes none (`noteCopiedStep`).
   noteCopiedStep(tr);
-  tr.insert(end, [leading, trailing]);
-  markBlocksCopied(suggesting, [end, end + leading.nodeSize + trailing.nodeSize], id);
-  return end + leading.nodeSize + 1;
+  tr.split(pos, 1, [{ type: after.type, attrs }]);
+  return pos + 2;
 }
 
 /** Suggests inserting whole blocks at a block boundary. Null when one cannot record it. */
