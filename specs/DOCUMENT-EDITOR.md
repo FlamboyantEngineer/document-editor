@@ -472,7 +472,7 @@ Verification: `e2e/document-editor.spec.ts`, `src/components/document-editor/edi
 
 ### DOCE-EDITOR-6.4 - Zoom
 
-`zoom` shall scale the document, its pages and not the chrome around them, by the percentage given, published as `--de-zoom`; with `onZoomChange` the status bar shows the base library's `ZoomControl` (`de-document-editor__zoom`, named by `zoom`) over the zoom levels (`zoomLevels`, by default `ZOOM_LEVELS`: 50, 75, 100, 125 and 150 percent), and Ctrl+wheel or Cmd+wheel over the editor the menubar's zoom in and out and the shortcut table's `zoom-in` and `zoom-out` keys anywhere in the editor step to the next level up or down, never past the first or last, and its `zoom-reset` key goes back to 100 percent (the keys are unbound by default, so Ctrl+= and Ctrl+- stay the browser's; once bound, the menubar's entries show them); the wheel steps once for each notch's travel (50 pixels), so a trackpad pinch, many small movements, steps as a notch does. The pages measure unscaled, so the zoom never changes them.
+`zoom` shall scale the document, its pages and not the chrome around them, by the percentage given, published as `--de-zoom`; with `onZoomChange` the status bar shows the base library's `ZoomControl` (`de-document-editor__zoom`, named by `zoom`) over the zoom levels (`zoomLevels`, by default `ZOOM_LEVELS`: 50, 75, 100, 125 and 150 percent), and Ctrl+wheel or Cmd+wheel over the editor the menubar's zoom in and out and the shortcut table's `zoom-in` and `zoom-out` keys anywhere in the editor step to the next level up or down, never past the first or last, and its `zoom-reset` key goes back to 100 percent (the keys are unbound by default, so Ctrl+= and Ctrl+- stay the browser's; once bound, the menubar's entries show them); the wheel steps once for each notch's travel (50 pixels), so a trackpad pinch, many small movements, steps as a notch does. The pages measure unscaled, so the zoom never changes them, and each step keeps the reader's place (DOCE-EDITOR-6.35).
 
 Implementation: `src/components/document-editor/editor-chrome.tsx`, `src/components/document-editor/zoom-keys.ts`, `src/components/document-editor/document-status-bar.tsx`, `src/components/document-editor/menubar-menus.ts`, `labs/reference/editor-chrome.css`
 Verification: `src/components/document-editor/menubar-menus.test.ts`, `src/components/document-editor/document-status-bar.test.tsx`, `src/components/document-editor/zoom-keys.test.tsx`, `e2e/document-editor.spec.ts`
@@ -692,6 +692,13 @@ A key press that types a character through AltGr (µ on a German layout, ś, ł 
 
 Implementation: `src/engine/shortcuts.ts`
 Verification: `src/engine/shortcuts.test.ts`, `e2e/shortcut-matrix.spec.ts`
+
+### DOCE-EDITOR-6.35 - The reader's place
+
+Where the editor scrolls the document in an area of its own, the reader's place in the document shall stay where it is as the editor around it changes (`useDocumentPlace`). A zoom step (DOCE-EDITOR-6.4), whichever control or host makes it, scales the document around the line in the middle of the area, so the text there stays there, within a line. When the area moves on screen as the chrome above it grows or shrinks, such as the find bar opening and closing, the area scrolls by as much, so the text stays still on screen, unless it shows the document's top, which it keeps showing. When the pages are wider than the area, as landscape pages further down make them, the page in the middle of the area shows centred in it as the document opens, and again as the area, the document or the zoom changes size; a page wider than the area shows from its left edge. Once the reader scrolls the pages sideways, or a reveal does (DOCE-EDITING-2.12), the editor leaves them there, and a zoom step scales that sideways offset around the middle as it does the vertical one. In the host's own page the editor moves nothing.
+
+Implementation: `src/components/document-editor/document-place.ts`, `src/components/document-editor/document-editor.tsx`
+Verification: `src/components/document-editor/document-place.test.ts`, `e2e/document-place.spec.ts`
 
 ## DOCE-EDITOR-7 - Banners
 
