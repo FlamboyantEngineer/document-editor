@@ -8,15 +8,9 @@ import { keepAuthor } from './accepted-credit.js';
 import type { SuggestedFormat } from './format-change-marks.js';
 import { decideFormatting } from './suggested-formatting.js';
 import { keepSuggestedBlock, type ReplacedBlocks } from './suggested-split.js';
+import { type Collecting, collectPiece, startCollecting } from './suggestion-collecting.js';
 import { objectText, type SuggestedObject } from './suggestion-objects.js';
-import {
-  copiedPieces,
-  keyOf,
-  type Piece,
-  type PieceObject,
-  piecesOf,
-  text,
-} from './suggestion-pieces.js';
+import { copiedPieces, keyOf, type Piece, piecesOf, text } from './suggestion-pieces.js';
 import { suggestionsKey } from './suggestions.js';
 
 /** One suggestion: the text it inserts and deletes, and who suggested it. */
@@ -58,49 +52,6 @@ function joinParts(pieces: readonly Piece[]): (key: string) => string {
   return find;
 }
 
-interface Collecting {
-  id: string | null;
-  firstThreadId: string | null;
-  author: string | null;
-  thread: string | null;
-  from: number;
-  to: number;
-  inserted: string;
-  deleted: string;
-  formatted: boolean;
-  formats: SuggestedFormat[];
-  objects: PieceObject[];
-  keys: Set<string>;
-  /** Where the last inserted and the last deleted text end. */
-  insertedEnd: number;
-  deletedEnd: number;
-}
-
-// Adds what a format change does to a type, once: the same change on several runs is one.
-function addFormat(formats: SuggestedFormat[], format: SuggestedFormat) {
-  if (!formats.some((each) => each.type === format.type && each.change === format.change))
-    formats.push(format);
-}
-
-// The separator before a part's text: a line break when the text before it is in another block.
-function separator(doc: ProseMirrorNode, [before, end]: [string, number], from: number): string {
-  if (!before || end === from) return '';
-  return doc.resolve(end).sameParent(doc.resolve(from)) ? '' : '\n';
-}
-
-// Adds a part's text to its suggestion's, a line break between the text of different blocks.
-function addText(entry: Collecting, piece: Piece, doc: ProseMirrorNode) {
-  if (piece.inserted) {
-    entry.inserted +=
-      separator(doc, [entry.inserted, entry.insertedEnd], piece.from) + piece.inserted;
-    entry.insertedEnd = piece.to;
-  }
-  if (piece.deleted) {
-    entry.deleted += separator(doc, [entry.deleted, entry.deletedEnd], piece.from) + piece.deleted;
-    entry.deletedEnd = piece.to;
-  }
-}
-
 /** The suggestions of a document, and the suggestion each part key belongs to. */
 interface SuggestionIndex {
   readonly suggestions: readonly Suggestion[];
@@ -131,36 +82,12 @@ function buildIndex(doc: ProseMirrorNode): SuggestionIndex {
   const groups = new Map<string, Collecting>();
   for (const piece of pieces) {
     const root = find(piece.key);
-    const entry = groups.get(root) ?? {
-      id: null,
-      firstThreadId: null,
-      author: null,
-      thread: null,
-      from: piece.from,
-      to: piece.to,
-      inserted: '',
-      deleted: '',
-      formatted: false,
-      formats: [],
-      objects: [],
-      keys: new Set<string>(),
-      insertedEnd: -1,
-      deletedEnd: -1,
-    };
+    const entry = groups.get(root) ?? startCollecting(piece);
     entry.keys.add(piece.key);
     groups.set(root, entry);
     // A copy in a pending split's halves is read where it was copied from.
     if (copies.has(piece)) continue;
-    entry.id ??= piece.dataId;
-    entry.firstThreadId ??= piece.thread;
-    entry.author ??= piece.author;
-    entry.thread ??= piece.thread;
-    entry.from = Math.min(entry.from, piece.from);
-    entry.to = Math.max(entry.to, piece.to);
-    addText(entry, piece, doc);
-    entry.formatted ||= Boolean(piece.formatted);
-    for (const format of piece.formats ?? []) addFormat(entry.formats, format);
-    if (piece.objects) entry.objects.push(...piece.objects);
+    collectPiece(entry, piece, doc);
   }
   const suggestions: Suggestion[] = [];
   const ofKey = new Map<string, string>();

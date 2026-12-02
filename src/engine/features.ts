@@ -202,8 +202,7 @@ export {
   selectionActionEdits,
   selectionPassages,
 } from './selection-actions.js';
-export type { SnapshotOptions } from './snapshot.js';
-export { documentSnapshot } from './snapshot.js';
+export { documentSnapshot, type SnapshotOptions } from './snapshot.js';
 export type {
   DecideOptions,
   DependentSuggestion,
