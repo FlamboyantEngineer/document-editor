@@ -1,9 +1,12 @@
 // Local changes the shared document has not taken yet, moved after changes that reached it first.
 // The local steps are undone, the shared document's steps applied, and the local steps applied
 // again through the mapping, mirrored against their inverses so positions inside text the local
-// steps inserted map exactly. A local step that no longer applies is dropped.
+// steps inserted map exactly (DOCE-COLLAB-4.13). Text the shared steps inserted inside a range a
+// local step deletes or replaces stays, as it would had both reached the shared document at once;
+// text a local step inserted where the shared steps deleted the text around it goes in where that
+// text was, while a textblock holds the place, and goes with a block deleted whole.
 
-import type { Node } from 'prosemirror-model';
+import { type Node, Slice } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import {
   Mapping,
@@ -13,6 +16,7 @@ import {
   Transform,
 } from 'prosemirror-transform';
 import { assignElementIds } from '../engine/element-ids.js';
+import { changedRanges } from './step-ranges.js';
 
 /** Local steps from a document both sides held, and the shared document's steps since it. */
 interface Rebase {
@@ -24,13 +28,61 @@ interface Rebase {
   readonly shared: readonly Step[];
 }
 
+/** Local steps applied again after the shared document's. */
+interface Rebased {
+  /** The mapping from the document the transform started on, each local step mirrored. */
+  readonly mapping: Mapping;
+  /** The local steps as applied again, from the document the shared steps lead to. */
+  readonly steps: readonly Step[];
+  /** Whether a local step could not be applied again, beyond text deleted with its block. */
+  readonly lost: boolean;
+}
+
+type Span = { readonly from: number; readonly to: number };
+
+// The parts of a range outside the spans the shared steps inserted.
+function outside(range: Span, spans: readonly Span[]): Span[] {
+  const parts: Span[] = [];
+  let from = range.from;
+  for (const span of spans) {
+    if (span.to <= from || span.from >= range.to) continue;
+    if (span.from > from) parts.push({ from, to: span.from });
+    from = Math.max(from, span.to);
+  }
+  if (from < range.to) parts.push({ from, to: range.to });
+  return parts;
+}
+
+// A mapped replacement inside one textblock as steps that delete only what was there before the
+// shared steps, then insert its content; the step itself elsewhere.
+function placedSteps(tr: Transform, step: Step, spans: readonly Span[]): Step[] {
+  if (!(step instanceof ReplaceStep) || step.from === step.to) return [step];
+  const $from = tr.doc.resolve(step.from);
+  if (!$from.parent.inlineContent || !$from.sameParent(tr.doc.resolve(step.to))) return [step];
+  const parts = outside(step, spans);
+  if (parts.length === 1 && parts[0]?.from === step.from && parts[0].to === step.to) return [step];
+  const steps: Step[] = parts
+    .reverse()
+    .map((part) => new ReplaceStep(part.from, part.to, Slice.empty));
+  if (step.slice.size > 0) steps.push(new ReplaceStep(step.from, step.from, step.slice));
+  return steps;
+}
+
+// A local insertion whose place the shared steps deleted with the text around it, put where that
+// text was; null when there is nothing to put back.
+function replaced(step: Step, through: Mapping): Step | null {
+  if (!(step instanceof ReplaceStep) || step.slice.size === 0) return null;
+  const pos = through.map(step.from, 1);
+  return new ReplaceStep(pos, pos, step.slice);
+}
+
 /**
  * Turns `tr`, on a document that is `base` with the local steps, into one that is `base` with the
- * shared steps and then the local steps rebased. Gives the mapping from the document `tr` started
- * on, with each local step mirrored by its inverse, or `null` when the steps do not apply as
- * recorded, which leaves `tr` to be dropped.
+ * shared steps and then the local steps rebased. Gives the local steps as applied again, with the
+ * mapping from the document `tr` started on, or `null` when the steps do not apply as recorded,
+ * which leaves `tr` to be dropped.
  */
-export function rebaseSteps(tr: Transform, { base, local, shared }: Rebase): Mapping | null {
+export function rebaseSteps(tr: Transform, { base, local, shared }: Rebase): Rebased | null {
   const docs: Node[] = [];
   let doc = base;
   for (const step of local) {
@@ -49,13 +101,44 @@ export function rebaseSteps(tr: Transform, { base, local, shared }: Rebase): Map
     if (tr.maybeStep(step).failed) return null;
     mapping.appendMap(step.getMap());
   }
+  let spans: Span[] = changedRanges(shared).map((range) => ({ from: range.fromB, to: range.toB }));
+  const steps: Step[] = [];
+  let lost = false;
   local.forEach((step, index) => {
     const mirror = local.length - 1 - index;
-    const mapped = step.map(mapping.slice(mirror + 1));
-    if (mapped && !tr.maybeStep(mapped).failed) mapping.appendMap(mapped.getMap(), mirror);
-    else refit(tr, step, { mapping, mirror });
+    const through = mapping.slice(mirror + 1);
+    const mapped = step.map(through);
+    const placed = mapped ? placedSteps(tr, mapped, spans) : [replaced(step, through)];
+    let applied = 0;
+    const record = (each: Step, last: boolean) => {
+      steps.push(each);
+      const map = each.getMap();
+      mapping.appendMap(map, last ? mirror : undefined);
+      spans = spans
+        .map((span) => ({ from: map.map(span.from, 1), to: map.map(span.to, -1) }))
+        .filter((span) => span.to > span.from);
+    };
+    for (const [at, each] of placed.entries()) {
+      if (!each || tr.maybeStep(each).failed) break;
+      record(each, at === placed.length - 1);
+      applied += 1;
+    }
+    if (applied === placed.length) return;
+    // A step that no longer fits the shared document's structure is made again with its range
+    // fitted; one a shared deletion swallowed whole goes with it, as text typed in a block another
+    // writer deleted does, and any other that no longer applies is told to the writer.
+    const refitted = applied === 0 ? refit(tr, step, { mapping, mirror }) : null;
+    if (refitted) {
+      steps.push(...refitted);
+      for (const each of refitted) {
+        const map = each.getMap();
+        spans = spans
+          .map((span) => ({ from: map.map(span.from, 1), to: map.map(span.to, -1) }))
+          .filter((span) => span.to > span.from);
+      }
+    } else lost ||= mapped !== null;
   });
-  return mapping;
+  return { mapping, steps, lost };
 }
 
 // Whether a replacement carries text of the document along, as one that joins a block into a
@@ -72,22 +155,23 @@ function refit(
   tr: Transform,
   step: Step,
   { mapping, mirror }: { mapping: Mapping; mirror: number },
-) {
+): Step[] | null {
   if (step instanceof ReplaceAroundStep) return remarkup(tr, step, { mapping, mirror });
-  if (!(step instanceof ReplaceStep) || carriesText(step)) return;
+  if (!(step instanceof ReplaceStep) || carriesText(step)) return null;
   const after = mapping.slice(mirror + 1);
   const from = after.mapResult(step.from, 1);
   const to = after.mapResult(step.to, -1);
-  if (from.deleted && to.deleted && step.slice.size === 0) return;
+  if (from.deleted && to.deleted && step.slice.size === 0) return null;
   const at = tr.steps.length;
   try {
     tr.replace(from.pos, Math.max(from.pos, to.pos), step.slice);
   } catch {
-    return;
+    return null;
   }
   const added = tr.steps.slice(at);
   for (const each of added)
     mapping.appendMap(each.getMap(), added.length === 1 ? mirror : undefined);
+  return added.length > 0 ? added : null;
 }
 
 // A change of one node's type or attributes, such as the new id the editor gives a block a split
@@ -97,32 +181,33 @@ function remarkup(
   tr: Transform,
   step: ReplaceAroundStep,
   { mapping, mirror }: { mapping: Mapping; mirror: number },
-): void {
+): Step[] | null {
   const node = step.slice.content.firstChild;
   const whole = step.gapFrom === step.from + 1 && step.gapTo === step.to - 1 && step.insert === 1;
-  if (!node || !whole || step.slice.content.childCount !== 1) return;
+  if (!node || !whole || step.slice.content.childCount !== 1) return null;
   const at = mapping.slice(mirror + 1).mapResult(step.from, 1);
   const target = at.deleted ? null : tr.doc.nodeAt(at.pos);
-  if (!target || target.isText || !node.type.validContent(target.content)) return;
+  if (!target || target.isText || !node.type.validContent(target.content)) return null;
   // Nor where its new place cannot hold its type, as a list item's first block a heading.
   const $at = tr.doc.resolve(at.pos);
-  if (!$at.parent.canReplaceWith($at.index(), $at.index() + 1, node.type)) return;
+  if (!$at.parent.canReplaceWith($at.index(), $at.index() + 1, node.type)) return null;
   const count = tr.steps.length;
   tr.setNodeMarkup(at.pos, node.type, node.attrs, node.marks);
   const added = tr.steps.slice(count);
   for (const each of added)
     mapping.appendMap(each.getMap(), added.length === 1 ? mirror : undefined);
+  return added;
 }
 
 /**
  * The document the shared steps lead to with only the local steps `keeps` picks, rebased after
- * them; null when they do not apply. Leaving out steps that move no position, such as mark steps,
- * leaves the positions of the others as they are.
+ * them, with those steps as applied again; null when they do not apply. Leaving out steps that
+ * move no position, such as mark steps, leaves the positions of the others as they are.
  */
 export function rebasedPart(
   { base, local, shared }: Rebase,
   keeps: (index: number) => boolean,
-): Node | null {
+): { doc: Node; steps: readonly Step[] } | null {
   const picked = local.filter((_, index) => keeps(index));
   let doc = base;
   for (const step of picked) {
@@ -131,7 +216,8 @@ export function rebasedPart(
     doc = applied.doc;
   }
   const tr = new Transform(doc);
-  return rebaseSteps(tr, { base, local: picked, shared }) ? tr.doc : null;
+  const rebased = rebaseSteps(tr, { base, local: picked, shared });
+  return rebased ? { doc: tr.doc, steps: rebased.steps } : null;
 }
 
 // The element ids more than one block of a document holds.

@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
 import { createDocumentEditing, suggestTransaction } from '../../engine/index.js';
+import { markChangeNotMerged } from '../../engine/suggestion-refusal.js';
 import { type EditorCapabilities, FULL_CAPABILITIES } from '../../host/capabilities.js';
 import { BASE_TEMPLATE, readDocumentFile } from '../../model/index.js';
 import { DocumentEditor } from './document-editor.js';
@@ -157,6 +158,24 @@ describe('a change suggest mode refused', () => {
       });
     });
     expect(handle.current?.view()?.state.doc.textContent).toContain('YYReports');
+  });
+
+  it('DOCE-EDITOR-7.8 DOCE-COLLAB-4.13 tells the writer of a change that no longer fitted after another writer’s', async () => {
+    const handle = createRef<DocumentEditorHandle>();
+    render(<Harness handle={handle} suggesting={false} />);
+    await act(() => handle.current?.whenSettled());
+    act(() => {
+      handle.current?.run((state, dispatch) => {
+        dispatch?.(markChangeNotMerged(state.tr.insertText('Shared ', textStart(state))));
+        return true;
+      });
+    });
+    const region = await screen.findByRole('region', { name: 'Document notices' });
+    expect(within(region).getByText('This change was not made')).toBeInTheDocument();
+    expect(
+      within(region).getByText(/Another writer changed the same place at the same moment/),
+    ).toBeInTheDocument();
+    expect(within(region).queryByText(/Stop suggesting/)).not.toBeInTheDocument();
   });
 
   it('DOCE-EDITOR-7.8 DOCE-SUGGESTIONS-1.15 refuses typing in another writer’s suggestion to a writer who may not decide', async () => {

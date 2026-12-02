@@ -144,7 +144,7 @@ Verification: `src/collab/sync.test.ts`
 
 ### DOCE-COLLAB-4.4 - One render per burst
 
-Changes from the shared document shall reach the editor together, in one transaction, when the plugin's `schedule` runs (at the end of the current task by default), so a burst of updates is drawn once; `getCollabSync(state).flush()` brings them at once, and an undo comes at once. Local changes made before they arrive, whether sent or not yet sent because the view updates late, shall be moved after them, keeping the selection on the text it was on; a local step that no longer applies after them is dropped.
+Changes from the shared document shall reach the editor together, in one transaction, when the plugin's `schedule` runs (at the end of the current task by default), so a burst of updates is drawn once; `getCollabSync(state).flush()` brings them at once, and an undo comes at once. Local changes made before they arrive, whether sent or not yet sent because the view updates late, shall be moved after them, keeping the selection on the text it was on, and kept as DOCE-COLLAB-4.13 says.
 
 A body-wide Select All shall keep its scope across incoming changes and local rebases (DOCE-EDITING-2.6).
 
@@ -179,7 +179,7 @@ Verification: `src/collab/sync.test.ts`, `src/session/room-session.test.ts`, `e2
 Yjs cannot move content, and a type's name cannot change, so a split, a join, a change of a block's type, wrapping blocks in a list or lifting them out reaches the shared document as text deleted from one block and copied into another. When the binding replays such a change, a run of blocks it deletes and inserts shall replace the editor's blocks whole while every unit of text, and every leaf, the two sides share keeps its place: a position beside a kept unit, such as the reader's selection, a decoration or a local step being rebased (DOCE-COLLAB-4.4), maps beside it in its new block. Units are matched by their characters and leaves alone, so a copy whose marks differ, as when the writer's client marks the text it carried, still keeps its text in place. A local step rebased after such a change that no longer applies is made again where its ends map: a replacement or deletion fitted to the new structure, and a change of one block's type or attributes, such as the id a split gives its new block, on the block it now maps to, unless that block's place cannot hold the new type, as a list item's first block cannot be a heading; a step that carries existing text along, as joining a block into a list item does, is dropped rather than copied.
 
 Implementation: `src/collab/replay.ts`, `src/collab/kept-text.ts`, `src/collab/rebase.ts`
-Verification: `src/collab/move-repair.test.ts`, `src/collab/sync.test.ts`, `src/collab/rebase.test.ts`
+Verification: `src/collab/move-repair.test.ts`, `src/collab/sync.test.ts`, `src/collab/rebase-remarkup.test.ts`
 
 ### DOCE-COLLAB-4.9 - Changes made while text moved
 
@@ -209,6 +209,20 @@ Two honest changes can leave two blocks with one element id, such as a writer's 
 
 Implementation: `src/collab/id-repair.ts`, `src/collab/rebase.ts`, `src/collab/sync-binding.ts`
 Verification: `src/collab/move-repair.test.ts`, `src/engine/decision-repair.test.ts`
+
+### DOCE-COLLAB-4.12 - Text sent where it was typed
+
+A local change of text shall reach the shared document at the places the editor's steps changed, not where a comparison of the old and new text would put it: the binding composes the steps since it last sent into the ranges they replaced (`changedRanges`), and in each text block that holds such ranges whole, it deletes each range's old content whole and inserts its new content whole, and changes only the formatting of the text between them. So a word typed beside a word another writer deletes at the same moment stays whole where it was typed, two writers who retype one number at once both keep their value side by side, never letters of both mixed into a number nobody typed, and typing over a selection deletes every letter it held. A run of typing may still go as one update. A range that reaches past its text block, as a split or a join does, and a change the editor did not record as steps, go as the difference of the two blocks, as before.
+
+Implementation: `src/collab/sync-binding.ts`, `src/collab/step-ranges.ts`, `src/collab/diff.ts`, `src/collab/inline-change.ts`
+Verification: `src/collab/step-ranges.test.ts`, `src/collab/diff.test.ts`, `src/collab/sync-text-fuzz.test.ts`
+
+### DOCE-COLLAB-4.13 - Local changes kept across changes that waited
+
+A change of the shared document shall reach the editor as the steps its writer made: a change of formatting alone as mark steps that replace no text, and a change of text as insertions and deletions at the places the shared text names, so the selection and the local steps map through them and nothing inside a sentence another writer formatted or commented on moves. Where the steps of the shared change and the content it gives a text block differ, as for an inline node changed in place, the binding replaces what still differs. When changes that waited, as during a held gesture (DOCE-COLLAB-2.3), reach the editor, every local change made meanwhile shall be kept: text another writer inserted inside a range a local step deletes or replaces stays, as it would had both changes reached the shared document at once, so a local deletion takes only what was there, and a replacement keeps both texts; text a local step inserted where the other writer deleted the text around it goes in where that text was, while a text block holds that place, and goes with a block the other writer deleted whole. A composition that ends after such a change leaves its committed text, not the text it showed while composing. A local step that still cannot be applied after them is not dropped unseen: the editor tells the writer, with the banner of a refused change and the reason `merge` (DOCE-EDITOR-7.8).
+
+Implementation: `src/collab/replay.ts`, `src/collab/rebase.ts`, `src/collab/sync-binding.ts`, `src/engine/suggestion-refusal.ts`
+Verification: `src/collab/replay.test.ts`, `src/collab/rebase.test.ts`, `src/collab/sync-text-fuzz.test.ts`, `e2e/session-room.spec.ts`
 
 ## DOCE-COLLAB-5 - Connection
 
