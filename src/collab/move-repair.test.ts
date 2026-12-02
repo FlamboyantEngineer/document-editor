@@ -295,6 +295,110 @@ describe('changes made one after the other (DOCE-COLLAB-4.9)', () => {
       expect(wordCount(sharedDocument(room.relay.room) as Node, 'alpha beta GRACE gamma')).toBe(1);
     }
   });
+
+  // Each writer acts after the other's change reached them: the editors and the room must hold
+  // what the last writer's editor showed.
+  const textsOf = (doc: Node) => {
+    const texts: string[] = [];
+    doc.descendants((node) => {
+      if (node.isTextblock) texts.push(node.textContent);
+      return !node.isTextblock;
+    });
+    return texts;
+  };
+  const replaceText = (editor: HeadlessEditor, text: string, typed: string) =>
+    apply(editor, (doc) => editor.state.tr.insertText(typed, at(doc, text), at(doc, text, true)));
+
+  it.each([
+    ['the paragraph’s other words by the deleted word', 'omega psi', 'psi', 'omega ', 'psi'],
+    [
+      'the paragraph’s text by text holding the deleted word',
+      'pay 10 now',
+      '10 ',
+      'pay now',
+      'send 10 today',
+    ],
+    ['a space by a word sharing letters with the deleted one', 'Wa40Q ', 'Wa40Q', ' ', 'Za45Y'],
+    [
+      'the paragraph’s text by its old text',
+      'one two three four',
+      'three ',
+      'one two four',
+      'one two three four',
+    ],
+    [
+      'the paragraph’s text by its old text, a part of it deleted',
+      'alpha beta gamma delta',
+      'beta gamma ',
+      'alpha delta',
+      'alpha beta gamma delta',
+    ],
+  ])(
+    'keeps typing that replaces %s, after another writer deleted it',
+    (_name, text, word, old, typed) => {
+      const room = openRoom([paragraph('0000000a', 'intro'), paragraph('0000000b', text)]);
+      replaceText(room.grace, word, '');
+      settle(room);
+      replaceText(room.ada, old, typed);
+      const shown = textsOf(room.ada.state.doc);
+      settle(room);
+      expect(textsOf(sharedDocument(room.relay.room) as Node)).toEqual(shown);
+      const shared = sharedDocument(room.relay.room) as Node;
+      expect(room.ada.state.doc.eq(shared) && room.grace.state.doc.eq(shared)).toBe(true);
+    },
+  );
+
+  it('keeps text a writer joins over a paragraph where another writer deleted similar letters', () => {
+    const room = openRoom([
+      paragraph('0000000a', 'one two'),
+      paragraph('0000000b', 'Wl45Q '),
+      paragraph('0000000c', 'Zl44Y end'),
+    ]);
+    replaceText(room.grace, 'Wl45Q', '');
+    settle(room);
+    apply(room.ada, (doc) => room.ada.state.tr.delete(at(doc, 'two'), at(doc, 'Zl44Y')));
+    settle(room);
+    const shared = sharedDocument(room.relay.room) as Node;
+    expect(textsOf(shared)).toEqual(['one Zl44Y end']);
+    expect(room.ada.state.doc.eq(shared) && room.grace.state.doc.eq(shared)).toBe(true);
+  });
+
+  // The limit of the tree layout that the flowing layout removes (DOCE-COLLAB-6.10): the deleted
+  // word typed again in one insert with a change that copies the text around it, as a paste does.
+  // These fail on the tree layout and must pass once the flowing layout takes the room.
+  it.fails.each([
+    [
+      'turning the paragraph into a heading',
+      'three ',
+      (editor: HeadlessEditor) =>
+        apply(editor, (doc) => {
+          const { node, start } = blockAt(doc, at(doc, 'one'));
+          return editor.state.tr
+            .setNodeMarkup(start, nodeType('heading'), { level: 1, dataId: node.attrs.dataId })
+            .insertText('three ', at(doc, 'four'));
+        }),
+    ],
+    [
+      'typing over a selection across paragraphs',
+      'beta ',
+      (editor: HeadlessEditor) =>
+        apply(editor, (doc) =>
+          editor.state.tr.insertText('beta ', at(doc, 'four'), at(doc, 'gamma')),
+        ),
+    ],
+  ])('keeps a deleted word pasted again while %s (tree layout limit)', (_name, word, paste) => {
+    const room = openRoom([
+      paragraph('0000000a', 'intro'),
+      paragraph('0000000b', 'one two three four'),
+      paragraph('0000000c', 'alpha beta gamma delta'),
+    ]);
+    replaceText(room.grace, word, '');
+    settle(room);
+    paste(room.ada);
+    const shown = textsOf(room.ada.state.doc);
+    settle(room);
+    expect(textsOf(sharedDocument(room.relay.room) as Node)).toEqual(shown);
+  });
 });
 
 describe('element ids after a rebase (DOCE-COLLAB-4.9)', () => {

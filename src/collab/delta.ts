@@ -4,10 +4,18 @@
 // the node, so the unchanged subtrees of a new document cost nothing to convert and keep the
 // fingerprints `delta.diff` compares.
 
-import type * as Y from '@y/y';
+import * as Y from '@y/y';
 import * as delta from 'lib0/delta';
 import { Fragment, Mark, type MarkType, type Node, type Schema } from 'prosemirror-model';
 import { orderMarks } from '../model/schema/mark-order.js';
+import { appendFlow, type FlowWriter, readFlow, unitAt } from './flow.js';
+import {
+  IN_KEY,
+  isFlowContainer,
+  ROOM_LAYOUT,
+  type RoomLayout,
+  type Wrapper,
+} from './room-layout.js';
 
 /** A Yjs delta of any shape, as `lib0/delta` gives it. */
 export type AnyDelta = delta.DeltaAny;
@@ -24,7 +32,10 @@ type AttrOp = { key: string; value?: unknown };
 // those attributes.
 const KEY_SEPARATOR = '--';
 
-const cache = new WeakMap<Node, AnyDelta>();
+const caches: Record<RoomLayout, WeakMap<Node, AnyDelta>> = {
+  tree: new WeakMap(),
+  flow: new WeakMap(),
+};
 
 const excludesItself = (type: MarkType): boolean => type.excludes(type);
 
@@ -99,22 +110,40 @@ function storedAttrs(node: Node): Format | null {
   return Object.keys(attrs).length > 0 ? attrs : null;
 }
 
-function appendContent(builder: Builder, content: Fragment): void {
+function appendContent(builder: Builder, content: Fragment, layout: RoomLayout): void {
   content.forEach((child) => {
     if (child.isText) builder.insert(child.text ?? '', markFormat(child.marks));
-    else builder.insert([nodeToDelta(child)], markFormat(child.marks));
+    else builder.insert([nodeToDelta(child, layout)], markFormat(child.marks));
   });
 }
 
+const flowWriter: FlowWriter = {
+  block: (node, wrappers) => blockDelta(node, { layout: 'flow', wrappers }),
+  inline: (builder, content) => appendContent(builder, content, 'flow'),
+  attrs: storedAttrs,
+};
+
+// A node as a delta in a layout, with the wrappers a flow holds it in as its `#in` attribute.
+function blockDelta(
+  node: Node,
+  { layout, wrappers }: { layout: RoomLayout; wrappers: readonly Wrapper[] },
+): AnyDelta {
+  const builder = delta.create(node.type.name);
+  const attrs = storedAttrs(node);
+  if (wrappers.length > 0) builder.setAttrs({ ...attrs, [IN_KEY]: wrappers });
+  else if (attrs) builder.setAttrs(attrs);
+  if (layout === 'flow' && isFlowContainer(node.type))
+    appendFlow(builder, node.content, { writer: flowWriter, wrappers: [] });
+  else appendContent(builder, node.content, layout);
+  return builder.done();
+}
+
 /** The node as a finished delta, from the cache when this node was converted before. */
-export function nodeToDelta(node: Node): AnyDelta {
+export function nodeToDelta(node: Node, layout: RoomLayout = ROOM_LAYOUT): AnyDelta {
+  const cache = caches[layout];
   let cached = cache.get(node);
   if (!cached) {
-    const builder = delta.create(node.type.name);
-    const attrs = storedAttrs(node);
-    if (attrs) builder.setAttrs(attrs);
-    appendContent(builder, node.content);
-    cached = builder.done();
+    cached = blockDelta(node, { layout, wrappers: [] });
     cache.set(node, cached);
   }
   return cached;
@@ -123,7 +152,7 @@ export function nodeToDelta(node: Node): AnyDelta {
 /** A node's children as an unnamed delta without attributes, for diffing content alone. */
 export function contentToDelta(content: Fragment): AnyDelta {
   const builder = delta.create();
-  appendContent(builder, content);
+  appendContent(builder, content, ROOM_LAYOUT);
   return builder.done();
 }
 
@@ -155,33 +184,100 @@ function topAttrs(value: AnyDelta): Format {
   return attrs;
 }
 
+/** How a delta is read: in a layout and, when the reader has it, from the shared type it came from. */
+interface DeltaReading {
+  readonly layout: RoomLayout;
+  /** The shared type the delta was read from, asked for only when the reading needs its items. */
+  readonly shared?: (() => Y.Type | undefined) | undefined;
+}
+
+const TREE_READING: DeltaReading = { layout: 'tree' };
+const defaultReading = (): DeltaReading =>
+  ROOM_LAYOUT === 'tree' ? TREE_READING : { layout: ROOM_LAYOUT };
+
+// The shared type of the child at `index` of a shared type, when it is one.
+const childOf =
+  (reading: DeltaReading, index: number): (() => Y.Type | undefined) =>
+  () => {
+    const child: unknown = reading.shared?.()?.get(index);
+    return child instanceof Y.Type ? child : undefined;
+  };
+
+// The id a node's stored attributes give it, when they give one.
+function idOf(attrs: Format): string | null {
+  const id = attrs['dataId'];
+  return typeof id === 'string' && id !== '' ? id : null;
+}
+
 /** Builds the node a delta describes; throws on a node type the schema does not have. */
-export function deltaToNode(schema: Schema, value: AnyDelta): Node {
+export function deltaToNode(
+  schema: Schema,
+  value: AnyDelta,
+  reading: DeltaReading = defaultReading(),
+): Node {
   const name = String(value.name);
   const type = schema.nodes[name];
   if (!type) throw new Error(`The shared document holds a node of an unknown type: ${name}`);
-  return type.create(deltaAttrs(value), deltaToFragment(schema, value));
+  const attrs = deltaAttrs(value);
+  return type.create(attrs, contentOf(schema, value, { reading, type, id: idOf(attrs) }));
 }
 
-function insertedNodes(schema: Schema, inserted: readonly unknown[], marks: readonly Mark[]) {
-  return inserted.flatMap((child) => {
-    if (typeof child === 'string') return child.length > 0 ? [schema.text(child, marks)] : [];
-    const node = deltaToNode(schema, child as AnyDelta);
-    return [marks.length > 0 ? node.mark(marks) : node];
+// A node's content from its delta: a flow, in the flowing layout, or its children one by one.
+function contentOf(
+  schema: Schema,
+  value: AnyDelta,
+  at: { reading: DeltaReading; type: Node['type']; id: string | null },
+): Fragment {
+  const { reading, type, id } = at;
+  if (reading.layout !== 'flow' || !isFlowContainer(type))
+    return deltaToFragment(schema, value, reading);
+  return Fragment.from(
+    readFlow(value, {
+      schema,
+      container: { type, id },
+      child: (child, index) =>
+        deltaToNode(schema, child, { ...reading, shared: childOf(reading, index) }),
+      marks: (format) => formatMarks(schema, format),
+      unit: (index) => {
+        const shared = reading.shared?.();
+        return shared ? unitAt(shared, index) : null;
+      },
+    }),
+  );
+}
+
+function insertedNodes(
+  schema: Schema,
+  inserted: readonly unknown[],
+  at: { marks: readonly Mark[]; reading: DeltaReading; index: number },
+) {
+  return inserted.flatMap((child, offset) => {
+    if (typeof child === 'string') return child.length > 0 ? [schema.text(child, at.marks)] : [];
+    const reading = { ...at.reading, shared: childOf(at.reading, at.index + offset) };
+    const node = deltaToNode(schema, child as AnyDelta, reading);
+    return [at.marks.length > 0 ? node.mark(at.marks) : node];
   });
 }
 
-/** The children a finished, insert-only delta holds. */
-export function deltaToFragment(schema: Schema, value: AnyDelta): Fragment {
+/** The children a finished, insert-only delta holds, in the layout it is read in. */
+export function deltaToFragment(
+  schema: Schema,
+  value: AnyDelta,
+  reading: DeltaReading = defaultReading(),
+): Fragment {
   const nodes: Node[] = [];
+  let index = 0;
   for (let op = value.children.start; op !== null; op = op.next) {
     if (delta.$textOp.check(op)) {
       if (op.insert.length > 0) {
         nodes.push(schema.text(op.insert, formatMarks(schema, op.format as Format | null)));
       }
+      index += op.insert.length;
     } else if (delta.$insertOp.check(op)) {
       const marks = formatMarks(schema, op.format as Format | null);
-      nodes.push(...insertedNodes(schema, op.insert as unknown[], marks));
+      const inserted = op.insert as unknown[];
+      nodes.push(...insertedNodes(schema, inserted, { marks, reading, index }));
+      index += inserted.length;
     } else {
       throw new Error('A finished delta holds only inserts.');
     }
@@ -190,13 +286,23 @@ export function deltaToFragment(schema: Schema, value: AnyDelta): Fragment {
 }
 
 /** Writes a document into an empty shared type, in the caller's Yjs transaction. */
-export function writeContent(type: Y.Type, node: Node): void {
-  type.applyDelta(nodeToDelta(node) as never);
+export function writeContent(type: Y.Type, node: Node, layout: RoomLayout = ROOM_LAYOUT): void {
+  type.applyDelta(nodeToDelta(node, layout) as never);
 }
 
 /** The document a shared type holds, built by `schema`; `null` while it is empty. */
-export function readContent(schema: Schema, type: Y.Type): Node | null {
+export function readContent(
+  schema: Schema,
+  type: Y.Type,
+  layout: RoomLayout = ROOM_LAYOUT,
+): Node | null {
   if (type.length === 0) return null;
   const value = type.toDelta({ deep: true }) as unknown as AnyDelta;
-  return schema.topNodeType.create(topAttrs(value), deltaToFragment(schema, value));
+  const top = schema.topNodeType;
+  const content = contentOf(schema, value, {
+    reading: { layout, shared: () => type },
+    type: top,
+    id: null,
+  });
+  return top.create(topAttrs(value), content);
 }
