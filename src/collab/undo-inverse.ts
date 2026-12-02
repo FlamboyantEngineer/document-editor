@@ -6,13 +6,15 @@
 
 import type { Node } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
-import { type Mappable, Mapping, ReplaceStep, type Step } from 'prosemirror-transform';
+import { type Mappable, Mapping, ReplaceStep, replaceStep, type Step } from 'prosemirror-transform';
 import type { LoggedStep, Range, StepLog } from './undo-log.js';
 
 /** An undo made as steps: the change, and whether it kept a block for another writer's text. */
 interface InverseChange {
   readonly tr: Transaction;
   readonly kept: boolean;
+  /** The number of the logged step each step of `tr` takes back, or null (`markMirrors`). */
+  readonly mirrors: readonly (number | null)[];
 }
 
 const mapRange = ([from, to]: Range, map: Mappable): Range => [map.map(from, -1), map.map(to, 1)];
@@ -30,10 +32,16 @@ function stepsFrom(log: StepLog, first: number): LoggedStep[] | null {
   return steps;
 }
 
+// Whether a later step leaves the shared items of the writer's change no longer standing for it:
+// another writer's change of the same blocks where either side changed blocks, or an undo made as
+// steps there, which put text back as new items.
+const replacesItems = (step: LoggedStep, changedBlocks: boolean) =>
+  step.mirror !== null || (step.kind === 'other' && (changedBlocks || step.structural));
+
 /**
  * Whether the writer's own steps `own` (log numbers, in order) need taking back as steps rather than
  * by the undo manager: another writer has since changed the blocks they changed, and either side
- * changed blocks.
+ * changed blocks, or an earlier undo made as steps changed them.
  */
 export function needsInverse(log: StepLog, own: readonly number[]): boolean {
   const first = own[0];
@@ -47,7 +55,7 @@ export function needsInverse(log: StepLog, own: readonly number[]): boolean {
     if (mine.has(first + offset)) {
       if (step.blocks) region.push(step.blocks);
       changedBlocks ||= step.structural;
-    } else if (step.kind === 'other' && step.blocks && (changedBlocks || step.structural)) {
+    } else if (step.blocks && replacesItems(step, changedBlocks)) {
       const { blocks } = step;
       if (region.some((range) => overlaps(range, blocks))) return true;
     }
@@ -104,6 +112,21 @@ type Applied = 'applied' | 'kept' | 'failed';
 const applyExactly = (tr: Transaction, step: Step): Applied =>
   tr.maybeStep(step).failed ? 'failed' : 'applied';
 
+// Applies a step as it is. A join or a deletion of blocks whose edges others' changes have moved
+// that no longer applies deletes the same range, fitted to the blocks there; a fitted deletion that
+// changes nothing, as a join into a block another writer has retyped or wrapped since, keeps that
+// block for them.
+function applyOrFit(tr: Transaction, step: ReplaceStep, inline: boolean): Applied {
+  const exact = applyExactly(tr, step);
+  if (exact !== 'failed' || inline || step.slice.size > 0) return exact;
+  const fitted = replaceStep(tr.doc, step.from, step.to);
+  const result = fitted?.apply(tr.doc);
+  if (!fitted || !result?.doc) return 'failed';
+  if (result.doc.eq(tr.doc)) return 'kept';
+  tr.step(fitted);
+  return 'applied';
+}
+
 // Whether the pieces are the whole range, in one piece.
 const isWhole = (pieces: readonly Range[], [from, to]: Range) =>
   pieces.length === 1 && pieces[0]?.[0] === from && pieces[0][1] === to;
@@ -121,7 +144,8 @@ function applyKeeping(
   const blocks = inline ? [] : keptBlocks(tr.doc, range, inside);
   const pieces = inline ? textPieces(tr.doc, range, inside) : between(range, blocks);
   // Nothing to keep inside, and for text, all of it in one block: the step applies as it is.
-  if (inside.length === 0 && (!inline || isWhole(pieces, range))) return applyExactly(tr, step);
+  if (inside.length === 0 && (!inline || isWhole(pieces, range)))
+    return applyOrFit(tr, step, inline);
   // Blocks kept whole while the step puts back what they replaced would hold the text twice.
   if (blocks.length > 0 && step.slice.size > 0) return 'failed';
   for (const [from, to] of pieces.reverse()) tr.delete(from, to);
@@ -141,7 +165,13 @@ export function buildInverse(
   const first = own[0];
   const steps = first === undefined ? null : stepsFrom(log, first);
   if (first === undefined || !steps) return null;
-  const mapping = new Mapping(steps.map((step) => step.map));
+  // A step an earlier undo took back and the step that did map through each other as through
+  // nothing, so a change the undo put back is found where it was.
+  const mapping = new Mapping();
+  for (const step of steps) {
+    const mirror = step.mirror !== null && step.mirror >= first ? step.mirror - first : undefined;
+    mapping.appendMap(step.map, mirror);
+  }
   // What other writers inserted since, where it now is.
   let kept: Range[] = steps.flatMap((step, offset) =>
     step.inserted.map(([from, to]): Range => {
@@ -150,6 +180,7 @@ export function buildInverse(
     }),
   );
   const tr = state.tr;
+  const mirrors: (number | null)[] = [];
   let keptBlock = false;
   for (const index of [...own].reverse()) {
     const offset = index - first;
@@ -162,10 +193,11 @@ export function buildInverse(
     keptBlock ||= result === 'kept';
     const applied = tr.steps.slice(done).map((each) => each.getMap());
     applied.forEach((map) => mapping.appendMap(map, applied.length === 1 ? offset : undefined));
+    mirrors.push(...applied.map(() => (applied.length === 1 ? index : null)));
     kept = kept.map(([from, to]) => {
       const now = new Mapping(applied);
       return [now.map(from, 1), now.map(to, -1)];
     });
   }
-  return { tr, kept: keptBlock };
+  return { tr, kept: keptBlock, mirrors };
 }

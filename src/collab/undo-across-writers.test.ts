@@ -316,6 +316,32 @@ describe('undo after another writer changed the same place', () => {
     expect(ada.state.doc.eq(before)).toBe(true);
   });
 
+  it.each([
+    ['heading', '#'],
+    ['list', '-'],
+  ])(
+    'DOCE-COLLAB-6.11 takes back a %s rule typed slowly, then its mark, keeping another writer’s word (R7)',
+    async (_kind, mark) => {
+      const { ada, grace, sync } = await room();
+      ada.caret('one');
+      ada.write(mark);
+      await sync();
+      // A pause past the room's grouping, so its undo keeps the mark and the rule apart.
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      ada.write(' ');
+      await sync();
+      grace.caret('five');
+      grace.write('GRACE ');
+      await sync();
+      expect(ada.undo()).toBe(true);
+      await sync();
+      expect(blocks(ada)[0]).toBe(`paragraph: ${mark}one two three four GRACE five six`);
+      expect(ada.undo()).toBe(true);
+      await sync();
+      expect(blocks(ada)[0]).toBe('paragraph: one two three four GRACE five six');
+    },
+  );
+
   it.each(['- ', '# ', '> '])(
     'DOCE-COLLAB-6.11 redoes the typing rule %s without doubling a paragraph another writer typed in since',
     async (rule) => {
@@ -332,6 +358,28 @@ describe('undo after another writer changed the same place', () => {
       await sync();
       expect(count(ada, 'one two three four')).toBe(1);
       expect(count(ada, 'GRACE')).toBeLessThanOrEqual(1);
+    },
+  );
+
+  it.each(['- ', '# ', '> '])(
+    'DOCE-COLLAB-6.11 keeps the block another writer made of a paragraph break with %s, and says so',
+    async (mark) => {
+      const { ada, grace, sync } = await room();
+      ada.caret('three');
+      ada.press('Enter');
+      await sync();
+      grace.caret('three');
+      grace.write(mark);
+      grace.caret('five');
+      grace.write('GRACE ');
+      await sync();
+      const before = ada.state.doc;
+      expect(ada.undo()).toBe(true);
+      await sync();
+      // Joining would take in the block Grace made and leave it empty, or move its text.
+      expect(ada.state.doc.eq(before)).toBe(true);
+      expect(undoKeptCount(ada.state)).toBe(1);
+      expect(ada.undo()).toBe(false);
     },
   );
 
