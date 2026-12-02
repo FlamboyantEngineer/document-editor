@@ -59,6 +59,41 @@ function pageHolding(page: Page, value: string) {
   );
 }
 
+// Holds the tasks the page queues with no delay, and the browser's reports of selection changes,
+// until `releaseHeld`: so a key always comes between a press's release and the tasks queued on it,
+// as it does now and then on a busy page.
+async function holdQueuedTasks(page: Page) {
+  await page.evaluate(() => {
+    const held: (() => void)[] = [];
+    const queue = window.setTimeout.bind(window);
+    const hold = ((run: TimerHandler, delay?: number, ...rest: unknown[]) => {
+      if (typeof run !== 'function' || (delay ?? 0) > 0) return queue(run, delay, ...rest);
+      held.push(() => {
+        (run as (...values: unknown[]) => void)(...rest);
+      });
+      return 0;
+    }) as typeof window.setTimeout;
+    const unreported = (event: Event) => {
+      event.stopImmediatePropagation();
+    };
+    window.setTimeout = hold;
+    window.addEventListener('selectionchange', unreported, true);
+    Object.assign(window, {
+      releaseHeld: () => {
+        window.setTimeout = queue as typeof window.setTimeout;
+        window.removeEventListener('selectionchange', unreported, true);
+        for (const run of held.splice(0)) run();
+        document.dispatchEvent(new Event('selectionchange'));
+      },
+    });
+  });
+}
+
+const releaseHeld = (page: Page) =>
+  page.evaluate(() => {
+    (window as unknown as { releaseHeld: () => void }).releaseHeld();
+  });
+
 test.describe('caret keys across pages', () => {
   test('DOCE-PAGINATION-7.21 goes to the first and last text with Mod-Home and Mod-End, past a list of contents', async ({
     lab,
@@ -250,6 +285,30 @@ test.describe('caret keys across pages', () => {
     );
     await expect(content(page)).toContainText('Split');
     await expect(content(page).locator('p', { hasText: /^Splitch requirement/ })).toHaveCount(1);
+  });
+
+  test('DOCE-PAGINATION-7.28 keeps the caret a key moves right after a drag', async ({
+    lab,
+    page,
+  }) => {
+    await openEditor(lab, page);
+    const paragraph = blocks(page, 1).filter({ hasText: 'Each requirement' }).first();
+    await paragraph.scrollIntoViewIfNeeded();
+    const box = await paragraph.boundingBox();
+    if (!box) throw new Error('The paragraph is not shown.');
+    await page.mouse.move(box.x + 2, box.y + 8);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 120, box.y + 8, { steps: 4 });
+    await expect.poll(async () => (await selection(page)).selected).toMatch(/^Each/);
+    // ArrowLeft comes after the release and before anything the release queued.
+    await holdQueuedTasks(page);
+    await page.mouse.up();
+    await page.keyboard.press('ArrowLeft');
+    await releaseHeld(page);
+    await expect.poll(async () => (await selection(page)).selected).toBe('');
+    // The editor acts at that caret: a character typed goes before the words, replacing none.
+    await page.keyboard.type('^');
+    await expect(paragraph).toHaveText(/^\^Each requirement/);
   });
 
   test('DOCE-PAGINATION-7.24 types the first character at the caret a click places, with the pages focused or not', async ({
