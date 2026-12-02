@@ -215,7 +215,7 @@ Verification: `src/collab/move-repair.test.ts`, `src/engine/decision-repair.test
 A local change of text shall reach the shared document at the places the editor's steps changed, not where a comparison of the old and new text would put it: the binding composes the steps since it last sent into the ranges they replaced (`changedRanges`), and in each text block that holds such ranges whole, it deletes each range's old content whole and inserts its new content whole, and changes only the formatting of the text between them. So a word typed beside a word another writer deletes at the same moment stays whole where it was typed, two writers who retype one number at once both keep their value side by side, never letters of both mixed into a number nobody typed, and typing over a selection deletes every letter it held. A run of typing may still go as one update. A range that reaches past its text block, as a split or a join does, and a change the editor did not record as steps, go as the difference of the two blocks, as before.
 
 Implementation: `src/collab/sync-binding.ts`, `src/collab/step-ranges.ts`, `src/collab/diff.ts`, `src/collab/inline-change.ts`
-Verification: `src/collab/step-ranges.test.ts`, `src/collab/diff.test.ts`, `src/collab/sync-text-fuzz.test.ts`
+Verification: `src/collab/step-ranges.test.ts`, `src/collab/diff.test.ts`, `src/collab/sync-text-fuzz.test.ts`, `src/collab/text-sends-room.test.ts`
 
 ### DOCE-COLLAB-4.13 - Local changes kept across changes that waited
 
