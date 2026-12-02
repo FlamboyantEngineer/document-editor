@@ -73,7 +73,8 @@ function writer(start: Node, doc: Y.Doc, name: string): Writer {
   const editor = headlessEditor(start, {
     doc,
     isRemoteOrigin: (origin) => origin === 'network',
-    plugins: [...editing, createCollabUndo({ captureTimeout: 0 })],
+    // The room's own grouping, so a word typed at once undoes as one.
+    plugins: [...editing, createCollabUndo()],
   });
   const dispatch = (tr: Transaction) => editor.dispatch(tr);
   // Backspace at a block's start asks the view whether the caret is at the block's edge.
