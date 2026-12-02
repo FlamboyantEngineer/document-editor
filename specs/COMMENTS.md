@@ -430,9 +430,9 @@ Verification: `src/engine/lost-comment-anchors.test.ts`, `src/components/documen
 
 ### DOCE-COMMENTS-2.45 - Commented text cut and pasted
 
-Commented text cut and pasted shall keep its comment: a paste shall keep the comment anchor of a thread whose anchor this editor copied, cut or dragged out, while the document holds no other anchor of that thread, as after a cut, so the thread follows the text into another paragraph, a cell or a list, in editing and in suggesting, and is no longer lost (DOCE-COMMENTS-2.44). A copy, whose original is still in the document, a second paste of the same text, and text that comes from elsewhere carry no anchor (DOCE-EDITING-5.2). Text cut while suggesting stays in the document as a suggested deletion with its anchor, so a paste of it is a copy.
+Commented text cut and pasted shall keep its comment: a paste shall keep the comment anchor of a thread whose anchor this editor copied, cut or dragged out, while the document holds no other anchor of that thread, as after a cut, so the thread follows the text into another paragraph, a cell or a list, in editing and in suggesting, and is no longer lost (DOCE-COMMENTS-2.44). A copy, whose original is still in the document, a second paste of the same text, and text that comes from elsewhere carry no anchor (DOCE-EDITING-5.2). Text cut while suggesting stays in the document as a suggested deletion with its anchor; a paste of it, while the thread has no other anchor than on text a suggestion deletes, keeps the anchor too, so the thread stands in the struck original and in the suggested insertion: accepting the move leaves it on the pasted text and rejecting it on the original. Until then its target (`describeCommentTarget`) reads the move as rejected, from the anchor's stretches no suggestion inserts, so its stored place and quote stay the original's. A copy made while suggesting carries no anchor.
 
-Implementation: `src/engine/clipboard.ts`, `src/engine/clipboard-copies.ts`
+Implementation: `src/engine/clipboard.ts`, `src/engine/clipboard-copies.ts`, `src/engine/comment-targets.ts`
 Verification: `src/engine/clipboard-comments.test.ts`
 
 ### DOCE-COMMENTS-2.46 - A decision taken back restores the thread
