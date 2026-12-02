@@ -193,6 +193,24 @@ describe('SaveStatusItem', () => {
     expect(screen.getByText('No store')).toBeInTheDocument();
   });
 
+  it('DOCE-SESSION-3.12 says in plain words that the room stopped taking changes, and Retry asks to open it again', async () => {
+    const user = userEvent.setup();
+    const { session, setStatus } = stubSession();
+    const connection = createValueStore<SessionConnection | null>({
+      phase: 'offline',
+      gate: { editable: false, locked: false },
+    });
+    const words = 'Plus de modifications acceptées.';
+    const { rerender } = render(<Harness session={{ ...session, connection }} />);
+    setStatus({ save: 'error', error: { kind: 'denied', message: 'unauthorized-write' } });
+    expect(screen.getByText(DEFAULT_EDITOR_LABELS.roomWriteRefused)).toBeInTheDocument();
+    expect(screen.queryByText('unauthorized-write')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(session.save).toHaveBeenCalledTimes(1);
+    rerender(<Harness session={{ ...session, connection }} labels={{ roomWriteRefused: words }} />);
+    expect(screen.getByText(words)).toBeInTheDocument();
+  });
+
   it('DOCE-SESSION-9.2 saves the session with Mod-S in the editor', async () => {
     const user = userEvent.setup();
     const { session } = stubSession();

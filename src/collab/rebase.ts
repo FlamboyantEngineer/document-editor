@@ -175,7 +175,8 @@ function refit(
 }
 
 // A change of one node's type or attributes, such as the new id the editor gives a block a split
-// made, whose mapped range no longer spans that node: made again on the node it maps to.
+// made, whose mapped range no longer spans that node: made again on the node it maps to, when that
+// node's content and place can take the new type, and dropped otherwise.
 function remarkup(
   tr: Transform,
   step: ReplaceAroundStep,
@@ -187,6 +188,9 @@ function remarkup(
   const at = mapping.slice(mirror + 1).mapResult(step.from, 1);
   const target = at.deleted ? null : tr.doc.nodeAt(at.pos);
   if (!target || target.isText || !node.type.validContent(target.content)) return null;
+  // Nor where its new place cannot hold its type, as a list item's first block a heading.
+  const $at = tr.doc.resolve(at.pos);
+  if (!$at.parent.canReplaceWith($at.index(), $at.index() + 1, node.type)) return null;
   const count = tr.steps.length;
   tr.setNodeMarkup(at.pos, node.type, node.attrs, node.marks);
   const added = tr.steps.slice(count);

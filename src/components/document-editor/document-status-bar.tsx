@@ -118,8 +118,10 @@ function editorItems({
     );
     items.push({ id: 'connection', side: 'start', content });
   }
-  if (session)
-    items.push({ id: 'save', side: 'start', content: <SaveStatusItem session={session} /> });
+  if (session) {
+    const content = <SaveStatusItem session={session} refused={labels.roomWriteRefused} />;
+    items.push({ id: 'save', side: 'start', content });
+  }
   if (onLayoutChange) {
     items.push({
       id: 'layout',

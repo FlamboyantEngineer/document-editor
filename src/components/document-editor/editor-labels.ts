@@ -148,6 +148,11 @@ export interface DocumentEditorLabels
    * another person's, and the editor took the room's version again (DOCE-SESSION-3.11).
    */
   readonly roomChangeRefused: string;
+  /**
+   * The save status after the shared room stopped taking the reader's changes for one outside
+   * their rights; its Retry opens the room again (DOCE-SESSION-3.12).
+   */
+  readonly roomWriteRefused: string;
   /** What another person is doing, on their avatar and card: their activity, or idle or away. */
   readonly presenceActivity: Readonly<
     Record<'editing' | 'reviewing' | 'viewing' | 'idle' | 'away', string>
@@ -271,6 +276,8 @@ export const DEFAULT_EDITOR_LABELS: DocumentEditorLabels = {
   presence: 'People in this document',
   roomChangeRefused:
     'Your last change clashed with another person’s and was not kept. The document shows the shared version.',
+  roomWriteRefused:
+    'The shared document stopped taking your changes. Retry to open it again; your last version is kept for you.',
   presenceActivity: {
     editing: 'Editing',
     reviewing: 'Reviewing',

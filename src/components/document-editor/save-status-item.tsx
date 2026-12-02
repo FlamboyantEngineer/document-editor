@@ -63,11 +63,16 @@ export function canDecideSuggestions({
   return editable && !suggesting && (capabilities?.decide ?? true);
 }
 
-/** Where the session's changes stand, with Retry after a failed save. */
-export function SaveStatusItem({ session }: { session: EditorSession }) {
+/**
+ * Where the session's changes stand, with Retry after a failed save. In room mode a refusal for
+ * the reader's rights reads as `refused`, and Retry opens the room again (DOCE-SESSION-3.12).
+ */
+export function SaveStatusItem({ session, refused }: { session: EditorSession; refused: string }) {
   const { status } = session;
   const current = useSyncExternalStore(status.subscribe, status.get, status.get);
-  const reason = current.save === 'error' ? current.error?.message : undefined;
+  const inRoom = session.connection !== undefined && session.connection.get() !== null;
+  const denied = inRoom && current.error?.kind === 'denied';
+  const reason = current.save === 'error' ? (denied ? refused : current.error?.message) : undefined;
   return (
     <SaveStatus
       phase={current.save}
