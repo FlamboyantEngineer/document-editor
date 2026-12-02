@@ -3,6 +3,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { SuggestedFormat } from './format-change-marks.js';
+import type { BreakChange } from './suggested-breaks.js';
 import type { Piece, PieceObject } from './suggestion-pieces.js';
 
 /** A suggestion while its parts are read. */
@@ -18,6 +19,7 @@ export interface Collecting {
   formatted: boolean;
   formats: SuggestedFormat[];
   objects: PieceObject[];
+  breaks: BreakChange[];
   keys: Set<string>;
   /** Where the last inserted and the last deleted text end. */
   insertedEnd: number;
@@ -63,6 +65,7 @@ export function startCollecting(piece: Piece): Collecting {
     formatted: false,
     formats: [],
     objects: [],
+    breaks: [],
     keys: new Set<string>(),
     insertedEnd: -1,
     deletedEnd: -1,
@@ -81,4 +84,5 @@ export function collectPiece(entry: Collecting, piece: Piece, doc: ProseMirrorNo
   entry.formatted ||= Boolean(piece.formatted);
   for (const format of piece.formats ?? []) addFormat(entry.formats, format);
   if (piece.objects) entry.objects.push(...piece.objects);
+  if (piece.break) entry.breaks.push(piece.break);
 }

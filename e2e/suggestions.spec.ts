@@ -90,17 +90,19 @@ test.describe('suggestions lab', () => {
     await lab.open('suggestions');
     await caretBefore(page, ' and to the log.');
     await page.keyboard.press('Enter');
-    const kinds = content(page).locator('[data-suggestion-split-kind]');
-    await expect(kinds).toHaveCount(3);
-    await expect(kinds.nth(0)).toHaveAttribute('data-suggestion-split-kind', 'deletion');
-    await expect(kinds.nth(1)).toHaveText('Reports go to the operator console');
-    await expect(kinds.nth(2)).toHaveText(' and to the log.');
+    // The paragraph splits for real, its text shown once: the block after the break records it.
+    const breaks = content(page).locator('[data-suggestion-break-change]');
+    await expect(breaks).toHaveCount(1);
+    await expect(breaks).toHaveAttribute('data-suggestion-break-change', 'insert');
+    await expect(breaks).toHaveText(' and to the log.');
+    await expect(block(page, 'Reports go')).toHaveText('Reports go to the operator console');
+    await expect(content(page).locator('[data-suggestion-split-kind]')).toHaveCount(0);
     await suggestions(page)
       .getByRole('listitem')
       .filter({ hasText: 'Writer' })
       .getByRole('button', { name: 'Accept', exact: true })
       .click();
-    await expect(kinds).toHaveCount(0);
+    await expect(breaks).toHaveCount(0);
     await expect(block(page, 'and to the log.')).toHaveText(' and to the log.');
   });
 
@@ -108,14 +110,14 @@ test.describe('suggestions lab', () => {
     await lab.open('suggestions');
     await caretBefore(page, ' and to the log.');
     await page.keyboard.press('Enter');
-    const kinds = content(page).locator('[data-suggestion-split-kind]');
-    await expect(kinds).toHaveCount(3);
+    const breaks = content(page).locator('[data-suggestion-break-change]');
+    await expect(breaks).toHaveCount(1);
     await suggestions(page)
       .getByRole('listitem')
       .filter({ hasText: 'Writer' })
       .getByRole('button', { name: 'Reject', exact: true })
       .click();
-    await expect(kinds).toHaveCount(0);
+    await expect(breaks).toHaveCount(0);
     await expect(block(page, 'and to the log.')).toHaveText(
       'Reports go to the operator console and to the log.',
     );
@@ -128,17 +130,17 @@ test.describe('suggestions lab', () => {
     await lab.open('suggestions');
     await caretBefore(page, 'Reports go');
     await page.keyboard.press('Backspace');
-    const kinds = content(page).locator('[data-suggestion-split-kind]');
-    await expect(kinds).toHaveCount(3);
-    await expect(kinds.nth(0)).toHaveAttribute('data-suggestion-split-kind', 'deletion');
-    await expect(kinds.nth(1)).toHaveAttribute('data-suggestion-split-kind', 'deletion');
-    await expect(kinds.nth(2)).toHaveText(
-      'The system shall report each fault within one second of detecting it.Reports go to the operator console and to the log.',
-    );
+    // The paragraphs stay as they are, each word shown once: the second records the break taken
+    // away.
+    const breaks = content(page).locator('[data-suggestion-break-change]');
+    await expect(breaks).toHaveCount(1);
+    await expect(breaks).toHaveAttribute('data-suggestion-break-change', 'delete');
+    await expect(breaks).toHaveText('Reports go to the operator console and to the log.');
+    await expect(content(page).locator('[data-suggestion-split-kind]')).toHaveCount(0);
     await page.keyboard.type(' ');
     const writer = suggestions(page).getByRole('listitem').filter({ hasText: 'Writer' });
     await writer.getByRole('button', { name: 'Accept', exact: true }).click();
-    await expect(kinds).toHaveCount(0);
+    await expect(breaks).toHaveCount(0);
     await expect(block(page, 'Reports go')).toHaveText(
       'The system shall report each fault within one second of detecting it. Reports go to the operator console and to the log.',
     );
@@ -151,14 +153,14 @@ test.describe('suggestions lab', () => {
     await lab.open('suggestions');
     await caretAtEnd(page, 'within one second');
     await page.keyboard.press('Delete');
-    const kinds = content(page).locator('[data-suggestion-split-kind]');
-    await expect(kinds).toHaveCount(3);
+    const breaks = content(page).locator('[data-suggestion-break-change="delete"]');
+    await expect(breaks).toHaveCount(1);
     await suggestions(page)
       .getByRole('listitem')
       .filter({ hasText: 'Writer' })
       .getByRole('button', { name: 'Reject', exact: true })
       .click();
-    await expect(kinds).toHaveCount(0);
+    await expect(breaks).toHaveCount(0);
     await expect(block(page, 'Reports go')).toHaveText(
       'Reports go to the operator console and to the log.',
     );
@@ -178,9 +180,13 @@ test.describe('suggestions lab', () => {
     await caretBefore(page, 'notes come');
     await page.keyboard.up('Shift');
     await page.keyboard.press('Delete');
+    // The equation and the code block are suggested deleted whole; the paragraphs keep their
+    // places, their words struck, and the last records the break taken away.
     const kinds = content(page).locator('[data-suggestion-split-kind]');
-    await expect(kinds).toHaveCount(5);
-    await expect(kinds.last()).toHaveText('Closing ends here.');
+    const breaks = content(page).locator('[data-suggestion-break-change="delete"]');
+    await expect(kinds).toHaveCount(2);
+    await expect(breaks).toHaveText('The scope ends here.');
+    await expect(breaks.locator('del')).toHaveText('The scope ');
     // The code is struck, and the formula drawn in the deletion's color beside a bar as tall as
     // its line.
     const code = content(page).locator('[data-suggestion-split-kind="deletion"] pre > code');
@@ -195,16 +201,20 @@ test.describe('suggestions lab', () => {
     const writer = suggestions(page).getByRole('listitem').filter({ hasText: 'Writer' });
     await writer.getByRole('button', { name: 'Reject', exact: true }).click();
     await expect(kinds).toHaveCount(0);
+    await expect(breaks).toHaveCount(0);
     await expect(content(page).locator('.de-math')).toHaveCount(1);
+    // The caret is moved away first: the rejection may leave it where the next selection starts.
+    await caretAtEnd(page, 'within one second');
     // Selected backwards, so the selection's start moves as the caret helper waits for.
     await caretBefore(page, 'ends here');
     await page.keyboard.down('Shift');
     await caretBefore(page, 'notes come');
     await page.keyboard.up('Shift');
     await page.keyboard.press('Delete');
-    await expect(kinds).toHaveCount(5);
+    await expect(kinds).toHaveCount(2);
     await writer.getByRole('button', { name: 'Accept', exact: true }).click();
     await expect(kinds).toHaveCount(0);
+    await expect(breaks).toHaveCount(0);
     await expect(content(page).locator('.de-math, pre')).toHaveCount(0);
     await expect(block(page, 'Closing')).toHaveText('Closing ends here.');
   });

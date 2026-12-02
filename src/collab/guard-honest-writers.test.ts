@@ -174,13 +174,13 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 another writer’s pending sugge
     expect(listSuggestions(shared() as Node)).toMatchObject([{ author: 'grace', inserted: 'GE ' }]);
   });
 
-  it('admits Enter inside it, both halves staying the suggester’s', () => {
+  it('admits Enter inside it, the text and the break staying the suggester’s', () => {
     const { writers, sync, refused, room: shared } = withGraceInsertion();
     const { ada, grace } = writers;
     grace.select(textAt(grace.state.doc, ' delta'));
     grace.key('Enter');
     sync();
-    ada.select(textAt(ada.state.doc, 'gamma', 1));
+    ada.select(textAt(ada.state.doc, 'gamma'));
     ada.key('Enter');
     sync();
     expect(refused).toEqual([]);
@@ -279,8 +279,9 @@ describe('DOCE-COLLAB-7.2 a suggested join that takes in long paragraphs', () =>
     grace.key('Backspace');
     opened.sync();
     expect(opened.refused).toEqual([]);
-    const [join] = listSuggestions(opened.room() as Node);
-    expect(join?.inserted).toBe(`${long('First')}${long('Second')}${long('Third')}`);
+    expect(listSuggestions(opened.room() as Node)).toMatchObject([
+      { author: 'grace', inserted: '', deleted: '', breaks: ['delete', 'delete'] },
+    ]);
   });
 });
 

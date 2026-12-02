@@ -1,16 +1,18 @@
 // Joining text blocks while suggesting, as Backspace at a block's start, Delete at its end or a
-// deletion across blocks do: the blocks are suggested for deletion and the joined block after them
-// as an insertion, as a split is suggested the other way round (DOCE-SUGGESTIONS-1.9). Objects,
-// lists and quotes between the two text blocks go with them, as Select All deletes them
-// (DOCE-SUGGESTIONS-1.14).
+// deletion across blocks do: each text block after the first records the paragraph break before
+// it as suggested taken away (`suggestionBreak`), and the text between is suggested deleted as any
+// deletion is. Accepting joins the blocks; rejecting clears the records (DOCE-SUGGESTIONS-1.9).
+// Nothing is copied. Objects, lists and quotes between the two text blocks go with them, as
+// Select All deletes them (DOCE-SUGGESTIONS-1.14).
 
 import type { Fragment, Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
-import { addMarkInOrder } from '../model/index.js';
-import { noteCopiedStep } from './provenance.js';
-import { insertedBlock, isOwnInserted, markBlocksInserted } from './suggested-blocks.js';
+import type { Transaction } from 'prosemirror-state';
+import type { Mapping } from 'prosemirror-transform';
+import { isOwnInserted } from './suggested-blocks.js';
+import { breakOf, breakRecord, joinBreak, setBreak } from './suggested-breaks.js';
 import { isContainer } from './suggested-containers.js';
 import { hasKindAttrs, isWholeBlock } from './suggested-objects.js';
-import { markOf, type Suggesting } from './suggestions.js';
+import type { Suggesting } from './suggestions.js';
 
 export interface Block {
   readonly node: ProseMirrorNode;
@@ -44,18 +46,6 @@ function holdsContent(doc: ProseMirrorNode, [from, to]: readonly [number, number
   return held;
 }
 
-// Whether a range is one whole empty text block that is no suggested block, as Backspace after an
-// empty line deletes.
-function isEmptyBlock(doc: ProseMirrorNode, [from, to]: readonly [number, number]): boolean {
-  const node = doc.nodeAt(from);
-  return Boolean(
-    node?.isTextblock &&
-    !node.content.size &&
-    !node.attrs.suggestionSplitKind &&
-    to === from + node.nodeSize,
-  );
-}
-
 // Whether a block is the writer's own suggested insertion, which joins outright.
 const ownInserted = ({ node }: Block, author: string | null) => isOwnInserted(node, author);
 
@@ -76,92 +66,183 @@ function removeOwnEmpty(
   return kept[0] === blocks[0] ? from : (blocks[0]?.pos ?? 0) + 1;
 }
 
-// Whether a text block can be suggested deleted and joined: a text block that is no suggested block
-// already, no equation, and no part of a block laid out across pages, whose text starts with text
-// no one suggested deleting, so the block's deletion is the writer's, as a shared room reads it
-// (the writer of the block's first deletion mark).
-const joinableBlock = (node: ProseMirrorNode) =>
-  node.isTextblock &&
-  hasKindAttrs(node) &&
-  !isWholeBlock(node) &&
-  !node.attrs.suggestionSplitKind &&
-  node.attrs.splitPartIndex == null &&
-  Boolean(node.firstChild?.isText) &&
-  !node.firstChild?.marks.some((mark) => mark.type.name === 'deletion');
+// Whether a text block records the breaks before it and its text takes suggestion marks, as a
+// paragraph's or a heading's, and it is no part of a block laid out across pages.
+const takesBreak = (node: ProseMirrorNode | null | undefined): node is ProseMirrorNode =>
+  Boolean(
+    node?.isTextblock &&
+    'suggestionBreak' in node.attrs &&
+    !isWholeBlock(node) &&
+    node.attrs.splitPartIndex == null,
+  );
 
-// Whether a text block holds no text and no one suggested it, so the suggestion's other blocks name
-// its deletion the writer's.
-const isPlainEmpty = (node: ProseMirrorNode) =>
-  node.isTextblock &&
-  !node.content.size &&
-  hasKindAttrs(node) &&
-  !node.attrs.suggestionSplitKind &&
-  node.attrs.splitPartIndex == null;
+// Whether a block holds a record another writer suggested on it: a block suggested whole, a
+// suggested formatting or a suggested break, which joining it would decide unread.
+function holdsOthersRecord(node: ProseMirrorNode, author: string | null): boolean {
+  const record: unknown = node.attrs.suggestionFormat;
+  const recordAuthor =
+    record && typeof record === 'object' ? (record as { author?: unknown }).author : undefined;
+  const pending = breakOf(node);
+  return (
+    (Boolean(node.attrs.suggestionSplitKind) && !isOwnInserted(node, author)) ||
+    (recordAuthor !== undefined && recordAuthor !== author) ||
+    (pending !== null && pending.author !== author)
+  );
+}
 
-// Whether a block between the two a join's text runs from and to can go with them: a text block as
-// they can, or an empty one; an object no one suggested yet, which goes whole; or a list or a quote
-// whose blocks all can, its empty text blocks going with it when the suggestion is accepted
-// (DOCE-SUGGESTIONS-1.13).
-function goesBetween(node: ProseMirrorNode): boolean {
+/** What a join does to the break before a text block: records it, joins outright, or keeps it. */
+type BreakTaken = 'record' | 'join' | 'kept';
+
+// What a join does to the break before a text block after its first, or null when it cannot be
+// suggested: the writer's own suggested break or own suggested block joins outright, as Backspace
+// after their Enter does; a break they already suggested taking away stays so.
+function takenBreak(node: ProseMirrorNode, author: string | null): BreakTaken | null {
+  if (!takesBreak(node) || holdsOthersRecord(node, author)) return null;
+  if (isOwnInserted(node, author)) return 'join';
+  const pending = breakOf(node);
+  if (pending?.change === 'insert') return 'join';
+  return pending?.change === 'delete' ? 'kept' : 'record';
+}
+
+// Whether a block between a join's two text blocks can go with them: a text block whose break can
+// be taken away; an object no one suggested yet, which goes whole; or a list or a quote whose
+// blocks hold no other writer's record, struck whole (DOCE-SUGGESTIONS-1.13).
+function goesBetween(node: ProseMirrorNode, author: string | null): boolean {
   if (isWholeBlock(node)) return !node.attrs.suggestionSplitKind;
-  if (node.isTextblock) return joinableBlock(node) || isPlainEmpty(node);
+  if (node.isTextblock) return takenBreak(node, author) !== null;
   if (!isContainer(node)) return false;
   let goes = true;
   node.forEach((child) => {
-    goes &&= goesBetween(child);
+    goes &&= isContainer(child)
+      ? goesBetween(child, author)
+      : !child.attrs.suggestionSplitKind && !holdsOthersRecord(child, author);
   });
   return goes;
 }
 
-// The text runs in a block that a join strikes: text in blocks that take suggestion marks, as a
-// caption's, that no one suggested deleting yet.
-function textToStrike(node: ProseMirrorNode, pos: number): { from: number; to: number }[] {
-  const runs: { from: number; to: number }[] = [];
-  node.descendants((child, offset, parent) => {
-    if (!child.isInline) return true;
-    const deletion = child.type.schema.marks.deletion;
-    if (deletion && parent?.type.allowsMarkType(deletion) && !deletion.isInSet(child.marks)) {
-      const from = pos + 1 + offset;
-      runs.push({ from, to: from + child.nodeSize });
-    }
-    return false;
-  });
-  return runs;
+/** The breaks a join takes away, which `applyJoin` applies once its text is suggested deleted. */
+export interface JoinPlan {
+  /** Text blocks after the first, by position before the change, and what happens to each. */
+  readonly breaks: readonly { readonly pos: number; readonly taken: BreakTaken }[];
+  /** Lists and quotes between, by position before the change, struck whole. */
+  readonly containers: readonly number[];
+  /** Where the caret goes when nothing is typed, before the change, or null as for a deletion. */
+  readonly caret: number | null;
+  /** The writer's own suggestion a break in or before the join belongs to, which it extends. */
+  readonly extends: string | null;
 }
 
-const SUGGESTION_MARKS = new Set(['insertion', 'deletion', 'format_change']);
-
-// Whether a node is another writer's pending suggestion: a suggestion mark, a block suggested
-// inserted, or a block formatting record that is not the writer's. A block suggested deleted keeps
-// its own author, and its writer is its deletion marks'.
-function isOthersSuggestion(node: ProseMirrorNode, author: string | null): boolean {
-  const record: unknown = node.attrs.suggestionFormat;
-  const recordAuthor =
-    record && typeof record === 'object' ? (record as { author?: unknown }).author : undefined;
-  const kind: unknown = node.attrs.suggestionSplitKind;
-  return (
-    node.marks.some(
-      (mark) => SUGGESTION_MARKS.has(mark.type.name) && mark.attrs.dataAuthor !== author,
-    ) ||
-    (Boolean(kind) && kind !== 'deletion' && node.attrs.dataAuthor !== author) ||
-    (recordAuthor !== undefined && recordAuthor !== author)
-  );
-}
-
-// Whether a block holds another writer's pending suggestion, which striking the block with a join
-// would decide unread: accepting the join removes it, whoever decides (DOCE-SUGGESTIONS-1.9).
-function holdsOthersSuggestion(block: ProseMirrorNode, author: string | null): boolean {
-  let held = isOthersSuggestion(block, author);
-  block.descendants((node) => {
-    held ||= isOthersSuggestion(node, author);
-    return !held;
-  });
-  return held;
+// The plan for one whole empty text block a deletion takes away, as Backspace on an empty line
+// does: it joins the text block before it, or, as the first of its parent, the one after joins it.
+function emptyBlockPlan(
+  doc: ProseMirrorNode,
+  [from, to]: readonly [number, number],
+  { author, backward }: { author: string | null; backward: boolean },
+): JoinPlan | null | undefined {
+  const node = doc.nodeAt(from);
+  if (!node?.isTextblock || node.content.size || to !== from + node.nodeSize) return undefined;
+  const before = doc.resolve(from).nodeBefore;
+  const after = doc.resolve(to).nodeAfter;
+  const caret = backward && before ? from - 1 : to + 1;
+  if (takesBreak(before)) {
+    const taken = takenBreak(node, author);
+    return taken ? { breaks: [{ pos: from, taken }], containers: [], caret, extends: null } : null;
+  }
+  if (!takesBreak(after) || !takesBreak(node) || holdsOthersRecord(node, author)) return null;
+  if (node.attrs.suggestionSplitKind) return null;
+  const taken = takenBreak(after, author);
+  return taken ? { breaks: [{ pos: to, taken }], containers: [], caret, extends: null } : null;
 }
 
 /**
- * Whether a range runs from one text block into a later sibling whose blocks hold another
- * writer's pending suggestion, so a join cannot be suggested over it (the reason `pending`).
+ * The breaks a deletion from `from` to `to`, which runs from one text block into a later sibling,
+ * takes away: each text block after the first records the break before it suggested taken away,
+ * and lists and quotes between are struck whole. Undefined when the range stays in one block, or
+ * when it holds text across blocks that are not siblings, which a deletion records as it is; null
+ * when the join cannot be suggested, as over a block another writer suggested, which joining it
+ * would decide unread; a caret when the writer's own suggested blocks join outright.
+ */
+export function planJoin(
+  suggesting: Suggesting,
+  [from, to]: readonly [number, number],
+  { inline, backward }: { inline: Fragment; backward: boolean },
+): JoinPlan | number | null | undefined {
+  const { tr, author } = suggesting;
+  const empty = emptyBlockPlan(tr.doc, [from, to], { author, backward });
+  if (empty !== undefined) return empty;
+  const $from = tr.doc.resolve(from);
+  const $to = tr.doc.resolve(to);
+  if ($from.sameParent($to)) return undefined;
+  const blocks = siblingBlocks($from, $to);
+  if (!blocks) return holdsContent(tr.doc, [from, to]) ? undefined : null;
+  if (blocks.every((block) => ownInserted(block, author))) {
+    tr.replaceWith(from, to, inline);
+    return from + inline.size;
+  }
+  const outright = removeOwnEmpty(suggesting, blocks, { from, inline });
+  return outright ?? siblingsPlan(blocks, author);
+}
+
+// The plan for a join of sibling blocks, or null when one of them cannot go: the first and last
+// must be text blocks that take breaks, and each block between must go with them.
+function siblingsPlan(blocks: readonly Block[], author: string | null): JoinPlan | null {
+  const [first, ...rest] = blocks;
+  const last = rest.at(-1);
+  if (!takesBreak(first?.node) || first.node.attrs.suggestionSplitKind) return null;
+  if (!takesBreak(last?.node) || !rest.slice(0, -1).every(({ node }) => goesBetween(node, author)))
+    return null;
+  const breaks: { pos: number; taken: BreakTaken }[] = [];
+  for (const { node, pos } of rest) {
+    if (!node.isTextblock || isWholeBlock(node)) continue;
+    const taken = takenBreak(node, author);
+    if (!taken) return null;
+    breaks.push({ pos, taken });
+  }
+  const containers = rest.filter(({ node }) => isContainer(node)).map(({ pos }) => pos);
+  const own = blocks.map(({ node }) => breakOf(node)).find((each) => each?.author === author);
+  return { breaks, containers, caret: null, extends: own?.id ?? null };
+}
+
+/**
+ * Applies a join's plan once its text is suggested deleted, `mapping` mapping positions from before
+ * that: records each break taken away under the suggestion `id`, joins the writer's own suggested
+ * breaks outright, and strikes the lists and quotes between whole.
+ */
+export function applyJoin(
+  suggesting: Suggesting,
+  plan: JoinPlan,
+  { mapping, id }: { mapping: Mapping; id: string },
+): void {
+  const { tr } = suggesting;
+  const record = breakRecord('delete', id, suggesting.author);
+  const start = tr.steps.length;
+  const now = (pos: number) => tr.mapping.slice(start).map(mapping.map(pos, 1), 1);
+  for (const pos of plan.containers) strikeWhole(tr, now(pos), id);
+  for (const { pos, taken } of [...plan.breaks].reverse()) {
+    if (taken === 'record') setBreak(tr, now(pos), record);
+    else if (taken === 'join') joinBreak(tr, now(pos));
+  }
+}
+
+// Strikes the blocks of a list or a quote at `pos` under the suggestion, whole, as a block each;
+// the deletion already struck their text. An empty text block goes with the others. None of it
+// changes a position.
+function strikeWhole(tr: Transaction, pos: number, id: string) {
+  tr.doc.nodeAt(pos)?.forEach((child, offset) => {
+    const at = pos + 1 + offset;
+    if (isContainer(child)) strikeWhole(tr, at, id);
+    else if (hasKindAttrs(child) && !child.attrs.suggestionSplitKind && child.content.size)
+      tr.setNodeMarkup(at, null, {
+        ...child.attrs,
+        suggestionSplitKind: 'deletion',
+        suggestionSplitId: id,
+      });
+  });
+}
+
+/**
+ * Whether a range runs from one text block into a later sibling that holds a record another
+ * writer suggested, so a join cannot be suggested over it (the reason `pending`).
  */
 export function joinsOverOthersSuggestion(
   doc: ProseMirrorNode,
@@ -172,148 +253,5 @@ export function joinsOverOthersSuggestion(
   const $to = doc.resolve(to);
   if ($from.sameParent($to)) return false;
   const blocks = siblingBlocks($from, $to);
-  return Boolean(blocks?.some(({ node }) => holdsOthersSuggestion(node, author)));
-}
-
-// Whether the joined text holds no suggestion but the writer's own insertions: another writer's
-// suggestion or a pending deletion cannot be copied into the joined block, whose text is all the
-// writer's insertion.
-function copiesCleanly(content: Fragment, author: string | null): boolean {
-  let clean = true;
-  content.descendants((node) => {
-    clean &&= !node.marks.some(
-      (mark) =>
-        mark.type.name === 'deletion' ||
-        (mark.type.name === 'insertion' && mark.attrs.dataAuthor !== author),
-    );
-    return clean;
-  });
-  return clean;
-}
-
-/**
- * Suggests replacing the range from `from` to `to`, which runs from one text block into a later
- * one, with `inline`: the blocks it touches are suggested for deletion, whole, and after them the
- * block they join into, the first block's type with the text before `from`, `inline` and the text
- * after `to`, as an insertion of the same suggestion. Objects, lists and quotes between them go
- * whole with them (DOCE-SUGGESTIONS-1.14). Accepting keeps the joined block, which takes the first
- * block's element (`keepSuggestedBlock`); rejecting keeps the blocks. The writer's own suggested
- * blocks join outright, and joining one with other blocks extends its suggestion: they are struck
- * under its id and the joined block replaces it. Returns the caret, after `inline` in the joined
- * block; null when the join cannot be suggested, as across a list item or a block already
- * suggested, when no struck text names the deletion the writer's, as a shared room tells it, or
- * when the joined text holds another suggestion; undefined when the range stays in one block, or
- * when it holds text or objects across blocks that are not siblings, which a deletion records as
- * it is.
- */
-export function suggestJoin(
-  suggesting: Suggesting,
-  [from, to]: readonly [number, number],
-  inline: Fragment,
-): number | null | undefined {
-  const { tr, author } = suggesting;
-  // An empty block's deletion names no writer, so it cannot be suggested.
-  if (isEmptyBlock(tr.doc, [from, to])) return null;
-  const $from = tr.doc.resolve(from);
-  const $to = tr.doc.resolve(to);
-  if ($from.sameParent($to)) return undefined;
-  const blocks = siblingBlocks($from, $to);
-  if (!blocks) return holdsContent(tr.doc, [from, to]) ? undefined : null;
-  if (blocks.some(({ node }) => holdsOthersSuggestion(node, author))) return null;
-  if (blocks.every((block) => ownInserted(block, author))) {
-    tr.replaceWith(from, to, inline);
-    return from + inline.size;
-  }
-  const outright = removeOwnEmpty(suggesting, blocks, { from, inline });
-  if (outright !== null) return outright;
-  const content = joinedContent(blocks, { $from, $to, inline });
-  const id = joinId(suggesting, blocks);
-  if (id === null || !content || !copiesCleanly(content, author)) return null;
-  return strikeAndJoin(suggesting, blocks, { id, content }) + $from.parentOffset + inline.size;
-}
-
-// The text of the block the blocks join into: the first block's before the range, `inline`, and
-// the last block's after it; null when the first block's type cannot hold it.
-function joinedContent(
-  blocks: readonly Block[],
-  { $from, $to, inline }: { $from: ResolvedPos; $to: ResolvedPos; inline: Fragment },
-): Fragment | null {
-  const first = blocks[0]?.node;
-  const last = blocks.at(-1)?.node;
-  if (!first || !last) return null;
-  const content = first.content
-    .cut(0, $from.parentOffset)
-    .append(inline)
-    .append(last.content.cut($to.parentOffset));
-  return first.type.validContent(content) ? content : null;
-}
-
-// Strikes the blocks under the suggestion and adds the block they join into after them; the
-// writer's own suggested blocks among them go, the first one's attributes kept on the joined
-// block. Returns where the joined block's content starts.
-function strikeAndJoin(
-  suggesting: Suggesting,
-  blocks: readonly Block[],
-  { id, content }: { id: string; content: Fragment },
-): number {
-  const { tr, author } = suggesting;
-  const first = blocks[0] as Block;
-  const last = blocks.at(-1) as Block;
-  const end = last.pos + last.node.nodeSize;
-  const joined = ownInserted(first, author)
-    ? first.node.type.create(first.node.attrs, content, first.node.marks)
-    : insertedBlock(suggesting, first.node, { id, content });
-  noteCopiedStep(tr);
-  tr.insert(end, joined);
-  markBlocksInserted(suggesting, [end, end + joined.nodeSize], id);
-  const start = tr.steps.length;
-  for (const { node, pos } of [...blocks].reverse()) {
-    if (ownInserted({ node, pos }, author)) {
-      tr.delete(pos, pos + node.nodeSize);
-      continue;
-    }
-    strikeWhole(suggesting, { node, pos }, id);
-  }
-  return tr.mapping.slice(start).map(end) + 1;
-}
-
-// Strikes a block under the suggestion, whole: a text block struck through, which names its
-// deletion the writer's, an object as a block, its caption struck too, and the blocks of a list or a
-// quote, each as itself. None of it changes a position.
-function strikeWhole(suggesting: Suggesting, { node, pos }: Block, id: string) {
-  const { tr } = suggesting;
-  if (isContainer(node)) {
-    node.forEach((child, offset) => {
-      if (!child.isTextblock || child.content.size)
-        strikeWhole(suggesting, { node: child, pos: pos + 1 + offset }, id);
-    });
-    return;
-  }
-  tr.setNodeMarkup(pos, null, {
-    ...node.attrs,
-    suggestionSplitKind: 'deletion',
-    suggestionSplitId: id,
-  });
-  const runs = isWholeBlock(node)
-    ? textToStrike(node, pos)
-    : [{ from: pos + 1, to: pos + node.nodeSize - 1 }].filter((run) => run.from < run.to);
-  for (const run of runs) addMarkInOrder(tr, run, markOf(suggesting, suggesting.deletion, id));
-}
-
-// The suggestion a join records: the one the writer's own suggested blocks among the blocks belong
-// to, which the join extends, or a new one. Null when the blocks cannot be joined: when the
-// writer's own blocks belong to different suggestions, or another block is not joinable.
-function joinId(suggesting: Suggesting, blocks: readonly Block[]): string | null {
-  const own = blocks.filter((block) => ownInserted(block, suggesting.author));
-  const ids = new Set(own.map(({ node }) => String(node.attrs.suggestionSplitId)));
-  const others = blocks.filter((block) => !own.includes(block));
-  const ends = [blocks[0], blocks.at(-1)];
-  const goes = (block: Block) =>
-    ends.includes(block)
-      ? joinableBlock(block.node) || isPlainEmpty(block.node)
-      : goesBetween(block.node);
-  // Struck text names the suggestion the writer's: an empty block or an object alone names no one.
-  const names = others.some(({ node, pos }) => textToStrike(node, pos).length > 0);
-  if (ids.size > 1 || !others.every(goes) || !(names || own.length)) return null;
-  return [...ids][0] ?? suggesting.newId();
+  return Boolean(blocks?.slice(1).some(({ node }) => holdsOthersRecord(node, author)));
 }

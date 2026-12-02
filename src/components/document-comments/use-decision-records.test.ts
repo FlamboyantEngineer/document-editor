@@ -13,6 +13,7 @@ const suggestion = (id: string, thread: string | null): Suggestion => ({
   formatted: false,
   formats: [],
   objects: [],
+  breaks: [],
 });
 
 describe('threadDecisions', () => {

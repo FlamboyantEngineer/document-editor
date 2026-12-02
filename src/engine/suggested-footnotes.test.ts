@@ -144,35 +144,29 @@ describe('a footnote in a suggested split or join', () => {
 
   it('DOCE-FOOTNOTES-1.3 DOCE-SUGGESTIONS-1.4 lists the note once while a split is pending, its id kept whichever way it goes', () => {
     const split = suggestAs(caretAt(noted(), ' goes'), splitBlock);
-    expect(footnoteParts(split)).toEqual(['marker:n1', 'marker:n1', 'entry:n1:Source']);
-    expect(footnoteParts(split, 'number')).toEqual(['marker:1', 'marker:1', 'entry:1:Source']);
-    expect(footnoteParts(runCommand(split, acceptAllSuggestions))).toEqual([
-      'marker:n1',
-      'entry:n1:Source',
-    ]);
-    expect(footnoteParts(runCommand(split, rejectAllSuggestions))).toEqual([
-      'marker:n1',
-      'entry:n1:Source',
-    ]);
+    expect(footnoteParts(split)).toEqual(['marker:n1', 'entry:n1:Source']);
+    expect(footnoteParts(split, 'number')).toEqual(['marker:1', 'entry:1:Source']);
+    for (const decide of [acceptAllSuggestions, rejectAllSuggestions])
+      expect(footnoteParts(runCommand(split, decide))).toEqual(['marker:n1', 'entry:n1:Source']);
   });
 
   it('DOCE-FOOTNOTES-1.3 DOCE-SUGGESTIONS-1.9 lists the note once while a join is pending, its id kept once accepted', () => {
     const joined = suggestAs(caretAt(noted(), 'Second'), joinBackward);
-    expect(footnoteParts(joined)).toEqual(['marker:n1', 'marker:n1', 'entry:n1:Source']);
+    expect(footnoteParts(joined)).toEqual(['marker:n1', 'entry:n1:Source']);
     expect(footnoteParts(runCommand(joined, acceptAllSuggestions))).toEqual([
       'marker:n1',
       'entry:n1:Source',
     ]);
   });
 
-  it('DOCE-FOOTNOTES-1.8 DOCE-SUGGESTIONS-1.4 leaves the entry unmarked while a split or join copies its marker', () => {
+  it('DOCE-FOOTNOTES-1.8 DOCE-SUGGESTIONS-1.4 leaves the marker and its entry unmarked by a split or a join, which copy nothing', () => {
     const split = suggestAs(caretAt(noted(), ' goes'), splitBlock);
-    expect(markerMarks(split)).toEqual(['deletion', 'insertion']);
+    expect(markerMarks(split)).toEqual([]);
     expect(marked(split)).toEqual([]);
     expect(marked(suggestAs(caretAt(noted(), 'Second'), joinBackward))).toEqual([]);
   });
 
-  it('DOCE-FOOTNOTES-1.8 keeps the entry of a suggested footnote marked inserted when a split copies it', () => {
+  it('DOCE-FOOTNOTES-1.8 keeps the entry of a suggested footnote marked inserted across a split', () => {
     const inserted = suggestAs(
       caretAt(noted(), 'Second', 'Second'.length),
       insertFootnote({ newId: () => 'n0' }),

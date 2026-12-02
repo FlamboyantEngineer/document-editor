@@ -1,4 +1,5 @@
 import type { Node } from 'prosemirror-model';
+import { breakOf } from '../engine/suggested-breaks.js';
 import { listSuggestions, type Suggestion } from '../engine/suggestion-decisions.js';
 import type { GuardPermissions } from './guard-comments.js';
 import { mayChangeOthersSuggestions } from './guard-others.js';
@@ -84,8 +85,9 @@ function isPendingSplit(content: Node, id: string): boolean {
 /**
  * Whether a suggestion read in the struck block of a pending split or join, which copied it into
  * the blocks it inserts (DOCE-SUGGESTIONS-1.4), is now read in its copy because the split was
- * decided, or the other way round because a decided split was brought back (DOCE-COLLAB-7.7): the
- * same writer's, with the same text.
+ * decided, or the other way round because a decided split was brought back (DOCE-COLLAB-7.7); or
+ * read after a suggested break that was decided or brought back, which moved its text: the same
+ * writer's, with the same text.
  */
 function movedWithSplit(
   { before, after }: { before: Node; after: Node },
@@ -95,10 +97,30 @@ function movedWithSplit(
   if (held.author !== now.author || textOf(before, held) !== textOf(after, now)) return false;
   const decided = struckSplitAt(before, held.from);
   const restored = struckSplitAt(after, now.from);
+  const joined = breakAt(before, held.from);
+  const parted = breakAt(after, now.from);
   return (
     (decided !== null && !isPendingSplit(after, decided)) ||
-    (restored !== null && !isPendingSplit(before, restored))
+    (restored !== null && !isPendingSplit(before, restored)) ||
+    (joined !== null && !holdsBreak(after, joined)) ||
+    (parted !== null && !holdsBreak(before, parted))
   );
+}
+
+// The suggested break the block holding a position records, if any: on a layout that keeps each
+// block's text apart, joining the block moves its text, and its suggestions, into the one before.
+function breakAt(content: Node, pos: number): string | null {
+  return breakOf(content.resolve(pos).parent)?.id ?? null;
+}
+
+// Whether a suggested break is still pending in a document.
+function holdsBreak(content: Node, id: string): boolean {
+  let found = false;
+  content.descendants((node) => {
+    found ||= breakOf(node)?.id === id;
+    return !found && !node.isTextblock;
+  });
+  return found;
 }
 
 /** Remaining foreign proposals cannot be relocated or repurposed through another capability. */
