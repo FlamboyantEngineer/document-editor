@@ -5,6 +5,7 @@
 // table does not know gives null, so its reader keeps its text as plain text instead of drawing
 // it as a different equation.
 
+import type { StoredMark, StoredNode } from '../../model/format/document-format.js';
 import {
   MATH_ACCENTS,
   MATH_DELIMITERS,
@@ -14,7 +15,15 @@ import {
   MATH_STRUCTURES,
   MATH_SYMBOLS,
 } from '../../model/format/docx/word-math.js';
-import { childElement, childElements, childValue, type XmlElement } from '../xml-read.js';
+import type { ImportWarnings } from '../import-warnings.js';
+import { textNode } from '../stored-inline.js';
+import {
+  childElement,
+  childElements,
+  childValue,
+  findElements,
+  type XmlElement,
+} from '../xml-read.js';
 
 /** Thrown, and caught by `mathLatex`, on meeting a structure the table does not know. */
 const UNKNOWN_MATH = new Error('An equation the shared table does not know.');
@@ -231,4 +240,22 @@ export function mathLatex(element: XmlElement): string | null {
     if (error === UNKNOWN_MATH) return null;
     throw error;
   }
+}
+
+/**
+ * An equation as math holding its LaTeX; one holding what the shared table does not know as its
+ * text, plain, with an `equation-as-text` warning, so it is never drawn as a different equation.
+ */
+export function mathNodes(
+  element: XmlElement,
+  warnings: ImportWarnings,
+  marks: readonly StoredMark[],
+): StoredNode[] {
+  const source = mathLatex(element);
+  if (source !== null) return [{ type: 'math', ...(source ? { attrs: { source } } : {}) }];
+  warnings.add('equation-as-text');
+  const text = findElements(element, 'm:t')
+    .flatMap((each) => each.children)
+    .join('');
+  return text ? [textNode(text, marks)] : [];
 }

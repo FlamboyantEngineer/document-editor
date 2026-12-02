@@ -23,6 +23,7 @@ import {
   type ThreadFieldKind,
 } from './comment-records.js';
 import { checkCommentChanges, type GuardPermissions } from './guard-comments.js';
+import { fieldsOf } from './guard-records.js';
 import { readGuardRecords } from './guard-snapshots.js';
 import { resolveRoomScope, type RoomScope } from './room-scope.js';
 
@@ -87,7 +88,7 @@ interface Room {
 function fieldChanges(
   room: Room,
 ): Pick<CommentStoreAdapter, 'setState' | 'decide' | 'undecide' | 'update'> {
-  const { write, me, stamp, has, found } = room;
+  const { type, write, me, stamp, has, found } = room;
   const field = (threadId: string, kind: ThreadFieldKind, record: object): RecordChange => [
     keyOf([kind, threadId]),
     roomRecord(record),
@@ -98,15 +99,33 @@ function fieldChanges(
   };
   const state = (threadId: string, value: CommentThread['state']) =>
     field(threadId, 'state', { state: value, by: me(), at: stamp() });
+  // The state record a decision found, as it was, or open by the reader for a decision that kept
+  // none; nothing while somebody opened or resolved the thread since the decision.
+  const restoredState = (threadId: string): RecordChange[] => {
+    const decision = fieldsOf(type.getAttr(keyOf(['decision', threadId])));
+    const current = fieldsOf(type.getAttr(keyOf(['state', threadId])));
+    const left =
+      current.state === 'resolved' && current.by === decision.by && current.at === decision.at;
+    if (!left) return [];
+    if (decision.before === undefined) return [state(threadId, 'open')];
+    const { before } = decision;
+    const restored = typeof before === 'object' && before !== null ? roomRecord(before) : undefined;
+    return [[keyOf(['state', threadId]), restored]];
+  };
   return {
     setState: (_documentId, threadId, value) => change(threadId, [state(threadId, value)]),
-    decide: (_documentId, { threadId, ...decision }) =>
-      change(threadId, [
-        state(threadId, 'resolved'),
-        field(threadId, 'decision', { ...decision, by: me(), at: stamp() }),
-      ]),
+    // The decision keeps the state record it found, or null where the thread's own record held
+    // the state; taking it back writes that again (DOCE-COMMENTS-2.46).
+    decide: (_documentId, { threadId, ...decision }) => {
+      const [by, at] = [me(), stamp()];
+      const before: unknown = type.getAttr(keyOf(['state', threadId])) ?? null;
+      return change(threadId, [
+        field(threadId, 'state', { state: 'resolved', by, at }),
+        field(threadId, 'decision', { ...decision, by, at, before }),
+      ]);
+    },
     undecide: (_documentId, threadId) =>
-      change(threadId, [state(threadId, 'open'), [keyOf(['decision', threadId]), undefined]]),
+      change(threadId, [...restoredState(threadId), [keyOf(['decision', threadId]), undefined]]),
     update: (_documentId, threadId, fields) =>
       change(
         threadId,

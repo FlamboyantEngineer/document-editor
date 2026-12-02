@@ -17,9 +17,54 @@ import {
   anchorCommentRanges,
   type AnchorOptions,
   type CommentRange,
+  holdsCommentable,
+  isCommentableObject,
   outOfHistory,
   selectionRanges,
 } from './comments.js';
+
+/** An inline object a comment is about on its own: what kind it is, and its label. */
+export interface QuotedObject {
+  readonly kind: 'equation' | 'picture' | 'mention' | 'object';
+  /** An equation's LaTeX, a picture's description, a mention's name, another object's text. */
+  readonly label: string;
+}
+
+// What kind of object an inline node is, with its label.
+function quotedObject(node: ProseMirrorNode): QuotedObject {
+  const attr = (name: string) => {
+    const value: unknown = node.attrs[name];
+    return typeof value === 'string' ? value : '';
+  };
+  if (node.type.name === 'math_inline') return { kind: 'equation', label: node.textContent };
+  if (node.type.name === 'image') return { kind: 'picture', label: attr('alt') };
+  if (node.type.name === 'mention') return { kind: 'mention', label: attr('label') };
+  return { kind: 'object', label: node.textContent || (node.type.spec.leafText?.(node) ?? '') };
+}
+
+// An object quoted by its label, a mention as the chip shows it.
+const quoteByLabel = ({ kind, label }: QuotedObject) => (kind === 'mention' ? `@${label}` : label);
+
+// The quote of a range holding inline objects and no text of its own, each object quoted; else
+// null, and the range is quoted by its text.
+function objectsAlone(
+  doc: ProseMirrorNode,
+  { from, to }: CommentRange,
+  quote: (object: QuotedObject) => string,
+): string | null {
+  const objects: string[] = [];
+  let text = false;
+  doc.nodesBetween(from, to, (node, pos) => {
+    if (isCommentableObject(node)) {
+      objects.push(quote(quotedObject(node)));
+      return false;
+    }
+    text ||=
+      node.isText && (node.text ?? '').slice(Math.max(from - pos, 0), to - pos).trim() !== '';
+    return !text;
+  });
+  return !text && objects.length > 0 ? objects.join(' ') : null;
+}
 
 /** The comment being started: its thread id and its ranges, from the first's start to the last's end. */
 export interface CommentDraft {
@@ -37,9 +82,9 @@ type DraftMeta = { readonly start: CommentDraft } | { readonly clear: true };
 function draftRanges(state: EditorState): CommentRange[] {
   const { empty, $from } = state.selection;
   if (!empty) return selectionRanges(state);
-  const block = $from.parent;
-  if (!block.isTextblock || !block.textContent.trim()) return [];
-  return [{ from: $from.start(), to: $from.end() }];
+  const block = { from: $from.start(), to: $from.end() };
+  if (!$from.parent.isTextblock || !holdsCommentable(state.doc, block)) return [];
+  return [block];
 }
 
 const draftOf = (id: string, ranges: readonly CommentRange[]): CommentDraft | null => {
@@ -59,7 +104,10 @@ export function startsCommentDraft(tr: Transaction): boolean {
   return meta !== undefined && 'start' in meta;
 }
 
-/** Whether a comment may start at the selection: on selected text, or the caret's text block. */
+/**
+ * Whether a comment may start at the selection: on selected text or inline objects, or the caret's
+ * text block when it holds text; never in an empty one.
+ */
 export const canStartComment = (state: EditorState): boolean =>
   Boolean(state.schema.marks.comment_highlight) && draftRanges(state).length > 0;
 
@@ -109,9 +157,21 @@ function apply(tr: Transaction, draft: CommentDraft | null): CommentDraft | null
   return draftOf(draft.id, ranges);
 }
 
-/** The text a comment being started quotes: its ranges' alone, as a column of cells' text. */
-export function draftQuote(doc: ProseMirrorNode, draft: CommentDraft): string {
-  return draft.ranges.map(({ from, to }) => doc.textBetween(from, to, ' ', ' ')).join(' ');
+/**
+ * The text a comment being started quotes: its ranges' alone, as a column of cells' text; an
+ * object selected alone, such as an equation, a picture or a mention, quoted by `quote`, by its
+ * label by default (DOCE-COMMENTS-2.47).
+ */
+export function draftQuote(
+  doc: ProseMirrorNode,
+  draft: CommentDraft,
+  quote: (object: QuotedObject) => string = quoteByLabel,
+): string {
+  return draft.ranges
+    .map(
+      (range) => objectsAlone(doc, range, quote) ?? doc.textBetween(range.from, range.to, ' ', ' '),
+    )
+    .join(' ');
 }
 
 /** Keeps the comment being started and draws its anchor, as the stored anchors are drawn. */

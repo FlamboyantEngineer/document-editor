@@ -10,6 +10,7 @@ import type {
   CommentChange,
   CommentDecision,
   CommentEntry,
+  CommentStateBefore,
   CommentTarget,
   CommentTargetRange,
   CommentThread,
@@ -106,11 +107,32 @@ function changeOf({ kind, inserted, deleted }: Fields): CommentChange | null {
   });
 }
 
-function decisionOf({ decision, suggestion, by, at, dependsOn }: Fields): CommentDecision | null {
+// The state record a decision found: null where the thread's record held it, absent if unreadable.
+function stateBeforeOf(value: unknown): CommentStateBefore | null | undefined {
+  if (value === null) return null;
+  const fields = fieldsOf(value);
+  if (!fields || (fields.state !== 'open' && fields.state !== 'resolved')) return undefined;
+  return plain<CommentStateBefore>({
+    state: fields.state,
+    by: textOf(fields.by),
+    at: textOf(fields.at),
+  });
+}
+
+function decisionOf(fields: Fields): CommentDecision | null {
+  const { decision, suggestion, by, at, dependsOn } = fields;
   if (decision !== 'accept' && decision !== 'reject') return null;
   if (typeof suggestion !== 'string' || typeof by !== 'string' || typeof at !== 'string')
     return null;
-  return plain<CommentDecision>({ decision, suggestion, by, at, dependsOn: textOf(dependsOn) });
+  const before = stateBeforeOf(fields.before);
+  return plain<CommentDecision>({
+    decision,
+    suggestion,
+    by,
+    at,
+    dependsOn: textOf(dependsOn),
+    before,
+  });
 }
 
 // The thread a record under a thread's key holds: the thread its key names, whatever id the record
