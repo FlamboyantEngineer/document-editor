@@ -6,12 +6,7 @@ import { Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import { Mapping } from 'prosemirror-transform';
 import { regionKind } from '../model/index.js';
-import {
-  footnoteAreaAt,
-  idOf,
-  isFootnoteMarker,
-  listFootnotes,
-} from './footnote-model.js';
+import { footnoteAreaAt, idOf, isFootnoteMarker, listFootnotes } from './footnote-model.js';
 
 /** What a reconcile reads besides the document. */
 interface FootnoteReconcileContext {
