@@ -246,10 +246,13 @@ function ReaderPane({ person, rightsProps }: { person: Reader; rightsProps: Righ
     host: host ?? hostOf(person),
     documentId: DOCUMENT_ID,
     mode: 'room',
-    // A change the room refused for its merge (DOCE-SESSION-3.11).
+    // A change the room refused for its merge (DOCE-SESSION-3.11), or a room opened again after a
+    // refusal for the reader's rights (DOCE-SESSION-3.12).
     onRoomReload: (notice) =>
       LOG.add(
-        `${person.name}'s change was refused for its merge (${notice.reason}): the editor reloaded.`,
+        notice.reason === 'conflict'
+          ? `${person.name}'s change was refused for its merge (conflict): the editor reloaded.`
+          : `${person.name} opened the room again after a refusal (${notice.reason}): the editor reloaded.`,
       ),
   });
   useEffect(() => {
