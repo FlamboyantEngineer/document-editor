@@ -1,6 +1,7 @@
-// A change from the shared document, replayed as ProseMirror steps. Inline content is rebuilt from
-// its delta and replaced where it differs; block content is walked op by op, so the steps touch
-// only what changed and positions map through them.
+// A change from the shared document, replayed as ProseMirror steps. Inline content and block
+// content are walked op by op, so the steps touch only what changed and positions map through
+// them: a change of formatting comes back as mark steps, and text as the insertions and deletions
+// its writer made (DOCE-COLLAB-4.13).
 
 import type * as Y from '@y/y';
 import * as delta from 'lib0/delta';
@@ -16,6 +17,7 @@ import {
   keyedAttrOf,
 } from './delta.js';
 import { keptTextMap } from './kept-text.js';
+import { insertedContent, positionOfUnit, replayFormat } from './replay-steps.js';
 
 type AttrOp = { key: string; value?: unknown };
 
@@ -113,12 +115,46 @@ function replayAttrs(place: Place, change: AnyDelta): void {
   }
 }
 
+// Walks an inline change op by op: formatting as mark steps, deletions and insertions where the
+// shared text has them. An inline node changed in place is left for the comparison after.
+function replayInlineOps(place: Place, change: AnyDelta): void {
+  const start = place.at + 1;
+  let unit = 0;
+  for (let op = change.children.start; op !== null; op = op.next) {
+    const node = nodeAt(place);
+    const from = start + positionOfUnit(node, unit);
+    if (delta.$retainOp.check(op)) {
+      unit += op.retain;
+      if (op.format !== undefined) {
+        replayFormat(place, { from, to: start + positionOfUnit(node, unit) }, op.format);
+      }
+    } else if (delta.$deleteOp.check(op)) {
+      replaceRange(
+        place,
+        { from, to: start + positionOfUnit(node, unit + op.delete) },
+        Slice.empty,
+      );
+    } else if (delta.$textOp.check(op) || delta.$insertOp.check(op)) {
+      const { content, units } = insertedContent(place.schema, op);
+      replaceRange(place, { from, to: from }, new Slice(content, 0, 0));
+      unit += units;
+    } else {
+      unit += 1;
+    }
+  }
+}
+
+// Replays a change of inline content as the steps its delta names, then puts right what they leave
+// unlike the content the change gives the node, as an inline node changed in place, an embed whose
+// format Yjs reports as its deletion or marks out of canonical order.
 function replayInline(place: Place, node: Node, change: AnyDelta): void {
   const content = changedInline(place, node, change);
-  const diff = diffFragments(node.content, content);
+  replayInlineOps(place, change);
+  const current = nodeAt(place);
+  const diff = diffFragments(current.content, content);
   if (!diff) return;
-  const from = snap(node.content, diff.start, false);
-  const endA = snap(node.content, diff.endA, true);
+  const from = snap(current.content, diff.start, false);
+  const endA = snap(current.content, diff.endA, true);
   const endB = snap(content, diff.endB, true);
   const start = place.at + 1;
   const range = { from: start + from, to: start + endA };

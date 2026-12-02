@@ -35,6 +35,8 @@ import { isRemoteTransaction, isSystemChange, isUndoOrRedo } from './transaction
  * suggested for deletion, which accepting the suggestion would remove with the block, is refused
  * too (`struck`, DOCE-SUGGESTIONS-1.8), as is, from a writer who may not decide suggestions, an
  * edit that changes another writer's pending suggestion (`othersSuggestion`, DOCE-SUGGESTIONS-1.15).
+ * A local change that another writer's change, arriving while it waited, left nowhere to go is
+ * not made either (`merge`, DOCE-COLLAB-4.13).
  */
 export type SuggestionRefusalReason =
   | 'structure'
@@ -47,7 +49,8 @@ export type SuggestionRefusalReason =
   | 'other'
   | 'othersFormatting'
   | 'struck'
-  | 'othersSuggestion';
+  | 'othersSuggestion'
+  | 'merge';
 
 /** The change suggest mode refused last, until the writer's next change. */
 export interface SuggestionRefusal {
@@ -227,6 +230,15 @@ export function markSuggestionRefused(
   return state.tr
     .setMeta(refusalKey, suggestionRefusalReason(refused, options))
     .setMeta('addToHistory', false);
+}
+
+/**
+ * Records on a change from the shared document that a local change waiting for it could not be
+ * made after it (DOCE-COLLAB-4.13), so the editor tells the writer.
+ */
+export function markChangeNotMerged<T extends Transaction>(tr: T): T {
+  tr.setMeta(refusalKey, 'merge' satisfies SuggestionRefusalReason);
+  return tr;
 }
 
 // Whether a position lies inside a block suggested for deletion.

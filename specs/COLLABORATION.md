@@ -144,7 +144,7 @@ Verification: `src/collab/sync.test.ts`
 
 ### DOCE-COLLAB-4.4 - One render per burst
 
-Changes from the shared document shall reach the editor together, in one transaction, when the plugin's `schedule` runs (at the end of the current task by default), so a burst of updates is drawn once; `getCollabSync(state).flush()` brings them at once, and an undo comes at once. Local changes made before they arrive, whether sent or not yet sent because the view updates late, shall be moved after them, keeping the selection on the text it was on; a local step that no longer applies after them is dropped.
+Changes from the shared document shall reach the editor together, in one transaction, when the plugin's `schedule` runs (at the end of the current task by default), so a burst of updates is drawn once; `getCollabSync(state).flush()` brings them at once, and an undo comes at once. Local changes made before they arrive, whether sent or not yet sent because the view updates late, shall be moved after them, keeping the selection on the text it was on, and kept as DOCE-COLLAB-4.13 says.
 
 A body-wide Select All shall keep its scope across incoming changes and local rebases (DOCE-EDITING-2.6).
 
@@ -209,6 +209,20 @@ Two honest changes can leave two blocks with one element id, such as a writer's 
 
 Implementation: `src/collab/id-repair.ts`, `src/collab/rebase.ts`, `src/collab/sync-binding.ts`
 Verification: `src/collab/move-repair.test.ts`, `src/engine/decision-repair.test.ts`
+
+### DOCE-COLLAB-4.12 - Text sent where it was typed
+
+A local change of text shall reach the shared document at the places the editor's steps changed, not where a comparison of the old and new text would put it: the binding composes the steps since it last sent into the ranges they replaced (`changedRanges`), and in each text block that holds such ranges whole, it deletes each range's old content whole and inserts its new content whole, and changes only the formatting of the text between them. So a word typed beside a word another writer deletes at the same moment stays whole where it was typed, two writers who retype one number at once both keep their value side by side, never letters of both mixed into a number nobody typed, and typing over a selection deletes every letter it held. A run of typing may still go as one update. A range that reaches past its text block, as a split or a join does, and a change the editor did not record as steps, go as the difference of the two blocks, as before.
+
+Implementation: `src/collab/sync-binding.ts`, `src/collab/step-ranges.ts`, `src/collab/diff.ts`, `src/collab/inline-change.ts`
+Verification: `src/collab/step-ranges.test.ts`, `src/collab/diff.test.ts`, `src/collab/sync-text-fuzz.test.ts`
+
+### DOCE-COLLAB-4.13 - Local changes kept across changes that waited
+
+A change of the shared document shall reach the editor as the steps its writer made: a change of formatting alone as mark steps that replace no text, and a change of text as insertions and deletions at the places the shared text names, so the selection and the local steps map through them and nothing inside a sentence another writer formatted or commented on moves. Where the steps of the shared change and the content it gives a text block differ, as for an inline node changed in place, the binding replaces what still differs. When changes that waited, as during a held gesture (DOCE-COLLAB-2.3), reach the editor, every local change made meanwhile shall be kept: text another writer inserted inside a range a local step deletes or replaces stays, as it would had both changes reached the shared document at once, so a local deletion takes only what was there, and a replacement keeps both texts; text a local step inserted where the other writer deleted the text around it goes in where that text was, while a text block holds that place, and goes with a block the other writer deleted whole. A composition that ends after such a change leaves its committed text, not the text it showed while composing. A local step that still cannot be applied after them is not dropped unseen: the editor tells the writer, with the banner of a refused change and the reason `merge` (DOCE-EDITOR-7.8).
+
+Implementation: `src/collab/replay.ts`, `src/collab/rebase.ts`, `src/collab/sync-binding.ts`, `src/engine/suggestion-refusal.ts`
+Verification: `src/collab/replay.test.ts`, `src/collab/rebase.test.ts`, `src/collab/sync-text-fuzz.test.ts`, `e2e/session-room.spec.ts`
 
 ## DOCE-COLLAB-5 - Connection
 
