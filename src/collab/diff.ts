@@ -11,6 +11,7 @@ import { appendFlowChange, type FlowDiffer, type FlowPlaces } from './flow-diff.
 import { diffInlineByRanges } from './inline-change.js';
 import { isFlowContainer, ROOM_LAYOUT, type RoomLayout } from './room-layout.js';
 import type { ChangedRange } from './step-ranges.js';
+import { keptTextChange } from './suggested-match.js';
 
 type Builder = delta.DeltaBuilderAny;
 
@@ -269,7 +270,10 @@ function diffInline(
     a.textBetween(Math.max(0, start - 1), Math.min(a.size, endA + 1), '', '') +
     b.textBetween(Math.max(0, start - 1), Math.min(b.size, endB + 1), '', '');
   if (!SURROGATE.test(touched))
-    return delta.diff(contentToDelta(a, layout), contentToDelta(b, layout));
+    return (
+      keptTextChange(a, b, { ...range, layout }) ??
+      delta.diff(contentToDelta(a, layout), contentToDelta(b, layout))
+    );
   const change = delta.create();
   if (start > 0) change.retain(start);
   if (endA > start) change.delete(endA - start);

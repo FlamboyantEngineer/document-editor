@@ -168,6 +168,23 @@ describe('changes sent on the flowing layout', () => {
     expect(createGuardPositions(type, b, 'flow').idAt(space)).not.toEqual(grace);
   });
 
+  it('DOCE-COLLAB-6.10 DOCE-COLLAB-7.2 keeps the suggested character the editor keeps in one block, whatever steps made it', () => {
+    const start = pages(paragraph('a1', words('one two three four')));
+    const two = positionOf(start, 'two');
+    const four = positionOf(start, 'four');
+    const a = EditorState.create({ doc: start })
+      .tr.addMark(two - 1, two, suggest('insertion', 'grace', 'd0000001'))
+      .addMark(four - 1, four, suggest('insertion', 'lin', 'd0000002')).doc;
+    const b = EditorState.create({ doc: a }).tr.delete(two - 1, four - 1).doc;
+    const doc = new Y.Doc();
+    const type = doc.get('content');
+    writeContent(type, a, 'flow');
+    const kept = createGuardPositions(type, a, 'flow').idAt(four - 1);
+    type.applyDelta(diffNodes(a, b, { layout: 'flow' }) as never);
+    expect(readContent(schema, type, 'flow')?.toJSON()).toEqual(b.toJSON());
+    expect(createGuardPositions(type, b, 'flow').idAt(two - 1)).toEqual(kept);
+  });
+
   it('DOCE-COLLAB-6.10 sends any document over any other', () => {
     for (let index = 1; index < documents.length; index += 1)
       send(documents[index - 1] as Node, documents[index] as Node);
