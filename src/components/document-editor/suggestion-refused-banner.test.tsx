@@ -8,6 +8,7 @@ import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
 import { createDocumentEditing, suggestTransaction } from '../../engine/index.js';
 import { markChangeNotMerged } from '../../engine/suggestion-refusal.js';
+import { type EditorCapabilities, FULL_CAPABILITIES } from '../../host/capabilities.js';
 import { BASE_TEMPLATE, readDocumentFile } from '../../model/index.js';
 import { DocumentEditor } from './document-editor.js';
 import type { DocumentEditorHandle } from './editor-handle.js';
@@ -33,9 +34,10 @@ interface HarnessProps {
   readonly handle: Ref<DocumentEditorHandle>;
   readonly start?: EditorState;
   readonly suggesting?: boolean;
+  readonly capabilities?: EditorCapabilities;
 }
 
-function Harness({ handle, start = initial(), suggesting = true }: HarnessProps) {
+function Harness({ handle, start = initial(), suggesting = true, capabilities }: HarnessProps) {
   const [state, setState] = useState(start);
   return (
     <DocumentEditor
@@ -44,6 +46,7 @@ function Harness({ handle, start = initial(), suggesting = true }: HarnessProps)
       template={BASE_TEMPLATE}
       layout="web"
       suggesting={suggesting}
+      capabilities={capabilities}
       author="writer"
       handleRef={handle}
       aria-label="Report"
@@ -157,7 +160,7 @@ describe('a change suggest mode refused', () => {
     expect(handle.current?.view()?.state.doc.textContent).toContain('YYReports');
   });
 
-  it('DOCE-EDITOR-7.8 DOCE-COLLAB-4.9 tells the writer of a change that no longer fitted after another writer’s', async () => {
+  it('DOCE-EDITOR-7.8 DOCE-COLLAB-4.13 tells the writer of a change that no longer fitted after another writer’s', async () => {
     const handle = createRef<DocumentEditorHandle>();
     render(<Harness handle={handle} suggesting={false} />);
     await act(() => handle.current?.whenSettled());
@@ -173,5 +176,39 @@ describe('a change suggest mode refused', () => {
       within(region).getByText(/Another writer changed the same place at the same moment/),
     ).toBeInTheDocument();
     expect(within(region).queryByText(/Stop suggesting/)).not.toBeInTheDocument();
+  });
+
+  it('DOCE-EDITOR-7.8 DOCE-SUGGESTIONS-1.15 refuses typing in another writer’s suggestion to a writer who may not decide', async () => {
+    const state = initial('Reports go to the desk.');
+    let start = state;
+    const typed = state.tr.insertText('NEW ', positionOf(state, 'desk'));
+    const suggested = suggestTransaction(typed, state, { author: 'ada' });
+    if (suggested) start = state.apply(suggested);
+    const handle = createRef<DocumentEditorHandle>();
+    render(
+      <Harness
+        handle={handle}
+        start={start}
+        suggesting={false}
+        capabilities={{ ...FULL_CAPABILITIES, decide: false }}
+      />,
+    );
+    await act(() => handle.current?.whenSettled());
+    const typeAt = (value: string, offset: number) =>
+      act(() => {
+        handle.current?.run((each, dispatch) => {
+          dispatch?.(each.tr.insertText('X', positionOf(each, value) + offset));
+          return true;
+        });
+      });
+    typeAt('NEW', 1);
+    const region = await screen.findByRole('region', { name: 'Document notices' });
+    expect(
+      within(region).getByText(/only someone who may accept and reject suggestions can do/),
+    ).toBeInTheDocument();
+    expect(handle.current?.view()?.state.doc.textContent).toContain('the NEW desk');
+    // Beside it, the writer edits as before.
+    typeAt('NEW', 0);
+    expect(handle.current?.view()?.state.doc.textContent).toContain('the XNEW desk');
   });
 });

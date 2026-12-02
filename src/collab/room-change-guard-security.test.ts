@@ -26,6 +26,14 @@ import {
   runCommand,
   text,
 } from '../../test/footnote-fixtures.js';
+import {
+  blocksOf,
+  positionOf,
+  select as selectAt,
+  suggest as suggestBy,
+  suggestingState,
+  typing,
+} from '../../test/suggesting.js';
 import { setTextblockType } from '../engine/block-type.js';
 import { createBodySelection } from '../engine/body-selection.js';
 import { assignElementIds, createElementIds } from '../engine/element-ids.js';
@@ -3444,6 +3452,275 @@ describe('DOCE-SUGGESTIONS-1.11 DOCE-COLLAB-7.2 Select All while suggesting in a
           permissions: decider,
         }),
       ).toBe(true);
+    }
+  });
+});
+
+describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 what stays refused around another writer’s suggestion', () => {
+  const editOnly = { edit: true, suggest: true, comment: true, decide: false };
+  const decides = { ...editOnly, decide: true };
+  const seededText = 'alpha beta gamma';
+  const at = (doc: ProseMirrorNode, value: string) => positionOf(doc, value);
+  // Grace's suggested "GRACE " before "beta", seeded before the writer joins.
+  const graceInsertion = (state: EditorState) => {
+    const typed = state.tr.insertText('GRACE ', at(state.doc, 'beta'));
+    const tr = suggestTransaction(typed, state, { author: 'grace', newId: () => 'c0000001' });
+    if (!tr) throw new Error('Unsupported proposal.');
+    return state.apply(tr);
+  };
+  const seeded = { file: file(seededText), change: graceInsertion };
+  const insertionOf = (doc: ProseMirrorNode) => {
+    const mark = doc.nodeAt(at(doc, 'GRACE'))?.marks.find((each) => each.type.name === 'insertion');
+    if (!mark) throw new Error('No insertion.');
+    return mark;
+  };
+  // Text the writer types at a place, carrying the given marks.
+  const typedAt =
+    (place: (doc: ProseMirrorNode) => number, marks: (doc: ProseMirrorNode) => readonly Mark[]) =>
+    (state: EditorState) =>
+      state.apply(state.tr.insert(place(state.doc), schema.text('N', marks(state.doc))));
+  const insideGrace = (doc: ProseMirrorNode) => at(doc, 'GRACE') + 2;
+  const afterGrace = (doc: ProseMirrorNode) => at(doc, 'beta');
+  const textOf = (doc: Y.Doc) => readContent(schema, doc.get('content'))?.textContent;
+
+  it('admits plain text typed right after it from a writer who may edit, not that text added to it', async () => {
+    const plain = await setup({ seeded, granted: editOnly });
+    try {
+      change(
+        plain.doc,
+        typedAt(afterGrace, () => []),
+        true,
+      );
+      await plain.provider.whenStored();
+      expect(plain.provider.getState().refusal).toBeNull();
+      expect(textOf(plain.snapshot())).toBe('alpha GRACE Nbeta gamma');
+    } finally {
+      await plain.close();
+    }
+    for (const place of [afterGrace, insideGrace]) {
+      const stretched = await setup({ seeded, granted: editOnly });
+      try {
+        change(
+          stretched.doc,
+          typedAt(place, (doc) => [insertionOf(doc)]),
+          true,
+        );
+        await stretched.provider.whenStored();
+        expect(stretched.provider.getState().refusal).toBe('unauthorized-write');
+        expect(textOf(stretched.snapshot())).toBe('alpha GRACE beta gamma');
+      } finally {
+        await stretched.close();
+      }
+    }
+  });
+
+  it('admits a writer who may edit and decide changing it in its writer’s name, and nothing more', async () => {
+    const inside = await setup({ seeded, granted: decides });
+    try {
+      change(
+        inside.doc,
+        typedAt(insideGrace, (doc) => [insertionOf(doc)]),
+        true,
+      );
+      await inside.provider.whenStored();
+      expect(inside.provider.getState().refusal).toBeNull();
+      const held = readContent(schema, inside.snapshot().get('content'));
+      expect(held && listSuggestions(held)).toMatchObject([
+        { author: 'grace', inserted: 'GRNACE ' },
+      ]);
+    } finally {
+      await inside.close();
+    }
+    const forged = {
+      // A new suggestion in grace's name.
+      'suggests in another writer’s name': (doc: ProseMirrorNode) => [
+        insertionOf(doc).type.create({ ...insertionOf(doc).attrs, dataId: 'c0000009' }),
+      ],
+      // Grace's suggestion given to the writer.
+      'takes another writer’s suggestion as their own': (doc: ProseMirrorNode) => [
+        insertionOf(doc).type.create({ ...insertionOf(doc).attrs, dataAuthor: 'writer' }),
+      ],
+    };
+    for (const [name, marks] of Object.entries(forged)) {
+      const room = await setup({ seeded, granted: decides });
+      try {
+        change(room.doc, typedAt(afterGrace, marks), true);
+        await room.provider.whenStored();
+        expect(room.provider.getState().refusal, name).toBe('unauthorized-write');
+      } finally {
+        await room.close();
+      }
+    }
+  });
+
+  // Grace's own suggested "MINE " before "alpha", and lin's before "gamma", in one document.
+  const twoWriters = () => {
+    let state = suggestingState([
+      { type: 'paragraph', content: [{ type: 'text', text: seededText }] },
+    ]);
+    state = suggestBy(selectAt(state, at(state.doc, 'alpha')), typing('MINE '), 'grace');
+    state = suggestBy(selectAt(state, at(state.doc, 'gamma')), typing('LIN '), 'lin');
+    return state;
+  };
+  const strong = () => schema.mark('strong');
+  const suggester = { edit: false, suggest: true, comment: true, decide: false };
+
+  it('admits a suggester’s formatting on their own suggested text only', () => {
+    const state = twoWriters();
+    const before = state.doc;
+    const bolded = (value: string, length: number) =>
+      state.tr.addMark(at(before, value), at(before, value) + length, strong()).doc;
+    const check = (after: ProseMirrorNode) =>
+      checkDocumentChange({ before, after, actor: 'grace', permissions: suggester });
+    expect(check(bolded('MINE', 4))).toBe(true);
+    expect(check(bolded('LIN', 3))).toBe(false);
+    expect(check(bolded('alpha', 5))).toBe(false);
+    // A format record in another writer's name on the suggester's own text.
+    let recorded = suggestBy(
+      selectAt(state, at(before, 'beta'), at(before, 'beta') + 4),
+      (each, dispatch) => {
+        dispatch?.(each.tr.addMark(each.selection.from, each.selection.to, strong()));
+        return true;
+      },
+      'lin',
+    );
+    const record = recorded.doc
+      .nodeAt(at(recorded.doc, 'beta'))
+      ?.marks.find((mark) => mark.type.name === 'format_change');
+    if (!record) throw new Error('No format record.');
+    recorded = EditorState.create({ doc: recorded.doc });
+    const forged = record.type.create({ ...record.attrs, dataId: 'f0000099' });
+    const mine = at(recorded.doc, 'MINE');
+    const after = recorded.tr.addMark(mine, mine + 4, strong()).addMark(mine, mine + 4, forged).doc;
+    expect(
+      checkDocumentChange({ before: recorded.doc, after, actor: 'grace', permissions: suggester }),
+    ).toBe(false);
+  });
+
+  it('admits a writer who may decide spreading another writer’s suggestion only to text typed in or beside it', () => {
+    let state = suggestBy(
+      selectAt(
+        twoWriters(),
+        positionOf(twoWriters().doc, 'gamma'),
+        positionOf(twoWriters().doc, 'gamma') + 5,
+      ),
+      (each, dispatch) => {
+        dispatch?.(each.tr.deleteSelection());
+        return true;
+      },
+      'grace',
+    );
+    state = EditorState.create({ doc: state.doc });
+    const before = state.doc;
+    const markOf = (value: string, name: string) => {
+      const mark = before.nodeAt(at(before, value))?.marks.find((each) => each.type.name === name);
+      if (!mark) throw new Error(`No ${name} on ${value}.`);
+      return mark;
+    };
+    const graceInserts = markOf('MINE', 'insertion');
+    const graceDeletes = markOf('gamma', 'deletion');
+    const check = (after: ProseMirrorNode) =>
+      checkDocumentChange({ before, after, actor: 'ada', permissions: decides });
+    const typed = (pos: number, mark: Mark) => state.tr.insert(pos, schema.text('Z', [mark])).doc;
+    const laid = (value: string, mark: Mark) =>
+      state.tr.addMark(at(before, value), at(before, value) + value.length, mark).doc;
+    // Typed inside or right beside grace's insertion, it stays hers.
+    expect(check(typed(at(before, 'MINE') + 2, graceInserts))).toBe(true);
+    expect(check(typed(at(before, 'alpha'), graceInserts))).toBe(true);
+    // Elsewhere, or laid over text she never touched, it would put words under her name.
+    expect(check(typed(at(before, 'beta'), graceInserts))).toBe(false);
+    expect(check(laid('beta', graceInserts))).toBe(false);
+    expect(check(laid('alpha', graceInserts))).toBe(false);
+    // Her deletion spreads to nothing: not to typed text, not over other text.
+    expect(check(typed(at(before, 'gamma') + 2, graceDeletes))).toBe(false);
+    expect(check(laid('beta', graceDeletes))).toBe(false);
+  });
+
+  // Lin's suggested split of "alpha beta gamma" before "gamma": the struck block and two copies.
+  const linSplit = () => {
+    let state = suggestingState([
+      { type: 'paragraph', content: [{ type: 'text', text: seededText }] },
+    ]);
+    state = suggestBy(
+      selectAt(state, at(state.doc, 'gamma')),
+      (each, dispatch) => {
+        dispatch?.(each.tr.split(each.selection.from));
+        return true;
+      },
+      'lin',
+    );
+    return state;
+  };
+  // The document's text blocks with their positions.
+  const blocksAt = (doc: ProseMirrorNode) => {
+    const found: { node: ProseMirrorNode; pos: number }[] = [];
+    doc.descendants((node, pos) => {
+      if (node.isTextblock) found.push({ node, pos });
+      return !node.isTextblock;
+    });
+    return found;
+  };
+  const insertedBlock = (doc: ProseMirrorNode) =>
+    blocksAt(doc).find(({ node }) => node.attrs.suggestionSplitKind === 'insertion')?.pos ?? -1;
+
+  it('refuses giving another writer’s suggested block to someone else, or a new one in their name', () => {
+    const before = linSplit().doc;
+    const pos = insertedBlock(before);
+    expect(pos).toBeGreaterThanOrEqual(0);
+    const state = EditorState.create({ doc: before });
+    const taken = state.tr.setNodeAttribute(pos, 'dataAuthor', 'grace').doc;
+    const block = before.nodeAt(pos);
+    if (!block) throw new Error('No inserted block.');
+    const last = blocksAt(before).at(-1);
+    if (!last) throw new Error('No blocks.');
+    const added = state.tr.insert(
+      last.pos + last.node.nodeSize,
+      block.type.create({ ...block.attrs, suggestionSplitId: 'c0000099' }, schema.text('new')),
+    ).doc;
+    for (const [actor, permissions] of [
+      ['grace', suggester],
+      ['ada', decides],
+    ] as const) {
+      expect(checkDocumentChange({ before, after: taken, actor, permissions })).toBe(false);
+      expect(checkDocumentChange({ before, after: added, actor, permissions })).toBe(false);
+    }
+  });
+
+  it('refuses a suggester moving a paragraph in among the blocks their pending join strikes', () => {
+    let state = suggestingState(
+      ['First words.', 'Second words.', 'Third words.'].map((value) => ({
+        type: 'paragraph',
+        content: [{ type: 'text', text: value }],
+      })),
+    );
+    state = suggestBy(
+      state,
+      (each, dispatch) => {
+        dispatch?.(each.tr.delete(at(each.doc, 'First words.') + 12, at(each.doc, 'Second')));
+        return true;
+      },
+      'grace',
+    );
+    const before = state.doc;
+    expect(blocksOf(before)).toEqual([
+      'deletion:First words.',
+      'deletion:Second words.',
+      'insertion:First words.Second words.',
+      '-:Third words.',
+    ]);
+    const [first, second, copy, third] = blocksAt(before);
+    if (!first || !second || !copy || !third) throw new Error('Four blocks expected.');
+    const moved = (to: number) => {
+      const tr = EditorState.create({ doc: before }).tr;
+      tr.delete(third.pos, third.pos + third.node.nodeSize).insert(to, third.node);
+      return tr.doc;
+    };
+    // Between the struck blocks and their copy, it reads as the writer's own copy moved after it.
+    expect(copy.pos).toBeGreaterThan(second.pos);
+    for (const to of [first.pos, second.pos]) {
+      expect(
+        checkDocumentChange({ before, after: moved(to), actor: 'grace', permissions: suggester }),
+      ).toBe(false);
     }
   });
 });

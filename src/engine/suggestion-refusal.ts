@@ -33,8 +33,10 @@ import { isRemoteTransaction, isSystemChange, isUndoOrRedo } from './transaction
  * deletion, which the block's suggestion would decide, a change of formatting another writer
  * suggested (DOCE-SUGGESTIONS-4.6), or another change. Without suggesting, an edit inside a block
  * suggested for deletion, which accepting the suggestion would remove with the block, is refused
- * too (`struck`, DOCE-SUGGESTIONS-1.8). A local change that another writer's change, arriving while
- * it waited, left nowhere to go is not made either (`merge`, DOCE-COLLAB-4.9).
+ * too (`struck`, DOCE-SUGGESTIONS-1.8), as is, from a writer who may not decide suggestions, an
+ * edit that changes another writer's pending suggestion (`othersSuggestion`, DOCE-SUGGESTIONS-1.15).
+ * A local change that another writer's change, arriving while it waited, left nowhere to go is
+ * not made either (`merge`, DOCE-COLLAB-4.13).
  */
 export type SuggestionRefusalReason =
   | 'structure'
@@ -47,6 +49,7 @@ export type SuggestionRefusalReason =
   | 'other'
   | 'othersFormatting'
   | 'struck'
+  | 'othersSuggestion'
   | 'merge';
 
 /** The change suggest mode refused last, until the writer's next change. */
@@ -231,7 +234,7 @@ export function markSuggestionRefused(
 
 /**
  * Records on a change from the shared document that a local change waiting for it could not be
- * made after it (DOCE-COLLAB-4.9), so the editor tells the writer.
+ * made after it (DOCE-COLLAB-4.13), so the editor tells the writer.
  */
 export function markChangeNotMerged<T extends Transaction>(tr: T): T {
   tr.setMeta(refusalKey, 'merge' satisfies SuggestionRefusalReason);
@@ -242,9 +245,13 @@ export function markChangeNotMerged<T extends Transaction>(tr: T): T {
 const inStruckBlock = (doc: ProseMirrorNode, pos: number) =>
   doc.resolve(pos).parent.attrs.suggestionSplitKind === 'deletion';
 
+/** A change that records a refusal, to dispatch in place of the refused one. */
+export const refusedChange = (state: EditorState, reason: SuggestionRefusalReason): Transaction =>
+  state.tr.setMeta(refusalKey, reason).setMeta('addToHistory', false);
+
 // Whether a change is the writer's own edit, made directly: not a suggestion or its decision, a
 // change outside the history, a remote or system change, nor an undo or redo.
-const isDirectEdit = (tr: Transaction) =>
+export const isDirectEdit = (tr: Transaction): boolean =>
   tr.docChanged &&
   !tr.getMeta(suggestionsKey) &&
   tr.getMeta('addToHistory') !== false &&
@@ -267,7 +274,7 @@ export function keepStruckBlocks(tr: Transaction, state: EditorState): Transacti
       step instanceof ReplaceStep && [step.from, step.to].some((pos) => inStruckBlock(doc, pos))
     );
   });
-  return struck ? state.tr.setMeta(refusalKey, 'struck').setMeta('addToHistory', false) : tr;
+  return struck ? refusedChange(state, 'struck') : tr;
 }
 
 /** Keeps the change suggest mode refused last, until the document changes. */

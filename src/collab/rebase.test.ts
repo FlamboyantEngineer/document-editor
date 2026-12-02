@@ -122,21 +122,21 @@ function marked(doc: Node, name: string): string {
 }
 
 describe('local changes made while another writer’s change waits', () => {
-  it('DOCE-COLLAB-4.9 keeps text typed inside a sentence another writer bolds meanwhile', () => {
+  it('DOCE-COLLAB-4.13 keeps text typed inside a sentence another writer bolds meanwhile', () => {
     const { doc } = heldWhileAdaEdits(mark('two three four', markType('strong').create()), (ada) =>
       typeAt(ada, 'three', 'NEW '),
     );
     expect(marked(doc, 'strong')).toBe('one {two }NEW {three four} five six');
   });
 
-  it('DOCE-COLLAB-4.9 keeps a word deleted inside a sentence another writer bolds meanwhile', () => {
+  it('DOCE-COLLAB-4.13 keeps a word deleted inside a sentence another writer bolds meanwhile', () => {
     const { doc } = heldWhileAdaEdits(mark('two three four', markType('strong').create()), (ada) =>
       remove(ada, 'three '),
     );
     expect(marked(doc, 'strong')).toBe('one {two four} five six');
   });
 
-  it('DOCE-COLLAB-4.9 keeps text typed inside words another writer comments on meanwhile', () => {
+  it('DOCE-COLLAB-4.13 keeps text typed inside words another writer comments on meanwhile', () => {
     const anchor = markType('comment_highlight').create({ commentId: 'c0000001' });
     const { doc } = heldWhileAdaEdits(mark('two three four', anchor), (ada) =>
       typeAt(ada, 'three', 'NEW '),
@@ -144,7 +144,7 @@ describe('local changes made while another writer’s change waits', () => {
     expect(marked(doc, 'comment_highlight')).toBe('one {two }NEW {three four} five six');
   });
 
-  it('DOCE-COLLAB-4.9 keeps text another writer typed beside a word deleted meanwhile', () => {
+  it('DOCE-COLLAB-4.13 keeps text another writer typed beside a word deleted meanwhile', () => {
     const { doc } = heldWhileAdaEdits(
       (grace) => typeAt(grace, 'three', 'that '),
       (ada) => remove(ada, 'three '),
@@ -154,7 +154,7 @@ describe('local changes made while another writer’s change waits', () => {
     );
   });
 
-  it('DOCE-COLLAB-4.9 keeps a word another writer typed over the word deleted meanwhile', () => {
+  it('DOCE-COLLAB-4.13 keeps a word another writer typed over the word deleted meanwhile', () => {
     const { doc } = heldWhileAdaEdits(
       (grace) => {
         const at = positionOf(grace.state.doc, 'three');
@@ -167,7 +167,7 @@ describe('local changes made while another writer’s change waits', () => {
     );
   });
 
-  it('DOCE-COLLAB-4.9 puts text typed among words another writer deleted meanwhile where they were', () => {
+  it('DOCE-COLLAB-4.13 puts text typed among words another writer deleted meanwhile where they were', () => {
     const { held, doc } = heldWhileAdaEdits(
       (grace) => remove(grace, 'two three four '),
       (ada) => typeAt(ada, 'three', 'NEW '),
@@ -178,7 +178,7 @@ describe('local changes made while another writer’s change waits', () => {
     expect(suggestionRefusalOf(held)).toBeNull();
   });
 
-  it('DOCE-COLLAB-4.9 DOCE-EDITOR-7.8 tells the writer of a change that no longer fits', () => {
+  it('DOCE-COLLAB-4.13 DOCE-EDITOR-7.8 tells the writer of a change that no longer fits', () => {
     const { held, doc } = heldWhileAdaEdits(
       (grace) => {
         const at = positionOf(grace.state.doc, 'alpha') - 1;

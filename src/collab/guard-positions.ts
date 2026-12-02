@@ -94,11 +94,14 @@ function buildPlaces(root: Y.Type, doc: Node) {
   return { ordered, byType };
 }
 
-/** One snapshot index translates many anchors without walking the whole document for each one. */
+/**
+ * One snapshot index translates many anchors without walking the whole document for each one. A
+ * position sticks to the content after it, or with `assoc` below zero to the content before it.
+ */
 export function createGuardPositions(root: Y.Type, doc: Node) {
   const { ordered, byType } = buildPlaces(root, doc);
   return {
-    toRelativeJSON(pos: number): unknown {
+    toRelativeJSON(pos: number, assoc = 0): unknown {
       if (!Number.isInteger(pos) || pos < 0 || pos > doc.content.size) return null;
       let place = lastBefore(ordered, pos, (entry) => entry.start);
       while (place && place.end < pos) place = place.parent ?? undefined;
@@ -111,7 +114,9 @@ export function createGuardPositions(root: Y.Type, doc: Node) {
           : segment
             ? segment.y + (segment.isText ? local - segment.pm : 0)
             : 0;
-      return Y.relativePositionToJSON(Y.createRelativePositionFromTypeIndex(place.type, index));
+      return Y.relativePositionToJSON(
+        Y.createRelativePositionFromTypeIndex(place.type, index, assoc),
+      );
     },
     fromRelativeJSON(value: unknown): number | null {
       if (!root.doc || typeof value !== 'object' || value === null) return null;

@@ -93,7 +93,7 @@ function insertedLength(doc: ProseMirrorNode, author: string, id: string): numbe
 
 // The run a step that takes the writer's insertion mark off text leaves plain, where the same
 // transaction also deleted some of that insertion: the form a rejection takes when the shared
-// document's change is brought as its writer's own steps (DOCE-COLLAB-4.9).
+// document's change is brought as its writer's own steps (DOCE-COLLAB-4.13).
 function unmarkedRun(step: RemoveMarkStep, tr: Transaction, author: string): Unmarked | null {
   const { mark } = step;
   if (mark.type.name !== 'insertion' || mark.attrs.dataAuthor !== author) return null;

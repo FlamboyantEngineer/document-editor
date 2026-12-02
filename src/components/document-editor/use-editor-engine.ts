@@ -6,17 +6,9 @@ import type { RichTextEngineEvents } from '@flamboyantengineer/ui-components/ric
 import type { EditorState, Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import {
-  automationActor,
-  isReviewOnlyChange,
-  markSuggestionRefused,
-  proofingUpdate,
-  type ReviewChange,
-  reviewChangeOf,
-  suggestTransaction,
-  typedAsWritten,
-} from '../../engine/index.js';
-import { keepStruckBlocks } from '../../engine/suggestion-refusal.js';
+import { proofingUpdate, type ReviewChange, reviewChangeOf } from '../../engine/index.js';
+import { writerChange } from '../../engine/writer-change.js';
+import type { EditorCapabilities } from '../../host/capabilities.js';
 import { readDomSelection } from '../../utils/dom-selection.js';
 import {
   contentChangeCause,
@@ -30,22 +22,24 @@ interface EnginePlumbingProps {
   readonly events?: Omit<RichTextEngineEvents, 'props'> | undefined;
   readonly onContentChange?: DocumentEditorNotifications['onContentChange'];
   readonly onReviewChange?: ((change: ReviewChange, tr: Transaction) => void) | undefined;
+  readonly capabilities?: EditorCapabilities | undefined;
 }
 
 type DispatchBody = NonNullable<RichTextEngineEvents['dispatchTransaction']>;
 
 // The dispatch body. A transaction that only brings proofing results commits on the latest state,
-// which the view may not show yet. While suggesting, each local change is rewritten as a
-// suggestion, and one a suggestion cannot record is dropped, recording why in its place, as is a
-// direct edit inside a block suggested for deletion; the host's own body, if any, then decides
-// what commits.
+// which the view may not show yet. Each local change is made as `writerChange` makes it, as a
+// suggestion while suggesting, or refused with why in its place; the host's own body, if any, then
+// decides what commits. The writer may change another writer's suggestion when they may both edit
+// and decide (DOCE-SUGGESTIONS-1.15).
 export function useDispatchBody(
   props: EnginePlumbingProps,
   suggesting: boolean,
   author: string | null,
 ): DispatchBody {
-  const { events, onStateChange } = props;
+  const { events, onStateChange, capabilities } = props;
   const body = events?.dispatchTransaction;
+  const decides = (capabilities?.edit ?? true) && (capabilities?.decide ?? true);
   return useMemo(
     () => (tr, view, commit) => {
       const update = proofingUpdate(tr);
@@ -53,26 +47,12 @@ export function useDispatchBody(
         onStateChange(update);
         return;
       }
-      // An automation change is direct or a suggestion as its caller chose, and a review-only
-      // change, such as anchoring a comment, is never a suggestion.
-      const suggest = (change: Transaction) => suggestTransaction(change, view.state, { author });
-      // A typing shortcut a suggestion cannot record suggests the text as it was typed instead.
-      const asTyped = () => {
-        const typed = typedAsWritten(tr, view.state);
-        return typed && suggest(typed);
-      };
-      // Without suggesting, an edit inside a block suggested for deletion is refused, since
-      // accepting the suggestion would remove it unseen.
-      const writers = !automationActor(tr) && !isReviewOnlyChange(tr);
-      const direct = () => (writers ? keepStruckBlocks(tr, view.state) : tr);
-      const next = suggesting && writers ? (suggest(tr) ?? asTyped()) : direct();
-      // A change a suggestion cannot record is not made: the editor tells the writer why instead.
-      const made = next ?? markSuggestionRefused(view.state, tr, { author });
+      const made = writerChange(tr, view.state, { suggesting, author, decides });
       if (body) body(made, view, commit);
       else if (made === tr) commit.applyDefault();
       else commit.applyDefault(made);
     },
-    [suggesting, author, body, onStateChange],
+    [suggesting, author, body, onStateChange, decides],
   );
 }
 

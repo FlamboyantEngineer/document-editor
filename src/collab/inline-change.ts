@@ -1,7 +1,7 @@
 // Inline content changed at the ranges the editor's steps name, as a Yjs delta: each range's old
 // content deleted whole and its new content inserted whole, and formatting changed in place
 // elsewhere. A peer's concurrent edit beside such a range then lands where its writer put it,
-// rather than where the smallest difference of two texts would weave it in (DOCE-COLLAB-4.8).
+// rather than where the smallest difference of two texts would weave it in (DOCE-COLLAB-4.12).
 
 import * as delta from 'lib0/delta';
 import { type Fragment, Mark, type Node } from 'prosemirror-model';

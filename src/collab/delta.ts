@@ -34,7 +34,7 @@ function markKey(mark: Mark): string {
     : `${mark.type.name}${KEY_SEPARATOR}${JSON.stringify(mark.attrs)}`;
 }
 
-/** A run's marks as the format of its text in the shared document; undefined for none. */
+/** The shared format of a run with these marks, each mark under its key; none for no marks. */
 export function markFormat(marks: readonly Mark[]): Format | undefined {
   if (marks.length === 0) return undefined;
   const format: Format = {};
@@ -42,8 +42,8 @@ export function markFormat(marks: readonly Mark[]): Format | undefined {
   return format;
 }
 
-// Marks of a format, in canonical order (DOCE-SCHEMA-5.1), so every peer builds the same document.
-function formatMarks(schema: Schema, format: Format | null | undefined): readonly Mark[] {
+/** Marks of a format, in canonical order (DOCE-SCHEMA-5.1), so every peer builds the same document. */
+export function formatMarks(schema: Schema, format: Format | null | undefined): readonly Mark[] {
   if (!format) return Mark.none;
   const marks: Mark[] = [];
   for (const [key, attrs] of Object.entries(format)) {

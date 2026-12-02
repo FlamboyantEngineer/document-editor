@@ -81,7 +81,7 @@ const caretText = (ada: HeadlessEditor) => {
 };
 
 describe('changes from the shared document replayed as their writer made them', () => {
-  it('DOCE-COLLAB-4.9 brings formatting with the caret staying on its letter', () => {
+  it('DOCE-COLLAB-4.13 brings formatting with the caret staying on its letter', () => {
     const { ada, grace, bring } = readers();
     const from = positionOf(grace.state.doc, 'two');
     const to = positionOf(grace.state.doc, ' five');
@@ -91,7 +91,7 @@ describe('changes from the shared document replayed as their writer made them', 
     expect(marked(ada.state.doc, 'strong')).toBe('one {two three four} five six');
   });
 
-  it('DOCE-COLLAB-4.9 brings typing where it was typed, the caret staying on its letter', () => {
+  it('DOCE-COLLAB-4.13 brings typing where it was typed, the caret staying on its letter', () => {
     const { ada, grace, bring } = readers();
     grace.dispatch(grace.state.tr.insertText('always ', positionOf(grace.state.doc, 'two')));
     grace.dispatch(grace.state.tr.insertText(' then', positionOf(grace.state.doc, ' five')));

@@ -1,13 +1,21 @@
 // Local changes the shared document has not taken yet, moved after changes that reached it first.
 // The local steps are undone, the shared document's steps applied, and the local steps applied
 // again through the mapping, mirrored against their inverses so positions inside text the local
-// steps inserted map exactly (DOCE-COLLAB-4.9). Text the shared steps inserted inside a range a
+// steps inserted map exactly (DOCE-COLLAB-4.13). Text the shared steps inserted inside a range a
 // local step deletes or replaces stays, as it would had both reached the shared document at once;
 // text a local step inserted where the shared steps deleted the text around it goes in where that
 // text was, while a textblock holds the place, and goes with a block deleted whole.
 
 import { type Node, Slice } from 'prosemirror-model';
-import { Mapping, ReplaceStep, type Step, Transform } from 'prosemirror-transform';
+import type { Transaction } from 'prosemirror-state';
+import {
+  Mapping,
+  ReplaceAroundStep,
+  ReplaceStep,
+  type Step,
+  Transform,
+} from 'prosemirror-transform';
+import { assignElementIds } from '../engine/element-ids.js';
 import { changedRanges } from './step-ranges.js';
 
 /** Local steps from a document both sides held, and the shared document's steps since it. */
@@ -101,22 +109,90 @@ export function rebaseSteps(tr: Transform, { base, local, shared }: Rebase): Reb
     const through = mapping.slice(mirror + 1);
     const mapped = step.map(through);
     const placed = mapped ? placedSteps(tr, mapped, spans) : [replaced(step, through)];
-    placed.forEach((each, at) => {
-      if (!each || tr.maybeStep(each).failed) {
-        // A step a shared deletion swallowed whole goes with it, as text typed in a block another
-        // writer deleted does; any other step that no longer applies is told to the writer.
-        lost ||= mapped !== null;
-        return;
-      }
+    let applied = 0;
+    const record = (each: Step, last: boolean) => {
       steps.push(each);
       const map = each.getMap();
-      mapping.appendMap(map, at === placed.length - 1 ? mirror : undefined);
+      mapping.appendMap(map, last ? mirror : undefined);
       spans = spans
         .map((span) => ({ from: map.map(span.from, 1), to: map.map(span.to, -1) }))
         .filter((span) => span.to > span.from);
-    });
+    };
+    for (const [at, each] of placed.entries()) {
+      if (!each || tr.maybeStep(each).failed) break;
+      record(each, at === placed.length - 1);
+      applied += 1;
+    }
+    if (applied === placed.length) return;
+    // A step that no longer fits the shared document's structure is made again with its range
+    // fitted; one a shared deletion swallowed whole goes with it, as text typed in a block another
+    // writer deleted does, and any other that no longer applies is told to the writer.
+    const refitted = applied === 0 ? refit(tr, step, { mapping, mirror }) : null;
+    if (refitted) {
+      steps.push(...refitted);
+      for (const each of refitted) {
+        const map = each.getMap();
+        spans = spans
+          .map((span) => ({ from: map.map(span.from, 1), to: map.map(span.to, -1) }))
+          .filter((span) => span.to > span.from);
+      }
+    } else lost ||= mapped !== null;
   });
   return { mapping, steps, lost };
+}
+
+// Whether a replacement carries text of the document along, as one that joins a block into a
+// list item carries the rest of the block: made again elsewhere, it would copy that text.
+const carriesText = ({ slice }: ReplaceStep): boolean =>
+  slice.openStart + slice.openEnd > 0 &&
+  slice.content.textBetween(0, slice.content.size).length > 0;
+
+// A replacement whose mapped range no longer fits the shared document's structure, such as a
+// deletion from one paragraph into one a list now wraps, is made again with the range fitted. When
+// that takes one step, it mirrors the local one, so later local steps inside what it inserted
+// still find their places.
+function refit(
+  tr: Transform,
+  step: Step,
+  { mapping, mirror }: { mapping: Mapping; mirror: number },
+): Step[] | null {
+  if (step instanceof ReplaceAroundStep) return remarkup(tr, step, { mapping, mirror });
+  if (!(step instanceof ReplaceStep) || carriesText(step)) return null;
+  const after = mapping.slice(mirror + 1);
+  const from = after.mapResult(step.from, 1);
+  const to = after.mapResult(step.to, -1);
+  if (from.deleted && to.deleted && step.slice.size === 0) return null;
+  const at = tr.steps.length;
+  try {
+    tr.replace(from.pos, Math.max(from.pos, to.pos), step.slice);
+  } catch {
+    return null;
+  }
+  const added = tr.steps.slice(at);
+  for (const each of added)
+    mapping.appendMap(each.getMap(), added.length === 1 ? mirror : undefined);
+  return added.length > 0 ? added : null;
+}
+
+// A change of one node's type or attributes, such as the new id the editor gives a block a split
+// made, whose mapped range no longer spans that node: made again on the node it maps to.
+function remarkup(
+  tr: Transform,
+  step: ReplaceAroundStep,
+  { mapping, mirror }: { mapping: Mapping; mirror: number },
+): Step[] | null {
+  const node = step.slice.content.firstChild;
+  const whole = step.gapFrom === step.from + 1 && step.gapTo === step.to - 1 && step.insert === 1;
+  if (!node || !whole || step.slice.content.childCount !== 1) return null;
+  const at = mapping.slice(mirror + 1).mapResult(step.from, 1);
+  const target = at.deleted ? null : tr.doc.nodeAt(at.pos);
+  if (!target || target.isText || !node.type.validContent(target.content)) return null;
+  const count = tr.steps.length;
+  tr.setNodeMarkup(at.pos, node.type, node.attrs, node.marks);
+  const added = tr.steps.slice(count);
+  for (const each of added)
+    mapping.appendMap(each.getMap(), added.length === 1 ? mirror : undefined);
+  return added;
 }
 
 /**
@@ -138,4 +214,28 @@ export function rebasedPart(
   const tr = new Transform(doc);
   const rebased = rebaseSteps(tr, { base, local: picked, shared });
   return rebased ? { doc: tr.doc, steps: rebased.steps } : null;
+}
+
+// The element ids more than one block of a document holds.
+function repeatedIds(doc: Node): Set<string> {
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  doc.descendants((node) => {
+    const id = node.attrs.dataId as unknown;
+    if (typeof id === 'string') (seen.has(id) ? repeated : seen).add(id);
+    return !node.isTextblock;
+  });
+  return repeated;
+}
+
+/**
+ * Gives fresh ids to the blocks a change brought from the shared document left with an id another
+ * block holds, where `before` held no such pair: local steps rebased after another writer's change,
+ * such as a split moved onto text that writer joined, whose block took its own id in a step that no
+ * longer lands on it, or the reader's own undo bringing back a block whose text another change
+ * copied on. Ids `before` already repeats are left to the writer who made them.
+ */
+export function freshRepeatedIds(tr: Transaction, before: Node): void {
+  const was = repeatedIds(before);
+  if ([...repeatedIds(tr.doc)].some((id) => !was.has(id))) assignElementIds(tr, {});
 }

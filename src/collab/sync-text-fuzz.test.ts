@@ -156,7 +156,7 @@ function run(seed: number, { held }: { held: boolean }): void {
 
 describe('words written at once in a shared room', () => {
   it(
-    'DOCE-COLLAB-4.8 keeps every word typed once, and every word deleted gone',
+    'DOCE-COLLAB-4.12 keeps every word typed once, and every word deleted gone',
     () => {
       for (let seed = 1; seed <= SEEDS; seed += 1) run(seed, { held: false });
     },
@@ -164,7 +164,7 @@ describe('words written at once in a shared room', () => {
   );
 
   it(
-    'DOCE-COLLAB-4.9 keeps them so while editors hold the room’s changes and go on editing',
+    'DOCE-COLLAB-4.13 keeps them so while editors hold the room’s changes and go on editing',
     () => {
       for (let seed = 1; seed <= SEEDS; seed += 1) run(seed, { held: true });
     },

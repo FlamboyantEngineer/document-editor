@@ -92,7 +92,7 @@ describe.each([
   { order: 'Ada’s update first', graceFirst: false },
   { order: 'Grace’s update first', graceFirst: true },
 ])('typed text sent where it was typed, $order', ({ graceFirst }) => {
-  it('DOCE-COLLAB-4.8 keeps a word typed key by key before a word another writer deletes', () => {
+  it('DOCE-COLLAB-4.12 keeps a word typed key by key before a word another writer deletes', () => {
     const { ada, grace, exchange } = writers('one this four', { graceFirst });
     typeKeys(ada, positionOf(ada.state.doc, 'this'), 'that ');
     remove(grace, 'this ');
@@ -100,7 +100,7 @@ describe.each([
     expect(agreed(ada, grace)).toBe('one that four');
   });
 
-  it('DOCE-COLLAB-4.8 keeps both values when two writers retype one number', () => {
+  it('DOCE-COLLAB-4.12 keeps both values when two writers retype one number', () => {
     const { ada, grace, exchange } = writers('pay 10 now', { graceFirst });
     typeOver(ada, '10', '15');
     typeOver(grace, '10', '20');
@@ -108,7 +108,7 @@ describe.each([
     expect(['pay 1520 now', 'pay 2015 now']).toContain(agreed(ada, grace));
   });
 
-  it('DOCE-COLLAB-4.8 keeps both words when two writers retype one word', () => {
+  it('DOCE-COLLAB-4.12 keeps both words when two writers retype one word', () => {
     const { ada, grace, exchange } = writers('a grey wall', { graceFirst });
     typeOver(ada, 'grey', 'gray');
     typeOver(grace, 'grey', 'green');
@@ -116,7 +116,7 @@ describe.each([
     expect(['a graygreen wall', 'a greengray wall']).toContain(agreed(ada, grace));
   });
 
-  it('DOCE-COLLAB-4.8 keeps the place of text typed after inline math', () => {
+  it('DOCE-COLLAB-4.12 keeps the place of text typed after inline math', () => {
     const { ada, grace, exchange } = writers('one two three', { graceFirst });
     const math = documentSchema.nodes.math_inline?.create(null, documentSchema.text('x^2'));
     if (!math) throw new Error('No inline math.');
@@ -128,7 +128,7 @@ describe.each([
     expect(agreed(ada, grace)).toBe('so one x^2two big three');
   });
 
-  it('DOCE-COLLAB-4.8 deletes every old letter when a writer types over the whole text', () => {
+  it('DOCE-COLLAB-4.12 deletes every old letter when a writer types over the whole text', () => {
     const { ada, grace, exchange } = writers('one two three', { graceFirst });
     typeOver(ada, 'one two three', 'New');
     typeKeys(grace, positionOf(grace.state.doc, 'two'), 'big ');

@@ -64,7 +64,7 @@ const shape = (doc: Node) => {
 };
 
 describe('the ranges steps changed', () => {
-  it('DOCE-COLLAB-4.8 rebuild the document a run of steps leads to from the one it started on', () => {
+  it('DOCE-COLLAB-4.12 rebuild the document a run of steps leads to from the one it started on', () => {
     for (let seed = 1; seed <= SEEDS; seed += 1) {
       const random = seededRandom(seed);
       const base = start();
@@ -87,7 +87,7 @@ describe('the ranges steps changed', () => {
     }
   });
 
-  it('DOCE-COLLAB-4.8 give a run of typing as one range from where it started', () => {
+  it('DOCE-COLLAB-4.12 give a run of typing as one range from where it started', () => {
     const tr = new Transform(start());
     for (const [index, letter] of [...'that '].entries()) {
       tr.insert(5 + index, documentSchema.text(letter));
@@ -95,14 +95,14 @@ describe('the ranges steps changed', () => {
     expect(changedRanges(tr.steps)).toEqual([{ fromA: 5, toA: 5, fromB: 5, toB: 10 }]);
   });
 
-  it('DOCE-COLLAB-4.8 give a replacement as the whole old range and the whole new text', () => {
+  it('DOCE-COLLAB-4.12 give a replacement as the whole old range and the whole new text', () => {
     const tr = new Transform(start());
     tr.replaceWith(3, 5, documentSchema.text('1'));
     tr.insert(4, documentSchema.text('5'));
     expect(changedRanges(tr.steps)).toEqual([{ fromA: 3, toA: 5, fromB: 3, toB: 5 }]);
   });
 
-  it('DOCE-COLLAB-4.8 give no range for a change of formatting', () => {
+  it('DOCE-COLLAB-4.12 give no range for a change of formatting', () => {
     const tr = new Transform(start()).addMark(2, 6, strong());
     expect(changedRanges(tr.steps)).toEqual([]);
   });
