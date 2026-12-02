@@ -67,7 +67,7 @@ Verification: `src/engine/footnotes.test.ts`
 
 ### DOCE-FOOTNOTES-1.8 - Entries of suggested markers
 
-A footnote entry whose marker a suggestion inserts or deletes shall carry `data-footnote-suggestion` (`insertion` or `deletion`) in every view, the pages' too, so a stylesheet marks the entry as it marks the marker: suggesting the deletion of a marker shows its entry struck, until the suggestion is decided. The hook is a decoration (`createSuggestedFootnoteEntries`), never content, found again after any change but typing.
+A footnote entry whose marker a suggestion inserts or deletes shall carry `data-footnote-suggestion` (`insertion` or `deletion`) in every view, the pages' too, so a stylesheet marks the entry as it marks the marker: suggesting the deletion of a marker shows its entry struck, until the suggestion is decided. While a split, join or paste of paragraphs is pending, a footnote can have a marker in the struck block and one in its inserted copy: the entry is marked `deletion` only when every marker of the footnote is suggested for deletion, `insertion` only when every one is suggested as an insertion, and is left unmarked when the footnote stays whichever way the suggestion is decided. The hook is a decoration (`createSuggestedFootnoteEntries`), never content, found again after any change but typing.
 
 Implementation: `src/engine/suggested-footnote-entries.ts`, `src/engine/footnote-plugins.ts`, `labs/reference/document.css`
 Verification: `src/engine/suggested-footnotes.test.ts`
