@@ -63,6 +63,69 @@ test.describe('numbering', () => {
     expect(increments).toEqual(['table 1', 'codeblock 1', 'table 1', 'codeblock 1']);
   });
 
+  test('DOCE-NUMBERING-6.4 labels a caption without text alone in the web layout, as the pages do', async ({
+    page,
+  }) => {
+    await page.goto('regression.html?layout=web');
+    await waitForLab(page);
+    await page.evaluate(() => {
+      const text = (value: string) => ({ type: 'text', text: value });
+      const caption = (value: string) => ({
+        type: 'caption',
+        content: value ? [text(value)] : [],
+      });
+      const figure = (id: string, value: string) => ({
+        type: 'figure',
+        attrs: {
+          id,
+          src: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=',
+          alt: '',
+          width: 1,
+          height: 1,
+        },
+        content: [caption(value)],
+      });
+      const table = (id: string) => ({
+        type: 'table',
+        attrs: { id },
+        content: [
+          {
+            type: 'tableRow',
+            content: [
+              {
+                type: 'tableCell',
+                attrs: { id: `${id.slice(0, 7)}a` },
+                content: [{ type: 'paragraph', content: [text('One')] }],
+              },
+            ],
+          },
+        ],
+      });
+      window.regressionLab.load({
+        formatVersion: 1,
+        sections: [
+          {
+            name: null,
+            content: [
+              figure('f0000001', ''),
+              figure('f0000002', 'Site map'),
+              table('t0000001'),
+              { type: 'codeBlock', attrs: { id: 'k0000001' }, content: [text('run();')] },
+            ],
+          },
+        ],
+      });
+    });
+    const content = page.locator('.lab-document-editor .de-document-editor__content');
+    await expect(content.locator('.doc-code-figure')).toHaveCount(1);
+    // The separator belongs to the caption's text: a caption without any shows its label alone.
+    const labels = await content
+      .locator('.doc-caption-line')
+      .evaluateAll((all) => all.map((each) => getComputedStyle(each, '::before').content));
+    expect(labels.map((label) => label.endsWith('" - "'))).toEqual([false, true, false, false]);
+    expect(labels[0]).toContain('counter(figure)');
+  });
+
   test('DOCE-NUMBERING-6.5 DOCE-NUMBERING-3.4 numbers paragraphs after their heading, in a gutter before the text', async ({
     lab,
     page,

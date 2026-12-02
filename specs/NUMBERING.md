@@ -186,7 +186,7 @@ Verification: `src/engine/paragraph-numbering.test.ts`
 
 ### DOCE-NUMBERING-6.4 - Counting on the pages
 
-The reference stylesheet shall count headings, tables, figures and code blocks on the pages, the only place the document is rendered (DOCE-PAGINATION-7.17), so the first captioned table of the document is table 1. A table or code block counts whether it is a child of what holds it with its caption or a view holds it in an element of its own there, as the web layout's views do, so the web layout numbers them as the pages do and never reads the first one as `1.0`.
+The reference stylesheet shall count headings, tables, figures and code blocks on the pages, the only place the document is rendered (DOCE-PAGINATION-7.17), so the first captioned table of the document is table 1. A table or code block counts whether it is a child of what holds it with its caption or a view holds it in an element of its own there, as the web layout's views do, so the web layout numbers them as the pages do and never reads the first one as `1.0`. As on the pages (DOCE-PAGINATION-10.7), the `-` after a label belongs to the caption's text: a caption without any shows its label alone.
 
 Implementation: `labs/reference/document.css`
 Verification: `e2e/numbering.spec.ts`

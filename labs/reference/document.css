@@ -1326,16 +1326,28 @@ div.de-host-view {
 }
 
 :where(.de-document-editor) .doc-table-caption-line::before {
-  content: var(--doc-table-counter-content, 'Table ' counter(table)) ' - ';
+  content: var(--doc-table-counter-content, 'Table ' counter(table))
+    var(--de-caption-separator, ' - ');
 }
 
 :where(.de-document-editor) .doc-figure-caption-line::before {
-  content: var(--doc-figure-counter-content, 'Figure ' counter(figure)) ' - ';
+  content: var(--doc-figure-counter-content, 'Figure ' counter(figure))
+    var(--de-caption-separator, ' - ');
 }
 
 /* Linked code reads as code does, its text the name of its source. */
 :where(.de-document-editor) :is(.doc-code-caption-line, .doc-linked-code-caption-line)::before {
-  content: var(--doc-code-counter-content, counter(codeblock)) ' - ';
+  content: var(--doc-code-counter-content, counter(codeblock)) var(--de-caption-separator, ' - ');
+}
+
+/* The separator belongs to the caption's text: a caption without any shows its label alone, as
+   the pages do (DOCE-NUMBERING-6.4, DOCE-PAGINATION-10.7). */
+:where(.de-document-editor)
+  .doc-caption-line:not(.doc-linked-code-caption-line):is(
+    :has(> .doc-caption-text:empty),
+    :has(> .doc-caption-text > br.ProseMirror-trailingBreak:only-child)
+  ) {
+  --de-caption-separator: '';
 }
 
 /* With the layout engine, each page contains its style while off screen, which scopes counters to
@@ -2131,13 +2143,37 @@ a.de-contents__entry {
   background: var(--de-diff-bar-color);
 }
 
-.de-document-editor hr[data-diff-object]:not([data-page-break])::after {
+.de-document-editor hr[data-diff-change]:not([data-page-break])::after {
   top: calc(-1 * var(--de-rule-spacing, 0px));
   bottom: calc(-1 * var(--de-rule-spacing, 0px));
 }
 
-.de-document-editor .pm-page-content [data-page-break][data-diff-object]::before {
+/* A page break's line and label are its own two marks, so the line of one that changed is drawn
+   as its border's image and its bar, the label's height, takes its `::before`, in the column of
+   the other bars. */
+.de-document-editor .pm-page-content [data-page-break][data-diff-change] {
+  border-image: linear-gradient(
+      to right,
+      transparent,
+      rgb(148 163 184 / 90%) 15%,
+      rgb(148 163 184 / 90%) 85%,
+      transparent
+    )
+    1 0 0 / 1px 0 0 / 0 0 1px stretch;
+}
+
+.de-document-editor .pm-page-content [data-page-break][data-diff-change]::before {
+  top: -8px;
+  bottom: -8px;
+  left: calc(var(--doc-change-bar-left, -12px) - var(--de-change-bar-inset-left, 0px));
+  right: calc(var(--doc-change-bar-right, auto) - var(--de-change-bar-inset-right, 0px));
+  width: var(--doc-change-bar-width, 4px);
+  height: auto;
   background: var(--de-diff-bar-color);
+}
+
+.de-document-editor .pm-page-content [data-page-break][data-diff-object] {
+  border-image-source: linear-gradient(var(--de-diff-bar-color), var(--de-diff-bar-color));
 }
 
 .de-document-editor .pm-page-content [data-page-break][data-diff-object]::after {
