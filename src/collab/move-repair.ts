@@ -270,6 +270,7 @@ export function findMoveRepairs(input: MoveRepairInput): Edits {
     const region = placed ? regionOf(placed) : [];
     if (hasOwnPart(input, region)) repairRegion({ input, copies, at, edits, source, used }, region);
   }
+  if (!input.mayEdit) return edits;
   placeStrays({ ...input, schema: input.after.type.schema }, at, edits);
   if (copies.length === 0) return edits;
   const remove = (unit: SharedUnit) => {

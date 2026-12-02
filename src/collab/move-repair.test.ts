@@ -16,8 +16,11 @@ import {
   sharedDocument,
 } from '../../test/collab-fixtures.js';
 import { documentSchema } from '../../test/document-markup.js';
+import { suggestTransaction } from '../engine/suggestions.js';
 import { type DocumentFile, readDocumentFile } from '../model/index.js';
 import { CONTENT_TYPE, writeContent } from './delta.js';
+import type { GuardPermissions } from './guard-comments.js';
+import { openRoomChangeGuard } from './room-change-guard.js';
 
 type Content = DocumentFile['sections'][number]['content'];
 
@@ -432,5 +435,134 @@ describe('a container two changes leave empty (DOCE-COLLAB-4.10)', () => {
       expect(wordCount(shared, 'one two three')).toBe(1);
       expect(wordCount(shared, 'omega psi')).toBe(1);
     }
+  });
+});
+
+describe('repairs by what the reader may do (DOCE-COLLAB-4.9, 4.10, 4.11)', () => {
+  const EDITOR: GuardPermissions = { edit: true, suggest: true, comment: true, decide: true };
+  const SUGGESTER: GuardPermissions = { edit: false, suggest: true, comment: true, decide: false };
+
+  // A room whose guard judges every writer's change by their rights, with Ada and Grace who may
+  // edit, or Grace who may only suggest, and Carol who may only suggest and changes nothing.
+  function guardedRoom(content: Content, grace: GuardPermissions) {
+    const file = { formatVersion: 1, sections: [{ name: null, content }] } as DocumentFile;
+    const start = readDocumentFile(file, documentSchema).doc;
+    const seed = new Y.Doc();
+    writeContent(seed.get(CONTENT_TYPE), start);
+    const relay = createRelayRoom(seed, { echo: true });
+    const rights = new Map<string, GuardPermissions>([
+      ['1', EDITOR],
+      ['2', grace],
+      ['3', SUGGESTER],
+    ]);
+    const guard = openRoomChangeGuard(relay.room, {
+      schema: documentSchema,
+      permissions: (actor) => rights.get(actor.id) ?? SUGGESTER,
+    });
+    const refused: string[] = [];
+    relay.room.on('afterTransaction', (transaction: Y.Transaction) => {
+      const from = (transaction.origin as { doc?: Y.Doc } | null)?.doc;
+      if (!from) return;
+      const id = String(from.clientID);
+      const answer = guard.check({ actor: { id }, capabilities: new Set(), transaction });
+      if (answer !== true) refused.push(`${id}: ${String(answer)}`);
+    });
+    const join = (client: number) => {
+      const doc = relay.join(client);
+      const permissions = rights.get(String(client)) ?? SUGGESTER;
+      return headlessEditor(sharedDocument(relay.room) as Node, {
+        doc,
+        manual: true,
+        isRemoteOrigin: (origin) => origin === 'network',
+        unconfirmedUpdates: relay.unconfirmed(doc),
+        mayEdit: () => permissions.edit,
+      });
+    };
+    const editors = { ada: join(1), grace: join(2), carol: join(3) };
+    let sent = 0;
+    editors.carol.doc.on('update', (_update: Uint8Array, origin: unknown) => {
+      if (origin !== 'network') sent += 1;
+    });
+    const settleAll = () => {
+      for (let pass = 0; pass < 4; pass += 1) {
+        for (const editor of Object.values(editors)) {
+          editor.runScheduled();
+          relay.send(editor.doc);
+        }
+        for (const editor of Object.values(editors)) relay.receive(editor.doc);
+      }
+      for (const editor of Object.values(editors)) editor.runScheduled();
+    };
+    settleAll();
+    return { relay, ...editors, refused, settleAll, carolSent: () => sent };
+  }
+
+  const agree = (room: ReturnType<typeof guardedRoom>) => {
+    const shared = sharedDocument(room.relay.room) as Node;
+    for (const editor of [room.ada, room.grace, room.carol])
+      expect(editor.state.doc.eq(shared)).toBe(true);
+    return shared;
+  };
+
+  it('admits a suggester’s typing put back into the block another writer joined', () => {
+    const room = guardedRoom(PARAGRAPHS, SUGGESTER);
+    const { relay, ada, grace } = room;
+    // Grace suggests a word in the second paragraph; Ada joins it to the first before the room
+    // has Grace's word, so Grace's editor puts the word back into the joined paragraph.
+    apply(grace, (doc) => {
+      const typed = grace.state.tr.insertText('GRACE ', at(doc, 'beta'));
+      const proposal = suggestTransaction(typed, grace.state, {
+        author: '2',
+        newId: () => 'b0000001',
+      });
+      if (!proposal) throw new Error('No suggestion.');
+      return proposal;
+    });
+    EDITS['join into the paragraph above']?.run(ada, 'ADA');
+    relay.send(ada.doc);
+    relay.receive(grace.doc);
+    room.settleAll();
+    const shared = agree(room);
+    expect(room.refused).toEqual([]);
+    expect(wordCount(shared, 'GRACE')).toBe(1);
+    for (const word of WORDS) expect(wordCount(shared, word)).toBe(1);
+    expect(room.carolSent()).toBe(0);
+  });
+
+  it('admits the repair of a list two writers emptied, sent with the change that emptied it', () => {
+    const room = guardedRoom(LIST, EDITOR);
+    // Grace is offline: she lifts her item out while Ada lifts hers, then takes Ada's change and
+    // sends hers, with her editor's repair, as one update on reconnecting.
+    liftItem(room.ada, 'Log');
+    liftItem(room.grace, 'Raise');
+    room.relay.send(room.ada.doc);
+    room.relay.receive(room.grace.doc);
+    room.relay.receive(room.carol.doc);
+    room.grace.runScheduled();
+    room.carol.runScheduled();
+    room.relay.sendMerged(room.grace.doc);
+    room.settleAll();
+    const shared = agree(room);
+    expect(() => shared.check()).not.toThrow();
+    expect(room.refused).toEqual([]);
+    expect(room.carolSent()).toBe(0);
+  });
+
+  it('leaves the id of a block two writers made at once to those who may edit', () => {
+    const room = guardedRoom(PARAGRAPHS, EDITOR);
+    const add = (editor: HeadlessEditor, word: string, text: string) =>
+      apply(editor, (doc) => {
+        const { node, start } = blockAt(doc, at(doc, word));
+        const block = nodeType('paragraph').create(
+          { dataId: '0000000d' },
+          documentSchema.text(text),
+        );
+        return editor.state.tr.insert(start + node.nodeSize, block);
+      });
+    add(room.ada, 'one', 'Ada wrote this');
+    add(room.grace, 'omega', 'Grace wrote this');
+    room.settleAll();
+    agree(room);
+    expect(room.carolSent()).toBe(0);
   });
 });

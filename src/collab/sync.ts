@@ -48,6 +48,13 @@ export interface CollabSyncOptions {
    * depend on the room's order do not run.
    */
   unconfirmedUpdates?: (() => readonly Uint8Array[]) | undefined;
+  /**
+   * Whether the reader may change the content directly. Only then does the editor repair what
+   * other writers' changes left (DOCE-COLLAB-4.9 to 4.11); a suggester puts back only their own
+   * typing, and a commenter or a reader repairs nothing, so a room's guard never refuses a repair.
+   * True by default.
+   */
+  mayEdit?: (() => boolean) | undefined;
 }
 
 /** A sync plugin's shared document and the origins of the changes it makes there. */
@@ -122,6 +129,7 @@ export function createCollabSync({
     throw error;
   },
   unconfirmedUpdates,
+  mayEdit,
 }: CollabSyncOptions): Plugin<LocalSteps> {
   const resolved = resolveRoomScope(doc, scope);
   const type = resolved.content;
@@ -160,6 +168,7 @@ export function createCollabSync({
         held: hold.held,
         onUnreadable: stop,
         unconfirmed: unconfirmedUpdates,
+        mayEdit,
         tag: (tr, change) => tr.setMeta(collabSyncKey, change),
         tracked: (state) => collabSyncKey.getState(state) ?? NOT_TRACKING,
       });

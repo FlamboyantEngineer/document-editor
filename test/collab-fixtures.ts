@@ -50,6 +50,7 @@ export function headlessEditor(start: Node, options: HeadlessOptions = {}): Head
     schedule,
     onUnreadable: options.onUnreadable,
     unconfirmedUpdates: options.unconfirmedUpdates,
+    mayEdit: options.mayEdit,
   });
   let state = EditorState.create({ doc: start, plugins: [...(options.plugins ?? []), sync] });
   const dispatched: Transaction[] = [];
@@ -194,6 +195,13 @@ export function createRelayRoom(seed: Y.Doc, { echo = false }: { echo?: boolean 
     unconfirmed: (doc: Y.Doc) => () => peerOf(doc).unconfirmed.updates(),
     /** Lets a peer's updates reach the room. */
     send: (doc: Y.Doc) => send(peerOf(doc)),
+    /** Lets a peer's updates reach the room as one, as a provider sends them on reconnecting. */
+    sendMerged(doc: Y.Doc): void {
+      const peer = peerOf(doc);
+      if (peer.toRoom.length === 0) return;
+      const merged = Y.mergeUpdates(peer.toRoom.splice(0) as Uint8Array<ArrayBuffer>[]);
+      Y.applyUpdate(room, merged, peer);
+    },
     /** Lets the room's updates reach a peer. */
     receive: (doc: Y.Doc) => receive(peerOf(doc)),
     /** Lets up to `count()` updates through each way for each peer. */

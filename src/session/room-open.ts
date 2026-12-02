@@ -125,6 +125,7 @@ export async function openRoom(
       fieldKey,
       isRemoteOrigin: (origin) => connection.isRemoteOrigin(origin),
       unconfirmedUpdates: () => connection.unconfirmedUpdates(),
+      mayEdit: () => capabilities.edit,
       awareness: connection.awareness,
       presence: { user: presenceUser(host), lifecycle: host.lifecycle },
       onUnreadable: (error) => unreadable.set(roomFailure(error)),

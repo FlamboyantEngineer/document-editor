@@ -57,6 +57,8 @@ export interface BindingSource {
    * room's order.
    */
   readonly unconfirmed?: (() => readonly Uint8Array[]) | undefined;
+  /** Whether the reader may change content directly; true when the source cannot say. */
+  readonly mayEdit?: (() => boolean) | undefined;
 }
 
 /** The local steps since a document, `base`; `null` while the plugin records none. */
@@ -186,9 +188,13 @@ function repairMoves(
   },
   by: object,
 ): void {
-  const edits = findMoveRepairs({ ...input, root: source.type, client: source.doc.clientID });
-  repairEmptyContainers({ ...input, schema: input.after.type.schema }, edits);
-  const ids = repeatedIdRepairs(input.transaction, source.type);
+  // Only a reader who may change content directly repairs other writers' content: a suggester's or
+  // a commenter's repair would be refused by a room's guard and cut them off.
+  const mayEdit = source.mayEdit?.() ?? true;
+  const root = source.type;
+  const edits = findMoveRepairs({ ...input, root, client: source.doc.clientID, mayEdit });
+  if (mayEdit) repairEmptyContainers({ ...input, schema: input.after.type.schema }, edits);
+  const ids = mayEdit ? repeatedIdRepairs(input.transaction, source.type) : [];
   if (edits.size === 0 && ids.length === 0) return;
   source.doc.transact((transaction) => {
     for (const [type, list] of edits) type.applyDelta(editsToDelta(list) as never);

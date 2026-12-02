@@ -29,6 +29,11 @@ export interface MoveRepairInput {
   readonly unconfirmed: (unit: SharedUnit) => boolean;
   readonly before: Node;
   readonly after: Node;
+  /**
+   * Whether the reader may change content directly. A reader who may not, such as a suggester or a
+   * commenter, puts back only their own changes and never moves another writer's text.
+   */
+  readonly mayEdit: boolean;
 }
 
 // How a unit of a block stood before the change: taken by it (`taken`), typed by the reader and
