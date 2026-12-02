@@ -42,7 +42,106 @@ function diffChildren(change: Builder, a: Fragment, b: Fragment): void {
     change.modify(diffNodes(a.child(start), b.child(start)));
     return;
   }
-  change.append(delta.diff(insertAll(a, start, endA), insertAll(b, start, endB)));
+  let fromA = start;
+  let fromB = start;
+  for (const [atA, atB] of pairedById(a, b, { start, endA, endB })) {
+    appendGap(change, { a, b, fromA, toA: atA, fromB, toB: atB });
+    change.modify(diffNodes(a.child(atA), b.child(atB)));
+    fromA = atA + 1;
+    fromB = atB + 1;
+  }
+  appendGap(change, { a, b, fromA, toA: endA, fromB, toB: endB });
+}
+
+// How many of the old children a delta passes: lib0 leaves out a retain at its end.
+function passed(change: AnyDelta): number {
+  const { children = [] } = change.toJSON() as {
+    children?: { type?: string; retain?: number; delete?: number }[];
+  };
+  return children.reduce(
+    (sum, op) => sum + (op.retain ?? op.delete ?? (op.type === 'modify' ? 1 : 0)),
+    0,
+  );
+}
+
+// The children between two kept ones, compared as lib0 compares them, passed whole so the kept
+// child after them is changed where it is.
+function appendGap(
+  change: Builder,
+  gap: { a: Fragment; b: Fragment; fromA: number; toA: number; fromB: number; toB: number },
+): void {
+  const { a, b, fromA, toA, fromB, toB } = gap;
+  if (toA === fromA && toB === fromB) return;
+  const between = delta.diff(insertAll(a, fromA, toA), insertAll(b, fromB, toB));
+  change.append(between);
+  const left = toA - fromA - passed(between);
+  if (left > 0) change.retain(left);
+}
+
+// A child's element id, or null when it has none.
+function idOf(node: Node): string | null {
+  const id: unknown = node.attrs['dataId'];
+  return typeof id === 'string' && id !== '' ? id : null;
+}
+
+// The ids that name one child each in a range of children.
+function uniqueIds(content: Fragment, from: number, to: number): Map<string, number> {
+  const seen = new Map<string, number>();
+  const repeated = new Set<string>();
+  for (let index = from; index < to; index += 1) {
+    const id = idOf(content.child(index));
+    if (id === null) continue;
+    if (seen.has(id)) repeated.add(id);
+    seen.set(id, index);
+  }
+  for (const id of repeated) seen.delete(id);
+  return seen;
+}
+
+/**
+ * The changed children of `a` and `b` that are the same element: the same type under the same
+ * element id, each id naming one child on either side, as many as keep their order. Such a child
+ * is changed in place, so the shared document keeps it and what it holds; lib0's diff would pair
+ * children by place, turning one block into its neighbour, and an undo of that change restores
+ * the text without its marks (DOCE-COLLAB-7.7).
+ */
+function pairedById(
+  a: Fragment,
+  b: Fragment,
+  { start, endA, endB }: { start: number; endA: number; endB: number },
+): (readonly [number, number])[] {
+  const inA = uniqueIds(a, start, endA);
+  const pairs: (readonly [number, number])[] = [];
+  for (const [id, atB] of uniqueIds(b, start, endB)) {
+    const atA = inA.get(id);
+    if (atA !== undefined && a.child(atA).type === b.child(atB).type) pairs.push([atA, atB]);
+  }
+  pairs.sort(([x], [y]) => x - y);
+  return longestIncreasing(pairs);
+}
+
+// The longest run of pairs, in order of `a`, whose places in `b` also increase.
+function longestIncreasing(
+  pairs: readonly (readonly [number, number])[],
+): (readonly [number, number])[] {
+  const tails: number[] = [];
+  const previous: number[] = [];
+  pairs.forEach(([, atB], index) => {
+    let low = 0;
+    let high = tails.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if ((pairs[tails[middle] as number] as readonly [number, number])[1] < atB) low = middle + 1;
+      else high = middle;
+    }
+    previous[index] = low > 0 ? (tails[low - 1] as number) : -1;
+    tails[low] = index;
+  });
+  const run: (readonly [number, number])[] = [];
+  for (let index = tails.at(-1) ?? -1; index >= 0; index = previous[index] as number) {
+    run.unshift(pairs[index] as readonly [number, number]);
+  }
+  return run;
 }
 
 const SURROGATE = /[\uD800-\uDFFF]/;

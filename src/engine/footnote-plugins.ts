@@ -6,10 +6,11 @@ import type { Transaction } from 'prosemirror-state';
 import type { TemplateFile } from '../model/index.js';
 import { createFootnoteNumbers, unpagedNumbering } from './footnote-numbers.js';
 import { createFootnotes } from './footnotes.js';
+import { createSuggestedFootnoteEntries } from './suggested-footnote-entries.js';
 
 /**
- * The footnotes, where the host lets them be cited, and the numbers the state's own view draws, by
- * its template (DOCE-FOOTNOTES-2.2).
+ * The footnotes, where the host lets them be cited, the numbers the state's own view draws, by its
+ * template (DOCE-FOOTNOTES-2.2), and the entries whose markers a suggestion changes.
  */
 export const footnotePlugins = (
   {
@@ -27,4 +28,5 @@ export const footnotePlugins = (
     priority: 491,
     build: () => [createFootnoteNumbers({ numbering: () => unpagedNumbering(template?.()) })],
   },
+  { name: 'suggested-footnotes', priority: 492, build: () => [createSuggestedFootnoteEntries()] },
 ];

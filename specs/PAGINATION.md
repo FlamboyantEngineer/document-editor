@@ -628,6 +628,13 @@ A change the editor makes itself from what it measures after a render, such as t
 Implementation: `src/components/document-editor/change-lines-measure.ts`, `src/utils/dom-selection.ts`, `src/pagination/forced-caret.ts`
 Verification: `e2e/version-cases.spec.ts`, `src/utils/dom-selection.test.ts`, `e2e/layout-invariant.spec.ts`
 
+### DOCE-PAGINATION-7.28 - A key right after a drag
+
+A key the writer presses right after releasing a drag that selected text, on the pages or in the web layout, shall act on the caret or selection that key gives, never on the dragged selection: when the browser takes the key before the tasks the release queued, the view reads the selection the browser shows before the engine draws the one it held back during the drag, so that draw shows the key's caret and does not put the dragged selection back over it.
+
+Implementation: `src/utils/dom-selection.ts`
+Verification: `src/utils/dom-selection.test.ts`, `e2e/caret-keys.spec.ts`
+
 ## DOCE-PAGINATION-8 - Page headers and footers
 
 ### DOCE-PAGINATION-8.1 - Room for headers and footers
@@ -837,10 +844,10 @@ Verification: `src/layout-engine/blocks/containers.test.ts`, `src/layout-engine/
 
 ### DOCE-PAGINATION-10.4 - Figures, code, equations and rules
 
-A figure shall take the image box its stored size fixes, which every figure has (DOCE-SCHEMA-3.14): at its size, narrowed to the width when wider, or across the width when set to the page's width, each scaled whole, its height in its proportions, as the stylesheet draws it (`fixedImageBox`); and its caption across the content width unless switched off, with the paragraph's bottom spacing. Code with its caption shall be one box padded as the code is, holding the caption above or below the code with the stylesheet's caption gap either side of its caption rule, measured by its code's lines. Linked code shall be laid out as code with its caption, the caption derived from its address and the code its stored lines, and labelled as code. A display equation shall be laid out from its math layout (DOCE-PAGINATION-12.10) with the stylesheet's equation spacing as margins, and one with no math layout is not laid out; a horizontal rule as tall as the stylesheet's rule height, with its rule spacing as margins; a page break no height; a kept block, which nothing sizes, no room (DOCE-PAGINATION-14.6).
+A figure shall take the image box its stored size fixes, which every figure has (DOCE-SCHEMA-3.14): at its size, narrowed to the width when wider, or across the width when set to the page's width, each scaled whole, its height in its proportions, as the stylesheet draws it (`fixedImageBox`); and its caption across the content width unless switched off, with the paragraph's bottom spacing. A figure, caption included, shall be no taller than a page's content between the template's header and footer heights and their spacing (`BlockMetrics.pageBody`): a taller image box is cut to the room its caption leaves, its width kept, and the stylesheet draws the picture whole in it; so a figure stored larger than the page prints whole with its caption, and the page's footer stays on the sheet. Where a page's header, footer or footnotes take more than that, a figure alone on its page with less room than it takes is fit to the room the page leaves it, its image giving way to its caption (the `figure` layout rule's `fit`), and the stylesheet draws it in that room. Code with its caption shall be one box padded as the code is, holding the caption above or below the code with the stylesheet's caption gap either side of its caption rule, measured by its code's lines. Linked code shall be laid out as code with its caption, the caption derived from its address and the code its stored lines, and labelled as code. A display equation shall be laid out from its math layout (DOCE-PAGINATION-12.10) with the stylesheet's equation spacing as margins, and one with no math layout is not laid out; a horizontal rule as tall as the stylesheet's rule height, with its rule spacing as margins; a page break no height; a kept block, which nothing sizes, no room (DOCE-PAGINATION-14.6).
 
-Implementation: `src/layout-engine/blocks/objects.ts`
-Verification: `src/layout-engine/blocks/objects.test.ts`
+Implementation: `src/layout-engine/blocks/objects.ts`, `src/layout-engine/blocks/metrics.ts`, `src/model/pagination/page-layout.ts`, `labs/reference/document.css`
+Verification: `src/layout-engine/blocks/objects.test.ts`, `src/layout-engine/blocks/metrics.test.ts`, `src/model/pagination/page-layout.test.ts`, `e2e/regression.spec.ts`, `e2e/random-documents.spec.ts`
 
 ### DOCE-PAGINATION-10.5 - Tables
 

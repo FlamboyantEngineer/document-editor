@@ -47,12 +47,13 @@ function dropMoves(view: EditorView, event: DragEvent): boolean {
 }
 
 // The threads whose comment anchors a paste brings back: those this editor copied or cut out, of
-// which the document holds no anchor any more, as after a cut (DOCE-COMMENTS-2.45). A copy, whose
-// original is still there, and text from elsewhere bring none.
+// which the document holds no anchor any more, as after a cut, or none but on text a suggestion
+// deletes, as after a cut while suggesting (DOCE-COMMENTS-2.45). A copy, whose original is still
+// there, and text from elsewhere bring none.
 function returningThreads(doc: ProseMirrorNode, slice: Slice, copied: ReadonlySet<string>) {
   const pasted = commentThreadsIn(slice.content);
   if (pasted.size === 0) return () => false;
-  const left = commentThreadsIn(doc.content);
+  const left = commentThreadsIn(doc.content, { standing: true });
   return (thread: string) => copied.has(thread) && !left.has(thread);
 }
 

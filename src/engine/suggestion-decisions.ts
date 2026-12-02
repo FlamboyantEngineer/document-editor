@@ -7,7 +7,15 @@ import { type Command, PluginKey, type Transaction } from 'prosemirror-state';
 import { keepAuthor } from './accepted-credit.js';
 import { decideFormatting } from './suggested-formatting.js';
 import { keepSuggestedBlock, type ReplacedBlocks } from './suggested-split.js';
-import { copiedPieces, keyOf, type Piece, piecesOf, text } from './suggestion-pieces.js';
+import { objectText, type SuggestedObject } from './suggestion-objects.js';
+import {
+  copiedPieces,
+  keyOf,
+  type Piece,
+  type PieceObject,
+  piecesOf,
+  text,
+} from './suggestion-pieces.js';
 import { suggestionsKey } from './suggestions.js';
 
 /** One suggestion: the text it inserts and deletes, and who suggested it. */
@@ -23,6 +31,8 @@ export interface Suggestion {
   readonly deleted: string;
   /** Whether it changes formatting: text marks, or a block's type or attributes. */
   readonly formatted: boolean;
+  /** What it adds or deletes that is not text, in reading order (DOCE-COMMENTS-2.48). */
+  readonly objects: readonly SuggestedObject[];
 }
 
 // Joins the keys of parts that belong together, by the thread they share.
@@ -55,6 +65,7 @@ interface Collecting {
   inserted: string;
   deleted: string;
   formatted: boolean;
+  objects: PieceObject[];
   keys: Set<string>;
   /** Where the last inserted and the last deleted text end. */
   insertedEnd: number;
@@ -120,6 +131,7 @@ function buildIndex(doc: ProseMirrorNode): SuggestionIndex {
       inserted: '',
       deleted: '',
       formatted: false,
+      objects: [],
       keys: new Set<string>(),
       insertedEnd: -1,
       deletedEnd: -1,
@@ -136,14 +148,19 @@ function buildIndex(doc: ProseMirrorNode): SuggestionIndex {
     entry.to = Math.max(entry.to, piece.to);
     addText(entry, piece, doc);
     entry.formatted ||= Boolean(piece.formatted);
+    if (piece.objects) entry.objects.push(...piece.objects);
   }
   const suggestions: Suggestion[] = [];
   const ofKey = new Map<string, string>();
   const keysOf = new Map<string, ReadonlySet<string>>();
+  const shown = objectText(doc);
   for (const entry of groups.values()) {
     const id = entry.id ?? entry.firstThreadId ?? '';
     const { author, thread, from, to, inserted, deleted, formatted } = entry;
-    suggestions.push({ id, author, thread, from, to, inserted, deleted, formatted });
+    const objects = entry.objects.map(({ change, node }) =>
+      Object.freeze({ change, type: node.type.name, text: shown(node) }),
+    );
+    suggestions.push({ id, author, thread, from, to, inserted, deleted, formatted, objects });
     for (const key of entry.keys) ofKey.set(key, id);
     keysOf.set(id, entry.keys);
   }

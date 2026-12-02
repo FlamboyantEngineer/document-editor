@@ -4,6 +4,16 @@
 import type { Suggestion } from '../../engine/index.js';
 import type { CommentItem } from './comment-items.js';
 
+// Whether a suggestion's objects read the same: each with its change, its kind and its text.
+const isSameObjects = (a: Suggestion['objects'], b: Suggestion['objects']) =>
+  a.length === b.length &&
+  a.every(
+    (object, index) =>
+      object.change === b[index]?.change &&
+      object.type === b[index].type &&
+      object.text === b[index].text,
+  );
+
 // Whether a suggestion reads the same on its card, wherever the document now has it.
 function isSameSuggestion(a: Suggestion, b: Suggestion): boolean {
   return (
@@ -11,7 +21,8 @@ function isSameSuggestion(a: Suggestion, b: Suggestion): boolean {
     a.author === b.author &&
     a.thread === b.thread &&
     a.inserted === b.inserted &&
-    a.deleted === b.deleted
+    a.deleted === b.deleted &&
+    isSameObjects(a.objects, b.objects)
   );
 }
 
