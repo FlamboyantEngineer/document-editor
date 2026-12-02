@@ -17,7 +17,7 @@ import { markHistoryChange, provideHistorySend } from './history-sends.js';
 import { getCollabSync } from './sync.js';
 import { buildInverse, needsInverse } from './undo-inverse.js';
 import { collabUndoKey, type UndoState } from './undo-kept.js';
-import { linkTransaction } from './undo-log.js';
+import { linkTransaction, markMirrors } from './undo-log.js';
 import { createUndoRecords, type UndoRecords } from './undo-records.js';
 
 /** How a shared document's undo groups changes. */
@@ -81,10 +81,14 @@ function stepBack(
       if (revertTop(manager, direction)) return true;
       continue;
     }
-    stack().pop();
+    // Steps that change nothing, as when their place is gone, leave the item to the manager.
+    if (!change.tr.docChanged && !change.kept) {
+      if (revertTop(manager, direction)) return true;
+      continue;
+    }
     // A change that only kept blocks for other writers still uses the step, and says why.
-    if (!change.tr.docChanged && !change.kept) continue;
-    const tr = markHistoryChange(change.tr, direction)
+    stack().pop();
+    const tr = markHistoryChange(markMirrors(change.tr, change.mirrors), direction)
       .setMeta(ROOM_HISTORY_META, true)
       .setMeta('addToHistory', false);
     view.dispatch(change.kept ? tr.setMeta(KEPT_META, true) : tr);
