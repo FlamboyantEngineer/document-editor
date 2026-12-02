@@ -517,6 +517,48 @@ test.describe('document editor lab', () => {
     await expect(floating).toBeHidden();
   });
 
+  test('DOCE-EDITOR-4.21 keeps the selection toolbar over the selected text as the document scrolls and zooms', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('document-editor');
+    await page.getByLabel('Selection toolbar').check();
+    const floating = page.getByRole('toolbar', { name: 'Selection formatting' });
+    await selectText(page, 'Normal operation');
+    await expect(floating).toBeVisible();
+    // The toolbar stands just above the selected text, starting where it starts.
+    const over = async () => {
+      const text = await page.evaluate(() => {
+        const rect = document.getSelection()?.getRangeAt(0).getBoundingClientRect();
+        return rect ? { top: rect.top, left: rect.left } : null;
+      });
+      const box = await floating.boundingBox();
+      if (!text || !box) return 'not shown';
+      const gap = text.top - (box.y + box.height);
+      return gap >= 0 && gap < 24 && Math.abs(box.x - text.left) < 40
+        ? 'over'
+        : `bar ${String(box.x)},${String(box.y + box.height)}; text ${String(text.left)},${String(text.top)}`;
+    };
+    await expect.poll(over).toBe('over');
+    const viewport = page.locator('.de-document-editor .ui-scroll-region__viewport').first();
+    await viewport.evaluate((element) => element.scrollBy(0, 120));
+    await expect.poll(over).toBe('over');
+    // Ctrl+wheel zooms the document with focus still in it.
+    const point = await pointAt(page, 'Normal operation');
+    await page.mouse.move(point.right + 200, point.y + 80);
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, -100);
+    await page.keyboard.up('Control');
+    await expect(page.getByRole('group', { name: 'Document status' })).toContainText('125%');
+    await expect.poll(over).toBe('over');
+    // Scrolled out of view, the toolbar hides, and it comes back with the text.
+    await viewport.evaluate((element) => element.scrollBy(0, 2000));
+    await expect(floating).toBeHidden();
+    await viewport.evaluate((element) => element.scrollBy(0, -2000));
+    await expect(floating).toBeVisible();
+    await expect.poll(over).toBe('over');
+  });
+
   test('DOCE-EDITOR-4.22 inserts from the menu a typed slash opens, on pages', async ({
     lab,
     page,
