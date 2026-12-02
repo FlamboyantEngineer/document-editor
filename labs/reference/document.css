@@ -1089,13 +1089,13 @@ div.de-host-view {
  */
 :where(.de-document-editor)
   .pm-page-content
-  .doc-table-figure:not([data-split-part-index]):has(
+  .doc-table-figure:not([data-split-part-index], [data-diff-deleted-block]):has(
     > table:not([data-caption-enabled='false']),
     > * > table:not([data-caption-enabled='false'])
   ),
 :where(.de-document-editor)
   .pm-page-content
-  .doc-table-figure[data-split-part-index='0']:has(
+  .doc-table-figure[data-split-part-index='0']:not([data-diff-deleted-block]):has(
     > table:not([data-caption-enabled='false']),
     > * > table:not([data-caption-enabled='false'])
   ) {
@@ -1124,10 +1124,11 @@ div.de-host-view {
 }
 
 /* A code block is counted by what holds it with its caption, which comes first, whether the code
-   is its child or a view holds it in an element of its own, as the web layout's does. */
+   is its child or a view holds it in an element of its own, as the web layout's does; a deleted
+   copy is never counted (DOCE-VERSIONS-2.7). */
 :where(.de-document-editor)
   .pm-page-content
-  .doc-code-figure:has(
+  .doc-code-figure:not([data-diff-deleted-block]):has(
     > pre:not([data-code-block-continued='true'], [data-caption-enabled='false']),
     > * > pre:not([data-code-block-continued='true'], [data-caption-enabled='false'])
   ) {
@@ -1949,6 +1950,41 @@ a.de-contents__entry {
   box-shadow: -6px 0 0 -3px #cf222e;
 }
 
+/* A code block or an equation suggested deleted whole has no struck text of its own: its code is
+   struck as deleted text is, and its formula drawn in the deletion's color with a line through. */
+.de-document-editor [data-suggestion-split-kind='deletion'] pre > code {
+  color: #a40e26;
+  text-decoration: line-through;
+}
+
+.de-document-editor
+  .de-math[data-display='display'][data-suggestion-split-kind='deletion']
+  > :is(.de-math__drawing, math) {
+  color: #a40e26;
+  background: linear-gradient(currentcolor, currentcolor) center / 100% 1px no-repeat;
+}
+
+/* An equation's box is only its formula's, so its bar is drawn over its spacing too, as tall as a
+   line's beside it. */
+.de-document-editor .de-math[data-display='display'][data-suggestion-split-kind] {
+  position: relative;
+  box-shadow: none;
+}
+
+.de-document-editor .de-math[data-display='display'][data-suggestion-split-kind]::before {
+  content: '';
+  position: absolute;
+  inset-block: calc(3px - var(--de-equation-spacing, 6px));
+  inset-inline-start: -3px;
+  width: 3px;
+  background: #1a7f37;
+}
+
+.de-document-editor
+  .de-math[data-display='display'][data-suggestion-split-kind='deletion']::before {
+  background: #cf222e;
+}
+
 /* Tracked formatting: changed text underlined dotted, a changed block barred. */
 .de-document-editor span[data-format-change] {
   background: rgb(130 80 223 / 10%);
@@ -2191,8 +2227,8 @@ a.de-contents__entry {
 
 /* A page break's line and label are its own two marks, so the line of one that changed is drawn
    as its border's image and its bar, the label's height, takes its `::before`, in the column of
-   the other bars. */
-.de-document-editor .pm-page-content [data-page-break][data-diff-change] {
+   the other bars. The web layout draws no bar for a change, so it keeps its line there. */
+.de-document-editor:not([data-layout='web']) .pm-page-content [data-page-break][data-diff-change] {
   border-image: linear-gradient(
       to right,
       transparent,
@@ -2203,7 +2239,9 @@ a.de-contents__entry {
     1 0 0 / 1px 0 0 / 0 0 1px stretch;
 }
 
-.de-document-editor .pm-page-content [data-page-break][data-diff-change]::before {
+.de-document-editor:not([data-layout='web'])
+  .pm-page-content
+  [data-page-break][data-diff-change]::before {
   top: -8px;
   bottom: -8px;
   left: calc(var(--doc-change-bar-left, -12px) - var(--de-change-bar-inset-left, 0px));

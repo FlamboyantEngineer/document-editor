@@ -2,7 +2,8 @@
 // typed text kept as a suggested insertion, deleted text kept struck, and a split paragraph kept as
 // its halves, each attributed to the writer. The list beside the document reads the suggestions
 // (`listSuggestions`) and accepts or rejects them one by one or all at once. The table of contents
-// lists each heading as it reads now, without the text a suggestion deletes.
+// lists each heading as it reads now, without the text a suggestion deletes. An equation and a code
+// block between the last paragraphs show a deletion across objects.
 
 import { type Command, EditorState } from 'prosemirror-state';
 import { useState } from 'react';
@@ -67,6 +68,16 @@ function initialState(): EditorState {
                 text(' report for ninety days.'),
               ],
             },
+            line('Closing notes come below.'),
+            { type: 'mathBlock', attrs: { source: 'r = 1/t' } },
+            {
+              type: 'codeBlock',
+              content: [
+                { type: 'caption', content: [text('Fault report')] },
+                text('report(fault);'),
+              ],
+            },
+            line('The scope ends here.'),
           ],
         },
       ],
