@@ -45,6 +45,43 @@ interface AnchorCheck {
 const textOf = (content: Node, { from, to }: { from: number; to: number }) =>
   content.textBetween(from, to, '\n', '\ufffc');
 
+// The pending split or join whose struck block holds a position, if any.
+function struckSplitAt(content: Node, pos: number): string | null {
+  const block = content.resolve(pos).parent;
+  const id: unknown = block.attrs.suggestionSplitId;
+  return block.attrs.suggestionSplitKind === 'deletion' && typeof id === 'string' && id ? id : null;
+}
+
+// Whether a split or join is still pending in a document.
+function isPendingSplit(content: Node, id: string): boolean {
+  let found = false;
+  content.descendants((node) => {
+    found ||= node.attrs.suggestionSplitId === id;
+    return !found && !node.isTextblock;
+  });
+  return found;
+}
+
+/**
+ * Whether a suggestion read in the struck block of a pending split or join, which copied it into
+ * the blocks it inserts (DOCE-SUGGESTIONS-1.4), is now read in its copy because the split was
+ * decided, or the other way round because a decided split was brought back (DOCE-COLLAB-7.7): the
+ * same writer's, with the same text.
+ */
+function movedWithSplit(
+  { before, after }: { before: Node; after: Node },
+  held: { from: number; to: number; author: string | null },
+  now: { from: number; to: number; author: string | null },
+): boolean {
+  if (held.author !== now.author || textOf(before, held) !== textOf(after, now)) return false;
+  const decided = struckSplitAt(before, held.from);
+  const restored = struckSplitAt(after, now.from);
+  return (
+    (decided !== null && !isPendingSplit(after, decided)) ||
+    (restored !== null && !isPendingSplit(before, restored))
+  );
+}
+
 /** Remaining foreign proposals cannot be relocated or repurposed through another capability. */
 export function hasGuardAnchors(
   anchors: readonly GuardAnchor[],
@@ -74,9 +111,16 @@ export function hasGuardAnchors(
         textOf(options.before, before) === textOf(content, suggestion)
       );
     }
-    return (
+    if (
       positions.fromRelativeJSON(anchor.from) === suggestion.from &&
       positions.fromRelativeJSON(anchor.to) === suggestion.to
+    )
+      return true;
+    const before = held.get(anchor.id);
+    return (
+      !!before &&
+      !!options.before &&
+      movedWithSplit({ before: options.before, after: content }, before, suggestion)
     );
   });
 }

@@ -74,6 +74,13 @@ While the pages' view is mounted, its document element shall read `'inherit'` as
 Implementation: `src/components/document-editor/selection-read.ts`, `src/components/document-editor/pages-view.tsx`
 Verification: `src/components/document-editor/selection-read.test.tsx`, `e2e/chrome-render.spec.ts`
 
+### DOCE-EDITOR-1.11 - Held keys on a slow machine
+
+When a key's work takes longer than the keys come, as when the writer holds a key on a slow machine, the pages view shall take each typed key's text while the browser reports more input waiting for the page (`isInputPending`): the key's transaction goes to the projection and the canonical state as any other, and the view takes its state, so the next key acts on it, without drawing it. The view draws the latest state once: at the first typed key with no input waiting, before any event but a typed character (a press, another key, composition, the clipboard, a drop or the focus leaving), or once the waiting input is done; and tells the editor's events once, from the state drawn before. The host's state updates that come while input waits are held and sent together, in their order, so the host draws them in one render. Where the browser does not report waiting input, and whenever none waits, each key is drawn as it comes, as before.
+
+Implementation: `src/components/document-editor/held-keys.ts`, `src/components/document-editor/pages-view.tsx`, `src/components/document-editor/use-paged-projection.ts`
+Verification: `src/components/document-editor/pages-view.test.tsx`, `src/components/document-editor/held-keys.test.ts`, `e2e/chrome-typing.performance.spec.ts`
+
 ## DOCE-EDITOR-2 - Layouts in the browser
 
 ### DOCE-EDITOR-2.1 - Editing on pages
@@ -433,6 +440,13 @@ While the editing keeps a content limit (DOCE-EDITING-10.2), the words item shal
 Implementation: `src/components/document-editor/status-items.tsx`
 Verification: `src/components/document-editor/writing-decorations.test.tsx`
 
+### DOCE-EDITOR-5.8 - A narrow status bar
+
+The status bar shall keep its items on one line and never make the editor wider than its frame. While its start and end do not fit beside each other, its items give way one at a time, in this order: the words (`words`), the proofing menu and status (`proofing`), the zoom (`zoom`) and the layout switch (`layout`); the page, the mode, the connection, the save status and the host's own items stay. An item that gave way moves, as the bar would show it, to the popover of a button at the bar's end (`de-document-editor__status-more`, named by the `moreStatus` label; the popover `de-document-editor__status-overflow`), which shows only while an item has given way; it comes back to the bar, the last to leave first, once the room it took is free again. The bar measures itself as it is drawn and whenever it or its ends change size. In the reference sheet the menubar above the toolbar wraps its menus to a second row rather than make the editor wider.
+
+Implementation: `src/components/document-editor/document-status-bar.tsx`, `src/components/document-editor/status-fit.ts`, `labs/reference/editor-chrome.css`
+Verification: `e2e/full-editor.spec.ts`
+
 ## DOCE-EDITOR-6 - Host integration
 
 ### DOCE-EDITOR-6.1 - Notifications
@@ -732,7 +746,7 @@ Verification: `src/components/document-editor/script-entries.test.tsx`
 
 ### DOCE-EDITOR-7.8 - A change suggest mode refused
 
-While suggesting, when the writer makes a change a suggestion cannot record, which is not made (DOCE-SUGGESTIONS-1.5), the editor shall show a `warning` banner first among its own (`suggestion-refused`, `suggestionRefused`) saying why (`suggestionRefusedDetail(reason)`): a change of structure around blocks, such as a list, a split of a list item or of a block laid out across pages, a join of blocks a suggestion cannot join, a block that cannot be suggested, formatting a suggestion cannot record, an object whose deletion nothing in it names as the writer's, a split of a block holding a pending suggestion, such as another writer's, until it is decided, formatting a suggestion cannot record over the other writers' suggestions there (DOCE-SUGGESTIONS-4.6), or another change, and that the writer may stop suggesting to make it directly. The banner goes at the writer's next change of the document, and dismissed it stays hidden until the next refusal. A host reads the same reason from the state (`suggestionRefusalOf`).
+While suggesting, when the writer makes a change a suggestion cannot record, which is not made (DOCE-SUGGESTIONS-1.5), the editor shall show a `warning` banner first among its own (`suggestion-refused`, `suggestionRefused`) saying why (`suggestionRefusedDetail(reason)`): a change of structure around blocks, such as a list, a split of a list item or of a block laid out across pages, a join of blocks a suggestion cannot join, a block that cannot be suggested, formatting a suggestion cannot record, an object whose deletion nothing in it names as the writer's, a split of a block suggested for deletion or by another writer, or text typed in a block suggested for deletion, formatting a suggestion cannot record over the other writers' suggestions there (DOCE-SUGGESTIONS-4.6), or another change, and that the writer may stop suggesting to make it directly. The banner goes at the writer's next change of the document, and dismissed it stays hidden until the next refusal. A host reads the same reason from the state (`suggestionRefusalOf`).
 
 Implementation: `src/components/document-editor/banners.tsx`, `src/components/document-editor/banner-labels.ts`
 Verification: `src/components/document-editor/suggestion-refused-banner.test.tsx`
@@ -851,6 +865,8 @@ Verification: `src/components/document-panels/side-panel-counts.test.tsx`, `src/
 | `de-document-editor__status-end`        | slot      |                                                                                   | The items at the status bar's end, the layout switch and the zoom by default.                                      |
 | `de-document-editor__layout-toggle`     | slot      |                                                                                   | The status bar's page and web view buttons.                                                                        |
 | `de-document-editor__status-item`       | slot      |                                                                                   | An item of the status bar.                                                                                         |
+| `de-document-editor__status-more`       | slot      |                                                                                   | The status bar's button showing the items it has no room for (DOCE-EDITOR-5.8).                                    |
+| `de-document-editor__status-overflow`   | slot      |                                                                                   | The popover holding the status items the bar has no room for (DOCE-EDITOR-5.8).                                    |
 | `de-document-editor__proofing-status`   | slot      |                                                                                   | The status bar's proofing status and its button (DOCE-PROOFING-3.1).                                               |
 | `de-document-editor__proofing-language` | slot      |                                                                                   | The status bar's proofing menu (DOCE-PROOFING-3.5).                                                                |
 | `de-document-editor__presence`          | slot      |                                                                                   | The toolbar's avatars of the other people (DOCE-COLLAB-1.3).                                                       |

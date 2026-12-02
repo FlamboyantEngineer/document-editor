@@ -9,7 +9,15 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import type { VersionChange } from './version-compare.js';
 import { deletedBlockWidgets } from './version-deleted-widgets.js';
-import { deletedFootnotes } from './version-footnotes.js';
+import { deletedWords, OWN } from './version-deleted-words.js';
+import {
+  changedObjectMarks,
+  type DeletedObject,
+  deletedObjects,
+  isObjectBlock,
+  type ObjectEdits,
+  objectEdits,
+} from './version-objects.js';
 import type { VersionSpan } from './version-scope.js';
 
 /** How changes show: change bars only, or bars with the changed text marked in place. */
@@ -17,9 +25,6 @@ export type VersionChangeDisplay = 'bars' | 'markup';
 
 const CHANGE_ATTR = 'data-diff-change';
 const LINE_ATTR = 'data-diff-line';
-
-// What marks a decoration as a block's own change, in its spec.
-const OWN = { ownChange: true };
 
 /** What changed in a block whose text changed: a run of its text, or where text was deleted. */
 export interface ChangeLineMark {
@@ -31,6 +36,12 @@ export interface ChangeLineMark {
   readonly text: string;
   /** For a deletion: the text of each footnote whose marker it deleted, in order. */
   readonly notes?: readonly string[] | undefined;
+  /** For a deletion: each object it deleted, in order. */
+  readonly objects?: readonly DeletedObject[] | undefined;
+  /** Whether the run is an object marked whole (DOCE-VERSIONS-2.1). */
+  readonly object?: boolean | undefined;
+  /** For an object changed: an equation's older text, or the older object, drawn struck before it. */
+  readonly previous?: string | ProseMirrorNode | undefined;
 }
 
 // The positions of a change's segments in the newer version: where each starts, and its runs.
@@ -38,15 +49,20 @@ function segmentAt(change: VersionChange, index: number, start: number) {
   return change.positions[index] ?? (change.positions[index - 1] ?? start - 1) + 1;
 }
 
+const NO_OBJECT_EDITS: ObjectEdits = { inside: () => false, deletedInside: new Set(), marks: [] };
+
 /**
  * The runs of text a block whose text changed gained, and where it lost text, each by its kind: a
  * run inserted, a run deleted, or a run replaced, which is a modification on the inserted run.
+ * Given the document, an object whose text changed, such as an equation, is one run marked whole
+ * (`object`), and an object kept whose attributes changed a replaced run of its own.
  */
-export function changeLineMarks(change: VersionChange): ChangeLineMark[] {
+export function changeLineMarks(change: VersionChange, doc?: ProseMirrorNode): ChangeLineMark[] {
+  const edits = doc ? objectEdits(change, doc) : NO_OBJECT_EDITS;
   const marks: ChangeLineMark[] = [];
   const start = (change.parts[0]?.from ?? 0) + 1;
   const { segments } = change;
-  const notes = deletedFootnotes(segments, change.previousNotes);
+  const deleted = deletedObjects(change);
   let index = 0;
   segments.forEach((segment, at) => {
     const replaced =
@@ -54,158 +70,60 @@ export function changeLineMarks(change: VersionChange): ChangeLineMark[] {
       segments[at + 1]?.kind === (segment.kind === 'inserted' ? 'deleted' : 'inserted');
     if (segment.kind === 'deleted') {
       const pos = segmentAt(change, index, start);
-      // A replaced run's bar is its inserted run's.
-      if (!replaced) {
-        const deleted = notes.get(at);
-        marks.push({
-          kind: 'deletion',
-          from: pos,
-          to: pos,
-          text: segment.text,
-          ...(deleted ? { notes: deleted } : {}),
-        });
-      }
+      // A replaced run's bar is its inserted run's; a run deleted inside an object is its change.
+      if (!replaced && !edits.deletedInside.has(at))
+        marks.push(deletionMark(pos, segment.text, deleted.get(at)));
       return;
     }
     const length = segment.text.length;
     if (segment.kind === 'inserted') {
-      for (const [from, to] of ranges(change.positions.slice(index, index + length))) {
+      const inserted = change.positions
+        .slice(index, index + length)
+        .filter((pos) => !edits.inside(pos));
+      for (const [from, to] of ranges(inserted)) {
         marks.push({ kind: replaced ? 'modification' : 'insertion', from, to, text: '' });
       }
     }
     index += length;
   });
+  for (const mark of [...edits.marks, ...changedObjectMarks(change)]) {
+    marks.push({ ...mark, text: '', object: true });
+  }
   return marks;
 }
 
-// A deleted run of text, or a deleted block's text (`data-diff-block`).
-function deletedText(owner: Document, text: string, block = false): HTMLElement {
-  const element = owner.createElement('del');
-  element.setAttribute(CHANGE_ATTR, 'deletion');
-  if (block) element.setAttribute('data-diff-block', 'true');
-  element.textContent = text;
-  return element;
-}
-
-// The words of a text and the white space after each, the first with any space before it.
-function wordsOf(text: string): string[] {
-  const words = text.match(/\s*\S+\s*/gu) ?? [];
-  return words.length ? words : text ? [text] : [];
-}
-
-/** Where deleted text is drawn, and how. */
-interface DeletedWords {
-  readonly pos: number;
-  /** The texts deleted there, each a deleted block's on lines of its own when `alone`. */
-  readonly texts: readonly string[];
-  /** The widgets' key, which each word's extends. */
-  readonly key: string;
-  /** Deleted blocks' text: on lines of their own before the block's content, or after it. */
-  readonly alone?: 'before' | 'after' | undefined;
-  readonly own?: boolean | undefined;
-  /** Sets the deleted words' other attributes. */
-  readonly mark?: ((element: HTMLElement) => void) | undefined;
-  /** The text of each footnote whose marker the texts delete, in order: each struck marker's title. */
-  readonly notes?: readonly string[] | undefined;
-}
-
-// The title of each drawn word: the text of the footnotes whose markers it holds, if any.
-function footnoteTitles(drawn: readonly DrawnWord[], notes: readonly string[] = []) {
-  let next = 0;
-  return drawn.map((each) => {
-    if (each.word === null || !notes.length) return null;
-    const count = [...each.word].filter((character) => character === '￼').length;
-    const titles = notes.slice(next, next + count);
-    next += count;
-    return titles.length ? titles.join('\n') : null;
-  });
-}
-
-/** One element drawn among deleted words: a word, or a break before or after a deleted block. */
-type DrawnWord = { readonly word: string; readonly group: string } | { readonly word: null };
-
-// The elements drawn for deleted texts, in order: the words of each, a deleted block's text with a
-// break after it before the content, or before it after the content.
-function drawnWords({ texts, key, alone }: DeletedWords): DrawnWord[] {
-  const drawn: DrawnWord[] = [];
-  texts.forEach((text, index) => {
-    if (alone === 'after') drawn.push({ word: null });
-    const group = `${key}-${String(index)}`;
-    for (const word of wordsOf(text)) drawn.push({ word, group });
-    if (alone === 'before') drawn.push({ word: null });
-  });
-  return drawn;
-}
-
-/**
- * Deleted text drawn in place, word by word: each word, with the white space after it, a widget of
- * its own whose spec names the word (`insertedText`) and the text it is part of (`insertedGroup`),
- * so the pages' text layout lays the words out on the block's lines and a line can break between
- * two of them (DOCE-PAGINATION-11.11). The words of a text deleted inside a block come before what
- * follows them; deleted blocks' texts are on lines of their own, each with a break after it, or
- * before it, drawn by a widget of its own. The widgets' sides go up by 2 in drawing order, before
- * the content up to -2 and after it from 1, so a break can be drawn between any two.
- */
-function deletedWords(words: DeletedWords): Decoration[] {
-  const { pos, key, alone } = words;
-  const drawn = drawnWords(words);
-  const titles = footnoteTitles(drawn, words.notes);
-  const sideOf = (index: number) =>
-    alone === 'after' ? 1 + 2 * index : -2 * (drawn.length - index);
-  return drawn.map((each, index) => {
-    const side = sideOf(index);
-    if (each.word === null) {
-      return Decoration.widget(
-        pos,
-        (view) => {
-          const element = view.dom.ownerDocument.createElement('span');
-          element.setAttribute('data-diff-block-break', 'true');
-          return element;
-        },
-        { side, key: `${key}-break-${String(index)}` },
-      );
-    }
-    const { word, group } = each;
-    const title = titles[index] ?? null;
-    return Decoration.widget(
-      pos,
-      (view) => {
-        const element = deletedText(view.dom.ownerDocument, word, Boolean(alone));
-        words.mark?.(element);
-        // A deleted footnote's marker names its text (`data-diff-footnote`).
-        if (title !== null) {
-          element.title = title;
-          element.setAttribute('data-diff-footnote', 'true');
-        }
-        return element;
-      },
-      {
-        ...(words.own ? OWN : {}),
-        insertedText: word,
-        insertedGroup: group,
-        ...(alone ? { alone } : {}),
-        side,
-        key: `${index === 0 ? key : `${key}#${String(index)}`}${title === null ? '' : `|${title}`}`,
-      },
-    );
-  });
-}
-
-// Whether the document still shows `text` at `pos`, just before or after it, as text suggested for
-// deletion: a comparison that counts suggestions as accepted reads it as deleted, and inline markup
-// shows it once, as the suggestion, not again as a deleted run.
-function showsAsSuggestedDeletion(doc: ProseMirrorNode, pos: number, text: string): boolean {
-  const suggested = (from: number, to: number) => {
-    if (from < 0 || to > doc.content.size || doc.textBetween(from, to) !== text) return false;
-    let all = true;
-    doc.nodesBetween(from, to, (node) => {
-      if (node.isText && !node.marks.some((mark) => mark.type.name === 'deletion')) all = false;
-    });
-    return all;
+// Where a block lost a run of text, with the objects the run held.
+function deletionMark(
+  pos: number,
+  text: string,
+  objects: readonly DeletedObject[] | undefined,
+): ChangeLineMark {
+  const notes = (objects ?? []).flatMap((each) => (each.note === null ? [] : [each.note]));
+  return {
+    kind: 'deletion',
+    from: pos,
+    to: pos,
+    text,
+    ...(notes.length ? { notes } : {}),
+    ...(objects?.length ? { objects } : {}),
   };
-  return (
-    text.length > 0 && (suggested(pos - text.length, pos) || suggested(pos, pos + text.length))
-  );
+}
+
+// Whether the document still shows `text` at `pos` as text suggested for deletion: a comparison
+// that counts suggestions as accepted reads it as deleted, and inline markup shows it once, as the
+// suggestion, not again as a deleted run. The comparison may delete only part of what a suggestion
+// replaced, such as "one" of "one second" replaced by "two seconds", so the run is looked for in
+// the whole run suggested for deletion around `pos`.
+function showsAsSuggestedDeletion(doc: ProseMirrorNode, pos: number, text: string): boolean {
+  const suggested = (at: number) => {
+    const node = at >= 0 && at < doc.content.size ? doc.nodeAt(at) : null;
+    return node?.isText === true && node.marks.some((mark) => mark.type.name === 'deletion');
+  };
+  let from = pos;
+  while (suggested(from - 1)) from -= 1;
+  let to = pos;
+  while (suggested(to)) to += 1;
+  return text.length > 0 && from < to && doc.textBetween(from, to).includes(text);
 }
 
 // Runs of consecutive positions, as ranges.
@@ -227,11 +145,17 @@ function textDecorations(
   decorations: Decoration[],
 ) {
   const markup = display === 'markup';
-  for (const mark of changeLineMarks(change)) {
+  const edits = objectEdits(change, doc);
+  for (const mark of changeLineMarks(change, doc)) {
     if (mark.from !== mark.to) {
+      // An object marked whole is outlined in its change's color; a run of text as inserted.
       const attrs: Record<string, string> = { [LINE_ATTR]: mark.kind };
-      if (markup) attrs[CHANGE_ATTR] = 'insertion';
-      decorations.push(Decoration.inline(mark.from, mark.to, attrs, OWN));
+      if (markup) attrs[CHANGE_ATTR] = mark.object ? mark.kind : 'insertion';
+      if (mark.object) attrs['data-diff-object'] = mark.kind;
+      // An object is marked as a node: an inline decoration passes over an object with content.
+      const decorate = mark.object ? Decoration.node : Decoration.inline;
+      decorations.push(decorate(mark.from, mark.to, attrs, OWN));
+      if (markup && mark.previous !== undefined) decorations.push(...previousObject(mark));
       continue;
     }
     const { from, text } = mark;
@@ -239,9 +163,9 @@ function textDecorations(
     const key = `del-${display}-${String(withText)}-${String(from)}-${text}`;
     if (withText) {
       const line = (element: HTMLElement) => element.setAttribute(LINE_ATTR, 'deletion');
-      const { notes } = mark;
+      const { objects } = mark;
       decorations.push(
-        ...deletedWords({ pos: from, texts: [text], key, own: true, mark: line, notes }),
+        ...deletedWords({ pos: from, texts: [text], key, own: true, mark: line, objects }),
       );
       continue;
     }
@@ -258,12 +182,31 @@ function textDecorations(
     );
   }
   // In markup, a replaced run's deleted text shows too.
-  if (markup) replacedText(change, doc, decorations);
+  if (markup) replacedText(change, { doc, edits }, decorations);
 }
 
-// The text a block lost where it was replaced, in place before the run that replaced it.
-function replacedText(change: VersionChange, doc: ProseMirrorNode, decorations: Decoration[]) {
-  const notes = deletedFootnotes(change.segments, change.previousNotes);
+// What a changed object was, struck before it as a replaced word's text is: an equation's older
+// text, or the older object drawn as the document draws it.
+function previousObject({ from, previous }: ChangeLineMark): Decoration[] {
+  const line = (element: HTMLElement) => element.setAttribute(LINE_ATTR, 'deletion');
+  if (typeof previous === 'string') {
+    const key = `del-object-${String(from)}-${previous}`;
+    return deletedWords({ pos: from, texts: [previous], key, own: true, mark: line });
+  }
+  if (!previous) return [];
+  const objects = [{ node: previous, note: null, number: null }];
+  const key = `del-object-${String(from)}`;
+  return deletedWords({ pos: from, texts: ['￼'], key, own: true, mark: line, objects });
+}
+
+// The text a block lost where it was replaced, in place before the run that replaced it; a run
+// replaced inside an object shows as the object's change.
+function replacedText(
+  change: VersionChange,
+  { doc, edits }: { doc: ProseMirrorNode; edits: ObjectEdits },
+  decorations: Decoration[],
+) {
+  const objects = deletedObjects(change);
   let index = 0;
   const start = (change.parts[0]?.from ?? 0) + 1;
   change.segments.forEach((segment, at) => {
@@ -272,7 +215,7 @@ function replacedText(change: VersionChange, doc: ProseMirrorNode, decorations: 
       return;
     }
     const near = [change.segments[at - 1]?.kind, change.segments[at + 1]?.kind];
-    if (!near.includes('inserted')) return;
+    if (!near.includes('inserted') || edits.deletedInside.has(at)) return;
     const pos = segmentAt(change, index, start);
     const text = segment.text;
     if (showsAsSuggestedDeletion(doc, pos, text)) return;
@@ -282,7 +225,7 @@ function replacedText(change: VersionChange, doc: ProseMirrorNode, decorations: 
         texts: [text],
         key: `del-${String(pos)}-${text}`,
         own: true,
-        notes: notes.get(at),
+        objects: objects.get(at),
       }),
     );
   });
@@ -330,19 +273,50 @@ export function blockChangeDecorations(
   { display = 'markup', doc }: { display?: VersionChangeDisplay; doc: ProseMirrorNode },
 ): Decoration[] {
   const decorations: Decoration[] = [];
+  const objects = objectBlocks(change, doc);
   // A block whose text changed has a bar beside each line that changed, the others marked as
-  // kept, or as formatted when its formatting changed too.
-  const lines = change.kind === 'modification' && change.segments.length > 0;
+  // kept, or as formatted when its formatting changed too; a block without lines of text of its
+  // own is marked whole.
+  const worded =
+    (change.segments.length > 0 || Boolean(change.changedObjects?.length)) && !objects.whole;
+  const lines = change.kind === 'modification' && worded;
   const attrs: Record<string, string> = { [CHANGE_ATTR]: change.kind };
   if (lines) attrs['data-diff-lines'] = change.formatChanged ? 'formatting' : 'kept';
+  if (objects.whole) attrs['data-diff-object'] = change.kind;
   for (const part of change.parts) {
     decorations.push(Decoration.node(part.from, part.to, attrs, OWN));
   }
+  for (const { from, to } of objects.holders) {
+    const marked = { [CHANGE_ATTR]: change.kind, 'data-diff-object': change.kind };
+    decorations.push(Decoration.node(from, to, marked, OWN));
+  }
   // A moved block keeps its bar; the words its text gained and lost show as a modification's do.
   const movedWords = change.kind === 'move' && change.modified === true;
-  if (lines || (movedWords && change.segments.length > 0))
-    textDecorations(change, { display, doc }, decorations);
+  if (lines || (movedWords && worded)) textDecorations(change, { display, doc }, decorations);
   return decorations;
+}
+
+/**
+ * How a change's block is marked as an object (DOCE-VERSIONS-2.1): whole, when it has no lines of
+ * text of its own, such as a display equation or a rule; or through the figures whose captions are
+ * its parts, when the figure is new or its picture changed.
+ */
+function objectBlocks(change: VersionChange, doc: ProseMirrorNode) {
+  const holders: { from: number; to: number }[] = [];
+  let whole = false;
+  for (const { from, to } of change.parts) {
+    if (to > doc.content.size) continue;
+    const node = doc.nodeAt(from);
+    if (node && isObjectBlock(node)) whole = true;
+    const $part = doc.resolve(from);
+    const holder = $part.parent;
+    const pictured = change.kind === 'insertion' || change.structureChanged === true;
+    if ($part.depth > 0 && pictured && isObjectBlock(holder)) {
+      const at = $part.before();
+      holders.push({ from: at, to: at + holder.nodeSize });
+    }
+  }
+  return { whole, holders };
 }
 
 /** The decorations a set shows for the own change of the block in a span. */

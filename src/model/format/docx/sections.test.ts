@@ -141,6 +141,12 @@ describe('section styles', () => {
     expect(heading1).toContain('<w:outlineLvl w:val="0"/>');
   });
 
+  it('DOCE-FORMAT-5.4 keeps a section’s captions in the document’s text color, as the editor draws them', () => {
+    const caption = styleOf(styles, 'Section1TableCaption');
+    expect(caption).toContain('<w:sz w:val="28"/>');
+    expect(caption).not.toContain('0000AA');
+  });
+
   it('DOCE-FORMAT-5.4 gives the section’s paragraphs its styles and the others the template’s', () => {
     const [body = '', annex = ''] = document.split('<w:sectPr>');
     expect(body).toContain('<w:pStyle w:val="Heading1"/>');

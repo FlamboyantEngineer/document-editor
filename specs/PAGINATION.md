@@ -621,6 +621,20 @@ When the editor's dispatch body commits another transaction in place of one the 
 Implementation: `src/pagination/canonical-change.ts`, `src/pagination/projection-session.ts`, `src/components/document-editor/use-paged-projection.ts`
 Verification: `src/pagination/projection-session.test.ts`, `src/components/document-editor/use-paged-projection.test.ts`, `e2e/session-room.spec.ts`
 
+### DOCE-PAGINATION-7.27 - A caret not yet reported kept over measured drawings
+
+A change the editor makes itself from what it measures after a render, such as the change bars it draws from the lines it measures, shall first have the view read the selection the browser shows, on the pages and in the web layout: a caret a key moved that the browser has not reported yet, such as End's or Home's right after typing while the pages are laid out again, stays, and the next key acts there. The side of a forced line start the browser drew that caret on is noted before the view reads it, as from the browser's report (DOCE-PAGINATION-11.7), so a caret End put at a line's end stays there.
+
+Implementation: `src/components/document-editor/change-lines-measure.ts`, `src/utils/dom-selection.ts`, `src/pagination/forced-caret.ts`
+Verification: `e2e/version-cases.spec.ts`, `src/utils/dom-selection.test.ts`, `e2e/layout-invariant.spec.ts`
+
+### DOCE-PAGINATION-7.28 - A key right after a drag
+
+A key the writer presses right after releasing a drag that selected text, on the pages or in the web layout, shall act on the caret or selection that key gives, never on the dragged selection: when the browser takes the key before the tasks the release queued, the view reads the selection the browser shows before the engine draws the one it held back during the drag, so that draw shows the key's caret and does not put the dragged selection back over it.
+
+Implementation: `src/utils/dom-selection.ts`
+Verification: `src/utils/dom-selection.test.ts`, `e2e/caret-keys.spec.ts`
+
 ## DOCE-PAGINATION-8 - Page headers and footers
 
 ### DOCE-PAGINATION-8.1 - Room for headers and footers

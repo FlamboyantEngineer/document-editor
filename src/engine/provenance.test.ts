@@ -6,6 +6,7 @@ import { documentSchema, parseMarkup } from '../../test/document-markup.js';
 import { documentAuthors } from './authorship.js';
 import { automationKey } from './automation.js';
 import { createElementIds } from './element-ids.js';
+import { suggestTransaction } from './suggestions.js';
 import { markRemote } from './transaction-kind.js';
 
 const AGENT_TEXT = '<p data-id="aaaa0001">Hi <span data-au="agent" data-ai="s1">there</span></p>';
@@ -129,5 +130,71 @@ describe('contributor marks', () => {
     const state = EditorState.create({ doc, plugins: [createElementIds({ author: () => 'bea' })] });
     const laidOut = state.tr.replaceWith(0, doc.content.size, page('One more').content);
     expect(runs(state.applyTransaction(laidOut).state.doc).join()).not.toContain('bea');
+  });
+});
+
+// A paragraph holding an assistant's pending insertion, which carries its contributor mark, and a
+// paragraph after it, in Bea's editor.
+function withAssistantInsertion() {
+  const { contributor, insertion } = documentSchema.marks;
+  if (!contributor || !insertion) throw new Error('Missing marks.');
+  const marks = [
+    contributor.create({ dataAuthor: 'agent', dataAiSession: 's1' }),
+    insertion.create({ dataId: 'b0000001', dataAuthor: 'agent' }),
+  ];
+  const paragraph = (id: string, ...content: Node[]) =>
+    documentSchema.node('paragraph', { id }, content);
+  const doc = documentSchema.node('doc', null, [
+    paragraph(
+      'aaaa0001',
+      documentSchema.text('Faults are logged'),
+      documentSchema.text(' daily', marks),
+    ),
+    paragraph('aaaa0002', documentSchema.text('Alarms ring')),
+  ]);
+  return EditorState.create({ doc, plugins: [createElementIds({ author: () => 'bea' })] });
+}
+
+// The state after Bea suggests `change`, with what the plugins append to it.
+function suggestAs(state: EditorState, change: Transaction): EditorState {
+  let id = 0;
+  const suggested = suggestTransaction(change, state, {
+    author: 'bea',
+    newId: () => `c000000${String((id += 1))}`,
+  });
+  if (!suggested) throw new Error('Refused.');
+  return state.applyTransaction(suggested).state;
+}
+
+describe('contributor marks of copied text', () => {
+  it('DOCE-COLLAB-3.3 keeps the writers of the text a suggested split copies into its halves', () => {
+    const state = withAssistantInsertion();
+    const split = suggestAs(state, state.tr.split(4));
+    // The struck paragraph and both halves keep the assistant as the writer of its text.
+    expect(runs(split.doc).filter((run) => run.startsWith(' daily'))).toEqual([
+      ' daily:agent/s1',
+      ' daily:agent/s1',
+    ]);
+  });
+
+  it('DOCE-COLLAB-3.3 keeps the writers of the text a suggested join copies into its paragraph', () => {
+    const { contributor } = documentSchema.marks;
+    if (!contributor) throw new Error('Missing contributor.');
+    const doc = documentSchema.node('doc', null, [
+      documentSchema.node('paragraph', { id: 'aaaa0001' }, documentSchema.text('One')),
+      documentSchema.node(
+        'paragraph',
+        { id: 'aaaa0002' },
+        documentSchema.text('two', [
+          contributor.create({ dataAuthor: 'agent', dataAiSession: 's1' }),
+        ]),
+      ),
+    ]);
+    const state = EditorState.create({ doc, plugins: [createElementIds({ author: () => 'bea' })] });
+    const joined = suggestAs(state, state.tr.delete(4, 6));
+    expect(runs(joined.doc).filter((run) => run.startsWith('two'))).toEqual([
+      'two:agent/s1',
+      'two:agent/s1',
+    ]);
   });
 });

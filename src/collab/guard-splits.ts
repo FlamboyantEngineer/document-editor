@@ -1,10 +1,16 @@
 import type { Mark, Node } from 'prosemirror-model';
+import { EditorState } from 'prosemirror-state';
 
-// The suggested splits and joins of a document, by suggestion id: the blocks each strikes, and
-// whether it inserts a block beside them, which a suggested deletion of whole blocks does not.
+interface Placed {
+  readonly node: Node;
+  readonly pos: number;
+}
+
+// The suggested splits and joins of a document, by suggestion id: the blocks each strikes and the
+// blocks it inserts beside them; a suggested deletion of whole blocks inserts none.
 interface SuggestedSplit {
-  readonly struck: Node[];
-  inserts: boolean;
+  readonly struck: Placed[];
+  readonly inserted: Placed[];
 }
 
 const splitsOf = new WeakMap<Node, ReadonlyMap<string, SuggestedSplit>>();
@@ -13,13 +19,12 @@ function readSplits(doc: Node): ReadonlyMap<string, SuggestedSplit> {
   const known = splitsOf.get(doc);
   if (known) return known;
   const splits = new Map<string, SuggestedSplit>();
-  doc.descendants((node) => {
+  doc.descendants((node, pos) => {
     const id: unknown = node.attrs.suggestionSplitId;
     const kind: unknown = node.attrs.suggestionSplitKind;
     if (typeof id === 'string' && id && (kind === 'deletion' || kind === 'insertion')) {
-      const split = splits.get(id) ?? { struck: [], inserts: false };
-      if (kind === 'deletion') split.struck.push(node);
-      else split.inserts = true;
+      const split = splits.get(id) ?? { struck: [], inserted: [] };
+      (kind === 'deletion' ? split.struck : split.inserted).push({ node, pos });
       splits.set(id, split);
     }
     return !node.isTextblock;
@@ -28,9 +33,12 @@ function readSplits(doc: Node): ReadonlyMap<string, SuggestedSplit> {
   return splits;
 }
 
+const isSuggestion = (mark: Mark) =>
+  mark.type.name === 'insertion' || mark.type.name === 'deletion';
+
 // Whether a mark is a suggestion other than the split's own, by a writer other than the actor.
 const othersSuggestion = (mark: Mark, split: string, actor: string | null) =>
-  (mark.type.name === 'insertion' || mark.type.name === 'deletion') &&
+  isSuggestion(mark) &&
   mark.attrs.dataId !== split &&
   (actor === null || mark.attrs.dataAuthor !== actor);
 
@@ -43,16 +51,62 @@ function holdsOthers(node: Node, split: string, actor: string | null): boolean {
   return held;
 }
 
-/**
- * Whether a change suggests splitting or joining a block that holds another writer's pending
- * suggestion: its halves or joined block would hold that suggestion's text as the splitter's own,
- * so deciding the split would decide it (DOCE-SUGGESTIONS-1.4).
- */
-export function splitsOverOthers(before: Node, after: Node, actor: string | null): boolean {
-  const previous = readSplits(before);
-  for (const [id, split] of readSplits(after)) {
-    if (!split.inserts || previous.has(id)) continue;
-    if (split.struck.some((node) => holdsOthers(node, id, actor))) return true;
+// The inline content of blocks in order, as runs of text with their marks other than the split's
+// own suggestion marks, adjacent runs with the same marks joined.
+function runsOf(blocks: readonly Placed[], split: string): string {
+  const runs: { text: string; marks: string }[] = [];
+  for (const { node } of blocks) {
+    node.descendants((child) => {
+      if (!child.isInline) return true;
+      const marks = JSON.stringify(
+        child.marks.filter((mark) => !isSuggestion(mark) || mark.attrs.dataId !== split),
+      );
+      const text = child.isText ? (child.text ?? '') : JSON.stringify(child.toJSON());
+      const last = runs.at(-1);
+      if (last?.marks === marks) last.text += text;
+      else runs.push({ text, marks });
+      return false;
+    });
   }
-  return false;
+  return JSON.stringify(runs);
+}
+
+/**
+ * The document a change leaves, as the guard judges it: a writer's new suggested split or join
+ * whose struck blocks hold another writer's pending suggestion must copy that text into the blocks
+ * it inserts, marks and all, so the suggestion stays pending whichever way the split is decided
+ * (DOCE-SUGGESTIONS-1.4). Those copies are read as the split's own text, which they are while it is
+ * pending, so the rest of the guard judges a split that copies nothing. Null when such a split's
+ * inserted blocks are not a faithful copy of the blocks it strikes, which would decide or change
+ * the other writer's suggestion with it; a writer who may edit is then judged on the document as
+ * it is.
+ */
+export function readSplitCopies(
+  before: Node,
+  after: Node,
+  { actor, edit }: { actor: string | null; edit: boolean },
+): Node | null {
+  const previous = readSplits(before);
+  const copied: { split: string; blocks: Placed[] }[] = [];
+  for (const [id, split] of readSplits(after)) {
+    if (!split.inserted.length || previous.has(id)) continue;
+    if (!split.struck.some(({ node }) => holdsOthers(node, id, actor))) continue;
+    if (runsOf(split.struck, id) !== runsOf(split.inserted, id)) return edit ? after : null;
+    copied.push({ split: id, blocks: split.inserted });
+  }
+  if (!copied.length) return after;
+  const tr = EditorState.create({ doc: after }).tr;
+  for (const { split, blocks } of copied) {
+    for (const { node, pos } of blocks) {
+      node.descendants((child, offset) => {
+        const from = pos + 1 + offset;
+        for (const mark of child.marks) {
+          if (othersSuggestion(mark, split, actor))
+            tr.removeMark(from, from + child.nodeSize, mark);
+        }
+        return !child.isInline;
+      });
+    }
+  }
+  return tr.doc;
 }
