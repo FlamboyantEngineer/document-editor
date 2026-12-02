@@ -8,12 +8,13 @@ import * as Y from '@y/y';
 import * as delta from 'lib0/delta';
 import { Fragment, Mark, type MarkType, type Node, type Schema } from 'prosemirror-model';
 import { orderMarks } from '../model/schema/mark-order.js';
-import { appendFlow, type FlowWriter, readFlow, unitAt } from './flow.js';
+import { appendFlow, type FlowWriter, markerOf, readFlow, unitAt } from './flow.js';
 import {
   IN_KEY,
   isFlowContainer,
   ROOM_LAYOUT,
   type RoomLayout,
+  TYPE_KEY,
   type Wrapper,
 } from './room-layout.js';
 
@@ -98,9 +99,12 @@ function sharedEntries(node: Node, name: string, value: unknown): [string, unkno
   return Object.entries(value as Format).map(([key, text]) => [name + KEY_DOT + key, text]);
 }
 
-// Attributes left at their default are not stored, so a schema can add an attribute with a default
-// without rewriting every shared document.
-function storedAttrs(node: Node): Format | null {
+/**
+ * A node's attributes as a room stores them, null when all are at their default. Attributes left
+ * at their default are not stored, so a schema can add an attribute with a default without
+ * rewriting every shared document.
+ */
+export function storedAttrs(node: Node): Format | null {
   const attrs: Format = {};
   const specs = node.type.spec.attrs ?? {};
   for (const [name, value] of Object.entries(node.attrs)) {
@@ -138,6 +142,22 @@ function blockDelta(
   return builder.done();
 }
 
+/** A block of a flow as the flow holds it: a textblock's marker, or the block's own type. */
+export function flowBlockDelta(node: Node, wrappers: readonly Wrapper[]): AnyDelta {
+  return node.isTextblock
+    ? markerOf(node, { writer: flowWriter, wrappers })
+    : blockDelta(node, { layout: 'flow', wrappers });
+}
+
+/** The attributes of a block's marker or type in a flow, its wrappers among them. */
+export function flowAttrs(node: Node, wrappers: readonly Wrapper[]): Format {
+  const attrs: Format = node.isTextblock
+    ? { [TYPE_KEY]: node.type.name, ...storedAttrs(node) }
+    : { ...storedAttrs(node) };
+  if (wrappers.length > 0) attrs[IN_KEY] = wrappers;
+  return attrs;
+}
+
 /** The node as a finished delta, from the cache when this node was converted before. */
 export function nodeToDelta(node: Node, layout: RoomLayout = ROOM_LAYOUT): AnyDelta {
   const cache = caches[layout];
@@ -150,9 +170,9 @@ export function nodeToDelta(node: Node, layout: RoomLayout = ROOM_LAYOUT): AnyDe
 }
 
 /** A node's children as an unnamed delta without attributes, for diffing content alone. */
-export function contentToDelta(content: Fragment): AnyDelta {
+export function contentToDelta(content: Fragment, layout: RoomLayout = ROOM_LAYOUT): AnyDelta {
   const builder = delta.create();
-  appendContent(builder, content, ROOM_LAYOUT);
+  appendContent(builder, content, layout);
   return builder.done();
 }
 
@@ -244,6 +264,19 @@ function contentOf(
       },
     }),
   );
+}
+
+/** A flow container's content from its flow's delta, read in the flowing layout. */
+export function flowContentOf(
+  schema: Schema,
+  value: AnyDelta,
+  at: { type: Node['type']; id: string | null; shared?: (() => Y.Type | undefined) | undefined },
+): Fragment {
+  return contentOf(schema, value, {
+    reading: { layout: 'flow', shared: at.shared },
+    type: at.type,
+    id: at.id,
+  });
 }
 
 function insertedNodes(

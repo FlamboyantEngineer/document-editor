@@ -18,9 +18,10 @@ import {
 import { documentSchema } from '../../test/document-markup.js';
 import { suggestTransaction } from '../engine/suggestions.js';
 import { type DocumentFile, readDocumentFile } from '../model/index.js';
-import { CONTENT_TYPE, writeContent } from './delta.js';
+import { CONTENT_TYPE, readContent, writeContent } from './delta.js';
 import type { GuardPermissions } from './guard-comments.js';
 import { openRoomChangeGuard } from './room-change-guard.js';
+import type { RoomLayout } from './room-layout.js';
 
 type Content = DocumentFile['sections'][number]['content'];
 
@@ -50,27 +51,29 @@ function nodeType(name: string) {
 }
 
 interface Room {
+  readonly layout?: RoomLayout | undefined;
   readonly relay: ReturnType<typeof createRelayRoom>;
   readonly ada: HeadlessEditor;
   readonly grace: HeadlessEditor;
 }
 
-function openRoom(content: Content): Room {
+function openRoom(content: Content, layout?: RoomLayout): Room {
   const file = { formatVersion: 1, sections: [{ name: null, content }] } as DocumentFile;
   const start = readDocumentFile(file, documentSchema).doc;
   const seed = new Y.Doc();
-  writeContent(seed.get(CONTENT_TYPE), start);
+  writeContent(seed.get(CONTENT_TYPE), start, layout);
   const relay = createRelayRoom(seed, { echo: true });
   const join = (client: number) => {
     const doc = relay.join(client);
-    return headlessEditor(sharedDocument(relay.room) as Node, {
+    return headlessEditor(sharedDocument(relay.room, layout) as Node, {
       doc,
+      layout,
       manual: true,
       isRemoteOrigin: (origin) => origin === 'network',
       unconfirmedUpdates: relay.unconfirmed(doc),
     });
   };
-  const room = { relay, ada: join(1), grace: join(2) };
+  const room = { layout, relay, ada: join(1), grace: join(2) };
   settle(room);
   return room;
 }
@@ -187,7 +190,7 @@ function wordCount(doc: Node, word: string): number {
 // What is wrong after two edits: words lost, doubled or back, or editors that differ.
 function faults(room: Room, edits: readonly string[]): string[] {
   const found: string[] = [];
-  const shared = sharedDocument(room.relay.room) as Node;
+  const shared = sharedDocument(room.relay.room, room.layout) as Node;
   if (!room.ada.state.doc.eq(shared) || !room.grace.state.doc.eq(shared)) found.push('differs');
   const removed = new Set(edits.flatMap((name) => EDITS[name]?.removes ?? []));
   const added = edits.flatMap((name, index) =>
@@ -203,8 +206,12 @@ function faults(room: Room, edits: readonly string[]): string[] {
 
 type Timing = 'at once, Ada first' | 'at once, Grace first' | 'Grace waits';
 
-function play(first: string, second: string, timing: Timing): string[] {
-  const room = openRoom(PARAGRAPHS);
+function play(
+  [first, second]: readonly [string, string],
+  timing: Timing,
+  layout?: RoomLayout,
+): string[] {
+  const room = openRoom(PARAGRAPHS, layout);
   const { relay, ada, grace } = room;
   if (timing === 'Grace waits') {
     // Ada's change reaches Grace's shared document while her editor has not applied it yet.
@@ -222,25 +229,32 @@ function play(first: string, second: string, timing: Timing): string[] {
   return faults(room, [first, second]);
 }
 
-// Pairs that also need typed text sent where it was typed (the inline text diff, findings B and
-// G), which this matrix does not cover yet.
-const INLINE_TEXT = new Set(['delete gamma | delete three..beta (Grace waits)']);
-
-describe('changes that move text, made at once (DOCE-COLLAB-4.8, DOCE-COLLAB-4.9)', () => {
+// Every pair of edits, at every timing, and what is wrong after each.
+function matrixFaults(layout?: RoomLayout): string[] {
   const names = Object.keys(EDITS);
   const timings: Timing[] = ['at once, Ada first', 'at once, Grace first', 'Grace waits'];
-  it('keeps every word once, where it was typed, for every pair of edits and timing', () => {
-    const failures: string[] = [];
-    for (const timing of timings) {
-      for (const first of names) {
-        for (const second of names) {
-          const pair = `${first} | ${second} (${timing})`;
-          const found = INLINE_TEXT.has(pair) ? [] : play(first, second, timing);
-          if (found.length > 0) failures.push(`${pair}: ${found.join(', ')}`);
-        }
+  const failures: string[] = [];
+  for (const timing of timings) {
+    for (const first of names) {
+      for (const second of names) {
+        const pair = `${first} | ${second} (${timing})`;
+        const found = play([first, second], timing, layout);
+        if (found.length > 0) failures.push(`${pair}: ${found.join(', ')}`);
       }
     }
-    expect(failures).toEqual([]);
+  }
+  return failures;
+}
+
+describe('changes that move text, made at once (DOCE-COLLAB-4.8, DOCE-COLLAB-4.9)', () => {
+  it('keeps every word once, where it was typed, for every pair of edits and timing', () => {
+    expect(matrixFaults()).toEqual([]);
+  });
+
+  it('DOCE-COLLAB-6.10 keeps them on the flowing layout, which repairs nothing', () => {
+    const room = openRoom(PARAGRAPHS, 'flow').relay.room.get(CONTENT_TYPE);
+    expect(JSON.stringify(room.toDelta({ deep: true }))).toContain('¶');
+    expect(matrixFaults('flow')).toEqual([]);
   });
 
   it('carries typing made offline into the paragraph another writer joined meanwhile', () => {
@@ -365,12 +379,12 @@ describe('changes made one after the other (DOCE-COLLAB-4.9)', () => {
 
   // The limit of the tree layout that the flowing layout removes (DOCE-COLLAB-6.10): the deleted
   // word typed again in one insert with a change that copies the text around it, as a paste does.
-  // These fail on the tree layout and must pass once the flowing layout takes the room.
-  it.fails.each([
+  // These fail on the tree layout and pass on the flowing one, which copies nothing.
+  const PASTES: [string, string, (editor: HeadlessEditor) => void][] = [
     [
       'turning the paragraph into a heading',
       'three ',
-      (editor: HeadlessEditor) =>
+      (editor) =>
         apply(editor, (doc) => {
           const { node, start } = blockAt(doc, at(doc, 'one'));
           return editor.state.tr
@@ -381,24 +395,42 @@ describe('changes made one after the other (DOCE-COLLAB-4.9)', () => {
     [
       'typing over a selection across paragraphs',
       'beta ',
-      (editor: HeadlessEditor) =>
+      (editor) =>
         apply(editor, (doc) =>
           editor.state.tr.insertText('beta ', at(doc, 'four'), at(doc, 'gamma')),
         ),
     ],
-  ])('keeps a deleted word pasted again while %s (tree layout limit)', (_name, word, paste) => {
-    const room = openRoom([
-      paragraph('0000000a', 'intro'),
-      paragraph('0000000b', 'one two three four'),
-      paragraph('0000000c', 'alpha beta gamma delta'),
-    ]);
+  ];
+  const pasteAgain = (
+    layout: RoomLayout,
+    word: string,
+    paste: (editor: HeadlessEditor) => void,
+  ) => {
+    const room = openRoom(
+      [
+        paragraph('0000000a', 'intro'),
+        paragraph('0000000b', 'one two three four'),
+        paragraph('0000000c', 'alpha beta gamma delta'),
+      ],
+      layout,
+    );
     replaceText(room.grace, word, '');
     settle(room);
     paste(room.ada);
     const shown = textsOf(room.ada.state.doc);
     settle(room);
-    expect(textsOf(sharedDocument(room.relay.room) as Node)).toEqual(shown);
-  });
+    const shared = readContent(documentSchema, room.relay.room.get(CONTENT_TYPE), layout) as Node;
+    expect(textsOf(shared)).toEqual(shown);
+    expect(room.ada.state.doc.eq(shared) && room.grace.state.doc.eq(shared)).toBe(true);
+  };
+  it.fails.each(PASTES)(
+    'keeps a deleted word pasted again while %s (tree layout limit)',
+    (_name, word, paste) => pasteAgain('tree', word, paste),
+  );
+  it.each(PASTES)(
+    'DOCE-COLLAB-6.10 keeps a deleted word pasted again while %s on the flowing layout',
+    (_name, word, paste) => pasteAgain('flow', word, paste),
+  );
 });
 
 describe('element ids after a rebase (DOCE-COLLAB-4.9)', () => {
