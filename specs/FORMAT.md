@@ -361,7 +361,7 @@ Verification: `src/model/format/stored-format-golden.test.ts`
 
 The editing plugins (DOCE-EDITING-3.1) shall run in a recorded order of plugin keys, with and without a template and from `createDocumentEditing` and its kit extension alike, and `FRAGMENT_RULES` shall record which types split, the attributes their whole block takes, and which join or continue by their own rule, naming only schema types and attributes.
 
-The body selection view runs after footnote numbering and before the comment draft plugin so both editor configurations draw and edit a selection over section bodies (DOCE-EDITING-2.6).
+The marks on the entries of suggested footnote markers (DOCE-FOOTNOTES-1.8) follow footnote numbering, and the body selection view runs after them and before the comment draft plugin so both editor configurations draw and edit a selection over section bodies (DOCE-EDITING-2.6).
 
 Implementation: `src/engine/document-editing.ts`, `src/model/pagination/fragments.ts`
 Verification: `src/engine/features.test.ts`

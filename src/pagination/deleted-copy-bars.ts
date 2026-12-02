@@ -61,7 +61,8 @@ function decorate(state: { doc: EditorView['state']['doc'] }, insets: CopyInsets
   const placed: Decoration[] = [];
   for (const [pos, inset] of insets) {
     const node = pos < state.doc.content.size ? state.doc.nodeAt(pos) : null;
-    if (!node?.isTextblock) continue;
+    // A text block's bar, or a block held with its caption, whose bar spans both.
+    if (!node?.isTextblock && node?.type.spec.unstored !== true) continue;
     const style = `--de-change-bar-inset-left: ${String(inset.left)}px; --de-change-bar-inset-right: ${String(inset.right)}px;`;
     placed.push(Decoration.node(pos, pos + node.nodeSize, { style }));
   }

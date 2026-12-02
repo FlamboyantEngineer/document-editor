@@ -88,6 +88,15 @@ export interface VersionChange {
    * its older text, null for another object, when it marked footnotes.
    */
   readonly previousNotes?: readonly (string | null)[] | undefined;
+  /** For the same block: the number each of those footnotes had in the older version. */
+  readonly previousNoteNumbers?: readonly (number | null)[] | undefined;
+  /**
+   * For a block both versions hold: the positions of the objects in its text both versions keep
+   * whose attributes or content changed, such as a mention's person or a picture's source.
+   */
+  readonly changedObjects?: readonly number[] | undefined;
+  /** For a block both versions hold: the object of each object character of its older text. */
+  readonly previousObjects?: readonly ProseMirrorNode[] | undefined;
 }
 
 /** An older version read once, so newer versions are compared with it without reading it again. */
@@ -135,30 +144,38 @@ function kindOf(
   return facts.generated && options.generated ? 'modification' : null;
 }
 
+// What changed in a block both versions hold, apart from its text. A changed kind, container or
+// object, such as a heading's level, a list's kind, a cell's span or an image's source, changes
+// what the block holds, as an edit of its text does.
+function editsOf(newer: VersionBlock, older: VersionBlock) {
+  const targets = changedTargets(newer, older);
+  const structureChanged = newer.container !== older.container;
+  const formatChanged =
+    newer.containerFormat !== older.containerFormat ||
+    withoutLengths(newer.format) !== withoutLengths(older.format);
+  const edited =
+    newer.authored !== older.authored ||
+    targets.length > 0 ||
+    structureChanged ||
+    newer.content !== older.content;
+  return { targets, structureChanged, formatChanged, edited };
+}
+
 function changeOf(
   newer: VersionBlock,
   older: VersionBlock,
   { moved, options }: { moved: boolean; options: CompareOptions },
 ): VersionChange | null {
   const textChanged = newer.text !== older.text;
-  const targets = changedTargets(newer, older);
-  const structureChanged = newer.container !== older.container;
-  const formatChanged =
-    newer.containerFormat !== older.containerFormat ||
-    withoutLengths(newer.format) !== withoutLengths(older.format);
-  // A changed kind, container or object, such as a heading's level, a list's kind, a cell's span or
-  // an image's source, changes what the block holds, as an edit of its text does.
-  const edited =
-    newer.authored !== older.authored ||
-    targets.length > 0 ||
-    structureChanged ||
-    newer.content !== older.content;
+  const { targets, structureChanged, formatChanged, edited } = editsOf(newer, older);
   const generated = textChanged || newer.generated !== older.generated;
   // Without a text change, runs that changed length were formatted apart or together.
   const formatted = formatChanged || (!textChanged && newer.format !== older.format);
   const kind = kindOf({ moved, edited, formatted, generated }, options);
   if (!kind) return null;
   const modified = kind === 'modification' || (kind === 'move' && edited);
+  const segments = textChanged ? diffText(older.text, newer.text) : [];
+  const changedObjects = modified ? changedObjectsOf(newer, older, segments) : [];
   return {
     kind,
     id: newer.id,
@@ -166,7 +183,7 @@ function changeOf(
     at: null,
     text: newer.text,
     previousText: older.text,
-    segments: textChanged ? diffText(older.text, newer.text) : [],
+    segments,
     positions: newer.positions,
     formatChanged: modified && formatChanged,
     ...(kind === 'move' ? { modified } : {}),
@@ -174,6 +191,7 @@ function changeOf(
     targets,
     generated: kind === 'modification' && !edited,
     ...footnotesOf(newer, older),
+    ...(changedObjects.length ? { changedObjects } : {}),
   };
 }
 
@@ -181,7 +199,40 @@ function changeOf(
 const footnotesOf = (newer: VersionBlock, older: VersionBlock) => ({
   ...(newer.note === undefined ? {} : { note: newer.note }),
   ...(older.objectNotes ? { previousNotes: older.objectNotes } : {}),
+  ...(older.objectNumbers ? { previousNoteNumbers: older.objectNumbers } : {}),
+  ...(older.objectNodes.length ? { previousObjects: older.objectNodes } : {}),
 });
+
+/**
+ * The positions of the objects a block's text keeps whose value changed: each object character
+ * the segments keep, or every one when the text is unchanged, paired with its older one.
+ */
+function changedObjectsOf(
+  newer: VersionBlock,
+  older: VersionBlock,
+  segments: readonly TextSegment[],
+): number[] {
+  const values = (block: VersionBlock) => block.objectValues.join('\u0000');
+  if (values(newer) === values(older)) return [];
+  const changed: number[] = [];
+  const at = { older: 0, newer: 0, index: 0 };
+  const read = segments.length ? segments : [{ kind: 'kept' as const, text: newer.text }];
+  for (const { kind, text } of read) {
+    for (const character of text) {
+      const object = character === '￼';
+      if (
+        kind === 'kept' &&
+        object &&
+        older.objectValues[at.older] !== newer.objectValues[at.newer]
+      )
+        changed.push(newer.positions[at.index] ?? -1);
+      if (object && kind !== 'inserted') at.older += 1;
+      if (object && kind !== 'deleted') at.newer += 1;
+      if (kind !== 'deleted') at.index += 1;
+    }
+  }
+  return changed.filter((pos) => pos >= 0);
+}
 
 const insertionOf = (block: VersionBlock): VersionChange => {
   const owner = captionOwner(block);
