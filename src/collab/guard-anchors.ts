@@ -65,19 +65,20 @@ function isPendingSplit(content: Node, id: string): boolean {
 /**
  * Whether a suggestion read in the struck block of a pending split or join, which copied it into
  * the blocks it inserts (DOCE-SUGGESTIONS-1.4), is now read in its copy because the split was
- * decided: the same writer's, with the same text.
+ * decided, or the other way round because a decided split was brought back (DOCE-COLLAB-7.7): the
+ * same writer's, with the same text.
  */
 function movedWithSplit(
   { before, after }: { before: Node; after: Node },
   held: { from: number; to: number; author: string | null },
   now: { from: number; to: number; author: string | null },
 ): boolean {
-  const split = struckSplitAt(before, held.from);
+  if (held.author !== now.author || textOf(before, held) !== textOf(after, now)) return false;
+  const decided = struckSplitAt(before, held.from);
+  const restored = struckSplitAt(after, now.from);
   return (
-    split !== null &&
-    !isPendingSplit(after, split) &&
-    held.author === now.author &&
-    textOf(before, held) === textOf(after, now)
+    (decided !== null && !isPendingSplit(after, decided)) ||
+    (restored !== null && !isPendingSplit(before, restored))
   );
 }
 

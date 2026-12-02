@@ -133,7 +133,10 @@ export function checkDocumentChange(options: ContentGuardOptions): boolean {
 // their decision does: each as it was when it went, no other suggestion brought in or changed, and
 // taking them away again a change the writer may make (DOCE-COLLAB-7.7).
 function isRestoration({ before, after, actor, permissions, taken }: ContentGuardOptions): boolean {
-  if (!taken || restoredSuggestions(before, after, taken) === null) return false;
+  if (!taken) return false;
+  // A split brought back copies the other suggestions it carried, read as its own text.
+  const judged = readSplitCopies(before, after, { actor, edit: permissions.edit });
+  if (judged === null || restoredSuggestions(before, judged, taken) === null) return false;
   return checkDocumentChange({ before: after, after: before, actor, permissions });
 }
 

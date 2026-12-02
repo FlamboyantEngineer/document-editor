@@ -418,3 +418,36 @@ it('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.12 accepts suggested pasted paragraphs be
   forged.delete(copy, copy + 1);
   expect(check(forged.doc)).toBe(false);
 });
+
+it.each([
+  ['may only suggest', false],
+  ['may edit', true],
+])(
+  'DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.4 lets a writer who %s suggest a split beside another writer’s pending insertion',
+  (_label, edit) => {
+    const initial = EditorState.create({ doc: readFixture(file) });
+    let start = 0;
+    initial.doc.descendants((node, pos) => {
+      if (node.isText) start = pos;
+    });
+    const typed = initial.tr.insertText(' now', start + 'Original text'.length);
+    const inserted = suggestTransaction(typed, initial, {
+      author: 'other',
+      newId: () => 'b0000001',
+    });
+    if (!inserted) throw new Error('Unsupported proposal.');
+    const before = initial.apply(inserted).doc;
+    const state = EditorState.create({
+      doc: before,
+      plugins: [createElementIds({ author: () => 'writer' })],
+    });
+    const split = suggestTransaction(state.tr.split(start + 4), state, {
+      author: 'writer',
+      newId: () => 'c0000001',
+    });
+    if (!split) throw new Error('Unsupported proposal.');
+    const after = state.applyTransaction(split).state.doc;
+    const permissions = { edit, suggest: true, comment: true, decide: false };
+    expect(checkDocumentChange({ before, after, actor: 'writer', permissions })).toBe(true);
+  },
+);
