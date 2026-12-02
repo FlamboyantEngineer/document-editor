@@ -225,3 +225,25 @@ describe('math drawn from its layout', () => {
     expect(math?.style.getPropertyValue('--de-math-scale')).toBe('0.5');
   });
 });
+
+describe('an equation block suggested whole', () => {
+  it('DOCE-SUGGESTIONS-1.4 shows the suggestion an equation block is suggested in, and drops it once decided', () => {
+    view = new EditorView(document.createElement('div'), {
+      state: EditorState.create({
+        doc: docOfMath(),
+        plugins: [createMathViews({ render: refuse })],
+      }),
+    });
+    let at = -1;
+    view.state.doc.descendants((node, pos) => {
+      if (node.type.name === 'math_display') at = pos;
+    });
+    const suggested = { suggestionSplitKind: 'deletion', suggestionSplitId: 's1' };
+    view.dispatch(view.state.tr.setNodeMarkup(at, null, suggested));
+    const block = view.dom.querySelector('.de-math[data-display="display"]');
+    expect(block?.getAttribute('data-suggestion-split-kind')).toBe('deletion');
+    expect(block?.getAttribute('data-suggestion-split-id')).toBe('s1');
+    view.dispatch(view.state.tr.setNodeMarkup(at, null, { suggestionSplitKind: null }));
+    expect(block?.hasAttribute('data-suggestion-split-kind')).toBe(false);
+  });
+});

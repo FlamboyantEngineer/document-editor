@@ -11,7 +11,7 @@ import {
   type Schema,
 } from 'prosemirror-model';
 import { nodes as basicNodes } from 'prosemirror-schema-basic';
-import { captionHolder } from './caption-holder.js';
+import { captionHolder, SUGGESTED_WHOLE } from './caption-holder.js';
 import { deriveLinkedCodeBlockCaption, normalizeCaptionText } from './caption-text.js';
 import {
   CODE_BLOCK_CONTINUED_ATTR,
@@ -119,6 +119,7 @@ const codeFigure: NodeSpec = captionHolder({
   className: 'doc-code-figure',
   content: 'code_caption code_block',
   alone: { tag: 'pre', content: pastedCode },
+  attributes: SUGGESTED_WHOLE,
 });
 
 function renderLinkedCodeBlock(node: ProseMirrorNode) {

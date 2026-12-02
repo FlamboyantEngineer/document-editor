@@ -38,10 +38,10 @@ Verification: `src/model/schema/document-schema.test.ts`, `src/model/schema/page
 
 ### DOCE-SCHEMA-2.1 - Identity, authorship and splits
 
-Every node type but text shall carry `dataId` (`data-id`), `dataAuthor` (`data-au`), `dataAiSession` (`data-ai`) and `splitPartIndex` (`data-split-part-index`), read from and written to its element. Paragraphs shall also carry `paragraphLevel` and `continuationPlaceholder` (`data-continuation-placeholder`), which marks the empty paragraph a page split leaves (DOCE-PAGINATION-4.3) and is never stored; paragraphs, headings, figures and layout sections the suggestion attributes (`data-suggestion-split-kind`, `data-suggestion-split-id`); a table's holder (`table_figure`), no element of its own, only `splitPartIndex` and the suggestion attributes with the suggestion's writer (`dataAuthor`), cleared on a copy; and list items `orphanedListContinuation` (`data-orphaned-list-continuation`). An attribute without a value shall not be written.
+Every node type but text shall carry `dataId` (`data-id`), `dataAuthor` (`data-au`), `dataAiSession` (`data-ai`) and `splitPartIndex` (`data-split-part-index`), read from and written to its element. Paragraphs shall also carry `paragraphLevel` and `continuationPlaceholder` (`data-continuation-placeholder`), which marks the empty paragraph a page split leaves (DOCE-PAGINATION-4.3) and is never stored; paragraphs, headings, figures, layout sections, equation blocks and linked code the suggestion attributes (`data-suggestion-split-kind`, `data-suggestion-split-id`); a table's and a code block's holder (`table_figure`, `code_figure`), no element of its own, only `splitPartIndex` and the suggestion attributes with the suggestion's writer (`dataAuthor`), cleared on a copy; and list items `orphanedListContinuation` (`data-orphaned-list-continuation`). An attribute without a value shall not be written.
 
-Implementation: `src/model/schema/element-attributes.ts`, `src/model/schema/dom-attributes.ts`
-Verification: `src/model/schema/element-attributes.test.ts`, `src/model/schema/document-schema-node.test.ts`
+Implementation: `src/model/schema/element-attributes.ts`, `src/model/schema/dom-attributes.ts`, `src/model/schema/caption-holder.ts`
+Verification: `src/model/schema/element-attributes.test.ts`, `src/model/schema/document-schema-node.test.ts`, `src/engine/suggested-whole-blocks.test.ts`
 
 ### DOCE-SCHEMA-2.2 - Paragraph levels
 
