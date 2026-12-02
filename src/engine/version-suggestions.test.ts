@@ -1,4 +1,4 @@
-import { splitBlock, toggleMark } from 'prosemirror-commands';
+import { joinBackward, splitBlock, toggleMark } from 'prosemirror-commands';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type Command, EditorState, TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
@@ -109,6 +109,15 @@ describe('pending suggestions in a comparison', () => {
       ['insertion', null, 'beta gamma'],
     ]);
     expect(brief(older, state.doc, 'rejected')).toEqual([]);
+    expectReadAsDecided(older, state);
+  });
+
+  it('DOCE-VERSIONS-1.6 reads a pending join accepted as accepting it does', () => {
+    const older = read(paragraph('a0000001', 'alpha'), paragraph('a0000002', 'second'));
+    const at = positionOf(older, 'second');
+    const state = suggested(older, joinBackward, [at, at]);
+    expect(brief(older, state.doc, 'rejected')).toEqual([]);
+    expect(brief(older, state.doc, 'accepted')).not.toEqual([]);
     expectReadAsDecided(older, state);
   });
 });

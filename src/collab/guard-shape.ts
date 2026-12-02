@@ -22,6 +22,29 @@ function hasKnownFormats(format: unknown, schema: Schema): boolean {
   });
 }
 
+// Whether a value is a suggested break's record, as `breakOf` reads one.
+function isBreakRecord(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const { change, id, author, ...rest } = value as Record<string, unknown>;
+  return (
+    (change === 'insert' || change === 'delete') &&
+    typeof id === 'string' &&
+    id.length > 0 &&
+    (author === null || (typeof author === 'string' && author.length > 0)) &&
+    Object.keys(rest).length === 0
+  );
+}
+
+// Whether a block's suggested break and suggested formatting, when it holds them, are records.
+function hasKnownRecords(type: Y.Type, schema: Schema): boolean {
+  const pending: unknown = type.getAttr('suggestionBreak');
+  const format: unknown = type.getAttr('suggestionFormat');
+  return (
+    (pending === undefined || pending === null || isBreakRecord(pending)) &&
+    (format === undefined || format === null || isGuardFormatRecord(format, schema))
+  );
+}
+
 function hasKnownSplit(type: Y.Type): boolean {
   const kind: unknown = type.getAttr('suggestionSplitKind');
   if (kind === null || kind === undefined) return true;
@@ -79,9 +102,7 @@ function hasKnownContent(type: Y.Type, options: { schema: Schema; root: Y.Type }
     else if (!Object.hasOwn(node.spec.attrs ?? {}, key) && !(root && isStoredKey(key, value)))
       known = false;
   });
-  const format: unknown = type.getAttr('suggestionFormat');
-  if (format !== undefined && format !== null && !isGuardFormatRecord(format, options.schema))
-    return false;
+  if (!hasKnownRecords(type, options.schema)) return false;
   const value = type.toDelta() as unknown as AnyDelta;
   for (let op = value.children.start; op !== null; op = op.next) {
     if (!delta.$insertOp.check(op) && !delta.$textOp.check(op)) return false;

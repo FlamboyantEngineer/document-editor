@@ -27,14 +27,10 @@ function anchored() {
 }
 
 describe('a comment anchor in a pending suggested split', () => {
-  it('DOCE-COMMENTS-1.10 DOCE-SUGGESTIONS-1.4 reads the quote and target once, in the struck paragraph', () => {
+  it('DOCE-COMMENTS-1.10 DOCE-SUGGESTIONS-1.4 keeps the anchor once, on the text where it stays, whichever way it goes', () => {
     const state = anchored();
     const split = suggest(select(state, positionOf(state.doc, 'cond')), splitBlock, 'ada');
-    expect(describeCommentTarget(split, 't1')).toEqual({
-      ranges: [{ element: 'aaaa0001', start: 5, end: 15, text: 'one second' }],
-      quote: 'one second',
-    });
-    // Accepted, the anchor is in the halves.
+    expect(commentAnchors(split).map((anchor) => anchor.text)).toEqual(['one se cond']);
     expect(commentAnchors(run(split, acceptAllSuggestions))[0]?.text).toBe('one se cond');
     const rejected = run(split, rejectAllSuggestions);
     expect(describeCommentTarget(rejected, 't1')).toEqual(describeCommentTarget(state, 't1'));

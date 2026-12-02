@@ -3,6 +3,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { idOf } from '../engine/footnote-model.js';
 import { shownText } from '../engine/search-text.js';
+import { breakOf } from '../engine/suggested-breaks.js';
 import { type DocumentValues, storedValues } from '../model/document-values.js';
 import { isCaptionNode } from '../model/schema/caption-content.js';
 
@@ -67,7 +68,9 @@ export function acceptedDocumentText(doc: ProseMirrorNode): string {
     node.forEach((child) => {
       if (!isDeleted(child)) line += inlineText(child, values);
     });
-    if (line.trim()) lines.push(line);
+    // A paragraph break suggested taken away is gone once accepted: the block joins the one before.
+    if (breakOf(node)?.change === 'delete' && lines.length) lines[lines.length - 1] += line;
+    else if (line.trim()) lines.push(line);
     return false;
   });
   return lines.join('\n');

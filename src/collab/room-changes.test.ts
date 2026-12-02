@@ -162,14 +162,11 @@ describe('room change classification', () => {
     expect(room.run(typing('new '), { select: ['world'], suggesting: 'w1' })).toBe('suggest');
     expect(room.run(deleting, { select: ['hello', 5], suggesting: 'w1' })).toBe('suggest');
     expect(room.run(splitBlock, { select: ['rld'], suggesting: 'w1' })).toBe('suggest');
-    // Deleting part of their own suggested insertion, in the split's first half, removes it.
-    let half = -1;
-    room.state.doc.descendants((node, pos) => {
-      if (node.attrs.suggestionSplitKind === 'insertion' && half < 0)
-        half = pos + 1 + node.textContent.indexOf('new');
-      return half < 0;
-    });
-    expect(room.run(deleting, { at: [half, half + 2], suggesting: 'w1' })).toBe('suggest');
+    // Deleting part of their own suggested insertion removes it; Backspace after their own Enter
+    // takes the break back.
+    const own = positionOf(room.state.doc, 'new');
+    expect(room.run(deleting, { at: [own, own + 2], suggesting: 'w1' })).toBe('suggest');
+    expect(room.run(joinBackward, { select: ['rld', 0], suggesting: 'w1' })).toBe('suggest');
   });
 
   it('DOCE-COLLAB-6.6 sorts a suggested join as suggest, and deciding it as decide', () => {

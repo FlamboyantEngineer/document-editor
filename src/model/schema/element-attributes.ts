@@ -24,6 +24,8 @@ import {
   PARAGRAPH_LEVEL_ATTR,
   readContributorAuthorAttr,
   SPLIT_PART_INDEX_ATTR,
+  SUGGESTION_BREAK_ATTR,
+  SUGGESTION_BREAK_CHANGE_ATTR,
   SUGGESTION_FORMAT_ATTR,
   SUGGESTION_SPLIT_ID_ATTR,
   SUGGESTION_SPLIT_KIND_ATTR,
@@ -86,6 +88,12 @@ const BUILT_IN_IDENTITY: readonly IdentityAttribute[] = [
     scope: SPLIT_SUGGESTION_NODES,
     onCopy: 'clear',
   },
+  {
+    name: 'suggestionBreak',
+    dom: SUGGESTION_BREAK_ATTR,
+    scope: SPLIT_SUGGESTION_NODES,
+    onCopy: 'clear',
+  },
 ];
 
 const BUILT_IN_NAMES = new Set(BUILT_IN_IDENTITY.map((attribute) => attribute.name));
@@ -137,6 +145,7 @@ function elementAttrSpecs(name: string): NonNullable<NodeSpec['attrs']> {
           suggestionSplitKind: { default: null },
           suggestionSplitId: { default: null },
           suggestionFormat: { default: null },
+          suggestionBreak: { default: null },
         }
       : {}),
     ...(name === 'paragraph'
@@ -175,6 +184,7 @@ function readElementAttrs(dom: HTMLElement): Record<string, unknown> {
     suggestionSplitKind: dom.getAttribute(SUGGESTION_SPLIT_KIND_ATTR) || null,
     suggestionSplitId: dom.getAttribute(SUGGESTION_SPLIT_ID_ATTR) || null,
     suggestionFormat: readJsonAttr(dom.getAttribute(SUGGESTION_FORMAT_ATTR)),
+    suggestionBreak: readJsonAttr(dom.getAttribute(SUGGESTION_BREAK_ATTR)),
   };
 }
 
@@ -210,6 +220,10 @@ function writeElementAttrs(node: ProseMirrorNode, attrs: DomAttributes): DomAttr
   if (suggestionSplitId) attrs[SUGGESTION_SPLIT_ID_ATTR] = String(suggestionSplitId);
   const { suggestionFormat } = node.attrs;
   if (suggestionFormat) attrs[SUGGESTION_FORMAT_ATTR] = JSON.stringify(suggestionFormat);
+  const { suggestionBreak } = node.attrs;
+  if (suggestionBreak) attrs[SUGGESTION_BREAK_ATTR] = JSON.stringify(suggestionBreak);
+  const change: unknown = (suggestionBreak as { change?: unknown } | null)?.change;
+  if (change === 'insert' || change === 'delete') attrs[SUGGESTION_BREAK_CHANGE_ATTR] = change;
   return attrs;
 }
 

@@ -223,13 +223,14 @@
         "suggestionSplitKind": { "default": null },
         "suggestionSplitId": { "default": null },
         "suggestionFormat": { "default": null },
+        "suggestionBreak": { "default": null },
         "paragraphLevel": { "default": 1 },
         "continuationPlaceholder": { "default": false }
       },
       "parseDOM": [{ "tag": "p", "getAttrs": "function" }],
       "toDOM": {
         "defaults": "<p></p>",
-        "filled": "<p class=\"sample-className\" data-id=\"sample-dataId\" data-paragraph-level=\"3\" data-au=\"sample-dataAuthor\" data-ai=\"sample-dataAiSession\" data-continuation-placeholder=\"true\" data-suggestion-split-kind=\"sample-suggestionSplitKind\" data-suggestion-split-id=\"sample-suggestionSplitId\" data-suggestion-format=\"&quot;sample-suggestionFormat&quot;\"></p>"
+        "filled": "<p class=\"sample-className\" data-id=\"sample-dataId\" data-paragraph-level=\"3\" data-au=\"sample-dataAuthor\" data-ai=\"sample-dataAiSession\" data-continuation-placeholder=\"true\" data-suggestion-split-kind=\"sample-suggestionSplitKind\" data-suggestion-split-id=\"sample-suggestionSplitId\" data-suggestion-format=\"&quot;sample-suggestionFormat&quot;\" data-suggestion-break=\"&quot;sample-suggestionBreak&quot;\"></p>"
       }
     },
     {
@@ -332,7 +333,8 @@
         "splitPartIndex": { "default": null },
         "suggestionSplitKind": { "default": null },
         "suggestionSplitId": { "default": null },
-        "suggestionFormat": { "default": null }
+        "suggestionFormat": { "default": null },
+        "suggestionBreak": { "default": null }
       },
       "parseDOM": [
         { "tag": "h1", "getAttrs": "function" },
@@ -344,7 +346,7 @@
       ],
       "toDOM": {
         "defaults": "<h1></h1>",
-        "filled": "<h3 data-doc-title=\"true\" data-numbered=\"false\" class=\"sample-className\" data-id=\"sample-dataId\" data-au=\"sample-dataAuthor\" data-ai=\"sample-dataAiSession\" data-suggestion-split-kind=\"sample-suggestionSplitKind\" data-suggestion-split-id=\"sample-suggestionSplitId\" data-suggestion-format=\"&quot;sample-suggestionFormat&quot;\"></h3>"
+        "filled": "<h3 data-doc-title=\"true\" data-numbered=\"false\" class=\"sample-className\" data-id=\"sample-dataId\" data-au=\"sample-dataAuthor\" data-ai=\"sample-dataAiSession\" data-suggestion-split-kind=\"sample-suggestionSplitKind\" data-suggestion-split-id=\"sample-suggestionSplitId\" data-suggestion-format=\"&quot;sample-suggestionFormat&quot;\" data-suggestion-break=\"&quot;sample-suggestionBreak&quot;\"></h3>"
       }
     },
     {
@@ -504,12 +506,13 @@
         "splitPartIndex": { "default": null },
         "suggestionSplitKind": { "default": null },
         "suggestionSplitId": { "default": null },
-        "suggestionFormat": { "default": null }
+        "suggestionFormat": { "default": null },
+        "suggestionBreak": { "default": null }
       },
       "parseDOM": [{ "tag": "figure", "getAttrs": "function", "contentElement": "function" }],
       "toDOM": {
         "defaults": "<figure data-figure-width=\"320\" data-figure-height=\"200\" data-figure-type=\"image\"><span class=\"doc-figure-image\" style=\"display: block; width: 320px; max-width: 100%; aspect-ratio: 320 / 200; overflow: hidden;\" contenteditable=\"false\"><img src=\"\" alt=\"figure\" loading=\"lazy\" decoding=\"async\" style=\"display: block; width: 100%; height: 100%; object-fit: contain;\" width=\"320\" height=\"200\"></span><div class=\"doc-figure-caption-slot\"></div></figure>",
-        "filled": "<figure data-caption-enabled=\"false\" data-figure-width=\"320\" data-figure-height=\"200\" data-file-asset-id=\"sample-fileAssetId\" data-snapshot-id=\"sample-snapshotId\" data-figure-src=\"sample-src\" data-figure-type=\"image\" data-id=\"sample-dataId\" data-au=\"sample-dataAuthor\" data-ai=\"sample-dataAiSession\" data-suggestion-split-kind=\"sample-suggestionSplitKind\" data-suggestion-split-id=\"sample-suggestionSplitId\" data-suggestion-format=\"&quot;sample-suggestionFormat&quot;\"><span class=\"doc-figure-image\" style=\"display: block; width: 320px; max-width: 100%; aspect-ratio: 320 / 200; overflow: hidden;\" contenteditable=\"false\"><img src=\"sample-src\" alt=\"sample-alt\" loading=\"lazy\" decoding=\"async\" style=\"display: block; width: 100%; height: 100%; object-fit: contain;\" width=\"320\" height=\"200\"></span><div class=\"doc-figure-caption-slot\"></div></figure>"
+        "filled": "<figure data-caption-enabled=\"false\" data-figure-width=\"320\" data-figure-height=\"200\" data-file-asset-id=\"sample-fileAssetId\" data-snapshot-id=\"sample-snapshotId\" data-figure-src=\"sample-src\" data-figure-type=\"image\" data-id=\"sample-dataId\" data-au=\"sample-dataAuthor\" data-ai=\"sample-dataAiSession\" data-suggestion-split-kind=\"sample-suggestionSplitKind\" data-suggestion-split-id=\"sample-suggestionSplitId\" data-suggestion-format=\"&quot;sample-suggestionFormat&quot;\" data-suggestion-break=\"&quot;sample-suggestionBreak&quot;\"><span class=\"doc-figure-image\" style=\"display: block; width: 320px; max-width: 100%; aspect-ratio: 320 / 200; overflow: hidden;\" contenteditable=\"false\"><img src=\"sample-src\" alt=\"sample-alt\" loading=\"lazy\" decoding=\"async\" style=\"display: block; width: 100%; height: 100%; object-fit: contain;\" width=\"320\" height=\"200\"></span><div class=\"doc-figure-caption-slot\"></div></figure>"
       }
     },
     {
@@ -790,12 +793,13 @@
         "splitPartIndex": { "default": null },
         "suggestionSplitKind": { "default": null },
         "suggestionSplitId": { "default": null },
-        "suggestionFormat": { "default": null }
+        "suggestionFormat": { "default": null },
+        "suggestionBreak": { "default": null }
       },
       "parseDOM": [{ "tag": "div[data-linked-code-block=\"true\"]", "getAttrs": "function" }],
       "toDOM": {
         "defaults": "<div data-linked-code-block=\"true\" data-url=\"\" data-code-language=\"plaintext\" data-start-line=\"1\" class=\"linked-code-block\"><pre data-code-language=\"plaintext\" spellcheck=\"false\"><div class=\"doc-caption-line doc-linked-code-caption-line\" data-caption-kind=\"linked-code\"><span class=\"doc-caption-text\" data-doc-caption-text=\"true\">linked source</span><span class=\"doc-caption-continued\" data-doc-caption-continued=\"true\"></span></div><code spellcheck=\"false\"></code></pre></div>",
-        "filled": "<div data-linked-code-block=\"true\" data-url=\"sample-url\" data-code-language=\"sample-language\" data-start-line=\"3\" class=\"linked-code-block\" data-code-block-continued=\"true\" data-code-line-continued=\"true\" data-id=\"sample-dataId\" data-au=\"sample-dataAuthor\" data-ai=\"sample-dataAiSession\" data-suggestion-split-kind=\"sample-suggestionSplitKind\" data-suggestion-split-id=\"sample-suggestionSplitId\" data-suggestion-format=\"&quot;sample-suggestionFormat&quot;\"><pre data-code-language=\"sample-language\" spellcheck=\"false\"><div class=\"doc-caption-line doc-linked-code-caption-line\" data-caption-kind=\"linked-code\"><span class=\"doc-caption-text\" data-doc-caption-text=\"true\">sample-url</span><span class=\"doc-caption-continued\" data-doc-caption-continued=\"true\"></span></div><code spellcheck=\"false\">sample-code</code></pre></div>"
+        "filled": "<div data-linked-code-block=\"true\" data-url=\"sample-url\" data-code-language=\"sample-language\" data-start-line=\"3\" class=\"linked-code-block\" data-code-block-continued=\"true\" data-code-line-continued=\"true\" data-id=\"sample-dataId\" data-au=\"sample-dataAuthor\" data-ai=\"sample-dataAiSession\" data-suggestion-split-kind=\"sample-suggestionSplitKind\" data-suggestion-split-id=\"sample-suggestionSplitId\" data-suggestion-format=\"&quot;sample-suggestionFormat&quot;\" data-suggestion-break=\"&quot;sample-suggestionBreak&quot;\"><pre data-code-language=\"sample-language\" spellcheck=\"false\"><div class=\"doc-caption-line doc-linked-code-caption-line\" data-caption-kind=\"linked-code\"><span class=\"doc-caption-text\" data-doc-caption-text=\"true\">sample-url</span><span class=\"doc-caption-continued\" data-doc-caption-continued=\"true\"></span></div><code spellcheck=\"false\">sample-code</code></pre></div>"
       }
     },
     {
@@ -850,7 +854,8 @@
         "splitPartIndex": { "default": null },
         "suggestionSplitKind": { "default": null },
         "suggestionSplitId": { "default": null },
-        "suggestionFormat": { "default": null }
+        "suggestionFormat": { "default": null },
+        "suggestionBreak": { "default": null }
       },
       "parseDOM": [
         {
@@ -874,7 +879,7 @@
       ],
       "toDOM": {
         "defaults": "<div data-block-type=\"latex\" data-latex-content=\"\"></div>",
-        "filled": "<div data-block-type=\"latex\" data-latex-content=\"\" data-id=\"sample-dataId\" data-au=\"sample-dataAuthor\" data-ai=\"sample-dataAiSession\" data-suggestion-split-kind=\"sample-suggestionSplitKind\" data-suggestion-split-id=\"sample-suggestionSplitId\" data-suggestion-format=\"&quot;sample-suggestionFormat&quot;\"></div>"
+        "filled": "<div data-block-type=\"latex\" data-latex-content=\"\" data-id=\"sample-dataId\" data-au=\"sample-dataAuthor\" data-ai=\"sample-dataAiSession\" data-suggestion-split-kind=\"sample-suggestionSplitKind\" data-suggestion-split-id=\"sample-suggestionSplitId\" data-suggestion-format=\"&quot;sample-suggestionFormat&quot;\" data-suggestion-break=\"&quot;sample-suggestionBreak&quot;\"></div>"
       }
     },
     {
@@ -940,12 +945,13 @@
         "splitPartIndex": { "default": null },
         "suggestionSplitKind": { "default": null },
         "suggestionSplitId": { "default": null },
-        "suggestionFormat": { "default": null }
+        "suggestionFormat": { "default": null },
+        "suggestionBreak": { "default": null }
       },
       "parseDOM": [{ "tag": "div[data-layout-preset]", "getAttrs": "function" }],
       "toDOM": {
         "defaults": "<div class=\"doc-layout-section\" data-layout-preset=\"halves\"></div>",
-        "filled": "<div class=\"doc-layout-section\" data-layout-preset=\"sample-preset\" data-id=\"sample-dataId\" data-au=\"sample-dataAuthor\" data-ai=\"sample-dataAiSession\" data-suggestion-split-kind=\"sample-suggestionSplitKind\" data-suggestion-split-id=\"sample-suggestionSplitId\" data-suggestion-format=\"&quot;sample-suggestionFormat&quot;\"></div>"
+        "filled": "<div class=\"doc-layout-section\" data-layout-preset=\"sample-preset\" data-id=\"sample-dataId\" data-au=\"sample-dataAuthor\" data-ai=\"sample-dataAiSession\" data-suggestion-split-kind=\"sample-suggestionSplitKind\" data-suggestion-split-id=\"sample-suggestionSplitId\" data-suggestion-format=\"&quot;sample-suggestionFormat&quot;\" data-suggestion-break=\"&quot;sample-suggestionBreak&quot;\"></div>"
       }
     },
     {
