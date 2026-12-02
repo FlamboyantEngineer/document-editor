@@ -9,6 +9,7 @@ import { joinBackward, setBlockType, splitBlock } from 'prosemirror-commands';
 import type { MarkType, Node } from 'prosemirror-model';
 import { liftListItem, sinkListItem, wrapInList } from 'prosemirror-schema-list';
 import { type Command, EditorState, type Transaction } from 'prosemirror-state';
+import { Transform } from 'prosemirror-transform';
 import { describe, expect, it } from 'vitest';
 import { readFixture } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
@@ -188,5 +189,68 @@ describe('changes sent on the flowing layout', () => {
   it('DOCE-COLLAB-6.10 sends any document over any other', () => {
     for (let index = 1; index < documents.length; index += 1)
       send(documents[index - 1] as Node, documents[index] as Node);
+  });
+});
+
+describe('an embedded block with no id of its own', () => {
+  const table = (id: string, text: string) => ({
+    type: 'table',
+    attrs: { id: `${id}1` },
+    content: [
+      { type: 'caption', content: [{ type: 'text', text: `Table ${id}` }] },
+      {
+        type: 'tableRow',
+        attrs: { id: `${id}2` },
+        content: [
+          {
+            type: 'tableCell',
+            attrs: { id: `${id}3` },
+            content: [
+              { type: 'paragraph', attrs: { id: `${id}4` }, content: [{ type: 'text', text }] },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+  const file = (tables: object[], before: object[] = []) =>
+    readFixture({
+      formatVersion: 1,
+      sections: [
+        {
+          name: null,
+          content: [
+            ...before,
+            {
+              type: 'paragraph',
+              attrs: { id: 'p0000001' },
+              content: [{ type: 'text', text: 'Intro' }],
+            },
+            ...tables,
+          ],
+        },
+      ],
+    } as DocumentFile);
+
+  it('DOCE-COLLAB-6.10 changes a table’s caption in place when it gains an element id as its cell changes', () => {
+    const a = file([table('b000000', 'cell text')]);
+    let at = -1;
+    a.descendants((node, pos) => {
+      if (node.type.name === 'table_caption') at = pos;
+      return at < 0;
+    });
+    const b = new Transform(a)
+      .setNodeAttribute(at, 'dataId', 'd0000001')
+      .insert(positionOf(a, 'cell text') + 'cell text'.length, schema.text(' more')).doc;
+    expect(send(a, b)).toBe(0);
+  });
+
+  it('DOCE-COLLAB-6.10 keeps a page in its shared type when a block goes in before its first', () => {
+    const a = file([table('b000000', 'cell text')]);
+    const b = file(
+      [table('b000000', 'cell text')],
+      [{ type: 'paragraph', attrs: { id: 'p0000002' }, content: [{ type: 'text', text: 'New' }] }],
+    );
+    expect(send(a, b)).toBe(0);
   });
 });

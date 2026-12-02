@@ -5,7 +5,7 @@
 // (DOCE-COLLAB-7.2).
 
 import * as delta from 'lib0/delta';
-import type { Fragment, Node } from 'prosemirror-model';
+import type { Fragment, Node, NodeType } from 'prosemirror-model';
 import { type AnyDelta, nodeToDelta } from './delta.js';
 import { matchUnits } from './kept-text.js';
 import type { RoomLayout } from './room-layout.js';
@@ -39,6 +39,24 @@ function pairKey(node: Node): string {
       return id === null;
     });
   return `${node.type.name}:${id ?? ''}`;
+}
+
+// Whether the children of a gap are the same parts of their parent on both sides: as many, each of
+// the type of its place, and either each of a type of its own, as a table's caption and the table,
+// or none a textblock or with an element id, as a page's header, content and footnotes. Each is
+// then changed in place, whatever its content holds or its id says: two writers replacing such a
+// part at once would leave their parent with two.
+function sameParts({ a, b, fromA, toA, fromB, toB }: ChildrenGap): boolean {
+  if (toA - fromA !== toB - fromB) return false;
+  const types = new Set<NodeType>();
+  let parts = true;
+  for (let index = 0; index < toA - fromA; index += 1) {
+    const [x, y] = [a.child(fromA + index), b.child(fromB + index)];
+    if (x.type !== y.type) return false;
+    types.add(x.type);
+    parts &&= !x.isTextblock && idOf(x) === null && idOf(y) === null;
+  }
+  return parts || types.size === toA - fromA;
 }
 
 function insertAll(
@@ -82,7 +100,9 @@ export function appendChildrenGap(change: Builder, gap: ChildrenGap): void {
   if (toA === fromA && toB === fromB) return;
   const keys = (content: Fragment, from: number, to: number) =>
     Array.from({ length: to - from }, (_, index) => pairKey(content.child(from + index)));
-  const pairs = matchUnits(keys(a, fromA, toA), keys(b, fromB, toB));
+  const pairs = sameParts(gap)
+    ? Array.from({ length: toA - fromA }, (_, index) => [index, index] as const)
+    : matchUnits(keys(a, fromA, toA), keys(b, fromB, toB));
   if (!pairs) {
     appendLib0Gap(change, gap);
     return;

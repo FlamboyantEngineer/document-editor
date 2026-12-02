@@ -3,7 +3,7 @@
 // an equal character under another's, which would lay a suggestion on text the room held.
 
 import * as delta from 'lib0/delta';
-import type { Fragment, Mark } from 'prosemirror-model';
+import type { Fragment, Mark, Node } from 'prosemirror-model';
 import { type AnyDelta, contentToDelta, formatChange } from './delta.js';
 import { matchUnits } from './kept-text.js';
 import type { RoomLayout } from './room-layout.js';
@@ -44,24 +44,43 @@ const laysSuggestion = (was: MatchUnit, is: MatchUnit): boolean => {
   );
 };
 
-// The pairs left once no kept character takes a suggested deletion that also covers new text. A
-// suggested deletion marks text the room holds, all of it kept; one over text the change inserts
-// moved, as text a join carries into another block does, and an equal character the room held
-// elsewhere kept under it would lay that suggestion on text it never covered (DOCE-COLLAB-7.2).
-function withoutMovedDeletions(
+/** The suggested deletions a document holds, as `deletion:<id>` parts, read when first asked. */
+export type HeldDeletions = () => ReadonlySet<string>;
+
+const deletionsIn = new WeakMap<Node, ReadonlySet<string>>();
+
+/** The suggested deletions `doc` holds, read once for each document. */
+export function heldDeletions(doc: Node): HeldDeletions {
+  return () => {
+    let found = deletionsIn.get(doc);
+    if (!found) {
+      const parts = new Set<string>();
+      doc.descendants((node) => {
+        for (const mark of node.marks)
+          if (mark.type.name === 'deletion') parts.add(`deletion:${String(mark.attrs['dataId'])}`);
+        return true;
+      });
+      deletionsIn.set(doc, (found = parts));
+    }
+    return found;
+  };
+}
+
+// The pairs left once no kept character takes a suggested deletion the document already held. A
+// new suggested deletion marks text the room holds, which keeps it; one the document held covers
+// the text it covered, and where a change moves that text, as a join carries struck text into a
+// block, an equal character the room held kept under it would lay the suggestion on text it never
+// covered (DOCE-COLLAB-7.2).
+function withoutHeldDeletions(
   pairs: [number, number][],
-  a: readonly MatchUnit[],
-  b: readonly MatchUnit[],
+  [a, b]: readonly [readonly MatchUnit[], readonly MatchUnit[]],
+  held: HeldDeletions | undefined,
 ): [number, number][] {
-  const kept = new Set(pairs.map(([, y]) => y));
-  const moved = new Set(
-    b.flatMap((unit, y) =>
-      kept.has(y) ? [] : partsOf(unit).filter((part) => part.startsWith('deletion:')),
+  if (!held) return pairs;
+  return pairs.filter(([x, y]) =>
+    addedParts(a[x] as MatchUnit, b[y] as MatchUnit).every(
+      (part) => !part.startsWith('deletion:') || !held().has(part),
     ),
-  );
-  if (moved.size === 0) return pairs;
-  return pairs.filter(
-    ([x, y]) => !addedParts(a[x] as MatchUnit, b[y] as MatchUnit).some((part) => moved.has(part)),
   );
 }
 
@@ -72,7 +91,11 @@ function withoutMovedDeletions(
  * by character alone, as a decision that takes a suggestion's marks off its text keeps that text,
  * but never as one that lays a suggestion on kept text that only new text takes.
  */
-export function matchKept(a: readonly MatchUnit[], b: readonly MatchUnit[]): [number, number][] {
+export function matchKept(
+  a: readonly MatchUnit[],
+  b: readonly MatchUnit[],
+  held?: HeldDeletions,
+): [number, number][] {
   const keyed = (unit: MatchUnit) => `${unit.key}|${unit.writer ?? ''}`;
   const suggested = (unit: MatchUnit) => !!unit.writer;
   const first =
@@ -88,7 +111,7 @@ export function matchKept(a: readonly MatchUnit[], b: readonly MatchUnit[]): [nu
       .map(([x, y]): [number, number] => [x + from[0], y + from[1]])
       .filter(([x, y]) => !laysSuggestion(a[x] as MatchUnit, b[y] as MatchUnit));
   const ends: [number, number] = [a.length, b.length];
-  if (!first) return withoutMovedDeletions(plain([0, 0], ends), a, b);
+  if (!first) return withoutHeldDeletions(plain([0, 0], ends), [a, b], held);
   const pairs: [number, number][] = [];
   let at: [number, number] = [0, 0];
   for (const [x, y] of first) {
@@ -96,7 +119,7 @@ export function matchKept(a: readonly MatchUnit[], b: readonly MatchUnit[]): [nu
     at = [x + 1, y + 1];
   }
   pairs.push(...plain(at, ends));
-  return withoutMovedDeletions(pairs, a, b);
+  return withoutHeldDeletions(pairs, [a, b], held);
 }
 
 // The units of inline content from one offset to another, each with its marks and the suggestions
@@ -131,7 +154,13 @@ function inlineUnits(content: Fragment, from: number, to: number) {
 export function keptTextChange(
   a: Fragment,
   b: Fragment,
-  { start, endA, endB, layout }: { start: number; endA: number; endB: number; layout: RoomLayout },
+  {
+    start,
+    endA,
+    endB,
+    layout,
+    held,
+  }: { start: number; endA: number; endB: number; layout: RoomLayout; held?: HeldDeletions },
 ): AnyDelta | null {
   const was = inlineUnits(a, start, endA);
   const is = inlineUnits(b, start, endB);
@@ -143,7 +172,7 @@ export function keptTextChange(
     if (toA > atA) change.delete(toA - atA);
     if (toB > atB) change.append(contentToDelta(b.cut(start + atB, start + toB), layout));
   };
-  for (const [x, y] of matchKept(was, is)) {
+  for (const [x, y] of matchKept(was, is, held)) {
     gap(x, y);
     change.retain(
       1,
