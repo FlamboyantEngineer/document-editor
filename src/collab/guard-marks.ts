@@ -2,19 +2,32 @@ import type { Mark } from 'prosemirror-model';
 import {
   canChangeFormatChanges,
   type FormatChangeOptions,
+  isOwnInsertion,
   rewritesOthersRightly,
 } from './guard-format-changes.js';
+import { mayChangeOthersSuggestions } from './guard-others.js';
+
+// Whether another writer's suggestion mark a run gains is one the content already holds, which the
+// actor may extend over it: as a writer who may change others' suggestions, or as another writer's
+// format change taken by the actor's own suggested text (DOCE-COLLAB-7.2).
+const extendsHeld = (mark: Mark, after: readonly Mark[], options: FormatChangeOptions) =>
+  Boolean(options.held?.(mark)) &&
+  (mayChangeOthersSuggestions(options.permissions) ||
+    (mark.type.name === 'format_change' && isOwnInsertion(after, options)));
 
 function hasAuthenticAdditions(
   before: readonly Mark[],
   after: readonly Mark[],
-  actor: string | null,
+  options: FormatChangeOptions,
 ): boolean {
+  const { actor } = options;
   return after.every(
     (mark) =>
       !['insertion', 'deletion', 'format_change'].includes(mark.type.name) ||
       before.some((previous) => previous.eq(mark)) ||
-      (actor !== null && mark.attrs.dataAuthor === actor) ||
+      // The actor's own, not a part in their name of another writer's suggestion.
+      (actor !== null && mark.attrs.dataAuthor === actor && !options.othersId?.(mark)) ||
+      extendsHeld(mark, after, options) ||
       // Another writer's format change rewritten in place, as `rewritesOthersRightly` admits it.
       (mark.type.name === 'format_change' &&
         before.some(
@@ -60,7 +73,7 @@ export function canChangeGuardMarks(
   options: FormatChangeOptions,
 ): boolean {
   if (!options.permissions.manageProposals) {
-    if (!hasAuthenticAdditions(before, after, options.actor)) return false;
+    if (!hasAuthenticAdditions(before, after, options)) return false;
     if (!rewritesOthersRightly(before, after, options)) return false;
   }
   if (options.permissions.edit) return true;

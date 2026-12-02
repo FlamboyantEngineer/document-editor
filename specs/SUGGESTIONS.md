@@ -102,6 +102,13 @@ A deletion, or text typed over a selection, that runs from one text block into a
 Implementation: `src/engine/suggested-joins.ts`, `src/collab/room-change-walk.ts`
 Verification: `src/engine/suggested-join-objects.test.ts`, `src/collab/guard-whole-blocks.test.ts`
 
+### DOCE-SUGGESTIONS-1.15 - Editing another writer's pending suggestion
+
+A writer who may both edit and decide, not suggesting, may change another writer's pending suggestion directly, as they could accept it and then edit its text: type inside it, which joins it (DOCE-SUGGESTIONS-1.8), delete part of it, format across it, type in text it formats and press Enter in it. The suggestion keeps its writer, a block it inserts keeps its writer when split (DOCE-EDITING-1.8), and a shared room admits the change (DOCE-COLLAB-7.2). A writer who may edit but not decide shall not make such a change, which the room would refuse and cut them off for: the editor dispatches in its place a change that records why (`keepOthersSuggestions`, the reason `othersSuggestion`), which it tells the writer (DOCE-EDITOR-7.8), and sends nothing. Text typed right beside the suggestion, outside it, the writer's own suggestions, decisions, remote changes and an undo or redo are made as they are. The editor reads both rights from its capabilities (`writerChange`, DOCUMENT-EDITOR `capabilities`).
+
+Implementation: `src/engine/others-suggestion-edits.ts`, `src/engine/writer-change.ts`, `src/engine/suggestion-refusal.ts`, `src/components/document-editor/use-editor-engine.ts`
+Verification: `src/engine/others-suggestion-edits.test.ts`, `src/collab/guard-honest-writers.test.ts`, `src/components/document-editor/suggestion-refused-banner.test.tsx`
+
 ## DOCE-SUGGESTIONS-2 - Deciding suggestions
 
 ### DOCE-SUGGESTIONS-2.1 - One suggestion

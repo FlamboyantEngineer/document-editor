@@ -1,5 +1,6 @@
 import type { Mark, Node } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
+import { identityAttributesOf } from '../model/schema/element-attributes.js';
 
 interface Placed {
   readonly node: Node;
@@ -51,6 +52,14 @@ function holdsOthers(node: Node, split: string, actor: string | null): boolean {
   return held;
 }
 
+// An inline node as a copy of it reads: without its marks, read with the run's, and without the
+// identity a copy is given afresh (DOCE-SCHEMA-2.3), such as its element id.
+function inlineCopy(node: Node): string {
+  const identity = new Set(identityAttributesOf(node.type).map(({ name }) => name));
+  const attrs = Object.entries(node.attrs).filter(([name]) => !identity.has(name));
+  return JSON.stringify([node.type.name, attrs, node.content.toJSON()]);
+}
+
 // The text of blocks that holds another writer's suggestion, in order: runs of text with their
 // marks other than the split's own suggestion marks, adjacent runs with the same marks joined. The
 // text around them is the writer's to change, as a paste in a split changes it (DOCE-SUGGESTIONS-1.12).
@@ -63,7 +72,7 @@ function othersRunsOf(blocks: readonly Placed[], split: string, actor: string | 
       const marks = JSON.stringify(
         child.marks.filter((mark) => !isSuggestion(mark) || mark.attrs.dataId !== split),
       );
-      const text = child.isText ? (child.text ?? '') : JSON.stringify(child.toJSON());
+      const text = child.isText ? (child.text ?? '') : inlineCopy(child);
       const last = runs.at(-1);
       if (last?.marks === marks) last.text += text;
       else runs.push({ text, marks });

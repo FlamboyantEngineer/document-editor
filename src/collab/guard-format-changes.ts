@@ -22,6 +22,10 @@ import type { GuardPermissions } from './guard-comments.js';
 export interface FormatChangeOptions {
   readonly actor: string | null;
   readonly permissions: GuardPermissions;
+  /** Whether the content before the change holds this suggestion mark (`holdsSuggestionMark`). */
+  readonly held?: ((mark: Mark) => boolean) | undefined;
+  /** Whether the content before the change holds this mark's suggestion under another writer. */
+  readonly othersId?: ((mark: Mark) => boolean) | undefined;
 }
 
 interface Run {
@@ -65,12 +69,28 @@ function isRelinked(
   );
 }
 
+// Whether marks carry the actor's own pending insertion, which they may suggest.
+export const isOwnInsertion = (marks: readonly Mark[], options: FormatChangeOptions) =>
+  options.permissions.suggest &&
+  options.actor !== null &&
+  marks.some((mark) => mark.type.name === 'insertion' && mark.attrs.dataAuthor === options.actor);
+
+// Whether a run is the actor's own suggested text, new or already theirs: its formatting is theirs
+// to set, as typing next to formatted text or formatting it later sets it, since rejecting the
+// insertion takes the text away with it (DOCE-SUGGESTIONS-4.6).
+const isOwnText = (run: Run, options: FormatChangeOptions) =>
+  isOwnInsertion(run.after, options) &&
+  (run.before.length === 0 || isOwnInsertion(run.before, options));
+
 // Whether a format change after the change records each type it changes as it may: as it did,
 // as a decision relinks it, or, for a type the actor's own change takes on, newest and as the run
 // held it.
 function isRecordedRightly(record: Mark, run: Run, options: FormatChangeOptions): boolean {
   const was = withId(run.before, idOf(record));
   if (was?.eq(record)) return true;
+  // The actor's own suggested text may carry another writer's format change the content holds, as
+  // text typed inside or right after the formatting it suggests takes it.
+  if (!was && isOwnText(run, options) && options.held?.(record)) return true;
   if (!was && !mayPropose(record, options)) return false;
   if (
     was &&
@@ -121,10 +141,12 @@ function isOrdered(marks: readonly Mark[]): boolean {
 }
 
 // Whether a type's formatting change on a run is the actor's own newest format change of it, or
-// restores what the newest one before recorded, which no longer changes it, as the actor may.
+// restores what the newest one before recorded, which no longer changes it, as the actor may, or
+// is set on the actor's own suggested text.
 function isAccounted(type: string, run: Run, options: FormatChangeOptions): boolean {
   if (sameRecorded(formattingMarkOf(run.before, type), formattingMarkOf(run.after, type)))
     return true;
+  if (isOwnText(run, options)) return true;
   const top = newest(run.after, type);
   if (top && mayPropose(top, options)) return true;
   const was = newest(run.before, type);
