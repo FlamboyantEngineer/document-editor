@@ -7,6 +7,7 @@ import type * as Y from '@y/y';
 import { Plugin, PluginKey, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { isReviewOnlyChange } from '../engine/review-changes.js';
+import { suggestionDecisionOf } from '../engine/suggestion-decisions.js';
 import { isDerivedTransaction } from '../engine/transaction-kind.js';
 import { holdDuringGestures } from './gesture-hold.js';
 import { resolveRoomScope, type RoomScope } from './room-scope.js';
@@ -40,6 +41,21 @@ export interface CollabSyncOptions {
    * schema, as the plugin stops taking and sending changes. Throws the error by default.
    */
   onUnreadable?: ((error: unknown) => void) | undefined;
+  /**
+   * The editor's changes the room has not echoed back yet, as a room provider keeps them
+   * (`getUnconfirmedUpdates`). Typing that another writer's split or join took with its block
+   * before the room held it is put back by this editor, and typing the room held by the writer of
+   * the split (DOCE-COLLAB-4.9). Without it, every change counts as held, and the repairs that
+   * depend on the room's order do not run.
+   */
+  unconfirmedUpdates?: (() => readonly Uint8Array[]) | undefined;
+  /**
+   * Whether the reader may change the content directly. Only then does the editor repair what
+   * other writers' changes left (DOCE-COLLAB-4.9 to 4.11); a suggester puts back only their own
+   * typing, and a commenter or a reader repairs nothing, so a room's guard never refuses a repair.
+   * True by default.
+   */
+  mayEdit?: (() => boolean) | undefined;
 }
 
 /** A sync plugin's shared document and the origins of the changes it makes there. */
@@ -72,19 +88,36 @@ const NOT_TRACKING: LocalSteps = { base: null, steps: [], own: true, review: [] 
 const isOwnChange = (tr: Transaction, review: boolean) =>
   tr.getMeta(collabSyncKey) === undefined && !isDerivedTransaction(tr) && !review;
 
+// Whether a transaction decided a suggested split or join: it decided a suggestion that a block
+// before it records as one (DOCE-SUGGESTIONS-2.10).
+function decidesSplit(tr: Transaction): boolean {
+  const report = suggestionDecisionOf(tr);
+  if (!report) return false;
+  const ids = new Set(report.suggestions.map((suggestion) => suggestion.id));
+  let found = false;
+  tr.before.descendants((node) => {
+    found ||= ids.has(String(node.attrs.suggestionSplitId));
+    return !found && !node.isTextblock;
+  });
+  return found;
+}
+
 // The local steps after a transaction, from the document the shared document last agreed with, so
 // those the binding has not sent yet can be moved after changes that reach the editor first.
 function tracked(tr: Transaction, value: LocalSteps, binding: Binding): LocalSteps {
   const isReview = isReviewOnlyChange(tr);
   const own = isOwnChange(tr, isReview);
   const review = tr.steps.map(() => isReview);
-  if (binding.confirmed === tr.before) return { base: tr.before, steps: tr.steps, own, review };
+  const decided = decidesSplit(tr);
+  if (binding.confirmed === tr.before)
+    return { base: tr.before, steps: tr.steps, own, review, decidesSplit: decided };
   if (value.base === null) return value;
   return {
     base: value.base,
     steps: [...value.steps, ...tr.steps],
     own: value.own || own,
     review: [...value.review, ...review],
+    decidesSplit: value.decidesSplit === true || decided,
   };
 }
 
@@ -113,6 +146,8 @@ export function createCollabSync({
   onUnreadable = (error) => {
     throw error;
   },
+  unconfirmedUpdates,
+  mayEdit,
 }: CollabSyncOptions): Plugin<LocalSteps> {
   const resolved = resolveRoomScope(doc, scope);
   const type = resolved.content;
@@ -150,6 +185,8 @@ export function createCollabSync({
         schedule,
         held: hold.held,
         onUnreadable: stop,
+        unconfirmed: unconfirmedUpdates,
+        mayEdit,
         tag: (tr, change) => tr.setMeta(collabSyncKey, change),
         tracked: (state) => collabSyncKey.getState(state) ?? NOT_TRACKING,
       });
