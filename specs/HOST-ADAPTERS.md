@@ -124,8 +124,8 @@ The measurer falls back to no system font. A character none of a font's served f
 
 The report shall reach the host through the `fonts` adapter's optional `unserved(report)`: the characters found during one task told together after it (`characters`), each once for as long as the editor's fonts are loaded, with the Unicode scripts they are written in, in order of first use (`scripts`, such as `Arabic`, `Common` for symbols and emoji, `Inherited` for marks, `Unknown` for a script the editor does not name). Until the host serves a face for them, each such cluster keeps the fixed box the pages give a glyph no served font measures (DOCE-PAGINATION-12.4), so the letters of a script that joins them, such as Arabic, show apart: a host that shows such text serves a face for its script. A callback that throws changes nothing the editor lays out, and an editor whose fonts are gone tells nothing more.
 
-Implementation: `src/layout-engine/font-files/measure-context.ts`, `src/layout-engine/font-files/measurer.ts`, `src/pagination/unserved-characters.ts`, `src/pagination/served-fonts.ts`, `src/host/adapters.ts`
-Verification: `src/layout-engine/font-files/measurer.test.ts`, `src/pagination/unserved-characters.test.ts`, `src/pagination/served-fonts.test.ts`
+Implementation: `src/layout-engine/font-files/measure-context.ts`, `src/layout-engine/font-files/measurer.ts`, `src/pagination/unserved-characters.ts`, `src/pagination/served-fonts.ts`, `src/host/adapters.ts`, `src/components/document-editor/banners.tsx`
+Verification: `src/layout-engine/font-files/measurer.test.ts`, `src/pagination/unserved-characters.test.ts`, `src/pagination/served-fonts.test.ts`, `src/components/document-editor/banners.test.tsx`, `e2e/regression.spec.ts`
 
 #### DOCE-HOST-1.14.4 - The math font in a host's build
 

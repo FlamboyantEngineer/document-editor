@@ -1088,8 +1088,9 @@
   max-width: 120ch;
 }
 
-/* The banner stack floats over the top of the document between the panels: at most half the
-   document's height, scrolling on its own, its banners nearly opaque over the pages. */
+/* The banner stack floats over the top of the document between the panels, scrolling on its own:
+   at most a third of the document's height, or one banner's height where a third is less, and
+   never more than half. Its banners keep their own opaque surface, so no text shows through. */
 .de-document-editor__banners {
   position: absolute;
   inset-inline: 0;
@@ -1097,12 +1098,8 @@
   z-index: 3;
   display: flex;
   flex-direction: column;
-  max-height: 50%;
+  max-height: max(33%, min(4.5rem, 50%));
   padding: 4px 8px;
-}
-
-.de-document-editor__banners [data-banner] {
-  background-color: color-mix(in srgb, var(--ref-surface, #ffffff) 90%, transparent);
 }
 
 .de-document-editor__banners [data-banner] + [data-banner] {

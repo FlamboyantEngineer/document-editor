@@ -123,6 +123,26 @@ export function changedToOf(marks: readonly Mark[], record: Mark, type: string) 
   return next ? recordedMarkOf(next, type) : formattingMarkOf(marks, type);
 }
 
+/** What a format change does to one type of formatting, as its card names it (DOCE-COMMENTS-2.49). */
+export interface SuggestedFormat {
+  /** A mark added, removed or changed, or a block's type or attributes set (`set`). */
+  readonly change: 'add' | 'remove' | 'change' | 'set';
+  /** The mark type's name, such as `strong` or `link`, or a block type's, such as `heading`. */
+  readonly type: string;
+}
+
+/**
+ * What a format change on a run does to each type it changes: adds it where it recorded none,
+ * removes it where it led to none, changes it otherwise, as a link's address.
+ */
+export function formatsOf(record: Mark, marks: readonly Mark[]): SuggestedFormat[] {
+  return [...changedTypesOf(record, marks)].map((type) => {
+    const before = recordedMarkOf(record, type);
+    const after = changedToOf(marks, record, type);
+    return { type, change: !before ? 'add' : after ? 'change' : 'remove' };
+  });
+}
+
 /**
  * A run's marks as rejecting its format changes would leave them: each type the formatting its
  * oldest format change recorded, the changes dropped; its own marks without one.

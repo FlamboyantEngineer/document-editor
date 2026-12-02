@@ -26,7 +26,7 @@ import {
 } from './document-format-attrs.js';
 import { formatError, type Located, report } from './document-format-read-context.js';
 import { readFormatRecords } from './format-records.js';
-import { holderAttrsOf } from './stored-table-suggestion.js';
+import { holderAttrsOf } from './stored-holder-suggestion.js';
 
 type Attrs = Record<string, unknown>;
 
@@ -321,9 +321,10 @@ function readCaptioned(stored: Attrs, type: NodeType, at: Located): ProseMirrorN
   const holder = names?.holder ? at.context.schema.nodes[names.holder] : null;
   if (!captionType || holder === undefined) return null;
   const { caption, rest, firstIndex } = readCaption(stored, { type: captionType, at });
-  // A table suggested whole keeps the suggestion on its holder.
-  const { holder: whole, table: own } =
-    type.name === 'table' ? holderAttrsOf(stored.attrs) : { holder: {}, table: stored.attrs };
+  // A table or a code block suggested whole keeps the suggestion on its holder.
+  const { holder: whole, object: own } = holder
+    ? holderAttrsOf(stored.attrs)
+    : { holder: {}, object: stored.attrs };
   const attrs = readAttrs(own, { type, mappings: STORED_NODE_TYPES }, at);
   if (!caption) return null;
   const bodyAt = { ...at, firstIndex };

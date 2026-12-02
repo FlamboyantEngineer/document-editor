@@ -20,17 +20,20 @@ function sizeAttr(value: unknown): number {
 /**
  * A figure's image box from its stored size, which every figure has (DOCE-SCHEMA-3.14): one set to
  * the page's width takes that width, and one wider than its place is narrowed to it, each scaled
- * whole, its height in its proportions (DOCE-PAGINATION-10.4).
+ * whole, its height in its proportions. A box taller than `tallest` is cut to it, its width kept:
+ * the picture is drawn whole in it, at the height it has room for (DOCE-PAGINATION-10.4).
  */
 export function fixedImageBox(
   figure: ProseMirrorNode,
   available: number,
+  tallest = Infinity,
 ): { width: number; height: number } {
   const width = sizeAttr(figure.attrs.width);
   const height = sizeAttr(figure.attrs.height);
   const fit = parseObjectLayout(figure.attrs.objectLayout) === 'fit-page-width';
   const shown = fit ? available : Math.min(width, available);
-  return { width: shown, height: width ? (height * shown) / width : 0 };
+  const scaled = width ? (height * shown) / width : 0;
+  return { width: shown, height: Math.min(scaled, Math.max(0, tallest)) };
 }
 
 function captionHeight(
@@ -49,16 +52,12 @@ function figureCaptionAlign(figure: ProseMirrorNode): TextAlign | undefined {
   return layout === null || layout === 'fit-page-width' ? undefined : layout;
 }
 
-/** A figure: its image box and, unless switched off, its caption across the content width. */
+/**
+ * A figure: its image box and, unless switched off, its caption across the content width, the two
+ * no taller than a page's content, the image giving way to the caption.
+ */
 export function layFigure(context: BlockContext, figure: ProseMirrorNode): Laid {
   const { width } = context.place;
-  const image = fixedImageBox(figure, width);
-  context.options.onObject?.(figure, {
-    kind: 'figure',
-    width: image.width,
-    height: image.height,
-    room: width,
-  });
   let caption = 0;
   const line = figure.firstChild;
   if (figure.attrs.captionEnabled !== false && line) {
@@ -66,6 +65,13 @@ export function layFigure(context: BlockContext, figure: ProseMirrorNode): Laid 
     if (!result.ok) return result;
     caption = result.block.height;
   }
+  const image = fixedImageBox(figure, width, context.metrics.pageBody - caption);
+  context.options.onObject?.(figure, {
+    kind: 'figure',
+    width: image.width,
+    height: image.height,
+    room: width,
+  });
   return laid({
     node: figure,
     height: image.height + caption,

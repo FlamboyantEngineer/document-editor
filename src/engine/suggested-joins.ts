@@ -9,14 +9,14 @@ import { insertedBlock, isOwnInserted, markBlocksInserted } from './suggested-bl
 import { hasKindAttrs } from './suggested-objects.js';
 import { markOf, type Suggesting } from './suggestions.js';
 
-interface Block {
+export interface Block {
   readonly node: ProseMirrorNode;
   readonly pos: number;
 }
 
 // The blocks from the one holding `$from` to the one holding `$to`, when they are siblings: null
 // when the two lie in different parents, as a list item and the paragraph after its list do.
-function siblingBlocks($from: ResolvedPos, $to: ResolvedPos): Block[] | null {
+export function siblingBlocks($from: ResolvedPos, $to: ResolvedPos): Block[] | null {
   const depth = $from.depth;
   if (depth < 1 || $to.depth !== depth || $from.start(depth - 1) !== $to.start(depth - 1))
     return null;

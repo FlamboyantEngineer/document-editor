@@ -59,9 +59,10 @@ describe('objects in a comparison', () => {
       'paragraph {"data-diff-change":"modification","data-diff-lines":"kept"}',
       'math_inline {"data-diff-line":"modification","data-diff-change":"modification","data-diff-object":"modification"}',
     ]);
+    // As bars, the equation's line takes a bar and the equation itself is not outlined.
     expect(drawn(older, newer, 'bars')).toEqual([
       'paragraph {"data-diff-change":"modification","data-diff-lines":"kept"}',
-      'math_inline {"data-diff-line":"modification","data-diff-object":"modification"}',
+      'math_inline {"data-diff-line":"modification"}',
     ]);
     // The older equation's text is struck before it, as a replaced word's is.
     expect(struck(older, newer)).toEqual(['del - x^2']);
@@ -86,6 +87,10 @@ describe('objects in a comparison', () => {
     expect(drawn(read(block('a^2')), read(block('a^3')), 'markup')).toEqual([
       'math_display {"data-diff-change":"modification","data-diff-object":"modification"}',
     ]);
+    // As bars, it takes its bar alone.
+    expect(drawn(read(block('a^2')), read(block('a^3')), 'bars')).toEqual([
+      'math_display {"data-diff-change":"modification"}',
+    ]);
   });
 
   it('DOCE-VERSIONS-2.1 marks a figure whose picture changed on the figure, a caption edit in its words', () => {
@@ -102,6 +107,8 @@ describe('objects in a comparison', () => {
     expect(pictured).toContain(
       'figure {"data-diff-change":"modification","data-diff-object":"modification"}',
     );
+    const barred = drawn(read(figure('a.png', 'Valve')), read(figure('b.png', 'Valve')), 'bars');
+    expect(barred).toContain('figure {"data-diff-change":"modification"}');
     const captioned = drawn(
       read(figure('a.png', 'The valve in its seat')),
       read(figure('a.png', 'The valve seated in its seat')),

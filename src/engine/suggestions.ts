@@ -15,6 +15,7 @@ import { footnoteStep } from './suggested-footnotes.js';
 import { suggestFormatting } from './suggested-formatting.js';
 import { suggestJoin } from './suggested-joins.js';
 import { cannotSuggestDeleting, wholeBlocks } from './suggested-objects.js';
+import { isBlocksPaste, suggestPaste } from './suggested-paste.js';
 import { replacesWholeBlocks, suggestWholeBlocks } from './suggested-replacement.js';
 import { isSystemChange } from './transaction-kind.js';
 
@@ -232,6 +233,8 @@ function suggestReplace(
 ): number | null {
   const inline = inlineContent(slice);
   if (inline) return suggestInline(suggesting, [from, to], { inline, backward });
+  // Paragraphs pasted into text are suggested as a split with the pasted blocks between its halves.
+  if (isBlocksPaste(slice)) return suggestPaste(suggesting, [from, to], slice);
   // A block put in place of an empty text block, as a new block takes a blank line, goes after it.
   if (from !== to && isEmptyBlock(suggesting.tr.doc, [from, to]))
     return suggestBlocks(suggesting, to, slice);
