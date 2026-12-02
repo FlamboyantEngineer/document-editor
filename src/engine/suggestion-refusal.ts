@@ -19,7 +19,8 @@ import { isSplit } from './suggested-blocks.js';
 import { blockFormatOf, changesBlockFormat } from './suggested-formatting.js';
 import { joinsOverOthersSuggestion } from './suggested-joins.js';
 import { hasKindAttrs, isWholeBlock } from './suggested-objects.js';
-import { inlineRuns } from './suggestions.js';
+import { inlineRuns, suggestionsKey } from './suggestions.js';
+import { isRemoteTransaction, isSystemChange, isUndoOrRedo } from './transaction-kind.js';
 
 /**
  * Why a change could not be made as a suggestion: a change of structure around blocks (wrapping
@@ -30,7 +31,9 @@ import { inlineRuns } from './suggestions.js';
  * object nothing in it names as the writer's, a split of a block suggested for deletion or by
  * another writer, blocks pasted over a pending suggestion, or text typed in a block suggested for
  * deletion, which the block's suggestion would decide, a change of formatting another writer
- * suggested (DOCE-SUGGESTIONS-4.6), or another change.
+ * suggested (DOCE-SUGGESTIONS-4.6), or another change. Without suggesting, an edit inside a block
+ * suggested for deletion, which accepting the suggestion would remove with the block, is refused
+ * too (`struck`, DOCE-SUGGESTIONS-1.8).
  */
 export type SuggestionRefusalReason =
   | 'structure'
@@ -41,7 +44,8 @@ export type SuggestionRefusalReason =
   | 'object'
   | 'pending'
   | 'other'
-  | 'othersFormatting';
+  | 'othersFormatting'
+  | 'struck';
 
 /** The change suggest mode refused last, until the writer's next change. */
 export interface SuggestionRefusal {
@@ -221,6 +225,38 @@ export function markSuggestionRefused(
   return state.tr
     .setMeta(refusalKey, suggestionRefusalReason(refused, options))
     .setMeta('addToHistory', false);
+}
+
+// Whether a position lies inside a block suggested for deletion.
+const inStruckBlock = (doc: ProseMirrorNode, pos: number) =>
+  doc.resolve(pos).parent.attrs.suggestionSplitKind === 'deletion';
+
+// Whether a change is the writer's own edit, made directly: not a suggestion or its decision, a
+// change outside the history, a remote or system change, nor an undo or redo.
+const isDirectEdit = (tr: Transaction) =>
+  tr.docChanged &&
+  !tr.getMeta(suggestionsKey) &&
+  tr.getMeta('addToHistory') !== false &&
+  !isSystemChange(tr) &&
+  !isRemoteTransaction(tr) &&
+  !isUndoOrRedo(tr);
+
+/**
+ * A change the writer makes without suggesting, as it is, or in its place a change that only
+ * records why it was refused (`struck`) when it types, deletes or joins inside a block suggested
+ * for deletion, as the struck original of a pending split: accepting the suggestion removes that
+ * block, so the edit would go with it unseen (DOCE-SUGGESTIONS-1.8). Deleting the whole block
+ * stays possible.
+ */
+export function keepStruckBlocks(tr: Transaction, state: EditorState): Transaction {
+  if (!isDirectEdit(tr)) return tr;
+  const struck = tr.steps.some((step, index) => {
+    const doc = tr.docs[index] ?? tr.doc;
+    return (
+      step instanceof ReplaceStep && [step.from, step.to].some((pos) => inStruckBlock(doc, pos))
+    );
+  });
+  return struck ? state.tr.setMeta(refusalKey, 'struck').setMeta('addToHistory', false) : tr;
 }
 
 /** Keeps the change suggest mode refused last, until the document changes. */
