@@ -661,6 +661,33 @@ test.describe('figures taller than the page', () => {
   });
 });
 
+test.describe('unserved characters', () => {
+  test('DOCE-HOST-1.14.3 tells the host the characters no served face draws, with their script, and nothing for text it serves', async ({
+    page,
+  }) => {
+    await openDocument(page, 'minimal-paragraph');
+    expect(await page.evaluate(() => window.regressionLab.unserved())).toEqual([]);
+    const file = {
+      formatVersion: 1,
+      sections: [
+        {
+          content: [
+            { type: 'paragraph', content: [{ type: 'text', text: 'Latin text, then مرحبا' }] },
+          ],
+        },
+      ],
+    } as unknown as DocumentFile;
+    await page.evaluate((stored) => window.regressionLab.load(stored), file);
+    await waitForLab(page);
+    await settle(page);
+    await expect
+      .poll(() => page.evaluate(() => window.regressionLab.unserved()))
+      .toContainEqual({ characters: expect.stringContaining('م'), scripts: ['Arabic'] });
+    const told = await page.evaluate(() => window.regressionLab.unserved());
+    expect(told.map(({ characters }) => characters).join('')).not.toMatch(/[A-Za-z]/);
+  });
+});
+
 test.describe('list split stress', () => {
   test('DOCE-LABS-4.3 DOCE-PAGINATION-4.1 splits a long ordered list between items, each item once', async ({
     page,

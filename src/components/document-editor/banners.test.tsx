@@ -308,6 +308,22 @@ describe('DocumentBanners', () => {
     expect(asked).toEqual([8000, 5000]);
   });
 
+  it('DOCE-HOST-1.14.3 passes the report of characters no served face draws on to the host', () => {
+    const told: unknown[] = [];
+    const fonts: FontsAdapter = {
+      load: (families) => Promise.resolve({ ok: true, value: [...families] }),
+      unserved(report) {
+        told.push({ report, adapter: this === fonts });
+      },
+    };
+    const { result } = renderHook(() => useReportedFonts(fonts));
+    result.current.fonts?.unserved?.({ characters: 'مر', scripts: ['Arabic'] });
+    expect(told).toEqual([{ report: { characters: 'مر', scripts: ['Arabic'] }, adapter: true }]);
+    const plain: FontsAdapter = { load: fonts.load };
+    const { result: without } = renderHook(() => useReportedFonts(plain));
+    expect(without.current.fonts?.unserved).toBeUndefined();
+  });
+
   it('DOCE-EDITOR-7.3 reports the template fonts that did not load', async () => {
     const fonts: FontsAdapter = {
       load: (families) => Promise.resolve({ ok: true, value: families.slice(0, 1) }),
