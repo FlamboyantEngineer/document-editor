@@ -2243,7 +2243,7 @@ a.de-contents__entry {
   background: var(--de-diff-bar-color);
 }
 
-.de-document-editor .pm-page-content [data-page-break][data-diff-object] {
+.de-document-editor:not([data-layout='web']) .pm-page-content [data-page-break][data-diff-object] {
   border-image-source: linear-gradient(var(--de-diff-bar-color), var(--de-diff-bar-color));
 }
 
