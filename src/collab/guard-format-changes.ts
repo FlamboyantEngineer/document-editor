@@ -26,6 +26,8 @@ export interface FormatChangeOptions {
   readonly held?: ((mark: Mark) => boolean) | undefined;
   /** Whether the content before the change holds this mark's suggestion under another writer. */
   readonly othersId?: ((mark: Mark) => boolean) | undefined;
+  /** Told of each held mark of another writer's suggestion the change extends to inserted text. */
+  readonly extended?: ((mark: Mark) => void) | undefined;
 }
 
 interface Run {

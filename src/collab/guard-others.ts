@@ -85,3 +85,45 @@ export function holdsOthersSuggestion(doc: Node, mark: Mark): boolean {
   const held = partsOf(doc).marks.get(String(mark.attrs.dataId)) ?? [];
   return held.length > 0 && !held.some((each) => each.attrs.dataAuthor === mark.attrs.dataAuthor);
 }
+
+// What of a suggestion a document holds: how many separate runs of inline content carry a mark
+// with its id, in reading order across blocks, so a suggestion split by Enter stays one run, and an
+// inline object without the mark, such as a footnote marker inserted in it, does not split it; and
+// how much text they hold.
+function extentOf(doc: Node, id: string): { runs: number; size: number } {
+  let runs = 0;
+  let size = 0;
+  let inside = false;
+  doc.descendants((node) => {
+    if (!node.isInline) return true;
+    const carries = node.marks.some(
+      (mark) => SUGGESTION_MARKS.has(mark.type.name) && String(mark.attrs.dataId) === id,
+    );
+    if (carries && !inside) runs += 1;
+    if (carries) size += node.text?.length ?? 0;
+    if (carries || node.isText) inside = carries;
+    return false;
+  });
+  return { runs, size };
+}
+
+/**
+ * Whether the other writers' suggestions a change extends grow only where they are, by what the
+ * change adds (DOCE-COLLAB-7.2): in no more runs than before, so only inside them or right beside
+ * them, never as a new run elsewhere; a deletion, which strikes only what its writer chose, over
+ * no more text than before, as when a change moves its text; and another suggestion by no more
+ * text than the change adds to the document, as typing in it does, so none is laid over text
+ * its writer never touched. `grown` holds each extended suggestion's id, true for a deletion.
+ */
+export function growsInPlace(
+  before: Node,
+  after: Node,
+  grown: ReadonlyMap<string, boolean>,
+): boolean {
+  const added = Math.max(0, after.content.size - before.content.size);
+  return [...grown].every(([id, deletion]) => {
+    const was = extentOf(before, id);
+    const is = extentOf(after, id);
+    return is.runs <= was.runs && is.size <= was.size + (deletion ? 0 : added);
+  });
+}

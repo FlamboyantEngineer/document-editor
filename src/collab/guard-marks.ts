@@ -8,12 +8,16 @@ import {
 import { mayChangeOthersSuggestions } from './guard-others.js';
 
 // Whether another writer's suggestion mark a run gains is one the content already holds, which the
-// actor may extend over it: as a writer who may change others' suggestions, or as another writer's
-// format change taken by the actor's own suggested text (DOCE-COLLAB-7.2).
-const extendsHeld = (mark: Mark, after: readonly Mark[], options: FormatChangeOptions) =>
-  Boolean(options.held?.(mark)) &&
-  (mayChangeOthersSuggestions(options.permissions) ||
-    (mark.type.name === 'format_change' && isOwnInsertion(after, options)));
+// actor may extend over it (DOCE-COLLAB-7.2): as a writer who may change others' suggestions, as
+// typing in it or moving its text does, which `growsInPlace` then holds to where the suggestion
+// is; or as another writer's format change taken by the actor's own suggested text.
+function extendsHeld(mark: Mark, after: readonly Mark[], options: FormatChangeOptions): boolean {
+  if (!options.held?.(mark)) return false;
+  if (mark.type.name === 'format_change' && isOwnInsertion(after, options)) return true;
+  if (!mayChangeOthersSuggestions(options.permissions)) return false;
+  options.extended?.(mark);
+  return true;
+}
 
 function hasAuthenticAdditions(
   before: readonly Mark[],

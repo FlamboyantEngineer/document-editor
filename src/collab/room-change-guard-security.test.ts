@@ -3597,6 +3597,45 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 what stays refused around anothe
     ).toBe(false);
   });
 
+  it('admits a writer who may decide spreading another writer’s suggestion only to text typed in or beside it', () => {
+    let state = suggestBy(
+      selectAt(
+        twoWriters(),
+        positionOf(twoWriters().doc, 'gamma'),
+        positionOf(twoWriters().doc, 'gamma') + 5,
+      ),
+      (each, dispatch) => {
+        dispatch?.(each.tr.deleteSelection());
+        return true;
+      },
+      'grace',
+    );
+    state = EditorState.create({ doc: state.doc });
+    const before = state.doc;
+    const markOf = (value: string, name: string) => {
+      const mark = before.nodeAt(at(before, value))?.marks.find((each) => each.type.name === name);
+      if (!mark) throw new Error(`No ${name} on ${value}.`);
+      return mark;
+    };
+    const graceInserts = markOf('MINE', 'insertion');
+    const graceDeletes = markOf('gamma', 'deletion');
+    const check = (after: ProseMirrorNode) =>
+      checkDocumentChange({ before, after, actor: 'ada', permissions: decides });
+    const typed = (pos: number, mark: Mark) => state.tr.insert(pos, schema.text('Z', [mark])).doc;
+    const laid = (value: string, mark: Mark) =>
+      state.tr.addMark(at(before, value), at(before, value) + value.length, mark).doc;
+    // Typed inside or right beside grace's insertion, it stays hers.
+    expect(check(typed(at(before, 'MINE') + 2, graceInserts))).toBe(true);
+    expect(check(typed(at(before, 'alpha'), graceInserts))).toBe(true);
+    // Elsewhere, or laid over text she never touched, it would put words under her name.
+    expect(check(typed(at(before, 'beta'), graceInserts))).toBe(false);
+    expect(check(laid('beta', graceInserts))).toBe(false);
+    expect(check(laid('alpha', graceInserts))).toBe(false);
+    // Her deletion spreads to nothing: not to typed text, not over other text.
+    expect(check(typed(at(before, 'gamma') + 2, graceDeletes))).toBe(false);
+    expect(check(laid('beta', graceDeletes))).toBe(false);
+  });
+
   // Lin's suggested split of "alpha beta gamma" before "gamma": the struck block and two copies.
   const linSplit = () => {
     let state = suggestingState([

@@ -11,6 +11,7 @@ import { restoredSuggestions } from './guard-decisions.js';
 import { citedFootnotes, settleRejectedFootnotes } from './guard-footnotes.js';
 import { canChangeGuardMarks } from './guard-marks.js';
 import {
+  growsInPlace,
   holdsOthersSuggestion,
   holdsSuggestedBlock,
   holdsSuggestionMark,
@@ -156,11 +157,17 @@ function isRestoration({ before, after, actor, permissions, taken }: ContentGuar
   return checkDocumentChange({ before: after, after: before, actor, permissions });
 }
 
-function checkJudgedChange({ before, after, actor, permissions }: ContentGuardOptions): boolean {
-  if (before.eq(after)) return true;
-  let marksAllowed = true;
+// Reads a change with its marks, attributes and inserted nodes inspected: what it needs, or null
+// when one of them, or how far it extends other writers' suggestions, is not the writer's to make.
+function readInspectedChange({ before, after, actor, permissions }: ContentGuardOptions) {
+  let allowed = true;
   const held = (mark: Mark) => holdsSuggestionMark(before, mark);
   const othersId = (mark: Mark) => holdsOthersSuggestion(before, mark);
+  const grown = new Map<string, boolean>();
+  const extended = (mark: Mark) => {
+    const id = String(mark.attrs.dataId);
+    grown.set(id, grown.get(id) === true || mark.type.name === 'deletion');
+  };
   // A writer who may change other writers' suggestions may carry their parts to other blocks.
   const heldBlock = mayChangeOthersSuggestions(permissions)
     ? (node: Node) => holdsSuggestedBlock(before, node, actor)
@@ -168,17 +175,25 @@ function checkJudgedChange({ before, after, actor, permissions }: ContentGuardOp
   const nodeOptions = { actor, permissions, held: heldBlock };
   const change = readContentChange(before, after, {
     marks: (a, b) => {
-      if (!canChangeGuardMarks(a, b, { actor, permissions, held, othersId })) marksAllowed = false;
+      if (!canChangeGuardMarks(a, b, { actor, permissions, held, othersId, extended }))
+        allowed = false;
     },
     nodes: (a, b) => {
-      if (!canChangeGuardAttributes(a, b, nodeOptions)) marksAllowed = false;
+      if (!canChangeGuardAttributes(a, b, nodeOptions)) allowed = false;
     },
     inserted: (node) => {
       if (!permissions.manageProposals && !canInsertGuardNode(node, actor, heldBlock))
-        marksAllowed = false;
+        allowed = false;
     },
   });
-  if (!marksAllowed) return false;
+  return allowed && growsInPlace(before, after, grown) ? change : null;
+}
+
+function checkJudgedChange(options: ContentGuardOptions): boolean {
+  const { before, after, actor, permissions } = options;
+  if (before.eq(after)) return true;
+  const change = readInspectedChange(options);
+  if (!change) return false;
   if (change.needs.has('comment') && !permissions.comment) return false;
   if (!canChangeProposals({ before, after, actor, permissions })) return false;
   if (change.proposed.size > 0 && !permissions.suggest) return false;
