@@ -137,6 +137,21 @@ describe('DOCE-COLLAB-7.2 text typed right after another writer’s suggestion',
     expect(suggestion).toMatchObject({ author: 'grace', inserted: 'GRACE ' });
     expect(textOf(shared())).toContain('alpha GRACE NNbeta');
   });
+
+  it('DOCE-COLLAB-6.10 admits text another suggester types in a paragraph a writer suggested', () => {
+    const { writers, sync, refused, room: shared } = room({ grace: SUGGESTER, lin: SUGGESTER });
+    const { grace, lin } = writers;
+    grace.select(textAt(grace.state.doc, 'delta') + 5);
+    grace.key('Enter');
+    sync();
+    const end = lin.state.doc.resolve(textAt(lin.state.doc, 'delta') + 5).after();
+    lin.select(end + 1);
+    lin.type('LIN');
+    sync();
+    expect(refused).toEqual([]);
+    expect(listSuggestions(shared() as Node).map(({ author }) => author)).toEqual(['grace', 'lin']);
+    expect(textOf(shared())).toContain('deltaLIN');
+  });
 });
 
 describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 another writer’s pending suggestion', () => {

@@ -9,8 +9,10 @@ import {
 import { checkDocumentChange } from './guard-content.js';
 import { createGuardDecisions } from './guard-decisions.js';
 import { hasElementIdFault } from './guard-element-ids.js';
+import { createGuardPositions, type GuardPositions } from './guard-positions.js';
 import { hasGuardedShape } from './guard-shape.js';
 import { type GuardSnapshot, readGuardRecords, watchGuardSnapshots } from './guard-snapshots.js';
+import { laysOthersSuggestion } from './guard-suggestion-runs.js';
 import { typesBesideOwnTakenText } from './guard-taken-typing.js';
 import { resolveRoomScope, type RoomScope } from './room-scope.js';
 
@@ -65,6 +67,7 @@ function checkSnapshot(
     author: string | null;
     permissions: GuardPermissions;
     taken: ReadonlyMap<string, string>;
+    inserted: Y.IdSet;
   },
 ): RoomGuardAnswer {
   const exact = options.snapshots.content(before.scope);
@@ -79,6 +82,36 @@ function checkSnapshot(
   return fits ? true : 'conflict';
 }
 
+// Whether a change leaves other writers' suggestions where they were: in place, and on no text the
+// room held outside them, which takes another writer's suggestion only from that writer
+// (DOCE-COLLAB-7.2).
+function keepsOthersSuggestions(
+  before: GuardSnapshot,
+  after: Node | null,
+  options: {
+    empty: Node;
+    author: string | null;
+    permissions: GuardPermissions;
+    inserted: Y.IdSet;
+    fitted: boolean;
+  },
+): boolean {
+  const { scope } = before;
+  const { permissions, author, fitted } = options;
+  if (!after) return true;
+  let built: GuardPositions | null = null;
+  const positions = () => (built ??= createGuardPositions(scope.content, after));
+  const anchors = { scope, actor: author, permissions, before: before.content, fitted, positions };
+  if (!hasGuardAnchors(before.anchors, after, anchors)) return false;
+  if (fitted) return true;
+  const pair = { before: before.content ?? options.empty, after };
+  return !laysOthersSuggestion(before.anchors, pair, {
+    author,
+    inserted: options.inserted,
+    positions,
+  });
+}
+
 function allowedChange(
   before: GuardSnapshot,
   after: Node | null,
@@ -88,13 +121,13 @@ function allowedChange(
     author: string | null;
     permissions: GuardPermissions;
     taken: ReadonlyMap<string, string>;
+    inserted: Y.IdSet;
     fitted: boolean;
   },
 ): RoomGuardAnswer {
   const { scope } = before;
-  const { permissions, actor, author, fitted } = options;
-  const anchors = { scope, actor: author, permissions, before: before.content, fitted };
-  if (!hasGuardAnchors(before.anchors, after, anchors)) return false;
+  const { permissions, actor, author } = options;
+  if (!keepsOthersSuggestions(before, after, options)) return false;
   const version: unknown = scope.meta.getAttr('formatVersion');
   if (version !== undefined && version !== 1) return false;
   if (!permissions.edit && before.meta !== JSON.stringify([...readGuardRecords(scope.meta)]))
@@ -155,6 +188,7 @@ export function openRoomChangeGuard(
             author,
             permissions,
             taken: decisions.takenBy(change.actor.id),
+            inserted: change.transaction.insertSet,
           }),
         );
         // Typing beside one's own text while another writer's change takes it away does not merge;

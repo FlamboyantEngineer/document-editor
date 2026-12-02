@@ -2,7 +2,7 @@ import type { Node } from 'prosemirror-model';
 import { listSuggestions, type Suggestion } from '../engine/suggestion-decisions.js';
 import type { GuardPermissions } from './guard-comments.js';
 import { mayChangeOthersSuggestions } from './guard-others.js';
-import { createGuardPositions } from './guard-positions.js';
+import { createGuardPositions, type GuardPositions } from './guard-positions.js';
 import type { RoomScope } from './room-scope.js';
 
 export interface GuardAnchor {
@@ -10,6 +10,45 @@ export interface GuardAnchor {
   readonly author: string | null;
   readonly from: unknown;
   readonly to: unknown;
+  /** Each stretch of inline content the suggestion's marks cover, from its first to its last unit. */
+  readonly runs: readonly GuardRun[];
+}
+
+/** A stretch of inline content, its start sticking to its first unit and its end to its last. */
+interface GuardRun {
+  readonly from: unknown;
+  readonly to: unknown;
+}
+
+// The suggestions of a reading, listed once: a capture lists the reading the check before it read
+// as the content after a change, and the next check reads it as the content before.
+const listed = new WeakMap<Node, readonly Suggestion[]>();
+function suggestionsOf(content: Node): readonly Suggestion[] {
+  let suggestions = listed.get(content);
+  if (!suggestions) listed.set(content, (suggestions = listSuggestions(content)));
+  return suggestions;
+}
+
+// The marks that put text under a writer's suggestion.
+const SUGGESTED_TEXT: ReadonlySet<string> = new Set(['insertion', 'deletion']);
+
+// The stretches of inline content each suggestion's marks cover without a gap, by suggestion id.
+function markRunsOf(content: Node): Map<string, { from: number; to: number }[]> {
+  const runs = new Map<string, { from: number; to: number }[]>();
+  content.descendants((node, pos) => {
+    if (!node.isInline) return true;
+    for (const mark of node.marks) {
+      if (!SUGGESTED_TEXT.has(mark.type.name)) continue;
+      const id = String(mark.attrs.dataId);
+      const own = runs.get(id) ?? [];
+      const last = own.at(-1);
+      if (last?.to === pos) last.to = pos + node.nodeSize;
+      else own.push({ from: pos, to: pos + node.nodeSize });
+      runs.set(id, own);
+    }
+    return false;
+  });
+  return runs;
 }
 
 // Which way a suggestion's end sticks: to its last character, so text typed right after it, which
@@ -25,26 +64,92 @@ function endAssociation(content: Node, suggestion: Suggestion): number {
   return formatsText ? 0 : -1;
 }
 
+/** Anchors an earlier capture placed, by suggestion id, with the one textblock that held each. */
+export type GuardAnchorCache = Map<string, { readonly block: Node; readonly anchor: GuardAnchor }>;
+
+// The textblock that holds the whole of a stretch of a document, if one does, found by search over
+// one walk of the document's textblocks.
+function textblocksOf(content: Node): (stretch: { from: number; to: number }) => Node | null {
+  const starts: number[] = [];
+  const blocks: Node[] = [];
+  content.descendants((node, pos) => {
+    if (!node.isTextblock) return true;
+    starts.push(pos + 1);
+    blocks.push(node);
+    return false;
+  });
+  return ({ from, to }) => {
+    let [low, high] = [0, starts.length];
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if ((starts[middle] as number) <= from) low = middle + 1;
+      else high = middle;
+    }
+    const block = blocks[low - 1];
+    return block && to <= (starts[low - 1] as number) + block.content.size ? block : null;
+  };
+}
+
 /**
  * Anchors follow surrounding edits and decisions, while a deleted/reinserted proposal loses its
  * place. A suggestion's start sticks to its first character and its end as `endAssociation` says,
  * so text typed right before or right after it that is not part of it moves neither
- * (DOCE-COLLAB-7.2).
+ * (DOCE-COLLAB-7.2). Each run of text its marks cover is held the same way, for where text the room
+ * held may carry it after a change (`laysOthersSuggestion`). A suggestion whose textblock a change
+ * left as it was keeps the anchor `cache` holds for it: its text is the same shared text, which the
+ * anchor follows, so only the suggestions the change touched are placed again.
  */
 export function captureGuardAnchors(
   scope: RoomScope,
   content: Node | null,
+  cache: GuardAnchorCache = new Map(),
 ): readonly GuardAnchor[] {
-  if (!content) return [];
-  const suggestions = listSuggestions(content);
-  if (!suggestions.length) return [];
-  const positions = createGuardPositions(scope.content, content);
-  return suggestions.map((suggestion) => ({
-    id: suggestion.id,
-    author: suggestion.author,
-    from: positions.toRelativeJSON(suggestion.from),
-    to: positions.toRelativeJSON(suggestion.to, endAssociation(content, suggestion)),
-  }));
+  const suggestions = content ? suggestionsOf(content) : [];
+  if (!content || !suggestions.length) {
+    cache.clear();
+    return [];
+  }
+  let positions: GuardPositions | null = null;
+  let runs: ReturnType<typeof markRunsOf> | null = null;
+  const place = (suggestion: Suggestion): GuardAnchor => {
+    positions ??= createGuardPositions(scope.content, content);
+    runs ??= markRunsOf(content);
+    return anchorOf(suggestion, { content, positions, runs });
+  };
+  const textblockOf = textblocksOf(content);
+  const placed = suggestions.map((suggestion) => {
+    const block = textblockOf(suggestion);
+    const kept = block && cache.get(suggestion.id);
+    return { block, anchor: kept && kept.block === block ? kept.anchor : place(suggestion) };
+  });
+  cache.clear();
+  for (const { block, anchor } of placed) if (block) cache.set(anchor.id, { block, anchor });
+  return placed.map(({ anchor }) => anchor);
+}
+
+// A suggestion's anchor, placed in the shared content.
+function anchorOf(
+  suggestion: Suggestion,
+  {
+    content,
+    positions,
+    runs,
+  }: {
+    content: Node;
+    positions: GuardPositions;
+    runs: ReturnType<typeof markRunsOf>;
+  },
+): GuardAnchor {
+  const association = endAssociation(content, suggestion);
+  const from = positions.toRelativeJSON(suggestion.from);
+  const to = positions.toRelativeJSON(suggestion.to, association);
+  // A run that is the whole suggestion is held where the suggestion is.
+  const place = ({ from: start, to: end }: { from: number; to: number }) => ({
+    from: start === suggestion.from ? from : positions.toRelativeJSON(start),
+    to: end === suggestion.to && association === -1 ? to : positions.toRelativeJSON(end, -1),
+  });
+  const held = (runs.get(suggestion.id) ?? []).map(place);
+  return { id: suggestion.id, author: suggestion.author, from, to, runs: held };
 }
 
 interface AnchorCheck {
@@ -59,6 +164,8 @@ interface AnchorCheck {
    * throws, and the change is refused.
    */
   fitted: boolean;
+  /** The positions of the content in the shared content, built when first asked for. */
+  positions: () => GuardPositions;
 }
 
 const textOf = (content: Node, { from, to }: { from: number; to: number }) =>
@@ -101,6 +208,46 @@ function movedWithSplit(
   );
 }
 
+// The content of the textblock that ends right before a position between blocks, if any.
+function textblockBefore(content: Node, pos: number): { from: number; to: number } | null {
+  const $pos = content.resolve(pos);
+  if ($pos.parent.inlineContent) return null;
+  let node = $pos.nodeBefore;
+  let end = pos;
+  while (node && !node.isTextblock && node.lastChild) {
+    end -= 1;
+    node = node.lastChild;
+  }
+  return node?.isTextblock ? { from: end - node.nodeSize + 1, to: end - 1 } : null;
+}
+
+/**
+ * Whether a whole-block suggestion's end, held on the last unit of its last textblock, is still in
+ * that textblock, now ending where the suggestion does: in the flowing layout no unit stands for a
+ * block's end, so text typed at the end of another writer's suggested block, which joins it, moves
+ * the unit the end was held on (DOCE-COLLAB-6.10).
+ */
+function endsInSameBlock(
+  content: Node,
+  positions: GuardPositions,
+  end: { value: unknown; pos: number },
+): boolean {
+  const block = textblockBefore(content, end.pos);
+  return block !== null && positions.isBetween(end.value, block);
+}
+
+// Whether a suggestion was and is wholly in one textblock the change left as it was: the same text
+// under the same marks, which its anchor still names.
+function keptTextblocks(before: Node | null, after: Node) {
+  if (!before) return () => false;
+  const blockBefore = textblocksOf(before);
+  const blockAfter = textblocksOf(after);
+  return (was: Suggestion, is: Suggestion) => {
+    const block = blockAfter(is);
+    return block !== null && block === blockBefore(was);
+  };
+}
+
 /** Remaining foreign proposals cannot be relocated or repurposed through another capability. */
 export function hasGuardAnchors(
   anchors: readonly GuardAnchor[],
@@ -109,21 +256,24 @@ export function hasGuardAnchors(
 ): boolean {
   // A writer who may change other writers' suggestions may move them too (DOCE-COLLAB-7.2).
   if (!content || !anchors.length || mayChangeOthersSuggestions(options.permissions)) return true;
-  const positions = options.fitted ? null : createGuardPositions(options.scope.content, content);
   const remaining = new Map(
-    listSuggestions(content).map((suggestion) => [suggestion.id, suggestion]),
+    suggestionsOf(content).map((suggestion) => [suggestion.id, suggestion]),
   );
   // A fitted reading has no shared positions: each remaining foreign proposal keeps its text.
   const held = new Map(
-    (options.before ? listSuggestions(options.before) : []).map((each) => [each.id, each]),
+    (options.before ? suggestionsOf(options.before) : []).map((each) => [each.id, each]),
   );
+  // An exact reading whose shared positions cannot be built throws here, and the change is refused.
+  if (!options.fitted) options.positions();
+  const kept = keptTextblocks(options.before, content);
   return anchors.every((anchor) => {
     if (options.actor !== null && anchor.author === options.actor && options.permissions.suggest)
       return true;
     const suggestion = remaining.get(anchor.id);
     if (!suggestion) return true;
-    if (!positions) {
-      const before = held.get(anchor.id);
+    const before = held.get(anchor.id);
+    if (before && kept(before, suggestion)) return true;
+    if (options.fitted) {
       return (
         !!before &&
         !!options.before &&
@@ -131,16 +281,22 @@ export function hasGuardAnchors(
         textOf(options.before, before) === textOf(content, suggestion)
       );
     }
-    if (
-      positions.fromRelativeJSON(anchor.from) === suggestion.from &&
-      positions.fromRelativeJSON(anchor.to) === suggestion.to
-    )
-      return true;
-    const before = held.get(anchor.id);
+    if (isAnchored(anchor, suggestion, { content, positions: options.positions() })) return true;
     return (
       !!before &&
       !!options.before &&
       movedWithSplit({ before: options.before, after: content }, before, suggestion)
     );
   });
+}
+
+// Whether a suggestion is where its anchor holds it.
+function isAnchored(
+  anchor: GuardAnchor,
+  suggestion: Suggestion,
+  { content, positions }: { content: Node; positions: GuardPositions },
+): boolean {
+  const end = { value: anchor.to, pos: suggestion.to };
+  const ends = positions.isAt(anchor.to, suggestion.to) || endsInSameBlock(content, positions, end);
+  return ends && positions.isAt(anchor.from, suggestion.from);
 }

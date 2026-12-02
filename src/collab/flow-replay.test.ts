@@ -89,6 +89,25 @@ describe('changes replayed on the flowing layout', () => {
     expect(tr.mapping.map(positionOf(START, 'six'))).toBe(positionOf(edit.doc, 'six'));
   });
 
+  // Yjs reports a mark given to an inline node together with a new attribute as the attribute
+  // alone; the replay reads that block from the flow (DOCE-COLLAB-4.1).
+  it('DOCE-COLLAB-6.10 DOCE-COLLAB-4.1 replays a mark and an attribute given to an inline node at once', () => {
+    const mark = (schema.marks['insertion'] as MarkType).create({ dataId: 's0000001' });
+    const footnote = schema.nodes['footnote_reference'];
+    if (!footnote) throw new Error('No footnote markers.');
+    const from = positionOf(START, 'two');
+    const cited = EditorState.create({ doc: START }).tr.replaceWith(from, from + 3, [
+      schema.text('Cites', [mark]),
+      footnote.create({ footnoteId: 'n1' }),
+      schema.text(' on'),
+    ]).doc;
+    const at = positionOf(cited, 'Cites') + 5;
+    const b = EditorState.create({ doc: cited })
+      .tr.addMark(at, at + 1, mark)
+      .setNodeAttribute(at, 'dataId', 'm0000001').doc;
+    expect(replayed(cited, b).doc.toJSON()).toEqual(b.toJSON());
+  });
+
   it('DOCE-COLLAB-6.10 replays any document over any other', () => {
     for (let index = 1; index < documents.length; index += 1) {
       const [a, b] = [documents[index - 1] as Node, documents[index] as Node];

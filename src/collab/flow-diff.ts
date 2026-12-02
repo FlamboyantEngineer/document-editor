@@ -100,9 +100,20 @@ const idKey = (node: Node): string => {
 // a key equal units share and the entry and node it comes from.
 interface Token {
   readonly key: string;
+  /** The suggestions a character is under, which a match prefers to keep. */
+  readonly writer?: string;
   readonly entry: Entry;
   readonly node: Node;
   readonly offset: number;
+}
+
+// The suggestions a character's marks put it under, by kind and id.
+const SUGGESTED_TEXT: ReadonlySet<string> = new Set(['insertion', 'deletion']);
+function suggestionKey(marks: readonly Mark[]): string {
+  return marks
+    .filter((mark) => SUGGESTED_TEXT.has(mark.type.name))
+    .map((mark) => `${mark.type.name}:${String(mark.attrs['dataId'])}`)
+    .join(',');
 }
 
 function tokensOf(entries: readonly Entry[]): Token[] {
@@ -120,8 +131,9 @@ function tokensOf(entries: readonly Entry[]): Token[] {
         return;
       }
       const text = child.text ?? '';
+      const writer = suggestionKey(child.marks);
       for (let offset = 0; offset < text.length; offset += 1)
-        tokens.push({ key: `t${text.charAt(offset)}`, entry, node: child, offset });
+        tokens.push({ key: `t${text.charAt(offset)}`, writer, entry, node: child, offset });
     });
   }
   return tokens;
@@ -202,6 +214,51 @@ function appendInserted(change: Builder, tokens: readonly Token[]): void {
   }
 }
 
+// Whether keeping a character as another would lay a suggestion on it that only text its writer
+// inserts carries (DOCE-COLLAB-7.2): a suggested insertion, or a suggestion in place of another.
+const laysSuggestion = (was: Token, is: Token): boolean => {
+  const before = (was.writer ?? '').split(',').filter(Boolean);
+  const after = (is.writer ?? '').split(',').filter(Boolean);
+  const added = after.filter((part) => !before.includes(part));
+  return (
+    added.length > 0 &&
+    (added.some((part) => part.startsWith('insertion:')) ||
+      before.some((part) => !after.includes(part)))
+  );
+};
+
+// The units two runs share. Characters under the same suggestions match first, so a change never
+// moves one writer's suggestion onto another character the room held, as an equal space beside it;
+// the characters left between those matches then match by character alone, as a decision that
+// takes a suggestion's marks off its text keeps that text, but never as one that lays a suggestion
+// on kept text that only new text takes.
+function matchTokens(a: readonly Token[], b: readonly Token[]): [number, number][] {
+  const keyed = (token: Token) => `${token.key}|${token.writer ?? ''}`;
+  const suggested = (token: Token) => !!token.writer;
+  const first =
+    a.some(suggested) || b.some(suggested) ? matchUnits(a.map(keyed), b.map(keyed)) : null;
+  // The characters between two matches, matched by character alone.
+  const plain = (from: [number, number], to: [number, number]): [number, number][] =>
+    (
+      matchUnits(
+        a.slice(from[0], to[0]).map((token) => token.key),
+        b.slice(from[1], to[1]).map((token) => token.key),
+      ) ?? []
+    )
+      .map(([x, y]): [number, number] => [x + from[0], y + from[1]])
+      .filter(([x, y]) => !laysSuggestion(a[x] as Token, b[y] as Token));
+  const ends: [number, number] = [a.length, b.length];
+  if (!first) return plain([0, 0], ends);
+  const pairs: [number, number][] = [];
+  let at: [number, number] = [0, 0];
+  for (const [x, y] of first) {
+    pairs.push(...plain(at, [x, y]), [x, y]);
+    at = [x + 1, y + 1];
+  }
+  pairs.push(...plain(at, ends));
+  return pairs;
+}
+
 // The changed entries as one delta: matched unit by unit, or replaced whole when they share too
 // little to tell.
 function appendMatched(
@@ -211,11 +268,7 @@ function appendMatched(
 ): void {
   const a = tokensOf(runs.a);
   const b = tokensOf(runs.b);
-  const pairs =
-    matchUnits(
-      a.map((token) => token.key),
-      b.map((token) => token.key),
-    ) ?? [];
+  const pairs = matchTokens(a, b);
   let atA = 0;
   let atB = 0;
   const gap = (toA: number, toB: number) => {
