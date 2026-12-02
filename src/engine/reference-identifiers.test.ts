@@ -1,6 +1,6 @@
 import { EditorState } from 'prosemirror-state';
 import { DecorationSet } from 'prosemirror-view';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type ReferenceBaseline } from '../model/index.js';
 import { createReferenceIdentifiers, referenceIdentifiers } from './reference-identifiers.js';
@@ -31,6 +31,7 @@ function stateOf(citation: string) {
         {
           name: null,
           content: [
+            { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Scope' }] },
             {
               type: 'paragraph',
               content: [
@@ -69,14 +70,39 @@ function identified(state: EditorState) {
   return marked;
 }
 
+// The position of the start of the first block of a type's text.
+function startOf(state: EditorState, type: string) {
+  let found = -1;
+  state.doc.descendants((node, pos) => {
+    if (found < 0 && node.type.name === type) found = pos + 1;
+    return found < 0;
+  });
+  return found;
+}
+
 describe('citation identifiers', () => {
   it('DOCE-REFERENCES-1.13 keeps the document number, revision and target number of a citation whole', () => {
     const state = stateOf('PWR-100 - Power interface Rev B, Table 2.1');
     expect(identified(state)).toEqual(['PWR-100', 'Rev B', 'Table 2.1']);
     // Typing elsewhere moves them with the text.
-    const typed = state.apply(state.tr.insertText('Now ', 1));
+    const typed = state.apply(state.tr.insertText('Now ', startOf(state, 'paragraph')));
     expect(identified(typed)).toEqual(['PWR-100', 'Rev B', 'Table 2.1']);
     // A part the citation does not read is not marked.
     expect(identified(stateOf('[PWR-100]'))).toEqual(['PWR-100']);
+  });
+
+  it('DOCE-REFERENCES-1.13 moves the marks with typing in a block that holds no citation, and marks again in one that does', () => {
+    const state = stateOf('PWR-100 - Power interface Rev B, Table 2.1');
+    const create = vi.spyOn(DecorationSet, 'create');
+    // Typing in the heading, which holds no citation, walks no block.
+    const heading = startOf(state, 'heading') + 'Scope'.length;
+    const inHeading = state.apply(state.tr.insertText(' and limits', heading));
+    expect(create).not.toHaveBeenCalled();
+    create.mockRestore();
+    expect(identified(inHeading)).toEqual(['PWR-100', 'Rev B', 'Table 2.1']);
+    // Typing inside the citation's own text marks what it reads now.
+    const number = startOf(inHeading, 'paragraph') + 'See PWR-1'.length;
+    const cut = inHeading.apply(inHeading.tr.insertText('x', number));
+    expect(identified(cut)).toEqual(['Rev B', 'Table 2.1']);
   });
 });

@@ -430,9 +430,9 @@ Verification: `src/engine/lost-comment-anchors.test.ts`, `src/components/documen
 
 ### DOCE-COMMENTS-2.45 - Commented text cut and pasted
 
-Commented text cut and pasted shall keep its comment: a paste shall keep the comment anchor of a thread whose anchor this editor copied, cut or dragged out, while the document holds no other anchor of that thread, as after a cut, so the thread follows the text into another paragraph, a cell or a list, in editing and in suggesting, and is no longer lost (DOCE-COMMENTS-2.44). A copy, whose original is still in the document, a second paste of the same text, and text that comes from elsewhere carry no anchor (DOCE-EDITING-5.2). Text cut while suggesting stays in the document as a suggested deletion with its anchor, so a paste of it is a copy.
+Commented text cut and pasted shall keep its comment: a paste shall keep the comment anchor of a thread whose anchor this editor copied, cut or dragged out, while the document holds no other anchor of that thread, as after a cut, so the thread follows the text into another paragraph, a cell or a list, in editing and in suggesting, and is no longer lost (DOCE-COMMENTS-2.44). A copy, whose original is still in the document, a second paste of the same text, and text that comes from elsewhere carry no anchor (DOCE-EDITING-5.2). Text cut while suggesting stays in the document as a suggested deletion with its anchor; a paste of it, while the thread has no other anchor than on text a suggestion deletes, keeps the anchor too, so the thread stands in the struck original and in the suggested insertion: accepting the move leaves it on the pasted text and rejecting it on the original. Until then its target (`describeCommentTarget`) reads the move as rejected, from the anchor's stretches no suggestion inserts, so its stored place and quote stay the original's. A copy made while suggesting carries no anchor.
 
-Implementation: `src/engine/clipboard.ts`, `src/engine/clipboard-copies.ts`
+Implementation: `src/engine/clipboard.ts`, `src/engine/clipboard-copies.ts`, `src/engine/comment-targets.ts`
 Verification: `src/engine/clipboard-comments.test.ts`
 
 ### DOCE-COMMENTS-2.46 - A decision taken back restores the thread
@@ -455,6 +455,13 @@ A suggestion that adds or deletes something that is not text shall say what: `li
 
 Implementation: `src/engine/suggestion-pieces.ts`, `src/engine/suggestion-objects.ts`, `src/engine/suggestion-decisions.ts`, `src/components/document-comments/suggestion-card.tsx`, `src/components/document-comments/comments-labels.ts`, `src/components/document-comments/use-suggestion-threads.ts`, `src/components/document-comments/panel-rows.tsx`, `src/components/document-comments/same-items.ts`
 Verification: `src/engine/suggestion-objects.test.ts`, `src/components/document-comments/suggestion-objects-card.test.tsx`, `src/components/document-comments/use-suggestion-threads.test.ts`
+
+### DOCE-COMMENTS-2.49 - What a formatting suggestion changes
+
+A formatting suggestion's card shall name what it changes, so two writers' suggestions on the same words tell apart: `listSuggestions` gives each suggestion its `formats`, once for each type of formatting and what it does to it: `add` where the format change recorded none of the type (bolding), `remove` where it leads to none (unbolding, as over another writer's suggested bold, DOCE-SUGGESTIONS-4.6), `change` where both hold the type otherwise (a link's address), and `set` for a block's type or attributes (a paragraph turned into a heading). The card of a suggestion that only changes formatting says it with `labels.formatChange` and `labels.formatName` ("Bold", "Remove bold", "Change link", "Turn into heading"), several joined by `labels.formatList` ("Remove bold, italic"); one that names no type, as a record stored without its types, says `labels.format`. The card is drawn again when what a format change does changes, as when the one under it is decided.
+
+Implementation: `src/engine/format-change-marks.ts`, `src/engine/suggested-formatting.ts`, `src/engine/suggestion-pieces.ts`, `src/engine/suggestion-decisions.ts`, `src/components/document-comments/suggestion-card.tsx`, `src/components/document-comments/comments-labels.ts`, `src/components/document-comments/same-items.ts`
+Verification: `src/engine/suggestion-formats.test.ts`, `src/components/document-comments/suggestion-formats-card.test.tsx`
 
 ## DOCE-COMMENTS-3 - Comments in the browser
 

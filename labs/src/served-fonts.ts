@@ -7,7 +7,12 @@
 // generic keyword is answered with the faces of the family it stands for. Every file is fetched
 // once and kept.
 
-import type { FontFaceFile, FontFiles, FontsAdapter } from '../../src/host/index.js';
+import type {
+  FontFaceFile,
+  FontFiles,
+  FontsAdapter,
+  UnservedCharacters,
+} from '../../src/host/index.js';
 
 type Style = 'normal' | 'italic';
 
@@ -80,6 +85,9 @@ async function filesOf(families: readonly string[], served: Families): Promise<F
 /** How many file requests the labs' fonts hosts were asked, and how many they have answered. */
 export const LAB_FONT_REQUESTS = { asked: 0, answered: 0 };
 
+/** What the editors told the labs' fonts hosts no served face draws, in order (DOCE-HOST-1.14.3). */
+export const LAB_UNSERVED: UnservedCharacters[] = [];
+
 // A fonts host serving `served`, its files `delay` ms after they are asked for, the first `failing`
 // file requests failing as a host offline for a moment would.
 function labFonts(served: Families, { delay = 0, failing = 0 } = {}): FontsAdapter {
@@ -87,6 +95,9 @@ function labFonts(served: Families, { delay = 0, failing = 0 } = {}): FontsAdapt
   let failures = failing;
   return {
     load: (families) => Promise.resolve({ ok: true, value: families }),
+    unserved: (report) => {
+      LAB_UNSERVED.push(report);
+    },
     async shaper() {
       return { ok: true, value: await bytesOf('harfbuzz.wasm') };
     },
