@@ -78,20 +78,20 @@ function runsOf(blocks: readonly Placed[], split: string): string {
  * (DOCE-SUGGESTIONS-1.4). Those copies are read as the split's own text, which they are while it is
  * pending, so the rest of the guard judges a split that copies nothing. Null when such a split's
  * inserted blocks are not a faithful copy of the blocks it strikes, which would decide or change
- * the other writer's suggestion with it. A writer who may edit is judged on the document as it is.
+ * the other writer's suggestion with it; a writer who may edit is then judged on the document as
+ * it is.
  */
 export function readSplitCopies(
   before: Node,
   after: Node,
   { actor, edit }: { actor: string | null; edit: boolean },
 ): Node | null {
-  if (edit) return after;
   const previous = readSplits(before);
   const copied: { split: string; blocks: Placed[] }[] = [];
   for (const [id, split] of readSplits(after)) {
     if (!split.inserted.length || previous.has(id)) continue;
     if (!split.struck.some(({ node }) => holdsOthers(node, id, actor))) continue;
-    if (runsOf(split.struck, id) !== runsOf(split.inserted, id)) return null;
+    if (runsOf(split.struck, id) !== runsOf(split.inserted, id)) return edit ? after : null;
     copied.push({ split: id, blocks: split.inserted });
   }
   if (!copied.length) return after;
