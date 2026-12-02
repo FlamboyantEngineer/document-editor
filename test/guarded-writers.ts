@@ -73,6 +73,7 @@ function guardedRelay(seed: Y.Doc, rights: Readonly<Record<string, GuardPermissi
   let shadow = copy();
   let guard = open(shadow);
   const refused: string[] = [];
+  const conflicted: string[] = [];
   const peers: { name: string; doc: Y.Doc; outbox: Uint8Array[]; cut: boolean }[] = [];
   const admit = (peer: (typeof peers)[number], update: Uint8Array) => {
     if (peer.cut) return;
@@ -86,8 +87,12 @@ function guardedRelay(seed: Y.Doc, rights: Readonly<Record<string, GuardPermissi
       for (const other of peers) if (other !== peer) Y.applyUpdate(other.doc, update, 'network');
       return;
     }
-    refused.push(peer.name);
-    peer.cut = true;
+    // A conflict keeps the writer connected; their editor reloads from the room (DOCE-COLLAB-7.4).
+    if (answer === 'conflict') conflicted.push(peer.name);
+    else {
+      refused.push(peer.name);
+      peer.cut = true;
+    }
     guard.destroy();
     shadow.destroy();
     shadow = copy();
@@ -96,6 +101,7 @@ function guardedRelay(seed: Y.Doc, rights: Readonly<Record<string, GuardPermissi
   return {
     room,
     refused,
+    conflicted,
     join(name: string, clientID: number) {
       const doc = new Y.Doc();
       doc.clientID = clientID;
@@ -216,6 +222,8 @@ export function guardedWriters<Name extends string>(
     sync,
     /** The writers the room cut off, in order. */
     refused: relay.refused,
+    /** The writers whose change the room refused as a conflict, in order. */
+    conflicted: relay.conflicted,
     /** The document the room holds. */
     room: () => readContent(documentSchema, relay.room.get(CONTENT_TYPE)),
   };
