@@ -319,7 +319,9 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
     waiting = null;
     const flag = (on: boolean) => void (flushing = on);
     const dispatch = (tr: Transaction) => dispatchFlagged(view, tr, flag);
-    const { by, local, own, steps } = bringWaiting(view, source, { confirmed, brought, dispatch });
+    const flow = (source.layout ?? ROOM_LAYOUT) === 'flow';
+    const options = { confirmed, brought, dispatch, flow };
+    const { by, local, own, steps } = bringWaiting(view, source, options);
     // The reader's own steps go out under the origin the undo manager tracks, then the review-only
     // steps queued with them under the derived one (DOCE-COMMENTS-2.42).
     if (local && own) send(own.doc, { by: origin, steps: own.steps });

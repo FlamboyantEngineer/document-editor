@@ -103,11 +103,22 @@ function unitsOf({ node }: Entry): number {
   return units;
 }
 
-const idKey = (node: Node): string => {
+const elementId = (node: Node): string | null => {
   const id: unknown = node.attrs['dataId'];
-  return typeof id === 'string' && id !== ''
-    ? id
-    : `${node.type.name}${JSON.stringify(node.attrs)}`;
+  return typeof id === 'string' && id !== '' ? id : null;
+};
+
+// A node's key: its element id, or for a block with none of its own, such as a table's figure, the
+// id of the child it is built around, a block before a textblock, so that two such blocks pair by
+// what they hold, not by their place. A block whose children carry no id, as a page, keeps its type.
+const idKey = (node: Node): string => {
+  let id = elementId(node);
+  if (id === null && !node.isTextblock) {
+    const children = node.content.content;
+    const held = children.find((child) => !child.isTextblock && elementId(child) !== null);
+    id = elementId(held ?? children.find((child) => elementId(child) !== null) ?? node);
+  }
+  return id ?? `${node.type.name}${JSON.stringify(node.attrs)}`;
 };
 
 // One unit of a run of entries: a marker, a character, an inline node or an embedded block, with

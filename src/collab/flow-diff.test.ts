@@ -190,3 +190,59 @@ describe('changes sent on the flowing layout', () => {
       send(documents[index - 1] as Node, documents[index] as Node);
   });
 });
+
+describe('an embedded block with no id of its own', () => {
+  const table = (id: string, text: string) => ({
+    type: 'table',
+    attrs: { id: `${id}1` },
+    content: [
+      { type: 'caption', content: [{ type: 'text', text: `Table ${id}` }] },
+      {
+        type: 'tableRow',
+        attrs: { id: `${id}2` },
+        content: [
+          {
+            type: 'tableCell',
+            attrs: { id: `${id}3` },
+            content: [
+              { type: 'paragraph', attrs: { id: `${id}4` }, content: [{ type: 'text', text }] },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+  const file = (tables: object[], before: object[] = []) =>
+    readFixture({
+      formatVersion: 1,
+      sections: [
+        {
+          name: null,
+          content: [
+            ...before,
+            {
+              type: 'paragraph',
+              attrs: { id: 'p0000001' },
+              content: [{ type: 'text', text: 'Intro' }],
+            },
+            ...tables,
+          ],
+        },
+      ],
+    } as DocumentFile);
+
+  it('DOCE-COLLAB-6.10 keeps each table in its own shared type when one is inserted before it', () => {
+    const a = file([table('b000000', 'cell text')]);
+    const b = file([table('c000000', 'new'), table('b000000', 'cell text more')]);
+    expect(send(a, b)).toBe(0);
+  });
+
+  it('DOCE-COLLAB-6.10 keeps a page in its shared type when a block goes in before its first', () => {
+    const a = file([table('b000000', 'cell text')]);
+    const b = file(
+      [table('b000000', 'cell text')],
+      [{ type: 'paragraph', attrs: { id: 'p0000002' }, content: [{ type: 'text', text: 'New' }] }],
+    );
+    expect(send(a, b)).toBe(0);
+  });
+});
