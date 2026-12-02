@@ -59,6 +59,38 @@ const DOCUMENT: DocumentFile = {
   ],
 };
 
+// A paragraph, then a table cell of two paragraphs: two writers who each delete a different one
+// leave a cell with none, which the schema refuses. A list both writers empty is deleted whole
+// instead (DOCE-COLLAB-4.10), so its merge fits.
+const CELL_DOCUMENT: DocumentFile = {
+  formatVersion: 1,
+  sections: [
+    {
+      name: null,
+      content: [
+        paragraph('a0000001', 'Intro'),
+        {
+          type: 'table',
+          attrs: { id: 'a0000002' },
+          content: [
+            {
+              type: 'tableRow',
+              attrs: { id: 'a0000003' },
+              content: [
+                {
+                  type: 'tableCell',
+                  attrs: { id: 'a0000005' },
+                  content: [paragraph('a0000004', 'One'), paragraph('a0000006', 'Two')],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
 const EDIT = { edit: true, suggest: true, comment: true, decide: true };
 
 let rooms: SessionRooms | null = null;
@@ -141,6 +173,8 @@ const stateOf = (session: DocumentSession) => {
 
 const plainText = (node: EditorState['doc']) => node.textContent;
 const textOf = (state: EditorState) => state.doc.textBetween(0, state.doc.content.size, ' ');
+// The text with one space between blocks however deep they sit, as in a table cell.
+const wordsOf = (state: EditorState) => textOf(state).replace(/\s+/g, ' ');
 
 // An editor on the session's state that takes each state the session shows, as `DocumentEditor`.
 function mount(session: DocumentSession) {
@@ -159,12 +193,14 @@ function mount(session: DocumentSession) {
   return view;
 }
 
-// Deletes the list item whose text is `text`.
+// Deletes the list item, or the paragraph in a table cell, whose text is `text`.
 function deleteItem(view: EditorView, text: string) {
   let range: [number, number] | null = null;
-  view.state.doc.descendants((node, pos) => {
-    if (!range && node.type.name === 'list_item' && node.textContent === text)
-      range = [pos, pos + node.nodeSize];
+  view.state.doc.descendants((node, pos, parent) => {
+    const isItem =
+      node.type.name === 'list_item' ||
+      (node.type.name === 'paragraph' && parent?.type.name === 'table_cell');
+    if (!range && isItem && node.textContent === text) range = [pos, pos + node.nodeSize];
     return !range;
   });
   if (!range) throw new Error(`No item ${text}.`);
@@ -603,7 +639,7 @@ describe('a room that refuses a change for its merge', () => {
   });
 
   it('DOCE-SESSION-3.11 DOCE-COLLAB-7.4 shows the room’s content again, keeps the caret and the connection, and tells the host', async () => {
-    const room = guardedRooms();
+    const room = guardedRooms(CELL_DOCUMENT);
     const reloads: RoomReloadNotice[] = [];
     const ada = openAs('ada');
     const bob = openAs('bob', (reload) => reloads.push(reload));
@@ -620,7 +656,7 @@ describe('a room that refuses a change for its merge', () => {
 
     room.providerOf('bob')?.disconnect();
     deleteItem(adaView, 'One');
-    await vi.waitFor(() => expect(roomText(room)).toBe('Intro Two'));
+    await vi.waitFor(() => expect(roomText(room)?.replace(/\s+/g, ' ')).toBe('Intro Two'));
     deleteItem(bobView, 'Two');
     room.providerOf('bob')?.connect();
 
@@ -629,7 +665,7 @@ describe('a room that refuses a change for its merge', () => {
     // What Bob had: his own deletion of Two.
     expect(reloads[0]?.previous.textContent).not.toContain('Two');
     expect(bob.reloads.get()).toBe(reloads[0]);
-    expect(textOf(stateOf(bob))).toBe('Intro Two');
+    expect(wordsOf(stateOf(bob))).toBe('Intro Two');
     expect(stateOf(bob).selection.head).toBe(caret);
     expect(room.providerOf('bob')?.getState()).toMatchObject({
       status: 'connected',
@@ -640,19 +676,19 @@ describe('a room that refuses a change for its merge', () => {
 
     // Bob keeps writing, on the same connection, and Ada sees it.
     bobView.dispatch(bobView.state.tr.insertText('Then '));
-    await vi.waitFor(() => expect(textOf(adaView.state)).toBe('InThen tro Two'));
-    expect(textOf(stateOf(bob))).toBe('InThen tro Two');
+    await vi.waitFor(() => expect(wordsOf(adaView.state)).toBe('InThen tro Two'));
+    expect(wordsOf(stateOf(bob))).toBe('InThen tro Two');
   });
 
   it('DOCE-COLLAB-7.4 answers a merge that does not fit as a conflict while the room holds another writer’s suggestion', async () => {
     const suggested = paragraph('a0000007', 'Later');
     const withSuggestion: DocumentFile = {
-      ...DOCUMENT,
+      ...CELL_DOCUMENT,
       sections: [
         {
           name: null,
           content: [
-            ...(DOCUMENT.sections[0]?.content ?? []),
+            ...(CELL_DOCUMENT.sections[0]?.content ?? []),
             {
               ...suggested,
               content: [
@@ -688,7 +724,7 @@ describe('a room that refuses a change for its merge', () => {
   });
 
   it('DOCE-SESSION-3.11 DOCE-COLLAB-7.4 sends offline changes one by one: the room keeps those that merge', async () => {
-    const room = guardedRooms();
+    const room = guardedRooms(CELL_DOCUMENT);
     const ada = openAs('ada');
     const bob = openAs('bob');
     await Promise.all([ada.ready, bob.ready]);

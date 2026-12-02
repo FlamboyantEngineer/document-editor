@@ -7,8 +7,20 @@ import * as delta from 'lib0/delta';
 import type { Fragment, Node } from 'prosemirror-model';
 import { diffFragments } from '../utils/fragment-diff.js';
 import { type AnyDelta, contentToDelta, deltaAttrs, nodeToDelta } from './delta.js';
+import { diffInlineByRanges } from './inline-change.js';
+import type { ChangedRange } from './step-ranges.js';
 
 type Builder = delta.DeltaBuilderAny;
+
+/**
+ * Where the editor's steps changed two documents (`changedRanges`), and where a node's content
+ * starts in each, so a node's change is read from the steps rather than by comparing texts.
+ */
+interface StepPlaces {
+  readonly ranges: readonly ChangedRange[];
+  readonly a: number;
+  readonly b: number;
+}
 
 function diffAttrs(change: Builder, a: Node, b: Node): void {
   if (a.attrs === b.attrs) return;
@@ -27,7 +39,31 @@ function insertAll(content: Fragment, from: number, to: number): AnyDelta {
   return inserted.done();
 }
 
-function diffChildren(change: Builder, a: Fragment, b: Fragment): void {
+// Where the children at two indexes stand, for the step places of a changed child.
+function placesOfChildren(a: Fragment, b: Fragment, places: StepPlaces | undefined) {
+  if (!places) return () => undefined;
+  const starts = (content: Fragment, from: number) => {
+    const found: number[] = [];
+    let pos = from;
+    content.forEach((child) => {
+      found.push(pos);
+      pos += child.nodeSize;
+    });
+    return found;
+  };
+  const [inA, inB] = [starts(a, places.a), starts(b, places.b)];
+  return (atA: number, atB: number): StepPlaces => ({
+    ranges: places.ranges,
+    a: inA[atA] ?? -1,
+    b: inB[atB] ?? -1,
+  });
+}
+
+function diffChildren(
+  change: Builder,
+  { a, b }: { a: Fragment; b: Fragment },
+  places?: StepPlaces,
+): void {
   let start = 0;
   const shortest = Math.min(a.childCount, b.childCount);
   while (start < shortest && a.child(start) === b.child(start)) start += 1;
@@ -38,15 +74,16 @@ function diffChildren(change: Builder, a: Fragment, b: Fragment): void {
     endB -= 1;
   }
   if (start > 0) change.retain(start);
+  const within = placesOfChildren(a, b, places);
   if (endA - start === 1 && endB - start === 1 && a.child(start).type === b.child(start).type) {
-    change.modify(diffNodes(a.child(start), b.child(start)));
+    change.modify(diffNodes(a.child(start), b.child(start), within(start, start)));
     return;
   }
   let fromA = start;
   let fromB = start;
   for (const [atA, atB] of pairedById(a, b, { start, endA, endB })) {
     appendGap(change, { a, b, fromA, toA: atA, fromB, toB: atB });
-    change.modify(diffNodes(a.child(atA), b.child(atB)));
+    change.modify(diffNodes(a.child(atA), b.child(atB), within(atA, atB)));
     fromA = atA + 1;
     fromB = atB + 1;
   }
@@ -171,7 +208,9 @@ function wholeCharacterChange(a: Fragment, b: Fragment) {
 // lib0's diff compares text by UTF-16 unit, so it can keep one half of an emoji and replace the
 // other; a peer typing between the halves then breaks the character for everyone. Where the change
 // touches such a character, the changed range is replaced whole instead.
-function diffInline(a: Fragment, b: Fragment): AnyDelta {
+function diffInline(a: Fragment, b: Fragment, places?: StepPlaces): AnyDelta {
+  const ranged = places && rangedInline(a, b, places);
+  if (ranged) return ranged;
   const range = wholeCharacterChange(a, b);
   if (!range) return delta.create().done();
   const { start, endA, endB } = range;
@@ -186,15 +225,47 @@ function diffInline(a: Fragment, b: Fragment): AnyDelta {
   return change.done();
 }
 
-/** The delta that turns node `a` into node `b` in a shared type that holds `a`. */
-export function diffNodes(a: Node, b: Node): AnyDelta {
+// The first of sorted ranges that ends at or after a position.
+function firstEndingFrom(ranges: readonly ChangedRange[], pos: number): number {
+  let [low, high] = [0, ranges.length];
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if ((ranges[middle] as ChangedRange).toA < pos) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}
+
+// The change of inline content where the steps name it, when every range the steps changed there
+// lies inside it on both sides; null when one reaches past it, as a split or a join does.
+function rangedInline(a: Fragment, b: Fragment, { ranges, a: atA, b: atB }: StepPlaces) {
+  const inside: ChangedRange[] = [];
+  for (let index = firstEndingFrom(ranges, atA); index < ranges.length; index += 1) {
+    const range = ranges[index] as ChangedRange;
+    if (range.fromA > atA + a.size) break;
+    const fromA = range.fromA - atA;
+    const fromB = range.fromB - atB;
+    const toA = range.toA - atA;
+    const toB = range.toB - atB;
+    if (fromA < 0 || fromB < 0 || toA > a.size || toB > b.size) return null;
+    inside.push({ fromA, toA, fromB, toB });
+  }
+  return diffInlineByRanges({ a, b, ranges: inside, modify: diffNodes });
+}
+
+/**
+ * The delta that turns node `a` into node `b` in a shared type that holds `a`; `places`, when
+ * given, names where the editor's steps changed them, so inline content changes exactly there.
+ */
+export function diffNodes(a: Node, b: Node, places?: StepPlaces): AnyDelta {
   const change = delta.create();
   diffAttrs(change, a, b);
   if (a.content !== b.content) {
+    const inner = places && { ...places, a: places.a + 1, b: places.b + 1 };
     if (a.inlineContent) {
-      change.append(diffInline(a.content, b.content));
+      change.append(diffInline(a.content, b.content, inner));
     } else {
-      diffChildren(change, a.content, b.content);
+      diffChildren(change, { a: a.content, b: b.content }, inner);
     }
   }
   return change.done();

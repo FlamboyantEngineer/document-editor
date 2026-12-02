@@ -1,5 +1,6 @@
-// The session-in-a-room lab's room controls: two changes that each writer may make but that do not
-// merge, deleting both items of a list (DOCE-COLLAB-7.4), a block sent with another block's element
+// The session-in-a-room lab's room controls: two writers deleting both items of a list at once,
+// which the editors repair by deleting the list (DOCE-COLLAB-4.10); two changes that each writer may
+// make but that do not merge, emptying a table cell from both sides (DOCE-COLLAB-7.4); a block sent with another block's element
 // id (DOCE-COLLAB-7.5), the guard's self-check made to fail once (DOCE-COLLAB-7.3), and a block the
 // editors' schema cannot read, written by a service on the server (DOCE-COLLAB-4.7).
 
@@ -23,7 +24,7 @@ interface RoomToolsProps {
 type Change = (state: EditorState, writer: 'ada' | 'grace') => Transaction | null;
 
 // Grace goes offline; Ada makes her change, which the room takes; Grace makes hers, which merged
-// with Ada's leaves what the room may not hold, and comes back online.
+// with Ada's leaves a container empty, and comes back online.
 async function collide(
   { rooms, sessions }: Pick<RoomToolsProps, 'rooms' | 'sessions'>,
   change: Change,
@@ -40,7 +41,7 @@ async function collide(
   grace?.connect();
 }
 
-// Where the block with an element id, or the list item with a text, is.
+// Where the first node `found` takes is.
 function rangeOf(state: EditorState, found: (node: Node) => boolean): [number, number] | null {
   let range: [number, number] | null = null;
   state.doc.descendants((node, pos) => {
@@ -56,6 +57,17 @@ const deleteBothItems: Change = (state, writer) => {
   const range = rangeOf(
     state,
     (node) => node.type.name === 'list_item' && node.textContent === words,
+  );
+  return range ? state.tr.delete(...range) : null;
+};
+
+// Ada deletes the cell's first paragraph, Grace its second: merged, the cell would hold none, which
+// the room may not hold.
+const emptyCell: Change = (state, writer) => {
+  const words = writer === 'ada' ? 'Check the panel' : 'Reset the panel';
+  const range = rangeOf(
+    state,
+    (node) => node.type.name === 'paragraph' && node.textContent === words,
   );
   return range ? state.tr.delete(...range) : null;
 };
@@ -99,6 +111,9 @@ export function RoomTools({ rooms, sessions, documentId, guard, log }: RoomTools
       <legend>Room</legend>
       <button type="button" onClick={() => void collide({ rooms, sessions }, deleteBothItems)}>
         Delete both list items at once
+      </button>{' '}
+      <button type="button" onClick={() => void collide({ rooms, sessions }, emptyCell)}>
+        Empty a table cell from both sides
       </button>{' '}
       <button type="button" onClick={() => sendCopiedId(rooms)}>
         Ada sends a block with another block’s id
