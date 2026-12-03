@@ -1,6 +1,6 @@
 import * as Y from '@y/y';
-import type { Mark, Node } from 'prosemirror-model';
-import { findWrapping } from 'prosemirror-transform';
+import { type Mark, type Node, Slice } from 'prosemirror-model';
+import { findWrapping, Transform } from 'prosemirror-transform';
 import { describe, expect, it } from 'vitest';
 import {
   type HeadlessEditor,
@@ -11,6 +11,7 @@ import {
 import { documentSchema } from '../../test/document-markup.js';
 import { createDocumentEditing } from '../engine/document-editing.js';
 import { suggestionRefusalOf } from '../engine/suggestion-refusal.js';
+import { rebaseSteps } from './rebase.js';
 
 const SENTENCE = 'one two three four five six';
 
@@ -86,6 +87,46 @@ const nested = (): Node =>
                     ],
                   },
                 ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+
+// A heading, a figure, then a list.
+const figured = (): Node =>
+  readFixture({
+    formatVersion: 1,
+    sections: [
+      {
+        name: null,
+        content: [
+          {
+            type: 'heading',
+            attrs: { id: 'a0000001' },
+            content: [{ type: 'text', text: 'Title' }],
+          },
+          {
+            type: 'figure',
+            attrs: {
+              src: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=',
+              alt: 'Plan',
+              width: 1,
+              height: 1,
+              id: 'a0000002',
+            },
+            content: [{ type: 'caption', content: [{ type: 'text', text: 'Plot plan' }] }],
+          },
+          {
+            type: 'bulletList',
+            attrs: { id: 'a0000003' },
+            content: [
+              {
+                type: 'listItem',
+                attrs: { id: 'a0000004' },
+                content: [paragraph('a0000005', 'Next item')],
               },
             ],
           },
@@ -316,5 +357,24 @@ describe('local changes made while another writer’s change waits', () => {
     );
     expect(doc.firstChild?.firstChild?.child(1).firstChild?.textContent).toBe('TNEW rth');
     expect(suggestionRefusalOf(held)).toBeNull();
+  });
+  it('DOCE-COLLAB-4.13 lets text another writer typed in a figure’s caption go with the figure a deletion from a heading takes whole meanwhile', () => {
+    const base = figured();
+    // Grace types in the caption; Ada, meanwhile, deletes from inside the heading to the end of the
+    // list's item, which the editor makes around a gap, the list's text lifted out.
+    const shared = new Transform(base).insert(
+      positionOf(base, 'Plot plan'),
+      documentSchema.text('NEW '),
+    ).steps;
+    const end = positionOf(base, 'Next item') + 'Next item'.length;
+    const local = new Transform(base).replaceRange(
+      positionOf(base, 'itle'),
+      end,
+      Slice.empty,
+    ).steps;
+    expect(local[0]?.constructor.name).toBe('ReplaceAroundStep');
+    const tr = new Transform(local.reduce((doc, step) => step.apply(doc).doc ?? doc, base));
+    expect(rebaseSteps(tr, { base, local, shared })?.lost).toBe(false);
+    expect(tr.doc.textBetween(0, tr.doc.content.size, '|')).toBe('T');
   });
 });

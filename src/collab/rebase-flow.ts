@@ -202,12 +202,16 @@ function inlineParts(doc: Node, spans: readonly Span[]): Span[] {
 }
 
 // Whether text the shared steps inserted is inline content whose flow container a local step
-// leaves: the step deletes no container it is in whole, as a table deleted whole takes its cells.
+// leaves: the step deletes no container it is in whole, as a table deleted whole takes its cells,
+// nor a block between that container and the text other than a list, as a figure its caption.
 function leavesContainer(doc: Node, step: Step & Span, span: Span): boolean {
   const $span = doc.resolve(span.from);
   if (!$span.parent.inlineContent) return false;
   const depth = containerDepth($span);
-  return depth === 0 || step.from > $span.before(depth) || step.to < $span.after(depth);
+  const whole = (at: number) => step.from <= $span.before(at) && step.to >= $span.after(at);
+  for (let at = $span.depth - 1; at > depth; at -= 1)
+    if (!isWrapper($span.node(at).type) && whole(at)) return false;
+  return depth === 0 || !whole(depth);
 }
 
 /**
