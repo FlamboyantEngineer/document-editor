@@ -2,10 +2,9 @@
 
 import type { Node } from 'prosemirror-model';
 
-// On the tree layout a change of a block's type writes the block's text anew in a block of the new
-// type, keeping its element id: a suggestion in such blocks, or one whose suggested break starts
-// one, stays when its blocks keep their element ids and it reads the same, the text other writers
-// insert beside it, as typing rules do, left out.
+// A change of a block's type keeps its element id: a suggestion in such blocks, or one whose
+// suggested break starts one, stays when its blocks keep their element ids and it reads the same,
+// the text other writers insert beside it, as typing rules do, left out.
 export function isRetyped(
   { before, after }: { before: Node; after: Node },
   held: { from: number; to: number; author: string | null },
