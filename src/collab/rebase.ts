@@ -30,7 +30,12 @@ import {
   refitRange,
   textDeletedBy,
 } from './rebase-flow.js';
-import { entriesAsShared, entryFixes, writesEntries } from './rebase-footnotes.js';
+import {
+  entriesAsShared,
+  entriesDeletedAgain,
+  entryFixes,
+  writesEntries,
+} from './rebase-footnotes.js';
 import { appendRefitted } from './refit-maps.js';
 import { changedRanges } from './step-ranges.js';
 
@@ -196,6 +201,9 @@ function placing(
   },
 ): (Step | null)[] | 'gone' | null {
   const { mapped, origin, through, spans, own } = at;
+  const within = mapped instanceof ReplaceStep ? mapped : null;
+  const entries = entriesDeletedAgain(origin, step, { doc: tr.doc, within });
+  if (entries) return entries;
   if (!mapped) {
     const onFlow =
       step instanceof ReplaceStep

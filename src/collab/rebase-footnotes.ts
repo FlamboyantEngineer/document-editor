@@ -149,3 +149,40 @@ export function entriesAsShared(
 ): Step[] {
   return [...entriesBack(tr, at), ...entriesGone(tr, at)];
 }
+
+/**
+ * For a local step that deleted whole footnote entries and nothing else, as the editor does to an
+ * entry whose marker went, the steps that delete again each of those entries where it now stands,
+ * last first: one with a footnote id wherever that footnote's entry is, one without inside the range
+ * as mapped (`within`). Mapped through the shared steps, which may have written the entries again,
+ * the range alone could take another footnote's entry, and the typing in it. Null for any other
+ * step.
+ */
+export function entriesDeletedAgain(
+  origin: Node,
+  step: Step,
+  at: { doc: Node; within: { from: number; to: number } | null },
+): ReplaceStep[] | null {
+  if (!(step instanceof ReplaceStep) || step.slice.size > 0 || step.from === step.to) return null;
+  const area = areaOf(origin, step);
+  const [$from, $to] = [origin.resolve(step.from), origin.resolve(step.to)];
+  if (!area || $from.parent !== area.node || $to.parent !== area.node) return null;
+  const ids = new Set<string | null>();
+  let whole = true;
+  area.node.nodesBetween(step.from - area.start, step.to - area.start, (node) => {
+    if (node.type.name === ENTRY) ids.add(idOf(node));
+    else whole = false;
+    return false;
+  });
+  if (!whole) return null;
+  const { doc, within } = at;
+  const again: ReplaceStep[] = [];
+  doc.descendants((node, pos) => {
+    const id = node.type.name === ENTRY ? idOf(node) : undefined;
+    const inside = within !== null && pos >= within.from && pos + node.nodeSize <= within.to;
+    if (id !== undefined && ids.has(id) && (id !== null || inside))
+      again.unshift(new ReplaceStep(pos, pos + node.nodeSize, Slice.empty));
+    return node.type.name !== ENTRY;
+  });
+  return again;
+}
