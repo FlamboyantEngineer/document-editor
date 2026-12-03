@@ -5,10 +5,25 @@
 
 import { Fragment, type Node as ProseMirrorNode, Slice } from 'prosemirror-model';
 import { type EditorState, Plugin, PluginKey, type Transaction } from 'prosemirror-state';
-import { AddMarkStep, RemoveMarkStep, ReplaceStep, type Step } from 'prosemirror-transform';
+import {
+  AddMarkStep,
+  RemoveMarkStep,
+  ReplaceStep,
+  type Step,
+  Transform,
+} from 'prosemirror-transform';
 import { createElementId, ELEMENT_ID_PATTERN } from '../model/element-id.js';
 import { isStructureNode, regionKind } from '../model/index.js';
 import { clearIdentityAttrs } from '../model/schema/element-attributes.js';
+import {
+  changesTableParts,
+  COLUMN_ATTR,
+  columnChanges,
+  COLUMNS_ATTR,
+  columnsOf,
+  type NamedColumns,
+  namedColumns,
+} from '../model/table-columns.js';
 import { markContributors } from './provenance.js';
 import { attributeSplits } from './split-authorship.js';
 
@@ -115,13 +130,22 @@ function freshAttrs(walk: Walk, node: ProseMirrorNode): ProseMirrorNode['attrs']
   };
 }
 
+// Whether a change adds, deletes or changes a table's rows or cells, which a step that adds no
+// element, such as a deleted column's, can.
+function changesTables(tr: Transaction): boolean {
+  return tr.steps.some((step, index) => {
+    const before = tr.docs[index];
+    return before !== undefined && changesTableParts(step, before);
+  });
+}
+
 /**
  * Gives each element without a valid id, or with one an earlier element holds, a fresh id, one
  * step each, and returns whether it changed the document. Elements that get one are attributed to
  * `author` when they have no author, or when they copied another element's id, as a split does,
  * unless they are suggested for insertion, which stay their suggestion's writer's.
  */
-export function assignElementIds(tr: Transaction, options: AssignOptions): boolean {
+export function assignElementIds(tr: Transform, options: AssignOptions): boolean {
   const walk = walkOf(tr.doc, options);
   let changed = false;
   forEachStoredElement(tr.doc, (node, pos) => {
@@ -129,7 +153,30 @@ export function assignElementIds(tr: Transaction, options: AssignOptions): boole
     if (attrs) tr.setNodeMarkup(pos, null, attrs);
     changed ||= attrs !== null;
   });
-  return changed;
+  return nameColumns(tr, options.newId) || changed;
+}
+
+/**
+ * Names each table's columns where its columns and cells do not name each of its grid columns once
+ * (`namedColumns`, DOCE-TABLES-1.8), and returns whether it changed the document.
+ */
+function nameColumns(tr: Transform, newId: (() => string) | undefined): boolean {
+  const named: { pos: number; change: NamedColumns }[] = [];
+  tr.doc.descendants((node, pos) => {
+    if (node.isTextblock) return false;
+    if (node.type.spec.tableRole !== 'table') return true;
+    const change = namedColumns(node, newId);
+    if (change) named.push({ pos, change });
+    return true;
+  });
+  for (const { pos, change } of named) {
+    const held = columnsOf(tr.doc.nodeAt(pos) as ProseMirrorNode);
+    if (Object.keys(columnChanges(held, change.columns)).length > 0)
+      tr.setNodeAttribute(pos, COLUMNS_ATTR, change.columns);
+    for (const cell of change.cells)
+      tr.setNodeAttribute(pos + 1 + cell.pos, COLUMN_ATTR, cell.column);
+  }
+  return named.length > 0;
 }
 
 // A node's content with its elements' ids given in document order, as `forEachStoredElement`
@@ -160,7 +207,9 @@ function identified(walk: Walk, node: ProseMirrorNode): ProseMirrorNode {
  */
 export function withElementIds(doc: ProseMirrorNode, options: AssignOptions = {}): ProseMirrorNode {
   const content = identifiedContent(walkOf(doc, options), doc);
-  return content === doc.content ? doc : doc.copy(content);
+  const tr = new Transform(content === doc.content ? doc : doc.copy(content));
+  nameColumns(tr, options.newId);
+  return tr.doc;
 }
 
 const elementIdsKey = new PluginKey('element-ids');
@@ -191,7 +240,10 @@ export function createElementIds({
       const marked = markContributors(tr, transactions, { contributor, isRemote: remote });
       const split = attributeSplits(tr, transactions.filter(isLocalEdit), writer);
       const edits = transactions.filter(isLocalEdit);
-      if (edits.every((each) => each.steps.every(isTextStep))) return marked || split ? tr : null;
+      if (edits.every((each) => each.steps.every(isTextStep))) {
+        const named = edits.some(changesTables) && nameColumns(tr, newId);
+        return marked || split || named ? tr : null;
+      }
       return assignElementIds(tr, { author: writer, newId }) || marked || split ? tr : null;
     },
   });

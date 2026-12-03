@@ -19,6 +19,8 @@ import { documentSchema } from './document-markup.js';
 /** A room of readers, each named as suggestions name their writers. */
 export interface EditingRoom {
   readonly readers: readonly HeadlessEditor[];
+  /** The room's shared document. */
+  readonly doc: Y.Doc;
   /** The document the room holds. */
   shared(): Node | null;
   /** Delivers every change both ways until none is left, for the readers whose editors are open. */
@@ -41,6 +43,7 @@ export function editingRoom(start: Node, names: readonly string[]): EditingRoom 
   const open = new Set(readers);
   return {
     readers,
+    doc: relay.room,
     shared: () => sharedDocument(relay.room),
     settle() {
       for (let pass = 0; pass < 6; pass += 1) {

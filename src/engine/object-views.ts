@@ -17,6 +17,7 @@ import type { Decoration, EditorView, NodeView, NodeViewConstructor } from 'pros
 import type { LineTable } from '../layout-engine/line-table.js';
 import { normalizeSignatureVector } from '../model/index.js';
 import { firstRowColumnWidths } from '../model/schema/object-layout.js';
+import { COLUMNS_ATTR } from '../model/table-columns.js';
 import { isElement } from '../utils/is-element.js';
 import { editCaptionText, selectFigureOnImage } from './caption-editing.js';
 import { drawGutter, forcedLinesIn } from './code-gutter.js';
@@ -82,6 +83,11 @@ function codeView(
   };
 }
 
+// A table's attributes but its columns' ids and order (DOCE-TABLES-1.8), which its markup does not
+// draw: a column added or taken out renames them, and the rows must keep their DOM for the caret.
+const drawnTableAttrs = (node: ProseMirrorNode) =>
+  JSON.stringify({ ...node.attrs, [COLUMNS_ATTR]: null });
+
 function sameTableColumns(previous: ProseMirrorNode, next: ProseMirrorNode): boolean {
   if (previous.firstChild === next.firstChild) return true;
   const widths = firstRowColumnWidths(previous);
@@ -111,7 +117,8 @@ function tableView(node: ProseMirrorNode, view: EditorView): NodeView {
     dom,
     contentDOM: contentDOM ?? undefined,
     update(next) {
-      if (next.type !== current.type || !sameAttrs(next, current)) return false;
+      if (next.type !== current.type || drawnTableAttrs(next) !== drawnTableAttrs(current))
+        return false;
       if (!sameTableColumns(current, next)) {
         const { dom: sized } = DOMSerializer.renderSpec(owner, toDOM(next));
         if (

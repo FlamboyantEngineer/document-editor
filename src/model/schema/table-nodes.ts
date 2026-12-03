@@ -125,6 +125,8 @@ const table: NodeSpec = {
     captionEnabled: { default: true },
     projectedColumnWidths: { default: null },
     projectedHeaderRows: { default: null },
+    // Its columns' ids and order (DOCE-TABLES-1.8), which a shared document reads its rows by.
+    columns: { default: null },
   },
   parseDOM: [{ tag: 'table', contentElement: tableContentElement, getAttrs: readTableAttrs }],
   toDOM: (node) => renderTable(node) as unknown as OutputSpec,
@@ -233,6 +235,8 @@ function tableCell(name: CellName): NodeSpec {
       rowHeight: { default: null },
       textColor: { default: null },
       backgroundColor: { default: null },
+      // The id of the table column the cell starts in (DOCE-TABLES-1.8).
+      column: { default: null },
     },
     parseDOM: [{ tag, getAttrs: readCellAttrs }],
     toDOM: (node) => renderCell(node, tag) as unknown as OutputSpec,

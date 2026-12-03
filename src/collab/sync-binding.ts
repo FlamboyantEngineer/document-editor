@@ -17,7 +17,7 @@ import { settleFlowsOnPath } from './flow-settle.js';
 import { historySendOf } from './history-sends.js';
 import { repeatedIdRepairs } from './id-repair.js';
 import { withdrawInheritedAfter } from './inherited-deletions.js';
-import { replayChange } from './replay.js';
+import { replayChange, rereadTables } from './replay.js';
 import { readRepaired, restoreRuns } from './restore-readings.js';
 import { deleteUnits, emptyContainerDeletions } from './shape-repair.js';
 import { repairRestores, staleRestores } from './stale-restores.js';
@@ -30,6 +30,8 @@ import {
   stepsSince,
   type Waiting,
 } from './sync-bring.js';
+import { tablesOf } from './table-diff.js';
+import { misreadTables } from './table-replay.js';
 
 /** What kind of change from the shared document a transaction brings. */
 export type CollabChangeKind = 'remote' | 'undo' | 'system';
@@ -119,7 +121,7 @@ function sendChange(
 ): void {
   if (to.eq(from)) return;
   const places = steps && { ranges: changedRanges(steps), a: -1, b: -1 };
-  const change = diffNodes(from, to, { places });
+  const change = diffNodes(from, to, { places, tables: tablesOf(type) });
   const schema = to.type.schema;
   doc.transact(() => {
     settleFlowsOnPath(schema, { type, node: schema.topNodeType }, change);
@@ -247,20 +249,30 @@ function createSender(source: BindingSource) {
     /** Whether a change of the shared document is one this binding is sending or has sent. */
     isOwn: (origin: unknown) =>
       origin === source.origin || origin === source.derivedOrigin || sendingHistory,
+    /**
+     * Sends a change, and gives the replay that reads again each table it left otherwise than the
+     * room reads it, such as a row with two cells of one column (DOCE-TABLES-1.8); null for none.
+     */
     send(
       change: Parameters<typeof sendChange>[1],
       local: { state: EditorState; confirmed: Node },
-    ): void {
+    ): ((tr: Transform) => void) | null {
       const direction =
         change.by === source.origin ? historyOf(local.state, local.confirmed) : null;
       const history = direction ? historySendOf(source.origin) : null;
-      if (!history || !direction) return sendChange(source, change);
-      sendingHistory = true;
-      try {
-        history(direction, (by) => sendChange(source, { ...change, by }));
-      } finally {
-        sendingHistory = false;
+      if (!history || !direction) sendChange(source, change);
+      else {
+        sendingHistory = true;
+        try {
+          history(direction, (by) => sendChange(source, { ...change, by }));
+        } finally {
+          sendingHistory = false;
+        }
       }
+      const misread = misreadTables(change.from, change.to, source.type);
+      const { schema } = change.to.type;
+      const root = source.type;
+      return misread.length > 0 ? (tr) => rereadTables({ tr, schema, root }, misread) : null;
     },
   };
 }
@@ -281,14 +293,16 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
   const repairs = watchRepairs(source, view.state.schema);
 
   // Sends under the origin of the local changes unless told another; `steps`, when known, lead
-  // from what was sent last to `next`.
+  // from what was sent last to `next`, unless a table was read again since (DOCE-TABLES-1.8).
   const send = (
     next: Node,
     { by = originOfLocal(source, view.state, confirmed), steps }: SendOptions = {},
   ) => {
-    sender.send({ from: synced, to: next, by, steps }, { state: view.state, confirmed });
-    confirmed = next;
-    synced = next;
+    const change = { from: synced, to: next, by, steps: waiting ? undefined : steps };
+    const reread = sender.send(change, { state: view.state, confirmed });
+    [confirmed, synced] = [next, next];
+    if (reread) wait('system', null, reread);
+    if (reread) later();
   };
 
   const ownSteps = () => stepsSince(source, view.state, confirmed);

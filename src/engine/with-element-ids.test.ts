@@ -83,10 +83,10 @@ describe('withElementIds', () => {
         doc: withElementIds(doc, { newId: counter().newId }),
         plugins: plugins(),
       });
-      // The ids' steps touch every table they give an id in, and the table editing fixes such a
-      // table's column widths when they disagree, as this one's do; a document that opens with
-      // its ids has its tables fixed on their first edit.
-      expect(opened.doc.eq(stepped.doc)).toBe(name !== 'table-merged-cells, damaged');
+      // The ids' steps touch every table, naming its columns (DOCE-TABLES-1.8), and the table
+      // editing fixes a table's column widths when they disagree, as the merged cells' do; a
+      // document that opens with its ids has its tables fixed on their first edit.
+      expect(opened.doc.eq(stepped.doc)).toBe(!name.startsWith('table-merged-cells'));
     },
   );
 });

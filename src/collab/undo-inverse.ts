@@ -15,6 +15,7 @@ import {
   type Step,
 } from 'prosemirror-transform';
 import type { LoggedStep, Range, StepLog } from './undo-log.js';
+import { tableInverse, tableReads, writeReads } from './undo-tables.js';
 
 /** An undo made as steps: the change, and whether it kept a block for another writer's text. */
 interface InverseChange {
@@ -22,6 +23,8 @@ interface InverseChange {
   readonly kept: boolean;
   /** The number of the logged step each step of `tr` takes back, or null (`markMirrors`). */
   readonly mirrors: readonly (number | null)[];
+  /** What other writers inserted since that holds text, where it now is. */
+  readonly inserted: readonly Range[];
 }
 
 const mapRange = ([from, to]: Range, map: Mappable): Range => [map.map(from, -1), map.map(to, 1)];
@@ -56,12 +59,19 @@ export function needsInverse(log: StepLog, own: readonly number[]): boolean {
   if (first === undefined || !steps) return false;
   const mine = new Set(own);
   let region: Range[] = [];
+  let cells: Range[] = [];
   let changedBlocks = false;
   for (const [offset, step] of steps.entries()) {
     region = region.map((range) => mapRange(range, step.map));
+    cells = cells.map((range) => mapRange(range, step.map));
     if (mine.has(first + offset)) {
       if (step.blocks) region.push(step.blocks);
+      if (step.cells) cells.push(step.cells);
       changedBlocks ||= step.structural;
+    } else if (step.inserted.some((range) => cells.some((each) => overlaps(each, range)))) {
+      // Cells the writer added that another writer has typed in since: reverting the items would
+      // delete the cells with their text (DOCE-TABLES-1.8).
+      return true;
     } else if (step.blocks && replacesItems(step, changedBlocks)) {
       const { blocks } = step;
       if (region.some((range) => overlaps(range, blocks))) return true;
@@ -196,24 +206,46 @@ function applyKeeping(
 // The step that takes back a logged step, mapped onto the document as it now is; null when there is
 // none, and 'gone' for a change of blocks whose place another writer has deleted, which is kept as
 // they left it: reverting it by its items would write back what they deleted.
-function inverseNow(
-  step: LoggedStep | undefined,
-  later: Mappable,
-  doc: Node,
-): Step | 'gone' | null {
-  if (!step?.inverse) return null;
+function inverseNow(step: LoggedStep, later: Mappable, doc: Node): Step | 'gone' | null {
+  if (!step.inverse) return null;
   if (!step.structural) return step.inverse.map(later);
   return step.inverse.map(later) ?? atEdge(step.inverse, later, doc) ?? 'gone';
+}
+
+// Whether a range of the document holds inline content, such as text another writer wrote.
+function holdsInline(doc: Node, [from, to]: Range): boolean {
+  let holds = false;
+  doc.nodesBetween(from, to, (node) => {
+    holds ||= node.isInline;
+    return !holds;
+  });
+  return holds;
 }
 
 /**
  * The change that takes back the writer's own steps `own` (log numbers, in order) on `state`'s
  * document, mapped through every step since; null when the log no longer holds them or one of them
- * no longer applies, which would take back only part of the change.
+ * no longer applies, which would take back only part of the change. A table the undo changes is
+ * left as the shared document reads it by its columns (DOCE-TABLES-1.8): a row put back reads an
+ * empty cell in a column another writer added since, and a cell of a column the undo takes out
+ * goes with it, unless another writer typed in it: such a table is kept whole as it is.
  */
 export function buildInverse(
   log: StepLog,
   { own, state }: { own: readonly number[]; state: EditorState },
+): InverseChange | null {
+  const first = inverseKeeping(log, { own, state }, new Set());
+  if (!first) return null;
+  const { reads, lost } = tableReads(first, state.doc);
+  if (lost.size === 0) return writeReads(first, reads);
+  const change = inverseKeeping(log, { own, state }, lost);
+  return change && writeReads(change, tableReads(change, state.doc).reads);
+}
+
+function inverseKeeping(
+  log: StepLog,
+  { own, state }: { own: readonly number[]; state: EditorState },
+  wholeTables: ReadonlySet<string>,
 ): InverseChange | null {
   const first = own[0];
   const steps = first === undefined ? null : stepsFrom(log, first);
@@ -225,22 +257,30 @@ export function buildInverse(
     const mirror = step.mirror !== null && step.mirror >= first ? step.mirror - first : undefined;
     mapping.appendMap(step.map, mirror);
   }
-  // What other writers inserted since, where it now is.
-  let kept: Range[] = steps.flatMap((step, offset) =>
-    step.inserted.map(([from, to]): Range => {
-      const later = mapping.slice(offset + 1);
-      return [later.map(from, 1), later.map(to, -1)];
-    }),
-  );
+  // What other writers inserted since, where it now is, that holds text: empty blocks they added,
+  // such as the cells of a column, go with the blocks the undo takes out.
+  let kept: Range[] = steps
+    .flatMap((step, offset) =>
+      step.inserted.map(([from, to]): Range => {
+        const later = mapping.slice(offset + 1);
+        return [later.map(from, 1), later.map(to, -1)];
+      }),
+    )
+    .filter((range) => holdsInline(state.doc, range));
   const tr = state.tr;
   const mirrors: (number | null)[] = [];
   let keptBlock = false;
   for (const index of [...own].reverse()) {
     const offset = index - first;
     const step = steps[offset];
-    const mapped = inverseNow(step, mapping.slice(offset + 1), tr.doc);
-    keptBlock ||= mapped === 'gone';
-    if (!step || !mapped || mapped === 'gone') continue;
+    if (!step) continue;
+    const later = mapping.slice(offset + 1);
+    const mapped = tableInverse(step, inverseNow(step, later, tr.doc), {
+      doc: tr.doc,
+      wholeTables,
+    });
+    keptBlock ||= mapped === 'gone' || mapped === 'kept';
+    if (mapped === null || typeof mapped === 'string') continue;
     const done = tr.steps.length;
     const result = applyKeeping(tr, mapped, { inline: !step.structural, kept });
     if (result === 'failed') return null;
@@ -253,5 +293,5 @@ export function buildInverse(
       return [now.map(from, 1), now.map(to, -1)];
     });
   }
-  return { tr, kept: keptBlock, mirrors };
+  return { tr, kept: keptBlock, mirrors, inserted: kept };
 }
