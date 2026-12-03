@@ -549,4 +549,50 @@ describe('undo after another writer changed the same place', () => {
     expect(count(ada, 'third item')).toBe(1);
     expect(count(ada, 'second')).toBe(0);
   });
+
+  it.each([
+    ['two', 'beta', 'paragraph: one gamma delta'],
+    ['one', 'alpha', 'paragraph: gamma delta'],
+    ['four', 'delta', 'paragraph: one two '],
+  ])(
+    'DOCE-COLLAB-6.11 redoes a deletion without writing back what another writer deleted from %s to %s since its undo (seed 295)',
+    async (from, to, first) => {
+      const { ada, grace, sync } = await room();
+      const start = positionOf(ada.state.doc, 'three');
+      const end = positionOf(ada.state.doc, 'gamma');
+      ada.dispatch(ada.state.tr.setSelection(TextSelection.create(ada.state.doc, start, end)));
+      ada.press('Backspace');
+      await sync();
+      expect(ada.undo()).toBe(true);
+      await sync();
+      deleteAcross(grace, from, to);
+      await sync();
+      expect(ada.redo()).toBe(true);
+      await sync();
+      expect(blocks(ada)).toEqual([first, 'paragraph: omega psi']);
+    },
+  );
+
+  it.each([
+    ['four', 'paragraph: one two NEWWORD gamma delta'],
+    ['alpha', 'paragraph: one two NEWWORD gamma delta'],
+  ])(
+    'DOCE-COLLAB-6.11 redoes a deletion across paragraphs and keeps a word another writer typed before “%s” since its undo',
+    async (before, first) => {
+      const { ada, grace, sync } = await room();
+      const start = positionOf(ada.state.doc, 'three');
+      const end = positionOf(ada.state.doc, 'gamma');
+      ada.dispatch(ada.state.tr.setSelection(TextSelection.create(ada.state.doc, start, end)));
+      ada.press('Backspace');
+      await sync();
+      expect(ada.undo()).toBe(true);
+      await sync();
+      grace.caret(before);
+      grace.write('NEWWORD ');
+      await sync();
+      expect(ada.redo()).toBe(true);
+      await sync();
+      expect(blocks(ada)).toEqual([first, 'paragraph: omega psi']);
+    },
+  );
 });

@@ -28,6 +28,7 @@ import {
 } from '../model/table-columns.js';
 import { readCollabChange } from './sync.js';
 import { readCollabRebase } from './sync-bring.js';
+import { narrowInverse } from './undo-narrow.js';
 
 /**
  * Whose a logged step is: the writer's own (an undo takes it back), another writer's, derived
@@ -208,6 +209,16 @@ function kindsOf(tr: Transaction): LoggedKind[] {
   });
 }
 
+// Which steps of a transaction the editor's undo manager made by reverting shared items.
+function revertedSteps(tr: Transaction): boolean[] {
+  const rebase = readCollabRebase(tr);
+  const reverted = readCollabChange(tr)?.kind === 'undo';
+  return tr.steps.map(
+    (_, index) =>
+      reverted && (!rebase || (index >= rebase.undone && index < rebase.undone + rebase.shared)),
+  );
+}
+
 const MIRRORS_META = 'collab-undo-mirrors';
 
 /**
@@ -225,10 +236,15 @@ function changedColumns(step: Step, before: Node): ColumnChanges | null {
   return table && columnChanges(columnsOf(table), asColumns(step.value));
 }
 
-// One step as the log keeps it.
+// One step as the log keeps it; `reverted` for a step the undo manager made by reverting items.
 function logStep(
   step: Step,
-  { kind, before, after }: { kind: LoggedKind; before: Node; after: Node },
+  {
+    kind,
+    before,
+    after,
+    reverted,
+  }: { kind: LoggedKind; before: Node; after: Node; reverted: boolean },
   mirror: number | null,
 ) {
   const map = step.getMap();
@@ -245,7 +261,12 @@ function logStep(
     structural: !identity && isStructural(step, before),
     blocks: range && [blockAround(after, range[0], false), blockAround(after, range[1], true)],
     cells: range && !identity && changesTableParts(step, before) ? range : null,
-    inverse: kind === 'own' && !identity ? step.invert(before) : null,
+    inverse:
+      kind !== 'own' || identity
+        ? null
+        : reverted
+          ? narrowInverse(step, before, after)
+          : step.invert(before),
     columns: kind === 'own' ? changedColumns(step, before) : null,
     inserted,
     mirror,
@@ -257,6 +278,7 @@ function logStep(
 export function linkTransaction(tr: Transaction, parent: LogLink): LogLink {
   if (!tr.docChanged) return parent;
   const kinds = kindsOf(tr);
+  const reverted = revertedSteps(tr);
   const mirrors = (tr.getMeta(MIRRORS_META) as readonly (number | null)[] | undefined) ?? [];
   const steps = tr.steps.map((step, index) =>
     logStep(
@@ -265,6 +287,7 @@ export function linkTransaction(tr: Transaction, parent: LogLink): LogLink {
         kind: kinds[index] ?? 'derived',
         before: tr.docs[index] ?? tr.before,
         after: tr.docs[index + 1] ?? tr.doc,
+        reverted: reverted[index] ?? false,
       },
       mirrors[index] ?? null,
     ),
