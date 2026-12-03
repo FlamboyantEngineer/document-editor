@@ -218,22 +218,22 @@ interface AnchorCheck {
 const textOf = (content: Node, { from, to }: { from: number; to: number }) =>
   content.textBetween(from, to, '\n', '\ufffc');
 
-// A suggestion's text without the breaks between its blocks; a line feed of its own stays.
-const unbrokenText = (content: Node, { from, to }: { from: number; to: number }) =>
-  content.textBetween(from, to, '', '\ufffc');
-
-// Whether a suggested break stands inside a range of `content`, before a block that starts in it,
-// that `other` does not hold: a split made inside a suggestion's text, or taken back out of it.
-function breakInside(content: Node, { from, to }: { from: number; to: number }, other: Node) {
-  let found = false;
-  content.nodesBetween(from, to, (node, pos) => {
-    if (found || !node.isBlock) return false;
-    if (!node.isTextblock) return true;
-    const id = pos > from ? breakOf(node)?.id : undefined;
-    found = Boolean(id && !holdsBreak(other, id));
+/**
+ * A suggestion's text with a line feed before each block that starts in it, left out only before a
+ * block holding a suggested break that `other` does not hold: a break added or taken back is the
+ * one difference two readings may show, so a join or split without a record still counts.
+ */
+function breakReading(content: Node, range: { from: number; to: number }, other: Node) {
+  let text = '';
+  content.nodesBetween(range.from, range.to, (node, pos) => {
+    if (!node.isBlock || !(node.isTextblock || node.isLeaf)) return node.isBlock;
+    const id = breakOf(node)?.id;
+    if (pos >= range.from && (!id || holdsBreak(other, id))) text += '\n';
+    const end = Math.min(range.to, pos + node.nodeSize);
+    text += content.textBetween(Math.max(range.from, pos), end, '', '\ufffc');
     return false;
   });
-  return found;
+  return text;
 }
 
 // The pending split or join whose struck block holds a position, if any.
@@ -269,10 +269,7 @@ function movedWithSplit(
   if (textOf(before, held) !== textOf(after, now)) {
     // A suggested break added inside its text, or one taken out of it again, moves part of its
     // text into another block, its words the same.
-    return (
-      unbrokenText(before, held) === unbrokenText(after, now) &&
-      (breakInside(after, now, before) || breakInside(before, held, after))
-    );
+    return breakReading(before, held, after) === breakReading(after, now, before);
   }
   const decided = struckSplitAt(before, held.from);
   const restored = struckSplitAt(after, now.from);

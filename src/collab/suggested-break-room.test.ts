@@ -3,6 +3,7 @@
 // (DOCE-SUGGESTIONS-1.4, DOCE-COLLAB-7.2).
 import { describe, expect, it } from 'vitest';
 import { guardedWriters, textAt, type WriterRights } from '../../test/guarded-writers.js';
+import { breakRecord, setBreak } from '../engine/suggested-breaks.js';
 import { listSuggestions, rejectSuggestion } from '../engine/suggestion-decisions.js';
 
 const SUGGESTER: WriterRights = {
@@ -88,6 +89,45 @@ describe('a suggested break inside another writer’s suggestion, in a guarded r
       expect(refused).toEqual([]);
       const shared = room();
       expect(shared && listSuggestions(shared).map(({ author }) => author)).toEqual(['lin']);
+    });
+  }
+
+  for (const change of ['join', 'split'] as const) {
+    it(`DOCE-COLLAB-7.2 refuses a ${change} without a record that rides along with a suggested break`, () => {
+      const lin = { type: 'insertion', attrs: { id: 'c0000042', author: 'lin' } };
+      const block = (id: string, text: string) => ({
+        type: 'paragraph',
+        attrs: { id },
+        content: [{ type: 'text', text, marks: [lin] }],
+      });
+      const { writers, sync, refused, room } = guardedWriters(
+        [block('a0000001', 'LL'), block('a0000002', 'MM'), block('a0000003', 'NN')],
+        {
+          lin: SUGGESTER,
+          grace: { edit: true, suggest: true, comment: true, decide: false, suggesting: true },
+        },
+      );
+      const { grace } = writers;
+      sync();
+      // In one change, Grace suggests a break inside lin's insertion and joins or splits two of its
+      // paragraphs with no record, so its words read the same once the breaks are left out.
+      const tr = grace.state.tr.split(textAt(grace.state.doc, 'NN') + 1);
+      const parted = tr.doc.resolve(textAt(tr.doc, 'N', 1)).before();
+      tr.setNodeAttribute(parted, 'id', 'b0000001');
+      setBreak(tr, parted, breakRecord('insert', 's0000001', 'grace'));
+      if (change === 'join') tr.join(textAt(tr.doc, 'MM') - 1);
+      else {
+        tr.split(textAt(tr.doc, 'MM') + 1);
+        tr.setNodeAttribute(tr.doc.resolve(textAt(tr.doc, 'M', 1)).before(), 'id', 'b0000002');
+      }
+      grace.raw(tr);
+      expect(grace.state.doc.textBetween(0, grace.state.doc.content.size, '|')).toBe(
+        change === 'join' ? 'LLMM|N|N' : 'LL|M|M|N|N',
+      );
+      sync();
+      expect(refused).toEqual(['grace']);
+      const shared = room();
+      expect(shared?.textBetween(0, shared.content.size, '|')).toBe('LL|MM|NN');
     });
   }
 });
