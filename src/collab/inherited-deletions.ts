@@ -16,6 +16,7 @@ interface InheritedDeletion {
   readonly key: string;
   readonly from: number;
   readonly to: number;
+  readonly text: string;
 }
 
 // The shared key of a suggested deletion's format: the mark's name and its attributes.
@@ -56,29 +57,44 @@ function emptiedParents(transaction: Y.Transaction): Set<Y.Type> {
   return types;
 }
 
-// Adds to `moved` the text of one type the transaction deleted under each suggested deletion.
-function addMovedIn(type: Y.Type, heldBefore: (item: Item) => boolean, moved: Map<string, string>) {
+// Each run of text one type held under a suggested deletion that the transaction deleted, unbroken
+// by text it kept, added to `moved` by the deletion's key.
+function addMovedIn(type: Y.Type, heldBefore: (item: Item) => boolean, moved: Moved) {
   const open = new Set<string>();
+  const runs = new Map<string, string>();
+  const end = (key: string) => {
+    const run = runs.get(key);
+    if (run) moved.set(key, [...(moved.get(key) ?? []), run]);
+    runs.delete(key);
+  };
   for (let item = type._start as Item | null; item !== null; item = item.right as Item | null) {
-    const format = heldBefore(item) ? formatOf(item) : null;
-    if (format && format.value === null) open.delete(format.key);
-    else if (format) open.add(format.key);
-    const gone = heldBefore(item) && item.deleted && item.content instanceof Y.ContentString;
-    const str = gone ? (item.content as InstanceType<typeof Y.ContentString>).str : '';
-    for (const key of gone ? open : [])
-      if (isDeletionKey(key)) moved.set(key, (moved.get(key) ?? '') + str);
+    if (!heldBefore(item)) continue;
+    const format = formatOf(item);
+    if (format?.value === null) {
+      end(format.key);
+      open.delete(format.key);
+    } else if (format) open.add(format.key);
+    if (!(item.content instanceof Y.ContentString)) continue;
+    const { str } = item.content as InstanceType<typeof Y.ContentString>;
+    const keys = [...open].filter(isDeletionKey);
+    if (!item.deleted) keys.forEach(end);
+    else for (const key of keys) runs.set(key, (runs.get(key) ?? '') + str);
   }
+  [...runs.keys()].forEach(end);
 }
 
-// The text a transaction deleted under each suggested deletion, as the document held it before:
-// text a change moves, as a join on the tree layout writes the second block's text anew in the
-// first, comes back under the deletion it already had, which nobody typed inside it.
-function movedUnder(transaction: Y.Transaction): Map<string, string> {
+// The runs of text a transaction deleted under each suggested deletion, as the document held them
+// before: text a change moves, as a join on the tree layout writes the second block's text anew in
+// the first, comes back under the deletion it already had as one such run, which nobody typed
+// inside it.
+type Moved = Map<string, string[]>;
+
+function movedUnder(transaction: Y.Transaction): Moved {
   const { insertSet, deleteSet } = transaction;
   const heldBefore = (item: Item) =>
     !insertSet.has(item.id.client, item.id.clock) &&
     (!item.deleted || deleteSet.has(item.id.client, item.id.clock));
-  const moved = new Map<string, string>();
+  const moved: Moved = new Map();
   for (const type of emptiedParents(transaction)) addMovedIn(type, heldBefore, moved);
   return moved;
 }
@@ -87,7 +103,7 @@ function movedUnder(transaction: Y.Transaction): Map<string, string> {
 function addRun(runs: InheritedDeletion[], run: InheritedDeletion): void {
   const last = runs.at(-1);
   if (last?.type === run.type && last.key === run.key && last.to === run.from)
-    runs[runs.length - 1] = { ...last, to: run.to };
+    runs[runs.length - 1] = { ...last, to: run.to, text: last.text + run.text };
   else runs.push(run);
 }
 
@@ -95,16 +111,21 @@ function addRun(runs: InheritedDeletion[], run: InheritedDeletion): void {
 // deletion, a reading looks for.
 type Takes = (item: Item, marker: Item) => boolean;
 
+// What one reading of a transaction looks for, and the text the transaction moved.
+interface Reading {
+  readonly transaction: Y.Transaction;
+  readonly takes: Takes;
+  readonly moved: Moved;
+}
+
 // The text a transaction inserted into one type under a deletion whose marker the transaction did
-// not write, as `takes` looks for it.
-function inheritedIn(transaction: Y.Transaction, type: Y.Type, takes: Takes) {
+// not write, as `takes` looks for it, less each run that is a whole run of text the transaction
+// deleted under the same deletion.
+function inheritedIn({ transaction, takes, moved }: Reading, type: Y.Type) {
   const { insertSet } = transaction;
   const written = (item: Item) => insertSet.has(item.id.client, item.id.clock);
-  const moved = movedUnder(transaction);
-  const movedText = (key: string, item: Item) =>
-    moved.get(key)?.includes((item.content as InstanceType<typeof Y.ContentString>).str) ?? false;
   const takenFrom = (key: string, marker: Item, item: Item) =>
-    isDeletionKey(key) && !written(marker) && !movedText(key, item) && takes(item, marker);
+    isDeletionKey(key) && !written(marker) && takes(item, marker);
   const open = new Map<string, Item>();
   const runs: InheritedDeletion[] = [];
   let unit = 0;
@@ -114,11 +135,12 @@ function inheritedIn(transaction: Y.Transaction, type: Y.Type, takes: Takes) {
     else if (format) open.set(format.key, item);
     const units = item.countable && !item.deleted ? item.length : 0;
     const typed = units > 0 && item.content instanceof Y.ContentString && written(item);
+    const text = typed ? (item.content as InstanceType<typeof Y.ContentString>).str : '';
     const keys = typed ? [...open].filter(([key, marker]) => takenFrom(key, marker, item)) : [];
-    for (const [key] of keys) addRun(runs, { type, key, from: unit, to: unit + units });
+    for (const [key] of keys) addRun(runs, { type, key, from: unit, to: unit + units, text });
     unit += units;
   }
-  return runs;
+  return runs.filter(({ key, text }) => !moved.get(key)?.includes(text));
 }
 
 /**
@@ -130,7 +152,8 @@ export function inheritedDeletions(
   client: number,
 ): readonly InheritedDeletion[] {
   const takes: Takes = (item, marker) => item.id.client !== client && marker.id.client === client;
-  return [...typedParents(transaction)].flatMap((type) => inheritedIn(transaction, type, takes));
+  const reading: Reading = { transaction, takes, moved: movedUnder(transaction) };
+  return [...typedParents(transaction)].flatMap((type) => inheritedIn(reading, type));
 }
 
 /**
@@ -139,9 +162,8 @@ export function inheritedDeletions(
  * was typed before the deletion reached its writer, or restores text the deletion held.
  */
 export function typesUnderUnseenDeletion(transaction: Y.Transaction): boolean {
-  return [...typedParents(transaction)].some(
-    (type) => inheritedIn(transaction, type, () => true).length > 0,
-  );
+  const reading: Reading = { transaction, takes: () => true, moved: movedUnder(transaction) };
+  return [...typedParents(transaction)].some((type) => inheritedIn(reading, type).length > 0);
 }
 
 /** Takes each run's deletion off it: a format change, which moves no unit of another run. */
