@@ -241,6 +241,16 @@ export function keptAcross(doc: Node, step: ReplaceStep, spans: readonly Span[])
 }
 
 /**
+ * Whether a local replacement around a gap, mapped, would delete after its gap text the shared steps
+ * inserted, as typing in a paragraph another writer split off the end of the gap's text: made as
+ * mapped, it would take that text with the blocks it closes.
+ */
+export function takesAfterGap(doc: Node, step: Step, spans: readonly Span[]): boolean {
+  if (!(step instanceof ReplaceAroundStep)) return false;
+  return inlineParts(doc, spans).some((span) => span.to > step.gapTo && span.from < step.to);
+}
+
+/**
  * A local replacement around a gap, as the editor makes deleting from inside one block into a list
  * nested further on, as steps that keep the text the shared steps inserted before the gap, in the
  * block it starts in or in blocks whose flow container it leaves: the text around that typing is
