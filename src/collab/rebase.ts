@@ -61,6 +61,9 @@ interface Rebased {
 
 type Span = { readonly from: number; readonly to: number };
 
+/** What making a local step again reads: the mapping, the step's mirror in it, and its document. */
+type Remaking = { mapping: Mapping; mirror: number; origin: Node };
+
 // The parts of a range outside the spans the shared steps inserted.
 function outside(range: Span, spans: readonly Span[]): Span[] {
   const parts: Span[] = [];
@@ -163,10 +166,12 @@ export function rebaseSteps(tr: Transform, { base, local, shared }: Rebase): Reb
       return;
     }
     // A step that no longer fits the shared document's structure is made again with its range
-    // fitted, or its text deleted again; one a shared deletion swallowed
-    // whole goes with it, as text typed in a block another writer deleted does, and any other that
-    // no longer applies is told to the writer.
-    const again = applied === 0 ? unplaced(tr, step, { mapping, mirror, origin }) : null;
+    // fitted, and the text it deleted that still stands deleted again; one a shared deletion
+    // swallowed whole goes with it, as text typed in a block another writer deleted does, and any
+    // other that no longer applies is told to the writer. One made only in part, as the replacement
+    // of a table whose range now ends inside it, has the rest of its text deleted again.
+    const at = { mapping, mirror, origin };
+    const again = applied === 0 ? unplaced(tr, step, at) : deletedAgain(tr, step, at);
     if (again) {
       steps.push(...again);
       for (const each of again) {
@@ -243,16 +248,16 @@ function moved(spans: readonly Span[], map: StepMap): Span[] {
   });
 }
 
-// A local step that did not apply where it mapped, made again with its range fitted, or its text
-// deleted again where that text now stands (DOCE-COLLAB-4.13); null when
-// neither applies.
-function unplaced(
-  tr: Transform,
-  step: Step,
-  at: { mapping: Mapping; mirror: number; origin: Node },
-): Step[] | null {
-  const refitted = refit(tr, step, at);
-  if (refitted) return refitted;
+// A local step that did not apply where it mapped, made again with its range fitted, then the text
+// it deleted that still stands, as the writer's own typing put back after the fitted range,
+// deleted again where it now stands (DOCE-COLLAB-4.13); null when neither applies.
+function unplaced(tr: Transform, step: Step, at: Remaking): Step[] | null {
+  const made = [...(refit(tr, step, at) ?? []), ...(deletedAgain(tr, step, at) ?? [])];
+  return made.length > 0 ? made : null;
+}
+
+// The text a local step deleted, deleted again where it now stands; null when none of it stands.
+function deletedAgain(tr: Transform, step: Step, at: Remaking): Step[] | null {
   const through = at.mapping.slice(at.mirror + 1);
   const deleted = textDeletedBy(at.origin, step, { through, doc: tr.doc }).filter(
     (each) => !tr.maybeStep(each).failed,
