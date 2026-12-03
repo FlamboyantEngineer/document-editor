@@ -277,11 +277,31 @@ function deletedRanges(step: Step): Span[] {
   return step instanceof ReplaceStep ? [{ from: step.from, to: step.to }] : [];
 }
 
+// Adds a span to the spans deleted again, joined to the last when they touch.
+function add(spans: Span[], span: Span): void {
+  const last = spans.at(-1);
+  if (last?.to === span.from) spans[spans.length - 1] = { from: last.from, to: span.to };
+  else spans.push(span);
+}
+
+// Where an inline leaf a local step deleted, as a footnote marker, stands after the shared steps,
+// when it maps to one unit holding a leaf of its type and attributes; null otherwise.
+function leafDeletedAgain(
+  node: Node,
+  at: { pos: number; range: Span; through: Through; doc: Node },
+): Span | null {
+  if (at.pos < at.range.from || at.pos + node.nodeSize > at.range.to) return null;
+  const from = at.through.map(at.pos, 1);
+  const to = at.through.map(at.pos + node.nodeSize, -1);
+  const held = to === from + node.nodeSize ? at.doc.nodeAt(from) : null;
+  return held?.hasMarkup(node.type, node.attrs, held.marks) ? { from, to } : null;
+}
+
 /**
- * The text a local step deleted, deleted again where it stands after the shared steps, for a step
- * that no longer applies, as a deletion from one page into the next while another writer changed
- * the blocks between. Each character is deleted only where it maps to one unit holding the same
- * character, so no other text goes in its place; what the shared steps deleted stays deleted, and
+ * The text a local step deleted, and its inline leaves such as footnote markers, deleted again where
+ * they stand after the shared steps, for a step that no longer applies, as a deletion from one page
+ * into the next while another writer changed the blocks between. Each character or leaf is deleted
+ * only where it maps to one unit holding the same, so nothing else goes in its place; what the shared steps deleted stays deleted, and
  * the step's change of structure, a join, is not made again. `origin` is the document the step was
  * made on, `through` maps from it to `doc`.
  */
@@ -293,6 +313,11 @@ export function textDeletedBy(
   const spans: Span[] = [];
   for (const range of deletedRanges(step)) {
     origin.nodesBetween(range.from, range.to, (node, pos) => {
+      if (node.isInline && node.isLeaf && !node.isText) {
+        const again = leafDeletedAgain(node, { pos, range, ...at });
+        if (again) add(spans, again);
+        return false;
+      }
       if (!node.isText) return true;
       const text = node.text ?? '';
       for (
@@ -303,9 +328,7 @@ export function textDeletedBy(
         const from = at.through.map(at0, 1);
         const to = at.through.map(at0 + 1, -1);
         if (to !== from + 1 || at.doc.textBetween(from, to) !== text.charAt(at0 - pos)) continue;
-        const last = spans.at(-1);
-        if (last?.to === from) spans[spans.length - 1] = { from: last.from, to };
-        else spans.push({ from, to });
+        add(spans, { from, to });
       }
       return false;
     });
