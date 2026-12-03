@@ -41,8 +41,10 @@ const FILE: DocumentFile = {
   ],
 };
 
+// A list item and its paragraph, with ids as every way into a room gives them.
 const item = (id: string, text: string) => ({
   type: 'list_item',
+  attrs: { id: `c${id.slice(1)}` },
   content: [paragraph(id, text)],
 });
 
@@ -56,9 +58,11 @@ const LIST_FILE: DocumentFile = {
         paragraph('b0000001', 'intro text'),
         {
           type: 'bullet_list',
+          attrs: { id: 'b0000010' },
           content: [
             {
               type: 'list_item',
+              attrs: { id: 'c0000002' },
               content: [
                 {
                   type: 'paragraph',
@@ -473,5 +477,76 @@ describe('undo after another writer changed the same place', () => {
     expect(footnotes(ada)).toBe(1);
     expect(undoKeptCount(ada.state)).toBe(1);
     expect(ada.undo()).toBe(false);
+  });
+
+  // Grace selects from the start of one text to the end of another and presses Backspace.
+  function deleteAcross(grace: Writer, from: string, to: string) {
+    const start = positionOf(grace.state.doc, from);
+    const end = positionOf(grace.state.doc, to) + to.length;
+    grace.dispatch(grace.state.tr.setSelection(TextSelection.create(grace.state.doc, start, end)));
+    grace.press('Backspace');
+  }
+
+  it('DOCE-COLLAB-6.11 leaves no empty list item when the item a join took in lost its first paragraph (R14)', async () => {
+    const { ada, grace, sync } = await room(LIST_FILE);
+    ada.caret('second item');
+    ada.press('Backspace');
+    await sync();
+    expect(blocks(ada).slice(1, 3)).toEqual(['paragraph: first item', 'paragraph: second item']);
+    // Grace deletes from the paragraph above to the end of the item the join took in.
+    const end = grace.state.doc.resolve(positionOf(grace.state.doc, 'first item')).end();
+    const start = positionOf(grace.state.doc, 'text');
+    grace.dispatch(grace.state.tr.setSelection(TextSelection.create(grace.state.doc, start, end)));
+    grace.press('Backspace');
+    await sync();
+    const before = ada.state.doc;
+    expect(ada.undo()).toBe(true);
+    await sync();
+    expect(() => ada.state.doc.check()).not.toThrow();
+    expect(ada.state.doc.eq(before)).toBe(true);
+    expect(count(ada, 'second item')).toBe(1);
+    expect(undoKeptCount(ada.state)).toBe(1);
+  });
+
+  it.each([
+    ['text', 'second'],
+    ['first', 'item'],
+    ['item', 'third'],
+  ])(
+    'DOCE-COLLAB-6.11 writes back no words another writer deleted across a joined list item, from "%s" to "%s" (R15)',
+    async (from, to) => {
+      const { ada, grace, sync } = await room(LIST_FILE);
+      ada.caret('second item');
+      ada.press('Backspace');
+      await sync();
+      deleteAcross(grace, from, to);
+      await sync();
+      const text = ada.state.doc.textContent;
+      expect(ada.undo()).toBe(true);
+      await sync();
+      expect(() => ada.state.doc.check()).not.toThrow();
+      // The undo takes nothing back that Grace deleted: the text is as she left it.
+      const after = ada.state.doc.textContent;
+      expect(after).toBe(text);
+    },
+  );
+
+  it('DOCE-COLLAB-6.11 splits a joined list item again where another writer deleted up to the join', async () => {
+    const { ada, grace, sync } = await room(LIST_FILE);
+    ada.caret('third item');
+    ada.press('Backspace');
+    await sync();
+    deleteAcross(grace, 'first', 'second item');
+    await sync();
+    expect(ada.undo()).toBe(true);
+    await sync();
+    expect(() => ada.state.doc.check()).not.toThrow();
+    let items = 0;
+    ada.state.doc.descendants((node) => {
+      if (node.type.name === 'list_item') items += 1;
+    });
+    expect(items).toBe(2);
+    expect(count(ada, 'third item')).toBe(1);
+    expect(count(ada, 'second')).toBe(0);
   });
 });

@@ -1,10 +1,13 @@
 // Lists of one kind that a local change leaves side by side become one list, as when the writer
 // deletes the paragraph between two bulleted lists or turns a lifted middle item back into a list
-// item; a numbered list joins the one before it only when it carries on its count. A collaborator's change arrives as it is: the writer who made it joined the lists.
+// item; a numbered list joins the one before it only when it carries on its count. A
+// collaborator's change arrives as it is: the writer who made it joined the lists. A change of
+// text alone moves no block, so it joins nothing: lists a collaborator left side by side stay
+// apart while the writer types in them.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { Plugin, PluginKey, type Transaction } from 'prosemirror-state';
-import { canJoin } from 'prosemirror-transform';
+import { canJoin, ReplaceStep, type Step } from 'prosemirror-transform';
 import { replacedEnds } from '../utils/changed-ranges.js';
 import { isLocalEdit, isRemoteTransaction } from './transaction-kind.js';
 
@@ -40,6 +43,21 @@ function joinsAround(doc: ProseMirrorNode, pos: number, found: Set<number>) {
   }
 }
 
+// Whether a step changes only the inline content of one textblock, as typing, deleting text or
+// formatting does: it moves no block, so it leaves no two lists side by side that were not before.
+function inlineOnly(step: Step, doc: ProseMirrorNode): boolean {
+  if (!(step instanceof ReplaceStep)) return !(step as { slice?: unknown }).slice;
+  const $from = doc.resolve(step.from);
+  const inline = step.slice.openStart === 0 && step.slice.openEnd === 0;
+  let blocks = false;
+  step.slice.content.forEach((node) => (blocks ||= !node.isInline));
+  return inline && !blocks && $from.parent.isTextblock && $from.sameParent(doc.resolve(step.to));
+}
+
+// Whether a transaction moves or replaces any block.
+const changesBlocks = (tr: Transaction) =>
+  tr.steps.some((step, index) => !inlineOnly(step, tr.docs[index] ?? tr.doc));
+
 /**
  * Joins the lists of one kind a local change leaves side by side into one list, in the same undo
  * step as the change (DOCE-EDITING-2.2).
@@ -49,7 +67,7 @@ export function createListJoins({ isRemote = isRemoteTransaction }: ListJoinOpti
     key: listJoinsKey,
     appendTransaction(transactions, _old, state) {
       const local = transactions.filter((tr) => isLocalEdit(tr, isRemote));
-      if (local.length === 0) return null;
+      if (!local.some(changesBlocks)) return null;
       const found = new Set<number>();
       for (const pos of replacedEnds(transactions)) {
         joinsAround(state.doc, Math.max(0, Math.min(pos, state.doc.content.size)), found);
