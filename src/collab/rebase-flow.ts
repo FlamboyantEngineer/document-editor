@@ -1,0 +1,124 @@
+// Where local steps rebased after the shared document's keep another writer's text on the flowing
+// layout (DOCE-COLLAB-4.13, DOCE-COLLAB-6.10). A flow holds a container's text as one shared text,
+// so text one writer types inside blocks another writer deletes at the same moment stays in the
+// room, whichever reaches it first, unless the deletion took the container itself, as a table
+// deleted whole takes its cells. An editor that holds one of the two changes keeps the same.
+
+import { type Node, type ResolvedPos, Slice } from 'prosemirror-model';
+import { ReplaceStep, type Step, Transform } from 'prosemirror-transform';
+import { isFlowContainer } from './room-layout.js';
+
+type Span = { readonly from: number; readonly to: number };
+
+// The depth of the flow container nearest a position; 0 for the document.
+function containerDepth($pos: ResolvedPos): number {
+  for (let depth = $pos.depth; depth > 0; depth -= 1)
+    if (isFlowContainer($pos.node(depth).type)) return depth;
+  return 0;
+}
+
+type Through = { map(pos: number, assoc?: number): number };
+
+const idOf = (node: Node): string | null => {
+  const id: unknown = node.attrs['dataId'];
+  return typeof id === 'string' && id !== '' ? id : null;
+};
+
+// The first node of `doc` with an element id, and where it starts.
+function nodeWithId(doc: Node, id: string): { node: Node; pos: number } | null {
+  let found: { node: Node; pos: number } | null = null;
+  doc.descendants((node, pos) => {
+    if (found) return false;
+    if (idOf(node) === id) found = { node, pos };
+    return found === null;
+  });
+  return found;
+}
+
+// The end of the content of the last textblock in a node that starts at `pos`; null for none.
+function lastTextEnd({ node, pos }: { node: Node; pos: number }): number | null {
+  let end: number | null = null;
+  node.descendants((child, at) => {
+    if (child.isTextblock) end = pos + 1 + at + 1 + child.content.size;
+    return !child.isTextblock;
+  });
+  return end;
+}
+
+// Whether the flow container a position stands in maps to nothing.
+function containerMapsAway(origin: Node, step: ReplaceStep, through: Through): boolean {
+  const $at = origin.resolve(step.from);
+  const depth = containerDepth($at);
+  if (depth === 0) return false;
+  return through.map($at.end(depth), -1) <= through.map($at.start(depth), 1);
+}
+
+// Where inline content goes that was typed in a block the shared steps replaced: in that block, by
+// its element id, at its offset or the block's end; else at the end of its flow container's last
+// textblock, by the container's id. 'gone' when the container has an id and went, null when
+// neither can tell.
+function placeById(origin: Node, step: ReplaceStep, doc: Node): number | 'gone' | null {
+  const $at = origin.resolve(step.from);
+  const block = $at.parent.isTextblock ? idOf($at.parent) : null;
+  const own = block === null ? null : nodeWithId(doc, block);
+  if (own?.node.isTextblock) return own.pos + 1 + Math.min($at.parentOffset, own.node.content.size);
+  const depth = containerDepth($at);
+  const container = depth > 0 ? idOf($at.node(depth)) : null;
+  if (container === null) return null;
+  const held = nodeWithId(doc, container);
+  return held ? lastTextEnd(held) : 'gone';
+}
+
+const isInline = ({ slice }: ReplaceStep): boolean => {
+  let inline = slice.openStart === 0 && slice.openEnd === 0 && slice.size > 0;
+  slice.content.forEach((node) => {
+    inline &&= node.isInline;
+  });
+  return inline;
+};
+
+/**
+ * Where a local step goes whose place the shared steps replaced, on the flowing layout. A flow
+ * keeps text typed where another writer deleted, so inline content stays in its block or its flow
+ * container, found by their element ids, even when the shared steps replaced them whole and mapped
+ * nothing inside; it goes only with its container, as typing in a table another writer deleted
+ * whole goes with it. 'gone' for a step that went with its container, null to place it by the
+ * mapping. `origin` is the document the step was made on, `through` maps from it, and `doc` is the
+ * document it goes into.
+ */
+export function placedOnFlow(
+  origin: Node,
+  step: ReplaceStep,
+  at: { through: Through; doc: Node },
+): ReplaceStep | 'gone' | null {
+  const pos = isInline(step) ? placeById(origin, step, at.doc) : null;
+  if (pos === 'gone') return 'gone';
+  if (pos !== null) return new ReplaceStep(pos, pos, step.slice);
+  return containerMapsAway(origin, step, at.through) ? 'gone' : null;
+}
+
+/**
+ * A local deletion across blocks as steps that keep the text the shared steps inserted inside it,
+ * where the deletion leaves that text's flow container; null when it keeps none.
+ */
+export function keptAcross(doc: Node, step: ReplaceStep, spans: readonly Span[]): Step[] | null {
+  const kept = spans.filter((span) => {
+    if (span.to <= step.from || span.from >= step.to) return false;
+    const $span = doc.resolve(span.from);
+    if (!$span.parent.inlineContent) return false;
+    const depth = containerDepth($span);
+    return depth === 0 || step.from > $span.before(depth) || step.to < $span.after(depth);
+  });
+  if (kept.length === 0) return null;
+  const parts: Span[] = [];
+  let from = step.from;
+  for (const span of kept) {
+    if (span.from > from) parts.push({ from, to: span.from });
+    from = Math.max(from, span.to);
+  }
+  if (from < step.to) parts.push({ from, to: step.to });
+  const tr = new Transform(doc);
+  for (const part of parts.reverse()) tr.delete(part.from, part.to);
+  if (step.slice.size > 0) tr.replace(step.from, step.from, step.slice);
+  return tr.steps.length > 0 ? tr.steps : [new ReplaceStep(step.from, step.from, Slice.empty)];
+}

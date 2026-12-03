@@ -521,57 +521,60 @@ describe('a container two changes leave empty (DOCE-COLLAB-4.10)', () => {
     }
   });
 
-  it('deletes a table both writers emptied of rows, with its figure, so editors and room agree', () => {
-    const cell = (id: string, text: string) => ({
-      type: 'tableCell',
-      attrs: { id: `c${id}` },
-      content: [paragraph(`p${id}`, text)],
-    });
-    const row = (id: string, text: string) => ({
-      type: 'tableRow',
-      attrs: { id: `r${id}` },
-      content: [cell(id, text)],
-    });
-    const table: Content = [
-      paragraph('0000000a', 'one two three'),
-      {
-        type: 'table',
-        attrs: { id: '0000000t' },
-        content: [
-          { type: 'caption', content: [{ type: 'text', text: 'Readings' }] },
-          row('000001', 'First row'),
-          row('000002', 'Second row'),
-        ],
-      },
-      paragraph('0000000c', 'omega psi'),
-    ];
-    const deleteRow = (editor: HeadlessEditor, word: string) =>
-      apply(editor, (doc) => {
-        const $pos = doc.resolve(at(doc, word));
-        const depth = [...Array($pos.depth + 1).keys()].find(
-          (each) => $pos.node(each).type.name === 'table_row',
-        ) as number;
-        return editor.state.tr.delete($pos.before(depth), $pos.after(depth));
+  it.each(['tree', 'flow'] as const)(
+    'DOCE-COLLAB-4.10 DOCE-COLLAB-6.10 deletes a table both writers emptied of rows, with its figure, so editors and room agree (%s layout)',
+    (layout) => {
+      const cell = (id: string, text: string) => ({
+        type: 'tableCell',
+        attrs: { id: `c${id}` },
+        content: [paragraph(`p${id}`, text)],
       });
-    for (const first of ['ada', 'grace'] as const) {
-      const room = openRoom(table);
-      deleteRow(room.ada, 'First');
-      deleteRow(room.grace, 'Second');
-      const order = first === 'ada' ? [room.ada, room.grace] : [room.grace, room.ada];
-      for (const editor of order) room.relay.send(editor.doc);
-      settle(room);
-      const shared = sharedDocument(room.relay.room) as Node;
-      expect(() => shared.check()).not.toThrow();
-      expect(room.ada.state.doc.eq(shared) && room.grace.state.doc.eq(shared)).toBe(true);
-      let tables = 0;
-      shared.descendants((node) => {
-        if (node.type.name === 'table_figure') tables += 1;
+      const row = (id: string, text: string) => ({
+        type: 'tableRow',
+        attrs: { id: `r${id}` },
+        content: [cell(id, text)],
       });
-      expect(tables).toBe(0);
-      expect(wordCount(shared, 'one two three')).toBe(1);
-      expect(wordCount(shared, 'omega psi')).toBe(1);
-    }
-  });
+      const table: Content = [
+        paragraph('0000000a', 'one two three'),
+        {
+          type: 'table',
+          attrs: { id: '0000000t' },
+          content: [
+            { type: 'caption', content: [{ type: 'text', text: 'Readings' }] },
+            row('000001', 'First row'),
+            row('000002', 'Second row'),
+          ],
+        },
+        paragraph('0000000c', 'omega psi'),
+      ];
+      const deleteRow = (editor: HeadlessEditor, word: string) =>
+        apply(editor, (doc) => {
+          const $pos = doc.resolve(at(doc, word));
+          const depth = [...Array($pos.depth + 1).keys()].find(
+            (each) => $pos.node(each).type.name === 'table_row',
+          ) as number;
+          return editor.state.tr.delete($pos.before(depth), $pos.after(depth));
+        });
+      for (const first of ['ada', 'grace'] as const) {
+        const room = openRoom(table, layout);
+        deleteRow(room.ada, 'First');
+        deleteRow(room.grace, 'Second');
+        const order = first === 'ada' ? [room.ada, room.grace] : [room.grace, room.ada];
+        for (const editor of order) room.relay.send(editor.doc);
+        settle(room);
+        const shared = sharedDocument(room.relay.room, layout) as Node;
+        expect(() => shared.check()).not.toThrow();
+        expect(room.ada.state.doc.eq(shared) && room.grace.state.doc.eq(shared)).toBe(true);
+        let tables = 0;
+        shared.descendants((node) => {
+          if (node.type.name === 'table_figure') tables += 1;
+        });
+        expect(tables).toBe(0);
+        expect(wordCount(shared, 'one two three')).toBe(1);
+        expect(wordCount(shared, 'omega psi')).toBe(1);
+      }
+    },
+  );
 });
 
 describe('repairs by what the reader may do (DOCE-COLLAB-4.9, 4.10, 4.11)', () => {

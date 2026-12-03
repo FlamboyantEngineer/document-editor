@@ -192,11 +192,27 @@ export function typesUnderUnseenDeletion(transaction: Y.Transaction): boolean {
 }
 
 /** Takes each run's deletion off it: a format change, which moves no unit of another run. */
-export function withdrawInherited(runs: readonly InheritedDeletion[]): void {
+function withdrawInherited(runs: readonly InheritedDeletion[]): void {
   for (const { type, key, from, to } of runs) {
     const change = delta.create() as delta.DeltaBuilderAny;
     if (from > 0) change.retain(from);
     change.retain(to - from, { [key]: null });
     type.applyDelta(change.done() as never);
   }
+}
+
+/**
+ * Takes the deletion off text a change from elsewhere typed inside the reader's own suggested
+ * deletion before it reached its writer, in one transaction of origin `by` that `record` notes.
+ */
+export function withdrawInheritedAfter(
+  transaction: Y.Transaction,
+  { record, by }: { record: (repairing: Y.Transaction) => void; by: object },
+): void {
+  const inherited = inheritedDeletions(transaction, transaction.doc.clientID);
+  if (inherited.length === 0) return;
+  transaction.doc.transact((repairing: Y.Transaction) => {
+    withdrawInherited(inherited);
+    record(repairing);
+  }, by);
 }

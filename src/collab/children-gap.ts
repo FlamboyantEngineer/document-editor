@@ -7,6 +7,7 @@
 import * as delta from 'lib0/delta';
 import type { Fragment, Node, NodeType } from 'prosemirror-model';
 import { type AnyDelta, nodeToDelta } from './delta.js';
+import { passed } from './flow-diff.js';
 import { matchUnits } from './kept-text.js';
 import type { RoomLayout } from './room-layout.js';
 
@@ -68,17 +69,6 @@ function insertAll(
   for (let index = from; index < to; index += 1)
     inserted.insert([nodeToDelta(content.child(index), layout)]);
   return inserted.done();
-}
-
-// How many of the old children a delta passes: lib0 leaves out a retain at its end.
-function passed(change: AnyDelta): number {
-  const { children = [] } = change.toJSON() as {
-    children?: { type?: string; retain?: number; delete?: number }[];
-  };
-  return children.reduce(
-    (sum, op) => sum + (op.retain ?? op.delete ?? (op.type === 'modify' ? 1 : 0)),
-    0,
-  );
 }
 
 // Children too different to pair one by one, compared as lib0 compares them and passed whole, so

@@ -284,6 +284,12 @@ describe('an embedded block with no id of its own', () => {
       ],
     } as DocumentFile);
 
+  it('DOCE-COLLAB-6.10 keeps each table in its own shared type when one is inserted before it', () => {
+    const a = file([table('b000000', 'cell text')]);
+    const b = file([table('c000000', 'new'), table('b000000', 'cell text more')]);
+    expect(send(a, b)).toBe(0);
+  });
+
   it('DOCE-COLLAB-6.10 changes a table’s caption in place when it gains an element id as its cell changes', () => {
     const a = file([table('b000000', 'cell text')]);
     let at = -1;

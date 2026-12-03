@@ -5,6 +5,7 @@
 // repairing at once write one value and the room keeps unique ids.
 
 import * as Y from '@y/y';
+import { MARKER, type RoomLayout } from './room-layout.js';
 import { isVisible, unitsOf } from './shared-units.js';
 
 const ID = 'dataId';
@@ -47,20 +48,79 @@ const isTwin = (type: Y.Type, previous: Y.Type | undefined): boolean =>
   previous.getAttr(ID) === type.getAttr(ID) &&
   JSON.stringify(previous.toDelta({ deep: true })) === JSON.stringify(type.toDelta({ deep: true }));
 
+const isMarker = (item: Y.Item | null): boolean =>
+  item?.content instanceof Y.ContentType && String(item.content.type.name) === MARKER;
+
+// What one item of content a flow holds says.
+function signatureOf(item: Y.Item): string {
+  const { content } = item;
+  if (content instanceof Y.ContentString) return content.str;
+  if (content instanceof Y.ContentType)
+    return `\u0001${JSON.stringify(content.type.toDelta({ deep: true }))}`;
+  return `\u0003${JSON.stringify(content.getContent())}`;
+}
+
+// What a marker's block holds in its flow, up to the next marker: its content, each run with the
+// formats the markers since the block's start give it, so a format marker no content follows, or
+// one that sets a value already set, changes nothing.
+function contentSignature(marker: Y.Item): string {
+  let signature = '';
+  const formats = new Map<string, string>();
+  let written = '';
+  for (let item = marker.right; item && !isMarker(item); item = item.right) {
+    if (item.deleted) continue;
+    const { content } = item;
+    if (content instanceof Y.ContentFormat) {
+      if (content.value === null) formats.delete(content.key);
+      else formats.set(content.key, JSON.stringify(content.value));
+      continue;
+    }
+    const now = JSON.stringify([...formats].sort(([a], [b]) => (a < b ? -1 : 1)));
+    if (now !== written) signature += `\u0002${now}`;
+    written = now;
+    signature += signatureOf(item);
+  }
+  return signature;
+}
+
+const attrsOf = (marker: Y.Item): string =>
+  JSON.stringify((marker.content as Y.ContentType).type.getAttrs());
+
+// The marker of the block before a marker's in its flow.
+function markerBefore(marker: Y.Item): Y.Item | null {
+  let item = marker.left;
+  while (item && (item.deleted || !isMarker(item))) item = item.left;
+  return item;
+}
+
+// Whether a marker's block is the twin of the block before it in its flow: the same id, type,
+// attributes and content.
+function isFlowTwin(type: Y.Type): boolean {
+  const item = type._item;
+  const before = item && markerBefore(item);
+  if (!item || !before || attrsOf(before) !== attrsOf(item)) return false;
+  return contentSignature(before) === contentSignature(item);
+}
+
 /**
  * The blocks a change left with an id an earlier block holds, in document order, with the id each
- * takes; none when the change inserted no block and set no id.
+ * takes; none when the change inserted no block and set no id. On the flowing layout a block's id
+ * is on its marker, and a block is a twin of the one before it in its flow by what each holds up to
+ * the next marker.
  */
 export function repeatedIdRepairs(
   transaction: Y.Transaction,
   root: Y.Type,
+  layout: RoomLayout,
 ): { type: Y.Type; id: string }[] {
   if (!mayRepeat(transaction)) return [];
   const seen = new Set<string>();
   const repairs: { type: Y.Type; id: string }[] = [];
   const walk = (type: Y.Type, previous?: Y.Type) => {
     const id: unknown = type.getAttr(ID);
-    if (typeof id === 'string' && seen.has(id) && type._item && !isTwin(type, previous)) {
+    const twin =
+      layout === 'flow' && String(type.name) === MARKER ? isFlowTwin(type) : isTwin(type, previous);
+    if (typeof id === 'string' && seen.has(id) && type._item && !twin) {
       const fresh = idOfItem(type._item);
       repairs.push({ type, id: fresh });
       seen.add(fresh);

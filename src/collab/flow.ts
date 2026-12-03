@@ -7,6 +7,7 @@ import * as Y from '@y/y';
 import * as delta from 'lib0/delta';
 import type { Fragment, Mark, Node, NodeType, Schema } from 'prosemirror-model';
 import type { AnyDelta } from './delta.js';
+import { placedInWrappers, wrapperKey } from './flow-wrappers.js';
 import { IN_KEY, isWrapper, MARKER, TYPE_KEY, type Wrapper } from './room-layout.js';
 
 type Builder = delta.DeltaBuilderAny;
@@ -79,7 +80,7 @@ export function appendFlow(
 }
 
 /** An element id made from a text, the same for every reader: eight hex digits of its FNV-1a hash. */
-function derivedId(text: string): string {
+export function derivedId(text: string): string {
   let hash = 0x811c9dc5;
   for (const char of text) {
     hash ^= char.charCodeAt(0);
@@ -89,7 +90,7 @@ function derivedId(text: string): string {
 }
 
 /** The element id of content with no marker before it, made from its first unit's id. */
-const orphanIdOf = ({ item, offset }: SharedUnit): string =>
+export const orphanIdOf = ({ item, offset }: SharedUnit): string =>
   derivedId(`${String(item.id.client)}:${String(item.id.clock + offset)}`);
 
 /** The unit at `index` of a shared type's content, counting what is not deleted; null past it. */
@@ -126,7 +127,7 @@ const isWrapperValue = (value: unknown): value is Wrapper =>
   (value as Wrapper).attrs !== null;
 
 /** The wrappers a block of a flow sits in, from its `#in` attribute. */
-function wrappersOf(attrs: Format): readonly Wrapper[] {
+export function wrappersOf(attrs: Format): readonly Wrapper[] {
   const value = attrs[IN_KEY];
   return Array.isArray(value) ? value.filter(isWrapperValue) : [];
 }
@@ -208,43 +209,78 @@ function piecesOf(value: AnyDelta, reader: FlowReader): Piece[] {
   return collector.pieces;
 }
 
-// What groups the blocks of one wrapper: its type and element id, or all its attributes without one.
-function wrapperKey({ type, attrs }: Wrapper): string {
-  const id = attrs['dataId'];
-  return typeof id === 'string' && id !== '' ? `${type}#${id}` : `${type}${JSON.stringify(attrs)}`;
-}
-
-const nodeOfPiece = (piece: Piece): Node =>
-  'node' in piece ? piece.node : piece.type.create(piece.attrs, piece.inline);
-
 const idOfPiece = (piece: Piece): string => {
   const id: unknown = 'node' in piece ? piece.node.attrs['dataId'] : piece.attrs['dataId'];
   return typeof id === 'string' ? id : '';
 };
 
+/** A block of a flow as its wrappers see it: the wrappers it names, its type and its element id. */
+export interface BlockShape {
+  readonly wrappers: readonly Wrapper[];
+  readonly type: NodeType;
+  readonly id: string;
+}
+
 /**
  * A wrapper's attributes for a group of blocks. Two changes at once can leave one wrapper's blocks
  * in two groups, as when a writer presses Enter inside a list another is making: the later group
- * takes an id made from the wrapper's and its first block's, the same for every reader, written to
- * the room by nobody.
+ * takes an id made from the wrapper's and its first block's, the same for every reader.
  */
-function groupAttrs(wrapper: Wrapper, first: Piece, seen: Set<string>): Format {
+function groupAttrs(wrapper: Wrapper, first: string, seen: Set<string>): Format {
   const id = wrapper.attrs['dataId'];
   if (typeof id !== 'string' || id === '') return wrapper.attrs;
   let own = id;
-  while (seen.has(own)) own = derivedId(`${own}:${idOfPiece(first)}`);
+  while (seen.has(own)) own = derivedId(`${own}:${first}`);
   seen.add(own);
   return own === id ? wrapper.attrs : { ...wrapper.attrs, dataId: own };
 }
 
-// The nodes of pieces at a depth of wrappers: consecutive pieces in the same wrapper at that depth
-// make one wrapper, which takes its attributes from the first of them.
-function build(
+/**
+ * The wrappers and type each block of a flow reads with: placed where its wrappers can hold it
+ * (`placedInWrappers`), each group of blocks in a row in one wrapper with the attributes that
+ * wrapper reads with. A writer's change names these wrappers, so before it goes in the flow's
+ * blocks are written with them (`settleFlowsOnPath`).
+ */
+export function readShapes(
   schema: Schema,
-  pieces: readonly Piece[],
-  at: { depth: number; seen: Set<string> },
-): Node[] {
-  const { depth } = at;
+  blocks: readonly BlockShape[],
+): { readonly wrappers: readonly Wrapper[]; readonly type: NodeType }[] {
+  const seen = new Set<string>();
+  let before: { raw: readonly Wrapper[]; read: readonly Wrapper[] } = { raw: [], read: [] };
+  return placedInWrappers(schema, blocks).map((block, index) => {
+    const read: Wrapper[] = [];
+    let open = false;
+    block.wrappers.forEach((wrapper, depth) => {
+      const previous = before.raw[depth];
+      open ||= !previous || wrapperKey(previous) !== wrapperKey(wrapper);
+      const first = (blocks[index] as BlockShape).id;
+      const attrs = open ? groupAttrs(wrapper, first, seen) : before.read[depth]?.attrs;
+      read.push({ type: wrapper.type, attrs: attrs ?? wrapper.attrs });
+    });
+    before = { raw: block.wrappers, read };
+    return { wrappers: read, type: block.type };
+  });
+}
+
+// The pieces of a flow, each in the wrappers and of the type it reads with.
+function readPieces(schema: Schema, pieces: readonly Piece[]): Piece[] {
+  const blocks = pieces.map((piece) => ({
+    wrappers: piece.wrappers,
+    type: 'node' in piece ? piece.node.type : piece.type,
+    id: idOfPiece(piece),
+  }));
+  return readShapes(schema, blocks).map(({ wrappers, type }, index) => {
+    const piece = pieces[index] as Piece;
+    return 'node' in piece ? { ...piece, wrappers } : { ...piece, wrappers, type };
+  });
+}
+
+const nodeOfPiece = (piece: Piece): Node =>
+  'node' in piece ? piece.node : piece.type.create(piece.attrs, piece.inline);
+
+// The nodes of pieces at a depth of wrappers: consecutive pieces in the same wrapper at that depth
+// make one wrapper, with the attributes they read with.
+function build(schema: Schema, pieces: readonly Piece[], depth: number): Node[] {
   const nodes: Node[] = [];
   let index = 0;
   while (index < pieces.length) {
@@ -265,10 +301,7 @@ function build(
     const type = schema.nodes[wrapper.type];
     if (!type || !isWrapper(type))
       throw new Error(`The shared document holds a wrapper of ${wrapper.type}.`);
-    const attrs = groupAttrs(wrapper, piece, at.seen);
-    nodes.push(
-      type.create(attrs, build(schema, pieces.slice(index, end), { ...at, depth: depth + 1 })),
-    );
+    nodes.push(type.create(wrapper.attrs, build(schema, pieces.slice(index, end), depth + 1)));
     index = end;
   }
   return nodes;
@@ -280,7 +313,7 @@ function build(
  * paragraph with an id made from the container's.
  */
 export function readFlow(value: AnyDelta, reader: FlowReader): Node[] {
-  const nodes = build(reader.schema, piecesOf(value, reader), { depth: 0, seen: new Set() });
+  const nodes = build(reader.schema, readPieces(reader.schema, piecesOf(value, reader)), 0);
   const { type, id } = reader.container;
   if (nodes.length > 0 || type.contentMatch.validEnd) return nodes;
   const paragraph = reader.schema.nodes['paragraph'] as NodeType;

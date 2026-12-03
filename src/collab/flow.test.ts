@@ -7,13 +7,15 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as Y from '@y/y';
 import * as delta from 'lib0/delta';
-import type { Node } from 'prosemirror-model';
+import { Fragment, type Node, Slice } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import { readFixture } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
 import type { DocumentFile } from '../model/index.js';
 import { readContent, writeContent } from './delta.js';
+import { diffNodes } from './diff.js';
 import { flowBlocksOf } from './flow.js';
+import { settleFlowsOnPath } from './flow-settle.js';
 import { IN_KEY, MARKER, TYPE_KEY } from './room-layout.js';
 
 const fixtures = join(dirname(fileURLToPath(import.meta.url)), '../../test/fixtures/documents');
@@ -213,6 +215,140 @@ describe('the flowing room layout', () => {
     expect(lists).toHaveLength(2);
     expect(lists[0]).toBe('b0000001');
     expect(new Set(ids(held)).size).toBe(ids(held).length);
+  });
+
+  it.each([
+    [
+      'nested the next item in it',
+      [
+        { type: 'bullet_list', attrs: { dataId: 'b0000001' } },
+        { type: 'list_item', attrs: { dataId: 'c0000001' } },
+        { type: 'bullet_list', attrs: { dataId: 'b0000002' } },
+        { type: 'list_item', attrs: { dataId: 'c0000002' } },
+      ],
+    ],
+    [
+      'moved the next item’s paragraph into it as a heading',
+      [
+        { type: 'bullet_list', attrs: { dataId: 'b0000001' } },
+        { type: 'list_item', attrs: { dataId: 'c0000001' } },
+      ],
+      'heading',
+    ],
+  ])(
+    'DOCE-COLLAB-6.10 reads a list item whose paragraph one writer deleted while another %s as an item led by that paragraph',
+    (_name, wrappers, retyped?: string) => {
+      const doc = readFixture(
+        file([
+          {
+            type: 'bulletList',
+            attrs: { id: 'b0000001' },
+            content: [item('c0000001', 'one'), item('c0000002', 'two')],
+          },
+        ]),
+      );
+      const { ada, grace } = room(doc);
+      bodyOf(ada).applyDelta(delta.create().delete(4).done() as never);
+      const moved = delta.create().setAttr(IN_KEY, wrappers);
+      if (retyped) moved.setAttr(TYPE_KEY, retyped).setAttr('level', 2);
+      bodyOf(grace).applyDelta(delta.create().retain(4).modify(moved.done()).done() as never);
+      sync(ada, grace);
+      const held = read(ada) as Node;
+      expect(held.check()).toBeUndefined();
+      expect(outline(held)).toEqual(['paragraph p0000002: two']);
+      const lists: string[] = [];
+      held.descendants((child) => {
+        if (child.type.name === 'list_item') lists.push(String(child.attrs['dataId']));
+      });
+      expect(lists).toEqual(['c0000001']);
+      expect(held.eq(read(grace) as Node)).toBe(true);
+    },
+  );
+
+  it('DOCE-COLLAB-6.10 reads a table left first in a list item as a block after the list', () => {
+    const table = {
+      type: 'table',
+      attrs: { id: 'd0000001' },
+      content: [
+        {
+          type: 'tableRow',
+          attrs: { id: 'd0000002' },
+          content: [
+            {
+              type: 'tableCell',
+              attrs: { id: 'd0000003' },
+              content: [paragraph('a0000009', 'cell')],
+            },
+          ],
+        },
+      ],
+    };
+    const doc = readFixture(
+      file([
+        {
+          type: 'bulletList',
+          attrs: { id: 'b0000001' },
+          content: [
+            {
+              type: 'listItem',
+              attrs: { id: 'c0000001' },
+              content: [paragraph('p0000001', 'one'), table],
+            },
+            item('c0000002', 'two'),
+          ],
+        },
+      ]),
+    );
+    const { ada, grace } = room(doc);
+    // Ada deletes the item's paragraph, marker and text, as a join with a block before it would.
+    bodyOf(ada).applyDelta(delta.create().delete(4).done() as never);
+    sync(ada, grace);
+    const held = read(ada) as Node;
+    expect(held.check()).toBeUndefined();
+    const body = (held.firstChild?.firstChild?.child(1) as Node).content;
+    expect(body.childCount).toBe(2);
+    expect(body.child(0).type.name).toBe('table_figure');
+    expect(body.child(1).type.name).toBe('bullet_list');
+    expect(outline(held).slice(-2)).toEqual([
+      'paragraph a0000009: cell',
+      'paragraph p0000002: two',
+    ]);
+    expect(held.eq(read(grace) as Node)).toBe(true);
+  });
+
+  it('DOCE-COLLAB-6.10 writes a list’s later group with its own id before a change that adds to it', () => {
+    const doc = readFixture(
+      file([
+        {
+          type: 'bulletList',
+          attrs: { id: 'b0000001' },
+          content: [item('c0000001', 'one'), item('c0000002', 'two'), item('c0000003', 'three')],
+        },
+      ]),
+    );
+    const { ada } = room(doc);
+    // Another writer took the second item out of the list, leaving the list's items in two groups.
+    bodyOf(ada).applyDelta(
+      delta.create().retain(4).modify(delta.create().deleteAttr(IN_KEY).done()).done() as never,
+    );
+    const before = read(ada) as Node;
+    let end = -1;
+    before.descendants((node, pos) => {
+      if (node.type.name === 'bullet_list') end = pos + node.nodeSize - 1;
+    });
+    const added = schema.nodes['list_item']?.create({ dataId: 'c0000004' }, [
+      schema.nodes['paragraph']?.create({ dataId: 'p0000004' }, schema.text('four')) as Node,
+    ]) as Node;
+    const after = before
+      .copy(before.content)
+      .replace(end, end, new Slice(Fragment.from(added), 0, 0));
+    const change = diffNodes(before, after, { layout: 'flow' });
+    const type = ada.get('content');
+    ada.transact(() => {
+      settleFlowsOnPath(schema, { type, node: schema.topNodeType }, change);
+      type.applyDelta(change as never);
+    });
+    expect(read(ada)?.toJSON()).toEqual(after.toJSON());
   });
 
   it('DOCE-COLLAB-6.10 reads a cell both writers emptied as one empty paragraph', () => {

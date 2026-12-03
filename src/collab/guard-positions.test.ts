@@ -93,7 +93,8 @@ describe.each(['tree', 'flow'] as const)('in the %s layout', (layout) => {
     const anchors: { pos: number; relative: unknown }[] = [];
     for (let pos = 0; pos <= content.content.size; pos++) {
       const relative = positions.toRelativeJSON(pos);
-      if (layout === 'tree') expect(relative).toEqual(toRelativeJSON(type, content, pos));
+      if (layout === 'tree')
+        expect(relative).toEqual(toRelativeJSON({ type, layout }, content, pos));
       expect(positions.isAt(relative, pos)).toBe(true);
       // A position before a character names that character, in either layout.
       const after = content.resolve(pos).nodeAfter;

@@ -12,6 +12,7 @@ const EDITOR: WriterRights = { edit: true, suggest: true, comment: true, decide:
 const SUGGESTING: WriterRights = { ...EDITOR, decide: false, suggesting: true };
 const SENTENCE = 'The system shall report each fault within one second.';
 const ORDERS = ['paste', 'removal'] as const;
+const LAYOUTS = ['tree', 'flow'] as const;
 
 function mark(name: string, attrs?: Record<string, unknown>): Mark {
   const type = documentSchema.marks[name];
@@ -42,51 +43,59 @@ describe('a plain insertion inside a run another writer takes off, in a room wit
     documentSchema.node('doc', null, [documentSchema.node('paragraph', null, content)]);
 
   for (const first of ORDERS) {
-    it(`DOCE-COLLAB-4.14 takes bold off the whole run when the ${first} reaches the room first`, () => {
-      const room = editingRoom(
-        start([
-          documentSchema.text('The system shall report '),
-          documentSchema.text('each fault', [mark('strong')]),
-          documentSchema.text(' within one second.'),
-        ]),
-        first === 'paste' ? ['ada', 'linus'] : ['linus', 'ada'],
-      );
-      const [ada, linus] = first === 'paste' ? room.readers : [...room.readers].reverse();
-      if (!ada || !linus) throw new Error('The room has no readers.');
-      const { at, node } = plainInsert(ada.state.doc, 'ea', 'XY');
-      ada.dispatch(ada.state.tr.insert(at, node));
-      const from = textAt(linus.state.doc, 'each');
-      linus.dispatch(linus.state.tr.removeMark(from, from + 'each fault'.length, mark('strong')));
-      room.settle();
-      expect(marked(room.shared(), 'strong')).toBe(
-        'The system shall report eaXYch fault within one second.',
-      );
-      for (const reader of room.readers)
-        expect(reader.state.doc.eq(room.shared() as Node)).toBe(true);
-    });
+    it.each(LAYOUTS)(
+      `DOCE-COLLAB-4.14 DOCE-COLLAB-6.10 takes bold off the whole run when the ${first} reaches the room first (%s layout)`,
+      (layout) => {
+        const room = editingRoom(
+          start([
+            documentSchema.text('The system shall report '),
+            documentSchema.text('each fault', [mark('strong')]),
+            documentSchema.text(' within one second.'),
+          ]),
+          first === 'paste' ? ['ada', 'linus'] : ['linus', 'ada'],
+          layout,
+        );
+        const [ada, linus] = first === 'paste' ? room.readers : [...room.readers].reverse();
+        if (!ada || !linus) throw new Error('The room has no readers.');
+        const { at, node } = plainInsert(ada.state.doc, 'ea', 'XY');
+        ada.dispatch(ada.state.tr.insert(at, node));
+        const from = textAt(linus.state.doc, 'each');
+        linus.dispatch(linus.state.tr.removeMark(from, from + 'each fault'.length, mark('strong')));
+        room.settle();
+        expect(marked(room.shared(), 'strong')).toBe(
+          'The system shall report eaXYch fault within one second.',
+        );
+        for (const reader of room.readers)
+          expect(reader.state.doc.eq(room.shared() as Node)).toBe(true);
+      },
+    );
 
-    it(`DOCE-COLLAB-4.14 accepts the whole insertion when the ${first} reaches the room first`, () => {
-      const insertion = mark('insertion', { dataId: 's0000001', dataAuthor: 'grace' });
-      const room = editingRoom(
-        start([
-          documentSchema.text('The system shall report each fault '),
-          documentSchema.text('promptly ', [insertion]),
-          documentSchema.text('within one second.'),
-        ]),
-        first === 'paste' ? ['ada', 'linus'] : ['linus', 'ada'],
-      );
-      const [ada, linus] = first === 'paste' ? room.readers : [...room.readers].reverse();
-      if (!ada || !linus) throw new Error('The room has no readers.');
-      const { at, node } = plainInsert(ada.state.doc, 'prompt', 'XY');
-      ada.dispatch(ada.state.tr.insert(at, node));
-      runOn(linus, acceptSuggestion('s0000001'));
-      room.settle();
-      expect(marked(room.shared(), 'insertion')).toBe(
-        'The system shall report each fault promptXYly within one second.',
-      );
-      for (const reader of room.readers)
-        expect(reader.state.doc.eq(room.shared() as Node)).toBe(true);
-    });
+    it.each(LAYOUTS)(
+      `DOCE-COLLAB-4.14 DOCE-COLLAB-6.10 accepts the whole insertion when the ${first} reaches the room first (%s layout)`,
+      (layout) => {
+        const insertion = mark('insertion', { dataId: 's0000001', dataAuthor: 'grace' });
+        const room = editingRoom(
+          start([
+            documentSchema.text('The system shall report each fault '),
+            documentSchema.text('promptly ', [insertion]),
+            documentSchema.text('within one second.'),
+          ]),
+          first === 'paste' ? ['ada', 'linus'] : ['linus', 'ada'],
+          layout,
+        );
+        const [ada, linus] = first === 'paste' ? room.readers : [...room.readers].reverse();
+        if (!ada || !linus) throw new Error('The room has no readers.');
+        const { at, node } = plainInsert(ada.state.doc, 'prompt', 'XY');
+        ada.dispatch(ada.state.tr.insert(at, node));
+        runOn(linus, acceptSuggestion('s0000001'));
+        room.settle();
+        expect(marked(room.shared(), 'insertion')).toBe(
+          'The system shall report each fault promptXYly within one second.',
+        );
+        for (const reader of room.readers)
+          expect(reader.state.doc.eq(room.shared() as Node)).toBe(true);
+      },
+    );
   }
 });
 
