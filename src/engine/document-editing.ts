@@ -27,7 +27,6 @@ import { createClipboard, type PasteFilter } from './clipboard.js';
 import { createCommentAnchors } from './comment-anchors.js';
 import { createCommentDraft } from './comment-draft.js';
 import { createCustomStyles } from './custom-styles.js';
-import { decisionsAtOnce } from './decision-repair.js';
 import { createDeleteInPlace, deleteAcrossHomes } from './delete-in-place.js';
 import { createEditLock, type EditLockOptions } from './edit-lock.js';
 import {
@@ -38,6 +37,7 @@ import {
 import { createElementIds } from './element-ids.js';
 import { footnotePlugins } from './footnote-plugins.js';
 import { createHistoryReveal } from './history-reveal.js';
+import { keptTyping } from './kept-typing.js';
 import { createListJoins } from './list-joins.js';
 import type { InvalidMathText } from './math-views.js';
 import { type EditingMathOptions, objectPlugins } from './object-plugins.js';
@@ -304,7 +304,7 @@ export function createDocumentEditingExtension<C = unknown>(
       { name: 'comment-draft', priority: 495, build: () => [createCommentDraft()] },
       { name: 'comment-anchors', priority: 496, build: () => [createCommentAnchors()] },
       ...SUGGESTION_PLUGINS,
-      decisionsAtOnce({ author, isRemote }),
+      keptTyping({ author, isRemote }),
       ...objectPlugins(options),
       {
         name: 'clipboard',

@@ -1,16 +1,29 @@
-// Tracked changes beyond inserted and deleted text: deleted paragraph marks, inserted and deleted
-// table rows, and formatting changes. Accepted (the default review), a deleted paragraph mark joins
-// its paragraph to the next, a deleted row goes and the rest stays as it is now. Kept, what the
-// stored format cannot hold as a suggestion is applied with a `review-change-applied` warning per
-// kind: a paragraph mark's change and a formatting change as accepted, and a row's change as a
-// suggestion on the row's text, the row itself staying.
+// Tracked changes beyond inserted and deleted text: inserted and deleted paragraph marks, inserted
+// and deleted table rows, and formatting changes. Accepted (the default review), a deleted paragraph
+// mark joins its paragraph to the next, a deleted row goes and the rest stays as it is now. Kept, a
+// paragraph mark's change between two paragraphs of text or headings is a suggested paragraph break
+// on the paragraph after it; what the stored format cannot hold as a suggestion is applied with a
+// `review-change-applied` warning per kind: another paragraph mark's change and a formatting change
+// as accepted, and a row's change as a suggestion on the row's text, the row itself staying.
 
 import type { StoredMark, StoredNode } from '../../model/format/document-format.js';
 import { withMark } from '../stored-inline.js';
-import { childElement, childElements, findElements, type XmlElement } from '../xml-read.js';
+import {
+  childElement,
+  childElements,
+  childValue,
+  findElements,
+  type XmlElement,
+} from '../xml-read.js';
 import type { DocxReading } from './docx-inline.js';
 
-type Review = Pick<DocxReading, 'warnings' | 'keepsReview' | 'changeMark'>;
+type Review = Pick<DocxReading, 'warnings' | 'keepsReview' | 'changeMark' | 'styles'>;
+
+/** A paragraph mark's change a kept review records on the paragraph after the mark. */
+export interface MarkBreak {
+  readonly kind: 'insertion' | 'deletion';
+  readonly element: XmlElement;
+}
 
 // The change a paragraph's mark or a row carries in its properties, if any.
 function changeOf(
@@ -32,17 +45,65 @@ function applied(review: Review, kind: string): void {
   else review.warnings.add('review-left-out', 'tracked change');
 }
 
+// Whether a paragraph is text or a heading by its style, in no list, as a suggested break joins.
+function isTextParagraph(element: XmlElement | undefined, { styles }: Review): boolean {
+  if (element?.name !== 'w:p') return false;
+  const properties = childElement(element, 'w:pPr');
+  const style = childValue(properties, 'w:pStyle');
+  const role = styles.roleOf(style).kind;
+  return (
+    (role === 'paragraph' || role === 'heading') &&
+    !childElement(properties, 'w:numPr') &&
+    !styles.numberingOf(style) &&
+    !styles.isListParagraph(style)
+  );
+}
+
+/**
+ * The paragraph marks' changes a kept review records as suggested paragraph breaks
+ * (DOCE-SUGGESTIONS-1.4), by the paragraph after each mark: a mark between two paragraphs of text
+ * or headings, the first ending no section. None when the review is accepted.
+ */
+export function markBreaks(
+  elements: readonly XmlElement[],
+  review: Review,
+): ReadonlyMap<XmlElement, MarkBreak> {
+  const breaks = new Map<XmlElement, MarkBreak>();
+  if (!review.keepsReview) return breaks;
+  elements.forEach((element, index) => {
+    const next = elements[index + 1];
+    const change = element.name === 'w:p' ? markChange(element) : null;
+    const ends = childElement(childElement(element, 'w:pPr'), 'w:sectPr');
+    if (
+      change &&
+      next &&
+      !ends &&
+      isTextParagraph(element, review) &&
+      isTextParagraph(next, review)
+    )
+      breaks.set(next, change);
+  });
+  return breaks;
+}
+
 /**
  * Block elements with each paragraph whose mark is deleted joined to the paragraph after it, its
  * content before the next one's under the next one's properties, as Word shows the change
- * accepted; a paragraph ending a section, or with no paragraph after it, stays.
+ * accepted; a paragraph ending a section, with no paragraph after it, or whose mark's change is a
+ * suggested break (`breaks`), stays.
  */
-export function joinDeletedMarks(elements: readonly XmlElement[], review: Review): XmlElement[] {
+export function joinDeletedMarks(
+  elements: readonly XmlElement[],
+  review: Review,
+  breaks: ReadonlyMap<XmlElement, MarkBreak>,
+): XmlElement[] {
   const out: XmlElement[] = [];
   // The paragraphs whose mark is deleted, waiting for the paragraph they join.
   let pending: XmlElement[] = [];
-  for (const element of elements) {
-    const change = element.name === 'w:p' ? markChange(element) : null;
+  for (const [index, element] of elements.entries()) {
+    const next = elements[index + 1];
+    const kept = next !== undefined && breaks.has(next);
+    const change = element.name === 'w:p' && !kept ? markChange(element) : null;
     if (change) applied(review, 'paragraph mark');
     const properties = childElement(element, 'w:pPr');
     if (change?.kind === 'deletion' && !childElement(properties, 'w:sectPr')) {
