@@ -18,7 +18,9 @@ import { clearIdentityAttrs } from '../model/schema/element-attributes.js';
 import {
   changesTableParts,
   COLUMN_ATTR,
+  columnChanges,
   COLUMNS_ATTR,
+  columnsOf,
   type NamedColumns,
   namedColumns,
 } from '../model/table-columns.js';
@@ -168,7 +170,9 @@ function nameColumns(tr: Transform, newId: (() => string) | undefined): boolean 
     return true;
   });
   for (const { pos, change } of named) {
-    tr.setNodeAttribute(pos, COLUMNS_ATTR, change.columns);
+    const held = columnsOf(tr.doc.nodeAt(pos) as ProseMirrorNode);
+    if (Object.keys(columnChanges(held, change.columns)).length > 0)
+      tr.setNodeAttribute(pos, COLUMNS_ATTR, change.columns);
     for (const cell of change.cells)
       tr.setNodeAttribute(pos + 1 + cell.pos, COLUMN_ATTR, cell.column);
   }

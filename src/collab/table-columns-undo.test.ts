@@ -1,12 +1,15 @@
 // A writer's undo of a column change in a room that reads tables by column (DOCE-TABLES-1.8,
 // DOCE-COLLAB-6.11): after another writer typed in that column, every writer ends with the same
 // table, every row as wide as the others, and the other writer's word kept. A column insert taken
-// back after another writer typed in it leaves the table whole, as a table they typed in.
+// back after another writer typed in it leaves the table whole, as a table they typed in. A row or
+// column change undone after another writer added a column or a row takes back the writer's own
+// change alone: the other writer's column or row stays, and a row put back reads an empty cell in a
+// column added since.
 
 import * as Y from '@y/y';
 import type { Node } from 'prosemirror-model';
-import { TextSelection, type Transaction } from 'prosemirror-state';
-import { addColumnAfter, deleteColumn } from 'prosemirror-tables';
+import { type Command, TextSelection, type Transaction } from 'prosemirror-state';
+import { addColumnAfter, addRowAfter, deleteColumn, deleteRow } from 'prosemirror-tables';
 import { describe, expect, it } from 'vitest';
 import {
   createRelayRoom,
@@ -66,6 +69,7 @@ function writer(start: Node, doc: Y.Doc, name: string) {
     write(value: string, at: number) {
       dispatch(editor.state.tr.insertText(value, at));
     },
+    run: (command: Command) => command(editor.state, dispatch, editor.view),
     undo: () => undoCommand(editor.state, dispatch, editor.view),
   });
 }
@@ -126,5 +130,44 @@ describe('undo of a column change another writer typed in', () => {
     expect(ada.undo()).toBe(true);
     await sync();
     expect(rowsOf(grace.state.doc)).toEqual(['H1|H2', 'a1|GRACEa2']);
+  });
+});
+
+describe('undo of a row or column change after another writer changed the table', () => {
+  // Ada's change, then Grace's, then Ada's undo: the rows every writer then reads.
+  async function undoneAfter(
+    adas: [string, Command],
+    graces: [string, Command],
+  ): Promise<string[]> {
+    const { ada, grace, sync } = await room();
+    ada.caret(adas[0]);
+    expect(ada.run(adas[1])).toBe(true);
+    await sync();
+    grace.caret(graces[0]);
+    expect(grace.run(graces[1])).toBe(true);
+    await sync();
+    expect(ada.undo()).toBe(true);
+    await sync();
+    return rowsOf(grace.state.doc);
+  }
+
+  it('DOCE-TABLES-1.8 DOCE-COLLAB-6.11 takes a row out and keeps a column added since', async () => {
+    const rows = await undoneAfter(['a1', addRowAfter], ['H1', addColumnAfter]);
+    expect(rows).toEqual(['H1||H2', 'a1||a2']);
+  });
+
+  it('DOCE-TABLES-1.8 DOCE-COLLAB-6.11 takes a column out and keeps a row added since', async () => {
+    const rows = await undoneAfter(['a1', addColumnAfter], ['a2', addRowAfter]);
+    expect(rows).toEqual(['H1|H2', 'a1|a2', '|']);
+  });
+
+  it('DOCE-TABLES-1.8 DOCE-COLLAB-6.11 brings a row back with an empty cell in a column added since', async () => {
+    const rows = await undoneAfter(['a1', deleteRow], ['H1', addColumnAfter]);
+    expect(rows).toEqual(['H1||H2', 'a1||a2']);
+  });
+
+  it('DOCE-TABLES-1.8 DOCE-COLLAB-6.11 brings a column back with an empty cell in a row added since', async () => {
+    const rows = await undoneAfter(['H2', deleteColumn], ['a1', addRowAfter]);
+    expect(rows).toEqual(['H1|H2', 'a1|a2', '|']);
   });
 });

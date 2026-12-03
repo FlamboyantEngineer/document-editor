@@ -48,6 +48,28 @@ export const asColumns = (value: unknown): TableColumns | null =>
     ? (value as TableColumns)
     : null;
 
+/** Columns whose keys differ between two records, each with its key in `from`, null for none. */
+export type ColumnChanges = Readonly<Record<string, string | null>>;
+
+/** The columns whose keys differ from `from` to `to`, each with its key in `from`. */
+export function columnChanges(from: TableColumns | null, to: TableColumns | null): ColumnChanges {
+  const ids = new Set([...Object.keys(from ?? {}), ...Object.keys(to ?? {})]);
+  return Object.fromEntries(
+    [...ids].filter((id) => from?.[id] !== to?.[id]).map((id) => [id, from?.[id] ?? null]),
+  );
+}
+
+/** Columns with changes made: each column takes its key, or goes for null; null when none is left. */
+export function withColumnChanges(
+  columns: TableColumns | null,
+  changes: ColumnChanges,
+): TableColumns | null {
+  const entries = Object.entries({ ...columns, ...changes }).filter(
+    (entry): entry is [string, string] => entry[1] !== null,
+  );
+  return entries.length > 0 ? Object.fromEntries(entries) : null;
+}
+
 /** A table's columns, or null when it names none. */
 export const columnsOf = (table: Node): TableColumns | null => asColumns(table.attrs[COLUMNS_ATTR]);
 
