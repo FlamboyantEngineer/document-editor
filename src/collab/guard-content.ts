@@ -6,6 +6,7 @@ import {
   type Suggestion,
 } from '../engine/suggestion-decisions.js';
 import { canChangeGuardAttributes, canInsertGuardNode } from './guard-attributes.js';
+import { keepsBreaks } from './guard-breaks.js';
 import type { GuardPermissions } from './guard-comments.js';
 import { restoredSuggestions } from './guard-decisions.js';
 import { citedFootnotes, settleRejectedFootnotes } from './guard-footnotes.js';
@@ -102,13 +103,17 @@ function canChangeProposals(options: ContentGuardOptions): boolean {
   const keepsWriter = (suggestion: Suggestion) =>
     permissions.manageProposals === true ||
     (others && previous.byId.get(suggestion.id)?.suggestion.author === suggestion.author);
+  const breaksKept = keepsBreaks(before, after);
+  // Whether another writer's suggestion reads as it did, its text, blocks and breaks.
+  const unchanged = (held: Suggestion, now: { suggestion: Suggestion; signature: string }) =>
+    now.signature === previous.byId.get(held.id)?.signature && breaksKept(held, now.suggestion);
   for (const suggestion of previous.list) {
     if (actor !== null && suggestion.author === actor) continue;
     const candidate = next.byId.get(suggestion.id);
     if (
       candidate
         ? !keepsWriter(candidate.suggestion) &&
-          candidate.signature !== previous.byId.get(suggestion.id)?.signature &&
+          !unchanged(suggestion, candidate) &&
           !decides(suggestion.id, candidate.signature)
         : !permissions.decide
     )
