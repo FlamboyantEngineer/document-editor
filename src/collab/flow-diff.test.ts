@@ -18,6 +18,7 @@ import type { DocumentFile } from '../model/index.js';
 import { readContent, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import { createGuardPositions } from './guard-positions.js';
+import type { RoomLayout } from './room-layout.js';
 import { changedRanges } from './step-ranges.js';
 
 const fixtures = join(dirname(fileURLToPath(import.meta.url)), '../../test/fixtures/documents');
@@ -30,10 +31,10 @@ const documents = readdirSync(fixtures)
 
 // Sends `b` to a room holding `a`, as the binding sends a change: the room then reads as `b`.
 // Answers how many characters of text the change deleted.
-function send(a: Node, b: Node): number {
+function send(a: Node, b: Node, layout: RoomLayout = 'flow'): number {
   const doc = new Y.Doc();
   const type = doc.get('content');
-  writeContent(type, a, 'flow');
+  writeContent(type, a, layout);
   let deleted = 0;
   doc.on('afterTransaction', (transaction: Y.Transaction) => {
     Y.iterateStructsByIdSet(transaction, transaction.deleteSet, (struct) => {
@@ -41,8 +42,8 @@ function send(a: Node, b: Node): number {
         deleted += struct.length;
     });
   });
-  doc.transact(() => type.applyDelta(diffNodes(a, b, { layout: 'flow' }) as never));
-  expect(readContent(schema, type, 'flow')?.toJSON()).toEqual(b.toJSON());
+  doc.transact(() => type.applyDelta(diffNodes(a, b, { layout }) as never));
+  expect(readContent(schema, type, layout)?.toJSON()).toEqual(b.toJSON());
   return deleted;
 }
 
@@ -355,30 +356,33 @@ describe('an embedded block with no id of its own', () => {
     expect(send(a, b)).toBe(0);
   });
 
-  it('DOCE-COLLAB-6.10 keeps each footnote’s entry in its own shared type when one goes in before it', () => {
-    const words = (text: string) => ({ type: 'text', text });
-    const paragraph = (...content: object[]) => ({
-      type: 'paragraph',
-      attrs: { id: 'a1' },
-      content,
-    });
-    const pages = (...content: object[]) =>
-      readFixture({ formatVersion: 1, sections: [{ name: null, content }] } as DocumentFile);
-    const footnote = (index: number, text: string) => ({
-      type: 'footnote',
-      attrs: { id: `fn-000${String(index)}`, elementId: `e000000${String(index)}` },
-      content: [words(text)],
-    });
-    const a = pages(paragraph(words('one '), footnote(1, 'Old note.'), words(' two')));
-    const b = pages(
-      paragraph(
-        words('one '),
-        footnote(2, 'New.'),
-        words(' '),
-        footnote(1, 'Old note.'),
-        words(' two'),
-      ),
-    );
-    expect(send(a, b)).toBe(0);
-  });
+  it.each(['flow', 'tree'] as const)(
+    'DOCE-COLLAB-6.10 keeps each footnote’s entry in its own shared type when one goes in before it, on the %s layout',
+    (layout) => {
+      const words = (text: string) => ({ type: 'text', text });
+      const paragraph = (...content: object[]) => ({
+        type: 'paragraph',
+        attrs: { id: 'a1' },
+        content,
+      });
+      const pages = (...content: object[]) =>
+        readFixture({ formatVersion: 1, sections: [{ name: null, content }] } as DocumentFile);
+      const footnote = (index: number, text: string) => ({
+        type: 'footnote',
+        attrs: { id: `fn-000${String(index)}`, elementId: `e000000${String(index)}` },
+        content: [words(text)],
+      });
+      const a = pages(paragraph(words('one '), footnote(1, 'Old note.'), words(' two')));
+      const b = pages(
+        paragraph(
+          words('one '),
+          footnote(2, 'New.'),
+          words(' '),
+          footnote(1, 'Old note.'),
+          words(' two'),
+        ),
+      );
+      expect(send(a, b, layout)).toBe(0);
+    },
+  );
 });
