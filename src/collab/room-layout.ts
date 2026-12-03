@@ -8,7 +8,7 @@ import type { NodeType } from 'prosemirror-model';
 export type RoomLayout = 'tree' | 'flow';
 
 /** The layout every room's content is written and read in. */
-export const ROOM_LAYOUT: RoomLayout = 'tree';
+export const ROOM_LAYOUT: RoomLayout = 'flow';
 
 /** The name of a marker, the shared type that starts each textblock of a flow. */
 export const MARKER = '¶';
