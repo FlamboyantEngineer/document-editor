@@ -4,6 +4,7 @@ import {
   listSuggestions,
   type Suggestion,
   suggestionOfPart,
+  unbrokenTextOf,
 } from '../engine/suggestion-decisions.js';
 
 interface ProposalIndex {
@@ -59,11 +60,14 @@ export function readGuardProposals(node: Node): ProposalIndex {
   const byId = new Map<string, { suggestion: Suggestion; signature: string }>();
   const signatures = new Set<string>();
   for (const suggestion of list) {
+    // Its text without the paragraph breaks between its blocks: another writer's suggested break
+    // inside it, a suggestion of its own (DOCE-SUGGESTIONS-1.4), leaves it the same, each word once.
+    const { inserted, deleted } = unbrokenTextOf(node, suggestion.id);
     const signature = JSON.stringify({
       id: suggestion.id,
       author: suggestion.author,
-      inserted: suggestion.inserted,
-      deleted: suggestion.deleted,
+      inserted,
+      deleted,
       formatted: suggestion.formatted,
       blocks: blocks.get(suggestion.id) ?? [],
     });
