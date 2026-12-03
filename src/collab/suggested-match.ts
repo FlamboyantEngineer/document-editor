@@ -88,7 +88,8 @@ function withoutHeldDeletions(
  * suggestions match first, so a change never moves one writer's suggestion onto another character
  * the room held, as an equal space beside it; the characters left between those matches then match
  * by character alone, as a decision that takes a suggestion's marks off its text keeps that text,
- * but never as one that lays a suggestion on kept text that only new text takes.
+ * but never as one that lays a suggestion on kept text that only new text takes. Runs that differ
+ * by thousands of characters, as a long deletion that joins blocks, still match (DOCE-COLLAB-4.8).
  */
 export function matchKept(
   a: readonly MatchUnit[],
@@ -98,13 +99,14 @@ export function matchKept(
   const keyed = (unit: MatchUnit) => `${unit.key}|${unit.writer ?? ''}`;
   const suggested = (unit: MatchUnit) => !!unit.writer;
   const first =
-    a.some(suggested) || b.some(suggested) ? matchUnits(a.map(keyed), b.map(keyed)) : null;
+    a.some(suggested) || b.some(suggested) ? matchUnits(a.map(keyed), b.map(keyed), true) : null;
   // The characters between two matches, matched by character alone.
   const plain = (from: [number, number], to: [number, number]): [number, number][] =>
     (
       matchUnits(
         a.slice(from[0], to[0]).map((unit) => unit.key),
         b.slice(from[1], to[1]).map((unit) => unit.key),
+        true,
       ) ?? []
     )
       .map(([x, y]): [number, number] => [x + from[0], y + from[1]])

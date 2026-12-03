@@ -238,6 +238,19 @@ describe('local changes made while another writer’s change waits', () => {
     expect(suggestionRefusalOf(held)).toBeNull();
   });
 
+  it('DOCE-COLLAB-4.13 deletes the writer’s own typing with the words after it another writer deleted meanwhile', () => {
+    const { doc } = heldWhileAdaEdits(
+      (grace) => remove(grace, 'three '),
+      (ada) => {
+        typeAt(ada, 'three', 'NEW ');
+        remove(ada, 'NEW three ');
+      },
+    );
+    expect(firstParagraph(doc).textBetween(0, firstParagraph(doc).content.size)).toBe(
+      'one two four five six',
+    );
+  });
+
   it('DOCE-COLLAB-4.13 DOCE-EDITOR-7.8 tells the writer of a change that no longer fits', () => {
     const { held, doc } = heldWhileAdaEdits(
       (grace) => {

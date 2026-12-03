@@ -20,6 +20,7 @@ import {
 import { assignElementIds } from '../engine/element-ids.js';
 import { addMarkInOrder, overlapsItself } from '../model/schema/mark-order.js';
 import {
+  deletedAgain,
   deletesMore,
   grown,
   keptAcross,
@@ -203,6 +204,8 @@ function placing(
   }
   // Footnote entries written again are made as recorded, their text given back after.
   if (writesEntries(mapped)) return [mapped];
+  const again = deletedAgain(origin, step, { mapped, through, doc: tr.doc });
+  if (again) return again;
   if (deletesMore({ step, doc: origin }, { step: mapped, doc: tr.doc }, spans)) return null;
   return placedSteps(tr, mapped, spans);
 }

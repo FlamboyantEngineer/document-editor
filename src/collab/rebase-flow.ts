@@ -360,3 +360,25 @@ export function deletesMore(
     }, 0);
   return count(mapped.step, mapped.doc, spans) > count(made.step, made.doc, []);
 }
+
+/**
+ * For a local deletion inside one textblock whose range, mapped through the shared steps, no
+ * longer takes all the text it deleted where it was made, the steps that delete that text where it
+ * now stands; null when the mapped deletion takes it all. The writer's own typing just before text
+ * another writer deleted at the same moment is one: the deletion's end maps to the start of the
+ * typing, so as mapped it would leave the typing the writer deleted (DOCE-COLLAB-4.13).
+ */
+export function deletedAgain(
+  origin: Node,
+  step: Step,
+  at: { mapped: Step; through: Through; doc: Node },
+): Step[] | null {
+  const { mapped } = at;
+  if (!(step instanceof ReplaceStep) || !(mapped instanceof ReplaceStep)) return null;
+  if (step.slice.size > 0 || mapped.slice.size > 0) return null;
+  if (!origin.resolve(step.from).sameParent(origin.resolve(step.to))) return null;
+  const again = textDeletedBy(origin, step, at);
+  const outside = (each: Step) =>
+    each instanceof ReplaceStep && (each.from < mapped.from || each.to > mapped.to);
+  return again.some(outside) ? again : null;
+}
