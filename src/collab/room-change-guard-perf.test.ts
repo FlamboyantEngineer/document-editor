@@ -7,8 +7,9 @@ import {
 import * as Y from '@y/y';
 import type { Node } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
-import { expect, it, vi } from 'vitest';
+import { beforeAll, expect, it, vi } from 'vitest';
 import { documentSchema as schema } from '../../test/document-markup.js';
+import { measureRunnerSpeed, type RunnerSpeed } from '../../test/runner-speed.js';
 import type { DocumentFile } from '../model/index.js';
 import { writeRoomDocument } from './convert.js';
 import { readContent } from './delta.js';
@@ -67,12 +68,31 @@ function prepareUpdates(doc: Y.Doc): Uint8Array[] {
   });
 }
 
-it.each([
+const CASES = [
   { paragraphs: 200, proposals: 0, medianBudget: 5 },
   { paragraphs: 1000, proposals: 0, medianBudget: 12 },
   { paragraphs: 3000, proposals: 0, medianBudget: 35 },
   { paragraphs: 1000, proposals: 500, medianBudget: 20 },
-])(
+];
+
+// The budgets are the reference runner's; a slower runner scales them (DOCE-COLLAB-7.2).
+let speed: RunnerSpeed;
+beforeAll(() => {
+  speed = measureRunnerSpeed();
+  console.info(
+    JSON.stringify({
+      calibrationLoopMs: Math.round(speed.loopMs),
+      factor: Number(speed.factor.toFixed(2)),
+      medianBudgetsMs: CASES.map(({ paragraphs, proposals, medianBudget }) => ({
+        paragraphs,
+        proposals,
+        ms: Number(speed.scale(medianBudget).toFixed(1)),
+      })),
+    }),
+  );
+});
+
+it.each(CASES)(
   'DOCE-COLLAB-7.2 checks semantic shadow and live follow at $paragraphs paragraphs and $proposals proposals',
   async ({ paragraphs, proposals, medianBudget }) => {
     const file: DocumentFile = {
@@ -161,7 +181,7 @@ it.each([
       const p95 = samples[19];
       expect(closed).toBe(false);
       expect(median).toBeDefined();
-      expect(median).toBeLessThan(medianBudget);
+      expect(median).toBeLessThan(speed.scale(medianBudget));
       console.info(JSON.stringify({ paragraphs, proposals, medianMs: median, p95Ms: p95 }));
       const settled = new Y.Doc();
       Y.applyUpdate(settled, handle.snapshot());
