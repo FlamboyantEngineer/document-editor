@@ -6,7 +6,7 @@
 // text a local step inserted where the shared steps deleted the text around it goes in where that
 // text was, while a textblock holds the place, and goes with a block deleted whole.
 
-import { type Fragment, type Node, Slice } from 'prosemirror-model';
+import { type Node, Slice } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import {
   AddMarkStep,
@@ -14,7 +14,7 @@ import {
   ReplaceAroundStep,
   ReplaceStep,
   type Step,
-  StepMap,
+  type StepMap,
   Transform,
 } from 'prosemirror-transform';
 import { assignElementIds } from '../engine/element-ids.js';
@@ -29,6 +29,7 @@ import {
   textDeletedBy,
 } from './rebase-flow.js';
 import { entryFixes, writesEntries } from './rebase-footnotes.js';
+import { appendRefitted } from './refit-maps.js';
 import { changedRanges } from './step-ranges.js';
 
 /** Local steps from a document both sides held, and the shared document's steps since it. */
@@ -295,34 +296,6 @@ function refit(
     appendRefitted(mapping, { made: added[0] as Step, slice: step.slice, mirror });
   else for (const each of added) mapping.appendMap(each.getMap());
   return added.length > 0 ? added : null;
-}
-
-// The maps of a step that made a local replacement again, its own slice mirroring the local step:
-// where fitting typing made a block around it, the block's opening stands before the typing, and
-// later local steps inside the typing, such as a split, keep their offsets in it.
-function appendRefitted(mapping: Mapping, at: { made: Step; slice: Slice; mirror: number }): void {
-  const { made, slice, mirror } = at;
-  const inside = made instanceof ReplaceStep ? depthOf(made.slice.content, slice) : null;
-  if (!inside || !(made instanceof ReplaceStep)) {
-    mapping.appendMap(made.getMap(), mirror);
-    return;
-  }
-  const start = made.from + inside;
-  mapping.appendMap(new StepMap([made.from, made.to - made.from, inside]));
-  mapping.appendMap(new StepMap([start, 0, slice.size]), mirror);
-  mapping.appendMap(new StepMap([start + slice.size, 0, made.slice.size - inside - slice.size]));
-}
-
-// How many single blocks `content` wraps around the slice's content; null when it does not.
-function depthOf(content: Fragment, slice: Slice): number | null {
-  if (slice.openStart + slice.openEnd > 0) return null;
-  let inner = content;
-  let depth = 0;
-  while (!inner.eq(slice.content) && inner.childCount === 1 && inner.firstChild?.isBlock) {
-    inner = inner.firstChild.content;
-    depth += 1;
-  }
-  return inner.eq(slice.content) ? depth : null;
 }
 
 // A change of one node's type or attributes, such as the new id the editor gives a block a split

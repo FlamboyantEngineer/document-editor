@@ -466,3 +466,29 @@ describe('a local split in typing whose block another writer deleted (DOCE-COLLA
     expect(texts.filter((text) => text.length > 0)).toEqual(['one', 'abcde', 'f', 'three']);
   });
 });
+
+describe('typing inside text another writer deleted from its block (DOCE-COLLAB-4.13)', () => {
+  it('DOCE-COLLAB-4.13 DOCE-COLLAB-6.10 goes where the deleted text was, never inside the text after it', () => {
+    const base = readFixture({
+      formatVersion: 1,
+      sections: [
+        {
+          name: null,
+          content: [
+            {
+              type: 'paragraph',
+              attrs: { id: 'a0000001' },
+              content: [{ type: 'text', text: 'Item with abc a word after' }],
+            },
+          ],
+        },
+      ],
+    } as DocumentFile);
+    const text = startOf(base, 'Item with abc a word after') + 1;
+    const local = new Transform(base).insert(text + 4, schema.text('Q')).steps;
+    const shared = new Transform(base).delete(text, text + 16).steps;
+    const tr = new Transform(local.reduce((doc, each) => each.apply(doc).doc as Node, base));
+    rebaseSteps(tr, { base, local, shared, flow: true });
+    expect(tr.doc.textBetween(0, tr.doc.content.size)).toBe('Qword after');
+  });
+});

@@ -63,11 +63,22 @@ function containerMapsAway(origin: Node, step: ReplaceStep, through: Through): b
 // its element id, at its offset or the block's end; else at the end of its flow container's last
 // textblock, by the container's id. 'gone' when the container has an id and went, null when
 // neither can tell.
-function placeById(origin: Node, step: ReplaceStep, doc: Node): number | 'gone' | null {
+function placeById(
+  origin: Node,
+  step: ReplaceStep,
+  { doc, through }: { doc: Node; through: Through },
+): number | 'gone' | null {
   const $at = origin.resolve(step.from);
   const block = $at.parent.isTextblock ? idOf($at.parent) : null;
   const own = block === null ? null : nodeWithId(doc, block);
-  if (own?.node.isTextblock) return own.pos + 1 + Math.min($at.parentOffset, own.node.content.size);
+  if (own?.node.isTextblock) {
+    // Where the text around it went, when that is still in the block, as after a deletion of the
+    // text it was typed in: an offset would fall inside the text after it.
+    const mapped = through.map(step.from);
+    const end = own.pos + 1 + own.node.content.size;
+    if (mapped > own.pos && mapped <= end) return mapped;
+    return own.pos + 1 + Math.min($at.parentOffset, own.node.content.size);
+  }
   const depth = containerDepth($at);
   const container = depth > 0 ? idOf($at.node(depth)) : null;
   if (container === null) return null;
@@ -152,7 +163,7 @@ export function placedOnFlow(
   step: ReplaceStep,
   at: { through: Through; doc: Node; own: readonly Span[] },
 ): ReplaceStep | 'gone' | null {
-  const pos = isInline(step) ? placeById(origin, step, at.doc) : null;
+  const pos = isInline(step) ? placeById(origin, step, at) : null;
   if (pos === 'gone') return 'gone';
   // Never inside the writer's own text made again before it, which an offset into a block whose
   // text the shared steps replaced can fall in: after it, as typed after it.
