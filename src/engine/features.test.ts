@@ -31,6 +31,7 @@ const EDITING_KEYS = [
   'suggestion-refusal',
   'decision-repair',
   'kept-typing',
+  'suggested-break-signs',
   'math-views',
   'object-views',
   'clipboard',

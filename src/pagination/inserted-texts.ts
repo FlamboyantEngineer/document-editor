@@ -18,6 +18,8 @@ interface InsertedSpec {
   /** Whether it is a deleted block's text, on lines of its own before or after the content. */
   readonly alone?: unknown;
   readonly side?: unknown;
+  /** The one markup the word shows in, `all` for a suggestion's sign; every markup if none. */
+  readonly insertedMarkup?: unknown;
 }
 
 /** The words inserted in a state's text blocks, by block. */
@@ -51,6 +53,9 @@ export function holdInsertedTexts() {
 }
 
 const drawsInserted = (spec: InsertedSpec) => typeof spec.insertedText === 'string';
+
+// Whether a widget shows in a markup that shows suggestions as decided: not a suggestion's sign.
+const showsDecided = (widget: Decoration) => (widget.spec as InsertedSpec).insertedMarkup !== 'all';
 
 // The widgets found in a set, kept by the set: a plugin whose set is unchanged is not read again.
 const found = new WeakMap<DecorationSet, Decoration[]>();
@@ -100,9 +105,17 @@ function groupedWords(offset: number, words: readonly Decoration[]): InsertedTex
   };
 }
 
-/** The words inserted in a state's text blocks by its plugins' widgets, but for `skip`'s. */
-export function insertedTexts(state: EditorState, skip: readonly PluginKey[] = []): InsertedTexts {
-  const widgets = insertedWidgets(state, skip);
+/**
+ * The words inserted in a state's text blocks by its plugins' widgets, but for `skip`'s, and but
+ * for a suggestion's signs in a markup that hides a suggestion (`hides`, DOCE-PAGINATION-11.12).
+ */
+export function insertedTexts(
+  state: EditorState,
+  skip: readonly PluginKey[] = [],
+  hides: string | null = null,
+): InsertedTexts {
+  const shown = insertedWidgets(state, skip);
+  const widgets = hides === null ? shown : shown.filter(showsDecided);
   if (!widgets.length) return NO_INSERTED;
   // Projection plugins can read a changed decoration set without replacing their own state.
   const kept = collected.get(state.doc);

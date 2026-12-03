@@ -108,3 +108,10 @@ export function repairVariableTokens(state: EditorState): Transaction | null {
   for (const { from, to, node } of tokens.reverse()) tr.replaceWith(from, to, node);
   return tr.setMeta('addToHistory', false).setMeta(VARIABLE_TOKENS_REPAIR, true);
 }
+
+/** The document editing entry of the variable tokens. */
+export const VARIABLE_TOKENS_PLUGIN = {
+  name: 'variable-tokens',
+  priority: 840,
+  build: () => [createVariableTokens()],
+};

@@ -4,6 +4,7 @@
 
 import type { DecorationSet, EditorView } from 'prosemirror-view';
 import { VIEW_ONLY_ATTRIBUTE, viewOnlyHooksOf } from '../utils/view-only-decorations.js';
+import { SUGGESTED_BREAK_SIGN_CLASS } from './suggested-break-marks.js';
 
 const VIEW_STATE_ATTRIBUTES = new Set([
   'data-mode',
@@ -65,6 +66,8 @@ export function editorMarkup(view: EditorView): SnapshotMarkup {
  */
 export function applySuggestionMarkup(copy: Element, markup: SnapshotMarkup): void {
   if (markup === 'all') return;
+  // A suggested break shows as it would be decided, with no sign (DOCE-SUGGESTIONS-1.4).
+  for (const sign of copy.querySelectorAll(`.${SUGGESTED_BREAK_SIGN_CLASS}`)) sign.remove();
   const [kept, dropped] = markup === 'final' ? ['ins', 'del'] : ['del', 'ins'];
   // A suggestion's element carries its id, or only its comment thread's id.
   const suggestion = ':is([data-id], [data-comment-id])';
