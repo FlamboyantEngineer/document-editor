@@ -296,8 +296,7 @@ export function decideSuggestions(
     });
     if (!node.isInline) return true;
     const deciding = { kept, removed, chosenOf, authors, decider };
-    if (decideText(tr, { node, pos }, deciding))
-      ranges.push([pos, pos + node.nodeSize]);
+    if (decideText(tr, { node, pos }, deciding)) ranges.push([pos, pos + node.nodeSize]);
     return false;
   });
   removeAndJoin(tr, ranges, joins);
