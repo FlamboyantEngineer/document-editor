@@ -18,6 +18,7 @@ import type { DocumentFile } from '../model/index.js';
 import { readContent, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import { createGuardPositions } from './guard-positions.js';
+import { changedRanges } from './step-ranges.js';
 
 const fixtures = join(dirname(fileURLToPath(import.meta.url)), '../../test/fixtures/documents');
 const documents = readdirSync(fixtures)
@@ -189,6 +190,48 @@ describe('changes sent on the flowing layout', () => {
   it('DOCE-COLLAB-6.10 sends any document over any other', () => {
     for (let index = 1; index < documents.length; index += 1)
       send(documents[index - 1] as Node, documents[index] as Node);
+  });
+});
+
+describe('a word typed in the change that joins blocks', () => {
+  it('DOCE-COLLAB-6.10 keeps no letter of the text the steps deleted as a letter they typed', () => {
+    const a = readFixture({
+      formatVersion: 1,
+      sections: [
+        {
+          name: null,
+          content: [
+            {
+              type: 'paragraph',
+              attrs: { id: 'p0000001' },
+              content: [{ type: 'text', text: 'ab lx' }],
+            },
+            {
+              type: 'paragraph',
+              attrs: { id: 'p0000002' },
+              content: [{ type: 'text', text: 'cd' }],
+            },
+          ],
+        },
+      ],
+    } as DocumentFile);
+    // The writer deletes "lx" and the break after it, then types "ly" there.
+    const at = positionOf(a, 'lx');
+    const tr = new Transform(a).delete(at, positionOf(a, 'cd'));
+    tr.insert(at, schema.text('ly'));
+    const ranges = changedRanges(tr.steps);
+    const [ada, lin] = [new Y.Doc(), new Y.Doc()];
+    writeContent(ada.get('content'), a, 'flow');
+    Y.applyUpdate(lin, Y.encodeStateAsUpdate(ada));
+    const change = diffNodes(a, tr.doc, { places: { ranges, a: -1, b: -1 }, layout: 'flow' });
+    ada.get('content').applyDelta(change as never);
+    expect(readContent(schema, ada.get('content'), 'flow')?.eq(tr.doc)).toBe(true);
+    // Another writer types right after the old "l" at the same moment.
+    const other = readContent(schema, lin.get('content'), 'flow') as Node;
+    const typed = new Transform(other).insert(positionOf(other, 'lx') + 1, schema.text('Z')).doc;
+    lin.get('content').applyDelta(diffNodes(other, typed, { layout: 'flow' }) as never);
+    Y.applyUpdate(ada, Y.encodeStateAsUpdate(lin));
+    expect(readContent(schema, ada.get('content'), 'flow')?.textContent).toContain('ly');
   });
 });
 

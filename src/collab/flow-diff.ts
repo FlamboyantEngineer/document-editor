@@ -34,6 +34,11 @@ export interface FlowDiffer {
   node(a: Node, b: Node, at?: FlowPlaces): AnyDelta;
   /** The change of a textblock's inline content. */
   inline(a: Node, b: Node, at: FlowPlaces): AnyDelta;
+  /**
+   * Whether the editor's steps changed the unit at a position of one side's content: such a unit
+   * is new or gone, and never kept as another. False when the steps are not known.
+   */
+  changed?(side: 'a' | 'b', pos: number): boolean;
 }
 
 // A block of a flow with its wrappers, a key that tells two lists of wrappers apart, and where it
@@ -129,7 +134,14 @@ interface Token extends MatchUnit {
   readonly offset: number;
 }
 
-function tokensOf(entries: readonly Entry[]): Token[] {
+// The tokens of a run of entries of one side. A character the editor's steps typed or deleted
+// takes a key no character of the other side has, so it is never kept as another: two words
+// typed and deleted that share a letter would otherwise keep it, and another writer's typing
+// beside that letter would land inside the new word.
+function tokensOf(
+  entries: readonly Entry[],
+  at: { side: 'a' | 'b'; changed: (side: 'a' | 'b', pos: number) => boolean },
+): Token[] {
   const tokens: Token[] = [];
   for (const entry of entries) {
     const { node } = entry;
@@ -138,15 +150,18 @@ function tokensOf(entries: readonly Entry[]): Token[] {
       continue;
     }
     tokens.push({ key: `m${idKey(node)}`, entry, node, offset: 0 });
-    node.content.forEach((child) => {
+    node.content.forEach((child, start) => {
       if (!child.isText) {
         tokens.push({ key: `i${child.type.name}:${idKey(child)}`, entry, node: child, offset: 0 });
         return;
       }
       const text = child.text ?? '';
       const writer = suggestionKey(child.marks);
-      for (let offset = 0; offset < text.length; offset += 1)
-        tokens.push({ key: `t${text.charAt(offset)}`, writer, entry, node: child, offset });
+      for (let offset = 0; offset < text.length; offset += 1) {
+        const pos = entry.pos + 1 + start + offset;
+        const own = at.changed(at.side, pos) ? `\u0000${at.side}${String(pos)}` : '';
+        tokens.push({ key: `t${text.charAt(offset)}${own}`, writer, entry, node: child, offset });
+      }
     });
   }
   return tokens;
@@ -222,8 +237,9 @@ function appendMatched(
   runs: { a: readonly Entry[]; b: readonly Entry[] },
   differ: FlowDiffer,
 ): void {
-  const a = tokensOf(runs.a);
-  const b = tokensOf(runs.b);
+  const changed = (side: 'a' | 'b', pos: number) => differ.changed?.(side, pos) ?? false;
+  const a = tokensOf(runs.a, { side: 'a', changed });
+  const b = tokensOf(runs.b, { side: 'b', changed });
   const pairs = matchKept(a, b);
   let atA = 0;
   let atB = 0;
