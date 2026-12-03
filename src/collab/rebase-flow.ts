@@ -223,10 +223,11 @@ export function keptAcross(doc: Node, step: ReplaceStep, spans: readonly Span[])
 
 /**
  * A local replacement around a gap, as the editor makes deleting from inside one block into a list
- * nested further on, as steps that keep the text the shared steps inserted in the block it starts
- * in: the text around that typing is deleted on its own, and the step made from the typing's end,
- * so the typing stays where it was. Null when it deletes none of that text, or then no longer
- * applies.
+ * nested further on, as steps that keep the text the shared steps inserted before the gap, in the
+ * block it starts in or in blocks whose flow container it leaves: the text around that typing is
+ * deleted on its own, joining the blocks it stands in to the first, and the step made from the
+ * typing's end, so the typing stays in place, between the text before the deletion and the gap's
+ * text, as on the flow. Null when it deletes none of that text, or then no longer applies.
  */
 export function keptAround(
   doc: Node,
@@ -237,11 +238,12 @@ export function keptAround(
   const { structure } = step.toJSON() as { structure?: boolean };
   const $from = doc.resolve(step.from);
   if (structure === true || !$from.parent.inlineContent) return null;
-  const end = Math.min($from.end(), step.gapFrom);
-  const kept = spans.filter((span) => span.from >= step.from && span.from < end);
+  const kept = spans
+    .filter((span) => span.from >= step.from && span.from < step.gapFrom)
+    .map((span) => ({ from: span.from, to: Math.min(span.to, step.gapFrom) }))
+    .filter((span) => inOneTextblock(doc, span) && leavesContainer(doc, step, span));
   const last = kept.at(-1);
   if (!last) return null;
-  const until = Math.min(last.to, end);
   const tr = new Transform(doc);
   let from = step.from;
   const parts: Span[] = [];
@@ -251,9 +253,17 @@ export function keptAround(
   }
   for (const part of parts.reverse()) tr.delete(part.from, part.to);
   const { gapFrom, gapTo, insert, slice } = step;
-  const rest = new ReplaceAroundStep(until, step.to, gapFrom, gapTo, slice, insert).map(tr.mapping);
+  const rest = new ReplaceAroundStep(last.to, step.to, gapFrom, gapTo, slice, insert).map(
+    tr.mapping,
+  );
   if (!rest || tr.maybeStep(rest).failed) return null;
   return tr.steps;
+}
+
+// Whether a range lies inside one textblock.
+function inOneTextblock(doc: Node, span: Span): boolean {
+  const $from = doc.resolve(span.from);
+  return $from.parent.isTextblock && $from.sameParent(doc.resolve(span.to));
 }
 
 // The ranges of a step's document that it deletes: a replacement's range, or the parts of a
@@ -267,11 +277,31 @@ function deletedRanges(step: Step): Span[] {
   return step instanceof ReplaceStep ? [{ from: step.from, to: step.to }] : [];
 }
 
+// Adds a span to the spans deleted again, joined to the last when they touch.
+function add(spans: Span[], span: Span): void {
+  const last = spans.at(-1);
+  if (last?.to === span.from) spans[spans.length - 1] = { from: last.from, to: span.to };
+  else spans.push(span);
+}
+
+// Where an inline leaf a local step deleted, as a footnote marker, stands after the shared steps,
+// when it maps to one unit holding a leaf of its type and attributes; null otherwise.
+function leafDeletedAgain(
+  node: Node,
+  at: { pos: number; range: Span; through: Through; doc: Node },
+): Span | null {
+  if (at.pos < at.range.from || at.pos + node.nodeSize > at.range.to) return null;
+  const from = at.through.map(at.pos, 1);
+  const to = at.through.map(at.pos + node.nodeSize, -1);
+  const held = to === from + node.nodeSize ? at.doc.nodeAt(from) : null;
+  return held?.hasMarkup(node.type, node.attrs, held.marks) ? { from, to } : null;
+}
+
 /**
- * The text a local step deleted, deleted again where it stands after the shared steps, for a step
- * that no longer applies, as a deletion from one page into the next while another writer changed
- * the blocks between. Each character is deleted only where it maps to one unit holding the same
- * character, so no other text goes in its place; what the shared steps deleted stays deleted, and
+ * The text a local step deleted, and its inline leaves such as footnote markers, deleted again where
+ * they stand after the shared steps, for a step that no longer applies, as a deletion from one page
+ * into the next while another writer changed the blocks between. Each character or leaf is deleted
+ * only where it maps to one unit holding the same, so nothing else goes in its place; what the shared steps deleted stays deleted, and
  * the step's change of structure, a join, is not made again. `origin` is the document the step was
  * made on, `through` maps from it to `doc`.
  */
@@ -283,6 +313,11 @@ export function textDeletedBy(
   const spans: Span[] = [];
   for (const range of deletedRanges(step)) {
     origin.nodesBetween(range.from, range.to, (node, pos) => {
+      if (node.isInline && node.isLeaf && !node.isText) {
+        const again = leafDeletedAgain(node, { pos, range, ...at });
+        if (again) add(spans, again);
+        return false;
+      }
       if (!node.isText) return true;
       const text = node.text ?? '';
       for (
@@ -293,9 +328,7 @@ export function textDeletedBy(
         const from = at.through.map(at0, 1);
         const to = at.through.map(at0 + 1, -1);
         if (to !== from + 1 || at.doc.textBetween(from, to) !== text.charAt(at0 - pos)) continue;
-        const last = spans.at(-1);
-        if (last?.to === from) spans[spans.length - 1] = { from: last.from, to };
-        else spans.push({ from, to });
+        add(spans, { from, to });
       }
       return false;
     });

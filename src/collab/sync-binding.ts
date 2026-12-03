@@ -208,7 +208,10 @@ function replayEvent(schema: Schema, event: Y.YEvent<never>, source: BindingSour
   const { type: shared } = source;
   const runs = restoreRuns(staleRestores(event.transaction), shared);
   return (tr: Transform) => {
-    replayChange({ tr, schema, at: -1, shared }, event.deltaDeep as unknown as AnyDelta);
+    replayChange(
+      { tr, schema, at: -1, shared, wide: true },
+      event.deltaDeep as unknown as AnyDelta,
+    );
     readRepaired(tr, schema, runs);
   };
 }
