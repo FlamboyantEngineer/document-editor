@@ -43,6 +43,8 @@ export interface LoggedStep {
   readonly inverse: Step | null;
   /** Another writer's steps: what it inserted, in the document after it. */
   readonly inserted: readonly Range[];
+  /** The number of the logged step it takes back, for a step of an undo made as steps; else null. */
+  readonly mirror: number | null;
 }
 
 /** The plugin state: the last transaction's steps, linked to those before. */
@@ -175,10 +177,20 @@ function kindsOf(tr: Transaction): LoggedKind[] {
   });
 }
 
+const MIRRORS_META = 'collab-undo-mirrors';
+
+/**
+ * Marks an undo made as steps with the number of the logged step each of its steps takes back,
+ * null for one that takes back none alone, so later undos map through the pair as through nothing.
+ */
+export const markMirrors = (tr: Transaction, mirrors: readonly (number | null)[]): Transaction =>
+  tr.setMeta(MIRRORS_META, mirrors);
+
 // One step as the log keeps it.
 function logStep(
   step: Step,
   { kind, before, after }: { kind: LoggedKind; before: Node; after: Node },
+  mirror: number | null,
 ) {
   const map = step.getMap();
   const range = changed(step, map, after);
@@ -195,6 +207,7 @@ function logStep(
     blocks: range && [blockAround(after, range[0], false), blockAround(after, range[1], true)],
     inverse: kind === 'own' && !identity ? step.invert(before) : null,
     inserted,
+    mirror,
   };
   return logged;
 }
@@ -203,12 +216,17 @@ function logStep(
 export function linkTransaction(tr: Transaction, parent: LogLink): LogLink {
   if (!tr.docChanged) return parent;
   const kinds = kindsOf(tr);
+  const mirrors = (tr.getMeta(MIRRORS_META) as readonly (number | null)[] | undefined) ?? [];
   const steps = tr.steps.map((step, index) =>
-    logStep(step, {
-      kind: kinds[index] ?? 'derived',
-      before: tr.docs[index] ?? tr.before,
-      after: tr.docs[index + 1] ?? tr.doc,
-    }),
+    logStep(
+      step,
+      {
+        kind: kinds[index] ?? 'derived',
+        before: tr.docs[index] ?? tr.before,
+        after: tr.docs[index + 1] ?? tr.doc,
+      },
+      mirrors[index] ?? null,
+    ),
   );
   return { parent, steps };
 }

@@ -11,9 +11,10 @@ import { Mapping, ReplaceAroundStep, ReplaceStep, type Step } from 'prosemirror-
 import { addMarkInOrder } from '../model/index.js';
 import { createElementId } from './element-ids.js';
 import { isOwnInserted, isSplit, suggestBlocks, suggestSplit } from './suggested-blocks.js';
+import { ownBreakTyping, ownTakenBreakAt } from './suggested-breaks.js';
 import { footnoteStep } from './suggested-footnotes.js';
 import { suggestFormatting } from './suggested-formatting.js';
-import { suggestJoin } from './suggested-joins.js';
+import { applyJoin, type JoinPlan, planJoin } from './suggested-joins.js';
 import { cannotSuggestDeleting, wholeBlocks } from './suggested-objects.js';
 import { isBlocksPaste, suggestPaste } from './suggested-paste.js';
 import { replacesWholeBlocks, suggestWholeBlocks } from './suggested-replacement.js';
@@ -185,38 +186,73 @@ function everyInlineMarked(doc: ProseMirrorNode, range: readonly [number, number
 }
 
 // The suggestion text typed at a position joins: the writer's own suggested block's, as a
-// paragraph they added; the deletion it replaces; the writer's suggestion it touches, as typing
+// paragraph they added; the break they suggested before an empty block or one holding only text
+// they typed after it, as Enter then typing does; the deletion it replaces; the writer's suggestion it touches, as typing
 // beside their own deletion after Backspace replaces what it deletes; or a new one.
 function insertionGroup(suggesting: Suggesting, at: number, deleted: string | null): string {
   const block = suggesting.tr.doc.resolve(at).parent;
   return (
     (isOwnInserted(block, suggesting.author) ? String(block.attrs.suggestionSplitId) : null) ??
+    ownBreakTyping(block, suggesting) ??
     deleted ??
     adjacentId(suggesting, at, suggesting.insertion) ??
+    ownTakenBreakAt(suggesting, at) ??
     adjacentId(suggesting, at, suggesting.deletion) ??
     suggesting.newId()
   );
 }
 
 // Suggests replacing a range with inline content, and gives where the caret goes, or null when it
-// cannot be suggested.
+// cannot be suggested. A range across text blocks also takes the breaks between them away
+// (`planJoin`), under the deletion's suggestion.
+// Where the caret goes after a change that types nothing: where a join puts it, else at the start
+// of a backward deletion or a caret's place, after a forward one.
+function caretAfterDeleting(
+  map: Mapping,
+  {
+    from,
+    to,
+    backward,
+    caret,
+  }: { from: number; to: number; backward: boolean; caret?: number | null },
+): number {
+  if (caret != null) return map.map(caret, backward ? -1 : 1);
+  return backward || from === to ? map.map(from, -1) : map.map(to, 1);
+}
+
+// The suggestion a join that deletes no text takes: the writer's own break it extends, their
+// deletion beside it, or a new one.
+const joinId = (
+  suggesting: Suggesting,
+  join: JoinPlan,
+  [from, to]: readonly [number, number],
+): string =>
+  join.extends ??
+  adjacentId(suggesting, from, suggesting.deletion) ??
+  adjacentId(suggesting, to, suggesting.deletion) ??
+  suggesting.newId();
+
 function suggestInline(
   suggesting: Suggesting,
   [from, to]: readonly [number, number],
   { inline, backward }: { inline: Fragment; backward: boolean },
 ): number | null {
   const { tr } = suggesting;
-  const joined = from < to ? suggestJoin(suggesting, [from, to], inline) : undefined;
-  if (joined !== undefined) return joined;
+  const join = from < to ? planJoin(suggesting, [from, to], { inline, backward }) : undefined;
+  if (join === null || typeof join === 'number') return join;
   if (from < to && cannotSuggestDeleting(tr.doc, [from, to], suggesting.author)) return null;
   const before = tr.steps.length;
-  const id = from < to ? suggestDeletion(suggesting, [from, to]) : null;
+  const deleted = from < to ? suggestDeletion(suggesting, [from, to]) : null;
+  if (join) {
+    const id = deleted ?? joinId(suggesting, join, [from, to]);
+    applyJoin(suggesting, join, { mapping: tr.mapping.slice(before), id });
+  }
   const map = tr.mapping.slice(before);
-  if (!inline.size) return backward || from === to ? map.map(from, -1) : map.map(to, 1);
+  if (!inline.size) return caretAfterDeleting(map, { from, to, backward, caret: join?.caret });
   const at = map.map(to, 1);
   // A block suggested for deletion takes no text: a decision on it would drop or keep it unread.
   if (tr.doc.resolve(at).parent.attrs.suggestionSplitKind === 'deletion') return null;
-  const group = insertionGroup(suggesting, at, id);
+  const group = insertionGroup(suggesting, at, deleted);
   tr.insert(at, inline);
   markInserted(suggesting, [at, at + inline.size], group);
   // Inline content the insertion mark cannot hold, such as a variable, cannot be suggested.

@@ -4,7 +4,7 @@
 
 import { storedBodyOf } from '../../schema/caption-content.js';
 import { storedMathSource, type StoredNode } from '../document-format.js';
-import { isLeftOut } from '../left-out.js';
+import { keptContent } from '../left-out.js';
 import { abbreviationTable } from './abbreviations.js';
 import { codeFence, escapeHeadingEnd, escapeLineStart } from './escape.js';
 import { captionLine, imageOf, inlines } from './inlines.js';
@@ -95,8 +95,7 @@ const BLOCKS: Readonly<Record<string, (node: StoredNode, writing: Writing) => st
 export function blocks(content: readonly StoredNode[] | undefined, writing: Writing): string[] {
   const result: string[] = [];
   let previousList: string | null = null;
-  for (const node of content ?? []) {
-    if (isLeftOut(node, writing.suggestions)) continue;
+  for (const node of keptContent(content, writing.suggestions)) {
     const list = node.type === 'bulletList' || node.type === 'orderedList';
     const alternate: boolean = list && previousList === node.type;
     const write = BLOCKS[node.type];

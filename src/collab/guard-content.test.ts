@@ -186,7 +186,7 @@ it('DOCE-COLLAB-7.2 refuses a suggested split that takes another writer’s pend
   ).toBe(true);
 });
 
-it('DOCE-COLLAB-7.2 accepts a suggested split that copies another writer’s pending suggestion into its halves, and refuses a forged copy', () => {
+it('DOCE-COLLAB-7.2 accepts a suggested split beside another writer’s pending suggestion, and refuses growing theirs in its name', () => {
   const initial = EditorState.create({ doc: readFixture(file) });
   let start = 0;
   initial.doc.descendants((node, pos) => {
@@ -214,11 +214,11 @@ it('DOCE-COLLAB-7.2 accepts a suggested split that copies another writer’s pen
   const accepted = EditorState.create({ doc: split.doc }).tr;
   decideSuggestions(accepted, 'accept', { ids: new Set(['c0000001']) });
   expect(check(split.doc, accepted.doc, { decide: true })).toBe(true);
-  // The same split with the other writer's insertion grown in a half, under their name.
+  // The same split with the other writer's insertion grown after the break, under their name.
   const forged = EditorState.create({ doc: split.doc }).tr;
   let half = -1;
   split.doc.descendants((node, pos) => {
-    if (half < 0 && node.attrs.suggestionSplitKind === 'insertion') half = pos + 1;
+    if (half < 0 && node.attrs.suggestionBreak) half = pos + 1;
     return node.isBlock && !node.isTextblock;
   });
   forged.insertText('Y', half).addMark(half, half + 1, foreign);

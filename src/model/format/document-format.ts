@@ -108,6 +108,7 @@ const ELEMENT_ATTRS: Readonly<Record<string, string | null>> = Object.freeze({
   suggestionSplitKind: 'suggestionKind',
   suggestionSplitId: 'suggestionId',
   suggestionFormat: 'suggestionFormat',
+  suggestionBreak: 'suggestionBreak',
 });
 
 const CELL_ATTRS = {

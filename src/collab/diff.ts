@@ -12,7 +12,7 @@ import { appendFlowChange, type FlowDiffer, type FlowPlaces } from './flow-diff.
 import { diffInlineByRanges } from './inline-change.js';
 import { isFlowContainer, ROOM_LAYOUT, type RoomLayout } from './room-layout.js';
 import type { ChangedRange } from './step-ranges.js';
-import { keptTextChange } from './suggested-match.js';
+import { type HeldDeletions, heldDeletions, keptTextChange } from './suggested-match.js';
 
 type Builder = delta.DeltaBuilderAny;
 
@@ -58,7 +58,7 @@ function placesOfChildren(a: Fragment, b: Fragment, places: StepPlaces | undefin
 
 function diffChildren(
   change: Builder,
-  { a, b, layout }: { a: Fragment; b: Fragment; layout: RoomLayout },
+  { a, b, layout, held }: { a: Fragment; b: Fragment; layout: RoomLayout; held: HeldDeletions },
   places?: StepPlaces,
 ): void {
   let start = 0;
@@ -74,14 +74,14 @@ function diffChildren(
   const within = placesOfChildren(a, b, places);
   if (endA - start === 1 && endB - start === 1 && a.child(start).type === b.child(start).type) {
     change.modify(
-      diffNodes(a.child(start), b.child(start), { places: within(start, start), layout }),
+      diffNodes(a.child(start), b.child(start), { places: within(start, start), layout, held }),
     );
     return;
   }
   let fromA = start;
   let fromB = start;
   const change1 = (atA: number, atB: number) =>
-    diffNodes(a.child(atA), b.child(atB), { places: within(atA, atB), layout });
+    diffNodes(a.child(atA), b.child(atB), { places: within(atA, atB), layout, held });
   const gap = (toA: number, toB: number) =>
     appendChildrenGap(change, { a, b, fromA, toA, fromB, toB, layout, change: change1 });
   for (const [atA, atB] of pairedById(a, b, { start, endA, endB })) {
@@ -189,7 +189,11 @@ function wholeCharacterChange(a: Fragment, b: Fragment) {
 function diffInline(
   a: Fragment,
   b: Fragment,
-  { places, layout }: { places?: StepPlaces | undefined; layout: RoomLayout },
+  {
+    places,
+    layout,
+    held,
+  }: { places?: StepPlaces | undefined; layout: RoomLayout; held?: HeldDeletions },
 ): AnyDelta {
   const ranged = places && rangedInline(a, b, { ...places, layout });
   if (ranged) return ranged;
@@ -201,7 +205,7 @@ function diffInline(
     b.textBetween(Math.max(0, start - 1), Math.min(b.size, endB + 1), '', '');
   if (!SURROGATE.test(touched))
     return (
-      keptTextChange(a, b, { ...range, layout }) ??
+      keptTextChange(a, b, { ...range, layout, held }) ??
       delta.diff(contentToDelta(a, layout), contentToDelta(b, layout))
     );
   const change = delta.create();
@@ -249,14 +253,14 @@ function rangedInline(
 }
 
 // The flow's diff with the tree's, reading inline content where the steps changed it.
-function flowDiffer(places: StepPlaces | undefined): FlowDiffer {
+function flowDiffer(places: StepPlaces | undefined, held: HeldDeletions): FlowDiffer {
   const within = (at: FlowPlaces | undefined, inner: number) =>
     places &&
     at && { ranges: places.ranges, a: places.a + at.a + inner, b: places.b + at.b + inner };
   return {
-    node: (a, b, at) => diffNodes(a, b, { places: within(at, 0), layout: 'flow' }),
+    node: (a, b, at) => diffNodes(a, b, { places: within(at, 0), layout: 'flow', held }),
     inline: (a, b, at) =>
-      diffInline(a.content, b.content, { places: within(at, 1), layout: 'flow' }),
+      diffInline(a.content, b.content, { places: within(at, 1), layout: 'flow', held }),
   };
 }
 
@@ -264,6 +268,8 @@ function flowDiffer(places: StepPlaces | undefined): FlowDiffer {
 interface DiffOptions {
   readonly places?: StepPlaces | undefined;
   readonly layout?: RoomLayout;
+  /** The suggested deletions of the document the change starts from, which kept text never takes. */
+  readonly held?: HeldDeletions | undefined;
 }
 
 /**
@@ -272,14 +278,15 @@ interface DiffOptions {
  * exactly there.
  */
 export function diffNodes(a: Node, b: Node, options: DiffOptions = {}): AnyDelta {
-  const { places, layout = ROOM_LAYOUT } = options;
+  const { places, layout = ROOM_LAYOUT, held = heldDeletions(a) } = options;
   const change = delta.create();
   diffAttrs(change, { a, b, layout });
   if (a.content === b.content) return change.done();
   const inner = places && { ...places, a: places.a + 1, b: places.b + 1 };
-  if (a.inlineContent) change.append(diffInline(a.content, b.content, { places: inner, layout }));
+  if (a.inlineContent)
+    change.append(diffInline(a.content, b.content, { places: inner, layout, held }));
   else if (layout === 'flow' && isFlowContainer(a.type))
-    appendFlowChange(change, { a: a.content, b: b.content }, flowDiffer(inner));
-  else diffChildren(change, { a: a.content, b: b.content, layout }, inner);
+    appendFlowChange(change, { a: a.content, b: b.content }, flowDiffer(inner, held));
+  else diffChildren(change, { a: a.content, b: b.content, layout, held }, inner);
   return change.done();
 }

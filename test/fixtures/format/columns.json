@@ -23,6 +23,11 @@
               "attrs": {
                 "level": 2
               }
+            },
+            "suggestionBreak": {
+              "change": "insert",
+              "id": "sample-suggestionBreak",
+              "author": "sample-dataAuthor"
             }
           },
           "content": [
@@ -50,6 +55,11 @@
                       "attrs": {
                         "level": 2
                       }
+                    },
+                    "suggestionBreak": {
+                      "change": "insert",
+                      "id": "sample-suggestionBreak",
+                      "author": "sample-dataAuthor"
                     },
                     "level": 3
                   }

@@ -166,18 +166,14 @@ function suggestAs(state: EditorState, change: Transaction): EditorState {
   return state.applyTransaction(suggested).state;
 }
 
-describe('contributor marks of copied text', () => {
-  it('DOCE-COLLAB-3.3 keeps the writers of the text a suggested split copies into its halves', () => {
+describe('contributor marks of text a suggested break moves', () => {
+  it('DOCE-COLLAB-3.3 keeps the writers of the text a suggested split leaves in place, once', () => {
     const state = withAssistantInsertion();
     const split = suggestAs(state, state.tr.split(4));
-    // The struck paragraph and both halves keep the assistant as the writer of its text.
-    expect(runs(split.doc).filter((run) => run.startsWith(' daily'))).toEqual([
-      ' daily:agent/s1',
-      ' daily:agent/s1',
-    ]);
+    expect(runs(split.doc).filter((run) => run.startsWith(' daily'))).toEqual([' daily:agent/s1']);
   });
 
-  it('DOCE-COLLAB-3.3 keeps the writers of the text a suggested join copies into its paragraph', () => {
+  it('DOCE-COLLAB-3.3 keeps the writers of the text a suggested join leaves in place, once', () => {
     const { contributor } = documentSchema.marks;
     if (!contributor) throw new Error('Missing contributor.');
     const doc = documentSchema.node('doc', null, [
@@ -192,9 +188,6 @@ describe('contributor marks of copied text', () => {
     ]);
     const state = EditorState.create({ doc, plugins: [createElementIds({ author: () => 'bea' })] });
     const joined = suggestAs(state, state.tr.delete(4, 6));
-    expect(runs(joined.doc).filter((run) => run.startsWith('two'))).toEqual([
-      'two:agent/s1',
-      'two:agent/s1',
-    ]);
+    expect(runs(joined.doc).filter((run) => run.startsWith('two'))).toEqual(['two:agent/s1']);
   });
 });

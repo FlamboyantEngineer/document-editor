@@ -1,4 +1,5 @@
 import type { Node } from 'prosemirror-model';
+import { breakOf } from '../engine/suggested-breaks.js';
 import {
   listSuggestions,
   type Suggestion,
@@ -35,6 +36,14 @@ function suggestedBlocks(doc: Node): Map<string, string[]> {
       const element = elementOf(node);
       const owner = suggestionOfPart(doc, id) ?? id;
       blocks.set(owner, [...(blocks.get(owner) ?? []), `${kind}:${element}`]);
+    }
+    const pending = breakOf(node);
+    if (pending) {
+      const owner = suggestionOfPart(doc, pending.id) ?? pending.id;
+      blocks.set(owner, [
+        ...(blocks.get(owner) ?? []),
+        `break-${pending.change}:${elementOf(node)}`,
+      ]);
     }
     return !node.isTextblock;
   });
