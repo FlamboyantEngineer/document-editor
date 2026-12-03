@@ -140,10 +140,10 @@ function textblocksOf(content: Node): {
 // Whether a suggestion's end sticks to what follows its textblock, or to the end of a flow, which a
 // block put after it moves: a change of text formatting alone that ends at the end of its block.
 const endsBlock = (content: Node, suggestion: Suggestion): boolean => {
+  // The association first: it reads only the suggestion for any that changes text.
+  if (endAssociation(content, suggestion) !== 0) return false;
   const $end = content.resolve(suggestion.to);
-  return (
-    $end.parentOffset === $end.parent.content.size && endAssociation(content, suggestion) === 0
-  );
+  return $end.parentOffset === $end.parent.content.size;
 };
 
 /**
