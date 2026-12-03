@@ -22,7 +22,7 @@ import { readGuardProposals } from './guard-proposals.js';
 import { readSplitCopies } from './guard-splits.js';
 import { readContentChange } from './room-change-walk.js';
 
-interface ContentGuardOptions {
+export interface ContentGuardOptions {
   before: Node;
   after: Node;
   actor: string | null;

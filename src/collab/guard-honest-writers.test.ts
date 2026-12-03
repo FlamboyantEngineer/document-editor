@@ -579,6 +579,63 @@ describe('DOCE-COLLAB-7.4 DOCE-SUGGESTIONS-2.11 typing in one’s own suggestion
   });
 });
 
+describe('DOCE-COLLAB-7.4 withdrawing one’s own text while another writer’s change reaches it first', () => {
+  // Grace takes back "promptly", which she suggested, while lin suggests deleting it or ada accepts
+  // it; the other change reaches the room first, so grace's withdrawal would take lin's suggestion
+  // away, or delete accepted text, which she may not do: an honest change that no longer merges.
+  const withdrawn = (
+    other: 'lin' | 'ada',
+    meanwhile: (writers: Record<'lin' | 'ada', GuardedWriter>) => void,
+  ) => {
+    const opened = room({
+      [other]: other === 'lin' ? SUGGESTER : EDITOR,
+      grace: SUGGESTER,
+    } as Record<'lin' | 'ada' | 'grace', WriterRights>);
+    const { grace } = opened.writers;
+    grace.select(textAt(grace.state.doc, 'gamma'));
+    grace.type('promptly ');
+    opened.sync();
+    meanwhile(opened.writers);
+    const at = textAt(grace.state.doc, 'promptly');
+    grace.select(at, at + 'promptly'.length);
+    grace.key('Backspace');
+    opened.sync();
+    return opened;
+  };
+
+  it('answers the suggester with a conflict when another suggests deleting it meanwhile', () => {
+    const {
+      refused,
+      conflicted,
+      room: shared,
+    } = withdrawn('lin', ({ lin }) => {
+      const at = textAt(lin.state.doc, 'promptly');
+      lin.select(at, at + 'promptly'.length);
+      lin.key('Backspace');
+    });
+    expect(refused).toEqual([]);
+    expect(conflicted).toEqual(['grace']);
+    const kept = shared() as Node;
+    expect(textOf(kept)).toContain('alpha beta promptly gamma delta');
+    expect(marksAt(kept, 'promptly')).toEqual(['deletion:lin', 'insertion:grace']);
+  });
+
+  it('answers the suggester with a conflict when an editor accepts it meanwhile', () => {
+    const {
+      refused,
+      conflicted,
+      room: shared,
+    } = withdrawn('ada', ({ ada }) => {
+      const [suggestion] = listSuggestions(ada.state.doc);
+      ada.run(acceptSuggestion(String(suggestion?.id)));
+    });
+    expect(refused).toEqual([]);
+    expect(conflicted).toEqual(['grace']);
+    expect(textOf(shared())).toContain('alpha beta promptly gamma delta');
+    expect(listSuggestions(shared() as Node)).toEqual([]);
+  });
+});
+
 describe('DOCE-COLLAB-4.15 DOCE-COLLAB-7.4 typing inside a deletion suggested at the same moment', () => {
   // Grace suggests deleting "beta gamma" while ada types "NEW " inside it; neither has the other's
   // change. The shared text carries a format to all it holds between the format's ends, so ada's
