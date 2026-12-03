@@ -21,6 +21,8 @@ export interface Collecting {
   objects: PieceObject[];
   breaks: BreakChange[];
   keys: Set<string>;
+  /** The inserted and deleted text without the line breaks between blocks. */
+  unbroken: { inserted: string; deleted: string };
   /** Where the last inserted and the last deleted text end. */
   insertedEnd: number;
   deletedEnd: number;
@@ -44,10 +46,12 @@ function addText(entry: Collecting, piece: Piece, doc: ProseMirrorNode) {
     entry.inserted +=
       separator(doc, [entry.inserted, entry.insertedEnd], piece.from) + piece.inserted;
     entry.insertedEnd = piece.to;
+    entry.unbroken.inserted += piece.inserted;
   }
   if (piece.deleted) {
     entry.deleted += separator(doc, [entry.deleted, entry.deletedEnd], piece.from) + piece.deleted;
     entry.deletedEnd = piece.to;
+    entry.unbroken.deleted += piece.deleted;
   }
 }
 
@@ -67,6 +71,7 @@ export function startCollecting(piece: Piece): Collecting {
     objects: [],
     breaks: [],
     keys: new Set<string>(),
+    unbroken: { inserted: '', deleted: '' },
     insertedEnd: -1,
     deletedEnd: -1,
   };
