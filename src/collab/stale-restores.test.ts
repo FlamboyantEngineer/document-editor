@@ -164,4 +164,23 @@ describe('stale restores', () => {
     expect(found).toEqual([0, 0]);
     expect(read(doc)).toBe('[Ne]w[w ]old [bold]');
   });
+
+  it("DOCE-COLLAB-4.14 keeps a writer's run where they delete the text around it", () => {
+    const [ada, linus] = peers();
+    // A link set piece by piece on "ea", "ch" and " f", as an editor writes text whose marks differ,
+    // then the pieces around "ch" deleted: the markers between them go with the deleted text.
+    const LINK = { link: { href: 'a' } };
+    change(ada, (ops) =>
+      ops
+        .retain(7)
+        .retain(2, LINK)
+        .retain(2, { ...LINK, bold: { strong: true } })
+        .retain(2, LINK),
+    );
+    deliver(ada, linus);
+    change(ada, (ops) => ops.retain(7).delete(2).retain(2).delete(2));
+    deliver(ada, linus);
+    expect(links(ada)).toEqual(['ch a']);
+    expect(links(linus)).toEqual(links(ada));
+  });
 });
