@@ -5,8 +5,14 @@
 // deleted whole takes its cells. An editor that holds one of the two changes keeps the same.
 
 import { type Node, type ResolvedPos, Slice } from 'prosemirror-model';
-import { ReplaceStep, type Step, Transform } from 'prosemirror-transform';
-import { isFlowContainer } from './room-layout.js';
+import {
+  ReplaceAroundStep,
+  ReplaceStep,
+  type Step,
+  type StepMap,
+  Transform,
+} from 'prosemirror-transform';
+import { isFlowContainer, isWrapper } from './room-layout.js';
 
 type Span = { readonly from: number; readonly to: number };
 
@@ -57,11 +63,22 @@ function containerMapsAway(origin: Node, step: ReplaceStep, through: Through): b
 // its element id, at its offset or the block's end; else at the end of its flow container's last
 // textblock, by the container's id. 'gone' when the container has an id and went, null when
 // neither can tell.
-function placeById(origin: Node, step: ReplaceStep, doc: Node): number | 'gone' | null {
+function placeById(
+  origin: Node,
+  step: ReplaceStep,
+  { doc, through }: { doc: Node; through: Through },
+): number | 'gone' | null {
   const $at = origin.resolve(step.from);
   const block = $at.parent.isTextblock ? idOf($at.parent) : null;
   const own = block === null ? null : nodeWithId(doc, block);
-  if (own?.node.isTextblock) return own.pos + 1 + Math.min($at.parentOffset, own.node.content.size);
+  if (own?.node.isTextblock) {
+    // Where the text around it went, when that is still in the block, as after a deletion of the
+    // text it was typed in: an offset would fall inside the text after it.
+    const mapped = through.map(step.from);
+    const end = own.pos + 1 + own.node.content.size;
+    if (mapped > own.pos && mapped <= end) return mapped;
+    return own.pos + 1 + Math.min($at.parentOffset, own.node.content.size);
+  }
   const depth = containerDepth($at);
   const container = depth > 0 ? idOf($at.node(depth)) : null;
   if (container === null) return null;
@@ -77,6 +94,61 @@ const isInline = ({ slice }: ReplaceStep): boolean => {
   return inline;
 };
 
+// The start of the content of the first textblock in a node that starts at `pos`; null for none.
+function firstTextStart(node: Node, pos: number): number | null {
+  let start: number | null = null;
+  node.descendants((child, at) => {
+    if (start === null && child.isTextblock) start = pos + 1 + at + 1;
+    return start === null && !child.isTextblock;
+  });
+  return start;
+}
+
+// Whether fitting a replacement into a range makes up a block of its own shared type around its
+// content, as a table: a textblock or a wrapper (DOCE-COLLAB-6.10) is part of the flow.
+function makesEmbedded(doc: Node, step: ReplaceStep, range: Span): boolean {
+  const trial = new Transform(doc);
+  try {
+    trial.replace(range.from, range.to, step.slice);
+  } catch {
+    return false;
+  }
+  let made = false;
+  for (const each of trial.steps)
+    if (each instanceof ReplaceStep)
+      each.slice.content.descendants((node) => {
+        made ||= !node.isInline && !node.isTextblock && !isWrapper(node.type);
+        return !made && !node.isTextblock;
+      });
+  return made;
+}
+
+/**
+ * The range a local replacement is made again in, for one that no longer applies where it mapped:
+ * inline content that maps between blocks where fitting it would make up a table or another block
+ * of its own shared type around it, as typing whose caption another writer's change replaced, goes
+ * at the end of the last textblock of the block before, which took its block's place, or else at
+ * the start of the first textblock of the block after. A block made up has no element ids, which
+ * another editor then gives it, writing it again over text typed in it meanwhile. Null when neither
+ * block holds a textblock.
+ */
+export function refitRange(doc: Node, step: ReplaceStep, range: Span): Span | null {
+  const $at = doc.resolve(range.from);
+  if (range.to > range.from || !isInline(step) || $at.parent.inlineContent) return range;
+  if (!makesEmbedded(doc, step, range)) return range;
+  const { nodeAfter, nodeBefore } = $at;
+  const after =
+    nodeAfter?.isTextblock === true
+      ? range.from + 1
+      : nodeAfter && firstTextStart(nodeAfter, range.from);
+  const before =
+    nodeBefore?.isTextblock === true
+      ? range.from - 1
+      : nodeBefore && lastTextEnd({ node: nodeBefore, pos: range.from - nodeBefore.nodeSize });
+  const pos = before ?? after;
+  return pos === null || pos === undefined ? null : { from: pos, to: pos };
+}
+
 /**
  * Where a local step goes whose place the shared steps replaced, on the flowing layout. A flow
  * keeps text typed where another writer deleted, so inline content stays in its block or its flow
@@ -89,12 +161,38 @@ const isInline = ({ slice }: ReplaceStep): boolean => {
 export function placedOnFlow(
   origin: Node,
   step: ReplaceStep,
-  at: { through: Through; doc: Node },
+  at: { through: Through; doc: Node; own: readonly Span[] },
 ): ReplaceStep | 'gone' | null {
-  const pos = isInline(step) ? placeById(origin, step, at.doc) : null;
+  const pos = isInline(step) ? placeById(origin, step, at) : null;
   if (pos === 'gone') return 'gone';
-  if (pos !== null) return new ReplaceStep(pos, pos, step.slice);
+  // Never inside the writer's own text made again before it, which an offset into a block whose
+  // text the shared steps replaced can fall in: after it, as typed after it.
+  const own = at.own.find((span) => pos !== null && span.from < pos && pos < span.to);
+  if (pos !== null) return new ReplaceStep(own?.to ?? pos, own?.to ?? pos, step.slice);
   return containerMapsAway(origin, step, at.through) ? 'gone' : null;
+}
+
+/**
+ * The text the local steps made again so far inserted, moved through the map of one more, which adds
+ * what it inserts.
+ */
+export function grown(own: readonly Span[], map: StepMap): Span[] {
+  const spans = own
+    .map((span) => ({ from: map.map(span.from, 1), to: map.map(span.to, -1) }))
+    .filter((span) => span.to > span.from);
+  map.forEach((...[, , from = 0, to = 0]: number[]) => {
+    if (to > from) spans.push({ from, to });
+  });
+  return spans;
+}
+
+// Whether text the shared steps inserted is inline content whose flow container a local step
+// leaves: the step deletes no container it is in whole, as a table deleted whole takes its cells.
+function leavesContainer(doc: Node, step: Step & Span, span: Span): boolean {
+  const $span = doc.resolve(span.from);
+  if (!$span.parent.inlineContent) return false;
+  const depth = containerDepth($span);
+  return depth === 0 || step.from > $span.before(depth) || step.to < $span.after(depth);
 }
 
 /**
@@ -102,13 +200,9 @@ export function placedOnFlow(
  * where the deletion leaves that text's flow container; null when it keeps none.
  */
 export function keptAcross(doc: Node, step: ReplaceStep, spans: readonly Span[]): Step[] | null {
-  const kept = spans.filter((span) => {
-    if (span.to <= step.from || span.from >= step.to) return false;
-    const $span = doc.resolve(span.from);
-    if (!$span.parent.inlineContent) return false;
-    const depth = containerDepth($span);
-    return depth === 0 || step.from > $span.before(depth) || step.to < $span.after(depth);
-  });
+  const kept = spans.filter(
+    (span) => span.to > step.from && span.from < step.to && leavesContainer(doc, step, span),
+  );
   if (kept.length === 0) return null;
   const parts: Span[] = [];
   let from = step.from;
@@ -117,8 +211,119 @@ export function keptAcross(doc: Node, step: ReplaceStep, spans: readonly Span[])
     from = Math.max(from, span.to);
   }
   if (from < step.to) parts.push({ from, to: step.to });
+  // The step's slice opens the structure its range opened, so it replaces the first part, which
+  // starts where the step did; put in front of that part, it would open that structure twice.
+  const first = parts[0]?.from === step.from ? parts.shift() : undefined;
   const tr = new Transform(doc);
   for (const part of parts.reverse()) tr.delete(part.from, part.to);
-  if (step.slice.size > 0) tr.replace(step.from, step.from, step.slice);
+  if (first) tr.replace(first.from, first.to, step.slice);
+  else if (step.slice.size > 0) tr.replace(step.from, step.from, step.slice);
   return tr.steps.length > 0 ? tr.steps : [new ReplaceStep(step.from, step.from, Slice.empty)];
+}
+
+/**
+ * A local replacement around a gap, as the editor makes deleting from inside one block into a list
+ * nested further on, as steps that keep the text the shared steps inserted in the block it starts
+ * in: the text around that typing is deleted on its own, and the step made from the typing's end,
+ * so the typing stays where it was. Null when it deletes none of that text, or then no longer
+ * applies.
+ */
+export function keptAround(
+  doc: Node,
+  step: ReplaceAroundStep,
+  spans: readonly Span[],
+): Step[] | null {
+  // A change of structure alone, as a lift, deletes no text to keep.
+  const { structure } = step.toJSON() as { structure?: boolean };
+  const $from = doc.resolve(step.from);
+  if (structure === true || !$from.parent.inlineContent) return null;
+  const end = Math.min($from.end(), step.gapFrom);
+  const kept = spans.filter((span) => span.from >= step.from && span.from < end);
+  const last = kept.at(-1);
+  if (!last) return null;
+  const until = Math.min(last.to, end);
+  const tr = new Transform(doc);
+  let from = step.from;
+  const parts: Span[] = [];
+  for (const span of kept) {
+    if (span.from > from) parts.push({ from, to: span.from });
+    from = Math.max(from, span.to);
+  }
+  for (const part of parts.reverse()) tr.delete(part.from, part.to);
+  const { gapFrom, gapTo, insert, slice } = step;
+  const rest = new ReplaceAroundStep(until, step.to, gapFrom, gapTo, slice, insert).map(tr.mapping);
+  if (!rest || tr.maybeStep(rest).failed) return null;
+  return tr.steps;
+}
+
+// The ranges of a step's document that it deletes: a replacement's range, or the parts of a
+// replacement around a gap outside the gap.
+function deletedRanges(step: Step): Span[] {
+  if (step instanceof ReplaceAroundStep)
+    return [
+      { from: step.from, to: step.gapFrom },
+      { from: step.gapTo, to: step.to },
+    ];
+  return step instanceof ReplaceStep ? [{ from: step.from, to: step.to }] : [];
+}
+
+/**
+ * The text a local step deleted, deleted again where it stands after the shared steps, for a step
+ * that no longer applies, as a deletion from one page into the next while another writer changed
+ * the blocks between. Each character is deleted only where it maps to one unit holding the same
+ * character, so no other text goes in its place; what the shared steps deleted stays deleted, and
+ * the step's change of structure, a join, is not made again. `origin` is the document the step was
+ * made on, `through` maps from it to `doc`.
+ */
+export function textDeletedBy(
+  origin: Node,
+  step: Step,
+  at: { through: Through; doc: Node },
+): Step[] {
+  const spans: Span[] = [];
+  for (const range of deletedRanges(step)) {
+    origin.nodesBetween(range.from, range.to, (node, pos) => {
+      if (!node.isText) return true;
+      const text = node.text ?? '';
+      for (
+        let at0 = Math.max(range.from, pos);
+        at0 < Math.min(range.to, pos + text.length);
+        at0 += 1
+      ) {
+        const from = at.through.map(at0, 1);
+        const to = at.through.map(at0 + 1, -1);
+        if (to !== from + 1 || at.doc.textBetween(from, to) !== text.charAt(at0 - pos)) continue;
+        const last = spans.at(-1);
+        if (last?.to === from) spans[spans.length - 1] = { from: last.from, to };
+        else spans.push({ from, to });
+      }
+      return false;
+    });
+  }
+  return spans
+    .sort((x, y) => y.from - x.from)
+    .map((span) => new ReplaceStep(span.from, span.to, Slice.empty));
+}
+
+/**
+ * Whether a local step, mapped through the shared steps, deletes more text than it deleted where
+ * it was made, beside the text the shared steps inserted (`spans`): its ends mapped apart, as a
+ * join whose two blocks another writer split, and made as mapped it would delete text it never
+ * held.
+ */
+export function deletesMore(
+  made: { step: Step; doc: Node },
+  mapped: { step: Step; doc: Node },
+  spans: readonly Span[],
+): boolean {
+  const textOf = (doc: Node, range: Span) => doc.textBetween(range.from, range.to, '', '').length;
+  const count = (step: Step, doc: Node, within: readonly Span[]) =>
+    deletedRanges(step).reduce((sum, range) => {
+      const inserted = within
+        .map((span) => ({ from: Math.max(span.from, range.from), to: Math.min(span.to, range.to) }))
+        .filter((part) => part.to > part.from)
+        .reduce((total, part) => total + textOf(doc, part), 0);
+      return sum + textOf(doc, range) - inserted;
+    }, 0);
+  return count(mapped.step, mapped.doc, spans) > count(made.step, made.doc, []);
 }

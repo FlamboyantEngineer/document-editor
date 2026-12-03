@@ -14,11 +14,22 @@ import {
   ReplaceAroundStep,
   ReplaceStep,
   type Step,
+  type StepMap,
   Transform,
 } from 'prosemirror-transform';
 import { assignElementIds } from '../engine/element-ids.js';
 import { addMarkInOrder, overlapsItself } from '../model/schema/mark-order.js';
-import { keptAcross, placedOnFlow } from './rebase-flow.js';
+import {
+  deletesMore,
+  grown,
+  keptAcross,
+  keptAround,
+  placedOnFlow,
+  refitRange,
+  textDeletedBy,
+} from './rebase-flow.js';
+import { entryFixes, writesEntries } from './rebase-footnotes.js';
+import { appendRefitted } from './refit-maps.js';
 import { changedRanges } from './step-ranges.js';
 
 /** Local steps from a document both sides held, and the shared document's steps since it. */
@@ -72,8 +83,10 @@ function placedSteps(
   step: Step,
   at: { spans: readonly Span[]; flow: boolean },
 ): Step[] {
-  if (!(step instanceof ReplaceStep) || step.from === step.to) return inOrder(tr.doc, step);
   const { spans, flow } = at;
+  const around = flow && step instanceof ReplaceAroundStep && keptAround(tr.doc, step, spans);
+  if (around) return around;
+  if (!(step instanceof ReplaceStep) || step.from === step.to) return inOrder(tr.doc, step);
   const $from = tr.doc.resolve(step.from);
   if (!$from.parent.inlineContent || !$from.sameParent(tr.doc.resolve(step.to)))
     return (flow && keptAcross(tr.doc, step, spans)) || [step];
@@ -124,6 +137,7 @@ export function rebaseSteps(
     mapping.appendMap(step.getMap());
   }
   let spans: Span[] = changedRanges(shared).map((range) => ({ from: range.fromB, to: range.toB }));
+  let own: Span[] = [];
   const steps: Step[] = [];
   let lost = false;
   local.forEach((step, index) => {
@@ -131,44 +145,115 @@ export function rebaseSteps(
     const through = mapping.slice(mirror + 1);
     const mapped = step.map(through);
     const origin = docs[index] as Node;
-    const onFlow =
-      !mapped && flow && step instanceof ReplaceStep
-        ? placedOnFlow(origin, step, { through, doc: tr.doc })
-        : null;
-    if (onFlow === 'gone') return;
-    const placed = mapped
-      ? placedSteps(tr, mapped, { spans, flow })
-      : [onFlow ?? replaced(step, through)];
+    const placed = placing(tr, step, { mapped, origin, through, spans, own, flow });
+    if (placed === 'gone') return;
     let applied = 0;
     const record = (each: Step, last: boolean) => {
       steps.push(each);
-      const map = each.getMap();
-      mapping.appendMap(map, last ? mirror : undefined);
-      spans = spans
-        .map((span) => ({ from: map.map(span.from, 1), to: map.map(span.to, -1) }))
-        .filter((span) => span.to > span.from);
+      mapping.appendMap(each.getMap(), last ? mirror : undefined);
+      spans = moved(spans, each.getMap());
+      own = grown(own, each.getMap());
     };
-    for (const [at, each] of placed.entries()) {
+    const list = placed ?? [];
+    const prior = tr.doc;
+    for (const [at, each] of list.entries()) {
       if (!each || tr.maybeStep(each).failed) break;
-      record(each, at === placed.length - 1);
+      record(each, at === list.length - 1);
       applied += 1;
     }
-    if (applied === placed.length) return;
+    if (placed && applied === placed.length) {
+      for (const fix of textBack(tr, { prior, step: mapped, flow })) record(fix, false);
+      return;
+    }
     // A step that no longer fits the shared document's structure is made again with its range
-    // fitted; one a shared deletion swallowed whole goes with it, as text typed in a block another
-    // writer deleted does, and any other that no longer applies is told to the writer.
-    const refitted = applied === 0 ? refit(tr, step, { mapping, mirror }) : null;
-    if (refitted) {
-      steps.push(...refitted);
-      for (const each of refitted) {
-        const map = each.getMap();
-        spans = spans
-          .map((span) => ({ from: map.map(span.from, 1), to: map.map(span.to, -1) }))
-          .filter((span) => span.to > span.from);
+    // fitted, or on the flowing layout its text deleted again; one a shared deletion swallowed
+    // whole goes with it, as text typed in a block another writer deleted does, and any other that
+    // no longer applies is told to the writer.
+    const again = applied === 0 ? unplaced(tr, step, { mapping, mirror, origin, flow }) : null;
+    if (again) {
+      steps.push(...again);
+      for (const each of again) {
+        spans = moved(spans, each.getMap());
+        own = grown(own, each.getMap());
       }
     } else lost ||= mapped !== null;
   });
   return { mapping, steps, lost };
+}
+
+// After a step that wrote footnote entries again, made as recorded, the steps that gave each entry
+// back the text it held, applied.
+function textBack(tr: Transform, at: { prior: Node; step: Step | null; flow: boolean }): Step[] {
+  if (!at.flow || !writesEntries(at.step)) return [];
+  return entryFixes(at.prior, tr.doc, at.step).filter((fix) => !tr.maybeStep(fix).failed);
+}
+
+// The steps that make a local step again after the shared steps: as mapped, or for one the shared
+// steps deleted the place of, where its text goes; 'gone' when it went with what they deleted, and
+// null on the flowing layout when its ends mapped apart, to be made again from its text alone.
+function placing(
+  tr: Transform,
+  step: Step,
+  at: {
+    mapped: Step | null;
+    origin: Node;
+    through: Mapping;
+    spans: readonly Span[];
+    own: readonly Span[];
+    flow: boolean;
+  },
+): (Step | null)[] | 'gone' | null {
+  const { mapped, origin, through, spans, own, flow } = at;
+  if (!mapped) {
+    const onFlow =
+      flow && step instanceof ReplaceStep
+        ? placedOnFlow(origin, step, { through, doc: tr.doc, own })
+        : null;
+    return onFlow === 'gone' ? 'gone' : [onFlow ?? replaced(step, through)];
+  }
+  // Footnote entries written again are made as recorded, their text given back after.
+  if (flow && writesEntries(mapped)) return [mapped];
+  if (flow && deletesMore({ step, doc: origin }, { step: mapped, doc: tr.doc }, spans)) return null;
+  return placedSteps(tr, mapped, { spans, flow });
+}
+
+// Spans of the shared steps' text, moved through a local step's map, less what that step inserted
+// inside them, which is the writer's own text.
+function moved(spans: readonly Span[], map: StepMap): Span[] {
+  const inserted: Span[] = [];
+  map.forEach((...[, , from = 0, to = 0]: number[]) => {
+    if (to > from) inserted.push({ from, to });
+  });
+  return spans.flatMap((span) => {
+    const parts: Span[] = [];
+    let from = map.map(span.from, 1);
+    const to = map.map(span.to, -1);
+    for (const cut of inserted) {
+      if (cut.to <= from || cut.from >= to) continue;
+      if (cut.from > from) parts.push({ from, to: cut.from });
+      from = Math.max(from, cut.to);
+    }
+    if (to > from) parts.push({ from, to });
+    return parts;
+  });
+}
+
+// A local step that did not apply where it mapped, made again with its range fitted, or on the
+// flowing layout its text deleted again where that text now stands (DOCE-COLLAB-4.13); null when
+// neither applies.
+function unplaced(
+  tr: Transform,
+  step: Step,
+  at: { mapping: Mapping; mirror: number; origin: Node; flow: boolean },
+): Step[] | null {
+  const refitted = refit(tr, step, at);
+  if (refitted || !at.flow) return refitted;
+  const through = at.mapping.slice(at.mirror + 1);
+  const deleted = textDeletedBy(at.origin, step, { through, doc: tr.doc }).filter(
+    (each) => !tr.maybeStep(each).failed,
+  );
+  for (const each of deleted) at.mapping.appendMap(each.getMap());
+  return deleted.length > 0 ? deleted : null;
 }
 
 // Whether a replacement carries text of the document along, as one that joins a block into a
@@ -184,7 +269,7 @@ const carriesText = ({ slice }: ReplaceStep): boolean =>
 function refit(
   tr: Transform,
   step: Step,
-  { mapping, mirror }: { mapping: Mapping; mirror: number },
+  { mapping, mirror, origin }: { mapping: Mapping; mirror: number; origin: Node },
 ): Step[] | null {
   if (step instanceof ReplaceAroundStep) return remarkup(tr, step, { mapping, mirror });
   if (!(step instanceof ReplaceStep) || carriesText(step)) return null;
@@ -192,15 +277,24 @@ function refit(
   const from = after.mapResult(step.from, 1);
   const to = after.mapResult(step.to, -1);
   if (from.deleted && to.deleted && step.slice.size === 0) return null;
+  // Nor where the fitted range holds more text than the step deleted, as a join whose two ends
+  // other text now stands between: the step never deleted that text.
+  const text = (doc: Node, range: { from: number; to: number }) =>
+    doc.textBetween(range.from, range.to, '', '').length;
+  if (text(tr.doc, { from: from.pos, to: Math.max(from.pos, to.pos) }) > text(origin, step))
+    return null;
+  const range = refitRange(tr.doc, step, { from: from.pos, to: Math.max(from.pos, to.pos) });
+  if (!range) return null;
   const at = tr.steps.length;
   try {
-    tr.replace(from.pos, Math.max(from.pos, to.pos), step.slice);
+    tr.replace(range.from, range.to, step.slice);
   } catch {
     return null;
   }
   const added = tr.steps.slice(at);
-  for (const each of added)
-    mapping.appendMap(each.getMap(), added.length === 1 ? mirror : undefined);
+  if (added.length === 1)
+    appendRefitted(mapping, { made: added[0] as Step, slice: step.slice, mirror });
+  else for (const each of added) mapping.appendMap(each.getMap());
   return added.length > 0 ? added : null;
 }
 
