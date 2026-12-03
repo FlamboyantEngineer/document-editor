@@ -20,10 +20,10 @@ Verification: `src/engine/suggestions.test.ts`
 
 ### DOCE-SUGGESTIONS-1.3 - A writer's own suggestions
 
-Deleting text, or a whole block (DOCE-SUGGESTIONS-1.4), the same writer suggested inserting shall remove it outright; deleting another writer's suggested insertion shall suggest its deletion, as shall deleting the writer's inserted text that also holds another writer's suggestion, as a paste's copy does.
+Deleting text, or a whole block (DOCE-SUGGESTIONS-1.4), the same writer suggested inserting shall remove it outright; deleting another writer's suggested insertion shall suggest its deletion, as shall deleting the writer's inserted text that also holds another writer's suggestion, as a paste's copy does or another writer's suggested formatting of it, which removing the text would decide.
 
 Implementation: `src/engine/suggestions.ts`
-Verification: `src/engine/suggestions.test.ts`
+Verification: `src/engine/suggestions.test.ts`, `src/engine/suggested-formatting.test.ts`
 
 ### DOCE-SUGGESTIONS-1.4 - Suggested blocks
 

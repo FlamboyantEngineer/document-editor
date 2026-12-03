@@ -439,4 +439,40 @@ describe("two writers' formatting", () => {
     expect(JSON.stringify(stored)).toContain('"changed":["italic"]');
     expect(readDocumentFile(stored, documentSchema).doc.eq(both.doc)).toBe(true);
   });
+
+  it('DOCE-SUGGESTIONS-1.3 DOCE-SUGGESTIONS-4.6 keeps another writer’s formatting of text its writer deletes again', () => {
+    // Grace types "new", Lin suggests making it bold, and Grace deletes her word again: it stays,
+    // struck, while Lin's suggestion on it is pending, as text another suggestion holds does.
+    const start = EditorState.create({ doc: read(paragraph('Old text')) });
+    const at = positionOf(start.doc, ' text');
+    const placed = start.apply(start.tr.setSelection(TextSelection.create(start.doc, at)));
+    const typed = suggest(
+      placed,
+      (state, dispatch) => {
+        dispatch?.(state.tr.insertText(' new'));
+        return true;
+      },
+      'grace',
+    );
+    const bolded = suggest(selectText(typed, 'new'), toggleMark(strong as never), 'lin');
+    expect(
+      listSuggestions(bolded.doc)
+        .map(({ author }) => author)
+        .sort(),
+    ).toEqual(['grace', 'lin']);
+    const from = positionOf(bolded.doc, 'new');
+    const word = bolded.apply(
+      bolded.tr.setSelection(TextSelection.create(bolded.doc, from, from + 'new'.length)),
+    );
+    const deleted = suggest(
+      word,
+      (state, dispatch) => {
+        dispatch?.(state.tr.deleteSelection());
+        return true;
+      },
+      'grace',
+    );
+    expect(deleted.doc.textBetween(0, deleted.doc.content.size)).toBe('Old new text');
+    expect(listSuggestions(deleted.doc).map(({ author }) => author)).toContain('lin');
+  });
 });

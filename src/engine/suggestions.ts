@@ -120,12 +120,13 @@ export function suggestDeletion(
       suggestionSplitId: group,
     });
   }
-  // The writer's own inserted text goes, unless it holds another suggestion, as a split's copy does.
+  // The writer's own inserted text goes, unless it holds another suggestion, as a split's copy or
+  // another writer's suggested formatting of it does.
   const own = runs.filter(
     (run) =>
       run.marks.every(
         (mark) =>
-          (mark.type !== insertion && mark.type !== deletion) ||
+          (mark.type !== insertion && mark.type !== deletion && !isOthersFormat(mark, author)) ||
           (mark.type === insertion && mark.attrs.dataAuthor === author),
       ) && suggestionOf(run.marks, insertion) !== null,
   );
@@ -140,6 +141,10 @@ export function suggestDeletion(
   for (const removal of removals) tr.delete(removal.from, removal.to);
   return group;
 }
+
+// Whether a mark is a formatting change another writer suggests.
+const isOthersFormat = (mark: Mark, author: string | null) =>
+  mark.type.name === 'format_change' && mark.attrs.dataAuthor !== author;
 
 /** Marks a range's inline content as one suggested insertion. */
 export function markInserted(
