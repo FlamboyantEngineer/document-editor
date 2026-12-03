@@ -300,4 +300,21 @@ describe('local changes made while another writer’s change waits', () => {
     expect(doc.firstChild?.firstChild?.child(1).firstChild?.textContent).toBe('TNEW MORE rth');
     expect(suggestionRefusalOf(held)).toBeNull();
   });
+  it('DOCE-COLLAB-4.13 keeps text another writer typed in a list item joined to the one before it, which a deletion from a heading takes meanwhile', () => {
+    const { held, doc } = heldWhileAdaEdits(
+      (grace) => {
+        typeAt(grace, 'fourth', 'NEW ');
+        // The item holding the typing joins the one before it, in the same change Ada receives.
+        const item = grace.state.doc.resolve(positionOf(grace.state.doc, 'NEW '));
+        grace.dispatch(grace.state.tr.join(item.before(item.depth - 1)));
+      },
+      (ada) => {
+        const from = positionOf(ada.state.doc, 'itle');
+        ada.dispatch(ada.state.tr.delete(from, positionOf(ada.state.doc, 'fourth') + 'fou'.length));
+      },
+      nested,
+    );
+    expect(doc.firstChild?.firstChild?.child(1).firstChild?.textContent).toBe('TNEW rth');
+    expect(suggestionRefusalOf(held)).toBeNull();
+  });
 });
