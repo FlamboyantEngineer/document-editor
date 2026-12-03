@@ -76,13 +76,16 @@ describe('element ids two writers repeat on the flowing layout', () => {
     for (const editor of [ada, grace]) expect(editor.state.doc.eq(shared)).toBe(true);
   });
 
-  it('DOCE-COLLAB-4.11 DOCE-COLLAB-6.10 leaves a block right after its twin its id', () => {
+  it('DOCE-COLLAB-4.11 DOCE-COLLAB-6.10 gives a block right after its twin an id of its own', () => {
     const { relay, ada, grace, settle } = room();
     insertAfter(ada, 'one', copy('the same'));
     insertAfter(grace, 'one', copy('the same'));
     settle();
     const shared = sharedDocument(relay.room) as Node;
-    expect(idsOf(shared)).toEqual(['a0000001', 'c0000001', 'c0000001', 'a0000002']);
+    const ids = idsOf(shared);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toHaveLength(4);
+    expect(ids.filter((id) => id === 'c0000001')).toHaveLength(1);
     for (const editor of [ada, grace]) expect(editor.state.doc.eq(shared)).toBe(true);
   });
 });
