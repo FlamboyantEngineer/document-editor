@@ -28,7 +28,7 @@ import {
   refitRange,
   textDeletedBy,
 } from './rebase-flow.js';
-import { refreshedEntries } from './rebase-footnotes.js';
+import { entryFixes, writesEntries } from './rebase-footnotes.js';
 import { changedRanges } from './step-ranges.js';
 
 /** Local steps from a document both sides held, and the shared document's steps since it. */
@@ -154,12 +154,16 @@ export function rebaseSteps(
       own = grown(own, each.getMap());
     };
     const list = placed ?? [];
+    const prior = tr.doc;
     for (const [at, each] of list.entries()) {
       if (!each || tr.maybeStep(each).failed) break;
       record(each, at === list.length - 1);
       applied += 1;
     }
-    if (placed && applied === placed.length) return;
+    if (placed && applied === placed.length) {
+      for (const fix of textBack(tr, { prior, step: mapped, flow })) record(fix, false);
+      return;
+    }
     // A step that no longer fits the shared document's structure is made again with its range
     // fitted, or on the flowing layout its text deleted again; one a shared deletion swallowed
     // whole goes with it, as text typed in a block another writer deleted does, and any other that
@@ -174,6 +178,13 @@ export function rebaseSteps(
     } else lost ||= mapped !== null;
   });
   return { mapping, steps, lost };
+}
+
+// After a step that wrote footnote entries again, made as recorded, the steps that gave each entry
+// back the text it held, applied.
+function textBack(tr: Transform, at: { prior: Node; step: Step | null; flow: boolean }): Step[] {
+  if (!at.flow || !writesEntries(at.step)) return [];
+  return entryFixes(at.prior, tr.doc, at.step).filter((fix) => !tr.maybeStep(fix).failed);
 }
 
 // The steps that make a local step again after the shared steps: as mapped, or for one the shared
@@ -199,8 +210,8 @@ function placing(
         : null;
     return onFlow === 'gone' ? 'gone' : [onFlow ?? replaced(step, through)];
   }
-  const entries = flow && refreshedEntries(tr.doc, mapped);
-  if (entries) return [entries];
+  // Footnote entries written again are made as recorded, their text given back after.
+  if (flow && writesEntries(mapped)) return [mapped];
   if (flow && deletesMore({ step, doc: origin }, { step: mapped, doc: tr.doc }, spans)) return null;
   return placedSteps(tr, mapped, { spans, flow });
 }
