@@ -245,6 +245,32 @@ describe('changes sent on the flowing layout', () => {
   });
 });
 
+describe('a long deletion that joins blocks', () => {
+  it('DOCE-COLLAB-6.10 DOCE-COLLAB-4.8 deletes only the text it deleted, past thousands of characters', () => {
+    const middle = Array.from({ length: 30 }, (_, index) => ({
+      type: 'paragraph',
+      content: [{ type: 'text', text: `Paragraph ${index} `.padEnd(100, 'x') }],
+    }));
+    const a = readFixture({
+      formatVersion: 1,
+      sections: [
+        {
+          name: null,
+          content: [
+            { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Quotes' }] },
+            ...middle,
+            { type: 'paragraph', content: [{ type: 'text', text: 'barrel at each corner' }] },
+          ],
+        },
+      ],
+    } as unknown as DocumentFile);
+    const [from, to] = [positionOf(a, 'Quotes') + 'Quotes'.length, positionOf(a, 'barrel')];
+    const b = new Transform(a).delete(from, to).doc;
+    expect(b.textBetween(0, b.content.size)).toContain('Quotesbarrel at each corner');
+    expect(send(a, b)).toBe(30 * 100);
+  });
+});
+
 describe('a word typed in the change that joins blocks', () => {
   it('DOCE-COLLAB-6.10 keeps no letter of the text the steps deleted as a letter they typed', () => {
     const a = readFixture({

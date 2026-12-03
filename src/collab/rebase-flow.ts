@@ -309,7 +309,7 @@ export function textDeletedBy(
   origin: Node,
   step: Step,
   at: { through: Through; doc: Node },
-): Step[] {
+): ReplaceStep[] {
   const spans: Span[] = [];
   for (const range of deletedRanges(step)) {
     origin.nodesBetween(range.from, range.to, (node, pos) => {
@@ -359,4 +359,27 @@ export function deletesMore(
       return sum + textOf(doc, range) - inserted;
     }, 0);
   return count(mapped.step, mapped.doc, spans) > count(made.step, made.doc, []);
+}
+
+/**
+ * For a local replacement inside one textblock whose range, mapped through the shared steps, no
+ * longer takes all the text it deleted where it was made, the steps that delete that text where it
+ * now stands, before and after the mapped range, each list from its end; null when the mapped
+ * range takes it all. The writer's own typing just before text another writer deleted at the same
+ * moment is one: the end of a deletion of both maps to the start of the typing, so as mapped it
+ * would leave the typing the writer deleted (DOCE-COLLAB-4.13).
+ */
+export function leftBehind(
+  origin: Node,
+  step: Step,
+  at: { mapped: Step; through: Through; doc: Node },
+): { before: Step[]; after: Step[] } | null {
+  const { mapped } = at;
+  if (!(step instanceof ReplaceStep) || !(mapped instanceof ReplaceStep)) return null;
+  if (step.from === step.to) return null;
+  if (!origin.resolve(step.from).sameParent(origin.resolve(step.to))) return null;
+  const again = textDeletedBy(origin, step, at);
+  const before = again.filter((each) => each.to <= mapped.from);
+  const after = again.filter((each) => each.from >= mapped.to);
+  return before.length + after.length > 0 ? { before, after } : null;
 }

@@ -24,6 +24,7 @@ import {
   grown,
   keptAcross,
   keptAround,
+  leftBehind,
   placedOnFlow,
   refitRange,
   textDeletedBy,
@@ -204,7 +205,12 @@ function placing(
   // Footnote entries written again are made as recorded, their text given back after.
   if (writesEntries(mapped)) return [mapped];
   if (deletesMore({ step, doc: origin }, { step: mapped, doc: tr.doc }, spans)) return null;
-  return placedSteps(tr, mapped, spans);
+  const placed = placedSteps(tr, mapped, spans);
+  const left = leftBehind(origin, step, { mapped, through, doc: tr.doc });
+  if (!left) return placed;
+  // The text left behind after the range goes first, then before it, which moves the range.
+  const moves = new Mapping(left.before.map((each) => each.getMap()));
+  return [...left.after, ...left.before, ...placed.map((each) => each.map(moves))];
 }
 
 // Spans of the shared steps' text, moved through a local step's map, less what that step inserted
