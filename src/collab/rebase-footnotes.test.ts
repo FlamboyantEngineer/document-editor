@@ -1,14 +1,15 @@
 // A local change that wrote a page's footnote entries again, made again after another writer typed
 // in an entry (DOCE-COLLAB-4.13): the order comes from the change, the text from the shared steps.
 
-import type { Node } from 'prosemirror-model';
-import { type Step, Transform } from 'prosemirror-transform';
+import { Fragment, type Node, Slice } from 'prosemirror-model';
+import { ReplaceStep, type Step, Transform } from 'prosemirror-transform';
 import { describe, expect, it } from 'vitest';
 import { readFixture } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
 import footnotes from '../../test/fixtures/documents/footnotes-in-structures.json' with { type: 'json' };
 import type { DocumentFile } from '../model/index.js';
 import { rebaseSteps } from './rebase.js';
+import { entriesAsShared } from './rebase-footnotes.js';
 
 const START = readFixture(footnotes as unknown as DocumentFile);
 
@@ -90,6 +91,27 @@ describe('footnote entries written again after another writer typed in one', () 
     const rebased = rebaseSteps(tr, { base: START, local, shared });
     expect(rebased?.lost).toBe(false);
     expect(entryTexts(tr.doc)).toEqual(entries.slice(2).map((entry) => entry.textContent));
+  });
+});
+
+describe('a footnote entry the change inserted, then wrote again with the others', () => {
+  it('DOCE-COLLAB-4.13 DOCE-FOOTNOTES-1.3 keeps one entry when the entries written again end before it', () => {
+    const { start, node } = area(START);
+    const entries: Node[] = [];
+    node.forEach((entry) => entries.push(entry));
+    const entry = schema.nodes['footnote_entry'];
+    if (!entry) throw new Error('No footnote entries.');
+    // Ada's editor inserted a new footnote's entry after the last, then wrote the area again with
+    // it; made again after another writer's change, the writing ends where the new entry starts.
+    const end = start + node.content.size;
+    const added = entry.create({ footnoteId: 'fn-a0000009' });
+    const prior = new Transform(START).insert(end, added).doc;
+    const step = new ReplaceStep(start, end, new Slice(Fragment.from([...entries, added]), 0, 0));
+    const tr = new Transform(prior).step(step);
+    entriesAsShared(tr, { prior, origin: prior, step });
+    const ids: string[] = [];
+    area(tr.doc).node.forEach((each) => ids.push(String(each.attrs.footnoteId)));
+    expect(ids).toEqual([...entries, added].map((each) => String(each.attrs.footnoteId)));
   });
 });
 
