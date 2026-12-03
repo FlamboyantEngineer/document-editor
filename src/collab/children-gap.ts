@@ -1,8 +1,8 @@
 // The changed children between two kept ones, as part of one delta (DOCE-COLLAB-6.10). Children
-// are paired by their type and the first element id they hold, in order, and each pair is changed
-// in place; lib0's diff would pair children of one type by place, turning one block into another
-// elsewhere and keeping its characters as the other's, under suggestions they never had
-// (DOCE-COLLAB-7.2).
+// are paired by their type and the first element id they hold, a footnote's entry by its
+// footnote's id, in order, and each pair is changed in place; lib0's diff would pair children of
+// one type by place, turning one block into another elsewhere and keeping its characters as the
+// other's, under suggestions they never had (DOCE-COLLAB-7.2).
 
 import * as delta from 'lib0/delta';
 import type { Fragment, Node, NodeType } from 'prosemirror-model';
@@ -31,9 +31,15 @@ const idOf = (node: Node): string | null => {
   return typeof id === 'string' && id !== '' ? id : null;
 };
 
+// A footnote's entry holds no element id: its footnote's id names it.
+const footnoteOf = (node: Node): string | null => {
+  const id: unknown = node.attrs['footnoteId'];
+  return node.isBlock && typeof id === 'string' && id !== '' ? `#${id}` : null;
+};
+
 // What pairs a child with another: its type and the first element id it holds, or its type alone.
 function pairKey(node: Node): string {
-  let id = idOf(node);
+  let id = idOf(node) ?? footnoteOf(node);
   if (id === null)
     node.descendants((child) => {
       id ??= idOf(child);

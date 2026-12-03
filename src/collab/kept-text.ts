@@ -16,31 +16,40 @@ const MAX_EDITS = 2000;
 interface Units {
   readonly keys: string[];
   readonly offsets: number[];
+  /** The index of the block holding each unit, and how many units each block holds. */
+  readonly blocks: number[];
+  readonly sizes: number[];
 }
 
 // Each character of text, and each leaf, in document order, keyed so that equal units match. Marks
 // are left out: a change that only marks text, as a contributor mark another writer's client adds
 // to text it carries over, keeps that text in place.
 function unitsOf(node: Node): Units {
-  const keys: string[] = [];
-  const offsets: number[] = [];
-  node.descendants((child, pos) => {
+  const units: Units = { keys: [], offsets: [], blocks: [], sizes: [] };
+  const blockOf = new Map<Node, number>();
+  const add = (key: string, offset: number, parent: Node | null) => {
+    const holder = parent ?? node;
+    let block = blockOf.get(holder);
+    if (block === undefined) blockOf.set(holder, (block = units.sizes.push(0) - 1));
+    units.sizes[block] = (units.sizes[block] ?? 0) + 1;
+    units.keys.push(key);
+    units.offsets.push(offset);
+    units.blocks.push(block);
+  };
+  node.descendants((child, pos, parent) => {
     if (child.isText) {
       const text = child.text ?? '';
-      for (let index = 0; index < text.length; index += 1) {
-        keys.push(`t${text.charAt(index)}`);
-        offsets.push(pos + index);
-      }
+      for (let index = 0; index < text.length; index += 1)
+        add(`t${text.charAt(index)}`, pos + index, parent);
       return false;
     }
     if (child.isLeaf) {
-      keys.push(`n${JSON.stringify({ type: child.type.name, attrs: child.attrs })}`);
-      offsets.push(pos);
+      add(`n${JSON.stringify({ type: child.type.name, attrs: child.attrs })}`, pos, parent);
       return false;
     }
     return true;
   });
-  return { keys, offsets };
+  return units;
 }
 
 // Each round of Myers' search: the furthest point on each diagonal from -edits to edits that a
@@ -131,6 +140,77 @@ export function matchUnits(a: readonly string[], b: readonly string[]): [number,
   return pairs;
 }
 
+// The shortest run of characters taken as text that moved: shorter runs pair letters that only
+// happen to be alike, such as one letter of a word the change deleted with the same letter of
+// another, where a local deletion of that word would land.
+const MIN_RUN = 3;
+
+// Whether a run of pairs, consecutive on both sides, is text that moved: long enough, holding a
+// leaf, or all the text of its block on both sides, as a short paragraph moved whole.
+function isKept(run: readonly [number, number][], a: Units, b: Units): boolean {
+  const [first] = run;
+  if (!first) return false;
+  if (run.length >= MIN_RUN || run.some(([x]) => a.keys[x]?.startsWith('n'))) return true;
+  const whole = (units: Units, at: number) =>
+    units.sizes[units.blocks[at] as number] === run.length;
+  return whole(a, first[0]) && whole(b, first[1]);
+}
+
+// The pairs in runs that are text that moved (`isKept`).
+function keptRuns(pairs: readonly [number, number][], a: Units, b: Units): [number, number][] {
+  const kept: [number, number][] = [];
+  let run: [number, number][] = [];
+  const close = () => {
+    if (isKept(run, a, b)) kept.push(...run);
+    run = [];
+  };
+  for (const pair of pairs) {
+    const last = run.at(-1);
+    const follows =
+      last &&
+      pair[0] === last[0] + 1 &&
+      pair[1] === last[1] + 1 &&
+      a.blocks[pair[0]] === a.blocks[last[0]] &&
+      b.blocks[pair[1]] === b.blocks[last[1]];
+    if (!follows) close();
+    run.push(pair);
+  }
+  close();
+  return kept;
+}
+
+// The token a position of a node's content starts: a character, a leaf, a node opening or, at the
+// end of a node's content, its closing; keyed so that equal tokens match.
+function tokenAt(node: Node, pos: number): string {
+  const $pos = node.resolve(pos);
+  const next = $pos.nodeAfter;
+  if (next?.isText) return `t${(next.text ?? '').charAt(0)}`;
+  if (next) return `o${next.type.name}${JSON.stringify(next.attrs)}`;
+  return `c${$pos.parent.type.name}${JSON.stringify($pos.parent.attrs)}`;
+}
+
+// How many tokens a gap between kept units starts and ends with on both sides, as the closings of
+// the blocks before it and the openings of the blocks after it, so that a position between blocks
+// the change kept on each side of a gap maps between them.
+function sameEdges(
+  before: Node,
+  after: Node,
+  gap: { oldAt: number; oldEnd: number; newAt: number; newEnd: number },
+): { start: number; end: number } {
+  const { oldAt, oldEnd, newAt, newEnd } = gap;
+  const most = Math.min(oldEnd - oldAt, newEnd - newAt);
+  let start = 0;
+  while (start < most && tokenAt(before, oldAt + start) === tokenAt(after, newAt + start))
+    start += 1;
+  let end = 0;
+  while (
+    end < most - start &&
+    tokenAt(before, oldEnd - 1 - end) === tokenAt(after, newEnd - 1 - end)
+  )
+    end += 1;
+  return { start, end };
+}
+
 /**
  * The map of replacing the content of `before` by that of `after`, at `from`, which keeps each
  * unit of text or leaf the two share in place: a position beside a kept unit maps beside it, wherever
@@ -139,7 +219,8 @@ export function matchUnits(a: readonly string[], b: readonly string[]): [number,
 function keptTextMap(before: Node, after: Node, from: number): StepMap | null {
   const a = unitsOf(before);
   const b = unitsOf(after);
-  const pairs = matchUnits(a.keys, b.keys);
+  const matched = matchUnits(a.keys, b.keys);
+  const pairs = matched && keptRuns(matched, a, b);
   if (!pairs || pairs.length === 0) return null;
   const ranges: number[] = [];
   let oldAt = 0;
@@ -148,7 +229,11 @@ function keptTextMap(before: Node, after: Node, from: number): StepMap | null {
     const same =
       oldEnd - oldAt === newEnd - newAt &&
       before.slice(oldAt, oldEnd).eq(after.slice(newAt, newEnd));
-    if (!same) ranges.push(from + oldAt, oldEnd - oldAt, newEnd - newAt);
+    if (same) return;
+    const { start, end } = sameEdges(before, after, { oldAt, oldEnd, newAt, newEnd });
+    const removed = oldEnd - oldAt - start - end;
+    const added = newEnd - newAt - start - end;
+    if (removed > 0 || added > 0) ranges.push(from + oldAt + start, removed, added);
   };
   for (const [index, other] of pairs) {
     const oldUnit = a.offsets[index] as number;

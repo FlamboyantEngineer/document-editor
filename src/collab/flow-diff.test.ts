@@ -302,4 +302,31 @@ describe('an embedded block with no id of its own', () => {
     );
     expect(send(a, b)).toBe(0);
   });
+
+  it('DOCE-COLLAB-6.10 keeps each footnote’s entry in its own shared type when one goes in before it', () => {
+    const words = (text: string) => ({ type: 'text', text });
+    const paragraph = (...content: object[]) => ({
+      type: 'paragraph',
+      attrs: { id: 'a1' },
+      content,
+    });
+    const pages = (...content: object[]) =>
+      readFixture({ formatVersion: 1, sections: [{ name: null, content }] } as DocumentFile);
+    const footnote = (index: number, text: string) => ({
+      type: 'footnote',
+      attrs: { id: `fn-000${String(index)}`, elementId: `e000000${String(index)}` },
+      content: [words(text)],
+    });
+    const a = pages(paragraph(words('one '), footnote(1, 'Old note.'), words(' two')));
+    const b = pages(
+      paragraph(
+        words('one '),
+        footnote(2, 'New.'),
+        words(' '),
+        footnote(1, 'Old note.'),
+        words(' two'),
+      ),
+    );
+    expect(send(a, b)).toBe(0);
+  });
 });
