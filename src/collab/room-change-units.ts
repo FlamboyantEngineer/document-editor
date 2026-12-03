@@ -88,13 +88,21 @@ export interface UnitCosts {
   kept(a: Unit, b: Unit): number;
 }
 
-// The least cost of aligning every pair of suffixes, by dynamic programming.
-function costTable(gone: readonly Unit[], come: readonly Unit[], costs: UnitCosts) {
+// A run of units before a change, and the run after it.
+type Runs = readonly [gone: readonly Unit[], come: readonly Unit[]];
+
+// The least cost of aligning every pair of suffixes, by dynamic programming, over the pairs within
+// `band` units of each other's place: every alignment that leaves out and takes in no more than
+// `band` units in all keeps to them.
+function costTable([gone, come]: Runs, costs: UnitCosts, band: number) {
   const goneCost = gone.map((unit) => costs.gone(unit));
   const comeCost = come.map((unit) => costs.come(unit));
-  const width = come.length + 1;
+  const width = Math.min(2 * band + 1, come.length + 1);
+  // The first suffix of `come` a row of the table holds.
+  const first = (i: number) => Math.min(Math.max(i - band, 0), come.length + 1 - width);
   const table = new Float64Array((gone.length + 1) * width);
-  const at = (i: number, j: number) => table[i * width + j] ?? 0;
+  const at = (i: number, j: number) =>
+    Math.abs(i - j) > band ? Infinity : (table[i * width + j - first(i)] ?? 0);
   const leave = (i: number, j: number) => at(i + 1, j) + (goneCost[i] ?? 0);
   const take = (i: number, j: number) => at(i, j + 1) + (comeCost[j] ?? 0);
   const keep = (i: number, j: number) => {
@@ -103,22 +111,23 @@ function costTable(gone: readonly Unit[], come: readonly Unit[], costs: UnitCost
     return isSameUnit(a, b) ? costs.kept(a, b) + at(i + 1, j + 1) : Infinity;
   };
   for (let i = gone.length; i >= 0; i -= 1)
-    for (let j = come.length; j >= 0; j -= 1) {
+    for (let j = Math.min(come.length, i + band); j >= Math.max(0, i - band); j -= 1) {
       if (i === gone.length && j === come.length) continue;
       const best = Math.min(
         i < gone.length ? leave(i, j) : Infinity,
         j < come.length ? take(i, j) : Infinity,
         i < gone.length && j < come.length ? keep(i, j) : Infinity,
       );
-      table[i * width + j] = best;
+      table[i * width + j - first(i)] = best;
     }
   return { at, leave, keep };
 }
 
-// The cheapest alignment of two runs by cost, or null when they are too long to align so.
-function alignMiddle(gone: readonly Unit[], come: readonly Unit[], costs: UnitCosts) {
-  if (gone.length * come.length > ALIGN_LIMIT) return null;
-  const { at, leave, keep } = costTable(gone, come, costs);
+// The cheapest alignment of two runs by cost, among those that leave out and take in no more than
+// `band` units in all.
+function alignMiddle(runs: Runs, costs: UnitCosts, band: number): Alignment {
+  const [gone, come] = runs;
+  const { at, leave, keep } = costTable(runs, costs, band);
   const pairs: [Unit, Unit][] = [];
   const left: Unit[] = [];
   const right: Unit[] = [];
@@ -208,8 +217,10 @@ function scriptOf(
 /**
  * Aligns two runs of units, past the units they share at both ends, at the least cost: the
  * cheapest way to read one run as made from the other. A run too long to align so, as a long
- * block whose text is struck or formatted whole, is read instead by the shortest script that keeps
- * the most units the same but for their marks. `null` when that leaves out or takes in too many.
+ * block whose text is struck or formatted whole, is first read by the shortest script that keeps
+ * the most units the same but for their marks, then aligned by cost among the ways that leave out
+ * and take in no more units than that script, so a writer's own text that goes is never read as
+ * the same text beside it kept. `null` when the script leaves out or takes in too many.
  */
 export function alignUnits(
   before: readonly Unit[],
@@ -219,5 +230,12 @@ export function alignUnits(
   const ends = commonEnds(before, after, isEqualUnit);
   const gone = before.slice(ends.start, before.length - ends.end);
   const come = after.slice(ends.start, after.length - ends.end);
-  return alignMiddle(gone, come, costs) ?? alignByScript(gone, come);
+  if (gone.length * come.length <= ALIGN_LIMIT)
+    return alignMiddle([gone, come], costs, Math.max(gone.length, come.length));
+  const script = alignByScript(gone, come);
+  if (!script) return null;
+  const band = script.gone.length + script.come.length;
+  return (gone.length + 1) * (2 * band + 1) <= ALIGN_LIMIT
+    ? alignMiddle([gone, come], costs, band)
+    : script;
 }
