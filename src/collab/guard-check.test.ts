@@ -67,4 +67,15 @@ describe('the guard’s check of a reading', () => {
     expect(() => checkReading(odd)).toThrow(RangeError);
     expect(() => odd.check()).toThrow(RangeError);
   });
+
+  it('DOCE-COLLAB-7.2 refuses a value an attribute’s validator refuses', () => {
+    const item = nodeType('list_item').create(null, paragraph('Checked item'));
+    checkReading(item);
+    // Built past the schema: creating the item runs the `checked` validator, which refuses it.
+    const Built = Node as unknown as new (...args: unknown[]) => Node;
+    const odd = new Built(item.type, { ...item.attrs, checked: 'yes' }, item.content, item.marks);
+    expect(() => checkReading(nodeType('bullet_list').create(null, odd))).toThrow(
+      /for attribute checked/,
+    );
+  });
 });
