@@ -19,7 +19,7 @@ import {
   withoutFiller,
 } from './suggested-blocks.js';
 import { ownBreakTyping, ownTakenBreakAt } from './suggested-breaks.js';
-import { footnoteStep } from './suggested-footnotes.js';
+import { footnoteStep, marksOthersNote } from './suggested-footnotes.js';
 import { suggestFormatting } from './suggested-formatting.js';
 import { applyJoin, type JoinPlan, planJoin } from './suggested-joins.js';
 import { cannotSuggestDeleting, wholeBlocks } from './suggested-objects.js';
@@ -127,7 +127,11 @@ export function suggestDeletion(
       suggestionSplitId: group,
     });
   }
-  const own = runs.filter((run) => isOwnInsertedText(run.marks, author));
+  // A marker of the writer's own footnote whose entry holds others' text stays, as a suggested
+  // deletion: taking it back would delete that text with the entry (DOCE-SUGGESTIONS-1.3).
+  const own = runs.filter(
+    (run) => isOwnInsertedText(run.marks, author) && !marksOthersNote(tr.doc, { ...run, author }),
+  );
   for (const run of runs) {
     if (own.includes(run) || suggestionOf(run.marks, deletion)) continue;
     addMarkInOrder(tr, run, markOf(suggesting, deletion, group));

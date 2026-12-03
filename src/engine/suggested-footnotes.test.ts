@@ -70,6 +70,36 @@ describe('a footnote suggested', () => {
     expect(footnoteParts(rejected)).toEqual(['marker:n1', 'entry:n1:Old']);
     expect(footnoteParts(rejected, 'number')).toEqual(['marker:1', 'entry:1:Old']);
   });
+
+  // Deletes a footnote's marker.
+  const deleteMarker =
+    (id: string): Command =>
+    (state, dispatch) => {
+      let pos = -1;
+      state.doc.descendants((node, at) => {
+        if (node.type.name === 'footnote_reference' && node.attrs.footnoteId === id) pos = at;
+        return pos < 0;
+      });
+      dispatch?.(state.tr.delete(pos, pos + 1));
+      return true;
+    };
+
+  it("DOCE-SUGGESTIONS-1.3 DOCE-FOOTNOTES-1.8 takes back the writer's own marker, but suggests deleting it once its entry holds another writer's text", () => {
+    const taken = suggest(suggested(), deleteMarker('n0'));
+    expect(footnoteParts(taken)).toEqual(['marker:n1', 'entry:n1:Old']);
+    const typed = runCommand(suggested(), (state, dispatch) => {
+      dispatch?.(state.tr.insertText('Settled'));
+      return true;
+    });
+    const kept = suggest(typed, deleteMarker('n0'));
+    expect(markerMarks(kept)).toEqual(['insertion', 'deletion']);
+    expect(footnoteParts(kept)).toEqual([
+      'marker:n0',
+      'marker:n1',
+      'entry:n0:Settled',
+      'entry:n1:Old',
+    ]);
+  });
 });
 
 const withEntries = (state: EditorState) =>
