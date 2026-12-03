@@ -141,6 +141,30 @@ function applyOrFit(tr: Transaction, step: ReplaceStep, inline: boolean): Applie
   return 'applied';
 }
 
+// A block boundary taken back whose place another writer's change of blocks covered, put back at
+// the edge of that change where blocks still meet, as between two paragraphs of a list item; null
+// where the edge is inside text, which has no boundary left to put back.
+function atEdge(step: Step | null, map: Mappable, doc: Node): Step | null {
+  if (!(step instanceof ReplaceStep) || step.from !== step.to || step.slice.size === 0) return null;
+  const $pos = doc.resolve(map.map(step.from, 1));
+  const { parent, parentOffset } = $pos;
+  // An edge at the very start or end of a text block meets the blocks beside it.
+  let pos: number | null = $pos.pos;
+  if (parent.inlineContent) {
+    if (parentOffset === parent.content.size) pos = $pos.after();
+    else pos = parentOffset === 0 ? $pos.before() : null;
+  }
+  return pos === null ? null : new ReplaceStep(pos, pos, step.slice);
+}
+
+// Puts back what a step removed. Blocks that no longer fit where they were, as a list item split
+// again after another writer deleted the paragraph it held, stay as they are, kept for them: an
+// item revert there would leave an empty list item.
+function putBack(tr: Transaction, step: ReplaceStep, inline: boolean): Applied {
+  const result = applyExactly(tr, step);
+  return result === 'failed' && !inline ? 'kept' : result;
+}
+
 // Whether the pieces are the whole range, in one piece.
 const isWhole = (pieces: readonly Range[], [from, to]: Range) =>
   pieces.length === 1 && pieces[0]?.[0] === from && pieces[0][1] === to;
@@ -153,7 +177,8 @@ function applyKeeping(
   { inline, kept }: { inline: boolean; kept: Range[] },
 ): Applied {
   if (step instanceof ReplaceAroundStep) return applyAround(tr, step);
-  if (!(step instanceof ReplaceStep) || step.from === step.to) return applyExactly(tr, step);
+  if (!(step instanceof ReplaceStep)) return applyExactly(tr, step);
+  if (step.from === step.to) return putBack(tr, step, inline);
   const range: Range = [step.from, step.to];
   const inside = kept.filter(([from, to]) => to > from && from < range[1] && to > range[0]);
   const blocks = inline ? [] : keptBlocks(tr.doc, range, inside);
@@ -166,6 +191,19 @@ function applyKeeping(
   for (const [from, to] of pieces.reverse()) tr.delete(from, to);
   if (step.slice.size > 0) tr.replace(step.from, step.from, step.slice);
   return blocks.length > 0 ? 'kept' : 'applied';
+}
+
+// The step that takes back a logged step, mapped onto the document as it now is; null when there is
+// none, and 'gone' for a change of blocks whose place another writer has deleted, which is kept as
+// they left it: reverting it by its items would write back what they deleted.
+function inverseNow(
+  step: LoggedStep | undefined,
+  later: Mappable,
+  doc: Node,
+): Step | 'gone' | null {
+  if (!step?.inverse) return null;
+  if (!step.structural) return step.inverse.map(later);
+  return step.inverse.map(later) ?? atEdge(step.inverse, later, doc) ?? 'gone';
 }
 
 /**
@@ -200,8 +238,9 @@ export function buildInverse(
   for (const index of [...own].reverse()) {
     const offset = index - first;
     const step = steps[offset];
-    const mapped = step?.inverse?.map(mapping.slice(offset + 1));
-    if (!step || !mapped) continue;
+    const mapped = inverseNow(step, mapping.slice(offset + 1), tr.doc);
+    keptBlock ||= mapped === 'gone';
+    if (!step || !mapped || mapped === 'gone') continue;
     const done = tr.steps.length;
     const result = applyKeeping(tr, mapped, { inline: !step.structural, kept });
     if (result === 'failed') return null;

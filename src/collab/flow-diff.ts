@@ -188,8 +188,18 @@ function appendBlock(change: Builder, at: { a: Entry; b: Entry; differ: FlowDiff
     if (b.wrappers.length > 0) modify.setAttr(IN_KEY, b.wrappers);
     else modify.deleteAttr(IN_KEY);
   }
-  if (a.node !== b.node) modify.append(differ.node(a.node, b.node, { a: a.pos, b: b.pos }));
+  if (a.node !== b.node) appendWhole(modify, differ.node(a.node, b.node, { a: a.pos, b: b.pos }));
   change.modify(modify.done());
+}
+
+// A block's own change, its attributes with its content: a delta's `append` takes only the
+// content, which would leave an attribute the change sets or removes out of the room.
+function appendWhole(change: Builder, own: AnyDelta): void {
+  for (const op of own.attrs as Iterable<{ key: string; value?: unknown }>) {
+    if (delta.$setAttrOp.check(op)) change.setAttr(op.key, op.value);
+    else if (delta.$deleteAttrOp.check(op)) change.deleteAttr(op.key);
+  }
+  change.append(own);
 }
 
 // A unit both sides keep.

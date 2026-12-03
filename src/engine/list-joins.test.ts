@@ -113,6 +113,24 @@ describe('list joins', () => {
     ]);
   });
 
+  it('DOCE-EDITING-2.2 leaves lists side by side as they are when the writer only types in one', () => {
+    const shared = deleteParagraph(
+      stateOf(read(bullets('One'), paragraph('Gap'), bullets('Two'))),
+      'Gap',
+      true,
+    );
+    let at = 0;
+    shared.doc.descendants((node, pos) => {
+      if (node.isText && node.text === 'Two') at = pos + 3;
+    });
+    const typed = shared.apply(shared.tr.insertText('!', at));
+    expect(outline(typed)).toEqual(['bullet_list:One', 'bullet_list:Two!']);
+    const marked = typed.apply(
+      typed.tr.addMark(at - 3, at, documentSchema.marks.strong?.create() as never),
+    );
+    expect(outline(marked)).toEqual(['bullet_list:One', 'bullet_list:Two!']);
+  });
+
   it('DOCE-EDITING-2.2 undoes the join with the change that made it', async () => {
     const { undo } = await import('prosemirror-history');
     let state = deleteParagraph(
