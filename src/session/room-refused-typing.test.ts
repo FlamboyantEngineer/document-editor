@@ -109,15 +109,15 @@ const at = (view: EditorView, value: string) => {
   return found;
 };
 
-const roomDoc = (room: SessionRooms) => {
-  const doc = room.providerOf('ada')?.doc;
+const roomDoc = (room: SessionRooms, person = 'ada') => {
+  const doc = room.providerOf(person)?.doc;
   return doc ? readContent(documentSchema, doc.get('content')) : null;
 };
 
 const readOf = (doc: EditorView['state']['doc'] | null) => ({
   text: doc?.textContent,
   suggestions: doc
-    ? listSuggestions(doc).map(({ author, inserted }) => ({ author, inserted }))
+    ? listSuggestions(doc).map(({ author, inserted, deleted }) => ({ author, inserted, deleted }))
     : [],
 });
 
@@ -165,7 +165,7 @@ describe('typing in an insertion the room refused', () => {
     const opened = await typedWhileDecided(rejectSuggestion, 'LY ');
     await expectEverywhere(opened, {
       text: 'The system shall report each fault LY within one second.',
-      suggestions: [{ author: 'grace', inserted: 'LY ' }],
+      suggestions: [{ author: 'grace', inserted: 'LY ', deleted: '' }],
     });
   });
 
@@ -173,7 +173,7 @@ describe('typing in an insertion the room refused', () => {
     const opened = await typedWhileDecided(acceptSuggestion, 'MID ');
     await expectEverywhere(opened, {
       text: 'The system shall report each fault promptMID ly within one second.',
-      suggestions: [{ author: 'grace', inserted: 'MID ' }],
+      suggestions: [{ author: 'grace', inserted: 'MID ', deleted: '' }],
     });
   });
 
@@ -186,13 +186,52 @@ describe('typing in an insertion the room refused', () => {
     });
     if (!typed) throw new Error('Suggest mode refused the typing.');
     const reading = { before: state.apply(typed).doc, without: doc };
-    const owner = { author: 'grace', suggestsOnly: true, restored: new Set<string>() };
+    const owner = {
+      author: 'grace',
+      suggestsOnly: true,
+      edits: false,
+      restored: new Set<string>(),
+    };
     const first = withRefusedTyping(state, reading, owner);
-    expect(readOf(first.state.doc).suggestions).toEqual([{ author: 'grace', inserted: 'LY ' }]);
+    expect(readOf(first.state.doc).suggestions).toEqual([
+      { author: 'grace', inserted: 'LY ', deleted: '' },
+    ]);
     expect(first.added).toHaveLength(1);
     for (const id of first.added) owner.restored.add(id);
     // Refused again, the insertion written again is not written a second time.
     const again = { before: first.state.doc, without: doc };
     expect(withRefusedTyping(state, again, owner)).toEqual({ state, added: [] });
+  });
+
+  it('DOCE-SESSION-3.11 DOCE-COLLAB-7.4 writes an editor’s typing inside a deletion suggested meanwhile again outside it', async () => {
+    const room = guardedRoom();
+    const ada = openAs('ada');
+    const grace = openAs('grace');
+    // Lin, connected throughout, reads what the room holds.
+    const lin = openAs('lin');
+    await Promise.all([ada.ready, grace.ready, lin.ready]);
+    const adaView = mount(ada);
+    const graceView = mount(grace, 'grace');
+
+    // Offline, Ada types inside the words Grace suggests deleting; Grace's deletion reaches the
+    // room first, so the room spreads it to Ada's text and answers her with a conflict.
+    room.providerOf('ada')?.disconnect();
+    const struck = at(graceView, 'each fault within');
+    graceView.dispatch(graceView.state.tr.delete(struck, struck + 'each fault within'.length));
+    await vi.waitFor(() =>
+      expect(listSuggestions(roomDoc(room, 'lin') ?? graceView.state.doc)).toHaveLength(1),
+    );
+    adaView.dispatch(adaView.state.tr.insertText('NEW ', at(adaView, 'fault')));
+    room.providerOf('ada')?.connect();
+    await vi.waitFor(() => expect(ada.reloads.get()?.reason).toBe('conflict'));
+
+    const expected = {
+      text: 'The system shall report each NEW fault within one second.',
+      suggestions: [{ author: 'grace', inserted: '', deleted: 'each fault within' }],
+    };
+    await vi.waitFor(() => expect(readOf(roomDoc(room, 'lin'))).toEqual(expected));
+    await vi.waitFor(() => expect(readOf(graceView.state.doc)).toEqual(expected));
+    await vi.waitFor(() => expect(readOf(adaView.state.doc)).toEqual(expected));
+    expect(room.providerOf('ada')?.getState()).toMatchObject({ refusal: null, refusedChanges: 1 });
   });
 });

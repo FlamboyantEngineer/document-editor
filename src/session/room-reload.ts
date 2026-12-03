@@ -51,12 +51,13 @@ function restoreRefused(
 ): EditorState {
   const { pending, restored } = room.refusedTyping;
   const suggestsOnly = !capabilities.edit && capabilities.suggest;
+  const edits = capabilities.edit;
   const author = run.options.host.identity.currentPerson().id;
   if (!pending.length || !author) return state;
   let next = state;
   const added: string[] = [];
   for (const reading of pending.splice(0)) {
-    const made = withRefusedTyping(next, reading, { author, suggestsOnly, restored });
+    const made = withRefusedTyping(next, reading, { author, suggestsOnly, edits, restored });
     next = made.state;
     added.push(...made.added);
   }

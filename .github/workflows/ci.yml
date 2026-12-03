@@ -185,7 +185,8 @@ jobs:
       # job's times and the shards' counted renders per key (DOCE-LABS-2.8). Before the timing job's,
       # how fast this runner is, as the time of a fixed loop in Node: a report to read the readings
       # by, which scales nothing and fails nothing. The guard budgets time the same loop themselves,
-      # inside a function, right before their cases and scale by it (DOCE-COLLAB-7.2).
+      # inside a function, with a job of memory work, beside each case and scale by them
+      # (DOCE-COLLAB-7.2).
       - name: Timing readings
         if: always()
         env:

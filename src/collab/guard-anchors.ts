@@ -218,6 +218,24 @@ interface AnchorCheck {
 const textOf = (content: Node, { from, to }: { from: number; to: number }) =>
   content.textBetween(from, to, '\n', '\ufffc');
 
+/**
+ * A suggestion's text with a line feed before each block that starts in it, left out only before a
+ * block holding a suggested break that `other` does not hold: a break added or taken back is the
+ * one difference two readings may show, so a join or split without a record still counts.
+ */
+function breakReading(content: Node, range: { from: number; to: number }, other: Node) {
+  let text = '';
+  content.nodesBetween(range.from, range.to, (node, pos) => {
+    if (!node.isBlock || !(node.isTextblock || node.isLeaf)) return node.isBlock;
+    const id = breakOf(node)?.id;
+    if (pos >= range.from && (!id || holdsBreak(other, id))) text += '\n';
+    const end = Math.min(range.to, pos + node.nodeSize);
+    text += content.textBetween(Math.max(range.from, pos), end, '', '\ufffc');
+    return false;
+  });
+  return text;
+}
+
 // The pending split or join whose struck block holds a position, if any.
 function struckSplitAt(content: Node, pos: number): string | null {
   const block = content.resolve(pos).parent;
@@ -247,7 +265,12 @@ function movedWithSplit(
   held: { from: number; to: number; author: string | null },
   now: { from: number; to: number; author: string | null },
 ): boolean {
-  if (held.author !== now.author || textOf(before, held) !== textOf(after, now)) return false;
+  if (held.author !== now.author) return false;
+  if (textOf(before, held) !== textOf(after, now)) {
+    // A suggested break added inside its text, or one taken out of it again, moves part of its
+    // text into another block, its words the same.
+    return breakReading(before, held, after) === breakReading(after, now, before);
+  }
   const decided = struckSplitAt(before, held.from);
   const restored = struckSplitAt(after, now.from);
   const joined = breakAt(before, held.from);

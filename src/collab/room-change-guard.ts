@@ -13,7 +13,7 @@ import { createGuardPositions, type GuardPositions } from './guard-positions.js'
 import { hasGuardedShape } from './guard-shape.js';
 import { type GuardSnapshot, readGuardRecords, watchGuardSnapshots } from './guard-snapshots.js';
 import { laysOthersSuggestion } from './guard-suggestion-runs.js';
-import { typesBesideOwnTakenText } from './guard-taken-typing.js';
+import { typesWithoutMerging } from './guard-taken-typing.js';
 import { resolveRoomScope, type RoomScope } from './room-scope.js';
 
 /** Authoritative server admission attached to a candidate already applied to the server's shadow. */
@@ -191,10 +191,11 @@ export function openRoomChangeGuard(
             inserted: change.transaction.insertSet,
           }),
         );
-        // Typing beside one's own text while another writer's change takes it away does not merge;
-        // the writer had the right to it (DOCE-COLLAB-7.4).
+        // Typing beside one's own text while another writer's change takes it away, or inside text
+        // another writer suggests deleting meanwhile, does not merge; the writer had the right to it
+        // (DOCE-COLLAB-7.4).
         if (answers.includes(false))
-          return typesBesideOwnTakenText(change.transaction) ? 'conflict' : false;
+          return typesWithoutMerging(change.transaction) ? 'conflict' : false;
         if (answers.includes('conflict')) return 'conflict';
         for (const snapshot of before) {
           const after = snapshots.content(snapshot.scope) ?? empty;
