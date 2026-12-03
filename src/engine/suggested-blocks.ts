@@ -1,7 +1,7 @@
 // Suggested blocks: a block split as Enter does, suggested as a paragraph break the block after it
 // records, and whole blocks inserted (DOCE-SUGGESTIONS-1.4).
 
-import type { Fragment, Node as ProseMirrorNode, Slice } from 'prosemirror-model';
+import { type Fragment, type Node as ProseMirrorNode, Slice } from 'prosemirror-model';
 import { addMarkInOrder } from '../model/index.js';
 import { noteCopiedStep } from './provenance.js';
 import { breakRecord, ownBreakTyping } from './suggested-breaks.js';
@@ -120,3 +120,19 @@ export const isSplit = (slice: Slice) =>
   slice.openEnd === 1 &&
   slice.content.childCount === 2 &&
   slice.content.size === 4;
+
+/**
+ * The blocks a change puts in place of an empty text block, less the empty text block of its type
+ * that fitting them in its holder may lead with, as a list item that must open with a paragraph
+ * takes one before a table: the empty block itself stays, so the filler would be a second one.
+ */
+export function withoutFiller(slice: Slice, empty: ProseMirrorNode | null): Slice {
+  const first = slice.content.firstChild;
+  const filler =
+    slice.openStart === 0 &&
+    slice.content.childCount > 1 &&
+    first?.type === empty?.type &&
+    first?.isTextblock &&
+    first.content.size === 0;
+  return filler && first ? new Slice(slice.content.cut(first.nodeSize), 0, slice.openEnd) : slice;
+}
