@@ -53,18 +53,20 @@ The repair that keeps every row of a table as wide as the table, which comes wit
 Implementation: `src/engine/tables.ts`
 Verification: `src/engine/tables.test.ts`
 
-### DOCE-TABLES-1.8 - Rows kept even when two writers change a table at once
+### DOCE-TABLES-1.8 - A table read by its columns when two writers change it at once
 
-When two writers change one table's rows and columns at the same moment, such as one adding or deleting a column while the other adds a row, the shared document merges both and can leave rows of different lengths. Every writer shall end with the same table, every row as wide as the others, and no column a writer deleted shall come back. `createTableEvenness`, which table editing installs before the repair of DOCE-TABLES-1.7, shall remember the last 16 tables whose rows or columns the writer's own changes added or deleted, and when a change from elsewhere leaves one of them uneven, make its rows even again. Any writer's change inside a table that arrived uneven shall do the same, in place of the repair of DOCE-TABLES-1.7, so a writer who only types in a cell never widens it back. Every editor that repairs makes the same change:
+When two writers change one table's rows and columns at the same moment, such as one adding or deleting a column while the other adds a row, every writer shall end with the same table, every row as wide as the others, and no column a writer deleted shall come back. Nothing is written to make the rows even: the shared document reads every table by its columns.
 
-- the rows take the width most rows have, ties going to the first row's width, else to the narrowest;
-- a short row gets empty cells at the columns that are empty in every full row, such as a column added at the same moment, and otherwise at its end;
-- a long row loses its empty cells from its end, then its last cells, whose content moves, with its blocks' ids, into the last cell the row keeps.
+- A table names its columns: its `columns` attribute maps each column's id to an order key, and each cell's `column` attribute names the column it starts in. Neither is stored in the document file (DOCE-FORMAT): a table is given them when it gets its element ids (`assignElementIds`, `withElementIds`, the element-id plugin after a change that adds, deletes or moves rows or cells). A table that names none takes ids made from its element id and its first row's cells, the same for every writer; a column a change adds takes a new id and a key between its neighbours'; a column that no cell starts in any more is dropped.
+- A shared document keeps the columns one shared attribute per column (`columns.<id>`), so writers who add columns at once keep both, and an undo puts back only its own.
+- A row is read by column, in the columns' order: a column the row holds no cell of reads as an empty cell with an id made from the row's and the column's, which is written only when a writer types in it; a cell of a column no longer in the table is not read, so a word typed in a cell of a column another writer deletes at the same moment goes with the column, with no notice, as one typed in a row deleted at the same moment goes with the row; a span over a column the row no longer reaches is cut to the columns there.
+- Two cells of one column in one row, as when two writers type in the same unwritten cell at once, read as one cell holding both texts, in the shared document's order, which is the same for every reader. A writer's change of that cell is shared out to the cells it was read from, so each keeps its own text, and suggestions in either stay pending.
+- A writer's own change that leaves a table otherwise than the shared document reads it, such as a row with two cells of one column, is written as it reads, and the writer's editor then reads the table again.
+- A writer's undo of a column added after another writer typed in it keeps the table whole, as a table they typed in (DOCE-COLLAB-6.11); an undo of a column deleted brings it back with the other writer's text.
+- A room's guard reads a table the same way (DOCE-COLLAB-7.2): a writer who may only suggest may type into an unwritten cell, and their text is their suggestion.
 
-Repairs that cross add a cell twice or move a block twice: the next repair takes the extra empty cell, or the second of two equal blocks with one id side by side in a cell, out again, which every editor does alike, so the deletions meet. A table whose cells span rows or columns is repaired by the table library's own repair instead. Until the repair arrives, the pages draw an uneven table as it is, every row with its own cells.
-
-Implementation: `src/engine/table-evenness.ts`, `src/engine/tables.ts`
-Verification: `src/engine/table-evenness.test.ts`, `src/pagination/projection-stranded.test.ts`
+Implementation: `src/model/table-columns.ts`, `src/engine/element-ids.ts`, `src/collab/table-read.ts`, `src/collab/table-diff.ts`, `src/collab/table-replay.ts`, `src/collab/delta.ts`, `src/collab/sync-binding.ts`, `src/collab/undo-inverse.ts`, `src/collab/guard-positions.ts`
+Verification: `src/collab/table-columns-room.test.ts`, `src/collab/table-columns-guard.test.ts`, `src/collab/table-columns-undo.test.ts`, `src/collab/sync-convergence.test.ts`, `src/pagination/projection-stranded.test.ts`
 
 ## DOCE-TABLES-2 - Table handles in the editor
 

@@ -18,6 +18,7 @@ import {
 import { isReviewOnlyChange } from '../engine/review-changes.js';
 import { DERIVED_META } from '../engine/transaction-kind.js';
 import { identityAttributesOf } from '../model/schema/element-attributes.js';
+import { changesTableParts } from '../model/table-columns.js';
 import { readCollabChange } from './sync.js';
 import { readCollabRebase } from './sync-bring.js';
 
@@ -39,6 +40,8 @@ export interface LoggedStep {
   readonly structural: boolean;
   /** The text blocks it changed, whole, in the document after it; null for none. */
   readonly blocks: Range | null;
+  /** What it changed, in the document after it, when it adds or removes table rows or cells. */
+  readonly cells: Range | null;
   /** The writer's own steps: the step that takes it back, on the document after it. */
   readonly inverse: Step | null;
   /** Another writer's steps: what it inserted, in the document after it. */
@@ -224,6 +227,7 @@ function logStep(
     kind,
     structural: !identity && isStructural(step, before),
     blocks: range && [blockAround(after, range[0], false), blockAround(after, range[1], true)],
+    cells: range && !identity && changesTableParts(step, before) ? range : null,
     inverse: kind === 'own' && !identity ? step.invert(before) : null,
     inserted,
     mirror,

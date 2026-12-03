@@ -20,6 +20,8 @@ import { replayFlow } from './flow-replay.js';
 import { keptTextStep } from './kept-text.js';
 import { insertedContent, positionOfUnit, replayFormat } from './replay-steps.js';
 import { isFlowContainer } from './room-layout.js';
+import { tablesOf } from './table-diff.js';
+import { readTable, replayTable, tablePosition } from './table-replay.js';
 
 type AttrOp = { key: string; value?: unknown };
 
@@ -308,8 +310,56 @@ function replayFlowOf(place: Place, node: Node, change: AnyDelta): void {
   );
 }
 
+// A change of a table (DOCE-TABLES-1.8): its cells' content in place, or its rows read again.
+function replayTableOf(place: Place, shared: Y.Type, change: AnyDelta): void {
+  replayTable(
+    {
+      schema: place.schema,
+      at: place.at,
+      shared,
+      table: () => nodeAt(place),
+      row: (at, value) => replayAttrs({ ...place, at }, value),
+      cell: (at, value, cell) => replayChange({ ...place, at, shared: cell }, value),
+      reread: (table) => rereadTable(place, table),
+    },
+    change,
+  );
+}
+
+// Gives the table at a place the attributes and rows of `table`, the text both hold kept in place.
+function rereadTable(place: Place, table: Node): void {
+  const held = nodeAt(place);
+  for (const [key, value] of Object.entries(table.attrs))
+    if (JSON.stringify(held.attrs[key]) !== JSON.stringify(value))
+      place.tr.setNodeAttribute(place.at, key, value);
+  if (held.content.eq(table.content)) return;
+  const range = { from: place.at + 1, to: place.at + held.nodeSize - 1 };
+  replaceKeepingText(place, range, new Slice(table.content, 0, 0));
+}
+
+/**
+ * Reads the tables with the given ids again as the room holds them under `root` (DOCE-TABLES-1.8),
+ * after a writer's own change left them otherwise (`misreadTables`).
+ */
+export function rereadTables(
+  { tr, schema, root }: { tr: Transform; schema: Schema; root: Y.Type },
+  ids: readonly string[],
+): void {
+  const tables = tablesOf(root);
+  for (const id of ids) {
+    const [shared, at] = [tables(id), tablePosition(tr.doc, id)];
+    if (shared && at !== null)
+      rereadTable({ tr, schema, at, shared, wide: true }, readTable(schema, shared));
+  }
+}
+
 /** Replays a deep change of the shared document on `tr`, on the node at `at` (-1: the document). */
 export function replayChange(place: Place, change: AnyDelta): void {
+  const held = place.at < 0 ? null : nodeAt(place);
+  if (held?.type.spec.tableRole === 'table' && place.shared) {
+    replayTableOf(place, place.shared, change);
+    return;
+  }
   replayAttrs(place, change);
   const node = nodeAt(place);
   if (node.inlineContent) replayInline(place, node, change);

@@ -8,8 +8,10 @@ import * as Y from '@y/y';
 import * as delta from 'lib0/delta';
 import { Fragment, Mark, type MarkType, type Node, type Schema } from 'prosemirror-model';
 import { orderMarks } from '../model/schema/mark-order.js';
+import { asColumns, COLUMNS_ATTR } from '../model/table-columns.js';
 import { appendFlow, type FlowWriter, markerOf, readFlow, unitAt } from './flow.js';
 import { IN_KEY, isFlowContainer, TYPE_KEY, type Wrapper } from './room-layout.js';
+import { readTableRows } from './table-read.js';
 
 /** A Yjs delta of any shape, as `lib0/delta` gives it. */
 export type AnyDelta = delta.DeltaAny;
@@ -75,15 +77,22 @@ const isDefault = (value: unknown, fallback: unknown): boolean =>
     typeof value === 'object' &&
     JSON.stringify(value) === JSON.stringify(fallback));
 
-// The top node's record attributes, kept as one shared attribute per key, named by the attribute
-// and the key (`values.document.name`), so writers who set different keys at once keep both, and an
-// undo puts back only the keys its own change set (DOCE-COLLAB-6.9).
-const KEYED_ATTRS: ReadonlySet<string> = new Set(['values']);
+// The record attributes kept as one shared attribute per key, named by the attribute and the key
+// (`values.document.name`), so writers who set different keys at once keep both, and an undo puts
+// back only the keys its own change set: the top node's values (DOCE-COLLAB-6.9) and a table's
+// columns (DOCE-TABLES-1.8).
+const KEYED_ATTRS: ReadonlySet<string> = new Set(['values', COLUMNS_ATTR]);
 const KEY_DOT = '.';
 
+/** Whether a node keeps an attribute as one shared attribute per key. */
+const isKeyedOn = (node: Node, name: string): boolean =>
+  name === COLUMNS_ATTR
+    ? node.type.spec.tableRole === 'table'
+    : node.type === node.type.schema.topNodeType && KEYED_ATTRS.has(name);
+
 /**
- * Whether a shared attribute of the top node is a record attribute held whole, which a room never
- * keeps: it is read as nothing, replayed as nothing and refused by the guard.
+ * Whether a shared attribute is a record attribute held whole, which a room never keeps on the top
+ * node or a table: it is read as nothing, replayed as nothing and refused by the guard.
  */
 export const isWholeRecordAttr = (name: string | number): boolean =>
   typeof name === 'string' && KEYED_ATTRS.has(name);
@@ -97,7 +106,7 @@ export function keyedAttrOf(name: string): { attr: string; key: string } | null 
 
 // The shared attributes of one of a node's attributes: itself, or one per key of a record attribute.
 function sharedEntries(node: Node, name: string, value: unknown): [string, unknown][] {
-  if (node.type !== node.type.schema.topNodeType || !KEYED_ATTRS.has(name)) return [[name, value]];
+  if (!isKeyedOn(node, name)) return [[name, value]];
   return Object.entries(value as Format).map(([key, text]) => [name + KEY_DOT + key, text]);
 }
 
@@ -184,9 +193,9 @@ export function deltaAttrs(value: AnyDelta): Format {
   return attrs;
 }
 
-// The top node's attributes from its shared ones, each record attribute gathered from its keys,
-// as entries, so a key such as `__proto__` is a key like any other.
-function topAttrs(value: AnyDelta): Format {
+// A node's attributes from its shared ones, each record attribute gathered from its keys, as
+// entries, so a key such as `__proto__` is a key like any other.
+function gatheredAttrs(value: AnyDelta): Format {
   const attrs: Format = {};
   const records = new Map<string, [string, unknown][]>();
   for (const [name, stored] of Object.entries(deltaAttrs(value))) {
@@ -228,8 +237,11 @@ export function deltaToNode(schema: Schema, value: AnyDelta, reading: DeltaReadi
   const name = String(value.name);
   const type = schema.nodes[name];
   if (!type) throw new Error(`The shared document holds a node of an unknown type: ${name}`);
-  const attrs = deltaAttrs(value);
-  return type.create(attrs, contentOf(schema, value, { reading, type, id: idOf(attrs) }));
+  const attrs = type.spec.tableRole === 'table' ? gatheredAttrs(value) : deltaAttrs(value);
+  const content = contentOf(schema, value, { reading, type, id: idOf(attrs) });
+  const columns = type.spec.tableRole === 'table' ? asColumns(attrs[COLUMNS_ATTR]) : null;
+  if (!columns) return type.create(attrs, content);
+  return type.create(attrs, readTableRows(columns, content.content));
 }
 
 // A node's content from its delta: a flow container's flow, or another node's children one by one.
@@ -322,5 +334,5 @@ export function readContent(schema: Schema, type: Y.Type): Node | null {
     type: top,
     id: null,
   });
-  return top.create(topAttrs(value), content);
+  return top.create(gatheredAttrs(value), content);
 }

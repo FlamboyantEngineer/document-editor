@@ -86,7 +86,7 @@ function hasPageOnlyAttr(type: Y.Type, name: string): boolean {
   );
 }
 
-// One key of the top node's record attribute (`values.document.name`), which holds a text.
+// One key of a record attribute (`values.document.name`, `columns.<id>`), which holds a text.
 const isStoredKey = (name: string | number, value: unknown) =>
   typeof name === 'string' && keyedAttrOf(name) !== null && typeof value === 'string';
 
@@ -156,13 +156,14 @@ function isKnownItem(item: Y.Item, options: ShapeOptions): boolean {
 function hasKnownAttrs(type: Y.Type, node: NodeType, options: ShapeOptions): boolean {
   if (!hasKnownSplit(type) || hasPageOnlyAttr(type, node.name)) return false;
   let known = true;
-  const root = type === options.root;
+  // The root and a table keep a record by key (DOCE-COLLAB-6.9, DOCE-TABLES-1.8).
+  const keyed = type === options.root || node.spec.tableRole === 'table';
   type.forEachAttr((value: unknown, key: string | number) => {
-    // A record held whole is refused on the root, which keeps it by key (DOCE-COLLAB-6.9).
-    if (root && isWholeRecordAttr(key)) known = false;
+    // A record held whole is refused where it is kept by key.
+    if (keyed && isWholeRecordAttr(key)) known = false;
     else if (
       !Object.hasOwn(node.spec.attrs ?? {}, key) &&
-      !(root && isStoredKey(key, value)) &&
+      !(keyed && isStoredKey(key, value)) &&
       !isLayoutAttr(type, { key, value }, options.schema)
     )
       known = false;

@@ -6,7 +6,9 @@
 
 import type { Node } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
+import { TableMap } from 'prosemirror-tables';
 import {
+  AttrStep,
   type Mappable,
   Mapping,
   ReplaceAroundStep,
@@ -56,12 +58,19 @@ export function needsInverse(log: StepLog, own: readonly number[]): boolean {
   if (first === undefined || !steps) return false;
   const mine = new Set(own);
   let region: Range[] = [];
+  let cells: Range[] = [];
   let changedBlocks = false;
   for (const [offset, step] of steps.entries()) {
     region = region.map((range) => mapRange(range, step.map));
+    cells = cells.map((range) => mapRange(range, step.map));
     if (mine.has(first + offset)) {
       if (step.blocks) region.push(step.blocks);
+      if (step.cells) cells.push(step.cells);
       changedBlocks ||= step.structural;
+    } else if (step.inserted.some((range) => cells.some((each) => overlaps(each, range)))) {
+      // Cells the writer added that another writer has typed in since: reverting the items would
+      // delete the cells with their text (DOCE-TABLES-1.8).
+      return true;
     } else if (step.blocks && replacesItems(step, changedBlocks)) {
       const { blocks } = step;
       if (region.some((range) => overlaps(range, blocks))) return true;
@@ -206,14 +215,69 @@ function inverseNow(
   return step.inverse.map(later) ?? atEdge(step.inverse, later, doc) ?? 'gone';
 }
 
+// The ids of a document's tables whose rows do not fill one grid, such as a row left without a
+// cell of a column.
+function raggedTables(doc: Node): Set<string> {
+  const ids = new Set<string>();
+  doc.descendants((node) => {
+    if (node.isTextblock) return false;
+    if (node.type.spec.tableRole !== 'table') return true;
+    if (TableMap.get(node).problems) ids.add(String(node.attrs.dataId));
+    return true;
+  });
+  return ids;
+}
+
+// Whether a step changes a table with one of the ids, or anything inside it.
+function changesTable(doc: Node, step: Step, ids: ReadonlySet<string>): boolean {
+  const at =
+    step instanceof AttrStep
+      ? step.pos
+      : step instanceof ReplaceStep || step instanceof ReplaceAroundStep
+        ? (step as unknown as { from: number }).from
+        : null;
+  if (ids.size === 0 || at === null || at > doc.content.size) return false;
+  const isTable = (node: Node | null | undefined) =>
+    node?.type.spec.tableRole === 'table' && ids.has(String(node.attrs.dataId));
+  if (isTable(doc.nodeAt(at))) return true;
+  const $at = doc.resolve(at);
+  for (let depth = $at.depth; depth > 0; depth -= 1)
+    if ($at.node(depth).type.spec.tableRole === 'table') return isTable($at.node(depth));
+  return false;
+}
+
 /**
  * The change that takes back the writer's own steps `own` (log numbers, in order) on `state`'s
  * document, mapped through every step since; null when the log no longer holds them or one of them
- * no longer applies, which would take back only part of the change.
+ * no longer applies, which would take back only part of the change. A table the undo would leave
+ * with rows of different widths, as a column insert taken back after another writer typed in the
+ * column, whose cell stays for them, is kept whole as it is (DOCE-TABLES-1.8).
  */
 export function buildInverse(
   log: StepLog,
   { own, state }: { own: readonly number[]; state: EditorState },
+): InverseChange | null {
+  const change = inverseKeeping(log, { own, state }, new Set());
+  if (!change) return null;
+  const before = raggedTables(state.doc);
+  const ragged = [...raggedTables(change.tr.doc)].filter((id) => !before.has(id));
+  return ragged.length === 0 ? change : inverseKeeping(log, { own, state }, new Set(ragged));
+}
+
+// A mapped inverse step, or 'kept' for one that changes a table kept whole.
+function inverseKept(
+  mapped: Step | 'gone' | null,
+  { doc, wholeTables }: { doc: Node; wholeTables: ReadonlySet<string> },
+): Step | 'gone' | 'kept' | null {
+  return mapped !== null && mapped !== 'gone' && changesTable(doc, mapped, wholeTables)
+    ? 'kept'
+    : mapped;
+}
+
+function inverseKeeping(
+  log: StepLog,
+  { own, state }: { own: readonly number[]; state: EditorState },
+  wholeTables: ReadonlySet<string>,
 ): InverseChange | null {
   const first = own[0];
   const steps = first === undefined ? null : stepsFrom(log, first);
@@ -238,9 +302,12 @@ export function buildInverse(
   for (const index of [...own].reverse()) {
     const offset = index - first;
     const step = steps[offset];
-    const mapped = inverseNow(step, mapping.slice(offset + 1), tr.doc);
-    keptBlock ||= mapped === 'gone';
-    if (!step || !mapped || mapped === 'gone') continue;
+    const mapped = inverseKept(inverseNow(step, mapping.slice(offset + 1), tr.doc), {
+      doc: tr.doc,
+      wholeTables,
+    });
+    keptBlock ||= mapped === 'gone' || mapped === 'kept';
+    if (!step || mapped === null || typeof mapped === 'string') continue;
     const done = tr.steps.length;
     const result = applyKeeping(tr, mapped, { inline: !step.structural, kept });
     if (result === 'failed') return null;

@@ -120,6 +120,8 @@ const CELL_ATTRS = {
   rowHeight: 'rowHeight',
   textColor: 'color',
   backgroundColor: 'background',
+  // A shared document's and an editor's own, given again when a document is read.
+  column: null,
 };
 
 /** The stored name and attributes of each built-in node type that is stored as a node. */
@@ -202,6 +204,7 @@ export const STORED_NODE_TYPES: Readonly<Record<string, StoredTypeMapping>> = Ob
       captionEnabled: 'captionEnabled',
       projectedColumnWidths: null,
       projectedHeaderRows: null,
+      columns: null,
     },
   },
   // A figure's or a table's caption, its first child in the stored format; a table's caption and
