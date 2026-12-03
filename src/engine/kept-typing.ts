@@ -5,6 +5,7 @@
 // editor, which sent it as part of the insertion, finds it left without it and marks it again, so
 // it stays the writer's pending insertion.
 
+import type { RichTextPluginContribution } from '@flamboyantengineer/ui-components/rich-text-editor';
 import type { Fragment, Mark, Node as ProseMirrorNode } from 'prosemirror-model';
 import { Plugin, PluginKey, type Transaction } from 'prosemirror-state';
 import { RemoveMarkStep, ReplaceStep, type Step } from 'prosemirror-transform';
@@ -12,7 +13,7 @@ import { addMarkInOrder } from '../model/index.js';
 import { isRemoteTransaction } from './transaction-kind.js';
 
 /** What keeping typed text needs from the editor. */
-export interface KeptTypingOptions {
+interface KeptTypingOptions {
   /** The writer, as suggestions name their writers. */
   readonly author?: (() => string | null) | undefined;
   /** Whether a transaction came from elsewhere (`isRemoteTransaction` by default). */
@@ -199,3 +200,10 @@ export function createKeptTyping(options: KeptTypingOptions = {}): Plugin {
     },
   });
 }
+
+/** Text typed into the writer's own insertion as another reader rejects it, kept theirs. */
+export const keptTyping = (options: KeptTypingOptions): RichTextPluginContribution => ({
+  name: 'kept-typing',
+  priority: 498,
+  build: () => [createKeptTyping(options)],
+});

@@ -12,7 +12,7 @@ import { decideFormatting } from './suggested-formatting.js';
 import { keepSuggestedBlock, type ReplacedBlocks } from './suggested-split.js';
 import { type Collecting, collectPiece, startCollecting } from './suggestion-collecting.js';
 import { objectText, type SuggestedObject } from './suggestion-objects.js';
-import { copiedPieces, keyOf, type Piece, piecesOf, text } from './suggestion-pieces.js';
+import { keyOf, type Piece, piecesOf, text } from './suggestion-pieces.js';
 import { suggestionsKey } from './suggestions.js';
 
 /** One suggestion: the text it inserts and deletes, and who suggested it. */
@@ -84,15 +84,12 @@ function indexSuggestions(doc: ProseMirrorNode): SuggestionIndex {
 function buildIndex(doc: ProseMirrorNode): SuggestionIndex {
   const pieces = piecesOf(doc);
   const find = joinParts(pieces);
-  const copies = copiedPieces(pieces);
   const groups = new Map<string, Collecting>();
   for (const piece of pieces) {
     const root = find(piece.key);
     const entry = groups.get(root) ?? startCollecting(piece);
     entry.keys.add(piece.key);
     groups.set(root, entry);
-    // A copy in a pending split's halves is read where it was copied from.
-    if (copies.has(piece)) continue;
     collectPiece(entry, piece, doc);
   }
   const suggestions: Suggestion[] = [];
@@ -271,7 +268,7 @@ export function decideSuggestions(
   const goes = (node: ProseMirrorNode) =>
     node.attrs.suggestionSplitKind === removedKind &&
     chosenOf(keyOf(text(node.attrs.suggestionSplitId), null)) !== null;
-  tr.doc.descendants((node, pos, parent) => {
+  tr.doc.descendants((node, pos) => {
     if (goesWithBlocks(node, goes)) {
       ranges.push([pos, pos + node.nodeSize]);
       return false;
@@ -298,13 +295,8 @@ export function decideSuggestions(
       chosen: (dataId, thread) => chosenOf(keyOf(dataId, thread)) !== null,
     });
     if (!node.isInline) return true;
-    const copiedInto =
-      parent?.attrs.suggestionSplitKind === 'insertion'
-        ? text(parent.attrs.suggestionSplitId)
-        : null;
     const deciding = { kept, removed, chosenOf, authors, decider };
-    if (decideText(tr, { node, pos, copiedInto }, deciding))
-      ranges.push([pos, pos + node.nodeSize]);
+    if (decideText(tr, { node, pos }, deciding)) ranges.push([pos, pos + node.nodeSize]);
     return false;
   });
   removeAndJoin(tr, ranges, joins);
@@ -330,24 +322,17 @@ interface DecidingText {
 // Decides the suggestion marks of an inline node: removes the kept kind's marks, crediting kept
 // insertions to their writer, and says whether the node goes. Text two writers inserted or
 // deleted alike carries two marks of a kind: the first writer keeps the credit, and it goes once.
-// Text a split copied into its halves (`markBlocksCopied`) carries the split's insertion beside the
-// one it copies, whose writer the text stays: the split's insertion credits no one.
 function decideText(
   tr: Transaction,
-  at: { node: ProseMirrorNode; pos: number; copiedInto: string | null },
+  { node, pos }: { node: ProseMirrorNode; pos: number },
   { kept, removed, chosenOf, authors, decider }: DecidingText,
 ): boolean {
-  const { node, pos, copiedInto } = at;
-  const isCopy = (mark: Mark) =>
-    text(mark.attrs.dataId) === copiedInto &&
-    node.marks.some((other) => other !== mark && other.type === kept);
   let [credited, goes] = [kept.name !== 'insertion', false];
-  const chosen = node.marks.filter((mark) => chosenOf(markKey(mark)) !== null);
-  for (const mark of [...chosen].sort((a, b) => Number(isCopy(a)) - Number(isCopy(b)))) {
+  for (const mark of node.marks.filter((each) => chosenOf(markKey(each)) !== null)) {
     goes ||= mark.type === removed;
     if (mark.type !== kept) continue;
     tr.removeMark(pos, pos + node.nodeSize, mark);
-    if (credited || isCopy(mark)) continue;
+    if (credited) continue;
     const id = chosenOf(markKey(mark)) ?? '';
     keepAuthor(tr, { node, pos }, { author: authors.get(id) ?? null, decider });
     credited = true;

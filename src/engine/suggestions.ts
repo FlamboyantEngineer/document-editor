@@ -50,26 +50,11 @@ export interface Suggesting {
 const suggestionOf = (marks: readonly Mark[], type: MarkType) =>
   marks.find((mark) => mark.type === type) ?? null;
 
-// Whether inline content is text a pending split copied into the block it inserts: it carries the
-// split's insertion beside the suggestion it copies (`markBlocksCopied`).
-function isCopied(node: ProseMirrorNode, block: ProseMirrorNode, insertion: MarkType): boolean {
-  const split: unknown = block.attrs.suggestionSplitId;
-  if (block.attrs.suggestionSplitKind !== 'insertion' || !split) return false;
-  const marks = node.marks.filter(
-    (mark) => mark.type.name === 'insertion' || mark.type.name === 'deletion',
-  );
-  return (
-    marks.some((mark) => mark.type === insertion && mark.attrs.dataId === split) &&
-    marks.some((mark) => mark.attrs.dataId !== split)
-  );
-}
-
-// The id of a suggestion of a type by the same writer that touches a position, to extend it; text
-// a split copied is the suggestion it was copied from, which does not grow there.
+// The id of a suggestion of a type by the same writer that touches a position, to extend it.
 function adjacentId(suggesting: Suggesting, pos: number, type: MarkType): string | null {
   const $pos = suggesting.tr.doc.resolve(pos);
   for (const node of [$pos.nodeBefore, $pos.nodeAfter]) {
-    if (!node || isCopied(node, $pos.parent, suggesting.insertion)) continue;
+    if (!node) continue;
     const mark = suggestionOf(node.marks, type);
     if (mark && mark.attrs.dataAuthor === suggesting.author) return String(mark.attrs.dataId);
   }
