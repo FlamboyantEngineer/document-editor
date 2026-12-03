@@ -13,7 +13,7 @@ import type { Node } from 'prosemirror-model';
 import { EditorState, type Plugin, TextSelection, type Transaction } from 'prosemirror-state';
 import { afterEach, describe, expect, it } from 'vitest';
 import { documentSchema as schema } from '../../test/document-markup.js';
-import { measureRunnerSpeed } from '../../test/runner-speed.js';
+import { calibrate, roundedReadings, runnerFactor } from '../../test/runner-speed.js';
 import { createDocumentValues } from '../engine/document-values.js';
 import { assignElementIds } from '../engine/element-ids.js';
 import { idOf } from '../engine/footnote-model.js';
@@ -283,22 +283,24 @@ describe('room change guard', () => {
     const editor = joinAs(room, 'editor');
     await settle();
     const size = room.handle.snapshot().length;
-    // The budget is the reference runner's; a slower runner scales it (DOCE-COLLAB-7.2).
-    const speed = measureRunnerSpeed();
-    const budgetMs = speed.scale(10);
-    console.info(
-      JSON.stringify({
-        calibrationLoopMs: Math.round(speed.loopMs),
-        factor: Number(speed.factor.toFixed(2)),
-        perKeystrokeBudgetMs: Number(budgetMs.toFixed(1)),
-      }),
-    );
+    // The budget is the reference runner's, scaled by the calibration timed right beside the keystrokes
+    // (DOCE-COLLAB-7.2).
+    const readings = [calibrate()];
 
     const started = performance.now();
     for (let keystroke = 0; keystroke < 50; keystroke += 1) {
       editor.edit(typeAt(`Paragraph ${String(keystroke * 19)} `, 'x'));
     }
     const perKeystrokeMs = (performance.now() - started) / 50;
+    readings.push(calibrate());
+    const budgetMs = 10 * runnerFactor(readings);
+    console.info(
+      JSON.stringify({
+        perKeystrokeMs,
+        calibrationMs: roundedReadings(readings),
+        perKeystrokeBudgetMs: Number(budgetMs.toFixed(1)),
+      }),
+    );
     await settle();
 
     expect(editor.closed).toBe(false);

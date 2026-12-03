@@ -579,6 +579,130 @@ describe('DOCE-COLLAB-7.4 DOCE-SUGGESTIONS-2.11 typing in one’s own suggestion
   });
 });
 
+describe('DOCE-COLLAB-4.15 DOCE-COLLAB-7.4 typing inside a deletion suggested at the same moment', () => {
+  // Grace suggests deleting "beta gamma" while ada types "NEW " inside it; neither has the other's
+  // change. The shared text carries a format to all it holds between the format's ends, so ada's
+  // text would take Grace's deletion.
+  const typedInside = <Name extends 'ada' | 'grace'>(first: Name) => {
+    const rights =
+      first === 'ada' ? { ada: EDITOR, grace: SUGGESTER } : { grace: SUGGESTER, ada: EDITOR };
+    const opened = room(rights as Record<'ada' | 'grace', WriterRights>);
+    const { ada, grace } = opened.writers;
+    const beta = textAt(grace.state.doc, 'beta');
+    grace.select(beta, beta + 'beta gamma'.length);
+    grace.key('Backspace');
+    ada.select(textAt(ada.state.doc, 'gamma'));
+    ada.type('NEW ');
+    opened.sync();
+    return opened;
+  };
+
+  it('keeps the text outside the deletion when the editor’s change reaches the room first', () => {
+    const { writers, refused, conflicted, room: shared } = typedInside('ada');
+    expect(refused).toEqual([]);
+    expect(conflicted).toEqual([]);
+    expect(textOf(shared())).toContain('alpha beta NEW gamma delta');
+    expect(listSuggestions(shared() as Node)).toMatchObject([
+      { author: 'grace', deleted: 'beta gamma' },
+    ]);
+    expect(writers.ada.state.doc.eq(shared() as Node)).toBe(true);
+    expect(writers.grace.state.doc.eq(shared() as Node)).toBe(true);
+  });
+
+  // An editor who deleted some of the struck text directly, a decision, restores it under the
+  // deletion, as undoing that does: the restored text takes the deletion from Grace's markers too,
+  // so the room answers it as typing it cannot tell from text typed unseen: a conflict, not a
+  // cut-off, after which the editor's reload writes the text again as typed.
+  it('answers an editor restoring text under the deletion with a conflict too', () => {
+    const opened = room({ ada: EDITOR, grace: SUGGESTER });
+    const { ada, grace } = opened.writers;
+    const beta = textAt(grace.state.doc, 'beta');
+    grace.select(beta, beta + 'beta gamma'.length);
+    grace.key('Backspace');
+    opened.sync();
+    const gamma = textAt(ada.state.doc, 'gamma');
+    const struck = ada.state.doc.nodeAt(gamma)?.marks ?? [];
+    ada.raw(ada.state.tr.delete(gamma, gamma + 'gamma'.length));
+    opened.sync();
+    ada.raw(ada.state.tr.insert(gamma, schema.text('gamma', struck)));
+    opened.sync();
+    expect(opened.refused).toEqual([]);
+    expect(opened.conflicted).toEqual(['ada']);
+    expect(listSuggestions(opened.room() as Node)).toMatchObject([
+      { author: 'grace', deleted: 'beta ' },
+    ]);
+  });
+
+  it('answers the editor with a conflict, not a cut-off, when the deletion reaches the room first', () => {
+    const { refused, conflicted, room: shared } = typedInside('grace');
+    expect(refused).toEqual([]);
+    expect(conflicted).toEqual(['ada']);
+    expect(listSuggestions(shared() as Node)).toMatchObject([
+      { author: 'grace', deleted: 'beta gamma' },
+    ]);
+  });
+});
+
+describe('DOCE-COLLAB-4.15 an editor joining paragraphs a pending deletion crosses', () => {
+  // Grace suggests deleting "three" to "gamma", across both paragraphs; ada, who may edit and
+  // decide, then joins the paragraphs. On the tree layout the join writes the second paragraph's
+  // text anew in the first, inside Grace's deletion: text moved under the deletion it already had,
+  // which her editor shall not take for text typed inside it.
+  it.each(['Delete at the end of the first', 'Backspace at the start of the second'])(
+    'keeps the moved text under the deletion when ada presses %s',
+    (how) => {
+      const opened = room({ ada: EDITOR, grace: SUGGESTER });
+      const { ada, grace } = opened.writers;
+      const three = textAt(grace.state.doc, 'three');
+      grace.select(three, textAt(grace.state.doc, 'gamma') + 'gamma'.length);
+      grace.key('Backspace');
+      opened.sync();
+      if (how.startsWith('Delete')) {
+        ada.select(textAt(ada.state.doc, 'four') + 'four'.length);
+        ada.key('Delete');
+      } else {
+        ada.select(textAt(ada.state.doc, 'alpha'));
+        ada.key('Backspace');
+      }
+      opened.sync();
+      const shared = opened.room() as Node;
+      expect(opened.refused).toEqual([]);
+      expect(opened.conflicted).toEqual([]);
+      expect(shared.childCount).toBe(1);
+      for (const word of ['three', 'alpha', 'gamma'])
+        expect(marksAt(shared, word)).toContain('deletion:grace');
+      expect(marksAt(shared, 'delta')).not.toContain('deletion:grace');
+      expect(ada.state.doc.eq(shared)).toBe(true);
+      expect(grace.state.doc.eq(shared)).toBe(true);
+    },
+  );
+});
+
+describe('DOCE-COLLAB-4.15 an editor joining paragraphs a deletion suggested at the same moment crosses', () => {
+  // Grace strikes "four" to "beta" across both paragraphs while ada, who has not seen it, joins
+  // them, and ada's join reaches the room first. On the tree layout the join writes "alpha beta
+  // gamma delta" anew at the end of the first paragraph, inside Grace's deletion there: she struck
+  // "alpha beta" and keeps it struck, while "gamma delta", which she never struck, is not.
+  it('keeps the struck words struck and leaves the rest plain', () => {
+    const opened = room({ ada: EDITOR, grace: SUGGESTER });
+    const { ada, grace } = opened.writers;
+    grace.select(textAt(grace.state.doc, 'four'), textAt(grace.state.doc, 'beta') + 'beta'.length);
+    grace.key('Backspace');
+    ada.select(textAt(ada.state.doc, 'four') + 'four'.length);
+    ada.key('Delete');
+    opened.sync();
+    const shared = opened.room() as Node;
+    expect(opened.refused).toEqual([]);
+    expect(shared.childCount).toBe(1);
+    for (const word of ['four', 'alpha', 'beta'])
+      expect(marksAt(shared, word)).toContain('deletion:grace');
+    for (const word of ['gamma', 'delta'])
+      expect(marksAt(shared, word)).not.toContain('deletion:grace');
+    expect(ada.state.doc.eq(shared)).toBe(true);
+    expect(grace.state.doc.eq(shared)).toBe(true);
+  });
+});
+
 describe('DOCE-COLLAB-7.4 what stays refused beside text another writer’s change took away', () => {
   const plainAt = (writer: GuardedWriter, pos: number, text: string) =>
     writer.raw(writer.state.tr.insertText(text, pos));

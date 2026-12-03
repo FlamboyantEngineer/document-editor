@@ -7,9 +7,9 @@ import {
 import * as Y from '@y/y';
 import type { Node } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
-import { beforeAll, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { documentSchema as schema } from '../../test/document-markup.js';
-import { measureRunnerSpeed, type RunnerSpeed } from '../../test/runner-speed.js';
+import { calibrate, roundedReadings, runnerFactor } from '../../test/runner-speed.js';
 import type { DocumentFile } from '../model/index.js';
 import { writeRoomDocument } from './convert.js';
 import { readContent } from './delta.js';
@@ -68,33 +68,17 @@ function prepareUpdates(doc: Y.Doc): Uint8Array[] {
   });
 }
 
-const CASES = [
+it.each([
   { paragraphs: 200, proposals: 0, medianBudget: 5 },
   { paragraphs: 1000, proposals: 0, medianBudget: 12 },
   { paragraphs: 3000, proposals: 0, medianBudget: 35 },
   { paragraphs: 1000, proposals: 500, medianBudget: 20 },
-];
-
-// The budgets are the reference runner's; a slower runner scales them (DOCE-COLLAB-7.2).
-let speed: RunnerSpeed;
-beforeAll(() => {
-  speed = measureRunnerSpeed();
-  console.info(
-    JSON.stringify({
-      calibrationLoopMs: Math.round(speed.loopMs),
-      factor: Number(speed.factor.toFixed(2)),
-      medianBudgetsMs: CASES.map(({ paragraphs, proposals, medianBudget }) => ({
-        paragraphs,
-        proposals,
-        ms: Number(speed.scale(medianBudget).toFixed(1)),
-      })),
-    }),
-  );
-});
-
-it.each(CASES)(
+])(
   'DOCE-COLLAB-7.2 checks semantic shadow and live follow at $paragraphs paragraphs and $proposals proposals',
   async ({ paragraphs, proposals, medianBudget }) => {
+    // The budget is the reference runner's, scaled by the calibration timed before the room is set
+    // up, whose garbage the setup collects, and right after the frames (DOCE-COLLAB-7.2).
+    const readings = [calibrate()];
     const file: DocumentFile = {
       formatVersion: 1,
       template: null,
@@ -176,13 +160,25 @@ it.each(CASES)(
         expect(checked).toBe(before + 1);
         if (index >= 5) samples.push(elapsed);
       }
+      readings.push(calibrate());
+      const factor = runnerFactor(readings);
       samples.sort((a, b) => a - b);
       const median = samples[10];
       const p95 = samples[19];
+      console.info(
+        JSON.stringify({
+          paragraphs,
+          proposals,
+          medianMs: median,
+          p95Ms: p95,
+          calibrationMs: roundedReadings(readings),
+          factor: Number(factor.toFixed(2)),
+          medianBudgetMs: Number((medianBudget * factor).toFixed(1)),
+        }),
+      );
       expect(closed).toBe(false);
       expect(median).toBeDefined();
-      expect(median).toBeLessThan(speed.scale(medianBudget));
-      console.info(JSON.stringify({ paragraphs, proposals, medianMs: median, p95Ms: p95 }));
+      expect(median).toBeLessThan(medianBudget * factor);
       const settled = new Y.Doc();
       Y.applyUpdate(settled, handle.snapshot());
       expect(
