@@ -29,7 +29,6 @@ const EDITING_KEYS = [
   'comment-draft',
   'comment-anchors',
   'suggestion-refusal',
-  'decision-repair',
   'kept-typing',
   'suggested-break-signs',
   'math-views',

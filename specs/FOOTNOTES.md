@@ -26,7 +26,6 @@ After each of the writer's changes, `createFootnotes()`, which the editing plugi
 - a marker with no entry gets one in its page's footnote area, with its kept text or empty;
 - a marker in another section than its entry, as after its paragraph is moved there, takes the entry to its own footnote area, with its text;
 - a marker repeated for one id, as a copy and paste makes, keeps its id where the original was, and each copy becomes a footnote of its own with a new id and a copy of the text; markers that already shared one id before the change keep it (DOCE-FOOTNOTES-1.9);
-- a marker a pending suggested split or join copied into the blocks it inserts (DOCE-SUGGESTIONS-1.4), whose footnote its struck block cites too, is that footnote's marker, not a copy: it keeps the footnote's id, and the footnote keeps one entry, listed and numbered once, whichever way the suggestion is decided;
 - an entry repeated for one id is deleted;
 - each footnote area lists its entries in marker order.
 
