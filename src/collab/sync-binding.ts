@@ -15,6 +15,7 @@ import { type AnyDelta, readContent, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import { historySendOf } from './history-sends.js';
 import { repeatedIdRepairs } from './id-repair.js';
+import { inheritedDeletions, withdrawInherited } from './inherited-deletions.js';
 import { editsToDelta } from './move-edits.js';
 import { createMoveJournal, type MoveJournal } from './move-journal.js';
 import { findMoveRepairs } from './move-repair.js';
@@ -207,7 +208,16 @@ function watchMoves(source: BindingSource, synced: () => Node) {
     // every origin being remote by default would count, and the repairs themselves are not. The
     // flowing layout keeps text where it was typed and needs none (DOCE-COLLAB-6.10).
     const before = befores.get(transaction);
-    if (!before || transaction.origin === by || source.layout === 'flow') return;
+    if (!before || transaction.origin === by) return;
+    // Text typed inside the reader's own suggested deletion before it reached its writer, in either
+    // layout (DOCE-COLLAB-4.15).
+    const inherited = inheritedDeletions(transaction, source.doc.clientID);
+    if (inherited.length > 0)
+      source.doc.transact((repairing) => {
+        withdrawInherited(inherited);
+        journal.record(repairing);
+      }, by);
+    if (source.layout === 'flow') return;
     const unconfirmed = unconfirmedOf(source);
     repairMoves(source, { transaction, journal, before, after: synced(), unconfirmed }, by);
   };
