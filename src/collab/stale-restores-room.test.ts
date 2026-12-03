@@ -1,7 +1,9 @@
 // A writer's plain insertion inside a run another writer takes off at the same moment, in a room
 // with and without a guard, in either order: the run comes off all of it, nobody's text spreads
 // a mark over the rest of the paragraph, and nobody is cut off (DOCE-COLLAB-4.14, DOCE-COLLAB-7.8).
+// And a writer's format changes one after another keep the values the writer gave each.
 import type { Mark, Node } from 'prosemirror-model';
+import type { Transaction } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { editingRoom, runOn } from '../../test/editing-room-fixtures.js';
@@ -31,6 +33,17 @@ function marked(doc: Node | null, name: string): string {
     return true;
   });
   return text;
+}
+
+// Each text that carries the named mark, with the mark's attributes.
+function runsOf(doc: Node | null, name: string): string[] {
+  const runs: string[] = [];
+  doc?.descendants((node) => {
+    const on = node.isText ? node.marks.find((each) => each.type.name === name) : undefined;
+    if (on) runs.push(`${node.text ?? ''} ${JSON.stringify(on.attrs)}`);
+    return true;
+  });
+  return runs;
 }
 
 const plainInsert = (doc: Node, after: string, text: string) => {
@@ -99,6 +112,65 @@ describe('a plain insertion inside a run another writer takes off, in a room wit
   }
 });
 
+describe('a format change inside a run another writer takes off', () => {
+  for (const first of ['part', 'whole'] as const)
+    it.each(LAYOUTS)(
+      `DOCE-COLLAB-4.14 takes bold off the whole run when the ${first} removal reaches the room first (%s layout)`,
+      (layout) => {
+        const room = editingRoom(
+          documentSchema.node('doc', null, [
+            documentSchema.node('paragraph', null, [
+              documentSchema.text('The system shall report '),
+              documentSchema.text('each fault', [mark('strong')]),
+              documentSchema.text(' within one second.'),
+            ]),
+          ]),
+          first === 'part' ? ['ada', 'linus'] : ['linus', 'ada'],
+          layout,
+        );
+        const [ada, linus] = first === 'part' ? room.readers : [...room.readers].reverse();
+        if (!ada || !linus) throw new Error('The room has no readers.');
+        const part = textAt(ada.state.doc, 'ch fault');
+        ada.dispatch(ada.state.tr.removeMark(part, part + 2, mark('strong')));
+        const from = textAt(linus.state.doc, 'each');
+        linus.dispatch(linus.state.tr.removeMark(from, from + 'each fault'.length, mark('strong')));
+        room.settle();
+        expect(marked(room.shared(), 'strong')).toBe(
+          'The system shall report each fault within one second.',
+        );
+        for (const reader of room.readers)
+          expect(reader.state.doc.eq(room.shared() as Node)).toBe(true);
+      },
+    );
+
+  for (const first of ['part', 'whole'] as const)
+    it(`DOCE-COLLAB-7.8 admits a part of bold taken off while another editor takes off all, the ${first} removal first`, () => {
+      const paragraph = [
+        {
+          type: 'paragraph',
+          attrs: { id: 'a0000001' },
+          content: [{ type: 'text', text: SENTENCE }],
+        },
+      ];
+      const rights =
+        first === 'part' ? { ada: EDITOR, linus: EDITOR } : { linus: EDITOR, ada: EDITOR };
+      const { writers, sync, refused, room } = guardedWriters(paragraph, rights);
+      const { ada, linus } = writers;
+      sync();
+      const from = textAt(linus.state.doc, 'each');
+      const to = from + 'each fault'.length;
+      linus.dispatch(linus.state.tr.addMark(from, to, mark('strong')));
+      sync();
+      const part = textAt(ada.state.doc, 'ch fault');
+      ada.dispatch(ada.state.tr.removeMark(part, part + 2, mark('strong')));
+      linus.dispatch(linus.state.tr.removeMark(from, to, mark('strong')));
+      sync();
+      expect(refused).toEqual([]);
+      expect(marked(room(), 'strong')).toBe(SENTENCE);
+      for (const writer of [ada, linus]) expect(writer.state.doc.eq(room() as Node)).toBe(true);
+    });
+});
+
 describe('a plain insertion inside a run another writer takes off, in a guarded room', () => {
   const paragraph = [
     { type: 'paragraph', attrs: { id: 'a0000001' }, content: [{ type: 'text', text: SENTENCE }] },
@@ -155,4 +227,85 @@ describe('a plain insertion inside a run another writer takes off, in a guarded 
       for (const writer of [ada, linus]) expect(writer.state.doc.eq(room() as Node)).toBe(true);
     });
   }
+});
+
+describe("a writer's format changes one after another", () => {
+  const MARKS = [
+    [
+      'link',
+      { href: 'https://a.example', dataId: 'l0000001' },
+      { href: 'https://b.example', dataId: 'l0000002' },
+    ],
+    ['reference', { targetId: 't0000001' }, { targetId: 't0000002' }],
+    ['contributor', { dataAuthor: 'grace' }, { dataAuthor: 'ada' }],
+    ['code', { dataId: 'c0000001' }, { dataId: 'c0000002' }],
+  ] as const;
+  const PLACES = [
+    ['three', 'in the same paragraph'],
+    ['beta', 'in the next paragraph'],
+  ] as const;
+  const start = () =>
+    documentSchema.node('doc', null, [
+      documentSchema.node('paragraph', null, [documentSchema.text('one two three')]),
+      documentSchema.node('paragraph', null, [documentSchema.text('alpha beta gamma')]),
+    ]);
+  const give = (
+    reader: { state: { doc: Node; tr: Transaction }; dispatch(tr: Transaction): void },
+    word: string,
+    name: string,
+    attrs: Record<string, unknown>,
+  ) => {
+    const from = textAt(reader.state.doc, word);
+    reader.dispatch(reader.state.tr.addMark(from, from + word.length, mark(name, attrs)));
+  };
+
+  for (const [name, first, second] of MARKS)
+    for (const [word, place] of PLACES)
+      it.each(LAYOUTS)(
+        `DOCE-COLLAB-4.14 keeps both ${name} marks a writer gives ${place}, each sent on its own (%s layout)`,
+        (layout) => {
+          const room = editingRoom(start(), ['ada', 'linus'], layout);
+          const [ada] = room.readers;
+          if (!ada) throw new Error('The room has no readers.');
+          give(ada, 'two', name, first);
+          room.settle();
+          give(ada, word, name, second);
+          const meant = runsOf(ada.state.doc, name);
+          room.settle();
+          expect(meant).toHaveLength(2);
+          expect(runsOf(room.shared(), name)).toEqual(meant);
+          for (const reader of room.readers) expect(runsOf(reader.state.doc, name)).toEqual(meant);
+        },
+      );
+
+  for (const [word, place] of PLACES)
+    it(`DOCE-COLLAB-7.8 admits both links an editor gives ${place}, each sent on its own, in a guarded room`, () => {
+      const paragraphs = [
+        {
+          type: 'paragraph',
+          attrs: { id: 'a0000001' },
+          content: [{ type: 'text', text: 'one two three' }],
+        },
+        {
+          type: 'paragraph',
+          attrs: { id: 'a0000002' },
+          content: [{ type: 'text', text: 'alpha beta gamma' }],
+        },
+      ];
+      const { writers, sync, refused, room } = guardedWriters(paragraphs, {
+        ada: EDITOR,
+        linus: EDITOR,
+      });
+      sync();
+      give(writers.ada, 'two', 'link', MARKS[0][1]);
+      sync();
+      give(writers.ada, word, 'link', MARKS[0][2]);
+      const meant = runsOf(writers.ada.state.doc, 'link');
+      sync();
+      expect(refused).toEqual([]);
+      expect(meant).toHaveLength(2);
+      expect(runsOf(room(), 'link')).toEqual(meant);
+      for (const writer of Object.values(writers))
+        expect(runsOf(writer.state.doc, 'link')).toEqual(meant);
+    });
 });
