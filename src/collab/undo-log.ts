@@ -29,6 +29,7 @@ import {
 import { readCollabChange } from './sync.js';
 import { readCollabRebase } from './sync-bring.js';
 import { narrowInverse } from './undo-narrow.js';
+import { restyledRange, restyleInverse } from './undo-restyle.js';
 
 /**
  * Whose a logged step is: the writer's own (an undo takes it back), another writer's, derived
@@ -52,10 +53,17 @@ export interface LoggedStep {
   readonly cells: Range | null;
   /** The writer's own steps: the step that takes it back, on the document after it. */
   readonly inverse: Step | null;
+  /**
+   * A step the undo manager made by reverting items that changed only marks and block attributes:
+   * the mark and attribute steps that take it back, in place of `inverse`.
+   */
+  readonly restyle: readonly Step[] | null;
   /** The writer's own change of a table's columns: each column it changed, with its key before. */
   readonly columns: ColumnChanges | null;
   /** Another writer's steps: what it inserted, in the document after it. */
   readonly inserted: readonly Range[];
+  /** Another writer's step that changed only marks and block attributes: where, after it. */
+  readonly restyled: Range | null;
   /** The number of the logged step it takes back, for a step of an undo made as steps; else null. */
   readonly mirror: number | null;
 }
@@ -267,8 +275,10 @@ function logStep(
         : reverted
           ? narrowInverse(step, before, after)
           : step.invert(before),
+    restyle: kind === 'own' && reverted && !identity ? restyleInverse(before, after) : null,
     columns: kind === 'own' ? changedColumns(step, before) : null,
     inserted,
+    restyled: kind === 'other' ? restyledRange(step, before, after) : null,
     mirror,
   };
   return logged;
