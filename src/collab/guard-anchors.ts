@@ -4,6 +4,7 @@ import { listSuggestions, type Suggestion } from '../engine/suggestion-decisions
 import type { GuardPermissions } from './guard-comments.js';
 import { mayChangeOthersSuggestions } from './guard-others.js';
 import { createGuardPositions, type GuardPositions } from './guard-positions.js';
+import { isRetyped } from './guard-retyped.js';
 import type { RoomScope } from './room-scope.js';
 
 export interface GuardAnchor {
@@ -266,14 +267,12 @@ function movedWithSplit(
   now: { from: number; to: number; author: string | null },
 ): boolean {
   if (held.author !== now.author) return false;
+  if (isRetyped({ before, after }, held, now)) return true;
   if (textOf(before, held) !== textOf(after, now)) {
     // A suggested break added inside its text, or one taken out of it again, moves part of its
     // text into another block, its words the same.
     return breakReading(before, held, after) === breakReading(after, now, before);
   }
-  // On the tree layout a change of its block's type writes the block's text anew in a new block.
-  const [was, is] = [before.resolve(held.from).parent, after.resolve(now.from).parent];
-  if (was.type !== is.type && was.attrs.dataId && was.attrs.dataId === is.attrs.dataId) return true;
   const decided = struckSplitAt(before, held.from);
   const restored = struckSplitAt(after, now.from);
   const joined = breakAt(before, held.from);
