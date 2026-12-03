@@ -53,6 +53,17 @@ function tablesById(doc: Node): Map<string, Node> {
   return tables;
 }
 
+/** The ids of the tables inside a range of a document. */
+export function tablesWithin(doc: Node, [from, to]: Range): string[] {
+  const ids: string[] = [];
+  doc.nodesBetween(from, to, (node) => {
+    if (node.isTextblock) return false;
+    if (node.type.spec.tableRole === 'table') ids.push(String(node.attrs.dataId));
+    return true;
+  });
+  return ids;
+}
+
 /** A table an undo changed, at `pos`, with the rows the shared document reads it with. */
 interface TableRead {
   readonly pos: number;

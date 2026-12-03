@@ -4,7 +4,7 @@
 // (DOCE-COLLAB-6.11). What another writer inserted since stays: text is kept out of what the undo
 // deletes, and a block holding it, such as a table they typed in, stays whole.
 
-import type { Node } from 'prosemirror-model';
+import type { Fragment, Node } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import {
   type Mappable,
@@ -15,7 +15,7 @@ import {
   type Step,
 } from 'prosemirror-transform';
 import type { LoggedStep, Range, StepLog } from './undo-log.js';
-import { tableInverse, tableReads, writeReads } from './undo-tables.js';
+import { tableInverse, tableReads, tablesWithin, writeReads } from './undo-tables.js';
 
 /** An undo made as steps: the change, and whether it kept a block for another writer's text. */
 interface InverseChange {
@@ -25,6 +25,8 @@ interface InverseChange {
   readonly mirrors: readonly (number | null)[];
   /** What other writers inserted since that holds text, where it now is. */
   readonly inserted: readonly Range[];
+  /** The tables inside the blocks it kept whole for another writer's text. */
+  readonly keptTables: ReadonlySet<string>;
 }
 
 const mapRange = ([from, to]: Range, map: Mappable): Range => [map.map(from, -1), map.map(to, 1)];
@@ -175,16 +177,43 @@ function putBack(tr: Transaction, step: ReplaceStep, inline: boolean): Applied {
   return result === 'failed' && !inline ? 'kept' : result;
 }
 
+// Whether content holds inline content, such as text another writer wrote.
+function holdsText(content: Fragment): boolean {
+  let holds = false;
+  content.descendants((node) => {
+    holds ||= node.isInline;
+    return !holds;
+  });
+  return holds;
+}
+
 // Whether the pieces are the whole range, in one piece.
 const isWhole = (pieces: readonly Range[], [from, to]: Range) =>
   pieces.length === 1 && pieces[0]?.[0] === from && pieces[0][1] === to;
 
+// Deletes the pieces of a step's range outside the blocks kept whole for another writer's text,
+// and puts back what the step put back where no block is kept. Blocks kept whole while the step
+// puts back text they replaced would hold the text twice; empty blocks they replaced, as the empty
+// paragraph a table was inserted in, stay out: the kept blocks stand in their place.
+function deleteAround(
+  tr: Transaction,
+  step: ReplaceStep,
+  { blocks, pieces, keptTables }: { blocks: Range[]; pieces: Range[]; keptTables: Set<string> },
+): Applied {
+  if (blocks.length > 0 && holdsText(step.slice.content)) return 'failed';
+  for (const block of blocks) for (const id of tablesWithin(tr.doc, block)) keptTables.add(id);
+  for (const [from, to] of pieces.reverse()) tr.delete(from, to);
+  if (blocks.length > 0) return 'kept';
+  if (step.slice.size > 0) tr.replace(step.from, step.from, step.slice);
+  return 'applied';
+}
+
 // Applies one mapped inverse step, keeping another writer's insertions: whether it kept a block, or
-// failed when the step no longer applies.
+// failed when the step no longer applies. The tables of blocks it kept go in `keptTables`.
 function applyKeeping(
   tr: Transaction,
   step: Step,
-  { inline, kept }: { inline: boolean; kept: Range[] },
+  { inline, kept, keptTables }: { inline: boolean; kept: Range[]; keptTables: Set<string> },
 ): Applied {
   if (step instanceof ReplaceAroundStep) return applyAround(tr, step);
   if (!(step instanceof ReplaceStep)) return applyExactly(tr, step);
@@ -196,11 +225,7 @@ function applyKeeping(
   // Nothing to keep inside, and for text, all of it in one block: the step applies as it is.
   if (inside.length === 0 && (!inline || isWhole(pieces, range)))
     return applyOrFit(tr, step, inline);
-  // Blocks kept whole while the step puts back what they replaced would hold the text twice.
-  if (blocks.length > 0 && step.slice.size > 0) return 'failed';
-  for (const [from, to] of pieces.reverse()) tr.delete(from, to);
-  if (step.slice.size > 0) tr.replace(step.from, step.from, step.slice);
-  return blocks.length > 0 ? 'kept' : 'applied';
+  return deleteAround(tr, step, { blocks, pieces, keptTables });
 }
 
 // The step that takes back a logged step, mapped onto the document as it now is; null when there is
@@ -210,16 +235,6 @@ function inverseNow(step: LoggedStep, later: Mappable, doc: Node): Step | 'gone'
   if (!step.inverse) return null;
   if (!step.structural) return step.inverse.map(later);
   return step.inverse.map(later) ?? atEdge(step.inverse, later, doc) ?? 'gone';
-}
-
-// Whether a range of the document holds inline content, such as text another writer wrote.
-function holdsInline(doc: Node, [from, to]: Range): boolean {
-  let holds = false;
-  doc.nodesBetween(from, to, (node) => {
-    holds ||= node.isInline;
-    return !holds;
-  });
-  return holds;
 }
 
 /**
@@ -237,8 +252,11 @@ export function buildInverse(
   const first = inverseKeeping(log, { own, state }, new Set());
   if (!first) return null;
   const { reads, lost } = tableReads(first, state.doc);
-  if (lost.size === 0) return writeReads(first, reads);
-  const change = inverseKeeping(log, { own, state }, lost);
+  // A table kept whole stays as it is: the writer's own steps inside it, such as the columns it
+  // was made with, are kept with it, or the undo would rewrite what another writer typed in.
+  const whole = new Set([...lost, ...first.keptTables]);
+  if (whole.size === 0) return writeReads(first, reads);
+  const change = inverseKeeping(log, { own, state }, whole);
   return change && writeReads(change, tableReads(change, state.doc).reads);
 }
 
@@ -266,9 +284,10 @@ function inverseKeeping(
         return [later.map(from, 1), later.map(to, -1)];
       }),
     )
-    .filter((range) => holdsInline(state.doc, range));
+    .filter(([from, to]) => to > from && holdsText(state.doc.slice(from, to).content));
   const tr = state.tr;
   const mirrors: (number | null)[] = [];
+  const keptTables = new Set<string>();
   let keptBlock = false;
   for (const index of [...own].reverse()) {
     const offset = index - first;
@@ -282,7 +301,7 @@ function inverseKeeping(
     keptBlock ||= mapped === 'gone' || mapped === 'kept';
     if (mapped === null || typeof mapped === 'string') continue;
     const done = tr.steps.length;
-    const result = applyKeeping(tr, mapped, { inline: !step.structural, kept });
+    const result = applyKeeping(tr, mapped, { inline: !step.structural, kept, keptTables });
     if (result === 'failed') return null;
     keptBlock ||= result === 'kept';
     const applied = tr.steps.slice(done).map((each) => each.getMap());
@@ -293,5 +312,5 @@ function inverseKeeping(
       return [now.map(from, 1), now.map(to, -1)];
     });
   }
-  return { tr, kept: keptBlock, mirrors, inserted: kept };
+  return { tr, kept: keptBlock, mirrors, inserted: kept, keptTables };
 }

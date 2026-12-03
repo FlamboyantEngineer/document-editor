@@ -10,8 +10,9 @@ import { CONTENT_TYPE, readContent, writeContent } from '../src/collab/delta.js'
 import type { GuardPermissions } from '../src/collab/guard-comments.js';
 import { openRoomChangeGuard } from '../src/collab/room-change-guard.js';
 import { createCollabSync } from '../src/collab/sync.js';
+import { createCollabUndo } from '../src/collab/undo.js';
 import { withElementIds } from '../src/engine/element-ids.js';
-import { createDocumentEditing, documentKeys } from '../src/engine/index.js';
+import { createDocumentEditing, documentKeys, undoCommand } from '../src/engine/index.js';
 import { suggestionRefusalOf } from '../src/engine/suggestion-refusal.js';
 import { isRemoteTransaction } from '../src/engine/transaction-kind.js';
 import { writerChange } from '../src/engine/writer-change.js';
@@ -40,6 +41,8 @@ export interface GuardedWriter {
   key(name: string): void;
   /** Runs a command as the writer. */
   run(command: Command): void;
+  /** Takes back the writer's own last change in the room, as the editor's undo key does. */
+  undo(): boolean;
   /** Why the editor refused the writer's last change, if it did. */
   refusal(): string | null;
 }
@@ -136,6 +139,7 @@ function writerOf(start: Node, doc: Y.Doc, name: string, rights: WriterRights) {
         isRemoteOrigin: (origin) => origin === 'network',
         schedule: (run) => scheduled.push(run),
       }),
+      createCollabUndo({ captureTimeout: 0 }),
     ],
   });
   // Plugin views that paint, such as code highlighting, read the view's document.
@@ -192,6 +196,15 @@ function writerOf(start: Node, doc: Y.Doc, name: string, rights: WriterRights) {
     run(command) {
       command(state, writer.dispatch);
     },
+    // The undo commits through the editor's dispatch body, as the editor's view does.
+    undo: () =>
+      undoCommand(state, writer.dispatch, {
+        ...view,
+        get state() {
+          return state;
+        },
+        dispatch: writer.dispatch,
+      } as never),
     refusal: () => suggestionRefusalOf(state)?.reason ?? null,
   };
   return { writer, flush: () => scheduled.splice(0).forEach((run) => run()) };
