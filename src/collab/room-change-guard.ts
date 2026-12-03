@@ -1,6 +1,7 @@
 import type * as Y from '@y/y';
 import type { Node, Schema } from 'prosemirror-model';
 import { hasGuardAnchors } from './guard-anchors.js';
+import { checkReading } from './guard-check.js';
 import {
   checkCommentChanges,
   type GuardPermissions,
@@ -9,7 +10,7 @@ import {
 import { checkDocumentChange } from './guard-content.js';
 import { createGuardDecisions } from './guard-decisions.js';
 import { hasElementIdFault } from './guard-element-ids.js';
-import { createGuardPositions, type GuardPositions } from './guard-positions.js';
+import type { GuardPositions } from './guard-positions.js';
 import { hasGuardedShape } from './guard-shape.js';
 import { type GuardSnapshot, readGuardRecords, watchGuardSnapshots } from './guard-snapshots.js';
 import { laysOthersSuggestion } from './guard-suggestion-runs.js';
@@ -73,7 +74,7 @@ function checkSnapshot(
   const exact = options.snapshots.content(before.scope);
   const after = exact === undefined ? options.snapshots.fitted(before.scope) : exact;
   if (after === undefined) return false;
-  after?.check();
+  if (after) checkReading(after);
   const allowed = allowedChange(before, after, { ...options, fitted: exact === undefined });
   if (allowed === false) return false;
   // Element ids the change leaves missing or shared are refused as a merge that does not fit:
@@ -89,6 +90,7 @@ function keepsOthersSuggestions(
   before: GuardSnapshot,
   after: Node | null,
   options: {
+    snapshots: ReturnType<typeof watchGuardSnapshots>;
     empty: Node;
     author: string | null;
     permissions: GuardPermissions;
@@ -100,7 +102,7 @@ function keepsOthersSuggestions(
   const { permissions, author, fitted } = options;
   if (!after) return true;
   let built: GuardPositions | null = null;
-  const positions = () => (built ??= createGuardPositions(scope.content, after));
+  const positions = () => (built ??= options.snapshots.positions(scope, after));
   const anchors = { scope, actor: author, permissions, before: before.content, fitted, positions };
   if (!hasGuardAnchors(before.anchors, after, anchors)) return false;
   if (fitted) return true;
@@ -116,6 +118,7 @@ function allowedChange(
   before: GuardSnapshot,
   after: Node | null,
   options: {
+    snapshots: ReturnType<typeof watchGuardSnapshots>;
     empty: Node;
     actor: string;
     author: string | null;
