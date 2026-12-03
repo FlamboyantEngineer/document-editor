@@ -7,6 +7,7 @@
 import type { Fragment, Node } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import {
+  AddMarkStep,
   type Mappable,
   Mapping,
   ReplaceAroundStep,
@@ -14,6 +15,7 @@ import {
   replaceStep,
   type Step,
 } from 'prosemirror-transform';
+import { addMarkInOrder } from '../model/schema/mark-order.js';
 import type { LoggedStep, Range, StepLog } from './undo-log.js';
 import { tableInverse, tableReads, tablesWithin, writeReads } from './undo-tables.js';
 
@@ -50,6 +52,10 @@ function stepsFrom(log: StepLog, first: number): LoggedStep[] | null {
 const replacesItems = (step: LoggedStep, changedBlocks: boolean) =>
   step.mirror !== null || (step.kind === 'other' && (changedBlocks || step.structural));
 
+// Whether another writer's step changed only marks over the places in `region`.
+const restyles = ({ restyled }: LoggedStep, region: readonly Range[]) =>
+  restyled !== null && region.some((range) => overlaps(range, restyled));
+
 /**
  * Whether the writer's own steps `own` (log numbers, in order) need taking back as steps rather than
  * by the undo manager: another writer has since changed the blocks they changed, and either side
@@ -73,6 +79,9 @@ export function needsInverse(log: StepLog, own: readonly number[]): boolean {
     } else if (step.inserted.some((range) => cells.some((each) => overlaps(each, range)))) {
       // Cells the writer added that another writer has typed in since: reverting the items would
       // delete the cells with their text (DOCE-TABLES-1.8).
+      return true;
+    } else if (restyles(step, region)) {
+      // Another writer's marks over the place: text the manager put back there would take them on.
       return true;
     } else if (step.blocks && replacesItems(step, changedBlocks)) {
       const { blocks } = step;
@@ -271,6 +280,66 @@ export function buildInverse(
   return change && writeReads(change, tableReads(change, state.doc).reads);
 }
 
+// Takes back a step that changed only marks and block attributes by its mark and attribute steps,
+// mapped onto the document as it now is: a mark it puts back stays off what other writers inserted
+// since and takes its place among their marks in canonical order, and a part whose place is gone
+// is left out.
+function applyRestyle(
+  tr: Transaction,
+  parts: readonly Step[],
+  { later, kept }: { later: Mappable; kept: readonly Range[] },
+): void {
+  for (const part of parts) {
+    const mapped = part.map(later);
+    if (!(mapped instanceof AddMarkStep)) {
+      if (mapped) tr.maybeStep(mapped);
+      continue;
+    }
+    for (const [from, to] of textPieces(tr.doc, [mapped.from, mapped.to], kept))
+      addMarkInOrder(tr, { from, to }, mapped.mark);
+  }
+}
+
+// Records the steps an undo applied for one logged step: their maps go on the mapping, and a single
+// step that takes the logged step back alone mirrors it (`markMirrors`).
+function record(
+  applied: readonly Step[],
+  { mapping, mirrors }: { mapping: Mapping; mirrors: (number | null)[] },
+  taken: { offset: number; index: number } | null,
+): void {
+  const alone = applied.length === 1 ? taken : null;
+  for (const each of applied) mapping.appendMap(each.getMap(), alone?.offset);
+  mirrors.push(...applied.map(() => alone?.index ?? null));
+}
+
+// The mapping through the logged steps from `first` on. A step an earlier undo took back and the
+// step that did map through each other as through nothing, so a change the undo put back is found
+// where it was.
+function mappingFrom(steps: readonly LoggedStep[], first: number): Mapping {
+  const mapping = new Mapping();
+  for (const step of steps) {
+    const mirror = step.mirror !== null && step.mirror >= first ? step.mirror - first : undefined;
+    mapping.appendMap(step.map, mirror);
+  }
+  return mapping;
+}
+
+// What other writers inserted since, where it now is, that holds text: empty blocks they added,
+// such as the cells of a column, go with the blocks the undo takes out.
+function insertedSince(
+  steps: readonly LoggedStep[],
+  { mapping, doc }: { mapping: Mapping; doc: Node },
+): Range[] {
+  return steps
+    .flatMap((step, offset) =>
+      step.inserted.map(([from, to]): Range => {
+        const later = mapping.slice(offset + 1);
+        return [later.map(from, 1), later.map(to, -1)];
+      }),
+    )
+    .filter(([from, to]) => to > from && holdsText(doc.slice(from, to).content));
+}
+
 function inverseKeeping(
   log: StepLog,
   { own, state }: { own: readonly number[]; state: EditorState },
@@ -279,23 +348,8 @@ function inverseKeeping(
   const first = own[0];
   const steps = first === undefined ? null : stepsFrom(log, first);
   if (first === undefined || !steps) return null;
-  // A step an earlier undo took back and the step that did map through each other as through
-  // nothing, so a change the undo put back is found where it was.
-  const mapping = new Mapping();
-  for (const step of steps) {
-    const mirror = step.mirror !== null && step.mirror >= first ? step.mirror - first : undefined;
-    mapping.appendMap(step.map, mirror);
-  }
-  // What other writers inserted since, where it now is, that holds text: empty blocks they added,
-  // such as the cells of a column, go with the blocks the undo takes out.
-  let kept: Range[] = steps
-    .flatMap((step, offset) =>
-      step.inserted.map(([from, to]): Range => {
-        const later = mapping.slice(offset + 1);
-        return [later.map(from, 1), later.map(to, -1)];
-      }),
-    )
-    .filter(([from, to]) => to > from && holdsText(state.doc.slice(from, to).content));
+  const mapping = mappingFrom(steps, first);
+  let kept = insertedSince(steps, { mapping, doc: state.doc });
   const tr = state.tr;
   const mirrors: (number | null)[] = [];
   const keptTables = new Set<string>();
@@ -305,6 +359,12 @@ function inverseKeeping(
     const step = steps[offset];
     if (!step) continue;
     const later = mapping.slice(offset + 1);
+    if (step.restyle) {
+      const done = tr.steps.length;
+      applyRestyle(tr, step.restyle, { later, kept });
+      record(tr.steps.slice(done), { mapping, mirrors }, null);
+      continue;
+    }
     const mapped = tableInverse(step, inverseNow(step, later, tr.doc), {
       doc: tr.doc,
       wholeTables,
@@ -315,13 +375,10 @@ function inverseKeeping(
     const result = applyKeeping(tr, mapped, { inline: !step.structural, kept, keptTables });
     if (result === 'failed') return null;
     keptBlock ||= result === 'kept';
-    const applied = tr.steps.slice(done).map((each) => each.getMap());
-    applied.forEach((map) => mapping.appendMap(map, applied.length === 1 ? offset : undefined));
-    mirrors.push(...applied.map(() => (applied.length === 1 ? index : null)));
-    kept = kept.map(([from, to]) => {
-      const now = new Mapping(applied);
-      return [now.map(from, 1), now.map(to, -1)];
-    });
+    const applied = tr.steps.slice(done);
+    record(applied, { mapping, mirrors }, { offset, index });
+    const now = new Mapping(applied.map((each) => each.getMap()));
+    kept = kept.map(([from, to]) => [now.map(from, 1), now.map(to, -1)]);
   }
   return { tr, kept: keptBlock, mirrors, inserted: kept, keptTables };
 }

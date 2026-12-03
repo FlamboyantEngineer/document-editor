@@ -5,6 +5,7 @@
 
 import { Mark, type Node } from 'prosemirror-model';
 import { ReplaceStep, replaceStep, type Step } from 'prosemirror-transform';
+import { clearIdentityAttrs } from '../model/schema/element-attributes.js';
 
 /** A position in each of two documents: the one before the step, and the one after it. */
 type Pair = readonly [number, number];
@@ -15,7 +16,7 @@ interface Span {
   readonly to: Pair;
 }
 
-interface Docs {
+export interface Docs {
   readonly before: Node;
   readonly after: Node;
 }
@@ -54,8 +55,8 @@ function intoText(docs: Docs, at: Pair, { side, stop }: { side: Side; stop: Pair
   return pair;
 }
 
-// Where two documents differ.
-function diffSpan({ before, after }: Docs): Span | null {
+/** Where two documents differ. */
+export function diffSpan({ before, after }: Docs): Span | null {
   const start = before.content.findDiffStart(after.content);
   const end = before.content.findDiffEnd(after.content);
   if (start === null || !end) return null;
@@ -64,16 +65,36 @@ function diffSpan({ before, after }: Docs): Span | null {
   return { from: [start, start], to: [end.a + overlap, end.b + overlap] };
 }
 
-// The step that turns the document after back into the one before across a span, if one does.
-function spanStep({ before, after }: Docs, { from, to }: Span): Step | null {
+/** Whether two attribute values are the same. */
+export const sameValue = (a: unknown, b: unknown) =>
+  a === b || (typeof a === 'object' && JSON.stringify(a) === JSON.stringify(b));
+
+// Whether two nodes are the same but for which element each block is and who wrote it, which an
+// undo leaves as it is.
+function sameButIdentity(a: Node, b: Node): boolean {
+  if (a === b) return true;
+  if (a.type !== b.type || a.text !== b.text || a.childCount !== b.childCount) return false;
+  if (!Mark.sameSet(a.marks, b.marks)) return false;
+  const [one, two] = [clearIdentityAttrs(a.type, a.attrs), clearIdentityAttrs(b.type, b.attrs)];
+  if (!Object.keys(one).every((key) => sameValue(one[key], two[key]))) return false;
+  for (let index = 0; index < a.childCount; index += 1)
+    if (!sameButIdentity(a.child(index), b.child(index))) return false;
+  return true;
+}
+
+// The step that turns the document after back into the one before across a span, if one does;
+// with `loose`, but for which element a block is and who wrote it.
+function spanStep({ before, after }: Docs, { from, to }: Span, loose = false): Step | null {
   if (to[0] < from[0] || to[1] < from[1]) return null;
   const step = replaceStep(after, from[1], to[1], before.slice(from[0], to[0]));
-  return step?.apply(after).doc?.eq(before) ? step : null;
+  const doc = step?.apply(after).doc;
+  return doc && (loose ? sameButIdentity(doc, before) : doc.eq(before)) ? step : null;
 }
 
 /**
  * The step that takes back `step`, which turned `before` into `after`, over only what it changed:
- * the same text either side, even in a text block that is now another, stays out of it.
+ * the same text either side, even in a text block that is now another, stays out of it, and which
+ * element a block is and who wrote it, which the editor gives a block, is left as it is.
  */
 export function narrowInverse(step: Step, before: Node, after: Node): Step {
   const inverse = step.invert(before);
@@ -82,5 +103,5 @@ export function narrowInverse(step: Step, before: Node, after: Node): Step {
   if (!wide) return inverse;
   const from = intoText(docs, wide.from, { side: 1, stop: wide.to });
   const to = intoText(docs, wide.to, { side: -1, stop: from });
-  return spanStep(docs, { from, to }) ?? spanStep(docs, wide) ?? inverse;
+  return spanStep(docs, { from, to }, true) ?? spanStep(docs, wide) ?? inverse;
 }
