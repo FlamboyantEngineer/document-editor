@@ -3693,6 +3693,40 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 what stays refused around anothe
     }
   });
 
+  it('DOCE-SUGGESTIONS-1.4 admits a suggester’s Enter inside another writer’s pending insertion or deletion', () => {
+    const split: Command = (each, dispatch) => {
+      dispatch?.(each.tr.split(each.selection.from));
+      return true;
+    };
+    const seed = suggestingState([
+      { type: 'paragraph', content: [{ type: 'text', text: seededText }] },
+    ]);
+    const inserted = suggestBy(selectAt(seed, at(seed.doc, 'gamma')), typing('LL'), 'lin');
+    const deleted = suggestBy(
+      selectAt(seed, at(seed.doc, 'gamma'), at(seed.doc, 'gamma') + 5),
+      (each, dispatch) => {
+        dispatch?.(each.tr.deleteSelection());
+        return true;
+      },
+      'lin',
+    );
+    for (const [before, inside] of [
+      [inserted.doc, at(inserted.doc, 'LL') + 1],
+      [deleted.doc, at(deleted.doc, 'gamma') + 2],
+    ] as const) {
+      const after = suggestBy(
+        selectAt(EditorState.create({ doc: before }), inside),
+        split,
+        'grace',
+      );
+      // Grace's break stands inside lin's suggestion, which reads the same, each word once.
+      expect(blocksOf(after.doc)).toHaveLength(2);
+      expect(
+        checkDocumentChange({ before, after: after.doc, actor: 'grace', permissions: suggester }),
+      ).toBe(true);
+    }
+  });
+
   it('refuses a suggester rewriting another writer’s suggested break as their own', () => {
     const before = linSplit().doc;
     const pos = brokenBlock(before);

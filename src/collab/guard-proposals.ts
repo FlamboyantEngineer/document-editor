@@ -50,6 +50,11 @@ function suggestedBlocks(doc: Node): Map<string, string[]> {
   return blocks;
 }
 
+// A suggestion's text without the paragraph breaks between its blocks: another writer's suggested
+// break inside it, a suggestion of its own (DOCE-SUGGESTIONS-1.4), leaves it unchanged, each word
+// once. Inline content holds no line feed of its own, so nothing else is taken out.
+const unbroken = (value: string) => value.replaceAll('\n', '');
+
 /** Immutable documents share one linear proposal index across snapshots and permission checks. */
 export function readGuardProposals(node: Node): ProposalIndex {
   const previous = indexes.get(node);
@@ -62,8 +67,8 @@ export function readGuardProposals(node: Node): ProposalIndex {
     const signature = JSON.stringify({
       id: suggestion.id,
       author: suggestion.author,
-      inserted: suggestion.inserted,
-      deleted: suggestion.deleted,
+      inserted: unbroken(suggestion.inserted),
+      deleted: unbroken(suggestion.deleted),
       formatted: suggestion.formatted,
       blocks: blocks.get(suggestion.id) ?? [],
     });
