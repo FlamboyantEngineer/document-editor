@@ -15,7 +15,14 @@ import {
 } from './docx-captions.js';
 import { leaveOut } from './docx-inline.js';
 import { type Piece, readParagraph } from './docx-paragraph.js';
-import { joinDeletedMarks, reportFormatChanges, rowChange, withChange } from './docx-review.js';
+import {
+  joinDeletedMarks,
+  type MarkBreak,
+  markBreaks,
+  reportFormatChanges,
+  rowChange,
+  withChange,
+} from './docx-review.js';
 import { readTable } from './docx-tables.js';
 
 interface OpenList {
@@ -237,14 +244,49 @@ export function readBlocks(container: XmlElement | null, reading: BlockReading):
   return readBlockElements(childElements(container), reading);
 }
 
+const TEXT_BLOCKS = new Set(['paragraph', 'heading']);
+
+// Records a kept paragraph mark's change as a suggested break on the block a paragraph starts with
+// (DOCE-SUGGESTIONS-1.4), when it is a text block right after another; else the change is applied
+// as accepted, its paragraphs apart.
+function recordBreak(
+  assembly: Assembly,
+  pieces: readonly Piece[],
+  { pending, reading }: { pending: MarkBreak; reading: BlockReading },
+): void {
+  const first = pieces[0];
+  const before = assembly.out.at(-1);
+  const recordable =
+    first?.kind === 'block' &&
+    TEXT_BLOCKS.has(first.node.type) &&
+    !assembly.lists.length &&
+    isNode(before ?? null) &&
+    TEXT_BLOCKS.has((before as StoredNode).type);
+  if (!recordable) {
+    reading.warnings.add('review-change-applied', 'paragraph mark');
+    return;
+  }
+  const { attrs } = reading.changeMark(pending.kind, pending.element);
+  const record = {
+    change: pending.kind === 'insertion' ? 'insert' : 'delete',
+    id: attrs?.id,
+    author: attrs?.author ?? null,
+  };
+  first.node.attrs = { ...first.node.attrs, suggestionBreak: record };
+}
+
 /** The blocks of a run of block-level elements. */
 export function readBlockElements(
   elements: readonly XmlElement[],
   reading: BlockReading,
 ): StoredNode[] {
   const assembly: Assembly = { out: [], lists: [], code: null };
-  for (const element of joinDeletedMarks(elements, reading)) {
-    for (const piece of piecesOf(element, reading)) place(assembly, piece, reading);
+  const breaks = markBreaks(elements, reading);
+  for (const element of joinDeletedMarks(elements, reading, breaks)) {
+    const pieces = piecesOf(element, reading);
+    const pending = breaks.get(element);
+    if (pending) recordBreak(assembly, pieces, { pending, reading });
+    for (const piece of pieces) place(assembly, piece, reading);
   }
   dropContents(assembly.out, reading);
   joinCaptions(assembly.out, reading);

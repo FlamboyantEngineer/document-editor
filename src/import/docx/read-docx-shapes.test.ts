@@ -157,7 +157,7 @@ describe('shapes of Word markup the reader takes in', () => {
       ]);
     });
 
-    it('DOCE-IMPORT-2.7 kept: what cannot be a suggestion is applied with a warning, row changes are suggestions', async () => {
+    it('DOCE-IMPORT-2.7 kept: a mark between paragraphs of text is a suggested break, what cannot be a suggestion is applied with a warning, row changes are suggestions', async () => {
       const result = await read(body, {
         review: 'keep',
         newId: (() => {
@@ -165,9 +165,10 @@ describe('shapes of Word markup the reader takes in', () => {
           return () => `s${String((next += 1))}`;
         })(),
       });
-      const [joined, bold, stays, table] = blocks(result);
+      const [joined, gone, bold, stays, table] = blocks(result);
       expect(joined).toEqual(para('Joined to the next.'));
-      expect(bold).toEqual({
+      // A deleted mark between two paragraphs of text is a suggested break (DOCE-SUGGESTIONS-1.4).
+      expect(gone).toEqual({
         type: 'paragraph',
         content: [
           {
@@ -175,8 +176,12 @@ describe('shapes of Word markup the reader takes in', () => {
             text: 'Gone entirely.',
             marks: [{ type: 'deletion', attrs: { id: 's1', author: 'Ann' } }],
           },
-          { type: 'text', text: 'Bold now.', marks: [{ type: 'bold' }] },
         ],
+      });
+      expect(bold).toEqual({
+        type: 'paragraph',
+        attrs: { suggestionBreak: { change: 'delete', id: 's2', author: 'Ann' } },
+        content: [{ type: 'text', text: 'Bold now.', marks: [{ type: 'bold' }] }],
       });
       expect(stays).toEqual(para('Before a table stays.'));
       const cells = (table?.content ?? []).slice(1).map((each) => each.content?.[0]?.content?.[0]);
@@ -204,12 +209,42 @@ describe('shapes of Word markup the reader takes in', () => {
         },
       ]);
       expect(warnings(result)).toEqual([
-        { code: 'review-change-applied', detail: 'paragraph mark', count: 3 },
+        { code: 'review-change-applied', detail: 'paragraph mark', count: 2 },
         { code: 'review-change-applied', detail: 'formatting', count: 1 },
         { code: 'review-change-applied', detail: 'table row', count: 2 },
         { code: 'table-style-applied', detail: '', count: 1 },
       ]);
     });
+  });
+
+  it('DOCE-IMPORT-2.7 DOCE-SUGGESTIONS-1.4 kept: an inserted paragraph mark is a suggested break of the change that inserted text with it', async () => {
+    const bo = 'w:id="3" w:author="Bo"';
+    const result = await read(
+      [
+        `<w:p><w:pPr><w:rPr><w:ins ${bo}/></w:rPr></w:pPr>${run('First')}<w:ins ${bo}>${run(' added')}</w:ins></w:p>`,
+        paragraph(run('Second')),
+      ].join(''),
+      { review: 'keep', newId: () => 's1' },
+    );
+    expect(blocks(result)).toEqual([
+      {
+        type: 'paragraph',
+        content: [
+          { type: 'text', text: 'First' },
+          {
+            type: 'text',
+            text: ' added',
+            marks: [{ type: 'insertion', attrs: { id: 's1', author: 'Bo' } }],
+          },
+        ],
+      },
+      {
+        type: 'paragraph',
+        attrs: { suggestionBreak: { change: 'insert', id: 's1', author: 'Bo' } },
+        content: [{ type: 'text', text: 'Second' }],
+      },
+    ]);
+    expect(warnings(result)).toEqual([]);
   });
 
   describe('lists', () => {
