@@ -2,6 +2,7 @@
 // so a change can be sent where the editor made it rather than where a comparison of the two
 // documents would place it.
 
+import type { Node } from 'prosemirror-model';
 import type { Step } from 'prosemirror-transform';
 
 /** A range the steps replaced: `fromA`–`toA` before them, `fromB`–`toB` after them. */
@@ -89,4 +90,47 @@ export function changedRanges(steps: readonly Step[]): ChangedRange[] {
     if (replaced.length > 0) ranges = addStep(ranges, replaced, step);
   }
   return ranges;
+}
+
+/**
+ * The parts of changed ranges whose content differs between `before` and `after`, the documents
+ * before and after the steps: a range whose steps deleted text and wrote the same text again, as an
+ * undo of another writer's deletion does, changed nothing there.
+ */
+function differingRanges(
+  before: Node,
+  after: Node,
+  ranges: readonly ChangedRange[],
+): ChangedRange[] {
+  return ranges.flatMap((range) => {
+    const a = before.slice(range.fromA, range.toA);
+    const b = after.slice(range.fromB, range.toB);
+    if (a.openStart !== b.openStart) return [range];
+    const start = a.content.findDiffStart(b.content);
+    if (start === null) return [];
+    const end = a.content.findDiffEnd(b.content) ?? { a: a.content.size, b: b.content.size };
+    const overlap = Math.max(0, start - Math.min(end.a, end.b));
+    const at = (from: number, offset: number, to: number) =>
+      Math.min(to, Math.max(from, from - a.openStart + offset));
+    return [
+      {
+        fromA: at(range.fromA, start, range.toA),
+        toA: at(range.fromA, end.a + overlap, range.toA),
+        fromB: at(range.fromB, start, range.toB),
+        toB: at(range.fromB, end.b + overlap, range.toB),
+      },
+    ];
+  });
+}
+
+/** Where the text `steps` wrote stands after them, less what they wrote again as it was. */
+export function writtenSpans(
+  before: Node,
+  after: Node,
+  steps: readonly Step[],
+): { from: number; to: number }[] {
+  return differingRanges(before, after, changedRanges(steps)).map((range) => ({
+    from: range.fromB,
+    to: range.toB,
+  }));
 }

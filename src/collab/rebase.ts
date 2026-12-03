@@ -28,6 +28,7 @@ import {
   leftBehind,
   placedOnFlow,
   refitRange,
+  takesAfterGap,
   textDeletedBy,
 } from './rebase-flow.js';
 import {
@@ -37,7 +38,7 @@ import {
   writesEntries,
 } from './rebase-footnotes.js';
 import { appendRefitted } from './refit-maps.js';
-import { changedRanges } from './step-ranges.js';
+import { writtenSpans } from './step-ranges.js';
 
 /** Local steps from a document both sides held, and the shared document's steps since it. */
 interface Rebase {
@@ -136,7 +137,8 @@ export function rebaseSteps(tr: Transform, { base, local, shared }: Rebase): Reb
     if (tr.maybeStep(step).failed) return null;
     mapping.appendMap(step.getMap());
   }
-  let spans: Span[] = changedRanges(shared).map((range) => ({ from: range.fromB, to: range.toB }));
+  // Text the shared steps deleted and wrote again, as an undo of a deletion does, is not theirs.
+  let spans: Span[] = writtenSpans(base, tr.doc, shared);
   let own: Span[] = [];
   const steps: Step[] = [];
   let lost = false;
@@ -219,6 +221,7 @@ function placing(
   // Footnote entries written again are made as recorded, their text given back after.
   if (writesEntries(mapped)) return [mapped];
   if (deletesMore({ step, doc: origin }, { step: mapped, doc: tr.doc }, spans)) return null;
+  if (takesAfterGap(tr.doc, mapped, spans)) return null;
   const placed = placedSteps(tr, mapped, spans);
   const left = leftBehind(origin, step, { mapped, through, doc: tr.doc });
   if (!left) return placed;
