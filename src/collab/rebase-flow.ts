@@ -171,3 +171,26 @@ export function textDeletedBy(
     .sort((x, y) => y.from - x.from)
     .map((span) => new ReplaceStep(span.from, span.to, Slice.empty));
 }
+
+/**
+ * Whether a local step, mapped through the shared steps, deletes more text than it deleted where
+ * it was made, beside the text the shared steps inserted (`spans`): its ends mapped apart, as a
+ * join whose two blocks another writer split, and made as mapped it would delete text it never
+ * held.
+ */
+export function deletesMore(
+  made: { step: Step; doc: Node },
+  mapped: { step: Step; doc: Node },
+  spans: readonly Span[],
+): boolean {
+  const textOf = (doc: Node, range: Span) => doc.textBetween(range.from, range.to, '', '').length;
+  const count = (step: Step, doc: Node, within: readonly Span[]) =>
+    deletedRanges(step).reduce((sum, range) => {
+      const inserted = within
+        .map((span) => ({ from: Math.max(span.from, range.from), to: Math.min(span.to, range.to) }))
+        .filter((part) => part.to > part.from)
+        .reduce((total, part) => total + textOf(doc, part), 0);
+      return sum + textOf(doc, range) - inserted;
+    }, 0);
+  return count(mapped.step, mapped.doc, spans) > count(made.step, made.doc, []);
+}

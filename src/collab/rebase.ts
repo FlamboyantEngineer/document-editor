@@ -19,7 +19,7 @@ import {
 } from 'prosemirror-transform';
 import { assignElementIds } from '../engine/element-ids.js';
 import { addMarkInOrder, overlapsItself } from '../model/schema/mark-order.js';
-import { keptAcross, placedOnFlow, textDeletedBy } from './rebase-flow.js';
+import { deletesMore, keptAcross, placedOnFlow, textDeletedBy } from './rebase-flow.js';
 import { changedRanges } from './step-ranges.js';
 
 /** Local steps from a document both sides held, and the shared document's steps since it. */
@@ -132,26 +132,21 @@ export function rebaseSteps(
     const through = mapping.slice(mirror + 1);
     const mapped = step.map(through);
     const origin = docs[index] as Node;
-    const onFlow =
-      !mapped && flow && step instanceof ReplaceStep
-        ? placedOnFlow(origin, step, { through, doc: tr.doc })
-        : null;
-    if (onFlow === 'gone') return;
-    const placed = mapped
-      ? placedSteps(tr, mapped, { spans, flow })
-      : [onFlow ?? replaced(step, through)];
+    const placed = placing(tr, step, { mapped, origin, through, spans, flow });
+    if (placed === 'gone') return;
     let applied = 0;
     const record = (each: Step, last: boolean) => {
       steps.push(each);
       mapping.appendMap(each.getMap(), last ? mirror : undefined);
       spans = moved(spans, each.getMap());
     };
-    for (const [at, each] of placed.entries()) {
+    const list = placed ?? [];
+    for (const [at, each] of list.entries()) {
       if (!each || tr.maybeStep(each).failed) break;
-      record(each, at === placed.length - 1);
+      record(each, at === list.length - 1);
       applied += 1;
     }
-    if (applied === placed.length) return;
+    if (placed && applied === placed.length) return;
     // A step that no longer fits the shared document's structure is made again with its range
     // fitted, or on the flowing layout its text deleted again; one a shared deletion swallowed
     // whole goes with it, as text typed in a block another writer deleted does, and any other that
@@ -163,6 +158,32 @@ export function rebaseSteps(
     } else lost ||= mapped !== null;
   });
   return { mapping, steps, lost };
+}
+
+// The steps that make a local step again after the shared steps: as mapped, or for one the shared
+// steps deleted the place of, where its text goes; 'gone' when it went with what they deleted, and
+// null on the flowing layout when its ends mapped apart, to be made again from its text alone.
+function placing(
+  tr: Transform,
+  step: Step,
+  at: {
+    mapped: Step | null;
+    origin: Node;
+    through: Mapping;
+    spans: readonly Span[];
+    flow: boolean;
+  },
+): (Step | null)[] | 'gone' | null {
+  const { mapped, origin, through, spans, flow } = at;
+  if (!mapped) {
+    const onFlow =
+      flow && step instanceof ReplaceStep
+        ? placedOnFlow(origin, step, { through, doc: tr.doc })
+        : null;
+    return onFlow === 'gone' ? 'gone' : [onFlow ?? replaced(step, through)];
+  }
+  if (flow && deletesMore({ step, doc: origin }, { step: mapped, doc: tr.doc }, spans)) return null;
+  return placedSteps(tr, mapped, { spans, flow });
 }
 
 // Spans of the shared steps' text, moved through a step's map.
@@ -202,7 +223,7 @@ const carriesText = ({ slice }: ReplaceStep): boolean =>
 function refit(
   tr: Transform,
   step: Step,
-  { mapping, mirror }: { mapping: Mapping; mirror: number },
+  { mapping, mirror, origin }: { mapping: Mapping; mirror: number; origin: Node },
 ): Step[] | null {
   if (step instanceof ReplaceAroundStep) return remarkup(tr, step, { mapping, mirror });
   if (!(step instanceof ReplaceStep) || carriesText(step)) return null;
@@ -210,6 +231,12 @@ function refit(
   const from = after.mapResult(step.from, 1);
   const to = after.mapResult(step.to, -1);
   if (from.deleted && to.deleted && step.slice.size === 0) return null;
+  // Nor where the fitted range holds more text than the step deleted, as a join whose two ends
+  // other text now stands between: the step never deleted that text.
+  const text = (doc: Node, range: { from: number; to: number }) =>
+    doc.textBetween(range.from, range.to, '', '').length;
+  if (text(tr.doc, { from: from.pos, to: Math.max(from.pos, to.pos) }) > text(origin, step))
+    return null;
   const at = tr.steps.length;
   try {
     tr.replace(from.pos, Math.max(from.pos, to.pos), step.slice);

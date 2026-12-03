@@ -211,3 +211,58 @@ describe('a local deletion across blocks that no longer applies (DOCE-COLLAB-4.1
     expect(tr.doc.textBetween(0, tr.doc.content.size, '|')).toBe('|a|def|ghi');
   });
 });
+
+describe('a local join whose ends another writer split apart (DOCE-COLLAB-4.13)', () => {
+  const para = (id: string, text: string) => ({
+    type: 'paragraph',
+    attrs: { id },
+    content: [{ type: 'text', text }],
+  });
+  const BASE_SPLIT = readFixture({
+    formatVersion: 1,
+    sections: [
+      { name: null, content: [para('g0000001', 'aaaa bbbb cccc'), para('g0000002', 'dddd')] },
+    ],
+  } as DocumentFile);
+  const begins = (doc: Node, text: string) => {
+    let found = -1;
+    doc.descendants((node, pos) => {
+      if (found < 0 && node.isTextblock && node.textContent.startsWith(text)) found = pos;
+      return found < 0;
+    });
+    return found;
+  };
+
+  it('DOCE-COLLAB-4.13 DOCE-COLLAB-6.10 deletes none of the text between its mapped ends', () => {
+    const one = begins(BASE_SPLIT, 'aaaa');
+    const local = new Transform(BASE_SPLIT).split(one + 6);
+    const part = begins(local.doc, 'bbbb');
+    local.setNodeMarkup(part, undefined, {
+      ...local.doc.nodeAt(part)?.attrs,
+      dataId: 'g0000003',
+    });
+    local.insert(part + 6, schema.text('X'));
+    local.join(begins(local.doc, 'dddd'));
+    const $one = BASE_SPLIT.resolve(one);
+    const first = $one.nodeAfter as Node;
+    const split = Fragment.from([
+      first.cut(0, 10),
+      first.type.create({ ...first.attrs, dataId: 'g0000004' }, first.content.cut(10)),
+    ]);
+    const to = one + first.nodeSize;
+    const shared = keptTextStep(
+      $one.parent,
+      { from: one, to, removed: BASE_SPLIT.slice(one, to).content },
+      new Slice(split, 0, 0),
+    );
+    const tr = new Transform(local.doc);
+    const rebased = rebaseSteps(tr, {
+      base: BASE_SPLIT,
+      local: local.steps,
+      shared: shared ? [shared] : [],
+      flow: true,
+    });
+    expect(tr.doc.textBetween(0, tr.doc.content.size, '|')).toBe('aaaa |bbbb |Xcccc|dddd');
+    expect(rebased?.lost).toBe(true);
+  });
+});
