@@ -111,6 +111,111 @@ describe('DOCE-COLLAB-7.2 a suggester’s own text takes the formatting around i
   });
 });
 
+describe('DOCE-COLLAB-6.10 DOCE-COLLAB-7.2 an editor deleting across another writer’s suggestion', () => {
+  const item = (id: string, ...content: StoredNode[]): StoredNode => ({
+    type: 'list_item',
+    attrs: { id },
+    content,
+  });
+  const list = (type: string, id: string, ...content: StoredNode[]): StoredNode => ({
+    type,
+    attrs: { id },
+    content,
+  });
+
+  it('admits a deletion from a paragraph into text another writer suggested deleting', () => {
+    const { writers, sync, refused, room: shared } = room({ ada: EDITOR, grace: SUGGESTER });
+    const { ada, grace } = writers;
+    const gamma = textAt(grace.state.doc, 'gamma');
+    grace.select(gamma, gamma + 'gamma delta'.length);
+    grace.key('Backspace');
+    sync();
+    // From inside "three" to inside the struck "gamma": what is left of it moves to the first
+    // paragraph, still struck, and no letter of "ee four" the room held is kept under it.
+    ada.select(textAt(ada.state.doc, 'three') + 3, textAt(ada.state.doc, 'gamma') + 2);
+    ada.key('Backspace');
+    sync();
+    expect(refused).toEqual([]);
+    expect(textOf(shared())).toBe(textOf(ada.state.doc));
+    expect(listSuggestions(shared() as Node)).toMatchObject([
+      { author: 'grace', deleted: 'mma delta' },
+    ]);
+  });
+
+  it('admits a deletion across a line break from one of a writer’s suggestions into another', () => {
+    const opened = guardedWriters(
+      [
+        {
+          type: 'paragraph',
+          attrs: { id: 'a0000001' },
+          content: [
+            { type: 'text', text: 'alpha beta' },
+            { type: 'hard_break' },
+            { type: 'text', text: 'gamma' },
+          ],
+        },
+        plain('a0000002', 'delta epsilon'),
+      ],
+      { ada: EDITOR, grace: SUGGESTER },
+    );
+    opened.sync();
+    const { writers, sync, refused, room: shared } = opened;
+    const { ada, grace } = writers;
+    grace.select(textAt(grace.state.doc, 'beta'));
+    grace.type('GRACE ');
+    grace.select(textAt(grace.state.doc, 'epsilon'));
+    grace.type('MORE ');
+    sync();
+    // The "E" left of "GRACE" is not kept as the "E" of "MORE", which the deletion carries over.
+    ada.select(textAt(ada.state.doc, 'GRACE') + 4, textAt(ada.state.doc, 'MORE') + 2);
+    ada.key('Backspace');
+    sync();
+    expect(refused).toEqual([]);
+    expect(textOf(shared())).toBe('alpha GRACRE epsilon');
+  });
+
+  it('admits a deletion that takes a list item with another writer’s suggestion into another list', () => {
+    const opened = guardedWriters(
+      [
+        list(
+          'bullet_list',
+          'b0000001',
+          item('b0000002', plain('b0000003', 'Prepare the beds')),
+          item(
+            'b0000004',
+            plain('b0000005', 'Plant in order'),
+            list('ordered_list', 'b0000006', item('b0000007', plain('b0000008', 'Lettuce'))),
+          ),
+        ),
+        list(
+          'ordered_list',
+          'b0000009',
+          item('b000000a', plain('b000000b', 'A list starting at seven')),
+          item('b000000c', plain('b000000d', 'Eight')),
+        ),
+      ],
+      { ada: EDITOR, grace: SUGGESTER },
+    );
+    opened.sync();
+    const { writers, sync, refused, room: shared } = opened;
+    const { ada, grace } = writers;
+    const eight = textAt(grace.state.doc, 'Eight');
+    grace.select(eight, eight + 'Eight'.length);
+    grace.type('Nine');
+    sync();
+    // "Eight" now follows "Prepare  seven" in the first list: its paragraph is written there anew,
+    // and no letter of "Plant in order" the room held is kept as its struck text.
+    ada.select(textAt(ada.state.doc, 'the beds'), textAt(ada.state.doc, ' seven'));
+    ada.key('Backspace');
+    sync();
+    expect(refused).toEqual([]);
+    expect(textOf(shared())).toBe(textOf(ada.state.doc));
+    expect(listSuggestions(shared() as Node)).toMatchObject([
+      { author: 'grace', inserted: 'Nine', deleted: 'Eight' },
+    ]);
+  });
+});
+
 describe('DOCE-COLLAB-7.2 text typed right after another writer’s suggestion', () => {
   it('admits it from an editor, and the suggestion keeps its own text', () => {
     const {
@@ -136,6 +241,21 @@ describe('DOCE-COLLAB-7.2 text typed right after another writer’s suggestion',
     const [suggestion] = listSuggestions(shared() as Node);
     expect(suggestion).toMatchObject({ author: 'grace', inserted: 'GRACE ' });
     expect(textOf(shared())).toContain('alpha GRACE NNbeta');
+  });
+
+  it('DOCE-COLLAB-6.10 admits text another suggester types in a paragraph a writer suggested', () => {
+    const { writers, sync, refused, room: shared } = room({ grace: SUGGESTER, lin: SUGGESTER });
+    const { grace, lin } = writers;
+    grace.select(textAt(grace.state.doc, 'delta') + 5);
+    grace.key('Enter');
+    sync();
+    const end = lin.state.doc.resolve(textAt(lin.state.doc, 'delta') + 5).after();
+    lin.select(end + 1);
+    lin.type('LIN');
+    sync();
+    expect(refused).toEqual([]);
+    expect(listSuggestions(shared() as Node).map(({ author }) => author)).toEqual(['grace', 'lin']);
+    expect(textOf(shared())).toContain('deltaLIN');
   });
 });
 
@@ -188,6 +308,62 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 another writer’s pending sugge
       'grace',
       'grace',
     ]);
+  });
+
+  it('admits an editor joining the copies of it a pending split made, then typing', () => {
+    const ins = (id: string, author: string) => ({ type: 'insertion', attrs: { id, author } });
+    const del = { type: 'deletion', attrs: { id: 'c9b81e74', author: 'lin' } };
+    const grace = ins('39e285f9', 'grace');
+    const lin = ins('c9b81e74', 'lin');
+    const split = (id: string, kind: string, author?: string) => ({
+      id,
+      ...(author ? { author } : {}),
+      suggestionKind: kind,
+      suggestionId: 'c9b81e74',
+    });
+    // Lin's pending split of the second paragraph inside Grace's "GRACE ", struck and copied.
+    const opened = guardedWriters(
+      [
+        withBold('a0000001'),
+        {
+          type: 'paragraph',
+          attrs: split('a0000002', 'deletion'),
+          content: [
+            { type: 'text', text: 'alpha ', marks: [del] },
+            { type: 'text', text: 'GRACE ', marks: [grace, del] },
+            { type: 'text', text: 'beta gamma delta', marks: [del] },
+          ],
+        },
+        {
+          type: 'paragraph',
+          attrs: split('a0000003', 'insertion', 'lin'),
+          content: [
+            { type: 'text', text: 'alpha ', marks: [lin] },
+            { type: 'text', text: 'GRA', marks: [grace, lin] },
+          ],
+        },
+        {
+          type: 'paragraph',
+          attrs: split('a0000004', 'insertion', 'lin'),
+          content: [
+            { type: 'text', text: 'CE ', marks: [grace, lin] },
+            { type: 'text', text: 'beta gamma delta', marks: [lin] },
+          ],
+        },
+      ],
+      { ada: EDITOR },
+    );
+    opened.sync();
+    const { writers, sync, refused, room: shared } = opened;
+    const { ada } = writers;
+    // The start of the second copy: joining the copies moves its text into the first.
+    ada.select(textAt(ada.state.doc, 'CE ', 1));
+    ada.key('Backspace');
+    sync();
+    ada.type('N');
+    sync();
+    expect(refused).toEqual([]);
+    expect(textOf(shared())).toContain('GRANCE');
   });
 
   it('refuses it in the editor of a writer who may not decide, sending nothing', () => {
