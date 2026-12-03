@@ -288,7 +288,7 @@ describe('DOCE-COLLAB-7.7 what a writer may bring back', () => {
         taken: decisions.takenBy(actor),
       });
     expect(bringBack('grace')).toBe(false);
-    decisions.record('grace', { before: doc, after: decided });
+    decisions.record('grace', { before: doc, after: decided, author: 'grace' });
     expect(bringBack('grace')).toBe(true);
     // Another writer did not take it, so may not forge it back in Ada's name.
     expect(bringBack('dora')).toBe(false);
@@ -299,7 +299,7 @@ describe('DOCE-COLLAB-7.7 what a writer may bring back', () => {
     });
     expect(bringBack('grace', forged)).toBe(false);
     // Once brought back, it is no longer the writer's to bring back again.
-    decisions.record('grace', { before: decided, after: doc });
+    decisions.record('grace', { before: decided, after: doc, author: 'grace' });
     expect(bringBack('grace')).toBe(false);
   });
 
@@ -307,7 +307,7 @@ describe('DOCE-COLLAB-7.7 what a writer may bring back', () => {
     const doc = suggested(suggestions.insertion);
     const decided = accepted(doc);
     const decisions = createGuardDecisions();
-    decisions.record('dora', { before: doc, after: decided });
+    decisions.record('dora', { before: doc, after: decided, author: 'dora' });
     // Bringing it back with an edit of the text beside it is not taking it away again.
     const state = headlessEditor(doc).state;
     const withEdit = state.apply(state.tr.insertText('Now ', at(doc, 'The'))).doc;

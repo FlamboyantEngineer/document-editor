@@ -8,7 +8,7 @@ import {
   isCrossedCommentChange,
 } from './guard-comments.js';
 import { checkDocumentChange } from './guard-content.js';
-import { createGuardDecisions } from './guard-decisions.js';
+import { createGuardDecisions, type TakenSuggestions } from './guard-decisions.js';
 import { hasElementIdFault } from './guard-element-ids.js';
 import type { GuardPositions } from './guard-positions.js';
 import { hasGuardedShape } from './guard-shape.js';
@@ -68,7 +68,7 @@ function checkSnapshot(
     actor: string;
     author: string | null;
     permissions: GuardPermissions;
-    taken: ReadonlyMap<string, string>;
+    taken: TakenSuggestions;
     inserted: Y.IdSet;
   },
 ): RoomGuardAnswer {
@@ -124,7 +124,7 @@ function allowedChange(
     actor: string;
     author: string | null;
     permissions: GuardPermissions;
-    taken: ReadonlyMap<string, string>;
+    taken: TakenSuggestions;
     inserted: Y.IdSet;
     fitted: boolean;
   },
@@ -205,7 +205,7 @@ export function openRoomChangeGuard(
         if (answers.includes('conflict')) return 'conflict';
         for (const snapshot of before) {
           const after = snapshots.content(snapshot.scope) ?? empty;
-          decisions.record(change.actor.id, { before: snapshot.content ?? empty, after });
+          decisions.record(change.actor.id, { before: snapshot.content ?? empty, after, author });
         }
         return true;
       } catch {

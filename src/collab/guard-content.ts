@@ -8,7 +8,7 @@ import {
 import { canChangeGuardAttributes, canInsertGuardNode } from './guard-attributes.js';
 import { keepsBreaks } from './guard-breaks.js';
 import type { GuardPermissions } from './guard-comments.js';
-import { restoredSuggestions } from './guard-decisions.js';
+import { restoredSuggestions, type TakenSuggestions } from './guard-decisions.js';
 import { citedFootnotes, settleRejectedFootnotes } from './guard-footnotes.js';
 import { canChangeGuardMarks } from './guard-marks.js';
 import {
@@ -28,7 +28,7 @@ export interface ContentGuardOptions {
   actor: string | null;
   permissions: GuardPermissions;
   /** The suggestions the writer took away and may bring back (`GuardDecisions.takenBy`). */
-  taken?: ReadonlyMap<string, string> | undefined;
+  taken?: TakenSuggestions | undefined;
 }
 
 function original(node: Node, actor?: string | null): Node {
