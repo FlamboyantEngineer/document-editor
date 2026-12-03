@@ -4,7 +4,7 @@
 // transaction to the one before; the log takes in the links its view's state reached, so a state
 // that was only tried, never shown, leaves no trace.
 
-import type { Attrs, Node, NodeType, Slice } from 'prosemirror-model';
+import { type Attrs, Mark, type Node, type NodeType, type Slice } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import {
   AddMarkStep,
@@ -117,6 +117,24 @@ function differsInIdentity(type: NodeType, was: Attrs, is: Attrs): boolean {
   return Object.keys(is).every((key) => identity.has(key) || was[key] === is[key]);
 }
 
+// Whether a step replaces one leaf node, such as a footnote marker, with the same node but for its
+// element id or writer, as the editor gives a marker it copies.
+function isLeafIdentityStep(step: ReplaceStep, before: Node): boolean {
+  const node = before.nodeAt(step.from);
+  const next = step.slice.content.firstChild;
+  return (
+    !!node?.isLeaf &&
+    !!next &&
+    step.to === step.from + node.nodeSize &&
+    step.slice.openStart === 0 &&
+    step.slice.openEnd === 0 &&
+    step.slice.content.childCount === 1 &&
+    node.type === next.type &&
+    Mark.sameSet(node.marks, next.marks) &&
+    differsInIdentity(node.type, node.attrs, next.attrs)
+  );
+}
+
 // Whether a step only gives a block another element id or writer, as the editor does after a
 // split, a paste or a typed block: an undo leaves such a step alone, since putting an id back could
 // give two blocks one id.
@@ -127,6 +145,7 @@ function isIdentityStep(step: Step, before: Node): boolean {
       !!node && differsInIdentity(node.type, node.attrs, { ...node.attrs, [step.attr]: step.value })
     );
   }
+  if (step instanceof ReplaceStep) return isLeafIdentityStep(step, before);
   if (!(step instanceof ReplaceAroundStep)) return false;
   const node = before.nodeAt(step.from);
   const next = step.slice.content.firstChild;
