@@ -487,6 +487,33 @@ describe('DOCE-COLLAB-6.6 DOCE-COLLAB-7.2 a suggestion over a long paragraph', (
     expect(refused).toEqual([]);
     expect(listSuggestions(shared() as Node).map((each) => each.deleted)).toEqual([long, long]);
   });
+
+  it('admits striking from one long paragraph into another, over the writer’s own text there', () => {
+    const {
+      writers,
+      sync,
+      refused,
+      room: shared,
+    } = guardedWriters(
+      [plain('c0000001', long), plain('c0000002', long), plain('c0000003', long)],
+      { ada: EDITOR, grace: SUGGESTER },
+    );
+    sync();
+    const { grace } = writers;
+    // Her own "a " at the start of the last paragraph, before its "and": the guard must read the
+    // "a" she typed as going, not as the "a" of "and" kept.
+    const last = textAt(grace.state.doc, 'and so on', 2);
+    grace.select(last);
+    grace.type('a ');
+    sync();
+    grace.select(textAt(grace.state.doc, 'and so on') + 352, last + 6);
+    grace.key('Backspace');
+    sync();
+    expect(refused).toEqual([]);
+    expect(listSuggestions(shared() as Node)).toMatchObject([
+      { author: 'grace', inserted: '', breaks: ['delete', 'delete'] },
+    ]);
+  });
 });
 
 describe('DOCE-COLLAB-7.4 DOCE-SUGGESTIONS-2.11 typing in one’s own suggestion while it is rejected', () => {
