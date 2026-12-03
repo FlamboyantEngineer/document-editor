@@ -165,9 +165,11 @@ function watchRepairs(source: BindingSource, schema: Schema) {
   };
   source.doc.on('afterTransaction', repair);
   return {
-    /** Notes a change from elsewhere the observer replays. */
-    remember: (transaction: Y.Transaction, kind: CollabChangeKind) => {
-      if (kind === 'remote') replayed.add(transaction);
+    /** Notes a change from elsewhere the observer replays; whether the reader repairs it. */
+    remember: (transaction: Y.Transaction, kind: CollabChangeKind): boolean => {
+      if (kind !== 'remote' || transaction.origin === by) return false;
+      replayed.add(transaction);
+      return true;
     },
     stop: () => source.doc.off('afterTransaction', repair),
   };
@@ -203,10 +205,15 @@ function joinChange(
 }
 
 // Replays a change of the shared document as steps, with the runs of the restores it left stale as
-// their repair leaves them (DOCE-COLLAB-4.14); throws on what the schema cannot read.
-function replayEvent(schema: Schema, event: Y.YEvent<never>, source: BindingSource) {
-  const { type: shared } = source;
-  const runs = restoreRuns(staleRestores(event.transaction), shared);
+// their repair leaves them when the reader repairs it (DOCE-COLLAB-4.14); the reader's own repair,
+// an undo and a change under the host's own origin stay as the shared document holds them. Throws
+// on what the schema cannot read.
+function replayEvent(
+  schema: Schema,
+  event: Y.YEvent<never>,
+  { shared, repaired }: { shared: Y.Type; repaired: boolean },
+) {
+  const runs = repaired ? restoreRuns(staleRestores(event.transaction), shared) : [];
   return (tr: Transform) => {
     replayChange(
       { tr, schema, at: -1, shared, wide: true },
@@ -317,9 +324,9 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
     const from = transaction.origin;
     if (sender.isOwn(from)) return;
     const kind = kindOf(from, source);
-    repairs.remember(transaction, kind);
+    const repaired = repairs.remember(transaction, kind);
     try {
-      wait(kind, from, replayEvent(view.state.schema, event, source));
+      wait(kind, from, replayEvent(view.state.schema, event, { shared: type, repaired }));
     } catch (error) {
       // The shared document holds what the schema cannot read, such as a block of a newer schema:
       // the editor no longer shows what it holds, so nothing more is taken from it or sent to it,
