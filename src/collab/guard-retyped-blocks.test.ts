@@ -67,4 +67,30 @@ describe('a block’s type changed around another writer’s suggestion, in a gu
       expect(shared && listSuggestions(shared).map(({ author }) => author)).toEqual(['lin']);
     },
   );
+
+  it('DOCE-SUGGESTIONS-4.2 DOCE-COLLAB-7.2 admits a typing rule on a block another writer’s suggested break starts', () => {
+    const opened = guardedWriters(content, { lin: SUGGESTER, grace: SUGGESTER });
+    const { lin, grace } = opened.writers;
+    opened.sync();
+    // Lin adds words, presses Enter and types a space: a suggested break starts the new block.
+    lin.select(textAt(lin.state.doc, 'opens') + 'opens'.length);
+    lin.type(' daily');
+    lin.key('Enter');
+    lin.type(' ');
+    opened.sync();
+    const start = lin.state.selection.from - 1;
+    // Grace's typing rule, typed before Lin's space, makes that block a heading.
+    grace.select(start);
+    grace.typeWithRules('# ');
+    opened.sync();
+    expect(opened.refused).toEqual([]);
+    const shared = opened.room();
+    const blocks = shared?.firstChild?.firstChild?.child(1);
+    expect(blocks?.lastChild?.type.name).toBe('heading');
+    expect(blocks?.lastChild?.attrs.suggestionBreak).toMatchObject({
+      change: 'insert',
+      author: 'lin',
+    });
+    expect(blocks?.lastChild?.textContent).toBe(' ');
+  });
 });
