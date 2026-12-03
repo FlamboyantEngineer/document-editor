@@ -251,6 +251,20 @@ describe('local changes made while another writer’s change waits', () => {
     );
   });
 
+  it('DOCE-COLLAB-4.13 replaces the writer’s own typing with the words after it another writer deleted meanwhile', () => {
+    const { doc } = heldWhileAdaEdits(
+      (grace) => remove(grace, 'three '),
+      (ada) => {
+        typeAt(ada, 'three', 'NEW ');
+        const at = positionOf(ada.state.doc, 'NEW three');
+        ada.dispatch(ada.state.tr.insertText('X', at, at + 'NEW three'.length));
+      },
+    );
+    expect(firstParagraph(doc).textBetween(0, firstParagraph(doc).content.size)).toBe(
+      'one two Xfour five six',
+    );
+  });
+
   it('DOCE-COLLAB-4.13 DOCE-EDITOR-7.8 tells the writer of a change that no longer fits', () => {
     const { held, doc } = heldWhileAdaEdits(
       (grace) => {

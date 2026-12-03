@@ -309,7 +309,7 @@ export function textDeletedBy(
   origin: Node,
   step: Step,
   at: { through: Through; doc: Node },
-): Step[] {
+): ReplaceStep[] {
   const spans: Span[] = [];
   for (const range of deletedRanges(step)) {
     origin.nodesBetween(range.from, range.to, (node, pos) => {
@@ -362,23 +362,24 @@ export function deletesMore(
 }
 
 /**
- * For a local deletion inside one textblock whose range, mapped through the shared steps, no
+ * For a local replacement inside one textblock whose range, mapped through the shared steps, no
  * longer takes all the text it deleted where it was made, the steps that delete that text where it
- * now stands; null when the mapped deletion takes it all. The writer's own typing just before text
- * another writer deleted at the same moment is one: the deletion's end maps to the start of the
- * typing, so as mapped it would leave the typing the writer deleted (DOCE-COLLAB-4.13).
+ * now stands, before and after the mapped range, each list from its end; null when the mapped
+ * range takes it all. The writer's own typing just before text another writer deleted at the same
+ * moment is one: the end of a deletion of both maps to the start of the typing, so as mapped it
+ * would leave the typing the writer deleted (DOCE-COLLAB-4.13).
  */
-export function deletedAgain(
+export function leftBehind(
   origin: Node,
   step: Step,
   at: { mapped: Step; through: Through; doc: Node },
-): Step[] | null {
+): { before: Step[]; after: Step[] } | null {
   const { mapped } = at;
   if (!(step instanceof ReplaceStep) || !(mapped instanceof ReplaceStep)) return null;
-  if (step.slice.size > 0 || mapped.slice.size > 0) return null;
+  if (step.from === step.to) return null;
   if (!origin.resolve(step.from).sameParent(origin.resolve(step.to))) return null;
   const again = textDeletedBy(origin, step, at);
-  const outside = (each: Step) =>
-    each instanceof ReplaceStep && (each.from < mapped.from || each.to > mapped.to);
-  return again.some(outside) ? again : null;
+  const before = again.filter((each) => each.to <= mapped.from);
+  const after = again.filter((each) => each.from >= mapped.to);
+  return before.length + after.length > 0 ? { before, after } : null;
 }
