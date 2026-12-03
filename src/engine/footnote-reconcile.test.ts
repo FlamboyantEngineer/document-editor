@@ -8,11 +8,12 @@ import {
   footnoteState,
   note,
   paragraph,
+  runCommand,
   text,
   textPos,
 } from '../../test/footnote-fixtures.js';
 import { readDocumentFile } from '../model/index.js';
-import { createFootnotes, listFootnotes } from './footnotes.js';
+import { createFootnotes, insertFootnote, listFootnotes } from './footnotes.js';
 
 const twoNotes = () =>
   footnoteState(
@@ -127,6 +128,35 @@ describe('footnote reconcile', () => {
     const marker = markerOf(state, 'n1');
     state = state.apply(state.tr.delete(marker, marker + 1).setMeta('remote', true));
     expect(footnoteParts(state)).toContain('entry:n1:First');
+  });
+
+  it('DOCE-FOOTNOTES-1.3 keeps entries in place in their order, adding a new one before those cited after it', () => {
+    let state = twoNotes();
+    const first = listFootnotes(state.doc).get('n1')?.entry ?? -1;
+    const entry = state.doc.nodeAt(first);
+    if (!entry) throw new Error('No entry');
+    // Entries out of marker order, as two writers' footnotes added at once can leave them.
+    const swap = state.tr.delete(first, first + entry.nodeSize);
+    const second = listFootnotes(swap.doc).get('n2')?.entry ?? -1;
+    const after = second + (swap.doc.nodeAt(second)?.nodeSize ?? 0);
+    state = state.apply(swap.insert(after, entry).setMeta('remote', true));
+    // A change of structure, which reconciles the footnotes.
+    state = state.apply(state.tr.split(textPos(state, ' end')));
+    expect(footnoteParts(state)).toEqual([
+      'marker:n1',
+      'marker:n2',
+      'entry:n2:Second',
+      'entry:n1:First',
+    ]);
+    state = runCommand(caretAt(state, 'One'), insertFootnote({ newId: () => 'n0' }));
+    expect(footnoteParts(state)).toEqual([
+      'marker:n0',
+      'marker:n1',
+      'marker:n2',
+      'entry:n0:',
+      'entry:n2:Second',
+      'entry:n1:First',
+    ]);
   });
 
   it('DOCE-FOOTNOTES-1.3 does not walk the document for a change to text alone', () => {
