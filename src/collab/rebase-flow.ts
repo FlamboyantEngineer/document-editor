@@ -25,13 +25,13 @@ function containerDepth($pos: ResolvedPos): number {
 
 type Through = { map(pos: number, assoc?: number): number };
 
-const idOf = (node: Node): string | null => {
+export const idOf = (node: Node): string | null => {
   const id: unknown = node.attrs['dataId'];
   return typeof id === 'string' && id !== '' ? id : null;
 };
 
 // The first node of `doc` with an element id, and where it starts.
-function nodeWithId(doc: Node, id: string): { node: Node; pos: number } | null {
+export function nodeWithId(doc: Node, id: string): { node: Node; pos: number } | null {
   let found: { node: Node; pos: number } | null = null;
   doc.descendants((node, pos) => {
     if (found) return false;

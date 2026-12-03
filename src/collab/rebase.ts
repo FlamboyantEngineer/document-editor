@@ -19,6 +19,7 @@ import {
 } from 'prosemirror-transform';
 import { assignElementIds } from '../engine/element-ids.js';
 import { addMarkInOrder, overlapsItself } from '../model/schema/mark-order.js';
+import { besideById } from './rebase-beside.js';
 import {
   deletesMore,
   grown,
@@ -269,6 +270,8 @@ function refit(
 ): Step[] | null {
   if (step instanceof ReplaceAroundStep) return remarkup(tr, step, { mapping, mirror });
   if (!(step instanceof ReplaceStep) || carriesText(step)) return null;
+  const beside = besideById(origin, step, tr.doc);
+  if (beside !== null) return madeBeside(tr, step, { pos: beside, mapping, mirror });
   const after = mapping.slice(mirror + 1);
   const from = after.mapResult(step.from, 1);
   const to = after.mapResult(step.to, -1);
@@ -292,6 +295,19 @@ function refit(
     appendRefitted(mapping, { made: added[0] as Step, slice: step.slice, mirror });
   else for (const each of added) mapping.appendMap(each.getMap());
   return added.length > 0 ? added : null;
+}
+
+// A local insertion of whole blocks made again at the place found beside its siblings, mirroring
+// the local step; null when there is no such place or the blocks do not fit there.
+function madeBeside(
+  tr: Transform,
+  step: ReplaceStep,
+  at: { pos: number | 'none'; mapping: Mapping; mirror: number },
+): Step[] | null {
+  const made = at.pos === 'none' ? null : new ReplaceStep(at.pos, at.pos, step.slice);
+  if (!made || tr.maybeStep(made).failed) return null;
+  appendRefitted(at.mapping, { made, slice: step.slice, mirror: at.mirror });
+  return [made];
 }
 
 // A change of one node's type or attributes, such as the new id the editor gives a block a split
