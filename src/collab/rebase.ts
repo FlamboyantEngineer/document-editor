@@ -18,7 +18,7 @@ import {
 } from 'prosemirror-transform';
 import { assignElementIds } from '../engine/element-ids.js';
 import { addMarkInOrder, overlapsItself } from '../model/schema/mark-order.js';
-import { goneWithContainer, keptAcross } from './rebase-flow.js';
+import { keptAcross, placedOnFlow } from './rebase-flow.js';
 import { changedRanges } from './step-ranges.js';
 
 /** Local steps from a document both sides held, and the shared document's steps since it. */
@@ -131,9 +131,14 @@ export function rebaseSteps(
     const through = mapping.slice(mirror + 1);
     const mapped = step.map(through);
     const origin = docs[index] as Node;
-    if (!mapped && flow && step instanceof ReplaceStep && goneWithContainer(origin, step, through))
-      return;
-    const placed = mapped ? placedSteps(tr, mapped, { spans, flow }) : [replaced(step, through)];
+    const onFlow =
+      !mapped && flow && step instanceof ReplaceStep
+        ? placedOnFlow(origin, step, { through, doc: tr.doc })
+        : null;
+    if (onFlow === 'gone') return;
+    const placed = mapped
+      ? placedSteps(tr, mapped, { spans, flow })
+      : [onFlow ?? replaced(step, through)];
     let applied = 0;
     const record = (each: Step, last: boolean) => {
       steps.push(each);

@@ -164,6 +164,19 @@ describe('a deletion across blocks while another writer types inside them', () =
   }
 });
 
+describe('a deletion from inside a cell to the block after its table while a writer types in the cell', () => {
+  it('DOCE-COLLAB-4.13 DOCE-COLLAB-6.10 keeps the typing in the cell, the typing held', () => {
+    const deletion = (editor: HeadlessEditor) => {
+      const { doc } = editor.state;
+      editor.dispatch(editor.state.tr.delete(positionOf(doc, 'cell'), positionOf(doc, 'six')));
+    };
+    const typing = (editor: HeadlessEditor) =>
+      editor.dispatch(editor.state.tr.insertText('NEW', positionOf(editor.state.doc, 'ell')));
+    const shared = heldAfter(room(), { first: deletion, held: typing }, 'lin');
+    expect(shared.textContent.includes('NEW')).toBe(true);
+  });
+});
+
 describe('a table inserted before another while a writer types in that one', () => {
   for (const holder of ['ada', 'lin'] as const) {
     it(`DOCE-COLLAB-6.10 keeps the typing in its own table's cell, the ${holder === 'lin' ? 'typing' : 'insertion'} held`, () => {
