@@ -2,6 +2,7 @@ import * as Y from '@y/y';
 import * as delta from 'lib0/delta';
 import type { NodeType, Schema } from 'prosemirror-model';
 import { FRAGMENT_RULES } from '../model/pagination/fragments.js';
+import { COLUMN_ATTR, COLUMNS_ATTR } from '../model/table-columns.js';
 import { type AnyDelta, isWholeRecordAttr, keyedAttrOf } from './delta.js';
 import { isGuardFormatRecord, isGuardProposalMark } from './guard-format.js';
 import { IN_KEY, isWrapper, MARKER, TYPE_KEY } from './room-layout.js';
@@ -215,6 +216,48 @@ function hasKnownMetadata(scope: RoomScope): boolean {
   );
 }
 
+const isCell = (type: Y.Type) => {
+  const name = String(type.name);
+  return name === 'table_cell' || name === 'table_header';
+};
+
+// Whether a table names its columns: it holds a key of its column record.
+function namesColumns(table: Y.Type): boolean {
+  for (const [key, item] of table._map)
+    if (!item.deleted && keyedAttrOf(key)?.attr === COLUMNS_ATTR) return true;
+  return false;
+}
+
+/**
+ * Whether a cell the change added or moved to a column names a column its table holds, or held
+ * until a change the writer had not seen took it out, as a row added while another writer deleted
+ * a column holds a cell of it, which readers do not show (DOCE-TABLES-1.8). A cell of no column, of
+ * a column the table never held, or of one this change takes out would be content no reader shows.
+ */
+function isPlacedCell(cell: Y.Type, transaction: Y.Transaction): boolean {
+  const table = cell.parent?.parent;
+  if (!(table instanceof Y.Type) || !namesColumns(table)) return true;
+  const column: unknown = cell.getAttr(COLUMN_ATTR);
+  if (typeof column !== 'string') return false;
+  const key = table._map.get(`${COLUMNS_ATTR}.${column}`);
+  if (!key) return false;
+  const { insertSet, deleteSet } = transaction;
+  return !key.deleted || !(insertSet.hasId(key.id) || deleteSet.hasId(key.id));
+}
+
+// The cells a change added to a row, or whose column it changed.
+function placedCells(transaction: Y.Transaction): Y.Type[] {
+  const cells: Y.Type[] = [];
+  Y.iterateStructsByIdSet(transaction, transaction.insertSet, (struct) => {
+    if (!(struct instanceof Y.Item) || struct.deleted) return;
+    if (struct.content instanceof Y.ContentType && isCell(struct.content.type))
+      cells.push(struct.content.type);
+    else if (struct.parentSub === COLUMN_ATTR && isCell(struct.parent as Y.Type))
+      cells.push(struct.parent as Y.Type);
+  });
+  return cells;
+}
+
 /** The schema must account for every stored path, including values its permissive reader ignores. */
 export function hasGuardedShape(
   transaction: Y.Transaction,
@@ -238,5 +281,5 @@ export function hasGuardedShape(
     if (type._item?.deleted) continue;
     if (scope && !hasKnownContent(type, { schema: options.schema, root, fresh })) return false;
   }
-  return true;
+  return placedCells(transaction).every((cell) => isPlacedCell(cell, transaction));
 }

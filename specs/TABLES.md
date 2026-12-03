@@ -63,10 +63,10 @@ When two writers change one table's rows and columns at the same moment, such as
 - Two cells of one column in one row, as when two writers type in the same unwritten cell at once, read as one cell holding both texts, in the shared document's order, which is the same for every reader. A writer's change of that cell is shared out to the cells it was read from, so each keeps its own text, and suggestions in either stay pending.
 - A writer's own change that leaves a table otherwise than the shared document reads it, such as a row with two cells of one column, is written as it reads, and the writer's editor then reads the table again.
 - A writer's undo of a column added after another writer typed in it keeps the table whole, as a table they typed in (DOCE-COLLAB-6.11); an undo of a column deleted brings it back with the other writer's text.
-- A room's guard reads a table the same way (DOCE-COLLAB-7.2): a writer who may only suggest may type into an unwritten cell, and their text is their suggestion.
+- A room's guard reads a table the same way (DOCE-COLLAB-7.2): a writer who may only suggest may type into an unwritten cell, and their text is their suggestion, but may not add, remove or reorder a column. The guard refuses a cell that names no column, a column the table never held, or one the same change takes out, which no reader would show; it admits a cell of a column another writer took out meanwhile, as a row added at that moment holds. Spans two writers' changes left crossing are read cut, so both writers' changes are admitted.
 
 Implementation: `src/model/table-columns.ts`, `src/engine/element-ids.ts`, `src/collab/table-read.ts`, `src/collab/table-diff.ts`, `src/collab/table-replay.ts`, `src/collab/delta.ts`, `src/collab/sync-binding.ts`, `src/collab/undo-inverse.ts`, `src/collab/guard-positions.ts`
-Verification: `src/collab/table-columns-room.test.ts`, `src/collab/table-columns-guard.test.ts`, `src/collab/table-columns-undo.test.ts`, `src/collab/sync-convergence.test.ts`, `src/pagination/projection-stranded.test.ts`
+Verification: `src/collab/table-columns-room.test.ts`, `src/collab/table-columns-guard.test.ts`, `src/collab/table-columns-room-guard.test.ts`, `src/collab/table-columns-undo.test.ts`, `src/collab/sync-convergence.test.ts`, `src/pagination/projection-stranded.test.ts`
 
 ## DOCE-TABLES-2 - Table handles in the editor
 
