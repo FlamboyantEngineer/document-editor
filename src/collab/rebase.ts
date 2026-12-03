@@ -19,7 +19,14 @@ import {
 } from 'prosemirror-transform';
 import { assignElementIds } from '../engine/element-ids.js';
 import { addMarkInOrder, overlapsItself } from '../model/schema/mark-order.js';
-import { deletesMore, keptAcross, keptAround, placedOnFlow, textDeletedBy } from './rebase-flow.js';
+import {
+  deletesMore,
+  keptAcross,
+  keptAround,
+  placedOnFlow,
+  refitRange,
+  textDeletedBy,
+} from './rebase-flow.js';
 import { changedRanges } from './step-ranges.js';
 
 /** Local steps from a document both sides held, and the shared document's steps since it. */
@@ -239,9 +246,11 @@ function refit(
     doc.textBetween(range.from, range.to, '', '').length;
   if (text(tr.doc, { from: from.pos, to: Math.max(from.pos, to.pos) }) > text(origin, step))
     return null;
+  const range = refitRange(tr.doc, step, { from: from.pos, to: Math.max(from.pos, to.pos) });
+  if (!range) return null;
   const at = tr.steps.length;
   try {
-    tr.replace(from.pos, Math.max(from.pos, to.pos), step.slice);
+    tr.replace(range.from, range.to, step.slice);
   } catch {
     return null;
   }

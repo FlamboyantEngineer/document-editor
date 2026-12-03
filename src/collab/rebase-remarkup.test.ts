@@ -9,6 +9,7 @@ import { ReplaceStep, Transform } from 'prosemirror-transform';
 import { describe, expect, it } from 'vitest';
 import { readFixture } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
+import tableSimple from '../../test/fixtures/documents/table-simple.json' with { type: 'json' };
 import type { DocumentFile } from '../model/index.js';
 import { keptTextStep } from './kept-text.js';
 import { rebaseSteps } from './rebase.js';
@@ -339,5 +340,33 @@ describe('a local deletion from the first block of a flow, keeping typing inside
     expect(rebased?.lost).toBe(false);
     expect(count(tr.doc, 'page')).toBe(1);
     expect(tr.doc.textBetween(0, tr.doc.content.size, '|')).toMatch(/^\|*X\|+cccc$/u);
+  });
+});
+
+describe('typing whose block the shared steps replaced, refitted (DOCE-COLLAB-4.13)', () => {
+  const TABLE = readFixture(tableSimple as unknown as DocumentFile);
+  const unnamed = (doc: Node) => {
+    let found = 0;
+    doc.descendants((node) => {
+      if (node.type.spec.attrs?.['dataId'] && !node.isInline && node.attrs['dataId'] === null)
+        found += node.type.name === 'table_figure' ? 0 : 1;
+      return true;
+    });
+    return found;
+  };
+
+  it('DOCE-COLLAB-4.13 DOCE-COLLAB-6.10 puts it in the block that took its place, making up no blocks', () => {
+    const caption = startOf(TABLE, 'Weekly rainfall');
+    const node = TABLE.nodeAt(caption) as Node;
+    const local = new Transform(TABLE).insert(caption + 1, schema.text('X')).steps;
+    // Another writer's change gives the caption a new identity, as a deletion into it can.
+    const fresh = node.type.create({ ...node.attrs, dataId: 'c0000099' });
+    const shared = new Transform(TABLE).replaceWith(caption, caption + node.nodeSize, fresh).steps;
+    const tr = new Transform(local.reduce((doc, step) => step.apply(doc).doc as Node, TABLE));
+    const rebased = rebaseSteps(tr, { base: TABLE, local, shared, flow: true });
+    expect(rebased?.lost).toBe(false);
+    const room = shared.reduce((doc, step) => step.apply(doc).doc as Node, TABLE);
+    expect(unnamed(tr.doc)).toBe(unnamed(room));
+    expect(startOf(tr.doc, 'X')).toBe(caption);
   });
 });

@@ -6,7 +6,7 @@
 
 import { type Node, type ResolvedPos, Slice } from 'prosemirror-model';
 import { ReplaceAroundStep, ReplaceStep, type Step, Transform } from 'prosemirror-transform';
-import { isFlowContainer } from './room-layout.js';
+import { isFlowContainer, isWrapper } from './room-layout.js';
 
 type Span = { readonly from: number; readonly to: number };
 
@@ -76,6 +76,61 @@ const isInline = ({ slice }: ReplaceStep): boolean => {
   });
   return inline;
 };
+
+// The start of the content of the first textblock in a node that starts at `pos`; null for none.
+function firstTextStart(node: Node, pos: number): number | null {
+  let start: number | null = null;
+  node.descendants((child, at) => {
+    if (start === null && child.isTextblock) start = pos + 1 + at + 1;
+    return start === null && !child.isTextblock;
+  });
+  return start;
+}
+
+// Whether fitting a replacement into a range makes up a block of its own shared type around its
+// content, as a table: a textblock or a wrapper (DOCE-COLLAB-6.10) is part of the flow.
+function makesEmbedded(doc: Node, step: ReplaceStep, range: Span): boolean {
+  const trial = new Transform(doc);
+  try {
+    trial.replace(range.from, range.to, step.slice);
+  } catch {
+    return false;
+  }
+  let made = false;
+  for (const each of trial.steps)
+    if (each instanceof ReplaceStep)
+      each.slice.content.descendants((node) => {
+        made ||= !node.isInline && !node.isTextblock && !isWrapper(node.type);
+        return !made && !node.isTextblock;
+      });
+  return made;
+}
+
+/**
+ * The range a local replacement is made again in, for one that no longer applies where it mapped:
+ * inline content that maps between blocks where fitting it would make up a table or another block
+ * of its own shared type around it, as typing whose caption another writer's change replaced, goes
+ * at the end of the last textblock of the block before, which took its block's place, or else at
+ * the start of the first textblock of the block after. A block made up has no element ids, which
+ * another editor then gives it, writing it again over text typed in it meanwhile. Null when neither
+ * block holds a textblock.
+ */
+export function refitRange(doc: Node, step: ReplaceStep, range: Span): Span | null {
+  const $at = doc.resolve(range.from);
+  if (range.to > range.from || !isInline(step) || $at.parent.inlineContent) return range;
+  if (!makesEmbedded(doc, step, range)) return range;
+  const { nodeAfter, nodeBefore } = $at;
+  const after =
+    nodeAfter?.isTextblock === true
+      ? range.from + 1
+      : nodeAfter && firstTextStart(nodeAfter, range.from);
+  const before =
+    nodeBefore?.isTextblock === true
+      ? range.from - 1
+      : nodeBefore && lastTextEnd({ node: nodeBefore, pos: range.from - nodeBefore.nodeSize });
+  const pos = before ?? after;
+  return pos === null || pos === undefined ? null : { from: pos, to: pos };
+}
 
 /**
  * Where a local step goes whose place the shared steps replaced, on the flowing layout. A flow
