@@ -30,28 +30,33 @@ function holdsText(node: Node): boolean {
   return paragraph !== undefined && node.type.contentMatch.matchType(paragraph) !== null;
 }
 
-// Where the home of a position's text starts: the nearest node around its textblock, past any
-// wrappers, that holds running text, or the textblock itself when it stands in a node of its own
-// kind, as a caption in its figure or a footnote entry in its page's notes.
-function homeOf($pos: ResolvedPos): number {
-  for (let depth = $pos.depth - 1; depth >= 0; depth -= 1) {
+// Whether a node is a table's cell.
+const isCell = (node: Node): boolean => {
+  const role: unknown = node.type.spec['tableRole'];
+  return role === 'cell' || role === 'header_cell';
+};
+
+// The home of a position's text: where it starts, and whether it is a box of its own. The home is
+// the nearest node around the textblock, past any wrappers, that holds running text, a box when it
+// is a table's cell; or the textblock itself, a box too, when it stands in a node of its own kind,
+// as a caption in its figure or a footnote entry in its page's notes.
+function homeOf($pos: ResolvedPos): { at: number; box: boolean } {
+  for (let depth = $pos.depth - 1; depth > 0; depth -= 1) {
     const node = $pos.node(depth);
-    if (holdsText(node)) return depth === 0 ? 0 : $pos.before(depth);
-    if (!WRAPPERS.has(node.type.name)) return $pos.before($pos.depth);
+    if (holdsText(node)) return { at: $pos.before(depth), box: isCell(node) };
+    if (!WRAPPERS.has(node.type.name)) return { at: $pos.before($pos.depth), box: true };
   }
-  return 0;
+  return { at: 0, box: false };
 }
 
-// Whether a range's ends stand in text of different homes.
+// Whether a range's ends stand in text of different homes, one of them a box: a selection between
+// two bodies, as across pages or sections, joins as it always did.
 function crossesHomes(doc: Node, from: number, to: number): boolean {
   const $from = doc.resolve(from);
   const $to = doc.resolve(to);
-  return (
-    from < to &&
-    $from.parent.inlineContent &&
-    $to.parent.inlineContent &&
-    homeOf($from) !== homeOf($to)
-  );
+  if (from >= to || !$from.parent.inlineContent || !$to.parent.inlineContent) return false;
+  const [start, end] = [homeOf($from), homeOf($to)];
+  return start.at !== end.at && (start.box || end.box);
 }
 
 // The footnotes whose references stand in a range, which take their entries with them.
@@ -68,10 +73,14 @@ function citedIn(doc: Node, from: number, to: number): Set<unknown> {
 // Whether a node may go whole: a table's cell may not, which would leave its row uneven, nor a
 // footnote entry whose reference stays in the text.
 const goesWhole = (node: Node, cited: Set<unknown>): boolean => {
-  const role: unknown = node.type.spec['tableRole'];
-  if (role === 'cell' || role === 'header_cell') return false;
+  if (isCell(node)) return false;
   return node.type.name !== 'footnote_entry' || cited.has(node.attrs['footnoteId']);
 };
+
+// Whether a text block of running text may go from among its siblings: one that is a box of its
+// own, as a caption, stays, and so does a block its parent cannot do without.
+const fallsAway = (parent: Node, index: number): boolean =>
+  holdsText(parent) && parent.canReplace(index, index + 1);
 
 // Deletes a range without joining across it: the selected part of each textblock, and each block
 // it holds whole, except a table's cells and the footnote entries whose references it keeps, whose
@@ -79,7 +88,7 @@ const goesWhole = (node: Node, cited: Set<unknown>): boolean => {
 function deleteInPlace(tr: Transaction, from: number, to: number): Transaction {
   const ranges: { from: number; to: number }[] = [];
   const cited = citedIn(tr.doc, from, to);
-  tr.doc.nodesBetween(from, to, (node, pos) => {
+  tr.doc.nodesBetween(from, to, (node, ...[pos, parent, index]) => {
     const end = pos + node.nodeSize;
     if (pos >= from && end <= to && goesWhole(node, cited)) {
       ranges.push({ from: pos, to: end });
@@ -88,7 +97,10 @@ function deleteInPlace(tr: Transaction, from: number, to: number): Transaction {
     if (!node.isTextblock) return true;
     const start = Math.max(from, pos + 1);
     const stop = Math.min(to, end - 1);
-    if (stop > start) ranges.push({ from: start, to: stop });
+    // A text block whose whole text goes, among other blocks, goes whole, as a join would take it.
+    if (start === pos + 1 && stop === end - 1 && parent && fallsAway(parent, index))
+      ranges.push({ from: pos, to: end });
+    else if (stop > start) ranges.push({ from: start, to: stop });
     return false;
   });
   const start = tr.steps.length;

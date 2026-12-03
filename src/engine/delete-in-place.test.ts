@@ -90,6 +90,12 @@ describe('Backspace and Delete across a table, caption or footnote edge (DOCE-ED
     },
   );
 
+  it('DOCE-EDITING-2.10 takes a paragraph whose whole text it covers, as a join would', () => {
+    const state = selecting(TABLE, '', 'rainfall');
+    const next = press(state, 'Backspace');
+    expect(blocks(next.doc).slice(0, 2)).toEqual(['rainfall', 'Day']);
+  });
+
   it('DOCE-EDITING-2.10 deletes the text of the cells it covers and keeps every cell', () => {
     const state = selecting(TABLE, 'Before', 'ay');
     const cells = blocks(state.doc).length;
@@ -192,6 +198,31 @@ describe('typing, pasting and cutting across a table edge (DOCE-EDITING-2.10)', 
     expect(cut?.call(plugin, view as unknown as EditorView, event)).toBe(true);
     expect(data.get('text/plain')).toContain('Weekly');
     expect(blocks(view.state.doc).slice(0, 2)).toEqual(['Before', 'rainfall']);
+  });
+
+  it('DOCE-EDITING-2.10 leaves a selection between the bodies of two sections to the view', () => {
+    const doc = readDocumentFile(
+      {
+        formatVersion: 1,
+        sections: [
+          { name: 'first', content: [paragraph(words('One'))] },
+          { name: 'second', content: [paragraph(words('Two'))] },
+        ],
+      },
+      documentSchema,
+    ).doc;
+    const view = viewOf(selecting(doc, 'O', 'wo'));
+    const { from, to } = view.state.selection;
+    expect(
+      plugin.props.handleTextInput?.call(
+        plugin,
+        view as unknown as EditorView,
+        from,
+        to,
+        'X',
+        () => view.state.tr,
+      ),
+    ).toBe(false);
   });
 
   it('DOCE-EDITING-2.10 leaves a selection within one body to the view', () => {
