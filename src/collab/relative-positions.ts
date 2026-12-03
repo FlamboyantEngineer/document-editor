@@ -13,22 +13,9 @@ import {
   inlineChildAround,
   unitsBefore,
 } from './flow-positions.js';
-import { isFlowContainer, ROOM_LAYOUT, type RoomLayout } from './room-layout.js';
+import { isFlowContainer } from './room-layout.js';
 
 type TypeIndex = FlowIndex & { readonly type: Y.Type };
-
-// A document position as a shared type and an index in it, or null when the shared document does
-// not hold the document's structure there, such as before the binding has filled it.
-// The index in a shared type of a node's child: in inline content, text counts a character each.
-function typeIndexOf(parent: Node, childIndex: number): number {
-  if (!parent.inlineContent) return childIndex;
-  let index = 0;
-  for (let child = 0; child < childIndex; child += 1) {
-    const node = parent.child(child);
-    index += node.isText ? node.nodeSize : 1;
-  }
-  return index;
-}
 
 // The child of a node at an index in its shared type, with the offset it starts at in the node;
 // null when the index names text, or nothing.
@@ -44,57 +31,6 @@ function childAtTypeIndex(parent: Node, index: number): { child: number; offset:
   return null;
 }
 
-function toTypeIndex(root: Y.Type, doc: Node, pos: number): { type: Y.Type; index: number } | null {
-  const $pos = doc.resolve(pos);
-  let type = root;
-  for (let depth = 0; depth < $pos.depth; depth += 1) {
-    const child: unknown = type.get(typeIndexOf($pos.node(depth), $pos.index(depth)));
-    if (!(child instanceof Y.Type)) return null;
-    type = child;
-  }
-  const parent = $pos.parent;
-  if (!parent.inlineContent) return { type, index: $pos.index() };
-  let index = 0;
-  let offset = 0;
-  const target = $pos.parentOffset;
-  for (let child = 0; child < parent.childCount && offset < target; child += 1) {
-    const node = parent.child(child);
-    const take = node.isText ? Math.min(node.nodeSize, target - offset) : 1;
-    index += take;
-    offset += node.isText ? take : node.nodeSize;
-  }
-  return { type, index };
-}
-
-// A shared type and an index in it as a position in the document, or null when the document does
-// not hold that type.
-function toPosition(
-  root: Y.Type,
-  doc: Node,
-  { type, index }: { type: Y.Type; index: number },
-): number | null {
-  if (!isUnder(root, type)) return null;
-  const path = type === root ? [] : (Y.getPathTo(root, type) as unknown[]);
-  let node = doc;
-  let pos = 0;
-  for (const step of path) {
-    const found = typeof step === 'number' ? childAtTypeIndex(node, step) : null;
-    if (!found) return null;
-    pos += found.offset;
-    node = node.child(found.child);
-    pos += 1;
-  }
-  let at = pos;
-  let remaining = index;
-  for (let child = 0; child < node.childCount && remaining > 0; child += 1) {
-    const inline = node.child(child);
-    const take = node.inlineContent && inline.isText ? Math.min(inline.nodeSize, remaining) : 1;
-    remaining -= take;
-    at += node.inlineContent && inline.isText ? take : inline.nodeSize;
-  }
-  return at;
-}
-
 // Where a position stands in a node with children as types: the child it falls inside, to go on
 // in, or an index between children.
 function treeStep(at: { node: Node; start: number }, pos: number) {
@@ -108,7 +44,7 @@ function treeStep(at: { node: Node; start: number }, pos: number) {
   return { index: at.node.childCount };
 }
 
-// A document position on the flowing layout as a shared type and an index in it.
+// A document position as a shared type and an index in it.
 function toFlowTypeIndex(root: Y.Type, doc: Node, pos: number): TypeIndex | null {
   let [node, type, start] = [doc, root, 0];
   for (;;) {
@@ -139,7 +75,7 @@ function isUnder(root: Y.Type, type: Y.Type): boolean {
   return ancestor !== null;
 }
 
-// The node a shared type on the flowing layout holds, with where its content starts.
+// The node a shared type holds, with where its content starts.
 function flowNodeOf(root: Y.Type, doc: Node, type: Y.Type) {
   if (!isUnder(root, type)) return null;
   const path = type === root ? [] : (Y.getPathTo(root, type) as unknown[]);
@@ -162,7 +98,7 @@ function flowNodeOf(root: Y.Type, doc: Node, type: Y.Type) {
   return { node, start };
 }
 
-// A shared type and an index in it on the flowing layout as a position in the document.
+// A shared type and an index in it as a position in the document.
 export function toFlowPosition(root: Y.Type, doc: Node, at: TypeIndex): number | null {
   const found = flowNodeOf(root, doc, at.type);
   if (!found) return null;
@@ -179,22 +115,17 @@ export function toFlowPosition(root: Y.Type, doc: Node, at: TypeIndex): number |
   return pos;
 }
 
-/** A room's shared content type, on the room's layout or the one given. */
+/** A room's shared content type. */
 interface SharedRoot {
   readonly type: Y.Type;
-  readonly layout?: RoomLayout | undefined;
 }
 
 /**
  * A position in `doc`, the document the shared type holds, as a relative position in JSON; null
  * when the type does not hold the document's structure there.
  */
-export function toRelativeJSON(
-  { type: root, layout = ROOM_LAYOUT }: SharedRoot,
-  doc: Node,
-  pos: number,
-): unknown {
-  const found = layout === 'flow' ? toFlowTypeIndex(root, doc, pos) : toTypeIndex(root, doc, pos);
+export function toRelativeJSON({ type: root }: SharedRoot, doc: Node, pos: number): unknown {
+  const found = toFlowTypeIndex(root, doc, pos);
   if (!found) return null;
   const { type, index } = found;
   const assoc = 'assoc' in found ? found.assoc : 0;
@@ -206,7 +137,7 @@ export function toRelativeJSON(
  * when it names nothing in it, such as text no longer there or a value that is no relative position.
  */
 export function fromRelativeJSON(
-  { type: root, layout = ROOM_LAYOUT }: SharedRoot,
+  { type: root }: SharedRoot,
   doc: Node,
   json: unknown,
 ): number | null {
@@ -224,9 +155,6 @@ export function fromRelativeJSON(
   }
   if (!absolute) return null;
   const at = { type: absolute.type as unknown as Y.Type, index: absolute.index };
-  const pos =
-    layout === 'flow'
-      ? toFlowPosition(root, doc, { ...at, assoc: absolute.assoc })
-      : toPosition(root, doc, at);
+  const pos = toFlowPosition(root, doc, { ...at, assoc: absolute.assoc });
   return pos === null || pos > doc.content.size ? null : pos;
 }

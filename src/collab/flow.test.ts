@@ -47,12 +47,12 @@ function room(doc: Node) {
   ada.clientID = 1;
   const grace = new Y.Doc();
   grace.clientID = 2;
-  writeContent(ada.get('content'), doc, 'flow');
+  writeContent(ada.get('content'), doc);
   Y.applyUpdate(grace, Y.encodeStateAsUpdate(ada));
   return { ada, grace };
 }
 
-const read = (doc: Y.Doc) => readContent(schema, doc.get('content'), 'flow');
+const read = (doc: Y.Doc) => readContent(schema, doc.get('content'));
 
 // Delivers each client's changes to the other.
 function sync(...docs: Y.Doc[]) {
@@ -342,7 +342,7 @@ describe('the flowing room layout', () => {
     const after = before
       .copy(before.content)
       .replace(end, end, new Slice(Fragment.from(added), 0, 0));
-    const change = diffNodes(before, after, { layout: 'flow' });
+    const change = diffNodes(before, after);
     const type = ada.get('content');
     ada.transact(() => {
       settleFlowsOnPath(schema, { type, node: schema.topNodeType }, change);

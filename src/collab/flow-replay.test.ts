@@ -30,19 +30,17 @@ const documents = readdirSync(fixtures)
 // Sends `b` from a writer whose room holds `a`, and replays what a reader sees on `a`.
 function replayed(a: Node, b: Node): Transform {
   const writer = new Y.Doc();
-  writeContent(writer.get('content'), a, 'flow');
+  writeContent(writer.get('content'), a);
   const reader = new Y.Doc();
   Y.applyUpdate(reader, Y.encodeStateAsUpdate(writer));
   const tr = new Transform(a);
   const shared = reader.get('content');
   shared.observeDeep(((event: Y.YEvent<never>) => {
     const change = event.deltaDeep as unknown as AnyDelta;
-    replayChange({ tr, schema, at: -1, shared, layout: 'flow' }, change);
+    replayChange({ tr, schema, at: -1, shared }, change);
   }) as never);
   const before = Y.encodeStateVector(writer);
-  writer.transact(() =>
-    writer.get('content').applyDelta(diffNodes(a, b, { layout: 'flow' }) as never),
-  );
+  writer.transact(() => writer.get('content').applyDelta(diffNodes(a, b) as never));
   Y.applyUpdate(reader, Y.encodeStateAsUpdate(writer, before));
   return tr;
 }

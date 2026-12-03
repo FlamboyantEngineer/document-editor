@@ -1,14 +1,8 @@
-// Which layout the room's content has, and the names of the flowing layout (DOCE-COLLAB-6.10).
-// The constant chooses the layout every writer and reader of a room's content uses while the flowing
-// layout is built beside the tree; it is scaffolding, not a version a room carries.
+// The names of the room's flowing layout (DOCE-COLLAB-6.10): each container that holds blocks holds
+// them as one shared text, a marker starting each textblock, with the wrappers around a block as an
+// attribute of its marker.
 
 import type { NodeType } from 'prosemirror-model';
-
-/** A room's content as a tree of block types, or as flowing text with a marker per block. */
-export type RoomLayout = 'tree' | 'flow';
-
-/** The layout every room's content is written and read in. */
-export const ROOM_LAYOUT: RoomLayout = 'flow';
 
 /** The name of a marker, the shared type that starts each textblock of a flow. */
 export const MARKER = '¶';

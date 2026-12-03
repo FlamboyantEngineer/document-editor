@@ -40,8 +40,6 @@ interface Rebase {
   readonly local: readonly Step[];
   /** The shared document's steps from `base`. */
   readonly shared: readonly Step[];
-  /** Whether the room holds the flowing layout, whose containers keep text as one flow. */
-  readonly flow?: boolean | undefined;
 }
 
 /** Local steps applied again after the shared document's. */
@@ -78,18 +76,13 @@ function inOrder(doc: Node, step: Step): Step[] {
 
 // A mapped replacement inside one textblock as steps that delete only what was there before the
 // shared steps, then insert its content; the step itself elsewhere.
-function placedSteps(
-  tr: Transform,
-  step: Step,
-  at: { spans: readonly Span[]; flow: boolean },
-): Step[] {
-  const { spans, flow } = at;
-  const around = flow && step instanceof ReplaceAroundStep && keptAround(tr.doc, step, spans);
+function placedSteps(tr: Transform, step: Step, spans: readonly Span[]): Step[] {
+  const around = step instanceof ReplaceAroundStep && keptAround(tr.doc, step, spans);
   if (around) return around;
   if (!(step instanceof ReplaceStep) || step.from === step.to) return inOrder(tr.doc, step);
   const $from = tr.doc.resolve(step.from);
   if (!$from.parent.inlineContent || !$from.sameParent(tr.doc.resolve(step.to)))
-    return (flow && keptAcross(tr.doc, step, spans)) || [step];
+    return keptAcross(tr.doc, step, spans) || [step];
   const parts = outside(step, spans);
   if (parts.length === 1 && parts[0]?.from === step.from && parts[0].to === step.to) return [step];
   const steps: Step[] = parts
@@ -113,10 +106,7 @@ function replaced(step: Step, through: Mapping): Step | null {
  * mapping from the document `tr` started on, or `null` when the steps do not apply as recorded,
  * which leaves `tr` to be dropped.
  */
-export function rebaseSteps(
-  tr: Transform,
-  { base, local, shared, flow = false }: Rebase,
-): Rebased | null {
+export function rebaseSteps(tr: Transform, { base, local, shared }: Rebase): Rebased | null {
   const docs: Node[] = [];
   let doc = base;
   for (const step of local) {
@@ -145,7 +135,7 @@ export function rebaseSteps(
     const through = mapping.slice(mirror + 1);
     const mapped = step.map(through);
     const origin = docs[index] as Node;
-    const placed = placing(tr, step, { mapped, origin, through, spans, own, flow });
+    const placed = placing(tr, step, { mapped, origin, through, spans, own });
     if (placed === 'gone') return;
     let applied = 0;
     const record = (each: Step, last: boolean) => {
@@ -162,14 +152,14 @@ export function rebaseSteps(
       applied += 1;
     }
     if (placed && applied === placed.length) {
-      for (const fix of textBack(tr, { prior, step: mapped, flow })) record(fix, false);
+      for (const fix of textBack(tr, { prior, step: mapped })) record(fix, false);
       return;
     }
     // A step that no longer fits the shared document's structure is made again with its range
-    // fitted, or on the flowing layout its text deleted again; one a shared deletion swallowed
+    // fitted, or its text deleted again; one a shared deletion swallowed
     // whole goes with it, as text typed in a block another writer deleted does, and any other that
     // no longer applies is told to the writer.
-    const again = applied === 0 ? unplaced(tr, step, { mapping, mirror, origin, flow }) : null;
+    const again = applied === 0 ? unplaced(tr, step, { mapping, mirror, origin }) : null;
     if (again) {
       steps.push(...again);
       for (const each of again) {
@@ -183,14 +173,14 @@ export function rebaseSteps(
 
 // After a step that wrote footnote entries again, made as recorded, the steps that gave each entry
 // back the text it held, applied.
-function textBack(tr: Transform, at: { prior: Node; step: Step | null; flow: boolean }): Step[] {
-  if (!at.flow || !writesEntries(at.step)) return [];
+function textBack(tr: Transform, at: { prior: Node; step: Step | null }): Step[] {
+  if (!writesEntries(at.step)) return [];
   return entryFixes(at.prior, tr.doc, at.step).filter((fix) => !tr.maybeStep(fix).failed);
 }
 
 // The steps that make a local step again after the shared steps: as mapped, or for one the shared
 // steps deleted the place of, where its text goes; 'gone' when it went with what they deleted, and
-// null on the flowing layout when its ends mapped apart, to be made again from its text alone.
+// null when its ends mapped apart, to be made again from its text alone.
 function placing(
   tr: Transform,
   step: Step,
@@ -200,21 +190,20 @@ function placing(
     through: Mapping;
     spans: readonly Span[];
     own: readonly Span[];
-    flow: boolean;
   },
 ): (Step | null)[] | 'gone' | null {
-  const { mapped, origin, through, spans, own, flow } = at;
+  const { mapped, origin, through, spans, own } = at;
   if (!mapped) {
     const onFlow =
-      flow && step instanceof ReplaceStep
+      step instanceof ReplaceStep
         ? placedOnFlow(origin, step, { through, doc: tr.doc, own })
         : null;
     return onFlow === 'gone' ? 'gone' : [onFlow ?? replaced(step, through)];
   }
   // Footnote entries written again are made as recorded, their text given back after.
-  if (flow && writesEntries(mapped)) return [mapped];
-  if (flow && deletesMore({ step, doc: origin }, { step: mapped, doc: tr.doc }, spans)) return null;
-  return placedSteps(tr, mapped, { spans, flow });
+  if (writesEntries(mapped)) return [mapped];
+  if (deletesMore({ step, doc: origin }, { step: mapped, doc: tr.doc }, spans)) return null;
+  return placedSteps(tr, mapped, spans);
 }
 
 // Spans of the shared steps' text, moved through a local step's map, less what that step inserted
@@ -238,16 +227,16 @@ function moved(spans: readonly Span[], map: StepMap): Span[] {
   });
 }
 
-// A local step that did not apply where it mapped, made again with its range fitted, or on the
-// flowing layout its text deleted again where that text now stands (DOCE-COLLAB-4.13); null when
+// A local step that did not apply where it mapped, made again with its range fitted, or its text
+// deleted again where that text now stands (DOCE-COLLAB-4.13); null when
 // neither applies.
 function unplaced(
   tr: Transform,
   step: Step,
-  at: { mapping: Mapping; mirror: number; origin: Node; flow: boolean },
+  at: { mapping: Mapping; mirror: number; origin: Node },
 ): Step[] | null {
   const refitted = refit(tr, step, at);
-  if (refitted || !at.flow) return refitted;
+  if (refitted) return refitted;
   const through = at.mapping.slice(at.mirror + 1);
   const deleted = textDeletedBy(at.origin, step, { through, doc: tr.doc }).filter(
     (each) => !tr.maybeStep(each).failed,

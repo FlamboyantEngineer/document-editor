@@ -4,7 +4,7 @@
 // burst of updates renders once; local changes made in between are moved after them. Changes
 // from the binding's own undo manager reach the editor at once.
 
-import * as Y from '@y/y';
+import type * as Y from '@y/y';
 import type { Node, Schema } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import type { Step, Transform } from 'prosemirror-transform';
@@ -17,14 +17,9 @@ import { settleFlowsOnPath } from './flow-settle.js';
 import { historySendOf } from './history-sends.js';
 import { repeatedIdRepairs } from './id-repair.js';
 import { withdrawInheritedAfter } from './inherited-deletions.js';
-import { type Edits, editsToDelta } from './move-edits.js';
-import { createMoveJournal, type MoveJournal } from './move-journal.js';
-import { findMoveRepairs } from './move-repair.js';
 import { replayChange } from './replay.js';
 import { readRepaired, restoreRuns } from './restore-readings.js';
-import { ROOM_LAYOUT, type RoomLayout } from './room-layout.js';
-import { repairEmptyContainers } from './shape-repair.js';
-import type { SharedUnit } from './shared-units.js';
+import { deleteUnits, emptyContainerDeletions } from './shape-repair.js';
 import { repairRestores, staleRestores } from './stale-restores.js';
 import { changedRanges } from './step-ranges.js';
 import {
@@ -65,16 +60,8 @@ export interface BindingSource {
   readonly tracked: (state: EditorState) => LocalSteps;
   /** Told once, as the binding stops, of a shared document the schema cannot read. */
   readonly onUnreadable: (error: unknown) => void;
-  /**
-   * The editor's changes the room has not echoed back yet, as a room provider keeps them. Without
-   * it, the binding takes every change as taken, and repairs only what does not depend on the
-   * room's order.
-   */
-  readonly unconfirmed?: (() => readonly Uint8Array[]) | undefined;
   /** Whether the reader may change content directly; true when the source cannot say. */
   readonly mayEdit?: (() => boolean) | undefined;
-  /** The layout of the room's content; `ROOM_LAYOUT` when not given. */
-  readonly layout?: RoomLayout | undefined;
 }
 
 /** The local steps since a document, `base`; `null` while the plugin records none. */
@@ -96,11 +83,6 @@ export interface LocalSteps {
    * out as the undo manager's (`markHistoryChange`); null when one is not; undefined before any.
    */
   readonly history: HistoryDirection | null | undefined;
-  /**
-   * Whether one of them decided a suggested split or join, whose copies the decision repair keeps
-   * in one form (DOCE-SUGGESTIONS-2.10): they are not journaled as moves of the reader's.
-   */
-  readonly decidesSplit?: boolean | undefined;
 }
 
 /** A view's binding to the shared document. */
@@ -123,114 +105,69 @@ interface SendOptions {
   readonly steps?: readonly Step[] | undefined;
 }
 
-// Sends the change between two documents to the shared document, under an origin, and records
-// what it deleted and formatted in the journal; `steps`, when known to lead from one to the
-// other, place inline changes where the editor made them (DOCE-COLLAB-4.12).
+// Sends the change between two documents to the shared document, under an origin; `steps`, when
+// known to lead from one to the other, place inline changes where the editor made them
+// (DOCE-COLLAB-4.12).
 function sendChange(
-  { doc, type, layout }: BindingSource,
+  { doc, type }: BindingSource,
   {
     from,
     to,
     by,
-    journal,
     steps,
-  }: {
-    from: Node;
-    to: Node;
-    by: object;
-    journal: MoveJournal | null;
-    steps?: readonly Step[] | undefined;
-  },
+  }: { from: Node; to: Node; by: object; steps?: readonly Step[] | undefined },
 ): void {
   if (to.eq(from)) return;
   const places = steps && { ranges: changedRanges(steps), a: -1, b: -1 };
-  const change = diffNodes(from, to, { places, layout });
+  const change = diffNodes(from, to, { places });
   const schema = to.type.schema;
-  doc.transact((transaction) => {
-    if ((layout ?? ROOM_LAYOUT) === 'flow')
-      settleFlowsOnPath(schema, { type, node: schema.topNodeType }, change);
+  doc.transact(() => {
+    settleFlowsOnPath(schema, { type, node: schema.topNodeType }, change);
     type.applyDelta(change as never);
-    journal?.record(transaction);
   }, by);
 }
 
-// Whether the room had not yet taken a unit of the reader's: the provider's record of what it has
-// not echoed, read once a repair asks. Without it the room's order is unknown, so every unit
-// counts as taken and only the repairs that do not depend on that order run.
-function unconfirmedOf(source: BindingSource): (unit: SharedUnit) => boolean {
-  const read = source.unconfirmed;
-  if (!read) return () => false;
-  let ids: Y.IdSet[] | null = null;
-  return ({ item, offset }) => {
-    ids ??= read().map((update) => Y.createContentIdsFromUpdate(update).inserts);
-    return ids.some((each) => each.has(item.id.client, item.id.clock + offset));
-  };
-}
-
-// Carries the reader's own changes over to text a change from elsewhere copied without them
-// (DOCE-COLLAB-4.9), in a change of its own that the binding replays as it does any.
-function repairMoves(
+// The repairs every reader makes after a change from elsewhere: a container the change left empty
+// (DOCE-COLLAB-4.10), an element id it repeated, and a restore it left stale (DOCE-COLLAB-4.14).
+// Only a reader who may change content directly repairs other writers' content: a suggester's or
+// a commenter's repair would be refused by a room's guard and cut them off.
+function repairChange(
   source: BindingSource,
-  input: {
-    transaction: Y.Transaction;
-    journal: MoveJournal;
-    before: Node;
-    after: Node;
-    unconfirmed: (unit: SharedUnit) => boolean;
-  },
+  { transaction, schema }: { transaction: Y.Transaction; schema: Schema },
   by: object,
 ): void {
-  // Only a reader who may change content directly repairs other writers' content: a suggester's or
-  // a commenter's repair would be refused by a room's guard and cut them off.
   const mayEdit = source.mayEdit?.() ?? true;
-  const layout = source.layout ?? ROOM_LAYOUT;
-  // The flowing layout keeps text where it was typed and moves none (DOCE-COLLAB-6.10).
-  const edits: Edits =
-    layout === 'flow'
-      ? new Map()
-      : findMoveRepairs({ ...input, root: source.type, client: source.doc.clientID, mayEdit });
-  if (mayEdit) repairEmptyContainers({ ...input, schema: input.after.type.schema, layout }, edits);
-  const ids = mayEdit ? repeatedIdRepairs(input.transaction, source.type, layout) : [];
+  const empty = mayEdit ? emptyContainerDeletions({ transaction, schema }) : new Map();
+  const ids = mayEdit ? repeatedIdRepairs(transaction, source.type) : [];
   // Every reader repairs a stale restore, the same way: a guard reads the repair as no change.
-  const restores = staleRestores(input.transaction);
-  if (edits.size === 0 && ids.length === 0 && restores.length === 0) return;
-  source.doc.transact((transaction) => {
+  const restores = staleRestores(transaction);
+  if (empty.size === 0 && ids.length === 0 && restores.length === 0) return;
+  source.doc.transact(() => {
     // First, as a format change moves no unit the other repairs count.
     repairRestores(restores);
-    for (const [type, list] of edits) type.applyDelta(editsToDelta(list) as never);
+    deleteUnits(empty);
     for (const { type, id } of ids) type.setAttr('dataId', id);
-    input.journal.record(transaction);
   }, by);
 }
 
-// The repairs of the reader's moves (DOCE-COLLAB-4.9) and of empty containers (DOCE-COLLAB-4.10)
-// after each change from elsewhere, with the journal of the reader's own changes they read. They
-// run once the change is in, before Yjs drops deleted content: typing that arrives inside a block
-// the reader's move deleted changes nothing an observer sees.
-function watchMoves(source: BindingSource, synced: () => Node) {
-  const journal = createMoveJournal(source.type);
+// Repairs after each change from elsewhere that the observer replayed, once the change is in:
+// typing inside the reader's own suggested deletion (DOCE-COLLAB-4.15), then the repairs of
+// `repairChange`.
+function watchRepairs(source: BindingSource, schema: Schema) {
   const by = {};
-  const befores = new WeakMap<Y.Transaction, Node>();
+  const replayed = new WeakSet<Y.Transaction>();
   const repair = (transaction: Y.Transaction) => {
     // Only a change from elsewhere that the observer replayed: the editor's own sends, which
     // every origin being remote by default would count, and the repairs themselves are not.
-    const before = befores.get(transaction);
-    if (!before || transaction.origin === by) return;
-    // Text typed inside the reader's own suggested deletion, in either layout (DOCE-COLLAB-4.15).
-    withdrawInheritedAfter(transaction, { record: (repairing) => journal.record(repairing), by });
-    const unconfirmed = unconfirmedOf(source);
-    repairMoves(source, { transaction, journal, before, after: synced(), unconfirmed }, by);
+    if (!replayed.has(transaction) || transaction.origin === by) return;
+    withdrawInheritedAfter(transaction, { by });
+    repairChange(source, { transaction, schema }, by);
   };
   source.doc.on('afterTransaction', repair);
   return {
-    journal,
-    /**
-     * Notes the editor's document before a change from elsewhere is replayed, and records an undo
-     * of the reader's own in the journal.
-     */
+    /** Notes a change from elsewhere the observer replays. */
     remember: (transaction: Y.Transaction, kind: CollabChangeKind) => {
-      if (kind === 'remote') befores.set(transaction, synced());
-      if (kind === 'undo') journal.record(transaction);
+      if (kind === 'remote') replayed.add(transaction);
     },
     stop: () => source.doc.off('afterTransaction', repair),
   };
@@ -240,9 +177,9 @@ function watchMoves(source: BindingSource, synced: () => Node) {
 // empty, the element ids its seed gave the editor's document; `null` when there is nothing to take.
 function joinChange(
   view: EditorView,
-  { doc, type, derivedOrigin, layout }: BindingSource,
+  { doc, type, derivedOrigin }: BindingSource,
 ): { kind: CollabChangeKind; replay: (tr: Transform) => void } | null {
-  const held = readContent(view.state.schema, type, layout);
+  const held = readContent(view.state.schema, type);
   if (held) {
     if (held.eq(view.state.doc)) return null;
     const replay = (tr: Transform) => {
@@ -256,7 +193,7 @@ function joinChange(
   const seeded = view.state.tr;
   assignElementIds(seeded, {});
   doc.transact(() => {
-    writeContent(type, seeded.doc, layout);
+    writeContent(type, seeded.doc);
   }, derivedOrigin);
   if (!seeded.docChanged) return null;
   const replay = (tr: Transform) => {
@@ -268,10 +205,10 @@ function joinChange(
 // Replays a change of the shared document as steps, with the runs of the restores it left stale as
 // their repair leaves them (DOCE-COLLAB-4.14); throws on what the schema cannot read.
 function replayEvent(schema: Schema, event: Y.YEvent<never>, source: BindingSource) {
-  const { type: shared, layout } = source;
-  const runs = restoreRuns(staleRestores(event.transaction), shared, layout);
+  const { type: shared } = source;
+  const runs = restoreRuns(staleRestores(event.transaction), shared);
   return (tr: Transform) => {
-    replayChange({ tr, schema, at: -1, shared, layout }, event.deltaDeep as unknown as AnyDelta);
+    replayChange({ tr, schema, at: -1, shared }, event.deltaDeep as unknown as AnyDelta);
     readRepaired(tr, schema, runs);
   };
 }
@@ -331,7 +268,7 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
   let flushing = false;
   let destroyed = false;
   const sender = createSender(source);
-  const moves = watchMoves(source, () => synced);
+  const repairs = watchRepairs(source, view.state.schema);
 
   // Sends under the origin of the local changes unless told another; `steps`, when known, lead
   // from what was sent last to `next`.
@@ -339,8 +276,7 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
     next: Node,
     { by = originOfLocal(source, view.state, confirmed), steps }: SendOptions = {},
   ) => {
-    const journal = source.tracked(view.state).decidesSplit ? null : moves.journal;
-    sender.send({ from: synced, to: next, by, journal, steps }, { state: view.state, confirmed });
+    sender.send({ from: synced, to: next, by, steps }, { state: view.state, confirmed });
     confirmed = next;
     synced = next;
   };
@@ -359,8 +295,7 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
     const brought = waiting;
     waiting = null;
     const dispatch = (tr: Transaction) => dispatchFlagged(view, tr, (on) => void (flushing = on));
-    const flow = (source.layout ?? ROOM_LAYOUT) === 'flow';
-    const options = { confirmed, brought, dispatch, flow };
+    const options = { confirmed, brought, dispatch };
     const { by, local, own, steps } = bringWaiting(view, source, options);
     // The reader's own steps go out under the origin the undo manager tracks, then the review-only
     // steps queued with them under the derived one (DOCE-COMMENTS-2.42).
@@ -379,7 +314,7 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
     const from = transaction.origin;
     if (sender.isOwn(from)) return;
     const kind = kindOf(from, source);
-    moves.remember(transaction, kind);
+    repairs.remember(transaction, kind);
     try {
       wait(kind, from, replayEvent(view.state.schema, event, source));
     } catch (error) {
@@ -388,7 +323,7 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
       // where the editor's changes would land in the wrong places.
       destroyed = true;
       type.unobserveDeep(observer as never);
-      moves.stop();
+      repairs.stop();
       return source.onUnreadable(error);
     }
     (kind === 'undo' ? flush : later)();
@@ -414,7 +349,7 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
         send(view.state.doc, { steps: ownSteps() });
       destroyed = true;
       type.unobserveDeep(observer as never);
-      moves.stop();
+      repairs.stop();
     },
   };
 }

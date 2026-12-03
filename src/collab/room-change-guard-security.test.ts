@@ -67,7 +67,6 @@ import { readGuardProposals } from './guard-proposals.js';
 import { wholeValuesOf } from './guard-shape.js';
 import { openRoomChangeGuard, type RoomChangeGuardOptions } from './room-change-guard.js';
 import { readContentChange } from './room-change-walk.js';
-import { ROOM_LAYOUT } from './room-layout.js';
 import { createRoomScope } from './room-scope.js';
 
 const file = (text: string): DocumentFile => ({
@@ -2135,91 +2134,33 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
     return update;
   };
 
-  // Two editors' changes, each allowed alone, that together would leave a list with no items: the
-  // room reads each change exactly as it comes, so it refuses the later one rather than take a
-  // shape no reader can read. The writer may make it, so the refusal is a conflict: it stays
-  // connected, ends on the room's content and keeps writing (DOCE-COLLAB-7.4).
-  it.skipIf(ROOM_LAYOUT !== 'tree')(
-    'DOCE-COLLAB-7.4 refuses the later of two editors’ changes that together leave a shape the schema refuses, and keeps that writer',
-    async () => {
-      const room = await setup({ granted: editor });
-      try {
-        listOfTwo(room);
-        await room.provider.whenStored();
-        await vi.waitFor(() =>
-          expect(readContent(schema, room.observerDoc.get('content'))?.textContent).toContain(
-            'Two',
-          ),
-        );
-        expect(room.provider.getState().refusal).toBeNull();
-        // Each writer deletes a different item, from the same state, before seeing the other's.
-        const firstDeleted = deletingItem(room.doc, 0);
-        const secondDeleted = deletingItem(room.doc, 1);
-        Y.applyUpdate(room.doc, firstDeleted);
-        await room.provider.whenStored();
-        expect(room.provider.getState().refusal).toBeNull();
-        const stored = () => yjsToDocument(room.handle.snapshot(), { schema });
-        const admitted = stored();
-        expect(JSON.stringify(admitted)).not.toContain('One');
-        expect(JSON.stringify(admitted)).toContain('Two');
-        // The other writer's change comes after it: the room refuses it and stays whole.
-        Y.applyUpdate(room.observerDoc, secondDeleted);
-        await vi.waitFor(() => expect(room.observer.doc).not.toBe(room.observerDoc));
-        expect(stored()).toEqual(admitted);
-        expect(room.observer.getState()).toMatchObject({
-          status: 'connected',
-          refusal: null,
-          refusedChanges: 1,
-          hasUnconfirmedChanges: false,
-        });
-        // Its document is the room's again, and the guard's reading still the room's.
-        expect(yjsToDocument(Y.encodeStateAsUpdate(room.observer.doc), { schema })).toEqual(
-          admitted,
-        );
-        // Its next honest change, on the same connection, is taken.
-        change(room.observer.doc, (state) => state.apply(state.tr.insertText('Next ', 1)));
-        await room.observer.whenStored();
-        expect(JSON.stringify(stored())).toContain('Next ');
-        expect(room.events.filter((event) => event.type === 'guard-repaired')).toEqual([]);
-        expect(room.observer.getState().refusal).toBeNull();
-      } finally {
-        await room.close();
-      }
-    },
-  );
-
   // In the flowing layout a list is an attribute of its blocks, so a list with no items cannot be
   // left: two editors deleting one item each leave no list, and the room takes both
   // (DOCE-COLLAB-6.10).
-  it.skipIf(ROOM_LAYOUT !== 'flow')(
-    'DOCE-COLLAB-6.10 takes both of two editors’ deletions of a list’s items, leaving no list',
-    async () => {
-      const room = await setup({ granted: editor });
-      try {
-        listOfTwo(room);
-        await room.provider.whenStored();
-        await vi.waitFor(() =>
-          expect(readContent(schema, room.observerDoc.get('content'))?.textContent).toContain(
-            'Two',
-          ),
-        );
-        const firstDeleted = deletingItem(room.doc, 0);
-        const secondDeleted = deletingItem(room.doc, 1);
-        Y.applyUpdate(room.doc, firstDeleted);
-        await room.provider.whenStored();
-        Y.applyUpdate(room.observerDoc, secondDeleted);
-        await room.observer.whenStored();
-        expect(room.provider.getState()).toMatchObject({ refusal: null, refusedChanges: 0 });
-        expect(room.observer.getState()).toMatchObject({ refusal: null, refusedChanges: 0 });
-        const stored = JSON.stringify(yjsToDocument(room.handle.snapshot(), { schema }));
-        expect(stored).not.toContain('One');
-        expect(stored).not.toContain('Two');
-        expect(stored).not.toContain('bulletList');
-      } finally {
-        await room.close();
-      }
-    },
-  );
+  it('DOCE-COLLAB-6.10 takes both of two editors’ deletions of a list’s items, leaving no list', async () => {
+    const room = await setup({ granted: editor });
+    try {
+      listOfTwo(room);
+      await room.provider.whenStored();
+      await vi.waitFor(() =>
+        expect(readContent(schema, room.observerDoc.get('content'))?.textContent).toContain('Two'),
+      );
+      const firstDeleted = deletingItem(room.doc, 0);
+      const secondDeleted = deletingItem(room.doc, 1);
+      Y.applyUpdate(room.doc, firstDeleted);
+      await room.provider.whenStored();
+      Y.applyUpdate(room.observerDoc, secondDeleted);
+      await room.observer.whenStored();
+      expect(room.provider.getState()).toMatchObject({ refusal: null, refusedChanges: 0 });
+      expect(room.observer.getState()).toMatchObject({ refusal: null, refusedChanges: 0 });
+      const stored = JSON.stringify(yjsToDocument(room.handle.snapshot(), { schema }));
+      expect(stored).not.toContain('One');
+      expect(stored).not.toContain('Two');
+      expect(stored).not.toContain('bulletList');
+    } finally {
+      await room.close();
+    }
+  });
 
   // The same merge from a writer who may only suggest: deleting text is not theirs to do, so the
   // refusal is for their rights and cuts them off as before (DOCE-COLLAB-7.4).
@@ -3038,57 +2979,32 @@ describe('DOCE-COLLAB-7.5 two type changes of one block', () => {
     return room;
   };
 
-  // Each writer's type change replaces the block with one of the new type keeping its id; merged,
-  // the room would hold both: the later one is refused as a conflict.
-  it.skipIf(ROOM_LAYOUT !== 'tree')(
-    'refuses the later of two type changes of one block as a conflict',
-    async () => {
-      const room = await opened();
-      try {
-        const a = retype(room.doc, 1);
-        const b = retype(room.observerDoc, 2);
-        Y.applyUpdate(room.doc, a);
-        await room.provider.whenStored();
-        const admitted = yjsToDocument(room.handle.snapshot(), { schema });
-        Y.applyUpdate(room.observerDoc, b);
-        await vi.waitFor(() => expect(room.observer.getState().refusedChanges).toBe(1));
-        expect(room.observer.getState()).toMatchObject({ status: 'connected', refusal: null });
-        expect(yjsToDocument(room.handle.snapshot(), { schema })).toEqual(admitted);
-      } finally {
-        await room.close();
-      }
-    },
-  );
-
   // In the flowing layout a type change sets the attributes of the block's marker, so two at once
   // merge attribute by attribute into one block: the room takes both (DOCE-COLLAB-6.10).
-  it.skipIf(ROOM_LAYOUT !== 'flow')(
-    'DOCE-COLLAB-6.10 takes both of two type changes of one block, leaving one block',
-    async () => {
-      const room = await opened();
-      try {
-        const a = retype(room.doc, 1);
-        const b = retype(room.observerDoc, 2);
-        Y.applyUpdate(room.doc, a);
-        await room.provider.whenStored();
-        Y.applyUpdate(room.observerDoc, b);
-        await room.observer.whenStored();
-        expect(room.observer.getState()).toMatchObject({ refusal: null, refusedChanges: 0 });
-        expect(room.provider.getState()).toMatchObject({ refusal: null, refusedChanges: 0 });
-        const stored = new Y.Doc();
-        Y.applyUpdate(stored, room.handle.snapshot());
-        const headings: ProseMirrorNode[] = [];
-        readContent(schema, stored.get('content'))?.descendants((node) => {
-          if (node.type.name === 'heading') headings.push(node);
-        });
-        stored.destroy();
-        expect(headings.map((node) => node.textContent)).toEqual(['Original']);
-        expect([1, 2]).toContain(headings[0]?.attrs.level);
-      } finally {
-        await room.close();
-      }
-    },
-  );
+  it('DOCE-COLLAB-6.10 takes both of two type changes of one block, leaving one block', async () => {
+    const room = await opened();
+    try {
+      const a = retype(room.doc, 1);
+      const b = retype(room.observerDoc, 2);
+      Y.applyUpdate(room.doc, a);
+      await room.provider.whenStored();
+      Y.applyUpdate(room.observerDoc, b);
+      await room.observer.whenStored();
+      expect(room.observer.getState()).toMatchObject({ refusal: null, refusedChanges: 0 });
+      expect(room.provider.getState()).toMatchObject({ refusal: null, refusedChanges: 0 });
+      const stored = new Y.Doc();
+      Y.applyUpdate(stored, room.handle.snapshot());
+      const headings: ProseMirrorNode[] = [];
+      readContent(schema, stored.get('content'))?.descendants((node) => {
+        if (node.type.name === 'heading') headings.push(node);
+      });
+      stored.destroy();
+      expect(headings.map((node) => node.textContent)).toEqual(['Original']);
+      expect([1, 2]).toContain(headings[0]?.attrs.level);
+    } finally {
+      await room.close();
+    }
+  });
 });
 
 describe('DOCE-COLLAB-7.5 ids in the drawn regions', () => {

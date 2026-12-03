@@ -242,7 +242,7 @@ function appendInserted(change: Builder, tokens: readonly Token[]): void {
     const kind = key.charAt(0);
     if (kind === 'm' || kind === 'b') change.insert([flowBlockDelta(node, entry.wrappers)]);
     else if (kind === 't') change.insert((node.text ?? '').charAt(offset), markFormat(node.marks));
-    else change.insert([nodeToDelta(node, 'flow')], markFormat(node.marks));
+    else change.insert([nodeToDelta(node)], markFormat(node.marks));
   }
 }
 

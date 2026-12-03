@@ -3,8 +3,8 @@
 // reaching the room and the room's reaching them late and interleaved, and some editors holding the
 // room's changes while their writer goes on editing, as during a gesture. Every word a writer typed
 // must end in the room exactly once, no word a writer deleted may come back, and the document's
-// own text must still read in its order. Each seed runs on both room layouts (DOCE-COLLAB-6.10),
-// with the writers' client ids rising and falling.
+// own text must still read in its order. Each seed runs with the writers' client ids rising and
+// falling.
 
 import type { Node } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
@@ -20,7 +20,6 @@ import { documentSchema } from '../../test/document-markup.js';
 import blockquotes from '../../test/fixtures/documents/blockquotes.json' with { type: 'json' };
 import nestedLists from '../../test/fixtures/documents/nested-lists.json' with { type: 'json' };
 import type { DocumentFile } from '../model/index.js';
-import type { RoomLayout } from './room-layout.js';
 
 const DOCUMENTS = [blockquotes, nestedLists] as unknown as DocumentFile[];
 const SEEDS = 12;
@@ -134,17 +133,17 @@ const ownText = (doc: Node): string =>
     .replace(/\s+/g, ' ')
     .trim();
 
-type Run = { held: boolean; layout: RoomLayout; ids: 'rising' | 'falling' };
+type Run = { held: boolean; ids: 'rising' | 'falling' };
 
-function run(seed: number, { held, layout, ids }: Run): void {
+function run(seed: number, { held, ids }: Run): void {
   const random = seededRandom(seed);
   const start = readFixture(DOCUMENTS[seed % DOCUMENTS.length] as DocumentFile);
-  const seedEditor = headlessEditor(start, { layout });
+  const seedEditor = headlessEditor(start);
   const room = createRelayRoom(seedEditor.doc);
   const count = 2 + (seed % 2);
   const writers = Array.from({ length: count }, (_, index) => {
     const id = seed * 10 + (ids === 'rising' ? index + 1 : count - index);
-    return headlessEditor(start, { doc: room.join(id), manual: true, layout });
+    return headlessEditor(start, { doc: room.join(id), manual: true });
   });
   const world: World = { random, typed: new Set(), deleted: new Set(), count: 0 };
   for (let round = 0; round < ROUNDS; round += 1) {
@@ -159,7 +158,7 @@ function run(seed: number, { held, layout, ids }: Run): void {
     for (const editor of writers) editor.runScheduled();
     room.deliver(() => Infinity);
   }
-  const doc = sharedDocument(room.room, layout);
+  const doc = sharedDocument(room.room);
   if (!doc) throw new Error('The room is empty.');
   for (const editor of writers) expect(editor.state.doc.toJSON()).toEqual(doc.toJSON());
   expect(ownText(doc), `seed ${String(seed)}`).toBe(ownText(start));
@@ -170,13 +169,11 @@ function run(seed: number, { held, layout, ids }: Run): void {
   }
 }
 
-const VARIANTS = (['tree', 'flow'] as const).flatMap((layout) =>
-  (['rising', 'falling'] as const).map((ids) => ({ layout, ids })),
-);
+const VARIANTS = (['rising', 'falling'] as const).map((ids) => ({ ids }));
 
 describe('words written at once in a shared room', () => {
   it.each(VARIANTS)(
-    'DOCE-COLLAB-4.12 keeps every word typed once, and every word deleted gone ($layout layout, ids $ids)',
+    'DOCE-COLLAB-4.12 keeps every word typed once, and every word deleted gone (ids $ids)',
     (variant) => {
       for (let seed = 1; seed <= SEEDS; seed += 1) run(seed, { held: false, ...variant });
     },
@@ -184,7 +181,7 @@ describe('words written at once in a shared room', () => {
   );
 
   it.each(VARIANTS)(
-    'DOCE-COLLAB-4.13 keeps them so while editors hold the room’s changes and go on editing ($layout layout, ids $ids)',
+    'DOCE-COLLAB-4.13 keeps them so while editors hold the room’s changes and go on editing (ids $ids)',
     (variant) => {
       for (let seed = 1; seed <= SEEDS; seed += 1) run(seed, { held: true, ...variant });
     },

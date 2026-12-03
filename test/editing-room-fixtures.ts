@@ -6,7 +6,6 @@ import * as Y from '@y/y';
 import type { Node } from 'prosemirror-model';
 import type { Command, Transaction } from 'prosemirror-state';
 import { CONTENT_TYPE, writeContent } from '../src/collab/delta.js';
-import type { RoomLayout } from '../src/collab/room-layout.js';
 import { createDocumentEditing } from '../src/engine/document-editing.js';
 import { withElementIds } from '../src/engine/element-ids.js';
 import {
@@ -28,28 +27,21 @@ export interface EditingRoom {
   leave(reader: HeadlessEditor): void;
 }
 
-/**
- * A room seeded with `start`, its elements given ids, and a reader for each name, on the room's
- * layout or the one given.
- */
-export function editingRoom(
-  start: Node,
-  names: readonly string[],
-  layout?: RoomLayout,
-): EditingRoom {
+/** A room seeded with `start`, its elements given ids, and a reader for each name. */
+export function editingRoom(start: Node, names: readonly string[]): EditingRoom {
   const seed = new Y.Doc();
-  writeContent(seed.get(CONTENT_TYPE), withElementIds(start, {}), layout);
+  writeContent(seed.get(CONTENT_TYPE), withElementIds(start, {}));
   const relay = createRelayRoom(seed);
   const readers = names.map((name, index) => {
     const doc = relay.join(index + 1);
     const plugins = createDocumentEditing(documentSchema, { author: () => name, history: false });
-    const shown = sharedDocument(doc, layout) ?? start;
-    return headlessEditor(shown, { doc, plugins, manual: true, layout });
+    const shown = sharedDocument(doc) ?? start;
+    return headlessEditor(shown, { doc, plugins, manual: true });
   });
   const open = new Set(readers);
   return {
     readers,
-    shared: () => sharedDocument(relay.room, layout),
+    shared: () => sharedDocument(relay.room),
     settle() {
       for (let pass = 0; pass < 6; pass += 1) {
         for (const reader of open) reader.runScheduled();
