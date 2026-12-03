@@ -14,6 +14,7 @@ import { hasGuardedShape } from './guard-shape.js';
 import { type GuardSnapshot, readGuardRecords, watchGuardSnapshots } from './guard-snapshots.js';
 import { laysOthersSuggestion } from './guard-suggestion-runs.js';
 import { typesWithoutMerging } from './guard-taken-typing.js';
+import { withdrawsOwnTextMeanwhile } from './guard-withdrawals.js';
 import { resolveRoomScope, type RoomScope } from './room-scope.js';
 
 /** Authoritative server admission attached to a candidate already applied to the server's shadow. */
@@ -132,14 +133,16 @@ function allowedChange(
   if (version !== undefined && version !== 1) return false;
   if (!permissions.edit && before.meta !== JSON.stringify([...readGuardRecords(scope.meta)]))
     return false;
-  const contentAllowed = checkDocumentChange({
+  const content = {
     before: before.content ?? options.empty,
     after: after ?? options.empty,
     actor: author,
     permissions,
     taken: options.taken,
-  });
-  if (!contentAllowed) return false;
+  };
+  // Withdrawing one's own text while another writer suggests a change to it meanwhile does not
+  // merge; the writer had the right to it (DOCE-COLLAB-7.4).
+  if (!checkDocumentChange(content)) return withdrawsOwnTextMeanwhile(content) ? 'conflict' : false;
   const comments = {
     before: before.comments,
     after: readGuardRecords(scope.comments),

@@ -1,7 +1,9 @@
 // A writer's plain insertion inside a run another writer takes off at the same moment, in a room
 // with and without a guard, in either order: the run comes off all of it, nobody's text spreads
 // a mark over the rest of the paragraph, and nobody is cut off (DOCE-COLLAB-4.14, DOCE-COLLAB-7.8).
-// And a writer's format changes one after another keep the values the writer gave each.
+// And a writer's format changes one after another keep the values the writer gave each, as does
+// a run the writer keeps while deleting the text around it.
+import { toggleMark } from 'prosemirror-commands';
 import type { Mark, Node } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
@@ -292,4 +294,42 @@ describe("a writer's format changes one after another", () => {
       for (const writer of Object.values(writers))
         expect(runsOf(writer.state.doc, 'link')).toEqual(meant);
     });
+});
+
+describe('a writer deleting the text around a run they formatted, as an editor writes it piece by piece', () => {
+  it('DOCE-COLLAB-4.14 DOCE-COLLAB-7.8 admits a suggester deleting her own insertions around her italic deleted word', () => {
+    const { writers, sync, refused, conflicted, room } = guardedWriters(
+      [{ type: 'paragraph', content: [{ type: 'text', text: 'Report 3 faults.' }] }],
+      { grace: { ...SUGGESTING, edit: false }, ada: EDITOR },
+    );
+    const { grace, ada } = writers;
+    sync();
+    // Grace suggests "AB" before "3" and "CD" after it, suggests italic over "B3C", then suggests
+    // deleting "3": "3" carries the deletion and the format change, "B" and "C" her insertion.
+    grace.select(textAt(grace.state.doc, '3'));
+    grace.type('AB');
+    sync();
+    grace.select(textAt(grace.state.doc, '3') + 1);
+    grace.type('CD');
+    sync();
+    const b = textAt(grace.state.doc, 'B');
+    grace.select(b, b + 3);
+    grace.run(toggleMark(mark('em').type));
+    sync();
+    const three = textAt(grace.state.doc, '3');
+    grace.select(three, three + 1);
+    grace.key('Backspace');
+    sync();
+    // She takes back her insertions around it: only her struck, italic "3" stays.
+    const a = textAt(grace.state.doc, 'A');
+    grace.select(a, a + 5);
+    grace.key('Backspace');
+    const meant = marked(grace.state.doc, 'em');
+    sync();
+    expect(meant).toBe('Report [3] faults.');
+    expect(refused).toEqual([]);
+    expect(conflicted).toEqual([]);
+    expect(marked(room(), 'em')).toBe(meant);
+    expect(marked(ada.state.doc, 'em')).toBe(meant);
+  });
 });

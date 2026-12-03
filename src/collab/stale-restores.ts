@@ -215,6 +215,17 @@ function removedRun(
   return null;
 }
 
+// Whether a change's writer held a marker: the change deleted or wrote an item of the marker's
+// writer from the marker on, which no one holds without it. A removal made with the marker in hand
+// removed what its writer saw, so the run is the one they left, as when a writer deletes the text
+// around their own format change and the markers between it and its neighbours go with it.
+function heldMarker(transaction: Y.Transaction, { id }: Item): boolean {
+  return (
+    transaction.deleteSet.intersects(id.client, id.clock, Number.POSITIVE_INFINITY) ||
+    transaction.insertSet.intersects(id.client, id.clock, Number.POSITIVE_INFINITY)
+  );
+}
+
 // The stale restores of one shared type after a transaction.
 function staleIn(transaction: Y.Transaction, type: Y.Type): StaleRestore[] {
   const doc = transaction.doc;
@@ -230,7 +241,7 @@ function staleIn(transaction: Y.Transaction, type: Y.Type): StaleRestore[] {
     // Only a change made without the restore can leave it stale: one that wrote the restore, or
     // one that removed the closer of the run it restored.
     const written = transaction.insertSet.has(marker.id.client, marker.id.clock);
-    if (!written && !passesRemoved) return;
+    if (!written && (!passesRemoved || heldMarker(transaction, marker))) return;
     // A marker the change wrote is judged by its own operation alone: a change that removes a run
     // and writes markers of its key beside it, as one moving a mark does, made them knowing it.
     const run = written
