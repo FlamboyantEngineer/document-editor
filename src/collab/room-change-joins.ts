@@ -1,5 +1,5 @@
-// The blocks of a change in the order a pending join reads them (DOCE-COLLAB-6.6), and which blocks
-// are one element.
+// The blocks of a change in the order a pending join reads them (DOCE-COLLAB-6.6), which blocks are
+// one element, and which read as one text with a block a join or split changes.
 
 import type { Node } from 'prosemirror-model';
 
@@ -41,4 +41,29 @@ export function inJoinOrder(gone: readonly Node[], come: readonly Node[]): reado
     if (taken > 0) order.splice(at - taken, taken + 1, copy, ...order.slice(at - taken, at));
   }
   return order;
+}
+
+/**
+ * Whether a block's text aligns with other text blocks': a text block whose text takes suggestion
+ * marks, unlike an equation's, which is suggested whole.
+ */
+export function alignsAsText(node: Node): boolean {
+  const { deletion } = node.type.schema.marks;
+  return node.isTextblock && (!deletion || node.type.allowsMarkType(deletion));
+}
+
+/**
+ * How many text blocks right after a text block one side holds have no element on the other side,
+ * as the blocks a join takes into it, or a split makes of it, along with other changes: read with
+ * it as one text, their text is followed from block to block.
+ */
+export function unpaired(nodes: readonly Node[], at: number, others: readonly Node[]): number {
+  if (!alignsAsText(nodes[at] as Node)) return 0;
+  let count = 0;
+  for (let next = at + 1; next < nodes.length; next += 1) {
+    const node = nodes[next] as Node;
+    if (!alignsAsText(node) || others.some((other) => isSameElement(node, other))) break;
+    count += 1;
+  }
+  return count;
 }

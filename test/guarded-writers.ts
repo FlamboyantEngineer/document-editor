@@ -34,6 +34,8 @@ export interface GuardedWriter {
   select(from: number, to?: number): void;
   /** Types text over the selection, taking the marks there as typing does. */
   type(text: string): void;
+  /** Types text a letter at a time as the editor's typing rules take it, as `# ` makes a heading. */
+  typeWithRules(text: string): void;
   /** Runs one of the document's editing keys, such as Enter or Backspace. */
   key(name: string): void;
   /** Runs a command as the writer. */
@@ -169,6 +171,18 @@ function writerOf(start: Node, doc: Y.Doc, name: string, rights: WriterRights) {
     },
     type(text) {
       writer.dispatch(state.tr.insertText(text));
+    },
+    typeWithRules(text) {
+      for (const letter of text) {
+        const { from, to } = state.selection;
+        const plain = () => state.tr.insertText(letter, from, to);
+        // Typing rules change the document through the view, as the writer's typing does.
+        const typing = { ...view, state, dispatch: writer.dispatch, composing: false };
+        const taken = state.plugins.some((plugin) =>
+          plugin.props.handleTextInput?.call(plugin, typing as never, from, to, letter, plain),
+        );
+        if (!taken) writer.dispatch(plain());
+      }
     },
     key(name) {
       const command = keys[name];

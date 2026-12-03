@@ -11,7 +11,7 @@ import {
   type FootnoteSuggestions,
   readFootnoteSuggestions,
 } from './room-change-footnotes.js';
-import { inJoinOrder, isSameElement } from './room-change-joins.js';
+import { alignsAsText, inJoinOrder, isSameElement, unpaired } from './room-change-joins.js';
 import {
   type Alignment,
   alignUnits,
@@ -322,13 +322,6 @@ function readInserted(tally: Tally, node: Node): void {
   readUnits(tally, { pairs: [], gone: [], come: units });
 }
 
-// Whether a block's text aligns with other text blocks': a text block whose text takes suggestion
-// marks, unlike an equation's, which is suggested whole.
-function alignsAsText(node: Node): boolean {
-  const { deletion } = node.type.schema.marks;
-  return node.isTextblock && (!deletion || node.type.allowsMarkType(deletion));
-}
-
 // A run of text blocks, read as one text when it is short enough to align: whether it was. Suggested
 // objects, lists and quotes among the blocks that go, as a join across them suggests deleting
 // (DOCE-SUGGESTIONS-1.14), go on their own, and the text blocks around them align as one text.
@@ -368,9 +361,16 @@ function readChildren(tally: Tally, a: readonly Node[], b: readonly Node[]): voi
     const match = come.findIndex((other, at) => at >= to && isSameElement(node, other));
     if (match < 0) continue;
     readRun(tally, gone.slice(from, index), come.slice(to, match));
-    readNode(tally, node, come[match] as Node);
+    // The pair, with the text blocks a join takes into it or a split makes of it, as one text.
+    let [joined, parted] = [unpaired(gone, index, come), unpaired(come, match, gone)];
+    const run = [gone.slice(index, index + 1 + joined), come.slice(match, match + 1 + parted)];
+    if (joined + parted === 0 || !readTextRun(tally, run[0] ?? [], run[1] ?? [])) {
+      readNode(tally, node, come[match] as Node);
+      [joined, parted] = [0, 0];
+    }
+    index += joined;
     from = index + 1;
-    to = match + 1;
+    to = match + 1 + parted;
   }
   readRun(tally, gone.slice(from), come.slice(to));
 }

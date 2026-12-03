@@ -10,7 +10,13 @@ import { type EditorState, PluginKey, TextSelection, type Transaction } from 'pr
 import { Mapping, ReplaceAroundStep, ReplaceStep, type Step } from 'prosemirror-transform';
 import { addMarkInOrder } from '../model/index.js';
 import { createElementId } from './element-ids.js';
-import { isOwnInserted, isSplit, suggestBlocks, suggestSplit } from './suggested-blocks.js';
+import {
+  isOwnInserted,
+  isSplit,
+  suggestBlocks,
+  suggestSplit,
+  withoutFiller,
+} from './suggested-blocks.js';
 import { ownBreakTyping, ownTakenBreakAt } from './suggested-breaks.js';
 import { footnoteStep } from './suggested-footnotes.js';
 import { suggestFormatting } from './suggested-formatting.js';
@@ -278,7 +284,7 @@ function suggestReplace(
   if (isBlocksPaste(slice)) return suggestPaste(suggesting, [from, to], slice);
   // A block put in place of an empty text block, as a new block takes a blank line, goes after it.
   if (from !== to && isEmptyBlock(suggesting.tr.doc, [from, to]))
-    return suggestBlocks(suggesting, to, slice);
+    return suggestBlocks(suggesting, to, withoutFiller(slice, suggesting.tr.doc.nodeAt(from)));
   // Text blocks put in place of whole blocks, as typing over Select All does.
   if (replacesWholeBlocks(suggesting.tr.doc, [from, to], slice))
     return suggestWholeBlocks(suggesting, [from, to], slice);
