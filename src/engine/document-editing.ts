@@ -54,13 +54,14 @@ import {
 } from './shortcuts.js';
 import { noteSplitSource } from './split-authorship.js';
 import { keepIdentityWithContent } from './split-identity.js';
+import { SUGGESTED_BREAK_SIGNS_PLUGIN } from './suggested-break-marks.js';
 import { createSuggestionRefusal } from './suggestion-refusal.js';
 import { createTableWidth } from './table-width.js';
 import { createTableEditing } from './tables.js';
 import { anyLock, lockedTemplateSections } from './template-sync.js';
 import { includeAppended } from './transaction-kind.js';
 import { createTypingRules, type TypingRulesOptions } from './typing-rules.js';
-import { createVariableTokens } from './variable-tokens.js';
+import { VARIABLE_TOKENS_PLUGIN } from './variable-tokens.js';
 import {
   type ContentLimit,
   createContentLimit,
@@ -264,11 +265,11 @@ const typingRulesPlugin = (rules: DocumentEditingOptions['typingRules']) => ({
 });
 
 // Typed `{{key}}` tokens becoming variables, before the table and key handling.
-const VARIABLE_TOKENS_PLUGIN = {
-  name: 'variable-tokens',
-  priority: 840,
-  build: () => [createVariableTokens()],
-};
+// What the editor shows of a suggestion beyond its marks: why one was refused, a break's sign.
+const SUGGESTION_PLUGINS = [
+  { name: 'suggestion-refusal', priority: 497, build: () => [createSuggestionRefusal()] },
+  SUGGESTED_BREAK_SIGNS_PLUGIN,
+];
 
 /**
  * The editing plugins as a kit extension: the history first, the lock and the element ids among
@@ -303,7 +304,7 @@ export function createDocumentEditingExtension<C = unknown>(
       { name: 'body-selection', priority: 494, build: () => [bodySelectionView()] },
       { name: 'comment-draft', priority: 495, build: () => [createCommentDraft()] },
       { name: 'comment-anchors', priority: 496, build: () => [createCommentAnchors()] },
-      { name: 'suggestion-refusal', priority: 497, build: () => [createSuggestionRefusal()] },
+      ...SUGGESTION_PLUGINS,
       decisionsAtOnce({ author, isRemote }),
       ...objectPlugins(options),
       {

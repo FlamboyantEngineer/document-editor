@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { readDrawnLines } from './drawn-lines.js';
 import { expect, test } from './fixtures.js';
 
 const content = (page: Page) => page.locator('.de-document-editor__content');
@@ -95,7 +96,11 @@ test.describe('suggestions lab', () => {
     await expect(breaks).toHaveCount(1);
     await expect(breaks).toHaveAttribute('data-suggestion-break-change', 'insert');
     await expect(breaks).toHaveText(' and to the log.');
-    await expect(block(page, 'Reports go')).toHaveText('Reports go to the operator console');
+    // The block before the break ends in the break's sign, underlined as an insertion.
+    const sign = block(page, 'Reports go').locator('.de-suggested-break');
+    await expect(sign).toHaveText('¶');
+    await expect(sign).toHaveAttribute('data-suggestion-break-sign', 'insert');
+    await expect(block(page, 'Reports go')).toHaveText('Reports go to the operator console¶');
     await expect(content(page).locator('[data-suggestion-split-kind]')).toHaveCount(0);
     await suggestions(page)
       .getByRole('listitem')
@@ -104,6 +109,35 @@ test.describe('suggestions lab', () => {
       .click();
     await expect(breaks).toHaveCount(0);
     await expect(block(page, 'and to the log.')).toHaveText(' and to the log.');
+  });
+
+  test('DOCE-SUGGESTIONS-1.4 DOCE-PAGINATION-11.11 draws a break’s sign on the lines the engine laid out', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('suggestions');
+    await caretBefore(page, ' and to the log.');
+    await page.keyboard.press('Enter');
+    const sign = block(page, 'Reports go').locator('.de-suggested-break');
+    await expect(sign).toHaveText('¶');
+    // The block's drawn lines, its sign among them, are the lines the engine computed with it.
+    await expect
+      .poll(async () => {
+        const at = await sign.evaluate((element) => {
+          const forced = element.closest('.de-forced-lines');
+          return {
+            page: [...document.querySelectorAll('.pm-page')].findIndex((each) =>
+              each.contains(element),
+            ),
+            elementId: forced?.getAttribute('data-id') ?? '',
+            part: Number(forced?.getAttribute('data-split-part-index') ?? 0),
+            computed: Number(forced?.getAttribute('data-lines') ?? 0),
+          };
+        });
+        const [drawn] = await readDrawnLines(page, [at]);
+        return { drawn: drawn?.length, computed: at.computed };
+      })
+      .toEqual({ drawn: 1, computed: 1 });
   });
 
   test('DOCE-SUGGESTIONS-3.2 rejects a split paragraph back into one', async ({ lab, page }) => {
@@ -136,11 +170,17 @@ test.describe('suggestions lab', () => {
     await expect(breaks).toHaveCount(1);
     await expect(breaks).toHaveAttribute('data-suggestion-break-change', 'delete');
     await expect(breaks).toHaveText('Reports go to the operator console and to the log.');
+    await expect(
+      block(page, 'of detecting it.').locator(
+        '.de-suggested-break[data-suggestion-break-sign="delete"]',
+      ),
+    ).toHaveText('¶');
     await expect(content(page).locator('[data-suggestion-split-kind]')).toHaveCount(0);
     await page.keyboard.type(' ');
     const writer = suggestions(page).getByRole('listitem').filter({ hasText: 'Writer' });
     await writer.getByRole('button', { name: 'Accept', exact: true }).click();
     await expect(breaks).toHaveCount(0);
+    await expect(content(page).locator('.de-suggested-break')).toHaveCount(0);
     await expect(block(page, 'Reports go')).toHaveText(
       'The system shall report each fault within one second of detecting it. Reports go to the operator console and to the log.',
     );
@@ -185,7 +225,12 @@ test.describe('suggestions lab', () => {
     const kinds = content(page).locator('[data-suggestion-split-kind]');
     const breaks = content(page).locator('[data-suggestion-break-change="delete"]');
     await expect(kinds).toHaveCount(2);
-    await expect(breaks).toHaveText('The scope ends here.');
+    // With no text block before the break, its sign starts the block after it.
+    await expect(breaks).toHaveText('¶The scope ends here.');
+    await expect(breaks.locator('.de-suggested-break')).toHaveAttribute(
+      'data-suggestion-break-sign',
+      'delete',
+    );
     await expect(breaks.locator('del')).toHaveText('The scope ');
     // The code is struck, and the formula drawn in the deletion's color beside a bar as tall as
     // its line.

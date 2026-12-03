@@ -232,7 +232,7 @@ export function pageTextLines(state: EditorState): PageTextLines[] {
     wordsAt.set(pos, words);
     return words;
   };
-  const inserted = insertedTexts(state, [forcedLinesKey]);
+  const inserted = insertedTexts(state, [forcedLinesKey], engine.hiddenSuggestion());
   const reading: Reading = { before: new Map(), markerAt, variableAt };
   return pagesForcedBlocks(state, engine, inserted).map((blocks) => ({
     blocks: blocks.map(({ block, region }) => blockOf(reading, block, region)),

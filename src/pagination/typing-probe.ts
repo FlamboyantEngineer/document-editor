@@ -122,7 +122,7 @@ function measuringWith({ engine, source, footnoteNumbering }: Typed): () => Inse
   return () => {
     if (inserted) return inserted;
     engine.number(source.doc, footnoteNumbering);
-    inserted = insertedTexts(source, [forcedLinesKey]);
+    inserted = insertedTexts(source, [forcedLinesKey], engine.hiddenSuggestion());
     return inserted;
   };
 }
