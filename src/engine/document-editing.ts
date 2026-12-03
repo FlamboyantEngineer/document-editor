@@ -28,6 +28,7 @@ import { createCommentAnchors } from './comment-anchors.js';
 import { createCommentDraft } from './comment-draft.js';
 import { createCustomStyles } from './custom-styles.js';
 import { decisionsAtOnce } from './decision-repair.js';
+import { createDeleteInPlace, deleteAcrossHomes } from './delete-in-place.js';
 import { createEditLock, type EditLockOptions } from './edit-lock.js';
 import {
   changeParagraphLevel,
@@ -215,6 +216,7 @@ export function documentKeys(
       ),
     ),
     Backspace: chainCommands(
+      deleteAcrossHomes,
       deleteSelection,
       atOneLineEdge(-1),
       deleteEmptyListItem,
@@ -223,6 +225,7 @@ export function documentKeys(
       deleteEmptyParagraph(-1),
     ),
     Delete: chainCommands(
+      deleteAcrossHomes,
       deleteSelection,
       atOneLineEdge(1),
       deleteEmptyParagraph(1),
@@ -295,11 +298,7 @@ export function createDocumentEditingExtension<C = unknown>(
         when: () => Boolean(template ?? options.isLocked),
         build: () => editLockOf(options),
       },
-      {
-        name: 'element-ids',
-        priority: 480,
-        build: () => [createElementIds({ author, isRemote })],
-      },
+      { name: 'element-ids', priority: 480, build: () => [createElementIds({ author, isRemote })] },
       ...footnotePlugins(options, isRemote),
       { name: 'body-selection', priority: 494, build: () => [bodySelectionView()] },
       { name: 'comment-draft', priority: 495, build: () => [createCommentDraft()] },
@@ -312,6 +311,8 @@ export function createDocumentEditingExtension<C = unknown>(
         priority: 510,
         build: () => [createClipboard({ filters: options.pasteFilters, template })],
       },
+      // A selection across a table, caption or footnote edge never joins (DOCE-EDITING-2.10).
+      { name: 'delete-in-place', priority: 511, build: () => [createDeleteInPlace()] },
       {
         name: 'custom-styles',
         priority: 515,

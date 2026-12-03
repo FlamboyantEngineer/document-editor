@@ -325,6 +325,7 @@ describe('the editing extension', () => {
       'math-views',
       'object-views',
       'clipboard',
+      'delete-in-place',
       'scripts',
       'embeds',
       'checklists',

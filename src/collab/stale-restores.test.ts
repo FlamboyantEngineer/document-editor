@@ -47,17 +47,38 @@ function read(doc: Y.Doc): string {
   return text;
 }
 
-// Sends `from`'s changes to `to`, repairing there what they left stale, as an editor does, and
-// sends any repair back.
+const REMOTE = Symbol('remote');
+
+// Each run of the text that carries a link, with the link's address.
+function links(doc: Y.Doc): string[] {
+  const runs: string[] = [];
+  for (let op = doc.get('text').toDelta().children.start; op !== null; op = op.next) {
+    const insert = (op as { insert?: unknown }).insert;
+    const link = (op as { format?: { link?: { href: string } } | null }).format?.link;
+    if (typeof insert === 'string' && link) runs.push(`${insert} ${link.href}`);
+  }
+  return runs;
+}
+
+// Sends `from`'s changes to `to`, then `to`'s back, each peer repairing what a change it receives
+// left stale, as an editor does, twice over so that a repair reaches the other peer.
 function deliver(from: Y.Doc, to: Y.Doc): void {
-  const repair = (transaction: Y.Transaction) => {
-    const found = staleRestores(transaction);
-    if (found.length > 0) to.transact(() => repairRestores(found));
-  };
-  to.on('afterTransaction', repair);
-  Y.applyUpdate(to, Y.encodeStateAsUpdate(from, Y.encodeStateVector(to)));
-  to.off('afterTransaction', repair);
-  Y.applyUpdate(from, Y.encodeStateAsUpdate(to, Y.encodeStateVector(from)));
+  const repairs = [from, to].map((doc) => {
+    const repair = (transaction: Y.Transaction) => {
+      const found = transaction.origin === REMOTE ? staleRestores(transaction) : [];
+      if (found.length > 0) doc.transact(() => repairRestores(found));
+    };
+    doc.on('afterTransaction', repair);
+    return () => doc.off('afterTransaction', repair);
+  });
+  const send = (a: Y.Doc, b: Y.Doc) =>
+    Y.applyUpdate(b, Y.encodeStateAsUpdate(a, Y.encodeStateVector(b)), REMOTE);
+  // A repair one peer makes on receiving reaches the other on the next round.
+  for (let round = 0; round < 2; round += 1) {
+    send(from, to);
+    send(to, from);
+  }
+  for (const stop of repairs) stop();
 }
 
 // "Report " is 7 units: "each fault" runs from 7 to 17.
@@ -99,6 +120,33 @@ describe('stale restores', () => {
   it('DOCE-COLLAB-4.14 takes the run off where a part-removal raced the removal of the whole', () => {
     const [ada, linus] = peers();
     change(ada, (ops) => ops.retain(9).retain(2, { bold: null }));
+    change(linus, unboldAll);
+    deliver(ada, linus);
+    expect(read(ada)).toBe('Report each fault within.');
+    expect(read(linus)).toBe(read(ada));
+  });
+
+  for (const sent of ['each on its own', 'together'] as const) {
+    it(`DOCE-COLLAB-4.14 keeps a writer's second format change apart from the first, sent ${sent}`, () => {
+      const [ada, linus] = peers();
+      const found: number[] = [];
+      linus.on('afterTransaction', (transaction: Y.Transaction) => {
+        found.push(staleRestores(transaction).length);
+      });
+      // "Report " then "each" (7 to 11), " " and "fault" (12 to 17).
+      change(ada, (ops) => ops.retain(7).retain(4, { link: { href: 'a' } }));
+      if (sent === 'each on its own') deliver(ada, linus);
+      change(ada, (ops) => ops.retain(12).retain(5, { link: { href: 'b' } }));
+      deliver(ada, linus);
+      expect(found.every((count) => count === 0)).toBe(true);
+      expect(links(linus)).toEqual(['each a', 'fault b']);
+      expect(links(ada)).toEqual(links(linus));
+    });
+  }
+
+  it('DOCE-COLLAB-4.14 takes a run off a format change inside it when the removal arrives after it', () => {
+    const [ada, linus] = peers();
+    change(ada, (ops) => ops.retain(9).retain(2, { link: { href: 'b' } }));
     change(linus, unboldAll);
     deliver(ada, linus);
     expect(read(ada)).toBe('Report each fault within.');

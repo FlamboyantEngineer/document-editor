@@ -1,11 +1,16 @@
-// A writer's insertion or format change inside a run of a format the change does not carry ends
-// with a marker that restores the run's value after it. Another writer's removal of that run, made
-// before the first change reached them, deletes the run's opener and its closer, so the restore
-// would carry the value on to the next marker of its key: a run spread over text no writer gave it
-// (DOCE-COLLAB-4.14). A restore is found by its provenance, the writer's own markers and content
-// written in one operation, and is stale when the format before that operation is no longer the
-// value it restores.
-
+// A writer's insertion inside a run of a format the insertion does not carry ends with a marker
+// that restores the run's value after it. Another writer's removal of that run, made before the
+// insertion reached them, deletes the run's opener and its closer, so the restore would carry the
+// value on to the next marker of its key: a run spread over text no writer gave it
+// (DOCE-COLLAB-4.14). A format change inside the run ends with such a restore too.
+//
+// A restore is stale in one of two transactions. One brings the insertion after the removal: the
+// restore is found by its provenance, the opener and content written with it in one operation, and
+// is stale when the format before that opener is no longer the value it restores. The other brings
+// the removal after the restore: the restore is stale when its run now passes the closer the
+// removal deleted and the opener it deleted stood before it, and the run takes the format before
+// that opener. A format change's restore is found only by the second: its opener stands apart from
+// its content, and the writer's previous change's closer looks just like it (DOCE-COLLAB-4.14).
 import * as Y from '@y/y';
 import * as delta from 'lib0/delta';
 
@@ -120,22 +125,22 @@ function insertionOpener(doc: Y.Doc, content: Item): Item | null {
   return opener && formatOf(opener) && follows(first, opener) ? opener : null;
 }
 
-// The last opener of the operation whose restores start at `first`: a format change's stands
-// before the range it changed; an insertion's restores follow its content, with only deleted items
-// between.
+// The last opener of the insertion whose restores start at `first`: they follow its content, with
+// only deleted items between. A marker the writer wrote just before is no opener of this one: it
+// may as well close the writer's previous format change.
 function lastOpenerOf(doc: Y.Doc, first: Item, order: Order): Item | null {
   const previous = itemAt(doc, first.id.client, first.id.clock - 1);
   const at = order.index.get(first);
   const before = previous ? order.index.get(previous) : undefined;
-  if (!previous || at === undefined || before === undefined || before >= at) return null;
-  if (formatOf(previous)) return previous;
+  if (!previous || formatOf(previous) || at === undefined || before === undefined) return null;
+  if (before >= at) return null;
   for (let index = before + 1; index < at; index += 1)
     if (!order.items[index]?.deleted) return null;
   return insertionOpener(doc, previous);
 }
 
-// The openers of the operation that wrote a restore; null when the marker restores no run the
-// operation interrupted.
+// The openers of the insertion that wrote a restore; null when the marker restores no run an
+// insertion interrupted.
 function openersOf(doc: Y.Doc, restore: Item, order: Order): Item[] | null {
   if (opensContent(doc, restore)) return null;
   const last = lastOpenerOf(doc, firstMarker(doc, restore), order);
@@ -181,6 +186,35 @@ function runAfter(
   return { units, passesRemoved };
 }
 
+// The format a restore an insertion wrote gives back: the one before the insertion's openers.
+function insertedRun(doc: Y.Doc, marker: Item, order: Order): { value: unknown } | null {
+  const key = formatOf(marker)?.key;
+  const openers = openersOf(doc, marker, order);
+  if (!openers?.some((opener) => formatOf(opener)?.key === key)) return null;
+  const first = order.index.get(openers[0] as Item);
+  return first === undefined || key === undefined
+    ? null
+    : { value: valueBefore(order, first, key) };
+}
+
+// The format a removal gave the run a restore at `at` brings back: the one before the opener of
+// that run, which the removal deleted. A live opener of the run before the restore means the run
+// still stands there.
+function removedRun(
+  order: Order,
+  at: number,
+  { format, removed }: { format: Format; removed: (item: Item) => boolean },
+): { value: unknown } | null {
+  for (let index = at - 1; index >= 0; index -= 1) {
+    const item = order.items[index] as Item;
+    const each = formatOf(item);
+    if (each?.key !== format.key || !sameValue(each.value, format.value)) continue;
+    if (!item.deleted) return null;
+    if (removed(item)) return { value: valueBefore(order, index, format.key) };
+  }
+  return null;
+}
+
 // The stale restores of one shared type after a transaction.
 function staleIn(transaction: Y.Transaction, type: Y.Type): StaleRestore[] {
   const doc = transaction.doc;
@@ -197,13 +231,13 @@ function staleIn(transaction: Y.Transaction, type: Y.Type): StaleRestore[] {
     // one that removed the closer of the run it restored.
     const written = transaction.insertSet.has(marker.id.client, marker.id.clock);
     if (!written && !passesRemoved) return;
-    const openers = openersOf(doc, marker, order);
-    if (!openers?.some((opener) => formatOf(opener)?.key === format.key)) return;
-    const first = order.index.get(openers[0] as Item);
-    if (first === undefined) return;
-    const value = valueBefore(order, first, format.key);
-    if (sameValue(value, format.value)) return;
-    found.push({ marker, type, key: format.key, value, from: unit, to: unit + units });
+    // A marker the change wrote is judged by its own operation alone: a change that removes a run
+    // and writes markers of its key beside it, as one moving a mark does, made them knowing it.
+    const run = written
+      ? insertedRun(doc, marker, order)
+      : removedRun(order, at, { format, removed });
+    if (!run || sameValue(run.value, format.value)) return;
+    found.push({ marker, type, key: format.key, value: run.value, from: unit, to: unit + units });
   });
   return found;
 }
