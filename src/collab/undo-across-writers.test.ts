@@ -572,4 +572,27 @@ describe('undo after another writer changed the same place', () => {
       expect(blocks(ada)).toEqual([first, 'paragraph: omega psi']);
     },
   );
+
+  it.each([
+    ['four', 'paragraph: one two NEWWORD gamma delta'],
+    ['alpha', 'paragraph: one two NEWWORD gamma delta'],
+  ])(
+    'DOCE-COLLAB-6.11 redoes a deletion across paragraphs and keeps a word another writer typed before “%s” since its undo',
+    async (before, first) => {
+      const { ada, grace, sync } = await room();
+      const start = positionOf(ada.state.doc, 'three');
+      const end = positionOf(ada.state.doc, 'gamma');
+      ada.dispatch(ada.state.tr.setSelection(TextSelection.create(ada.state.doc, start, end)));
+      ada.press('Backspace');
+      await sync();
+      expect(ada.undo()).toBe(true);
+      await sync();
+      grace.caret(before);
+      grace.write('NEWWORD ');
+      await sync();
+      expect(ada.redo()).toBe(true);
+      await sync();
+      expect(blocks(ada)).toEqual([first, 'paragraph: omega psi']);
+    },
+  );
 });

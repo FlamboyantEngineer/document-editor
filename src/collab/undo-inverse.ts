@@ -120,10 +120,19 @@ function between([from, to]: Range, blocks: readonly Range[]): Range[] {
   let start = from;
   for (const [blockFrom, blockTo] of blocks) {
     if (blockFrom > start) gaps.push([start, blockFrom]);
-    start = blockTo;
+    start = Math.max(start, blockTo);
   }
   if (to > start) gaps.push([start, to]);
   return gaps;
+}
+
+// What a deletion across blocks leaves standing, in order: the blocks it keeps whole, and the text
+// other writers typed in the blocks it joins, which the join brings together.
+function keptParts([from, to]: Range, blocks: readonly Range[], inside: readonly Range[]): Range[] {
+  const loose = inside
+    .filter(([start, end]) => !blocks.some(([a, b]) => start >= a && end <= b))
+    .map(([start, end]): Range => [Math.max(start, from), Math.min(end, to)]);
+  return [...blocks, ...loose].sort((a, b) => a[0] - b[0]);
 }
 
 type Applied = 'applied' | 'kept' | 'failed';
@@ -221,7 +230,9 @@ function applyKeeping(
   const range: Range = [step.from, step.to];
   const inside = kept.filter(([from, to]) => to > from && from < range[1] && to > range[0]);
   const blocks = inline ? [] : keptBlocks(tr.doc, range, inside);
-  const pieces = inline ? textPieces(tr.doc, range, inside) : between(range, blocks);
+  const pieces = inline
+    ? textPieces(tr.doc, range, inside)
+    : between(range, keptParts(range, blocks, inside));
   // Nothing to keep inside, and for text, all of it in one block: the step applies as it is.
   if (inside.length === 0 && (!inline || isWhole(pieces, range)))
     return applyOrFit(tr, step, inline);
