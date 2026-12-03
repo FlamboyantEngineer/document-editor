@@ -9,7 +9,6 @@ import { readContent, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import { unitAt } from './flow.js';
 import { createGuardPositions } from './guard-positions.js';
-import { toRelativeJSON } from './relative-positions.js';
 
 const file: DocumentFile = {
   formatVersion: 1,
@@ -66,13 +65,13 @@ function characterOf(value: unknown, doc: Y.Doc): string | null {
     : null;
 }
 
-describe.each(['tree', 'flow'] as const)('in the %s layout', (layout) => {
+describe('guard positions', () => {
   it('DOCE-COLLAB-7.2 DOCE-COLLAB-6.10 batches the same relative anchors at every boundary, UTF-16 character and nested/leaf node', () => {
     const doc = new Y.Doc();
     const type = doc.get('content');
     const read = readDocumentFile(file, schema, {}).doc;
-    writeContent(type, withElementIds(read, {}), layout);
-    const content = readContent(schema, type, layout);
+    writeContent(type, withElementIds(read, {}));
+    const content = readContent(schema, type);
     if (!content) throw new Error('Missing content.');
     content.check();
     const types: string[] = [];
@@ -89,14 +88,12 @@ describe.each(['tree', 'flow'] as const)('in the %s layout', (layout) => {
         'table_cell',
       ]),
     );
-    const positions = createGuardPositions(type, content, layout);
+    const positions = createGuardPositions(type, content);
     const anchors: { pos: number; relative: unknown }[] = [];
     for (let pos = 0; pos <= content.content.size; pos++) {
       const relative = positions.toRelativeJSON(pos);
-      if (layout === 'tree')
-        expect(relative).toEqual(toRelativeJSON({ type, layout }, content, pos));
       expect(positions.isAt(relative, pos)).toBe(true);
-      // A position before a character names that character, in either layout.
+      // A position before a character names that character.
       const after = content.resolve(pos).nodeAfter;
       if (after?.isText) expect(characterOf(relative, doc)).toBe(after.text?.[0]);
       anchors.push({ pos, relative });
@@ -106,9 +103,9 @@ describe.each(['tree', 'flow'] as const)('in the %s layout', (layout) => {
       if (!at && node.isText) at = pos;
     });
     const tr = EditorState.create({ doc: content }).tr.insertText('Zed ', at);
-    type.applyDelta(diffNodes(content, tr.doc, { layout }) as never);
-    expect(readContent(schema, type, layout)?.eq(tr.doc)).toBe(true);
-    const moved = createGuardPositions(type, tr.doc, layout);
+    type.applyDelta(diffNodes(content, tr.doc) as never);
+    expect(readContent(schema, type)?.eq(tr.doc)).toBe(true);
+    const moved = createGuardPositions(type, tr.doc);
     // A position inside a surrogate pair names half a character, which an edit need not keep.
     const halves = (pos: number) => /[\uD800-\uDBFF]$/u.test(content.textBetween(0, pos));
     const lost = anchors.filter(

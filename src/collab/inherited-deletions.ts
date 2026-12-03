@@ -84,9 +84,8 @@ function addMovedIn(type: Y.Type, heldBefore: (item: Item) => boolean, moved: Mo
 }
 
 // The runs of text a transaction deleted under each suggested deletion, as the document held them
-// before: text a change moves, as a join on the tree layout writes the second block's text anew in
-// the first, comes back under the deletion it already had as one such run, which nobody typed
-// inside it.
+// before: text a change moves, as one that writes a block anew elsewhere does, comes back under the
+// deletion it already had as one such run, which nobody typed inside it.
 type Moved = Map<string, string[]>;
 
 function movedUnder(transaction: Y.Transaction): Moved {
@@ -108,9 +107,8 @@ function addRun(runs: InheritedDeletion[], run: InheritedDeletion): void {
 }
 
 // The parts of a run outside the runs of text the transaction moved under its deletion: a moved
-// run may arrive as part of a longer one, as when a join that reached the room before the deletion
-// writes text it struck in the second block anew in the first, next to text it never struck, and
-// keeps the deletion while the rest takes it off.
+// run may arrive as part of a longer one, next to text the deletion never struck: the moved run keeps
+// the deletion while the rest takes it off.
 function outsideMoved(run: InheritedDeletion, moved: readonly string[]): InheritedDeletion[] {
   const segment = [...moved]
     .sort((a, b) => b.length - a.length)
@@ -203,16 +201,10 @@ function withdrawInherited(runs: readonly InheritedDeletion[]): void {
 
 /**
  * Takes the deletion off text a change from elsewhere typed inside the reader's own suggested
- * deletion before it reached its writer, in one transaction of origin `by` that `record` notes.
+ * deletion before it reached its writer, in one transaction of origin `by`.
  */
-export function withdrawInheritedAfter(
-  transaction: Y.Transaction,
-  { record, by }: { record: (repairing: Y.Transaction) => void; by: object },
-): void {
+export function withdrawInheritedAfter(transaction: Y.Transaction, { by }: { by: object }): void {
   const inherited = inheritedDeletions(transaction, transaction.doc.clientID);
   if (inherited.length === 0) return;
-  transaction.doc.transact((repairing: Y.Transaction) => {
-    withdrawInherited(inherited);
-    record(repairing);
-  }, by);
+  transaction.doc.transact(() => withdrawInherited(inherited), by);
 }

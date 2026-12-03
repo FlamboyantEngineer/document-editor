@@ -5,7 +5,7 @@
 // repairing at once write one value and the room keeps unique ids.
 
 import * as Y from '@y/y';
-import { MARKER, type RoomLayout } from './room-layout.js';
+import { MARKER } from './room-layout.js';
 import { isVisible, unitsOf } from './shared-units.js';
 
 const ID = 'dataId';
@@ -104,22 +104,19 @@ function isFlowTwin(type: Y.Type): boolean {
 
 /**
  * The blocks a change left with an id an earlier block holds, in document order, with the id each
- * takes; none when the change inserted no block and set no id. On the flowing layout a block's id
- * is on its marker, and a block is a twin of the one before it in its flow by what each holds up to
+ * takes; none when the change inserted no block and set no id. A flowing block's id is on its marker, and a block is a twin of the one before it in its flow by what each holds up to
  * the next marker.
  */
 export function repeatedIdRepairs(
   transaction: Y.Transaction,
   root: Y.Type,
-  layout: RoomLayout,
 ): { type: Y.Type; id: string }[] {
   if (!mayRepeat(transaction)) return [];
   const seen = new Set<string>();
   const repairs: { type: Y.Type; id: string }[] = [];
   const walk = (type: Y.Type, previous?: Y.Type) => {
     const id: unknown = type.getAttr(ID);
-    const twin =
-      layout === 'flow' && String(type.name) === MARKER ? isFlowTwin(type) : isTwin(type, previous);
+    const twin = String(type.name) === MARKER ? isFlowTwin(type) : isTwin(type, previous);
     if (typeof id === 'string' && seen.has(id) && type._item && !twin) {
       const fresh = idOfItem(type._item);
       repairs.push({ type, id: fresh });

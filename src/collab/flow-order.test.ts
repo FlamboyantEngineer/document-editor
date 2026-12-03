@@ -95,12 +95,12 @@ const textOf = (doc: Node): string => {
 
 // Both writers' edits, made offline and sent in one order, with client ids in one order.
 function together(edits: [string, string], order: { ids: [number, number]; adaFirst: boolean }) {
-  const seed = headlessEditor(START, { layout: 'flow' });
+  const seed = headlessEditor(START);
   const relay = createRelayRoom(seed.doc);
   seed.destroy();
-  const start = sharedDocument(relay.room, 'flow') as Node;
+  const start = sharedDocument(relay.room) as Node;
   const [ada, grace] = order.ids.map((id) =>
-    headlessEditor(start, { doc: relay.join(id), manual: true, layout: 'flow' }),
+    headlessEditor(start, { doc: relay.join(id), manual: true }),
   ) as [HeadlessEditor, HeadlessEditor];
   EDITS[edits[0]]?.(ada);
   EDITS[edits[1]]?.(grace);
@@ -112,7 +112,7 @@ function together(edits: [string, string], order: { ids: [number, number]; adaFi
     ada.runScheduled();
     grace.runScheduled();
   }
-  const room = sharedDocument(relay.room, 'flow') as Node;
+  const room = sharedDocument(relay.room) as Node;
   const docs = [ada.state.doc, grace.state.doc];
   ada.destroy();
   grace.destroy();

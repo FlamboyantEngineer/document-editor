@@ -97,29 +97,26 @@ const TABLE = {
 } as unknown as DocumentFile;
 
 describe('relative positions', () => {
-  it.each(['tree', 'flow'] as const)(
-    'DOCE-COLLAB-1.5 DOCE-COLLAB-6.10 names a caret inside a template variable that follows text (%s layout)',
-    (layout) => {
-      const editor = headlessEditor(readFixture(FILE), { layout });
-      const { doc } = editor.state;
-      const root = editor.doc.get(CONTENT_TYPE);
-      let inside = -1;
-      let after = -1;
-      doc.descendants((node, pos) => {
-        if (node.type.name === 'template_variable') inside = pos + 2;
-        if (node.isText && node.text === ', hello.') after = pos + 3;
-      });
-      for (const pos of [inside, after]) {
-        const json = toRelativeJSON({ type: root, layout }, doc, pos);
-        expect(json).not.toBeNull();
-        expect(fromRelativeJSON({ type: root, layout }, doc, json)).toBe(pos);
-      }
-      editor.destroy();
-    },
-  );
+  it('DOCE-COLLAB-1.5 DOCE-COLLAB-6.10 names a caret inside a template variable that follows text', () => {
+    const editor = headlessEditor(readFixture(FILE), {});
+    const { doc } = editor.state;
+    const root = editor.doc.get(CONTENT_TYPE);
+    let inside = -1;
+    let after = -1;
+    doc.descendants((node, pos) => {
+      if (node.type.name === 'template_variable') inside = pos + 2;
+      if (node.isText && node.text === ', hello.') after = pos + 3;
+    });
+    for (const pos of [inside, after]) {
+      const json = toRelativeJSON({ type: root }, doc, pos);
+      expect(json).not.toBeNull();
+      expect(fromRelativeJSON({ type: root }, doc, json)).toBe(pos);
+    }
+    editor.destroy();
+  });
 
   it('DOCE-COLLAB-1.5 DOCE-COLLAB-6.10 names every place of a flow, in text, tables and between blocks', () => {
-    const editor = headlessEditor(readFixture(TABLE), { layout: 'flow' });
+    const editor = headlessEditor(readFixture(TABLE), {});
     const { doc } = editor.state;
     const root = editor.doc.get(CONTENT_TYPE);
     for (let pos = 0; pos <= doc.content.size; pos += 1) {
@@ -141,10 +138,10 @@ describe('relative positions', () => {
   });
 
   it('DOCE-COLLAB-1.5 DOCE-COLLAB-6.10 keeps a caret at a block’s end in its block when another writer splits there', () => {
-    const ada = headlessEditor(readFixture(TABLE), { layout: 'flow' });
+    const ada = headlessEditor(readFixture(TABLE), {});
     const shared = new Y.Doc();
     Y.applyUpdate(shared, Y.encodeStateAsUpdate(ada.doc));
-    const grace = headlessEditor(ada.state.doc, { doc: shared, layout: 'flow' });
+    const grace = headlessEditor(ada.state.doc, { doc: shared });
     const end = positionOf(ada.state.doc, 'Before') + 'Before'.length;
     const json = toRelativeJSON(flowRoot(ada.doc.get(CONTENT_TYPE)), ada.state.doc, end);
     // Grace presses Enter at the end of the same paragraph and types in the new one.

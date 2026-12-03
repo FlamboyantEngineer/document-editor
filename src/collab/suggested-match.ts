@@ -6,7 +6,6 @@ import * as delta from 'lib0/delta';
 import type { Fragment, Mark, Node } from 'prosemirror-model';
 import { type AnyDelta, contentToDelta, formatChange } from './delta.js';
 import { matchUnits } from './kept-text.js';
-import type { RoomLayout } from './room-layout.js';
 
 /** A unit of content to match: its key, and for a character the suggestions it is under. */
 export interface MatchUnit {
@@ -154,13 +153,7 @@ function inlineUnits(content: Fragment, from: number, to: number) {
 export function keptTextChange(
   a: Fragment,
   b: Fragment,
-  {
-    start,
-    endA,
-    endB,
-    layout,
-    held,
-  }: { start: number; endA: number; endB: number; layout: RoomLayout; held?: HeldDeletions },
+  { start, endA, endB, held }: { start: number; endA: number; endB: number; held?: HeldDeletions },
 ): AnyDelta | null {
   const was = inlineUnits(a, start, endA);
   const is = inlineUnits(b, start, endB);
@@ -170,7 +163,7 @@ export function keptTextChange(
   let [atA, atB] = [0, 0];
   const gap = (toA: number, toB: number) => {
     if (toA > atA) change.delete(toA - atA);
-    if (toB > atB) change.append(contentToDelta(b.cut(start + atB, start + toB), layout));
+    if (toB > atB) change.append(contentToDelta(b.cut(start + atB, start + toB)));
   };
   for (const [x, y] of matchKept(was, is, held)) {
     gap(x, y);

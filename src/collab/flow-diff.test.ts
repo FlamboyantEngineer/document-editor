@@ -18,7 +18,6 @@ import type { DocumentFile } from '../model/index.js';
 import { readContent, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import { createGuardPositions } from './guard-positions.js';
-import type { RoomLayout } from './room-layout.js';
 import { changedRanges } from './step-ranges.js';
 
 const fixtures = join(dirname(fileURLToPath(import.meta.url)), '../../test/fixtures/documents');
@@ -31,10 +30,10 @@ const documents = readdirSync(fixtures)
 
 // Sends `b` to a room holding `a`, as the binding sends a change: the room then reads as `b`.
 // Answers how many characters of text the change deleted.
-function send(a: Node, b: Node, layout: RoomLayout = 'flow'): number {
+function send(a: Node, b: Node): number {
   const doc = new Y.Doc();
   const type = doc.get('content');
-  writeContent(type, a, layout);
+  writeContent(type, a);
   let deleted = 0;
   doc.on('afterTransaction', (transaction: Y.Transaction) => {
     Y.iterateStructsByIdSet(transaction, transaction.deleteSet, (struct) => {
@@ -42,8 +41,8 @@ function send(a: Node, b: Node, layout: RoomLayout = 'flow'): number {
         deleted += struct.length;
     });
   });
-  doc.transact(() => type.applyDelta(diffNodes(a, b, { layout }) as never));
-  expect(readContent(schema, type, layout)?.toJSON()).toEqual(b.toJSON());
+  doc.transact(() => type.applyDelta(diffNodes(a, b) as never));
+  expect(readContent(schema, type)?.toJSON()).toEqual(b.toJSON());
   return deleted;
 }
 
@@ -173,11 +172,11 @@ describe('changes sent on the flowing layout', () => {
       const b = withoutNotes(EditorState.create({ doc: a }).tr.delete(space, five + 4)).doc;
       const doc = new Y.Doc();
       const type = doc.get('content');
-      writeContent(type, a, 'flow');
-      const kept = createGuardPositions(type, a, 'flow').idAt(five + 4);
-      type.applyDelta(diffNodes(a, b, { layout: 'flow' }) as never);
-      expect(readContent(schema, type, 'flow')?.toJSON()).toEqual(b.toJSON());
-      expect(createGuardPositions(type, b, 'flow').idAt(space)).toEqual(kept);
+      writeContent(type, a);
+      const kept = createGuardPositions(type, a).idAt(five + 4);
+      type.applyDelta(diffNodes(a, b) as never);
+      expect(readContent(schema, type)?.toJSON()).toEqual(b.toJSON());
+      expect(createGuardPositions(type, b).idAt(space)).toEqual(kept);
     },
   );
 
@@ -195,11 +194,11 @@ describe('changes sent on the flowing layout', () => {
     const b = EditorState.create({ doc: a }).tr.delete(end + 2, north + 6).doc;
     const doc = new Y.Doc();
     const type = doc.get('content');
-    writeContent(type, a, 'flow');
-    const kept = createGuardPositions(type, a, 'flow').idAt(north + 6);
-    type.applyDelta(diffNodes(a, b, { layout: 'flow' }) as never);
-    expect(readContent(schema, type, 'flow')?.toJSON()).toEqual(b.toJSON());
-    expect(createGuardPositions(type, b, 'flow').idAt(end + 2)).toEqual(kept);
+    writeContent(type, a);
+    const kept = createGuardPositions(type, a).idAt(north + 6);
+    type.applyDelta(diffNodes(a, b) as never);
+    expect(readContent(schema, type)?.toJSON()).toEqual(b.toJSON());
+    expect(createGuardPositions(type, b).idAt(end + 2)).toEqual(kept);
   });
 
   it('DOCE-COLLAB-6.10 DOCE-COLLAB-7.2 never keeps a character under one suggestion as another’s', () => {
@@ -216,11 +215,11 @@ describe('changes sent on the flowing layout', () => {
       .addMark(space, space + 1, suggest('deletion', 'lin', 'd0000002')).doc;
     const doc = new Y.Doc();
     const type = doc.get('content');
-    writeContent(type, a, 'flow');
-    const grace = createGuardPositions(type, a, 'flow').idAt(space);
-    type.applyDelta(diffNodes(a, b, { layout: 'flow' }) as never);
-    expect(readContent(schema, type, 'flow')?.toJSON()).toEqual(b.toJSON());
-    expect(createGuardPositions(type, b, 'flow').idAt(space)).not.toEqual(grace);
+    writeContent(type, a);
+    const grace = createGuardPositions(type, a).idAt(space);
+    type.applyDelta(diffNodes(a, b) as never);
+    expect(readContent(schema, type)?.toJSON()).toEqual(b.toJSON());
+    expect(createGuardPositions(type, b).idAt(space)).not.toEqual(grace);
   });
 
   it('DOCE-COLLAB-6.10 DOCE-COLLAB-7.2 keeps the suggested character the editor keeps in one block, whatever steps made it', () => {
@@ -233,11 +232,11 @@ describe('changes sent on the flowing layout', () => {
     const b = EditorState.create({ doc: a }).tr.delete(two - 1, four - 1).doc;
     const doc = new Y.Doc();
     const type = doc.get('content');
-    writeContent(type, a, 'flow');
-    const kept = createGuardPositions(type, a, 'flow').idAt(four - 1);
-    type.applyDelta(diffNodes(a, b, { layout: 'flow' }) as never);
-    expect(readContent(schema, type, 'flow')?.toJSON()).toEqual(b.toJSON());
-    expect(createGuardPositions(type, b, 'flow').idAt(two - 1)).toEqual(kept);
+    writeContent(type, a);
+    const kept = createGuardPositions(type, a).idAt(four - 1);
+    type.applyDelta(diffNodes(a, b) as never);
+    expect(readContent(schema, type)?.toJSON()).toEqual(b.toJSON());
+    expect(createGuardPositions(type, b).idAt(two - 1)).toEqual(kept);
   });
 
   it('DOCE-COLLAB-6.10 sends any document over any other', () => {
@@ -274,17 +273,17 @@ describe('a word typed in the change that joins blocks', () => {
     tr.insert(at, schema.text('ly'));
     const ranges = changedRanges(tr.steps);
     const [ada, lin] = [new Y.Doc(), new Y.Doc()];
-    writeContent(ada.get('content'), a, 'flow');
+    writeContent(ada.get('content'), a);
     Y.applyUpdate(lin, Y.encodeStateAsUpdate(ada));
-    const change = diffNodes(a, tr.doc, { places: { ranges, a: -1, b: -1 }, layout: 'flow' });
+    const change = diffNodes(a, tr.doc, { places: { ranges, a: -1, b: -1 } });
     ada.get('content').applyDelta(change as never);
-    expect(readContent(schema, ada.get('content'), 'flow')?.eq(tr.doc)).toBe(true);
+    expect(readContent(schema, ada.get('content'))?.eq(tr.doc)).toBe(true);
     // Another writer types right after the old "l" at the same moment.
-    const other = readContent(schema, lin.get('content'), 'flow') as Node;
+    const other = readContent(schema, lin.get('content')) as Node;
     const typed = new Transform(other).insert(positionOf(other, 'lx') + 1, schema.text('Z')).doc;
-    lin.get('content').applyDelta(diffNodes(other, typed, { layout: 'flow' }) as never);
+    lin.get('content').applyDelta(diffNodes(other, typed) as never);
     Y.applyUpdate(ada, Y.encodeStateAsUpdate(lin));
-    expect(readContent(schema, ada.get('content'), 'flow')?.textContent).toContain('ly');
+    expect(readContent(schema, ada.get('content'))?.textContent).toContain('ly');
   });
 });
 
@@ -356,33 +355,30 @@ describe('an embedded block with no id of its own', () => {
     expect(send(a, b)).toBe(0);
   });
 
-  it.each(['flow', 'tree'] as const)(
-    'DOCE-COLLAB-6.10 keeps each footnote’s entry in its own shared type when one goes in before it, on the %s layout',
-    (layout) => {
-      const words = (text: string) => ({ type: 'text', text });
-      const paragraph = (...content: object[]) => ({
-        type: 'paragraph',
-        attrs: { id: 'a1' },
-        content,
-      });
-      const pages = (...content: object[]) =>
-        readFixture({ formatVersion: 1, sections: [{ name: null, content }] } as DocumentFile);
-      const footnote = (index: number, text: string) => ({
-        type: 'footnote',
-        attrs: { id: `fn-000${String(index)}`, elementId: `e000000${String(index)}` },
-        content: [words(text)],
-      });
-      const a = pages(paragraph(words('one '), footnote(1, 'Old note.'), words(' two')));
-      const b = pages(
-        paragraph(
-          words('one '),
-          footnote(2, 'New.'),
-          words(' '),
-          footnote(1, 'Old note.'),
-          words(' two'),
-        ),
-      );
-      expect(send(a, b, layout)).toBe(0);
-    },
-  );
+  it('DOCE-COLLAB-6.10 keeps each footnote’s entry in its own shared type when one goes in before it', () => {
+    const words = (text: string) => ({ type: 'text', text });
+    const paragraph = (...content: object[]) => ({
+      type: 'paragraph',
+      attrs: { id: 'a1' },
+      content,
+    });
+    const pages = (...content: object[]) =>
+      readFixture({ formatVersion: 1, sections: [{ name: null, content }] } as DocumentFile);
+    const footnote = (index: number, text: string) => ({
+      type: 'footnote',
+      attrs: { id: `fn-000${String(index)}`, elementId: `e000000${String(index)}` },
+      content: [words(text)],
+    });
+    const a = pages(paragraph(words('one '), footnote(1, 'Old note.'), words(' two')));
+    const b = pages(
+      paragraph(
+        words('one '),
+        footnote(2, 'New.'),
+        words(' '),
+        footnote(1, 'Old note.'),
+        words(' two'),
+      ),
+    );
+    expect(send(a, b)).toBe(0);
+  });
 });

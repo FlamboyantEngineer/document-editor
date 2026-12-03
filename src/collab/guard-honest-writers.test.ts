@@ -645,9 +645,8 @@ describe('DOCE-COLLAB-4.15 DOCE-COLLAB-7.4 typing inside a deletion suggested at
 
 describe('DOCE-COLLAB-4.15 an editor joining paragraphs a pending deletion crosses', () => {
   // Grace suggests deleting "three" to "gamma", across both paragraphs; ada, who may edit and
-  // decide, then joins the paragraphs. On the tree layout the join writes the second paragraph's
-  // text anew in the first, inside Grace's deletion: text moved under the deletion it already had,
-  // which her editor shall not take for text typed inside it.
+  // decide, then joins the paragraphs: the text under the deletion it already had, which her editor
+  // shall not take for text typed inside it.
   it.each(['Delete at the end of the first', 'Backspace at the start of the second'])(
     'keeps the moved text under the deletion when ada presses %s',
     (how) => {
@@ -680,9 +679,8 @@ describe('DOCE-COLLAB-4.15 an editor joining paragraphs a pending deletion cross
 
 describe('DOCE-COLLAB-4.15 an editor joining paragraphs a deletion suggested at the same moment crosses', () => {
   // Grace strikes "four" to "beta" across both paragraphs while ada, who has not seen it, joins
-  // them, and ada's join reaches the room first. On the tree layout the join writes "alpha beta
-  // gamma delta" anew at the end of the first paragraph, inside Grace's deletion there: she struck
-  // "alpha beta" and keeps it struck, while "gamma delta", which she never struck, is not.
+  // them, and ada's join reaches the room first: she struck "alpha beta" and keeps it struck, while
+  // "gamma delta", which she never struck, is not.
   it('keeps the struck words struck and leaves the rest plain', () => {
     const opened = room({ ada: EDITOR, grace: SUGGESTER });
     const { ada, grace } = opened.writers;

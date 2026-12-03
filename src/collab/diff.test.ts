@@ -9,7 +9,6 @@ import {
   sharedDocument,
 } from '../../test/collab-fixtures.js';
 import { documentSchema } from '../../test/document-markup.js';
-import type { RoomLayout } from './room-layout.js';
 
 // A document of one paragraph holding `text`.
 const paragraph = (text: string): Node =>
@@ -40,15 +39,12 @@ function positionOf(doc: Node, value: string): number {
  * Ada and Grace on one paragraph, each on a Yjs document of their own: both edit before either
  * hears of the other, then `exchange` passes the updates, Grace's first when `graceFirst`.
  */
-function writers(
-  text: string,
-  { graceFirst = false, layout }: { graceFirst?: boolean; layout?: RoomLayout } = {},
-) {
+function writers(text: string, { graceFirst = false }: { graceFirst?: boolean } = {}) {
   const start = paragraph(text);
-  const ada = headlessEditor(start, { manual: true, layout });
+  const ada = headlessEditor(start, { manual: true });
   const graceDoc = new Y.Doc();
   Y.applyUpdate(graceDoc, Y.encodeStateAsUpdate(ada.doc));
-  const grace = headlessEditor(start, { manual: true, doc: graceDoc, layout });
+  const grace = headlessEditor(start, { manual: true, doc: graceDoc });
   const pass = (from: HeadlessEditor, to: HeadlessEditor) => {
     Y.applyUpdate(to.doc, Y.encodeStateAsUpdate(from.doc, Y.encodeStateVector(to.doc)), 'network');
   };
@@ -85,53 +81,43 @@ function remove(editor: HeadlessEditor, value: string): void {
 }
 
 // The text both writers and their shared documents hold, once they agree.
-function agreed(ada: HeadlessEditor, grace: HeadlessEditor, layout?: RoomLayout): string {
+function agreed(ada: HeadlessEditor, grace: HeadlessEditor): string {
   expect(grace.state.doc.toJSON()).toEqual(ada.state.doc.toJSON());
-  expect(sharedDocument(ada.doc, layout)?.toJSON()).toEqual(ada.state.doc.toJSON());
-  expect(sharedDocument(grace.doc, layout)?.toJSON()).toEqual(grace.state.doc.toJSON());
+  expect(sharedDocument(ada.doc)?.toJSON()).toEqual(ada.state.doc.toJSON());
+  expect(sharedDocument(grace.doc)?.toJSON()).toEqual(grace.state.doc.toJSON());
   return ada.state.doc.textContent;
 }
 
 describe.each([
-  { order: 'Ada’s update first', graceFirst: false, layout: 'tree' as const },
-  { order: 'Grace’s update first', graceFirst: true, layout: 'tree' as const },
-  {
-    order: 'Ada’s update first, on the flowing layout',
-    graceFirst: false,
-    layout: 'flow' as const,
-  },
-  {
-    order: 'Grace’s update first, on the flowing layout',
-    graceFirst: true,
-    layout: 'flow' as const,
-  },
-])('typed text sent where it was typed, $order', ({ graceFirst, layout }) => {
+  { order: 'Ada’s update first', graceFirst: false },
+  { order: 'Grace’s update first', graceFirst: true },
+])('typed text sent where it was typed, $order', ({ graceFirst }) => {
   it('DOCE-COLLAB-4.12 keeps a word typed key by key before a word another writer deletes', () => {
-    const { ada, grace, exchange } = writers('one this four', { graceFirst, layout });
+    const { ada, grace, exchange } = writers('one this four', { graceFirst });
     typeKeys(ada, positionOf(ada.state.doc, 'this'), 'that ');
     remove(grace, 'this ');
     exchange();
-    expect(agreed(ada, grace, layout)).toBe('one that four');
+    expect(agreed(ada, grace)).toBe('one that four');
   });
 
   it('DOCE-COLLAB-4.12 keeps both values when two writers retype one number', () => {
-    const { ada, grace, exchange } = writers('pay 10 now', { graceFirst, layout });
+    const { ada, grace, exchange } = writers('pay 10 now', { graceFirst });
     typeOver(ada, '10', '15');
     typeOver(grace, '10', '20');
     exchange();
-    expect(['pay 1520 now', 'pay 2015 now']).toContain(agreed(ada, grace, layout));
+    expect(['pay 1520 now', 'pay 2015 now']).toContain(agreed(ada, grace));
   });
 
   it('DOCE-COLLAB-4.12 keeps both words when two writers retype one word', () => {
-    const { ada, grace, exchange } = writers('a grey wall', { graceFirst, layout });
+    const { ada, grace, exchange } = writers('a grey wall', { graceFirst });
     typeOver(ada, 'grey', 'gray');
     typeOver(grace, 'grey', 'green');
     exchange();
-    expect(['a graygreen wall', 'a greengray wall']).toContain(agreed(ada, grace, layout));
+    expect(['a graygreen wall', 'a greengray wall']).toContain(agreed(ada, grace));
   });
 
   it('DOCE-COLLAB-4.12 keeps the place of text typed after inline math', () => {
-    const { ada, grace, exchange } = writers('one two three', { graceFirst, layout });
+    const { ada, grace, exchange } = writers('one two three', { graceFirst });
     const math = documentSchema.nodes.math_inline?.create(null, documentSchema.text('x^2'));
     if (!math) throw new Error('No inline math.');
     ada.dispatch(ada.state.tr.insert(positionOf(ada.state.doc, 'two'), math));
@@ -139,14 +125,14 @@ describe.each([
     typeKeys(ada, positionOf(ada.state.doc, 'three'), 'big ');
     typeKeys(grace, positionOf(grace.state.doc, 'one'), 'so ');
     exchange();
-    expect(agreed(ada, grace, layout)).toBe('so one x^2two big three');
+    expect(agreed(ada, grace)).toBe('so one x^2two big three');
   });
 
   it('DOCE-COLLAB-4.12 deletes every old letter when a writer types over the whole text', () => {
-    const { ada, grace, exchange } = writers('one two three', { graceFirst, layout });
+    const { ada, grace, exchange } = writers('one two three', { graceFirst });
     typeOver(ada, 'one two three', 'New');
     typeKeys(grace, positionOf(grace.state.doc, 'two'), 'big ');
     exchange();
-    expect(['Newbig ', 'big New']).toContain(agreed(ada, grace, layout));
+    expect(['Newbig ', 'big New']).toContain(agreed(ada, grace));
   });
 });

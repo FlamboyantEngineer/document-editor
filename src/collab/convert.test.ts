@@ -25,7 +25,6 @@ import {
 } from './convert.js';
 import { readContent } from './delta.js';
 import { flowBlocksOf } from './flow.js';
-import { ROOM_LAYOUT } from './room-layout.js';
 
 const fixtures = join(dirname(fileURLToPath(import.meta.url)), '../../test/fixtures/documents');
 const documents = readdirSync(fixtures)
@@ -243,12 +242,11 @@ describe('room updates', () => {
     return peer;
   };
 
-  // The shared type and index of a unit of the paragraph at `index` in the room's first page: its
-  // text type, or the page's flow (DOCE-COLLAB-6.10).
+  // The shared type and index of a unit of the paragraph at `index` in the room's first page, in
+  // the page's flow (DOCE-COLLAB-6.10).
   const placeIn = (doc: Y.Doc, index: number, offset: number) => {
     let page: Y.Type = doc.get('content');
     for (const step of [0, 0, 1]) page = page.get(step) as Y.Type;
-    if (ROOM_LAYOUT === 'tree') return { type: page.get(index) as Y.Type, index: offset };
     const block = flowBlocksOf(schema, page)[index];
     if (!block) throw new Error(`No block ${String(index)}.`);
     return { type: page, index: block.start + 1 + offset };

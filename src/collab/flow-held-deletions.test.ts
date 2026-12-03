@@ -107,12 +107,12 @@ const CASES: { name: string; range: Range; typed: string; kept: boolean }[] = [
 ];
 
 function room(start: Node = START) {
-  const seed = headlessEditor(start, { layout: 'flow' });
+  const seed = headlessEditor(start);
   const relay = createRelayRoom(seed.doc);
   seed.destroy();
-  const shared = sharedDocument(relay.room, 'flow') as Node;
+  const shared = sharedDocument(relay.room) as Node;
   const [ada, lin] = [1, 2].map((id) =>
-    headlessEditor(shared, { doc: relay.join(id), manual: true, layout: 'flow' }),
+    headlessEditor(shared, { doc: relay.join(id), manual: true }),
   ) as [HeadlessEditor, HeadlessEditor];
   return { relay, ada, lin };
 }
@@ -140,7 +140,7 @@ function heldAfter(
     ada.runScheduled();
     lin.runScheduled();
   }
-  const shared = sharedDocument(relay.room, 'flow') as Node;
+  const shared = sharedDocument(relay.room) as Node;
   for (const editor of [ada, lin]) expect(editor.state.doc.eq(shared)).toBe(true);
   return shared;
 }
@@ -276,7 +276,7 @@ describe('a deletion into a nested list while another writer types where it star
       ada.runScheduled();
       lin.runScheduled();
     }
-    const shared = sharedDocument(relay.room, 'flow') as Node;
+    const shared = sharedDocument(relay.room) as Node;
     for (const editor of [ada, lin]) expect(editor.state.doc.eq(shared)).toBe(true);
     expect(shared.textContent.includes('NEW')).toBe(false);
   });

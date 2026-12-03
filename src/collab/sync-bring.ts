@@ -65,7 +65,7 @@ const strongest = (a: CollabChangeKind, b: CollabChangeKind): CollabChangeKind =
 function bring(
   state: EditorState,
   waiting: Waiting,
-  binding: { confirmed: Node; source: BindingSource; flow: boolean },
+  binding: { confirmed: Node; source: BindingSource },
 ) {
   const tr = state.tr;
   const shared = waiting.tr.steps;
@@ -77,12 +77,7 @@ function bring(
   const tracked = binding.source.tracked(state);
   const rebased =
     tracked.base === binding.confirmed
-      ? rebaseSteps(tr, {
-          base: binding.confirmed,
-          local: tracked.steps,
-          shared,
-          flow: binding.flow,
-        })
+      ? rebaseSteps(tr, { base: binding.confirmed, local: tracked.steps, shared })
       : null;
   if (rebased) {
     const count = tr.steps.length;
@@ -159,13 +154,12 @@ export function bringWaiting(
     confirmed,
     brought,
     dispatch,
-    flow,
-  }: { confirmed: Node; brought: Waiting; dispatch: (tr: Transaction) => void; flow: boolean },
+  }: { confirmed: Node; brought: Waiting; dispatch: (tr: Transaction) => void },
 ) {
   const { by, own } = localSends(source, view.state, { confirmed, waiting: brought });
   const before =
     view.state.doc === confirmed ? 0 : (stepsSince(source, view.state, confirmed)?.length ?? null);
-  const { tr, local, rebased, lost } = bring(view.state, brought, { confirmed, source, flow });
+  const { tr, local, rebased, lost } = bring(view.state, brought, { confirmed, source });
   markChange(tr, brought, source);
   if (lost) markChangeNotMerged(tr);
   dispatch(tr);

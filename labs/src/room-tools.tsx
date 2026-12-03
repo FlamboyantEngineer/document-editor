@@ -1,10 +1,10 @@
 // The session-in-a-room lab's room controls: two writers deleting both items of a list at once,
 // which the editors repair by deleting the list (DOCE-COLLAB-4.10); two changes that each writer may
-// make but that do not merge, emptying a table cell from both sides (DOCE-COLLAB-7.4); a block sent with another block's element
+// make but that do not merge, each moving one paragraph out of a table cell (DOCE-COLLAB-7.4); a block sent with another block's element
 // id (DOCE-COLLAB-7.5), the guard's self-check made to fail once (DOCE-COLLAB-7.3), and a block the
 // editors' schema cannot read, written by a service on the server (DOCE-COLLAB-4.7).
 
-import type * as Y from '@y/y';
+import * as Y from '@y/y';
 import * as delta from 'lib0/delta';
 import type { Node } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
@@ -24,7 +24,7 @@ interface RoomToolsProps {
 type Change = (state: EditorState, writer: 'ada' | 'grace') => Transaction | null;
 
 // Grace goes offline; Ada makes her change, which the room takes; Grace makes hers, which merged
-// with Ada's leaves a container empty, and comes back online.
+// with Ada's leaves a shape the room refuses, and comes back online.
 async function collide(
   { rooms, sessions }: Pick<RoomToolsProps, 'rooms' | 'sessions'>,
   change: Change,
@@ -61,15 +61,31 @@ const deleteBothItems: Change = (state, writer) => {
   return range ? state.tr.delete(...range) : null;
 };
 
-// Ada deletes the cell's first paragraph, Grace its second: merged, the cell would hold none, which
-// the room may not hold.
+// Where a block the table stands in starts and ends: its outermost block in running text.
+function tableBlockOf(state: EditorState): [number, number] | null {
+  const table = rangeOf(state, (node) => node.type.name === 'table');
+  const paragraph = state.schema.nodes['paragraph'];
+  if (!table || !paragraph) return null;
+  const $pos = state.doc.resolve(table[0]);
+  for (let depth = $pos.depth; depth > 0; depth -= 1)
+    if ($pos.node(depth).type.contentMatch.matchType(paragraph))
+      return [$pos.before(depth + 1), $pos.after(depth + 1)];
+  return null;
+}
+
+// Each writer moves the cell's first paragraph out of the table, keeping its element id as a cut
+// and a paste do: Ada before the table, Grace after it. Merged, the room would hold two blocks with
+// one id, which it may not hold.
 const emptyCell: Change = (state, writer) => {
-  const words = writer === 'ada' ? 'Check the panel' : 'Reset the panel';
   const range = rangeOf(
     state,
-    (node) => node.type.name === 'paragraph' && node.textContent === words,
+    (node) => node.type.name === 'paragraph' && node.textContent === 'Check the panel',
   );
-  return range ? state.tr.delete(...range) : null;
+  const block = tableBlockOf(state);
+  if (!range || !block) return null;
+  const moved = state.doc.slice(...range).content;
+  const tr = state.tr.delete(...range);
+  return tr.insert(tr.mapping.map(writer === 'ada' ? block[0] : block[1]), moved);
 };
 
 // The room's body: the document, its first section, then the section's body.
@@ -79,13 +95,25 @@ function bodyOf(doc: Y.Doc): Y.Type {
 }
 
 // Ada's client sends a copy of the scope's first sentence, its element id and all, as a writer's
-// own change: the room would hold two blocks with one id (DOCE-COLLAB-7.5).
+// own change: the room would hold two blocks with one id (DOCE-COLLAB-7.5). The body holds its
+// blocks as one flow, each textblock a marker followed by its text, so the copy is the sentence's
+// marker and text put in again before it.
 function sendCopiedId(rooms: SessionRooms) {
   const doc = rooms.providerOf('ada')?.doc;
   if (!doc) return;
   const body = bodyOf(doc);
-  const copy = (body.get(1) as Y.Type & { clone(): Y.Type }).clone();
-  body.applyDelta(delta.create().retain(2).insert([copy]).done() as never);
+  let index = 0;
+  for (let item = body._start; item; item = item.right) {
+    const content: unknown = item.content;
+    const marker = content instanceof Y.ContentType ? content.type : null;
+    if (!item.deleted && marker?.getAttr('dataId') === 'a0000002') {
+      const copy = (marker as Y.Type & { clone(): Y.Type }).clone();
+      const sentence = 'The system shall report each fault within one second.';
+      body.applyDelta(delta.create().retain(index).insert([copy]).insert(sentence).done() as never);
+      return;
+    }
+    if (!item.deleted && item.countable) index += item.length;
+  }
 }
 
 // A block of a type a newer schema added, written into the room's content after its first block.
@@ -113,7 +141,7 @@ export function RoomTools({ rooms, sessions, documentId, guard, log }: RoomTools
         Delete both list items at once
       </button>{' '}
       <button type="button" onClick={() => void collide({ rooms, sessions }, emptyCell)}>
-        Empty a table cell from both sides
+        Move a table cell’s paragraph out from both sides
       </button>{' '}
       <button type="button" onClick={() => sendCopiedId(rooms)}>
         Ada sends a block with another block’s id

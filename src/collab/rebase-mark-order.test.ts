@@ -48,34 +48,31 @@ function commentsOn(doc: Node, text: string): string[] {
 }
 
 describe('a writer’s own mark moved after another writer’s', () => {
-  it.each(['tree', 'flow'] as const)(
-    'DOCE-COLLAB-4.13 DOCE-SCHEMA-5.1 keeps comment anchors in canonical order (%s layout)',
-    (layout) => {
-      const seed = headlessEditor(START, { layout });
-      const relay = createRelayRoom(seed.doc);
-      seed.destroy();
-      const start = sharedDocument(relay.room, layout) as Node;
-      const [ada, grace] = [1, 2].map((id) =>
-        headlessEditor(start, { doc: relay.join(id), manual: true, layout }),
-      ) as [HeadlessEditor, HeadlessEditor];
-      comment(ada, 'beta', 'c2');
-      ada.runScheduled();
-      relay.send(ada.doc);
-      // Grace anchors her comment while her view renders late, so her editor has not sent it when
-      // Ada's reaches her, and sends it after.
-      grace.lagging = true;
-      comment(grace, 'beta', 'c0');
-      relay.receive(grace.doc);
-      grace.runScheduled();
-      grace.lagging = false;
-      grace.catchUp();
-      grace.runScheduled();
-      relay.send(grace.doc);
-      relay.receive(ada.doc);
-      ada.runScheduled();
-      const room = sharedDocument(relay.room, layout) as Node;
-      expect(commentsOn(room, 'beta')).toEqual(['c0', 'c2']);
-      for (const editor of [ada, grace]) expect(editor.state.doc.toJSON()).toEqual(room.toJSON());
-    },
-  );
+  it('DOCE-COLLAB-4.13 DOCE-SCHEMA-5.1 keeps comment anchors in canonical order', () => {
+    const seed = headlessEditor(START);
+    const relay = createRelayRoom(seed.doc);
+    seed.destroy();
+    const start = sharedDocument(relay.room) as Node;
+    const [ada, grace] = [1, 2].map((id) =>
+      headlessEditor(start, { doc: relay.join(id), manual: true }),
+    ) as [HeadlessEditor, HeadlessEditor];
+    comment(ada, 'beta', 'c2');
+    ada.runScheduled();
+    relay.send(ada.doc);
+    // Grace anchors her comment while her view renders late, so her editor has not sent it when
+    // Ada's reaches her, and sends it after.
+    grace.lagging = true;
+    comment(grace, 'beta', 'c0');
+    relay.receive(grace.doc);
+    grace.runScheduled();
+    grace.lagging = false;
+    grace.catchUp();
+    grace.runScheduled();
+    relay.send(grace.doc);
+    relay.receive(ada.doc);
+    ada.runScheduled();
+    const room = sharedDocument(relay.room) as Node;
+    expect(commentsOn(room, 'beta')).toEqual(['c0', 'c2']);
+    for (const editor of [ada, grace]) expect(editor.state.doc.toJSON()).toEqual(room.toJSON());
+  });
 });

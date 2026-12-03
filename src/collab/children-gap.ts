@@ -9,7 +9,6 @@ import type { Fragment, Node, NodeType } from 'prosemirror-model';
 import { type AnyDelta, nodeToDelta } from './delta.js';
 import { passed } from './flow-diff.js';
 import { matchUnits } from './kept-text.js';
-import type { RoomLayout } from './room-layout.js';
 
 type Builder = delta.DeltaBuilderAny;
 
@@ -21,7 +20,6 @@ interface ChildrenGap {
   readonly toA: number;
   readonly fromB: number;
   readonly toB: number;
-  readonly layout: RoomLayout;
   /** The change of the child of `a` at one index into the child of `b` at another. */
   readonly change: (atA: number, atB: number) => AnyDelta;
 }
@@ -66,25 +64,18 @@ function sameParts({ a, b, fromA, toA, fromB, toB }: ChildrenGap): boolean {
   return parts || types.size === toA - fromA;
 }
 
-function insertAll(
-  content: Fragment,
-  [from, to]: readonly [number, number],
-  layout: RoomLayout,
-): AnyDelta {
+function insertAll(content: Fragment, [from, to]: readonly [number, number]): AnyDelta {
   const inserted = delta.create();
   for (let index = from; index < to; index += 1)
-    inserted.insert([nodeToDelta(content.child(index), layout)]);
+    inserted.insert([nodeToDelta(content.child(index))]);
   return inserted.done();
 }
 
 // Children too different to pair one by one, compared as lib0 compares them and passed whole, so
 // the kept child after them is changed where it is.
 function appendLib0Gap(change: Builder, gap: ChildrenGap): void {
-  const { a, b, fromA, toA, fromB, toB, layout } = gap;
-  const between = delta.diff(
-    insertAll(a, [fromA, toA], layout),
-    insertAll(b, [fromB, toB], layout),
-  );
+  const { a, b, fromA, toA, fromB, toB } = gap;
+  const between = delta.diff(insertAll(a, [fromA, toA]), insertAll(b, [fromB, toB]));
   change.append(between);
   const left = toA - fromA - passed(between);
   if (left > 0) change.retain(left);
@@ -92,7 +83,7 @@ function appendLib0Gap(change: Builder, gap: ChildrenGap): void {
 
 /** Appends to `change` the delta that turns the children of a gap in `a` into those in `b`. */
 export function appendChildrenGap(change: Builder, gap: ChildrenGap): void {
-  const { a, b, fromA, toA, fromB, toB, layout } = gap;
+  const { a, b, fromA, toA, fromB, toB } = gap;
   if (toA === fromA && toB === fromB) return;
   const keys = (content: Fragment, from: number, to: number) =>
     Array.from({ length: to - from }, (_, index) => pairKey(content.child(from + index)));
@@ -106,7 +97,7 @@ export function appendChildrenGap(change: Builder, gap: ChildrenGap): void {
   let [atA, atB] = [fromA, fromB];
   const skip = (untilA: number, untilB: number) => {
     if (untilA > atA) change.delete(untilA - atA);
-    if (untilB > atB) change.append(insertAll(b, [atB, untilB], layout));
+    if (untilB > atB) change.append(insertAll(b, [atB, untilB]));
   };
   for (const [x, y] of pairs) {
     const [pairA, pairB] = [fromA + x, fromB + y];

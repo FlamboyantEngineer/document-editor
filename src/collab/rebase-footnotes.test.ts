@@ -43,7 +43,7 @@ describe('footnote entries written again after another writer typed in one', () 
     const first = START.resolve(start + 1).start();
     const shared = new Transform(START).insert(first, schema.text('X')).steps;
     const tr = new Transform(applied(START, local));
-    const rebased = rebaseSteps(tr, { base: START, local, shared, flow: true });
+    const rebased = rebaseSteps(tr, { base: START, local, shared });
     expect(rebased?.lost).toBe(false);
     const typed = entryTexts(applied(START, shared));
     expect(entryTexts(tr.doc)).toEqual([...typed].reverse());
