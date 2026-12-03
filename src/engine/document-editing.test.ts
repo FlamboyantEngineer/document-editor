@@ -324,6 +324,7 @@ describe('the editing extension', () => {
       'math-views',
       'object-views',
       'clipboard',
+      'delete-in-place',
       'scripts',
       'embeds',
       'checklists',
@@ -340,11 +341,11 @@ describe('the editing extension', () => {
       'page-keys',
       'keymap',
     ]);
-    expect(kit.buildPlugins(undefined)).toHaveLength(35);
+    expect(kit.buildPlugins(undefined)).toHaveLength(36);
     const shared = createDocumentKit({
       extensions: [createDocumentEditingExtension({ history: false })],
     });
-    expect(shared.buildPlugins(undefined)).toHaveLength(34);
+    expect(shared.buildPlugins(undefined)).toHaveLength(35);
   });
 
   it('DOCE-EDITING-4.2 locks the sections the template does not let be edited, beside the host lock', () => {
