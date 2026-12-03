@@ -116,17 +116,22 @@ function entriesBack(tr: Transform, at: { prior: Node; origin: Node; step: Repla
 /**
  * After an entry-writing step made on `origin`, now applied to `prior` to make `tr`'s document,
  * the steps that delete again each entry it wrote that `origin` held and `prior` no longer does, as
- * one whose marker another writer deleted meanwhile: the step copied it, and did not add it; applied.
+ * one whose marker another writer deleted meanwhile: the step copied it, and did not add it; and
+ * each later copy of an entry the area already holds, as the step's copy of an entry an earlier
+ * local step inserted beside a range the shared steps cut short; applied.
  */
 function entriesGone(tr: Transform, at: { prior: Node; origin: Node; step: ReplaceStep }): Step[] {
   const area = areaOf(at.prior, at.step);
   if (!area) return [];
-  const [held, kept] = [entryIds(at.origin), entryIds(at.prior)];
+  const [held, kept, listed] = [entryIds(at.origin), entryIds(at.prior), new Set<string>()];
   const gone: { from: number; to: number }[] = [];
   tr.doc.resolve(area.start).parent.forEach((entry, offset) => {
     const id = idOf(entry);
     const from = area.start + offset;
-    if (id && held.has(id) && !kept.has(id)) gone.unshift({ from, to: from + entry.nodeSize });
+    const copy = id !== null && listed.has(id);
+    if (id) listed.add(id);
+    if (copy || (id && held.has(id) && !kept.has(id)))
+      gone.unshift({ from, to: from + entry.nodeSize });
   });
   const count = tr.steps.length;
   for (const { from, to } of gone) tr.maybeStep(new ReplaceStep(from, to, Slice.empty));
