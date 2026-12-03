@@ -603,6 +603,25 @@ describe('DOCE-COLLAB-7.2 Enter right after another writer’s pending format ch
     expect(marksAt(shared() as Node, 'beta')).toEqual(['format_change:lin', 'strong']);
   });
 
+  it('admits deleting the formatted word after an Enter at the end of the last block and typing there', () => {
+    const { writers, sync, refused, conflicted, room: shared } = enterAfter('delta');
+    const { grace } = writers;
+    grace.type('more');
+    sync();
+    const at = textAt(grace.state.doc, 'delta');
+    grace.select(at, at + 'delta'.length);
+    grace.key('Backspace');
+    sync();
+    expect(refused).toEqual([]);
+    expect(conflicted).toEqual([]);
+    expect(marksAt(shared() as Node, 'delta')).toEqual([
+      'deletion:grace',
+      'format_change:lin',
+      'strong',
+    ]);
+    expect(textOf(shared())).toContain('more');
+  });
+
   it('admits deleting the formatted word after an Enter at the end of the last block', () => {
     const { writers, sync, refused, conflicted, room: shared } = enterAfter('delta');
     const { grace } = writers;

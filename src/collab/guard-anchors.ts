@@ -137,6 +137,15 @@ function textblocksOf(content: Node): {
   return { blocks, holder };
 }
 
+// Whether a suggestion's end sticks to what follows its textblock, or to the end of a flow, which a
+// block put after it moves: a change of text formatting alone that ends at the end of its block.
+const endsBlock = (content: Node, suggestion: Suggestion): boolean => {
+  const $end = content.resolve(suggestion.to);
+  return (
+    $end.parentOffset === $end.parent.content.size && endAssociation(content, suggestion) === 0
+  );
+};
+
 /**
  * Anchors follow surrounding edits and decisions, while a deleted/reinserted proposal loses its
  * place. A suggestion's start sticks to its first character and its end as `endAssociation` says,
@@ -145,7 +154,9 @@ function textblocksOf(content: Node): {
  * held may carry it after a change (`laysOthersSuggestion`). A suggestion whose textblock a change
  * left as it was keeps the anchor `cache` holds for it while no textblock the change made or took
  * away holds its marks: its text is the same shared text, which the anchor follows, so only the
- * suggestions the change touched are placed again.
+ * suggestions the change touched are placed again. A change of formatting alone that ends at the end
+ * of its block is placed again too: its end is held on what follows the block, or on the end of a
+ * flow, which a block put after it moves.
  */
 export function captureGuardAnchors(
   scope: RoomScope,
@@ -170,7 +181,8 @@ export function captureGuardAnchors(
   const placed = suggestions.map((suggestion) => {
     const block = holder(suggestion);
     const kept = block && !touched.has(suggestion.id) && cache.anchors.get(suggestion.id);
-    return { block, anchor: kept && kept.block === block ? kept.anchor : place(suggestion) };
+    const keeps = kept && kept.block === block && !endsBlock(content, suggestion);
+    return { block, anchor: keeps ? kept.anchor : place(suggestion) };
   });
   cache.anchors.clear();
   for (const { block, anchor } of placed)
