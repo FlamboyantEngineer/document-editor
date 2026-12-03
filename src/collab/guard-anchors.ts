@@ -247,17 +247,16 @@ function isPendingSplit(content: Node, id: string): boolean {
  */
 function movedWithSplit(
   { before, after }: { before: Node; after: Node },
-  held: { from: number; to: number; author: string | null },
-  now: { from: number; to: number; author: string | null },
+  held: { from: number; to: number; id: string; author: string | null },
+  now: { from: number; to: number; id: string; author: string | null },
 ): boolean {
   if (held.author !== now.author) return false;
   if (isRetyped({ before, after }, held, now)) return true;
-  if (textOf(before, held) !== textOf(after, now)) {
-    // A suggested break added inside its text, or one taken out of it again, moves part of its
-    // text into another block, its words the same.
-    const whole = ({ from, to }: { from: number; to: number }) => ({ from, to });
-    return breakReading(before, whole(held), after) === breakReading(after, whole(now), before);
-  }
+  // A suggested break added inside its text, or one taken out of it again, moves part of its
+  // text into another block, its own words the same: what the break's writer adds with it, as a
+  // paste does, is theirs.
+  if (textOf(before, held) !== textOf(after, now))
+    return breakReading(before, held, after) === breakReading(after, now, before);
   const decided = struckSplitAt(before, held.from);
   const restored = struckSplitAt(after, now.from);
   const joined = breakAt(before, held.from);

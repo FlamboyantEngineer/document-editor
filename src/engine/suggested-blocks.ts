@@ -5,6 +5,7 @@ import { type Fragment, type Mark, type Node as ProseMirrorNode, Slice } from 'p
 import { addMarkInOrder } from '../model/index.js';
 import { noteCopiedStep } from './provenance.js';
 import { breakRecord, ownBreakTyping } from './suggested-breaks.js';
+import { blockBeforeFormatChange, blockFormatOf } from './suggested-formatting.js';
 import { hasKindAttrs } from './suggested-objects.js';
 import { inlineRuns, markInserted, markOf, type Suggesting } from './suggestions.js';
 
@@ -97,9 +98,10 @@ export function suggestSplit(suggesting: Suggesting, pos: number, slice: Slice):
   if (!('suggestionBreak' in source.attrs) || !('suggestionBreak' in after.attrs)) return null;
   const id = ownBreakTyping(source, suggesting) ?? suggesting.newId();
   const record = breakRecord('insert', id, suggesting.author);
+  const { type, attrs: kept } = newBlockFormat(source, after, suggesting.author);
   // The second block is a new element, by its writer, as after a split made directly.
   const attrs = {
-    ...after.attrs,
+    ...kept,
     dataId: null,
     dataAuthor: suggesting.author,
     splitPartIndex: null,
@@ -107,8 +109,21 @@ export function suggestSplit(suggesting: Suggesting, pos: number, slice: Slice):
   };
   // The split moves text into the new block; it writes none (`noteCopiedStep`).
   noteCopiedStep(tr);
-  tr.split(pos, 1, [{ type: after.type, attrs }]);
+  tr.split(pos, 1, [{ type, attrs }]);
   return pos + 2;
+}
+
+/**
+ * The type and attributes of the block a split suggests. Another writer's pending format change
+ * is theirs to decide, so the new block takes no record of it: a block the command gives the
+ * source's type takes the type and attributes from before that change.
+ */
+function newBlockFormat(source: ProseMirrorNode, after: ProseMirrorNode, author: string | null) {
+  const record = blockFormatOf(source);
+  if (!record || record.author === author) return { type: after.type, attrs: after.attrs };
+  const before = after.type === source.type ? blockBeforeFormatChange(source) : null;
+  const { type, attrs } = before && 'suggestionBreak' in before.attrs ? before : after;
+  return { type, attrs: { ...attrs, suggestionFormat: null } };
 }
 
 /** Suggests inserting whole blocks at a block boundary. Null when one cannot record it. */
