@@ -13,7 +13,7 @@ export const isContainer = (node: ProseMirrorNode) => CONTAINERS.has(node.type.n
 interface Tally {
   /** Whether every block in it goes, an empty text block going with the others. */
   readonly all: boolean;
-  /** Whether the decision removes at least one of its blocks. */
+  /** Whether the decision removes at least one of its text blocks, alone or in a block it holds. */
   readonly some: boolean;
 }
 
@@ -21,7 +21,8 @@ function tally(node: ProseMirrorNode, goes: (block: ProseMirrorNode) => boolean)
   let [all, some] = [true, false];
   node.forEach((child) => {
     if (!all) return;
-    if (goes(child)) some = true;
+    // An object the decision removes, as a table, leaves the text blocks as they were.
+    if (goes(child)) some ||= child.isTextblock || isContainer(child);
     else if (isContainer(child)) {
       const inner = tally(child, goes);
       all = inner.all;
