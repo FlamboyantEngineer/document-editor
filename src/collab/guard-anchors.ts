@@ -3,9 +3,11 @@ import { breakOf } from '../engine/suggested-breaks.js';
 import { listSuggestions, type Suggestion } from '../engine/suggestion-decisions.js';
 import { breakReading, holdsBreak, sameBlocks } from './guard-break-reading.js';
 import type { GuardPermissions } from './guard-comments.js';
+import { guardPositionsOf, type KeptGuardPositions } from './guard-kept-positions.js';
 import { mayChangeOthersSuggestions } from './guard-others.js';
-import { createGuardPositions, type GuardPositions } from './guard-positions.js';
+import type { GuardPositions } from './guard-positions.js';
 import { isRetyped } from './guard-retyped.js';
+import { textblocksOf } from './guard-textblocks.js';
 import { startsAtTyped } from './guard-typed-start.js';
 import type { RoomScope } from './room-scope.js';
 
@@ -70,17 +72,23 @@ function endAssociation(content: Node, suggestion: Suggestion): number {
 
 /**
  * Anchors an earlier capture placed, by suggestion id, with the one textblock that held each, and
- * the suggestions whose marks each textblock of that capture held.
+ * the suggestions whose marks each textblock of that capture held; and the positions of the last
+ * reading placed in the shared content, while the shared content stays as it was.
  */
-interface GuardAnchorCache {
+export interface GuardAnchorCache {
   readonly anchors: Map<string, { readonly block: Node; readonly anchor: GuardAnchor }>;
   blocks: Map<Node, readonly string[]>;
+  positions: KeptGuardPositions;
+  /** The last capture, while the shared content stays as it was. */
+  captured: { readonly content: Node; readonly anchors: readonly GuardAnchor[] } | null;
 }
 
 /** An empty anchor cache, for the captures of one scope. */
 export const createGuardAnchorCache = (): GuardAnchorCache => ({
   anchors: new Map(),
   blocks: new Map(),
+  positions: null,
+  captured: null,
 });
 
 // The suggestions whose marks a textblock's inline content holds.
@@ -109,33 +117,6 @@ function touchedSuggestions(blocks: readonly Node[], cache: GuardAnchorCache): S
   return touched;
 }
 
-// The textblock that holds the whole of a stretch of a document, if one does, found by search over
-// one walk of the document's textblocks.
-function textblocksOf(content: Node): {
-  blocks: readonly Node[];
-  holder: (stretch: { from: number; to: number }) => Node | null;
-} {
-  const starts: number[] = [];
-  const blocks: Node[] = [];
-  content.descendants((node, pos) => {
-    if (!node.isTextblock) return true;
-    starts.push(pos + 1);
-    blocks.push(node);
-    return false;
-  });
-  const holder = ({ from, to }: { from: number; to: number }) => {
-    let [low, high] = [0, starts.length];
-    while (low < high) {
-      const middle = (low + high) >> 1;
-      if ((starts[middle] as number) <= from) low = middle + 1;
-      else high = middle;
-    }
-    const block = blocks[low - 1];
-    return block && to <= (starts[low - 1] as number) + block.content.size ? block : null;
-  };
-  return { blocks, holder };
-}
-
 /**
  * Anchors follow surrounding edits and decisions, while a deleted/reinserted proposal loses its
  * place. A suggestion's start sticks to its first character and its end as `endAssociation` says,
@@ -157,10 +138,12 @@ export function captureGuardAnchors(
     cache.blocks.clear();
     return [];
   }
+  // The same reading of the same shared content places its anchors where the last capture did.
+  if (cache.captured?.content === content) return cache.captured.anchors;
   let positions: GuardPositions | null = null;
   let runs: ReturnType<typeof markRunsOf> | null = null;
   const place = (suggestion: Suggestion): GuardAnchor => {
-    positions ??= createGuardPositions(scope.content, content);
+    positions ??= guardPositionsOf(scope.content, content, cache);
     runs ??= markRunsOf(content);
     return anchorOf(suggestion, { content, positions, runs });
   };
@@ -174,7 +157,8 @@ export function captureGuardAnchors(
   cache.anchors.clear();
   for (const { block, anchor } of placed)
     if (block) cache.anchors.set(anchor.id, { block, anchor });
-  return placed.map(({ anchor }) => anchor);
+  cache.captured = { content, anchors: placed.map(({ anchor }) => anchor) };
+  return cache.captured.anchors;
 }
 
 // A suggestion's anchor, placed in the shared content.

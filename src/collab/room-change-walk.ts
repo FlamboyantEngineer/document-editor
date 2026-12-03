@@ -6,6 +6,7 @@
 import type { Mark, Node } from 'prosemirror-model';
 import { UNTRACKED_MARKS } from '../engine/format-change-marks.js';
 import { breakOf, type SuggestedBreak } from '../engine/suggested-breaks.js';
+import { readOncePerNode } from './node-readings.js';
 import {
   entryFootnote,
   type FootnoteSuggestions,
@@ -120,7 +121,7 @@ function suggestionAuthor(writers: ReadonlyMap<string, string | null>, node: Nod
 
 // The writers of the suggested deletions in a document, by suggestion id: null for an id two
 // writers' marks share, which names no one.
-function deletionWriters(doc: Node): Map<string, string | null> {
+const deletionWriters = readOncePerNode((doc: Node): ReadonlyMap<string, string | null> => {
   const writers = new Map<string, string | null>();
   doc.descendants((node) => {
     for (const mark of node.marks) {
@@ -132,7 +133,7 @@ function deletionWriters(doc: Node): Map<string, string | null> {
     return true;
   });
   return writers;
-}
+});
 
 // A node's attribute change: setting a suggestion's attributes proposes it; clearing them accepts
 // a suggested insertion (a decision) or withdraws a suggested deletion; any other attribute is an

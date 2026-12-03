@@ -7,6 +7,7 @@
 import type * as Y from '@y/y';
 import type { Fragment, Node, Schema } from 'prosemirror-model';
 import { flowBlocksOf } from './flow.js';
+import { readOncePerNode } from './node-readings.js';
 import { isWrapper, MARKER } from './room-layout.js';
 
 /** A block of the flow with where it starts in the document and in the flow, and its units. */
@@ -21,13 +22,13 @@ export interface Placed {
   readonly shared?: Y.Type | undefined;
 }
 
-function inlineUnits(node: Node): number {
+const inlineUnits = readOncePerNode((node: Node): number => {
   let units = 0;
   node.content.forEach((child) => {
     units += child.isText ? (child.text ?? '').length : 1;
   });
   return units;
-}
+});
 
 type Shape = {
   readonly marker: boolean;
