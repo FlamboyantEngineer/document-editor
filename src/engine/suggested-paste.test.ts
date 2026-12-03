@@ -41,21 +41,34 @@ const decided = (state: EditorState) => ({
   rejected: blocksOf(run(state, rejectAllSuggestions).doc),
 });
 
+// The marks on the text node that holds a text, with their writers.
+const textMarks = (state: EditorState, value: string) => {
+  let marks: string[] = [];
+  state.doc.descendants((node) => {
+    if (node.isText && node.text?.includes(value))
+      marks = node.marks.map(({ type, attrs }) => `${type.name}=${String(attrs.dataAuthor ?? '')}`);
+    return true;
+  });
+  return marks;
+};
+
 const original = () =>
   suggestingState([paragraph('first half second half'), paragraph('next line')]);
 
 describe('pasting paragraphs while suggesting', () => {
-  it('DOCE-SUGGESTIONS-1.12 suggests a paste inside a paragraph as a split with the pasted paragraphs between its halves', () => {
+  it('DOCE-SUGGESTIONS-1.12 suggests a paste inside a paragraph as a break with the pasted paragraphs between its halves, copying no text', () => {
     const state = original();
     const pasted = suggest(at(state, ' second'), pasting('one', 'two', 'three'), 'ada');
     expect(suggestionRefusalOf(pasted)).toBeNull();
     expect(blocksOf(pasted.doc)).toEqual([
-      'deletion:first half second half',
-      'insertion:first halfone',
+      '-:first halfone',
       'insertion:two',
-      'insertion:three second half',
+      '¶+:three second half',
       '-:next line',
     ]);
+    // The first half keeps its element; the text after the paste moved, unmarked.
+    expect(pasted.doc.firstChild?.attrs.dataId).toBe(state.doc.firstChild?.attrs.dataId);
+    expect(textMarks(pasted, ' second half')).toEqual([]);
     expect(listSuggestions(pasted.doc)).toHaveLength(1);
     expect(decided(pasted)).toEqual({
       accepted: ['-:first halfone', '-:two', '-:three second half', '-:next line'],
@@ -95,16 +108,18 @@ describe('pasting paragraphs while suggesting', () => {
     });
   });
 
-  it('DOCE-SUGGESTIONS-1.12 suggests pasting over a selection across paragraphs', () => {
+  it('DOCE-SUGGESTIONS-1.12 suggests pasting over a selection across paragraphs as a deletion and a paste where it ends', () => {
     const state = original();
     const from = positionOf(state.doc, ' second');
     const to = positionOf(state.doc, ' line');
     const pasted = suggest(select(state, from, to), pasting('one', 'two'), 'ada');
     expect(suggestionRefusalOf(pasted)).toBeNull();
+    expect(blocksOf(pasted.doc)).toEqual(['-:first half second half', '¶-:nextone', '¶+:two line']);
     expect(decided(pasted)).toEqual({
       accepted: ['-:first halfone', '-:two line'],
       rejected: ['-:first half second half', '-:next line'],
     });
+    expect(run(pasted, rejectAllSuggestions).doc.eq(state.doc)).toBe(true);
   });
 
   it('DOCE-SUGGESTIONS-1.12 pastes into the writer’s own suggested paragraph outright, in its suggestion', () => {
@@ -136,18 +151,44 @@ describe('pasting paragraphs while suggesting', () => {
     expect(blocksOf(accepted.doc)).toEqual(['-:first halfone', '-:two second part', '-:next line']);
   });
 
-  it('DOCE-SUGGESTIONS-1.12 refuses a paste over another writer’s suggestion', () => {
+  it('DOCE-SUGGESTIONS-1.12 suggests a paste over another writer’s suggestion as typing over it is', () => {
     const state = original();
     const from = positionOf(state.doc, 'second');
     const replaced = suggest(select(state, from, from + 6), typing('other'), 'grace');
     const start = positionOf(replaced.doc, 'half');
     const pasted = suggest(
-      select(replaced, start, positionOf(replaced.doc, 'next line') - 2),
+      select(replaced, start, positionOf(replaced.doc, ' half', 1)),
       pasting('one', 'two'),
       'ada',
     );
-    expect(suggestionRefusalOf(pasted)?.reason).toBe('pending');
-    expect(pasted.doc.eq(replaced.doc)).toBe(true);
+    expect(suggestionRefusalOf(pasted)).toBeNull();
+    expect(decided(pasted)).toEqual({
+      accepted: ['-:first one', '-:two half', '-:next line'],
+      rejected: ['-:first half second half', '-:next line'],
+    });
+  });
+
+  it('DOCE-SUGGESTIONS-1.12 suggests a paste in a paragraph that starts with another writer’s struck text', () => {
+    const state = suggestingState([
+      {
+        type: 'paragraph',
+        content: [
+          {
+            type: 'text',
+            text: 'Struck',
+            marks: [{ type: 'deletion', attrs: { id: 'g1', author: 'grace' } }],
+          },
+          { type: 'text', text: ' rest of it' },
+        ],
+      },
+    ]);
+    const pasted = suggest(at(state, ' of it'), pasting('one', 'two'), 'ada');
+    expect(suggestionRefusalOf(pasted)).toBeNull();
+    expect(blocksOf(pasted.doc)).toEqual(['-:Struck restone', '¶+:two of it']);
+    expect(decided(pasted)).toEqual({
+      accepted: ['-: restone', '-:two of it'],
+      rejected: ['-:Struck rest of it'],
+    });
   });
 });
 
@@ -173,28 +214,10 @@ describe('why a paste of paragraphs is refused while suggesting', () => {
     const pasted = suggest(at(state, ' caption'), pasting('one', 'two'), 'ada');
     expect(suggestionRefusalOf(pasted)?.reason).toBe('block');
   });
-
-  it('DOCE-SUGGESTIONS-1.12 names a paste in a paragraph that starts with another writer’s struck text as their pending suggestion', () => {
-    const state = suggestingState([
-      {
-        type: 'paragraph',
-        content: [
-          {
-            type: 'text',
-            text: 'Struck',
-            marks: [{ type: 'deletion', attrs: { id: 'g1', author: 'grace' } }],
-          },
-          { type: 'text', text: ' rest of it' },
-        ],
-      },
-    ]);
-    const pasted = suggest(at(state, ' of it'), pasting('one', 'two'), 'ada');
-    expect(suggestionRefusalOf(pasted)?.reason).toBe('pending');
-  });
 });
 
-describe('who wrote the text a paste copies', () => {
-  it('DOCE-SUGGESTIONS-1.12 keeps the writer of the text a paste copies into its blocks, as a split keeps it', () => {
+describe('who wrote the text a paste moves', () => {
+  it('DOCE-SUGGESTIONS-1.12 moves the text after the paste into its new block with its writers, as a split does', () => {
     const contributor = {
       type: 'contributor',
       attrs: { author: 'assistant', aiSession: 'session-1' },
@@ -219,16 +242,9 @@ describe('who wrote the text a paste copies', () => {
       const suggested = suggestTransaction(tr, caret, { author: 'ada', newId: () => 'c0000001' });
       if (suggested) pasted = caret.applyTransaction(suggested).state;
     });
-    const copies: string[] = [];
-    pasted.doc.descendants((node, _pos, parent) => {
-      if (node.isText && parent?.attrs.suggestionSplitKind === 'insertion')
-        copies.push(
-          `${node.text ?? ''}:${node.marks.map(({ type, attrs }) => `${type.name}=${String(attrs.dataAuthor ?? '')}`).join(',')}`,
-        );
-      return true;
-    });
-    expect(copies).toContain(
-      ' with their time:contributor=assistant,insertion=assistant,insertion=ada',
-    );
+    expect(textMarks(pasted, ' with their time')).toEqual([
+      'contributor=assistant',
+      'insertion=assistant',
+    ]);
   });
 });

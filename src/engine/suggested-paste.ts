@@ -1,27 +1,14 @@
 // Pasting paragraphs while suggesting (DOCE-SUGGESTIONS-1.12): more than one paragraph pasted into
 // text is suggested as a split is, the pasted paragraphs between the halves, rather than refused.
 
-import type {
-  Fragment,
-  Mark,
-  Node as ProseMirrorNode,
-  ResolvedPos,
-  Slice,
-} from 'prosemirror-model';
-import { Transform } from 'prosemirror-transform';
-import { addMarkInOrder } from '../model/index.js';
+import type { Fragment, Node as ProseMirrorNode, ResolvedPos, Slice } from 'prosemirror-model';
+import { canSplit } from 'prosemirror-transform';
 import { noteCopiedStep } from './provenance.js';
-import {
-  insertedBlock,
-  isOwnInserted,
-  isSplit,
-  markBlocksCopied,
-  markBlocksInserted,
-} from './suggested-blocks.js';
+import { insertedBlock, isOwnInserted, isSplit, markBlocksInserted } from './suggested-blocks.js';
 import { breakRecord, ownBreakTyping } from './suggested-breaks.js';
 import { type Block, siblingBlocks } from './suggested-joins.js';
 import { hasKindAttrs } from './suggested-objects.js';
-import { inlineRuns, markInserted, markOf, type Suggesting } from './suggestions.js';
+import { markInserted, suggestDeleting, type Suggesting } from './suggestions.js';
 
 /**
  * Whether a change pastes more than one block into text: a slice open at both ends by one level,
@@ -43,11 +30,6 @@ function pastedBlocks(suggesting: Suggesting, nodes: readonly ProseMirrorNode[],
 
 const childrenOf = (content: Fragment) =>
   Array.from({ length: content.childCount }, (_, index) => content.child(index));
-
-// Whether a mark is a suggestion by another writer than the one suggesting.
-const isOthers = (mark: Mark, author: string | null) =>
-  (mark.type.name === 'insertion' || mark.type.name === 'deletion') &&
-  mark.attrs.dataAuthor !== author;
 
 // Pastes at the end or the start of a text block that is no suggested block: the first pasted
 // text joins the block's end, or the last its start, as an insertion, and the other pasted blocks
@@ -80,17 +62,6 @@ function pasteAtEdge(
   if (text.size) markInserted(suggesting, [at, at + text.size], id);
   return at + text.size;
 }
-
-// Whether a block can be struck by a paste, as a join strikes it (DOCE-SUGGESTIONS-1.9): a text
-// block that is no suggested block and no part of a block laid out across pages, whose text starts
-// with text no one suggested deleting, so the struck block names the writer.
-const strikable = ({ node }: Block) =>
-  node.isTextblock &&
-  hasKindAttrs(node) &&
-  !node.attrs.suggestionSplitKind &&
-  node.attrs.splitPartIndex == null &&
-  Boolean(node.firstChild?.isText) &&
-  !node.firstChild?.marks.some((mark) => mark.type.name === 'deletion');
 
 // The sibling blocks from the one at `from` to `to`.
 function blocksBetween(doc: ProseMirrorNode, from: number, to: number): Block[] {
@@ -157,16 +128,13 @@ function pasteInOwnBreak(
 
 /**
  * Suggests pasting blocks (`isBlocksPaste`) over the range from `from` to `to` in sibling text
- * blocks, as a split is suggested (DOCE-SUGGESTIONS-1.4): at the end or the start of a block, the
- * pasted text joins it as an insertion beside inserted blocks; elsewhere the blocks the range
- * touches are struck and after them go the blocks the paste makes, as inserted blocks of the same
- * suggestion: the first block's text before the range and the first pasted text, the pasted blocks
- * between, and the last pasted text with the last block's text after the range. The text they keep
- * is copied with the suggestions it holds (`markBlocksCopied`), the pasted text is the writer's
- * insertion. The writer's own suggested blocks take the paste outright. Returns the caret, after
- * the pasted text, or null when it cannot be suggested: across blocks that are not siblings, in a
- * block suggested for deletion or by another writer, over another writer's suggestion, or with a
- * pasted block no suggestion can insert.
+ * blocks, copying no text (DOCE-SUGGESTIONS-1.12): at the end or the start of a block, the pasted
+ * text joins it as an insertion beside inserted blocks; inside it, the block splits as a suggested
+ * break with the pasted blocks between its halves (`pasteThroughBreak`); over a selection, the
+ * selection is suggested for deletion and the paste goes where it ends. The writer's own suggested
+ * blocks take the paste outright. Returns the caret, after the pasted text, or null when it cannot
+ * be suggested: across blocks that are not siblings, where the deletion or the split cannot be, or
+ * with a pasted block no suggestion can insert.
  */
 export function suggestPaste(
   suggesting: Suggesting,
@@ -187,10 +155,13 @@ export function suggestPaste(
   const edge =
     from === to && blocks.length === 1 ? pasteAtBlockEdge(suggesting, $from, slice) : undefined;
   if (edge !== undefined) return edge;
-  if (!blocks.every(strikable)) return null;
-  if (inlineRuns(tr.doc, from, to).some((run) => run.marks.some((m) => isOthers(m, author))))
-    return null;
-  return strikeAndPaste(suggesting, [from, to], { slice, blocks });
+  if (from === to) return pasteThroughBreak(suggesting, from, slice);
+  // Over a selection, the selection is suggested for deletion, as typing over it is, and the
+  // paste goes where it ends.
+  const start = tr.steps.length;
+  if (suggestDeleting(suggesting, [from, to]) === null) return null;
+  const at = tr.mapping.slice(start).map(to, 1);
+  return suggestPaste(suggesting, [at, at], slice);
 }
 
 // A paste at the end or start of a block that is no suggested block, which joins it as an
@@ -211,45 +182,55 @@ function pasteAtBlockEdge(
   );
 }
 
-// Strikes the blocks a paste touches and adds after them the blocks the paste makes of them.
-function strikeAndPaste(
-  suggesting: Suggesting,
-  [from, to]: readonly [number, number],
-  { slice, blocks }: { slice: Slice; blocks: readonly Block[] },
-): number | null {
-  const { tr } = suggesting;
-  const first = blocks[0] as Block;
-  const last = blocks.at(-1) as Block;
-  const end = last.pos + last.node.nodeSize;
-  // The blocks the paste makes, as the change made directly makes them.
-  const made = new Transform(tr.doc).replace(from, to, slice);
-  const result = made.doc.slice(first.pos, made.mapping.map(end, 1)).content;
+/**
+ * Pastes blocks inside a text block as a split is suggested (DOCE-SUGGESTIONS-1.4), no text
+ * copied: the block splits for real where the paste goes and the block after it records the
+ * break; the first pasted text ends the first half and the last pasted text starts the second,
+ * which takes the last pasted block's type as a paste made directly does, and the pasted blocks
+ * between are inserted whole, all one suggestion. Returns the caret, after the pasted text.
+ */
+function pasteThroughBreak(suggesting: Suggesting, pos: number, slice: Slice): number | null {
+  const { tr, author } = suggesting;
+  const source = tr.doc.resolve(pos).parent;
+  if (source.attrs.suggestionSplitKind || source.attrs.splitPartIndex != null) return null;
+  const nodes = childrenOf(slice.content);
+  const first = nodes.shift() as ProseMirrorNode;
+  const last = nodes.pop() as ProseMirrorNode;
   const id = suggesting.newId();
-  const inserted = pastedBlocks(suggesting, childrenOf(result), id);
-  if (!inserted) return null;
-  for (const { node, pos } of blocks) {
-    tr.setNodeMarkup(pos, null, {
-      ...node.attrs,
-      suggestionSplitKind: 'deletion',
-      suggestionSplitId: id,
-    });
-    const range = { from: pos + 1, to: pos + node.nodeSize - 1 };
-    if (range.from < range.to)
-      addMarkInOrder(tr, range, markOf(suggesting, suggesting.deletion, id));
-  }
-  const size = inserted.reduce((sum, node) => sum + node.nodeSize, 0);
-  // The blocks copy the struck text, which keeps its writers' contributor marks, as a split's
-  // halves do; the pasted text between is inserted again in a step of its own, as the writer's.
+  const between = pastedBlocks(suggesting, nodes, id);
+  if (!between || !('suggestionBreak' in source.attrs) || !('suggestionBreak' in last.attrs))
+    return null;
+  const after = { type: last.type, attrs: breakBlockAttrs(last, { id, author }) };
+  if (!canSplit(tr.doc, pos, 1, [after])) return null;
+  // The split moves the text after the paste into the new block; it writes none.
   noteCopiedStep(tr);
-  tr.insert(end, inserted);
-  // The pasted text, between the first block's text before the range and the last's after it.
-  const pastedFrom = end + 1 + tr.doc.resolve(from).parentOffset;
-  const pastedTo = end + size - 1 - (last.node.content.size - tr.doc.resolve(to).parentOffset);
-  if (pastedFrom < pastedTo) {
-    const pasted = tr.doc.slice(pastedFrom, pastedTo);
-    tr.delete(pastedFrom, pastedTo).replace(pastedFrom, pastedFrom, pasted);
-  }
-  markBlocksCopied(suggesting, [end, end + size], id);
-  if (pastedFrom < pastedTo) markBlocksInserted(suggesting, [pastedFrom, pastedTo], id);
-  return pastedTo;
+  tr.split(pos, 1, [after]);
+  const size = between.reduce((sum, node) => sum + node.nodeSize, 0);
+  // From the end, so each insert leaves the places before it.
+  tr.insert(pos + 2, last.content);
+  if (last.content.size) markInserted(suggesting, [pos + 2, pos + 2 + last.content.size], id);
+  tr.insert(pos + 1, between);
+  markBlocksInserted(suggesting, [pos + 1, pos + 1 + size], id);
+  tr.insert(pos, first.content);
+  if (first.content.size) markInserted(suggesting, [pos, pos + first.content.size], id);
+  return pos + first.content.size + size + 2 + last.content.size;
+}
+
+// The attributes of the block a pasted break starts: the pasted block's, as a new element of the
+// writer's that records the break and no other suggestion.
+function breakBlockAttrs(
+  node: ProseMirrorNode,
+  { id, author }: { id: string; author: string | null },
+) {
+  const attrs: Record<string, unknown> = {
+    ...node.attrs,
+    dataId: null,
+    dataAuthor: author,
+    splitPartIndex: null,
+    suggestionSplitKind: null,
+    suggestionSplitId: null,
+    suggestionBreak: breakRecord('insert', id, author),
+  };
+  if ('suggestionFormat' in attrs) attrs.suggestionFormat = null;
+  return attrs;
 }

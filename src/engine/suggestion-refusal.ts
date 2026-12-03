@@ -29,9 +29,9 @@ import { isRemoteTransaction, isSystemChange, isUndoOrRedo } from './transaction
  * parents, or a block already suggested or laid out across pages), the insertion of a block that
  * cannot be suggested, a change of formatting a suggestion cannot record, the deletion of a whole
  * object nothing in it names as the writer's, a split of a block suggested for deletion or by
- * another writer, blocks pasted over a pending suggestion, or text typed in a block suggested for
- * deletion, which the block's suggestion would decide, a change of formatting another writer
- * suggested (DOCE-SUGGESTIONS-4.6), or another change. Without suggesting, an edit inside a block
+ * another writer, or text typed in a block suggested for deletion, which the block's suggestion
+ * would decide, a change of formatting another writer suggested (DOCE-SUGGESTIONS-4.6), or another
+ * change. Without suggesting, an edit inside a block
  * suggested for deletion, which accepting the suggestion would remove with the block, is refused
  * too (`struck`, DOCE-SUGGESTIONS-1.8), as is, from a writer who may not decide suggestions, an
  * edit that changes another writer's pending suggestion (`othersSuggestion`, DOCE-SUGGESTIONS-1.15).
@@ -102,13 +102,13 @@ function reasonOfSplit(doc: ProseMirrorNode, at: number): SuggestionRefusalReaso
   return splittable && block.attrs.suggestionSplitKind ? 'pending' : 'split';
 }
 
-const SUGGESTION_MARKS = new Set(['insertion', 'deletion']);
-
 // Why pasted blocks were refused, when that is not why a split is: a pasted block no suggestion
-// can insert, as a list or a table, or a pending suggestion the pasted text would replace.
+// can insert, as a list or a table, or, over a selection, why its deletion or the split where it
+// ends could not be suggested.
 function reasonOfPaste(
   doc: ProseMirrorNode,
   { from, to, slice }: ReplaceStep,
+  author: string | null,
 ): SuggestionRefusalReason | null {
   if (isSplit(slice)) return null;
   let insertable = true;
@@ -116,15 +116,7 @@ function reasonOfPaste(
     insertable &&= hasKindAttrs(node);
   });
   if (!insertable) return 'block';
-  // A block that starts with text suggested for deletion names that deletion's writer as its own.
-  if (doc.resolve(from).parent.firstChild?.marks.some((mark) => mark.type.name === 'deletion'))
-    return 'pending';
-  let pending = false;
-  doc.nodesBetween(from, to, (node) => {
-    pending ||= node.marks.some((mark) => SUGGESTION_MARKS.has(mark.type.name));
-    return !pending;
-  });
-  return pending ? 'pending' : null;
+  return from < to ? (reasonOfRange(doc, [from, to], author) ?? reasonOfSplit(doc, to)) : null;
 }
 
 // Whether a slice holds text, as pasted content does and a wrapper a change of structure adds does
@@ -184,7 +176,7 @@ function reasonOfReplace(
 ): SuggestionRefusalReason | null {
   const { slice, from, to } = step;
   if (slice.openStart > 0 && slice.openEnd > 0 && slice.content.childCount > 1)
-    return reasonOfPaste(doc, step) ?? reasonOfSplit(doc, from);
+    return reasonOfPaste(doc, step, author) ?? reasonOfSplit(doc, from);
   let block = false;
   slice.content.descendants((node) => {
     block ||= node.isBlock && !node.isTextblock;
@@ -192,10 +184,19 @@ function reasonOfReplace(
   });
   if (block) return 'block';
   if (typesInStruckBlock(doc, step)) return 'pending';
-  // A join over another writer's suggestion would decide it.
-  if (from < to && joinsOverOthersSuggestion(doc, [from, to], author)) return 'pending';
-  if (from < to && coversObject(doc, from, to)) return 'object';
-  return from < to && joins(doc, from, to) ? 'join' : null;
+  return from < to ? reasonOfRange(doc, [from, to], author) : null;
+}
+
+// Why deleting a range could not be suggested: a join over another writer's suggestion, which
+// would decide it, an object deleted whole or a join.
+function reasonOfRange(
+  doc: ProseMirrorNode,
+  [from, to]: readonly [number, number],
+  author: string | null,
+): SuggestionRefusalReason | null {
+  if (joinsOverOthersSuggestion(doc, [from, to], author)) return 'pending';
+  if (coversObject(doc, from, to)) return 'object';
+  return joins(doc, from, to) ? 'join' : null;
 }
 
 /**

@@ -111,6 +111,40 @@ test.describe('suggestions lab', () => {
     await expect(block(page, 'and to the log.')).toHaveText(' and to the log.');
   });
 
+  test('DOCE-SUGGESTIONS-1.12 suggests pasted paragraphs as a break, the text after them shown once', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('suggestions');
+    await caretBefore(page, ' and to the log.');
+    await content(page).evaluate((element) => {
+      const data = new DataTransfer();
+      data.setData('text/html', '<p>first pasted</p><p>second pasted</p>');
+      const target = element.querySelector('[contenteditable="true"]') ?? element;
+      target.dispatchEvent(
+        new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+      );
+    });
+    // The paragraph splits where the paste goes; nothing is struck or shown twice.
+    const breaks = content(page).locator('[data-suggestion-break-change]');
+    await expect(breaks).toHaveCount(1);
+    await expect(breaks).toHaveText('second pasted and to the log.');
+    await expect(block(page, 'Reports go')).toHaveText(
+      'Reports go to the operator consolefirst pasted¶',
+    );
+    await expect(content(page).locator('[data-suggestion-split-kind]')).toHaveCount(0);
+    await expect(content(page)).not.toContainText('Reports go to the operator console and');
+    await suggestions(page)
+      .getByRole('listitem')
+      .filter({ hasText: 'Writer' })
+      .getByRole('button', { name: 'Reject', exact: true })
+      .click();
+    await expect(breaks).toHaveCount(0);
+    await expect(block(page, 'Reports go')).toHaveText(
+      'Reports go to the operator console and to the log.',
+    );
+  });
+
   test('DOCE-SUGGESTIONS-1.4 DOCE-PAGINATION-11.11 draws a break’s sign on the lines the engine laid out', async ({
     lab,
     page,

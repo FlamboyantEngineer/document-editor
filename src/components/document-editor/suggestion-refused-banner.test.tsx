@@ -77,13 +77,16 @@ function positionOf(state: EditorState, value: string): number {
 // A paragraph another writer suggested splitting before " the desk": its struck original first.
 // A pending paste of two paragraphs into a paragraph by another writer, which strikes the
 // paragraph whole and adds the blocks the paste makes of it after it.
-function pendingPaste(): EditorState {
+// A paragraph replaced whole while suggesting, as typing over it after Select All does: the
+// original is struck whole and the new paragraphs are suggested after it.
+function pendingReplacement(): EditorState {
   const state = initial('Reports go to the desk.');
-  const at = positionOf(state, ' the desk');
+  const $text = state.doc.resolve(positionOf(state, 'Reports'));
   const paragraph = (text: string) =>
     state.schema.nodes.paragraph?.create(null, state.schema.text(text)) ?? state.schema.text(text);
-  const slice = new Slice(Fragment.from([paragraph('first'), paragraph('second')]), 1, 1);
-  const suggested = suggestTransaction(state.tr.replace(at, at, slice), state, { author: 'ada' });
+  const slice = new Slice(Fragment.from([paragraph('first'), paragraph('second')]), 0, 0);
+  const tr = state.tr.replace($text.before(), $text.after(), slice);
+  const suggested = suggestTransaction(tr, state, { author: 'ada' });
   return suggested ? state.apply(suggested) : state;
 }
 
@@ -128,9 +131,9 @@ describe('a change suggest mode refused', () => {
     );
   });
 
-  it('DOCE-EDITOR-7.8 DOCE-SUGGESTIONS-1.8 refuses typing in the struck original of a pending paste without suggesting', async () => {
+  it('DOCE-EDITOR-7.8 DOCE-SUGGESTIONS-1.8 refuses typing in the struck original of a pending replacement without suggesting', async () => {
     const handle = createRef<DocumentEditorHandle>();
-    const start = pendingPaste();
+    const start = pendingReplacement();
     render(<Harness handle={handle} start={start} suggesting={false} />);
     await act(() => handle.current?.whenSettled());
     act(() => {
@@ -144,7 +147,7 @@ describe('a change suggest mode refused', () => {
       within(region).getByText(/accepting the suggestion would remove what you change in it/),
     ).toBeInTheDocument();
     expect(handle.current?.view()?.state.doc.textContent).not.toContain('XX');
-    // Typing in a block the paste suggests is made as it is.
+    // Typing in a block the replacement suggests is made as it is.
     act(() => {
       handle.current?.run((state, dispatch) => {
         let half = -1;
@@ -156,7 +159,7 @@ describe('a change suggest mode refused', () => {
         return true;
       });
     });
-    expect(handle.current?.view()?.state.doc.textContent).toContain('YYReports');
+    expect(handle.current?.view()?.state.doc.textContent).toContain('YYfirst');
   });
 
   it('DOCE-EDITOR-7.8 DOCE-COLLAB-4.13 tells the writer of a change that no longer fitted after another writer’s', async () => {
