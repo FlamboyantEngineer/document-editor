@@ -28,7 +28,7 @@ import {
   refitRange,
   textDeletedBy,
 } from './rebase-flow.js';
-import { entriesBack, entryFixes, writesEntries } from './rebase-footnotes.js';
+import { entriesAsShared, entryFixes, writesEntries } from './rebase-footnotes.js';
 import { appendRefitted } from './refit-maps.js';
 import { changedRanges } from './step-ranges.js';
 
@@ -172,11 +172,11 @@ export function rebaseSteps(tr: Transform, { base, local, shared }: Rebase): Reb
 }
 
 // After a step that wrote footnote entries again, made as recorded, the steps that gave each entry
-// back the text it held, then each entry the shared steps added back, applied.
+// back the text it held, then the entries the shared steps added or deleted as they left them.
 function textBack(tr: Transform, at: { prior: Node; origin: Node; step: Step | null }): Step[] {
   if (!writesEntries(at.step)) return [];
   const fixes = entryFixes(at.prior, tr.doc, at.step).filter((fix) => !tr.maybeStep(fix).failed);
-  return [...fixes, ...entriesBack(tr, { prior: at.prior, origin: at.origin, step: at.step })];
+  return [...fixes, ...entriesAsShared(tr, { prior: at.prior, origin: at.origin, step: at.step })];
 }
 
 // The steps that make a local step again after the shared steps: as mapped, or for one the shared

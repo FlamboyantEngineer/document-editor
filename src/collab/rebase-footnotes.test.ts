@@ -66,6 +66,31 @@ describe('footnote entries written again after another writer typed in one', () 
     expect(rebased?.lost).toBe(false);
     expect(entryTexts(tr.doc)).toEqual(entryTexts(applied(START, shared)));
   });
+
+  it('DOCE-COLLAB-4.13 DOCE-FOOTNOTES-1.3 deletes again an entry another writer deleted, which the entries written again copied', () => {
+    const { start, node } = area(START);
+    const entries: Node[] = [];
+    node.forEach((entry) => entries.push(entry));
+    const [first, second] = entries;
+    if (!first || !second) throw new Error('No footnote entries.');
+    // Grace deletes the first footnote's marker and its editor its entry; Ada's editor, meanwhile,
+    // writes the area again without the second footnote's entry, every other entry a copy.
+    let marker = -1;
+    START.descendants((each, pos) => {
+      const cites = each.type.name === 'footnote_reference';
+      if (cites && each.attrs.footnoteId === first.attrs.footnoteId) marker = pos;
+      return marker < 0;
+    });
+    const shared = new Transform(START)
+      .delete(start, start + first.nodeSize)
+      .delete(marker, marker + 1).steps;
+    const kept = entries.filter((entry) => entry !== second);
+    const local = new Transform(START).replaceWith(start, start + node.content.size, kept).steps;
+    const tr = new Transform(applied(START, local));
+    const rebased = rebaseSteps(tr, { base: START, local, shared });
+    expect(rebased?.lost).toBe(false);
+    expect(entryTexts(tr.doc)).toEqual(entries.slice(2).map((entry) => entry.textContent));
+  });
 });
 
 // A paragraph with a footnote marker between two sentences, and the footnote's entry.
