@@ -6,6 +6,7 @@ import type { GuardPermissions } from './guard-comments.js';
 import { mayChangeOthersSuggestions } from './guard-others.js';
 import { createGuardPositions, type GuardPositions } from './guard-positions.js';
 import { isRetyped } from './guard-retyped.js';
+import { startsAtTyped } from './guard-typed-start.js';
 import type { RoomScope } from './room-scope.js';
 
 export interface GuardAnchor {
@@ -366,7 +367,8 @@ function staysHeld(
   options: AnchorCheck,
 ): boolean {
   const pair = options.before ? { before: options.before, after: content } : null;
-  if (isAnchored(anchor, suggestion, { content, positions: options.positions() }))
+  const positions = options.positions();
+  if (isAnchored(anchor, suggestion, { content, positions, actor: options.actor }))
     return !before || !pair || sameBlocks(pair, before, suggestion);
   return !!before && !!pair && movedWithSplit(pair, before, suggestion);
 }
@@ -375,9 +377,14 @@ function staysHeld(
 function isAnchored(
   anchor: GuardAnchor,
   suggestion: Suggestion,
-  { content, positions }: { content: Node; positions: GuardPositions },
+  { content, positions, actor }: { content: Node; positions: GuardPositions; actor: string | null },
 ): boolean {
   const end = { value: anchor.to, pos: suggestion.to };
   const ends = positions.isAt(anchor.to, suggestion.to) || endsInSameBlock(content, positions, end);
-  return ends && positions.isAt(anchor.from, suggestion.from);
+  const start = { start: anchor.from, from: suggestion.from, to: suggestion.to };
+  return (
+    ends &&
+    (positions.isAt(anchor.from, suggestion.from) ||
+      startsAtTyped({ content, positions }, start, actor))
+  );
 }
