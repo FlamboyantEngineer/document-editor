@@ -42,6 +42,47 @@ function typedParents(transaction: Y.Transaction): Set<Y.Type> {
   return types;
 }
 
+// The shared types a transaction deleted text from.
+function emptiedParents(transaction: Y.Transaction): Set<Y.Type> {
+  const types = new Set<Y.Type>();
+  Y.iterateStructsByIdSet(transaction, transaction.deleteSet, (struct) => {
+    if (
+      struct instanceof Y.Item &&
+      struct.content instanceof Y.ContentString &&
+      struct.parent instanceof Y.Type
+    )
+      types.add(struct.parent);
+  });
+  return types;
+}
+
+// Adds to `moved` the text of one type the transaction deleted under each suggested deletion.
+function addMovedIn(type: Y.Type, heldBefore: (item: Item) => boolean, moved: Map<string, string>) {
+  const open = new Set<string>();
+  for (let item = type._start as Item | null; item !== null; item = item.right as Item | null) {
+    const format = heldBefore(item) ? formatOf(item) : null;
+    if (format && format.value === null) open.delete(format.key);
+    else if (format) open.add(format.key);
+    const gone = heldBefore(item) && item.deleted && item.content instanceof Y.ContentString;
+    const str = gone ? (item.content as InstanceType<typeof Y.ContentString>).str : '';
+    for (const key of gone ? open : [])
+      if (isDeletionKey(key)) moved.set(key, (moved.get(key) ?? '') + str);
+  }
+}
+
+// The text a transaction deleted under each suggested deletion, as the document held it before:
+// text a change moves, as a join on the tree layout writes the second block's text anew in the
+// first, comes back under the deletion it already had, which nobody typed inside it.
+function movedUnder(transaction: Y.Transaction): Map<string, string> {
+  const { insertSet, deleteSet } = transaction;
+  const heldBefore = (item: Item) =>
+    !insertSet.has(item.id.client, item.id.clock) &&
+    (!item.deleted || deleteSet.has(item.id.client, item.id.clock));
+  const moved = new Map<string, string>();
+  for (const type of emptiedParents(transaction)) addMovedIn(type, heldBefore, moved);
+  return moved;
+}
+
 // Adds a run to the list, joined to the last one when it goes on from it under the same key.
 function addRun(runs: InheritedDeletion[], run: InheritedDeletion): void {
   const last = runs.at(-1);
@@ -59,8 +100,11 @@ type Takes = (item: Item, marker: Item) => boolean;
 function inheritedIn(transaction: Y.Transaction, type: Y.Type, takes: Takes) {
   const { insertSet } = transaction;
   const written = (item: Item) => insertSet.has(item.id.client, item.id.clock);
+  const moved = movedUnder(transaction);
+  const movedText = (key: string, item: Item) =>
+    moved.get(key)?.includes((item.content as InstanceType<typeof Y.ContentString>).str) ?? false;
   const takenFrom = (key: string, marker: Item, item: Item) =>
-    isDeletionKey(key) && !written(marker) && takes(item, marker);
+    isDeletionKey(key) && !written(marker) && !movedText(key, item) && takes(item, marker);
   const open = new Map<string, Item>();
   const runs: InheritedDeletion[] = [];
   let unit = 0;
