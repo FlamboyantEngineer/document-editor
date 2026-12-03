@@ -9,6 +9,7 @@ import type { Node } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 import { expect, it, vi } from 'vitest';
 import { documentSchema as schema } from '../../test/document-markup.js';
+import { calibrate, roundedReadings, runnerFactor } from '../../test/runner-speed.js';
 import type { DocumentFile } from '../model/index.js';
 import { writeRoomDocument } from './convert.js';
 import { readContent } from './delta.js';
@@ -75,6 +76,9 @@ it.each([
 ])(
   'DOCE-COLLAB-7.2 checks semantic shadow and live follow at $paragraphs paragraphs and $proposals proposals',
   async ({ paragraphs, proposals, medianBudget }) => {
+    // The budget is the reference runner's, scaled by the calibration timed before the room is set
+    // up, whose garbage the setup collects, and right after the frames (DOCE-COLLAB-7.2).
+    const readings = [calibrate()];
     const file: DocumentFile = {
       formatVersion: 1,
       template: null,
@@ -156,13 +160,25 @@ it.each([
         expect(checked).toBe(before + 1);
         if (index >= 5) samples.push(elapsed);
       }
+      readings.push(calibrate());
+      const factor = runnerFactor(readings);
       samples.sort((a, b) => a - b);
       const median = samples[10];
       const p95 = samples[19];
+      console.info(
+        JSON.stringify({
+          paragraphs,
+          proposals,
+          medianMs: median,
+          p95Ms: p95,
+          calibrationMs: roundedReadings(readings),
+          factor: Number(factor.toFixed(2)),
+          medianBudgetMs: Number((medianBudget * factor).toFixed(1)),
+        }),
+      );
       expect(closed).toBe(false);
       expect(median).toBeDefined();
-      expect(median).toBeLessThan(medianBudget);
-      console.info(JSON.stringify({ paragraphs, proposals, medianMs: median, p95Ms: p95 }));
+      expect(median).toBeLessThan(medianBudget * factor);
       const settled = new Y.Doc();
       Y.applyUpdate(settled, handle.snapshot());
       expect(

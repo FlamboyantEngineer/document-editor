@@ -1,9 +1,10 @@
 // Text a writer typed beside their own earlier text while another writer's change took that text
 // away, or took its insertion mark off, as typing in one's own pending insertion while it is
-// rejected or accepted does: the room answers it as a conflict, never as a change outside the
-// writer's rights (DOCE-COLLAB-7.4).
+// rejected or accepted does, or typed inside text another writer suggested deleting meanwhile: the
+// room answers it as a conflict, never as a change outside the writer's rights (DOCE-COLLAB-7.4).
 
 import * as Y from '@y/y';
+import { typesUnderUnseenDeletion } from './inherited-deletions.js';
 
 const isFormat = (item: Y.Item) => item.content instanceof Y.ContentFormat;
 
@@ -39,13 +40,10 @@ function besideOwnDeleted(item: Y.Item, transaction: Y.Transaction): boolean {
   return ownGone(left) || typed || ownGone(besideOf(item, 'right', insertSet));
 }
 
-/**
- * Whether a change only types text beside the writer's own earlier text that another writer's
- * change has taken away, or taken its insertion mark off, meanwhile, as typing in one's own pending
- * insertion while it is rejected or accepted does: an honest change that no longer merges, which the room answers as a conflict, never as a
- * change outside the writer's rights.
- */
-export function typesBesideOwnTakenText(transaction: Y.Transaction): boolean {
+// Whether a change only types text beside the writer's own earlier text that another writer's
+// change has taken away, or taken its insertion mark off, meanwhile, as typing in one's own pending
+// insertion while it is rejected or accepted does.
+function typesBesideOwnTakenText(transaction: Y.Transaction): boolean {
   let typed = false;
   let only = true;
   Y.iterateStructsByIdSet(transaction, transaction.insertSet, (struct) => {
@@ -59,4 +57,33 @@ export function typesBesideOwnTakenText(transaction: Y.Transaction): boolean {
     if (struct instanceof Y.Item && !isFormat(struct)) only = false;
   });
   return typed && only;
+}
+
+// Whether a change only inserts text and formats, and deletes nothing but formats.
+function onlyTypes(transaction: Y.Transaction): boolean {
+  let only = true;
+  const visit = (set: Y.IdSet, allows: (item: Y.Item) => boolean) =>
+    Y.iterateStructsByIdSet(transaction, set, (struct) => {
+      only &&= struct instanceof Y.Item && allows(struct);
+    });
+  visit(transaction.insertSet, (item) => isFormat(item) || item.content instanceof Y.ContentString);
+  visit(transaction.deleteSet, isFormat);
+  return only;
+}
+
+// Whether a change only types text, some of it inside a deletion another writer suggested that the
+// change did not see: the shared text carries the deletion to it from that writer's markers, so the
+// room reads it as the change laying another writer's deletion over text it typed.
+function typesInsideUnseenDeletion(transaction: Y.Transaction): boolean {
+  return onlyTypes(transaction) && typesUnderUnseenDeletion(transaction);
+}
+
+/**
+ * Whether a change only types text that no longer merges with what another writer's change did
+ * meanwhile: beside the writer's own text that change took away or accepted, or inside a deletion
+ * it suggested. An honest change, which the room answers as a conflict, never as a change outside
+ * the writer's rights (DOCE-COLLAB-7.4).
+ */
+export function typesWithoutMerging(transaction: Y.Transaction): boolean {
+  return typesBesideOwnTakenText(transaction) || typesInsideUnseenDeletion(transaction);
 }

@@ -16,6 +16,7 @@ import { diffNodes } from './diff.js';
 import { settleFlowsOnPath } from './flow-settle.js';
 import { historySendOf } from './history-sends.js';
 import { repeatedIdRepairs } from './id-repair.js';
+import { withdrawInheritedAfter } from './inherited-deletions.js';
 import { type Edits, editsToDelta } from './move-edits.js';
 import { createMoveJournal, type MoveJournal } from './move-journal.js';
 import { findMoveRepairs } from './move-repair.js';
@@ -182,13 +183,12 @@ function repairMoves(
   // Only a reader who may change content directly repairs other writers' content: a suggester's or
   // a commenter's repair would be refused by a room's guard and cut them off.
   const mayEdit = source.mayEdit?.() ?? true;
-  const root = source.type;
   const layout = source.layout ?? ROOM_LAYOUT;
   // The flowing layout keeps text where it was typed and moves none (DOCE-COLLAB-6.10).
   const edits: Edits =
     layout === 'flow'
       ? new Map()
-      : findMoveRepairs({ ...input, root, client: source.doc.clientID, mayEdit });
+      : findMoveRepairs({ ...input, root: source.type, client: source.doc.clientID, mayEdit });
   if (mayEdit) repairEmptyContainers({ ...input, schema: input.after.type.schema, layout }, edits);
   const ids = mayEdit ? repeatedIdRepairs(input.transaction, source.type, layout) : [];
   // Every reader repairs a stale restore, the same way: a guard reads the repair as no change.
@@ -216,6 +216,8 @@ function watchMoves(source: BindingSource, synced: () => Node) {
     // every origin being remote by default would count, and the repairs themselves are not.
     const before = befores.get(transaction);
     if (!before || transaction.origin === by) return;
+    // Text typed inside the reader's own suggested deletion, in either layout (DOCE-COLLAB-4.15).
+    withdrawInheritedAfter(transaction, { record: (repairing) => journal.record(repairing), by });
     const unconfirmed = unconfirmedOf(source);
     repairMoves(source, { transaction, journal, before, after: synced(), unconfirmed }, by);
   };

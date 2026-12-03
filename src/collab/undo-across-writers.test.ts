@@ -41,6 +41,49 @@ const FILE: DocumentFile = {
   ],
 };
 
+const item = (id: string, text: string) => ({
+  type: 'list_item',
+  content: [paragraph(id, text)],
+});
+
+// A list after a paragraph, then a closing paragraph.
+const LIST_FILE: DocumentFile = {
+  formatVersion: 1,
+  sections: [
+    {
+      name: null,
+      content: [
+        paragraph('b0000001', 'intro text'),
+        {
+          type: 'bullet_list',
+          content: [
+            {
+              type: 'list_item',
+              content: [
+                {
+                  type: 'paragraph',
+                  attrs: { id: 'b0000002' },
+                  content: [
+                    { type: 'text', text: 'first item' },
+                    {
+                      type: 'footnote',
+                      attrs: { id: 'note-1' },
+                      content: [{ type: 'text', text: 'A note.' }],
+                    },
+                  ],
+                },
+              ],
+            },
+            item('b0000003', 'second item'),
+            item('b0000004', 'third item'),
+          ],
+        },
+        paragraph('b0000005', 'closing text'),
+      ],
+    },
+  ],
+};
+
 interface Writer extends HeadlessEditor {
   /** Presses a key as the editor's keymap takes it. */
   press(key: string): void;
@@ -120,8 +163,8 @@ function writer(start: Node, doc: Y.Doc, name: string): Writer {
 const settle = () => new Promise<void>((resolve) => queueMicrotask(resolve));
 
 /** Ada and Grace in one room, their changes delivered on `sync`. */
-async function room() {
-  const start = readFixture(FILE);
+async function room(file = FILE) {
+  const start = readFixture(file);
   const seed = new Y.Doc();
   writeContent(seed.get(CONTENT_TYPE), start);
   const relay = createRelayRoom(seed);
@@ -146,6 +189,14 @@ function blocks(editor: HeadlessEditor): string[] {
     if (!node.isTextblock) return true;
     found.push(`${node.type.name}: ${node.textContent}`);
     return false;
+  });
+  return found;
+}
+
+function footnotes(editor: HeadlessEditor): number {
+  let found = 0;
+  editor.state.doc.descendants((node) => {
+    if (node.type.name === 'footnote_reference') found += 1;
   });
   return found;
 }
@@ -394,5 +445,33 @@ describe('undo after another writer changed the same place', () => {
     const before = ada.state.doc;
     expect(ada.undo()).toBe(false);
     expect(ada.state.doc.eq(before)).toBe(true);
+  });
+
+  it('DOCE-COLLAB-6.11 keeps a list item lifted out of a list another writer deleted since, with its footnote (R12)', async () => {
+    const { ada, grace, sync } = await room(LIST_FILE);
+    ada.caret('first item');
+    ada.press('Backspace');
+    await sync();
+    expect(blocks(ada)[1]).toBe('paragraph: first item');
+    expect(footnotes(ada)).toBe(1);
+    // Grace deletes the rest of the list, so the list the item came out of is gone.
+    const from = positionOf(grace.state.doc, 'second item') - 3;
+    const to = positionOf(grace.state.doc, 'third item') + 'third item'.length + 3;
+    grace.dispatch(grace.state.tr.delete(from, to));
+    await sync();
+    const before = ada.state.doc;
+    expect(ada.undo()).toBe(true);
+    await sync();
+    // The paragraph stays with its text and its footnote marker, and the undo says why.
+    expect(ada.state.doc.eq(before)).toBe(true);
+    expect(blocks(ada)).toEqual([
+      'paragraph: intro text',
+      'paragraph: first item',
+      'paragraph: closing text',
+      'footnote_entry: A note.',
+    ]);
+    expect(footnotes(ada)).toBe(1);
+    expect(undoKeptCount(ada.state)).toBe(1);
+    expect(ada.undo()).toBe(false);
   });
 });
