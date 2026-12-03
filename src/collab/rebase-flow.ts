@@ -223,10 +223,11 @@ export function keptAcross(doc: Node, step: ReplaceStep, spans: readonly Span[])
 
 /**
  * A local replacement around a gap, as the editor makes deleting from inside one block into a list
- * nested further on, as steps that keep the text the shared steps inserted in the block it starts
- * in: the text around that typing is deleted on its own, and the step made from the typing's end,
- * so the typing stays where it was. Null when it deletes none of that text, or then no longer
- * applies.
+ * nested further on, as steps that keep the text the shared steps inserted before the gap, in the
+ * block it starts in or in blocks whose flow container it leaves: the text around that typing is
+ * deleted on its own, joining the blocks it stands in to the first, and the step made from the
+ * typing's end, so the typing stays in place, between the text before the deletion and the gap's
+ * text, as on the flow. Null when it deletes none of that text, or then no longer applies.
  */
 export function keptAround(
   doc: Node,
@@ -237,11 +238,12 @@ export function keptAround(
   const { structure } = step.toJSON() as { structure?: boolean };
   const $from = doc.resolve(step.from);
   if (structure === true || !$from.parent.inlineContent) return null;
-  const end = Math.min($from.end(), step.gapFrom);
-  const kept = spans.filter((span) => span.from >= step.from && span.from < end);
+  const kept = spans
+    .filter((span) => span.from >= step.from && span.from < step.gapFrom)
+    .map((span) => ({ from: span.from, to: Math.min(span.to, step.gapFrom) }))
+    .filter((span) => inOneTextblock(doc, span) && leavesContainer(doc, step, span));
   const last = kept.at(-1);
   if (!last) return null;
-  const until = Math.min(last.to, end);
   const tr = new Transform(doc);
   let from = step.from;
   const parts: Span[] = [];
@@ -251,9 +253,17 @@ export function keptAround(
   }
   for (const part of parts.reverse()) tr.delete(part.from, part.to);
   const { gapFrom, gapTo, insert, slice } = step;
-  const rest = new ReplaceAroundStep(until, step.to, gapFrom, gapTo, slice, insert).map(tr.mapping);
+  const rest = new ReplaceAroundStep(last.to, step.to, gapFrom, gapTo, slice, insert).map(
+    tr.mapping,
+  );
   if (!rest || tr.maybeStep(rest).failed) return null;
   return tr.steps;
+}
+
+// Whether a range lies inside one textblock.
+function inOneTextblock(doc: Node, span: Span): boolean {
+  const $from = doc.resolve(span.from);
+  return $from.parent.isTextblock && $from.sameParent(doc.resolve(span.to));
 }
 
 // The ranges of a step's document that it deletes: a replacement's range, or the parts of a
