@@ -4,6 +4,7 @@ import { listSuggestions, type Suggestion } from '../engine/suggestion-decisions
 import type { GuardPermissions } from './guard-comments.js';
 import { mayChangeOthersSuggestions } from './guard-others.js';
 import { createGuardPositions, type GuardPositions } from './guard-positions.js';
+import { isRetyped } from './guard-retyped.js';
 import type { RoomScope } from './room-scope.js';
 
 export interface GuardAnchor {
@@ -257,8 +258,8 @@ function isPendingSplit(content: Node, id: string): boolean {
  * Whether a suggestion read in the struck block of a pending split or join, which copied it into
  * the blocks it inserts (DOCE-SUGGESTIONS-1.4), is now read in its copy because the split was
  * decided, or the other way round because a decided split was brought back (DOCE-COLLAB-7.7); or
- * read after a suggested break that was decided or brought back, which moved its text: the same
- * writer's, with the same text.
+ * read after a suggested break that was decided or brought back, or a change of its block's type,
+ * which moved its text: the same writer's, with the same text.
  */
 function movedWithSplit(
   { before, after }: { before: Node; after: Node },
@@ -266,6 +267,7 @@ function movedWithSplit(
   now: { from: number; to: number; author: string | null },
 ): boolean {
   if (held.author !== now.author) return false;
+  if (isRetyped({ before, after }, held, now)) return true;
   if (textOf(before, held) !== textOf(after, now)) {
     // A suggested break added inside its text, or one taken out of it again, moves part of its
     // text into another block, its words the same.

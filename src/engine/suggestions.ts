@@ -10,7 +10,14 @@ import { type EditorState, PluginKey, TextSelection, type Transaction } from 'pr
 import { Mapping, ReplaceAroundStep, ReplaceStep, type Step } from 'prosemirror-transform';
 import { addMarkInOrder } from '../model/index.js';
 import { createElementId } from './element-ids.js';
-import { isOwnInserted, isSplit, suggestBlocks, suggestSplit } from './suggested-blocks.js';
+import {
+  isOwnInserted,
+  isOwnInsertedText,
+  isSplit,
+  suggestBlocks,
+  suggestSplit,
+  withoutFiller,
+} from './suggested-blocks.js';
 import { ownBreakTyping, ownTakenBreakAt } from './suggested-breaks.js';
 import { footnoteStep } from './suggested-footnotes.js';
 import { suggestFormatting } from './suggested-formatting.js';
@@ -98,7 +105,7 @@ export function suggestDeletion(
   suggesting: Suggesting,
   [from, to]: readonly [number, number],
 ): string | null {
-  const { tr, insertion, deletion, author } = suggesting;
+  const { tr, deletion, author } = suggesting;
   const blocks = wholeBlocks(tr.doc, [from, to]);
   const ownBlocks = blocks.filter(
     ({ node }) =>
@@ -120,15 +127,7 @@ export function suggestDeletion(
       suggestionSplitId: group,
     });
   }
-  // The writer's own inserted text goes, unless it holds another suggestion, as a split's copy does.
-  const own = runs.filter(
-    (run) =>
-      run.marks.every(
-        (mark) =>
-          (mark.type !== insertion && mark.type !== deletion) ||
-          (mark.type === insertion && mark.attrs.dataAuthor === author),
-      ) && suggestionOf(run.marks, insertion) !== null,
-  );
+  const own = runs.filter((run) => isOwnInsertedText(run.marks, author));
   for (const run of runs) {
     if (own.includes(run) || suggestionOf(run.marks, deletion)) continue;
     addMarkInOrder(tr, run, markOf(suggesting, deletion, group));
@@ -273,7 +272,7 @@ function suggestReplace(
   if (isBlocksPaste(slice)) return suggestPaste(suggesting, [from, to], slice);
   // A block put in place of an empty text block, as a new block takes a blank line, goes after it.
   if (from !== to && isEmptyBlock(suggesting.tr.doc, [from, to]))
-    return suggestBlocks(suggesting, to, slice);
+    return suggestBlocks(suggesting, to, withoutFiller(slice, suggesting.tr.doc.nodeAt(from)));
   // Text blocks put in place of whole blocks, as typing over Select All does.
   if (replacesWholeBlocks(suggesting.tr.doc, [from, to], slice))
     return suggestWholeBlocks(suggesting, [from, to], slice);

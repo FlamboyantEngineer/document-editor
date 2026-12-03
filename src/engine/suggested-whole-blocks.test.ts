@@ -1,5 +1,5 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import { EditorState, NodeSelection, type Transaction } from 'prosemirror-state';
+import { EditorState, NodeSelection, TextSelection, type Transaction } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode, writeDocumentFile } from '../model/index.js';
@@ -11,6 +11,7 @@ import {
 } from './suggestion-decisions.js';
 import { suggestionRefusalReason } from './suggestion-refusal.js';
 import { suggestTransaction } from './suggestions.js';
+import { insertTable } from './tables.js';
 
 const text = (value: string): StoredNode => ({ type: 'text', text: value });
 const paragraph = (...content: StoredNode[]): StoredNode => ({ type: 'paragraph', content });
@@ -129,6 +130,43 @@ describe('Whole blocks while suggesting', () => {
       'paragraph Two',
       'paragraph End',
     ]);
+  });
+
+  it('DOCE-SUGGESTIONS-1.4 DOCE-SUGGESTIONS-1.13 keeps a list item whose empty paragraph a decision leaves, as it was', () => {
+    // A block put in place of an empty list item's paragraph goes after it, with no second empty
+    // paragraph; rejecting it leaves the item and its empty paragraph where they were.
+    const listed = selectedAll([
+      { type: 'bulletList', content: [item('One'), item('')] },
+      paragraph(text('End')),
+    ]);
+    let empty = -1;
+    listed.doc.descendants((node, pos) => {
+      if (empty < 0 && node.type.name === 'paragraph' && node.content.size === 0) empty = pos + 1;
+      return empty < 0;
+    });
+    const placed = listed.apply(listed.tr.setSelection(TextSelection.create(listed.doc, empty)));
+    let suggested: Transaction | null = null;
+    insertTable({ rows: 1, columns: 1 })(placed, (tr) => {
+      suggested = suggestTransaction(tr, placed, { author: 'ada', newId: () => 's0000049' });
+    });
+    if (!suggested) throw new Error('The insertion should be suggested.');
+    const inserted = placed.apply(suggested);
+    expect(shape(inserted.doc)).toEqual([
+      'bullet_list',
+      'list_item',
+      'paragraph One',
+      'list_item',
+      'paragraph ',
+      'table_figure[insertion]',
+      'table_caption ',
+      'table',
+      'table_row',
+      'table_header',
+      'paragraph ',
+      'paragraph End',
+    ]);
+    expect(decided(inserted, rejectAllSuggestions).doc.eq(placed.doc)).toBe(true);
+    expect(shape(decided(inserted, acceptAllSuggestions).doc)).toContain('table_figure');
   });
 
   it('DOCE-SUGGESTIONS-1.4 suggests deleting a selected code block as a block, named by its caption', () => {

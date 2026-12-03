@@ -92,6 +92,38 @@ describe('a suggested break inside another writer’s suggestion, in a guarded r
     });
   }
 
+  it('DOCE-SUGGESTIONS-1.14 DOCE-COLLAB-6.6 admits a deletion across a list that takes back the writer’s own break before it', () => {
+    const paragraph = (id: string, text: string, type = 'paragraph') => ({
+      type,
+      attrs: { id, ...(type === 'heading' ? { level: 1 } : {}) },
+      content: [{ type: 'text', text }],
+    });
+    const { writers, sync, refused, room } = guardedWriters(
+      [
+        paragraph('a0000001', 'one two', 'heading'),
+        {
+          type: 'bulletList',
+          content: [{ type: 'listItem', content: [paragraph('a0000002', 'three')] }],
+        },
+        paragraph('a0000003', 'five six'),
+      ],
+      { grace: SUGGESTER },
+    );
+    const { grace } = writers;
+    sync();
+    grace.select(textAt(grace.state.doc, ' two'));
+    grace.key('Enter');
+    sync();
+    // From inside the heading's first part, past her own break and the list, into the paragraph.
+    grace.select(textAt(grace.state.doc, 'ne'), textAt(grace.state.doc, 'ive'));
+    grace.key('Backspace');
+    sync();
+    expect(refused).toEqual([]);
+    const shared = room();
+    expect(shared?.textBetween(0, shared.content.size, '|')).toBe('one two|three|five six');
+    expect(shared && listSuggestions(shared).map(({ author }) => author)).toEqual(['grace']);
+  });
+
   for (const change of ['join', 'split'] as const) {
     it(`DOCE-COLLAB-7.2 refuses a ${change} without a record that rides along with a suggested break`, () => {
       const lin = { type: 'insertion', attrs: { id: 'c0000042', author: 'lin' } };

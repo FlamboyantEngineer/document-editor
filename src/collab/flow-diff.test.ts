@@ -85,6 +85,31 @@ describe('changes sent on the flowing layout', () => {
     }
   });
 
+  it('DOCE-COLLAB-6.10 DOCE-SUGGESTIONS-1.4 keeps a table suggested for deletion, and its text, as the table it was', () => {
+    // A table's holder has no element id: it is matched by its type and the attributes a
+    // suggestion leaves alone, so its cells' and caption's text is never deleted and typed anew.
+    const tables = documents.filter((doc) => {
+      let found = false;
+      doc.descendants((node) => {
+        found ||= node.type.name === 'table_figure';
+        return !found;
+      });
+      return found;
+    });
+    expect(tables.length).toBeGreaterThan(0);
+    for (const doc of tables) {
+      const tr = new Transform(doc);
+      doc.descendants((node, pos) => {
+        if (node.type.name !== 'table_figure') return true;
+        tr.setNodeAttribute(pos, 'suggestionSplitKind', 'deletion');
+        tr.setNodeAttribute(pos, 'suggestionSplitId', 's0000001');
+        return false;
+      });
+      expect(send(doc, tr.doc)).toBe(0);
+      expect(send(tr.doc, doc)).toBe(0);
+    }
+  });
+
   it('DOCE-COLLAB-6.10 sends typing and formatting inside a block as they are', () => {
     const from = positionOf(START, 'two');
     const tr = EditorState.create({ doc: START }).tr.insertText('TWO', from, from + 3);

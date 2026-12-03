@@ -1,7 +1,7 @@
 // Suggested blocks: a block split as Enter does, suggested as a paragraph break the block after it
 // records, and whole blocks inserted (DOCE-SUGGESTIONS-1.4).
 
-import type { Fragment, Node as ProseMirrorNode, Slice } from 'prosemirror-model';
+import { type Fragment, type Mark, type Node as ProseMirrorNode, Slice } from 'prosemirror-model';
 import { addMarkInOrder } from '../model/index.js';
 import { noteCopiedStep } from './provenance.js';
 import { breakRecord, ownBreakTyping } from './suggested-breaks.js';
@@ -28,6 +28,20 @@ export function insertedBlock(
 /** Whether a block is the writer's own suggested insertion. */
 export const isOwnInserted = (node: ProseMirrorNode, author: string | null) =>
   node.attrs.suggestionSplitKind === 'insertion' && node.attrs.dataAuthor === author;
+
+/**
+ * Whether inline content is the writer's own inserted text, which goes outright when they delete
+ * it, holding no other suggestion: a split's copy of another writer's, or another writer's
+ * suggested formatting of it.
+ */
+export const isOwnInsertedText = (marks: readonly Mark[], author: string | null) =>
+  marks.some((mark) => mark.type.name === 'insertion') &&
+  marks.every((mark) =>
+    mark.type.name === 'insertion'
+      ? mark.attrs.dataAuthor === author
+      : !['deletion', 'format_change'].includes(mark.type.name) ||
+        (mark.type.name === 'format_change' && mark.attrs.dataAuthor === author),
+  );
 
 /** Marks the inline content of every block in a range as inserted. */
 export function markBlocksInserted(
@@ -120,3 +134,19 @@ export const isSplit = (slice: Slice) =>
   slice.openEnd === 1 &&
   slice.content.childCount === 2 &&
   slice.content.size === 4;
+
+/**
+ * The blocks a change puts in place of an empty text block, less the empty text block of its type
+ * that fitting them in its holder may lead with, as a list item that must open with a paragraph
+ * takes one before a table: the empty block itself stays, so the filler would be a second one.
+ */
+export function withoutFiller(slice: Slice, empty: ProseMirrorNode | null): Slice {
+  const first = slice.content.firstChild;
+  const filler =
+    slice.openStart === 0 &&
+    slice.content.childCount > 1 &&
+    first?.type === empty?.type &&
+    first?.isTextblock &&
+    first.content.size === 0;
+  return filler && first ? new Slice(slice.content.cut(first.nodeSize), 0, slice.openEnd) : slice;
+}
