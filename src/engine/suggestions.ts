@@ -12,6 +12,7 @@ import { addMarkInOrder } from '../model/index.js';
 import { createElementId } from './element-ids.js';
 import {
   isOwnInserted,
+  isOwnInsertedText,
   isSplit,
   suggestBlocks,
   suggestSplit,
@@ -104,7 +105,7 @@ export function suggestDeletion(
   suggesting: Suggesting,
   [from, to]: readonly [number, number],
 ): string | null {
-  const { tr, insertion, deletion, author } = suggesting;
+  const { tr, deletion, author } = suggesting;
   const blocks = wholeBlocks(tr.doc, [from, to]);
   const ownBlocks = blocks.filter(
     ({ node }) =>
@@ -126,16 +127,7 @@ export function suggestDeletion(
       suggestionSplitId: group,
     });
   }
-  // The writer's own inserted text goes, unless it holds another suggestion, as a split's copy or
-  // another writer's suggested formatting of it does.
-  const own = runs.filter(
-    (run) =>
-      run.marks.every(
-        (mark) =>
-          (mark.type !== insertion && mark.type !== deletion && !isOthersFormat(mark, author)) ||
-          (mark.type === insertion && mark.attrs.dataAuthor === author),
-      ) && suggestionOf(run.marks, insertion) !== null,
-  );
+  const own = runs.filter((run) => isOwnInsertedText(run.marks, author));
   for (const run of runs) {
     if (own.includes(run) || suggestionOf(run.marks, deletion)) continue;
     addMarkInOrder(tr, run, markOf(suggesting, deletion, group));
@@ -147,10 +139,6 @@ export function suggestDeletion(
   for (const removal of removals) tr.delete(removal.from, removal.to);
   return group;
 }
-
-// Whether a mark is a formatting change another writer suggests.
-const isOthersFormat = (mark: Mark, author: string | null) =>
-  mark.type.name === 'format_change' && mark.attrs.dataAuthor !== author;
 
 /** Marks a range's inline content as one suggested insertion. */
 export function markInserted(

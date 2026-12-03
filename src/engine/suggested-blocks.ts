@@ -1,7 +1,7 @@
 // Suggested blocks: a block split as Enter does, suggested as a paragraph break the block after it
 // records, and whole blocks inserted (DOCE-SUGGESTIONS-1.4).
 
-import { type Fragment, type Node as ProseMirrorNode, Slice } from 'prosemirror-model';
+import { type Fragment, type Mark, type Node as ProseMirrorNode, Slice } from 'prosemirror-model';
 import { addMarkInOrder } from '../model/index.js';
 import { noteCopiedStep } from './provenance.js';
 import { breakRecord, ownBreakTyping } from './suggested-breaks.js';
@@ -28,6 +28,20 @@ export function insertedBlock(
 /** Whether a block is the writer's own suggested insertion. */
 export const isOwnInserted = (node: ProseMirrorNode, author: string | null) =>
   node.attrs.suggestionSplitKind === 'insertion' && node.attrs.dataAuthor === author;
+
+/**
+ * Whether inline content is the writer's own inserted text, which goes outright when they delete
+ * it, holding no other suggestion: a split's copy of another writer's, or another writer's
+ * suggested formatting of it.
+ */
+export const isOwnInsertedText = (marks: readonly Mark[], author: string | null) =>
+  marks.some((mark) => mark.type.name === 'insertion') &&
+  marks.every((mark) =>
+    mark.type.name === 'insertion'
+      ? mark.attrs.dataAuthor === author
+      : !['deletion', 'format_change'].includes(mark.type.name) ||
+        (mark.type.name === 'format_change' && mark.attrs.dataAuthor === author),
+  );
 
 /** Marks the inline content of every block in a range as inserted. */
 export function markBlocksInserted(
