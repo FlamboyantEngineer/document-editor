@@ -33,6 +33,11 @@ interface Place {
   readonly at: number;
   readonly strict?: boolean | undefined;
   readonly shared?: Y.Type | undefined;
+  /**
+   * Whether text a replacement kept keeps its place however much else it changed, for an editor's
+   * positions; a room's guard maps none and skips the cost.
+   */
+  readonly wide?: boolean | undefined;
 }
 
 // The shared type of a container's child at `index`, when the container's own is known.
@@ -279,7 +284,7 @@ function replayBlocksKeepingText(place: Place, change: AnyDelta): void {
 // Replaces a range of a flow container's children, each unit of text the two share kept in place.
 function replaceKeepingText(place: Place, range: { from: number; to: number }, slice: Slice) {
   const removed = place.tr.doc.slice(range.from, range.to).content;
-  const step = keptTextStep(nodeAt(place), { ...range, removed }, slice);
+  const step = keptTextStep(nodeAt(place), { ...range, removed }, slice, place.wide === true);
   if (step && !place.tr.maybeStep(step).failed) return;
   replaceRange(place, range, slice);
 }

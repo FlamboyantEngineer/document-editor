@@ -50,6 +50,7 @@ describe('units shared by a long run and a short one (DOCE-COLLAB-4.8)', () => {
       container,
       { from, to, removed: START.slice(from, to).content },
       slice,
+      true,
     );
     expect(step).not.toBeNull();
     const doc = step?.apply(START).doc as Node;
