@@ -187,7 +187,7 @@ function changedContent(replay: FlowReplay, change: AnyDelta): Fragment {
     const value = shared.toDelta({ deep: true }) as unknown as AnyDelta;
     return flowContentOf(schema, value, { type: node.type, id, shared: () => shared });
   }
-  const next = delta.clone(nodeToDelta(node, 'flow')) as delta.DeltaBuilderAny;
+  const next = delta.clone(nodeToDelta(node)) as delta.DeltaBuilderAny;
   next.apply(change, { final: true });
   return flowContentOf(schema, next.done(), { type: node.type, id });
 }

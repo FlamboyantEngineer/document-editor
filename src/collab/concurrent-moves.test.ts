@@ -21,7 +21,6 @@ import { type DocumentFile, readDocumentFile } from '../model/index.js';
 import { CONTENT_TYPE, readContent, writeContent } from './delta.js';
 import type { GuardPermissions } from './guard-comments.js';
 import { openRoomChangeGuard } from './room-change-guard.js';
-import type { RoomLayout } from './room-layout.js';
 
 type Content = DocumentFile['sections'][number]['content'];
 
@@ -51,29 +50,26 @@ function nodeType(name: string) {
 }
 
 interface Room {
-  readonly layout?: RoomLayout | undefined;
   readonly relay: ReturnType<typeof createRelayRoom>;
   readonly ada: HeadlessEditor;
   readonly grace: HeadlessEditor;
 }
 
-function openRoom(content: Content, layout?: RoomLayout): Room {
+function openRoom(content: Content): Room {
   const file = { formatVersion: 1, sections: [{ name: null, content }] } as DocumentFile;
   const start = readDocumentFile(file, documentSchema).doc;
   const seed = new Y.Doc();
-  writeContent(seed.get(CONTENT_TYPE), start, layout);
+  writeContent(seed.get(CONTENT_TYPE), start);
   const relay = createRelayRoom(seed, { echo: true });
   const join = (client: number) => {
     const doc = relay.join(client);
-    return headlessEditor(sharedDocument(relay.room, layout) as Node, {
+    return headlessEditor(sharedDocument(relay.room) as Node, {
       doc,
-      layout,
       manual: true,
       isRemoteOrigin: (origin) => origin === 'network',
-      unconfirmedUpdates: relay.unconfirmed(doc),
     });
   };
-  const room = { layout, relay, ada: join(1), grace: join(2) };
+  const room = { relay, ada: join(1), grace: join(2) };
   settle(room);
   return room;
 }
@@ -190,7 +186,7 @@ function wordCount(doc: Node, word: string): number {
 // What is wrong after two edits: words lost, doubled or back, or editors that differ.
 function faults(room: Room, edits: readonly string[]): string[] {
   const found: string[] = [];
-  const shared = sharedDocument(room.relay.room, room.layout) as Node;
+  const shared = sharedDocument(room.relay.room) as Node;
   if (!room.ada.state.doc.eq(shared) || !room.grace.state.doc.eq(shared)) found.push('differs');
   const removed = new Set(edits.flatMap((name) => EDITS[name]?.removes ?? []));
   const added = edits.flatMap((name, index) =>
@@ -206,12 +202,8 @@ function faults(room: Room, edits: readonly string[]): string[] {
 
 type Timing = 'at once, Ada first' | 'at once, Grace first' | 'Grace waits';
 
-function play(
-  [first, second]: readonly [string, string],
-  timing: Timing,
-  layout?: RoomLayout,
-): string[] {
-  const room = openRoom(PARAGRAPHS, layout);
+function play([first, second]: readonly [string, string], timing: Timing): string[] {
+  const room = openRoom(PARAGRAPHS);
   const { relay, ada, grace } = room;
   if (timing === 'Grace waits') {
     // Ada's change reaches Grace's shared document while her editor has not applied it yet.
@@ -230,7 +222,7 @@ function play(
 }
 
 // Every pair of edits, at every timing, and what is wrong after each.
-function matrixFaults(layout?: RoomLayout): string[] {
+function matrixFaults(): string[] {
   const names = Object.keys(EDITS);
   const timings: Timing[] = ['at once, Ada first', 'at once, Grace first', 'Grace waits'];
   const failures: string[] = [];
@@ -238,7 +230,7 @@ function matrixFaults(layout?: RoomLayout): string[] {
     for (const first of names) {
       for (const second of names) {
         const pair = `${first} | ${second} (${timing})`;
-        const found = play([first, second], timing, layout);
+        const found = play([first, second], timing);
         if (found.length > 0) failures.push(`${pair}: ${found.join(', ')}`);
       }
     }
@@ -247,14 +239,10 @@ function matrixFaults(layout?: RoomLayout): string[] {
 }
 
 describe('changes that move text, made at once (DOCE-COLLAB-4.8, DOCE-COLLAB-4.9)', () => {
-  it('keeps every word once, where it was typed, for every pair of edits and timing', () => {
-    expect(matrixFaults()).toEqual([]);
-  });
-
-  it('DOCE-COLLAB-6.10 keeps them on the flowing layout, which repairs nothing', () => {
-    const room = openRoom(PARAGRAPHS, 'flow').relay.room.get(CONTENT_TYPE);
+  it('DOCE-COLLAB-6.10 keeps every word once, where it was typed, for every pair of edits and timing', () => {
+    const room = openRoom(PARAGRAPHS).relay.room.get(CONTENT_TYPE);
     expect(JSON.stringify(room.toDelta({ deep: true }))).toContain('¶');
-    expect(matrixFaults('flow')).toEqual([]);
+    expect(matrixFaults()).toEqual([]);
   });
 
   it('carries typing made offline into the paragraph another writer joined meanwhile', () => {
@@ -377,9 +365,8 @@ describe('changes made one after the other (DOCE-COLLAB-4.9)', () => {
     expect(room.ada.state.doc.eq(shared) && room.grace.state.doc.eq(shared)).toBe(true);
   });
 
-  // The limit of the tree layout that the flowing layout removes (DOCE-COLLAB-6.10): the deleted
-  // word typed again in one insert with a change that copies the text around it, as a paste does.
-  // These fail on the tree layout and pass on the flowing one, which copies nothing.
+  // The deleted word typed again in one insert with a change that moves the text around it, as a
+  // paste does: a flow moves no text, so nothing is copied and deleted again (DOCE-COLLAB-6.10).
   const PASTES: [string, string, (editor: HeadlessEditor) => void][] = [
     [
       'turning the paragraph into a heading',
@@ -401,35 +388,24 @@ describe('changes made one after the other (DOCE-COLLAB-4.9)', () => {
         ),
     ],
   ];
-  const pasteAgain = (
-    layout: RoomLayout,
-    word: string,
-    paste: (editor: HeadlessEditor) => void,
-  ) => {
-    const room = openRoom(
-      [
-        paragraph('0000000a', 'intro'),
-        paragraph('0000000b', 'one two three four'),
-        paragraph('0000000c', 'alpha beta gamma delta'),
-      ],
-      layout,
-    );
+  const pasteAgain = (word: string, paste: (editor: HeadlessEditor) => void) => {
+    const room = openRoom([
+      paragraph('0000000a', 'intro'),
+      paragraph('0000000b', 'one two three four'),
+      paragraph('0000000c', 'alpha beta gamma delta'),
+    ]);
     replaceText(room.grace, word, '');
     settle(room);
     paste(room.ada);
     const shown = textsOf(room.ada.state.doc);
     settle(room);
-    const shared = readContent(documentSchema, room.relay.room.get(CONTENT_TYPE), layout) as Node;
+    const shared = readContent(documentSchema, room.relay.room.get(CONTENT_TYPE)) as Node;
     expect(textsOf(shared)).toEqual(shown);
     expect(room.ada.state.doc.eq(shared) && room.grace.state.doc.eq(shared)).toBe(true);
   };
-  it.fails.each(PASTES)(
-    'keeps a deleted word pasted again while %s (tree layout limit)',
-    (_name, word, paste) => pasteAgain('tree', word, paste),
-  );
   it.each(PASTES)(
-    'DOCE-COLLAB-6.10 keeps a deleted word pasted again while %s on the flowing layout',
-    (_name, word, paste) => pasteAgain('flow', word, paste),
+    'DOCE-COLLAB-6.10 keeps a deleted word pasted again while %s',
+    (_name, word, paste) => pasteAgain(word, paste),
   );
 });
 
@@ -521,60 +497,57 @@ describe('a container two changes leave empty (DOCE-COLLAB-4.10)', () => {
     }
   });
 
-  it.each(['tree', 'flow'] as const)(
-    'DOCE-COLLAB-4.10 DOCE-COLLAB-6.10 deletes a table both writers emptied of rows, with its figure, so editors and room agree (%s layout)',
-    (layout) => {
-      const cell = (id: string, text: string) => ({
-        type: 'tableCell',
-        attrs: { id: `c${id}` },
-        content: [paragraph(`p${id}`, text)],
+  it('DOCE-COLLAB-4.10 DOCE-COLLAB-6.10 deletes a table both writers emptied of rows, with its figure, so editors and room agree', () => {
+    const cell = (id: string, text: string) => ({
+      type: 'tableCell',
+      attrs: { id: `c${id}` },
+      content: [paragraph(`p${id}`, text)],
+    });
+    const row = (id: string, text: string) => ({
+      type: 'tableRow',
+      attrs: { id: `r${id}` },
+      content: [cell(id, text)],
+    });
+    const table: Content = [
+      paragraph('0000000a', 'one two three'),
+      {
+        type: 'table',
+        attrs: { id: '0000000t' },
+        content: [
+          { type: 'caption', content: [{ type: 'text', text: 'Readings' }] },
+          row('000001', 'First row'),
+          row('000002', 'Second row'),
+        ],
+      },
+      paragraph('0000000c', 'omega psi'),
+    ];
+    const deleteRow = (editor: HeadlessEditor, word: string) =>
+      apply(editor, (doc) => {
+        const $pos = doc.resolve(at(doc, word));
+        const depth = [...Array($pos.depth + 1).keys()].find(
+          (each) => $pos.node(each).type.name === 'table_row',
+        ) as number;
+        return editor.state.tr.delete($pos.before(depth), $pos.after(depth));
       });
-      const row = (id: string, text: string) => ({
-        type: 'tableRow',
-        attrs: { id: `r${id}` },
-        content: [cell(id, text)],
+    for (const first of ['ada', 'grace'] as const) {
+      const room = openRoom(table);
+      deleteRow(room.ada, 'First');
+      deleteRow(room.grace, 'Second');
+      const order = first === 'ada' ? [room.ada, room.grace] : [room.grace, room.ada];
+      for (const editor of order) room.relay.send(editor.doc);
+      settle(room);
+      const shared = sharedDocument(room.relay.room) as Node;
+      expect(() => shared.check()).not.toThrow();
+      expect(room.ada.state.doc.eq(shared) && room.grace.state.doc.eq(shared)).toBe(true);
+      let tables = 0;
+      shared.descendants((node) => {
+        if (node.type.name === 'table_figure') tables += 1;
       });
-      const table: Content = [
-        paragraph('0000000a', 'one two three'),
-        {
-          type: 'table',
-          attrs: { id: '0000000t' },
-          content: [
-            { type: 'caption', content: [{ type: 'text', text: 'Readings' }] },
-            row('000001', 'First row'),
-            row('000002', 'Second row'),
-          ],
-        },
-        paragraph('0000000c', 'omega psi'),
-      ];
-      const deleteRow = (editor: HeadlessEditor, word: string) =>
-        apply(editor, (doc) => {
-          const $pos = doc.resolve(at(doc, word));
-          const depth = [...Array($pos.depth + 1).keys()].find(
-            (each) => $pos.node(each).type.name === 'table_row',
-          ) as number;
-          return editor.state.tr.delete($pos.before(depth), $pos.after(depth));
-        });
-      for (const first of ['ada', 'grace'] as const) {
-        const room = openRoom(table, layout);
-        deleteRow(room.ada, 'First');
-        deleteRow(room.grace, 'Second');
-        const order = first === 'ada' ? [room.ada, room.grace] : [room.grace, room.ada];
-        for (const editor of order) room.relay.send(editor.doc);
-        settle(room);
-        const shared = sharedDocument(room.relay.room, layout) as Node;
-        expect(() => shared.check()).not.toThrow();
-        expect(room.ada.state.doc.eq(shared) && room.grace.state.doc.eq(shared)).toBe(true);
-        let tables = 0;
-        shared.descendants((node) => {
-          if (node.type.name === 'table_figure') tables += 1;
-        });
-        expect(tables).toBe(0);
-        expect(wordCount(shared, 'one two three')).toBe(1);
-        expect(wordCount(shared, 'omega psi')).toBe(1);
-      }
-    },
-  );
+      expect(tables).toBe(0);
+      expect(wordCount(shared, 'one two three')).toBe(1);
+      expect(wordCount(shared, 'omega psi')).toBe(1);
+    }
+  });
 });
 
 describe('repairs by what the reader may do (DOCE-COLLAB-4.9, 4.10, 4.11)', () => {
@@ -613,7 +586,6 @@ describe('repairs by what the reader may do (DOCE-COLLAB-4.9, 4.10, 4.11)', () =
         doc,
         manual: true,
         isRemoteOrigin: (origin) => origin === 'network',
-        unconfirmedUpdates: relay.unconfirmed(doc),
         mayEdit: () => permissions.edit,
       });
     };

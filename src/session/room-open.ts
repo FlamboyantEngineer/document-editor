@@ -131,7 +131,6 @@ export async function openRoom(
       schema,
       fieldKey,
       isRemoteOrigin: (origin) => connection.isRemoteOrigin(origin),
-      unconfirmedUpdates: () => connection.unconfirmedUpdates(),
       mayEdit: () => capabilities.edit,
       awareness: connection.awareness,
       presence: { user: presenceUser(host), lifecycle: host.lifecycle },

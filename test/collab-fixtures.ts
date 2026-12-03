@@ -8,7 +8,6 @@ import { EditorState, type Plugin, type PluginView, type Transaction } from 'pro
 import type { EditorView } from 'prosemirror-view';
 import { CONTENT_TYPE, readContent } from '../src/collab/delta.js';
 import { type CollabSyncOptions, createCollabSync } from '../src/collab/index.js';
-import type { RoomLayout } from '../src/collab/room-layout.js';
 import { getCollabSync } from '../src/collab/sync.js';
 import { type DocumentFile, readDocumentFile } from '../src/model/index.js';
 import { documentSchema } from './document-markup.js';
@@ -50,9 +49,7 @@ export function headlessEditor(start: Node, options: HeadlessOptions = {}): Head
     isRemoteOrigin: options.isRemoteOrigin,
     schedule,
     onUnreadable: options.onUnreadable,
-    unconfirmedUpdates: options.unconfirmedUpdates,
     mayEdit: options.mayEdit,
-    layout: options.layout,
   });
   let state = EditorState.create({ doc: start, plugins: [...(options.plugins ?? []), sync] });
   const dispatched: Transaction[] = [];
@@ -109,8 +106,8 @@ export function readFixture(file: DocumentFile): Node {
 }
 
 /** The document a shared document holds. */
-export function sharedDocument(doc: Y.Doc, layout?: RoomLayout): Node | null {
-  return readContent(documentSchema, doc.get(CONTENT_TYPE), layout);
+export function sharedDocument(doc: Y.Doc): Node | null {
+  return readContent(documentSchema, doc.get(CONTENT_TYPE));
 }
 
 /** The undo manager of an editor's own changes, as the conversion thread's undo commands make. */

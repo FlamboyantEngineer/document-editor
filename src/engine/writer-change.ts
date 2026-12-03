@@ -6,6 +6,7 @@
 
 import type { EditorState, Transaction } from 'prosemirror-state';
 import { automationActor } from './automation.js';
+import { suggestedInPlace } from './delete-in-place.js';
 import { keepOthersSuggestions } from './others-suggestion-edits.js';
 import { isReviewOnlyChange } from './review-changes.js';
 import { keepStruckBlocks, markSuggestionRefused } from './suggestion-refusal.js';
@@ -34,13 +35,15 @@ export function writerChange(
   if (!writers) return tr;
   if (suggesting) {
     const suggest = (change: Transaction) => suggestTransaction(change, state, { author });
+    // A deletion across homes of text deletes text alone, which the suggestion strikes.
+    const made = suggestedInPlace(tr, state);
     // A typing shortcut a suggestion cannot record suggests the text as it was typed instead.
     const typed = () => {
-      const written = typedAsWritten(tr, state);
+      const written = typedAsWritten(made, state);
       return written && suggest(written);
     };
     // A change a suggestion cannot record is not made: the editor tells the writer why instead.
-    return suggest(tr) ?? typed() ?? markSuggestionRefused(state, tr, { author });
+    return suggest(made) ?? typed() ?? markSuggestionRefused(state, made, { author });
   }
   const kept = keepStruckBlocks(tr, state);
   return decides ? kept : keepOthersSuggestions(kept, state, { author });

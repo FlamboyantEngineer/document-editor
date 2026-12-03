@@ -1,7 +1,5 @@
-// A block's type changed while it holds another writer's pending suggestion, in a guarded room: on
-// the tree layout the change writes the block's text, and the suggestion, anew in a block of the new
-// type, which the guard reads as the suggestion staying where it was (DOCE-SUGGESTIONS-4.2,
-// DOCE-COLLAB-7.2).
+// A block's type changed while it holds another writer's pending suggestion, in a guarded room: the
+// guard reads the suggestion as staying where it was (DOCE-SUGGESTIONS-4.2, DOCE-COLLAB-7.2).
 import { describe, expect, it } from 'vitest';
 import { guardedWriters, textAt, type WriterRights } from '../../test/guarded-writers.js';
 import { listSuggestions, rejectSuggestion } from '../engine/suggestion-decisions.js';

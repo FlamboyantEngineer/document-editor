@@ -31,12 +31,12 @@ const START = readFixture({
 const copy = (text: string) => schema.node('paragraph', { dataId: 'c0000001' }, schema.text(text));
 
 function room() {
-  const seed = headlessEditor(START, { layout: 'flow' });
+  const seed = headlessEditor(START);
   const relay = createRelayRoom(seed.doc);
   seed.destroy();
-  const start = sharedDocument(relay.room, 'flow') as Node;
+  const start = sharedDocument(relay.room) as Node;
   const [ada, grace] = [1, 2].map((id) =>
-    headlessEditor(start, { doc: relay.join(id), manual: true, layout: 'flow' }),
+    headlessEditor(start, { doc: relay.join(id), manual: true }),
   ) as [HeadlessEditor, HeadlessEditor];
   const settle = () => {
     for (let pass = 0; pass < 3; pass += 1) {
@@ -69,7 +69,7 @@ describe('element ids two writers repeat on the flowing layout', () => {
     insertAfter(ada, 'one', copy('copied by Ada'));
     insertAfter(grace, 'two', copy('copied by Grace'));
     settle();
-    const shared = sharedDocument(relay.room, 'flow') as Node;
+    const shared = sharedDocument(relay.room) as Node;
     const ids = idsOf(shared);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids[1]).toBe('c0000001');
@@ -81,7 +81,7 @@ describe('element ids two writers repeat on the flowing layout', () => {
     insertAfter(ada, 'one', copy('the same'));
     insertAfter(grace, 'one', copy('the same'));
     settle();
-    const shared = sharedDocument(relay.room, 'flow') as Node;
+    const shared = sharedDocument(relay.room) as Node;
     expect(idsOf(shared)).toEqual(['a0000001', 'c0000001', 'c0000001', 'a0000002']);
     for (const editor of [ada, grace]) expect(editor.state.doc.eq(shared)).toBe(true);
   });

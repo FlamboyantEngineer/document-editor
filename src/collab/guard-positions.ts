@@ -4,7 +4,7 @@ import type { Node } from 'prosemirror-model';
 import type { AnyDelta } from './delta.js';
 import { flowBlocksOf, unitAt } from './flow.js';
 import { indexItems, type ItemIndex } from './guard-items.js';
-import { isFlowContainer, isWrapper, ROOM_LAYOUT, type RoomLayout } from './room-layout.js';
+import { isFlowContainer, isWrapper } from './room-layout.js';
 
 interface Segment {
   readonly pm: number;
@@ -138,11 +138,11 @@ function flowSegments({ node, type, start }: Visit) {
   return { segments, ySize, nested };
 }
 
-function buildPlaces(root: Y.Type, doc: Node, layout: RoomLayout) {
+function buildPlaces(root: Y.Type, doc: Node) {
   const ordered: Place[] = [];
   const byType = new Map<Y.Type, Place>();
   const visit = (at: Visit) => {
-    const flow = layout === 'flow' && isFlowContainer(at.node.type);
+    const flow = isFlowContainer(at.node.type);
     const { segments, ySize, nested } = flow
       ? flowSegments(at)
       : { ...treeSegments(at.node), nested: treeNested(at) };
@@ -192,12 +192,12 @@ function resolveNamed(doc: Y.Doc, byType: ReadonlyMap<Y.Type, Place>, value: obj
 /**
  * One snapshot index translates many anchors without walking the whole document for each one. A
  * position sticks to the content after it, or with `assoc` below zero to the content before it.
- * In the flowing layout positions at one block boundary (before a list and before its first
+ * Positions at one block boundary (before a list and before its first
  * paragraph, after a paragraph's text and before the next block) share one index, so an anchor is
  * compared in the shared type's indexes, not turned back into one of those positions.
  */
-export function createGuardPositions(root: Y.Type, doc: Node, layout: RoomLayout = ROOM_LAYOUT) {
-  const { ordered, byType } = buildPlaces(root, doc, layout);
+export function createGuardPositions(root: Y.Type, doc: Node) {
+  const { ordered, byType } = buildPlaces(root, doc);
   const indexAt = (pos: number): { place: Place; index: number } | null => {
     if (!Number.isInteger(pos) || pos < 0 || pos > doc.content.size) return null;
     let place = lastBefore(ordered, pos, (entry) => entry.start);

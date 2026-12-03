@@ -70,43 +70,70 @@ function citedIn(doc: Node, from: number, to: number): Set<unknown> {
   return cited;
 }
 
-// Whether a node may go whole: a table's cell may not, which would leave its row uneven, nor a
-// footnote entry whose reference stays in the text.
-const goesWhole = (node: Node, cited: Set<unknown>): boolean => {
-  if (isCell(node)) return false;
-  return node.type.name !== 'footnote_entry' || cited.has(node.attrs['footnoteId']);
-};
+// The footnote a footnote entry holds the text of; undefined for any other node.
+const entryOf = (node: Node): unknown =>
+  node.type.name === 'footnote_entry' ? node.attrs['footnoteId'] : undefined;
 
 // Whether a text block of running text may go from among its siblings: one that is a box of its
 // own, as a caption, stays, and so does a block its parent cannot do without.
 const fallsAway = (parent: Node, index: number): boolean =>
   holdsText(parent) && parent.canReplace(index, index + 1);
 
-// Deletes a range without joining across it: the selected part of each textblock, and each block
-// it holds whole, except a table's cells and the footnote entries whose references it keeps, whose
-// text alone goes. The caret goes where the range started.
-function deleteInPlace(tr: Transaction, from: number, to: number): Transaction {
+// Makes a deletion in place again on a fresh transaction, deleting text alone.
+type Again = (tr: Transaction) => Transaction;
+
+const againKey = new PluginKey<Again>('delete-in-place-again');
+
+// Deletes a range without joining across it: the selected part of each textblock, and, unless it
+// deletes `textOnly`, each block it holds whole, except a table's cells and the footnote entries
+// whose references it keeps, whose text alone goes. The caret goes where the range started.
+function deleteInPlace(
+  tr: Transaction,
+  ...[from, to, textOnly = false]: [number, number, boolean?]
+) {
   const ranges: { from: number; to: number }[] = [];
   const cited = citedIn(tr.doc, from, to);
   tr.doc.nodesBetween(from, to, (node, ...[pos, parent, index]) => {
     const end = pos + node.nodeSize;
-    if (pos >= from && end <= to && goesWhole(node, cited)) {
-      ranges.push({ from: pos, to: end });
+    if (node.isTextblock) {
+      const start = Math.max(from, pos + 1);
+      const stop = Math.min(to, end - 1);
+      // A text block whose whole text goes, among other blocks, goes whole, as a join takes it.
+      const whole = !textOnly && start === pos + 1 && stop === end - 1;
+      if (whole && parent && (fallsAway(parent, index) || cited.has(entryOf(node))))
+        ranges.push({ from: pos, to: end });
+      else if (stop > start) ranges.push({ from: start, to: stop });
       return false;
     }
-    if (!node.isTextblock) return true;
-    const start = Math.max(from, pos + 1);
-    const stop = Math.min(to, end - 1);
-    // A text block whose whole text goes, among other blocks, goes whole, as a join would take it.
-    if (start === pos + 1 && stop === end - 1 && parent && fallsAway(parent, index))
-      ranges.push({ from: pos, to: end });
-    else if (stop > start) ranges.push({ from: start, to: stop });
+    if (textOnly || pos < from || end > to || isCell(node)) return true;
+    ranges.push({ from: pos, to: end });
     return false;
   });
   const start = tr.steps.length;
   for (const range of ranges.reverse()) tr.delete(range.from, range.to);
   const at = tr.mapping.slice(start).map(from, -1);
   return tr.setSelection(TextSelection.near(tr.doc.resolve(at)));
+}
+
+// A deletion in place, followed by `then`, noting how to make it again deleting text alone.
+function inPlace(
+  state: EditorState,
+  range: { from: number; to: number },
+  then: Again,
+): Transaction {
+  const again: Again = (tr) => then(deleteInPlace(tr, range.from, range.to, true));
+  return then(deleteInPlace(state.tr, range.from, range.to)).setMeta(againKey, again);
+}
+
+/**
+ * The change a writer who suggests makes for a deletion in place: the same keys deleting the text
+ * alone, which a suggestion strikes, never a block whole, whose deletion a suggestion would carry
+ * out on a block of the writer's own pending insertion together with what it strikes; else the
+ * change as it is.
+ */
+export function suggestedInPlace(tr: Transaction, state: EditorState): Transaction {
+  const again = tr.getMeta(againKey) as Again | undefined;
+  return again ? again(state.tr) : tr;
 }
 
 // The selection's range when it is text whose ends stand in different homes, or null.
@@ -121,7 +148,7 @@ function crossing(state: EditorState): { from: number; to: number } | null {
 export const deleteAcrossHomes: Command = (state, dispatch) => {
   const range = crossing(state);
   if (!range) return false;
-  dispatch?.(deleteInPlace(state.tr, range.from, range.to).scrollIntoView());
+  dispatch?.(inPlace(state, range, (tr) => tr.scrollIntoView()));
   return true;
 };
 
@@ -129,7 +156,7 @@ export const deleteAcrossHomes: Command = (state, dispatch) => {
 function replaceInPlace(state: EditorState, slice: Slice): Transaction | null {
   const range = crossing(state);
   if (!range) return null;
-  return deleteInPlace(state.tr, range.from, range.to).replaceSelection(slice).scrollIntoView();
+  return inPlace(state, range, (tr) => tr.replaceSelection(slice).scrollIntoView());
 }
 
 // Cuts a crossing selection: copied as the view copies, then deleted in place.
@@ -142,8 +169,7 @@ function cutInPlace(view: EditorView, event: ClipboardEvent): boolean {
   data.clearData();
   data.setData('text/html', dom.innerHTML);
   data.setData('text/plain', text);
-  const tr = deleteInPlace(view.state.tr, range.from, range.to);
-  view.dispatch(tr.scrollIntoView().setMeta('uiEvent', 'cut'));
+  view.dispatch(inPlace(view.state, range, (tr) => tr.scrollIntoView().setMeta('uiEvent', 'cut')));
   return true;
 }
 
@@ -158,8 +184,9 @@ export function createDeleteInPlace(): Plugin {
     props: {
       handleTextInput(view, ...[from, to, text]) {
         if (!crossesHomes(view.state.doc, from, to)) return false;
-        const tr = deleteInPlace(view.state.tr, from, to);
-        view.dispatch(tr.insertText(text).scrollIntoView());
+        view.dispatch(
+          inPlace(view.state, { from, to }, (tr) => tr.insertText(text).scrollIntoView()),
+        );
         return true;
       },
       handlePaste(view, _event, slice) {

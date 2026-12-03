@@ -23,7 +23,6 @@ import footnotes from '../../test/fixtures/documents/footnotes-in-structures.jso
 import pageBreaks from '../../test/fixtures/documents/page-breaks-and-rules.json' with { type: 'json' };
 import longTable from '../../test/fixtures/documents/table-long-repeated-header.json' with { type: 'json' };
 import { addMarkInOrder, type DocumentFile } from '../model/index.js';
-import type { RoomLayout } from './room-layout.js';
 
 const DOCUMENTS = [footnotes, pageBreaks, longTable] as unknown as DocumentFile[];
 
@@ -133,41 +132,39 @@ function takeTurn(person: Person, random: () => number): void {
   if (tr.docChanged) editor.dispatch(tr);
 }
 
-function expectInSync(editor: HeadlessEditor, layout: RoomLayout): void {
+function expectInSync(editor: HeadlessEditor): void {
   editor.runScheduled();
   editor.catchUp();
-  expect(editor.state.doc.toJSON()).toEqual(sharedDocument(editor.doc, layout)?.toJSON());
+  expect(editor.state.doc.toJSON()).toEqual(sharedDocument(editor.doc)?.toJSON());
 }
 
 // Concurrent changes at one place are ordered by their writers' client ids, so each seed runs with
 // the ids rising in the order the writers join, and falling.
-type Run = { seed: number; layout: RoomLayout; ids: 'rising' | 'falling' };
+type Run = { seed: number; ids: 'rising' | 'falling' };
 
-function people({ seed, layout, ids }: Run, count: number) {
+function people({ seed, ids }: Run, count: number) {
   const fixture = readFixture(DOCUMENTS[seed % DOCUMENTS.length] as DocumentFile);
-  const first = headlessEditor(fixture, { layout });
+  const first = headlessEditor(fixture);
   const relay = createRelayRoom(first.doc);
-  const start = sharedDocument(relay.room, layout);
+  const start = sharedDocument(relay.room);
   if (!start) throw new Error('The room holds no document.');
   first.destroy();
   return Array.from({ length: count }, (_, index): Person => {
     const id = seed * 10 + (ids === 'rising' ? index + 1 : count - index);
-    const editor = headlessEditor(start, { doc: relay.join(id), manual: true, layout });
+    const editor = headlessEditor(start, { doc: relay.join(id), manual: true });
     return { editor, undo: undoManagerOf(editor) };
   }).map((person) => ({ ...person, relay }));
 }
 
-const RUNS: Run[] = (['tree', 'flow'] as const).flatMap((layout) =>
-  (['rising', 'falling'] as const).flatMap((ids) =>
-    Array.from({ length: SEEDS }, (_, index) => ({ seed: index + 1, layout, ids })),
-  ),
+const RUNS: Run[] = (['rising', 'falling'] as const).flatMap((ids) =>
+  Array.from({ length: SEEDS }, (_, index) => ({ seed: index + 1, ids })),
 );
 
 describe('collab sync convergence', () => {
   it.each(RUNS)(
-    'DOCE-COLLAB-4.5 DOCE-COLLAB-6.10 converges 2 to 5 editors under generated concurrent edits (seed $seed, $layout layout, ids $ids)',
+    'DOCE-COLLAB-4.5 DOCE-COLLAB-6.10 converges 2 to 5 editors under generated concurrent edits (seed $seed, ids $ids)',
     (run) => {
-      const { seed, layout } = run;
+      const { seed } = run;
       const random = seededRandom(seed);
       const everyone = people(run, 2 + (seed % 4));
       const relay = everyone[0]?.relay;
@@ -179,7 +176,7 @@ describe('collab sync convergence', () => {
           if (random() < 0.5) person.editor.runScheduled();
         }
         relay.deliver(() => Math.floor(random() * 3));
-        if (round % 10 === 0) everyone.forEach(({ editor }) => expectInSync(editor, layout));
+        if (round % 10 === 0) everyone.forEach(({ editor }) => expectInSync(editor));
       }
       for (let pass = 0; pass < 3; pass += 1) {
         for (const { editor } of everyone) {
@@ -189,9 +186,9 @@ describe('collab sync convergence', () => {
         }
         relay.deliver(() => Infinity);
       }
-      const shared = sharedDocument(relay.room, layout)?.toJSON();
+      const shared = sharedDocument(relay.room)?.toJSON();
       for (const { editor } of everyone) {
-        expectInSync(editor, layout);
+        expectInSync(editor);
         expect(editor.state.doc.toJSON()).toEqual(shared);
       }
     },

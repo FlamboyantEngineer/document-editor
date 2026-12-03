@@ -1,9 +1,8 @@
 // The paragraph breaks inside another writer's suggestion. A proposal's signature reads its text
 // without the breaks between its blocks, so another writer's suggested break inside it leaves it
 // the same (DOCE-SUGGESTIONS-1.4); a join or split with no record of its own must not ride along
-// with such a break. On the tree layout a join or split moves the suggestion's text to another
-// shared type, which the guard reads as the suggestion moving (`movedWithSplit`); on the flowing
-// layout the suggestion's units stay where they were, so the guard reads its breaks here too.
+// with such a break. A join or split leaves the suggestion's units where they were in its flow, so
+// the guard reads its breaks here.
 
 import type { Node } from 'prosemirror-model';
 import { breakOf } from '../engine/suggested-breaks.js';
