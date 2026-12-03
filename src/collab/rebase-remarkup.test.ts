@@ -1,6 +1,7 @@
 // A change of a block's type moved after changes from elsewhere (DOCE-COLLAB-4.8): made again
 // where the shared steps put it, or dropped where that place cannot hold the type.
 
+import { wrapIn } from 'prosemirror-commands';
 import { Fragment, type Node, type NodeType, Slice } from 'prosemirror-model';
 import { wrapInList } from 'prosemirror-schema-list';
 import { EditorState, TextSelection } from 'prosemirror-state';
@@ -155,5 +156,58 @@ describe('letters a replaced run only happens to share (DOCE-COLLAB-4.8)', () =>
     const tr = new Transform(local.reduce((doc, step) => step.apply(doc).doc as Node, BEFORE));
     rebaseSteps(tr, { base: BEFORE, local, shared: shared ? [shared] : [], flow: true });
     expect(tr.doc.textBetween(0, tr.doc.content.size, '|')).toBe('hello |rx');
+  });
+});
+
+describe('a local deletion across blocks that no longer applies (DOCE-COLLAB-4.13)', () => {
+  const para = (id: string, text: string) => ({
+    type: 'paragraph',
+    attrs: { id },
+    content: [{ type: 'text', text }],
+  });
+  const BEFORE = readFixture({
+    formatVersion: 1,
+    sections: [
+      {
+        name: null,
+        content: [
+          {
+            type: 'table',
+            attrs: { id: 'f0000001' },
+            content: [
+              {
+                type: 'table_row',
+                attrs: { id: 'f0000002' },
+                content: [
+                  {
+                    type: 'table_cell',
+                    attrs: { id: 'f0000003' },
+                    content: [para('f0000004', 'abc')],
+                  },
+                ],
+              },
+            ],
+          },
+          para('f0000005', 'def'),
+          para('f0000006', 'ghi'),
+        ],
+      },
+    ],
+  } as unknown as DocumentFile);
+
+  it('DOCE-COLLAB-4.13 DOCE-COLLAB-6.10 deletes its text again where the other writer quoted the block it joined', () => {
+    const local = new Transform(BEFORE).delete(
+      startOf(BEFORE, 'abc') + 2,
+      startOf(BEFORE, 'def') + 1,
+    ).steps;
+    let state = EditorState.create({ doc: BEFORE });
+    const def = startOf(BEFORE, 'def') + 1;
+    state = state.apply(state.tr.setSelection(TextSelection.create(BEFORE, def)));
+    const shared: Transform['steps'] = [];
+    wrapIn(schema.nodes['blockquote'] as never)(state, (tr) => shared.push(...tr.steps));
+    const tr = new Transform(local.reduce((doc, step) => step.apply(doc).doc as Node, BEFORE));
+    const rebased = rebaseSteps(tr, { base: BEFORE, local, shared, flow: true });
+    expect(rebased?.lost).toBe(false);
+    expect(tr.doc.textBetween(0, tr.doc.content.size, '|')).toBe('|a|def|ghi');
   });
 });

@@ -14,11 +14,12 @@ import {
   ReplaceAroundStep,
   ReplaceStep,
   type Step,
+  type StepMap,
   Transform,
 } from 'prosemirror-transform';
 import { assignElementIds } from '../engine/element-ids.js';
 import { addMarkInOrder, overlapsItself } from '../model/schema/mark-order.js';
-import { keptAcross, placedOnFlow } from './rebase-flow.js';
+import { keptAcross, placedOnFlow, textDeletedBy } from './rebase-flow.js';
 import { changedRanges } from './step-ranges.js';
 
 /** Local steps from a document both sides held, and the shared document's steps since it. */
@@ -142,11 +143,8 @@ export function rebaseSteps(
     let applied = 0;
     const record = (each: Step, last: boolean) => {
       steps.push(each);
-      const map = each.getMap();
-      mapping.appendMap(map, last ? mirror : undefined);
-      spans = spans
-        .map((span) => ({ from: map.map(span.from, 1), to: map.map(span.to, -1) }))
-        .filter((span) => span.to > span.from);
+      mapping.appendMap(each.getMap(), last ? mirror : undefined);
+      spans = moved(spans, each.getMap());
     };
     for (const [at, each] of placed.entries()) {
       if (!each || tr.maybeStep(each).failed) break;
@@ -155,20 +153,40 @@ export function rebaseSteps(
     }
     if (applied === placed.length) return;
     // A step that no longer fits the shared document's structure is made again with its range
-    // fitted; one a shared deletion swallowed whole goes with it, as text typed in a block another
-    // writer deleted does, and any other that no longer applies is told to the writer.
-    const refitted = applied === 0 ? refit(tr, step, { mapping, mirror }) : null;
-    if (refitted) {
-      steps.push(...refitted);
-      for (const each of refitted) {
-        const map = each.getMap();
-        spans = spans
-          .map((span) => ({ from: map.map(span.from, 1), to: map.map(span.to, -1) }))
-          .filter((span) => span.to > span.from);
-      }
+    // fitted, or on the flowing layout its text deleted again; one a shared deletion swallowed
+    // whole goes with it, as text typed in a block another writer deleted does, and any other that
+    // no longer applies is told to the writer.
+    const again = applied === 0 ? unplaced(tr, step, { mapping, mirror, origin, flow }) : null;
+    if (again) {
+      steps.push(...again);
+      for (const each of again) spans = moved(spans, each.getMap());
     } else lost ||= mapped !== null;
   });
   return { mapping, steps, lost };
+}
+
+// Spans of the shared steps' text, moved through a step's map.
+const moved = (spans: readonly Span[], map: StepMap): Span[] =>
+  spans
+    .map((span) => ({ from: map.map(span.from, 1), to: map.map(span.to, -1) }))
+    .filter((span) => span.to > span.from);
+
+// A local step that did not apply where it mapped, made again with its range fitted, or on the
+// flowing layout its text deleted again where that text now stands (DOCE-COLLAB-4.13); null when
+// neither applies.
+function unplaced(
+  tr: Transform,
+  step: Step,
+  at: { mapping: Mapping; mirror: number; origin: Node; flow: boolean },
+): Step[] | null {
+  const refitted = refit(tr, step, at);
+  if (refitted || !at.flow) return refitted;
+  const through = at.mapping.slice(at.mirror + 1);
+  const deleted = textDeletedBy(at.origin, step, { through, doc: tr.doc }).filter(
+    (each) => !tr.maybeStep(each).failed,
+  );
+  for (const each of deleted) at.mapping.appendMap(each.getMap());
+  return deleted.length > 0 ? deleted : null;
 }
 
 // Whether a replacement carries text of the document along, as one that joins a block into a

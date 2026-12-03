@@ -5,7 +5,7 @@
 // deleted whole takes its cells. An editor that holds one of the two changes keeps the same.
 
 import { type Node, type ResolvedPos, Slice } from 'prosemirror-model';
-import { ReplaceStep, type Step, Transform } from 'prosemirror-transform';
+import { ReplaceAroundStep, ReplaceStep, type Step, Transform } from 'prosemirror-transform';
 import { isFlowContainer } from './room-layout.js';
 
 type Span = { readonly from: number; readonly to: number };
@@ -121,4 +121,53 @@ export function keptAcross(doc: Node, step: ReplaceStep, spans: readonly Span[])
   for (const part of parts.reverse()) tr.delete(part.from, part.to);
   if (step.slice.size > 0) tr.replace(step.from, step.from, step.slice);
   return tr.steps.length > 0 ? tr.steps : [new ReplaceStep(step.from, step.from, Slice.empty)];
+}
+
+// The ranges of a step's document that it deletes: a replacement's range, or the parts of a
+// replacement around a gap outside the gap.
+function deletedRanges(step: Step): Span[] {
+  if (step instanceof ReplaceAroundStep)
+    return [
+      { from: step.from, to: step.gapFrom },
+      { from: step.gapTo, to: step.to },
+    ];
+  return step instanceof ReplaceStep ? [{ from: step.from, to: step.to }] : [];
+}
+
+/**
+ * The text a local step deleted, deleted again where it stands after the shared steps, for a step
+ * that no longer applies, as a deletion from one page into the next while another writer changed
+ * the blocks between. Each character is deleted only where it maps to one unit holding the same
+ * character, so no other text goes in its place; what the shared steps deleted stays deleted, and
+ * the step's change of structure, a join, is not made again. `origin` is the document the step was
+ * made on, `through` maps from it to `doc`.
+ */
+export function textDeletedBy(
+  origin: Node,
+  step: Step,
+  at: { through: Through; doc: Node },
+): Step[] {
+  const spans: Span[] = [];
+  for (const range of deletedRanges(step)) {
+    origin.nodesBetween(range.from, range.to, (node, pos) => {
+      if (!node.isText) return true;
+      const text = node.text ?? '';
+      for (
+        let at0 = Math.max(range.from, pos);
+        at0 < Math.min(range.to, pos + text.length);
+        at0 += 1
+      ) {
+        const from = at.through.map(at0, 1);
+        const to = at.through.map(at0 + 1, -1);
+        if (to !== from + 1 || at.doc.textBetween(from, to) !== text.charAt(at0 - pos)) continue;
+        const last = spans.at(-1);
+        if (last?.to === from) spans[spans.length - 1] = { from: last.from, to };
+        else spans.push({ from, to });
+      }
+      return false;
+    });
+  }
+  return spans
+    .sort((x, y) => y.from - x.from)
+    .map((span) => new ReplaceStep(span.from, span.to, Slice.empty));
 }
