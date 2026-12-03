@@ -1,8 +1,8 @@
 // Suggestions: changes a writer proposes rather than makes. In suggest mode a local change is
-// rewritten so it removes nothing: typed text is kept as a suggested insertion, deleted text stays
-// in place as a suggested deletion, and a split block keeps the original as a suggested deletion
-// beside its two halves as suggested insertions. Each change belongs to a suggestion, named by an
-// id its marks and blocks share, which a reader accepts or rejects whole.
+// rewritten so it removes nothing: typed text is a suggested insertion, deleted text stays in place
+// as a suggested deletion, and a split or a join records its paragraph break on the block after it.
+// Each change belongs to a suggestion, named by an id its marks and records share, which a reader
+// accepts or rejects whole.
 
 import { isHistoryTransaction } from 'prosemirror-history';
 import type { Fragment, Mark, MarkType, Node as ProseMirrorNode, Slice } from 'prosemirror-model';
@@ -77,7 +77,7 @@ function adjacentId(suggesting: Suggesting, pos: number, type: MarkType): string
 }
 
 /** The mark of a kind that records a part of a suggestion by the writer. */
-export function markOf(suggesting: Suggesting, type: MarkType, id: string): Mark {
+function markOf(suggesting: Suggesting, type: MarkType, id: string): Mark {
   return type.create({ dataId: id, dataAuthor: suggesting.author });
 }
 
@@ -259,6 +259,13 @@ function suggestInline(
     ? at + inline.size
     : null;
 }
+
+/** Suggests deleting a range, as Delete over a selection does; null when it cannot be suggested. */
+export const suggestDeleting = (suggesting: Suggesting, range: readonly [number, number]) =>
+  suggestInline(suggesting, range, {
+    inline: suggesting.tr.doc.slice(0, 0).content,
+    backward: false,
+  });
 
 // Suggests one replacement, and gives where the caret goes, or null when it cannot be suggested.
 function suggestReplace(
