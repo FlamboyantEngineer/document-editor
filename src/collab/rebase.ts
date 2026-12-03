@@ -9,6 +9,7 @@
 import { type Node, Slice } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import {
+  AddMarkStep,
   Mapping,
   ReplaceAroundStep,
   ReplaceStep,
@@ -16,6 +17,8 @@ import {
   Transform,
 } from 'prosemirror-transform';
 import { assignElementIds } from '../engine/element-ids.js';
+import { addMarkInOrder, overlapsItself } from '../model/schema/mark-order.js';
+import { keptAcross, placedOnFlow } from './rebase-flow.js';
 import { changedRanges } from './step-ranges.js';
 
 /** Local steps from a document both sides held, and the shared document's steps since it. */
@@ -26,6 +29,8 @@ interface Rebase {
   readonly local: readonly Step[];
   /** The shared document's steps from `base`. */
   readonly shared: readonly Step[];
+  /** Whether the room holds the flowing layout, whose containers keep text as one flow. */
+  readonly flow?: boolean | undefined;
 }
 
 /** Local steps applied again after the shared document's. */
@@ -53,12 +58,25 @@ function outside(range: Span, spans: readonly Span[]): Span[] {
   return parts;
 }
 
+// A step as applied to `doc`: a mark of a type that overlaps itself added in canonical order
+// (DOCE-SCHEMA-5.1), as the shared document's reader orders it, and any other step as it is.
+function inOrder(doc: Node, step: Step): Step[] {
+  if (!(step instanceof AddMarkStep) || !overlapsItself(step.mark.type)) return [step];
+  return addMarkInOrder(new Transform(doc), step, step.mark).steps;
+}
+
 // A mapped replacement inside one textblock as steps that delete only what was there before the
 // shared steps, then insert its content; the step itself elsewhere.
-function placedSteps(tr: Transform, step: Step, spans: readonly Span[]): Step[] {
-  if (!(step instanceof ReplaceStep) || step.from === step.to) return [step];
+function placedSteps(
+  tr: Transform,
+  step: Step,
+  at: { spans: readonly Span[]; flow: boolean },
+): Step[] {
+  if (!(step instanceof ReplaceStep) || step.from === step.to) return inOrder(tr.doc, step);
+  const { spans, flow } = at;
   const $from = tr.doc.resolve(step.from);
-  if (!$from.parent.inlineContent || !$from.sameParent(tr.doc.resolve(step.to))) return [step];
+  if (!$from.parent.inlineContent || !$from.sameParent(tr.doc.resolve(step.to)))
+    return (flow && keptAcross(tr.doc, step, spans)) || [step];
   const parts = outside(step, spans);
   if (parts.length === 1 && parts[0]?.from === step.from && parts[0].to === step.to) return [step];
   const steps: Step[] = parts
@@ -82,7 +100,10 @@ function replaced(step: Step, through: Mapping): Step | null {
  * mapping from the document `tr` started on, or `null` when the steps do not apply as recorded,
  * which leaves `tr` to be dropped.
  */
-export function rebaseSteps(tr: Transform, { base, local, shared }: Rebase): Rebased | null {
+export function rebaseSteps(
+  tr: Transform,
+  { base, local, shared, flow = false }: Rebase,
+): Rebased | null {
   const docs: Node[] = [];
   let doc = base;
   for (const step of local) {
@@ -94,7 +115,8 @@ export function rebaseSteps(tr: Transform, { base, local, shared }: Rebase): Reb
   const mapping = new Mapping();
   for (let index = local.length - 1; index >= 0; index -= 1) {
     const inverted = (local[index] as Step).invert(docs[index] as Node);
-    if (tr.maybeStep(inverted).failed) return null;
+    // One map for each local step, as the mirrors below count them; a mark's steps map nothing.
+    for (const each of inOrder(tr.doc, inverted)) if (tr.maybeStep(each).failed) return null;
     mapping.appendMap(inverted.getMap());
   }
   for (const step of shared) {
@@ -108,7 +130,15 @@ export function rebaseSteps(tr: Transform, { base, local, shared }: Rebase): Reb
     const mirror = local.length - 1 - index;
     const through = mapping.slice(mirror + 1);
     const mapped = step.map(through);
-    const placed = mapped ? placedSteps(tr, mapped, spans) : [replaced(step, through)];
+    const origin = docs[index] as Node;
+    const onFlow =
+      !mapped && flow && step instanceof ReplaceStep
+        ? placedOnFlow(origin, step, { through, doc: tr.doc })
+        : null;
+    if (onFlow === 'gone') return;
+    const placed = mapped
+      ? placedSteps(tr, mapped, { spans, flow })
+      : [onFlow ?? replaced(step, through)];
     let applied = 0;
     const record = (each: Step, last: boolean) => {
       steps.push(each);

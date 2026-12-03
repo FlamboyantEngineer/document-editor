@@ -64,6 +64,13 @@ function isSameUnit(a: Unit, b: Unit): boolean {
   return a.text !== null && a.text === b.text;
 }
 
+// Whether two units are the same but for their marks other than suggested insertions: a unit a
+// long run keeps under the insertion it had, or under none.
+const isKeptUnit = (a: Unit, b: Unit): boolean =>
+  isSameUnit(a, b) && Mark.sameSet(a.marks.filter(isInsertion), b.marks.filter(isInsertion));
+
+const isInsertion = (mark: Mark) => mark.type.name === 'insertion';
+
 // Whether two units are the same, marks and a block's attributes included.
 function isEqualUnit(a: Unit, b: Unit): boolean {
   if (!isSameUnit(a, b) || !Mark.sameSet(a.marks, b.marks)) return false;
@@ -158,7 +165,11 @@ const fromDiagonal = (reach: Reach, d: number, k: number) =>
 // The shortest way to read one run as the other, keeping the most units that are the same but for
 // their marks (Myers' difference): for a run too long to align by cost, whose units mostly stay,
 // as a long block struck whole. Null when more than `SCRIPT_LIMIT` units go or come.
-function alignByScript(gone: readonly Unit[], come: readonly Unit[]): Alignment | null {
+function alignByScript(
+  gone: readonly Unit[],
+  come: readonly Unit[],
+  same: (a: Unit, b: Unit) => boolean,
+): Alignment | null {
   const n = gone.length;
   const m = come.length;
   const offset = SCRIPT_LIMIT + 1;
@@ -173,7 +184,7 @@ function alignByScript(gone: readonly Unit[], come: readonly Unit[]): Alignment 
       const from = fromDiagonal(at, d, k);
       let x = at(from) + (from === k - 1 ? 1 : 0);
       let y = x - k;
-      while (x < n && y < m && isSameUnit(gone[x] as Unit, come[y] as Unit)) {
+      while (x < n && y < m && same(gone[x] as Unit, come[y] as Unit)) {
         x += 1;
         y += 1;
       }
@@ -214,6 +225,20 @@ function scriptOf(
   return { pairs: pairs.reverse(), gone: left.reverse(), come: right.reverse() };
 }
 
+// The cheaper of two alignments, or the one there is.
+function cheaper(costs: UnitCosts, alignments: readonly (Alignment | null)[]): Alignment | null {
+  const costOf = ({ pairs, gone, come }: Alignment) =>
+    pairs.reduce((sum, [a, b]) => sum + costs.kept(a, b), 0) +
+    gone.reduce((sum, unit) => sum + costs.gone(unit), 0) +
+    come.reduce((sum, unit) => sum + costs.come(unit), 0);
+  let best: { alignment: Alignment; cost: number } | null = null;
+  for (const alignment of alignments) {
+    const cost = alignment ? costOf(alignment) : Infinity;
+    if (alignment && (!best || cost < best.cost)) best = { alignment, cost };
+  }
+  return best?.alignment ?? null;
+}
+
 /**
  * Aligns two runs of units, past the units they share at both ends, at the least cost: the
  * cheapest way to read one run as made from the other. A run too long to align so, as a long
@@ -232,7 +257,10 @@ export function alignUnits(
   const come = after.slice(ends.start, after.length - ends.end);
   if (gone.length * come.length <= ALIGN_LIMIT)
     return alignMiddle([gone, come], costs, Math.max(gone.length, come.length));
-  const script = alignByScript(gone, come);
+  const script = cheaper(costs, [
+    alignByScript(gone, come, isKeptUnit),
+    alignByScript(gone, come, isSameUnit),
+  ]);
   if (!script) return null;
   const band = script.gone.length + script.come.length;
   return (gone.length + 1) * (2 * band + 1) <= ALIGN_LIMIT

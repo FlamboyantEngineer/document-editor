@@ -58,6 +58,58 @@ describe('changes sent on the flowing layout', () => {
     expect(send(START, afterCommand(command as Command, text))).toBe(0);
   });
 
+  it('DOCE-COLLAB-6.10 sends a change of an embedded block’s own attributes', () => {
+    // A figure suggested for deletion whole, and a rule's attributes, change on their own types.
+    const embedded = new Set(['figure', 'horizontal_rule', 'embed', 'script_block']);
+    const changed = documents.filter((doc) => {
+      let found = false;
+      doc.descendants((node) => {
+        found ||= embedded.has(node.type.name);
+        return !found;
+      });
+      return found;
+    });
+    expect(changed.length).toBeGreaterThan(0);
+    for (const doc of changed) {
+      const tr = new Transform(doc);
+      doc.descendants((node, pos) => {
+        if (node.type.name === 'figure') {
+          tr.setNodeAttribute(pos, 'suggestionSplitKind', 'deletion');
+          tr.setNodeAttribute(pos, 'suggestionSplitId', 's0000001');
+          tr.setNodeAttribute(pos, 'dataAuthor', 'lin');
+        } else if (embedded.has(node.type.name)) tr.setNodeAttribute(pos, 'dataAuthor', 'lin');
+        return !embedded.has(node.type.name);
+      });
+      expect(send(doc, tr.doc)).toBe(0);
+      expect(send(tr.doc, doc)).toBe(0);
+    }
+  });
+
+  it('DOCE-COLLAB-6.10 DOCE-SUGGESTIONS-1.4 keeps a table suggested for deletion, and its text, as the table it was', () => {
+    // A table's holder has no element id: it is matched by its type and the attributes a
+    // suggestion leaves alone, so its cells' and caption's text is never deleted and typed anew.
+    const tables = documents.filter((doc) => {
+      let found = false;
+      doc.descendants((node) => {
+        found ||= node.type.name === 'table_figure';
+        return !found;
+      });
+      return found;
+    });
+    expect(tables.length).toBeGreaterThan(0);
+    for (const doc of tables) {
+      const tr = new Transform(doc);
+      doc.descendants((node, pos) => {
+        if (node.type.name !== 'table_figure') return true;
+        tr.setNodeAttribute(pos, 'suggestionSplitKind', 'deletion');
+        tr.setNodeAttribute(pos, 'suggestionSplitId', 's0000001');
+        return false;
+      });
+      expect(send(doc, tr.doc)).toBe(0);
+      expect(send(tr.doc, doc)).toBe(0);
+    }
+  });
+
   it('DOCE-COLLAB-6.10 sends typing and formatting inside a block as they are', () => {
     const from = positionOf(START, 'two');
     const tr = EditorState.create({ doc: START }).tr.insertText('TWO', from, from + 3);
@@ -231,6 +283,12 @@ describe('an embedded block with no id of its own', () => {
         },
       ],
     } as DocumentFile);
+
+  it('DOCE-COLLAB-6.10 keeps each table in its own shared type when one is inserted before it', () => {
+    const a = file([table('b000000', 'cell text')]);
+    const b = file([table('c000000', 'new'), table('b000000', 'cell text more')]);
+    expect(send(a, b)).toBe(0);
+  });
 
   it('DOCE-COLLAB-6.10 changes a table’s caption in place when it gains an element id as its cell changes', () => {
     const a = file([table('b000000', 'cell text')]);

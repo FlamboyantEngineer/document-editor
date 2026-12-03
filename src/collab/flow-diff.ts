@@ -78,7 +78,20 @@ function entriesOf(
   return into;
 }
 
-const sameEntry = (a: Entry, b: Entry): boolean => a.node === b.node && a.key === b.key;
+/** How many of the old units or children a delta passes: lib0 leaves out a retain at its end. */
+export function passed(change: AnyDelta): number {
+  const { children = [] } = change.toJSON() as {
+    children?: { type?: string; retain?: number; delete?: number }[];
+  };
+  return children.reduce(
+    (sum, op) => sum + (op.retain ?? op.delete ?? (op.type === 'modify' ? 1 : 0)),
+    0,
+  );
+}
+
+// Whether both sides hold an entry unchanged: the same node, or an equal one read again.
+const sameEntry = (a: Entry, b: Entry): boolean =>
+  a.key === b.key && (a.node === b.node || a.node.eq(b.node));
 
 // The units an entry takes in its flow: a block's marker and inline content, or one embedded type.
 function unitsOf({ node }: Entry): number {
@@ -90,12 +103,29 @@ function unitsOf({ node }: Entry): number {
   return units;
 }
 
-const idKey = (node: Node): string => {
+const elementId = (node: Node): string | null => {
   const id: unknown = node.attrs['dataId'];
-  return typeof id === 'string' && id !== ''
-    ? id
-    : `${node.type.name}${JSON.stringify(node.attrs)}`;
+  return typeof id === 'string' && id !== '' ? id : null;
 };
+
+// A node's key: its element id, or for a block with none of its own, such as a table's figure, the
+// id of the child it is built around, a block before a textblock, so that two such blocks pair by
+// what they hold, not by their place. A block whose children carry no id, as a page, keeps its type
+// and the attributes a suggestion of it leaves alone: a table suggested for deletion is the table it
+// was (DOCE-SUGGESTIONS-1.4).
+const idKey = (node: Node): string => {
+  let id = elementId(node);
+  if (id === null && !node.isTextblock) {
+    const children = node.content.content;
+    const held = children.find((child) => !child.isTextblock && elementId(child) !== null);
+    id = elementId(held ?? children.find((child) => elementId(child) !== null) ?? node);
+  }
+  if (id !== null) return id;
+  const own = Object.entries(node.attrs).filter(([key]) => !SUGGESTION_ATTRS.test(key));
+  return `${node.type.name}${JSON.stringify(own)}`;
+};
+
+const SUGGESTION_ATTRS = /^(suggestion|dataAuthor$|dataAiSession$)/;
 
 // One unit of a run of entries: a marker, a character, an inline node or an embedded block, with
 // a key equal units share and the entry and node it comes from.
@@ -164,8 +194,18 @@ function appendBlock(change: Builder, at: { a: Entry; b: Entry; differ: FlowDiff
     if (b.wrappers.length > 0) modify.setAttr(IN_KEY, b.wrappers);
     else modify.deleteAttr(IN_KEY);
   }
-  if (a.node !== b.node) modify.append(differ.node(a.node, b.node, { a: a.pos, b: b.pos }));
+  if (a.node !== b.node) appendWhole(modify, differ.node(a.node, b.node, { a: a.pos, b: b.pos }));
   change.modify(modify.done());
+}
+
+// A block's own change, its attributes with its content: a delta's `append` takes only the
+// content, which would leave an attribute the change sets or removes out of the room.
+function appendWhole(change: Builder, own: AnyDelta): void {
+  for (const op of own.attrs as Iterable<{ key: string; value?: unknown }>) {
+    if (delta.$setAttrOp.check(op)) change.setAttr(op.key, op.value);
+    else if (delta.$deleteAttrOp.check(op)) change.deleteAttr(op.key);
+  }
+  change.append(own);
 }
 
 // A unit both sides keep.
@@ -216,9 +256,38 @@ function appendMatched(
   gap(a.length, b.length);
 }
 
-// Whether two entries are one textblock whose marker stays: the change is inside it.
-const sameTextblock = (a: Entry, b: Entry): boolean =>
-  a.node.isTextblock && b.node.isTextblock && idKey(a.node) === idKey(b.node);
+// Whether two entries are one block that stays: a textblock whose marker stays, so the change is
+// inside it, or an embedded block of the same type.
+const sameBlock = (a: Entry, b: Entry): boolean =>
+  a.node.isTextblock === b.node.isTextblock &&
+  (a.node.isTextblock || a.node.type === b.node.type) &&
+  idKey(a.node) === idKey(b.node);
+
+// Changed entries that pair one to one, each block staying, as the changes inside each: so text a
+// writer replaced is sent as the steps changed it, however many blocks changed at once.
+function appendPaired(
+  change: Builder,
+  runs: { a: readonly Entry[]; b: readonly Entry[] },
+  differ: FlowDiffer,
+): boolean {
+  const { a, b } = runs;
+  if (a.length !== b.length || a.some((entry, index) => !sameBlock(entry, b[index] as Entry)))
+    return false;
+  a.forEach((one, index) => {
+    const other = b[index] as Entry;
+    if (sameEntry(one, other)) change.retain(unitsOf(one));
+    else if (!one.node.isTextblock) appendBlock(change, { a: one, b: other, differ });
+    else {
+      appendMarker(change, one, other);
+      const inline = differ.inline(one.node, other.node, { a: one.pos, b: other.pos });
+      change.append(inline);
+      // The rest of the block, so the next block's change starts at its marker.
+      const rest = unitsOf(one) - 1 - passed(inline);
+      if (rest > 0 && index < a.length - 1) change.retain(rest);
+    }
+  });
+  return true;
+}
 
 /** Appends to `change` the delta that turns the flow of content `a` into that of content `b`. */
 export function appendFlowChange(
@@ -241,11 +310,6 @@ export function appendFlowChange(
     endB -= 1;
   }
   if (units > 0) change.retain(units);
-  const [one, other] = [a[start] as Entry, b[start] as Entry];
-  if (endA - start === 1 && endB - start === 1 && sameTextblock(one, other)) {
-    appendMarker(change, one, other);
-    change.append(differ.inline(one.node, other.node, { a: one.pos, b: other.pos }));
-    return;
-  }
-  appendMatched(change, { a: a.slice(start, endA), b: b.slice(start, endB) }, differ);
+  const runs = { a: a.slice(start, endA), b: b.slice(start, endB) };
+  if (!appendPaired(change, runs, differ)) appendMatched(change, runs, differ);
 }

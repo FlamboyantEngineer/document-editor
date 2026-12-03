@@ -140,7 +140,7 @@ export function readAwarenessPeers(
   field?: string,
 ): Peer[] {
   const sync = getCollabSync(state);
-  const at = (json: unknown) => (sync ? fromRelativeJSON(sync.type, state.doc, json) : null);
+  const at = (json: unknown) => (sync ? fromRelativeJSON(sync, state.doc, json) : null);
   const peers: Peer[] = [];
   for (const [client, value] of awareness.getStates()) {
     if (client === awareness.clientID) continue;
@@ -187,7 +187,7 @@ const samePeers = (a: readonly Peer[], b: readonly Peer[]): boolean =>
 function cursorOf(state: EditorState): PublishedState['cursor'] {
   const sync = getCollabSync(state);
   if (!sync) return null;
-  const relative = (pos: number) => toRelativeJSON(sync.type, state.doc as Node, pos);
+  const relative = (pos: number) => toRelativeJSON(sync, state.doc as Node, pos);
   const head = relative(state.selection.head);
   if (head === null) return null;
   // An editor that predates body selections can still place the caret without highlighting chrome.

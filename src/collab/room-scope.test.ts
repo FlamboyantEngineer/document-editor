@@ -52,8 +52,8 @@ it('DOCE-COLLAB-7.1 isolates two fields, undo, comments, relative positions and 
   undoA.undo();
   expect(textOf(a.state.doc)).toBe('First');
   expect(textOf(b.state.doc)).toBe('Second B');
-  const relative = toRelativeJSON(first.content, a.state.doc, 3);
-  expect(fromRelativeJSON(second.content, b.state.doc, relative)).toBeNull();
+  const relative = toRelativeJSON({ type: first.content }, a.state.doc, 3);
+  expect(fromRelativeJSON({ type: second.content }, b.state.doc, relative)).toBeNull();
   const identity = createMemoryHost({ person: { id: 'writer', name: 'Writer' } }).identity;
   const commentsA = createRoomCommentStore({ doc, scope: first, identity });
   const commentsB = createRoomCommentStore({ doc, scope: second, identity });

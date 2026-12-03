@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import type { HeadlessEditor } from '../../test/collab-fixtures.js';
 import { editingRoom, runOn } from '../../test/editing-room-fixtures.js';
 import { paragraph, positionOf, suggestingState } from '../../test/suggesting.js';
+import { ROOM_LAYOUT } from '../collab/room-layout.js';
 import { insertFootnote } from './footnotes.js';
 
 const FIRST = 'The system shall report each fault within one second.';
@@ -62,7 +63,9 @@ describe('an entry left without its marker', () => {
     runOn(grace, splitBlock);
     room.settle();
     const shared = room.shared();
-    expect(footnotesOf(shared)).toEqual({ markers: [], entries: ['0=Ada note text'] });
+    // On the flowing layout the join deletes only the paragraph's marker, so Ada's marker stays.
+    const markers = ROOM_LAYOUT === 'flow' ? [0] : [];
+    expect(footnotesOf(shared)).toEqual({ markers, entries: ['0=Ada note text'] });
     for (const reader of room.readers) expect(reader.state.doc.eq(shared as Node)).toBe(true);
   });
 });

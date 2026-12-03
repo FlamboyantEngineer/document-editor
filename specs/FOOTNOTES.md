@@ -74,7 +74,7 @@ Verification: `src/engine/suggested-footnotes.test.ts`
 
 ### DOCE-FOOTNOTES-1.9 - Entries and markers two changes at once leave
 
-Two writers' changes at the same moment, or a room stored before markers were kept with their paragraphs, can leave a footnote entry without its marker, as when one writer adds a footnote in a paragraph another joins, or two markers for one footnote. Every writer's editor shall treat them alike, so one writer's unrelated change never decides for the others:
+Two writers' changes at the same moment, or a room stored before markers were kept with their paragraphs, can leave a footnote entry without its marker, as when one writer adds a footnote in a paragraph another joins on the tree layout, or two markers for one footnote. On the flowing layout (DOCE-COLLAB-6.10) a join deletes only the paragraph's marker, so the footnote's marker stays with its text. Every writer's editor shall treat them alike, so one writer's unrelated change never decides for the others:
 
 - an entry with text that had no marker before a writer's change stays where it is, after the entries of its footnote area, with its text, whatever that writer changes elsewhere, so a marker that comes back with its id finds it; an empty one is deleted with the writer's next change. No reader's pages draw it (DOCE-PAGINATION-7.29), and the stored document, which keeps a footnote's text with its marker, leaves it out;
 - two or more markers that cite one footnote before a writer's change keep citing it: the footnote keeps its one entry, listed at its first marker and numbered by it, and every marker of it shows that number.
