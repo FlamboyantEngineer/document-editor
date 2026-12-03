@@ -115,6 +115,33 @@ describe('a footnote entry the change inserted, then wrote again with the others
   });
 });
 
+describe('a footnote entry deleted locally, after another writer wrote the entries again', () => {
+  it('DOCE-COLLAB-4.13 DOCE-FOOTNOTES-1.9 deletes that footnote’s entry again, never another’s', () => {
+    const { start, node } = area(START);
+    const entries: Node[] = [];
+    node.forEach((entry) => entries.push(entry));
+    const [first] = entries;
+    if (!first || entries.length < 3) throw new Error('Too few footnote entries.');
+    // Grace's editor writes the area again, the entries in another order; Ada's, meanwhile, deletes
+    // the first footnote's entry, as it does once that footnote's marker went.
+    const shared = new Transform(START).replaceWith(start, start + node.content.size, [
+      ...entries.slice(1).reverse(),
+      first,
+    ]).steps;
+    const local = new Transform(START).delete(start, start + first.nodeSize).steps;
+    const tr = new Transform(applied(START, local));
+    const rebased = rebaseSteps(tr, { base: START, local, shared });
+    expect(rebased?.lost).toBe(false);
+    const ids = (doc: Node) => {
+      const all: string[] = [];
+      area(doc).node.forEach((entry) => all.push(String(entry.attrs.footnoteId)));
+      return all;
+    };
+    const left = ids(applied(START, shared)).filter((id) => id !== String(first.attrs.footnoteId));
+    expect(ids(tr.doc)).toEqual(left);
+  });
+});
+
 // A paragraph with a footnote marker between two sentences, and the footnote's entry.
 const NOTED = readFixture({
   formatVersion: 1,
