@@ -364,7 +364,9 @@ test.describe('rooms lab: comments, rights and the write guard', () => {
     page,
   }) => {
     await lab.open('session-room');
-    await page.getByRole('button', { name: 'Empty a table cell from both sides' }).click();
+    await page
+      .getByRole('button', { name: 'Move a table cell’s paragraph out from both sides' })
+      .click();
     await expect(roomLog(page)).toContainText(
       'grace: A connection sent a change that does not merge with the room.',
     );
