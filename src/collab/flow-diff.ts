@@ -11,12 +11,13 @@ import {
   type AnyDelta,
   flowAttrs,
   flowBlockDelta,
+  formatChange,
   markFormat,
   nodeToDelta,
   storedAttrs,
 } from './delta.js';
-import { matchUnits } from './kept-text.js';
 import { IN_KEY, isWrapper, type Wrapper } from './room-layout.js';
+import { matchKept, type MatchUnit, suggestionKey } from './suggested-match.js';
 
 type Builder = delta.DeltaBuilderAny;
 type Format = Record<string, unknown>;
@@ -98,8 +99,7 @@ const idKey = (node: Node): string => {
 
 // One unit of a run of entries: a marker, a character, an inline node or an embedded block, with
 // a key equal units share and the entry and node it comes from.
-interface Token {
-  readonly key: string;
+interface Token extends MatchUnit {
   readonly entry: Entry;
   readonly node: Node;
   readonly offset: number;
@@ -120,23 +120,12 @@ function tokensOf(entries: readonly Entry[]): Token[] {
         return;
       }
       const text = child.text ?? '';
+      const writer = suggestionKey(child.marks);
       for (let offset = 0; offset < text.length; offset += 1)
-        tokens.push({ key: `t${text.charAt(offset)}`, entry, node: child, offset });
+        tokens.push({ key: `t${text.charAt(offset)}`, writer, entry, node: child, offset });
     });
   }
   return tokens;
-}
-
-// The format that turns one set of marks into another: each mark added, and each taken away as null.
-function formatChange(a: readonly Mark[], b: readonly Mark[]): Format | undefined {
-  if (Mark.sameSet(a, b)) return undefined;
-  const was = markFormat(a) ?? {};
-  const is = markFormat(b) ?? {};
-  const change: Format = {};
-  for (const [key, value] of Object.entries(is))
-    if (JSON.stringify(was[key]) !== JSON.stringify(value)) change[key] = value;
-  for (const key of Object.keys(was)) if (!(key in is)) change[key] = null;
-  return Object.keys(change).length > 0 ? change : undefined;
 }
 
 // The attribute writes that turn one set of attributes into another.
@@ -211,11 +200,7 @@ function appendMatched(
 ): void {
   const a = tokensOf(runs.a);
   const b = tokensOf(runs.b);
-  const pairs =
-    matchUnits(
-      a.map((token) => token.key),
-      b.map((token) => token.key),
-    ) ?? [];
+  const pairs = matchKept(a, b);
   let atA = 0;
   let atB = 0;
   const gap = (toA: number, toB: number) => {

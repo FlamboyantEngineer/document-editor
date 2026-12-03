@@ -54,6 +54,18 @@ export function markFormat(marks: readonly Mark[]): Format | undefined {
   return format;
 }
 
+/** The format change that turns one set of marks into another; none when they are the same. */
+export function formatChange(a: readonly Mark[], b: readonly Mark[]): Format | undefined {
+  if (Mark.sameSet(a, b)) return undefined;
+  const was = markFormat(a) ?? {};
+  const is = markFormat(b) ?? {};
+  const change: Format = {};
+  for (const [key, value] of Object.entries(is))
+    if (JSON.stringify(was[key]) !== JSON.stringify(value)) change[key] = value;
+  for (const key of Object.keys(was)) if (!(key in is)) change[key] = null;
+  return Object.keys(change).length > 0 ? change : undefined;
+}
+
 /** Marks of a format, in canonical order (DOCE-SCHEMA-5.1), so every peer builds the same document. */
 export function formatMarks(schema: Schema, format: Format | null | undefined): readonly Mark[] {
   if (!format) return Mark.none;

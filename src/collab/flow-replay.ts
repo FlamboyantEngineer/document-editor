@@ -124,7 +124,9 @@ function touchOp(op: ChildOp, unit: number, at: TouchAt): number | null {
   if (delta.$insertOp.check(op) || delta.$textOp.check(op)) return touchInsert(op, unit, at);
   if (!delta.$modifyOp.check(op)) return null;
   const block = blockAt(at.blocks, unit, false);
-  if (!block || (block.node.isTextblock && unit === block.start)) return null;
+  // An inline node's change is read from the flow too: Yjs may leave out a mark given to it at the
+  // same time as an attribute.
+  if (!block || block.node.isTextblock) return null;
   at.touch(block, unit, op);
   return 1;
 }

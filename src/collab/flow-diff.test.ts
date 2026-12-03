@@ -8,7 +8,8 @@ import * as Y from '@y/y';
 import { joinBackward, setBlockType, splitBlock } from 'prosemirror-commands';
 import type { MarkType, Node } from 'prosemirror-model';
 import { liftListItem, sinkListItem, wrapInList } from 'prosemirror-schema-list';
-import { type Command, EditorState } from 'prosemirror-state';
+import { type Command, EditorState, type Transaction } from 'prosemirror-state';
+import { Transform } from 'prosemirror-transform';
 import { describe, expect, it } from 'vitest';
 import { readFixture } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
@@ -16,6 +17,7 @@ import { afterCommand, FLOW_START as START, positionOf } from '../../test/flow-e
 import type { DocumentFile } from '../model/index.js';
 import { readContent, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
+import { createGuardPositions } from './guard-positions.js';
 
 const fixtures = join(dirname(fileURLToPath(import.meta.url)), '../../test/fixtures/documents');
 const documents = readdirSync(fixtures)
@@ -67,8 +69,188 @@ describe('changes sent on the flowing layout', () => {
     expect(send(START, tr.doc)).toBe(3);
   });
 
+  // Text of one writer's suggestion is deleted up to a character equal to one of another writer's
+  // suggestion that the editor keeps: the room keeps that character, not the deleted one beside
+  // it, so no change lays a suggestion on text the room held outside it (DOCE-COLLAB-7.2).
+  const suggest = (kind: 'insertion' | 'deletion', author: string, id: string) =>
+    (schema.marks[kind] as MarkType).create({ dataId: id, dataAuthor: author });
+  const paragraph = (id: string, ...content: object[]) => ({
+    type: 'paragraph',
+    attrs: { id },
+    content,
+  });
+  const words = (text: string) => ({ type: 'text', text });
+  const note = {
+    type: 'footnote',
+    attrs: { id: 'fn-0001', elementId: 'e0000001' },
+    content: [words('A note.')],
+  };
+  // A transaction with the footnotes the deletion took out deleted as well, as the editor does.
+  const withoutNotes = (tr: Transaction) => {
+    tr.doc.descendants((node, pos) => {
+      if (node.type.name === 'footnote_entry') tr.delete(pos, pos + node.nodeSize);
+      return !node.isTextblock;
+    });
+    return tr;
+  };
+  const pages = (...content: object[]) =>
+    readFixture({ formatVersion: 1, sections: [{ name: null, content }] } as DocumentFile);
+  it.each([
+    [
+      'in one flow',
+      pages(paragraph('a1', words('one two')), paragraph('a2', words('four five six'))),
+    ],
+    [
+      'with a footnote the change deletes',
+      pages(
+        paragraph('a1', words('one two')),
+        paragraph('a2', words('mid'), note, words(' end')),
+        paragraph('a3', words('four five six')),
+      ),
+    ],
+  ])(
+    'DOCE-COLLAB-6.10 DOCE-COLLAB-7.2 keeps the suggested character the editor keeps, %s',
+    (_name, start) => {
+      const space = positionOf(start, 'one') + 3;
+      const five = positionOf(start, 'five');
+      const a = EditorState.create({ doc: start })
+        .tr.addMark(space, space + 1, suggest('insertion', 'grace', 'd0000001'))
+        .addMark(five, five + 5, suggest('insertion', 'lin', 'd0000002')).doc;
+      const b = withoutNotes(EditorState.create({ doc: a }).tr.delete(space, five + 4)).doc;
+      const doc = new Y.Doc();
+      const type = doc.get('content');
+      writeContent(type, a, 'flow');
+      const kept = createGuardPositions(type, a, 'flow').idAt(five + 4);
+      type.applyDelta(diffNodes(a, b, { layout: 'flow' }) as never);
+      expect(readContent(schema, type, 'flow')?.toJSON()).toEqual(b.toJSON());
+      expect(createGuardPositions(type, b, 'flow').idAt(space)).toEqual(kept);
+    },
+  );
+
+  it('DOCE-COLLAB-6.10 DOCE-COLLAB-7.2 keeps a character under another suggestion the editor keeps', () => {
+    const start = pages(
+      paragraph('a1', words('Figures')),
+      paragraph('a2', words('plan north beds')),
+    );
+    const end = positionOf(start, 'Figures') + 7;
+    let tr = EditorState.create({ doc: start }).tr.insertText('XY ', end);
+    tr = tr.addMark(end, end + 3, suggest('insertion', 'lin', 'd0000001'));
+    const north = positionOf(tr.doc, ' north');
+    tr = tr.addMark(north, north + 11, suggest('deletion', 'lin', 'd0000002'));
+    const a = tr.doc;
+    const b = EditorState.create({ doc: a }).tr.delete(end + 2, north + 6).doc;
+    const doc = new Y.Doc();
+    const type = doc.get('content');
+    writeContent(type, a, 'flow');
+    const kept = createGuardPositions(type, a, 'flow').idAt(north + 6);
+    type.applyDelta(diffNodes(a, b, { layout: 'flow' }) as never);
+    expect(readContent(schema, type, 'flow')?.toJSON()).toEqual(b.toJSON());
+    expect(createGuardPositions(type, b, 'flow').idAt(end + 2)).toEqual(kept);
+  });
+
+  it('DOCE-COLLAB-6.10 DOCE-COLLAB-7.2 never keeps a character under one suggestion as another’s', () => {
+    const start = pages(paragraph('a1', words('one ')), paragraph('a2', words('two')));
+    const space = positionOf(start, 'one') + 3;
+    const a = EditorState.create({ doc: start }).tr.addMark(
+      space,
+      space + 1,
+      suggest('insertion', 'grace', 'd0000001'),
+    ).doc;
+    const joined = EditorState.create({ doc: a }).tr.join(space + 2);
+    const b = joined
+      .removeMark(space, space + 1)
+      .addMark(space, space + 1, suggest('deletion', 'lin', 'd0000002')).doc;
+    const doc = new Y.Doc();
+    const type = doc.get('content');
+    writeContent(type, a, 'flow');
+    const grace = createGuardPositions(type, a, 'flow').idAt(space);
+    type.applyDelta(diffNodes(a, b, { layout: 'flow' }) as never);
+    expect(readContent(schema, type, 'flow')?.toJSON()).toEqual(b.toJSON());
+    expect(createGuardPositions(type, b, 'flow').idAt(space)).not.toEqual(grace);
+  });
+
+  it('DOCE-COLLAB-6.10 DOCE-COLLAB-7.2 keeps the suggested character the editor keeps in one block, whatever steps made it', () => {
+    const start = pages(paragraph('a1', words('one two three four')));
+    const two = positionOf(start, 'two');
+    const four = positionOf(start, 'four');
+    const a = EditorState.create({ doc: start })
+      .tr.addMark(two - 1, two, suggest('insertion', 'grace', 'd0000001'))
+      .addMark(four - 1, four, suggest('insertion', 'lin', 'd0000002')).doc;
+    const b = EditorState.create({ doc: a }).tr.delete(two - 1, four - 1).doc;
+    const doc = new Y.Doc();
+    const type = doc.get('content');
+    writeContent(type, a, 'flow');
+    const kept = createGuardPositions(type, a, 'flow').idAt(four - 1);
+    type.applyDelta(diffNodes(a, b, { layout: 'flow' }) as never);
+    expect(readContent(schema, type, 'flow')?.toJSON()).toEqual(b.toJSON());
+    expect(createGuardPositions(type, b, 'flow').idAt(two - 1)).toEqual(kept);
+  });
+
   it('DOCE-COLLAB-6.10 sends any document over any other', () => {
     for (let index = 1; index < documents.length; index += 1)
       send(documents[index - 1] as Node, documents[index] as Node);
+  });
+});
+
+describe('an embedded block with no id of its own', () => {
+  const table = (id: string, text: string) => ({
+    type: 'table',
+    attrs: { id: `${id}1` },
+    content: [
+      { type: 'caption', content: [{ type: 'text', text: `Table ${id}` }] },
+      {
+        type: 'tableRow',
+        attrs: { id: `${id}2` },
+        content: [
+          {
+            type: 'tableCell',
+            attrs: { id: `${id}3` },
+            content: [
+              { type: 'paragraph', attrs: { id: `${id}4` }, content: [{ type: 'text', text }] },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+  const file = (tables: object[], before: object[] = []) =>
+    readFixture({
+      formatVersion: 1,
+      sections: [
+        {
+          name: null,
+          content: [
+            ...before,
+            {
+              type: 'paragraph',
+              attrs: { id: 'p0000001' },
+              content: [{ type: 'text', text: 'Intro' }],
+            },
+            ...tables,
+          ],
+        },
+      ],
+    } as DocumentFile);
+
+  it('DOCE-COLLAB-6.10 changes a table’s caption in place when it gains an element id as its cell changes', () => {
+    const a = file([table('b000000', 'cell text')]);
+    let at = -1;
+    a.descendants((node, pos) => {
+      if (node.type.name === 'table_caption') at = pos;
+      return at < 0;
+    });
+    const b = new Transform(a)
+      .setNodeAttribute(at, 'dataId', 'd0000001')
+      .insert(positionOf(a, 'cell text') + 'cell text'.length, schema.text(' more')).doc;
+    expect(send(a, b)).toBe(0);
+  });
+
+  it('DOCE-COLLAB-6.10 keeps a page in its shared type when a block goes in before its first', () => {
+    const a = file([table('b000000', 'cell text')]);
+    const b = file(
+      [table('b000000', 'cell text')],
+      [{ type: 'paragraph', attrs: { id: 'p0000002' }, content: [{ type: 'text', text: 'New' }] }],
+    );
+    expect(send(a, b)).toBe(0);
   });
 });
