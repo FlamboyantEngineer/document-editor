@@ -28,7 +28,7 @@ import {
   refitRange,
   textDeletedBy,
 } from './rebase-flow.js';
-import { entryFixes, writesEntries } from './rebase-footnotes.js';
+import { entriesBack, entryFixes, writesEntries } from './rebase-footnotes.js';
 import { appendRefitted } from './refit-maps.js';
 import { changedRanges } from './step-ranges.js';
 
@@ -152,7 +152,7 @@ export function rebaseSteps(tr: Transform, { base, local, shared }: Rebase): Reb
       applied += 1;
     }
     if (placed && applied === placed.length) {
-      for (const fix of textBack(tr, { prior, step: mapped })) record(fix, false);
+      for (const fix of textBack(tr, { prior, origin, step: mapped })) record(fix, false);
       return;
     }
     // A step that no longer fits the shared document's structure is made again with its range
@@ -172,10 +172,11 @@ export function rebaseSteps(tr: Transform, { base, local, shared }: Rebase): Reb
 }
 
 // After a step that wrote footnote entries again, made as recorded, the steps that gave each entry
-// back the text it held, applied.
-function textBack(tr: Transform, at: { prior: Node; step: Step | null }): Step[] {
+// back the text it held, then each entry the shared steps added back, applied.
+function textBack(tr: Transform, at: { prior: Node; origin: Node; step: Step | null }): Step[] {
   if (!writesEntries(at.step)) return [];
-  return entryFixes(at.prior, tr.doc, at.step).filter((fix) => !tr.maybeStep(fix).failed);
+  const fixes = entryFixes(at.prior, tr.doc, at.step).filter((fix) => !tr.maybeStep(fix).failed);
+  return [...fixes, ...entriesBack(tr, { prior: at.prior, origin: at.origin, step: at.step })];
 }
 
 // The steps that make a local step again after the shared steps: as mapped, or for one the shared

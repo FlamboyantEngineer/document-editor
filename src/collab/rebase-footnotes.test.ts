@@ -48,6 +48,24 @@ describe('footnote entries written again after another writer typed in one', () 
     const typed = entryTexts(applied(START, shared));
     expect(entryTexts(tr.doc)).toEqual([...typed].reverse());
   });
+
+  it('DOCE-COLLAB-4.13 DOCE-FOOTNOTES-1.9 keeps an entry another writer added among the entries written again', () => {
+    const { start, node } = area(START);
+    const entries: Node[] = [];
+    node.forEach((entry) => entries.push(entry));
+    // Grace adds a footnote's entry between the first two; Ada's editor, meanwhile, writes the
+    // area again, every entry a copy, as its reconcile does.
+    const entry = schema.nodes['footnote_entry'];
+    if (!entry || !entries[0]) throw new Error('No footnote entries.');
+    const added = entry.create({ footnoteId: 'fn-b0000001' }, schema.text('Grace’s note'));
+    const between = start + entries[0].nodeSize;
+    const shared = new Transform(START).insert(between, added).steps;
+    const local = new Transform(START).replaceWith(start, start + node.content.size, entries).steps;
+    const tr = new Transform(applied(START, local));
+    const rebased = rebaseSteps(tr, { base: START, local, shared });
+    expect(rebased?.lost).toBe(false);
+    expect(entryTexts(tr.doc)).toEqual(entryTexts(applied(START, shared)));
+  });
 });
 
 // A paragraph with a footnote marker between two sentences, and the footnote's entry.

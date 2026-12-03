@@ -4,10 +4,11 @@
 // after another writer typed in an entry, or deleted from one, the copy would write the text as it
 // was: their typing lost, or text they deleted back. So it is made again as recorded, which keeps
 // every later local step's place in the entries, and then each entry it kept is given back the text
-// it held before, with the least change.
+// it held before, with the least change. An entry the shared steps added, which the change never
+// saw, is put back where it stood among the others.
 
-import { type Fragment, type Node, Slice } from 'prosemirror-model';
-import { ReplaceStep, type Step } from 'prosemirror-transform';
+import { Fragment, type Node, Slice } from 'prosemirror-model';
+import { ReplaceStep, type Step, type Transform } from 'prosemirror-transform';
 import { idOf } from '../engine/footnote-model.js';
 
 const AREA = 'page_footnotes';
@@ -67,4 +68,49 @@ export function entryFixes(prior: Node, doc: Node, step: ReplaceStep): ReplaceSt
     if (fix) fixes.unshift(fix);
   });
   return fixes;
+}
+
+// The ids of a document's footnote entries.
+function entryIds(doc: Node): Set<string> {
+  const ids = new Set<string>();
+  doc.descendants((node) => {
+    const id = node.type.name === ENTRY ? idOf(node) : null;
+    if (id) ids.add(id);
+    return node.type.name !== ENTRY;
+  });
+  return ids;
+}
+
+// The offset in a footnote area's content just after the entry with an id; 0 for none.
+function offsetAfter(area: Node, id: string | null): number {
+  let after = 0;
+  area.forEach((entry, offset) => {
+    if (id !== null && idOf(entry) === id) after = offset + entry.nodeSize;
+  });
+  return after;
+}
+
+/**
+ * After an entry-writing step made on `origin`, now applied to `prior` to make `tr`'s document,
+ * the steps that put back each entry of `prior`'s area that `origin` never held, as one another
+ * writer added meanwhile, after the entry before it there or else first; applied.
+ */
+export function entriesBack(
+  tr: Transform,
+  at: { prior: Node; origin: Node; step: ReplaceStep },
+): Step[] {
+  const area = areaOf(at.prior, at.step);
+  if (!area) return [];
+  const seen = entryIds(at.origin);
+  const count = tr.steps.length;
+  let before: string | null = null;
+  area.node.forEach((entry) => {
+    const id = idOf(entry);
+    if (id && !seen.has(id) && !entryIds(tr.doc).has(id)) {
+      const pos = area.start + offsetAfter(tr.doc.resolve(area.start).parent, before);
+      tr.maybeStep(new ReplaceStep(pos, pos, new Slice(Fragment.from(entry), 0, 0)));
+    }
+    before = id ?? before;
+  });
+  return tr.steps.slice(count);
 }
