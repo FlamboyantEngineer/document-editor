@@ -758,6 +758,40 @@ describe('DOCE-COLLAB-4.15 DOCE-COLLAB-7.4 typing inside a deletion suggested at
     expect(opened.writers.ada.state.doc.eq(opened.room() as Node)).toBe(true);
   });
 
+  // Grace changes her suggestion after ada took part of it: the form ada's change took is no longer
+  // hers to bring back, which would put back in Grace's name a deletion Grace withdrew.
+  it('refuses bringing back the form an editor took once its writer has changed it', () => {
+    const opened = room({ ada: EDITOR, grace: SUGGESTER });
+    const { ada, grace } = opened.writers;
+    const beta = textAt(grace.state.doc, 'beta');
+    grace.select(beta, beta + 'beta gamma delta'.length);
+    grace.key('Backspace');
+    opened.sync();
+    const taken = ada.state.doc;
+    const gamma = textAt(ada.state.doc, 'gamma');
+    ada.raw(ada.state.tr.delete(gamma, gamma + 'gamma'.length));
+    opened.sync();
+    const delta = textAt(grace.state.doc, 'delta');
+    grace.raw(grace.state.tr.removeMark(delta, delta + 'delta'.length, schema.marks.deletion));
+    opened.sync();
+    expect(listSuggestions(opened.room() as Node)).toMatchObject([
+      { author: 'grace', deleted: 'beta  ' },
+    ]);
+    // Ada sends the paragraph as it was before her deletion, Grace's whole deletion with it.
+    const paragraph = (doc: Node) => {
+      const $alpha = doc.resolve(textAt(doc, 'alpha'));
+      return { from: $alpha.start(), to: $alpha.end() };
+    };
+    const was = paragraph(taken);
+    const now = paragraph(ada.state.doc);
+    ada.raw(ada.state.tr.replace(now.from, now.to, taken.slice(was.from, was.to)));
+    opened.sync();
+    expect(opened.refused.concat(opened.conflicted)).toEqual(['ada']);
+    expect(listSuggestions(opened.room() as Node)).toMatchObject([
+      { author: 'grace', deleted: 'beta  ' },
+    ]);
+  });
+
   // Other text written under the deletion is no restoration: the room answers it as typing it
   // cannot tell from text typed unseen, a conflict, not a cut-off, after which the editor's reload
   // writes the text again as typed.

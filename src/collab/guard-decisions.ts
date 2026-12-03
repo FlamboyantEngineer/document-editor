@@ -38,6 +38,28 @@ function remember(own: Map<string, string[]>, id: string, signature: string): vo
   own.set(id, [...forms, signature].slice(-FORMS));
 }
 
+type ProposalIndex = ReturnType<typeof readGuardProposals>;
+
+// Forgets, for every writer but the one whose change it is, the suggestions the change adds, takes
+// away or changes: an undo of theirs no longer brings one back as it was, and an earlier form sent
+// alone would put back in its writer's name what that writer, or another, has changed since.
+function forgetChanged(
+  taken: Map<string, Map<string, string[]>>,
+  change: { actor: string; previous: ProposalIndex; next: ProposalIndex },
+): void {
+  const { actor, previous, next } = change;
+  const changed = new Set<string>();
+  for (const [id, { signature }] of previous.byId)
+    if (next.byId.get(id)?.signature !== signature) changed.add(id);
+  for (const id of next.byId.keys()) if (!previous.byId.has(id)) changed.add(id);
+  if (changed.size === 0) return;
+  for (const [writer, own] of taken) {
+    if (writer === actor) continue;
+    for (const id of changed) own.delete(id);
+    if (own.size === 0) taken.delete(writer);
+  }
+}
+
 export function createGuardDecisions(): GuardDecisions {
   const taken = new Map<string, Map<string, string[]>>();
   return {
@@ -45,6 +67,7 @@ export function createGuardDecisions(): GuardDecisions {
     record(actor, { before, after, author }) {
       const previous = readGuardProposals(before);
       const next = readGuardProposals(after);
+      forgetChanged(taken, { actor, previous, next });
       const own = taken.get(actor) ?? new Map<string, string[]>();
       for (const [id, { suggestion, signature }] of previous.byId) {
         const kept = next.byId.get(id);
