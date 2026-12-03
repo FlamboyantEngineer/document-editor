@@ -1,6 +1,7 @@
 import type { Node } from 'prosemirror-model';
 import { breakOf } from '../engine/suggested-breaks.js';
 import { listSuggestions, type Suggestion } from '../engine/suggestion-decisions.js';
+import { breakReading, holdsBreak, sameBlocks } from './guard-break-reading.js';
 import type { GuardPermissions } from './guard-comments.js';
 import { mayChangeOthersSuggestions } from './guard-others.js';
 import { createGuardPositions, type GuardPositions } from './guard-positions.js';
@@ -218,24 +219,6 @@ interface AnchorCheck {
 const textOf = (content: Node, { from, to }: { from: number; to: number }) =>
   content.textBetween(from, to, '\n', '\ufffc');
 
-/**
- * A suggestion's text with a line feed before each block that starts in it, left out only before a
- * block holding a suggested break that `other` does not hold: a break added or taken back is the
- * one difference two readings may show, so a join or split without a record still counts.
- */
-function breakReading(content: Node, range: { from: number; to: number }, other: Node) {
-  let text = '';
-  content.nodesBetween(range.from, range.to, (node, pos) => {
-    if (!node.isBlock || !(node.isTextblock || node.isLeaf)) return node.isBlock;
-    const id = breakOf(node)?.id;
-    if (pos >= range.from && (!id || holdsBreak(other, id))) text += '\n';
-    const end = Math.min(range.to, pos + node.nodeSize);
-    text += content.textBetween(Math.max(range.from, pos), end, '', '\ufffc');
-    return false;
-  });
-  return text;
-}
-
 // The pending split or join whose struck block holds a position, if any.
 function struckSplitAt(content: Node, pos: number): string | null {
   const block = content.resolve(pos).parent;
@@ -269,7 +252,8 @@ function movedWithSplit(
   if (textOf(before, held) !== textOf(after, now)) {
     // A suggested break added inside its text, or one taken out of it again, moves part of its
     // text into another block, its words the same.
-    return breakReading(before, held, after) === breakReading(after, now, before);
+    const whole = ({ from, to }: { from: number; to: number }) => ({ from, to });
+    return breakReading(before, whole(held), after) === breakReading(after, whole(now), before);
   }
   const decided = struckSplitAt(before, held.from);
   const restored = struckSplitAt(after, now.from);
@@ -329,16 +313,6 @@ function breakAt(content: Node, pos: number): string | null {
   return breakOf(content.resolve(pos).parent)?.id ?? null;
 }
 
-// Whether a suggested break is still pending in a document.
-function holdsBreak(content: Node, id: string): boolean {
-  let found = false;
-  content.descendants((node) => {
-    found ||= breakOf(node)?.id === id;
-    return !found && !node.isTextblock;
-  });
-  return found;
-}
-
 /** Remaining foreign proposals cannot be relocated or repurposed through another capability. */
 export function hasGuardAnchors(
   anchors: readonly GuardAnchor[],
@@ -372,13 +346,27 @@ export function hasGuardAnchors(
         textOf(options.before, before) === textOf(content, suggestion)
       );
     }
-    if (isAnchored(anchor, suggestion, { content, positions: options.positions() })) return true;
-    return (
-      !!before &&
-      !!options.before &&
-      movedWithSplit({ before: options.before, after: content }, before, suggestion)
-    );
+    return staysHeld({ anchor, suggestion, before }, content, options);
   });
+}
+
+/**
+ * Whether a foreign proposal is where its anchor holds it, holding the same blocks, or moved with a
+ * split, a join or a suggested break that a decision or its writer moved it with.
+ */
+function staysHeld(
+  {
+    anchor,
+    suggestion,
+    before,
+  }: { anchor: GuardAnchor; suggestion: Suggestion; before?: Suggestion },
+  content: Node,
+  options: AnchorCheck,
+): boolean {
+  const pair = options.before ? { before: options.before, after: content } : null;
+  if (isAnchored(anchor, suggestion, { content, positions: options.positions() }))
+    return !before || !pair || sameBlocks(pair, before, suggestion);
+  return !!before && !!pair && movedWithSplit(pair, before, suggestion);
 }
 
 // Whether a suggestion is where its anchor holds it.

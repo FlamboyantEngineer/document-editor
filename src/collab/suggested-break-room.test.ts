@@ -130,4 +130,46 @@ describe('a suggested break inside another writer’s suggestion, in a guarded r
       expect(shared?.textBetween(0, shared.content.size, '|')).toBe('LL|MM|NN');
     });
   }
+
+  it('DOCE-COLLAB-7.2 refuses a join without a record inside another writer’s suggestion whose ends stay', () => {
+    const lin = { type: 'insertion', attrs: { id: 'c0000042', author: 'lin' } };
+    const { writers, sync, refused, room } = guardedWriters(
+      [
+        {
+          type: 'paragraph',
+          attrs: { id: 'a0000001' },
+          content: [
+            { type: 'text', text: 'one ' },
+            { type: 'text', text: 'LL', marks: [lin] },
+          ],
+        },
+        {
+          type: 'paragraph',
+          attrs: { id: 'a0000002' },
+          content: [
+            { type: 'text', text: 'MM', marks: [lin] },
+            { type: 'text', text: ' two' },
+          ],
+        },
+      ],
+      {
+        lin: SUGGESTER,
+        grace: { edit: true, suggest: true, comment: true, decide: false, suggesting: true },
+      },
+    );
+    const { grace } = writers;
+    sync();
+    // In one change, Grace suggests a break inside lin's insertion and joins its two paragraphs
+    // with no record, the suggestion's first and last letters where they were.
+    const tr = grace.state.tr.split(textAt(grace.state.doc, 'LL') + 1);
+    const parted = tr.doc.resolve(textAt(tr.doc, 'L', 1)).before();
+    tr.setNodeAttribute(parted, 'id', 'b0000001');
+    setBreak(tr, parted, breakRecord('insert', 's0000001', 'grace'));
+    grace.raw(tr.join(textAt(tr.doc, 'MM') - 1));
+    expect(grace.state.doc.textBetween(0, grace.state.doc.content.size, '|')).toBe('one L|LMM two');
+    sync();
+    expect(refused).toEqual(['grace']);
+    const shared = room();
+    expect(shared?.textBetween(0, shared.content.size, '|')).toBe('one LL|MM two');
+  });
 });
