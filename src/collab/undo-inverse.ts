@@ -6,7 +6,14 @@
 
 import type { Node } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
-import { type Mappable, Mapping, ReplaceStep, replaceStep, type Step } from 'prosemirror-transform';
+import {
+  type Mappable,
+  Mapping,
+  ReplaceAroundStep,
+  ReplaceStep,
+  replaceStep,
+  type Step,
+} from 'prosemirror-transform';
 import type { LoggedStep, Range, StepLog } from './undo-log.js';
 
 /** An undo made as steps: the change, and whether it kept a block for another writer's text. */
@@ -112,6 +119,13 @@ type Applied = 'applied' | 'kept' | 'failed';
 const applyExactly = (tr: Transaction, step: Step): Applied =>
   tr.maybeStep(step).failed ? 'failed' : 'applied';
 
+// A lift, wrap or retype taken back that no longer applies, because another writer has since
+// removed or changed the blocks around it, such as the list a lifted item came out of, leaves the
+// block as it now is, kept for them: reverting by items would put its text back into blocks no
+// longer there.
+const applyAround = (tr: Transaction, step: ReplaceAroundStep): Applied =>
+  tr.maybeStep(step).failed ? 'kept' : 'applied';
+
 // Applies a step as it is. A join or a deletion of blocks whose edges others' changes have moved
 // that no longer applies deletes the same range, fitted to the blocks there; a fitted deletion that
 // changes nothing, as a join into a block another writer has retyped or wrapped since, keeps that
@@ -138,6 +152,7 @@ function applyKeeping(
   step: Step,
   { inline, kept }: { inline: boolean; kept: Range[] },
 ): Applied {
+  if (step instanceof ReplaceAroundStep) return applyAround(tr, step);
   if (!(step instanceof ReplaceStep) || step.from === step.to) return applyExactly(tr, step);
   const range: Range = [step.from, step.to];
   const inside = kept.filter(([from, to]) => to > from && from < range[1] && to > range[0]);
