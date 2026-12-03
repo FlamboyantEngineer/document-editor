@@ -5,7 +5,7 @@ import { wrapIn } from 'prosemirror-commands';
 import { Fragment, type Node, type NodeType, Slice } from 'prosemirror-model';
 import { wrapInList } from 'prosemirror-schema-list';
 import { EditorState, TextSelection } from 'prosemirror-state';
-import { type ReplaceStep, Transform } from 'prosemirror-transform';
+import { ReplaceStep, Transform } from 'prosemirror-transform';
 import { describe, expect, it } from 'vitest';
 import { readFixture } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
@@ -264,5 +264,80 @@ describe('a local join whose ends another writer split apart (DOCE-COLLAB-4.13)'
     });
     expect(tr.doc.textBetween(0, tr.doc.content.size, '|')).toBe('aaaa |bbbb |Xcccc|dddd');
     expect(rebased?.lost).toBe(true);
+  });
+});
+
+describe('a local deletion from the first block of a flow, keeping typing inside it (DOCE-COLLAB-4.13)', () => {
+  const para = (id: string, text: string) => ({
+    type: 'paragraph',
+    attrs: { id },
+    content: [{ type: 'text', text }],
+  });
+  const NESTED = readFixture({
+    formatVersion: 1,
+    sections: [
+      {
+        name: null,
+        content: [
+          para('h0000001', 'aaaa'),
+          {
+            type: 'bulletList',
+            attrs: { id: 'h0000002' },
+            content: [
+              {
+                type: 'listItem',
+                attrs: { id: 'h0000003' },
+                content: [
+                  para('h0000004', 'bbbb'),
+                  {
+                    type: 'orderedList',
+                    attrs: { id: 'h0000005' },
+                    content: [
+                      {
+                        type: 'listItem',
+                        attrs: { id: 'h0000006' },
+                        content: [para('h0000007', 'cccc')],
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  } as unknown as DocumentFile);
+  const count = (doc: Node, type: string) => {
+    let found = 0;
+    doc.descendants((node) => {
+      if (node.type.name === type) found += 1;
+      return !node.isTextblock;
+    });
+    return found;
+  };
+
+  it('DOCE-COLLAB-4.13 DOCE-COLLAB-6.10 opens the blocks its range opened once, on the same page', () => {
+    // As the editor deletes from the start of the first block to the start of a nested item: the
+    // range opens at the flow container, and the slice opens it, its list and its item again.
+    const content = NESTED.resolve(startOf(NESTED, 'aaaa')).before();
+    const nested = startOf(NESTED, 'bbbb') + 6;
+    const container = NESTED.nodeAt(content) as Node;
+    const list = container.child(1);
+    const item = list.child(0);
+    const empty = item.child(0).type.create();
+    const opened = container.copy(
+      Fragment.from(list.copy(Fragment.from(item.copy(Fragment.from(empty))))),
+    );
+    const local = [new ReplaceStep(content, nested, new Slice(Fragment.from(opened), 0, 3))];
+    const shared = new Transform(NESTED).insert(
+      startOf(NESTED, 'bbbb') + 3,
+      schema.text('X'),
+    ).steps;
+    const tr = new Transform(local.reduce((doc, step) => step.apply(doc).doc as Node, NESTED));
+    const rebased = rebaseSteps(tr, { base: NESTED, local, shared, flow: true });
+    expect(rebased?.lost).toBe(false);
+    expect(count(tr.doc, 'page')).toBe(1);
+    expect(tr.doc.textBetween(0, tr.doc.content.size, '|')).toMatch(/^\|*X\|+cccc$/u);
   });
 });

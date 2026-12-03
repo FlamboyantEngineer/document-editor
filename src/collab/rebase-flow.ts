@@ -117,9 +117,13 @@ export function keptAcross(doc: Node, step: ReplaceStep, spans: readonly Span[])
     from = Math.max(from, span.to);
   }
   if (from < step.to) parts.push({ from, to: step.to });
+  // The step's slice opens the structure its range opened, so it replaces the first part, which
+  // starts where the step did; put in front of that part, it would open that structure twice.
+  const first = parts[0]?.from === step.from ? parts.shift() : undefined;
   const tr = new Transform(doc);
   for (const part of parts.reverse()) tr.delete(part.from, part.to);
-  if (step.slice.size > 0) tr.replace(step.from, step.from, step.slice);
+  if (first) tr.replace(first.from, first.to, step.slice);
+  else if (step.slice.size > 0) tr.replace(step.from, step.from, step.slice);
   return tr.steps.length > 0 ? tr.steps : [new ReplaceStep(step.from, step.from, Slice.empty)];
 }
 
