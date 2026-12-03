@@ -1,6 +1,7 @@
 // Keeping each footnote's marker and entry together after a change: one entry per marker, in its
-// page's footnote area, in marker order. A cut entry's text is kept, so a pasted marker gets it back,
-// and a copied marker becomes a footnote of its own with a copy of the text.
+// page's footnote area, a new one before those cited after it. A cut entry's text is kept, so a
+// pasted marker gets it back, and a copied marker becomes a footnote of its own with a copy of the
+// text.
 
 import { Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
@@ -130,8 +131,11 @@ function strandedEntries(
   return new Set(unmarked.filter(([id]) => old.get(id)?.marker === null).map(([id]) => id));
 }
 
-// A footnote area's entries: the first entry of each footnote cited in its section and the missing
-// ones, in rank.
+// A footnote area's entries: the first entry of each footnote cited in its section, in the order
+// they stand, and each missing one before the first entry of a footnote cited after it. Entries in
+// place are not put in marker order again: two writers' footnotes added at once can leave them out
+// of it, and each writer moving the same entry at the same moment would add a copy of it to the
+// room. The pages list a page's entries in the order they are cited (DOCE-PAGINATION-7.2).
 function areaContent(
   area: Scan['areas'][number],
   { scanned, ranked }: { scanned: Scan; ranked: Ranked },
@@ -145,19 +149,23 @@ function areaContent(
     if (stays && first?.pos === area.pos + 1 + offset) listed.push(entry);
   });
   const entryType = area.node.type.schema.nodes.footnote_entry;
-  for (const add of missing.filter((item) => item.area === area.pos))
-    if (entryType) listed.push(entryType.create({ footnoteId: add.id }, add.body));
-  const rank = (node: ProseMirrorNode) => ranks.get(idOf(node) ?? '') ?? ranks.size;
-  return Fragment.from(listed.sort((a, b) => rank(a) - rank(b)));
+  const rank = (id: string | null) => ranks.get(id ?? '') ?? ranks.size;
+  for (const add of missing.filter((item) => item.area === area.pos)) {
+    const after = listed.findIndex((node) => rank(idOf(node)) > rank(add.id));
+    const entry = entryType?.create({ footnoteId: add.id }, add.body);
+    if (entry) listed.splice(after < 0 ? listed.length : after, 0, entry);
+  }
+  return Fragment.from(listed);
 }
 
 /**
  * Puts the footnotes back in order: an entry whose marker the changes took is removed and its text
- * kept, an entry with text that came without a marker stays, after the others (DOCE-FOOTNOTES-1.9), a
- * marker with no entry gets one (with its kept text, if any), a marker in another section than its
- * entry takes the entry there with its text, a copied marker gets a new id and a copy of the text,
- * an entry repeated for one id is removed, and each footnote area lists its entries in marker
- * order. Returns whether it changed the document, and the text it kept.
+ * kept, an entry with text that came without a marker stays where it is (DOCE-FOOTNOTES-1.9), a
+ * marker with no entry gets one (with its kept text, if any) before the entries of footnotes cited
+ * after it, a marker in another section than its entry takes the entry there with its text, a
+ * copied marker gets a new id and a copy of the text, an entry repeated for one id is removed, and
+ * the entries in place keep their order. Returns whether it changed the document, and the text it
+ * kept.
  */
 export function reconcileFootnotes(
   tr: Transaction,

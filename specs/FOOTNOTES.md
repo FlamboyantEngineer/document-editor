@@ -6,7 +6,7 @@ Inserting footnotes, keeping their entries with their markers and in order, numb
 
 ### DOCE-FOOTNOTES-1.1 - Inserting a footnote
 
-`insertFootnote()` shall insert a footnote at the caret: its marker in the text, in place of the selection, and an empty entry in the footnote area of the page, before the entries of footnotes cited after it, so the area lists its entries in marker order, with the caret in the entry; its view numbers both (DOCE-FOOTNOTES-2.2). A marker inserted inside a comment or a suggestion, whose marks the text on both sides of the caret carries, takes those marks, so it belongs to that comment or suggestion. Mod-Alt-F inserts one. An entry is one run of text: it takes inline formatting, the toolbar offers no block objects in it, Enter and Shift+Enter add nothing, and an entry whose text is all deleted stays, empty, while its marker does.
+`insertFootnote()` shall insert a footnote at the caret: its marker in the text, in place of the selection, and an empty entry in the footnote area of the page, before the entries of footnotes cited after it, with the caret in the entry; its view numbers both (DOCE-FOOTNOTES-2.2). A marker inserted inside a comment or a suggestion, whose marks the text on both sides of the caret carries, takes those marks, so it belongs to that comment or suggestion. Mod-Alt-F inserts one. An entry is one run of text: it takes inline formatting, the toolbar offers no block objects in it, Enter and Shift+Enter add nothing, and an entry whose text is all deleted stays, empty, while its marker does.
 
 Implementation: `src/engine/footnotes.ts`, `src/engine/document-editing.ts`
 Verification: `src/engine/footnotes.test.ts`, `e2e/objects.spec.ts`, `e2e/session.spec.ts`
@@ -27,7 +27,7 @@ After each of the writer's changes, `createFootnotes()`, which the editing plugi
 - a marker in another section than its entry, as after its paragraph is moved there, takes the entry to its own footnote area, with its text;
 - a marker repeated for one id, as a copy and paste makes, keeps its id where the original was, and each copy becomes a footnote of its own with a new id and a copy of the text; markers that already shared one id before the change keep it (DOCE-FOOTNOTES-1.9);
 - an entry repeated for one id is deleted;
-- each footnote area lists its entries in marker order.
+- an entry it adds goes before the entries of footnotes cited after it, and the entries already in place keep their order. Two writers' footnotes added at once can leave an area out of marker order; putting it back would move entries, and two writers moving the same entry at the same moment would each add a copy of it to the room. The pages list a page's entries in the order the page cites them (DOCE-PAGINATION-7.2).
 
 It sets no number: each view numbers the footnotes it shows (DOCE-FOOTNOTES-2.2).
 
@@ -75,7 +75,7 @@ Verification: `src/engine/suggested-footnotes.test.ts`
 
 Two writers' changes at the same moment, or a room stored before markers were kept with their paragraphs, can leave a footnote entry without its marker, or two markers for one footnote. A join deletes only the paragraph's marker (DOCE-COLLAB-6.10), so the footnote's marker stays with its text. Every writer's editor shall treat them alike, so one writer's unrelated change never decides for the others:
 
-- an entry with text that had no marker before a writer's change stays where it is, after the entries of its footnote area, with its text, whatever that writer changes elsewhere, so a marker that comes back with its id finds it; an empty one is deleted with the writer's next change. No reader's pages draw it (DOCE-PAGINATION-7.29), and the stored document, which keeps a footnote's text with its marker, leaves it out;
+- an entry with text that had no marker before a writer's change stays where it is in its footnote area, with its text, whatever that writer changes elsewhere, so a marker that comes back with its id finds it; an empty one is deleted with the writer's next change. No reader's pages draw it (DOCE-PAGINATION-7.29), and the stored document, which keeps a footnote's text with its marker, leaves it out;
 - two or more markers that cite one footnote before a writer's change keep citing it: the footnote keeps its one entry, listed at its first marker and numbered by it, and every marker of it shows that number.
 
 Implementation: `src/engine/footnote-reconcile.ts`
