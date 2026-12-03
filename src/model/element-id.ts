@@ -9,3 +9,13 @@ export function createElementId(): string {
   const [value = 0] = crypto.getRandomValues(new Uint32Array(1));
   return value.toString(16).padStart(8, '0');
 }
+
+/** An element id made from a text, the same for every reader: eight hex digits of its FNV-1a hash. */
+export function derivedId(text: string): string {
+  let hash = 0x811c9dc5;
+  for (const char of text) {
+    hash ^= char.charCodeAt(0);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, '0');
+}

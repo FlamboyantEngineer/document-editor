@@ -43,7 +43,6 @@ const EDITING_KEYS = [
 const TABLE_KEYS = [
   'table-column-resize',
   'table-row-resize',
-  'table-evenness',
   'selectingCells',
   'table-pointer',
   'plugin',

@@ -15,6 +15,7 @@ import { diffNodes } from '../collab/diff.js';
 import { readRefused, type RefusedReading } from '../collab/refused-content.js';
 import { createRoomScope, resolveRoomScope, type RoomScope } from '../collab/room-scope.js';
 import { createCollabSync, getCollabSync } from '../collab/sync.js';
+import { tablesOf } from '../collab/table-diff.js';
 import { createCollabUndo } from '../collab/undo.js';
 import { createPresence } from '../engine/presence.js';
 import { markRemote } from '../engine/transaction-kind.js';
@@ -134,8 +135,10 @@ export function bindRoom(shared: unknown, options: RoomBindingOptions): RoomBind
       const held = heldFor(state);
       if (held === undefined || held?.eq(state.doc)) return;
       doc.transact(() => {
-        if (held) scope.content.applyDelta(diffNodes(held, state.doc) as never);
-        else writeContent(scope.content, state.doc);
+        if (held) {
+          const tables = tablesOf(scope.content);
+          scope.content.applyDelta(diffNodes(held, state.doc, { tables }) as never);
+        } else writeContent(scope.content, state.doc);
       });
     },
     refused: (previous, refused) =>
@@ -157,7 +160,9 @@ export function bindRoom(shared: unknown, options: RoomBindingOptions): RoomBind
       doc.transact(() => {
         meta.setAttr(TEMPLATE_ATTR, pin as never);
         if (held && moved && !moved.eq(held)) {
-          scope.content.applyDelta(diffNodes(held, moved) as never);
+          scope.content.applyDelta(
+            diffNodes(held, moved, { tables: tablesOf(scope.content) }) as never,
+          );
         }
       }, origin);
     },

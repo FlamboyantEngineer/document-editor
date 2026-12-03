@@ -7,10 +7,10 @@
 import type * as Y from '@y/y';
 import * as delta from 'lib0/delta';
 import type { NodeType, Schema } from 'prosemirror-model';
+import { derivedId } from '../model/element-id.js';
 import type { AnyDelta } from './delta.js';
 import {
   type BlockShape,
-  derivedId,
   flowBlocksOf,
   orphanIdOf,
   readShapes,

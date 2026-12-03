@@ -56,10 +56,14 @@ export async function lineMismatches(
   return problems;
 }
 
-/** The first places two values differ, as paths. */
+// A table's column names and its cells' columns, which the stored document does not hold, so a
+// fresh layout of it names its columns otherwise (DOCE-TABLES-1.8).
+const COLUMN_NAMES = /\.attrs\.columns?$/u;
+
+/** The first places two values differ, as paths, leaving out tables' column names. */
 export function differences(a: unknown, b: unknown, path = '', found: string[] = []): string[] {
   if (found.length >= 6) return found;
-  if (Object.is(a, b)) return found;
+  if (Object.is(a, b) || COLUMN_NAMES.test(path)) return found;
   if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) {
     found.push(
       `${path || '.'}: ${JSON.stringify(a)?.slice(0, 160)} != ${JSON.stringify(b)?.slice(0, 160)}`,

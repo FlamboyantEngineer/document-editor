@@ -102,6 +102,19 @@ function isFlowTwin(type: Y.Type): boolean {
   return contentSignature(before) === contentSignature(item);
 }
 
+// The cells of a table row that share a column with another, which two writers wrote into one
+// empty read cell at once leave: the table's reading gives their blocks their ids
+// (DOCE-TABLES-1.8), so they are not repaired here.
+function doubledCells(row: Y.Type): Set<Y.Type> {
+  if (String(row.name) !== 'table_row') return new Set();
+  const byColumn = new Map<unknown, Y.Type[]>();
+  for (const cell of childTypes(row)) {
+    const column: unknown = cell.getAttr('column');
+    byColumn.set(column, [...(byColumn.get(column) ?? []), cell]);
+  }
+  return new Set([...byColumn.values()].filter((cells) => cells.length > 1).flat());
+}
+
 /**
  * The blocks a change left with an id an earlier block holds, in document order, with the id each
  * takes; none when the change inserted no block and set no id. A flowing block's id is on its marker, and a block is a twin of the one before it in its flow by what each holds up to
@@ -124,7 +137,9 @@ export function repeatedIdRepairs(
     } else if (typeof id === 'string') seen.add(id);
     if (GENERATED_CONTAINERS.has(String(type.name))) return;
     let before: Y.Type | undefined;
+    const doubled = doubledCells(type);
     for (const child of childTypes(type)) {
+      if (doubled.has(child)) continue;
       walk(child, before);
       before = child;
     }
