@@ -115,7 +115,9 @@ const elementId = (node: Node): string | null => {
 
 // A node's key: its element id, or for a block with none of its own, such as a table's figure, the
 // id of the child it is built around, a block before a textblock, so that two such blocks pair by
-// what they hold, not by their place. A block whose children carry no id, as a page, keeps its type.
+// what they hold, not by their place. A block whose children carry no id, as a page, keeps its type
+// and the attributes a suggestion of it leaves alone: a table suggested for deletion is the table it
+// was (DOCE-SUGGESTIONS-1.4).
 const idKey = (node: Node): string => {
   let id = elementId(node);
   if (id === null && !node.isTextblock) {
@@ -123,8 +125,12 @@ const idKey = (node: Node): string => {
     const held = children.find((child) => !child.isTextblock && elementId(child) !== null);
     id = elementId(held ?? children.find((child) => elementId(child) !== null) ?? node);
   }
-  return id ?? `${node.type.name}${JSON.stringify(node.attrs)}`;
+  if (id !== null) return id;
+  const own = Object.entries(node.attrs).filter(([key]) => !SUGGESTION_ATTRS.test(key));
+  return `${node.type.name}${JSON.stringify(own)}`;
 };
+
+const SUGGESTION_ATTRS = /^(suggestion|dataAuthor$|dataAiSession$)/;
 
 // One unit of a run of entries: a marker, a character, an inline node or an embedded block, with
 // a key equal units share and the entry and node it comes from.
