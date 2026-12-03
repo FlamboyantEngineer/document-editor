@@ -186,6 +186,21 @@ export function grown(own: readonly Span[], map: StepMap): Span[] {
   return spans;
 }
 
+// The inline parts of the spans the shared steps inserted: a span that also changed the blocks around
+// it, as typing at the start of a list item the same change moved, keeps the text in each block.
+function inlineParts(doc: Node, spans: readonly Span[]): Span[] {
+  const parts: Span[] = [];
+  for (const span of spans)
+    doc.nodesBetween(span.from, span.to, (node, pos) => {
+      if (!node.inlineContent) return true;
+      const from = Math.max(span.from, pos + 1);
+      const to = Math.min(span.to, pos + node.nodeSize - 1);
+      if (to > from) parts.push({ from, to });
+      return false;
+    });
+  return parts;
+}
+
 // Whether text the shared steps inserted is inline content whose flow container a local step
 // leaves: the step deletes no container it is in whole, as a table deleted whole takes its cells.
 function leavesContainer(doc: Node, step: Step & Span, span: Span): boolean {
@@ -200,7 +215,7 @@ function leavesContainer(doc: Node, step: Step & Span, span: Span): boolean {
  * where the deletion leaves that text's flow container; null when it keeps none.
  */
 export function keptAcross(doc: Node, step: ReplaceStep, spans: readonly Span[]): Step[] | null {
-  const kept = spans.filter(
+  const kept = inlineParts(doc, spans).filter(
     (span) => span.to > step.from && span.from < step.to && leavesContainer(doc, step, span),
   );
   if (kept.length === 0) return null;
@@ -238,7 +253,7 @@ export function keptAround(
   const { structure } = step.toJSON() as { structure?: boolean };
   const $from = doc.resolve(step.from);
   if (structure === true || !$from.parent.inlineContent) return null;
-  const kept = spans
+  const kept = inlineParts(doc, spans)
     .filter((span) => span.from >= step.from && span.from < step.gapFrom)
     .map((span) => ({ from: span.from, to: Math.min(span.to, step.gapFrom) }))
     .filter((span) => inOneTextblock(doc, span) && leavesContainer(doc, step, span));
