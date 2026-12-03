@@ -1,7 +1,7 @@
 // A guard checks each reading against the schema where a change made new nodes (DOCE-COLLAB-7.2):
 // a node a change leaves alone stays valid, and every node whose content changed is new, so a node
 // left behind by what changed around it is checked through its new parent.
-import type { Node, NodeType } from 'prosemirror-model';
+import { Node, type NodeType } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import { documentSchema as schema } from '../../test/document-markup.js';
 import { checkReading } from './guard-check.js';
@@ -56,5 +56,15 @@ describe('the guard’s check of a reading', () => {
     if (!strong) throw new Error('No strong mark in the schema.');
     const code = nodeType('code_block').create(null, schema.text('let a = 1;', [strong]));
     expect(() => checkReading(code)).toThrow(RangeError);
+  });
+
+  it('DOCE-COLLAB-7.2 refuses a node with an attribute its type does not define', () => {
+    const plain = paragraph('Plain text');
+    checkReading(plain);
+    // Built past the schema, as no change the replay reads makes it.
+    const Built = Node as unknown as new (...args: unknown[]) => Node;
+    const odd = new Built(plain.type, { ...plain.attrs, unknown: 'x' }, plain.content, plain.marks);
+    expect(() => checkReading(odd)).toThrow(RangeError);
+    expect(() => odd.check()).toThrow(RangeError);
   });
 });
