@@ -370,3 +370,34 @@ describe('typing whose block the shared steps replaced, refitted (DOCE-COLLAB-4.
     expect(startOf(tr.doc, 'X')).toBe(caption);
   });
 });
+
+describe('a local deletion of the writer’s own typing between texts another writer typed (DOCE-COLLAB-4.13)', () => {
+  it('DOCE-COLLAB-4.13 deletes it, though their two texts touch around it', () => {
+    const base = readFixture({
+      formatVersion: 1,
+      sections: [
+        {
+          name: null,
+          content: [
+            {
+              type: 'paragraph',
+              attrs: { id: 'a0000001' },
+              content: [{ type: 'text', text: 'abcdef' }],
+            },
+          ],
+        },
+      ],
+    } as DocumentFile);
+    const text = startOf(base, 'abcdef') + 1;
+    const local = new Transform(base)
+      .insert(text + 3, schema.text('MN'))
+      .delete(text + 3, text + 5).steps;
+    // The other writer replaced c, then d: their two texts touch, and the typing lands between.
+    const shared = new Transform(base)
+      .replaceWith(text + 2, text + 3, schema.text('XX'))
+      .replaceWith(text + 4, text + 5, schema.text('YY')).steps;
+    const tr = new Transform(local.reduce((doc, each) => each.apply(doc).doc as Node, base));
+    rebaseSteps(tr, { base, local, shared, flow: true });
+    expect(tr.doc.textBetween(0, tr.doc.content.size)).toBe('abXXYYef');
+  });
+});

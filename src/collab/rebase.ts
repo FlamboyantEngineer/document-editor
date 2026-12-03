@@ -198,11 +198,26 @@ function placing(
   return placedSteps(tr, mapped, { spans, flow });
 }
 
-// Spans of the shared steps' text, moved through a step's map.
-const moved = (spans: readonly Span[], map: StepMap): Span[] =>
-  spans
-    .map((span) => ({ from: map.map(span.from, 1), to: map.map(span.to, -1) }))
-    .filter((span) => span.to > span.from);
+// Spans of the shared steps' text, moved through a local step's map, less what that step inserted
+// inside them, which is the writer's own text.
+function moved(spans: readonly Span[], map: StepMap): Span[] {
+  const inserted: Span[] = [];
+  map.forEach((...[, , from = 0, to = 0]: number[]) => {
+    if (to > from) inserted.push({ from, to });
+  });
+  return spans.flatMap((span) => {
+    const parts: Span[] = [];
+    let from = map.map(span.from, 1);
+    const to = map.map(span.to, -1);
+    for (const cut of inserted) {
+      if (cut.to <= from || cut.from >= to) continue;
+      if (cut.from > from) parts.push({ from, to: cut.from });
+      from = Math.max(from, cut.to);
+    }
+    if (to > from) parts.push({ from, to });
+    return parts;
+  });
+}
 
 // A local step that did not apply where it mapped, made again with its range fitted, or on the
 // flowing layout its text deleted again where that text now stands (DOCE-COLLAB-4.13); null when
