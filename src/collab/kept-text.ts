@@ -7,6 +7,7 @@
 
 import type { Node, Slice } from 'prosemirror-model';
 import { ReplaceStep, StepMap } from 'prosemirror-transform';
+import { tableMatches } from './common-units.js';
 
 // The furthest two runs of units may differ for a match to be looked for: past it, the change is
 // mostly new text and the replacement maps as a whole.
@@ -119,9 +120,14 @@ function shortestMatches(a: readonly string[], b: readonly string[]): [number, n
 
 /**
  * The units `a` and `b` share, as index pairs in increasing order: their common start and end, and
- * between them the shortest edit script's; null when the middles differ by more than `MAX_EDITS`.
+ * between them the shortest edit script's, or, when the middles differ by more than `MAX_EDITS` and
+ * `wide` asks for it, those of their longest common subsequence; null otherwise.
  */
-export function matchUnits(a: readonly string[], b: readonly string[]): [number, number][] | null {
+export function matchUnits(
+  a: readonly string[],
+  b: readonly string[],
+  wide = false,
+): [number, number][] | null {
   let start = 0;
   while (start < a.length && start < b.length && a[start] === b[start]) start += 1;
   let end = 0;
@@ -131,7 +137,8 @@ export function matchUnits(a: readonly string[], b: readonly string[]): [number,
     a[a.length - 1 - end] === b[b.length - 1 - end]
   )
     end += 1;
-  const middle = shortestMatches(a.slice(start, a.length - end), b.slice(start, b.length - end));
+  const runs = [a.slice(start, a.length - end), b.slice(start, b.length - end)] as const;
+  const middle = shortestMatches(...runs) ?? (wide ? tableMatches(...runs) : null);
   if (!middle) return null;
   const pairs: [number, number][] = [];
   for (let index = 0; index < start; index += 1) pairs.push([index, index]);
@@ -216,10 +223,14 @@ function sameEdges(
  * unit of text or leaf the two share in place: a position beside a kept unit maps beside it, wherever
  * the change moved it. Null when they share too little to tell.
  */
-function keptTextMap(before: Node, after: Node, from: number): StepMap | null {
+function keptTextMap(
+  before: Node,
+  after: Node,
+  { from, wide }: { from: number; wide: boolean },
+): StepMap | null {
   const a = unitsOf(before);
   const b = unitsOf(after);
-  const matched = matchUnits(a.keys, b.keys);
+  const matched = matchUnits(a.keys, b.keys, wide);
   const pairs = matched && keptRuns(matched, a, b);
   if (!pairs || pairs.length === 0) return null;
   const ranges: number[] = [];
@@ -249,14 +260,16 @@ function keptTextMap(before: Node, after: Node, from: number): StepMap | null {
 /**
  * A step that replaces a range of `container`'s children whole while its map keeps each unit of text
  * the two sides share in place (DOCE-COLLAB-4.8), so positions inside text that only moved map into
- * its new block. Null when they share too little to tell.
+ * its new block. Null when they share too little to tell. `wide` matches units however much the
+ * two sides differ, for an editor's positions, at a cost a room's guard, which maps none, skips.
  */
 export function keptTextStep(
   container: Node,
   range: { from: number; to: number; removed: Node['content'] },
-  slice: Slice,
+  ...[slice, wide = false]: [Slice, boolean?]
 ): ReplaceStep | null {
-  const map = keptTextMap(container.copy(range.removed), container.copy(slice.content), range.from);
+  const [before, after] = [container.copy(range.removed), container.copy(slice.content)];
+  const map = keptTextMap(before, after, { from: range.from, wide });
   if (!map) return null;
   const step = new ReplaceStep(range.from, range.to, slice);
   Object.defineProperty(step, 'getMap', { value: () => map });

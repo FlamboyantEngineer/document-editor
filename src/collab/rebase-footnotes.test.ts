@@ -49,3 +49,70 @@ describe('footnote entries written again after another writer typed in one', () 
     expect(entryTexts(tr.doc)).toEqual([...typed].reverse());
   });
 });
+
+// A paragraph with a footnote marker between two sentences, and the footnote's entry.
+const NOTED = readFixture({
+  formatVersion: 1,
+  sections: [
+    {
+      name: null,
+      content: [
+        {
+          type: 'paragraph',
+          attrs: { id: 'a0000001' },
+          content: [
+            { type: 'text', text: 'one two three' },
+            {
+              type: 'footnote',
+              attrs: { id: 'fn-a0000002', elementId: 'a0000003' },
+              content: [{ type: 'text', text: 'A note.' }],
+            },
+            { type: 'text', text: ' four five six' },
+          ],
+        },
+      ],
+    },
+  ],
+} as unknown as DocumentFile);
+
+// Where a text starts in a document, the first time.
+function positionOf(doc: Node, value: string): number {
+  let at = -1;
+  doc.descendants((node, pos) => {
+    if (at < 0 && node.isText && node.text?.includes(value)) at = pos + node.text.indexOf(value);
+    return at < 0;
+  });
+  if (at < 0) throw new Error(`No text ${value}.`);
+  return at;
+}
+
+const markers = (doc: Node) => {
+  let count = 0;
+  doc.descendants((node) => {
+    if (node.type.name === 'footnote_reference') count += 1;
+  });
+  return count;
+};
+
+describe('a footnote marker a local deletion took, after another writer deleted the text around it', () => {
+  it('DOCE-COLLAB-4.13 DOCE-FOOTNOTES-1.9 deletes the marker again with the entry the change deleted', () => {
+    const note = positionOf(NOTED, ' four');
+    expect(NOTED.nodeAt(note - 1)?.type.name).toBe('footnote_reference');
+    // Grace deletes the words on both sides of the marker; Ada, meanwhile, from inside the words
+    // before it into those after it, and her editor deletes the marker's entry.
+    const shared = new Transform(NOTED)
+      .delete(note, note + ' four'.length)
+      .delete(positionOf(NOTED, 'two'), note - 1).steps;
+    const { start, node } = area(NOTED);
+    const local = new Transform(NOTED)
+      .delete(start, start + node.content.size)
+      .delete(positionOf(NOTED, 'wo three'), note + ' fo'.length).steps;
+    const tr = new Transform(applied(NOTED, local));
+    const rebased = rebaseSteps(tr, { base: NOTED, local, shared });
+    expect(rebased?.lost).toBe(false);
+    expect(markers(applied(NOTED, shared))).toBe(1);
+    expect(markers(tr.doc)).toBe(0);
+    expect(entryTexts(tr.doc)).toEqual([]);
+    expect(tr.doc.textBetween(0, tr.doc.content.size)).toBe('one  five six');
+  });
+});

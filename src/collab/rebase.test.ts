@@ -36,6 +36,64 @@ const start = (): Node =>
     ],
   });
 
+const paragraph = (id: string, text: string) => ({
+  type: 'paragraph',
+  attrs: { id },
+  content: [{ type: 'text', text }],
+});
+
+// A heading, then a list whose second item nests a list of its own.
+const nested = (): Node =>
+  readFixture({
+    formatVersion: 1,
+    sections: [
+      {
+        name: null,
+        content: [
+          {
+            type: 'heading',
+            attrs: { id: 'a0000001' },
+            content: [{ type: 'text', text: 'Title' }],
+          },
+          {
+            type: 'bulletList',
+            attrs: { id: 'a0000002' },
+            content: [
+              {
+                type: 'listItem',
+                attrs: { id: 'a0000003' },
+                content: [paragraph('a0000004', 'first')],
+              },
+              {
+                type: 'listItem',
+                attrs: { id: 'a0000005' },
+                content: [
+                  paragraph('a0000006', 'second'),
+                  {
+                    type: 'orderedList',
+                    attrs: { id: 'a0000007' },
+                    content: [
+                      {
+                        type: 'listItem',
+                        attrs: { id: 'a0000008' },
+                        content: [paragraph('a0000009', 'third')],
+                      },
+                      {
+                        type: 'listItem',
+                        attrs: { id: 'a000000a' },
+                        content: [paragraph('a000000b', 'fourth')],
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+
 function markType(name: string) {
   const type = documentSchema.marks[name];
   if (!type) throw new Error(`No mark type ${name}.`);
@@ -56,17 +114,19 @@ function positionOf(doc: Node, value: string): number {
 /**
  * Ada and Grace with the editing plugins, each on a Yjs document of their own. `grace` edits and
  * her change reaches Ada's shared document, where it waits, as during Ada's gesture, while Ada
- * edits; then Ada's waiting changes reach her editor and everyone hears of everything.
+ * edits; then Ada's waiting changes reach her editor and everyone hears of everything. Both start
+ * from `begin`.
  */
 function heldWhileAdaEdits(
   grace: (editor: HeadlessEditor) => void,
   ada: (editor: HeadlessEditor) => void,
+  begin: () => Node = start,
 ) {
   const plugins = createDocumentEditing(documentSchema);
-  const adaEditor = headlessEditor(start(), { manual: true, plugins });
+  const adaEditor = headlessEditor(begin(), { manual: true, plugins });
   const graceDoc = new Y.Doc();
   Y.applyUpdate(graceDoc, Y.encodeStateAsUpdate(adaEditor.doc));
-  const graceEditor = headlessEditor(start(), { manual: true, doc: graceDoc, plugins });
+  const graceEditor = headlessEditor(begin(), { manual: true, doc: graceDoc, plugins });
   const pass = (from: HeadlessEditor, to: HeadlessEditor) => {
     Y.applyUpdate(to.doc, Y.encodeStateAsUpdate(from.doc, Y.encodeStateVector(to.doc)), 'network');
   };
@@ -194,5 +254,23 @@ describe('local changes made while another writer’s change waits', () => {
     );
     expect(doc.textBetween(0, doc.content.size)).toBe(SENTENCE);
     expect(suggestionRefusalOf(held)?.reason).toBe('merge');
+  });
+
+  it('DOCE-COLLAB-4.13 keeps text another writer typed in nested list items a deletion from a heading takes meanwhile', () => {
+    const { held, doc } = heldWhileAdaEdits(
+      (grace) => {
+        typeAt(grace, 'second', 'NEW ');
+        typeAt(grace, 'third', 'MORE ');
+      },
+      (ada) => {
+        const from = positionOf(ada.state.doc, 'itle');
+        const tr = ada.state.tr.delete(from, positionOf(ada.state.doc, 'fourth') + 'fou'.length);
+        expect(tr.steps[0]?.constructor.name).toBe('ReplaceAroundStep');
+        ada.dispatch(tr);
+      },
+      nested,
+    );
+    expect(doc.firstChild?.firstChild?.child(1).firstChild?.textContent).toBe('TNEW MORE rth');
+    expect(suggestionRefusalOf(held)).toBeNull();
   });
 });
