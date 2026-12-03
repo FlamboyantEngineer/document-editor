@@ -59,21 +59,28 @@ function typesBesideOwnTakenText(transaction: Y.Transaction): boolean {
   return typed && only;
 }
 
-// Whether a change only inserts text and formats, and deletes nothing but formats.
+// Whether a change only inserts text and formats, and deletes nothing but formats and what the
+// shared texts it types into held, as typing over a selection does. A room may have dropped what
+// the deleted items were, but keeps the text that held them.
 function onlyTypes(transaction: Y.Transaction): boolean {
   let only = true;
-  const visit = (set: Y.IdSet, allows: (item: Y.Item) => boolean) =>
-    Y.iterateStructsByIdSet(transaction, set, (struct) => {
-      only &&= struct instanceof Y.Item && allows(struct);
-    });
-  visit(transaction.insertSet, (item) => isFormat(item) || item.content instanceof Y.ContentString);
-  visit(transaction.deleteSet, isFormat);
+  const typed = new Set<unknown>();
+  Y.iterateStructsByIdSet(transaction, transaction.insertSet, (struct) => {
+    only &&=
+      struct instanceof Y.Item && (isFormat(struct) || struct.content instanceof Y.ContentString);
+    if (struct instanceof Y.Item && struct.content instanceof Y.ContentString)
+      typed.add(struct.parent);
+  });
+  Y.iterateStructsByIdSet(transaction, transaction.deleteSet, (struct) => {
+    only &&= struct instanceof Y.Item && (isFormat(struct) || typed.has(struct.parent));
+  });
   return only;
 }
 
-// Whether a change only types text, some of it inside a deletion another writer suggested that the
-// change did not see: the shared text carries the deletion to it from that writer's markers, so the
-// room reads it as the change laying another writer's deletion over text it typed.
+// Whether a change only types text, over a selection too, some of it inside a deletion another
+// writer suggested that the change's markers do not carry: the shared text carries the deletion to
+// it from that writer's markers, so the room reads it as the change laying another writer's
+// deletion over text it typed.
 function typesInsideUnseenDeletion(transaction: Y.Transaction): boolean {
   return onlyTypes(transaction) && typesUnderUnseenDeletion(transaction);
 }

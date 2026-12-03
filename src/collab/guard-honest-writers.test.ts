@@ -726,11 +726,9 @@ describe('DOCE-COLLAB-4.15 DOCE-COLLAB-7.4 typing inside a deletion suggested at
     expect(writers.grace.state.doc.eq(shared() as Node)).toBe(true);
   });
 
-  // An editor who deleted some of the struck text directly, a decision, restores it under the
-  // deletion, as undoing that does: the restored text takes the deletion from Grace's markers too,
-  // so the room answers it as typing it cannot tell from text typed unseen: a conflict, not a
-  // cut-off, after which the editor's reload writes the text again as typed.
-  it('answers an editor restoring text under the deletion with a conflict too', () => {
+  // An editor deletes "gamma", which Grace suggests deleting, directly, a decision; ada writes text
+  // back under the deletion, as undoing that does.
+  const restoredUnder = (text: string) => {
     const opened = room({ ada: EDITOR, grace: SUGGESTER });
     const { ada, grace } = opened.writers;
     const beta = textAt(grace.state.doc, 'beta');
@@ -741,13 +739,54 @@ describe('DOCE-COLLAB-4.15 DOCE-COLLAB-7.4 typing inside a deletion suggested at
     const struck = ada.state.doc.nodeAt(gamma)?.marks ?? [];
     ada.raw(ada.state.tr.delete(gamma, gamma + 'gamma'.length));
     opened.sync();
-    ada.raw(ada.state.tr.insert(gamma, schema.text('gamma', struck)));
+    ada.raw(ada.state.tr.insert(gamma, schema.text(text, struck)));
     opened.sync();
+    return opened;
+  };
+
+  // Her own admitted change took that part of Grace's suggestion away, so bringing it back as it
+  // was is a restoration (DOCE-COLLAB-7.7). The restored text takes the deletion from Grace's
+  // markers, so Grace's editor takes the deletion off it as off text typed inside it.
+  it('admits an editor bringing back text she deleted from under the deletion, as it was', () => {
+    const opened = restoredUnder('gamma');
+    expect(opened.refused).toEqual([]);
+    expect(opened.conflicted).toEqual([]);
+    expect(textOf(opened.room())).toContain('alpha beta gamma delta');
+    expect(listSuggestions(opened.room() as Node)).toMatchObject([
+      { author: 'grace', deleted: 'beta ' },
+    ]);
+    expect(opened.writers.ada.state.doc.eq(opened.room() as Node)).toBe(true);
+  });
+
+  // Other text written under the deletion is no restoration: the room answers it as typing it
+  // cannot tell from text typed unseen, a conflict, not a cut-off, after which the editor's reload
+  // writes the text again as typed.
+  it('answers an editor writing other text under the deletion with a conflict', () => {
+    const opened = restoredUnder('GAMMA');
     expect(opened.refused).toEqual([]);
     expect(opened.conflicted).toEqual(['ada']);
     expect(listSuggestions(opened.room() as Node)).toMatchObject([
       { author: 'grace', deleted: 'beta ' },
     ]);
+  });
+
+  // Typing over a selection that reaches into the deletion, as a redo of typing over that text does
+  // once Grace has struck it, writes the typed text under her deletion too.
+  it('answers an editor typing over struck text with a conflict, not a cut-off', () => {
+    const opened = room({ ada: EDITOR, grace: SUGGESTER });
+    const { ada, grace } = opened.writers;
+    const beta = textAt(grace.state.doc, 'beta');
+    grace.select(beta, beta + 'beta gamma'.length);
+    grace.key('Backspace');
+    opened.sync();
+    const alpha = textAt(ada.state.doc, 'alpha');
+    const struck = ada.state.doc.nodeAt(textAt(ada.state.doc, 'beta'))?.marks ?? [];
+    const end = textAt(ada.state.doc, 'beta') + 'beta'.length;
+    ada.raw(ada.state.tr.replaceWith(alpha, end, schema.text('NEWER WORDS', struck)));
+    opened.sync();
+    expect(opened.refused).toEqual([]);
+    expect(opened.conflicted).toEqual(['ada']);
+    expect(textOf(opened.room())).toContain('alpha beta gamma delta');
   });
 
   it('answers the editor with a conflict, not a cut-off, when the deletion reaches the room first', () => {
