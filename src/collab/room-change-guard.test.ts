@@ -13,6 +13,7 @@ import type { Node } from 'prosemirror-model';
 import { EditorState, type Plugin, TextSelection, type Transaction } from 'prosemirror-state';
 import { afterEach, describe, expect, it } from 'vitest';
 import { documentSchema as schema } from '../../test/document-markup.js';
+import { measureRunnerSpeed } from '../../test/runner-speed.js';
 import { createDocumentValues } from '../engine/document-values.js';
 import { assignElementIds } from '../engine/element-ids.js';
 import { idOf } from '../engine/footnote-model.js';
@@ -282,6 +283,16 @@ describe('room change guard', () => {
     const editor = joinAs(room, 'editor');
     await settle();
     const size = room.handle.snapshot().length;
+    // The budget is the reference runner's; a slower runner scales it (DOCE-COLLAB-7.2).
+    const speed = measureRunnerSpeed();
+    const budgetMs = speed.scale(10);
+    console.info(
+      JSON.stringify({
+        calibrationLoopMs: Math.round(speed.loopMs),
+        factor: Number(speed.factor.toFixed(2)),
+        perKeystrokeBudgetMs: Number(budgetMs.toFixed(1)),
+      }),
+    );
 
     const started = performance.now();
     for (let keystroke = 0; keystroke < 50; keystroke += 1) {
@@ -294,7 +305,7 @@ describe('room change guard', () => {
     expect(size).toBeGreaterThan(50_000);
     // Copying this room for each check took about 15 ms per keystroke (review 4, X-2); the guard on
     // the server's shadow takes about a millisecond, the writer's own diff included.
-    expect(perKeystrokeMs).toBeLessThan(10);
+    expect(perKeystrokeMs).toBeLessThan(budgetMs);
     room.handle.release();
   });
 
