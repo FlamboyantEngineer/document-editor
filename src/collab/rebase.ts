@@ -27,6 +27,7 @@ import {
   refitRange,
   textDeletedBy,
 } from './rebase-flow.js';
+import { refreshedEntries } from './rebase-footnotes.js';
 import { changedRanges } from './step-ranges.js';
 
 /** Local steps from a document both sides held, and the shared document's steps since it. */
@@ -191,6 +192,8 @@ function placing(
         : null;
     return onFlow === 'gone' ? 'gone' : [onFlow ?? replaced(step, through)];
   }
+  const entries = flow && refreshedEntries(tr.doc, mapped);
+  if (entries) return [entries];
   if (flow && deletesMore({ step, doc: origin }, { step: mapped, doc: tr.doc }, spans)) return null;
   return placedSteps(tr, mapped, { spans, flow });
 }
