@@ -7,6 +7,7 @@
 
 import type { Node, Slice } from 'prosemirror-model';
 import { ReplaceStep, StepMap } from 'prosemirror-transform';
+import { tableMatches } from './common-units.js';
 
 // The furthest two runs of units may differ for a match to be looked for: past it, the change is
 // mostly new text and the replacement maps as a whole.
@@ -119,7 +120,8 @@ function shortestMatches(a: readonly string[], b: readonly string[]): [number, n
 
 /**
  * The units `a` and `b` share, as index pairs in increasing order: their common start and end, and
- * between them the shortest edit script's; null when the middles differ by more than `MAX_EDITS`.
+ * between them the shortest edit script's, or, when the middles differ by more than `MAX_EDITS`,
+ * those of their longest common subsequence; null when the middles are too long for that too.
  */
 export function matchUnits(a: readonly string[], b: readonly string[]): [number, number][] | null {
   let start = 0;
@@ -131,7 +133,8 @@ export function matchUnits(a: readonly string[], b: readonly string[]): [number,
     a[a.length - 1 - end] === b[b.length - 1 - end]
   )
     end += 1;
-  const middle = shortestMatches(a.slice(start, a.length - end), b.slice(start, b.length - end));
+  const runs = [a.slice(start, a.length - end), b.slice(start, b.length - end)] as const;
+  const middle = shortestMatches(...runs) ?? tableMatches(...runs);
   if (!middle) return null;
   const pairs: [number, number][] = [];
   for (let index = 0; index < start; index += 1) pairs.push([index, index]);
