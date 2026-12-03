@@ -22,22 +22,48 @@ export function holdsBreak(content: Node, id: string): boolean {
   return found;
 }
 
+// The suggested break of each block of a document that holds one, by the block's element id.
+const breaksRead = new WeakMap<Node, Map<string, string>>();
+function breaksById(content: Node): Map<string, string> {
+  let breaks = breaksRead.get(content);
+  if (breaks) return breaks;
+  breaks = new Map();
+  const found = breaks;
+  content.descendants((node) => {
+    const id = breakOf(node)?.id;
+    if (id && typeof node.attrs.dataId === 'string') found.set(node.attrs.dataId, id);
+    return !node.isTextblock;
+  });
+  breaksRead.set(content, found);
+  return found;
+}
+
+// Whether a block's suggested break differs from the one its block in `other` holds: a break one
+// reading holds that the other does not, as a split added or a join suggested on a block that both
+// readings hold (DOCE-SUGGESTIONS-1.4).
+function breakDiffers(content: Node, node: Node, other: Node): boolean {
+  const own = breakOf(node)?.id;
+  if (own && !holdsBreak(other, own)) return true;
+  const theirs = breaksById(other).get(String(node.attrs.dataId));
+  return theirs !== undefined && theirs !== own && !holdsBreak(content, theirs);
+}
+
 /**
  * A suggestion's text with a line feed before each block that starts in it, left out only before a
- * block holding a suggested break that `other` does not hold: a break added or taken back is the
- * one difference two readings may show, so a join or split without a record still counts.
+ * block whose suggested break `other` does not hold, or that holds a break there `content` does
+ * not: a break added or taken back is the one difference two readings may show, so a join or split
+ * without a record still counts.
  */
 export function breakReading(content: Node, range: Span, other: Node) {
   let text = '';
   content.nodesBetween(range.from, range.to, (node, pos) => {
     if (!node.isBlock || !(node.isTextblock || node.isLeaf)) return node.isBlock;
-    const id = breakOf(node)?.id;
     const end = Math.min(range.to, pos + node.nodeSize);
     const piece = textMarked(content, { from: Math.max(range.from, pos), to: end, id: range.id });
     // Read by its own text, a suggestion counts only the blocks holding some of it: a block another
     // writer inserts in it, as a table, is not one of its blocks.
     if (range.id !== undefined && !piece) return false;
-    if (pos >= range.from && (!id || holdsBreak(other, id))) text += '\n';
+    if (pos >= range.from && !breakDiffers(content, node, other)) text += '\n';
     text += piece;
     return false;
   });
