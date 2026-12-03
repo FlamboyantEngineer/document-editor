@@ -2,9 +2,10 @@
  * How slow this runner is next to the reference runner the timing budgets were set on
  * (DOCE-COLLAB-7.2): the time of a fixed loop of 2e8 steps, the CI job's CPU calibration, divided by
  * the time the faster runners of the CI pool take for it. Inside a function the loop takes about
- * three quarters of the time the job's top-level script reports: 570 ms here for its 750 ms.
+ * four fifths of the time the job's top-level script reports on CI (609 to 618 ms for its 756 ms,
+ * 728 to 731 ms for its 877 ms): 615 ms here for its 750 ms.
  */
-const REFERENCE_MS = 570;
+const REFERENCE_MS = 615;
 
 /**
  * The factor is never below one, so a fast machine keeps the reference budgets, and at most 2.5, so
