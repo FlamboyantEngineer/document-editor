@@ -5,7 +5,8 @@
 // was: their typing lost, or text they deleted back. So it is made again as recorded, which keeps
 // every later local step's place in the entries, and then each entry it kept is given back the text
 // it held before, with the least change. An entry the shared steps added, which the change never
-// saw, is put back where it stood among the others.
+// saw, is put back where it stood among the others, and an entry the shared steps deleted, which the
+// change only copied, is deleted again.
 
 import { Fragment, type Node, Slice } from 'prosemirror-model';
 import { ReplaceStep, type Step, type Transform } from 'prosemirror-transform';
@@ -95,10 +96,7 @@ function offsetAfter(area: Node, id: string | null): number {
  * the steps that put back each entry of `prior`'s area that `origin` never held, as one another
  * writer added meanwhile, after the entry before it there or else first; applied.
  */
-export function entriesBack(
-  tr: Transform,
-  at: { prior: Node; origin: Node; step: ReplaceStep },
-): Step[] {
+function entriesBack(tr: Transform, at: { prior: Node; origin: Node; step: ReplaceStep }): Step[] {
   const area = areaOf(at.prior, at.step);
   if (!area) return [];
   const seen = entryIds(at.origin);
@@ -113,4 +111,36 @@ export function entriesBack(
     before = id ?? before;
   });
   return tr.steps.slice(count);
+}
+
+/**
+ * After an entry-writing step made on `origin`, now applied to `prior` to make `tr`'s document,
+ * the steps that delete again each entry it wrote that `origin` held and `prior` no longer does, as
+ * one whose marker another writer deleted meanwhile: the step copied it, and did not add it; applied.
+ */
+function entriesGone(tr: Transform, at: { prior: Node; origin: Node; step: ReplaceStep }): Step[] {
+  const area = areaOf(at.prior, at.step);
+  if (!area) return [];
+  const [held, kept] = [entryIds(at.origin), entryIds(at.prior)];
+  const gone: { from: number; to: number }[] = [];
+  tr.doc.resolve(area.start).parent.forEach((entry, offset) => {
+    const id = idOf(entry);
+    const from = area.start + offset;
+    if (id && held.has(id) && !kept.has(id)) gone.unshift({ from, to: from + entry.nodeSize });
+  });
+  const count = tr.steps.length;
+  for (const { from, to } of gone) tr.maybeStep(new ReplaceStep(from, to, Slice.empty));
+  return tr.steps.slice(count);
+}
+
+/**
+ * After an entry-writing step made on `origin`, now applied to `prior` to make `tr`'s document,
+ * the steps that leave the entries another writer added or deleted meanwhile as they left them;
+ * applied.
+ */
+export function entriesAsShared(
+  tr: Transform,
+  at: { prior: Node; origin: Node; step: ReplaceStep },
+): Step[] {
+  return [...entriesBack(tr, at), ...entriesGone(tr, at)];
 }
