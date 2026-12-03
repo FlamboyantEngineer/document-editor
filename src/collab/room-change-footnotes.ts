@@ -3,6 +3,7 @@
 // follows the marker, so the entry comes with a marker suggested in the change and goes with one.
 
 import type { Node } from 'prosemirror-model';
+import { readOncePerNode } from './node-readings.js';
 
 /** The writers of a change's suggested footnotes, by footnote id, for entries that come and go. */
 export interface FootnoteSuggestions {
@@ -29,9 +30,11 @@ function insertionOf(doc: Node, node: Node, pos: number): Readonly<Record<string
   return null;
 }
 
+type Marker = { suggested: boolean; author: string | null };
+
 // Each footnote a document cites, by id, with the writer of the insertion its marker is in, if any.
-function markers(doc: Node): Map<string, { suggested: boolean; author: string | null }> {
-  const found = new Map<string, { suggested: boolean; author: string | null }>();
+const markers = readOncePerNode((doc: Node): ReadonlyMap<string, Marker> => {
+  const found = new Map<string, Marker>();
   doc.descendants((node, pos) => {
     if (node.type.name !== 'footnote_reference') return !node.isText;
     const id = footnoteIdOf(node);
@@ -45,7 +48,7 @@ function markers(doc: Node): Map<string, { suggested: boolean; author: string | 
     return false;
   });
   return found;
-}
+});
 
 /**
  * The footnotes a change suggests, whose marker it inserts as a suggestion, and those whose
