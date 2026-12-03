@@ -342,11 +342,11 @@ describe('the editing extension', () => {
       'page-keys',
       'keymap',
     ]);
-    expect(kit.buildPlugins(undefined)).toHaveLength(36);
+    expect(kit.buildPlugins(undefined)).toHaveLength(37);
     const shared = createDocumentKit({
       extensions: [createDocumentEditingExtension({ history: false })],
     });
-    expect(shared.buildPlugins(undefined)).toHaveLength(35);
+    expect(shared.buildPlugins(undefined)).toHaveLength(36);
   });
 
   it('DOCE-EDITING-4.2 locks the sections the template does not let be edited, beside the host lock', () => {
