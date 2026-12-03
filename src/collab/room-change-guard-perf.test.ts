@@ -194,4 +194,7 @@ it.each([
       await server.close();
     }
   },
+  // The calibration readings alone take about two and a half seconds on a slow runner, before the
+  // room opens: the default five seconds is a harness limit there, not a budget.
+  30_000,
 );
