@@ -25,7 +25,6 @@ import {
   outOfHistory,
   removeCommentAnchor,
 } from './comments.js';
-import { withoutSplitCopies } from './split-copies.js';
 
 /** Where a target was found: its ranges, and whether each was where the target said. */
 export interface ResolvedTarget {
@@ -77,9 +76,8 @@ function blockText(block: ProseMirrorNode): string {
 export function describeCommentTarget(state: EditorState, thread: string): CommentTarget | null {
   const anchor = commentAnchorByThread(state, thread);
   if (!anchor) return null;
-  // A pending split's copies of the anchor, and a pending move's pasted copy, are read as
-  // rejecting them leaves them.
-  const ranges = rangesAsRejected(state.doc, withoutSplitCopies(state.doc, anchor.ranges));
+  // A pending move's pasted copy is read as rejecting it leaves it.
+  const ranges = rangesAsRejected(state.doc, anchor.ranges);
   if (ranges === anchor.ranges) return targetOf(state.doc, ranges, anchor.text);
   const quote = ranges.map(({ from, to }) => state.doc.textBetween(from, to, ' ', '￼')).join(' ');
   return targetOf(state.doc, ranges, quote);

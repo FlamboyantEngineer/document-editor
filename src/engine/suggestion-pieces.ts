@@ -233,31 +233,3 @@ export function piecesOf(doc: ProseMirrorNode): readonly Piece[] {
   addPiecesIn({ node: doc, replaced: previousVersion(recent, doc) }, 0, found);
   return found;
 }
-
-/**
- * The parts a pending split or join copied into its inserted blocks (`markBlocksCopied`): a part of
- * another suggestion, inside a block the split inserts, whose suggestion the split's struck block
- * holds too. While the split is pending the struck block is where that suggestion is read; the
- * copies are decided with it.
- */
-export function copiedPieces(pieces: readonly Piece[]): ReadonlySet<Piece> {
-  const struck = new Set<string>();
-  const inserted: { piece: Piece; split: string }[] = [];
-  const open: Piece[] = [];
-  for (const piece of pieces) {
-    while (open.length && (open.at(-1)?.to ?? 0) <= piece.from) open.pop();
-    if (piece.block) {
-      open.push(piece);
-      continue;
-    }
-    const holder = open.at(-1);
-    if (!holder?.dataId || piece.formatted || piece.dataId === holder.dataId) continue;
-    if (holder.block === 'deletion') struck.add(`${holder.dataId}\n${piece.key}`);
-    else inserted.push({ piece, split: holder.dataId });
-  }
-  return new Set(
-    inserted
-      .filter(({ piece, split }) => struck.has(`${split}\n${piece.key}`))
-      .map(({ piece }) => piece),
-  );
-}
