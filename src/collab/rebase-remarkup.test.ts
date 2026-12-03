@@ -430,3 +430,39 @@ describe('typing made again in a block whose text another writer replaced (DOCE-
     expect([result.includes('PQ'), result.includes('XY')]).toEqual([true, true]);
   });
 });
+
+describe('a local split in typing whose block another writer deleted (DOCE-COLLAB-4.13)', () => {
+  it('DOCE-COLLAB-4.13 DOCE-COLLAB-6.10 splits the typing where the writer did, in the block made around it', () => {
+    const paragraph = (id: string, text: string) => ({
+      type: 'paragraph',
+      attrs: { id },
+      content: text ? [{ type: 'text', text }] : [],
+    });
+    const base = readFixture({
+      formatVersion: 1,
+      sections: [
+        {
+          name: null,
+          content: [
+            paragraph('a0000001', 'one'),
+            paragraph('a0000002', ''),
+            paragraph('a0000003', 'three'),
+          ],
+        },
+      ],
+    } as DocumentFile);
+    const empty = startOf(base, 'one') + 5;
+    const local = new Transform(base)
+      .insert(empty + 1, schema.text('abcdef'))
+      .split(empty + 6).steps;
+    const shared = new Transform(base).delete(empty, empty + 2).steps;
+    const tr = new Transform(local.reduce((doc, each) => each.apply(doc).doc as Node, base));
+    rebaseSteps(tr, { base, local, shared, flow: true });
+    const texts: string[] = [];
+    tr.doc.descendants((node) => {
+      if (node.isTextblock) texts.push(node.textContent);
+      return !node.isTextblock;
+    });
+    expect(texts.filter((text) => text.length > 0)).toEqual(['one', 'abcde', 'f', 'three']);
+  });
+});
