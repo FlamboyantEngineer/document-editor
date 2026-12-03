@@ -1,7 +1,8 @@
 // Honest writers in a guarded room: edits their rights allow reach the room and leave everyone
 // connected, and an edit the room's rules refuse is refused in the editor with a notice before it
 // is sent (DOCE-COLLAB-7.2, DOCE-SUGGESTIONS-1.15).
-import type { Node } from 'prosemirror-model';
+import { toggleMark } from 'prosemirror-commands';
+import type { MarkType, Node } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import { documentSchema as schema } from '../../test/document-markup.js';
 import {
@@ -576,6 +577,65 @@ describe('DOCE-COLLAB-7.4 DOCE-SUGGESTIONS-2.11 typing in one’s own suggestion
     expect(conflicted).toEqual(['grace']);
     expect(textOf(shared())).toContain('alpha beta promptly gamma delta');
     expect(listSuggestions(shared() as Node)).toEqual([]);
+  });
+});
+
+describe('DOCE-COLLAB-7.2 Enter right after another writer’s pending format change', () => {
+  // Lin suggests bold on a word; grace, who may only suggest, presses Enter right after it. A
+  // format change's end sticks to what follows it, which the Enter moves into a block of its own.
+  const enterAfter = (word: string) => {
+    const opened = room({ lin: SUGGESTER, grace: SUGGESTER });
+    const { lin, grace } = opened.writers;
+    const from = textAt(lin.state.doc, word);
+    lin.select(from, from + word.length);
+    lin.run(toggleMark(schema.marks.strong as MarkType));
+    opened.sync();
+    grace.select(textAt(grace.state.doc, word) + word.length);
+    grace.key('Enter');
+    opened.sync();
+    return opened;
+  };
+
+  it('admits the Enter where text follows the format change in its block', () => {
+    const { refused, conflicted, room: shared } = enterAfter('beta');
+    expect(refused).toEqual([]);
+    expect(conflicted).toEqual([]);
+    expect(marksAt(shared() as Node, 'beta')).toEqual(['format_change:lin', 'strong']);
+  });
+
+  it('admits deleting the formatted word after an Enter at the end of the last block and typing there', () => {
+    const { writers, sync, refused, conflicted, room: shared } = enterAfter('delta');
+    const { grace } = writers;
+    grace.type('more');
+    sync();
+    const at = textAt(grace.state.doc, 'delta');
+    grace.select(at, at + 'delta'.length);
+    grace.key('Backspace');
+    sync();
+    expect(refused).toEqual([]);
+    expect(conflicted).toEqual([]);
+    expect(marksAt(shared() as Node, 'delta')).toEqual([
+      'deletion:grace',
+      'format_change:lin',
+      'strong',
+    ]);
+    expect(textOf(shared())).toContain('more');
+  });
+
+  it('admits deleting the formatted word after an Enter at the end of the last block', () => {
+    const { writers, sync, refused, conflicted, room: shared } = enterAfter('delta');
+    const { grace } = writers;
+    const at = textAt(grace.state.doc, 'delta');
+    grace.select(at, at + 'delta'.length);
+    grace.key('Backspace');
+    sync();
+    expect(refused).toEqual([]);
+    expect(conflicted).toEqual([]);
+    expect(marksAt(shared() as Node, 'delta')).toEqual([
+      'deletion:grace',
+      'format_change:lin',
+      'strong',
+    ]);
   });
 });
 
