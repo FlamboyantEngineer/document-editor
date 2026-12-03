@@ -5,7 +5,13 @@
 // deleted whole takes its cells. An editor that holds one of the two changes keeps the same.
 
 import { type Node, type ResolvedPos, Slice } from 'prosemirror-model';
-import { ReplaceAroundStep, ReplaceStep, type Step, Transform } from 'prosemirror-transform';
+import {
+  ReplaceAroundStep,
+  ReplaceStep,
+  type Step,
+  type StepMap,
+  Transform,
+} from 'prosemirror-transform';
 import { isFlowContainer, isWrapper } from './room-layout.js';
 
 type Span = { readonly from: number; readonly to: number };
@@ -144,12 +150,29 @@ export function refitRange(doc: Node, step: ReplaceStep, range: Span): Span | nu
 export function placedOnFlow(
   origin: Node,
   step: ReplaceStep,
-  at: { through: Through; doc: Node },
+  at: { through: Through; doc: Node; own: readonly Span[] },
 ): ReplaceStep | 'gone' | null {
   const pos = isInline(step) ? placeById(origin, step, at.doc) : null;
   if (pos === 'gone') return 'gone';
-  if (pos !== null) return new ReplaceStep(pos, pos, step.slice);
+  // Never inside the writer's own text made again before it, which an offset into a block whose
+  // text the shared steps replaced can fall in: after it, as typed after it.
+  const own = at.own.find((span) => pos !== null && span.from < pos && pos < span.to);
+  if (pos !== null) return new ReplaceStep(own?.to ?? pos, own?.to ?? pos, step.slice);
   return containerMapsAway(origin, step, at.through) ? 'gone' : null;
+}
+
+/**
+ * The text the local steps made again so far inserted, moved through the map of one more, which adds
+ * what it inserts.
+ */
+export function grown(own: readonly Span[], map: StepMap): Span[] {
+  const spans = own
+    .map((span) => ({ from: map.map(span.from, 1), to: map.map(span.to, -1) }))
+    .filter((span) => span.to > span.from);
+  map.forEach((...[, , from = 0, to = 0]: number[]) => {
+    if (to > from) spans.push({ from, to });
+  });
+  return spans;
 }
 
 // Whether text the shared steps inserted is inline content whose flow container a local step

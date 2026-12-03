@@ -401,3 +401,32 @@ describe('a local deletion of the writer’s own typing between texts another wr
     expect(tr.doc.textBetween(0, tr.doc.content.size)).toBe('abXXYYef');
   });
 });
+
+describe('typing made again in a block whose text another writer replaced (DOCE-COLLAB-4.13)', () => {
+  it('DOCE-COLLAB-4.13 DOCE-COLLAB-6.10 never lands inside the writer’s own typing made again before it', () => {
+    const base = readFixture({
+      formatVersion: 1,
+      sections: [
+        {
+          name: null,
+          content: [
+            {
+              type: 'paragraph',
+              attrs: { id: 'a0000001' },
+              content: [{ type: 'text', text: 'abcdef' }],
+            },
+          ],
+        },
+      ],
+    } as DocumentFile);
+    const text = startOf(base, 'abcdef') + 1;
+    const local = new Transform(base)
+      .insert(text + 4, schema.text('PQ'))
+      .insert(text + 3, schema.text('XY')).steps;
+    const shared = new Transform(base).delete(text + 1, text + 5).steps;
+    const tr = new Transform(local.reduce((doc, each) => each.apply(doc).doc as Node, base));
+    rebaseSteps(tr, { base, local, shared, flow: true });
+    const result = tr.doc.textBetween(0, tr.doc.content.size);
+    expect([result.includes('PQ'), result.includes('XY')]).toEqual([true, true]);
+  });
+});

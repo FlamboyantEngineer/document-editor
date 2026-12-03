@@ -21,6 +21,7 @@ import { assignElementIds } from '../engine/element-ids.js';
 import { addMarkInOrder, overlapsItself } from '../model/schema/mark-order.js';
 import {
   deletesMore,
+  grown,
   keptAcross,
   keptAround,
   placedOnFlow,
@@ -135,6 +136,7 @@ export function rebaseSteps(
     mapping.appendMap(step.getMap());
   }
   let spans: Span[] = changedRanges(shared).map((range) => ({ from: range.fromB, to: range.toB }));
+  let own: Span[] = [];
   const steps: Step[] = [];
   let lost = false;
   local.forEach((step, index) => {
@@ -142,13 +144,14 @@ export function rebaseSteps(
     const through = mapping.slice(mirror + 1);
     const mapped = step.map(through);
     const origin = docs[index] as Node;
-    const placed = placing(tr, step, { mapped, origin, through, spans, flow });
+    const placed = placing(tr, step, { mapped, origin, through, spans, own, flow });
     if (placed === 'gone') return;
     let applied = 0;
     const record = (each: Step, last: boolean) => {
       steps.push(each);
       mapping.appendMap(each.getMap(), last ? mirror : undefined);
       spans = moved(spans, each.getMap());
+      own = grown(own, each.getMap());
     };
     const list = placed ?? [];
     for (const [at, each] of list.entries()) {
@@ -164,7 +167,10 @@ export function rebaseSteps(
     const again = applied === 0 ? unplaced(tr, step, { mapping, mirror, origin, flow }) : null;
     if (again) {
       steps.push(...again);
-      for (const each of again) spans = moved(spans, each.getMap());
+      for (const each of again) {
+        spans = moved(spans, each.getMap());
+        own = grown(own, each.getMap());
+      }
     } else lost ||= mapped !== null;
   });
   return { mapping, steps, lost };
@@ -181,14 +187,15 @@ function placing(
     origin: Node;
     through: Mapping;
     spans: readonly Span[];
+    own: readonly Span[];
     flow: boolean;
   },
 ): (Step | null)[] | 'gone' | null {
-  const { mapped, origin, through, spans, flow } = at;
+  const { mapped, origin, through, spans, own, flow } = at;
   if (!mapped) {
     const onFlow =
       flow && step instanceof ReplaceStep
-        ? placedOnFlow(origin, step, { through, doc: tr.doc })
+        ? placedOnFlow(origin, step, { through, doc: tr.doc, own })
         : null;
     return onFlow === 'gone' ? 'gone' : [onFlow ?? replaced(step, through)];
   }
