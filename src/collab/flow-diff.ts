@@ -90,12 +90,16 @@ function unitsOf({ node }: Entry): number {
   return units;
 }
 
+// A node's element id, or for a node without one its type and the attributes a suggestion of it
+// leaves alone: a table suggested for deletion is the table it was (DOCE-SUGGESTIONS-1.4).
 const idKey = (node: Node): string => {
   const id: unknown = node.attrs['dataId'];
-  return typeof id === 'string' && id !== ''
-    ? id
-    : `${node.type.name}${JSON.stringify(node.attrs)}`;
+  if (typeof id === 'string' && id !== '') return id;
+  const own = Object.entries(node.attrs).filter(([key]) => !SUGGESTION_ATTRS.test(key));
+  return `${node.type.name}${JSON.stringify(own)}`;
 };
+
+const SUGGESTION_ATTRS = /^(suggestion|dataAuthor$|dataAiSession$)/;
 
 // One unit of a run of entries: a marker, a character, an inline node or an embedded block, with
 // a key equal units share and the entry and node it comes from.
