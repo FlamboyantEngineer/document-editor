@@ -295,7 +295,7 @@ export function forcedLines(source: ForcedLinesSource): Plugin<ForcedLinesState>
   // (DOCE-PAGINATION-11.11).
   const decorationsOf = (state: EditorState, value: ForcedLinesState | undefined) => {
     if (!value) return undefined;
-    const now = insertedTexts(state, [forcedLinesKey]);
+    const now = insertedTexts(state, [forcedLinesKey], source.engine()?.hiddenSuggestion() ?? null);
     if (sameInserted(now, value.inserted)) return value.decorations;
     if (redrawn?.value === value && insertedDoc === state.doc && sameInserted(now, inserted))
       return redrawn.decorations;

@@ -623,6 +623,12 @@
   display: none;
 }
 
+/* A suggested break shows as it would be decided, with no sign. */
+.de-document-editor:is([data-markup='simple'], [data-markup='final'], [data-markup='original'])
+  .de-suggested-break {
+  display: none;
+}
+
 .de-document-editor[data-markup='original'] del:is([data-id], [data-comment-id]) {
   background: none;
   color: inherit;

@@ -207,7 +207,7 @@ function sectionFills(state: EditorState, options: DocumentLayoutOptions) {
   const { engine } = options;
   const laidSoFar = () => engine.stats().laid;
   // The words other plugins draw in its text blocks, such as a comparison's deleted words.
-  const inserted = insertedTexts(state, [forcedLinesKey]);
+  const inserted = insertedTexts(state, [forcedLinesKey], engine.hiddenSuggestion());
   const shown = options.shown ?? state.doc;
   const contents = shown === state.doc ? null : sectionPlaces(shown);
   return sectionPlaces(state.doc).map((place, index) => {

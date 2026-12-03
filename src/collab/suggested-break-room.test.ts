@@ -1,10 +1,14 @@
 // Suggested paragraph breaks through a guarded room: a writer who may only suggest presses Enter
 // inside another writer's pending insertion or deletion, which the room admits, each word once
 // (DOCE-SUGGESTIONS-1.4, DOCE-COLLAB-7.2).
+import { toggleMark } from 'prosemirror-commands';
+import type { Command } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
+import { documentSchema } from '../../test/document-markup.js';
 import { guardedWriters, textAt, type WriterRights } from '../../test/guarded-writers.js';
 import { breakRecord, setBreak } from '../engine/suggested-breaks.js';
 import { listSuggestions, rejectSuggestion } from '../engine/suggestion-decisions.js';
+import { insertTable } from '../engine/tables.js';
 
 const SUGGESTER: WriterRights = {
   edit: false,
@@ -21,6 +25,11 @@ const content = [
     content: [{ type: 'text', text: 'one two three four' }],
   },
 ];
+
+const bold: Command = (state, dispatch) => {
+  const strong = documentSchema.marks.strong;
+  return strong ? toggleMark(strong)(state, dispatch) : false;
+};
 
 describe('a suggested break inside another writer’s suggestion, in a guarded room', () => {
   for (const kind of ['insertion', 'deletion'] as const) {
@@ -203,5 +212,74 @@ describe('a suggested break inside another writer’s suggestion, in a guarded r
     expect(refused).toEqual(['grace']);
     const shared = room();
     expect(shared?.textBetween(0, shared.content.size, '|')).toBe('one LL|MM two');
+  });
+
+  for (const where of ['at the end of', 'inside'] as const) {
+    it(`DOCE-COLLAB-7.2 admits a suggester’s typing ${where} another writer’s pending format change`, () => {
+      const { writers, sync, refused, room } = guardedWriters(content, {
+        lin: SUGGESTER,
+        grace: SUGGESTER,
+      });
+      const { lin, grace } = writers;
+      sync();
+      const from = textAt(lin.state.doc, 'two');
+      lin.select(from, from + 'two three'.length);
+      lin.run(bold);
+      sync();
+      // Grace's typed text takes lin's format change with her own insertion: lin's suggestion
+      // holds its blocks as before.
+      const at = textAt(grace.state.doc, 'two') + (where === 'inside' ? 'tw'.length : 'two'.length);
+      grace.select(at);
+      grace.type('NEW ');
+      sync();
+      expect(refused).toEqual([]);
+      const shared = room();
+      expect(shared?.textContent).toBe(
+        where === 'inside' ? 'one twNEW o three four' : 'one twoNEW  three four',
+      );
+    });
+  }
+
+  it('DOCE-COLLAB-7.2 admits a suggester’s typing inside another writer’s insertion under their format change', () => {
+    const { writers, sync, refused, room } = guardedWriters(content, {
+      lin: SUGGESTER,
+      grace: SUGGESTER,
+    });
+    const { lin, grace } = writers;
+    sync();
+    lin.select(textAt(lin.state.doc, 'three'));
+    lin.type('LL ');
+    const from = textAt(lin.state.doc, 'LL');
+    lin.select(from, from + 'LL three'.length);
+    lin.run(bold);
+    sync();
+    grace.select(textAt(grace.state.doc, 'LL') + 1);
+    grace.type('NEW');
+    sync();
+    expect(refused).toEqual([]);
+    expect(room()?.textContent).toBe('one two LNEWL three four');
+  });
+
+  it('DOCE-COLLAB-7.2 admits a suggester’s table inside another writer’s pending format change', () => {
+    const { writers, sync, refused, room } = guardedWriters(content, {
+      lin: SUGGESTER,
+      grace: SUGGESTER,
+    });
+    const { lin, grace } = writers;
+    sync();
+    const from = textAt(lin.state.doc, 'two');
+    lin.select(from, from + 'two three'.length);
+    lin.run(bold);
+    sync();
+    grace.select(textAt(grace.state.doc, 'two') + 'tw'.length);
+    grace.run(insertTable({ rows: 1, columns: 2 }));
+    sync();
+    expect(refused).toEqual([]);
+    let tables = 0;
+    room()?.descendants((node) => {
+      if (node.type.name === 'table') tables += 1;
+      return true;
+    });
+    expect(tables).toBe(1);
   });
 });

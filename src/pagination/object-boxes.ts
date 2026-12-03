@@ -24,7 +24,7 @@ export function objectBoxAt(state: EditorState, pos: number): ObjectBox | null {
   if (region?.kind !== 'content' || $inside.depth <= region.depth) return null;
   const block = $inside.node(region.depth + 1);
   // With the words the pages laid the block out with, so its kept layout is read.
-  const inserted = insertedTexts(state, [forcedLinesKey]);
+  const inserted = insertedTexts(state, [forcedLinesKey], engine.hiddenSuggestion());
   return engine.objectBoxes(block, sectionScope(region.section.node), inserted).get(node) ?? null;
 }
 

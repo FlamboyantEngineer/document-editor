@@ -1954,6 +1954,18 @@ a.de-contents__entry {
   box-shadow: -6px 0 0 -3px #cf222e;
 }
 
+/* A suggested break's paragraph sign, in the colors of its change; the engine measures it in the
+   block's own font, so the sign takes no other font, weight or room. */
+.de-document-editor .de-suggested-break[data-suggestion-break-sign='insert'] {
+  color: #116329;
+  text-decoration: underline 2px;
+}
+
+.de-document-editor .de-suggested-break[data-suggestion-break-sign='delete'] {
+  color: #a40e26;
+  text-decoration: line-through 2px;
+}
+
 /* A code block or an equation suggested deleted whole has no struck text of its own: its code is
    struck as deleted text is, and its formula drawn in the deletion's color with a line through. */
 .de-document-editor [data-suggestion-split-kind='deletion'] pre > code {
