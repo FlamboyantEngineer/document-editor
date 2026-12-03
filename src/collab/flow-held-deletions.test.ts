@@ -106,13 +106,13 @@ const CASES: { name: string; range: Range; typed: string; kept: boolean }[] = [
   },
 ];
 
-function room() {
-  const seed = headlessEditor(START, { layout: 'flow' });
+function room(start: Node = START) {
+  const seed = headlessEditor(start, { layout: 'flow' });
   const relay = createRelayRoom(seed.doc);
   seed.destroy();
-  const start = sharedDocument(relay.room, 'flow') as Node;
+  const shared = sharedDocument(relay.room, 'flow') as Node;
   const [ada, lin] = [1, 2].map((id) =>
-    headlessEditor(start, { doc: relay.join(id), manual: true, layout: 'flow' }),
+    headlessEditor(shared, { doc: relay.join(id), manual: true, layout: 'flow' }),
   ) as [HeadlessEditor, HeadlessEditor];
   return { relay, ada, lin };
 }
@@ -201,4 +201,83 @@ describe('a table inserted before another while a writer types in that one', () 
       expect(cells).toContain('NEWcell');
     });
   }
+});
+
+const NESTED = readFixture({
+  formatVersion: 1,
+  sections: [
+    {
+      name: null,
+      content: [
+        paragraph('b0000001', 'aaaa'),
+        {
+          type: 'bulletList',
+          attrs: { id: 'b0000002' },
+          content: [
+            {
+              type: 'listItem',
+              attrs: { id: 'b0000003' },
+              content: [
+                paragraph('b0000004', 'bbbb'),
+                {
+                  type: 'orderedList',
+                  attrs: { id: 'b0000005' },
+                  content: [
+                    {
+                      type: 'listItem',
+                      attrs: { id: 'b0000006' },
+                      content: [paragraph('b0000007', 'cccc')],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ],
+} as unknown as DocumentFile);
+
+describe('a deletion into a nested list while another writer types where it starts', () => {
+  // The editor deletes from inside the first block into the nested item as a replacement around
+  // the item's text, which it lifts out of the lists.
+  const deletion = (editor: HeadlessEditor) => {
+    const { doc } = editor.state;
+    editor.dispatch(editor.state.tr.delete(positionOf(doc, 'aaaa') + 1, positionOf(doc, 'ccc')));
+  };
+  const typing = (editor: HeadlessEditor) =>
+    editor.dispatch(editor.state.tr.insertText('NEW', positionOf(editor.state.doc, 'aaaa') + 3));
+
+  it('DOCE-COLLAB-4.13 DOCE-COLLAB-6.10 keeps the typing, the deletion held', () => {
+    const shared = heldAfter(room(NESTED), { first: typing, held: deletion }, 'ada');
+    expect(shared.textContent.includes('NEW')).toBe(true);
+  });
+
+  it('DOCE-COLLAB-4.13 DOCE-COLLAB-6.10 keeps it as the text typed, which its writer then deletes', () => {
+    const { relay, ada, lin } = room(NESTED);
+    typing(lin);
+    lin.runScheduled();
+    relay.send(lin.doc);
+    ada.lagging = true;
+    deletion(ada);
+    relay.receive(ada.doc);
+    ada.runScheduled();
+    ada.lagging = false;
+    ada.catchUp();
+    ada.runScheduled();
+    relay.send(ada.doc);
+    const at = positionOf(lin.state.doc, 'NEW');
+    lin.dispatch(lin.state.tr.delete(at, at + 3));
+    lin.runScheduled();
+    relay.send(lin.doc);
+    for (let pass = 0; pass < 3; pass += 1) {
+      relay.deliver(() => Infinity);
+      ada.runScheduled();
+      lin.runScheduled();
+    }
+    const shared = sharedDocument(relay.room, 'flow') as Node;
+    for (const editor of [ada, lin]) expect(editor.state.doc.eq(shared)).toBe(true);
+    expect(shared.textContent.includes('NEW')).toBe(false);
+  });
 });

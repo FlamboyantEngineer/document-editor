@@ -108,6 +108,33 @@ describe('changes replayed on the flowing layout', () => {
     expect(replayed(cited, b).doc.toJSON()).toEqual(b.toJSON());
   });
 
+  // A join that brings a page break into the quote before it names other wrappers on the break's
+  // own attributes; the replay reads it from the flow, so the break moves into the quote.
+  it('DOCE-COLLAB-6.10 replays an embedded block given other wrappers, moving it', () => {
+    const quoted = (inside: boolean) => {
+      const quote = {
+        type: 'paragraph',
+        attrs: { id: 'a0000002' },
+        content: [{ type: 'text', text: 'quote' }],
+      };
+      const pageBreak = { type: 'pageBreak', attrs: { id: 'd0000001' } };
+      const after = {
+        type: 'paragraph',
+        attrs: { id: 'a0000003' },
+        content: [{ type: 'text', text: 'after' }],
+      };
+      const blockquote = {
+        type: 'blockquote',
+        attrs: { id: 'b0000001' },
+        content: inside ? [quote, pageBreak] : [quote],
+      };
+      const content = inside ? [blockquote, after] : [blockquote, pageBreak, after];
+      return readFixture({ formatVersion: 1, sections: [{ name: null, content }] } as DocumentFile);
+    };
+    const [a, b] = [quoted(false), quoted(true)];
+    expect(replayed(a, b).doc.toJSON()).toEqual(b.toJSON());
+  });
+
   it('DOCE-COLLAB-6.10 replays any document over any other', () => {
     for (let index = 1; index < documents.length; index += 1) {
       const [a, b] = [documents[index - 1] as Node, documents[index] as Node];

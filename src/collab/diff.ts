@@ -226,6 +226,19 @@ function firstEndingFrom(ranges: readonly ChangedRange[], pos: number): number {
   return low;
 }
 
+// Whether the steps changed the unit at a position of one side: it lies in a range they replaced.
+function stepsChanged(ranges: readonly ChangedRange[], side: 'a' | 'b', pos: number): boolean {
+  const [from, to] = side === 'a' ? (['fromA', 'toA'] as const) : (['fromB', 'toB'] as const);
+  let [low, high] = [0, ranges.length];
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if ((ranges[middle] as ChangedRange)[to] <= pos) low = middle + 1;
+    else high = middle;
+  }
+  const range = ranges[low];
+  return range !== undefined && range[from] <= pos;
+}
+
 // The change of inline content where the steps name it, when every range the steps changed there
 // lies inside it on both sides; null when one reaches past it, as a split or a join does.
 function rangedInline(
@@ -257,7 +270,12 @@ function flowDiffer(places: StepPlaces | undefined, held: HeldDeletions): FlowDi
   const within = (at: FlowPlaces | undefined, inner: number) =>
     places &&
     at && { ranges: places.ranges, a: places.a + at.a + inner, b: places.b + at.b + inner };
+  const changed = (side: 'a' | 'b', pos: number) =>
+    places !== undefined &&
+    places[side] >= 0 &&
+    stepsChanged(places.ranges, side, places[side] + pos);
   return {
+    changed,
     node: (a, b, at) => diffNodes(a, b, { places: within(at, 0), layout: 'flow', held }),
     inline: (a, b, at) =>
       diffInline(a.content, b.content, { places: within(at, 1), layout: 'flow', held }),

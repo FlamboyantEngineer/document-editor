@@ -16,7 +16,7 @@ import {
   type Placed,
   placedBlocks,
 } from './flow-units.js';
-import { MARKER } from './room-layout.js';
+import { IN_KEY, MARKER, TYPE_KEY } from './room-layout.js';
 
 type ChildOp = NonNullable<delta.DeltaAny['children']['start']>;
 
@@ -70,11 +70,21 @@ function touchOp(op: ChildOp, unit: number, at: TouchAt): number | null {
   }
   if (delta.$insertOp.check(op) || delta.$textOp.check(op)) return touchInsert(op, unit, at);
   if (!delta.$modifyOp.check(op)) return null;
-  // A change of an inline node, whose mark Yjs may leave out of it, is read from the flow too.
+  // A change of an inline node, whose mark Yjs may leave out of it, is read from the flow too, and
+  // so is a change of the wrappers or type an embedded block names, which moves it.
   const block = blockAt(at.blocks, unit, false);
-  if (!block || block.node.isTextblock) return null;
+  if (!block || block.node.isTextblock || changesShape(op.value as AnyDelta)) return null;
   at.touch(block, unit, op);
   return 1;
+}
+
+type AttrOp = { key: string };
+
+// Whether a change of a block's own attributes names other wrappers or another type for it.
+function changesShape(value: AnyDelta): boolean {
+  for (const op of value.attrs as Iterable<AttrOp>)
+    if (op.key === IN_KEY || op.key === TYPE_KEY) return true;
+  return false;
 }
 
 function touchRetain(op: delta.RetainOp, unit: number, at: TouchAt): number | null {
