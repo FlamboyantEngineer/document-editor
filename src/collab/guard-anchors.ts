@@ -218,6 +218,24 @@ interface AnchorCheck {
 const textOf = (content: Node, { from, to }: { from: number; to: number }) =>
   content.textBetween(from, to, '\n', '\ufffc');
 
+// A suggestion's text without the breaks between its blocks; a line feed of its own stays.
+const unbrokenText = (content: Node, { from, to }: { from: number; to: number }) =>
+  content.textBetween(from, to, '', '\ufffc');
+
+// Whether a suggested break stands inside a range of `content`, before a block that starts in it,
+// that `other` does not hold: a split made inside a suggestion's text, or taken back out of it.
+function breakInside(content: Node, { from, to }: { from: number; to: number }, other: Node) {
+  let found = false;
+  content.nodesBetween(from, to, (node, pos) => {
+    if (found || !node.isBlock) return false;
+    if (!node.isTextblock) return true;
+    const id = pos > from ? breakOf(node)?.id : undefined;
+    found = Boolean(id && !holdsBreak(other, id));
+    return false;
+  });
+  return found;
+}
+
 // The pending split or join whose struck block holds a position, if any.
 function struckSplitAt(content: Node, pos: number): string | null {
   const block = content.resolve(pos).parent;
@@ -247,7 +265,15 @@ function movedWithSplit(
   held: { from: number; to: number; author: string | null },
   now: { from: number; to: number; author: string | null },
 ): boolean {
-  if (held.author !== now.author || textOf(before, held) !== textOf(after, now)) return false;
+  if (held.author !== now.author) return false;
+  if (textOf(before, held) !== textOf(after, now)) {
+    // A suggested break added inside its text, or one taken out of it again, moves part of its
+    // text into another block, its words the same.
+    return (
+      unbrokenText(before, held) === unbrokenText(after, now) &&
+      (breakInside(after, now, before) || breakInside(before, held, after))
+    );
+  }
   const decided = struckSplitAt(before, held.from);
   const restored = struckSplitAt(after, now.from);
   const joined = breakAt(before, held.from);
