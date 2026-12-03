@@ -2,7 +2,15 @@ import type * as Y from '@y/y';
 import type { Node, Schema } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
 import { type AnyDelta, readContent } from './delta.js';
-import { captureGuardAnchors, createGuardAnchorCache, type GuardAnchor } from './guard-anchors.js';
+import {
+  captureGuardAnchors,
+  createGuardAnchorCache,
+  type GuardAnchor,
+  type GuardAnchorCache,
+} from './guard-anchors.js';
+import { checkReading } from './guard-check.js';
+import { guardPositionsOf } from './guard-kept-positions.js';
+import type { GuardPositions } from './guard-positions.js';
 import { watchStaleRestores } from './guard-restores.js';
 import { replayChange } from './replay.js';
 import type { RoomScope } from './room-scope.js';
@@ -19,6 +27,32 @@ export function readGuardRecords(type: Y.Type): Map<string, unknown> {
   const result = new Map<string, unknown>();
   type.forEachAttr((value: unknown, key: string | number) => result.set(String(key), value));
   return result;
+}
+
+// Replays a change of a scope's shared content on the reading it held, strictly or fitted to the
+// schema.
+function replayOn(scope: RoomScope, schema: Schema) {
+  return (held: Node, delta: AnyDelta, strict: boolean): Node => {
+    const tr = new Transform(held);
+    replayChange({ tr, schema, at: -1, strict, shared: scope.content }, delta);
+    return tr.doc;
+  };
+}
+
+// The reading an editor would fit from a change the strict replay refused, or null where not even
+// an editor could show it.
+function fittedReading(
+  replay: ReturnType<typeof replayOn>,
+  held: Node,
+  delta: AnyDelta,
+): Node | null {
+  try {
+    const reading = replay(held, delta, false);
+    checkReading(reading);
+    return reading;
+  } catch {
+    return null;
+  }
 }
 
 /** Keeps parsed content incrementally while the server owns and rolls back the shadow document. */
@@ -40,20 +74,10 @@ export function watchGuardSnapshots(
     (restores.get(scope)?.read(reading) ?? reading) as T;
   const stops = options.scopes.map((scope) => {
     content.set(scope, readContent(options.schema, scope.content));
-    const replay = (held: Node, delta: AnyDelta, strict: boolean) => {
-      const tr = new Transform(held);
-      replayChange({ tr, schema: options.schema, at: -1, strict, shared: scope.content }, delta);
-      return tr.doc;
-    };
+    const replay = replayOn(scope, options.schema);
     const fit = (held: Node | null | undefined, delta: AnyDelta) => {
-      if (!held) return;
-      try {
-        const reading = replay(held, delta, false);
-        reading.check();
-        fitted.set(scope, reading);
-      } catch {
-        // Not even an editor could show it.
-      }
+      const reading = held && fittedReading(replay, held, delta);
+      if (reading) fitted.set(scope, reading);
     };
     const observer = (event: Y.YEvent<never>) => {
       restores.get(scope)?.note(event.transaction);
@@ -87,9 +111,19 @@ export function watchGuardSnapshots(
   });
   const remember = (transaction: Y.Transaction) =>
     before.set(transaction, options.scopes.map(capture));
+  // A change of the shared content moves what the kept positions and capture were placed in; a
+  // change the shadow already held, as the room's own copy of an admitted one, moves nothing.
+  const moved = ({ insertSet, deleteSet }: Y.Transaction) => {
+    if (insertSet.isEmpty() && deleteSet.isEmpty()) return;
+    for (const cache of caches.values()) Object.assign(cache, { positions: null, captured: null });
+  };
   doc.on('beforeTransaction', remember);
+  doc.on('afterTransaction', moved);
   return {
     before: (transaction: Y.Transaction) => before.get(transaction),
+    /** The positions of a reading of a scope in its shared content as it now is. */
+    positions: (scope: RoomScope, reading: Node): GuardPositions =>
+      guardPositionsOf(scope.content, reading, caches.get(scope) as GuardAnchorCache),
     content: (scope: RoomScope) =>
       invalid.has(scope) ? undefined : repaired(scope, content.get(scope)),
     /** The reading fitted to the schema of a change the strict replay refused, if one could be. */
@@ -106,6 +140,7 @@ export function watchGuardSnapshots(
     destroy() {
       for (const stop of stops) stop();
       doc.off('beforeTransaction', remember);
+      doc.off('afterTransaction', moved);
     },
   };
 }
