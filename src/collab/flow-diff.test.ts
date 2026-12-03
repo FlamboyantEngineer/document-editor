@@ -59,6 +59,33 @@ describe('changes sent on the flowing layout', () => {
     expect(send(START, afterCommand(command as Command, text))).toBe(0);
   });
 
+  it('DOCE-COLLAB-6.10 sends a change of an embedded block’s own attributes', () => {
+    // A figure suggested for deletion whole, and a rule's attributes, change on their own types.
+    const embedded = new Set(['figure', 'horizontal_rule', 'embed', 'script_block']);
+    const changed = documents.filter((doc) => {
+      let found = false;
+      doc.descendants((node) => {
+        found ||= embedded.has(node.type.name);
+        return !found;
+      });
+      return found;
+    });
+    expect(changed.length).toBeGreaterThan(0);
+    for (const doc of changed) {
+      const tr = new Transform(doc);
+      doc.descendants((node, pos) => {
+        if (node.type.name === 'figure') {
+          tr.setNodeAttribute(pos, 'suggestionSplitKind', 'deletion');
+          tr.setNodeAttribute(pos, 'suggestionSplitId', 's0000001');
+          tr.setNodeAttribute(pos, 'dataAuthor', 'lin');
+        } else if (embedded.has(node.type.name)) tr.setNodeAttribute(pos, 'dataAuthor', 'lin');
+        return !embedded.has(node.type.name);
+      });
+      expect(send(doc, tr.doc)).toBe(0);
+      expect(send(tr.doc, doc)).toBe(0);
+    }
+  });
+
   it('DOCE-COLLAB-6.10 sends typing and formatting inside a block as they are', () => {
     const from = positionOf(START, 'two');
     const tr = EditorState.create({ doc: START }).tr.insertText('TWO', from, from + 3);
