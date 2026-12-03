@@ -255,7 +255,10 @@ function costOfReading(read: (tally: Tally) => void, footnotes: FootnoteSuggesti
   const { needs, proposed, withdrawn } = tally.result();
   if (needs.has('edit')) return COSTS.edit;
   if (needs.has('decide')) return COSTS.decide;
-  if (needs.has('suggest') || proposed.size + withdrawn.size > 0) return COSTS.suggest;
+  // Of two readings that suggest alike, the one that keeps each writer's text theirs: a unit read
+  // as kept under another writer's insertion than the one it had costs a little more.
+  const writers = new Set([...proposed, ...withdrawn]).size;
+  if (needs.has('suggest') || writers > 0) return COSTS.suggest + Math.max(0, writers - 1);
   return needs.has('comment') ? COSTS.comment : 0;
 }
 
