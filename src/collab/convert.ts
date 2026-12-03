@@ -23,6 +23,7 @@ import { stableKey } from '../utils/stable-key.js';
 import { readContent, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import { resolveRoomScope, type RoomScope } from './room-scope.js';
+import { tablesOf } from './table-diff.js';
 
 /** The room's type for the comment and suggestion threads, one attribute per thread id. */
 export const COMMENTS_TYPE = 'comments';
@@ -181,7 +182,8 @@ export function updateRoomDocument(
         held,
         samePin,
       );
-      if (!held.eq(kept)) content.applyDelta(diffNodes(held, kept) as never);
+      if (!held.eq(kept))
+        content.applyDelta(diffNodes(held, kept, { tables: tablesOf(content) }) as never);
     }
     if (meta.getAttr(FORMAT_VERSION_KEY) !== DOCUMENT_FORMAT_VERSION)
       meta.setAttr(FORMAT_VERSION_KEY, DOCUMENT_FORMAT_VERSION);

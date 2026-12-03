@@ -6,6 +6,7 @@
 import * as Y from '@y/y';
 import * as delta from 'lib0/delta';
 import type { Fragment, Mark, Node, NodeType, Schema } from 'prosemirror-model';
+import { derivedId } from '../model/element-id.js';
 import type { AnyDelta } from './delta.js';
 import { placedInWrappers, wrapperKey } from './flow-wrappers.js';
 import { IN_KEY, isWrapper, MARKER, TYPE_KEY, type Wrapper } from './room-layout.js';
@@ -77,16 +78,6 @@ export function appendFlow(
       builder.insert([at.writer.block(child, at.wrappers)]);
     }
   });
-}
-
-/** An element id made from a text, the same for every reader: eight hex digits of its FNV-1a hash. */
-export function derivedId(text: string): string {
-  let hash = 0x811c9dc5;
-  for (const char of text) {
-    hash ^= char.charCodeAt(0);
-    hash = Math.imul(hash, 0x01000193) >>> 0;
-  }
-  return hash.toString(16).padStart(8, '0');
 }
 
 /** The element id of content with no marker before it, made from its first unit's id. */

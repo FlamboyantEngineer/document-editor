@@ -18,6 +18,14 @@ import {
 import { isReviewOnlyChange } from '../engine/review-changes.js';
 import { DERIVED_META } from '../engine/transaction-kind.js';
 import { identityAttributesOf } from '../model/schema/element-attributes.js';
+import {
+  asColumns,
+  changesTableParts,
+  type ColumnChanges,
+  columnChanges,
+  COLUMNS_ATTR,
+  columnsOf,
+} from '../model/table-columns.js';
 import { readCollabChange } from './sync.js';
 import { readCollabRebase } from './sync-bring.js';
 
@@ -39,8 +47,12 @@ export interface LoggedStep {
   readonly structural: boolean;
   /** The text blocks it changed, whole, in the document after it; null for none. */
   readonly blocks: Range | null;
+  /** What it changed, in the document after it, when it adds or removes table rows or cells. */
+  readonly cells: Range | null;
   /** The writer's own steps: the step that takes it back, on the document after it. */
   readonly inverse: Step | null;
+  /** The writer's own change of a table's columns: each column it changed, with its key before. */
+  readonly columns: ColumnChanges | null;
   /** Another writer's steps: what it inserted, in the document after it. */
   readonly inserted: readonly Range[];
   /** The number of the logged step it takes back, for a step of an undo made as steps; else null. */
@@ -205,6 +217,14 @@ const MIRRORS_META = 'collab-undo-mirrors';
 export const markMirrors = (tr: Transaction, mirrors: readonly (number | null)[]): Transaction =>
   tr.setMeta(MIRRORS_META, mirrors);
 
+// The columns a step changes a table's record of, each with its key before; null for a step that
+// changes none.
+function changedColumns(step: Step, before: Node): ColumnChanges | null {
+  if (!(step instanceof AttrStep) || step.attr !== COLUMNS_ATTR) return null;
+  const table = before.nodeAt(step.pos);
+  return table && columnChanges(columnsOf(table), asColumns(step.value));
+}
+
 // One step as the log keeps it.
 function logStep(
   step: Step,
@@ -224,7 +244,9 @@ function logStep(
     kind,
     structural: !identity && isStructural(step, before),
     blocks: range && [blockAround(after, range[0], false), blockAround(after, range[1], true)],
+    cells: range && !identity && changesTableParts(step, before) ? range : null,
     inverse: kind === 'own' && !identity ? step.invert(before) : null,
+    columns: kind === 'own' ? changedColumns(step, before) : null,
     inserted,
     mirror,
   };

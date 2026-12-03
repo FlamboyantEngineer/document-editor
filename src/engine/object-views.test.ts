@@ -288,3 +288,35 @@ describe('signatures', () => {
     expect(signed?.querySelector('svg path')).not.toBeNull();
   });
 });
+
+describe('tables', () => {
+  it('DOCE-TABLES-1.8 keeps a table’s rows drawn when only its columns’ ids change', () => {
+    const cell = (text: string) => ({
+      type: 'tableCell',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+    });
+    const { doc } = readDocumentFile(
+      {
+        formatVersion: 1,
+        sections: [
+          {
+            name: null,
+            content: [{ type: 'table', content: [{ type: 'tableRow', content: [cell('a1')] }] }],
+          },
+        ],
+      },
+      documentSchema,
+    );
+    let at = -1;
+    doc.descendants((node, pos) => {
+      if (node.type.name === 'table') at = pos;
+      return at < 0;
+    });
+    const shown = viewSelecting(EditorState.create({ doc }), at);
+    const drawn = shown.nodeDOM(at);
+    shown.dispatch(shown.state.tr.setNodeAttribute(at, 'columns', { c0ffee01: 'i' }));
+    expect(shown.nodeDOM(at)).toBe(drawn);
+    shown.dispatch(shown.state.tr.setNodeAttribute(at, 'captionEnabled', false));
+    expect(shown.nodeDOM(at)).not.toBe(drawn);
+  });
+});

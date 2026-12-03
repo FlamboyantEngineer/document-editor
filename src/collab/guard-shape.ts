@@ -2,6 +2,7 @@ import * as Y from '@y/y';
 import * as delta from 'lib0/delta';
 import type { NodeType, Schema } from 'prosemirror-model';
 import { FRAGMENT_RULES } from '../model/pagination/fragments.js';
+import { COLUMN_ATTR, COLUMNS_ATTR } from '../model/table-columns.js';
 import { type AnyDelta, isWholeRecordAttr, keyedAttrOf } from './delta.js';
 import { isGuardFormatRecord, isGuardProposalMark } from './guard-format.js';
 import { IN_KEY, isWrapper, MARKER, TYPE_KEY } from './room-layout.js';
@@ -86,7 +87,7 @@ function hasPageOnlyAttr(type: Y.Type, name: string): boolean {
   );
 }
 
-// One key of the top node's record attribute (`values.document.name`), which holds a text.
+// One key of a record attribute (`values.document.name`, `columns.<id>`), which holds a text.
 const isStoredKey = (name: string | number, value: unknown) =>
   typeof name === 'string' && keyedAttrOf(name) !== null && typeof value === 'string';
 
@@ -156,13 +157,14 @@ function isKnownItem(item: Y.Item, options: ShapeOptions): boolean {
 function hasKnownAttrs(type: Y.Type, node: NodeType, options: ShapeOptions): boolean {
   if (!hasKnownSplit(type) || hasPageOnlyAttr(type, node.name)) return false;
   let known = true;
-  const root = type === options.root;
+  // The root and a table keep a record by key (DOCE-COLLAB-6.9, DOCE-TABLES-1.8).
+  const keyed = type === options.root || node.spec.tableRole === 'table';
   type.forEachAttr((value: unknown, key: string | number) => {
-    // A record held whole is refused on the root, which keeps it by key (DOCE-COLLAB-6.9).
-    if (root && isWholeRecordAttr(key)) known = false;
+    // A record held whole is refused where it is kept by key.
+    if (keyed && isWholeRecordAttr(key)) known = false;
     else if (
       !Object.hasOwn(node.spec.attrs ?? {}, key) &&
-      !(root && isStoredKey(key, value)) &&
+      !(keyed && isStoredKey(key, value)) &&
       !isLayoutAttr(type, { key, value }, options.schema)
     )
       known = false;
@@ -214,6 +216,48 @@ function hasKnownMetadata(scope: RoomScope): boolean {
   );
 }
 
+const isCell = (type: Y.Type) => {
+  const name = String(type.name);
+  return name === 'table_cell' || name === 'table_header';
+};
+
+// Whether a table names its columns: it holds a key of its column record.
+function namesColumns(table: Y.Type): boolean {
+  for (const [key, item] of table._map)
+    if (!item.deleted && keyedAttrOf(key)?.attr === COLUMNS_ATTR) return true;
+  return false;
+}
+
+/**
+ * Whether a cell the change added or moved to a column names a column its table holds, or held
+ * until a change the writer had not seen took it out, as a row added while another writer deleted
+ * a column holds a cell of it, which readers do not show (DOCE-TABLES-1.8). A cell of no column, of
+ * a column the table never held, or of one this change takes out would be content no reader shows.
+ */
+function isPlacedCell(cell: Y.Type, transaction: Y.Transaction): boolean {
+  const table = cell.parent?.parent;
+  if (!(table instanceof Y.Type) || !namesColumns(table)) return true;
+  const column: unknown = cell.getAttr(COLUMN_ATTR);
+  if (typeof column !== 'string') return false;
+  const key = table._map.get(`${COLUMNS_ATTR}.${column}`);
+  if (!key) return false;
+  const { insertSet, deleteSet } = transaction;
+  return !key.deleted || !(insertSet.hasId(key.id) || deleteSet.hasId(key.id));
+}
+
+// The cells a change added to a row, or whose column it changed.
+function placedCells(transaction: Y.Transaction): Y.Type[] {
+  const cells: Y.Type[] = [];
+  Y.iterateStructsByIdSet(transaction, transaction.insertSet, (struct) => {
+    if (!(struct instanceof Y.Item) || struct.deleted) return;
+    if (struct.content instanceof Y.ContentType && isCell(struct.content.type))
+      cells.push(struct.content.type);
+    else if (struct.parentSub === COLUMN_ATTR && isCell(struct.parent as Y.Type))
+      cells.push(struct.parent as Y.Type);
+  });
+  return cells;
+}
+
 /** The schema must account for every stored path, including values its permissive reader ignores. */
 export function hasGuardedShape(
   transaction: Y.Transaction,
@@ -237,5 +281,5 @@ export function hasGuardedShape(
     if (type._item?.deleted) continue;
     if (scope && !hasKnownContent(type, { schema: options.schema, root, fresh })) return false;
   }
-  return true;
+  return placedCells(transaction).every((cell) => isPlacedCell(cell, transaction));
 }
