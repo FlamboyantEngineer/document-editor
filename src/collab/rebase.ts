@@ -19,7 +19,7 @@ import {
 } from 'prosemirror-transform';
 import { assignElementIds } from '../engine/element-ids.js';
 import { addMarkInOrder, overlapsItself } from '../model/schema/mark-order.js';
-import { deletesMore, keptAcross, placedOnFlow, textDeletedBy } from './rebase-flow.js';
+import { deletesMore, keptAcross, keptAround, placedOnFlow, textDeletedBy } from './rebase-flow.js';
 import { changedRanges } from './step-ranges.js';
 
 /** Local steps from a document both sides held, and the shared document's steps since it. */
@@ -73,8 +73,10 @@ function placedSteps(
   step: Step,
   at: { spans: readonly Span[]; flow: boolean },
 ): Step[] {
-  if (!(step instanceof ReplaceStep) || step.from === step.to) return inOrder(tr.doc, step);
   const { spans, flow } = at;
+  const around = flow && step instanceof ReplaceAroundStep && keptAround(tr.doc, step, spans);
+  if (around) return around;
+  if (!(step instanceof ReplaceStep) || step.from === step.to) return inOrder(tr.doc, step);
   const $from = tr.doc.resolve(step.from);
   if (!$from.parent.inlineContent || !$from.sameParent(tr.doc.resolve(step.to)))
     return (flow && keptAcross(tr.doc, step, spans)) || [step];

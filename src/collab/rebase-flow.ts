@@ -97,18 +97,23 @@ export function placedOnFlow(
   return containerMapsAway(origin, step, at.through) ? 'gone' : null;
 }
 
+// Whether text the shared steps inserted is inline content whose flow container a local step
+// leaves: the step deletes no container it is in whole, as a table deleted whole takes its cells.
+function leavesContainer(doc: Node, step: Step & Span, span: Span): boolean {
+  const $span = doc.resolve(span.from);
+  if (!$span.parent.inlineContent) return false;
+  const depth = containerDepth($span);
+  return depth === 0 || step.from > $span.before(depth) || step.to < $span.after(depth);
+}
+
 /**
  * A local deletion across blocks as steps that keep the text the shared steps inserted inside it,
  * where the deletion leaves that text's flow container; null when it keeps none.
  */
 export function keptAcross(doc: Node, step: ReplaceStep, spans: readonly Span[]): Step[] | null {
-  const kept = spans.filter((span) => {
-    if (span.to <= step.from || span.from >= step.to) return false;
-    const $span = doc.resolve(span.from);
-    if (!$span.parent.inlineContent) return false;
-    const depth = containerDepth($span);
-    return depth === 0 || step.from > $span.before(depth) || step.to < $span.after(depth);
-  });
+  const kept = spans.filter(
+    (span) => span.to > step.from && span.from < step.to && leavesContainer(doc, step, span),
+  );
   if (kept.length === 0) return null;
   const parts: Span[] = [];
   let from = step.from;
@@ -125,6 +130,41 @@ export function keptAcross(doc: Node, step: ReplaceStep, spans: readonly Span[])
   if (first) tr.replace(first.from, first.to, step.slice);
   else if (step.slice.size > 0) tr.replace(step.from, step.from, step.slice);
   return tr.steps.length > 0 ? tr.steps : [new ReplaceStep(step.from, step.from, Slice.empty)];
+}
+
+/**
+ * A local replacement around a gap, as the editor makes deleting from inside one block into a list
+ * nested further on, as steps that keep the text the shared steps inserted in the block it starts
+ * in: the text around that typing is deleted on its own, and the step made from the typing's end,
+ * so the typing stays where it was. Null when it deletes none of that text, or then no longer
+ * applies.
+ */
+export function keptAround(
+  doc: Node,
+  step: ReplaceAroundStep,
+  spans: readonly Span[],
+): Step[] | null {
+  // A change of structure alone, as a lift, deletes no text to keep.
+  const { structure } = step.toJSON() as { structure?: boolean };
+  const $from = doc.resolve(step.from);
+  if (structure === true || !$from.parent.inlineContent) return null;
+  const end = Math.min($from.end(), step.gapFrom);
+  const kept = spans.filter((span) => span.from >= step.from && span.from < end);
+  const last = kept.at(-1);
+  if (!last) return null;
+  const until = Math.min(last.to, end);
+  const tr = new Transform(doc);
+  let from = step.from;
+  const parts: Span[] = [];
+  for (const span of kept) {
+    if (span.from > from) parts.push({ from, to: span.from });
+    from = Math.max(from, span.to);
+  }
+  for (const part of parts.reverse()) tr.delete(part.from, part.to);
+  const { gapFrom, gapTo, insert, slice } = step;
+  const rest = new ReplaceAroundStep(until, step.to, gapFrom, gapTo, slice, insert).map(tr.mapping);
+  if (!rest || tr.maybeStep(rest).failed) return null;
+  return tr.steps;
 }
 
 // The ranges of a step's document that it deletes: a replacement's range, or the parts of a
