@@ -1,6 +1,7 @@
 import type { Node } from 'prosemirror-model';
 import { breakOf } from '../engine/suggested-breaks.js';
 import { listSuggestions, type Suggestion } from '../engine/suggestion-decisions.js';
+import { endsBeforeBreak, endsInSameBlock } from './guard-anchor-ends.js';
 import { breakReading, holdsBreak, sameBlocks } from './guard-break-reading.js';
 import type { GuardPermissions } from './guard-comments.js';
 import { mayChangeOthersSuggestions } from './guard-others.js';
@@ -269,34 +270,6 @@ function movedWithSplit(
   );
 }
 
-// The content of the textblock that ends right before a position between blocks, if any.
-function textblockBefore(content: Node, pos: number): { from: number; to: number } | null {
-  const $pos = content.resolve(pos);
-  if ($pos.parent.inlineContent) return null;
-  let node = $pos.nodeBefore;
-  let end = pos;
-  while (node && !node.isTextblock && node.lastChild) {
-    end -= 1;
-    node = node.lastChild;
-  }
-  return node?.isTextblock ? { from: end - node.nodeSize + 1, to: end - 1 } : null;
-}
-
-/**
- * Whether a whole-block suggestion's end, held on the last unit of its last textblock, is still in
- * that textblock, now ending where the suggestion does: in the flowing layout no unit stands for a
- * block's end, so text typed at the end of another writer's suggested block, which joins it, moves
- * the unit the end was held on (DOCE-COLLAB-6.10).
- */
-function endsInSameBlock(
-  content: Node,
-  positions: GuardPositions,
-  end: { value: unknown; pos: number },
-): boolean {
-  const block = textblockBefore(content, end.pos);
-  return block !== null && positions.isBetween(end.value, block);
-}
-
 // Whether a suggestion was and is wholly in one textblock the change left as it was: the same text
 // under the same marks, which its anchor still names.
 function keptTextblocks(before: Node | null, after: Node) {
@@ -379,7 +352,10 @@ function isAnchored(
   { content, positions, actor }: { content: Node; positions: GuardPositions; actor: string | null },
 ): boolean {
   const end = { value: anchor.to, pos: suggestion.to };
-  const ends = positions.isAt(anchor.to, suggestion.to) || endsInSameBlock(content, positions, end);
+  const ends =
+    positions.isAt(anchor.to, suggestion.to) ||
+    endsInSameBlock(content, positions, end) ||
+    endsBeforeBreak(content, positions, end);
   const start = { start: anchor.from, from: suggestion.from, to: suggestion.to };
   return (
     ends &&
