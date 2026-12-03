@@ -408,15 +408,15 @@ it('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.12 accepts suggested pasted paragraphs be
   const kept = pasted(start + 'XOriginal'.length);
   if (!kept) throw new Error('Unsupported proposal.');
   expect(check(kept.doc)).toBe(true);
-  // A paste whose copies leave out the other writer's insertion would decide it with the paste.
-  const forged = EditorState.create({ doc: kept.doc }).tr;
-  let copy = -1;
-  kept.doc.descendants((node, pos) => {
-    if (copy < 0 && node.attrs.suggestionSplitKind === 'insertion') copy = pos + 1;
-    return node.isBlock && !node.isTextblock;
+  // The paste moves the text after it, the other writer's insertion left where it is, once.
+  let inserted = 0;
+  kept.doc.descendants((node) => {
+    if (node.isText && node.marks.some((mark) => mark.attrs.dataId === 'b0000001')) inserted += 1;
+    return true;
   });
-  forged.delete(copy, copy + 1);
-  expect(check(forged.doc)).toBe(false);
+  expect(inserted).toBe(1);
+  // A paste that also leaves out the other writer's insertion would decide it with the paste.
+  expect(check(EditorState.create({ doc: kept.doc }).tr.delete(start, start + 1).doc)).toBe(false);
 });
 
 it.each([
