@@ -1,6 +1,7 @@
 import type { Node } from 'prosemirror-model';
 import { breakOf } from '../engine/suggested-breaks.js';
 import { listSuggestions, type Suggestion } from '../engine/suggestion-decisions.js';
+import { endsBeforeBreak, endsInSameBlock } from './guard-anchor-ends.js';
 import { breakReading, holdsBreak, sameBlocks } from './guard-break-reading.js';
 import type { GuardPermissions } from './guard-comments.js';
 import { guardPositionsOf, type KeptGuardPositions } from './guard-kept-positions.js';
@@ -117,6 +118,15 @@ function touchedSuggestions(blocks: readonly Node[], cache: GuardAnchorCache): S
   return touched;
 }
 
+// Whether a suggestion's end sticks to what follows its textblock, or to the end of a flow, which a
+// block put after it moves: a change of text formatting alone that ends at the end of its block.
+const endsBlock = (content: Node, suggestion: Suggestion): boolean => {
+  // The association first: it reads only the suggestion for any that changes text.
+  if (endAssociation(content, suggestion) !== 0) return false;
+  const $end = content.resolve(suggestion.to);
+  return $end.parentOffset === $end.parent.content.size;
+};
+
 /**
  * Anchors follow surrounding edits and decisions, while a deleted/reinserted proposal loses its
  * place. A suggestion's start sticks to its first character and its end as `endAssociation` says,
@@ -125,7 +135,9 @@ function touchedSuggestions(blocks: readonly Node[], cache: GuardAnchorCache): S
  * held may carry it after a change (`laysOthersSuggestion`). A suggestion whose textblock a change
  * left as it was keeps the anchor `cache` holds for it while no textblock the change made or took
  * away holds its marks: its text is the same shared text, which the anchor follows, so only the
- * suggestions the change touched are placed again.
+ * suggestions the change touched are placed again. A change of formatting alone that ends at the end
+ * of its block is placed again too: its end is held on what follows the block, or on the end of a
+ * flow, which a block put after it moves.
  */
 export function captureGuardAnchors(
   scope: RoomScope,
@@ -152,7 +164,8 @@ export function captureGuardAnchors(
   const placed = suggestions.map((suggestion) => {
     const block = holder(suggestion);
     const kept = block && !touched.has(suggestion.id) && cache.anchors.get(suggestion.id);
-    return { block, anchor: kept && kept.block === block ? kept.anchor : place(suggestion) };
+    const keeps = kept && kept.block === block && !endsBlock(content, suggestion);
+    return { block, anchor: keeps ? kept.anchor : place(suggestion) };
   });
   cache.anchors.clear();
   for (const { block, anchor } of placed)
@@ -253,34 +266,6 @@ function movedWithSplit(
   );
 }
 
-// The content of the textblock that ends right before a position between blocks, if any.
-function textblockBefore(content: Node, pos: number): { from: number; to: number } | null {
-  const $pos = content.resolve(pos);
-  if ($pos.parent.inlineContent) return null;
-  let node = $pos.nodeBefore;
-  let end = pos;
-  while (node && !node.isTextblock && node.lastChild) {
-    end -= 1;
-    node = node.lastChild;
-  }
-  return node?.isTextblock ? { from: end - node.nodeSize + 1, to: end - 1 } : null;
-}
-
-/**
- * Whether a whole-block suggestion's end, held on the last unit of its last textblock, is still in
- * that textblock, now ending where the suggestion does: in the flowing layout no unit stands for a
- * block's end, so text typed at the end of another writer's suggested block, which joins it, moves
- * the unit the end was held on (DOCE-COLLAB-6.10).
- */
-function endsInSameBlock(
-  content: Node,
-  positions: GuardPositions,
-  end: { value: unknown; pos: number },
-): boolean {
-  const block = textblockBefore(content, end.pos);
-  return block !== null && positions.isBetween(end.value, block);
-}
-
 // Whether a suggestion was and is wholly in one textblock the change left as it was: the same text
 // under the same marks, which its anchor still names.
 function keptTextblocks(before: Node | null, after: Node) {
@@ -363,7 +348,10 @@ function isAnchored(
   { content, positions, actor }: { content: Node; positions: GuardPositions; actor: string | null },
 ): boolean {
   const end = { value: anchor.to, pos: suggestion.to };
-  const ends = positions.isAt(anchor.to, suggestion.to) || endsInSameBlock(content, positions, end);
+  const ends =
+    positions.isAt(anchor.to, suggestion.to) ||
+    endsInSameBlock(content, positions, end) ||
+    endsBeforeBreak(content, positions, end);
   const start = { start: anchor.from, from: suggestion.from, to: suggestion.to };
   return (
     ends &&
