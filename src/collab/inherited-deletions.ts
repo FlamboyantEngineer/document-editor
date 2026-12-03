@@ -107,6 +107,31 @@ function addRun(runs: InheritedDeletion[], run: InheritedDeletion): void {
   else runs.push(run);
 }
 
+// The parts of a run outside the runs of text the transaction moved under its deletion: a moved
+// run may arrive as part of a longer one, as when a join that reached the room before the deletion
+// writes text it struck in the second block anew in the first, next to text it never struck, and
+// keeps the deletion while the rest takes it off.
+function outsideMoved(run: InheritedDeletion, moved: readonly string[]): InheritedDeletion[] {
+  const segment = [...moved]
+    .sort((a, b) => b.length - a.length)
+    .find((each) => run.text.includes(each));
+  if (segment === undefined) return [run];
+  const at = run.text.indexOf(segment);
+  const end = at + segment.length;
+  const parts = [
+    { ...run, to: run.from + at, text: run.text.slice(0, at) },
+    { ...run, from: run.from + end, text: run.text.slice(end) },
+  ];
+  return parts
+    .filter((part) => part.to > part.from)
+    .flatMap((part) =>
+      outsideMoved(
+        part,
+        moved.filter((each) => each !== segment),
+      ),
+    );
+}
+
 // Whether text an item holds takes a deletion from a marker: which writer's text, under whose
 // deletion, a reading looks for.
 type Takes = (item: Item, marker: Item) => boolean;
@@ -140,7 +165,7 @@ function inheritedIn({ transaction, takes, moved }: Reading, type: Y.Type) {
     for (const [key] of keys) addRun(runs, { type, key, from: unit, to: unit + units, text });
     unit += units;
   }
-  return runs.filter(({ key, text }) => !moved.get(key)?.includes(text));
+  return runs.flatMap((run) => outsideMoved(run, moved.get(run.key) ?? []));
 }
 
 /**
