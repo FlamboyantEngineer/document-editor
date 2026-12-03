@@ -20,10 +20,10 @@ Verification: `src/engine/suggestions.test.ts`
 
 ### DOCE-SUGGESTIONS-1.3 - A writer's own suggestions
 
-Deleting text, or a whole block (DOCE-SUGGESTIONS-1.4), the same writer suggested inserting shall remove it outright; deleting another writer's suggested insertion shall suggest its deletion, as shall deleting the writer's inserted text that also holds another writer's suggestion, as a paste's copy does.
+Deleting text, or a whole block (DOCE-SUGGESTIONS-1.4), the same writer suggested inserting shall remove it outright; deleting another writer's suggested insertion shall suggest its deletion, as shall deleting the writer's inserted text that also holds another writer's suggestion, as a paste's copy does or another writer's suggested formatting of it, which removing the text would decide.
 
 Implementation: `src/engine/suggestions.ts`
-Verification: `src/engine/suggestions.test.ts`
+Verification: `src/engine/suggestions.test.ts`, `src/engine/suggested-formatting.test.ts`
 
 ### DOCE-SUGGESTIONS-1.4 - Suggested blocks
 
@@ -100,7 +100,7 @@ Verification: `src/engine/suggested-replacement.test.ts`, `src/engine/suggested-
 A deletion, or text typed over a selection, that runs from one text block into a later sibling across figures, tables, code blocks, equation blocks, linked code, layout sections, lists, quotes or empty paragraphs, as a selection from the middle of one paragraph to the middle of another does, shall be suggested as a join is (DOCE-SUGGESTIONS-1.9): the text it covers is struck, each text block after the first between them records its break taken away, each object between is suggested deleted as a block (DOCE-SUGGESTIONS-1.4), its caption's and cells' text struck, and each text block of a list or a quote between is struck whole, all under the same suggestion. Accepting leaves the document as the deletion made directly would, the lists and quotes it empties going with their text blocks (DOCE-SUGGESTIONS-1.13); rejecting leaves it as it was. A shared room reads it as the writer's suggestion, the writer of a block with no deletion marks of its own, as an equation, read from its suggestion's marks (DOCE-COLLAB-6.6), and admits it and a decider's decision on it (DOCE-COLLAB-7.2). The join shall be refused (DOCE-SUGGESTIONS-1.5) when a block between is suggested already, other than the writer's own, or is a block that cannot be suggested, such as a page break.
 
 Implementation: `src/engine/suggested-joins.ts`, `src/collab/room-change-walk.ts`
-Verification: `src/engine/suggested-join-objects.test.ts`, `src/collab/guard-whole-blocks.test.ts`
+Verification: `src/engine/suggested-join-objects.test.ts`, `src/collab/guard-whole-blocks.test.ts`, `src/collab/suggested-break-room.test.ts`
 
 ### DOCE-SUGGESTIONS-1.15 - Editing another writer's pending suggestion
 
