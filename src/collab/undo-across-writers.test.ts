@@ -41,8 +41,10 @@ const FILE: DocumentFile = {
   ],
 };
 
+// A list item and its paragraph, with ids as every way into a room gives them.
 const item = (id: string, text: string) => ({
   type: 'list_item',
+  attrs: { id: `c${id.slice(1)}` },
   content: [paragraph(id, text)],
 });
 
@@ -56,9 +58,11 @@ const LIST_FILE: DocumentFile = {
         paragraph('b0000001', 'intro text'),
         {
           type: 'bullet_list',
+          attrs: { id: 'b0000010' },
           content: [
             {
               type: 'list_item',
+              attrs: { id: 'c0000002' },
               content: [
                 {
                   type: 'paragraph',
