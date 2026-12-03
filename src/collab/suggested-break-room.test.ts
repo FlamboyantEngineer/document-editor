@@ -92,6 +92,38 @@ describe('a suggested break inside another writer’s suggestion, in a guarded r
     });
   }
 
+  it('DOCE-SUGGESTIONS-1.14 DOCE-COLLAB-6.6 admits a deletion across a list that takes back the writer’s own break before it', () => {
+    const paragraph = (id: string, text: string, type = 'paragraph') => ({
+      type,
+      attrs: { id, ...(type === 'heading' ? { level: 1 } : {}) },
+      content: [{ type: 'text', text }],
+    });
+    const { writers, sync, refused, room } = guardedWriters(
+      [
+        paragraph('a0000001', 'one two', 'heading'),
+        {
+          type: 'bulletList',
+          content: [{ type: 'listItem', content: [paragraph('a0000002', 'three')] }],
+        },
+        paragraph('a0000003', 'five six'),
+      ],
+      { grace: SUGGESTER },
+    );
+    const { grace } = writers;
+    sync();
+    grace.select(textAt(grace.state.doc, ' two'));
+    grace.key('Enter');
+    sync();
+    // From inside the heading's first part, past her own break and the list, into the paragraph.
+    grace.select(textAt(grace.state.doc, 'ne'), textAt(grace.state.doc, 'ive'));
+    grace.key('Backspace');
+    sync();
+    expect(refused).toEqual([]);
+    const shared = room();
+    expect(shared?.textBetween(0, shared.content.size, '|')).toBe('one two|three|five six');
+    expect(shared && listSuggestions(shared).map(({ author }) => author)).toEqual(['grace']);
+  });
+
   for (const change of ['join', 'split'] as const) {
     it(`DOCE-COLLAB-7.2 refuses a ${change} without a record that rides along with a suggested break`, () => {
       const lin = { type: 'insertion', attrs: { id: 'c0000042', author: 'lin' } };
@@ -130,4 +162,46 @@ describe('a suggested break inside another writer’s suggestion, in a guarded r
       expect(shared?.textBetween(0, shared.content.size, '|')).toBe('LL|MM|NN');
     });
   }
+
+  it('DOCE-COLLAB-7.2 refuses a join without a record inside another writer’s suggestion whose ends stay', () => {
+    const lin = { type: 'insertion', attrs: { id: 'c0000042', author: 'lin' } };
+    const { writers, sync, refused, room } = guardedWriters(
+      [
+        {
+          type: 'paragraph',
+          attrs: { id: 'a0000001' },
+          content: [
+            { type: 'text', text: 'one ' },
+            { type: 'text', text: 'LL', marks: [lin] },
+          ],
+        },
+        {
+          type: 'paragraph',
+          attrs: { id: 'a0000002' },
+          content: [
+            { type: 'text', text: 'MM', marks: [lin] },
+            { type: 'text', text: ' two' },
+          ],
+        },
+      ],
+      {
+        lin: SUGGESTER,
+        grace: { edit: true, suggest: true, comment: true, decide: false, suggesting: true },
+      },
+    );
+    const { grace } = writers;
+    sync();
+    // In one change, Grace suggests a break inside lin's insertion and joins its two paragraphs
+    // with no record, the suggestion's first and last letters where they were.
+    const tr = grace.state.tr.split(textAt(grace.state.doc, 'LL') + 1);
+    const parted = tr.doc.resolve(textAt(tr.doc, 'L', 1)).before();
+    tr.setNodeAttribute(parted, 'id', 'b0000001');
+    setBreak(tr, parted, breakRecord('insert', 's0000001', 'grace'));
+    grace.raw(tr.join(textAt(tr.doc, 'MM') - 1));
+    expect(grace.state.doc.textBetween(0, grace.state.doc.content.size, '|')).toBe('one L|LMM two');
+    sync();
+    expect(refused).toEqual(['grace']);
+    const shared = room();
+    expect(shared?.textBetween(0, shared.content.size, '|')).toBe('one LL|MM two');
+  });
 });

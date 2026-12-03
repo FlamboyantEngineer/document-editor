@@ -14,6 +14,9 @@ import type { DocumentFile } from '../model/index.js';
 import { keptTextStep } from './kept-text.js';
 import { rebaseSteps } from './rebase.js';
 
+// The layouts a rebase that also reaches today's tree layout is tested on.
+const LAYOUTS = ['flow', 'tree'] as const;
+
 const BASE = readFixture({
   formatVersion: 1,
   sections: [
@@ -234,38 +237,41 @@ describe('a local join whose ends another writer split apart (DOCE-COLLAB-4.13)'
     return found;
   };
 
-  it('DOCE-COLLAB-4.13 DOCE-COLLAB-6.10 deletes none of the text between its mapped ends', () => {
-    const one = begins(BASE_SPLIT, 'aaaa');
-    const local = new Transform(BASE_SPLIT).split(one + 6);
-    const part = begins(local.doc, 'bbbb');
-    local.setNodeMarkup(part, undefined, {
-      ...local.doc.nodeAt(part)?.attrs,
-      dataId: 'g0000003',
-    });
-    local.insert(part + 6, schema.text('X'));
-    local.join(begins(local.doc, 'dddd'));
-    const $one = BASE_SPLIT.resolve(one);
-    const first = $one.nodeAfter as Node;
-    const split = Fragment.from([
-      first.cut(0, 10),
-      first.type.create({ ...first.attrs, dataId: 'g0000004' }, first.content.cut(10)),
-    ]);
-    const to = one + first.nodeSize;
-    const shared = keptTextStep(
-      $one.parent,
-      { from: one, to, removed: BASE_SPLIT.slice(one, to).content },
-      new Slice(split, 0, 0),
-    );
-    const tr = new Transform(local.doc);
-    const rebased = rebaseSteps(tr, {
-      base: BASE_SPLIT,
-      local: local.steps,
-      shared: shared ? [shared] : [],
-      flow: true,
-    });
-    expect(tr.doc.textBetween(0, tr.doc.content.size, '|')).toBe('aaaa |bbbb |Xcccc|dddd');
-    expect(rebased?.lost).toBe(true);
-  });
+  it.each(LAYOUTS)(
+    'DOCE-COLLAB-4.13 DOCE-COLLAB-6.10 deletes none of the text between its mapped ends, on the %s layout',
+    (layout) => {
+      const one = begins(BASE_SPLIT, 'aaaa');
+      const local = new Transform(BASE_SPLIT).split(one + 6);
+      const part = begins(local.doc, 'bbbb');
+      local.setNodeMarkup(part, undefined, {
+        ...local.doc.nodeAt(part)?.attrs,
+        dataId: 'g0000003',
+      });
+      local.insert(part + 6, schema.text('X'));
+      local.join(begins(local.doc, 'dddd'));
+      const $one = BASE_SPLIT.resolve(one);
+      const first = $one.nodeAfter as Node;
+      const split = Fragment.from([
+        first.cut(0, 10),
+        first.type.create({ ...first.attrs, dataId: 'g0000004' }, first.content.cut(10)),
+      ]);
+      const to = one + first.nodeSize;
+      const shared = keptTextStep(
+        $one.parent,
+        { from: one, to, removed: BASE_SPLIT.slice(one, to).content },
+        new Slice(split, 0, 0),
+      );
+      const tr = new Transform(local.doc);
+      const rebased = rebaseSteps(tr, {
+        base: BASE_SPLIT,
+        local: local.steps,
+        shared: shared ? [shared] : [],
+        flow: layout === 'flow',
+      });
+      expect(tr.doc.textBetween(0, tr.doc.content.size, '|')).toBe('aaaa |bbbb |Xcccc|dddd');
+      expect(rebased?.lost).toBe(true);
+    },
+  );
 });
 
 describe('a local deletion from the first block of a flow, keeping typing inside it (DOCE-COLLAB-4.13)', () => {
@@ -355,51 +361,61 @@ describe('typing whose block the shared steps replaced, refitted (DOCE-COLLAB-4.
     return found;
   };
 
-  it('DOCE-COLLAB-4.13 DOCE-COLLAB-6.10 puts it in the block that took its place, making up no blocks', () => {
-    const caption = startOf(TABLE, 'Weekly rainfall');
-    const node = TABLE.nodeAt(caption) as Node;
-    const local = new Transform(TABLE).insert(caption + 1, schema.text('X')).steps;
-    // Another writer's change gives the caption a new identity, as a deletion into it can.
-    const fresh = node.type.create({ ...node.attrs, dataId: 'c0000099' });
-    const shared = new Transform(TABLE).replaceWith(caption, caption + node.nodeSize, fresh).steps;
-    const tr = new Transform(local.reduce((doc, step) => step.apply(doc).doc as Node, TABLE));
-    const rebased = rebaseSteps(tr, { base: TABLE, local, shared, flow: true });
-    expect(rebased?.lost).toBe(false);
-    const room = shared.reduce((doc, step) => step.apply(doc).doc as Node, TABLE);
-    expect(unnamed(tr.doc)).toBe(unnamed(room));
-    expect(startOf(tr.doc, 'X')).toBe(caption);
-  });
+  it.each(LAYOUTS)(
+    'DOCE-COLLAB-4.13 DOCE-COLLAB-6.10 puts it in the block that took its place, making up no blocks, on the %s layout',
+    (layout) => {
+      const caption = startOf(TABLE, 'Weekly rainfall');
+      const node = TABLE.nodeAt(caption) as Node;
+      const local = new Transform(TABLE).insert(caption + 1, schema.text('X')).steps;
+      // Another writer's change gives the caption a new identity, as a deletion into it can.
+      const fresh = node.type.create({ ...node.attrs, dataId: 'c0000099' });
+      const shared = new Transform(TABLE).replaceWith(
+        caption,
+        caption + node.nodeSize,
+        fresh,
+      ).steps;
+      const tr = new Transform(local.reduce((doc, step) => step.apply(doc).doc as Node, TABLE));
+      const rebased = rebaseSteps(tr, { base: TABLE, local, shared, flow: layout === 'flow' });
+      expect(rebased?.lost).toBe(false);
+      const room = shared.reduce((doc, step) => step.apply(doc).doc as Node, TABLE);
+      expect(unnamed(tr.doc)).toBe(unnamed(room));
+      expect(startOf(tr.doc, 'X')).toBe(caption);
+    },
+  );
 });
 
 describe('a local deletion of the writer’s own typing between texts another writer typed (DOCE-COLLAB-4.13)', () => {
-  it('DOCE-COLLAB-4.13 deletes it, though their two texts touch around it', () => {
-    const base = readFixture({
-      formatVersion: 1,
-      sections: [
-        {
-          name: null,
-          content: [
-            {
-              type: 'paragraph',
-              attrs: { id: 'a0000001' },
-              content: [{ type: 'text', text: 'abcdef' }],
-            },
-          ],
-        },
-      ],
-    } as DocumentFile);
-    const text = startOf(base, 'abcdef') + 1;
-    const local = new Transform(base)
-      .insert(text + 3, schema.text('MN'))
-      .delete(text + 3, text + 5).steps;
-    // The other writer replaced c, then d: their two texts touch, and the typing lands between.
-    const shared = new Transform(base)
-      .replaceWith(text + 2, text + 3, schema.text('XX'))
-      .replaceWith(text + 4, text + 5, schema.text('YY')).steps;
-    const tr = new Transform(local.reduce((doc, each) => each.apply(doc).doc as Node, base));
-    rebaseSteps(tr, { base, local, shared, flow: true });
-    expect(tr.doc.textBetween(0, tr.doc.content.size)).toBe('abXXYYef');
-  });
+  it.each(LAYOUTS)(
+    'DOCE-COLLAB-4.13 deletes it, though their two texts touch around it, on the %s layout',
+    (layout) => {
+      const base = readFixture({
+        formatVersion: 1,
+        sections: [
+          {
+            name: null,
+            content: [
+              {
+                type: 'paragraph',
+                attrs: { id: 'a0000001' },
+                content: [{ type: 'text', text: 'abcdef' }],
+              },
+            ],
+          },
+        ],
+      } as DocumentFile);
+      const text = startOf(base, 'abcdef') + 1;
+      const local = new Transform(base)
+        .insert(text + 3, schema.text('MN'))
+        .delete(text + 3, text + 5).steps;
+      // The other writer replaced c, then d: their two texts touch, and the typing lands between.
+      const shared = new Transform(base)
+        .replaceWith(text + 2, text + 3, schema.text('XX'))
+        .replaceWith(text + 4, text + 5, schema.text('YY')).steps;
+      const tr = new Transform(local.reduce((doc, each) => each.apply(doc).doc as Node, base));
+      rebaseSteps(tr, { base, local, shared, flow: layout === 'flow' });
+      expect(tr.doc.textBetween(0, tr.doc.content.size)).toBe('abXXYYef');
+    },
+  );
 });
 
 describe('typing made again in a block whose text another writer replaced (DOCE-COLLAB-4.13)', () => {
@@ -432,39 +448,42 @@ describe('typing made again in a block whose text another writer replaced (DOCE-
 });
 
 describe('a local split in typing whose block another writer deleted (DOCE-COLLAB-4.13)', () => {
-  it('DOCE-COLLAB-4.13 DOCE-COLLAB-6.10 splits the typing where the writer did, in the block made around it', () => {
-    const paragraph = (id: string, text: string) => ({
-      type: 'paragraph',
-      attrs: { id },
-      content: text ? [{ type: 'text', text }] : [],
-    });
-    const base = readFixture({
-      formatVersion: 1,
-      sections: [
-        {
-          name: null,
-          content: [
-            paragraph('a0000001', 'one'),
-            paragraph('a0000002', ''),
-            paragraph('a0000003', 'three'),
-          ],
-        },
-      ],
-    } as DocumentFile);
-    const empty = startOf(base, 'one') + 5;
-    const local = new Transform(base)
-      .insert(empty + 1, schema.text('abcdef'))
-      .split(empty + 6).steps;
-    const shared = new Transform(base).delete(empty, empty + 2).steps;
-    const tr = new Transform(local.reduce((doc, each) => each.apply(doc).doc as Node, base));
-    rebaseSteps(tr, { base, local, shared, flow: true });
-    const texts: string[] = [];
-    tr.doc.descendants((node) => {
-      if (node.isTextblock) texts.push(node.textContent);
-      return !node.isTextblock;
-    });
-    expect(texts.filter((text) => text.length > 0)).toEqual(['one', 'abcde', 'f', 'three']);
-  });
+  it.each(LAYOUTS)(
+    'DOCE-COLLAB-4.13 DOCE-COLLAB-6.10 splits the typing where the writer did, in the block made around it, on the %s layout',
+    (layout) => {
+      const paragraph = (id: string, text: string) => ({
+        type: 'paragraph',
+        attrs: { id },
+        content: text ? [{ type: 'text', text }] : [],
+      });
+      const base = readFixture({
+        formatVersion: 1,
+        sections: [
+          {
+            name: null,
+            content: [
+              paragraph('a0000001', 'one'),
+              paragraph('a0000002', ''),
+              paragraph('a0000003', 'three'),
+            ],
+          },
+        ],
+      } as DocumentFile);
+      const empty = startOf(base, 'one') + 5;
+      const local = new Transform(base)
+        .insert(empty + 1, schema.text('abcdef'))
+        .split(empty + 6).steps;
+      const shared = new Transform(base).delete(empty, empty + 2).steps;
+      const tr = new Transform(local.reduce((doc, each) => each.apply(doc).doc as Node, base));
+      rebaseSteps(tr, { base, local, shared, flow: layout === 'flow' });
+      const texts: string[] = [];
+      tr.doc.descendants((node) => {
+        if (node.isTextblock) texts.push(node.textContent);
+        return !node.isTextblock;
+      });
+      expect(texts.filter((text) => text.length > 0)).toEqual(['one', 'abcde', 'f', 'three']);
+    },
+  );
 });
 
 describe('typing inside text another writer deleted from its block (DOCE-COLLAB-4.13)', () => {
