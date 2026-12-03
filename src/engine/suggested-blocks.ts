@@ -2,12 +2,11 @@
 // records, and whole blocks inserted (DOCE-SUGGESTIONS-1.4).
 
 import { type Fragment, type Mark, type Node as ProseMirrorNode, Slice } from 'prosemirror-model';
-import { addMarkInOrder } from '../model/index.js';
 import { noteCopiedStep } from './provenance.js';
 import { breakRecord, ownBreakTyping } from './suggested-breaks.js';
 import { blockBeforeFormatChange, blockFormatOf } from './suggested-formatting.js';
 import { hasKindAttrs } from './suggested-objects.js';
-import { inlineRuns, markInserted, markOf, type Suggesting } from './suggestions.js';
+import { inlineRuns, markInserted, type Suggesting } from './suggestions.js';
 
 /** A copy of a block suggested as an insertion, without the original's id. */
 export function insertedBlock(
@@ -53,21 +52,6 @@ export function markBlocksInserted(
   for (const run of inlineRuns(suggesting.tr.doc, from, to)) {
     markInserted(suggesting, [run.from, run.to], id);
   }
-}
-
-/**
- * Marks the inline content of the blocks in a range as one suggested insertion, keeping the
- * suggestions it holds: a split's halves copy the text with its pending suggestions, so they stay
- * pending whichever way the split is decided and are decided once for the original and the halves.
- */
-export function markBlocksCopied(
-  suggesting: Suggesting,
-  [from, to]: readonly [number, number],
-  id: string,
-) {
-  const mark = markOf(suggesting, suggesting.insertion, id);
-  for (const run of inlineRuns(suggesting.tr.doc, from, to))
-    addMarkInOrder(suggesting.tr, run, mark);
 }
 
 // Splits the writer's own suggested block outright, as Enter does: both parts stay blocks of its
