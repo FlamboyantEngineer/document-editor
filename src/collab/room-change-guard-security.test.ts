@@ -63,6 +63,7 @@ import {
 import { nodeToDelta, readContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import { checkDocumentChange } from './guard-content.js';
+import { readGuardProposals } from './guard-proposals.js';
 import { wholeValuesOf } from './guard-shape.js';
 import { openRoomChangeGuard, type RoomChangeGuardOptions } from './room-change-guard.js';
 import { readContentChange } from './room-change-walk.js';
@@ -3819,6 +3820,57 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 what stays refused around anothe
       expect(checkDocumentChange({ before, after: taken, actor, permissions })).toBe(false);
       expect(checkDocumentChange({ before, after: added, actor, permissions })).toBe(false);
     }
+  });
+
+  it('DOCE-SUGGESTIONS-1.4 admits a suggester’s Enter inside another writer’s pending insertion or deletion', () => {
+    const split: Command = (each, dispatch) => {
+      dispatch?.(each.tr.split(each.selection.from));
+      return true;
+    };
+    const seed = suggestingState([
+      { type: 'paragraph', content: [{ type: 'text', text: seededText }] },
+    ]);
+    const inserted = suggestBy(selectAt(seed, at(seed.doc, 'gamma')), typing('LL'), 'lin');
+    const deleted = suggestBy(
+      selectAt(seed, at(seed.doc, 'gamma'), at(seed.doc, 'gamma') + 5),
+      (each, dispatch) => {
+        dispatch?.(each.tr.deleteSelection());
+        return true;
+      },
+      'lin',
+    );
+    for (const [before, inside] of [
+      [inserted.doc, at(inserted.doc, 'LL') + 1],
+      [deleted.doc, at(deleted.doc, 'gamma') + 2],
+    ] as const) {
+      const after = suggestBy(
+        selectAt(EditorState.create({ doc: before }), inside),
+        split,
+        'grace',
+      );
+      // Grace's break stands inside lin's suggestion, which reads the same, each word once.
+      expect(blocksOf(after.doc)).toHaveLength(2);
+      expect(
+        checkDocumentChange({ before, after: after.doc, actor: 'grace', permissions: suggester }),
+      ).toBe(true);
+    }
+  });
+
+  it('DOCE-SUGGESTIONS-1.4 reads a line feed of another writer’s suggested text as its text', () => {
+    // Code blocks take no marks, but nothing keeps a line feed out of a text a suggestion marks: only
+    // the breaks between blocks are left out of what it reads.
+    const lin = { type: 'insertion', attrs: { id: 'c0000042', author: 'lin' } };
+    const before = suggestingState([
+      { type: 'paragraph', content: [{ type: 'text', text: 'one\ntwo', marks: [lin] }] },
+    ]).doc;
+    const feed = at(before, 'one') + 3;
+    const after = EditorState.create({ doc: before }).tr.delete(feed, feed + 1).doc;
+    const signature = (doc: ProseMirrorNode) =>
+      readGuardProposals(doc).byId.get('c0000042')?.signature;
+    expect(signature(after)).not.toBe(signature(before));
+    expect(checkDocumentChange({ before, after, actor: 'grace', permissions: suggester })).toBe(
+      false,
+    );
   });
 
   it('refuses a suggester rewriting another writer’s suggested break as their own', () => {

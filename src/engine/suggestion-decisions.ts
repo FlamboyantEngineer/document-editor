@@ -63,6 +63,8 @@ interface SuggestionIndex {
   readonly ofKey: ReadonlyMap<string, string>;
   /** The part keys of each suggestion. */
   readonly keysOf: ReadonlyMap<string, ReadonlySet<string>>;
+  /** Each suggestion's inserted and deleted text without the line breaks between its blocks. */
+  readonly unbroken: ReadonlyMap<string, { readonly inserted: string; readonly deleted: string }>;
 }
 
 // Each document's index, made once: the margin, the panel and the editor ask for the same
@@ -96,6 +98,7 @@ function buildIndex(doc: ProseMirrorNode): SuggestionIndex {
   const suggestions: Suggestion[] = [];
   const ofKey = new Map<string, string>();
   const keysOf = new Map<string, ReadonlySet<string>>();
+  const unbroken = new Map<string, { inserted: string; deleted: string }>();
   const shown = objectText(doc);
   for (const entry of groups.values()) {
     const id = entry.id ?? entry.firstThreadId ?? '';
@@ -109,9 +112,10 @@ function buildIndex(doc: ProseMirrorNode): SuggestionIndex {
     });
     for (const key of entry.keys) ofKey.set(key, id);
     keysOf.set(id, entry.keys);
+    unbroken.set(id, entry.unbroken);
   }
   suggestions.sort((a, b) => a.from - b.from);
-  return { suggestions, ofKey, keysOf };
+  return { suggestions, ofKey, keysOf, unbroken };
 }
 
 /**
@@ -128,6 +132,18 @@ export function listSuggestions(doc: ProseMirrorNode): readonly Suggestion[] {
  */
 export function suggestionOfPart(doc: ProseMirrorNode, partId: string): string | undefined {
   return indexSuggestions(doc).ofKey.get(`id:${partId}`);
+}
+
+/**
+ * A suggestion's inserted and deleted text as it reads without the line breaks between its blocks,
+ * which a suggested paragraph break inside it adds (DOCE-SUGGESTIONS-1.4); a code block's own line
+ * feeds stay. Empty for a suggestion the document does not hold.
+ */
+export function unbrokenTextOf(
+  doc: ProseMirrorNode,
+  id: string,
+): { readonly inserted: string; readonly deleted: string } {
+  return indexSuggestions(doc).unbroken.get(id) ?? { inserted: '', deleted: '' };
 }
 
 /**
