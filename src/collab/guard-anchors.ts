@@ -257,8 +257,8 @@ function isPendingSplit(content: Node, id: string): boolean {
  * Whether a suggestion read in the struck block of a pending split or join, which copied it into
  * the blocks it inserts (DOCE-SUGGESTIONS-1.4), is now read in its copy because the split was
  * decided, or the other way round because a decided split was brought back (DOCE-COLLAB-7.7); or
- * read after a suggested break that was decided or brought back, which moved its text: the same
- * writer's, with the same text.
+ * read after a suggested break that was decided or brought back, or a change of its block's type,
+ * which moved its text: the same writer's, with the same text.
  */
 function movedWithSplit(
   { before, after }: { before: Node; after: Node },
@@ -271,6 +271,9 @@ function movedWithSplit(
     // text into another block, its words the same.
     return breakReading(before, held, after) === breakReading(after, now, before);
   }
+  // On the tree layout a change of its block's type writes the block's text anew in a new block.
+  const [was, is] = [before.resolve(held.from).parent, after.resolve(now.from).parent];
+  if (was.type !== is.type && was.attrs.dataId && was.attrs.dataId === is.attrs.dataId) return true;
   const decided = struckSplitAt(before, held.from);
   const restored = struckSplitAt(after, now.from);
   const joined = breakAt(before, held.from);

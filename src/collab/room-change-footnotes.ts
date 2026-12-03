@@ -15,17 +15,31 @@ const footnoteIdOf = (node: Node): string | null => {
   return typeof id === 'string' && id ? id : null;
 };
 
+// The attributes of the insertion a marker is in: its own mark, or the nearest block around it
+// suggested as an insertion whole, as a table another writer typed a footnote into, whose
+// withdrawal or rejection takes the marker, and so its entry, with it.
+function insertionOf(doc: Node, node: Node, pos: number): Readonly<Record<string, unknown>> | null {
+  const mark = node.marks.find((each) => each.type.name === 'insertion');
+  if (mark) return mark.attrs;
+  const $pos = doc.resolve(pos);
+  for (let depth = $pos.depth; depth > 0; depth -= 1) {
+    const block = $pos.node(depth);
+    if (block.attrs.suggestionSplitKind === 'insertion') return block.attrs;
+  }
+  return null;
+}
+
 // Each footnote a document cites, by id, with the writer of the insertion its marker is in, if any.
 function markers(doc: Node): Map<string, { suggested: boolean; author: string | null }> {
   const found = new Map<string, { suggested: boolean; author: string | null }>();
-  doc.descendants((node) => {
+  doc.descendants((node, pos) => {
     if (node.type.name !== 'footnote_reference') return !node.isText;
     const id = footnoteIdOf(node);
-    const insertion = node.marks.find((mark) => mark.type.name === 'insertion');
-    const author: unknown = insertion?.attrs.dataAuthor;
+    const insertion = insertionOf(doc, node, pos);
+    const author: unknown = insertion?.dataAuthor;
     if (id && !found.has(id))
       found.set(id, {
-        suggested: Boolean(insertion),
+        suggested: insertion !== null,
         author: typeof author === 'string' ? author : null,
       });
     return false;

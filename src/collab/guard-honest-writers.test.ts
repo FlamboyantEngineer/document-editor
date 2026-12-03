@@ -770,3 +770,36 @@ describe('DOCE-COLLAB-7.4 what stays refused beside text another writer’s chan
     expect(room()?.textContent).toContain('alpha beta gamma');
   });
 });
+
+describe('DOCE-COLLAB-6.6 a deletion over two writers’ like insertions side by side', () => {
+  it('DOCE-COLLAB-6.6 DOCE-COLLAB-7.2 reads each writer’s space as theirs when one strikes both', () => {
+    // Lin and Grace each suggest a space between "one" and "two"; Grace deletes both, which
+    // withdraws hers and strikes Lin's: read the other way round, it would take Lin's insertion off
+    // Lin's space and lay one in Lin's name on Grace's.
+    const opened = guardedWriters([plain('a0000001', 'onetwo')], {
+      lin: SUGGESTER,
+      grace: SUGGESTER,
+    });
+    const { lin, grace } = opened.writers;
+    opened.sync();
+    lin.select(textAt(lin.state.doc, 'two'));
+    lin.type(' ');
+    opened.sync();
+    grace.select(textAt(grace.state.doc, 'two') - 1);
+    grace.type(' ');
+    opened.sync();
+    const at = textAt(grace.state.doc, 'two');
+    grace.select(at - 2, at);
+    grace.key('Backspace');
+    opened.sync();
+    expect(opened.refused).toEqual([]);
+    const shared = opened.room();
+    expect(shared?.textContent).toBe('one two');
+    expect(
+      shared &&
+        listSuggestions(shared)
+          .map(({ author }) => author)
+          .sort(),
+    ).toEqual(['grace', 'lin']);
+  });
+});
