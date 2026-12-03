@@ -193,18 +193,31 @@ function mount(session: DocumentSession) {
   return view;
 }
 
-// Deletes the list item, or the paragraph in a table cell, whose text is `text`.
-function deleteItem(view: EditorView, text: string) {
-  let range: [number, number] | null = null;
-  view.state.doc.descendants((node, pos, parent) => {
-    const isItem =
-      node.type.name === 'list_item' ||
-      (node.type.name === 'paragraph' && parent?.type.name === 'table_cell');
-    if (!range && isItem && node.textContent === text) range = [pos, pos + node.nodeSize];
-    return !range;
+// Moves the paragraph in a table cell whose text is `text` out of the table, keeping its element
+// id as a cut and a paste do: after the first paragraph, or with `end` after the table. Two
+// writers who move it at once each leave a copy with that id, a merge that does not fit.
+function moveItem(view: EditorView, text: string, to: 'after intro' | 'end') {
+  const { doc } = view.state;
+  let found: { node: EditorState['doc']; pos: number } | null = null;
+  let table = -1;
+  let intro = -1;
+  doc.descendants((node, pos, parent) => {
+    if (node.type.name === 'table') table = pos + node.nodeSize;
+    if (node.textContent === 'Intro' && node.isTextblock) intro = pos + node.nodeSize;
+    if (
+      !found &&
+      node.isTextblock &&
+      parent?.type.name === 'table_cell' &&
+      node.textContent === text
+    )
+      found = { node, pos };
+    return !node.isTextblock;
   });
-  if (!range) throw new Error(`No item ${text}.`);
-  view.dispatch(view.state.tr.delete(...(range as [number, number])));
+  if (!found) throw new Error(`No item ${text}.`);
+  const { node, pos } = found as { node: EditorState['doc']; pos: number };
+  const tr = view.state.tr.delete(pos, pos + node.nodeSize);
+  tr.insert(tr.mapping.map(to === 'end' ? table : intro), node);
+  view.dispatch(tr);
 }
 
 const roomText = (room: SessionRooms) => {
@@ -638,7 +651,7 @@ describe('a room that refuses a change for its merge', () => {
     }
   });
 
-  it('DOCE-SESSION-3.11 DOCE-COLLAB-7.4 shows the room’s content again, keeps the caret and the connection, and tells the host', async () => {
+  it('DOCE-SESSION-3.11 DOCE-COLLAB-7.4 DOCE-COLLAB-7.5 shows the room’s content again, keeps the caret and the connection, and tells the host', async () => {
     const room = guardedRooms(CELL_DOCUMENT);
     const reloads: RoomReloadNotice[] = [];
     const ada = openAs('ada');
@@ -655,17 +668,17 @@ describe('a room that refuses a change for its merge', () => {
     bobView.dispatch(bobView.state.tr.setSelection(TextSelection.create(bobView.state.doc, caret)));
 
     room.providerOf('bob')?.disconnect();
-    deleteItem(adaView, 'One');
-    await vi.waitFor(() => expect(roomText(room)?.replace(/\s+/g, ' ')).toBe('Intro Two'));
-    deleteItem(bobView, 'Two');
+    moveItem(adaView, 'One', 'after intro');
+    await vi.waitFor(() => expect(roomText(room)?.replace(/\s+/g, ' ')).toBe('Intro One Two'));
+    moveItem(bobView, 'One', 'end');
     room.providerOf('bob')?.connect();
 
     await vi.waitFor(() => expect(reloads).toHaveLength(1));
     expect(reloads[0]?.reason).toBe('conflict');
-    // What Bob had: his own deletion of Two.
-    expect(reloads[0]?.previous.textContent).not.toContain('Two');
+    // What Bob had: Ada's move and his own, a copy of One each.
+    expect(reloads[0]?.previous.textContent).toBe('IntroOneTwoOne');
     expect(bob.reloads.get()).toBe(reloads[0]);
-    expect(wordsOf(stateOf(bob))).toBe('Intro Two');
+    expect(wordsOf(stateOf(bob))).toBe('Intro One Two');
     expect(stateOf(bob).selection.head).toBe(caret);
     expect(room.providerOf('bob')?.getState()).toMatchObject({
       status: 'connected',
@@ -676,11 +689,11 @@ describe('a room that refuses a change for its merge', () => {
 
     // Bob keeps writing, on the same connection, and Ada sees it.
     bobView.dispatch(bobView.state.tr.insertText('Then '));
-    await vi.waitFor(() => expect(wordsOf(adaView.state)).toBe('InThen tro Two'));
-    expect(wordsOf(stateOf(bob))).toBe('InThen tro Two');
+    await vi.waitFor(() => expect(wordsOf(adaView.state)).toBe('InThen tro One Two'));
+    expect(wordsOf(stateOf(bob))).toBe('InThen tro One Two');
   });
 
-  it('DOCE-COLLAB-7.4 answers a merge that does not fit as a conflict while the room holds another writer’s suggestion', async () => {
+  it('DOCE-COLLAB-7.4 DOCE-COLLAB-7.5 answers a merge that does not fit as a conflict while the room holds another writer’s suggestion', async () => {
     const suggested = paragraph('a0000007', 'Later');
     const withSuggestion: DocumentFile = {
       ...CELL_DOCUMENT,
@@ -712,18 +725,17 @@ describe('a room that refuses a change for its merge', () => {
     const adaView = mount(ada);
     const bobView = mount(bob);
     room.providerOf('bob')?.disconnect();
-    deleteItem(adaView, 'One');
-    await vi.waitFor(() => expect(roomText(room)).toContain('Two'));
-    deleteItem(bobView, 'Two');
+    moveItem(adaView, 'One', 'after intro');
+    await vi.waitFor(() => expect(roomText(room)?.replace(/\s+/g, ' ')).toContain('Intro One'));
+    moveItem(bobView, 'One', 'end');
     room.providerOf('bob')?.connect();
-    // Read on the reading fitted to the schema, Carol's suggestion keeps its text, so the writer
-    // is not cut off.
+    // Carol's suggestion keeps its text, so the writer is not cut off.
     await vi.waitFor(() => expect(reloads).toHaveLength(1));
     expect(reloads[0]?.reason).toBe('conflict');
     expect(room.providerOf('bob')?.getState()).toMatchObject({ refusal: null, refusedChanges: 1 });
   });
 
-  it('DOCE-SESSION-3.11 DOCE-COLLAB-7.4 sends offline changes one by one: the room keeps those that merge', async () => {
+  it('DOCE-SESSION-3.11 DOCE-COLLAB-7.4 DOCE-COLLAB-7.5 sends offline changes one by one: the room keeps those that merge', async () => {
     const room = guardedRooms(CELL_DOCUMENT);
     const ada = openAs('ada');
     const bob = openAs('bob');
@@ -733,10 +745,10 @@ describe('a room that refuses a change for its merge', () => {
     const pause = () => new Promise((resolve) => setTimeout(resolve, 600));
 
     room.providerOf('bob')?.disconnect();
-    deleteItem(adaView, 'One');
+    moveItem(adaView, 'One', 'after intro');
     bobView.dispatch(bobView.state.tr.insertText('First ', 3));
     await pause();
-    deleteItem(bobView, 'Two');
+    moveItem(bobView, 'One', 'end');
     await pause();
     bobView.dispatch(bobView.state.tr.insertText('Third ', 3));
     expect(room.providerOf('bob')?.getUnconfirmedUpdates()).toHaveLength(3);
@@ -744,7 +756,7 @@ describe('a room that refuses a change for its merge', () => {
 
     await vi.waitFor(() => expect(bob.reloads.get()?.reason).toBe('conflict'));
     // The first and third changes reach the room; the second, which collides, does not.
-    const kept = 'Third First IntroTwo';
+    const kept = 'Third First IntroOneTwo';
     await vi.waitFor(() => expect(plainText(stateOf(bob).doc)).toBe(kept));
     await vi.waitFor(() => expect(plainText(adaView.state.doc)).toBe(kept));
     expect(roomText(room)?.replace(/\s+/g, '')).toBe(kept.replace(/\s+/g, ''));
