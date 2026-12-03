@@ -678,6 +678,31 @@ describe('DOCE-COLLAB-4.15 an editor joining paragraphs a pending deletion cross
   );
 });
 
+describe('DOCE-COLLAB-4.15 an editor joining paragraphs a deletion suggested at the same moment crosses', () => {
+  // Grace strikes "four" to "beta" across both paragraphs while ada, who has not seen it, joins
+  // them, and ada's join reaches the room first. On the tree layout the join writes "alpha beta
+  // gamma delta" anew at the end of the first paragraph, inside Grace's deletion there: she struck
+  // "alpha beta" and keeps it struck, while "gamma delta", which she never struck, is not.
+  it('keeps the struck words struck and leaves the rest plain', () => {
+    const opened = room({ ada: EDITOR, grace: SUGGESTER });
+    const { ada, grace } = opened.writers;
+    grace.select(textAt(grace.state.doc, 'four'), textAt(grace.state.doc, 'beta') + 'beta'.length);
+    grace.key('Backspace');
+    ada.select(textAt(ada.state.doc, 'four') + 'four'.length);
+    ada.key('Delete');
+    opened.sync();
+    const shared = opened.room() as Node;
+    expect(opened.refused).toEqual([]);
+    expect(shared.childCount).toBe(1);
+    for (const word of ['four', 'alpha', 'beta'])
+      expect(marksAt(shared, word)).toContain('deletion:grace');
+    for (const word of ['gamma', 'delta'])
+      expect(marksAt(shared, word)).not.toContain('deletion:grace');
+    expect(ada.state.doc.eq(shared)).toBe(true);
+    expect(grace.state.doc.eq(shared)).toBe(true);
+  });
+});
+
 describe('DOCE-COLLAB-7.4 what stays refused beside text another writer’s change took away', () => {
   const plainAt = (writer: GuardedWriter, pos: number, text: string) =>
     writer.raw(writer.state.tr.insertText(text, pos));
