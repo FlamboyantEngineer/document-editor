@@ -6,6 +6,7 @@ import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } fro
 import { clippedRegions, type LayoutState, type PageRegionName } from '../../pagination/index.js';
 import type { DocumentEditorProps } from './document-editor.js';
 import { useFirstLayout } from './first-layout.js';
+import { useLayoutPlace } from './layout-place.js';
 import { debugParts } from './root-data.js';
 import { suggestionAuthor } from './suggestion-policy.js';
 import { useDocumentLayout } from './use-document-layout.js';
@@ -98,6 +99,7 @@ export function useEditorLayout(
   }, [view, props.layout, ready]);
   useMountTelemetry(props.telemetry, engine.view, progress.paged?.projection ?? null);
   useVisibleElementsFeed(view, props.onVisibleElementsChange);
+  useLayoutPlace(view, { root, layout: props.layout ?? 'page', pages: progress.paged?.projection });
   // Fonts the host could not load only warn: the pages draw the served files (DOCE-PAGINATION-5.6).
   const firstLayout = useFirstLayout((props.layout ?? 'page') === 'page', layoutState, props);
   // What the surface shows around the document: the fonts that did not load or that no host file

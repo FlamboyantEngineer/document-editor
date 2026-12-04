@@ -709,9 +709,9 @@ Verification: `src/engine/shortcuts.test.ts`, `e2e/shortcut-matrix.spec.ts`
 
 ### DOCE-EDITOR-6.35 - The reader's place
 
-Where the editor scrolls the document in an area of its own, the reader's place in the document shall stay where it is as the editor around it changes (`useDocumentPlace`). A zoom step (DOCE-EDITOR-6.4), whichever control or host makes it, scales the document around the line in the middle of the area, so the text there stays there, within a line. When the area moves on screen as the chrome above it grows or shrinks, such as the find bar opening and closing, the area scrolls by as much, so the text stays still on screen, unless it shows the document's top, which it keeps showing. When the pages are wider than the area, as landscape pages further down make them, the page in the middle of the area shows centred in it as the document opens, and again as the area, the document or the zoom changes size; a page wider than the area shows from its left edge. Once the reader scrolls the pages sideways, or a reveal does (DOCE-EDITING-2.12), the editor leaves them there, and a zoom step scales that sideways offset around the middle as it does the vertical one. In the host's own page the editor moves nothing.
+Where the editor scrolls the document in an area of its own, the reader's place in the document shall stay where it is as the editor around it changes (`useDocumentPlace`). A zoom step (DOCE-EDITOR-6.4), whichever control or host makes it, scales the document around the line in the middle of the area, so the text there stays there, within a line. When the area moves on screen as the chrome above it grows or shrinks, such as the find bar opening and closing, the area scrolls by as much, so the text stays still on screen, unless it shows the document's top, which it keeps showing. When the pages are wider than the area, as landscape pages further down make them, the page in the middle of the area shows centred in it as the document opens, and again as the area, the document or the zoom changes size; a page wider than the area shows from its left edge. Once the reader scrolls the pages sideways, or a reveal does (DOCE-EDITING-2.12), the editor leaves them there, and a zoom step scales that sideways offset around the middle as it does the vertical one. A switch between the pages and the web layout keeps the first block that starts in the area at the same height in it once the new layout has settled (`useLayoutPlace`), rather than the area's scroll offset, which would land elsewhere in a layout of other heights; the place is read as the reader stops scrolling and as they press the layout switch, and a block the pages split is placed by its first part. In the host's own page the editor moves nothing.
 
-Implementation: `src/components/document-editor/document-place.ts`, `src/components/document-editor/document-editor.tsx`
+Implementation: `src/components/document-editor/document-place.ts`, `src/components/document-editor/layout-place.ts`, `src/components/document-editor/document-editor.tsx`
 Verification: `src/components/document-editor/document-place.test.ts`, `e2e/document-place.spec.ts`
 
 ### DOCE-EDITOR-6.36 - Clicking an atom in the text
@@ -720,6 +720,13 @@ A click on an atom set in the editable text as one piece, which the browser coul
 
 Implementation: `src/components/document-editor/atom-focus.ts`
 Verification: `e2e/editor-options.spec.ts`
+
+### DOCE-EDITOR-6.37 - Focus after a switch of layout
+
+A writer who presses the layout switch (Pages or Web view) while working in the document shall go on in the document: focus returns to it once the new layout shows, with the selection it had, so the next key types there (and the caret comes into view as it does, DOCE-EDITING-2.12). A switch reached from elsewhere, as by the keyboard through the chrome's regions, keeps focus on the switch.
+
+Implementation: `src/components/document-editor/layout-place.ts`
+Verification: `e2e/document-place.spec.ts`
 
 ## DOCE-EDITOR-7 - Banners
 

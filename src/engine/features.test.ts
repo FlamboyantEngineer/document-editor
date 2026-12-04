@@ -59,8 +59,9 @@ const LAST_KEYS = [
   'document-shortcuts',
   'plugin',
 ];
-// The typing shortcuts' input rules, the last shortcut they made, and Backspace taking it back.
-const TYPING_KEYS = ['plugin', 'typing-rules', 'plugin'];
+// The typing shortcuts' input rules, the last shortcut they made, Backspace taking it back, and
+// addresses ended with Enter or pasted over selected text becoming links.
+const TYPING_KEYS = ['plugin', 'typing-rules', 'plugin', 'address-links'];
 
 describe('plugin order', () => {
   it('DOCE-FORMAT-7.3 runs the editing plugins in the recorded key order', () => {

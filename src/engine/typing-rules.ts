@@ -1,5 +1,6 @@
 // Typing shortcuts: Markdown-style marks typed at the start of a block or around text become the
-// block or the mark they stand for, and plain typography becomes its typeset character. Backspace
+// block or the mark they stand for, plain typography becomes its typeset character, and a typed web
+// address becomes a link (`address-links.ts`). Backspace
 // right after one takes it back to what was typed. Code keeps what is typed.
 
 import { ellipsis, emDash, InputRule, inputRules, smartQuotes } from 'prosemirror-inputrules';
@@ -23,6 +24,7 @@ import {
 import { canJoin, findWrapping, type Step } from 'prosemirror-transform';
 import { createCodeFigure } from '../model/schema/caption-content.js';
 import { pickIdentityAttrs } from '../model/schema/element-attributes.js';
+import { addressRules, createAddressLinks } from './address-links.js';
 
 /** Which typing shortcuts run. Each group is on unless turned off. */
 export interface TypingRulesOptions {
@@ -32,6 +34,8 @@ export interface TypingRulesOptions {
   marks?: boolean | undefined;
   /** Curly quotes, dashes, the ellipsis, arrows and symbols. */
   typography?: boolean | undefined;
+  /** Web addresses followed by a space or Enter, and addresses pasted over selected text, as links. */
+  links?: boolean | undefined;
 }
 
 /** Where an input rule's match starts and where the caret is. */
@@ -308,15 +312,17 @@ export const undoTypingRule: Command = (state, dispatch) => {
  * taking it back. A rule never runs in code.
  */
 export function createTypingRules(schema: Schema, options: TypingRulesOptions = {}): Plugin[] {
-  const { blocks = true, marks = true, typography = true } = options;
+  const { blocks = true, marks = true, typography = true, links = true } = options;
   const rules = [
     ...(blocks ? blockRules(schema) : []),
     ...(marks ? markRules(schema) : []),
     ...(typography ? TYPOGRAPHY_RULES : []),
+    ...(links ? addressRules(schema) : []),
   ];
   if (!rules.length) return [];
   const plugin = inputRules({ rules });
-  return [plugin, lastShortcut(plugin), keymap({ Backspace: undoTypingRule })];
+  const typed = [plugin, lastShortcut(plugin), keymap({ Backspace: undoTypingRule })];
+  return links ? [...typed, createAddressLinks()] : typed;
 }
 
 /** What a typing shortcut replaced with its change: the range typed over and the text typed. */
