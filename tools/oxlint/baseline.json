@@ -1948,8 +1948,6 @@
     "eslint(no-promise-executor-return)": 1
   },
   "src/components/document-editor/object-editors.test.tsx": {
-    "anti-slop(no-module-mocking)": 1,
-    "import(no-namespace)": 1,
     "unicorn(consistent-function-scoping)": 1
   },
   "src/components/document-editor/object-editors.tsx": {
