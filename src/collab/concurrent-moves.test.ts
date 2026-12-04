@@ -282,6 +282,36 @@ const liftItem = (editor: HeadlessEditor, word: string) => {
   if (!lifted) throw new Error(`Cannot lift ${word}.`);
 };
 
+const replaceText = (editor: HeadlessEditor, text: string, typed: string) =>
+  apply(editor, (doc) => editor.state.tr.insertText(typed, at(doc, text), at(doc, text, true)));
+
+// Each writer acts after the other's change reached them: the editors and the room must hold
+// what the last writer's editor showed.
+const textsOf = (doc: Node) => {
+  const texts: string[] = [];
+  doc.descendants((node) => {
+    if (node.isTextblock) texts.push(node.textContent);
+    return !node.isTextblock;
+  });
+  return texts;
+};
+
+const expectPastedAgain = (word: string, paste: (editor: HeadlessEditor) => void) => {
+  const room = openRoom([
+    paragraph('0000000a', 'intro'),
+    paragraph('0000000b', 'one two three four'),
+    paragraph('0000000c', 'alpha beta gamma delta'),
+  ]);
+  replaceText(room.grace, word, '');
+  settle(room);
+  paste(room.ada);
+  const shown = textsOf(room.ada.state.doc);
+  settle(room);
+  const shared = readContent(documentSchema, room.relay.room.get(CONTENT_TYPE)) as Node;
+  expect(textsOf(shared)).toEqual(shown);
+  expect(room.ada.state.doc.eq(shared) && room.grace.state.doc.eq(shared)).toBe(true);
+};
+
 describe('changes made one after the other (DOCE-COLLAB-4.9)', () => {
   it('repairs nothing when a writer types, letter by letter, into a paragraph joined before', () => {
     for (const edit of ['join into the paragraph above', 'make it a heading']) {
@@ -297,19 +327,6 @@ describe('changes made one after the other (DOCE-COLLAB-4.9)', () => {
       expect(wordCount(sharedDocument(room.relay.room) as Node, 'alpha beta GRACE gamma')).toBe(1);
     }
   });
-
-  // Each writer acts after the other's change reached them: the editors and the room must hold
-  // what the last writer's editor showed.
-  const textsOf = (doc: Node) => {
-    const texts: string[] = [];
-    doc.descendants((node) => {
-      if (node.isTextblock) texts.push(node.textContent);
-      return !node.isTextblock;
-    });
-    return texts;
-  };
-  const replaceText = (editor: HeadlessEditor, text: string, typed: string) =>
-    apply(editor, (doc) => editor.state.tr.insertText(typed, at(doc, text), at(doc, text, true)));
 
   it.each([
     ['the paragraph’s other words by the deleted word', 'omega psi', 'psi', 'omega ', 'psi'],
@@ -388,21 +405,6 @@ describe('changes made one after the other (DOCE-COLLAB-4.9)', () => {
         ),
     ],
   ];
-  const expectPastedAgain = (word: string, paste: (editor: HeadlessEditor) => void) => {
-    const room = openRoom([
-      paragraph('0000000a', 'intro'),
-      paragraph('0000000b', 'one two three four'),
-      paragraph('0000000c', 'alpha beta gamma delta'),
-    ]);
-    replaceText(room.grace, word, '');
-    settle(room);
-    paste(room.ada);
-    const shown = textsOf(room.ada.state.doc);
-    settle(room);
-    const shared = readContent(documentSchema, room.relay.room.get(CONTENT_TYPE)) as Node;
-    expect(textsOf(shared)).toEqual(shown);
-    expect(room.ada.state.doc.eq(shared) && room.grace.state.doc.eq(shared)).toBe(true);
-  };
   it.each(PASTES)(
     'DOCE-COLLAB-6.10 keeps a deleted word pasted again while %s',
     (_name, word, paste) => expectPastedAgain(word, paste),

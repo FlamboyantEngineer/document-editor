@@ -72,6 +72,11 @@ function texts(doc: Node) {
   return documentRegions(doc, new Set(['content'])).map((r) => r.node.textContent);
 }
 
+const table = (row: StoredNode[]): StoredNode => ({
+  type: 'table',
+  content: [{ type: 'caption' }, { type: 'tableRow', content: row }],
+});
+
 describe('DOCE-EDITING-2.6 partial body selections spanning sections', () => {
   it.each([false, true])(
     'keeps clipped ranges and the original selection direction, backward=%s',
@@ -143,10 +148,6 @@ describe('DOCE-EDITING-2.6 partial body selections spanning sections', () => {
     const cell = (value: string, id: string): StoredNode => ({
       type: 'tableCell',
       content: [p(value, id)],
-    });
-    const table = (row: StoredNode[]): StoredNode => ({
-      type: 'table',
-      content: [{ type: 'caption' }, { type: 'tableRow', content: row }],
     });
     const doc = example(
       table([cell('unselected', '0000aaa1'), cell('prefixSTART', 'aaaa0001')]),

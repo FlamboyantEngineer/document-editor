@@ -17,12 +17,13 @@ describe('what the layout waits for', () => {
   });
 });
 
+const run = () => undefined;
+
 describe('layout schedule', () => {
   it("DOCE-PAGINATION-5.12 lays out on the next frame of the element's window, unless cancelled", () => {
     const frame = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(7);
     const cancelled = vi.spyOn(window, 'cancelAnimationFrame').mockReturnValue();
     try {
-      const run = () => undefined;
       frameIn(document.createElement('div'))(run)();
       expect(frame).toHaveBeenCalledWith(run);
       expect(cancelled).toHaveBeenCalledWith(7);

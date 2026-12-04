@@ -9,6 +9,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+let arrive = () => undefined as void;
+
+let ready = () => undefined as void;
+
 describe('mathReadiness', () => {
   it('DOCE-PAGINATION-14.4 stops waiting on math that never loads, and says so in the trace', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -36,7 +40,6 @@ describe('mathReadiness', () => {
   });
 
   it('DOCE-PAGINATION-14.4 resumes as soon as the math is ready', async () => {
-    let ready = () => undefined as void;
     const engine = {
       mathPending: () =>
         new Promise<void>((resolve) => {
@@ -52,7 +55,6 @@ describe('mathReadiness', () => {
 
   it('DOCE-PAGINATION-14.4 lays the pages out again when the late math arrives', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    let arrive = () => undefined as void;
     const pending = new Promise<void>((resolve) => {
       arrive = resolve;
     });

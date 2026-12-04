@@ -96,7 +96,7 @@ export function buildParagraphCounterContent(
   styleConfig: NumberingStyleConfig | null,
   { prefix = '', suffix = '' }: NumberingAffixes = {},
 ): CounterContent {
-  const token = styleConfig?.levels[styleConfig.levels.length - 1]?.token ?? '';
+  const token = styleConfig?.levels.at(-1)?.token ?? '';
   if (!styleConfig || !token) return { enabled: false, content: '""' };
   const segments = prefixSegments(styleConfig, prefix);
   segments.push(`counter(paragraph, ${resolveCssCounterStyleToken(token)})`);
@@ -167,7 +167,7 @@ export function buildObjectCounterContent(
     const cssStyle = resolveCssCounterStyleToken(token);
     segments.push(...contextCounterSegments(index + 1, cssStyle, level.separator));
   });
-  const lastToken = styleConfig.levels[styleConfig.levels.length - 1]?.token ?? '1';
+  const lastToken = styleConfig.levels.at(-1)?.token ?? '1';
   segments.push(`counter(${counterName}, ${resolveCssCounterStyleToken(lastToken)})`);
   if (styleConfig.hasTrailingSeparator && !captionLabel) {
     segments.push(quoted(styleConfig.trailingSeparator));

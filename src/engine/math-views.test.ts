@@ -103,10 +103,11 @@ describe('typeset math kept for static drawings', () => {
   });
 });
 
+let answer: (value: { ok: true; mathml: string }) => void = () => {};
+
 describe('a renderer that does not answer', () => {
   it('DOCE-PAGINATION-10.8 shows math invalid once its renderer misses the deadline, and keeps it so', async () => {
     vi.useFakeTimers();
-    let answer: (value: { ok: true; mathml: string }) => void = () => {};
     const render = () =>
       new Promise<{ ok: true; mathml: string }>((resolve) => {
         answer = resolve;

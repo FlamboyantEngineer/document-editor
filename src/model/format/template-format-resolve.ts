@@ -161,7 +161,7 @@ function* resolutionWalk(
   const chain: TemplateFile[] = [template];
   const visited = new Set([template.id]);
   for (;;) {
-    const last = chain[chain.length - 1] as TemplateFile;
+    const last = chain.at(-1) as TemplateFile;
     const base = options.baseTemplateId ?? null;
     const parentId = last.parent || (base && last.id !== base ? base : null);
     if (!parentId || visited.has(parentId)) break;

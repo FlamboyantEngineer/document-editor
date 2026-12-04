@@ -68,7 +68,8 @@ export function roomFor(view: EditorView, at: { pos: number }, table: Element | 
   const parent = table?.parentElement;
   if (!parent) return Infinity;
   const style = parent.ownerDocument.defaultView?.getComputedStyle(parent);
-  const padding = parseFloat(style?.paddingLeft ?? '0') + parseFloat(style?.paddingRight ?? '0');
+  const padding =
+    Number.parseFloat(style?.paddingLeft ?? '0') + Number.parseFloat(style?.paddingRight ?? '0');
   const room = parent.clientWidth - padding;
   return room > 0 ? room : Infinity;
 }

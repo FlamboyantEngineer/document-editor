@@ -95,7 +95,7 @@ export function parseNumberingStyle(format: string | null | undefined): Numberin
     separator: match[2] ?? '',
   }));
   if (!levels.length) levels.push({ token: '1', separator: '' });
-  const trailingSeparator = levels[levels.length - 1]?.separator ?? '';
+  const trailingSeparator = levels.at(-1)?.separator ?? '';
   return { levels, trailingSeparator, hasTrailingSeparator: trailingSeparator.length > 0 };
 }
 

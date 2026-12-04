@@ -91,8 +91,10 @@ function isInPadding(element: Element, event: MouseEvent): boolean {
   const box = element.getBoundingClientRect();
   // A cell not laid out has no box to press beside.
   if (box.width === 0) return false;
-  const start = box.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
-  const end = box.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight);
+  const start =
+    box.left + Number.parseFloat(style.borderLeftWidth) + Number.parseFloat(style.paddingLeft);
+  const end =
+    box.right - Number.parseFloat(style.borderRightWidth) - Number.parseFloat(style.paddingRight);
   return event.clientX < start || event.clientX > end;
 }
 
@@ -125,7 +127,7 @@ export function selectWholeTable(table: number): Command {
     if (node?.type.spec.tableRole !== 'table') return false;
     const { map } = TableMap.get(node);
     const first = table + 1 + (map[0] ?? 0);
-    const last = table + 1 + (map[map.length - 1] ?? 0);
+    const last = table + 1 + (map.at(-1) ?? 0);
     const $first = state.doc.resolve(first);
     dispatch?.(state.tr.setSelection(new CellSelection($first, state.doc.resolve(last))));
     return true;

@@ -34,6 +34,27 @@ function addAll(doc: Node, added: readonly Mark[]): Node {
   return tr.doc;
 }
 
+const copied = (count: number) => {
+  const changed = paragraphWith([comment('c2'), comment('c1')]);
+  const unchanged = paragraphWith([]);
+  const doc = nodes.page_content?.create(null, [
+    changed,
+    ...Array<Node>(count - 1).fill(unchanged),
+  ]);
+  if (!doc) throw new Error('Expected a page content node');
+  const append = vi.spyOn(Fragment.prototype, 'append');
+  const ordered = orderDocumentMarks(doc);
+  const childVisits = append.mock.contexts.reduce<number>(
+    (sum, fragment) => sum + (fragment as Fragment).childCount,
+    0,
+  );
+  append.mockRestore();
+  expect(ordered.childCount).toBe(count);
+  expect(ids(ordered.firstChild?.lastChild)).toEqual(['c1', 'c2']);
+  expect(ordered.lastChild).toBe(unchanged);
+  return childVisits;
+};
+
 describe('mark order', () => {
   it('DOCE-SCHEMA-5.1 tells the mark types that overlap themselves', () => {
     expect(marks.comment_highlight && overlapsItself(marks.comment_highlight)).toBe(true);
@@ -96,26 +117,6 @@ describe('mark order', () => {
   });
 
   it('DOCE-SCHEMA-5.1 rebuilds changed fragments in work proportional to their child count', () => {
-    const copied = (count: number) => {
-      const changed = paragraphWith([comment('c2'), comment('c1')]);
-      const unchanged = paragraphWith([]);
-      const doc = nodes.page_content?.create(null, [
-        changed,
-        ...Array<Node>(count - 1).fill(unchanged),
-      ]);
-      if (!doc) throw new Error('Expected a page content node');
-      const append = vi.spyOn(Fragment.prototype, 'append');
-      const ordered = orderDocumentMarks(doc);
-      const childVisits = append.mock.contexts.reduce<number>(
-        (sum, fragment) => sum + (fragment as Fragment).childCount,
-        0,
-      );
-      append.mockRestore();
-      expect(ordered.childCount).toBe(count);
-      expect(ids(ordered.firstChild?.lastChild)).toEqual(['c1', 'c2']);
-      expect(ordered.lastChild).toBe(unchanged);
-      return childVisits;
-    };
     expect(copied(2000)).toBeLessThanOrEqual(copied(500) * 5 + 2000);
   });
 

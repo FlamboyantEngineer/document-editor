@@ -109,6 +109,8 @@ const details = () => screen.getByRole('region', { name: 'Details' });
 
 installEditorDom();
 
+const pages = () => within(details()).getByText('Pages').closest('[role="row"], div, dt');
+
 describe('DocumentSidePanel', () => {
   it('DOCE-EDITOR-8.1 follows a controlled pane and expanded state, reporting each change', async () => {
     const user = userEvent.setup();
@@ -145,7 +147,6 @@ describe('DocumentSidePanel', () => {
     const handle = createRef<DocumentEditorHandle>();
     const panel = { panes: ['properties' as const], defaultSelectedPane: 'properties' as const };
     render(<Harness handleRef={handle} panel={panel} />);
-    const pages = () => within(details()).getByText('Pages').closest('[role="row"], div, dt');
     await waitFor(() => expect(pages()?.parentElement).toHaveTextContent('1'));
     const view = handle.current?.view();
     if (!view) throw new Error('The editor should show a document.');

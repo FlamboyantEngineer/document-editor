@@ -200,9 +200,10 @@ describe('pagesLayout', () => {
   });
 });
 
+let finish = () => undefined as void;
+
 describe('layoutSettled', () => {
   it('DOCE-PAGINATION-13.2 holds the pages provisional only while a served face of theirs loads, not a font of the host page', () => {
-    let finish = () => undefined as void;
     class LoadingFace {
       status: FontFaceLoadStatus = 'loading';
       load() {

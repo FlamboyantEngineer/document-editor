@@ -22,6 +22,40 @@ const paragraph = (value: string): StoredNode => ({
   content: [{ type: 'text', text: value }],
 });
 
+const sectioned = () =>
+  readDocumentFile(
+    {
+      formatVersion: 1,
+      sections: [
+        {
+          name: null,
+          content: [
+            heading('a1a1a1a1', 1, 'Scope'),
+            paragraph('First'),
+            heading('b2b2b2b2', 2, 'Detail'),
+            paragraph('Second'),
+          ],
+        },
+        {
+          name: 'appendix',
+          content: [paragraph('Carried'), heading('c3c3c3c3', 1, 'Annex'), paragraph('Last')],
+        },
+      ],
+    },
+    documentSchema,
+  ).doc;
+
+const part = (partIndex: number, text: string) =>
+  node('heading', { level: 1, dataId: 'a1a1a1a1', splitPartIndex: partIndex }, [
+    documentSchema.text(text),
+  ]);
+
+const set = (value: string, attrs: Record<string, unknown> = {}): StoredNode => ({
+  type: 'heading',
+  attrs: { level: 1, ...attrs },
+  content: [{ type: 'text', text: value }],
+});
+
 describe('outline', () => {
   it('DOCE-OUTLINE-1.1 DOCE-OUTLINE-1.2 lists the headings with the one the selection is under', () => {
     const doc = readDocumentFile(
@@ -68,11 +102,6 @@ describe('outline', () => {
   });
 
   it('DOCE-OUTLINE-1.1 DOCE-CONTENTS-1.1 shows the headings the catalog numbers, and no others', () => {
-    const set = (value: string, attrs: Record<string, unknown> = {}): StoredNode => ({
-      type: 'heading',
-      attrs: { level: 1, ...attrs },
-      content: [{ type: 'text', text: value }],
-    });
     const doc = readDocumentFile(
       {
         formatVersion: 1,
@@ -107,10 +136,6 @@ describe('outline', () => {
   });
 
   it('DOCE-OUTLINE-1.1 DOCE-OUTLINE-1.3 gives a split heading its full label and span', () => {
-    const part = (partIndex: number, text: string) =>
-      node('heading', { level: 1, dataId: 'a1a1a1a1', splitPartIndex: partIndex }, [
-        documentSchema.text(text),
-      ]);
     const next = node('heading', { level: 1, dataId: 'c3c3c3c3' }, [documentSchema.text('Next')]);
     const doc = pagesDocument([
       page([part(0, 'First ')]),
@@ -123,29 +148,6 @@ describe('outline', () => {
     const span = headingSectionSpan(doc, first.pos - 1);
     expect(span).toEqual({ from: first.pos - 1, to: second.pos - 1 });
   });
-
-  const sectioned = () =>
-    readDocumentFile(
-      {
-        formatVersion: 1,
-        sections: [
-          {
-            name: null,
-            content: [
-              heading('a1a1a1a1', 1, 'Scope'),
-              paragraph('First'),
-              heading('b2b2b2b2', 2, 'Detail'),
-              paragraph('Second'),
-            ],
-          },
-          {
-            name: 'appendix',
-            content: [paragraph('Carried'), heading('c3c3c3c3', 1, 'Annex'), paragraph('Last')],
-          },
-        ],
-      },
-      documentSchema,
-    ).doc;
 
   it('DOCE-OUTLINE-1.3 spans a heading to the next heading of its level or above', () => {
     const doc = sectioned();
@@ -230,13 +232,14 @@ describe('outline headings kept by block', () => {
   });
 });
 
+const read = (sections: StoredNode[][]) =>
+  readDocumentFile(
+    { formatVersion: 1, sections: sections.map((content) => ({ name: null, content })) },
+    documentSchema,
+  ).doc;
+
 describe('outline numbers kept by template', () => {
   it('DOCE-OUTLINE-1.5 numbers again when a level, a numbered flag or a section changes', () => {
-    const read = (sections: StoredNode[][]) =>
-      readDocumentFile(
-        { formatVersion: 1, sections: sections.map((content) => ({ name: null, content })) },
-        documentSchema,
-      ).doc;
     const unnumbered: StoredNode = {
       type: 'heading',
       attrs: { id: 'b2b2b2b2', level: 1, numbered: false },
@@ -264,19 +267,25 @@ describe('outline numbers kept by template', () => {
   });
 });
 
+const fresh = (text: string) =>
+  documentSchema.node('heading', { dataId: 'n0n0n0n0', level: 1 }, documentSchema.text(text));
+
+const texts = (at: Node) => outlineHeadings(at, BASE_TEMPLATE).map((entry) => entry.text);
+
+const outlined = (at: Node) =>
+  outlineHeadings(at, BASE_TEMPLATE).map((entry) => [entry.pos, entry.number]);
+
+// The headings as the template's catalog finds them: where each is, and its number.
+const catalogued = (at: Node) =>
+  (catalogDocument(at, BASE_TEMPLATE).toc ?? []).map((entry) => [
+    entry.pos + 1,
+    entry.number.trim(),
+  ]);
+
 describe('outline headings from the version before', () => {
   it('DOCE-OUTLINE-1.5 finds the headings a whole reading finds, through text and structure edits', () => {
     const { doc } = manyBlocks();
     let state = EditorState.create({ doc });
-    // The headings as the template's catalog finds them: where each is, and its number.
-    const catalogued = (at: Node) =>
-      (catalogDocument(at, BASE_TEMPLATE).toc ?? []).map((entry) => [
-        entry.pos + 1,
-        entry.number.trim(),
-      ]);
-    const outlined = (at: Node) =>
-      outlineHeadings(at, BASE_TEMPLATE).map((entry) => [entry.pos, entry.number]);
-    const texts = (at: Node) => outlineHeadings(at, BASE_TEMPLATE).map((entry) => entry.text);
     expect(outlined(state.doc)).toEqual(catalogued(state.doc));
     const headingAt = (index: number) => {
       let found = 0;
@@ -287,8 +296,6 @@ describe('outline headings from the version before', () => {
       });
       return found;
     };
-    const fresh = (text: string) =>
-      documentSchema.node('heading', { dataId: 'n0n0n0n0', level: 1 }, documentSchema.text(text));
     const edits = [
       () => state.tr.insertText('x', headingAt(3) + 2),
       () => state.tr.insertText('y', headingAt(10) - 3),

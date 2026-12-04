@@ -274,7 +274,10 @@ test.describe('suggestions lab', () => {
     await expect(equation.locator('.de-math__drawing')).toHaveCSS('color', 'rgb(164, 14, 38)');
     const bar = await equation.evaluate((element) => {
       const style = getComputedStyle(element, '::before');
-      return { height: parseFloat(style.height), box: element.getBoundingClientRect().height };
+      return {
+        height: Number.parseFloat(style.height),
+        box: element.getBoundingClientRect().height,
+      };
     });
     expect(bar.height).toBeGreaterThan(bar.box);
     const writer = suggestions(page).getByRole('listitem').filter({ hasText: 'Writer' });

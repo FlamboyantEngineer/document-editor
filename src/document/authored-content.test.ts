@@ -26,6 +26,18 @@ const fileOf = (...content: StoredNode[]): DocumentFile => ({
   sections: [{ name: 'body', content }],
 });
 
+const script = (output: string, state: string): DocumentFile =>
+  fileOf(paragraph('a0000001', [text('Body.')], { state }), {
+    type: 'script',
+    attrs: { id: 'a0000002', source: 'signatures()', renderedAt: output },
+    content: [paragraph('a0000003', [text(output)])],
+  });
+
+const withRegions = (content: StoredNode[]): DocumentFile => ({
+  formatVersion: 1,
+  sections: [{ content: [], header: { content }, footer: { content, height: '12pt' } }],
+});
+
 describe('authoredContent', () => {
   it('DOCE-FORMAT-9.12 is the same when only discussion and authorship change', () => {
     expect(typeof document).toBe('undefined');
@@ -88,10 +100,6 @@ describe('authoredContent', () => {
   });
 
   it('DOCE-FORMAT-9.12 ignores discussion changes in section headers and footers', () => {
-    const withRegions = (content: StoredNode[]): DocumentFile => ({
-      formatVersion: 1,
-      sections: [{ content: [], header: { content }, footer: { content, height: '12pt' } }],
-    });
     const original = withRegions([paragraph('a0000001', [text('North gate')])]);
     const reviewed = withRegions([
       paragraph(
@@ -107,12 +115,6 @@ describe('authoredContent', () => {
   });
 
   it('DOCE-FORMAT-9.12 leaves out the attributes and script output it is told to', () => {
-    const script = (output: string, state: string): DocumentFile =>
-      fileOf(paragraph('a0000001', [text('Body.')], { state }), {
-        type: 'script',
-        attrs: { id: 'a0000002', source: 'signatures()', renderedAt: output },
-        content: [paragraph('a0000003', [text(output)])],
-      });
     const options = {
       attrs: ['state'],
       leaveOutput: (source: string) => source === 'signatures()',

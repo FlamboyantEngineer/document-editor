@@ -59,6 +59,9 @@ function repeatAnId(file: DocumentFile): DocumentFile | null {
   return copy;
 }
 
+const ids = (each: DocumentFile) =>
+  each.sections.flatMap((section) => section.content.map((node) => node.attrs?.id));
+
 /** The stored-file tools: ids, threads, more readers, stale scripts and a credited decision. */
 export function StoredTools(props: StoredToolsProps) {
   const { stored, previous, schema, template, runner, threadWriters, save, show } = props;
@@ -124,8 +127,6 @@ export function StoredTools(props: StoredToolsProps) {
           onClick={() =>
             read((file) => {
               const copy = copyDocumentFile(file, { newId: createElementId, author: 'ada' });
-              const ids = (each: DocumentFile) =>
-                each.sections.flatMap((section) => section.content.map((node) => node.attrs?.id));
               const before = new Set(ids(file));
               return {
                 copied: ids(copy).length,

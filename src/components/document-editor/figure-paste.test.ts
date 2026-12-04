@@ -146,6 +146,16 @@ function setUp(
   return { view: editorView(paragraphs), uploaded, notified, handlers };
 }
 
+// Each inline image of the document: its address and its size.
+const inlineImages = (view: EditorView) => {
+  const found: unknown[][] = [];
+  view.state.doc.descendants((node) => {
+    if (node.type.name === 'image')
+      found.push([node.attrs.src, node.attrs.templateImageWidth, node.attrs.templateImageHeight]);
+  });
+  return found;
+};
+
 describe('figurePasteHandlers', () => {
   it('DOCE-EDITOR-4.6 inserts every pasted image as its own figure, in order', async () => {
     const view = editorView();
@@ -368,16 +378,6 @@ describe('figurePasteHandlers', () => {
     expect(handlers.handlePaste(view, htmlPasteOf(html))).toBe(false);
     view.destroy();
   });
-
-  // Each inline image of the document: its address and its size.
-  const inlineImages = (view: EditorView) => {
-    const found: unknown[][] = [];
-    view.state.doc.descendants((node) => {
-      if (node.type.name === 'image')
-        found.push([node.attrs.src, node.attrs.templateImageWidth, node.attrs.templateImageHeight]);
-    });
-    return found;
-  };
 
   it('DOCE-EDITING-5.5 DOCE-SCHEMA-3.14 loads a pasted image at an address that states no size, and pastes it at its natural size', async () => {
     const restore = loadImagesAt(300, 200);

@@ -317,6 +317,19 @@ describe('File > Export', () => {
   });
 });
 
+const pressCtrlP = () => {
+  const pressed = new KeyboardEvent('keydown', {
+    key: 'p',
+    ctrlKey: true,
+    bubbles: true,
+    cancelable: true,
+  });
+  act(() => {
+    screen.getByRole('textbox').dispatchEvent(pressed);
+  });
+  return pressed.defaultPrevented;
+};
+
 describe('File > Print', () => {
   it('DOCE-EDITOR-6.38 DOCE-HOST-1.22 offers Print before Export with its key, and runs the host print', async () => {
     const user = userEvent.setup();
@@ -366,18 +379,6 @@ describe('File > Print', () => {
   it('DOCE-EDITOR-6.38 leaves Mod-P to the browser without a host print or with the key unbound', async () => {
     const user = userEvent.setup();
     const print = pendingExport('print', 'Print');
-    const pressCtrlP = () => {
-      const pressed = new KeyboardEvent('keydown', {
-        key: 'p',
-        ctrlKey: true,
-        bubbles: true,
-        cancelable: true,
-      });
-      act(() => {
-        screen.getByRole('textbox').dispatchEvent(pressed);
-      });
-      return pressed.defaultPrevented;
-    };
     const { unmount } = render(
       <Harness entries={[]} print={print.entry} shortcuts={{ print: null }} />,
     );

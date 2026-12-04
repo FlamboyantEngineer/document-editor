@@ -889,28 +889,29 @@ it('DOCE-COLLAB-7.2 permits an explicit decision without edit or suggest', async
   }
 });
 
+// Accepts every suggestion in the room as the guarded writer, crediting what they accept to
+// `credited`, and says whether the room took it.
+async function accept(
+  granted: typeof permissions,
+  options: { generated: boolean; credited: string },
+) {
+  const room = await setup({ pending: true, generated: options.generated, granted });
+  try {
+    change(room.doc, (state) => {
+      const tr = state.tr;
+      decideSuggestions(tr, 'accept', { decider: options.credited });
+      return state.apply(tr);
+    });
+    await room.provider.whenStored();
+    const refused = room.provider.getState().refusal !== null;
+    return { refused, credits: creditsOf(room.snapshot()) };
+  } finally {
+    await room.close();
+  }
+}
+
 describe('DOCE-SUGGESTIONS-2.7 credit for accepted generated text', () => {
   const decider = { edit: false, suggest: false, comment: false, decide: true };
-  // Accepts every suggestion in the room as the guarded writer, crediting what they accept to
-  // `credited`, and says whether the room took it.
-  async function accept(
-    granted: typeof permissions,
-    options: { generated: boolean; credited: string },
-  ) {
-    const room = await setup({ pending: true, generated: options.generated, granted });
-    try {
-      change(room.doc, (state) => {
-        const tr = state.tr;
-        decideSuggestions(tr, 'accept', { decider: options.credited });
-        return state.apply(tr);
-      });
-      await room.provider.whenStored();
-      const refused = room.provider.getState().refusal !== null;
-      return { refused, credits: creditsOf(room.snapshot()) };
-    } finally {
-      await room.close();
-    }
-  }
 
   it('lets a writer who may decide take generated text as their own, still marked generated', async () => {
     const taken = await accept(decider, { generated: true, credited: 'writer' });
@@ -1115,14 +1116,15 @@ it('DOCE-COLLAB-7.2 null author mapping keeps explicit decisions and actor-owned
   }
 });
 
+const resolvePermissions: RoomChangeGuardOptions['permissions'] = (_actor, held) => ({
+  edit: held.has('edit'),
+  suggest: held.has('suggest'),
+  comment: held.has('comment'),
+  decide: held.has('decide'),
+  manageProposals: held.has('manage-proposals'),
+});
+
 it('DOCE-COLLAB-7.2 privileged attributed restore preserves foreign proposals without granting clients the exception', async () => {
-  const resolvePermissions: RoomChangeGuardOptions['permissions'] = (_actor, held) => ({
-    edit: held.has('edit'),
-    suggest: held.has('suggest'),
-    comment: held.has('comment'),
-    decide: held.has('decide'),
-    manageProposals: held.has('manage-proposals'),
-  });
   const room = await setup({ resolvePermissions });
   try {
     const restored = room.handle.transact(
@@ -1570,6 +1572,25 @@ describe('DOCE-COLLAB-7.2 DOCE-EMBEDS-1.4 an inline embed in a guarded room', ()
   });
 });
 
+// The room's document with a node added after its paragraph, built without the schema's checks,
+// as a writer sending raw content could.
+const withRaw = (doc: Y.Doc, added: ProseMirrorNode) => {
+  const held = readContent(schema, doc.get('content'));
+  if (!held) throw new Error('Missing seeded content.');
+  let at = -1;
+  held.descendants((each, pos) => {
+    if (at < 0 && each.type.name === 'paragraph') at = pos;
+    return at < 0;
+  });
+  const $at = held.resolve(at);
+  let next = $at.parent.copy($at.parent.content.addToEnd(added));
+  for (let depth = $at.depth - 1; depth >= 0; depth -= 1) {
+    const node = $at.node(depth);
+    next = node.copy(node.content.replaceChild($at.index(depth), next));
+  }
+  doc.get('content').applyDelta(diffNodes(held, next) as never);
+};
+
 describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
   const suggestOnly = { edit: false, suggest: true, comment: true, decide: false };
   const editor = { edit: true, suggest: true, comment: true, decide: false };
@@ -1803,25 +1824,6 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
     expect(allowed(before, parted.doc, decider)).toBe(false);
     expect(allowed(before, parted.doc)).toBe(false);
   });
-
-  // The room's document with a node added after its paragraph, built without the schema's checks,
-  // as a writer sending raw content could.
-  const withRaw = (doc: Y.Doc, added: ProseMirrorNode) => {
-    const held = readContent(schema, doc.get('content'));
-    if (!held) throw new Error('Missing seeded content.');
-    let at = -1;
-    held.descendants((each, pos) => {
-      if (at < 0 && each.type.name === 'paragraph') at = pos;
-      return at < 0;
-    });
-    const $at = held.resolve(at);
-    let next = $at.parent.copy($at.parent.content.addToEnd(added));
-    for (let depth = $at.depth - 1; depth >= 0; depth -= 1) {
-      const node = $at.node(depth);
-      next = node.copy(node.content.replaceChild($at.index(depth), next));
-    }
-    doc.get('content').applyDelta(diffNodes(held, next) as never);
-  };
 
   // An editor's own broken shape is never taken: refused as a conflict, which a writer who keeps
   // sending them is cut off for, or for the writer's rights (DOCE-COLLAB-7.4).
@@ -2727,6 +2729,15 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.4 a table suggested whole in a room
   });
 });
 
+const paragraphAfterFirst = (state: EditorState, id: string, text: string) => {
+  let at = -1;
+  state.doc.descendants((node, pos) => {
+    if (at < 0 && node.type.name === 'paragraph') at = pos + node.nodeSize;
+    return at < 0;
+  });
+  return state.tr.insert(at, schema.node('paragraph', { dataId: id }, schema.text(text)));
+};
+
 describe('DOCE-COLLAB-7.5 element ids in a guarded room', () => {
   const positionOf = (doc: ProseMirrorNode, matches: (node: ProseMirrorNode) => boolean) => {
     let at = -1;
@@ -2737,14 +2748,6 @@ describe('DOCE-COLLAB-7.5 element ids in a guarded room', () => {
     return at;
   };
   const editor = { edit: true, suggest: true, comment: true, decide: true };
-  const paragraphAfterFirst = (state: EditorState, id: string, text: string) => {
-    let at = -1;
-    state.doc.descendants((node, pos) => {
-      if (at < 0 && node.type.name === 'paragraph') at = pos + node.nodeSize;
-      return at < 0;
-    });
-    return state.tr.insert(at, schema.node('paragraph', { dataId: id }, schema.text(text)));
-  };
   const suggesting = (doc: Y.Doc, id: string, text: string) =>
     change(
       doc,

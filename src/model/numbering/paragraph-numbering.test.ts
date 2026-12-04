@@ -10,6 +10,13 @@ import {
   resolveParagraphLevelStyle,
 } from '../index.js';
 
+const place = (level: number, label = '1.') => ({ level, label });
+
+const numbered = (html: string) => {
+  const paragraph = parseMarkup(html).firstChild;
+  return paragraph ? hasParagraphNumberingContent(paragraph) : false;
+};
+
 describe('paragraph numbering', () => {
   it('DOCE-NUMBERING-3.1 resolves a paragraph level format and indentation', () => {
     const config = {
@@ -37,10 +44,6 @@ describe('paragraph numbering', () => {
   });
 
   it('DOCE-NUMBERING-3.3 numbers only a paragraph with text or an inline atom', () => {
-    const numbered = (html: string) => {
-      const paragraph = parseMarkup(html).firstChild;
-      return paragraph ? hasParagraphNumberingContent(paragraph) : false;
-    };
     expect(hasParagraphNumberingText('\u200b \ufeff')).toBe(false);
     expect(hasParagraphNumberingText(' x ')).toBe(true);
     expect(numbered('<p>\u200b <br></p>')).toBe(false);
@@ -52,7 +55,6 @@ describe('paragraph numbering', () => {
   });
 
   it('DOCE-NUMBERING-3.4 places the number and text of a numbered paragraph', () => {
-    const place = (level: number, label = '1.') => ({ level, label });
     const indentation = 'var(--doc-paragraph-indentation, 0pt)';
     expect(paragraphNumberingIndentationStyle({ styleConfig: null }, place(1))).toBe(
       `--doc-paragraph-number-indent: calc(${indentation} + 0pt); --doc-paragraph-text-indent: calc(${indentation} + 0pt + 3ch);`,

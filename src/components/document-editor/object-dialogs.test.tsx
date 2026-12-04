@@ -88,9 +88,11 @@ function Harness({
 
 installEditorDom();
 
-describe('the dialog the editor shows', () => {
-  const details = () => screen.queryByRole('dialog', { name: 'Details' });
+const math = () => screen.queryByRole('dialog', { name: 'Display math' });
 
+const details = () => screen.queryByRole('dialog', { name: 'Details' });
+
+describe('the dialog the editor shows', () => {
   it('DOCE-EDITOR-4.16 opens a dialog of the host while the writer can edit', async () => {
     const user = userEvent.setup();
     render(<Harness editable />);
@@ -121,7 +123,6 @@ describe('the dialog the editor shows', () => {
   it('DOCE-EDITOR-4.16 closes on a press outside until a field is edited, then only on Escape', async () => {
     const user = userEvent.setup();
     render(<Harness editable />);
-    const math = () => screen.queryByRole('dialog', { name: 'Display math' });
     await user.click(screen.getByRole('button', { name: 'Open math' }));
     await screen.findByRole('dialog', { name: 'Display math' });
     await user.click(document.body);

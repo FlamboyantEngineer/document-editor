@@ -144,26 +144,28 @@ describe('the trailing paragraph', () => {
   });
 });
 
-describe('a paragraph in an emptied section', () => {
-  // Two sections, the second one paragraph: everything in it is deleted.
-  const twoSections = () =>
-    readDocumentFile(
-      {
-        formatVersion: 1,
-        sections: [
-          { name: null, content: [paragraph('First')] },
-          { name: null, content: [paragraph('Second'), { type: 'rule' }] },
-        ],
-      },
-      documentSchema,
-    ).doc;
-  const emptied = (state: EditorState) => {
-    const page = state.doc.child(1).child(0);
-    const start = state.doc.child(0).nodeSize + 2 + (page.child(0).nodeSize ?? 0) + 1;
-    return state.tr.delete(start, start + (page.child(1).content.size ?? 0));
-  };
-  const second = (state: EditorState) => state.doc.child(1).child(0).child(1);
+const second = (state: EditorState) => state.doc.child(1).child(0).child(1);
 
+const emptied = (state: EditorState) => {
+  const page = state.doc.child(1).child(0);
+  const start = state.doc.child(0).nodeSize + 2 + (page.child(0).nodeSize ?? 0) + 1;
+  return state.tr.delete(start, start + (page.child(1).content.size ?? 0));
+};
+
+// Two sections, the second one paragraph: everything in it is deleted.
+const twoSections = () =>
+  readDocumentFile(
+    {
+      formatVersion: 1,
+      sections: [
+        { name: null, content: [paragraph('First')] },
+        { name: null, content: [paragraph('Second'), { type: 'rule' }] },
+      ],
+    },
+    documentSchema,
+  ).doc;
+
+describe('a paragraph in an emptied section', () => {
   it('DOCE-EDITING-10.4 leaves one empty paragraph, as the stored form reads back, undone with the edit', () => {
     const plugins = createDocumentEditing(documentSchema);
     let state = EditorState.create({ doc: twoSections(), plugins });

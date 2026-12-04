@@ -12,6 +12,8 @@ function sized(width: number, height: number, baseline?: number): AtomMeasurer {
   return vi.fn(() => ({ width, height, baseline }));
 }
 
+const marker = (dataId: string) => schema.node('footnote_reference', { dataId });
+
 describe('atom cache', () => {
   it('DOCE-PAGINATION-10.1 DOCE-PAGINATION-10.2 sizes an atom once and keeps it by its content', () => {
     const measure = sized(40, 14, 11);
@@ -41,7 +43,6 @@ describe('atom cache', () => {
       measure,
       shownOf: (node) => numbers.get(String(node.attrs.dataId)),
     });
-    const marker = (dataId: string) => schema.node('footnote_reference', { dataId });
     expect(cache.measureAtom(marker('n1'))?.width).toBe(6);
     expect(cache.measureAtom(marker('n2'))?.width).toBe(12);
     expect(measure).toHaveBeenLastCalledWith(marker('n2'), 0, { shown: '10' });

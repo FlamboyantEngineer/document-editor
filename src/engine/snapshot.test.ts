@@ -95,6 +95,35 @@ function parse(html: string) {
   };
 }
 
+const widget = (className: string) => () => {
+  const element = document.createElement('span');
+  element.className = className;
+  element.textContent = className;
+  return element;
+};
+
+const texts = (body: Element) =>
+  [...body.querySelectorAll('p')].map((paragraph) => paragraph.textContent);
+
+// The sectioned view with "Body" suggested for insertion and "More" for deletion.
+function suggestedView(rootData: Record<string, string> = {}) {
+  const sectioned = sectionedView(rootData);
+  const { view } = sectioned;
+  const ranges: Record<string, [number, number]> = {};
+  view.state.doc.descendants((node, pos) => {
+    if (node.isText && node.text) ranges[node.text] = [pos, pos + node.text.length];
+  });
+  const [bodyFrom = 0, bodyTo = 0] = ranges.Body ?? [];
+  const [moreFrom = 0] = ranges['More body'] ?? [];
+  const { insertion, deletion } = documentSchema.marks;
+  if (!insertion || !deletion) throw new Error('The schema has no suggestion marks.');
+  const tr = view.state.tr
+    .addMark(bodyFrom, bodyTo, insertion.create({ dataId: 's1' }))
+    .addMark(moreFrom, moreFrom + 'More '.length, deletion.create({ dataId: 's2' }));
+  view.dispatch(tr);
+  return sectioned;
+}
+
 describe('documentSnapshot', () => {
   it('DOCE-EDITOR-6.9 keeps the page numbers, totals, dates and host values of every region', () => {
     const view = snapshotView({ layout: 'page' });
@@ -175,28 +204,6 @@ describe('documentSnapshot', () => {
     view.destroy();
   });
 
-  // The sectioned view with "Body" suggested for insertion and "More" for deletion.
-  function suggestedView(rootData: Record<string, string> = {}) {
-    const sectioned = sectionedView(rootData);
-    const { view } = sectioned;
-    const ranges: Record<string, [number, number]> = {};
-    view.state.doc.descendants((node, pos) => {
-      if (node.isText && node.text) ranges[node.text] = [pos, pos + node.text.length];
-    });
-    const [bodyFrom = 0, bodyTo = 0] = ranges.Body ?? [];
-    const [moreFrom = 0] = ranges['More body'] ?? [];
-    const { insertion, deletion } = documentSchema.marks;
-    if (!insertion || !deletion) throw new Error('The schema has no suggestion marks.');
-    const tr = view.state.tr
-      .addMark(bodyFrom, bodyTo, insertion.create({ dataId: 's1' }))
-      .addMark(moreFrom, moreFrom + 'More '.length, deletion.create({ dataId: 's2' }));
-    view.dispatch(tr);
-    return sectioned;
-  }
-
-  const texts = (body: Element) =>
-    [...body.querySelectorAll('p')].map((paragraph) => paragraph.textContent);
-
   it('DOCE-EDITOR-6.16 prints suggestions with all their markup, as if accepted or as if rejected', () => {
     const { view, template: sectioned } = suggestedView({ markup: 'all' });
     const all = parse(documentSnapshot(view, { template: sectioned }));
@@ -249,12 +256,6 @@ describe('documentSnapshot', () => {
 
   it('DOCE-EDITOR-6.15 DOCE-EDITOR-6.17 keeps content widgets and leaves out view-only ones', () => {
     const { view, template: sectioned } = sectionedView();
-    const widget = (className: string) => () => {
-      const element = document.createElement('span');
-      element.className = className;
-      element.textContent = className;
-      return element;
-    };
     const widgets = new Plugin({
       props: {
         decorations: (state) =>

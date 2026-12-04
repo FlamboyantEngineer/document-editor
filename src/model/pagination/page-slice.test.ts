@@ -48,6 +48,9 @@ const typesIn = (slice: Slice) => {
   return [...names];
 };
 
+const row = (cell: string, text: string) =>
+  create('table_row', null, [create(cell, null, [paragraph(text)])]);
+
 describe('a slice of pages', () => {
   it('DOCE-PAGINATION-7.11 takes a slice that crosses pages as the blocks of their content', () => {
     const document = paged(
@@ -79,8 +82,6 @@ describe('a slice of pages', () => {
   });
 
   it('DOCE-PAGINATION-1.4 keeps a pasted split table header once, which HTML gives no count', () => {
-    const row = (cell: string, text: string) =>
-      create('table_row', null, [create(cell, null, [paragraph(text)])]);
     const part = (index: number, text: string) =>
       create('table_figure', { splitPartIndex: index }, [
         create('table_caption', index ? { continuedText: 'Totals' } : null, index ? [] : 'Totals'),

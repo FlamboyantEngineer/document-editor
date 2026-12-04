@@ -71,6 +71,23 @@ beforeEach(() => {
   installFakeCanvas();
 });
 
+// The list fills pages of its own, and its last row reads a page past 999.
+const holdsHeading = (page: string[]) => page.includes('heading:');
+
+const measure = (laid: PagesTextEngine, value: EditorState, memory = createLayoutMemory()) => {
+  const sections: SectionReport[] = [];
+  const pages = layoutDocument(value, {
+    pageHeight: 160,
+    engine: laid,
+    memory,
+    onSection: (section) => sections.push(section),
+  });
+  return {
+    height: sections[0]?.heights[0],
+    pages: pages[0]?.map((p) => p.map((node) => node.type.name)),
+  };
+};
+
 describe('the page boxes of a list of contents', () => {
   it('DOCE-PAGINATION-10.11 keeps room for three digits, whatever the pages read', () => {
     const engine = engineOf();
@@ -117,19 +134,6 @@ describe('the page boxes of a list of contents', () => {
     );
     const engine = engineOf();
     const cold = engineOf();
-    const measure = (laid: PagesTextEngine, value: EditorState, memory = createLayoutMemory()) => {
-      const sections: SectionReport[] = [];
-      const pages = layoutDocument(value, {
-        pageHeight: 160,
-        engine: laid,
-        memory,
-        onSection: (section) => sections.push(section),
-      });
-      return {
-        height: sections[0]?.heights[0],
-        pages: pages[0]?.map((p) => p.map((node) => node.type.name)),
-      };
-    };
     try {
       const memory = createLayoutMemory();
       const before = measure(engine, state, memory);
@@ -178,8 +182,6 @@ describe('the page boxes of a list of contents', () => {
     const reasons: string[] = [];
     const first = pagesOf(state, engine, reasons);
     expect(first.count).toBeGreaterThanOrEqual(1000);
-    // The list fills pages of its own, and its last row reads a page past 999.
-    const holdsHeading = (page: string[]) => page.includes('heading:');
     const flat = first.shape.flat();
     expect(flat.findIndex(holdsHeading)).toBeGreaterThan(1);
     expect(flat.findLastIndex(holdsHeading)).toBeGreaterThanOrEqual(999);

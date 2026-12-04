@@ -19,6 +19,18 @@ function documentOf(content: StoredNode[]): ProseMirrorNode {
   return readDocumentFile({ formatVersion: 1, sections: [{ name: null, content }] }, schema).doc;
 }
 
+const block = (whole: ProseMirrorNode) => whole.child(0).child(0).child(1).child(0);
+
+const valued = (title: string | null) =>
+  readDocumentFile(
+    {
+      formatVersion: 1,
+      ...(title === null ? {} : { values: { 'document.title': title } }),
+      sections: [{ name: null, content: [{ type: 'paragraph', content: [text('One')] }] }],
+    },
+    schema,
+  ).doc;
+
 describe('holdNodeNumbers', () => {
   it('DOCE-PAGINATION-10.7 numbers footnotes in the order they are first cited', () => {
     const doc = documentOf([
@@ -53,15 +65,6 @@ describe('holdNodeNumbers', () => {
 
   it('DOCE-PAGINATION-9.5 moves its version when a document stores other variable values, as one opened after another', () => {
     const numbers = holdNodeNumbers(BASE_TEMPLATE);
-    const valued = (title: string | null) =>
-      readDocumentFile(
-        {
-          formatVersion: 1,
-          ...(title === null ? {} : { values: { 'document.title': title } }),
-          sections: [{ name: null, content: [{ type: 'paragraph', content: [text('One')] }] }],
-        },
-        schema,
-      ).doc;
     numbers.number(valued(null));
     const first = numbers.version();
     // The lines drawn with the first document's values are drawn again with the second's.
@@ -90,7 +93,6 @@ describe('holdNodeNumbers', () => {
       return true;
     });
     expect(new Set(laid)).toEqual(new Set(['0']));
-    const block = (whole: ProseMirrorNode) => whole.child(0).child(0).child(1).child(0);
     const key = keyOf(block(doc));
     // Renumbering the footnotes changes no width the engine lays out.
     const version = numbers.version();

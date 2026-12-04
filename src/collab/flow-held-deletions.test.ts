@@ -177,17 +177,18 @@ describe('a deletion from inside a cell to the block after its table while a wri
   });
 });
 
+const insertion = (editor: HeadlessEditor) => {
+  const at = positionOf(editor.state.doc, 'three');
+  editor.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, at)));
+  insertTable({ rows: 1, columns: 1 })(editor.state, (tr) => {
+    assignElementIds(tr, {});
+    editor.dispatch(tr);
+  });
+};
+
 describe('a table inserted before another while a writer types in that one', () => {
   for (const holder of ['ada', 'lin'] as const) {
     it(`DOCE-COLLAB-6.10 keeps the typing in its own table's cell, the ${holder === 'lin' ? 'typing' : 'insertion'} held`, () => {
-      const insertion = (editor: HeadlessEditor) => {
-        const at = positionOf(editor.state.doc, 'three');
-        editor.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, at)));
-        insertTable({ rows: 1, columns: 1 })(editor.state, (tr) => {
-          assignElementIds(tr, {});
-          editor.dispatch(tr);
-        });
-      };
       const typing = (editor: HeadlessEditor) =>
         editor.dispatch(editor.state.tr.insertText('NEW', positionOf(editor.state.doc, 'cell')));
       const edits =

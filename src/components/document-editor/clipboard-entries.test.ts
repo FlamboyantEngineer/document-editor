@@ -151,6 +151,38 @@ const mathsOf = ({ state: { doc } }: EditorView) => {
   return found;
 };
 
+const settle = () =>
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, 0);
+  });
+
+const selectAll = (shown: EditorView) => {
+  const { doc } = shown.state;
+  const from = TextSelection.atStart(doc).from;
+  shown.dispatch(
+    shown.state.tr.setSelection(TextSelection.create(doc, from, TextSelection.atEnd(doc).to)),
+  );
+};
+
+// A clipboard that takes writes, both formats through `write` unless it refuses them.
+function stubWritableClipboard({ refuseRich = false } = {}) {
+  const written: Record<string, string>[] = [];
+  const write = async (items: { types: string[]; getType: (type: string) => Promise<Blob> }[]) => {
+    if (refuseRich) throw new Error('The clipboard refused the write.');
+    for (const item of items) {
+      const flavours: Record<string, string> = {};
+      for (const type of item.types) flavours[type] = await (await item.getType(type)).text();
+      written.push(flavours);
+    }
+  };
+  const writeText = (text: string) => {
+    written.push({ 'text/plain': text });
+    return Promise.resolve();
+  };
+  setClipboard({ write, writeText });
+  return written;
+}
+
 describe('the context menu clipboard entries', () => {
   it('DOCE-OBJECTS-1.12 pastes an image of math that carries its LaTeX as math, not a figure', async () => {
     const image = await mathImage(String.raw`\pi r^2`);
@@ -230,27 +262,6 @@ describe('the context menu clipboard entries', () => {
     expect(shown.state.doc).toBe(before);
   });
 
-  // A clipboard that takes writes, both formats through `write` unless it refuses them.
-  function stubWritableClipboard({ refuseRich = false } = {}) {
-    const written: Record<string, string>[] = [];
-    const write = async (
-      items: { types: string[]; getType: (type: string) => Promise<Blob> }[],
-    ) => {
-      if (refuseRich) throw new Error('The clipboard refused the write.');
-      for (const item of items) {
-        const flavours: Record<string, string> = {};
-        for (const type of item.types) flavours[type] = await (await item.getType(type)).text();
-        written.push(flavours);
-      }
-    };
-    const writeText = (text: string) => {
-      written.push({ 'text/plain': text });
-      return Promise.resolve();
-    };
-    setClipboard({ write, writeText });
-    return written;
-  }
-
   // A stand-in for the window's ClipboardItem: the flavours it was given, read back as blobs.
   class FakeClipboardItem {
     readonly types: string[];
@@ -261,18 +272,6 @@ describe('the context menu clipboard entries', () => {
       return Promise.resolve(this.items[type] ?? new Blob());
     }
   }
-
-  const selectAll = (shown: EditorView) => {
-    const { doc } = shown.state;
-    const from = TextSelection.atStart(doc).from;
-    shown.dispatch(
-      shown.state.tr.setSelection(TextSelection.create(doc, from, TextSelection.atEnd(doc).to)),
-    );
-  };
-  const settle = () =>
-    new Promise<void>((resolve) => {
-      setTimeout(resolve, 0);
-    });
 
   it('DOCE-EDITOR-3.2 cuts the selection in both formats, deleting it once the clipboard has it', async () => {
     const written = stubWritableClipboard();

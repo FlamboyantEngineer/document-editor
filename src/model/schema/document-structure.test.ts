@@ -54,6 +54,9 @@ const textPos = (doc: ProseMirrorNode, text: string) => {
   return found;
 };
 
+const contents = (doc: ProseMirrorNode) =>
+  documentRegions(doc, new Set(['content'])).map((r) => [r.section.name, r.node.textContent]);
+
 describe('document structure', () => {
   it('DOCE-SCHEMA-6.1 lists the sections and tells structure from content', () => {
     for (const doc of [paged(), canonical(paged())]) {
@@ -85,8 +88,6 @@ describe('document structure', () => {
   });
 
   it('DOCE-SCHEMA-6.2 lists the regions of every page of a paged document, once each in the canonical one', () => {
-    const contents = (doc: ProseMirrorNode) =>
-      documentRegions(doc, new Set(['content'])).map((r) => [r.section.name, r.node.textContent]);
     const doc = paged();
     expect(contents(doc)).toEqual([
       ['Intro', 'One'],

@@ -150,7 +150,7 @@ export function readBlocks(tokens: readonly Token[], context: InlineContext): St
   const root: StoredNode[] = [];
   const stack: Open[] = [];
   const boxed = new WeakSet<StoredNode>();
-  const into = () => stack[stack.length - 1]?.content ?? root;
+  const into = () => stack.at(-1)?.content ?? root;
   for (const token of tokens) {
     context.warnings.at(token.map?.[0]);
     if (token.nesting === 1) stack.push({ token, content: [], display: false, box: false });
@@ -158,7 +158,7 @@ export function readBlocks(tokens: readonly Token[], context: InlineContext): St
       const open = stack.pop();
       if (open) appendNodes(into(), closed(open, boxed));
     } else {
-      const parent = stack[stack.length - 1];
+      const parent = stack.at(-1);
       const children = token.children ?? [];
       if (parent && children.length === 1 && children[0]?.markup === '$$') parent.display = true;
       if (parent && token.type === 'inline' && TASK_BOX.test(token.content)) parent.box = true;

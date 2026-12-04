@@ -36,6 +36,22 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// Each range walked with `nodesBetween`, a node seen again keeping its first answer.
+const perRange = (tr: Transaction, descend: (node: Node) => boolean) => {
+  const seen = new Map<number, boolean>();
+  for (const { from, to } of changedRanges([tr])) {
+    const start = Math.max(0, Math.min(from, tr.doc.content.size));
+    const end = Math.min(tr.doc.content.size, Math.max(to, start + 1));
+    tr.doc.nodesBetween(start, end, (node, pos) => {
+      const known = seen.get(pos);
+      if (known !== undefined) return known;
+      seen.set(pos, descend(node));
+      return descend(node);
+    });
+  }
+  return [...seen.keys()].sort((a, b) => a - b);
+};
+
 describe('changedNodes', () => {
   it('DOCE-LABS-2.3 honors a pruned container across every changed range', () => {
     const state = stateOf(2);
@@ -50,21 +66,6 @@ describe('changedNodes', () => {
   });
 
   it('DOCE-LABS-2.3 visits the nodes walking each range from the start would, in one walk', () => {
-    // Each range walked with `nodesBetween`, a node seen again keeping its first answer.
-    const perRange = (tr: Transaction, descend: (node: Node) => boolean) => {
-      const seen = new Map<number, boolean>();
-      for (const { from, to } of changedRanges([tr])) {
-        const start = Math.max(0, Math.min(from, tr.doc.content.size));
-        const end = Math.min(tr.doc.content.size, Math.max(to, start + 1));
-        tr.doc.nodesBetween(start, end, (node, pos) => {
-          const known = seen.get(pos);
-          if (known !== undefined) return known;
-          seen.set(pos, descend(node));
-          return descend(node);
-        });
-      }
-      return [...seen.keys()].sort((a, b) => a - b);
-    };
     const prunes = [
       () => true,
       (node: Node) => !node.isTextblock,

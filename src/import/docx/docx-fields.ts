@@ -114,7 +114,7 @@ export function inHiddenField(reading: DocxReading): boolean {
 export function fieldChar(element: XmlElement, reading: DocxReading): StoredNode[] {
   const kind = element.attrs['w:fldCharType'];
   if (kind === 'begin') reading.open.fields.push({ instruction: '', result: false });
-  const field = reading.open.fields[reading.open.fields.length - 1];
+  const field = reading.open.fields.at(-1);
   if (kind === 'separate' && field) {
     field.result = true;
     if (isContents(field)) reading.open.contents = true;

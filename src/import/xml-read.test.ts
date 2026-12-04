@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { childElement, childValue, findElements, readXml } from './xml-read.js';
 
+const nested = (depth: number) => `${'<a>'.repeat(depth)}${'</a>'.repeat(depth)}`;
+
 describe('reading XML parts', () => {
   it('DOCE-IMPORT-2.1 reads elements, attributes, entities, CDATA and skips comments', () => {
     const root = readXml(
@@ -52,7 +54,6 @@ describe('reading XML parts', () => {
         expect.objectContaining({ name: 'ImportError', failure: 'refused' }),
       );
     }
-    const nested = (depth: number) => `${'<a>'.repeat(depth)}${'</a>'.repeat(depth)}`;
     expect(() => readXml(nested(256))).not.toThrow();
     expect(() => readXml(nested(257))).toThrow(
       expect.objectContaining({ name: 'ImportError', failure: 'too-large' }),

@@ -19,6 +19,17 @@ const cell = (value: string, attrs?: Record<string, unknown>): StoredNode => ({
 });
 const row = (...cells: StoredNode[]): StoredNode => ({ type: 'tableRow', content: cells });
 
+const link = (href: string) => ({ type: 'link', attrs: { href } });
+
+const asset = ({ id, revision }: { id: string; revision?: string }) =>
+  id === 'missing' ? null : `https://assets.example.com/${id}/${revision ?? 'latest'}.png`;
+
+const linked = (href: string, title?: string): StoredNode => ({
+  type: 'text',
+  text: 'site',
+  marks: [{ type: 'link', attrs: { href, ...(title ? { title } : {}) } }],
+});
+
 describe('writeMarkdown fidelity', () => {
   it('DOCE-FORMAT-4.4 fences code with a longer run of backticks than it holds', () => {
     const code = (value: string): StoredNode => ({
@@ -45,11 +56,6 @@ describe('writeMarkdown fidelity', () => {
   });
 
   it('DOCE-FORMAT-4.4 writes a link address and title so that nothing in them ends the link', () => {
-    const linked = (href: string, title?: string): StoredNode => ({
-      type: 'text',
-      text: 'site',
-      marks: [{ type: 'link', attrs: { href, ...(title ? { title } : {}) } }],
-    });
     expect(written([paragraph(linked('https://example.com/a b_(c)'))])).toBe(
       '[site](https://example.com/a%20b_\\(c\\))\n',
     );
@@ -127,8 +133,6 @@ describe('writeMarkdown fidelity', () => {
   });
 
   it('DOCE-FORMAT-4.4 writes images and figures stored by asset at the address the host gives', () => {
-    const asset = ({ id, revision }: { id: string; revision?: string }) =>
-      id === 'missing' ? null : `https://assets.example.com/${id}/${revision ?? 'latest'}.png`;
     const content: StoredNode[] = [
       {
         type: 'figure',
@@ -191,7 +195,6 @@ describe('writeMarkdown fidelity', () => {
   });
 
   it('DOCE-FORMAT-4.5 restores the original link address when a suggested link edit is rejected', () => {
-    const link = (href: string) => ({ type: 'link', attrs: { href } });
     const changed = (before: readonly ReturnType<typeof link>[]) =>
       paragraph({
         type: 'text',

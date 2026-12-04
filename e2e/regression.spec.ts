@@ -1082,7 +1082,7 @@ test.describe('footnote areas', () => {
               .slice(1)
               .map((entry, index) => entry.top - (boxes[index]?.bottom ?? 0));
             return {
-              border: parseFloat(style.borderTopWidth) || 0,
+              border: Number.parseFloat(style.borderTopWidth) || 0,
               spacing: pixels('var(--doc-footnote-entry-spacing)'),
               above: (boxes[0]?.top ?? 0) - box.top,
               below: box.bottom - (boxes.at(-1)?.bottom ?? 0),

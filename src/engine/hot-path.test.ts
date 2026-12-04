@@ -95,6 +95,14 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const version = (...content: StoredNode[]) =>
+  readDocumentFile({ formatVersion: 1, sections: [{ name: null, content }] }, documentSchema).doc;
+
+const identified = (id: string, value: string): StoredNode => ({
+  ...paragraph(value),
+  attrs: { id },
+});
+
 describe('keystroke hot path', () => {
   it('DOCE-EDITING-3.4 DOCE-NUMBERING-6.6 types text without walking the document for custom styles, sections, template blocks and paragraph numbers', () => {
     const state = EditorState.create({ doc: DOC, plugins: PLUGINS() });
@@ -145,13 +153,6 @@ describe('keystroke hot path', () => {
   });
 
   it('DOCE-VERSIONS-2.5 types text while changes show without reading either version again', () => {
-    const identified = (id: string, value: string): StoredNode => ({
-      ...paragraph(value),
-      attrs: { id },
-    });
-    const version = (...content: StoredNode[]) =>
-      readDocumentFile({ formatVersion: 1, sections: [{ name: null, content }] }, documentSchema)
-        .doc;
     const older = version(identified('a0000001', 'Plain text'), identified('a0000002', 'Noted'));
     const newer = version(
       identified('a0000001', 'Plain text'),

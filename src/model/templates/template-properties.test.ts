@@ -26,6 +26,18 @@ const compact: TemplateFile = {
   },
 };
 
+const wrapped = (wrapper: string, prefix: string, suffix = '') =>
+  templateProperties({
+    ...BASE_TEMPLATE,
+    styles: { equation: { wrapper, numbering: { format: '1', prefix, suffix } } },
+  })['--doc-equation-counter-content'];
+
+const at = (size: string) =>
+  templateProperties({
+    ...BASE_TEMPLATE,
+    styles: { ...BASE_TEMPLATE.styles, paragraph: { size } },
+  })['--doc-paragraph-font-size'];
+
 describe('template properties', () => {
   it('DOCE-TEMPLATES-10.12 writes how each reference type shown as plain text presents', () => {
     const plain: TemplateFile = {
@@ -113,11 +125,6 @@ describe('template properties', () => {
   });
 
   it('DOCE-TEMPLATES-5.2 writes a relative paragraph size in pixels, against the default size', () => {
-    const at = (size: string) =>
-      templateProperties({
-        ...BASE_TEMPLATE,
-        styles: { ...BASE_TEMPLATE.styles, paragraph: { size } },
-      })['--doc-paragraph-font-size'];
     expect(at('150%')).toBe('18px');
     expect(at('1.25em')).toBe('15px');
     expect(at('1rem')).toBe('16px');
@@ -207,11 +214,6 @@ describe('template properties', () => {
   });
 
   it('DOCE-TEMPLATES-5.3 keeps whole Unicode characters around equation numbers', () => {
-    const wrapped = (wrapper: string, prefix: string, suffix = '') =>
-      templateProperties({
-        ...BASE_TEMPLATE,
-        styles: { equation: { wrapper, numbering: { format: '1', prefix, suffix } } },
-      })['--doc-equation-counter-content'];
     expect(wrapped('🙶🙷', 'Eq. ')).toBe('"🙶Eq. " counter(equation, decimal) "🙷" " "');
     expect(wrapped('🙶🙷', '🙶Eq. ', '🙷')).toBe(wrapped('🙶🙷', 'Eq. '));
     expect(wrapped('🔹', 'Eq. ')).toBe('"🔹Eq. " counter(equation, decimal) " "');

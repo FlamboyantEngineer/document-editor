@@ -14,6 +14,11 @@ async function storedTarget(store: ReturnType<typeof host>) {
   return listed?.ok ? listed.value.find((each) => each.id === 'open')?.target : undefined;
 }
 
+const pause = () =>
+  act(async () => {
+    await vi.advanceTimersByTimeAsync(850);
+  });
+
 describe('Targets written back', () => {
   it('DOCE-COMMENTS-1.14 writes a thread’s target back to the store once its text moved', async () => {
     const store = host();
@@ -71,10 +76,6 @@ describe('Targets written back', () => {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(0);
       });
-      const pause = () =>
-        act(async () => {
-          await vi.advanceTimersByTimeAsync(850);
-        });
       await pause();
       expect(await storedTarget(store)).toBeDefined();
       refuse = true;

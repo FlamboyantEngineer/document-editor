@@ -260,16 +260,18 @@ describe('DOCE-COLLAB-7.2 text typed right after another writer’s suggestion',
   });
 });
 
-describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 another writer’s pending suggestion', () => {
-  const withGraceInsertion = () => {
-    const opened = room({ ada: EDITOR, max: EDITS_ONLY, grace: SUGGESTER });
-    const { grace } = opened.writers;
-    grace.select(textAt(grace.state.doc, 'beta'));
-    grace.type('GRACE ');
-    opened.sync();
-    return opened;
-  };
+const ins = (id: string, author: string) => ({ type: 'insertion', attrs: { id, author } });
 
+const withGraceInsertion = () => {
+  const opened = room({ ada: EDITOR, max: EDITS_ONLY, grace: SUGGESTER });
+  const { grace } = opened.writers;
+  grace.select(textAt(grace.state.doc, 'beta'));
+  grace.type('GRACE ');
+  opened.sync();
+  return opened;
+};
+
+describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 another writer’s pending suggestion', () => {
   it('admits an editor who may decide typing inside it, which stays the suggester’s', () => {
     const { writers, sync, refused, room: shared } = withGraceInsertion();
     const { ada } = writers;
@@ -312,7 +314,6 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 another writer’s pending sugge
   });
 
   it('admits an editor joining the copies of it a pending split made, then typing', () => {
-    const ins = (id: string, author: string) => ({ type: 'insertion', attrs: { id, author } });
     const del = { type: 'deletion', attrs: { id: 'c9b81e74', author: 'lin' } };
     const grace = ins('39e285f9', 'grace');
     const lin = ins('c9b81e74', 'lin');

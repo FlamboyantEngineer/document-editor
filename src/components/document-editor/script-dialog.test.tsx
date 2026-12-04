@@ -63,6 +63,8 @@ async function writeScript(user: ReturnType<typeof userEvent.setup>, script: str
 
 installEditorDom();
 
+let answer: (diagnostics: []) => void = () => undefined;
+
 describe('ScriptDialog', () => {
   it('DOCE-EDITOR-4.8 sets the script of the block it edits where the block is now, and runs it', async () => {
     const user = userEvent.setup();
@@ -96,7 +98,6 @@ describe('ScriptDialog', () => {
 
   it("DOCE-EDITOR-4.9 keeps Apply and run disabled until the host's check of the script answers", async () => {
     const user = userEvent.setup();
-    let answer: (diagnostics: []) => void = () => undefined;
     const host = {
       ...runner(),
       check: vi.fn<NonNullable<ScriptRunnerAdapter['check']>>(

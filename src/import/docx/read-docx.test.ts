@@ -60,6 +60,25 @@ const text = (value: string, ...marks: string[]): StoredNode => ({
 });
 const para = (...content: StoredNode[]): StoredNode => ({ type: 'paragraph', content });
 
+const change = (value: string, type: string, id: string): StoredNode => ({
+  type: 'text',
+  text: value,
+  marks: [{ type, attrs: { id, author: 'Ada' } }],
+});
+
+const custom = (outline: string) =>
+  paragraph(run(`Level ${outline}`), `${style('Custom_lead')}<w:outlineLvl w:val="${outline}"/>`);
+
+const link = (value: string, href: string): StoredNode => ({
+  type: 'text',
+  text: value,
+  marks: [{ type: 'link', attrs: { href } }],
+});
+
+const field = (instruction: string, shown: string) =>
+  `<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve">${instruction}</w:instrText></w:r>` +
+  `<w:r><w:fldChar w:fldCharType="separate"/></w:r>${run(shown)}<w:r><w:fldChar w:fldCharType="end"/></w:r>`;
+
 describe('reading word processing documents', () => {
   it('DOCE-IMPORT-2.1 reads deflated and stored archives in Node without DOM globals', async () => {
     expect(typeof document).toBe('undefined');
@@ -196,14 +215,6 @@ describe('reading word processing documents', () => {
   });
 
   it('DOCE-IMPORT-2.2 reads a link written as a field, warning only about an unsafe address', async () => {
-    const field = (instruction: string, shown: string) =>
-      `<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve">${instruction}</w:instrText></w:r>` +
-      `<w:r><w:fldChar w:fldCharType="separate"/></w:r>${run(shown)}<w:r><w:fldChar w:fldCharType="end"/></w:r>`;
-    const link = (value: string, href: string): StoredNode => ({
-      type: 'text',
-      text: value,
-      marks: [{ type: 'link', attrs: { href } }],
-    });
     const result = await read({
       body: [
         paragraph(`${run('See ')}${field(' HYPERLINK "https://example.com" ', 'the site')}`),
@@ -344,11 +355,6 @@ describe('reading word processing documents', () => {
   });
 
   it('DOCE-IMPORT-2.2 reads only outline levels 0 to 5 as heading levels, and symbols with a character', async () => {
-    const custom = (outline: string) =>
-      paragraph(
-        run(`Level ${outline}`),
-        `${style('Custom_lead')}<w:outlineLvl w:val="${outline}"/>`,
-      );
     const result = await read({
       body: [
         custom('1'),
@@ -606,11 +612,6 @@ describe('reading word processing documents', () => {
       type: 'text',
       text: 'open',
       marks: [{ type: 'comment', attrs: { thread: 'comment-00000003' } }],
-    });
-    const change = (value: string, type: string, id: string): StoredNode => ({
-      type: 'text',
-      text: value,
-      marks: [{ type, attrs: { id, author: 'Ada' } }],
     });
     expect(changes?.content).toEqual([
       text('Keep '),

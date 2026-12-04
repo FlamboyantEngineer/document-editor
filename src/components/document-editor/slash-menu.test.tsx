@@ -84,6 +84,8 @@ const groupNames = () =>
     return heading?.textContent ?? '';
   });
 
+const icons = () => document.querySelectorAll('[role="option"] svg').length;
+
 describe('the slash menu', () => {
   it('DOCE-EDITOR-4.22 opens on a typed slash, narrows by the query and inserts the option chosen', async () => {
     const { user, type, lastBlock } = await setup();
@@ -248,7 +250,6 @@ describe('the slash menu', () => {
   });
 
   it('DOCE-EDITOR-4.22 draws the icons only while every option offered has one', async () => {
-    const icons = () => document.querySelectorAll('[role="option"] svg').length;
     const { type } = await setup({
       slashMenu: { items: [{ id: 'sample', label: 'Sample block', run: () => undefined }] },
     });

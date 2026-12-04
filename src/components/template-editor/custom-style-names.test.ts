@@ -57,10 +57,10 @@ describe('withCustomStyleRenamed', () => {
   });
 });
 
-describe('customStyleNameError', () => {
-  const check = (name: string) =>
-    customStyleNameError(name, { current: 'lead', taken: ['lead', 'note'], labels: LABELS });
+const check = (name: string) =>
+  customStyleNameError(name, { current: 'lead', taken: ['lead', 'note'], labels: LABELS });
 
+describe('customStyleNameError', () => {
   it('DOCE-TEMPLATE-EDITOR-1.10 says why a name may not be taken', () => {
     expect(check('lead')).toBeNull();
     expect(check('opening')).toBeNull();

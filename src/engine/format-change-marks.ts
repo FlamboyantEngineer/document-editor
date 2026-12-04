@@ -183,7 +183,7 @@ export function cannotRecordFormatting(
   if (records.some((record) => record !== own && !namedTypes(record))) return true;
   return [...changed].some((type) => {
     const chain = chainOf(was, type);
-    if (own && chain.includes(own) && chain[chain.length - 1] !== own) return true;
+    if (own && chain.includes(own) && chain.at(-1) !== own) return true;
     return Boolean(own && chain.some((record) => overOf(record).includes(idOf(own))));
   });
 }

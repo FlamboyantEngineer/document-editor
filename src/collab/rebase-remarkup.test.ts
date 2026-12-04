@@ -213,6 +213,15 @@ describe('a local deletion across blocks that no longer applies (DOCE-COLLAB-4.1
   });
 });
 
+const begins = (doc: Node, text: string) => {
+  let found = -1;
+  doc.descendants((node, pos) => {
+    if (found < 0 && node.isTextblock && node.textContent.startsWith(text)) found = pos;
+    return found < 0;
+  });
+  return found;
+};
+
 describe('a local join whose ends another writer split apart (DOCE-COLLAB-4.13)', () => {
   const para = (id: string, text: string) => ({
     type: 'paragraph',
@@ -225,14 +234,6 @@ describe('a local join whose ends another writer split apart (DOCE-COLLAB-4.13)'
       { name: null, content: [para('g0000001', 'aaaa bbbb cccc'), para('g0000002', 'dddd')] },
     ],
   });
-  const begins = (doc: Node, text: string) => {
-    let found = -1;
-    doc.descendants((node, pos) => {
-      if (found < 0 && node.isTextblock && node.textContent.startsWith(text)) found = pos;
-      return found < 0;
-    });
-    return found;
-  };
 
   it('DOCE-COLLAB-4.13 DOCE-COLLAB-6.10 deletes none of the text between its mapped ends', () => {
     const one = begins(BASE_SPLIT, 'aaaa');
@@ -266,6 +267,15 @@ describe('a local join whose ends another writer split apart (DOCE-COLLAB-4.13)'
     expect(rebased?.lost).toBe(true);
   });
 });
+
+const count = (doc: Node, type: string) => {
+  let found = 0;
+  doc.descendants((node) => {
+    if (node.type.name === type) found += 1;
+    return !node.isTextblock;
+  });
+  return found;
+};
 
 describe('a local deletion from the first block of a flow, keeping typing inside it (DOCE-COLLAB-4.13)', () => {
   const para = (id: string, text: string) => ({
@@ -308,14 +318,6 @@ describe('a local deletion from the first block of a flow, keeping typing inside
       },
     ],
   } as unknown as DocumentFile);
-  const count = (doc: Node, type: string) => {
-    let found = 0;
-    doc.descendants((node) => {
-      if (node.type.name === type) found += 1;
-      return !node.isTextblock;
-    });
-    return found;
-  };
 
   it('DOCE-COLLAB-4.13 DOCE-COLLAB-6.10 opens the blocks its range opened once, on the same page', () => {
     // As the editor deletes from the start of the first block to the start of a nested item: the
@@ -342,17 +344,18 @@ describe('a local deletion from the first block of a flow, keeping typing inside
   });
 });
 
+const unnamed = (doc: Node) => {
+  let found = 0;
+  doc.descendants((node) => {
+    if (node.type.spec.attrs?.['dataId'] && !node.isInline && node.attrs['dataId'] === null)
+      found += node.type.name === 'table_figure' ? 0 : 1;
+    return true;
+  });
+  return found;
+};
+
 describe('typing whose block the shared steps replaced, refitted (DOCE-COLLAB-4.13)', () => {
   const TABLE = readFixture(tableSimple as unknown as DocumentFile);
-  const unnamed = (doc: Node) => {
-    let found = 0;
-    doc.descendants((node) => {
-      if (node.type.spec.attrs?.['dataId'] && !node.isInline && node.attrs['dataId'] === null)
-        found += node.type.name === 'table_figure' ? 0 : 1;
-      return true;
-    });
-    return found;
-  };
 
   it('DOCE-COLLAB-4.13 DOCE-COLLAB-6.10 puts it in the block that took its place, making up no blocks', () => {
     const caption = startOf(TABLE, 'Weekly rainfall');
@@ -430,13 +433,14 @@ describe('typing made again in a block whose text another writer replaced (DOCE-
   });
 });
 
+const paragraph = (id: string, text: string) => ({
+  type: 'paragraph',
+  attrs: { id },
+  content: text ? [{ type: 'text', text }] : [],
+});
+
 describe('a local split in typing whose block another writer deleted (DOCE-COLLAB-4.13)', () => {
   it('DOCE-COLLAB-4.13 DOCE-COLLAB-6.10 splits the typing where the writer did, in the block made around it', () => {
-    const paragraph = (id: string, text: string) => ({
-      type: 'paragraph',
-      attrs: { id },
-      content: text ? [{ type: 'text', text }] : [],
-    });
     const base = readFixture({
       formatVersion: 1,
       sections: [

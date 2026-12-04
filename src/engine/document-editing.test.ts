@@ -303,6 +303,8 @@ describe('document keys', () => {
   });
 });
 
+const isLocked = (at: Node, pos: number) => at.resolve(pos).parent.textContent === 'Held';
+
 describe('the editing extension', () => {
   it('DOCE-EDITING-3.1 installs the history, the element ids, tables and the keymaps in a kit', () => {
     const kit = createDocumentKit({ extensions: [createDocumentEditingExtension()] });
@@ -366,7 +368,6 @@ describe('the editing extension', () => {
       },
       documentSchema,
     ).doc;
-    const isLocked = (at: Node, pos: number) => at.resolve(pos).parent.textContent === 'Held';
     const state = EditorState.create({
       doc,
       plugins: createDocumentEditing(documentSchema, { template: () => template, isLocked }),

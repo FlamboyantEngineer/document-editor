@@ -31,6 +31,8 @@ function twoPages() {
   return section ? doc.copy(doc.content.replaceChild(0, section)) : doc;
 }
 
+const cell = (value: string) => ({ type: 'tableCell', content: text(value) });
+
 describe('editing regions in place', () => {
   it('DOCE-SECTIONS-5.1 makes the regions editable, and shows an edit on every page', () => {
     let template: TemplateFile = { formatVersion: 1, id: 't', header: { content: text('Old') } };
@@ -153,7 +155,6 @@ describe('editing regions in place', () => {
   });
 
   it('DOCE-SECTIONS-5.4 edits a table in a header on every page, the root marked while editing', () => {
-    const cell = (value: string) => ({ type: 'tableCell', content: text(value) });
     const table: StoredContent = [
       {
         type: 'table',

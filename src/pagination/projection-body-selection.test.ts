@@ -182,39 +182,39 @@ describe('selecting the bodies of projected pages', () => {
   );
 });
 
-describe('selections dragged across a section boundary', () => {
-  function partialPages(reverse = false) {
-    const doc = documentSchema.node('doc', null, [
-      section('one', ['Start here', 'layout fills', 'one more page']),
-      section('two', ['Remove me']),
-      section('three', ['End here', 'Later']),
-    ]);
-    const state = EditorState.create({
-      doc,
-      plugins: [
-        createEmptySectionRemoval({
-          template: () => ({
-            formatVersion: 1,
-            id: 'partial',
-            sections: [{ name: 'two', insertable: true }],
-          }),
+function partialPages(reverse = false) {
+  const doc = documentSchema.node('doc', null, [
+    section('one', ['Start here', 'layout fills', 'one more page']),
+    section('two', ['Remove me']),
+    section('three', ['End here', 'Later']),
+  ]);
+  const state = EditorState.create({
+    doc,
+    plugins: [
+      createEmptySectionRemoval({
+        template: () => ({
+          formatVersion: 1,
+          id: 'partial',
+          sections: [{ name: 'two', insertable: true }],
         }),
-      ],
-    });
-    const mounted = mount({ state });
-    const { projection } = mounted;
-    const { view } = projection;
-    view.focus();
-    const start = view.domAtPos(positionOf(view.state.doc, 'Start here') + 5);
-    const end = view.domAtPos(positionOf(view.state.doc, 'End here') + 3);
-    const [anchor, head] = reverse ? [end, start] : [start, end];
-    view.dom.ownerDocument
-      .getSelection()
-      ?.setBaseAndExtent(anchor.node, anchor.offset, head.node, head.offset);
-    projection.run(() => false);
-    return mounted;
-  }
+      }),
+    ],
+  });
+  const mounted = mount({ state });
+  const { projection } = mounted;
+  const { view } = projection;
+  view.focus();
+  const start = view.domAtPos(positionOf(view.state.doc, 'Start here') + 5);
+  const end = view.domAtPos(positionOf(view.state.doc, 'End here') + 3);
+  const [anchor, head] = reverse ? [end, start] : [start, end];
+  view.dom.ownerDocument
+    .getSelection()
+    ?.setBaseAndExtent(anchor.node, anchor.offset, head.node, head.offset);
+  projection.run(() => false);
+  return mounted;
+}
 
+describe('selections dragged across a section boundary', () => {
   it('DOCE-PAGINATION-7.11 protects a host-provided ordinary cross-section selection before a command', () => {
     const doc = documentSchema.node('doc', null, [
       section('one', ['Prefix here']),

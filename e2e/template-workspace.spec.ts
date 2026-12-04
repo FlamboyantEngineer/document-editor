@@ -22,7 +22,7 @@ const previewBlock = (page: Page, selector: string) =>
   preview(page).locator(`.pm-page-content > ${selector}`).first();
 const fontSizeOf = (page: Page, selector: string) =>
   previewBlock(page, selector).evaluate(
-    (element) => Math.round(parseFloat(getComputedStyle(element).fontSize) * 10) / 10,
+    (element) => Math.round(Number.parseFloat(getComputedStyle(element).fontSize) * 10) / 10,
   );
 // Each built-in text style's card, the block that shows it in the preview, and a size for it.
 const TEXT_STYLE_SIZES = [
@@ -36,7 +36,7 @@ const TEXT_STYLE_SIZES = [
 ];
 // A colour written as #rrggbb, as the browser computes it.
 const rgbOf = (hex: string) => {
-  const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+  const [r, g, b] = [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
   return `rgb(${String(r)}, ${String(g)}, ${String(b)})`;
 };
 const pixels = (points: number) => Math.round(((points * 4) / 3) * 10) / 10;
@@ -214,7 +214,7 @@ test.describe('template workspace lab', () => {
       .toContain(String(paragraph?.font));
     await expect
       .poll(() => fontSizeOf(page, 'h1[data-doc-title]'))
-      .toBe(pixels(parseFloat(String(title?.size))));
+      .toBe(pixels(Number.parseFloat(String(title?.size))));
     await expect
       .poll(() =>
         previewBlock(page, 'h1:not([data-doc-title])').evaluate(

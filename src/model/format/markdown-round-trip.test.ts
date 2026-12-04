@@ -19,6 +19,17 @@ const readBack = (content: StoredNode[], options?: MarkdownOptions) =>
 const code = (value: string): StoredNode => ({ type: 'codeBlock', content: [text(value)] });
 const math = (source: string): StoredNode => ({ type: 'math', attrs: { source } });
 
+const header = (...content: StoredNode[]) => ({
+  type: 'tableHeader',
+  content: [paragraph(...content)],
+});
+
+const list = (start: number) => ({
+  type: 'orderedList',
+  attrs: { start },
+  content: [{ type: 'listItem', content: [paragraph(text('Item'))] }],
+});
+
 describe('writing then reading Markdown', () => {
   it('DOCE-FORMAT-4.4 keeps body text between two rules at the beginning of the document', () => {
     const rule = { type: 'rule' };
@@ -32,11 +43,6 @@ describe('writing then reading Markdown', () => {
   });
 
   it('DOCE-FORMAT-4.4 keeps adjacent ordered lists and their individual restarts', () => {
-    const list = (start: number) => ({
-      type: 'orderedList',
-      attrs: { start },
-      content: [{ type: 'listItem', content: [paragraph(text('Item'))] }],
-    });
     const content = [list(2), list(10), list(3)];
     expect(readBack(content)).toEqual(content);
   });
@@ -49,10 +55,6 @@ describe('writing then reading Markdown', () => {
 
   it('DOCE-FORMAT-4.4 keeps pipes and entity-shaped text in a table link and its title', () => {
     const link = { type: 'link', attrs: { href: '#a|b&amp;', title: 'A|B &amp;' } };
-    const header = (...content: StoredNode[]) => ({
-      type: 'tableHeader',
-      content: [paragraph(...content)],
-    });
     const table = {
       type: 'table',
       content: [

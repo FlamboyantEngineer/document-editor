@@ -55,12 +55,51 @@ describe('blocks that moved', () => {
   });
 });
 
+const caption = (value: string): StoredNode => ({
+  type: 'caption',
+  content: [{ type: 'text', text: value }],
+});
+
+const plain = (value: string): StoredNode => ({
+  type: 'paragraph',
+  content: [{ type: 'text', text: value }],
+});
+
+const cell = (id: string, value: string): StoredNode => ({
+  type: 'tableCell',
+  attrs: { id: `c${id}` },
+  content: [paragraph(`p${id}`, value)],
+});
+
+const captioned = (table: string, figure: string, code: string) =>
+  read(
+    {
+      type: 'table',
+      attrs: { id: 'a0000001' },
+      content: [
+        caption(table),
+        { type: 'tableRow', attrs: { id: 'a0000004' }, content: [cell('1', 'One')] },
+      ],
+    },
+    {
+      type: 'figure',
+      attrs: {
+        id: 'a0000002',
+        src: 'data:image/png;base64,AA==',
+        alt: 'Drawing',
+        width: 30,
+        height: 20,
+      },
+      content: [caption(figure)],
+    },
+    {
+      type: 'codeBlock',
+      attrs: { id: 'a0000003' },
+      content: [caption(code), { type: 'text', text: 'run();' }],
+    },
+  );
+
 describe('blocks without ids', () => {
-  const cell = (id: string, value: string): StoredNode => ({
-    type: 'tableCell',
-    attrs: { id: `c${id}` },
-    content: [paragraph(`p${id}`, value)],
-  });
   const table = (id: string, ...rows: [string, string][]): StoredNode => ({
     type: 'table',
     attrs: { id },
@@ -69,10 +108,6 @@ describe('blocks without ids', () => {
       attrs: { id: `r${id}${String(index)}` },
       content: [cell(`${id}${String(index)}a`, a), cell(`${id}${String(index)}b`, b)],
     })),
-  });
-  const plain = (value: string): StoredNode => ({
-    type: 'paragraph',
-    content: [{ type: 'text', text: value }],
   });
 
   it('DOCE-VERSIONS-1.8 pairs blocks without ids only inside the same container', () => {
@@ -90,37 +125,6 @@ describe('blocks without ids', () => {
     expect(edited.map(({ kind }) => kind)).toEqual(['modification']);
   });
   it('DOCE-VERSIONS-1.8 pairs a caption with the caption of the same object, however edited', () => {
-    const caption = (value: string): StoredNode => ({
-      type: 'caption',
-      content: [{ type: 'text', text: value }],
-    });
-    const captioned = (table: string, figure: string, code: string) =>
-      read(
-        {
-          type: 'table',
-          attrs: { id: 'a0000001' },
-          content: [
-            caption(table),
-            { type: 'tableRow', attrs: { id: 'a0000004' }, content: [cell('1', 'One')] },
-          ],
-        },
-        {
-          type: 'figure',
-          attrs: {
-            id: 'a0000002',
-            src: 'data:image/png;base64,AA==',
-            alt: 'Drawing',
-            width: 30,
-            height: 20,
-          },
-          content: [caption(figure)],
-        },
-        {
-          type: 'codeBlock',
-          attrs: { id: 'a0000003' },
-          content: [caption(code), { type: 'text', text: 'run();' }],
-        },
-      );
     const older = captioned('Limits', 'The valve', 'Start');
     const newer = captioned('Limits of the valve', 'Seen from its side', 'How the pump starts');
     const changes = compareVersions(older, newer);
@@ -208,24 +212,25 @@ describe('blocks without ids', () => {
   });
 });
 
+const noted = (note: string | null, after = ' and goes on.'): StoredNode => ({
+  type: 'paragraph',
+  attrs: { id: 'a0000001' },
+  content: [
+    { type: 'text', text: 'A sentence' },
+    ...(note === null
+      ? []
+      : [
+          {
+            type: 'footnote',
+            attrs: { id: 'fn000001' },
+            content: [{ type: 'text', text: note }],
+          },
+        ]),
+    { type: 'text', text: after },
+  ],
+});
+
 describe('footnotes', () => {
-  const noted = (note: string | null, after = ' and goes on.'): StoredNode => ({
-    type: 'paragraph',
-    attrs: { id: 'a0000001' },
-    content: [
-      { type: 'text', text: 'A sentence' },
-      ...(note === null
-        ? []
-        : [
-            {
-              type: 'footnote',
-              attrs: { id: 'fn000001' },
-              content: [{ type: 'text', text: note }],
-            },
-          ]),
-      { type: 'text', text: after },
-    ],
-  });
   const other = paragraph('a0000002', 'Another paragraph.');
 
   it('DOCE-VERSIONS-1.11 compares a footnote as text of its own, its marking block modified', () => {

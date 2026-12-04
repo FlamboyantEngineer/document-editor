@@ -55,6 +55,20 @@ function linkedView() {
 const body = (html: string) =>
   document.importNode(new DOMParser().parseFromString(html, 'text/html').body, true);
 
+const abbreviation = (entry: string) =>
+  `<span data-abbreviation-ref="${entry}" data-abbr="API" data-expansion="Programming interface">` +
+  `<a href="#abbr-${entry}" data-abbr-tooltip="API: Programming interface">API</a></span>`;
+
+const notePage = (ids: readonly string[]) =>
+  `<div class="pm-page"><div class="pm-page-content"><p>${ids
+    .map((id) => `<sup class="footnote-reference" data-footnote-id="${id}">1</sup>`)
+    .join('')}</p></div><div class="pm-page-footnotes">${ids
+    .map(
+      (id) =>
+        `<p class="pm-footnote-entry" data-footnote-id="${id}"><span class="pm-footnote-entry-number">1</span></p>`,
+    )
+    .join('')}</div></div>`;
+
 describe('print links', () => {
   it('DOCE-EDITOR-6.21 puts an anchor on each element with an element id, once', () => {
     const view = linkedView();
@@ -117,15 +131,6 @@ describe('print links', () => {
   });
 
   it('DOCE-PAGINATION-13.11 links a note drawn on two pages to each page’s own entry and back', () => {
-    const notePage = (ids: readonly string[]) =>
-      `<div class="pm-page"><div class="pm-page-content"><p>${ids
-        .map((id) => `<sup class="footnote-reference" data-footnote-id="${id}">1</sup>`)
-        .join('')}</p></div><div class="pm-page-footnotes">${ids
-        .map(
-          (id) =>
-            `<p class="pm-footnote-entry" data-footnote-id="${id}"><span class="pm-footnote-entry-number">1</span></p>`,
-        )
-        .join('')}</div></div>`;
     const copy = body(notePage(['before', 'head']) + notePage(['head']));
     addPrintLinks(copy, { numbers: new Map() });
     const [, second] = copy.querySelectorAll('.pm-page');
@@ -183,9 +188,6 @@ describe('print links', () => {
   });
 
   it('DOCE-EDITOR-6.21 links an abbreviation to its list row, keeping its expansion and tooltip', () => {
-    const abbreviation = (entry: string) =>
-      `<span data-abbreviation-ref="${entry}" data-abbr="API" data-expansion="Programming interface">` +
-      `<a href="#abbr-${entry}" data-abbr-tooltip="API: Programming interface">API</a></span>`;
     const printed = body(
       [
         `<p>${abbreviation('g1')} and ${abbreviation('g2')}</p>`,

@@ -38,6 +38,15 @@ beforeEach(() => {
   installFakeCanvas();
 });
 
+const layoutWith = (digits: number) =>
+  createTextLayout({
+    template: BASE_TEMPLATE,
+    bodyVariables: {
+      text: (key) => (key === 'document.title' ? 'bb cc' : ''),
+      digits: () => digits,
+    },
+  });
+
 describe('createTextLayout', () => {
   it('DOCE-PAGINATION-11.12 lays a paragraph out without the suggestions its markup hides', () => {
     const node = block(
@@ -523,14 +532,6 @@ describe('createTextLayout', () => {
       variable('page.current'),
     ]);
     if (!paragraph) throw new Error('schema has no paragraph');
-    const layoutWith = (digits: number) =>
-      createTextLayout({
-        template: BASE_TEMPLATE,
-        bodyVariables: {
-          text: (key) => (key === 'document.title' ? 'bb cc' : ''),
-          digits: () => digits,
-        },
-      });
     const font = fontString(layoutWith(3).typography(paragraph).font);
     // After 'aaaa ', the empty title variable and a space.
     const page = 5 + 2 + 1;

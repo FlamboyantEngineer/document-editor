@@ -142,6 +142,22 @@ describe('scrolling to the selection on the pages', () => {
   });
 });
 
+// A projection with a layout engine setting, or none, whose frames run at once.
+const started = (textLayout?: Parameters<typeof createPagedProjection>[0]['textLayout']) =>
+  createPagedProjection({
+    element: document.body.appendChild(document.createElement('div')),
+    state: canonicalState(),
+    pageHeight: 1000,
+    settle: 0,
+    schedule: (run) => {
+      queueMicrotask(run);
+      return () => undefined;
+    },
+    dispatch: () => undefined,
+    onProjection: () => undefined,
+    ...(textLayout ? { textLayout } : {}),
+  });
+
 describe('starting the projection', () => {
   it('DOCE-PAGINATION-7.6 fails without an engine', async () => {
     const onLayoutStateChange = vi.fn();
@@ -214,22 +230,6 @@ describe('starting the projection', () => {
     second.destroy();
     expect(destroy).not.toHaveBeenCalled();
   });
-
-  // A projection with a layout engine setting, or none, whose frames run at once.
-  const started = (textLayout?: Parameters<typeof createPagedProjection>[0]['textLayout']) =>
-    createPagedProjection({
-      element: document.body.appendChild(document.createElement('div')),
-      state: canonicalState(),
-      pageHeight: 1000,
-      settle: 0,
-      schedule: (run) => {
-        queueMicrotask(run);
-        return () => undefined;
-      },
-      dispatch: () => undefined,
-      onProjection: () => undefined,
-      ...(textLayout ? { textLayout } : {}),
-    });
 
   it('DOCE-PAGINATION-12.5 fails, rather than waits, without a layout engine', async () => {
     stubLayout({});
@@ -337,48 +337,48 @@ describe('starting the projection', () => {
   });
 });
 
+const insertedBy = (doc: Node | null | undefined, text: string) => {
+  let author: unknown;
+  doc?.descendants((node) => {
+    if (node.isText && node.text === text)
+      author = node.marks.find((mark) => mark.type.name === 'insertion')?.attrs.dataAuthor;
+    return author === undefined;
+  });
+  return author;
+};
+
+// A room the pages' canonical state is bound to, and each update it receives, read back.
+async function suggestingInRoom() {
+  const doc = new Y.Doc();
+  const sent: (Node | null)[] = [];
+  const mirror = new Y.Doc();
+  doc.on('update', (update: Uint8Array) => {
+    Y.applyUpdate(mirror, update);
+    sent.push(readContent(documentSchema, resolveRoomScope(mirror).content));
+  });
+  const sync = createCollabSync({ doc });
+  const taken: EditorState[] = [];
+  // As the editor's dispatch body while suggesting: the change rewritten as a suggestion of its
+  // reader's, applied to the state the pages applied the change to.
+  const { projection, drain } = mount({
+    state: canonicalState([sync]),
+    dispatch: (tr, made) => {
+      const suggested = suggestTransaction(tr, made.from, { author: 'grace' });
+      if (!suggested || suggested === tr) return undefined;
+      const result = made.from.applyTransaction(suggested);
+      taken.push(result.state);
+      return result;
+    },
+  });
+  // The room takes the element ids the canonical state's seed gave it on the next microtask.
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, 0);
+  });
+  drain();
+  return { projection, drain, sent, taken };
+}
+
 describe('a change the host rewrites', () => {
-  // A room the pages' canonical state is bound to, and each update it receives, read back.
-  async function suggestingInRoom() {
-    const doc = new Y.Doc();
-    const sent: (Node | null)[] = [];
-    const mirror = new Y.Doc();
-    doc.on('update', (update: Uint8Array) => {
-      Y.applyUpdate(mirror, update);
-      sent.push(readContent(documentSchema, resolveRoomScope(mirror).content));
-    });
-    const sync = createCollabSync({ doc });
-    const taken: EditorState[] = [];
-    // As the editor's dispatch body while suggesting: the change rewritten as a suggestion of its
-    // reader's, applied to the state the pages applied the change to.
-    const { projection, drain } = mount({
-      state: canonicalState([sync]),
-      dispatch: (tr, made) => {
-        const suggested = suggestTransaction(tr, made.from, { author: 'grace' });
-        if (!suggested || suggested === tr) return undefined;
-        const result = made.from.applyTransaction(suggested);
-        taken.push(result.state);
-        return result;
-      },
-    });
-    // The room takes the element ids the canonical state's seed gave it on the next microtask.
-    await new Promise<void>((resolve) => {
-      setTimeout(resolve, 0);
-    });
-    drain();
-    return { projection, drain, sent, taken };
-  }
-
-  const insertedBy = (doc: Node | null | undefined, text: string) => {
-    let author: unknown;
-    doc?.descendants((node) => {
-      if (node.isText && node.text === text)
-        author = node.marks.find((mark) => mark.type.name === 'insertion')?.attrs.dataAuthor;
-      return author === undefined;
-    });
-    return author;
-  };
-
   it('DOCE-PAGINATION-7.26 sends a suggester’s typed text to the room as one change with its mark and author', async () => {
     const { projection, drain, sent, taken } = await suggestingInRoom();
     const before = sent.length;

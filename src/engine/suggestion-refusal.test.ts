@@ -54,6 +54,9 @@ const wrapInBullets: Command = (state, dispatch) => {
   return bullets ? wrapInList(bullets)(state, dispatch) : false;
 };
 
+const atStart = (state: EditorState) =>
+  state.apply(state.tr.setSelection(TextSelection.create(state.doc, state.selection.from - 1)));
+
 describe('a change suggest mode cannot record', () => {
   it('DOCE-SUGGESTIONS-1.5 refuses splitting the end of a projected paragraph part', () => {
     const base = caretIn(stateOf(paragraph('Alpha')), 'Alpha');
@@ -87,8 +90,6 @@ describe('a change suggest mode cannot record', () => {
   });
 
   it('DOCE-SUGGESTIONS-1.5 tells a join it cannot record: out of a list, a change of structure, or over another writer’s pending break', () => {
-    const atStart = (state: EditorState) =>
-      state.apply(state.tr.setSelection(TextSelection.create(state.doc, state.selection.from - 1)));
     const listed = stateOf(
       { type: 'bulletList', content: [{ type: 'listItem', content: [paragraph('One')] }] },
       paragraph('After'),

@@ -105,6 +105,27 @@ const paged = doc(
   ),
 );
 
+// A code block in its holder after its caption, which a later part repeats as its text.
+const code = (attrs: Attrs, text: string) => {
+  const part = attrs.splitPartIndex ?? null;
+  const caption =
+    Number(part) > 0
+      ? create('code_caption', { continuedText: 'Setup' })
+      : create('code_caption', null, 'Setup');
+  const block = create('code_block', { dataId: 'c1', ...attrs }, text);
+  return create('code_figure', { splitPartIndex: part }, [caption, block]);
+};
+
+const row = (cell: string, text: string) =>
+  create('table_row', null, [create(cell, null, [paragraph(null, text)])]);
+
+const nested = (part: number | null, ...children: Node[]) => {
+  const attrs = { splitPartIndex: part };
+  return create('blockquote', attrs, [create('blockquote', attrs, children)]);
+};
+
+const label = () => row('table_header', 'Label');
+
 describe('page projection', () => {
   it('DOCE-PAGINATION-6.1 joins each section onto one page by steps that map its text', () => {
     const tr = joinDocumentPages(paged);
@@ -176,10 +197,6 @@ describe('page projection', () => {
     'DOCE-PAGINATION-1.2 DOCE-PAGINATION-6.1 joins anonymous %s fragments without joining adjacent figures',
     (kind) => {
       const figure = (part: number | null, text: string) => captionedFigure(kind, part, text, null);
-      const nested = (part: number | null, ...children: Node[]) => {
-        const attrs = { splitPartIndex: part };
-        return create('blockquote', attrs, [create('blockquote', attrs, children)]);
-      };
       const after = paragraph(null, 'Text after both figures');
       const split = doc(
         section(
@@ -262,9 +279,6 @@ describe('page projection', () => {
   ])(
     'DOCE-PAGINATION-1.4 keeps an authored header-shaped row with repeats $repeat and shared node $shared',
     ({ repeat, shared }) => {
-      const row = (cell: string, text: string) =>
-        create('table_row', null, [create(cell, null, [paragraph(null, text)])]);
-      const label = () => row('table_header', 'Label');
       const body = (text: string) => row('table_cell', text);
       const quote = (part: number | null, rows: Node[]) => {
         const attrs = { splitPartIndex: part };
@@ -419,16 +433,6 @@ describe('page projection', () => {
     const shrink = new Transform(two);
     repaginate(shrink, one);
     expect(shrink.doc.eq(one)).toBe(true);
-    // A code block in its holder after its caption, which a later part repeats as its text.
-    const code = (attrs: Attrs, text: string) => {
-      const part = attrs.splitPartIndex ?? null;
-      const caption =
-        Number(part) > 0
-          ? create('code_caption', { continuedText: 'Setup' })
-          : create('code_caption', null, 'Setup');
-      const block = create('code_block', { dataId: 'c1', ...attrs }, text);
-      return create('code_figure', { splitPartIndex: part }, [caption, block]);
-    };
     const wholeCode = doc(section(page([code({}, 'one\ntwo\nthree')])));
     const splitCode = doc(
       section(

@@ -84,6 +84,8 @@ function recordingEngine() {
 const heights = (pages: ReturnType<typeof layoutDocument>) =>
   pages.map((sectionPages) => sectionPages.map((page) => page.length));
 
+const size = (input: SizeInput) => ({ height: input.markup === 'all' ? 20 : 200 });
+
 describe('the blocks of a section kept by its content', () => {
   it('DOCE-PAGINATION-11.15 walks only the typed section’s blocks again for a letter typed', () => {
     let state = sectionsState([section('One', 40), section('Two', 40), section('Three', 40)]);
@@ -154,7 +156,6 @@ describe('the blocks of a section kept by its content', () => {
     ]);
     let markup: SuggestionMarkup = 'all';
     let sized = false;
-    const size = (input: SizeInput) => ({ height: input.markup === 'all' ? 20 : 200 });
     const engine = createPagesTextEngine({
       template: BASE_TEMPLATE,
       markup: () => markup,

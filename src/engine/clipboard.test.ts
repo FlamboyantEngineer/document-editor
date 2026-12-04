@@ -271,6 +271,8 @@ describe('the paste pipeline', () => {
   });
 });
 
+const template = () => BASE_TEMPLATE;
+
 describe('copied text', () => {
   const doc = read(
     heading(1, 'Scope'),
@@ -289,7 +291,6 @@ describe('copied text', () => {
     { type: 'toc_block', attrs: { kind: 'toc' } },
     heading(1, 'Annex'),
   );
-  const template = () => BASE_TEMPLATE;
 
   const select = (from: number, to: number, plugins: Plugin[] = []) => {
     const state = EditorState.create({ doc, plugins });

@@ -96,8 +96,9 @@ const payload = {
   wasm: wasm.toString('base64'),
   faces: faces.map((face) => ({ ...face, bytes: face.bytes.toString('base64') })),
 };
+const bytes = (data) => Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+
 const inBrowser = await page.evaluate(async ({ script, wasm, faces }) => {
-  const bytes = (data) => Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
   const input = () => ({
     wasm: bytes(wasm),
     faces: faces.map((f) => ({ ...f, bytes: bytes(f.bytes) })),

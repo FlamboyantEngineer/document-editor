@@ -65,6 +65,9 @@ function regionAttrs(state: EditorState) {
   );
 }
 
+const lineCounts = (on: EditorState) =>
+  regionAttrs(on).flatMap((attrs) => (attrs['data-lines'] ? [attrs['data-lines']] : []));
+
 describe('forcedRegions', () => {
   it("DOCE-PAGINATION-11.2 draws each page's footer on the lines laid out with its page's number", () => {
     const { engine, calls } = regionEngine();
@@ -160,8 +163,6 @@ describe('forcedRegions', () => {
     };
     const doc = twoPages();
     const state = stateWith(doc, engine);
-    const lineCounts = (on: EditorState) =>
-      regionAttrs(on).flatMap((attrs) => (attrs['data-lines'] ? [attrs['data-lines']] : []));
     expect(lineCounts(state)).toEqual(['1', '1']);
     const newScope = state.apply(state.tr.setNodeMarkup(0, undefined, { sectionName: 'narrow' }));
     expect(newScope.doc.firstChild?.firstChild).toBe(doc.firstChild?.firstChild);

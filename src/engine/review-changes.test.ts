@@ -52,6 +52,31 @@ function transactionOf(state: EditorState, command: Command): Transaction {
   return found;
 }
 
+const copied = (count: number) => {
+  const { doc } = readDocumentFile(
+    {
+      formatVersion: 1,
+      sections: [
+        { content: Array.from({ length: count }, (_, index) => paragraph(String(index))) },
+      ],
+    },
+    documentSchema,
+  );
+  const state = EditorState.create({ doc });
+  const mark = state.schema.marks.comment_highlight?.create({ commentId: 'thread' });
+  if (!mark) throw new Error('Expected a comment mark');
+  const tr = state.tr.addMark(0, doc.content.size, mark);
+  const append = vi.spyOn(Fragment.prototype, 'append');
+  const result = reviewChangeOf(tr);
+  const childVisits = append.mock.contexts.reduce<number>(
+    (sum, fragment) => sum + (fragment as Fragment).childCount,
+    0,
+  );
+  append.mockRestore();
+  expect(result).toEqual({ threads: ['thread'], suggestions: [] });
+  return childVisits;
+};
+
 describe('review-only changes', () => {
   it('DOCE-COMMENTS-1.13 finds anchoring, resolving and removing a thread review-only', () => {
     const state = selecting('text');
@@ -102,30 +127,6 @@ describe('review-only changes', () => {
   });
 
   it('DOCE-COMMENTS-1.13 compares wide review ranges in work proportional to their child count', () => {
-    const copied = (count: number) => {
-      const { doc } = readDocumentFile(
-        {
-          formatVersion: 1,
-          sections: [
-            { content: Array.from({ length: count }, (_, index) => paragraph(String(index))) },
-          ],
-        },
-        documentSchema,
-      );
-      const state = EditorState.create({ doc });
-      const mark = state.schema.marks.comment_highlight?.create({ commentId: 'thread' });
-      if (!mark) throw new Error('Expected a comment mark');
-      const tr = state.tr.addMark(0, doc.content.size, mark);
-      const append = vi.spyOn(Fragment.prototype, 'append');
-      const result = reviewChangeOf(tr);
-      const childVisits = append.mock.contexts.reduce<number>(
-        (sum, fragment) => sum + (fragment as Fragment).childCount,
-        0,
-      );
-      append.mockRestore();
-      expect(result).toEqual({ threads: ['thread'], suggestions: [] });
-      return childVisits;
-    };
     expect(copied(2000)).toBeLessThanOrEqual(copied(500) * 5 + 2000);
   });
 });

@@ -112,7 +112,7 @@ function rtfPictures(rtf: string): File[] {
     if (!type || !digits) continue;
     const bytes = new Uint8Array(Math.floor(digits.length / 2));
     for (let index = 0; index < bytes.length; index += 1) {
-      bytes[index] = parseInt(digits.slice(index * 2, index * 2 + 2), 16);
+      bytes[index] = Number.parseInt(digits.slice(index * 2, index * 2 + 2), 16);
     }
     pictures.push(fileOf(bytes, type, pictures.length));
   }

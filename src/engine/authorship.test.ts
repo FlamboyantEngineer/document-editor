@@ -70,6 +70,39 @@ describe('authorship', () => {
   });
 });
 
+const suggested = (author: string) =>
+  documentSchema.text('new', [
+    documentSchema.mark('insertion', { dataId: `s-${author}`, dataAuthor: author }),
+  ]);
+
+const counted = (node: Node) => ({
+  characters: documentAuthors(node)
+    .map(({ id, characters }) => [id, characters] as [string, number])
+    .sort(),
+  unknown: hasUnattributedText(node),
+});
+
+// What a count of every text run gives, writer by writer.
+const whole = (node: Node) => {
+  const characters = new Map<string, number>();
+  let unknown = false;
+  node.descendants((block) => {
+    if (!block.isTextblock) return true;
+    block.forEach((run) => {
+      const mark = run.marks.find((each) => each.type.name === 'insertion');
+      const author = (mark?.attrs.dataAuthor as string | undefined) ?? block.attrs.dataAuthor;
+      if (typeof author === 'string' && author) {
+        characters.set(author, (characters.get(author) ?? 0) + run.nodeSize);
+      } else unknown = true;
+    });
+    return false;
+  });
+  return { characters: [...characters].sort(), unknown };
+};
+
+const total = (each: readonly { characters: number }[]) =>
+  each.reduce((sum, author) => sum + author.characters, 0);
+
 describe('writers kept by block', () => {
   it('DOCE-COLLAB-3.4 reads one block for a letter typed: the block it changed', () => {
     const content = Array.from({ length: 200 }, (_, index) => ({
@@ -95,8 +128,6 @@ describe('writers kept by block', () => {
     expect(blocks).toHaveLength(2);
     looked.mockRestore();
     walked.mockRestore();
-    const total = (each: readonly { characters: number }[]) =>
-      each.reduce((sum, author) => sum + author.characters, 0);
     expect(total(authors)).toBe(total(documentAuthors(doc)) + 1);
   });
 
@@ -110,33 +141,6 @@ describe('writers kept by block', () => {
       { formatVersion: 1, sections: [{ name: null, content }] },
       documentSchema,
     ).doc;
-    // What a count of every text run gives, writer by writer.
-    const whole = (node: Node) => {
-      const characters = new Map<string, number>();
-      let unknown = false;
-      node.descendants((block) => {
-        if (!block.isTextblock) return true;
-        block.forEach((run) => {
-          const mark = run.marks.find((each) => each.type.name === 'insertion');
-          const author = (mark?.attrs.dataAuthor as string | undefined) ?? block.attrs.dataAuthor;
-          if (typeof author === 'string' && author) {
-            characters.set(author, (characters.get(author) ?? 0) + run.nodeSize);
-          } else unknown = true;
-        });
-        return false;
-      });
-      return { characters: [...characters].sort(), unknown };
-    };
-    const counted = (node: Node) => ({
-      characters: documentAuthors(node)
-        .map(({ id, characters }) => [id, characters] as [string, number])
-        .sort(),
-      unknown: hasUnattributedText(node),
-    });
-    const suggested = (author: string) =>
-      documentSchema.text('new', [
-        documentSchema.mark('insertion', { dataId: `s-${author}`, dataAuthor: author }),
-      ]);
     let state = EditorState.create({ doc: start });
     expect(counted(state.doc)).toEqual(whole(state.doc));
     const blockEnd = (index: number) => {

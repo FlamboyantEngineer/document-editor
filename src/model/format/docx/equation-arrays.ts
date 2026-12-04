@@ -24,14 +24,14 @@ export function rowsOf(parser: EquationParser, inEnvironment: boolean): MathPiec
   const ends = (token: LatexToken) =>
     token.kind === 'cell' || isCommand(token, '\\', 'cr', ...(inEnvironment ? ['end'] : []));
   for (;;) {
-    rows[rows.length - 1]?.push(parser.pieces(ends));
+    rows.at(-1)?.push(parser.pieces(ends));
     const token = parser.take();
     if (!token || isCommand(token, 'end')) break;
     if (token.kind !== 'cell') rows.push([]);
   }
   if (inEnvironment) parser.raw();
   // A row break before the end starts no row.
-  const last = rows[rows.length - 1] ?? [];
+  const last = rows.at(-1) ?? [];
   if (rows.length > 1 && last.every((cell) => cell.length === 0)) rows.pop();
   return rows;
 }

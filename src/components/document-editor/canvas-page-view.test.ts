@@ -65,6 +65,9 @@ function paint(canvas: HTMLCanvasElement, width: number, height: number) {
   canvas.dispatchEvent(new Event('paint'));
 }
 
+const record = (type: MutationRecordType, target: Node) =>
+  ({ type, target }) as unknown as MutationRecord;
+
 describe('canvasPageView', () => {
   it('DOCE-EDITOR-1.9 keeps the page in the DOM where the browser has no HTML-in-Canvas API', () => {
     const shown = mountPage();
@@ -148,8 +151,6 @@ describe('canvasPageView', () => {
     const shown = mountPage();
     const canvas = shown.dom.firstElementChild as HTMLCanvasElement;
     const page = canvas.firstElementChild as HTMLElement;
-    const record = (type: MutationRecordType, target: Node) =>
-      ({ type, target }) as unknown as MutationRecord;
     expect(shown.ignoreMutation?.(record('attributes', canvas))).toBe(true);
     expect(shown.ignoreMutation?.(record('attributes', page))).toBe(true);
     expect(shown.ignoreMutation?.(record('childList', page))).toBe(false);

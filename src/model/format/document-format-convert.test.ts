@@ -37,6 +37,17 @@ const FILE: DocumentFile = {
   ],
 };
 
+const mention = (marks: StoredNode['marks']): DocumentFile => ({
+  formatVersion: 1,
+  sections: [{ content: [{ type: 'paragraph', content: [{ type: 'mention', marks }] }] }],
+});
+
+const read = (content: StoredNode[]) =>
+  readDocumentFile(
+    { formatVersion: 1, sections: [{ content: [{ type: 'table', content }] }] },
+    documentSchema,
+  );
+
 describe('lenient reading', () => {
   it('DOCE-FORMAT-1.5 preserves malformed stored math under keep and reports what a drop loses', () => {
     for (const math of [
@@ -88,11 +99,6 @@ describe('lenient reading', () => {
   });
 
   it('DOCE-FORMAT-1.4 locates caption errors and table children by their stored indices', () => {
-    const read = (content: StoredNode[]) =>
-      readDocumentFile(
-        { formatVersion: 1, sections: [{ content: [{ type: 'table', content }] }] },
-        documentSchema,
-      );
     expect(() => read([{ type: 'caption', marks: [{ type: 'glow' }] }])).toThrow(
       'sections[0].content[0].content[0].marks[0]',
     );
@@ -187,10 +193,6 @@ describe('lenient reading', () => {
   });
 
   it('DOCE-FORMAT-1.5 drops a mark it cannot read from a node that is not text', () => {
-    const mention = (marks: StoredNode['marks']): DocumentFile => ({
-      formatVersion: 1,
-      sections: [{ content: [{ type: 'paragraph', content: [{ type: 'mention', marks }] }] }],
-    });
     const marks = [{ type: 'glow' }, { type: 'bold' }];
     expect(() => readDocumentFile(mention(marks), documentSchema)).toThrow(
       'sections[0].content[0].content[0].marks[0]: unknown mark glow',
@@ -351,8 +353,9 @@ describe('attributes not of their kind', () => {
   });
 });
 
+const contributor = (author: string) => ({ type: 'contributor', attrs: { author } });
+
 describe('marks that exclude each other', () => {
-  const contributor = (author: string) => ({ type: 'contributor', attrs: { author } });
   const marks = [contributor('u2'), { type: 'bold' }, contributor('u1')];
   const file: DocumentFile = {
     formatVersion: 1,
@@ -381,9 +384,10 @@ describe('marks that exclude each other', () => {
   });
 });
 
+const comment = (thread: string) => ({ type: 'comment', attrs: { thread } });
+
 describe('mark order on reading', () => {
   it('DOCE-FORMAT-1.2 reads overlapping marks of one type in canonical order', () => {
-    const comment = (thread: string) => ({ type: 'comment', attrs: { thread } });
     const file: DocumentFile = {
       formatVersion: 1,
       sections: [
@@ -403,21 +407,22 @@ describe('mark order on reading', () => {
   });
 });
 
-describe('footnote ids on reading', () => {
-  const note = (text: string, id?: string): StoredNode => ({
-    type: 'footnote',
-    ...(id ? { attrs: { id } } : {}),
-    content: [{ type: 'text', text }],
+const ids = (doc: ReturnType<typeof readDocumentFile>['doc'], name: string) => {
+  const found: unknown[] = [];
+  doc.descendants((node) => {
+    if (node.type.name === name) found.push(node.attrs.footnoteId);
+    return true;
   });
-  const ids = (doc: ReturnType<typeof readDocumentFile>['doc'], name: string) => {
-    const found: unknown[] = [];
-    doc.descendants((node) => {
-      if (node.type.name === name) found.push(node.attrs.footnoteId);
-      return true;
-    });
-    return found;
-  };
+  return found;
+};
 
+const note = (text: string, id?: string): StoredNode => ({
+  type: 'footnote',
+  ...(id ? { attrs: { id } } : {}),
+  content: [{ type: 'text', text }],
+});
+
+describe('footnote ids on reading', () => {
   it('DOCE-FORMAT-1.2 gives a footnote stored without an id, or with a repeated one, an id of its own', () => {
     const file: DocumentFile = {
       formatVersion: 1,

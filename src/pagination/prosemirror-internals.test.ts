@@ -21,6 +21,9 @@ const doc = documentSchema.node('doc', null, [
   ]),
 ]);
 
+const parts = (decoration: Decoration) =>
+  decoration as unknown as { inline?: unknown; type?: { attrs?: unknown; toDOM?: unknown } };
+
 describe('the ProseMirror internals the pages use', () => {
   it("DOCE-PAGINATION-11.2 builds a set from local decorations and children's sets (`makeSet`)", () => {
     const inner = new makeSet([Decoration.inline(0, 2, { class: 'inner' })], []);
@@ -35,8 +38,6 @@ describe('the ProseMirror internals the pages use', () => {
   });
 
   it("DOCE-PAGINATION-11.2 reads a decoration's kind and attributes, and a widget's drawing", () => {
-    const parts = (decoration: Decoration) =>
-      decoration as unknown as { inline?: unknown; type?: { attrs?: unknown; toDOM?: unknown } };
     const inline = parts(Decoration.inline(1, 3, { class: 'a' }));
     const node = parts(Decoration.node(0, 4, { class: 'b' }));
     const widget = parts(Decoration.widget(1, () => document.createElement('span')));

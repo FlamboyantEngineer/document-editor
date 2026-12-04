@@ -172,7 +172,7 @@ function unionOf(ranges: readonly ChangedRange[]): ChangedRange[] {
   const sorted = [...ranges].sort((a, b) => a.from - b.from);
   const union: ChangedRange[] = [];
   for (const range of sorted) {
-    const last = union[union.length - 1];
+    const last = union.at(-1);
     if (last && range.from <= last.to)
       union[union.length - 1] = { from: last.from, to: Math.max(last.to, range.to) };
     else union.push(range);

@@ -170,7 +170,7 @@ export function gapBox(geometry: TableGeometry, axis: TableAxis, gap: number): B
   }
   const boxes = geometry.columns;
   const before = boxes[gap];
-  const last = boxes[boxes.length - 1];
+  const last = boxes.at(-1);
   const left = before ? before.left : last ? last.left + last.width : table.left;
   return { top: table.top, left, width: 0, height: table.height };
 }

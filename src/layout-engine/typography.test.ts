@@ -27,6 +27,11 @@ function first(markup: string, type: string): ProseMirrorNode {
   return node;
 }
 
+const margins = (spaceBefore: string, spaceAfter: string) =>
+  blockTypography(first('<p>a</p>', 'paragraph'), {
+    template: { ...BASE_TEMPLATE, styles: { paragraph: { spaceBefore, spaceAfter } } },
+  });
+
 describe('typography', () => {
   it('DOCE-PAGINATION-9.2 keeps a block typography that equals the one worked out afresh', () => {
     // blockTypography reads the template, the font stacks and the scope, which the kept one is
@@ -101,10 +106,6 @@ describe('typography', () => {
   });
 
   it('DOCE-PAGINATION-9.2 DOCE-PAGINATION-2.2 truncates a margin to the layout unit, as Chromium draws it', () => {
-    const margins = (spaceBefore: string, spaceAfter: string) =>
-      blockTypography(first('<p>a</p>', 'paragraph'), {
-        template: { ...BASE_TEMPLATE, styles: { paragraph: { spaceBefore, spaceAfter } } },
-      });
     // 8pt is 10.667px, which Chromium keeps as 682/64 px; 14pt is 18.667px, kept as 1194/64 px.
     expect(margins('8pt', '14pt')).toMatchObject({ marginTop: 10.65625, marginBottom: 18.65625 });
     expect(margins('6pt', '0.5em')).toMatchObject({ marginTop: 8, marginBottom: 6 });

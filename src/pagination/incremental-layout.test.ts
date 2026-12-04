@@ -43,6 +43,28 @@ function random(seed: number) {
   };
 }
 
+// Even pages are 40px shorter, as a template whose even pages have a taller header.
+const heightOf = (index: number) => PAGE_HEIGHT - (index % 2 ? 0 : 40);
+
+const freshAlternating = (list: readonly LayoutBlock[]) => {
+  const queue = [...list];
+  const pages: LayoutBlock[][] = [];
+  while (queue.length)
+    pages.push(layoutNextPage(queue, pages.length, { pageHeight: heightOf(pages.length) }));
+  return nodes(pages);
+};
+
+const layOutAlternating = (list: readonly LayoutBlock[], previous?: SectionLayout) =>
+  layoutSectionIncrementally({
+    blocks: list,
+    key: 'alternating',
+    previous,
+    state: () => '',
+    geometry: (index) => String(index % 2),
+    next: (queue, index) => layoutNextPage(queue, index, { pageHeight: heightOf(index) }),
+    page: () => undefined,
+  });
+
 describe('incremental layout', () => {
   const blocks = Array.from({ length: 40 }, (_, index) => block(40 + (index % 5) * 15));
 
@@ -244,25 +266,6 @@ describe('incremental layout', () => {
   });
 
   it('DOCE-PAGINATION-5.5 reuses a later page only at an index with its header and footer', () => {
-    // Even pages are 40px shorter, as a template whose even pages have a taller header.
-    const heightOf = (index: number) => PAGE_HEIGHT - (index % 2 ? 0 : 40);
-    const layOutAlternating = (list: readonly LayoutBlock[], previous?: SectionLayout) =>
-      layoutSectionIncrementally({
-        blocks: list,
-        key: 'alternating',
-        previous,
-        state: () => '',
-        geometry: (index) => String(index % 2),
-        next: (queue, index) => layoutNextPage(queue, index, { pageHeight: heightOf(index) }),
-        page: () => undefined,
-      });
-    const freshAlternating = (list: readonly LayoutBlock[]) => {
-      const queue = [...list];
-      const pages: LayoutBlock[][] = [];
-      while (queue.length)
-        pages.push(layoutNextPage(queue, pages.length, { pageHeight: heightOf(pages.length) }));
-      return nodes(pages);
-    };
     const next = random(11);
     let current = blocks;
     let layout = layOutAlternating(current).layout;

@@ -32,6 +32,9 @@ function table(size: number, perLine: number, options: Partial<JustifiedLines> =
   return { ...drawn, ...options };
 }
 
+const inline = (name: string, attrs: Record<string, unknown> | null = null, text = '') =>
+  documentSchema.node(name, attrs, text ? [documentSchema.text(text)] : []);
+
 describe('lineMarks', () => {
   it('DOCE-PAGINATION-13.1 ends each wrapped line at its last character, in content order', () => {
     const node = paragraph('aaaaabbbbbcc');
@@ -233,8 +236,6 @@ describe('lineMarks', () => {
   });
 
   it('DOCE-PAGINATION-11.2 ends a line at any inline node with an element of its own after it', () => {
-    const inline = (name: string, attrs: Record<string, unknown> | null = null, text = '') =>
-      documentSchema.node(name, attrs, text ? [documentSchema.text(text)] : []);
     const atoms = [
       inline('math_inline', null, 'x_i^2'),
       inline('image', { src: 'leaf.png', templateImageWidth: 8, templateImageHeight: 8 }),

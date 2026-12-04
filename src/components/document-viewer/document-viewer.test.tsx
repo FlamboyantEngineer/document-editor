@@ -174,7 +174,7 @@ describe('DocumentViewer', () => {
   it.each([
     [1.5, [3, 4, 5]],
     [-1, [4]],
-    [NaN, [4]],
+    [Number.NaN, [4]],
   ] as const)(
     'DOCE-PAGINATION-13.6 draws the visible page with overscan %s',
     (overscan, expected) => {

@@ -263,6 +263,8 @@ async function suggestedRoom() {
   return shadow;
 }
 
+const below = (type: Y.Type, index: number) => type.get(index) as Y.Type;
+
 describe('a guard whose kept reading the room no longer matches', () => {
   it('DOCE-COLLAB-7.3 takes later transactions without throwing while the room holds what its schema cannot read', async () => {
     const shadow = await suggestedRoom();
@@ -271,7 +273,6 @@ describe('a guard whose kept reading the room no longer matches', () => {
       permissions: () => ({ edit: true, suggest: true, comment: true, decide: true }),
     });
     const { create } = await import('lib0/delta');
-    const below = (type: Y.Type, index: number) => type.get(index) as Y.Type;
     const body = below(below(below(shadow.get('content'), 0), 0), 1);
     // A trusted server write of a block a newer schema added, before the list.
     body.applyDelta(

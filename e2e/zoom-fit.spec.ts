@@ -8,7 +8,9 @@ const percent = (page: Page) =>
   page
     .locator('.de-document-editor')
     .first()
-    .evaluate((root) => 100 * parseFloat(getComputedStyle(root).getPropertyValue('--de-zoom')));
+    .evaluate(
+      (root) => 100 * Number.parseFloat(getComputedStyle(root).getPropertyValue('--de-zoom')),
+    );
 
 // How far past the scroller's right edge the widest page reaches, in pixels, scrolled to its start.
 const pagesOverflow = (page: Page) =>

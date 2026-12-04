@@ -12,6 +12,8 @@ const insertedText: StoredNode = { type: 'text', text: 'new', marks: [{ type: 'i
 const deletedText: StoredNode = { type: 'text', text: 'old', marks: [{ type: 'deletion' }] };
 const plain: StoredNode = { type: 'paragraph' };
 
+const breakOf = (change: string) => ({ change, id: 'b1', author: 'ada' });
+
 describe('isLeftOut', () => {
   it('DOCE-FORMAT-5.3 leaves out suggested deletions when accepted and insertions when rejected', () => {
     expect(
@@ -35,7 +37,6 @@ describe('isLeftOut', () => {
   it('DOCE-FORMAT-5.3 DOCE-SUGGESTIONS-1.4 writes a block whose suggested break goes joined into the one before', () => {
     const text = (value: string): StoredNode => ({ type: 'text', text: value });
     const head: StoredNode = { type: 'heading', attrs: { level: 2 }, content: [text('Head ')] };
-    const breakOf = (change: string) => ({ change, id: 'b1', author: 'ada' });
     const added: StoredNode = {
       type: 'paragraph',
       attrs: { suggestionBreak: breakOf('insert') },
@@ -52,6 +53,9 @@ describe('isLeftOut', () => {
   });
 });
 
+const asset = (named: { id: string; revision?: string | undefined }) =>
+  `https://assets.example/${named.id}/${named.revision ?? 'latest'}`;
+
 describe('writer values', () => {
   it('DOCE-FORMAT-5.3 resolves variables, keeping the key when the host has no value', () => {
     const node: StoredNode = { type: 'variable', attrs: { key: 'document.title' } };
@@ -66,8 +70,6 @@ describe('writer values', () => {
       type: 'figure',
       attrs: { assetId: 'a1', assetRevision: 'r2', src: 'stored.png', width: 40, height: 30 },
     };
-    const asset = (named: { id: string; revision?: string | undefined }) =>
-      `https://assets.example/${named.id}/${named.revision ?? 'latest'}`;
     expect(assetAddress(figure, { asset })).toBe('https://assets.example/a1/r2');
     expect(assetAddress(figure)).toBe('stored.png');
     expect(assetAddress({ type: 'figure' }, { asset })).toBe('');

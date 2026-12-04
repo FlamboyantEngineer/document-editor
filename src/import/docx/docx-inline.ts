@@ -175,7 +175,7 @@ const RUN_CHILDREN: ReadonlyMap<string, RunChildReader> = new Map(
     'w:t': text,
     'w:delText': text,
     'w:instrText': (element, reading) => {
-      const field = reading.open.fields[reading.open.fields.length - 1];
+      const field = reading.open.fields.at(-1);
       if (field) field.instruction += element.children.join('');
       return [];
     },

@@ -70,6 +70,26 @@ const textOf = (file: DocumentFile) =>
     section.content.map((node) => node.content?.[0]?.text ?? node.type),
   ]);
 
+const captionAndWidths = (table: StoredNode | undefined) => ({
+  name: table?.content?.[0]?.content?.[0]?.text,
+  widths: table?.content?.[1]?.content?.map((cell) => cell.attrs?.colwidth),
+});
+
+const captionedTable = (name: string, ...widths: number[]): StoredNode => ({
+  type: 'table',
+  content: [
+    { type: 'caption', content: [{ type: 'text', text: name }] },
+    {
+      type: 'tableRow',
+      content: widths.map((width) => ({
+        type: 'tableCell',
+        attrs: { colwidth: [width] },
+        content: [paragraph('Cell')],
+      })),
+    },
+  ],
+});
+
 describe('new and composed documents', () => {
   it('DOCE-IMPORT-3.1 makes a new document with the template required sections', () => {
     const file = createDocumentFile({ template: LOCKED, revision: 'r7', newId: counter() });
@@ -259,20 +279,6 @@ describe('new and composed documents', () => {
   });
 
   it('DOCE-IMPORT-3.3 fills section tables and only shrinks tables inside other blocks', () => {
-    const captionedTable = (name: string, ...widths: number[]): StoredNode => ({
-      type: 'table',
-      content: [
-        { type: 'caption', content: [{ type: 'text', text: name }] },
-        {
-          type: 'tableRow',
-          content: widths.map((width) => ({
-            type: 'tableCell',
-            attrs: { colwidth: [width] },
-            content: [paragraph('Cell')],
-          })),
-        },
-      ],
-    });
     const file = composeDocumentFile(
       [
         captionedTable('Section table', 60, 140),
@@ -300,10 +306,6 @@ describe('new and composed documents', () => {
       },
     );
     const [top, quote, columns] = file.sections[0]?.content ?? [];
-    const captionAndWidths = (table: StoredNode | undefined) => ({
-      name: table?.content?.[0]?.content?.[0]?.text,
-      widths: table?.content?.[1]?.content?.map((cell) => cell.attrs?.colwidth),
-    });
     expect(captionAndWidths(top)).toEqual({ name: 'Section table', widths: [[120], [280]] });
     expect(captionAndWidths(quote?.content?.[0])).toEqual({
       name: 'Narrow table',

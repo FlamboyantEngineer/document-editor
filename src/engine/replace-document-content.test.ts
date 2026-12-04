@@ -40,6 +40,24 @@ function stateWithCaret(doc: ReturnType<typeof read>, text: string, offset: numb
   return state.apply(state.tr.setSelection(TextSelection.create(state.doc, at)));
 }
 
+const equations = (state: EditorState) => {
+  const found: string[] = [];
+  state.doc.descendants((node) => {
+    if (node.type.name === 'math_inline') found.push(node.textContent);
+  });
+  return found;
+};
+
+const equation = (source: string): StoredNode => ({
+  type: 'paragraph',
+  attrs: { id: 'a0000001' },
+  content: [
+    { type: 'text', text: 'Area ' },
+    { type: 'math', attrs: { id: 'a0000009', source } },
+    { type: 'text', text: ' holds' },
+  ],
+});
+
 describe('replaceDocumentContent', () => {
   const before = read(
     paragraph('a0000001', 'Alpha'),
@@ -105,22 +123,6 @@ describe('replaceDocumentContent', () => {
   });
 
   it('DOCE-SESSION-7.2 replaces an inline node whose text changed as a whole', () => {
-    const equation = (source: string): StoredNode => ({
-      type: 'paragraph',
-      attrs: { id: 'a0000001' },
-      content: [
-        { type: 'text', text: 'Area ' },
-        { type: 'math', attrs: { id: 'a0000009', source } },
-        { type: 'text', text: ' holds' },
-      ],
-    });
-    const equations = (state: EditorState) => {
-      const found: string[] = [];
-      state.doc.descendants((node) => {
-        if (node.type.name === 'math_inline') found.push(node.textContent);
-      });
-      return found;
-    };
     for (const [from, to] of [
       ['x^2+y', 'x^3+y'],
       ['a', 'b'],

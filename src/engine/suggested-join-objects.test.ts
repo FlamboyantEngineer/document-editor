@@ -203,26 +203,27 @@ describe('A join across objects while suggesting', () => {
   });
 });
 
+// Deletes from `from` (plus an offset) to `to` (plus an offset) as Ada, and gives what suggest
+// mode made of it and why it refused, if it did.
+function deleteAcross(
+  content: StoredNode[],
+  [from, fromOffset]: [string, number],
+  [to, toOffset]: [string, number],
+) {
+  const state = stateOf(content);
+  const tr = state.tr.delete(at(state.doc, from, fromOffset), at(state.doc, to, toOffset));
+  const suggested = suggestTransaction(tr, state, { author: 'ada', newId: () => 'sada0001' });
+  return { suggested, reason: suggested ? null : suggestionRefusalReason(tr, { author: 'ada' }) };
+}
+
+const marked = (...content: StoredNode[]): StoredNode => ({ type: 'paragraph', content });
+
 describe('A join over another writer’s suggestion while suggesting', () => {
   const inserted = (value: string, author: string): StoredNode => ({
     type: 'text',
     text: value,
     marks: [{ type: 'insertion', attrs: { id: `s-${author}`, author } }],
   });
-  const marked = (...content: StoredNode[]): StoredNode => ({ type: 'paragraph', content });
-
-  // Deletes from `from` (plus an offset) to `to` (plus an offset) as Ada, and gives what suggest
-  // mode made of it and why it refused, if it did.
-  function deleteAcross(
-    content: StoredNode[],
-    [from, fromOffset]: [string, number],
-    [to, toOffset]: [string, number],
-  ) {
-    const state = stateOf(content);
-    const tr = state.tr.delete(at(state.doc, from, fromOffset), at(state.doc, to, toOffset));
-    const suggested = suggestTransaction(tr, state, { author: 'ada', newId: () => 'sada0001' });
-    return { suggested, reason: suggested ? null : suggestionRefusalReason(tr, { author: 'ada' }) };
-  }
 
   // Ada's suggestion alone, accepted or rejected.
   const decideAda = (state: EditorState, accept: boolean) => {

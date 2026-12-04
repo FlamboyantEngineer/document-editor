@@ -39,6 +39,8 @@ function positionIn(section: string | null) {
 
 installEditorDom();
 
+const rect = (top: number, bottom: number) => new DOMRect(0, top, 100, bottom - top);
+
 describe('measureBlockLines', () => {
   it('DOCE-VERSIONS-2.4 merges a line into its strongest kind of change', () => {
     expect(measureBlockLines(changedBlock(), { scale: 1 }).map((line) => line.kind)).toEqual([
@@ -59,7 +61,6 @@ describe('measureBlockLines', () => {
   });
 
   it('DOCE-EDITOR-6.5 bars every line a suggestion shows on, where its deleted text would be', () => {
-    const rect = (top: number, bottom: number) => new DOMRect(0, top, 100, bottom - top);
     const block = document.createElement('p');
     block.getBoundingClientRect = () => rect(0, 80);
     const plain = document.createElement('span');

@@ -52,14 +52,13 @@ function run(state: EditorState, command: Command): EditorState {
   return next;
 }
 
+const note = (body: string): StoredNode => ({
+  type: 'paragraph',
+  content: [{ type: 'footnote', attrs: { id: 'note' }, content: [{ type: 'text', text: body }] }],
+});
+
 describe('template sections', () => {
   it('DOCE-SECTIONS-4.2 restores a missing or changed locked note, even when its original id is in use', () => {
-    const note = (body: string): StoredNode => ({
-      type: 'paragraph',
-      content: [
-        { type: 'footnote', attrs: { id: 'note' }, content: [{ type: 'text', text: body }] },
-      ],
-    });
     const template: TemplateFile = {
       ...BASE_TEMPLATE,
       sections: [

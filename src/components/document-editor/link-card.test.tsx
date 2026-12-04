@@ -93,6 +93,8 @@ function startOf(state: EditorState, text: string): number {
 const IN_LINK = startOf(initial(ADDRESS), 'sheet');
 const AFTER_LINK = startOf(initial(ADDRESS), 'ow');
 
+const button = (name: string) => within(card() as HTMLElement).getByRole('button', { name });
+
 describe('the link card', () => {
   it('DOCE-EDITOR-4.33 shows the address of the link at the caret, not of a selection', async () => {
     const { select } = await setup();
@@ -114,7 +116,6 @@ describe('the link card', () => {
     const { user, view, select } = await setup({ links: { open } });
     select(IN_LINK);
     await waitFor(() => expect(card()).toBeInTheDocument());
-    const button = (name: string) => within(card() as HTMLElement).getByRole('button', { name });
     await user.click(button('Open link'));
     expect(open).toHaveBeenCalledWith(ADDRESS, null);
     // The click left the selection where the test's pointer pressed; put the caret back.

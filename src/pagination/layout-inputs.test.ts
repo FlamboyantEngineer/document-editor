@@ -35,6 +35,15 @@ const installed = (name: string) =>
   (JSON.parse(readFileSync(`node_modules/${name}/package.json`, 'utf8')) as { version: string })
     .version;
 
+const views = (hostViews: string[]) => layoutInputs({ ...base, hostViews }).hostViews;
+
+const rules = (rule: object) => layoutInputs({ ...base, rules: { note: rule } }).rules;
+
+const fontsOf = (faces: FontFiles['faces'], generics?: FontFiles['generics']) =>
+  layoutInputs({ ...base, fonts: { faces, generics } });
+
+const named = (family: string, bytes: number[]) => ({ ...face(bytes), family });
+
 describe('layout inputs', () => {
   it('DOCE-PAGINATION-13.12 gives equal inputs the same key, however they were built', () => {
     const again = {
@@ -102,10 +111,6 @@ describe('layout inputs', () => {
   });
 
   describe('the font keys', () => {
-    const named = (family: string, bytes: number[]) => ({ ...face(bytes), family });
-    const fontsOf = (faces: FontFiles['faces'], generics?: FontFiles['generics']) =>
-      layoutInputs({ ...base, fonts: { faces, generics } });
-
     it('DOCE-PAGINATION-13.12 gives the same key to families interleaved differently', () => {
       const first = fontsOf([named('A', [1]), named('B', [2]), named('A', [3]), named('B', [4])]);
       const second = fontsOf([named('A', [1]), named('A', [3]), named('B', [2]), named('B', [4])]);
@@ -172,12 +177,10 @@ describe('layout inputs', () => {
   });
 
   it('DOCE-PAGINATION-13.12 keys the rules that move blocks between pages, and the host views in any order', () => {
-    const rules = (rule: object) => layoutInputs({ ...base, rules: { note: rule } }).rules;
     expect(rules({ keepsWithHeading: true })).not.toBe(rules({}));
     expect(rules({ endsPage: true })).not.toBe(rules({}));
     expect(rules({ split: () => null })).not.toBe(rules({}));
     expect(rules({ split: () => null })).toBe(rules({ split: () => ({}) }));
-    const views = (hostViews: string[]) => layoutInputs({ ...base, hostViews }).hostViews;
     expect(views(['a', 'b'])).toBe(views(['b', 'a']));
   });
 

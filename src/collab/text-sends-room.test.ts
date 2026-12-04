@@ -11,6 +11,8 @@ const start = documentSchema.node('doc', null, [
   documentSchema.node('paragraph', null, [documentSchema.text('one two three')]),
 ]);
 
+const textOf = (doc: Node) => doc.textBetween(0, doc.content.size);
+
 describe('text replaced whole while another writer types inside it', () => {
   for (const first of ['replacement', 'typing'] as const) {
     it(`DOCE-COLLAB-4.12 deletes every old letter when the ${first} reaches the room first`, () => {
@@ -32,7 +34,6 @@ describe('text replaced whole while another writer types inside it', () => {
         grace.runScheduled();
       }
       room.settle();
-      const textOf = (doc: Node) => doc.textBetween(0, doc.content.size);
       const text = textOf(room.shared() as Node);
       expect(['big New', 'Newbig ']).toContain(text);
       for (const reader of room.readers) expect(textOf(reader.state.doc)).toBe(text);

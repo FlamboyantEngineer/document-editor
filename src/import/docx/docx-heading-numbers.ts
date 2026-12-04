@@ -67,8 +67,8 @@ function placeHeadings(blocks: readonly StoredNode[]): Placed[] {
   blocks.forEach((block, at) => {
     if (block.type !== 'heading' || block.attrs?.title === true) return;
     const level = typeof block.attrs?.level === 'number' ? block.attrs.level : 1;
-    while (stack.length && (stack[stack.length - 1]?.level ?? 0) >= level) stack.pop();
-    const heading = { at, level, parent: stack[stack.length - 1]?.at ?? -1 };
+    while (stack.length && (stack.at(-1)?.level ?? 0) >= level) stack.pop();
+    const heading = { at, level, parent: stack.at(-1)?.at ?? -1 };
     placed.push(heading);
     stack.push(heading);
   });

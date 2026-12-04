@@ -55,6 +55,13 @@ const cases = documents.flatMap(({ name, file }) => {
   ];
 });
 
+const template = () => BASE_TEMPLATE;
+
+const plugins = () => [
+  createContents({ template }),
+  ...createDocumentEditing(schema, { template, author: () => 'lab' }),
+];
+
 describe('withElementIds', () => {
   it.each(cases)('DOCE-EDITING-1.1 gives $name the ids assignElementIds gives', ({ doc }) => {
     const steps = counter();
@@ -70,11 +77,6 @@ describe('withElementIds', () => {
   it.each(cases)(
     'DOCE-EDITING-1.1 opens $name as an editor does after the ids change',
     ({ name, doc }) => {
-      const template = () => BASE_TEMPLATE;
-      const plugins = () => [
-        createContents({ template }),
-        ...createDocumentEditing(schema, { template, author: () => 'lab' }),
-      ];
       const before = EditorState.create({ doc, plugins: plugins() });
       const tr = before.tr;
       assignElementIds(tr, { newId: counter().newId });

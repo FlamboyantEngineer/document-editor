@@ -196,6 +196,8 @@ function tableAt(view: EditorView): number {
   return found;
 }
 
+const layoutOf = (view: EditorView) => view.state.doc.nodeAt(tableAt(view))?.attrs.objectLayout;
+
 describe('dragging a column border', () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -256,8 +258,6 @@ describe('dragging a column border', () => {
     expect(view.dom).not.toHaveClass('resize-cursor');
     view.destroy();
   });
-
-  const layoutOf = (view: EditorView) => view.state.doc.nodeAt(tableAt(view))?.attrs.objectLayout;
 
   it('DOCE-TABLES-3.7 keeps a fit to the page width when an inner border moves', () => {
     const view = tableView({ layout: 'fit-page-width' });

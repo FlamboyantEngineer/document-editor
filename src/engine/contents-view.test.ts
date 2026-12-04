@@ -26,9 +26,10 @@ function list(attrs: Record<string, unknown>) {
   return type.create({ tocType: 'toc', ...attrs });
 }
 
+const texts = (rows: ContentsRows) => rows.entries.map(({ text }) => text);
+
 describe('partRows', () => {
   it('DOCE-CONTENTS-2.2 cuts the rows of a whole list to the entries each part of it holds', () => {
-    const texts = (rows: ContentsRows) => rows.entries.map(({ text }) => text);
     expect(texts(partRows(whole, list({ entryEnd: 2 })))).toEqual(['Heading 1', 'Heading 2']);
     expect(texts(partRows(whole, list({ entryStart: 2, entryEnd: 5 })))).toEqual([
       'Heading 3',
@@ -45,18 +46,18 @@ describe('partRows', () => {
   });
 });
 
-describe('draw', () => {
-  const drawing = (drawn: Drawing['drawn']): Drawing => ({
-    rows: { entries: [], empty: true, showPage: true, separator: '' },
-    labels: { title: 'Table of contents', empty: 'Nothing listed yet' },
-    leaders: [],
-    properties: { list: {}, levels: [] },
-    showPage: true,
-    navigate: () => undefined,
-    href: () => null,
-    drawn,
-  });
+const drawing = (drawn: Drawing['drawn']): Drawing => ({
+  rows: { entries: [], empty: true, showPage: true, separator: '' },
+  labels: { title: 'Table of contents', empty: 'Nothing listed yet' },
+  leaders: [],
+  properties: { list: {}, levels: [] },
+  showPage: true,
+  navigate: () => undefined,
+  href: () => null,
+  drawn,
+});
 
+describe('draw', () => {
   it('DOCE-PAGINATION-10.11 draws the title and the empty message on the engine lines', () => {
     const dom = document.createElement('div');
     draw(dom, list({}), drawing({ pageWidths: [], rows: [], title: [0, 9], empty: [0] }));

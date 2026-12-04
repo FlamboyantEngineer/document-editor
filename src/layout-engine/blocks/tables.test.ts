@@ -30,10 +30,10 @@ const rowsOf = (block: LayoutBlock) =>
 const figure = (inner: ReturnType<typeof table>, length = 0) =>
   node('table_figure', null, [caption('table_caption', length), inner]);
 
+const widths = (...values: number[]) => values.map((colwidth) => cell(1, { colwidth: [colwidth] }));
+
 describe('table columns', () => {
   const borders = { vertical: 1, horizontal: 1 };
-  const widths = (...values: number[]) =>
-    values.map((colwidth) => cell(1, { colwidth: [colwidth] }));
 
   it('DOCE-PAGINATION-10.5 shares what columns without a width leave equally', () => {
     const unset = table(null, row(cell(1), cell(1)));
@@ -192,24 +192,24 @@ describe('table rows', () => {
   });
 });
 
-describe('cell alignment', () => {
-  // The alignment each text block is laid out with, by its type, in a table of one cell.
-  function alignsIn(own: ProseMirrorNode): (readonly [string, unknown])[] {
-    const standIn = standInTextLayout();
-    const aligns: (readonly [string, unknown])[] = [];
-    const { layout: recording } = standInBlockLayout({
-      text: {
-        ...standIn,
-        layoutText: (block, at) => {
-          aligns.push([block.type.name, at.align]);
-          return standIn.layoutText(block, at);
-        },
+// The alignment each text block is laid out with, by its type, in a table of one cell.
+function alignsIn(own: ProseMirrorNode): (readonly [string, unknown])[] {
+  const standIn = standInTextLayout();
+  const aligns: (readonly [string, unknown])[] = [];
+  const { layout: recording } = standInBlockLayout({
+    text: {
+      ...standIn,
+      layoutText: (block, at) => {
+        aligns.push([block.type.name, at.align]);
+        return standIn.layoutText(block, at);
       },
-    });
-    blockOf(recording.layoutBlock(figure(table(null, row(own))), place));
-    return aligns.filter(([name]) => name !== 'table_caption');
-  }
+    },
+  });
+  blockOf(recording.layoutBlock(figure(table(null, row(own))), place));
+  return aligns.filter(([name]) => name !== 'table_caption');
+}
 
+describe('cell alignment', () => {
   it('DOCE-PAGINATION-10.5 lays a cell’s paragraphs and headings out at its alignment, in lists too', () => {
     for (const textAlign of ['center', 'right', 'justify']) {
       const own = node('table_cell', { textAlign }, [
@@ -240,26 +240,24 @@ describe('cell alignment', () => {
   });
 });
 
+// The first line of the one paragraph in a cell aligned so, as the pages draw it.
+function cellLine(textAlign: string) {
+  const engine = createPagesTextEngine({ template: BASE_TEMPLATE });
+  const own = node('table_cell', { textAlign }, [node('paragraph', null, [schema.text('Start')])]);
+  const wide = node('table_cell', null, [node('paragraph', null, [schema.text('Run')])]);
+  const shown = figure(table(null, row(own, wide)));
+  const [lines] = [...engine.nestedLines(shown, null).entries()]
+    .filter(([block]) => block === own.firstChild)
+    .map(([, drawn]) => drawn);
+  engine.destroy();
+  if (!lines) throw new Error('no lines for the cell');
+  return { line: lines.lines[0], width: lines.width, justify: lines.justify };
+}
+
 describe('cell alignment in the pages’ engine', () => {
   beforeEach(() => {
     installFakeCanvas();
   });
-
-  // The first line of the one paragraph in a cell aligned so, as the pages draw it.
-  function cellLine(textAlign: string) {
-    const engine = createPagesTextEngine({ template: BASE_TEMPLATE });
-    const own = node('table_cell', { textAlign }, [
-      node('paragraph', null, [schema.text('Start')]),
-    ]);
-    const wide = node('table_cell', null, [node('paragraph', null, [schema.text('Run')])]);
-    const shown = figure(table(null, row(own, wide)));
-    const [lines] = [...engine.nestedLines(shown, null).entries()]
-      .filter(([block]) => block === own.firstChild)
-      .map(([, drawn]) => drawn);
-    engine.destroy();
-    if (!lines) throw new Error('no lines for the cell');
-    return { line: lines.lines[0], width: lines.width, justify: lines.justify };
-  }
 
   it('DOCE-PAGINATION-10.5 DOCE-PAGINATION-11.2 starts a centred or right-aligned cell’s line in from its left', () => {
     const left = cellLine('left');

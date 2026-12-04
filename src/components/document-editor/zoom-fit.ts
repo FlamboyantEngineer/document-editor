@@ -19,7 +19,9 @@ function fittedZoom(content: HTMLElement, scroller: Element): number | null {
   for (const page of pages) widest = Math.max(widest, page.offsetWidth);
   if (widest === 0 || scroller.clientWidth === 0) return null;
   const style = content.ownerDocument.defaultView?.getComputedStyle(content);
-  const room = style ? parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) : 0;
+  const room = style
+    ? Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight)
+    : 0;
   const fit = Math.floor((100 * scroller.clientWidth) / (widest + (room || 0)));
   return Math.max(SMALLEST_FIT, fit);
 }

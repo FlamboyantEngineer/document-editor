@@ -37,13 +37,13 @@ const markerMarks = (state: EditorState) => {
   return names;
 };
 
-describe('a footnote suggested', () => {
-  const suggested = () => {
-    let state = footnoteState([paragraph(text('Before after.'), note('n1', 'Old'))]);
-    state = caretAt(state, 'after', -1);
-    return suggest(state, insertFootnote({ newId: () => 'n0' }));
-  };
+const suggested = () => {
+  let state = footnoteState([paragraph(text('Before after.'), note('n1', 'Old'))]);
+  state = caretAt(state, 'after', -1);
+  return suggest(state, insertFootnote({ newId: () => 'n0' }));
+};
 
+describe('a footnote suggested', () => {
   it('DOCE-SUGGESTIONS-1.5 DOCE-FOOTNOTES-1.1 suggests the marker, its entry following it, with the caret in the entry', () => {
     const state = suggested();
     expect(markerMarks(state)).toEqual(['insertion']);
@@ -116,15 +116,15 @@ const marked = (state: EditorState) => {
   });
 };
 
+const start = () =>
+  withEntries(footnoteState([paragraph(text('One'), note('n1', 'First'), text(' and two.'))]));
+
 describe('the entry of a suggested marker', () => {
   const deleteMarker: Command = (state, dispatch) => {
     const pos = textPos(state, ' and', 0) - 1;
     dispatch?.(state.tr.delete(pos, pos + 1));
     return true;
   };
-
-  const start = () =>
-    withEntries(footnoteState([paragraph(text('One'), note('n1', 'First'), text(' and two.'))]));
 
   it('DOCE-FOOTNOTES-1.8 marks the entry of a marker suggested for deletion, until it is decided', () => {
     const state = suggest(start(), deleteMarker);

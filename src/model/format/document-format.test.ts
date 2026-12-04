@@ -52,6 +52,17 @@ const FILE: DocumentFile = {
   ],
 };
 
+const part = (index: number, text: string) =>
+  documentSchema.node('paragraph', { dataId: 'p9', splitPartIndex: index }, [
+    documentSchema.text(text),
+  ]);
+
+const cell = (width: number[]) => ({
+  type: 'tableCell',
+  attrs: { colwidth: width },
+  content: [{ type: 'paragraph' }],
+});
+
 describe('stored document format', () => {
   it('DOCE-FORMAT-1.1 reads a stored document and writes it back unchanged', () => {
     const doc = readDocumentFile(FILE, documentSchema).doc;
@@ -132,11 +143,6 @@ describe('stored document format', () => {
   });
 
   it('DOCE-FORMAT-1.1 detaches table widths from the input and each written file', () => {
-    const cell = (width: number[]) => ({
-      type: 'tableCell',
-      attrs: { colwidth: width },
-      content: [{ type: 'paragraph' }],
-    });
     const widths = [80];
     const file: DocumentFile = {
       formatVersion: 1,
@@ -189,10 +195,6 @@ describe('stored document format', () => {
     const section = doc.child(0);
     const page = section.child(0);
     const [header, , footnotes, footer] = page.content.content;
-    const part = (index: number, text: string) =>
-      documentSchema.node('paragraph', { dataId: 'p9', splitPartIndex: index }, [
-        documentSchema.text(text),
-      ]);
     const onPage = (block: Node) =>
       page.copy(
         Fragment.from([

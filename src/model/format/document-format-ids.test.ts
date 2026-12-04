@@ -31,6 +31,17 @@ const FILE: DocumentFile = {
   ],
 };
 
+const collect = (file: DocumentFile, into: Set<unknown>) =>
+  JSON.stringify(file, (key, value: unknown) => {
+    if (key === 'id' || key === 'elementId') into.add(value);
+    return value;
+  });
+
+const counter = () => {
+  let next = 0;
+  return () => (next++).toString(16).padStart(8, '0');
+};
+
 describe('stored element ids', () => {
   it('DOCE-EDITING-1.6 names each missing, invalid or repeated id in a stored document', () => {
     expect(checkStoredIds(FILE)).toEqual([
@@ -54,10 +65,6 @@ describe('stored element ids', () => {
   });
 
   it('DOCE-EDITING-1.6 makes the same ids each time from the same id source', () => {
-    const counter = () => {
-      let next = 0;
-      return () => (next++).toString(16).padStart(8, '0');
-    };
     const once = assignStoredIds(FILE, { newId: counter() });
     expect(assignStoredIds(FILE, { newId: counter() })).toEqual(once);
     expect(once.sections[0]?.content[1]?.attrs).toEqual({ id: '00000000' });
@@ -167,11 +174,6 @@ describe('stored element ids', () => {
     expect(checkStoredIds(copy)).toEqual([]);
     const original = new Set<unknown>();
     const copied = new Set<unknown>();
-    const collect = (file: DocumentFile, into: Set<unknown>) =>
-      JSON.stringify(file, (key, value: unknown) => {
-        if (key === 'id' || key === 'elementId') into.add(value);
-        return value;
-      });
     collect(commented, original);
     collect(copy, copied);
     expect([...copied].filter((id) => original.has(id) && id !== 'fn1')).toEqual([]);

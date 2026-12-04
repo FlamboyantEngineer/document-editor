@@ -64,22 +64,23 @@ describe('clearCopiedIdentity', () => {
   });
 });
 
+const candidates = () =>
+  vi
+    .fn<() => string>()
+    .mockReturnValueOnce('aaaa0001')
+    .mockReturnValueOnce('bbbb0001')
+    .mockReturnValueOnce('bbbb0001')
+    .mockReturnValueOnce('cccc0001')
+    .mockImplementation(() => {
+      throw new Error('Only two new ids are needed');
+    });
+
 describe('createElementIds', () => {
   it('DOCE-EDITING-1.1 reserves existing element ids before repairing an earlier element', () => {
     const doc = parseMarkup(
       '<p><strong>New</strong></p><h2 data-id="aaaa0001" data-au="ada" data-ai="s1">Original</h2>' +
         '<h3 data-id="aaaa0001" data-au="ada" data-ai="s1">Duplicate</h3>',
     );
-    const candidates = () =>
-      vi
-        .fn<() => string>()
-        .mockReturnValueOnce('aaaa0001')
-        .mockReturnValueOnce('bbbb0001')
-        .mockReturnValueOnce('bbbb0001')
-        .mockReturnValueOnce('cccc0001')
-        .mockImplementation(() => {
-          throw new Error('Only two new ids are needed');
-        });
     const newId = candidates();
     const result = withElementIds(doc, { newId, author: 'bea' });
     expect(result.child(0).attrs).toMatchObject({ dataId: 'bbbb0001', dataAuthor: 'bea' });

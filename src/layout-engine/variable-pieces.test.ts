@@ -256,7 +256,7 @@ describe('justified values', () => {
     // A line wholly inside the value is stretched by gaps after its words, but its last.
     const inner = wrapped.filter((line) => line.to <= line.from);
     expect(inner.length).toBeGreaterThan(0);
-    const px = (style: string | undefined) => parseFloat(style?.split(':')[1] ?? '0');
+    const px = (style: string | undefined) => Number.parseFloat(style?.split(':')[1] ?? '0');
     for (const line of inner) {
       const room = table.width - table.overhead / 2 - line.left - line.width;
       const gaps = marks.filter(

@@ -465,6 +465,31 @@ describe('pages after an edit that adds a page', () => {
   });
 });
 
+const fill = (pages: readonly PageMetric[]) =>
+  pages.map(({ used, footnotes }) => ({ used: Math.round(used), notes: footnotes > 0 }));
+
+// The pages of one section, laid out with the real engine under the fake Canvas.
+function pagesOf(
+  content: StoredNode[],
+  footnoteNumbering: 'document' | 'page' = 'document',
+): PageMetric[] {
+  const state = footnoteState(content);
+  const paged = EditorState.create({
+    doc: setPageRegions(new Transform(state.doc), BASE_TEMPLATE).doc,
+    plugins: state.plugins,
+  });
+  const engine = createPagesTextEngine({ template: BASE_TEMPLATE });
+  const pages: PageMetric[] = [];
+  layoutDocument(paged, {
+    pageHeight: 300,
+    engine,
+    footnoteNumbering,
+    onPage: (page) => pages.push(page),
+  });
+  engine.destroy();
+  return pages;
+}
+
 describe('footnote room of a split paragraph', () => {
   beforeEach(() => {
     installFakeCanvas();
@@ -472,30 +497,6 @@ describe('footnote room of a split paragraph', () => {
 
   const words = (word: string, count: number) =>
     Array.from({ length: count }, () => word).join(' ');
-
-  // The pages of one section, laid out with the real engine under the fake Canvas.
-  function pagesOf(
-    content: StoredNode[],
-    footnoteNumbering: 'document' | 'page' = 'document',
-  ): PageMetric[] {
-    const state = footnoteState(content);
-    const paged = EditorState.create({
-      doc: setPageRegions(new Transform(state.doc), BASE_TEMPLATE).doc,
-      plugins: state.plugins,
-    });
-    const engine = createPagesTextEngine({ template: BASE_TEMPLATE });
-    const pages: PageMetric[] = [];
-    layoutDocument(paged, {
-      pageHeight: 300,
-      engine,
-      footnoteNumbering,
-      onPage: (page) => pages.push(page),
-    });
-    engine.destroy();
-    return pages;
-  }
-  const fill = (pages: readonly PageMetric[]) =>
-    pages.map(({ used, footnotes }) => ({ used: Math.round(used), notes: footnotes > 0 }));
 
   it.each(['document', 'page'] as const)(
     'DOCE-PAGINATION-7.2 leaves the room of a footnote cited at a paragraph’s end only on its page, numbered by %s',

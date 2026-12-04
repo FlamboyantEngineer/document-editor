@@ -115,6 +115,9 @@ function createMemoryAssets(): AssetAdapter {
   };
 }
 
+const same = (text: string, other: string) =>
+  text.trim().toLowerCase() === other.trim().toLowerCase();
+
 /**
  * Keeps a glossary in memory: entries found by their abbreviation or expansion, added with ids, an
  * entry that reads as one it has refused as a conflict.
@@ -134,8 +137,6 @@ function createMemoryGlossary(initial: readonly GlossaryEntry[], now: () => Date
           .map(copy),
       }),
     create: ({ abbreviation, expansion }) => {
-      const same = (text: string, other: string) =>
-        text.trim().toLowerCase() === other.trim().toLowerCase();
       const taken = [...entries.values()].some(
         (entry) =>
           !entry.archivedAt &&

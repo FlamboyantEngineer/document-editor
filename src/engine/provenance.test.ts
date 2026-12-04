@@ -54,6 +54,23 @@ const beaEditing = (markup: string) =>
     plugins: [history(), createElementIds({ author: () => 'bea' })],
   });
 
+const page = (text: string) =>
+  documentSchema.node('doc', null, [
+    documentSchema.node('page_section', null, [
+      documentSchema.node('page', null, [
+        documentSchema.node('page_header', null, [documentSchema.node('paragraph')]),
+        documentSchema.node('page_content', null, [
+          documentSchema.node('paragraph', null, documentSchema.text(text)),
+        ]),
+        documentSchema.node('page_footnotes'),
+        documentSchema.node('page_footer', null, [documentSchema.node('paragraph')]),
+      ]),
+    ]),
+  ]);
+
+const automated = (tr: Transaction) =>
+  tr.setMeta(automationKey, { kind: 'agent', id: 'agent', session: 's1' });
+
 describe('contributor marks', () => {
   it('DOCE-COLLAB-3.3 marks a person typing after agent text as theirs', () => {
     expect(runs(typeAfterAgent('ada'))).toEqual(['Hi :-', 'there:agent/s1', '!:ada/null']);
@@ -65,8 +82,6 @@ describe('contributor marks', () => {
 
   it('DOCE-COLLAB-3.3 leaves remote changes and the automation API alone', () => {
     expect(runs(typeAfterAgent('ada', markRemote))).toEqual(['Hi :-', 'there!:agent/s1']);
-    const automated = (tr: Transaction) =>
-      tr.setMeta(automationKey, { kind: 'agent', id: 'agent', session: 's1' });
     expect(runs(typeAfterAgent('ada', automated))).toEqual(['Hi :-', 'there!:agent/s1']);
   });
 
@@ -113,19 +128,6 @@ describe('contributor marks', () => {
   });
 
   it('DOCE-COLLAB-3.3 leaves a change that lays pages out unmarked', () => {
-    const page = (text: string) =>
-      documentSchema.node('doc', null, [
-        documentSchema.node('page_section', null, [
-          documentSchema.node('page', null, [
-            documentSchema.node('page_header', null, [documentSchema.node('paragraph')]),
-            documentSchema.node('page_content', null, [
-              documentSchema.node('paragraph', null, documentSchema.text(text)),
-            ]),
-            documentSchema.node('page_footnotes'),
-            documentSchema.node('page_footer', null, [documentSchema.node('paragraph')]),
-          ]),
-        ]),
-      ]);
     const doc = page('One');
     const state = EditorState.create({ doc, plugins: [createElementIds({ author: () => 'bea' })] });
     const laidOut = state.tr.replaceWith(0, doc.content.size, page('One more').content);
