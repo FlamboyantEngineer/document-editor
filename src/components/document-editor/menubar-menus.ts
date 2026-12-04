@@ -285,13 +285,20 @@ const insertEntries = (context: EditorContext, features: MenubarFeatures): MenuE
   ...groupItems(features, 'insert').flatMap((item) => insertEntryOf(item, context)),
 ];
 
+// A menu's entries while the writer can change the document; none while reading or commenting, so
+// the menubar leaves the menu out unless the host adds entries to it (DOCE-EDITOR-4.32).
+const editingOnly =
+  (build: (context: EditorContext, features: MenubarFeatures) => MenuEntry[]) =>
+  (context: EditorContext, features: MenubarFeatures): MenuEntry[] =>
+    context.editable ? build(context, features) : [];
+
 // The menus' entries, by the menu's id, as a state and the features build them.
 const BUILT_IN_MENUS = {
   file: (context, features) => fileEntries(context, features.exports),
   edit: editEntries,
   view: viewEntries,
-  insert: insertEntries,
-  format: formatEntries,
+  insert: editingOnly(insertEntries),
+  format: editingOnly(formatEntries),
   tools: toolsEntries,
 } satisfies Record<
   string,

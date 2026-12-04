@@ -33,6 +33,23 @@ const NO_CUSTOM_STYLES: readonly string[] = [];
 // The groups that run on from the one before them, with no separator.
 const UNDIVIDED = new Set(['history', 'block-style', 'insert']);
 
+// The groups whose items change the document, which a reader has no use for (DOCE-EDITOR-4.32).
+const EDITING_GROUPS = new Set([
+  'history',
+  'block-style',
+  'marks',
+  'lists',
+  'references',
+  'insert',
+  'layout',
+]);
+
+// An item shown only while the writer can change the document, so reading and commenting hide it.
+const editingOnly = (item: ToolbarItem): ToolbarItem => ({
+  ...item,
+  isVisible: (context) => context.editable && (item.isVisible?.(context) ?? true),
+});
+
 // Undo and redo.
 const historyItems = (labels: DocumentEditorLabels, shortcuts: ShortcutTable): ToolbarItem[] => [
   commandItem(
@@ -138,6 +155,8 @@ export function builtInToolbarGroups(
     id,
     label: labels.toolbarGroups[id],
     divided: !UNDIVIDED.has(id),
-    items: inOrder(TOOLBAR_GROUPS[id], items[id]),
+    items: inOrder(TOOLBAR_GROUPS[id], items[id]).map((item) =>
+      EDITING_GROUPS.has(id) || item.id === 'save' ? editingOnly(item) : item,
+    ),
   }));
 }

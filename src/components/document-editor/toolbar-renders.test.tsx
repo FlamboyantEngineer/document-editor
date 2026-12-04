@@ -306,16 +306,17 @@ describe('the toolbar, menubar, find bar and selection toolbar', () => {
     expect(await count('4')).toBeInTheDocument();
   });
 
-  it('DOCE-EDITOR-4.14 disables the table and symbol buttons once the document is read', async () => {
+  it('DOCE-EDITOR-4.14 DOCE-EDITOR-4.32 hides the editing buttons once the document is read', async () => {
     const { user } = await setup();
     const toolbar = screen.getByRole('toolbar', { name: 'Formatting' });
     const button = (name: string) =>
-      within(toolbar).getByRole('button', { name: new RegExp(name) });
+      within(toolbar).queryByRole('button', { name: new RegExp(name) });
     expect(button('Symbol')).not.toHaveAttribute('aria-disabled');
     expect(button('Insert table')).toBeEnabled();
     await user.click(screen.getByRole('button', { name: 'Read' }));
-    await waitFor(() => expect(button('Symbol')).toHaveAttribute('aria-disabled', 'true'));
-    expect(button('Insert table')).toBeDisabled();
+    await waitFor(() => expect(button('Symbol')).not.toBeInTheDocument());
+    for (const name of ['Insert table', 'Bold', 'Undo'])
+      expect(button(name)).not.toBeInTheDocument();
   });
 });
 
