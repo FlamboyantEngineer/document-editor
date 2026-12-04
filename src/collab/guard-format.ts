@@ -1,5 +1,5 @@
 import type { Mark, Schema } from 'prosemirror-model';
-import { isString } from '../utils/value-guards.js';
+import { isFields, isString } from '../utils/value-guards.js';
 
 const review = new Set([
   'insertion',
@@ -11,7 +11,7 @@ const review = new Set([
 ]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+  return isFields(value);
 }
 
 function isRecordedMark(value: unknown, schema: Schema): boolean {

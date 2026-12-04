@@ -5,7 +5,7 @@
 // of type keeps every unit of text the item it was (DOCE-COLLAB-6.10), so the room's own items say
 // which text a change inserted.
 
-import type * as Y from '@y/y';
+import type { IdSet } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import type { GuardAnchor } from './guard-anchors.js';
 import type { GuardPositions } from './guard-positions.js';
@@ -56,7 +56,7 @@ function returnedWithSplits(before: Node, after: Node): Map<string, Set<string>>
 export function laysOthersSuggestion(
   anchors: readonly GuardAnchor[],
   { before, after }: { before: Node; after: Node },
-  options: { author: string | null; inserted: Y.IdSet; positions: () => GuardPositions },
+  options: { author: string | null; inserted: IdSet; positions: () => GuardPositions },
 ): boolean {
   const byId = new Map(
     anchors.filter((anchor) => anchor.author !== options.author).map((each) => [each.id, each]),

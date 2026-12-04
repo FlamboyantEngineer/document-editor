@@ -2,7 +2,7 @@
 // holds a whole container's text, so the Yjs helpers, which walk the type's items for each position,
 // would walk the room's text once per anchor; this index answers the same positions by search.
 
-import * as Y from '@y/y';
+import { findRootTypeKey, type Item, type Type } from '@y/y';
 
 /** Relative positions in one shared type, answered as Yjs answers them. */
 export interface ItemIndex {
@@ -12,24 +12,24 @@ export interface ItemIndex {
    * The index an item of the type names, as `Y.createAbsolutePositionFromRelativePosition` reads
    * it; undefined for an item the index cannot read alone, which the Yjs helper then reads.
    */
-  indexOf(item: Y.Item, offset: number, assoc: number): number | undefined;
+  indexOf(item: Item, offset: number, assoc: number): number | undefined;
 }
 
 // Where a relative position's type is named: by its root key, or by the item that holds it.
-function typeJSON(type: Y.Type): Record<string, unknown> {
+function typeJSON(type: Type): Record<string, unknown> {
   const item = type._item;
-  if (item === null) return { tname: Y.findRootTypeKey(type) };
+  if (item === null) return { tname: findRootTypeKey(type) };
   return { type: { client: item.id.client, clock: item.id.clock } };
 }
 
-const lengthOf = (item: Y.Item) => (item.deleted || !item.countable ? 0 : item.length);
+const lengthOf = (item: Item) => (item.deleted || !item.countable ? 0 : item.length);
 
 /** Indexes a shared type's items, live and deleted, in one walk. */
-export function indexItems(type: Y.Type): ItemIndex {
-  const live: Y.Item[] = [];
+export function indexItems(type: Type): ItemIndex {
+  const live: Item[] = [];
   const starts: number[] = [];
-  const before = new Map<Y.Item, number>();
-  let last: Y.Item | null = null;
+  const before = new Map<Item, number>();
+  let last: Item | null = null;
   let length = 0;
   for (let item = type._start; item !== null; item = item.right) {
     before.set(item, length);
@@ -41,7 +41,7 @@ export function indexItems(type: Y.Type): ItemIndex {
     last = item;
   }
   // The live item holding unit `index`, by search.
-  const holding = (index: number): Y.Item | null => {
+  const holding = (index: number): Item | null => {
     let low = 0;
     let high = starts.length;
     while (low < high) {

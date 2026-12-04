@@ -1,9 +1,17 @@
-import * as Y from '@y/y';
-import * as delta from 'lib0/delta';
+import {
+  ContentFormat,
+  ContentString,
+  ContentType,
+  Item,
+  iterateStructsByIdSet,
+  type Transaction,
+  Type,
+} from '@y/y';
+import { $insertOp, $textOp } from 'lib0/delta';
 import type { NodeType, Schema } from 'prosemirror-model';
 import { FRAGMENT_RULES } from '../model/pagination/fragments.js';
 import { COLUMN_ATTR, COLUMNS_ATTR } from '../model/table-columns.js';
-import { isString } from '../utils/value-guards.js';
+import { isFields, isObject, isString } from '../utils/value-guards.js';
 import { type AnyDelta, isWholeRecordAttr, keyedAttrOf } from './delta.js';
 import { isGuardFormatRecord, isGuardProposalMark } from './guard-format.js';
 import { IN_KEY, isWrapper, MARKER, TYPE_KEY } from './room-layout.js';
@@ -15,7 +23,7 @@ function hasKnownFormats(format: unknown, schema: Schema): boolean {
   return Object.entries(format).every(([key, attrs]: [string, unknown]) => {
     const name = key.split('--')[0] ?? '';
     const type = schema.marks[name];
-    if (!type || typeof attrs !== 'object' || attrs === null || Array.isArray(attrs)) return false;
+    if (!type || !isFields(attrs)) return false;
     if (Object.keys(attrs).some((attribute) => !Object.hasOwn(type.spec.attrs ?? {}, attribute)))
       return false;
     const mark = type.create(attrs);
@@ -27,7 +35,7 @@ function hasKnownFormats(format: unknown, schema: Schema): boolean {
 
 // Whether a value is a suggested break's record, as `breakOf` reads one.
 function isBreakRecord(value: unknown): boolean {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  if (!isFields(value)) return false;
   const { change, id, author, ...rest } = value as Record<string, unknown>;
   return (
     (change === 'insert' || change === 'delete') &&
@@ -39,7 +47,7 @@ function isBreakRecord(value: unknown): boolean {
 }
 
 // Whether a block's suggested break and suggested formatting, when it holds them, are records.
-function hasKnownRecords(type: Y.Type, schema: Schema): boolean {
+function hasKnownRecords(type: Type, schema: Schema): boolean {
   const pending: unknown = type.getAttr('suggestionBreak');
   const format: unknown = type.getAttr('suggestionFormat');
   return (
@@ -48,7 +56,7 @@ function hasKnownRecords(type: Y.Type, schema: Schema): boolean {
   );
 }
 
-function hasKnownSplit(type: Y.Type): boolean {
+function hasKnownSplit(type: Type): boolean {
   const kind: unknown = type.getAttr('suggestionSplitKind');
   if (kind === null || kind === undefined) return true;
   if (kind !== 'insertion' && kind !== 'deletion') return false;
@@ -82,7 +90,7 @@ export function wholeValuesOf(name: string): Readonly<Record<string, unknown>> {
 const isWhole = (value: unknown, whole: unknown) =>
   value === undefined || value === whole || (value === null && whole === false);
 
-function hasPageOnlyAttr(type: Y.Type, name: string): boolean {
+function hasPageOnlyAttr(type: Type, name: string): boolean {
   return Object.entries(wholeValuesOf(name)).some(
     ([attr, whole]) => !isWhole(type.getAttr(attr), whole),
   );
@@ -94,7 +102,7 @@ const isStoredKey = (name: string | number, value: unknown) =>
 
 // The node type a shared type holds: the top node at the root, a marker's by its `#type` (a
 // textblock), or the one it is named for (DOCE-COLLAB-6.10).
-function nodeTypeOf(type: Y.Type, { schema, root }: { schema: Schema; root: Y.Type }) {
+function nodeTypeOf(type: Type, { schema, root }: { schema: Schema; root: Type }) {
   if (type === root) return schema.topNodeType;
   if (String(type.name) !== MARKER) return schema.nodes[String(type.name)];
   const node = schema.nodes[String(type.getAttr(TYPE_KEY))];
@@ -107,10 +115,10 @@ function isKnownWrapperList(value: unknown, schema: Schema): boolean {
   return (
     Array.isArray(value) &&
     value.every((wrapper: unknown) => {
-      if (typeof wrapper !== 'object' || wrapper === null) return false;
+      if (!isObject(wrapper)) return false;
       const { type, attrs } = wrapper as { type?: unknown; attrs?: unknown };
       const node = schema.nodes[String(type)];
-      if (!node || !isWrapper(node) || typeof attrs !== 'object' || attrs === null) return false;
+      if (!node || !isWrapper(node) || !isObject(attrs)) return false;
       const whole = wholeValuesOf(node.name);
       return Object.entries(attrs).every(
         ([key, held]: [string, unknown]) =>
@@ -123,7 +131,7 @@ function isKnownWrapperList(value: unknown, schema: Schema): boolean {
 
 // Whether an attribute is one of the flowing layout's: a marker's node type, or a block's wrappers.
 const isLayoutAttr = (
-  type: Y.Type,
+  type: Type,
   { key, value }: { key: string | number; value: unknown },
   schema: Schema,
 ) =>
@@ -132,30 +140,30 @@ const isLayoutAttr = (
 
 interface ShapeOptions {
   readonly schema: Schema;
-  readonly root: Y.Type;
+  readonly root: Type;
   /**
    * The live items the change inserted, by the shared type that holds them: a type the change did
    * not insert held its other items before, where an earlier change was checked, so only these are
    * read in it. A flow holds a whole container's text, which a change of one letter would otherwise
    * read whole (DOCE-COLLAB-6.10).
    */
-  readonly fresh?: ReadonlyMap<Y.Type, readonly Y.Item[]>;
+  readonly fresh?: ReadonlyMap<Type, readonly Item[]>;
 }
 
 // Whether an inserted item is content a type may hold: text, a known format or a known type.
-function isKnownItem(item: Y.Item, options: ShapeOptions): boolean {
+function isKnownItem(item: Item, options: ShapeOptions): boolean {
   const { content } = item;
-  if (content instanceof Y.ContentString) return true;
-  if (content instanceof Y.ContentFormat)
+  if (content instanceof ContentString) return true;
+  if (content instanceof ContentFormat)
     return (
       content.value === null || hasKnownFormats({ [content.key]: content.value }, options.schema)
     );
-  return content instanceof Y.ContentType && hasKnownContent(content.type, options);
+  return content instanceof ContentType && hasKnownContent(content.type, options);
 }
 
 // Whether a type's attributes are each one its node type, the root's stored records or the flowing
 // layout has.
-function hasKnownAttrs(type: Y.Type, node: NodeType, options: ShapeOptions): boolean {
+function hasKnownAttrs(type: Type, node: NodeType, options: ShapeOptions): boolean {
   if (!hasKnownSplit(type) || hasPageOnlyAttr(type, node.name)) return false;
   let known = true;
   // The root and a table keep a record by key (DOCE-COLLAB-6.9, DOCE-TABLES-1.8).
@@ -174,15 +182,15 @@ function hasKnownAttrs(type: Y.Type, node: NodeType, options: ShapeOptions): boo
 }
 
 // Whether a type the change inserted, or the root, holds known content, read whole.
-function hasKnownChildren(type: Y.Type, options: ShapeOptions): boolean {
+function hasKnownChildren(type: Type, options: ShapeOptions): boolean {
   const value = type.toDelta() as unknown as AnyDelta;
   for (let op = value.children.start; op !== null; op = op.next) {
-    if (!delta.$insertOp.check(op) && !delta.$textOp.check(op)) return false;
+    if (!$insertOp.check(op) && !$textOp.check(op)) return false;
     if (!hasKnownFormats(op.format, options.schema)) return false;
     if (
-      delta.$insertOp.check(op) &&
+      $insertOp.check(op) &&
       op.insert.some(
-        (child: unknown) => !(child instanceof Y.Type) || !hasKnownContent(child, options),
+        (child: unknown) => !(child instanceof Type) || !hasKnownContent(child, options),
       )
     )
       return false;
@@ -190,11 +198,11 @@ function hasKnownChildren(type: Y.Type, options: ShapeOptions): boolean {
   return true;
 }
 
-function hasKnownContent(type: Y.Type, options: ShapeOptions): boolean {
+function hasKnownContent(type: Type, options: ShapeOptions): boolean {
   const node = nodeTypeOf(type, options);
   if (!node || !hasKnownAttrs(type, node, options)) return false;
   const { fresh } = options;
-  if (fresh && type._item && !fresh.get(type._item.parent as Y.Type)?.includes(type._item))
+  if (fresh && type._item && !fresh.get(type._item.parent as Type)?.includes(type._item))
     return (fresh.get(type) ?? []).every((item) => isKnownItem(item, options));
   return hasKnownChildren(type, options);
 }
@@ -217,13 +225,13 @@ function hasKnownMetadata(scope: RoomScope): boolean {
   );
 }
 
-const isCell = (type: Y.Type) => {
+const isCell = (type: Type) => {
   const name = String(type.name);
   return name === 'table_cell' || name === 'table_header';
 };
 
 // Whether a table names its columns: it holds a key of its column record.
-function namesColumns(table: Y.Type): boolean {
+function namesColumns(table: Type): boolean {
   for (const [key, item] of table._map)
     if (!item.deleted && keyedAttrOf(key)?.attr === COLUMNS_ATTR) return true;
   return false;
@@ -235,9 +243,9 @@ function namesColumns(table: Y.Type): boolean {
  * a column holds a cell of it, which readers do not show (DOCE-TABLES-1.8). A cell of no column, of
  * a column the table never held, or of one this change takes out would be content no reader shows.
  */
-function isPlacedCell(cell: Y.Type, transaction: Y.Transaction): boolean {
+function isPlacedCell(cell: Type, transaction: Transaction): boolean {
   const table = cell.parent?.parent;
-  if (!(table instanceof Y.Type) || !namesColumns(table)) return true;
+  if (!(table instanceof Type) || !namesColumns(table)) return true;
   const column: unknown = cell.getAttr(COLUMN_ATTR);
   if (!isString(column)) return false;
   const key = table._map.get(`${COLUMNS_ATTR}.${column}`);
@@ -247,29 +255,29 @@ function isPlacedCell(cell: Y.Type, transaction: Y.Transaction): boolean {
 }
 
 // The cells a change added to a row, or whose column it changed.
-function placedCells(transaction: Y.Transaction): Y.Type[] {
-  const cells: Y.Type[] = [];
-  Y.iterateStructsByIdSet(transaction, transaction.insertSet, (struct) => {
-    if (!(struct instanceof Y.Item) || struct.deleted) return;
-    if (struct.content instanceof Y.ContentType && isCell(struct.content.type))
+function placedCells(transaction: Transaction): Type[] {
+  const cells: Type[] = [];
+  iterateStructsByIdSet(transaction, transaction.insertSet, (struct) => {
+    if (!(struct instanceof Item) || struct.deleted) return;
+    if (struct.content instanceof ContentType && isCell(struct.content.type))
       cells.push(struct.content.type);
-    else if (struct.parentSub === COLUMN_ATTR && isCell(struct.parent as Y.Type))
-      cells.push(struct.parent as Y.Type);
+    else if (struct.parentSub === COLUMN_ATTR && isCell(struct.parent as Type))
+      cells.push(struct.parent as Type);
   });
   return cells;
 }
 
 /** The schema must account for every stored path, including values its permissive reader ignores. */
 export function hasGuardedShape(
-  transaction: Y.Transaction,
+  transaction: Transaction,
   options: { scopes: readonly RoomScope[]; schema: Schema },
 ): boolean {
   if (!options.scopes.every(hasKnownMetadata)) return false;
-  const fresh = new Map<Y.Type, Y.Item[]>();
-  Y.iterateStructsByIdSet(transaction, transaction.insertSet, (struct) => {
+  const fresh = new Map<Type, Item[]>();
+  iterateStructsByIdSet(transaction, transaction.insertSet, (struct) => {
     // An attribute is an item too; the type's attributes are read whole.
-    if (!(struct instanceof Y.Item) || struct.deleted || struct.parentSub !== null) return;
-    const parent = struct.parent as Y.Type;
+    if (!(struct instanceof Item) || struct.deleted || struct.parentSub !== null) return;
+    const parent = struct.parent as Type;
     const items = fresh.get(parent);
     if (items) items.push(struct);
     else fresh.set(parent, [struct]);

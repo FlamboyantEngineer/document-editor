@@ -1,10 +1,7 @@
-import { isBoolean, isNumber, isString } from '../utils/value-guards.js';
+import { isBoolean, isFields, isNumber, isString } from '../utils/value-guards.js';
 import { parseKey, type RecordKey } from './comment-records.js';
 
-export const fieldsOf = (value: unknown): Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
+export const fieldsOf = (value: unknown): Record<string, unknown> => (isFields(value) ? value : {});
 
 const recordFields: Readonly<Record<string, readonly string[]>> = {
   thread: [
@@ -41,10 +38,7 @@ const recordFields: Readonly<Record<string, readonly string[]>> = {
   change: ['value', 'at'],
 };
 const hasOnly = (value: unknown, names: readonly string[]) =>
-  typeof value === 'object' &&
-  value !== null &&
-  !Array.isArray(value) &&
-  Object.keys(value).every((key) => names.includes(key));
+  isFields(value) && Object.keys(value).every((key) => names.includes(key));
 
 function isTarget(value: unknown): boolean {
   if (value === null) return true;
@@ -108,7 +102,7 @@ export function isDiscussionField(kind: string, record: unknown): boolean {
 // The assistant a thread or a comment names is text, and the host's meta a record of its own.
 function hasValidLabels(value: unknown): boolean {
   const { agent, meta } = fieldsOf(value);
-  const isRecord = typeof meta === 'object' && meta !== null && !Array.isArray(meta);
+  const isRecord = isFields(meta);
   return (agent === undefined || isString(agent)) && (meta === undefined || isRecord);
 }
 
