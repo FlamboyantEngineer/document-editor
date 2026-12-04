@@ -22,11 +22,11 @@ import { contextOptionsOf, type EditorContext, type ObjectDialog } from './edito
 import type { DocumentEditorLabels } from './editor-labels.js';
 import { useEditorPart, useFollowingValue } from './editor-store.js';
 import { figurePasteOptions } from './figure-paste.js';
+import { FloatingChrome } from './floating-chrome.js';
 import { useInsertFeatures } from './insert-features.js';
 import { DocumentMentionMenu, isMentionTyped } from './mention-menu.js';
 import type { DocumentMenubarOptions } from './menubar-menus.js';
 import type { ShellFeatures } from './mode-controls.js';
-import { DocumentSelectionToolbar, type SelectionToolbarOptions } from './selection-toolbar.js';
 import { DocumentSlashMenu, isSlashTyped, type SlashMenuOptions } from './slash-menu.js';
 import { editorSuggestionPolicy } from './suggestion-policy.js';
 import type { DocumentToolbarOptions } from './toolbar-items.js';
@@ -41,7 +41,6 @@ const NO_TOOLBAR_OPTIONS: DocumentToolbarOptions = {};
 const NO_MENU_OPTIONS: DocumentContextMenuOptions = {};
 const NO_MENUBAR_OPTIONS: DocumentMenubarOptions = {};
 const NO_STATUS_BAR_OPTIONS: DocumentStatusBarOptions = {};
-const NO_SELECTION_OPTIONS: SelectionToolbarOptions = {};
 const NO_SLASH_OPTIONS: SlashMenuOptions = {};
 const URGENT = { urgent: true };
 
@@ -188,7 +187,7 @@ function useShellFeatures(
   );
 }
 
-/** The status bar below the document, and the toolbar over selected text. */
+/** The status bar below the document, the toolbar over selected text and the card under a link. */
 function BottomChrome({ props, labels, view, startCommentRef }: BottomChromeProps) {
   const { layout = 'page' } = props;
   const zoom = useEditorZoom(props);
@@ -207,13 +206,7 @@ function BottomChrome({ props, labels, view, startCommentRef }: BottomChromeProp
           onLayoutChange={props.onLayoutChange}
         />
       ) : null}
-      {props.selectionToolbar ? (
-        <DocumentSelectionToolbar
-          view={view}
-          startCommentRef={startCommentRef}
-          options={props.selectionToolbar === true ? NO_SELECTION_OPTIONS : props.selectionToolbar}
-        />
-      ) : null}
+      <FloatingChrome props={props} view={view} startCommentRef={startCommentRef} />
     </>
   );
 }

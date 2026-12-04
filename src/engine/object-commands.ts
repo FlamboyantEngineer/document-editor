@@ -270,10 +270,20 @@ export function insertCharacter(character: string): Command {
   };
 }
 
-// The range of the link at the caret: the text around it that carries the same link mark.
-function linkRangeAt(state: EditorState): { from: number; to: number; href: string } | null {
+/** A link in the document: the text that carries it, and its address. */
+export interface LinkRange {
+  readonly from: number;
+  readonly to: number;
+  readonly href: string;
+}
+
+/**
+ * The link at a position, the caret's by default: the text around it that carries the same link
+ * mark; null outside a link.
+ */
+export function linkRangeAt(state: EditorState, at = state.selection.from): LinkRange | null {
   const type = state.schema.marks.link;
-  const { $from } = state.selection;
+  const $from = state.doc.resolve(at);
   if (!type) return null;
   const mark = type.isInSet($from.marks()) ?? type.isInSet($from.nodeAfter?.marks ?? []);
   if (!mark) return null;
