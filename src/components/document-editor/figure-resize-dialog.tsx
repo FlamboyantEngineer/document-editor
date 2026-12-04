@@ -7,6 +7,7 @@ import { NumberField } from '@flamboyantengineer/ui-components/number-field';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { useState } from 'react';
 import { laidOutFigureSize, setFigureSize } from '../../engine/index.js';
+import { isNumber } from '../../utils/value-guards.js';
 import { applying, type DialogProps, EditorModal, selectedNode, titleOf } from './dialog-parts.js';
 import {
   figureBounds,
@@ -21,7 +22,7 @@ import {
 function startSize(view: DialogProps['view'], node: ProseMirrorNode | null): FigureSize {
   const side = (name: string) => {
     const value: unknown = node?.attrs[name];
-    return typeof value === 'number' ? value : null;
+    return isNumber(value) ? value : null;
   };
   const own = { width: side('width'), height: side('height') };
   if (own.width !== null && own.height !== null) return own;

@@ -13,6 +13,7 @@ import {
   type StoredSection,
 } from '../../model/format/document-format.js';
 import type { TemplateFile } from '../../model/format/template-format.js';
+import { isString } from '../../utils/value-guards.js';
 import { importError, type ImportFailure, isImportError } from '../import-error.js';
 import {
   createImportWarnings,
@@ -193,7 +194,7 @@ function sectionNames(settings: DocxPart | null): string[] {
   );
   try {
     const names: unknown = JSON.parse(variable?.attrs['w:val'] ?? '[]');
-    return Array.isArray(names) ? names.map((name) => (typeof name === 'string' ? name : '')) : [];
+    return Array.isArray(names) ? names.map((name) => (isString(name) ? name : '')) : [];
   } catch {
     return [];
   }

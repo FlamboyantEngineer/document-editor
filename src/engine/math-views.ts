@@ -14,6 +14,7 @@ import {
   SUGGESTION_SPLIT_ID_ATTR,
   SUGGESTION_SPLIT_KIND_ATTR,
 } from '../model/schema/dom-attributes.js';
+import { isString } from '../utils/value-guards.js';
 import { drawnMathIn } from './math-drawing.js';
 import {
   cancelMath,
@@ -49,7 +50,7 @@ const SUGGESTED = [
 function showSuggested(dom: HTMLElement, node: ProseMirrorNode) {
   for (const [name, attribute] of SUGGESTED) {
     const value: unknown = node.attrs[name];
-    if (typeof value === 'string' && value) dom.setAttribute(attribute, value);
+    if (isString(value) && value) dom.setAttribute(attribute, value);
     else dom.removeAttribute(attribute);
   }
 }

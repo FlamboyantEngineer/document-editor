@@ -1,5 +1,6 @@
 import type { Node } from 'prosemirror-model';
 import { ELEMENT_ID_PATTERN, forEachStoredElement } from '../engine/element-ids.js';
+import { isString } from '../utils/value-guards.js';
 
 // How many nodes hold each id, and how many stored elements hold no well-formed id of their own.
 interface ElementIds {
@@ -20,13 +21,12 @@ function elementIdsOf(doc: Node | null): ElementIds {
   const counts = new Map<string, number>();
   doc.descendants((node) => {
     const id: unknown = node.attrs.dataId;
-    if (typeof id === 'string' && ELEMENT_ID_PATTERN.test(id))
-      counts.set(id, (counts.get(id) ?? 0) + 1);
+    if (isString(id) && ELEMENT_ID_PATTERN.test(id)) counts.set(id, (counts.get(id) ?? 0) + 1);
   });
   let unnamed = 0;
   forEachStoredElement(doc, (node) => {
     const id: unknown = node.attrs.dataId;
-    if (typeof id !== 'string' || !ELEMENT_ID_PATTERN.test(id)) unnamed += 1;
+    if (!isString(id) || !ELEMENT_ID_PATTERN.test(id)) unnamed += 1;
   });
   const ids = { counts, unnamed };
   readings.set(doc, ids);

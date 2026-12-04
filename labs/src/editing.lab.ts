@@ -13,6 +13,7 @@ import {
   readDocumentFile,
   resolveTemplateFile,
 } from '../../src/model/index.js';
+import { isString } from '../../src/utils/value-guards.js';
 import { applyTemplate, bodyHeight, heading, list, paragraph } from './lab-document.js';
 import { labMounts, showOnPages } from './lab-pages.js';
 
@@ -48,7 +49,7 @@ function caretBlockId({ selection }: EditorState): string {
   const { $from } = selection;
   for (let depth = $from.depth; depth > 0; depth -= 1) {
     const id: unknown = $from.node(depth).attrs.dataId;
-    if (typeof id === 'string' && id) return id;
+    if (isString(id) && id) return id;
   }
   return 'none';
 }

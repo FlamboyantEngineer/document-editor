@@ -3,6 +3,7 @@
 // part deflated, as word processors write them.
 
 import { zipSync } from 'fflate';
+import { isString } from '../../../src/utils/value-guards.js';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -79,7 +80,7 @@ export function buildDocx(fixture: DocxFixture): Uint8Array {
   );
   for (const [key, name, root] of PARTS) {
     const content = fixture[key];
-    if (typeof content !== 'string') continue;
+    if (!isString(content)) continue;
     add(`word/${name}.xml`, `${HEADER}<${root} ${NAMESPACES}>${content}</${root}>`);
     const type =
       key === 'commentsExtended'

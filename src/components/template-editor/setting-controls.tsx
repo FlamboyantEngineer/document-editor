@@ -13,6 +13,7 @@ import { NumberField } from '@flamboyantengineer/ui-components/number-field';
 import { SegmentedChoice } from '@flamboyantengineer/ui-components/segmented-choice';
 import { SelectField } from '@flamboyantengineer/ui-components/select-field';
 import type { ReactNode } from 'react';
+import { isBoolean, isNumber, isString } from '../../utils/value-guards.js';
 import { FontControl, LengthControl, NumberingControl, TextControl } from './draft-controls.js';
 import { templateEditorHooks as hooks } from './template-editor-hooks.js';
 import { useSettingProblem } from './template-problems.js';
@@ -68,7 +69,7 @@ export const isUnset = (value: unknown) => value === undefined || value === null
 const hasNothing = (value: unknown) => isUnset(value) || value === '';
 
 const shown = (value: unknown) =>
-  value === undefined || value === null ? '' : typeof value === 'string' ? value : String(value);
+  value === undefined || value === null ? '' : isString(value) ? value : String(value);
 
 /** What a field draws with. */
 export interface ControlProps extends SettingRowProps {
@@ -103,7 +104,7 @@ function SelectControl(props: ControlProps) {
     <SelectField
       {...common}
       options={options}
-      value={typeof value === 'string' ? value : null}
+      value={isString(value) ? value : null}
       emptyLabel={inheritedLabel(inherited, inheritedFrom)}
       onChange={(key) => onChange(key === null || key === '' ? null : String(key))}
     />
@@ -118,7 +119,7 @@ const CHOICE_GLYPHS: Readonly<Record<string, typeof PagePortraitGlyph>> = {
 
 // A choice among a few, as segments: the inherited one shows picked until one is.
 function ChoiceControl({ setting, value, onChange, common, placeholder }: ControlProps) {
-  const own = typeof value === 'string' ? value : null;
+  const own = isString(value) ? value : null;
   return (
     <SegmentedChoice
       aria-label={common.label}
@@ -150,7 +151,7 @@ function BooleanControl(props: ControlProps) {
       {...common}
       variant="switch"
       allowsUnset
-      value={typeof value === 'boolean' ? value : null}
+      value={isBoolean(value) ? value : null}
       trueLabel={fieldLabels.on}
       falseLabel={fieldLabels.off}
       unsetLabel={inheritedLabel(inherited, inheritedFrom)}
@@ -164,7 +165,7 @@ function ColorControl({ value, onChange, common, placeholder }: ControlProps) {
     <ColorField
       {...common}
       allowsTyping
-      value={typeof value === 'string' ? value : null}
+      value={isString(value) ? value : null}
       placeholder={placeholder}
       onChange={onChange}
     />
@@ -178,7 +179,7 @@ function NumberControl({ setting, value, onChange, common, placeholder }: Contro
   return (
     <NumberField
       {...common}
-      value={typeof value === 'number' ? value : null}
+      value={isNumber(value) ? value : null}
       placeholder={placeholder}
       minValue={range.min}
       maxValue={range.max}
@@ -246,7 +247,7 @@ export function SettingControl(props: SettingRowProps): ReactNode {
   const inheritedText =
     setting.kind.type === 'points'
       ? `${String(toPoints(inherited) ?? '')}pt`
-      : typeof inherited === 'boolean'
+      : isBoolean(inherited)
         ? inherited
           ? labels.on
           : labels.off

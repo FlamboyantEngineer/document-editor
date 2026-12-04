@@ -14,6 +14,7 @@ import { resolveFontStack } from '../model/templates/template-css-values.js';
 import { resolveFootnoteSettings } from '../model/templates/template-scopes.js';
 import { findTemplateSection } from '../model/templates/template-sections.js';
 import type { FontStacks } from '../model/templates/template-text-properties.js';
+import { isBoolean, isNumber } from '../utils/value-guards.js';
 import { blockMetrics } from './blocks/metrics.js';
 import { floorUnit, snap } from './layout-units.js';
 import { scopeStyles } from './scope-styles.js';
@@ -91,8 +92,8 @@ function fontOf(
   return {
     family: resolveFontStack(text?.font, '', fontStacks) || fallback.family,
     size: snap(resolveSize(text?.size, base) ?? fallback.size),
-    weight: typeof text?.weight === 'number' ? text.weight : fallback.weight,
-    italic: typeof text?.italic === 'boolean' ? text.italic : fallback.italic,
+    weight: isNumber(text?.weight) ? text.weight : fallback.weight,
+    italic: isBoolean(text?.italic) ? text.italic : fallback.italic,
   };
 }
 

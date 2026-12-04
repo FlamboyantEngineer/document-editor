@@ -12,6 +12,7 @@ import {
   proofingIssueAt,
   type Suggestion,
 } from '../../engine/index.js';
+import { isString } from '../../utils/value-guards.js';
 
 /** The kinds of place the editor tells apart; a host's own node types are named by their type. */
 export type ContextKind =
@@ -105,7 +106,7 @@ function elementIdAt(state: EditorState, pos: number): string | null {
   const $pos = state.doc.resolve(pos);
   for (let depth = $pos.depth; depth > 0; depth -= 1) {
     const id = $pos.node(depth).attrs.dataId as unknown;
-    if (typeof id === 'string' && id) return id;
+    if (isString(id) && id) return id;
   }
   return null;
 }

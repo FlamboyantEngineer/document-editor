@@ -3,6 +3,7 @@
 // as the rest of the document is.
 
 import type { Mark, NodeType, Schema } from 'prosemirror-model';
+import { isString } from '../../utils/value-guards.js';
 import { STORED_MARK_TYPES, STORED_NODE_TYPES } from './document-format.js';
 
 type Attrs = Record<string, unknown>;
@@ -24,7 +25,7 @@ export function writeRecordedMarks(
 ): unknown {
   if (!Array.isArray(value)) return value;
   return value.map((each: unknown) => {
-    const type = isRecord(each) && typeof each.type === 'string' ? schema.marks[each.type] : null;
+    const type = isRecord(each) && isString(each.type) ? schema.marks[each.type] : null;
     return type && isRecord(each) ? writeMark(type.create(each.attrs as Attrs)) : each;
   });
 }
@@ -37,7 +38,7 @@ const SCHEMA_MARK_NAMES = new Map(
 export function writeChangedTypes(value: unknown): unknown {
   return Array.isArray(value)
     ? value.map((name: unknown) =>
-        typeof name === 'string' ? (STORED_MARK_TYPES[name]?.type ?? name) : name,
+        isString(name) ? (STORED_MARK_TYPES[name]?.type ?? name) : name,
       )
     : value;
 }
@@ -45,9 +46,7 @@ export function writeChangedTypes(value: unknown): unknown {
 // The stored mark types a format change changes, by the schema's names.
 const readChangedTypes = (value: unknown): unknown =>
   Array.isArray(value)
-    ? value.map((name: unknown) =>
-        typeof name === 'string' ? (SCHEMA_MARK_NAMES.get(name) ?? name) : name,
-      )
+    ? value.map((name: unknown) => (isString(name) ? (SCHEMA_MARK_NAMES.get(name) ?? name) : name))
     : value;
 
 /** The stored marks a format change replaced, read back by `readMark`; unknown ones are left out. */
@@ -67,7 +66,7 @@ export function convertBlockRecord(
   value: unknown,
   convert: (shape: NodeShape) => NodeShape | null,
 ): unknown {
-  if (!isRecord(value) || typeof value.type !== 'string') return value;
+  if (!isRecord(value) || !isString(value.type)) return value;
   const shape = convert({ type: value.type, attrs: isRecord(value.attrs) ? value.attrs : {} });
   return shape ? { ...value, type: shape.type, attrs: shape.attrs ?? {} } : value;
 }

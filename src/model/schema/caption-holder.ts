@@ -5,6 +5,7 @@
 // its caption first.
 
 import type { Fragment, NodeSpec, Schema } from 'prosemirror-model';
+import { isString } from '../../utils/value-guards.js';
 import {
   DATA_CONTRIBUTOR_ATTR,
   SPLIT_PART_INDEX_ATTR,
@@ -64,7 +65,7 @@ export function captionHolder(options: CaptionHolderOptions): NodeSpec {
     if (Number.isInteger(part)) written[SPLIT_PART_INDEX_ATTR] = String(part);
     for (const { name, dom } of attributes) {
       const value = attrs[name];
-      if (typeof value === 'string' && value) written[dom] = value;
+      if (isString(value) && value) written[dom] = value;
     }
     return written;
   };

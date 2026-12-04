@@ -1,5 +1,6 @@
 import { tableFromRows } from '../document/stored-table.js';
 import type { StoredNode } from '../model/format/document-format.js';
+import { isNumber, isString } from '../utils/value-guards.js';
 import type { LinkedSpreadsheetCapture } from './linked-spreadsheet.js';
 
 type Rows = LinkedSpreadsheetCapture['table']['rows'];
@@ -12,9 +13,9 @@ function checkCell(cell: Cell): void {
   if (
     typeof cell !== 'object' ||
     cell === null ||
-    typeof cell.text !== 'string' ||
-    typeof cell.colspan !== 'number' ||
-    typeof cell.rowspan !== 'number' ||
+    !isString(cell.text) ||
+    !isNumber(cell.colspan) ||
+    !isNumber(cell.rowspan) ||
     !(['bold', 'italic', 'strike'] as const).every((key) => optional(cell[key], 'boolean')) ||
     !(['color', 'background'] as const).every((key) => optional(cell[key], 'string'))
   )

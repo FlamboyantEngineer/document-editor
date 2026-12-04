@@ -21,6 +21,7 @@ import {
   templateProperties,
 } from '../model/index.js';
 import { resolveServedTemplate } from '../pagination/served-template.js';
+import { isString } from '../utils/value-guards.js';
 import { fontFaceRules } from './font-faces.js';
 import {
   type PagesLayout,
@@ -144,9 +145,7 @@ function mathElement(tree: MathTree): PrintElement {
   return printElement(
     tree.tag,
     tree.attrs,
-    tree.children.map((child) =>
-      typeof child === 'string' ? { text: child } : mathElement(child),
-    ),
+    tree.children.map((child) => (isString(child) ? { text: child } : mathElement(child))),
   );
 }
 

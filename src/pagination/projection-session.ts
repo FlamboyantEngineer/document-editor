@@ -10,6 +10,7 @@ import { Transform } from 'prosemirror-transform';
 import type { EditorView } from 'prosemirror-view';
 import type { FragmentRules, ResolvedFootnoteSettings } from '../model/index.js';
 import { readDomSelection } from '../utils/dom-selection.js';
+import { isString } from '../utils/value-guards.js';
 import type { holdCellSelection } from './cell-drag.js';
 import { redrawRefused } from './dropped-composition.js';
 import { type Showing, shownBy } from './layout-latency.js';
@@ -246,7 +247,7 @@ function tryLayout(session: Session): Transaction | 'pending' | 'failed' | null 
   if (pace.ready.blocked()) return null;
   const ready = readyEngine(session, () => requestLayout(session));
   pace.waitingForEngine = ready === 'pending';
-  if (typeof ready === 'string') return ready;
+  if (isString(ready)) return ready;
   keepShownSelection(session);
   if (pace.changed) pace.passes = 0;
   else if (pace.passes >= LAYOUT_PASSES) {

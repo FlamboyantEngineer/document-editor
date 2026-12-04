@@ -5,6 +5,7 @@
 // document, and the caption above or below as the template places it, numbered as the editor
 // numbers it.
 
+import { isString } from '../../../utils/value-guards.js';
 import { storedBodyOf, storedCaptionOf } from '../../schema/caption-content.js';
 import type { StoredNode } from '../document-format.js';
 import { keptContent } from '../left-out.js';
@@ -18,7 +19,7 @@ import type { Writing } from './writing.js';
 /** How a table writes the blocks of its cells. */
 type CellBlocks = (content: readonly StoredNode[] | undefined, writing: Writing) => string;
 
-const text = (value: unknown) => (typeof value === 'string' ? value : '');
+const text = (value: unknown) => (isString(value) ? value : '');
 
 const span = (value: unknown) => {
   const count = Number(value);

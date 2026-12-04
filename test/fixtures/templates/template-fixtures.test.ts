@@ -18,6 +18,7 @@ import {
   templateProperties,
   validateTemplateFile,
 } from '../../../src/model/index.js';
+import { isString } from '../../../src/utils/value-guards.js';
 import { documentSchema } from '../../document-markup.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -46,7 +47,7 @@ const normalized = (path: string) => path.replace(/^sections\[\]\.(?=.+\.)/, '')
 
 // Each setting a shape holds, as a path with `[]` for list entries and `*` for record keys.
 function shapePaths(shape: SettingShape, path: string): string[] {
-  if (typeof shape === 'string' || 'oneOf' in shape) return [normalized(path)];
+  if (isString(shape) || 'oneOf' in shape) return [normalized(path)];
   if ('object' in shape) {
     return Object.entries(shape.object).flatMap(([key, entry]) =>
       shapePaths(entry, path ? `${path}.${key}` : key),
@@ -59,7 +60,7 @@ function shapePaths(shape: SettingShape, path: string): string[] {
 // Each setting a template sets, by the same paths.
 function setPaths(shape: SettingShape, value: unknown, path: string): string[] {
   if (value === null || value === undefined) return [];
-  if (typeof shape === 'string' || 'oneOf' in shape) return [normalized(path)];
+  if (isString(shape) || 'oneOf' in shape) return [normalized(path)];
   if ('object' in shape) {
     if (!isRecord(value)) return [];
     return Object.entries(shape.object).flatMap(([key, entry]) =>

@@ -4,6 +4,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type ContentsPart, contentsParts, propertiesStyle } from '../engine/contents-view.js';
+import { isString } from '../utils/value-guards.js';
 import type { PagesLayoutContents } from './pages-layout.js';
 import { type PrintElement, printElement, type PrintTree } from './print-tree.js';
 
@@ -11,9 +12,7 @@ const contentsTree = ({ tag, attrs, children }: ContentsPart): PrintElement =>
   printElement(
     tag,
     attrs,
-    children.map((child): PrintTree =>
-      typeof child === 'string' ? { text: child } : contentsTree(child),
-    ),
+    children.map((child): PrintTree => (isString(child) ? { text: child } : contentsTree(child))),
   );
 
 /** Draws a list of contents as the pages drew it, on the element its node draws, if they did. */

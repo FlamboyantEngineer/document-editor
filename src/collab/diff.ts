@@ -8,6 +8,7 @@ import * as delta from 'lib0/delta';
 import type { Fragment, Node } from 'prosemirror-model';
 import { columnsOf } from '../model/table-columns.js';
 import { diffFragments } from '../utils/fragment-diff.js';
+import { isString } from '../utils/value-guards.js';
 import { appendChildrenGap } from './children-gap.js';
 import { type AnyDelta, contentToDelta, deltaAttrs, nodeToDelta } from './delta.js';
 import { appendFlowChange, type FlowDiffer, type FlowPlaces } from './flow-diff.js';
@@ -124,7 +125,7 @@ function childType(type: Y.Type, index: number): Y.Type | undefined {
 // A child's element id, or null when it has none.
 function idOf(node: Node): string | null {
   const id: unknown = node.attrs['dataId'];
-  return typeof id === 'string' && id !== '' ? id : null;
+  return isString(id) && id !== '' ? id : null;
 }
 
 // The ids that name one child each in a range of children.

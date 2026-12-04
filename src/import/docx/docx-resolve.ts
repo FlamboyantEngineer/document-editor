@@ -3,6 +3,7 @@
 // tables, images and footnotes it holds, with its title.
 
 import type { StoredNode, StoredSection } from '../../model/format/document-format.js';
+import { isString } from '../../utils/value-guards.js';
 import type { ImportWarnings } from '../import-warnings.js';
 import { joinText } from '../stored-inline.js';
 import { BOOKMARK_TARGET } from './docx-fields.js';
@@ -69,7 +70,7 @@ export function resolveReferences(
       warnings.add('field-as-text', 'REF');
       return;
     }
-    if (typeof block.attrs?.id !== 'string') block.attrs = { ...block.attrs, id: newId() };
+    if (!isString(block.attrs?.id)) block.attrs = { ...block.attrs, id: newId() };
     node.marks = node.marks?.map((mark) =>
       mark === reference
         ? {
@@ -102,7 +103,7 @@ export function resolveBookmarkLinks(
       const kept = (marks ?? []).filter((mark) => mark !== link);
       return kept.length ? { ...rest, marks: kept } : rest;
     }
-    if (typeof block.attrs?.id !== 'string') block.attrs = { ...block.attrs, id: newId() };
+    if (!isString(block.attrs?.id)) block.attrs = { ...block.attrs, id: newId() };
     const href = `#${String(block.attrs?.id)}`;
     return {
       ...node,

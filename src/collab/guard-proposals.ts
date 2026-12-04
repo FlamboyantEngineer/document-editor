@@ -6,6 +6,7 @@ import {
   suggestionOfPart,
   unbrokenTextOf,
 } from '../engine/suggestion-decisions.js';
+import { isString } from '../utils/value-guards.js';
 
 interface ProposalIndex {
   readonly list: readonly Suggestion[];
@@ -19,9 +20,9 @@ const indexes = new WeakMap<Node, ProposalIndex>();
 // id of the element it holds, so one table never reads as another.
 function elementOf(node: Node): string {
   const own: unknown = node.attrs.dataId;
-  if (typeof own === 'string') return own;
+  if (isString(own)) return own;
   const held: unknown = node.lastChild?.attrs.dataId;
-  return typeof held === 'string' ? `${node.type.name}:${held}` : node.type.name;
+  return isString(held) ? `${node.type.name}:${held}` : node.type.name;
 }
 
 // The blocks each suggestion marks, by the id of the suggestion their part belongs to (a part
@@ -33,7 +34,7 @@ function suggestedBlocks(doc: Node): Map<string, string[]> {
   doc.descendants((node) => {
     const id: unknown = node.attrs.suggestionSplitId;
     const kind: unknown = node.attrs.suggestionSplitKind;
-    if (typeof id === 'string' && id && typeof kind === 'string') {
+    if (isString(id) && id && isString(kind)) {
       const element = elementOf(node);
       const owner = suggestionOfPart(doc, id) ?? id;
       blocks.set(owner, [...(blocks.get(owner) ?? []), `${kind}:${element}`]);

@@ -19,6 +19,7 @@ import {
 } from 'prosemirror-transform';
 import { assignElementIds } from '../engine/element-ids.js';
 import { addMarkInOrder, overlapsItself } from '../model/schema/mark-order.js';
+import { isString } from '../utils/value-guards.js';
 import { besideById } from './rebase-beside.js';
 import {
   deletesMore,
@@ -378,7 +379,7 @@ function repeatedIds(doc: Node): Set<string> {
   const repeated = new Set<string>();
   doc.descendants((node) => {
     const id = node.attrs.dataId as unknown;
-    if (typeof id === 'string') (seen.has(id) ? repeated : seen).add(id);
+    if (isString(id)) (seen.has(id) ? repeated : seen).add(id);
     return !node.isTextblock;
   });
   return repeated;

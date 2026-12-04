@@ -51,6 +51,7 @@ import {
   type TemplateFile,
   writeDocumentFile,
 } from '../../src/model/index.js';
+import { isString } from '../../src/utils/value-guards.js';
 import { RenderTools } from './automation-render.js';
 import { StoredTools } from './automation-stored.js';
 import { chapter, text } from './lab-document.js';
@@ -152,7 +153,7 @@ function initialContent(): DocumentFile {
   const timing = body.find(
     (node) => node.type === 'heading' && node.content?.[0]?.text === 'Timing',
   );
-  const target = typeof timing?.attrs?.id === 'string' ? timing.attrs.id : null;
+  const target = isString(timing?.attrs?.id) ? timing.attrs.id : null;
   if (target) {
     body.push({
       type: 'paragraph',
@@ -398,7 +399,7 @@ function Lab() {
     else setResult(`${what}: nothing to change`);
   };
   const show = (output: unknown) =>
-    setReaderOutput(typeof output === 'string' ? output : JSON.stringify(output, null, 2));
+    setReaderOutput(isString(output) ? output : JSON.stringify(output, null, 2));
   const runScripts = async () => {
     const current = await reload();
     if (!current || !HOST.scripts) return;

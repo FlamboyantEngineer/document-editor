@@ -5,6 +5,7 @@
 
 import type { Mark, Node } from 'prosemirror-model';
 import { blockFormatOf } from '../engine/suggested-formatting.js';
+import { isString } from '../utils/value-guards.js';
 import type { GuardPermissions } from './guard-comments.js';
 
 /** Whether a writer may change, move or extend another writer's pending suggestion. */
@@ -26,7 +27,7 @@ function blockParts(node: Node): { key: string; author: unknown }[] {
   const parts: { key: string; author: unknown }[] = [];
   const kind: unknown = node.attrs.suggestionSplitKind;
   const author: unknown = node.attrs.dataAuthor;
-  if (typeof kind === 'string' && kind)
+  if (isString(kind) && kind)
     parts.push({ key: JSON.stringify([kind, node.attrs.suggestionSplitId, author]), author });
   const record = blockFormatOf(node);
   if (record) parts.push({ key: JSON.stringify(['format', record]), author: record.author });

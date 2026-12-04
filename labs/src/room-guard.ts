@@ -15,6 +15,7 @@ import {
   openRoomChangeGuard,
   type RoomPermissions,
 } from '../../src/collab/index.js';
+import { isString } from '../../src/utils/value-guards.js';
 
 /** What a writer may do in the room, as the room's guard grants it (DOCE-COLLAB-6.7). */
 export interface RoomRights {
@@ -89,7 +90,7 @@ export function createRoomLog() {
 export type RoomLog = ReturnType<typeof createRoomLog>;
 
 const actorOf = (details?: Readonly<Record<string, unknown>>) =>
-  typeof details?.actor === 'string' ? `${details.actor}: ` : '';
+  isString(details?.actor) ? `${details.actor}: ` : '';
 
 /** The server's logger and events, written to the room's log. */
 export function roomReports(log: RoomLog): { logger: RoomLogger; events: RoomEvents } {

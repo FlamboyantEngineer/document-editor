@@ -15,6 +15,7 @@ import {
   trackTableHeaderCopies,
 } from '../model/pagination/table-header-copies.js';
 import { CAPTION_HOLDER_TYPES, isCaptionNode } from '../model/schema/caption-content.js';
+import { isString } from '../utils/value-guards.js';
 import { equationNumbers } from './equation-numbers.js';
 import type { ProjectionMap } from './projection-map.js';
 import { isContinued } from './split-parts.js';
@@ -32,7 +33,7 @@ interface ObjectNumbers {
 
 const idOf = (node: ProseMirrorNode | null | undefined) => {
   const id = node?.attrs.dataId as unknown;
-  return typeof id === 'string' && id ? id : null;
+  return isString(id) && id ? id : null;
 };
 
 // The id a caption is found by: linked code's own, a figure's, or that of the table or code its

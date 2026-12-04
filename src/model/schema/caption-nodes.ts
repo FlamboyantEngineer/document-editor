@@ -6,6 +6,7 @@
 
 import type { RichTextExtension } from '@flamboyantengineer/ui-components/rich-text-editor/kit';
 import { DOMParser, Fragment, type NodeSpec, type Schema } from 'prosemirror-model';
+import { isString } from '../../utils/value-guards.js';
 import { captionHolder, SUGGESTED_WHOLE } from './caption-holder.js';
 import { normalizeCaptionText } from './caption-text.js';
 import { TABLE_CAPTION_TEXT_ATTR } from './dom-attributes.js';
@@ -57,7 +58,7 @@ function captionSpec(kind: CaptionKind, tag: string): NodeSpec {
     ],
     toDOM: (node) => {
       const continued: unknown = node.attrs.continuedText;
-      if (typeof continued !== 'string') {
+      if (!isString(continued)) {
         return [tag, line, ['span', TEXT, 0], ['span', CONTINUED, '']] as unknown as OutputSpec;
       }
       const text = { ...TEXT, [CONTINUED_TEXT_ATTR]: continued };

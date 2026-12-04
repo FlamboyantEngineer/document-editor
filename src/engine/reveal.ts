@@ -14,6 +14,7 @@ import {
   scrollerOf,
   type WindowBox,
 } from '../utils/scroll-frame.js';
+import { isString } from '../utils/value-guards.js';
 import { type EditAddress, textOf, textRange, wholeElement } from './automation-address.js';
 
 /** How `revealElement` takes the reader to an element. */
@@ -101,7 +102,7 @@ export function revealElement(view: EditorView, id: string, options: RevealOptio
 }
 
 const idOf = (node: ProseMirrorNode) =>
-  typeof node.attrs.dataId === 'string' && node.attrs.dataId ? node.attrs.dataId : null;
+  isString(node.attrs.dataId) && node.attrs.dataId ? node.attrs.dataId : null;
 
 /**
  * The selection's address: the text block holding it, by element id, with the selection's

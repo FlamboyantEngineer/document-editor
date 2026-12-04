@@ -3,6 +3,7 @@
 // such as a header, is checked against the schema when one is given.
 
 import type { ContentMatch, Schema } from 'prosemirror-model';
+import { isBoolean, isString } from '../../utils/value-guards.js';
 import { referenceFormatError, referenceFormatKeys } from '../reference-format.js';
 import { templateImageErrors } from '../templates/template-content.js';
 import { DOCUMENT_FORMAT_VERSION, STORED_NODE_TYPES } from './document-format.js';
@@ -62,8 +63,8 @@ const LEAF_CHECKS: Readonly<Record<string, [(value: unknown) => boolean, string]
   ],
   size: [isTemplateSize, 'must be a font size with a unit, such as 12pt or 120%'],
   color: [isTemplateColor, 'must be a color'],
-  text: [(value) => typeof value === 'string', 'must be text'],
-  boolean: [(value) => typeof value === 'boolean', 'must be true or false'],
+  text: [(value) => isString(value), 'must be text'],
+  boolean: [(value) => isBoolean(value), 'must be true or false'],
   lineHeight: [isTemplateLineHeight, 'must be a positive number'],
   numbering: [
     isNumberingFormat,
@@ -125,7 +126,7 @@ function checkObject(fields: Readonly<Record<string, SettingShape>>, value: unkn
 function checkValue(shape: SettingShape, value: unknown, walk: Walk): void {
   if (value === null || value === undefined) return;
   const { path } = walk;
-  if (typeof shape === 'string') {
+  if (isString(shape)) {
     if (shape === 'content' || shape === 'regionContent') {
       checkContent(value, walk, shape === 'regionContent');
       return;
@@ -156,16 +157,16 @@ function checkValue(shape: SettingShape, value: unknown, walk: Walk): void {
 
 function identityErrors(template: LooseRecord): string[] {
   const errors: string[] = [];
-  if (typeof template.id !== 'string' || !TEMPLATE_ID.test(template.id)) {
+  if (!isString(template.id) || !TEMPLATE_ID.test(template.id)) {
     errors.push('template.id must use letters, digits, underscores or hyphens');
   }
   const name = template.name;
-  if (typeof name === 'string' && name.length > NAME_MAX_LENGTH) {
+  if (isString(name) && name.length > NAME_MAX_LENGTH) {
     errors.push(`template.name must be at most ${String(NAME_MAX_LENGTH)} characters`);
-  } else if (typeof name === 'string' && NAME_DISALLOWED.test(name)) {
+  } else if (isString(name) && NAME_DISALLOWED.test(name)) {
     errors.push('template.name must not contain control or formatting characters');
   }
-  if (typeof template.parent === 'string' && template.parent === template.id) {
+  if (isString(template.parent) && template.parent === template.id) {
     errors.push('template.parent must not be the template itself');
   }
   return errors;
@@ -180,8 +181,7 @@ function referenceErrors(template: LooseRecord, referenceTypes: readonly string[
     for (const [key, value] of Object.entries(settings)) {
       if (!keys.has(key))
         errors.push(`template.references.${group}.${key} is not a reference type`);
-      const error =
-        group === 'formats' && typeof value === 'string' ? referenceFormatError(value) : null;
+      const error = group === 'formats' && isString(value) ? referenceFormatError(value) : null;
       if (error) errors.push(`template.references.formats.${key}: ${error}`);
     }
   }
@@ -206,7 +206,7 @@ function sectionErrors(template: LooseRecord): string[] {
   sections.forEach((section: unknown, index) => {
     const at = `template.sections[${String(index)}]`;
     const name = isRecord(section) ? section.name : undefined;
-    if (typeof name !== 'string' || !SECTION_NAME.test(name)) {
+    if (!isString(name) || !SECTION_NAME.test(name)) {
       errors.push(`${at}.name must use lower-case letters, digits or underscores`);
     } else if (names.has(name)) {
       errors.push(`${at}.name is used by another section`);

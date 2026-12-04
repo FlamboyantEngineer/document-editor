@@ -12,6 +12,7 @@ import {
   type StepMap,
   Transform,
 } from 'prosemirror-transform';
+import { isString } from '../utils/value-guards.js';
 import { isFlowContainer, isWrapper } from './room-layout.js';
 
 type Span = { readonly from: number; readonly to: number };
@@ -27,7 +28,7 @@ type Through = { map(pos: number, assoc?: number): number };
 
 export const idOf = (node: Node): string | null => {
   const id: unknown = node.attrs['dataId'];
-  return typeof id === 'string' && id !== '' ? id : null;
+  return isString(id) && id !== '' ? id : null;
 };
 
 // The first node of `doc` with an element id, and where it starts.

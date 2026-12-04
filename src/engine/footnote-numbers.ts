@@ -13,6 +13,7 @@ import {
   type NodeViewConstructor,
 } from 'prosemirror-view';
 import { documentSections, resolveFootnoteSettings, type TemplateFile } from '../model/index.js';
+import { isNumber, isString } from '../utils/value-guards.js';
 import { idOf, markerRanks } from './footnote-model.js';
 import { isInlineTextOnly } from './transaction-kind.js';
 
@@ -93,7 +94,7 @@ export const footnoteDigitsAttrs = (text: string): Record<string, string> => ({
 
 // The attribute a footnote part's tooltip goes in, as its node type was built with.
 const tooltipOf = (node: ProseMirrorNode): string =>
-  typeof node.type.spec.tooltipAttribute === 'string' ? node.type.spec.tooltipAttribute : 'title';
+  isString(node.type.spec.tooltipAttribute) ? node.type.spec.tooltipAttribute : 'title';
 
 function numberDecorations(doc: ProseMirrorNode, numbering: FootnoteNumbering | null) {
   if (!numbering) return DecorationSet.empty;
@@ -116,7 +117,7 @@ function numberDecorations(doc: ProseMirrorNode, numbering: FootnoteNumbering | 
 export function footnoteNumberOf(decorations: readonly Decoration[]): number | null {
   for (const decoration of decorations) {
     const number = (decoration.spec as Partial<NumberSpec>).footnoteNumber;
-    if (typeof number === 'number') return number;
+    if (isNumber(number)) return number;
   }
   return null;
 }

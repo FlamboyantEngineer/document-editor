@@ -5,6 +5,7 @@
 import type { Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
 import type { Command, Transaction } from 'prosemirror-state';
 import { clearIdentityAttrs } from '../model/schema/element-attributes.js';
+import { isString } from '../utils/value-guards.js';
 
 const isSplitPart = (node: ProseMirrorNode) =>
   node.attrs.splitPartIndex !== null && node.attrs.splitPartIndex !== undefined;
@@ -18,7 +19,7 @@ function idsAtStart($pos: ResolvedPos): { ids: Set<string>; depth: number } | nu
   for (let at = $pos.depth; at > 0; at -= 1) {
     const node = $pos.node(at);
     if (isSplitPart(node)) return null;
-    if (typeof node.attrs.dataId !== 'string') continue;
+    if (!isString(node.attrs.dataId)) continue;
     ids.add(node.attrs.dataId);
     depth = at;
   }
@@ -32,7 +33,7 @@ function moveIdentityToContent(tr: Transaction, from: number, ids: Set<string>):
   tr.doc.nodesBetween(from, caret, (node, pos) => {
     const holdsCaret = pos < caret && pos + node.nodeSize > caret;
     const id: unknown = node.attrs.dataId;
-    if (!holdsCaret && typeof id === 'string' && ids.has(id)) {
+    if (!holdsCaret && isString(id) && ids.has(id)) {
       tr.setNodeMarkup(pos, null, clearIdentityAttrs(node.type, node.attrs));
     }
     return !node.isTextblock;

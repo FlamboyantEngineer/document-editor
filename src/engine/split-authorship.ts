@@ -4,6 +4,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Command, Transaction } from 'prosemirror-state';
+import { isString } from '../utils/value-guards.js';
 
 const SPLIT_SOURCE = 'splitSource';
 
@@ -17,7 +18,7 @@ interface SplitSource {
 // The marks whose text keeps a writer of its own, which the former writer's mark must not cover.
 const OWN_WRITER = new Set(['contributor', 'insertion', 'reference']);
 
-const named = (value: unknown) => (typeof value === 'string' && value ? value : null);
+const named = (value: unknown) => (isString(value) && value ? value : null);
 
 /**
  * Runs a command that splits a text block, such as Enter's, noting on its change the blocks it

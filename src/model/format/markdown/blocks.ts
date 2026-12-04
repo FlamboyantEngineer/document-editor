@@ -2,6 +2,7 @@
 // figures, rules, template blocks and lists of abbreviations, as tables. A block a suggestion
 // leaves out, a page break and any other list of contents are left out.
 
+import { isBoolean, isNumber } from '../../../utils/value-guards.js';
 import { storedBodyOf } from '../../schema/caption-content.js';
 import { storedMathSource, type StoredNode } from '../document-format.js';
 import { keptContent } from '../left-out.js';
@@ -32,11 +33,11 @@ function listOf(node: StoredNode, writing: Writing, alternate: boolean): string 
   const ordered = node.type === 'orderedList';
   const bullet = alternate ? '+ ' : '- ';
   const suffix = alternate ? ') ' : '. ';
-  const start = typeof node.attrs?.start === 'number' ? node.attrs.start : 1;
+  const start = isNumber(node.attrs?.start) ? node.attrs.start : 1;
   // An item whose blocks are all left out, as by a suggestion, is left out with its marker.
   // A checklist item leads with its box, as task lists write it: `- [ ] ` or `- [x] `.
   const box = (item: StoredNode) =>
-    typeof item.attrs?.checked === 'boolean' ? (item.attrs.checked ? '[x] ' : '[ ] ') : '';
+    isBoolean(item.attrs?.checked) ? (item.attrs.checked ? '[x] ' : '[ ] ') : '';
   return (node.content ?? [])
     .map((item) => ({ item, text: blocks(item.content, writing).join('\n\n') }))
     .filter(({ text: written }) => written !== '')

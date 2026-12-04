@@ -2,6 +2,7 @@
 // (`table_figure`, `code_figure`), which is not stored, and the stored format keeps it on the
 // object, with an insertion's writer as the object's writer.
 
+import { isString } from '../../utils/value-guards.js';
 import type { StoredNode } from './document-format.js';
 
 type Attrs = Record<string, unknown>;
@@ -15,7 +16,7 @@ export function holderAttrsOf(stored: unknown): { holder: Attrs; object: unknown
     return { holder: {}, object: stored };
   }
   const { suggestionKind, suggestionId, ...object } = stored as Attrs;
-  if (typeof suggestionKind !== 'string' || typeof suggestionId !== 'string') {
+  if (!isString(suggestionKind) || !isString(suggestionId)) {
     return { holder: {}, object: stored };
   }
   const author = suggestionKind === 'insertion' ? object.author : null;
@@ -23,7 +24,7 @@ export function holderAttrsOf(stored: unknown): { holder: Attrs; object: unknown
     holder: {
       suggestionSplitKind: suggestionKind,
       suggestionSplitId: suggestionId,
-      dataAuthor: typeof author === 'string' ? author : null,
+      dataAuthor: isString(author) ? author : null,
     },
     object,
   };
@@ -35,8 +36,7 @@ export function withHolderSuggestion(
   holder: Attrs,
 ): StoredNode['attrs'] {
   const { suggestionSplitKind: kind, suggestionSplitId: id, dataAuthor } = holder;
-  if (typeof kind !== 'string' || typeof id !== 'string') return stored;
-  const author =
-    kind === 'insertion' && typeof dataAuthor === 'string' ? { author: dataAuthor } : {};
+  if (!isString(kind) || !isString(id)) return stored;
+  const author = kind === 'insertion' && isString(dataAuthor) ? { author: dataAuthor } : {};
   return { ...stored, ...author, suggestionKind: kind, suggestionId: id };
 }

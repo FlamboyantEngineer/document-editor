@@ -2,6 +2,7 @@
 // names none inherits the host's base template. The host loads each template from its own store; the
 // one walk is driven by a synchronous or an asynchronous loader.
 
+import { isString } from '../../utils/value-guards.js';
 import { cloneJson } from '../clone-json.js';
 import type {
   RegionSettings,
@@ -85,7 +86,7 @@ export function withInheritedHeadingFormats(
   for (const key of HEADING_KEYS) {
     const own = filled[key]?.numbering?.format;
     // An empty format numbers nothing, so it passes nothing down.
-    if (typeof own === 'string') format = own || null;
+    if (isString(own)) format = own || null;
     else if (format !== null)
       filled[key] = { ...filled[key], numbering: { ...filled[key]?.numbering, format } };
   }
@@ -99,7 +100,7 @@ function withoutBlankFormats(template: TemplateFile): TemplateFile['references']
   const formats = references?.formats;
   if (!references || !formats) return references;
   const kept = Object.entries(formats).filter(
-    ([, format]) => typeof format !== 'string' || format.trim() !== '',
+    ([, format]) => !isString(format) || format.trim() !== '',
   );
   return { ...references, formats: Object.fromEntries(kept) };
 }

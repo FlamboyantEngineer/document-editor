@@ -10,6 +10,7 @@ import { catalogDocument } from '../../model/contents/document-catalog.js';
 import type { TemplateFile } from '../../model/format/template-format.js';
 import { repeatedCaptionOf } from '../../model/pagination/held-split.js';
 import { captionNodeOf } from '../../model/schema/caption-content.js';
+import { isString } from '../../utils/value-guards.js';
 
 /** The caption labels of one document, by node. */
 interface CaptionNumbers {
@@ -41,7 +42,7 @@ const CAPTIONED: Readonly<Record<string, ContentsKind>> = {
 function hasText(caption: ProseMirrorNode): boolean {
   if (caption.type.name === 'linked_code_block') return true;
   const continued: unknown = caption.attrs.continuedText;
-  if (typeof continued === 'string') return continued.trim() !== '';
+  if (isString(continued)) return continued.trim() !== '';
   const repeated = repeatedCaptionOf(caption);
   // A part's caption repeats the one before it, itself perhaps a part's: what the first shows.
   if (repeated && repeated !== caption) return hasText(repeated);
@@ -88,13 +89,13 @@ function numbersOf(doc: ProseMirrorNode, template: TemplateFile): CaptionNumbers
   const ids = new Map<string, string>();
   for (const [caption, label] of labels) {
     const id: unknown = caption.attrs.dataId;
-    if (typeof id === 'string' && id) ids.set(id, label);
+    if (isString(id) && id) ids.set(id, label);
   }
   const numberOf = (caption: ProseMirrorNode): string | undefined => {
     const label = labels.get(caption);
     if (label !== undefined) return label;
     const id: unknown = caption.attrs.dataId;
-    if (typeof id === 'string' && ids.has(id)) return ids.get(id);
+    if (isString(id) && ids.has(id)) return ids.get(id);
     // A later part's caption, made again by a split after an edit, shows the label of the
     // caption it repeats.
     const repeated = repeatedCaptionOf(caption);

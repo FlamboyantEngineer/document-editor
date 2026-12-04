@@ -15,6 +15,7 @@ import type {
   IdentityAttribute,
   StoredNode,
 } from '../../src/model/index.js';
+import { isString } from '../../src/utils/value-guards.js';
 import { heading, text } from './lab-document.js';
 
 const SENTENCES = [
@@ -140,7 +141,7 @@ export function elementIdReport(doc: ProseMirrorNode): string {
   let missing = 0;
   doc.descendants((node) => {
     if (!('dataId' in node.attrs) || !node.isBlock || node.type.name.startsWith('page')) return;
-    const id = typeof node.attrs.dataId === 'string' ? node.attrs.dataId : '';
+    const id = isString(node.attrs.dataId) ? node.attrs.dataId : '';
     if (!ELEMENT_ID_PATTERN.test(id)) missing += 1;
     else seen.set(id, (seen.get(id) ?? 0) + 1);
   });

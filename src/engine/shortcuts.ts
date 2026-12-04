@@ -9,6 +9,7 @@ import {
 } from '@flamboyantengineer/ui-components/shortcut';
 import { keydownHandler } from 'prosemirror-keymap';
 import { type Command, type EditorState, Plugin, PluginKey } from 'prosemirror-state';
+import { isString } from '../utils/value-guards.js';
 
 /** The library's shortcuts by id, each its keys, the first the one the toolbar and menus show. */
 export const DEFAULT_SHORTCUTS = {
@@ -122,7 +123,7 @@ export function resolveShortcuts(
   const table: Record<string, readonly string[]> = { ...platformShortcuts(platform) };
   for (const [id, keys] of Object.entries(overrides)) {
     if (keys === undefined) continue;
-    table[id] = keys === null ? [] : typeof keys === 'string' ? [keys] : keys;
+    table[id] = keys === null ? [] : isString(keys) ? [keys] : keys;
   }
   return table as ShortcutTable;
 }

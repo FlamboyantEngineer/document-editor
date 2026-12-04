@@ -23,6 +23,7 @@ import type {
 } from '../../host/index.js';
 import { captionTextOf } from '../../model/schema/caption-content.js';
 import type { ImageSize } from '../../model/schema/image-size.js';
+import { isNumber, isString } from '../../utils/value-guards.js';
 import { applying, type DialogProps, EditorModal, selectedNode, titleOf } from './dialog-parts.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 import {
@@ -49,8 +50,8 @@ type FigureType = 'image' | 'diagram';
 // What the figure dialog edits, from the figure selected or empty.
 function figureFields(node: ProseMirrorNode | null, figureType: FigureType) {
   const attrs = (node?.attrs ?? {}) as Record<string, unknown>;
-  const text = (name: string) => (typeof attrs[name] === 'string' ? attrs[name] : '');
-  const side = (name: string) => (typeof attrs[name] === 'number' ? attrs[name] : null);
+  const text = (name: string) => (isString(attrs[name]) ? attrs[name] : '');
+  const side = (name: string) => (isNumber(attrs[name]) ? attrs[name] : null);
   const asset: FigureAsset | null = text('fileAssetId')
     ? { fileAssetId: text('fileAssetId'), snapshotId: text('snapshotId') }
     : null;

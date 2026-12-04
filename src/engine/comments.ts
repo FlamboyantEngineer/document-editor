@@ -5,6 +5,7 @@
 import type { Mark, MarkType, Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import { addMarkInOrder } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
 import { createElementId } from './element-ids.js';
 
 /**
@@ -75,7 +76,7 @@ function extendAnchor(
 ) {
   const thread: unknown = mark.attrs.commentId;
   const state = commentStateOf(mark);
-  if (typeof thread !== 'string' || state === 'deleted') return;
+  if (!isString(thread) || state === 'deleted') return;
   const entry = found.get(thread) ?? { thread, state, ranges: [] };
   const last = entry.ranges.at(-1);
   const text = node.text ?? '';

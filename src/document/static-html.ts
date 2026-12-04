@@ -7,6 +7,7 @@ import {
   type Mark,
   type Node as ProseMirrorNode,
 } from 'prosemirror-model';
+import { isString } from '../utils/value-guards.js';
 import {
   escapeHtmlAttribute,
   escapeHtmlText,
@@ -30,7 +31,7 @@ const NBSP = { nbsp: true } as const;
  * which `0` marks; null for a content hole the spec does not have.
  */
 function build(spec: DOMOutputSpec): { dom: Child; content: Element | null } {
-  if (typeof spec === 'string') return { dom: { text: spec }, content: null };
+  if (isString(spec)) return { dom: { text: spec }, content: null };
   const { tag, attrs, children } = readOutputSpec(spec);
   const element: Element = { tag, attrs, children: [] };
   let content: Element | null = null;

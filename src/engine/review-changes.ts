@@ -6,6 +6,7 @@
 import { Fragment, type Mark, type Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import { AddMarkStep, RemoveMarkStep } from 'prosemirror-transform';
+import { isString } from '../utils/value-guards.js';
 
 /** What a review-only change touched: the threads and the suggestions, by id. */
 export interface ReviewChange {
@@ -40,7 +41,7 @@ function contentOf(fragment: Fragment): Fragment {
   return Fragment.fromArray(nodes);
 }
 
-const idOf = (value: unknown): string[] => (typeof value === 'string' && value ? [value] : []);
+const idOf = (value: unknown): string[] => (isString(value) && value ? [value] : []);
 
 /**
  * What a change touched when it is review-only: every step adds or removes a comment anchor, or

@@ -4,6 +4,7 @@
 // host hands in the bytes of any other (`DocxOptions.images`). A picture without bytes a word
 // processor shows, an SVG among them, is left out and reported.
 
+import { isString } from '../../../utils/value-guards.js';
 import { SIGNATURE_DRAWING } from '../../pagination/signature-size.js';
 import { type ImageSize, imageSizeOf, wholeSize } from '../../schema/image-size.js';
 import { signatureSvgMarkup } from '../../signature-vector.js';
@@ -158,7 +159,7 @@ export const mediaId = (index: number): string => `rIdImage${String(index)}`;
  * when it fills it; `[Picture: <alt>]` when it has no file to draw, which is reported left out.
  */
 export function pictureRun(node: StoredNode, writing: Writing, place: Place = {}): string {
-  const alt = typeof node.attrs?.alt === 'string' ? node.attrs.alt : '';
+  const alt = isString(node.attrs?.alt) ? node.attrs.alt : '';
   const file = mediaFile(writing.pictures, assetAddress(node, writing.values));
   const width =
     place.width ?? (writing.textWidth === undefined ? undefined : writing.textWidth / 15);

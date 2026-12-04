@@ -4,6 +4,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { regionKind } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
 import { breakOf } from './suggested-breaks.js';
 import {
   type CompareSuggestions,
@@ -99,16 +100,16 @@ function splitIdentities(suggestions: CompareSuggestions) {
       const left = kind === (suggestions === 'rejected' ? 'insertion' : 'deletion');
       if (left && kind === 'deletion') {
         const { dataId, suggestionSplitId: split } = node.attrs;
-        if (typeof split === 'string' && !replaced.has(split))
-          replaced.set(split, typeof dataId === 'string' ? dataId : null);
+        if (isString(split) && !replaced.has(split))
+          replaced.set(split, isString(dataId) ? dataId : null);
       }
       return left;
     },
     /** A block's element id, the one of the block it replaces for a split's first half. */
     idOf(node: ProseMirrorNode): string | null {
       const { dataId, suggestionSplitKind: kind, suggestionSplitId: split } = node.attrs;
-      const own = typeof dataId === 'string' ? dataId : null;
-      if (kind !== 'insertion' || typeof split !== 'string' || !replaced.has(split)) return own;
+      const own = isString(dataId) ? dataId : null;
+      if (kind !== 'insertion' || !isString(split) || !replaced.has(split)) return own;
       const original = replaced.get(split) ?? null;
       replaced.delete(split);
       return original ?? own;

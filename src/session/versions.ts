@@ -18,6 +18,7 @@ import { hostResult } from '../host/host-result.js';
 import type { DocumentFile } from '../model/format/document-format.js';
 import type { TemplateFile, TemplatePin } from '../model/format/template-format.js';
 import { createDocumentSchema } from '../model/schema/document-schema.js';
+import { isFunction } from '../utils/value-guards.js';
 import type {
   DocumentSession,
   SessionStateContext,
@@ -229,7 +230,7 @@ function createHistoricalView<R>(
     updateView: (update) => {
       const shown = view.get();
       if (!shown) return;
-      const state = typeof update === 'function' ? update(shown.version.state) : update;
+      const state = isFunction(update) ? update(shown.version.state) : update;
       if (!state.doc.eq(shown.version.state.doc)) return;
       view.set({ ...shown, version: { ...shown.version, state } });
     },

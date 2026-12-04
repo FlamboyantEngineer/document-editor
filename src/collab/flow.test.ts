@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { readFixture } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
 import type { DocumentFile } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
 import { readContent, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import { flowBlocksOf } from './flow.js';
@@ -81,7 +82,7 @@ function ids(node: Node): string[] {
   const found: string[] = [];
   node.descendants((child) => {
     const id: unknown = child.attrs['dataId'];
-    if (typeof id === 'string' && id !== '') found.push(id);
+    if (isString(id) && id !== '') found.push(id);
   });
   return found;
 }

@@ -5,6 +5,7 @@ import type { EditorView } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode, TABLE_BORDER_1PX_CLASS } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
 import { createDocumentEditing } from './document-editing.js';
 import {
   createTableEditing,
@@ -89,7 +90,7 @@ describe('table keys', () => {
     });
     expect(ids).toHaveLength(9);
     expect(new Set(ids).size).toBe(9);
-    expect(ids.every((id) => typeof id === 'string' && id.length > 0)).toBe(true);
+    expect(ids.every((id) => isString(id) && id.length > 0)).toBe(true);
   });
 
   it('DOCE-TABLES-1.1 does nothing on Shift-Tab in the first cell, and adds no row read only', () => {

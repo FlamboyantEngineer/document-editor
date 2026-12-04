@@ -3,6 +3,7 @@ import { EditorState } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { FRAGMENT_RULES, joinFragments } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
 import { createPageMap, createPageMapScope, pageMap } from './page-map.js';
 import { createProjectionMap } from './projection-map.js';
 
@@ -11,7 +12,7 @@ type Attrs = Record<string, unknown>;
 function create(name: string, attrs: Attrs | null, content?: Node[] | string): Node {
   const type = documentSchema.nodes[name];
   if (!type) throw new Error(name);
-  const children = typeof content === 'string' ? [documentSchema.text(content)] : content;
+  const children = isString(content) ? [documentSchema.text(content)] : content;
   return type.create(attrs, children);
 }
 
@@ -22,7 +23,7 @@ const paragraph = (attrs: Attrs | null, ...content: (Node | string)[]) =>
   create(
     'paragraph',
     attrs,
-    content.map((part) => (typeof part === 'string' ? text(part) : part)),
+    content.map((part) => (isString(part) ? text(part) : part)),
   );
 const cell = (name: 'table_cell' | 'table_header', value: string) =>
   create(name, null, [paragraph(null, value)]);

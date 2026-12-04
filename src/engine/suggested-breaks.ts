@@ -8,6 +8,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import { canJoin } from 'prosemirror-transform';
+import { isString } from '../utils/value-guards.js';
 import { noteCopiedStep } from './provenance.js';
 import type { Suggesting } from './suggestions.js';
 
@@ -26,8 +27,8 @@ export function breakOf(node: ProseMirrorNode): SuggestedBreak | null {
   const value: unknown = node.attrs.suggestionBreak;
   if (!value || typeof value !== 'object') return null;
   const { change, id, author } = value as Record<string, unknown>;
-  if ((change !== 'insert' && change !== 'delete') || typeof id !== 'string' || !id) return null;
-  return { change, id, author: typeof author === 'string' && author ? author : null };
+  if ((change !== 'insert' && change !== 'delete') || !isString(id) || !id) return null;
+  return { change, id, author: isString(author) && author ? author : null };
 }
 
 /** The record of a suggested break, as a block's `suggestionBreak` attribute holds it. */

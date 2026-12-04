@@ -3,6 +3,7 @@
 // takes a reserved box of one em per cluster (DOCE-PAGINATION-12.9).
 
 import { graphemeSegmenter } from './segmentation.js';
+import { isString } from './value-guards.js';
 
 const TOKEN_TAGS = new Set(['mi', 'mn', 'mo', 'mtext', 'ms']);
 
@@ -16,7 +17,7 @@ interface MathNode {
 function tokenText(node: MathNode, inToken: boolean): string {
   const within = inToken || TOKEN_TAGS.has(node.tag);
   return node.children
-    .map((child) => (typeof child === 'string' ? (within ? child : '') : tokenText(child, within)))
+    .map((child) => (isString(child) ? (within ? child : '') : tokenText(child, within)))
     .join('');
 }
 

@@ -3,6 +3,7 @@
 // a footer, and a paragraph none in a list item or a table cell.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { isString } from '../../utils/value-guards.js';
 import { lineTableMeasurement } from '../text-layout.js';
 import { type BlockContext, type BlockParent, type Laid, laid, notLaid } from './context.js';
 
@@ -59,7 +60,7 @@ export function continuedCaptionGrowth(
   caption: ProseMirrorNode,
   height: number,
 ): number {
-  if (typeof caption.attrs.continuedText === 'string') return 0;
+  if (isString(caption.attrs.continuedText)) return 0;
   const continued = caption.type.create({ ...caption.attrs, continuedText: caption.textContent });
   const label = context.options.labelOf?.(caption);
   const labelOf = (node: ProseMirrorNode) =>

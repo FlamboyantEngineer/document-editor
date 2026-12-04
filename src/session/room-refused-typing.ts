@@ -11,6 +11,7 @@ import type { Mark, Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import type { RefusedReading } from '../collab/refused-content.js';
 import { suggestTransaction } from '../engine/suggestions.js';
+import { isString } from '../utils/value-guards.js';
 import { mapRoomText } from './room-text-map.js';
 
 const SUGGESTION_MARKS = new Set(['insertion', 'deletion']);
@@ -130,8 +131,7 @@ const textblocksById = (doc: ProseMirrorNode) => {
   const blocks = new Map<string, { node: ProseMirrorNode; pos: number }>();
   doc.descendants((node, pos) => {
     const id: unknown = node.attrs.dataId;
-    if (node.isTextblock && typeof id === 'string' && id && !blocks.has(id))
-      blocks.set(id, { node, pos });
+    if (node.isTextblock && isString(id) && id && !blocks.has(id)) blocks.set(id, { node, pos });
     return !node.isTextblock;
   });
   return blocks;

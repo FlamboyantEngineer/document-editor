@@ -3,6 +3,7 @@
 // text in other fonts on the line, as Chromium's line box is.
 
 import { measureNaturalWidth, prepare, setLocale } from '@chenglou/pretext';
+import { isNumber } from '../utils/value-guards.js';
 
 /** The part of a line box above and below its baseline. */
 export interface Strut {
@@ -84,7 +85,7 @@ export function createStruts({
     const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } =
       measuring.measureText('x') as Partial<TextMetrics>;
     const units =
-      typeof ascent === 'number' && typeof descent === 'number'
+      isNumber(ascent) && isNumber(descent)
         ? { ascent: ascent / DESIGN_SIZE, descent: descent / DESIGN_SIZE }
         : null;
     perPixel.set(key, units);

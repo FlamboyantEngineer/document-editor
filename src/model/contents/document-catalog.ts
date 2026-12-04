@@ -5,6 +5,7 @@
 // its text, its level, its position and its page.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { isString } from '../../utils/value-guards.js';
 import type { TemplateFile, TemplateSection } from '../format/template-format.js';
 import { headingNumberText, objectNumberText } from '../numbering/numbering-text.js';
 import { isDeletedCopy } from '../pagination/deleted-copies.js';
@@ -96,7 +97,7 @@ const unnumberedTableAncestors = new Set(['list_item', 'table_cell', 'table_head
 function isNumberedTable(doc: ProseMirrorNode, pos: number, parent: ProseMirrorNode | null) {
   if (parent?.type.name === 'table_figure') {
     if ((splitPartOf(parent) ?? 0) > 0) return false;
-    if (typeof parent.firstChild?.attrs.continuedText === 'string') return false;
+    if (isString(parent.firstChild?.attrs.continuedText)) return false;
   }
   const $pos = doc.resolve(pos);
   for (let depth = $pos.depth; depth > 0; depth -= 1) {

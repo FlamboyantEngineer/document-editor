@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { documentSchema, findNode } from '../../../test/document-markup.js';
+import { isString } from '../../utils/value-guards.js';
 import {
   type DocumentFile,
   readDocumentFile,
@@ -63,7 +64,7 @@ describe('lenient reading', () => {
       const dropped = readDocumentFile(file, documentSchema, { unknown: 'drop' });
       expect(dropped.problems).toHaveLength(1);
       expect(writeDocumentFile(dropped.doc).sections[0]?.content[0]?.attrs?.source).toBe(
-        typeof math.attrs.source === 'string' ? 'x' : '',
+        isString(math.attrs.source) ? 'x' : '',
       );
       const kept = readDocumentFile(file, documentSchema, { unknown: 'keep' });
       expect(kept.problems).toMatchObject([{ kept: true }]);

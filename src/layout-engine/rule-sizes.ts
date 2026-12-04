@@ -12,6 +12,7 @@ import type {
   SizeText,
   SizeTextOptions,
 } from '../model/pagination/page-layout.js';
+import { isNumber, isString } from '../utils/value-guards.js';
 import type { AtomSize } from './atoms.js';
 import type { TextLayout } from './text-layout.js';
 
@@ -125,7 +126,7 @@ export function ruleSizesKey(rules: LayoutRules | undefined): string {
     const rule = rules[type];
     if (!rule?.size) continue;
     const { size, sizeKey } = rule;
-    const revision = typeof sizeKey === 'number' ? [numberKey(sizeKey)] : sizeKey;
+    const revision = isNumber(sizeKey) ? [numberKey(sizeKey)] : sizeKey;
     sized.push([type, idOf(size), revision]);
   }
   sized.sort(([a], [b]) => (a < b ? -1 : 1));
@@ -178,7 +179,7 @@ function createRuleErrors() {
   const byType = new Map<string, Map<unknown, string>>();
   const keyOf = (node: ProseMirrorNode): unknown => {
     const id: unknown = node.attrs.dataId;
-    return typeof id === 'string' && id ? id : node;
+    return isString(id) && id ? id : node;
   };
   return {
     hasErrors: () => byType.size > 0,

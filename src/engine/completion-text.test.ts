@@ -2,6 +2,7 @@ import { EditorState, TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
 import { completionRequest, normalizeCompletion } from './completion-text.js';
 
 function stateAt(content: StoredNode[], value: string, offset: number): EditorState {
@@ -37,7 +38,7 @@ describe('completion text', () => {
     expect(completionRequest(state)).toEqual({
       before: 'Scope.\nRecovery takes',
       after: ' time',
-      elementId: typeof id === 'string' && id ? id : null,
+      elementId: isString(id) && id ? id : null,
       blockType: 'paragraph',
     });
     expect(completionRequest(state, 8)).toMatchObject({ before: 'ry takes', after: ' time' });

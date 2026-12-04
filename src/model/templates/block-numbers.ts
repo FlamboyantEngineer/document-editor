@@ -4,6 +4,7 @@
 // (`templateProperties`), so the layout and the drawing take the same numbers from the document's
 // template, never from the page that holds it (DOCE-PAGINATION-10.9).
 
+import { isString } from '../../utils/value-guards.js';
 import type { BlockNumberSettings, TemplateStyles } from '../format/template-format.js';
 
 /** A length the template states: in CSS pixels, or in the block's font size. */
@@ -61,7 +62,7 @@ export function defaultBlockNumberProperties(): ReadonlyArray<{
 
 /** A stated length, or null when it is not one the engine reads: a number with an absolute unit or em. */
 export function parseBlockLength(text: unknown): BlockLength | null {
-  if (typeof text !== 'string') return null;
+  if (!isString(text)) return null;
   const match = /^(\d+(?:\.\d+)?|\.\d+)(px|pt|pc|in|cm|mm|q|em)$/i.exec(text.trim());
   const unit = match?.[2]?.toLowerCase();
   if (!match || !unit) return null;

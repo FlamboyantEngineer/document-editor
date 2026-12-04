@@ -9,6 +9,7 @@ import {
   type StoredNode,
   type TemplateFile,
 } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
 import { documentAuthors } from './authorship.js';
 import {
   createDocumentEditing,
@@ -59,9 +60,9 @@ function stateAt(
   plugins = createDocumentEditing(documentSchema),
 ) {
   const state = EditorState.create({ doc, plugins });
-  const [from, to] = typeof at === 'string' ? [at, at] : at;
+  const [from, to] = isString(at) ? [at, at] : at;
   const start = positionOf(doc, from);
-  const end = typeof at === 'string' ? start : positionOf(doc, to) + to.length;
+  const end = isString(at) ? start : positionOf(doc, to) + to.length;
   return state.apply(state.tr.setSelection(TextSelection.create(doc, start, end)));
 }
 
@@ -435,7 +436,7 @@ describe('the editing extension', () => {
     repaired.doc.descendants((node) => {
       if (node.type.name === 'paragraph') ids.push(node.attrs.dataId);
     });
-    expect(ids.every((id) => typeof id === 'string' && ELEMENT_ID_PATTERN.test(id))).toBe(true);
+    expect(ids.every((id) => isString(id) && ELEMENT_ID_PATTERN.test(id))).toBe(true);
     expect(repairElementIds(repaired)).toBeNull();
   });
 });

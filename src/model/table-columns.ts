@@ -6,6 +6,7 @@
 import type { Fragment, Node } from 'prosemirror-model';
 import { TableMap } from 'prosemirror-tables';
 import { ReplaceAroundStep, ReplaceStep, type Step } from 'prosemirror-transform';
+import { isString } from '../utils/value-guards.js';
 import { createElementId, derivedId } from './element-id.js';
 
 /** A table's columns: each column's id, with the key that orders it. */
@@ -44,7 +45,7 @@ export const asColumns = (value: unknown): TableColumns | null =>
   typeof value === 'object' &&
   value !== null &&
   !Array.isArray(value) &&
-  Object.values(value).every((key) => typeof key === 'string')
+  Object.values(value).every((key) => isString(key))
     ? (value as TableColumns)
     : null;
 
@@ -76,7 +77,7 @@ export const columnsOf = (table: Node): TableColumns | null => asColumns(table.a
 /** The column a cell names, or null. */
 export function columnOfCell(cell: Node): string | null {
   const value: unknown = cell.attrs[COLUMN_ATTR];
-  return typeof value === 'string' && value !== '' ? value : null;
+  return isString(value) && value !== '' ? value : null;
 }
 
 /** The ids of a table's columns in order: by key, then by id, the same for every reader. */
@@ -176,7 +177,7 @@ function derivedIds(table: Node): string[] {
     const pos = map.map[column] as number;
     const cell: unknown = table.nodeAt(pos)?.attrs.dataId;
     const offset = column - map.findCell(pos).left;
-    const by = typeof cell === 'string' && cell ? `${cell}:${String(offset)}` : String(column);
+    const by = isString(cell) && cell ? `${cell}:${String(offset)}` : String(column);
     return derivedId(`${id}:${COLUMNS_ATTR}:${by}`);
   });
 }

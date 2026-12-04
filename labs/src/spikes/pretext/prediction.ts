@@ -7,6 +7,7 @@ import {
   layoutPages,
   type LayoutRules,
 } from '../../../../src/model/pagination/page-layout.js';
+import { isNumber, isString } from '../../../../src/utils/value-guards.js';
 import { contentBlocks, requireValue } from './fixtures.js';
 import { labLanguage, labMeasurer } from './fonts.js';
 import {
@@ -89,21 +90,19 @@ export function createPreparationCache({
 
 export function blockId(node: Node): string | null {
   const id: unknown = node.attrs.dataId;
-  return typeof id === 'string' ? id : null;
+  return isString(id) ? id : null;
 }
 
 function dimensions(node: Node) {
   const width: unknown = node.attrs.width;
   const height: unknown = node.attrs.height;
-  return typeof width === 'number' && width > 0 && typeof height === 'number' && height > 0
-    ? { width, height }
-    : null;
+  return isNumber(width) && width > 0 && isNumber(height) && height > 0 ? { width, height } : null;
 }
 
 function columnWidth(node: Node): number | undefined {
   const widths: unknown = node.attrs.colwidth;
   const width: unknown = Array.isArray(widths) ? widths[0] : null;
-  return typeof width === 'number' && width > 0 ? width : undefined;
+  return isNumber(width) && width > 0 ? width : undefined;
 }
 
 class Predictor {

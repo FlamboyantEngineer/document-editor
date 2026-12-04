@@ -9,6 +9,7 @@ import type { Fragment, Mark, MarkType, Node as ProseMirrorNode, Slice } from 'p
 import { type EditorState, PluginKey, TextSelection, type Transaction } from 'prosemirror-state';
 import { Mapping, ReplaceAroundStep, ReplaceStep, type Step } from 'prosemirror-transform';
 import { addMarkInOrder } from '../model/index.js';
+import { isNumber } from '../utils/value-guards.js';
 import { createElementId } from './element-ids.js';
 import {
   isOwnInserted,
@@ -227,7 +228,7 @@ function suggestInline(
 ): number | null {
   const { tr } = suggesting;
   const join = from < to ? planJoin(suggesting, [from, to], { inline, backward }) : undefined;
-  if (join === null || typeof join === 'number') return join;
+  if (join === null || isNumber(join)) return join;
   if (from < to && cannotSuggestDeleting(tr.doc, [from, to], suggesting.author)) return null;
   const before = tr.steps.length;
   const deleted = from < to ? suggestDeletion(suggesting, [from, to]) : null;

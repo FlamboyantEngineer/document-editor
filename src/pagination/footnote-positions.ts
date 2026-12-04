@@ -1,4 +1,5 @@
 import type { Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
+import { isString } from '../utils/value-guards.js';
 
 interface Entry {
   readonly from: number;
@@ -18,7 +19,7 @@ function addPageEntries(
     if (region.type.name !== 'page_footnotes') return;
     region.forEach((entry, entryOffset) => {
       const id: unknown = entry.attrs.footnoteId;
-      if (typeof id !== 'string' || !id) return;
+      if (!isString(id) || !id) return;
       const found = {
         ...place,
         from: place.from + offset + entryOffset + 2,
@@ -54,7 +55,7 @@ export function footnoteAt($pos: ResolvedPos) {
     const node = $pos.node(depth);
     if (node.type.name !== 'footnote_entry') continue;
     const id: unknown = node.attrs.footnoteId;
-    if (typeof id !== 'string' || !id) return null;
+    if (!isString(id) || !id) return null;
     const from = $pos.start(depth);
     return {
       id,

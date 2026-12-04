@@ -6,6 +6,7 @@
 import type { Annotation } from '@flamboyantengineer/ui-components/annotation-layer';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { isElement } from '../../utils/is-element.js';
+import { isFunction } from '../../utils/value-guards.js';
 import {
   changedBlocks,
   type ContentChange,
@@ -211,8 +212,7 @@ export function useAnchorRects(
     schedule(WHOLE);
     // Without resize observers, as in a test document, only changes of its content measure again.
     const resized = () => schedule(WHOLE);
-    const observer =
-      typeof view.ResizeObserver === 'function' ? new view.ResizeObserver(resized) : null;
+    const observer = isFunction(view.ResizeObserver) ? new view.ResizeObserver(resized) : null;
     observer?.observe(layer);
     if (layer.parentElement) observer?.observe(layer.parentElement);
     const content = new view.MutationObserver((records) => {

@@ -1,6 +1,7 @@
 import type { EditorCapabilities } from '../host/capabilities.js';
 import { mayChangeComment } from '../host/comment-rules.js';
 import type { CommentThread } from '../host/index.js';
+import { isString } from '../utils/value-guards.js';
 import { entryOf, parseKey, readRecordThreads, type RecordKey } from './comment-records.js';
 import {
   fieldsOf as fields,
@@ -113,8 +114,8 @@ function checkThread(key: RecordKey, options: CommentGuardOptions): boolean {
   return (
     fields(next).author === actor &&
     keepsLabels(undefined, next, options) &&
-    typeof fields(next).createdAt === 'string' &&
-    typeof fields(next).quote === 'string' &&
+    isString(fields(next).createdAt) &&
+    isString(fields(next).quote) &&
     isInitialThread(next)
   );
 }
@@ -133,7 +134,7 @@ function checkOwnedField(key: RecordKey, options: CommentGuardOptions): boolean 
         ? fields(before.get(JSON.stringify(key))).by === actor
         : fields(next).by === actor)
     );
-  return ownsThread(key[1], options) && (next === undefined || typeof fields(next).at === 'string');
+  return ownsThread(key[1], options) && (next === undefined || isString(fields(next).at));
 }
 
 // Whether a target or quote record says where a thread's text is: a target with its text's ranges,

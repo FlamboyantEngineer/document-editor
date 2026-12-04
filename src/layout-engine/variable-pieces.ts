@@ -4,6 +4,7 @@
 // elements, as among a comparison's inserted words (DOCE-PAGINATION-11.11).
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { isString } from '../utils/value-guards.js';
 import type { BodyVariables } from './body-variables.js';
 import type { LineTable, ValueWordAt } from './line-table.js';
 import { type ReserveCluster, reservedClusters } from './reserved-boxes.js';
@@ -131,7 +132,7 @@ export function withValueWords(table: LineTable, runs: readonly ValueRun[]): Lin
   for (const run of runs)
     run.words?.forEach((words, index) => {
       const item = run.items[index];
-      const text = item && 'text' in item && typeof item.text === 'string' ? item.text : '';
+      const text = item && 'text' in item && isString(item.text) ? item.text : '';
       const at = run.offsets[index] ?? 0;
       words?.forEach(({ start, side }, word) => {
         const spaces = spaceCount(text.slice(start, words[word + 1]?.start ?? text.length));

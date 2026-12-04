@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { isNumber, isString } from '../../utils/value-guards.js';
 import { dataImageSize, imageSizeOf, wholeSize } from './image-size.js';
 
 // The bytes of an image file: each part a byte, a list of bytes or text.
 function file(...parts: (number | readonly number[] | string)[]): Uint8Array {
   const bytes: number[] = [];
   for (const part of parts) {
-    if (typeof part === 'number') bytes.push(part);
-    else if (typeof part === 'string') bytes.push(...new TextEncoder().encode(part));
+    if (isNumber(part)) bytes.push(part);
+    else if (isString(part)) bytes.push(...new TextEncoder().encode(part));
     else bytes.push(...part);
   }
   return new Uint8Array(bytes);

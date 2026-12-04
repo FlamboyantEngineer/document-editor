@@ -14,6 +14,7 @@ import {
   type TemplateFile,
 } from '../model/index.js';
 import { splitPartOf } from '../model/pagination/split-part.js';
+import { isString } from '../utils/value-guards.js';
 import { changedChildren, previousVersion } from './child-sums.js';
 
 /** A heading of the outline. */
@@ -82,7 +83,7 @@ function spansOf(doc: ProseMirrorNode): Map<number, Span> {
 }
 
 const elementIdOf = (node: ProseMirrorNode) =>
-  typeof node.attrs.dataId === 'string' ? node.attrs.dataId : null;
+  isString(node.attrs.dataId) ? node.attrs.dataId : null;
 
 // A heading inside a node: where it starts, from the node's content start, and whether it is in a
 // section's content, where the template numbers it.

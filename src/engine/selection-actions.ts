@@ -14,6 +14,7 @@ import type {
   SelectionActionsAdapter,
   SelectionPassage,
 } from '../host/index.js';
+import { isString } from '../utils/value-guards.js';
 import {
   type Actor,
   applyEdits,
@@ -38,7 +39,7 @@ export function selectionPassages(state: EditorState): SelectionPassage[] {
     state.doc.nodesBetween(from, to, (node, pos) => {
       if (!node.isTextblock) return true;
       const elementId = node.attrs.dataId as unknown;
-      if (typeof elementId !== 'string') return false;
+      if (!isString(elementId)) return false;
       const { text, offsetAt } = textOf({ node, pos });
       const start = selection.empty ? 0 : offsetAt(from);
       const end = selection.empty ? text.length : offsetAt(to);

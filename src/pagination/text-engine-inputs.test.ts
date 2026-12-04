@@ -11,6 +11,7 @@ import { readRegressionDocument, readRegressionTemplate } from '../../test/store
 import type { LineTable } from '../layout-engine/line-table.js';
 import { type LayoutBlock, readDocumentFile, type StoredNode } from '../model/index.js';
 import { BASE_TEMPLATE } from '../model/templates/base-template.js';
+import { isString } from '../utils/value-guards.js';
 import { routeDomChange } from './projection-input.js';
 import { createProjectionMap } from './projection-map.js';
 import { createPagesTextEngine } from './text-engine.js';
@@ -347,8 +348,7 @@ describe('the pages engine and its inputs', () => {
       });
       engine.number(doc);
       doc.forEach((section) => {
-        const scope =
-          typeof section.attrs.sectionName === 'string' ? section.attrs.sectionName : null;
+        const scope = isString(section.attrs.sectionName) ? section.attrs.sectionName : null;
         for (const block of blocksOf(section)) engine.measureBlock(block, scope);
       });
       laid += engine.stats().laid;

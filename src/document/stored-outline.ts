@@ -11,6 +11,7 @@ import {
   readDocumentFile,
   type TemplateFile,
 } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
 
 /** How `storedOutline` reads a stored document. */
 export interface StoredOutlineOptions {
@@ -37,7 +38,7 @@ function spanReader(doc: ProseMirrorNode) {
     node.forEach((block, offset) => {
       const id: unknown = block.attrs.dataId;
       const from = pos + 1 + offset;
-      if (typeof id === 'string' && id) blocks.push({ from, to: from + block.nodeSize, id });
+      if (isString(id) && id) blocks.push({ from, to: from + block.nodeSize, id });
     });
   }
   let start = 0;

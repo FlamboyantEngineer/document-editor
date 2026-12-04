@@ -20,6 +20,7 @@ import { createCollabUndo } from '../collab/undo.js';
 import { createPresence } from '../engine/presence.js';
 import { markRemote } from '../engine/transaction-kind.js';
 import type { TemplatePin } from '../model/format/template-format.js';
+import { isString } from '../utils/value-guards.js';
 
 const TEMPLATE_ATTR = 'template';
 
@@ -64,7 +65,7 @@ export interface RoomBinding {
 }
 
 const asPin = (value: unknown): TemplatePin | null =>
-  value && typeof value === 'object' && typeof (value as TemplatePin).id === 'string'
+  value && typeof value === 'object' && isString((value as TemplatePin).id)
     ? (value as TemplatePin)
     : null;
 

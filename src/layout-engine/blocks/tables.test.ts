@@ -11,6 +11,7 @@ import type { ContainerMeasurement, LayoutBlock } from '../../model/index.js';
 import { createDocumentSchema } from '../../model/schema/document-schema.js';
 import { BASE_TEMPLATE } from '../../model/templates/base-template.js';
 import { createPagesTextEngine } from '../../pagination/text-engine.js';
+import { isString } from '../../utils/value-guards.js';
 import { tableBorders, tableColumns } from './table-columns.js';
 import type { BlockGeometry } from './types.js';
 
@@ -130,7 +131,7 @@ describe('table rows', () => {
     let reads = 0;
     grid.map = new Proxy(slots, {
       get(target, key, receiver) {
-        if (typeof key === 'string' && /^\d+$/.test(key)) reads += 1;
+        if (isString(key) && /^\d+$/.test(key)) reads += 1;
         return Reflect.get(target, key, receiver) as unknown;
       },
     });

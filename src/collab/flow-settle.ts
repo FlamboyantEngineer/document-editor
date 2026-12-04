@@ -8,6 +8,7 @@ import type * as Y from '@y/y';
 import * as delta from 'lib0/delta';
 import type { NodeType, Schema } from 'prosemirror-model';
 import { derivedId } from '../model/element-id.js';
+import { isString } from '../utils/value-guards.js';
 import type { AnyDelta } from './delta.js';
 import {
   type BlockShape,
@@ -38,7 +39,7 @@ function missingMarkers(schema: Schema, type: Y.Type, node: NodeType) {
   }
   if (blocks.length === 0 && !node.contentMatch.validEnd) {
     const id: unknown = type.getAttr('dataId');
-    const own = typeof id === 'string' && id !== '' ? derivedId(`${id}:${MARKER}`) : null;
+    const own = isString(id) && id !== '' ? derivedId(`${id}:${MARKER}`) : null;
     missing.push({ at: 0, marker: paragraphMarker(own) });
   }
   return missing.reverse();
@@ -52,7 +53,7 @@ function namedShape(schema: Schema, block: Y.Type): BlockShape {
   return {
     wrappers: wrappersOf({ [IN_KEY]: block.getAttr(IN_KEY) }),
     type: schema.nodes[typeName] as NodeType,
-    id: typeof id === 'string' ? id : '',
+    id: isString(id) ? id : '',
   };
 }
 

@@ -39,6 +39,7 @@ import {
   writeHtml,
   writeMarkdown,
 } from '../../src/model/index.js';
+import { isFunction } from '../../src/utils/value-guards.js';
 import {
   DEFAULT_READ_OPTIONS,
   ReadOptionControls,
@@ -578,7 +579,7 @@ function Lab() {
         onStateChange={(update) =>
           setOpened((previous) => ({
             ...previous,
-            state: typeof update === 'function' ? update(previous.state) : update,
+            state: isFunction(update) ? update(previous.state) : update,
           }))
         }
         template={TEMPLATE}

@@ -7,6 +7,7 @@ import { SelectField } from '@flamboyantengineer/ui-components/select-field';
 import { TextField } from '@flamboyantengineer/ui-components/text-field';
 import { type ReactNode, type Ref, useState } from 'react';
 import type { TemplateFile } from '../../model/index.js';
+import { isString } from '../../utils/value-guards.js';
 import { useTemplateDraft, useTextDraft } from './setting-drafts.js';
 import { withSetting } from './template-settings.js';
 
@@ -219,7 +220,7 @@ function ParentRow(props: TemplateIdentityProps) {
         isDisabled={isDisabled}
         errorMessage={parentError ?? missing}
         onChange={(key: Key | null) =>
-          onChange(withSetting(template, ['parent'], typeof key === 'string' && key ? key : null))
+          onChange(withSetting(template, ['parent'], isString(key) && key ? key : null))
         }
       />
     </PropertyRow>

@@ -5,6 +5,7 @@
 
 import * as Y from '@y/y';
 import type { Node } from 'prosemirror-model';
+import { isNumber } from '../utils/value-guards.js';
 import {
   flowChildAt,
   type FlowIndex,
@@ -81,7 +82,7 @@ function flowNodeOf(root: Y.Type, doc: Node, type: Y.Type) {
   const path = type === root ? [] : (Y.getPathTo(root, type) as unknown[]);
   let [node, shared, start] = [doc, root, 0];
   for (const step of path) {
-    if (typeof step !== 'number') return null;
+    if (!isNumber(step)) return null;
     if (isFlowContainer(node.type)) {
       const child = flowChildAt({ node, start, shared }, step);
       if (!child) return null;

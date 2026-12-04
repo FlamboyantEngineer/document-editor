@@ -11,6 +11,7 @@ import type * as delta from 'lib0/delta';
 import { Fragment, type Node, type Schema } from 'prosemirror-model';
 import { columnOfCell } from '../model/table-columns.js';
 import { diffFragments } from '../utils/fragment-diff.js';
+import { isString } from '../utils/value-guards.js';
 import { type AnyDelta, deltaToNode, nodeToDelta } from './delta.js';
 import { mergedCell, type ReadBlock, readBlocks } from './table-read.js';
 
@@ -29,8 +30,7 @@ export function tablesOf(root: Y.Type): (id: string) => Y.Type | undefined {
       if (item.deleted || !(item.content instanceof Y.ContentType)) continue;
       const child = item.content.type;
       const id: unknown = child.getAttr('dataId');
-      if (String(child.name) === 'table' && typeof id === 'string' && !found?.has(id))
-        found?.set(id, child);
+      if (String(child.name) === 'table' && isString(id) && !found?.has(id)) found?.set(id, child);
       walk(child);
     }
   };
@@ -52,7 +52,7 @@ function roomCells(row: Y.Type): { cells: (Y.Type | null)[]; byColumn: Map<strin
     cells.push(child instanceof Y.Type ? child : null);
     if (!(child instanceof Y.Type)) continue;
     const column: unknown = child.getAttr('column');
-    if (typeof column !== 'string') continue;
+    if (!isString(column)) continue;
     const held = byColumn.get(column);
     if (held) held.push(index);
     else byColumn.set(column, [index]);

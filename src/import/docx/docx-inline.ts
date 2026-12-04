@@ -6,6 +6,7 @@
 // out with a warning; so is the result of a field it has no node for, which stays as text.
 
 import type { StoredMark, StoredNode } from '../../model/format/document-format.js';
+import { isString } from '../../utils/value-guards.js';
 import type { ImportWarnings } from '../import-warnings.js';
 import { joinText, textNode, withMark } from '../stored-inline.js';
 import {
@@ -121,7 +122,7 @@ type RunChildReader = (
 
 // Text, its edge white space dropped unless it is preserved (`xml:space="preserve"`), as Word does.
 const text: RunChildReader = (element, reading, marks) => {
-  const all = element.children.filter((child) => typeof child === 'string').join('');
+  const all = element.children.filter((child) => isString(child)).join('');
   const raw = element.attrs['xml:space'] === 'preserve' ? all : all.replaceAll(EDGE_SPACE, '');
   return [textNode(shownText(raw, reading.open.run, reading.warnings), marks)];
 };

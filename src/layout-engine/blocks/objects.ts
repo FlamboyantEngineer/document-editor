@@ -6,6 +6,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { parseObjectLayout } from '../../model/schema/object-layout.js';
+import { isNumber, isString } from '../../utils/value-guards.js';
 import { type MathLayouts, placeMath } from '../math-atoms.js';
 import type { TextAlign } from '../typography.js';
 import { type BlockContext, type Laid, laid, notLaid } from './context.js';
@@ -13,8 +14,8 @@ import { linkedCodeFigure } from './linked-code.js';
 import { continuedCaptionGrowth, layTextBlock } from './text-blocks.js';
 
 function sizeAttr(value: unknown): number {
-  const size = typeof value === 'string' ? Number(value) : value;
-  return typeof size === 'number' && Number.isFinite(size) && size > 0 ? size : 0;
+  const size = isString(value) ? Number(value) : value;
+  return isNumber(size) && Number.isFinite(size) && size > 0 ? size : 0;
 }
 
 /**

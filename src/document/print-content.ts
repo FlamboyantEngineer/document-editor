@@ -15,6 +15,7 @@ import type { ResolveImage } from '../engine/print-images.js';
 import { PRINT_MARKER_RULES } from '../engine/print-view.js';
 import { signatureSvgMarkup, type TemplateFile, templateProperties } from '../model/index.js';
 import { type CitationHref, referencePrintHref } from '../model/schema/reference-mark.js';
+import { isString } from '../utils/value-guards.js';
 import {
   isPrintElement,
   type PrintElement,
@@ -109,7 +110,7 @@ export function numberFootnotes(
     const shows = marker ? element : element.children.find(isPrintElement);
     if (!marker && !element.attrs.has('data-footnote-entry')) continue;
     element.attrs.set('data-footnote-number', number);
-    element.attrs.set(typeof tooltip === 'string' ? tooltip : 'title', `Footnote ${number}`);
+    element.attrs.set(isString(tooltip) ? tooltip : 'title', `Footnote ${number}`);
     // A number counted on its page is drawn in a box of the one digit it was laid out with.
     const text = { text: number };
     if (shows)

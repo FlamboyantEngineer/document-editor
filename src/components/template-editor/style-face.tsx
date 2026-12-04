@@ -19,6 +19,7 @@ import {
   PropertyStripCell,
 } from '@flamboyantengineer/ui-components/property-panel';
 import { SegmentedChoice } from '@flamboyantengineer/ui-components/segmented-choice';
+import { isBoolean, isNumber, isString } from '../../utils/value-guards.js';
 import { Field, type StyleScope, styleValue } from './style-fields.js';
 
 // A face toggle that cycles inherited, on, off and inherited again; while inherited it shows the
@@ -56,8 +57,8 @@ function FaceToggle({
   );
 }
 
-const asFlag = (value: unknown) => (typeof value === 'boolean' ? value : null);
-const asBold = (value: unknown) => (typeof value === 'number' ? value >= 600 : null);
+const asFlag = (value: unknown) => (isBoolean(value) ? value : null);
+const asBold = (value: unknown) => (isNumber(value) ? value >= 600 : null);
 
 /** The weight and slant toggles, and the underline one unless left out. */
 export function FaceToggles({
@@ -125,8 +126,8 @@ export function AlignRow({
 }) {
   const { labels } = scope.context;
   const alignment = styleValue(scope, ['alignment']);
-  const own = typeof alignment.own === 'string' ? alignment.own : null;
-  const inherited = typeof alignment.inherited === 'string' ? alignment.inherited : null;
+  const own = isString(alignment.own) ? alignment.own : null;
+  const inherited = isString(alignment.inherited) ? alignment.inherited : null;
   const aligns = ALIGNMENTS.map((id) => ({
     value: id,
     label: labels.alignments[id],

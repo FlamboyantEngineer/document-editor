@@ -7,6 +7,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Command, EditorState } from 'prosemirror-state';
 import type { CommentTarget, CommentTargetRange } from '../host/index.js';
+import { isString } from '../utils/value-guards.js';
 import {
   commentAnchorByThread,
   commentAnchors,
@@ -132,9 +133,9 @@ function byTextBlock(doc: ProseMirrorNode, { from, to }: CommentRange): CommentR
 // A text block's element id: its own, or a footnote's text, which has none, by its footnote's id.
 function elementOf(block: ProseMirrorNode): string | null {
   const id: unknown = block.attrs.dataId;
-  if (typeof id === 'string' && id) return id;
+  if (isString(id) && id) return id;
   const footnote: unknown = block.type.name === 'footnote_entry' ? block.attrs.footnoteId : null;
-  return typeof footnote === 'string' && footnote ? footnote : null;
+  return isString(footnote) && footnote ? footnote : null;
 }
 
 // The target of ranges, each cut to the text blocks it covers, every one with an element id.

@@ -4,6 +4,7 @@
 
 import type { CommentEntry, CommentThread } from '../../host/comment-adapters.js';
 import type { DocumentFile, StoredMark, StoredNode } from '../../model/format/document-format.js';
+import { isString } from '../../utils/value-guards.js';
 import { childElements, findElements, type XmlElement } from '../xml-read.js';
 
 /** A document's comments: the mark each comment's range takes, and the threads. */
@@ -54,8 +55,7 @@ function quotes(file: DocumentFile): Map<string, string> {
     for (const node of nodes) {
       for (const mark of node.marks ?? []) {
         const thread = mark.type === 'comment' ? mark.attrs?.thread : null;
-        if (typeof thread === 'string')
-          found.set(thread, `${found.get(thread) ?? ''}${node.text ?? ''}`);
+        if (isString(thread)) found.set(thread, `${found.get(thread) ?? ''}${node.text ?? ''}`);
       }
       walk(node.content ?? []);
     }

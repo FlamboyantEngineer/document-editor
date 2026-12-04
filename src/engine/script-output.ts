@@ -9,6 +9,7 @@ import {
   type ScriptSignature,
   type StoredContent,
 } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
 
 /** A script block of a document, by its element id. */
 export interface ScriptBlockAt {
@@ -23,7 +24,7 @@ export function listScriptBlocks(doc: ProseMirrorNode): ScriptBlockAt[] {
   doc.descendants((node, pos) => {
     if (node.type.name !== 'script_block') return !node.isTextblock;
     const id = node.attrs.dataId as unknown;
-    if (typeof id === 'string' && id) found.push({ id, pos, node });
+    if (isString(id) && id) found.push({ id, pos, node });
     return false;
   });
   return found;

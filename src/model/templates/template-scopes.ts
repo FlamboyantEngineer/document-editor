@@ -2,6 +2,7 @@
 // page regions sit from the content, its footnote settings, and the custom properties its captions
 // and footnotes set.
 
+import { isBoolean, isString } from '../../utils/value-guards.js';
 import type {
   FontSettings,
   FootnoteSettings,
@@ -41,7 +42,7 @@ const HEADING_STYLES = [
  */
 export function sectionRestartsNumbering(section: TemplateSection | null | undefined): boolean {
   if (!section) return false;
-  if (typeof section.restartNumbering === 'boolean') return section.restartNumbering;
+  if (isBoolean(section.restartNumbering)) return section.restartNumbering;
   const styles = section.styles;
   return Boolean(styles?.paragraph) || HEADING_STYLES.some((name) => Boolean(styles?.[name]));
 }
@@ -123,10 +124,7 @@ function fontEntries(
     [`${prefix}-family`, font?.font ? resolveFontStack(font.font, '', fontStacks) || null : null],
     [`${prefix}-size`, cssSize(font?.size)],
     [`${prefix}-weight`, cssWeight(font?.weight)],
-    [
-      `${prefix}-style`,
-      typeof font?.italic === 'boolean' ? (font.italic ? 'italic' : 'normal') : null,
-    ],
+    [`${prefix}-style`, isBoolean(font?.italic) ? (font.italic ? 'italic' : 'normal') : null],
   ];
 }
 
@@ -150,9 +148,7 @@ export function buildCaptionCssVarEntries(
     const continued: CssVarEntry[] = [
       [
         `--doc-${cssKind}-caption-continued`,
-        typeof suffix === 'string'
-          ? `"${escapeCssContent(normalizeCaptionContinuedSuffix(suffix))}"`
-          : null,
+        isString(suffix) ? `"${escapeCssContent(normalizeCaptionContinuedSuffix(suffix))}"` : null,
       ],
     ];
     return [

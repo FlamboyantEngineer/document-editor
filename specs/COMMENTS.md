@@ -58,7 +58,7 @@ Verification: `src/engine/comments.test.ts`
 The editing plugins shall keep an index of the comment anchors (`createCommentAnchors`) that follows each change by scanning only the text blocks it touches, so typing walks no document, and `commentAnchors(state)` shall give the anchors `listCommentAnchors` gives, from the index, or from the document without it. The margin, the comments panel and the handle read the anchors from it.
 
 Implementation: `src/engine/comment-anchors.ts`, `src/engine/document-editing.ts`
-Verification: `src/engine/comment-anchors.test.ts`
+Verification: `src/engine/comment-anchors.test.ts`, `src/engine/comment-anchors-perf.test.ts`
 
 ### DOCE-COMMENTS-1.9 - The active anchor
 

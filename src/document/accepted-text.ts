@@ -6,6 +6,7 @@ import { shownText } from '../engine/search-text.js';
 import { breakOf } from '../engine/suggested-breaks.js';
 import { type DocumentValues, storedValues } from '../model/document-values.js';
 import { isCaptionNode } from '../model/schema/caption-content.js';
+import { isString } from '../utils/value-guards.js';
 
 // The character search reads an inline object that shows no text as.
 const OBJECT = '\uFFFC';
@@ -21,7 +22,7 @@ function inlineText(node: ProseMirrorNode, values: DocumentValues): string {
 // The code a linked code block holds, a line per line.
 function linkedCodeText(node: ProseMirrorNode): string[] {
   const { code } = node.attrs;
-  if (node.type.name !== 'linked_code_block' || typeof code !== 'string') return [];
+  if (node.type.name !== 'linked_code_block' || !isString(code)) return [];
   return code.split('\n').filter((line) => line.trim());
 }
 

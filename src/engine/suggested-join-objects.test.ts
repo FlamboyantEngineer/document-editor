@@ -3,6 +3,7 @@ import { EditorState, type Transaction } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
 import {
   acceptAllSuggestions,
   acceptSuggestion,
@@ -83,7 +84,7 @@ function shape(doc: ProseMirrorNode): string[] {
     const kind: unknown = node.attrs.suggestionSplitKind;
     const pending = node.attrs.suggestionBreak as { change: string } | null;
     const lead = pending ? (pending.change === 'insert' ? '¶+' : '¶-') : '';
-    const name = typeof kind === 'string' ? `${node.type.name}[${kind}]` : node.type.name + lead;
+    const name = isString(kind) ? `${node.type.name}[${kind}]` : node.type.name + lead;
     shown.push(node.isTextblock ? `${name} ${node.textContent}` : name);
     return !node.isTextblock && !kind;
   });

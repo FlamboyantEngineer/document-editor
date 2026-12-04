@@ -3,6 +3,7 @@
 // stored node without them cannot be read, and the reader says why (DOCE-FORMAT-1.5).
 
 import type { NodeType } from 'prosemirror-model';
+import { isFunction, isString } from '../../utils/value-guards.js';
 import { cloneJson } from '../clone-json.js';
 import { STORED_NODE_TYPES, storedAttrName } from './document-format.js';
 
@@ -22,13 +23,13 @@ const isRecord = (value: unknown): value is Attrs =>
  */
 export function kindProblem(attribute: unknown, value: unknown): string | null {
   const validate: unknown = isRecord(attribute) ? attribute.validate : undefined;
-  if (typeof validate === 'string') {
+  if (isString(validate)) {
     const kinds = validate.split('|');
     return kinds.includes(value === null ? 'null' : typeof value)
       ? null
       : `it must be ${kinds.join(' or ')}`;
   }
-  if (typeof validate !== 'function') return null;
+  if (!isFunction(validate)) return null;
   try {
     (validate as (value: unknown) => void)(value);
     return null;

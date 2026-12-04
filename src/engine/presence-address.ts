@@ -4,6 +4,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
+import { isString } from '../utils/value-guards.js';
 
 /**
  * A place in the document by address: an element, by its id, and an offset in its text, where each
@@ -23,7 +24,7 @@ export interface PresenceRange {
 
 const idOf = (node: ProseMirrorNode): string | null => {
   const id: unknown = node.attrs.dataId;
-  return typeof id === 'string' && id !== '' ? id : null;
+  return isString(id) && id !== '' ? id : null;
 };
 
 // The offset in a text block's text of a position `parentOffset` into its content.

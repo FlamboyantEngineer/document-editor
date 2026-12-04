@@ -15,6 +15,7 @@ import {
   MATH_STRUCTURES,
   MATH_SYMBOLS,
 } from '../../model/format/docx/word-math.js';
+import { isString } from '../../utils/value-guards.js';
 import type { ImportWarnings } from '../import-warnings.js';
 import { textNode } from '../stored-inline.js';
 import {
@@ -66,7 +67,7 @@ const group = (latex: string) => (/^(.|\\[a-zA-Z]+)$/u.test(latex) ? latex : `{$
 
 const textOf = (element: XmlElement | null) =>
   childElements(element, 'm:t')
-    .flatMap((text) => text.children.filter((child) => typeof child === 'string'))
+    .flatMap((text) => text.children.filter((child) => isString(child)))
     .join('');
 
 // The value of a structure's property, such as `m:chr` in `m:naryPr`; undefined when unset.

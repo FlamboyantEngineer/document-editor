@@ -1,6 +1,7 @@
 // A footnote is read at its first marker, while entries retain the position of the text itself.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { isString } from '../../utils/value-guards.js';
 import { documentRegions, type RegionKind } from '../schema/document-structure.js';
 
 interface NoteBody {
@@ -23,14 +24,14 @@ export function catalogFootnotes(doc: ProseMirrorNode): CatalogFootnotes {
   for (const region of documentRegions(doc, noteRegions)) {
     region.node.forEach((node, offset) => {
       const id = idOf(node);
-      if (typeof id !== 'string' || !id || bodies.has(id)) return;
+      if (!isString(id) || !id || bodies.has(id)) return;
       bodies.set(id, { node, pos: region.pos + 1 + offset, parent: region.node });
     });
   }
   return {
     take(marker) {
       const id = idOf(marker);
-      if (typeof id !== 'string') return undefined;
+      if (!isString(id)) return undefined;
       const note = bodies.get(id);
       bodies.delete(id);
       return note;

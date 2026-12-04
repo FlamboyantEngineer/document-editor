@@ -7,6 +7,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { Decoration, DecorationSet } from 'prosemirror-view';
+import { isString } from '../utils/value-guards.js';
 import type { VersionChange } from './version-compare.js';
 import { deletedBlockWidgets } from './version-deleted-widgets.js';
 import { deletedWords, OWN } from './version-deleted-words.js';
@@ -190,7 +191,7 @@ function textDecorations(
 // text, or the older object drawn as the document draws it.
 function previousObject({ from, previous }: ChangeLineMark): Decoration[] {
   const line = (element: HTMLElement) => element.setAttribute(LINE_ATTR, 'deletion');
-  if (typeof previous === 'string') {
+  if (isString(previous)) {
     const key = `del-object-${String(from)}-${previous}`;
     return deletedWords({ pos: from, texts: [previous], key, own: true, mark: line });
   }

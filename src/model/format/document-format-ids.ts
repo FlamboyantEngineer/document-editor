@@ -1,6 +1,7 @@
 // Element ids in a stored document, checked and assigned without the editor, so a server can
 // check a document it is given and give ids to one it builds, the way the editor does (DOCE-EDITING-1).
 
+import { isString } from '../../utils/value-guards.js';
 import { cloneJson } from '../clone-json.js';
 import { ELEMENT_ID_PATTERN } from '../element-id.js';
 import type { DocumentFile, StoredMark, StoredNode } from './document-format.js';
@@ -52,7 +53,7 @@ export function checkStoredIds(file: DocumentFile): StoredIdProblem[] {
   forEachElement(file, ({ node, path }) => {
     const id = node.attrs?.[idKey(node)];
     if (id === undefined || id === null) problems.push({ path, problem: 'missing', id });
-    else if (typeof id !== 'string' || !ELEMENT_ID_PATTERN.test(id)) {
+    else if (!isString(id) || !ELEMENT_ID_PATTERN.test(id)) {
       problems.push({ path, problem: 'invalid', id });
     } else if (seen.has(id)) problems.push({ path, problem: 'repeated', id });
     seen.add(id);
@@ -102,9 +103,9 @@ function collectCopyReferences(
     }
     for (const mark of node.marks ?? []) {
       const target = mark.attrs?.target;
-      if (mark.type !== 'reference' || typeof target !== 'string') continue;
+      if (mark.type !== 'reference' || !isString(target)) continue;
       const type = mark.attrs?.referenceType ?? 'internal-heading';
-      if (typeof type !== 'string' || !type.startsWith('internal-')) continue;
+      if (!isString(type) || !type.startsWith('internal-')) continue;
       const pending = references.get(target);
       if (pending) pending.push(mark);
       else references.set(target, [mark]);
@@ -137,7 +138,7 @@ export function copyDocumentFile(
     taken.add(fresh);
     const key = idKey(node);
     const old = node.attrs?.[key];
-    if (typeof old === 'string' && old) {
+    if (isString(old) && old) {
       for (const mark of references.get(old) ?? []) mark.attrs = { ...mark.attrs, target: fresh };
       references.delete(old);
     }

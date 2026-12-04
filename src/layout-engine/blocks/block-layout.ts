@@ -4,6 +4,7 @@
 // packer and the splitters read it unchanged (DOCE-PAGINATION-10.3).
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { isNumber } from '../../utils/value-guards.js';
 import {
   layLayoutSection,
   layList,
@@ -81,7 +82,7 @@ export function createBlockLayout(options: BlockLayoutOptions): BlockLayout {
     const place = at.width > 0 ? at : { ...at, width: 0 };
     const height = options.ruleSizes?.block(node, place.width, place.scope ?? null);
     // A block its rule sizes, moved whole; one whose rule failed takes no room (DOCE-PAGINATION-14.1).
-    if (typeof height === 'number') return laid({ node, height, marginTop: 0, marginBottom: 0 });
+    if (isNumber(height)) return laid({ node, height, marginTop: 0, marginBottom: 0 });
     const lay = Object.hasOwn(LAYS, node.type.name) ? LAYS[node.type.name] : undefined;
     if (!lay) return notLaid(node, `${node.type.name} is not laid out by the engine yet`);
     return lay(contextOf(place, parent), node);

@@ -11,6 +11,7 @@ import {
   Slice,
 } from 'prosemirror-model';
 import { ReplaceStep, Transform } from 'prosemirror-transform';
+import { isString } from '../../utils/value-guards.js';
 import {
   type FacingBlocks,
   matchFragmentParts,
@@ -305,7 +306,7 @@ function joinTableFigures(tr: Transform, pos: number, rules: FragmentRules) {
   const repeated = next?.firstChild;
   const later = next?.lastChild;
   if (!previous || !first || !repeated || !later || next.childCount !== 2) return;
-  const size = repeatedHeaderSize(first, later, typeof repeated.attrs.continuedText === 'string');
+  const size = repeatedHeaderSize(first, later, isString(repeated.attrs.continuedText));
   // Inside the first table after its rows, to inside the later one before its rows.
   tr.step(new ReplaceStep(pos - 2, pos + 2 + repeated.nodeSize, Slice.empty));
   if (size) tr.delete(pos - 2, pos - 2 + size);

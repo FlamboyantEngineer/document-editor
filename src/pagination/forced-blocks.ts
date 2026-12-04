@@ -12,6 +12,7 @@ import type { ParagraphNumber } from '../layout-engine/numbers.js';
 import { documentPages } from '../model/pagination/document-pages.js';
 import { isContinuationPlaceholder } from '../model/pagination/fragments.js';
 import { countPrefix } from '../utils/count-prefix.js';
+import { isNumber, isString } from '../utils/value-guards.js';
 import type { InsertedTexts } from './inserted-texts.js';
 import { isContinued } from './split-parts.js';
 import type { DrawnLines, PagesTextEngine } from './text-engine-types.js';
@@ -109,9 +110,7 @@ const continuingKept = new WeakMap<ProseMirrorNode, Continuing>();
 // A split block's part, by its element id and part index.
 const partKey = (node: ProseMirrorNode) => {
   const id: unknown = node.attrs.dataId;
-  return typeof id === 'string' && id
-    ? `${id}#${String(Number(node.attrs.splitPartIndex ?? 0))}`
-    : null;
+  return isString(id) && id ? `${id}#${String(Number(node.attrs.splitPartIndex ?? 0))}` : null;
 };
 
 /**
@@ -244,7 +243,7 @@ function topLevel(engine: PagesTextEngine, node: ProseMirrorNode, at: ForcedPlac
 // A later part of a split table or code block.
 function laterPart(holder: ProseMirrorNode | null): boolean {
   const part: unknown = holder?.attrs.splitPartIndex;
-  if (typeof part === 'number' && part > 0) return true;
+  if (isNumber(part) && part > 0) return true;
   return holder?.lastChild?.attrs.codeBlockContinued === true;
 }
 
@@ -253,7 +252,7 @@ function laterPart(holder: ProseMirrorNode | null): boolean {
 function hiddenCaption(node: ProseMirrorNode, holder: ProseMirrorNode | null): boolean {
   if (holder?.attrs.captionEnabled === false) return true;
   if (holder?.lastChild?.attrs.captionEnabled === false) return true;
-  return laterPart(holder) && typeof node.attrs.continuedText !== 'string';
+  return laterPart(holder) && !isString(node.attrs.continuedText);
 }
 
 // A caption inside a container, on the lines the container's layout gave it: a later part's shows

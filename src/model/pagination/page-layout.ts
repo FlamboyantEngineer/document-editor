@@ -3,6 +3,7 @@
 // its type's split, which the editor provides because splitting measures text.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { isFunction } from '../../utils/value-guards.js';
 import { splitCode } from './code-split.js';
 import {
   type ContainerMeasurement,
@@ -211,7 +212,7 @@ export function stackedHeight(blocks: readonly LayoutBlock[]): number {
 }
 
 function resolvePageHeight(pageHeight: PageHeight, blocks: readonly LayoutBlock[], index: number) {
-  const height = typeof pageHeight === 'function' ? pageHeight(blocks, index) : pageHeight;
+  const height = isFunction(pageHeight) ? pageHeight(blocks, index) : pageHeight;
   return Number.isFinite(height) && height > 0 ? height : 1;
 }
 

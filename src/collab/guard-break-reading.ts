@@ -4,6 +4,7 @@
 import type { Node } from 'prosemirror-model';
 import { breakOf } from '../engine/suggested-breaks.js';
 import type { Suggestion } from '../engine/suggestion-decisions.js';
+import { isString } from '../utils/value-guards.js';
 
 // A range of a document, with the suggestion whose text alone is read in it, if any.
 interface Span {
@@ -31,7 +32,7 @@ function breaksById(content: Node): Map<string, string> {
   const found = breaks;
   content.descendants((node) => {
     const id = breakOf(node)?.id;
-    if (id && typeof node.attrs.dataId === 'string') found.set(node.attrs.dataId, id);
+    if (id && isString(node.attrs.dataId)) found.set(node.attrs.dataId, id);
     return !node.isTextblock;
   });
   breaksRead.set(content, found);

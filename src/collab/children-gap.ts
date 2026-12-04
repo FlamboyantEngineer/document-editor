@@ -6,6 +6,7 @@
 
 import * as delta from 'lib0/delta';
 import type { Fragment, Node, NodeType } from 'prosemirror-model';
+import { isString } from '../utils/value-guards.js';
 import { type AnyDelta, nodeToDelta } from './delta.js';
 import { passed } from './flow-diff.js';
 import { matchUnits } from './kept-text.js';
@@ -26,13 +27,13 @@ interface ChildrenGap {
 
 const idOf = (node: Node): string | null => {
   const id: unknown = node.attrs['dataId'];
-  return typeof id === 'string' && id !== '' ? id : null;
+  return isString(id) && id !== '' ? id : null;
 };
 
 // A footnote's entry holds no element id: its footnote's id names it.
 const footnoteOf = (node: Node): string | null => {
   const id: unknown = node.attrs['footnoteId'];
-  return node.isBlock && typeof id === 'string' && id !== '' ? `#${id}` : null;
+  return node.isBlock && isString(id) && id !== '' ? `#${id}` : null;
 };
 
 // What pairs a child with another: its type and the first element id it holds, or its type alone.

@@ -3,6 +3,7 @@ import * as delta from 'lib0/delta';
 import type { NodeType, Schema } from 'prosemirror-model';
 import { FRAGMENT_RULES } from '../model/pagination/fragments.js';
 import { COLUMN_ATTR, COLUMNS_ATTR } from '../model/table-columns.js';
+import { isString } from '../utils/value-guards.js';
 import { type AnyDelta, isWholeRecordAttr, keyedAttrOf } from './delta.js';
 import { isGuardFormatRecord, isGuardProposalMark } from './guard-format.js';
 import { IN_KEY, isWrapper, MARKER, TYPE_KEY } from './room-layout.js';
@@ -30,9 +31,9 @@ function isBreakRecord(value: unknown): boolean {
   const { change, id, author, ...rest } = value as Record<string, unknown>;
   return (
     (change === 'insert' || change === 'delete') &&
-    typeof id === 'string' &&
+    isString(id) &&
     id.length > 0 &&
-    (author === null || (typeof author === 'string' && author.length > 0)) &&
+    (author === null || (isString(author) && author.length > 0)) &&
     Object.keys(rest).length === 0
   );
 }
@@ -52,9 +53,9 @@ function hasKnownSplit(type: Y.Type): boolean {
   if (kind === null || kind === undefined) return true;
   if (kind !== 'insertion' && kind !== 'deletion') return false;
   const id: unknown = type.getAttr('suggestionSplitId');
-  if (typeof id !== 'string' || !id) return false;
+  if (!isString(id) || !id) return false;
   const author: unknown = type.getAttr('dataAuthor');
-  return kind !== 'insertion' || (typeof author === 'string' && author.length > 0);
+  return kind !== 'insertion' || (isString(author) && author.length > 0);
 }
 
 // What only the pages set, as each type's value when whole: the attributes its fragment rule gives
@@ -89,7 +90,7 @@ function hasPageOnlyAttr(type: Y.Type, name: string): boolean {
 
 // One key of a record attribute (`values.document.name`, `columns.<id>`), which holds a text.
 const isStoredKey = (name: string | number, value: unknown) =>
-  typeof name === 'string' && keyedAttrOf(name) !== null && typeof value === 'string';
+  isString(name) && keyedAttrOf(name) !== null && isString(value);
 
 // The node type a shared type holds: the top node at the root, a marker's by its `#type` (a
 // textblock), or the one it is named for (DOCE-COLLAB-6.10).
@@ -210,8 +211,8 @@ function hasKnownMetadata(scope: RoomScope): boolean {
   if (typeof template !== 'object' || Array.isArray(template)) return false;
   const pin = template as Record<string, unknown>;
   return (
-    typeof pin.id === 'string' &&
-    typeof pin.revision === 'string' &&
+    isString(pin.id) &&
+    isString(pin.revision) &&
     Object.keys(pin).every((key) => key === 'id' || key === 'revision')
   );
 }
@@ -238,7 +239,7 @@ function isPlacedCell(cell: Y.Type, transaction: Y.Transaction): boolean {
   const table = cell.parent?.parent;
   if (!(table instanceof Y.Type) || !namesColumns(table)) return true;
   const column: unknown = cell.getAttr(COLUMN_ATTR);
-  if (typeof column !== 'string') return false;
+  if (!isString(column)) return false;
   const key = table._map.get(`${COLUMNS_ATTR}.${column}`);
   if (!key) return false;
   const { insertSet, deleteSet } = transaction;

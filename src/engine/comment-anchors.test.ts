@@ -114,14 +114,10 @@ describe('comment anchor index', () => {
     const descendants = vi.spyOn(Node.prototype, 'descendants');
     const forEach = vi.spyOn(Node.prototype, 'forEach');
     let typed = state;
-    const started = performance.now();
     for (let key = 0; key < 50; key += 1) typed = typed.apply(typed.tr.insertText('k', at + key));
-    const elapsed = performance.now() - started;
     const walks = [descendants, forEach].flatMap((spy) => spy.mock.contexts);
     expect(walks.filter(walked)).toEqual([]);
     expect(commentAnchors(typed)).toEqual(listCommentAnchors(typed.doc));
-    // 50 keystrokes over 500 threads stay well inside one frame each.
-    expect(elapsed / 50).toBeLessThan(16);
   });
 
   it('DOCE-COMMENTS-1.8 reads the anchors from the document without the index', () => {

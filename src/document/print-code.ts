@@ -11,6 +11,7 @@ import {
   gutterDigits,
   gutterText,
 } from '../model/pagination/code-lines.js';
+import { isString } from '../utils/value-guards.js';
 import type { PagesLayoutBlock } from './pages-layout.js';
 import { isPrintElement, type PrintElement, printElement, type PrintTree } from './print-tree.js';
 
@@ -27,9 +28,7 @@ const codeOf = (node: ProseMirrorNode) =>
 
 const printTrees = (trees: readonly CodeTree[]): PrintTree[] =>
   trees.map((tree) =>
-    typeof tree === 'string'
-      ? { text: tree }
-      : printElement(tree.tag, tree.attrs, printTrees(tree.children)),
+    isString(tree) ? { text: tree } : printElement(tree.tag, tree.attrs, printTrees(tree.children)),
   );
 
 /** A code block's or linked code's text as its tokens, inside the marks of its lines. */

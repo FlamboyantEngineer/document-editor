@@ -1,5 +1,6 @@
 // The notes of a footnote part: which entries are notes, and each paragraph's own text.
 
+import { isString } from '../../utils/value-guards.js';
 import { childElement, childElements, type XmlElement } from '../xml-read.js';
 
 const NOTE_SEPARATORS = new Set(['separator', 'continuationSeparator', 'continuationNotice']);
@@ -19,7 +20,7 @@ export function notesById(root: XmlElement | null | undefined): Map<string, XmlE
  */
 export function withoutReferenceRuns(paragraph: XmlElement): XmlElement {
   const isReference = (child: XmlElement | string) =>
-    typeof child !== 'string' &&
+    !isString(child) &&
     child.name === 'w:r' &&
     childElement(childElement(child, 'w:rPr'), 'w:rStyle')?.attrs['w:val'] === 'FootnoteReference';
   return { ...paragraph, children: paragraph.children.filter((child) => !isReference(child)) };

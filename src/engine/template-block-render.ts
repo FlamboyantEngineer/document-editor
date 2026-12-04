@@ -11,6 +11,7 @@ import {
 } from 'prosemirror-model';
 import type { Transform } from 'prosemirror-transform';
 import { storedValue } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
 import { identifyOutput, outputIds, sameOutputContent } from './script-output.js';
 
 /** The text a template block shows for a variable's key; empty for none. */
@@ -98,7 +99,7 @@ export function renderInput(node: ProseMirrorNode, doc: ProseMirrorNode): string
 // stale one. `null` for a block with no id.
 function idSeed(node: ProseMirrorNode, doc: ProseMirrorNode): string | null {
   const id = node.attrs.dataId as unknown;
-  return typeof id === 'string' && id ? `${id}\n${renderInput(node, doc)}` : null;
+  return isString(id) && id ? `${id}\n${renderInput(node, doc)}` : null;
 }
 
 /**

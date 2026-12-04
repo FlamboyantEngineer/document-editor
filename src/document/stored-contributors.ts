@@ -3,6 +3,7 @@
 
 import type { DocumentFile, StoredNode } from '../model/index.js';
 import { sameStored } from '../session/stored-equality.js';
+import { isString } from '../utils/value-guards.js';
 import { storedElementId, walkStoredFile } from './stored-walk.js';
 
 /** Which contributors `storedContributors` lists. */
@@ -16,7 +17,7 @@ export interface StoredContributorsOptions {
 
 const authorOf = (value: { attrs?: Record<string, unknown> }): string | null => {
   const author = value.attrs?.author;
-  return typeof author === 'string' && author ? author : null;
+  return isString(author) && author ? author : null;
 };
 
 // Every element of a stored document by its id.

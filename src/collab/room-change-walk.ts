@@ -6,6 +6,7 @@
 import type { Mark, Node } from 'prosemirror-model';
 import { UNTRACKED_MARKS } from '../engine/format-change-marks.js';
 import { breakOf, type SuggestedBreak } from '../engine/suggested-breaks.js';
+import { isString } from '../utils/value-guards.js';
 import { readOncePerNode } from './node-readings.js';
 import {
   entryFootnote,
@@ -102,7 +103,7 @@ const hasMark = (marks: readonly Mark[], names: ReadonlySet<string>): boolean =>
 const sameValue = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 const authorOf = (attrs: Readonly<Record<string, unknown>>): string | null =>
-  typeof attrs.dataAuthor === 'string' ? attrs.dataAuthor : null;
+  isString(attrs.dataAuthor) ? attrs.dataAuthor : null;
 
 // The writer of a block's suggestion: the block's own author for a suggested insertion; for a
 // block suggested for deletion, which keeps its original author, the writer of its deletion marks,
@@ -125,7 +126,7 @@ const deletionWriters = readOncePerNode((doc: Node): ReadonlyMap<string, string 
   const writers = new Map<string, string | null>();
   doc.descendants((node) => {
     for (const mark of node.marks) {
-      if (mark.type.name !== 'deletion' || typeof mark.attrs.dataId !== 'string') continue;
+      if (mark.type.name !== 'deletion' || !isString(mark.attrs.dataId)) continue;
       const author = authorOf(mark.attrs);
       const known = writers.get(mark.attrs.dataId);
       writers.set(mark.attrs.dataId, known === undefined || known === author ? author : null);

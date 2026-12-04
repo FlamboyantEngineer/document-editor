@@ -20,6 +20,7 @@ import type {
   EmbedSourceAdapter,
 } from '../host/index.js';
 import { isInlineEmbed, readStoredContent } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
 import type { PasteFilter } from './clipboard.js';
 import { keepEmbeddedPresentation } from './embed-presentation.js';
 import { touchesEmbedSources } from './embed-sources.js';
@@ -149,7 +150,7 @@ export function applyEmbedUpdate(
       return true;
     }
     const id = node.attrs.dataId as unknown;
-    const identified = typeof id === 'string' && id ? identifyOutput(id, read) : read;
+    const identified = isString(id) && id ? identifyOutput(id, read) : read;
     const content = keepEmbeddedPresentation(node.content, identified);
     const same = sameOutputContent(node.content, content);
     const keys = ['snapshot', 'label', 'pinned'] as const;
@@ -190,7 +191,7 @@ export function setEmbedPinned(pos: number, pinned: boolean): Command {
 function placeNow(doc: ProseMirrorNode, asked: EmbedAt): number | null {
   const id = asked.node.attrs.dataId as unknown;
   const now =
-    typeof id === 'string' && id
+    isString(id) && id
       ? listEmbeds(doc).find((each) => each.node.attrs.dataId === id)
       : { pos: asked.pos, node: asked.pos < doc.content.size ? doc.nodeAt(asked.pos) : null };
   return now?.node?.eq(asked.node) ? now.pos : null;

@@ -2,6 +2,7 @@
 // they give the editor, run through the pages: on the canonical view, at canonical positions.
 
 import type { EditorProps, EditorView } from 'prosemirror-view';
+import { isFunction } from '../utils/value-guards.js';
 import { type CanonicalPluginsSource, handled, offered } from './canonical-plugins.js';
 
 type Props = EditorProps;
@@ -80,7 +81,7 @@ export function canonicalAttributes(source: CanonicalPluginsSource) {
     const merged: Record<string, string> = {};
     for (const plugin of canonical.plugins) {
       const prop = plugin.props.attributes;
-      const attrs = typeof prop === 'function' ? prop.call(plugin, canonical) : prop;
+      const attrs = isFunction(prop) ? prop.call(plugin, canonical) : prop;
       for (const [name, value] of Object.entries(attrs ?? {})) {
         if (name === 'class') merged.class = merged.class ? `${merged.class} ${value}` : value;
         else merged[name] ??= value;

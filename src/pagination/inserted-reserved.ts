@@ -10,6 +10,7 @@ import { Decoration, type DecorationSet, type EditorView } from 'prosemirror-vie
 import type { ReservedBox } from '../layout-engine/reserved-boxes.js';
 import { sectionScope } from '../model/pagination/document-pages.js';
 import { isElement } from '../utils/is-element.js';
+import { isFunction, isString } from '../utils/value-guards.js';
 import { forcedLinesKey } from './forced-lines.js';
 import type { PagesTextEngine } from './text-engine-types.js';
 
@@ -62,13 +63,13 @@ interface WidgetParts {
   readonly type: { readonly toDOM?: unknown };
 }
 
-const insertedWord = (spec: { insertedText?: unknown }) => typeof spec.insertedText === 'string';
+const insertedWord = (spec: { insertedText?: unknown }) => isString(spec.insertedText);
 
 // An inserted word's widget drawn again with its reserved clusters in boxes: its element keeps
 // its text, the clusters inside spans of it, and the widget's key names the boxes.
 function reservedWidget(widget: Decoration, boxes: readonly ReservedBox[]): Decoration | null {
   const toDOM = (widget as unknown as WidgetParts).type.toDOM;
-  if (typeof toDOM !== 'function') return null;
+  if (!isFunction(toDOM)) return null;
   const spec = widget.spec as { insertedText: string; key?: unknown };
   const word = spec.insertedText;
   const token = boxes.map((box) => `${String(box.from)}:${box.width.toFixed(3)}`).join(',');
@@ -78,7 +79,7 @@ function reservedWidget(widget: Decoration, boxes: readonly ReservedBox[]): Deco
       element.replaceChildren(...drawReservedText(element.ownerDocument, word, boxes));
     return element;
   };
-  const key = `${typeof spec.key === 'string' ? spec.key : word}|reserved:${token}`;
+  const key = `${isString(spec.key) ? spec.key : word}|reserved:${token}`;
   return Decoration.widget(widget.from, draw, { ...spec, key });
 }
 

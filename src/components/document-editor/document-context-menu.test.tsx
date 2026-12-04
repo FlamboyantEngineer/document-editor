@@ -13,6 +13,7 @@ import { createDocumentEditing, type EditAddress, listScriptBlocks } from '../..
 import { createSectionTextSelection } from '../../engine/section-text-selection.js';
 import { readDocumentFile, type TemplateFile } from '../../model/index.js';
 import { readDomSelection } from '../../utils/dom-selection.js';
+import { isFunction } from '../../utils/value-guards.js';
 import type { ContextMenuProvider } from './context-providers.js';
 import type { ContextTarget } from './context-target.js';
 import { EditorModal, type HostDialogProps } from './dialog-parts.js';
@@ -201,7 +202,7 @@ describe('DocumentContextMenu', () => {
       stateChanged.mockClear();
       await act(async () => read.resolve('Pasted'));
       const update = stateChanged.mock.calls[0]?.[0];
-      const changed = typeof update === 'function' ? update(pendingRead) : update;
+      const changed = isFunction(update) ? update(pendingRead) : update;
       expect(changed?.doc.textContent).toBe('Pasted both');
     } finally {
       restoreClipboard();

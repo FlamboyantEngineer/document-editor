@@ -1,6 +1,7 @@
 import type { Node } from 'prosemirror-model';
 import { breakOf } from '../engine/suggested-breaks.js';
 import { listSuggestions, type Suggestion } from '../engine/suggestion-decisions.js';
+import { isString } from '../utils/value-guards.js';
 import { endsBeforeBreak, endsInSameBlock } from './guard-anchor-ends.js';
 import { breakReading, holdsBreak, sameBlocks } from './guard-break-reading.js';
 import type { GuardPermissions } from './guard-comments.js';
@@ -222,7 +223,7 @@ const textOf = (content: Node, { from, to }: { from: number; to: number }) =>
 function struckSplitAt(content: Node, pos: number): string | null {
   const block = content.resolve(pos).parent;
   const id: unknown = block.attrs.suggestionSplitId;
-  return block.attrs.suggestionSplitKind === 'deletion' && typeof id === 'string' && id ? id : null;
+  return block.attrs.suggestionSplitKind === 'deletion' && isString(id) && id ? id : null;
 }
 
 // Whether a split or join is still pending in a document.

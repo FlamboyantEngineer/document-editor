@@ -9,6 +9,7 @@ import type { Mapping } from 'prosemirror-transform';
 import { splitPartOf } from '../model/pagination/split-part.js';
 import { isTableHeaderCopy } from '../model/pagination/table-header-copies.js';
 import { isHeaderRow, projectedHeaderRows } from '../model/pagination/table-headers.js';
+import { isString } from '../utils/value-guards.js';
 import { footnoteAt, footnoteCopies } from './footnote-positions.js';
 
 /** Which way a position is mapped: from the paged projection to the canonical document, or back. */
@@ -68,7 +69,7 @@ export function repeatedHeaderNear(
 /** The same header row in the same table continuation, at its original offset. */
 export function sameRepeatedHeaderIn($pos: ResolvedPos, doc: ProseMirrorNode): number | null {
   const header = repeatedHeaderAt($pos);
-  if (!header || typeof header.tableId !== 'string' || !header.tableId) return null;
+  if (!header || !isString(header.tableId) || !header.tableId) return null;
   let at: number | null = null;
   doc.descendants((node, pos) => {
     if (at !== null || node.isTextblock) return false;

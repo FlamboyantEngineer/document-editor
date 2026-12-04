@@ -1,4 +1,5 @@
 import type { Fragment, Node as ProseMirrorNode } from 'prosemirror-model';
+import { isString } from '../../utils/value-guards.js';
 import { splitPartOf } from './split-part.js';
 
 interface TextPart {
@@ -31,7 +32,7 @@ function pageTextParts(page: ProseMirrorNode): PageParts {
   page.descendants((node, pos, parent) => {
     if (!node.isTextblock) return true;
     const id: unknown = node.attrs.dataId;
-    if (typeof id !== 'string' || !id) return false;
+    if (!isString(id) || !id) return false;
     const index = splitPartOf(node) ?? 0;
     const key = `${node.type.name}:${id}`;
     const part = { node, pos, key, index, inBody: parent?.type.name === 'page_content' };

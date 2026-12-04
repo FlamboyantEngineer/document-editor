@@ -1,6 +1,7 @@
 // The custom properties a scope's text styles set: each style's font, color, line height, alignment
 // and spacing, and the list, table and code block settings that are not numbering.
 
+import { isBoolean } from '../../utils/value-guards.js';
 import type {
   ContentsLeader,
   TableSettings,
@@ -71,10 +72,10 @@ function textProperties(
   set(properties, `${prefix}-font-family`, resolveFontStack(text.font, '', fontStacks));
   set(properties, `${prefix}-font-size`, cssSize(text.size));
   set(properties, `${prefix}-font-weight`, cssWeight(text.weight));
-  if (typeof text.italic === 'boolean') {
+  if (isBoolean(text.italic)) {
     set(properties, `${prefix}-font-style`, text.italic ? 'italic' : 'normal');
   }
-  if (typeof text.underline === 'boolean') {
+  if (isBoolean(text.underline)) {
     set(properties, `${prefix}-text-decoration`, text.underline ? 'underline' : 'none');
   }
   set(properties, `${prefix}-color`, cssColor(text.color));
@@ -142,7 +143,7 @@ function leaderProperties(
   set(properties, `${prefix}-gap-before`, cssLength(leader?.gapBefore));
   set(properties, `${prefix}-gap-after`, cssLength(leader?.gapAfter));
   set(properties, `${prefix}-font-weight`, cssWeight(leader?.weight));
-  if (typeof leader?.italic === 'boolean') {
+  if (isBoolean(leader?.italic)) {
     set(properties, `${prefix}-font-style`, leader.italic ? 'italic' : 'normal');
   }
 }

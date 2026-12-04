@@ -2,6 +2,7 @@
 // it is on and its comments, and its suggestions, each with what it inserts and deletes. Both are
 // listed in the order of their place in the document.
 
+import { isString } from '../../../utils/value-guards.js';
 import { storedMathSource, type StoredNode } from '../document-format.js';
 import { escapeLineStart, escapeText } from './escape.js';
 import { text } from './writing.js';
@@ -121,7 +122,7 @@ function plainText(node: StoredNode): string {
 }
 
 const hasText = (node: StoredNode): boolean =>
-  typeof node.text === 'string' || (node.content ?? []).some(hasText);
+  isString(node.text) || (node.content ?? []).some(hasText);
 
 // Which part of a change a suggestion's mark or block kind adds to.
 const FIELDS: Readonly<Record<string, 'inserted' | 'deleted' | 'formatted'>> = {

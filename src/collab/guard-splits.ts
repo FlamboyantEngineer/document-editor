@@ -1,6 +1,7 @@
 import type { Mark, Node } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 import { identityAttributesOf } from '../model/schema/element-attributes.js';
+import { isString } from '../utils/value-guards.js';
 
 interface Placed {
   readonly node: Node;
@@ -23,7 +24,7 @@ function readSplits(doc: Node): ReadonlyMap<string, SuggestedSplit> {
   doc.descendants((node, pos) => {
     const id: unknown = node.attrs.suggestionSplitId;
     const kind: unknown = node.attrs.suggestionSplitKind;
-    if (typeof id === 'string' && id && (kind === 'deletion' || kind === 'insertion')) {
+    if (isString(id) && id && (kind === 'deletion' || kind === 'insertion')) {
       const split = splits.get(id) ?? { struck: [], inserted: [] };
       (kind === 'deletion' ? split.struck : split.inserted).push({ node, pos });
       splits.set(id, split);

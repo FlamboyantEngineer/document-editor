@@ -19,6 +19,7 @@ import { normalizeSignatureVector } from '../model/index.js';
 import { firstRowColumnWidths } from '../model/schema/object-layout.js';
 import { COLUMNS_ATTR } from '../model/table-columns.js';
 import { isElement } from '../utils/is-element.js';
+import { isBoolean } from '../utils/value-guards.js';
 import { editCaptionText, selectFigureOnImage } from './caption-editing.js';
 import { drawGutter, forcedLinesIn } from './code-gutter.js';
 import { paintCodeHighlights } from './code-highlighting.js';
@@ -246,7 +247,7 @@ function followDrag(view: EditorView, anchor: number): void {
 // inline nodes only, so typing over a selected block object, such as linked code, leaves it.
 function isReplacedOnType(node: ProseMirrorNode): boolean {
   const replaces = node.type.spec.replaceOnType as unknown;
-  return typeof replaces === 'boolean' ? replaces : node.isInline;
+  return isBoolean(replaces) ? replaces : node.isInline;
 }
 
 /** Which code shows line numbers. */

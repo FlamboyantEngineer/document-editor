@@ -15,6 +15,7 @@ import {
 import type { EditorProps } from 'prosemirror-view';
 import { TASK_BOX_CLASS } from '../model/index.js';
 import { pickIdentityAttrs } from '../model/schema/element-attributes.js';
+import { isBoolean } from '../utils/value-guards.js';
 import { bodyListsMatch, wrapBodyLists } from './body-list.js';
 import { isBodySelection } from './body-selection.js';
 import { sameList } from './list-joins.js';
@@ -24,7 +25,7 @@ type ClickOn = Parameters<NonNullable<EditorProps['handleClickOn']>>;
 
 /** Whether a list item is a checklist item, ticked or not. */
 export const isTaskItem = (node: ProseMirrorNode | null | undefined): boolean =>
-  node?.type.name === 'list_item' && typeof node.attrs.checked === 'boolean';
+  node?.type.name === 'list_item' && isBoolean(node.attrs.checked);
 
 // The depth of the innermost list item around a position, or -1.
 function itemDepth($pos: ResolvedPos): number {
@@ -100,7 +101,7 @@ export function toggleChecklist(bullets: NodeType): Command {
         if (list.node.type !== bullets)
           tr.setNodeMarkup(list.pos, bullets, pickIdentityAttrs(list.node.type, list.node.attrs));
         setChecked(tr, list, (item) =>
-          isChecklist ? null : typeof item.attrs.checked === 'boolean' ? item.attrs.checked : false,
+          isChecklist ? null : isBoolean(item.attrs.checked) ? item.attrs.checked : false,
         );
         dispatch(tr.scrollIntoView());
       }

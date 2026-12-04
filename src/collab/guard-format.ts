@@ -1,4 +1,5 @@
 import type { Mark, Schema } from 'prosemirror-model';
+import { isString } from '../utils/value-guards.js';
 
 const review = new Set([
   'insertion',
@@ -14,7 +15,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isRecordedMark(value: unknown, schema: Schema): boolean {
-  if (!isRecord(value) || typeof value.type !== 'string' || !isRecord(value.attrs)) return false;
+  if (!isRecord(value) || !isString(value.type) || !isRecord(value.attrs)) return false;
   if (Object.keys(value).some((key) => key !== 'type' && key !== 'attrs') || review.has(value.type))
     return false;
   const type = schema.marks[value.type];
@@ -26,14 +27,8 @@ function isRecordedMark(value: unknown, schema: Schema): boolean {
 
 /** Embedded formatting records obey the same declared schema as the content they can restore. */
 export function isGuardFormatRecord(value: unknown, schema: Schema): boolean {
-  if (!isRecord(value) || typeof value.type !== 'string' || !isRecord(value.attrs)) return false;
-  if (
-    typeof value.id !== 'string' ||
-    !value.id ||
-    typeof value.author !== 'string' ||
-    !value.author
-  )
-    return false;
+  if (!isRecord(value) || !isString(value.type) || !isRecord(value.attrs)) return false;
+  if (!isString(value.id) || !value.id || !isString(value.author) || !value.author) return false;
   const type = schema.nodes[value.type];
   return (
     type !== undefined &&
@@ -46,10 +41,9 @@ export function isGuardFormatRecord(value: unknown, schema: Schema): boolean {
 export function isGuardProposalMark(mark: Mark, schema: Schema): boolean {
   if (!['insertion', 'deletion', 'format_change'].includes(mark.type.name)) return true;
   const identified = [mark.attrs.dataId, mark.attrs.commentId].some(
-    (value) => typeof value === 'string' && value.length > 0,
+    (value) => isString(value) && value.length > 0,
   );
-  if (!identified || typeof mark.attrs.dataAuthor !== 'string' || !mark.attrs.dataAuthor)
-    return false;
+  if (!identified || !isString(mark.attrs.dataAuthor) || !mark.attrs.dataAuthor) return false;
   if (mark.type.name !== 'format_change') return true;
   const before: unknown = mark.attrs.before;
   const changed: unknown = mark.attrs.changed;
@@ -59,8 +53,7 @@ export function isGuardProposalMark(mark: Mark, schema: Schema): boolean {
     (changed === null ||
       (Array.isArray(changed) &&
         changed.every(
-          (name) =>
-            typeof name === 'string' && !review.has(name) && schema.marks[name] !== undefined,
+          (name) => isString(name) && !review.has(name) && schema.marks[name] !== undefined,
         )))
   );
 }

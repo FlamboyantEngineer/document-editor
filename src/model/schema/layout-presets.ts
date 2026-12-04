@@ -1,3 +1,4 @@
+import { isString } from '../../utils/value-guards.js';
 // The preset column layouts of a layout block. A layout block stores only its preset id; widths
 // come from this table, never from authored sizes. A preset id the client does not know (one added later) still renders
 // and edits as equal columns, so new presets need no schema change.
@@ -32,7 +33,7 @@ export function findDocumentLayoutPreset(id: unknown): DocumentLayoutPreset | nu
 
 /** The stored preset id, or the default for a blank or malformed value. */
 export function normalizeDocumentLayoutPresetId(value: unknown): string {
-  return typeof value === 'string' && /^[a-z0-9-]{1,40}$/.test(value)
+  return isString(value) && /^[a-z0-9-]{1,40}$/.test(value)
     ? value
     : DEFAULT_DOCUMENT_LAYOUT_PRESET;
 }

@@ -20,6 +20,7 @@ import { insertFootnote } from '../engine/footnotes.js';
 import { createSectionTextSelection } from '../engine/section-text-selection.js';
 import { isRemoteTransaction, isSystemChange, markDerived } from '../engine/transaction-kind.js';
 import { BASE_TEMPLATE, type DocumentFile } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
 import { readCollabChange } from './sync.js';
 
 const FILE: DocumentFile = {
@@ -268,7 +269,7 @@ describe('collab sync', () => {
     seeded?.descendants((node) => {
       if (node.isTextblock) ids.push(node.attrs.dataId);
     });
-    expect(ids.every((id) => typeof id === 'string' && /^[a-f0-9]{8}$/.test(id))).toBe(true);
+    expect(ids.every((id) => isString(id) && /^[a-f0-9]{8}$/.test(id))).toBe(true);
     await settle();
     expect(isSystemChange(editor.dispatched[0] ?? editor.state.tr)).toBe(true);
     expect(editor.state.doc.toJSON()).toEqual(seeded?.toJSON());

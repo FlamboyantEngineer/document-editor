@@ -22,6 +22,7 @@ import {
   type GlossaryEntry,
   prefillAbbreviation,
 } from '../../model/index.js';
+import { isString } from '../../utils/value-guards.js';
 import { applying, type DialogProps, EditorModal, titleOf } from './dialog-parts.js';
 import { runCommand } from './table-actions.js';
 
@@ -171,7 +172,7 @@ function useEntryPicker(glossary: GlossaryAdapter, labels: DialogProps['labels']
       autoFocus
       value={entry?.id ?? null}
       onChange={(id: Key | null) =>
-        setEntry(typeof id === 'string' ? (lookup.entries.get(id) ?? null) : null)
+        setEntry(isString(id) ? (lookup.entries.get(id) ?? null) : null)
       }
       loadItems={async (query, signal) => {
         const result = await hostResult(() => glossary.search(query, signal));

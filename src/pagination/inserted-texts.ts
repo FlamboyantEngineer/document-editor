@@ -8,6 +8,7 @@ import type { Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
 import type { EditorState, PluginKey } from 'prosemirror-state';
 import { type Decoration, DecorationSet } from 'prosemirror-view';
 import { insertedKey, type InsertedText } from '../layout-engine/inserted-text.js';
+import { isNumber, isString } from '../utils/value-guards.js';
 
 /** What a widget drawing an inserted word has in its spec. */
 interface InsertedSpec {
@@ -52,7 +53,7 @@ export function holdInsertedTexts() {
   };
 }
 
-const drawsInserted = (spec: InsertedSpec) => typeof spec.insertedText === 'string';
+const drawsInserted = (spec: InsertedSpec) => isString(spec.insertedText);
 
 // Whether a widget shows in a markup that shows suggestions as decided: not a suggestion's sign.
 const showsDecided = (widget: Decoration) => (widget.spec as InsertedSpec).insertedMarkup !== 'all';
@@ -94,7 +95,7 @@ function topLevelBlock($pos: ResolvedPos): { node: ProseMirrorNode; start: numbe
 // The widgets of one inserted text, ordered by their sides at the anchor.
 function groupedWords(offset: number, words: readonly Decoration[]): InsertedText {
   const specs = words.map((word) => word.spec as InsertedSpec);
-  const sides = specs.map((spec) => (typeof spec.side === 'number' ? spec.side : 0));
+  const sides = specs.map((spec) => (isNumber(spec.side) ? spec.side : 0));
   const order = sides.map((_, index) => index).sort((a, b) => (sides[a] ?? 0) - (sides[b] ?? 0));
   const alone = specs[0]?.alone;
   return {

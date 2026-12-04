@@ -3,6 +3,7 @@ import { EditorState, NodeSelection, TextSelection, type Transaction } from 'pro
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode, writeDocumentFile } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
 import { createBodySelection } from './body-selection.js';
 import {
   acceptAllSuggestions,
@@ -63,7 +64,7 @@ function shape(doc: ProseMirrorNode): string[] {
     if (['page_section', 'page', 'page_content'].includes(node.type.name)) return true;
     if (node.type.name.startsWith('page_')) return false;
     const kind: unknown = node.attrs.suggestionSplitKind;
-    const name = typeof kind === 'string' ? `${node.type.name}[${kind}]` : node.type.name;
+    const name = isString(kind) ? `${node.type.name}[${kind}]` : node.type.name;
     shown.push(node.isTextblock ? `${name} ${node.textContent}` : name);
     return !node.isTextblock;
   });

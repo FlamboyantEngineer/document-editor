@@ -27,6 +27,7 @@ import {
   type PageTextLines,
   type WrappedBlock,
 } from '../../../src/pagination/index.js';
+import { isString } from '../../../src/utils/value-guards.js';
 import { cousineFiles, LAB_FONT_REQUESTS, LAB_UNSERVED } from '../served-fonts.js';
 
 /** Where a caret goes at a fragment boundary: the head fragment's end or its continuation's start. */
@@ -245,7 +246,7 @@ function caretAtFragment(view: EditorView, type: string, edge: FragmentEdge): Fr
   const joined = joinDocumentPages(doc).mapping.map(at, edge === 'head-end' ? -1 : 1);
   placeCaret(view, doc === view.state.doc ? at : joined);
   const id: unknown = continuation.node.attrs.dataId;
-  return { elementId: typeof id === 'string' ? id : '', joined };
+  return { elementId: isString(id) ? id : '', joined };
 }
 
 // Each text block's content range in a document, placeholders left out.

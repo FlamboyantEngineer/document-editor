@@ -4,6 +4,7 @@
 
 import type { Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
 import { type RegionKind, regionKind } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
 import { type ChildCounts, sumChildren } from './child-sums.js';
 
 // Page headers and footers, which the template fills.
@@ -54,7 +55,7 @@ export function proofingTextKey({
 
 /** The block language overrides the document language. */
 export function proofingLanguage(node: ProseMirrorNode, fallback: string | null): string | null {
-  return typeof node.attrs.lang === 'string' ? node.attrs.lang : fallback;
+  return isString(node.attrs.lang) ? node.attrs.lang : fallback;
 }
 
 // Each block's text, kept for as long as the block is, so a long document is read again only where

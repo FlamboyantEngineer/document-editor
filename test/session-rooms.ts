@@ -25,6 +25,7 @@ import { restoreRoomDraft } from '../src/collab/offline.js';
 import { roomConnection } from '../src/collab/room-connection.js';
 import type { CollaborationAdapter } from '../src/host/session-adapters.js';
 import type { DocumentFile } from '../src/model/index.js';
+import { isFunction } from '../src/utils/value-guards.js';
 import { documentSchema } from './document-markup.js';
 
 /** A room's first state: a stored document, or a Yjs update the caller built, such as with threads. */
@@ -107,7 +108,7 @@ function startServer(
       },
       persistence,
       permissions: {
-        rulesFor: (room) => (typeof rules === 'function' ? rules(room) : (rules ?? null)),
+        rulesFor: (room) => (isFunction(rules) ? rules(room) : (rules ?? null)),
       },
       logger: host.logger,
       events: host.events,

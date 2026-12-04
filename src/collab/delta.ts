@@ -9,6 +9,7 @@ import * as delta from 'lib0/delta';
 import { Fragment, Mark, type MarkType, type Node, type Schema } from 'prosemirror-model';
 import { orderMarks } from '../model/schema/mark-order.js';
 import { asColumns, COLUMNS_ATTR } from '../model/table-columns.js';
+import { isString } from '../utils/value-guards.js';
 import { appendFlow, type FlowWriter, markerOf, readFlow, unitAt } from './flow.js';
 import { IN_KEY, isFlowContainer, TYPE_KEY, type Wrapper } from './room-layout.js';
 import { readTableRows } from './table-read.js';
@@ -95,7 +96,7 @@ const isKeyedOn = (node: Node, name: string): boolean =>
  * node or a table: it is read as nothing, replayed as nothing and refused by the guard.
  */
 export const isWholeRecordAttr = (name: string | number): boolean =>
-  typeof name === 'string' && KEYED_ATTRS.has(name);
+  isString(name) && KEYED_ATTRS.has(name);
 
 /** The record attribute a shared attribute name holds one key of, with the key; null for none. */
 export function keyedAttrOf(name: string): { attr: string; key: string } | null {
@@ -229,7 +230,7 @@ const childOf =
 // The id a node's stored attributes give it, when they give one.
 function idOf(attrs: Format): string | null {
   const id = attrs['dataId'];
-  return typeof id === 'string' && id !== '' ? id : null;
+  return isString(id) && id !== '' ? id : null;
 }
 
 /** Builds the node a delta describes; throws on a node type the schema does not have. */
@@ -286,7 +287,7 @@ function insertedNodes(
   at: { marks: readonly Mark[]; reading: DeltaReading; index: number },
 ) {
   return inserted.flatMap((child, offset) => {
-    if (typeof child === 'string') return child.length > 0 ? [schema.text(child, at.marks)] : [];
+    if (isString(child)) return child.length > 0 ? [schema.text(child, at.marks)] : [];
     const reading = { ...at.reading, shared: childOf(at.reading, at.index + offset) };
     const node = deltaToNode(schema, child as AnyDelta, reading);
     return [at.marks.length > 0 ? node.mark(at.marks) : node];

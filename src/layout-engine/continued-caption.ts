@@ -7,6 +7,7 @@ import type { TemplateFile } from '../model/format/template-format.js';
 import { normalizeCaptionContinuedSuffix } from '../model/schema/caption-text.js';
 import { templateScopeStyles } from '../model/templates/template-properties.js';
 import { findTemplateSection } from '../model/templates/template-sections.js';
+import { isString } from '../utils/value-guards.js';
 
 /** The template settings each repeated caption's suffix is read from. */
 const SUFFIX_KINDS: Readonly<Record<string, 'table' | 'codeBlock'>> = {
@@ -30,7 +31,7 @@ function captionContinuedSuffix(node: ProseMirrorNode, source: CaptionSource): s
   const { template, scope } = source;
   const section = scope ? findTemplateSection(template, scope) : null;
   const suffix: unknown = templateScopeStyles(template, section)[kind]?.caption?.continuedSuffix;
-  return typeof suffix === 'string' ? normalizeCaptionContinuedSuffix(suffix) : '';
+  return isString(suffix) ? normalizeCaptionContinuedSuffix(suffix) : '';
 }
 
 /**
@@ -42,7 +43,7 @@ export function continuedCaption(
   source: CaptionSource,
 ): { readonly node: ProseMirrorNode; readonly text: string } | null {
   const shown: unknown = node.attrs.continuedText;
-  if (typeof shown !== 'string') return null;
+  if (!isString(shown)) return null;
   const text = `${shown}${captionContinuedSuffix(node, source)}`;
   const content = text ? node.type.schema.text(text) : null;
   return { node: node.type.create({ ...node.attrs, continuedText: null }, content), text };

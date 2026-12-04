@@ -10,6 +10,7 @@ import { type ChildLayout, type LayoutBlock, readDocumentFile } from '../../mode
 import { createDocumentSchema } from '../../model/schema/document-schema.js';
 import { templatePageMetrics } from '../../model/templates/template-properties.js';
 import { findTemplateSection } from '../../model/templates/template-sections.js';
+import { isString } from '../../utils/value-guards.js';
 
 const schema = createDocumentSchema();
 const documents = join(dirname(fileURLToPath(import.meta.url)), '../../../test/fixtures/documents');
@@ -59,7 +60,7 @@ function sectionsOf(name: string): {
   const { doc } = readDocumentFile(file, schema);
   const sections: Section[] = [];
   doc.forEach((section) => {
-    const scope = typeof section.attrs.sectionName === 'string' ? section.attrs.sectionName : null;
+    const scope = isString(section.attrs.sectionName) ? section.attrs.sectionName : null;
     const page = templatePageMetrics(template, findTemplateSection(template, scope));
     const width = page.width - page.margins.left - page.margins.right;
     const blocks: ProseMirrorNode[] = [];

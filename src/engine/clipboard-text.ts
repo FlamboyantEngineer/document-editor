@@ -8,6 +8,7 @@ import type { EditorState } from 'prosemirror-state';
 import { CellSelection, TableMap } from 'prosemirror-tables';
 import type { EditorView } from 'prosemirror-view';
 import { catalogDocument, regionAt, regionKind, type TemplateFile } from '../model/index.js';
+import { isBoolean } from '../utils/value-guards.js';
 import { isReviewMark } from './clipboard-copies.js';
 import { contentsRowsAt } from './contents.js';
 
@@ -46,7 +47,7 @@ function listMarker($block: ResolvedPos): string {
     if ($block.node(level).type.name === 'list_item') nesting += 1;
   }
   const { checked } = $block.parent.attrs;
-  const box = typeof checked === 'boolean' ? (checked ? '\u2612' : '\u2610') : null;
+  const box = isBoolean(checked) ? (checked ? '\u2612' : '\u2610') : null;
   const marker =
     list.type.name === 'ordered_list'
       ? `${String(Number(list.attrs.order ?? 1) + index)}.`

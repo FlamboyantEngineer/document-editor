@@ -19,6 +19,7 @@ import { accessDrafts } from '../session/draft-access.js';
 import { type MergeConflict, mergeDocuments } from '../session/merge.js';
 import { resolveMergeConflict } from '../session/merge-conflicts.js';
 import { createTrailingTimer } from '../utils/trailing-timer.js';
+import { isString } from '../utils/value-guards.js';
 import { readRoomDocument, type RoomReadOptions } from './convert.js';
 import { CONTENT_TYPE, readContent } from './delta.js';
 import { diffNodes } from './diff.js';
@@ -36,7 +37,7 @@ const GENERATION_KEY = 'generation';
 /** The generation of the room a shared document was synced from, or null for none. */
 export function readRoomGeneration(doc: Y.Doc): string | null {
   const value: unknown = doc.get(ROOM_META_TYPE).getAttr(GENERATION_KEY);
-  return typeof value === 'string' && value !== '' ? value : null;
+  return isString(value) && value !== '' ? value : null;
 }
 
 /** Whether Yjs holds updates it could not integrate yet (DOCE-COLLAB-4.6). */

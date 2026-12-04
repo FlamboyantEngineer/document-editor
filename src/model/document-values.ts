@@ -4,6 +4,7 @@
 // they are saved, shared and versioned with the document; a value changes only by an edit.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { isString } from '../utils/value-guards.js';
 
 /** The text of each variable a document shows, by its key, such as `document.name`. */
 export type DocumentValues = Readonly<Record<string, string>>;
@@ -19,12 +20,12 @@ const NO_VALUES: DocumentValues = Object.freeze({});
 /** Whether a value is a record of variable texts. */
 export function isDocumentValues(value: unknown): value is DocumentValues {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  return Object.values(value).every((text) => typeof text === 'string');
+  return Object.values(value).every((text) => isString(text));
 }
 
 /** A language tag in its canonical form, such as `en-GB`; null for none or one that is not a tag. */
 export function canonicalLanguage(value: unknown): string | null {
-  if (typeof value !== 'string' || !value.trim()) return null;
+  if (!isString(value) || !value.trim()) return null;
   try {
     return Intl.getCanonicalLocales(value.trim())[0] ?? null;
   } catch {

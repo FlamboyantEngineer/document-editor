@@ -8,6 +8,7 @@ import {
 import type { LayoutBlock } from '../../model/index.js';
 import { createDocumentSchema } from '../../model/schema/document-schema.js';
 import { BASE_TEMPLATE } from '../../model/templates/base-template.js';
+import { isString } from '../../utils/value-guards.js';
 import { blockMetrics } from './metrics.js';
 import { fixedImageBox } from './objects.js';
 import type { BlockGeometry, BlockTextLayout } from './types.js';
@@ -120,7 +121,7 @@ describe('later parts of code', () => {
       ...standIn,
       layoutText: (line, at) => {
         const shown: unknown = line.attrs.continuedText;
-        if (typeof shown !== 'string') return standIn.layoutText(line, at);
+        if (!isString(shown)) return standIn.layoutText(line, at);
         const copy = line.type.create(null, schema.text(`${shown} (continued)`));
         return standIn.layoutText(copy, at);
       },

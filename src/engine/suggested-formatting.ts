@@ -22,6 +22,7 @@ import {
 } from 'prosemirror-transform';
 import { identityAttributesOf } from '../model/schema/element-attributes.js';
 import { addMarkInOrder } from '../model/schema/mark-order.js';
+import { isNumber, isString } from '../utils/value-guards.js';
 import { decideFormatChange } from './format-change-decisions.js';
 import {
   cannotRecordFormatting,
@@ -96,7 +97,7 @@ export function blockFormatOf(node: ProseMirrorNode): BlockFormatRecord | null {
   const record: unknown = node.attrs.suggestionFormat;
   if (!record || typeof record !== 'object') return null;
   const { id, type } = record as Partial<BlockFormatRecord>;
-  return typeof id === 'string' && typeof type === 'string' ? (record as BlockFormatRecord) : null;
+  return isString(id) && isString(type) ? (record as BlockFormatRecord) : null;
 }
 
 // Whether a run or block is the writer's own suggested insertion, whose formatting is its own.
@@ -252,7 +253,7 @@ export function suggestFormatting(
     return isNodeMarkStep(step) ? false : recordMarks(suggesting, step);
   }
   if (step instanceof AttrStep) return recordBlock(suggesting, step, step.pos);
-  if (markup && 'from' in step && typeof step.from === 'number') {
+  if (markup && 'from' in step && isNumber(step.from)) {
     return recordBlock(suggesting, step, step.from);
   }
   return false;
@@ -271,7 +272,7 @@ export function formatPartsOf(node: ProseMirrorNode) {
     const formats = [{ change: 'set' as const, type: node.type.name }];
     parts.push({ dataId: block.id, thread: null, author: block.author, formats });
   }
-  const text = (value: unknown) => (typeof value === 'string' && value ? value : null);
+  const text = (value: unknown) => (isString(value) && value ? value : null);
   for (const mark of formatChangesOf(node.marks)) {
     parts.push({
       dataId: text(mark.attrs.dataId),

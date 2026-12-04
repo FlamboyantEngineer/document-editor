@@ -4,6 +4,7 @@
 // resolving anything.
 
 import type { Mark, MarkSpec } from 'prosemirror-model';
+import { isString } from '../../utils/value-guards.js';
 import {
   readReferenceBaseline,
   type ReferenceBaseline,
@@ -49,9 +50,9 @@ export function referencePrintHref(
   href?: CitationHref,
 ): string | null {
   if (attrs.broken === true) return null;
-  const refType = typeof attrs.refType === 'string' ? attrs.refType : 'internal-heading';
+  const refType = isString(attrs.refType) ? attrs.refType : 'internal-heading';
   if (refType.startsWith('internal-')) {
-    return typeof attrs.targetId === 'string' && attrs.targetId ? `#${attrs.targetId}` : null;
+    return isString(attrs.targetId) && attrs.targetId ? `#${attrs.targetId}` : null;
   }
   const baseline = readReferenceBaseline(attrs.referenceBaseline);
   return baseline && href ? href({ refType, baseline }) : null;

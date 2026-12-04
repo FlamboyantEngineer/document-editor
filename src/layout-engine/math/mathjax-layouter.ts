@@ -10,6 +10,7 @@ import type { MathJaxStix2Font } from '@mathjax/mathjax-stix2-font/js/svg.js';
 import type { SVG as SvgOutput } from '@mathjax/src/js/output/svg.js';
 import type { MathTree } from '../../engine/math-typeset.js';
 import { askBefore } from '../../utils/ask-before.js';
+import { isString } from '../../utils/value-guards.js';
 import { ceilUnit } from '../layout-units.js';
 import {
   type LaidMath,
@@ -126,7 +127,7 @@ const escapeAttribute = (text: string) => escapeText(text).replaceAll('"', '&quo
 
 /** A math tree as MathML markup, MathJax's input. */
 export function mathMarkup(tree: MathTree | string): string {
-  if (typeof tree === 'string') return escapeText(tree);
+  if (isString(tree)) return escapeText(tree);
   const attrs = Object.entries(tree.attrs)
     .map(([name, value]) => ` ${name}="${escapeAttribute(value)}"`)
     .join('');
@@ -150,7 +151,7 @@ function drawingOf(node: LiteNode, missing: string[]): MathTree | null {
   if (!MATH_DRAWING_ELEMENTS.has(node.kind)) return null;
   const attrs: Record<string, string> = {};
   for (const [name, value] of Object.entries(node.attributes ?? {})) {
-    if (MATH_DRAWING_ATTRIBUTES.has(name) && typeof value === 'string') attrs[name] = value;
+    if (MATH_DRAWING_ATTRIBUTES.has(name) && isString(value)) attrs[name] = value;
   }
   for (const name of String(node.attributes?.class ?? '').split(/\s+/u))
     Object.assign(attrs, LINE_STYLES[name]);

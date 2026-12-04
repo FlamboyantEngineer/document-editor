@@ -6,6 +6,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Mapping } from 'prosemirror-transform';
 import { Decoration } from 'prosemirror-view';
 import { regionKind } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
 import { headingSectionSpan } from './outline.js';
 import type { VersionChange, VersionChangeKind } from './version-compare.js';
 import { countGroupOf } from './version-count-groups.js';
@@ -28,7 +29,7 @@ export function resolveVersionScope(doc: ProseMirrorNode, ids: readonly string[]
   const spans: VersionSpan[] = [];
   doc.descendants((node, pos) => {
     const id = node.attrs.dataId;
-    if (typeof id !== 'string' || !wanted.has(id)) return true;
+    if (!isString(id) || !wanted.has(id)) return true;
     spans.push(headingSectionSpan(doc, pos) ?? { from: pos, to: pos + node.nodeSize });
     return node.type.name === 'heading';
   });

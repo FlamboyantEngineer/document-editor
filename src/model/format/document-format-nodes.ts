@@ -9,6 +9,7 @@ import {
   type NodeType,
   type Schema,
 } from 'prosemirror-model';
+import { isString } from '../../utils/value-guards.js';
 import { cloneJson } from '../clone-json.js';
 import { compareMarks } from '../schema/mark-order.js';
 import {
@@ -88,7 +89,7 @@ type ContentLocation = Located & { firstIndex?: number };
 
 function readMark(stored: unknown, at: Located): Mark | null {
   const { schema } = at.context;
-  if (!isRecord(stored) || typeof stored.type !== 'string') {
+  if (!isRecord(stored) || !isString(stored.type)) {
     report(at, 'a mark must have a type');
     return null;
   }
@@ -138,7 +139,7 @@ function readMarks(stored: Attrs, at: Located): Mark[] {
 }
 
 function readText(stored: Attrs, at: Located): ProseMirrorNode | null {
-  if (typeof stored.text !== 'string' || !stored.text) {
+  if (!isString(stored.text) || !stored.text) {
     report(at, 'a text node must have text');
     return null;
   }
@@ -232,7 +233,7 @@ interface Unreadable {
 /** Math is stored by its plain-text source, without editor children. */
 function mathSourceProblem(stored: Attrs, source: unknown): string | null {
   if (stored.attrs !== undefined && !isRecord(stored.attrs)) return 'attrs must be an object';
-  if (source !== undefined && typeof source !== 'string') return 'math source must be text';
+  if (source !== undefined && !isString(source)) return 'math source must be text';
   if (stored.content !== undefined && (!Array.isArray(stored.content) || stored.content.length)) {
     return 'stored math cannot hold child content';
   }
@@ -247,7 +248,7 @@ function readMath(stored: Attrs, type: NodeType, at: Located): ProseMirrorNode |
     report(at, problem);
   }
   const attrs = readAttrs(rest, { type, mappings: STORED_NODE_TYPES }, at);
-  const text = typeof source === 'string' ? source : '';
+  const text = isString(source) ? source : '';
   const content = text ? [at.context.schema.text(text)] : [];
   return createNode(type, attrs, { content, at });
 }
@@ -268,7 +269,7 @@ function readFootnote(stored: Attrs, type: NodeType, at: Located): ProseMirrorNo
 }
 
 function readNode(stored: unknown, at: Located, inline: boolean): ProseMirrorNode | null {
-  if (!isRecord(stored) || typeof stored.type !== 'string') {
+  if (!isRecord(stored) || !isString(stored.type)) {
     report(at, 'a node must have a type');
     return null;
   }

@@ -3,6 +3,7 @@
 // each warning is kept with the source line being read and the warnings are given in line order.
 
 import type { ImportWarningCode, ImportWarnings } from '../../import/import-warnings.js';
+import { isNumber } from '../../utils/value-guards.js';
 
 /** Warnings gathered with the source line each was met on. */
 export interface SourceWarnings {
@@ -21,7 +22,7 @@ export function createSourceWarnings(): SourceWarnings {
     add: (code, detail) => met.push({ line: current, code, detail }),
     at: (line) => {
       const before = current;
-      if (typeof line === 'number') current = line;
+      if (isNumber(line)) current = line;
       return before;
     },
     giveTo: (warnings) => {

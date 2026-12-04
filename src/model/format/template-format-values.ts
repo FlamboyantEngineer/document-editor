@@ -2,6 +2,7 @@
 // formats, bullets, line heights, weights and custom style names. They read nothing else, so a
 // control that checks what is typed does not carry the whole validator.
 
+import { isNumber, isString } from '../../utils/value-guards.js';
 import { isCssColor } from '../schema/css-color.js';
 
 // A length is never negative, and a percentage is a font size's alone, of the size around it: a
@@ -22,17 +23,17 @@ export const NAME_DISALLOWED =
 
 /** Whether a value is a CSS length with its unit, not negative and no percentage. */
 export function isTemplateLength(value: unknown): boolean {
-  return typeof value === 'string' && LENGTH.test(value);
+  return isString(value) && LENGTH.test(value);
 }
 
 /** Whether a value is an absolute CSS length with its unit, as a page's geometry takes. */
 export function isTemplatePageLength(value: unknown): boolean {
-  return typeof value === 'string' && PAGE_LENGTH.test(value);
+  return isString(value) && PAGE_LENGTH.test(value);
 }
 
 /** Whether a value is a font size: a length, or a percentage of the size around it. */
 export function isTemplateSize(value: unknown): boolean {
-  return typeof value === 'string' && SIZE.test(value);
+  return isString(value) && SIZE.test(value);
 }
 
 /**
@@ -40,19 +41,19 @@ export function isTemplateSize(value: unknown): boolean {
  * separators after it (`.`, `-`, `:`, `_`, `/`, `)` and space). Empty numbers nothing.
  */
 export function isNumberingFormat(value: unknown): boolean {
-  return typeof value === 'string' && NUMBERING_FORMAT.test(value);
+  return isString(value) && NUMBERING_FORMAT.test(value);
 }
 
 /** Whether a bullet is a marker keyword (`BulletKeyword`) rather than the text it shows. */
 export function isBulletKeyword(value: unknown): boolean {
-  return typeof value === 'string' && BULLET_KEYWORDS.includes(value);
+  return isString(value) && BULLET_KEYWORDS.includes(value);
 }
 
 /** Whether a value is a bullet: a marker keyword, or up to 8 characters of plain text. */
 export function isTemplateBullet(value: unknown): boolean {
   if (isBulletKeyword(value)) return true;
   return (
-    typeof value === 'string' &&
+    isString(value) &&
     value.trim() !== '' &&
     [...value].length <= BULLET_MAX_LENGTH &&
     !NAME_DISALLOWED.test(value)
@@ -72,10 +73,10 @@ export function isTemplateColor(value: unknown): boolean {
 
 /** Whether a value is a line height: a positive multiple of the font size. */
 export function isTemplateLineHeight(value: unknown): boolean {
-  return typeof value === 'number' && Number.isFinite(value) && value > 0;
+  return isNumber(value) && Number.isFinite(value) && value > 0;
 }
 
 /** Whether a value is a font weight: a whole number from 1 to 1000. */
 export function isTemplateWeight(value: unknown): boolean {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 1000;
+  return isNumber(value) && Number.isInteger(value) && value >= 1 && value <= 1000;
 }

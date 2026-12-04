@@ -34,6 +34,7 @@ import {
   type TemplateFile,
   templatePreviewDocument,
 } from '../../src/model/index.js';
+import { isString } from '../../src/utils/value-guards.js';
 import { markReadyWhenSettled } from './lab-ready.js';
 import { LAB_FONTS } from './served-fonts.js';
 
@@ -109,7 +110,7 @@ async function readFolders() {
   for (const summary of listed.value) {
     const loaded = await store.load(summary.id);
     const folder = loaded.ok ? loaded.value.template.extensions?.folder : undefined;
-    folders.set(summary.id, typeof folder === 'string' && folder ? folder.split('/') : []);
+    folders.set(summary.id, isString(folder) && folder ? folder.split('/') : []);
   }
 }
 

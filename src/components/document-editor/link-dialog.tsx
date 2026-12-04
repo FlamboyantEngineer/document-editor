@@ -9,6 +9,7 @@ import { TextField } from '@flamboyantengineer/ui-components/text-field';
 import { useRef, useState } from 'react';
 import { linkAt, setLink } from '../../engine/index.js';
 import { safeHref } from '../../model/schema/dom-attributes.js';
+import { isFunction } from '../../utils/value-guards.js';
 import { applying, type DialogProps, EditorModal, titleOf } from './dialog-parts.js';
 import { runCommand } from './table-actions.js';
 
@@ -95,7 +96,7 @@ export function LinkDialog({ view, labels, onClose }: DialogProps) {
           errorMessage={refused ? labels.linkAddressInvalid : undefined}
           onFocus={(event) => {
             const field = event.target as Partial<HTMLInputElement>;
-            if (selected.current || typeof field.select !== 'function') return;
+            if (selected.current || !isFunction(field.select)) return;
             selected.current = true;
             field.select();
           }}
