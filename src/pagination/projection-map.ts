@@ -14,7 +14,10 @@ import { mapStepRange, mirrorStep } from './projection-steps.js';
 export interface ProjectionMap {
   readonly projection: ProseMirrorNode;
   readonly canonical: ProseMirrorNode;
-  /** How many step maps it runs through; it grows with each mirrored edit until the next layout. */
+  /**
+   * How many step maps it runs through; it grows with each mirrored edit that moves positions until
+   * the next layout.
+   */
   readonly length: number;
   /** A projection position in the canonical document, as `PageMap.toCanonical`. */
   toCanonical(pos: number, assoc?: -1 | 1): number | null;
@@ -74,26 +77,44 @@ function sameInsertions(left: StepMap, right: StepMap): boolean {
   return sizes(left) === sizes(right);
 }
 
+// Whether a step map moves no position, as a mark's or an attribute's does.
+function movesNothing(map: StepMap | undefined): boolean {
+  let moves = false;
+  map?.forEach(() => {
+    moves = true;
+  });
+  return !moves;
+}
+
+// The inverse of a mapping, worked out once and shared by every map that runs through the same one.
+interface Inverse {
+  backward: Mapping | null;
+}
+
 function mapFrom(
-  projection: ProseMirrorNode,
-  canonical: ProseMirrorNode,
+  docs: { readonly projection: ProseMirrorNode; readonly canonical: ProseMirrorNode },
   forward: Mapping,
+  inverse: Inverse = { backward: null },
 ): ProjectionMap {
-  let backward: Mapping | null = null;
+  const { projection, canonical } = docs;
   const positions = () => {
-    backward ??= forward.invert();
-    return { projection, canonical, forward, backward };
+    inverse.backward ??= forward.invert();
+    return { projection, canonical, forward, backward: inverse.backward };
   };
+  // An edit that moves no position, such as a mark over the whole document, keeps the mapping, so
+  // each of its many steps does not copy and invert a mapping that grows by one each time.
   const extended = (
     maps: { readonly before?: StepMap; readonly after?: StepMap; readonly mirror?: boolean },
     docs: { readonly projection: ProseMirrorNode; readonly canonical: ProseMirrorNode },
   ) => {
+    if (movesNothing(maps.before) && movesNothing(maps.after))
+      return mapFrom(docs, forward, inverse);
     const next = new Mapping();
     if (maps.before) next.appendMap(maps.before);
     next.appendMapping(forward);
     // Paired as mirrors, the canonical map's insertions map back onto the projection's.
     if (maps.after) next.appendMap(maps.after, maps.mirror ? 0 : undefined);
-    return mapFrom(docs.projection, docs.canonical, next);
+    return mapFrom(docs, next);
   };
   const map: ProjectionMap = {
     projection,
@@ -133,7 +154,8 @@ function mapFrom(
     advanceProjection: (step, next) =>
       extended({ before: step.getMap().invert() }, { projection: next, canonical }),
     mirror: (step, next) => mirrorStep(map, { step, canonical: next }),
-    on: (next) => (next === projection ? map : mapFrom(next, canonical, forward)),
+    on: (next) =>
+      next === projection ? map : mapFrom({ projection: next, canonical }, forward, inverse),
   };
   return map;
 }
@@ -147,5 +169,5 @@ export function createProjectionMap(
   rules: FragmentRules = FRAGMENT_RULES,
 ): ProjectionMap {
   const joined = joinDocumentPages(projection, rules);
-  return mapFrom(projection, joined.doc, joined.mapping);
+  return mapFrom({ projection, canonical: joined.doc }, joined.mapping);
 }
