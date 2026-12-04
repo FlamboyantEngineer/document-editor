@@ -3,6 +3,7 @@
 // the leader; and for a table of contents, one heading level's type, indentation, spacing and
 // leader.
 
+import { isNumber } from '../../utils/value-guards.js';
 import { FONT_PARTS } from './object-settings.js';
 import {
   setting,
@@ -117,9 +118,9 @@ export function withAllLevels(
     const own = current[index];
     const next: Record<string, unknown> =
       own && typeof own === 'object' ? { ...(own as Record<string, unknown>) } : {};
-    if (typeof indent === 'number') next.indentation = `${String(index * indent)}pt`;
-    if (typeof before === 'number') next.spaceBefore = `${String(before)}pt`;
-    if (typeof after === 'number') next.spaceAfter = `${String(after)}pt`;
+    if (isNumber(indent)) next.indentation = `${String(index * indent)}pt`;
+    if (isNumber(before)) next.spaceBefore = `${String(before)}pt`;
+    if (isNumber(after)) next.spaceAfter = `${String(after)}pt`;
     return next;
   });
 }

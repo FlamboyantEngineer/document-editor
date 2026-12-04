@@ -2,6 +2,7 @@
 // document points at, named by the element's id, and links and references to it as hyperlinks to
 // that bookmark, so they work in the word processor as in the editor and its print.
 
+import { isString } from '../../../utils/value-guards.js';
 import { safeHref } from '../../schema/dom-attributes.js';
 import type { StoredMark, StoredNode } from '../document-format.js';
 
@@ -13,7 +14,7 @@ export interface Bookmarks {
   readonly written: string[];
 }
 
-const text = (value: unknown) => (typeof value === 'string' ? value : '');
+const text = (value: unknown) => (isString(value) ? value : '');
 
 /**
  * The bookmark name of an element id: Word's hidden bookmarks start with `_`, and a name holds

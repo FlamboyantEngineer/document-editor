@@ -13,6 +13,7 @@
 // its content, and the writer's previous change's closer looks just like it (DOCE-COLLAB-4.14).
 import * as Y from '@y/y';
 import * as delta from 'lib0/delta';
+import { isString } from '../utils/value-guards.js';
 
 export type Item = InstanceType<typeof Y.Item>;
 
@@ -34,7 +35,7 @@ interface Format {
 
 function formatOf(item: Item | null | undefined): Format | null {
   const content = item?.content as { key?: unknown; value?: unknown } | undefined;
-  return item && item.content.getRef() === 6 && typeof content?.key === 'string'
+  return item && item.content.getRef() === 6 && isString(content?.key)
     ? { key: content.key, value: content.value ?? null }
     : null;
 }

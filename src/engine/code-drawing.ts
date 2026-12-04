@@ -4,6 +4,7 @@
 // gutter of line numbers, one line per line of code, which breaks where the code's lines wrap it.
 
 import type { LineMark } from '../layout-engine/line-marks.js';
+import { isString } from '../utils/value-guards.js';
 import { codeTokenAttrs, highlightCode } from './code-highlighting.js';
 
 /** An element of drawn code, or its text. */
@@ -196,7 +197,7 @@ export function gutterTree(
 /** A tree as elements of a document. */
 export function codeElements(owner: Document, trees: readonly CodeTree[]): Node[] {
   return trees.map((tree) => {
-    if (typeof tree === 'string') return owner.createTextNode(tree);
+    if (isString(tree)) return owner.createTextNode(tree);
     const made = owner.createElement(tree.tag);
     for (const [name, value] of Object.entries(tree.attrs)) made.setAttribute(name, value);
     for (const child of codeElements(owner, tree.children)) made.appendChild(child);

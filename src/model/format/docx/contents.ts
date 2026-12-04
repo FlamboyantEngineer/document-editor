@@ -4,6 +4,7 @@
 // that Word fills in again, page numbers and all, when it updates the document's fields; the other
 // lists, which Word cannot build, are their entries alone.
 
+import { isString } from '../../../utils/value-guards.js';
 import { type ContentsLabels, contentsLabels } from '../../contents/contents-labels.js';
 import {
   type CatalogEntry,
@@ -35,7 +36,7 @@ const CAPTION_STYLE_NAMES: Readonly<Record<string, string>> = {
   codeBlocks: 'Code Caption',
 };
 
-const text = (value: unknown) => (typeof value === 'string' ? value : '');
+const text = (value: unknown) => (isString(value) ? value : '');
 
 // The field instruction Word builds a list again by: the heading levels a table of contents shows,
 // or the caption style a list of objects lists; none for a list Word cannot build.

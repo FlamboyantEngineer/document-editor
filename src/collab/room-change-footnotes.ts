@@ -3,6 +3,7 @@
 // follows the marker, so the entry comes with a marker suggested in the change and goes with one.
 
 import type { Node } from 'prosemirror-model';
+import { isString } from '../utils/value-guards.js';
 import { readOncePerNode } from './node-readings.js';
 
 /** The writers of a change's suggested footnotes, by footnote id, for entries that come and go. */
@@ -13,7 +14,7 @@ export interface FootnoteSuggestions {
 
 const footnoteIdOf = (node: Node): string | null => {
   const id: unknown = node.attrs.footnoteId;
-  return typeof id === 'string' && id ? id : null;
+  return isString(id) && id ? id : null;
 };
 
 // The attributes of the insertion a marker is in: its own mark, or the nearest block around it
@@ -43,7 +44,7 @@ const markers = readOncePerNode((doc: Node): ReadonlyMap<string, Marker> => {
     if (id && !found.has(id))
       found.set(id, {
         suggested: insertion !== null,
-        author: typeof author === 'string' ? author : null,
+        author: isString(author) ? author : null,
       });
     return false;
   });

@@ -1,6 +1,7 @@
 // A template's text settings as Word's run and paragraph properties. Word reads the children of a
 // properties element in one order, so each builder writes them in that order.
 
+import { isBoolean, isNumber } from '../../../utils/value-guards.js';
 import type { FontSettings, TextSettings } from '../template-format.js';
 import { escapeXml, toHalfPoints, toTwips, toWordColor, toWordFont } from './word-xml.js';
 
@@ -27,11 +28,11 @@ const JUSTIFICATION: Readonly<Record<string, string>> = {
 };
 
 const toggle = (name: string, on: boolean | null | undefined) =>
-  typeof on === 'boolean' ? `<w:${name}${on ? '' : ' w:val="0"'}/>` : '';
+  isBoolean(on) ? `<w:${name}${on ? '' : ' w:val="0"'}/>` : '';
 
 // Bold and italics apply to complex scripts, such as Arabic or Hebrew, through their own toggles.
 const bold = (weight: number | null | undefined) =>
-  typeof weight === 'number' ? toggle('b', weight >= 600) + toggle('bCs', weight >= 600) : '';
+  isNumber(weight) ? toggle('b', weight >= 600) + toggle('bCs', weight >= 600) : '';
 
 /** A font's run properties, without the `rPr` element; empty when it sets nothing. */
 export function runProperties(font: FontSettings | null | undefined): string {
@@ -48,14 +49,14 @@ export function runProperties(font: FontSettings | null | undefined): string {
     toggle('i', font.italic) + toggle('iCs', font.italic),
     color ? `<w:color w:val="${color}"/>` : '',
     size === null ? '' : `<w:sz w:val="${String(size)}"/><w:szCs w:val="${String(size)}"/>`,
-    typeof underline === 'boolean' ? `<w:u w:val="${underline ? 'single' : 'none'}"/>` : '',
+    isBoolean(underline) ? `<w:u w:val="${underline ? 'single' : 'none'}"/>` : '',
   ].join('');
 }
 
 function spacing(text: TextSettings): string {
   const before = toTwips(text.spaceBefore);
   const after = toTwips(text.spaceAfter);
-  const line = typeof text.lineHeight === 'number' ? Math.round(text.lineHeight * 240) : null;
+  const line = isNumber(text.lineHeight) ? Math.round(text.lineHeight * 240) : null;
   const attributes = [
     before === null ? '' : ` w:before="${String(before)}"`,
     after === null ? '' : ` w:after="${String(after)}"`,

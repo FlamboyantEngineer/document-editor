@@ -9,6 +9,7 @@ import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { FRAGMENT_RULES, type FragmentRules, joinDocumentPages } from '../model/index.js';
 import { documentPages, pageHolding } from '../model/pagination/document-pages.js';
+import { isString } from '../utils/value-guards.js';
 import { mapPosition, type PagePositions, textSide } from './page-positions.js';
 
 /** A page of the paged projection. */
@@ -63,7 +64,7 @@ function elementPages(pages: readonly LaidOutPage[]): Map<string, LaidOutPage> {
   for (const page of pages) {
     page.node.descendants((node) => {
       const id = node.attrs.dataId as unknown;
-      if (typeof id === 'string' && id && !found.has(id)) found.set(id, page);
+      if (isString(id) && id && !found.has(id)) found.set(id, page);
     });
   }
   return found;

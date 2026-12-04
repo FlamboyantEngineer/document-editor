@@ -21,6 +21,7 @@ import {
   type TemplateFile,
   type TemplateSection,
 } from '../../model/index.js';
+import { isString } from '../../utils/value-guards.js';
 import { SettingRow } from './setting-row.js';
 import type { TemplateScope } from './template-scope-state.js';
 import {
@@ -196,7 +197,7 @@ export function ScopePicker(props: ScopeProps) {
         ]}
         value={scope ?? DOCUMENT_KEY}
         onChange={(key: Key | null) =>
-          onScopeChange(typeof key === 'string' && key !== DOCUMENT_KEY ? key : null)
+          onScopeChange(isString(key) && key !== DOCUMENT_KEY ? key : null)
         }
       />
       <Button

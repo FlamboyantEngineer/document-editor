@@ -8,6 +8,7 @@ import type {
 import type { Node as ProseMirrorNode, NodeSpec } from 'prosemirror-model';
 import { nodes as basicNodes } from 'prosemirror-schema-basic';
 import { bulletList, listItem, orderedList } from 'prosemirror-schema-list';
+import { isBoolean, isString } from '../../utils/value-guards.js';
 import { canonicalLanguage, isDocumentValues, isTextDirection } from '../document-values.js';
 import { CUSTOM_STYLE_NAME } from '../format/template-format-values.js';
 import { DOCUMENT_NODE_ORDER } from './node-order.js';
@@ -23,7 +24,7 @@ const HEADING_LEVELS = [1, 2, 3, 4, 5, 6];
 // could act on, to hide the block or lay it over the page, so a class is a style only when it is
 // one name a custom style may have.
 function styleName(value: unknown): string {
-  const name = typeof value === 'string' ? value.trim() : '';
+  const name = isString(value) ? value.trim() : '';
   return CUSTOM_STYLE_NAME.test(name) ? name : '';
 }
 
@@ -108,7 +109,7 @@ const listItemNode = (boxLabel: string): NodeSpec => ({
   ],
   toDOM(node: ProseMirrorNode) {
     const { checked } = node.attrs;
-    if (typeof checked !== 'boolean') return ['li', 0];
+    if (!isBoolean(checked)) return ['li', 0];
     const state = String(checked);
     const box = [
       'span',

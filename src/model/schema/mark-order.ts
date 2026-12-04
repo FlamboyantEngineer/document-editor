@@ -10,6 +10,7 @@ import {
   type Node as ProseMirrorNode,
 } from 'prosemirror-model';
 import type { Transform } from 'prosemirror-transform';
+import { isString } from '../../utils/value-guards.js';
 
 /** Whether a run can carry several marks of this type, as comment anchors and suggestions do. */
 export function overlapsItself(type: MarkType): boolean {
@@ -18,7 +19,7 @@ export function overlapsItself(type: MarkType): boolean {
 
 function idOf(mark: Mark, name: 'dataId' | 'commentId'): string {
   const value: unknown = mark.attrs[name];
-  return typeof value === 'string' ? value : '';
+  return isString(value) ? value : '';
 }
 
 /**

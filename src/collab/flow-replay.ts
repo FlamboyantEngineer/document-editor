@@ -7,6 +7,7 @@
 import type * as Y from '@y/y';
 import * as delta from 'lib0/delta';
 import { type Fragment, type Node, type Schema, Slice } from 'prosemirror-model';
+import { isString } from '../utils/value-guards.js';
 import { type AnyDelta, flowContentOf, nodeToDelta } from './delta.js';
 import {
   blockAt,
@@ -39,7 +40,7 @@ interface FlowReplay {
 
 const isStructural = (inserted: readonly unknown[], schema: Schema): boolean =>
   inserted.some((child) => {
-    if (typeof child === 'string') return false;
+    if (isString(child)) return false;
     const name = String((child as AnyDelta).name);
     return name === MARKER || schema.nodes[name]?.isInline !== true;
   });
@@ -182,7 +183,7 @@ function blockChange({ block, ops }: Touch): AnyDelta {
 // the flow it held.
 function changedContent(replay: FlowReplay, change: AnyDelta): Fragment {
   const { node, schema, shared } = replay;
-  const id = typeof node.attrs['dataId'] === 'string' ? node.attrs['dataId'] : null;
+  const id = isString(node.attrs['dataId']) ? node.attrs['dataId'] : null;
   if (shared) {
     const value = shared.toDelta({ deep: true }) as unknown as AnyDelta;
     return flowContentOf(schema, value, { type: node.type, id, shared: () => shared });

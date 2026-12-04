@@ -7,6 +7,7 @@ import * as Y from '@y/y';
 import * as delta from 'lib0/delta';
 import type { Fragment, Mark, Node, NodeType, Schema } from 'prosemirror-model';
 import { derivedId } from '../model/element-id.js';
+import { isString } from '../utils/value-guards.js';
 import type { AnyDelta } from './delta.js';
 import { placedInWrappers, wrapperKey } from './flow-wrappers.js';
 import { IN_KEY, isWrapper, MARKER, TYPE_KEY, type Wrapper } from './room-layout.js';
@@ -202,7 +203,7 @@ function piecesOf(value: AnyDelta, reader: FlowReader): Piece[] {
 
 const idOfPiece = (piece: Piece): string => {
   const id: unknown = 'node' in piece ? piece.node.attrs['dataId'] : piece.attrs['dataId'];
-  return typeof id === 'string' ? id : '';
+  return isString(id) ? id : '';
 };
 
 /** A block of a flow as its wrappers see it: the wrappers it names, its type and its element id. */
@@ -219,7 +220,7 @@ export interface BlockShape {
  */
 function groupAttrs(wrapper: Wrapper, first: string, seen: Set<string>): Format {
   const id = wrapper.attrs['dataId'];
-  if (typeof id !== 'string' || id === '') return wrapper.attrs;
+  if (!isString(id) || id === '') return wrapper.attrs;
   let own = id;
   while (seen.has(own)) own = derivedId(`${own}:${first}`);
   seen.add(own);

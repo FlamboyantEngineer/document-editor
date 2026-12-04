@@ -13,6 +13,7 @@ import {
   type Transaction,
 } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
+import { isString } from '../utils/value-guards.js';
 import {
   anchorCommentRanges,
   type AnchorOptions,
@@ -34,7 +35,7 @@ export interface QuotedObject {
 function quotedObject(node: ProseMirrorNode): QuotedObject {
   const attr = (name: string) => {
     const value: unknown = node.attrs[name];
-    return typeof value === 'string' ? value : '';
+    return isString(value) ? value : '';
   };
   if (node.type.name === 'math_inline') return { kind: 'equation', label: node.textContent };
   if (node.type.name === 'image') return { kind: 'picture', label: attr('alt') };

@@ -12,6 +12,7 @@ import {
   resolveFootnoteSettings,
   type SectionPages,
 } from '../model/index.js';
+import { isFunction } from '../utils/value-guards.js';
 import { hasBodyPageVariable } from './body-variables.js';
 import { type FootnoteArea, footnoteAreaHeight } from './footnote-area.js';
 import { forcedLinesKey } from './forced-lines.js';
@@ -213,13 +214,12 @@ function sectionFills(state: EditorState, options: DocumentLayoutOptions) {
   return sectionPlaces(state.doc).map((place, index) => {
     const { section, content, footnotes } = place;
     const height = options.pageHeight;
-    const pageHeight = typeof height === 'function' ? height(section, index) : height;
+    const pageHeight = isFunction(height) ? height(section, index) : height;
     const scope = (section.attrs.sectionName as string | null | undefined) ?? null;
     const at = { scope, engine };
     const regions = sectionRegions(state, at, place);
     const before = laidSoFar();
-    const rules =
-      typeof options.rules === 'function' ? options.rules(section, index) : options.rules;
+    const rules = isFunction(options.rules) ? options.rules(section, index) : options.rules;
     const shownContent = contents ? contents[index]?.content : content;
     const contentNode = shownContent === undefined ? null : shown.nodeAt(shownContent);
     const blocks = contentNode ? engine.measureContent(contentNode, scope, inserted) : [];

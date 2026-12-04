@@ -1,4 +1,5 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { isString } from '../../utils/value-guards.js';
 import { splitPartOf } from './split-part.js';
 import { isHeaderRow, projectedHeaderRows } from './table-headers.js';
 
@@ -6,7 +7,7 @@ export type TableHeaderVisit = Parameters<Parameters<ProseMirrorNode['descendant
 
 function headerRowId(row: ProseMirrorNode): string | null {
   const id: unknown = row.attrs.dataId;
-  return typeof id === 'string' && id ? id : null;
+  return isString(id) && id ? id : null;
 }
 
 /** Whether two header rows are the same original row or carry its element id. */

@@ -8,6 +8,7 @@ import { resolveFontStack } from '../model/templates/template-css-values.js';
 import { resolveFootnoteSettings } from '../model/templates/template-scopes.js';
 import { findTemplateSection } from '../model/templates/template-sections.js';
 import type { FontStacks } from '../model/templates/template-text-properties.js';
+import { isNumber } from '../utils/value-guards.js';
 import { snap } from './layout-units.js';
 import { resolveSize } from './template-lengths.js';
 import { type BlockTypography, fontString } from './typography.js';
@@ -47,7 +48,7 @@ export function footnoteMarkerItem(
   const font = {
     family: resolveFontStack(marker.font, '', fontStacks) || entry.font.family,
     size,
-    weight: typeof marker.weight === 'number' ? marker.weight : MARKER_WEIGHT,
+    weight: isNumber(marker.weight) ? marker.weight : MARKER_WEIGHT,
     italic: marker.italic === true,
   };
   const item = {

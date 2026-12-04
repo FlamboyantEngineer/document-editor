@@ -11,6 +11,7 @@ import {
   readReferenceAttrs,
   referencePrintHref,
 } from '../model/schema/reference-mark.js';
+import { isString } from '../utils/value-guards.js';
 import { footnotePartLinks } from './footnote-anchors.js';
 
 /** The hook a printed link carries, naming what it links. */
@@ -114,7 +115,7 @@ export function elementNumbers(
     for (const entry of entries) {
       const id = doc.nodeAt(entry.pos)?.attrs.dataId as unknown;
       const number = entry.number.trim();
-      if (typeof id === 'string' && id && number && !numbers.has(id)) numbers.set(id, number);
+      if (isString(id) && id && number && !numbers.has(id)) numbers.set(id, number);
     }
   }
   return numbers;

@@ -21,6 +21,7 @@ import {
 } from '../../src/components/index.js';
 import { revealElement } from '../../src/engine/index.js';
 import type { TemplateFile } from '../../src/model/index.js';
+import { isString } from '../../src/utils/value-guards.js';
 
 // The document's record as the host keeps it, edited in its own pane.
 function RecordPane() {
@@ -71,7 +72,7 @@ function ShowCaretBlock() {
       variant="ghost"
       onPress={() => {
         const id: unknown = view?.state.selection.$head.parent.attrs.dataId;
-        if (view && typeof id === 'string') revealElement(view, id);
+        if (view && isString(id)) revealElement(view, id);
       }}
     >
       Show

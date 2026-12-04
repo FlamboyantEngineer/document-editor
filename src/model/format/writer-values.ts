@@ -2,6 +2,7 @@
 // does not hold: a variable's text, such as a document property, and an asset's address. A writer
 // runs without the editor, so the host passes these in.
 
+import { isString } from '../../utils/value-guards.js';
 import type { DocumentValues } from '../document-values.js';
 import type { StoredNode } from './document-format.js';
 
@@ -19,7 +20,7 @@ export interface WriterValues {
   readonly asset?: ((asset: WriterAsset) => string | null | undefined) | undefined;
 }
 
-const text = (value: unknown) => (typeof value === 'string' ? value : '');
+const text = (value: unknown) => (isString(value) ? value : '');
 
 /**
  * A stored variable's value: the host's, else the text the document stored when its variables were
@@ -32,7 +33,7 @@ export function variableValue(
 ): string | null {
   const key = text(node.attrs?.key);
   const own = Object.hasOwn(stored, key) ? stored[key] : undefined;
-  return values.variable?.(key) ?? (typeof own === 'string' ? own : null);
+  return values.variable?.(key) ?? (isString(own) ? own : null);
 }
 
 /** A stored variable's text: its value, or its key in double braces when it has none. */

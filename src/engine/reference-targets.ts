@@ -10,6 +10,7 @@ import {
   type ReferenceBaseline,
   type TemplateFile,
 } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
 
 /** A target an internal reference may cite. */
 export interface ReferenceTarget {
@@ -50,7 +51,7 @@ export function referenceTargets(doc: ProseMirrorNode, template: TemplateFile): 
     for (const entry of catalog[key] ?? []) {
       const node = doc.nodeAt(entry.pos);
       const id = node?.attrs.dataId as unknown;
-      if (!node || typeof id !== 'string' || !id) continue;
+      if (!node || !isString(id) || !id) continue;
       const number = entry.number.trim();
       const title = titleOf(node, entry.text);
       const separator = kind === 'heading' ? ' ' : ' - ';

@@ -2,6 +2,7 @@
 // DOM, and that tree as HTML: what a static render of a stored document passes through.
 
 import type { DOMOutputSpec, Mark, Node as ProseMirrorNode } from 'prosemirror-model';
+import { isString } from '../utils/value-guards.js';
 import {
   escapeHtmlAttribute,
   escapeHtmlText,
@@ -33,7 +34,7 @@ export function printElement(
 
 // A schema's rendering as a tree, its hole (`0`) filled with the content given.
 function fromSpec(spec: DOMOutputSpec, content: readonly PrintTree[]): PrintTree[] {
-  if (typeof spec === 'string') return [{ text: spec }];
+  if (isString(spec)) return [{ text: spec }];
   const { tag, attrs, children } = readOutputSpec(spec);
   const element: PrintElement = { tag, attrs: new Map(attrs), children: [] };
   for (const child of children) {

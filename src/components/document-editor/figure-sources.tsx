@@ -15,6 +15,7 @@ import type {
   StoredDiagram,
 } from '../../host/index.js';
 import type { ImageSize } from '../../model/schema/image-size.js';
+import { isString } from '../../utils/value-guards.js';
 import { useAssetSearch } from './asset-search.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 import type { FigureSize } from './figure-size.js';
@@ -38,7 +39,7 @@ type Upload = { readonly file: File; readonly error?: string | undefined; readon
 
 function failureMessage(reason: unknown, fallback: string): string {
   const message = reason instanceof Error ? reason.message : reason;
-  return typeof message === 'string' && message.trim() ? message : fallback;
+  return isString(message) && message.trim() ? message : fallback;
 }
 
 /**

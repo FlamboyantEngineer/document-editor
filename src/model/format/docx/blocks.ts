@@ -2,6 +2,7 @@
 // and numbers, quotes, code, display math with its number, tables, figures as their pictures with their caption, page
 // breaks, rules and lists of contents (`contents.ts`).
 
+import { isString } from '../../../utils/value-guards.js';
 import { storedBodyOf } from '../../schema/caption-content.js';
 import type { StoredNode } from '../document-format.js';
 import { keptContent } from '../left-out.js';
@@ -21,7 +22,7 @@ import type { Writing } from './writing.js';
 // The base page's text width in twips, for blocks written where it is not known.
 const BASE_TEXT_WIDTH = 9026;
 
-const text = (value: unknown) => (typeof value === 'string' ? value : '');
+const text = (value: unknown) => (isString(value) ? value : '');
 
 // A quote: its blocks in the quote style, standing in on both sides by the template's indent, a
 // quote inside it by its own more, as the editor lays it out.

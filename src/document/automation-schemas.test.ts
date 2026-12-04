@@ -8,6 +8,7 @@ import {
   resolveTemplateFile,
   type TemplateFile,
 } from '../model/index.js';
+import { isBoolean, isNumber, isString } from '../utils/value-guards.js';
 import { applyStoredEdits, describeDocument } from './automation.js';
 import { AUTOMATION_SCHEMAS } from './automation-schemas.js';
 
@@ -20,9 +21,9 @@ const ANNOTATIONS = new Set(['$schema', 'title', 'description', '$defs']);
 const TYPES: Readonly<Record<string, (value: unknown) => boolean>> = {
   object: (value) => typeof value === 'object' && value !== null && !Array.isArray(value),
   array: Array.isArray,
-  string: (value) => typeof value === 'string',
+  string: (value) => isString(value),
   integer: Number.isInteger,
-  boolean: (value) => typeof value === 'boolean',
+  boolean: (value) => isBoolean(value),
   null: (value) => value === null,
 };
 
@@ -36,7 +37,7 @@ const KEYWORDS: Readonly<Record<string, Check>> = {
     (Array.isArray(type) ? type : [type]).some((name: string) => TYPES[name]?.(value) === true),
   const: (value, constant) => value === constant,
   enum: (value, values) => (values as readonly unknown[]).includes(value),
-  minimum: (value, minimum) => typeof value !== 'number' || value >= Number(minimum),
+  minimum: (value, minimum) => !isNumber(value) || value >= Number(minimum),
   minItems: (value, min) => !Array.isArray(value) || value.length >= Number(min),
   required: (value, names) =>
     !TYPES.object?.(value) || (names as string[]).every((name) => name in asRecord(value)),

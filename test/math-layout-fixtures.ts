@@ -5,6 +5,7 @@
 import type { MathTree } from '../src/engine/math-typeset.js';
 import type { LaidMath, MathLayouter } from '../src/layout-engine/math-atoms.js';
 import { mathTreeText } from '../src/utils/math-text.js';
+import { isString } from '../src/utils/value-guards.js';
 
 interface StandInOptions {
   /** Characters the stand-in has no glyph for. */
@@ -16,8 +17,7 @@ interface StandInOptions {
 }
 
 const holds = (tree: MathTree, tags: readonly string[]): boolean =>
-  tags.includes(tree.tag) ||
-  tree.children.some((child) => typeof child !== 'string' && holds(child, tags));
+  tags.includes(tree.tag) || tree.children.some((child) => !isString(child) && holds(child, tags));
 
 /** A math tree of tokens, as the math views keep typeset math. */
 export function mathOf(tokens: readonly string[], display = false): MathTree {

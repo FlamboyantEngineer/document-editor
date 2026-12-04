@@ -10,6 +10,7 @@ import {
   type Node as ProseMirrorNode,
   type Schema,
 } from 'prosemirror-model';
+import { isString } from '../../utils/value-guards.js';
 import type { StoredContent, StoredNode } from '../format/document-format.js';
 import { readStoredParts } from '../format/document-format-convert.js';
 import type { RegionSettings, TemplateFile } from '../format/template-format.js';
@@ -151,7 +152,7 @@ export interface TemplateImageRef {
 /** The node types that show a stored asset, as a stored template names them. */
 const IMAGE_TYPES: ReadonlySet<string> = new Set(['image', 'figure']);
 
-const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+const text = (value: unknown) => (isString(value) ? value.trim() : '');
 
 // Each piece of content a template holds, with the path validation names it by.
 function* contentsOf(template: TemplateFile): Generator<readonly [string, StoredContent]> {

@@ -20,6 +20,7 @@ import {
 import { cancelMathEditing, commitMathEditing, mathEditingAt } from '../../engine/index.js';
 import type { FeedbackAdapter } from '../../host/index.js';
 import { createHooks } from '../../utils/hooks.js';
+import { isFunction, isString } from '../../utils/value-guards.js';
 import type { EditorContext } from './editor-context.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 import { useEditorPart } from './editor-store.js';
@@ -62,7 +63,7 @@ function useFieldWarmed(view: EditorView | null, state: EditorState | null) {
     const window = view?.dom.ownerDocument.defaultView;
     if (!window) return;
     const warm = () => void loadMathField().catch(() => undefined);
-    if (typeof window.requestIdleCallback === 'function') {
+    if (isFunction(window.requestIdleCallback)) {
       const id = window.requestIdleCallback(warm);
       return () => window.cancelIdleCallback(id);
     }
@@ -169,7 +170,7 @@ function isSameEdit(before: Edited | null, after: Edited | null): boolean {
   if (!before || !after) return false;
   if (before.pos === after.pos || before.node === after.node) return true;
   const id = elementIdOf(before.node);
-  return typeof id === 'string' && id !== '' && id === elementIdOf(after.node);
+  return isString(id) && id !== '' && id === elementIdOf(after.node);
 }
 
 const isUnchanged = (before: Edited | null, after: Edited | null) =>

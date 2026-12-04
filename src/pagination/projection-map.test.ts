@@ -18,6 +18,7 @@ import {
   type TextMeasurement,
 } from '../model/index.js';
 import { splitTableFigureWith } from '../model/pagination/table-split.js';
+import { isString } from '../utils/value-guards.js';
 import { footnoteCopies } from './footnote-positions.js';
 import { routeDomChange } from './projection-input.js';
 import { createProjectionMap, type ProjectionMap } from './projection-map.js';
@@ -50,7 +51,7 @@ const CHARS_PER_LINE = 12;
 function create(name: string, attrs: Attrs | null, content?: Node[] | string): Node {
   const type = documentSchema.nodes[name];
   if (!type) throw new Error(name);
-  const children = typeof content === 'string' ? [documentSchema.text(content)] : content;
+  const children = isString(content) ? [documentSchema.text(content)] : content;
   return type.create(attrs, children);
 }
 

@@ -9,6 +9,7 @@ import { codeTokenizerOf, setLinkedCode } from '../../engine/index.js';
 import { hostResult } from '../../host/host-result.js';
 import type { CodeSourceAdapter, ResolvedCode } from '../../host/index.js';
 import { codeLanguageOfUrl } from '../../model/index.js';
+import { isString } from '../../utils/value-guards.js';
 import { applying, type DialogProps, EditorModal, selectedNode, titleOf } from './dialog-parts.js';
 
 type CodeState =
@@ -61,9 +62,7 @@ function linkedCode(url: string, code: ResolvedCode | null, language: unknown) {
     url: url.trim(),
     code: code?.code ?? '',
     language:
-      code?.language ??
-      codeLanguageOfUrl(url) ??
-      (typeof language === 'string' ? language : undefined),
+      code?.language ?? codeLanguageOfUrl(url) ?? (isString(language) ? language : undefined),
     startLine: code?.startLine,
   });
 }
@@ -106,7 +105,7 @@ export function LinkedCodeDialog({
   codeSource,
 }: DialogProps & { codeSource: CodeSourceAdapter }) {
   const [node] = useState(() => selectedNode(view.state, ['linked_code_block']));
-  const [url, setUrl] = useState(typeof node?.attrs.url === 'string' ? node.attrs.url : '');
+  const [url, setUrl] = useState(isString(node?.attrs.url) ? node.attrs.url : '');
   const code = useResolvedCode(view, url, codeSource);
   const ready = code.status === 'ready' ? code.code : null;
   return (

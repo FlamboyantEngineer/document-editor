@@ -4,6 +4,7 @@
 // than that room. Lengths in `em` are read of the scope's paragraph size; the bounds are generous,
 // so only a value that leaves a page unreadable breaks one.
 
+import { isNumber, isString } from '../../utils/value-guards.js';
 import { lengthToCssPx } from '../templates/template-css-values.js';
 import { type SettingShape, TEMPLATE_SHAPE } from './template-format-shape.js';
 
@@ -55,7 +56,7 @@ export const leastTextWidth = (text: number) => (LEAST_CHARACTERS * text) / 2;
 
 // A length or font size in pixels, a relative one of `around`; null when it is not one.
 export function pixelsOf(value: unknown, around: number): number | null {
-  if (typeof value !== 'string') return null;
+  if (!isString(value)) return null;
   const absolute = lengthToCssPx(value);
   if (absolute !== null) return Number.parseFloat(absolute);
   const match = /^(\d+(?:\.\d+)?)(em|rem|%)$/.exec(value);
@@ -76,7 +77,7 @@ interface Leaf {
 
 // Each setting a value holds of a kind its shape names, with its path.
 function leavesOf(shape: SettingShape, value: unknown, path: string): Leaf[] {
-  if (typeof shape === 'string' || 'oneOf' in shape) return [];
+  if (isString(shape) || 'oneOf' in shape) return [];
   if ('list' in shape) {
     return Array.isArray(value)
       ? value.flatMap((entry, index) => leavesOf(shape.list, entry, `${path}[${String(index)}]`))
@@ -93,7 +94,7 @@ function leavesOf(shape: SettingShape, value: unknown, path: string): Leaf[] {
     const inner = innerOf(key);
     if (inner === undefined || entry === null || entry === undefined) return [];
     const at = `${path}.${key}`;
-    return typeof inner === 'string'
+    return isString(inner)
       ? [{ path: at, key, kind: inner, value: entry, siblings: value }]
       : leavesOf(inner, entry, at);
   });
@@ -101,7 +102,7 @@ function leavesOf(shape: SettingShape, value: unknown, path: string): Leaf[] {
 
 /** A line height within its bounds: one outside them is read as the nearest bound, none as 1. */
 export const readableLineHeight = (value: unknown) =>
-  typeof value === 'number' && Number.isFinite(value)
+  isNumber(value) && Number.isFinite(value)
     ? Math.min(Math.max(value, LINE_HEIGHT_MIN), LINE_HEIGHT_MAX)
     : 1;
 
@@ -136,7 +137,7 @@ function lengthProblem(leaf: Leaf, room: TextRoom): string | null {
 function leafProblem(leaf: Leaf, room: TextRoom): string | null {
   if (leaf.kind === 'size') return sizeProblem(leaf, room);
   if (leaf.kind === 'length') return lengthProblem(leaf, room);
-  if (leaf.kind === 'lineHeight' && typeof leaf.value === 'number') {
+  if (leaf.kind === 'lineHeight' && isNumber(leaf.value)) {
     return leaf.value < LINE_HEIGHT_MIN || leaf.value > LINE_HEIGHT_MAX
       ? `must be from ${String(LINE_HEIGHT_MIN)} to ${String(LINE_HEIGHT_MAX)} times the font size`
       : null;

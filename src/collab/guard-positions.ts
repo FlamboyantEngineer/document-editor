@@ -2,6 +2,7 @@ import * as Y from '@y/y';
 import * as delta from 'lib0/delta';
 import type { Node } from 'prosemirror-model';
 import { COLUMN_ATTR, columnOfCell } from '../model/table-columns.js';
+import { isNumber } from '../utils/value-guards.js';
 import { type AnyDelta, deltaToNode } from './delta.js';
 import { flowBlocksOf, unitAt } from './flow.js';
 import { indexItems, type ItemIndex } from './guard-items.js';
@@ -225,7 +226,7 @@ type Named = { place: Place | undefined; index: number };
 // otherwise.
 function resolveNamed(doc: Y.Doc, byType: ReadonlyMap<Y.Type, Place>, value: object): Named | null {
   const id = (value as { item?: { client?: unknown; clock?: unknown } }).item;
-  if (id && typeof id.client === 'number' && typeof id.clock === 'number') {
+  if (id && isNumber(id.client) && isNumber(id.clock)) {
     if (doc.store.getClock(id.client) <= id.clock) return null;
     const item = doc.store.getItem(Y.createID(id.client, id.clock));
     const place = item instanceof Y.Item ? byType.get(item.parent as Y.Type) : undefined;
@@ -233,7 +234,7 @@ function resolveNamed(doc: Y.Doc, byType: ReadonlyMap<Y.Type, Place>, value: obj
     const index = place?.items?.indexOf(
       item as Y.Item,
       id.clock - item.id.clock,
-      typeof assoc === 'number' ? assoc : 0,
+      isNumber(assoc) ? assoc : 0,
     );
     if (index !== undefined) return { place, index };
   }
@@ -340,10 +341,7 @@ export function createGuardPositions(root: Y.Type, doc: Node) {
     /** Whether a relative position in JSON names the place of `pos` in the shared content. */
     isAt(value: unknown, pos: number): boolean {
       const assoc = (value as { assoc?: unknown } | null)?.assoc;
-      const [absolute, found] = [
-        placeOf(value),
-        indexAt(pos, typeof assoc === 'number' ? assoc : 0),
-      ];
+      const [absolute, found] = [placeOf(value), indexAt(pos, isNumber(assoc) ? assoc : 0)];
       return (
         !!absolute && !!found && absolute.place === found.place && absolute.index === found.index
       );

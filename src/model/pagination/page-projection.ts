@@ -4,6 +4,7 @@
 // page. The footnote numbers are not content: the view of the pages draws them.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { isString } from '../../utils/value-guards.js';
 
 /** The blocks on each of a section's pages, in order, as the page layout placed them. */
 export type SectionPages = readonly (readonly ProseMirrorNode[])[];
@@ -31,7 +32,7 @@ interface SectionParts {
 
 function footnoteId(node: ProseMirrorNode): string | null {
   const id = node.attrs.footnoteId as unknown;
-  return typeof id === 'string' && id ? id : null;
+  return isString(id) && id ? id : null;
 }
 
 // A section's first page and its regions, its blocks on every page, and its footnote entries by id.

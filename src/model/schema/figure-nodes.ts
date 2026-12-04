@@ -3,6 +3,7 @@
 
 import type { RichTextExtension } from '@flamboyantengineer/ui-components/rich-text-editor/kit';
 import type { Node as ProseMirrorNode, NodeSpec } from 'prosemirror-model';
+import { isNumber, isString } from '../../utils/value-guards.js';
 import { type DomAttributes, REQUIRED_SIZE } from './dom-attributes.js';
 import { createImageNode } from './image-node.js';
 import { DOCUMENT_NODE_ORDER } from './node-order.js';
@@ -24,8 +25,8 @@ const DIAGRAM_PLACEHOLDER =
 // so any other text, which could carry declarations of its own, is no size. A figure in a document
 // always has one (DOCE-SCHEMA-3.14).
 function sizeOf(value: unknown): number | null {
-  const size = typeof value === 'string' ? Number(value) : value;
-  return typeof size === 'number' && Number.isFinite(size) && size > 0 ? size : null;
+  const size = isString(value) ? Number(value) : value;
+  return isNumber(size) && Number.isFinite(size) && size > 0 ? size : null;
 }
 
 const figureSize = (node: ProseMirrorNode) => ({

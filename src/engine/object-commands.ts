@@ -7,6 +7,7 @@ import { type Command, type EditorState, NodeSelection, TextSelection } from 'pr
 import { CAPTION_HOLDER_TYPES, createFigure } from '../model/schema/caption-content.js';
 import { normalizeCaptionText } from '../model/schema/caption-text.js';
 import { safeHref } from '../model/schema/dom-attributes.js';
+import { isNumber } from '../utils/value-guards.js';
 import { isBodySelection } from './body-selection.js';
 import { keepNodeSelected } from './caption-editing.js';
 import { inlineCommandSelection } from './inline-command-selection.js';
@@ -206,7 +207,7 @@ function figureAttrs(source: FigureSource) {
 }
 
 const isSize = (value: number | undefined) =>
-  typeof value === 'number' && Number.isFinite(value) && value > 0;
+  isNumber(value) && Number.isFinite(value) && value > 0;
 
 /**
  * Inserts a new figure where a new block goes, after the figure selected when one is; it is

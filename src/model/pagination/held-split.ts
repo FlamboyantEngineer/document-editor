@@ -4,6 +4,7 @@
 // later part is as much taller as that caption is (`continuedCaption`).
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { isString } from '../../utils/value-guards.js';
 import type { BlockMeasurement, LayoutBlock, SplitBlock, SplitContext } from './page-layout.js';
 
 type Split = (block: LayoutBlock, fitting: number, context?: SplitContext) => SplitBlock | null;
@@ -52,7 +53,7 @@ export function splitHeldWith(splitObject: Split): Split {
       node.type.create({ ...node.attrs, splitPartIndex: part.attrs.splitPartIndex }, [line, part]);
     // A later part split again repeats the text its own empty caption shows.
     const shown: unknown = caption.attrs.continuedText;
-    const text = typeof shown === 'string' ? shown : caption.textContent;
+    const text = isString(shown) ? shown : caption.textContent;
     const repeated = caption.type.create({ continuedText: text });
     repeats.set(repeated, caption);
     const growth = continuedCaptionOf(block.measurement);

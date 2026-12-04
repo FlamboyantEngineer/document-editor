@@ -25,6 +25,7 @@ import type { IdentityAdapter } from '../../host/index.js';
 import { type TemplateFile, templatePageMetrics } from '../../model/index.js';
 import { createHooks } from '../../utils/hooks.js';
 import { sameFields } from '../../utils/same-fields.js';
+import { isString } from '../../utils/value-guards.js';
 import { SharedCommentThreadsContext } from '../document-comments/document-comments.js';
 import { type EditorContext, useEditorPart } from '../document-editor/document-editor.js';
 import { builtInPane } from './built-in-panes.js';
@@ -290,9 +291,7 @@ const PanelShell = memo(function PanelShell({ props, latest }: PanelShellProps) 
     comments: editorPanes?.comments,
     threads,
   };
-  const panes = props.panes.map((pane) =>
-    typeof pane === 'string' ? builtInPane(pane, sources) : pane,
-  );
+  const panes = props.panes.map((pane) => (isString(pane) ? builtInPane(pane, sources) : pane));
   const state = usePanelState(props, latest, panes[0]?.id);
   const panel = useRevealedPanes(
     panes.map((pane) => pane.id),

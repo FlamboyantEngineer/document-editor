@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { STRUCTURE_EDITS } from '../../test/structure-edits.js';
 import { readDocumentFile } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
 import {
   createAuthorship,
   documentAuthors,
@@ -91,7 +92,7 @@ const whole = (node: Node) => {
     block.forEach((run) => {
       const mark = run.marks.find((each) => each.type.name === 'insertion');
       const author = (mark?.attrs.dataAuthor as string | undefined) ?? block.attrs.dataAuthor;
-      if (typeof author === 'string' && author) {
+      if (isString(author) && author) {
         characters.set(author, (characters.get(author) ?? 0) + run.nodeSize);
       } else unknown = true;
     });

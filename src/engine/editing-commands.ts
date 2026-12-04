@@ -16,6 +16,7 @@ import {
   type TemplateFile,
   templateScopeStyles,
 } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
 import { isBodyParent, topLevelBlockEnd } from './block-place.js';
 import { wrapBodyLists } from './body-list.js';
 import { createBodySelection, isBodySelection } from './body-selection.js';
@@ -76,7 +77,7 @@ export function changeParagraphLevel(direction: 1 | -1, template: () => Template
       const next = Math.max(1, Math.min(MAX_PARAGRAPH_LEVEL, level + direction));
       if (next !== level) {
         levels.set(pos, next);
-        if (node.attrs.splitPartIndex != null && typeof node.attrs.dataId === 'string')
+        if (node.attrs.splitPartIndex != null && isString(node.attrs.dataId))
           parts.set(node.attrs.dataId, next);
       }
       return false;

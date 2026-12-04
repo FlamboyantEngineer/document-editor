@@ -10,6 +10,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type EditorState, Plugin, PluginKey, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { changedNodes } from '../utils/changed-ranges.js';
+import { isString } from '../utils/value-guards.js';
 import { isWritersChange } from './edit-lock.js';
 import { sameOutputContent } from './script-output.js';
 import {
@@ -81,9 +82,7 @@ interface Renders {
 }
 
 const blockId = (node: ProseMirrorNode, pos: number) =>
-  typeof node.attrs.dataId === 'string' && node.attrs.dataId
-    ? node.attrs.dataId
-    : `@${String(pos)}`;
+  isString(node.attrs.dataId) && node.attrs.dataId ? node.attrs.dataId : `@${String(pos)}`;
 
 // Whether an editor may delete another editor's render once more; told once when it may not, as it
 // leaves what the block holds.

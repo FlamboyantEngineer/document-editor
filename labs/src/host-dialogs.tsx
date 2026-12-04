@@ -8,9 +8,10 @@ import {
   type HostDialogProps,
   type ToolbarButtonItem,
 } from '../../src/components/index.js';
+import { isString } from '../../src/utils/value-guards.js';
 
 function NoteDialog({ view, onClose, data }: HostDialogProps) {
-  const [text, setText] = useState(typeof data === 'string' ? data : '');
+  const [text, setText] = useState(isString(data) ? data : '');
   return (
     <EditorModal
       view={view}

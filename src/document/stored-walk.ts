@@ -3,6 +3,7 @@
 
 import type { DocumentFile, StoredMark, StoredNode, StoredSection } from '../model/index.js';
 import { stableKey } from '../utils/stable-key.js';
+import { isString } from '../utils/value-guards.js';
 
 /** A node of a stored document, where it is and the element holding it. */
 interface StoredPlace {
@@ -20,7 +21,7 @@ interface StoredPlace {
  */
 export function storedElementId(node: StoredNode): string | null {
   const id = node.attrs?.[node.type === 'footnote' ? 'elementId' : 'id'];
-  return typeof id === 'string' && id ? id : null;
+  return isString(id) && id ? id : null;
 }
 
 /**

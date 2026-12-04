@@ -1,6 +1,7 @@
 // What the Markdown writer carries while it writes a document: how it writes the suggestions, the
 // values it shows, and the footnotes it has cited so far.
 
+import { isString } from '../../../utils/value-guards.js';
 import type { SuggestionsMode } from '../left-out.js';
 import type { WriterValues } from '../writer-values.js';
 import type { CitedAbbreviation } from './abbreviations.js';
@@ -19,4 +20,4 @@ export interface Writing {
 }
 
 /** A stored value as text: a string as it is, anything else as none. */
-export const text = (value: unknown): string => (typeof value === 'string' ? value : '');
+export const text = (value: unknown): string => (isString(value) ? value : '');

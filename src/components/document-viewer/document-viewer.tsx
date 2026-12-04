@@ -18,6 +18,7 @@ import { type TemplateFile, templateProperties } from '../../model/index.js';
 import { createHooks } from '../../utils/hooks.js';
 import { isElement } from '../../utils/is-element.js';
 import { followLinkClick } from '../../utils/link-opening.js';
+import { isFunction } from '../../utils/value-guards.js';
 import { watchNearbySheets } from './nearby-sheets.js';
 import { useViewerFonts } from './use-viewer-fonts.js';
 
@@ -147,7 +148,7 @@ function anchorIn(sheet: Element | undefined, id: string): Element | undefined {
 function watchPrinting(element: HTMLElement, onChange: (printing: boolean) => void) {
   const view = element.ownerDocument.defaultView;
   if (!view) return () => undefined;
-  const query = typeof view.matchMedia === 'function' ? view.matchMedia('print') : null;
+  const query = isFunction(view.matchMedia) ? view.matchMedia('print') : null;
   let events = false;
   const report = () => onChange(events || Boolean(query?.matches));
   const before = () => {

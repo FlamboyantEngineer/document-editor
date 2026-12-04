@@ -3,6 +3,7 @@
 // checklist item shows its box where the bullet would be, and a ticked item's text is struck
 // through, as the editor shows it.
 
+import { isBoolean, isNumber } from '../../../utils/value-guards.js';
 import type { StoredNode } from '../document-format.js';
 import { keptContent } from '../left-out.js';
 import { strikeRuns } from './direct-properties.js';
@@ -20,7 +21,7 @@ const CHECKLIST_BOXES = { ticked: '☒', clear: '☐' } as const;
 
 const isList = (node: StoredNode) => node.type === 'bulletList' || node.type === 'orderedList';
 
-const isChecklistItem = (item: StoredNode) => typeof item.attrs?.checked === 'boolean';
+const isChecklistItem = (item: StoredNode) => isBoolean(item.attrs?.checked);
 
 // A checklist item's box, as a character before its text; nothing for a plain item.
 function checklistBox(item: StoredNode): string {
@@ -61,7 +62,7 @@ function itemParagraph(child: StoredNode, item: StoredNode, place: ItemPlace): s
 /** A list, its nested lists one level deeper; every ordered list has its own starting number. */
 export function writeList(node: StoredNode, writing: Writing, place: ListPlace): string {
   const { numbering, numbers } = writing.counting;
-  const start = typeof node.attrs?.start === 'number' ? node.attrs.start : 1;
+  const start = isNumber(node.attrs?.start) ? node.attrs.start : 1;
   const level = Math.min(place.depth, 8);
   const listNumber =
     node.type === 'bulletList'

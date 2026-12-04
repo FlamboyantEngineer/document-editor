@@ -6,6 +6,7 @@
 // stored names below. An attribute at its default is left out.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { isString } from '../../utils/value-guards.js';
 import type { IdentityAttribute } from '../schema/element-attributes.js';
 import type { RegionSettings, TemplatePin } from './template-format.js';
 
@@ -336,5 +337,5 @@ export function schemaAttrName(
 /** The LaTeX source of stored math, inline or a block, which the format keeps in `source`. */
 export function storedMathSource(node: StoredNode): string {
   const source = node.attrs?.source;
-  return typeof source === 'string' ? source : '';
+  return isString(source) ? source : '';
 }

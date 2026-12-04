@@ -1,6 +1,7 @@
 import type { Node } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
+import { isString } from '../../utils/value-guards.js';
 import { continuesFragment, FRAGMENT_RULES, isFragment, joinFragments } from '../index.js';
 import { splitContents } from './contents-split.js';
 
@@ -9,7 +10,7 @@ type Attrs = Record<string, unknown>;
 function node(name: string, attrs: Attrs | null = null, content: Node[] | string = []): Node {
   const type = documentSchema.nodes[name];
   if (!type) throw new Error(name);
-  return type.create(attrs, typeof content === 'string' ? documentSchema.text(content) : content);
+  return type.create(attrs, isString(content) ? documentSchema.text(content) : content);
 }
 
 const paragraph = (attrs: Attrs | null, text: string) => node('paragraph', attrs, text);

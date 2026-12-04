@@ -8,6 +8,7 @@ import {
   PropertyStripCell,
 } from '@flamboyantengineer/ui-components/property-panel';
 import type { ReactNode } from 'react';
+import { isString } from '../../utils/value-guards.js';
 import { SettingControl, type SettingRowProps, toPoints } from './setting-controls.js';
 import { templateEditorHooks as hooks } from './template-editor-hooks.js';
 import type { Rows } from './template-rows.js';
@@ -160,9 +161,9 @@ export function styleSummary(scope: StyleScope): string {
     const value = read(key);
     const converted = toPoints(value);
     if (converted !== null) return { text: String(converted), unit: 'pt' };
-    return { text: typeof value === 'string' && value ? value : '–', unit: '' };
+    return { text: isString(value) && value ? value : '–', unit: '' };
   };
-  const font = typeof read('font') === 'string' ? String(read('font')) : '';
+  const font = isString(read('font')) ? String(read('font')) : '';
   const size = points('size');
   const spacing = `${points('spaceBefore').text}/${points('spaceAfter').text}`;
   return `${font} ${size.text}${size.text === '–' ? 'pt' : size.unit} · ${spacing}`.trim();

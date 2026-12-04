@@ -15,6 +15,7 @@ import type {
   CommentTargetRange,
   CommentThread,
 } from '../host/index.js';
+import { isNumber, isString } from '../utils/value-guards.js';
 
 /** A field of a thread that changes after it starts, kept apart from the thread's record. */
 export type ThreadFieldKind = 'state' | 'decision' | 'quote' | 'target' | 'change';
@@ -51,7 +52,7 @@ export const keyOf = (key: RecordKey): string => JSON.stringify(key);
 export function parseKey(name: string): RecordKey | null {
   try {
     const key: unknown = JSON.parse(name);
-    if (!Array.isArray(key) || !key.every((part) => typeof part === 'string')) return null;
+    if (!Array.isArray(key) || !key.every((part) => isString(part))) return null;
     return keyLengths[String(key[0])] === key.length ? (key as unknown as RecordKey) : null;
   } catch {
     return null;
@@ -74,13 +75,12 @@ function metaOf(value: unknown) {
   return fields ? structuredClone(fields) : undefined;
 }
 
-const textOf = (value: unknown): string | undefined =>
-  typeof value === 'string' ? value : undefined;
+const textOf = (value: unknown): string | undefined => (isString(value) ? value : undefined);
 
 function rangeOf(value: unknown): CommentTargetRange | null {
   const { element, start, end, text } = fieldsOf(value) ?? {};
-  if (typeof element !== 'string' || typeof text !== 'string') return null;
-  if (typeof start !== 'number' || typeof end !== 'number') return null;
+  if (!isString(element) || !isString(text)) return null;
+  if (!isNumber(start) || !isNumber(end)) return null;
   return { element, start, end, text };
 }
 
@@ -93,7 +93,7 @@ function optional<T>(value: unknown, read: (fields: Fields) => T | null): T | nu
 }
 
 function targetOf({ ranges, quote }: Fields): CommentTarget | null {
-  if (!Array.isArray(ranges) || typeof quote !== 'string') return null;
+  if (!Array.isArray(ranges) || !isString(quote)) return null;
   const read = ranges.map(rangeOf);
   return read.every((range) => range !== null) ? { ranges: read, quote } : null;
 }
@@ -122,8 +122,7 @@ function stateBeforeOf(value: unknown): CommentStateBefore | null | undefined {
 function decisionOf(fields: Fields): CommentDecision | null {
   const { decision, suggestion, by, at, dependsOn } = fields;
   if (decision !== 'accept' && decision !== 'reject') return null;
-  if (typeof suggestion !== 'string' || typeof by !== 'string' || typeof at !== 'string')
-    return null;
+  if (!isString(suggestion) || !isString(by) || !isString(at)) return null;
   const before = stateBeforeOf(fields.before);
   return plain<CommentDecision>({
     decision,
@@ -139,7 +138,7 @@ function decisionOf(fields: Fields): CommentDecision | null {
 // gives, with what it quotes; null for a value that is not such a record.
 function threadOf(id: string, value: unknown): CommentThread | null {
   const fields = fieldsOf(value);
-  if (!fields || typeof fields.quote !== 'string') return null;
+  if (!fields || !isString(fields.quote)) return null;
   return plain<CommentThread>({
     id,
     state: fields.state === 'resolved' ? 'resolved' : 'open',
@@ -165,8 +164,7 @@ function threadOf(id: string, value: unknown): CommentThread | null {
 export function entryOf(id: string, value: unknown): CommentEntry | null {
   const { author, text, createdAt, editedAt, agent, meta, deletedBy, deletedAt } =
     fieldsOf(value) ?? {};
-  if (typeof author !== 'string' || typeof text !== 'string' || typeof createdAt !== 'string')
-    return null;
+  if (!isString(author) || !isString(text) || !isString(createdAt)) return null;
   return plain<CommentEntry>({
     id,
     author,
@@ -182,7 +180,7 @@ export function entryOf(id: string, value: unknown): CommentEntry | null {
 
 // A thread changed at `at`, when that is later than its record says.
 function touch(thread: CommentThread, at: unknown): void {
-  if (typeof at === 'string' && at > (thread.updatedAt ?? '')) thread.updatedAt = at;
+  if (isString(at) && at > (thread.updatedAt ?? '')) thread.updatedAt = at;
 }
 
 // Sets a thread's field from the record kept apart for it, which says when it was set; a record
@@ -202,7 +200,7 @@ const fieldReaders: Record<ThreadFieldKind, (thread: CommentThread, fields: Fiel
     touch(thread, decision.at);
   },
   quote(thread, { value, at }) {
-    if (typeof value !== 'string') return;
+    if (!isString(value)) return;
     thread.quote = value;
     touch(thread, at);
   },

@@ -9,6 +9,7 @@ import {
   resolveTemplateFile,
   type TemplateFile,
 } from '../../../src/model/index.js';
+import { isString } from '../../../src/utils/value-guards.js';
 import authorship from '../../../test/fixtures/documents/authorship.json' with { type: 'json' };
 import blockNumbers from '../../../test/fixtures/documents/block-numbers.json' with { type: 'json' };
 import blockquotes from '../../../test/fixtures/documents/blockquotes.json' with { type: 'json' };
@@ -196,6 +197,6 @@ export function regressionDocument(name: RegressionDocumentName): {
 } {
   const file = REGRESSION_DOCUMENTS[name] as unknown as DocumentFile;
   const pin = file.template;
-  const id = (typeof pin === 'string' ? pin : pin?.id) ?? BASE_TEMPLATE_ID;
+  const id = (isString(pin) ? pin : pin?.id) ?? BASE_TEMPLATE_ID;
   return { file, template: resolveRegressionTemplate(TEMPLATES.get(id) as TemplateFile) };
 }

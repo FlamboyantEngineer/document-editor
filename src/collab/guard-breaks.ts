@@ -7,6 +7,7 @@
 import type { Node } from 'prosemirror-model';
 import { breakOf } from '../engine/suggested-breaks.js';
 import { type Suggestion, suggestionOfPart } from '../engine/suggestion-decisions.js';
+import { isString } from '../utils/value-guards.js';
 
 const REVIEW_MARKS: ReadonlySet<string> = new Set(['insertion', 'deletion']);
 
@@ -14,7 +15,7 @@ const REVIEW_MARKS: ReadonlySet<string> = new Set(['insertion', 'deletion']);
 function blocksWithBreaks(doc: Node, into: Set<string>): void {
   doc.descendants((node) => {
     const id: unknown = node.attrs.dataId;
-    if (breakOf(node) && typeof id === 'string') into.add(id);
+    if (breakOf(node) && isString(id)) into.add(id);
     return !node.isTextblock;
   });
 }
@@ -24,7 +25,7 @@ function holdsPart(doc: Node, node: Node, id: string): boolean {
   return node.marks.some((mark) => {
     if (!REVIEW_MARKS.has(mark.type.name)) return false;
     const part: unknown = mark.attrs.dataId;
-    return typeof part === 'string' && (suggestionOfPart(doc, part) ?? part) === id;
+    return isString(part) && (suggestionOfPart(doc, part) ?? part) === id;
   });
 }
 
@@ -44,7 +45,7 @@ function brokenText(doc: Node, suggestion: Suggestion, breaks: ReadonlySet<strin
     });
     if (!own) return false;
     const id: unknown = block.attrs.dataId;
-    const broken = breakOf(block) !== null || (typeof id === 'string' && breaks.has(id));
+    const broken = breakOf(block) !== null || (isString(id) && breaks.has(id));
     if (started && !broken) text += '\n';
     text += own;
     started = true;

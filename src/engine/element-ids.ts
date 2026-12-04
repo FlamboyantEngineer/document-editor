@@ -24,6 +24,7 @@ import {
   type NamedColumns,
   namedColumns,
 } from '../model/table-columns.js';
+import { isString } from '../utils/value-guards.js';
 import { markContributors } from './provenance.js';
 import { attributeSplits } from './split-authorship.js';
 
@@ -97,7 +98,7 @@ function walkOf(
     if (!taken) {
       const existing = new Set<string>();
       forEachStoredElement(doc, (node) => {
-        if (typeof node.attrs.dataId === 'string') existing.add(node.attrs.dataId);
+        if (isString(node.attrs.dataId)) existing.add(node.attrs.dataId);
       });
       taken = existing;
     }
@@ -112,7 +113,7 @@ function walkOf(
 // Null when an element's id is valid and its own; else its attributes with a fresh id.
 function freshAttrs(walk: Walk, node: ProseMirrorNode): ProseMirrorNode['attrs'] | null {
   const id: unknown = node.attrs.dataId;
-  const valid = typeof id === 'string' && ELEMENT_ID_PATTERN.test(id);
+  const valid = isString(id) && ELEMENT_ID_PATTERN.test(id);
   const copied = valid && walk.seen.has(id);
   if (valid && !copied) {
     walk.seen.add(id);

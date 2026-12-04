@@ -6,6 +6,7 @@
 // continues the count, so `2024 Results` or `747 Fleet Data` stay as they are.
 
 import type { StoredNode } from '../../model/format/document-format.js';
+import { isNumber } from '../../utils/value-guards.js';
 import type { ImportWarnings } from '../import-warnings.js';
 
 const PREFIXES: readonly RegExp[] = [
@@ -66,7 +67,7 @@ function placeHeadings(blocks: readonly StoredNode[]): Placed[] {
   const stack: Placed[] = [];
   blocks.forEach((block, at) => {
     if (block.type !== 'heading' || block.attrs?.title === true) return;
-    const level = typeof block.attrs?.level === 'number' ? block.attrs.level : 1;
+    const level = isNumber(block.attrs?.level) ? block.attrs.level : 1;
     while (stack.length && (stack.at(-1)?.level ?? 0) >= level) stack.pop();
     const heading = { at, level, parent: stack.at(-1)?.at ?? -1 };
     placed.push(heading);

@@ -1,3 +1,4 @@
+import { isString } from '../../utils/value-guards.js';
 // Footnote ids for a stored document read into the editor. The editor keeps a footnote's marker
 // and its text together by id, so a footnote stored without one, as an import composes it, or with
 // one an earlier footnote holds, is read with an id of its own: the first free one of the element
@@ -20,7 +21,7 @@ function storedIds(value: unknown, into: Set<string>): Set<string> {
   else if (value && typeof value === 'object') {
     const node = value as Record<string, unknown>;
     const id = footnoteIdOf(node);
-    if (typeof id === 'string') into.add(id);
+    if (isString(id)) into.add(id);
     storedIds(node.content, into);
     storedIds(node.sections, into);
   }
@@ -43,7 +44,7 @@ export function createFootnoteIds(file: unknown, reservedIds?: Iterable<string>)
   return {
     take(stored) {
       given ??= new Set(reservedIds);
-      const id = typeof stored === 'string' && stored && !given.has(stored) ? stored : fresh();
+      const id = isString(stored) && stored && !given.has(stored) ? stored : fresh();
       given.add(id);
       return id;
     },

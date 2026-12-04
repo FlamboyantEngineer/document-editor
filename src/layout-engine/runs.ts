@@ -5,6 +5,7 @@
 import type { RichInlineBox, RichInlineItem } from '@chenglou/pretext/rich-inline';
 import type { Mark, Node as ProseMirrorNode } from 'prosemirror-model';
 import { citationIdentifiers } from '../model/citation-identifiers.js';
+import { isString } from '../utils/value-guards.js';
 import type { AtomPlace } from './atoms.js';
 import { hasCodeCaretLine } from './blocks/linked-code.js';
 import type { BodyVariables } from './body-variables.js';
@@ -279,7 +280,7 @@ function addAtom(run: Builder, { child, offset, input }: InlinePlace): string | 
   const atom = (input.textAtoms?.types ?? TEXT_ATOMS).has(name)
     ? textAtom(child, input)
     : measuredAtom(child, input);
-  if (typeof atom === 'string') return atom;
+  if (isString(atom)) return atom;
   const { item, size } = atom;
   const node = 'font' in item ? child.nodeSize : null;
   const padded = 'font' in item ? item : markedBox(item.width, child.marks);
@@ -329,8 +330,7 @@ export function buildRuns(input: RunInput): TextRuns {
   let run = startRun(0);
   if (lead) addText(run, { item: { width: lead }, offset: -1, box: null });
   if (prefix) {
-    const item =
-      typeof prefix === 'string' ? { text: prefix, font: fontString(typography.font) } : prefix;
+    const item = isString(prefix) ? { text: prefix, font: fontString(typography.font) } : prefix;
     addText(run, { item, offset: -1, box: null });
   }
   let failure: string | null = null;

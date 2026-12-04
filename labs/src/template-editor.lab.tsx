@@ -42,6 +42,7 @@ import {
   type TemplateFile,
   templatePreviewDocument,
 } from '../../src/model/index.js';
+import { isString } from '../../src/utils/value-guards.js';
 import { sampleDocument } from './lab-document.js';
 import { markReadyWhenSettled } from './lab-ready.js';
 import { LAB_FONTS } from './served-fonts.js';
@@ -100,7 +101,7 @@ function sectionElement(state: EditorState, name: TemplateScope): string | null 
   state.doc.forEach((section) => {
     if (id !== null || name === null || section.attrs.sectionName !== name) return;
     section.descendants((node) => {
-      if (id === null && node.isTextblock && typeof node.attrs.dataId === 'string') {
+      if (id === null && node.isTextblock && isString(node.attrs.dataId)) {
         id = node.attrs.dataId;
       }
       return id === null;

@@ -11,6 +11,7 @@ import type { LayoutInputs } from '../src/pagination/layout-inputs.js';
 import { createPageVariables } from '../src/pagination/page-variables.js';
 import type { TextEngineHolder } from '../src/pagination/text-engine-holder.js';
 import type { DrawnLines, PagesTextEngine } from '../src/pagination/text-engine-types.js';
+import { isFunction } from '../src/utils/value-guards.js';
 import { documentSchema } from './document-markup.js';
 
 /** A node of the document schema. */
@@ -139,10 +140,9 @@ export function stubEngine(options: StubEngineOptions = {}): PagesTextEngine {
       seen.add(node);
       return {
         node,
-        height:
-          typeof options.blockHeight === 'function'
-            ? options.blockHeight(node)
-            : (options.blockHeight ?? 20),
+        height: isFunction(options.blockHeight)
+          ? options.blockHeight(node)
+          : (options.blockHeight ?? 20),
         marginTop: 0,
         marginBottom: 0,
       };

@@ -13,6 +13,7 @@ import {
 } from '../../engine/index.js';
 import type { ScriptRunnerAdapter } from '../../host/index.js';
 import { type TemplateFile, writeDocumentFile } from '../../model/index.js';
+import { isString } from '../../utils/value-guards.js';
 import { type DialogProps, EditorModal, titleOf } from './dialog-parts.js';
 import { hasScriptErrors, ScriptEditor, useScriptCheck } from './script-editor.js';
 import {
@@ -30,7 +31,7 @@ type OpenedBlock = NonNullable<ReturnType<typeof scriptBlockAt>>;
 // only while it is still the node at that place. Null once the block is gone.
 function editedBlock(view: EditorView, opened: OpenedBlock) {
   const id = opened.node.attrs.dataId as unknown;
-  if (typeof id === 'string' && id) {
+  if (isString(id) && id) {
     return listScriptBlocks(view.state.doc).find((block) => block.id === id) ?? null;
   }
   return view.state.doc.nodeAt(opened.pos) === opened.node ? { ...opened, id: null } : null;

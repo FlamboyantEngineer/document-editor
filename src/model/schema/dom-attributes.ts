@@ -1,3 +1,4 @@
+import { isNumber, isString } from '../../utils/value-guards.js';
 // The DOM attribute names document nodes and marks share, and the helpers that read and write
 // them. Server-safe: these helpers read only the elements they are given.
 
@@ -54,7 +55,7 @@ const LINK_SCHEMES: ReadonlySet<string> = new Set(['http', 'https', 'mailto', 't
  * scheme, so they cannot hide one.
  */
 export function safeHref(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
+  if (!isString(value)) return null;
   const address = value.replaceAll(/\p{Cc}/gu, '').trim();
   const scheme = /^([a-z][\d+.a-z-]*):/i.exec(address)?.[1];
   if (scheme && !LINK_SCHEMES.has(scheme.toLowerCase())) return null;
@@ -114,7 +115,7 @@ export function parseTemplateAssetImageNumber(
  */
 export const REQUIRED_SIZE = {
   validate(value: unknown): void {
-    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+    if (!isNumber(value) || !Number.isFinite(value) || value <= 0) {
       throw new RangeError('it must be a positive number of pixels');
     }
   },

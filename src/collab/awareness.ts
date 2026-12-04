@@ -17,6 +17,7 @@ import {
 } from '../engine/presence.js';
 import { isLocalEdit, isRemoteTransaction } from '../engine/transaction-kind.js';
 import { isCssColor } from '../model/schema/css-color.js';
+import { isString } from '../utils/value-guards.js';
 import { activityOf, followReader, type PlacementGate } from './presence-activity.js';
 import { fromRelativeJSON, toRelativeJSON } from './relative-positions.js';
 import { getCollabSync, readCollabChange } from './sync.js';
@@ -102,13 +103,13 @@ const emailAddress = /^[^\s@]{1,128}@[^\s@]{1,253}$/;
 function userOf(value: unknown): PresenceUser | null {
   if (typeof value !== 'object' || value === null) return null;
   const { id, name, avatar, color, email } = value as Record<string, unknown>;
-  if (typeof id !== 'string' || typeof name !== 'string') return null;
+  if (!isString(id) || !isString(name)) return null;
   return {
     id,
     name,
-    ...(typeof avatar === 'string' && pictureAddress.test(avatar) ? { avatar } : {}),
+    ...(isString(avatar) && pictureAddress.test(avatar) ? { avatar } : {}),
     ...(isCssColor(color) ? { color } : {}),
-    ...(typeof email === 'string' && emailAddress.test(email) ? { email } : {}),
+    ...(isString(email) && emailAddress.test(email) ? { email } : {}),
   };
 }
 
@@ -121,8 +122,8 @@ function authenticatedUser(
   const actor = state.actor;
   if (typeof actor !== 'object' || actor === null) return null;
   const { id, name } = actor as Record<string, unknown>;
-  if (typeof id !== 'string' || !id) return null;
-  return { ...presentation, id, name: typeof name === 'string' ? name : id };
+  if (!isString(id) || !id) return null;
+  return { ...presentation, id, name: isString(name) ? name : id };
 }
 
 function peerSelection(cursor: PublishedState['cursor'], at: (json: unknown) => number | null) {

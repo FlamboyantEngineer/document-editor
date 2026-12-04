@@ -5,6 +5,7 @@
 // every suggestion accepted.
 
 import type { Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
+import { isString } from '../utils/value-guards.js';
 import { commonSubsequence } from './common-subsequence.js';
 import { diffText, type TextSegment } from './text-diff.js';
 import { type CompareSuggestions, containersOf, readVersionBlock } from './version-blocks.js';
@@ -276,7 +277,7 @@ export function readOlderVersion(doc: ProseMirrorNode, options: CompareOptions =
 // and neither inside a block read as one nor in the regions drawn around the content.
 function comparesAlone(node: ProseMirrorNode, $pos: ResolvedPos): boolean {
   const { dataId, splitPartIndex, suggestionSplitKind } = node.attrs;
-  if (typeof dataId !== 'string' || !node.isTextblock) return false;
+  if (!isString(dataId) || !node.isTextblock) return false;
   if ((splitPartIndex ?? null) !== null || (suggestionSplitKind ?? null) !== null) return false;
   for (let depth = $pos.depth; depth > 0; depth -= 1) {
     const outer = $pos.node(depth);

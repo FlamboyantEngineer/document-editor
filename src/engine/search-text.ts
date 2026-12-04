@@ -10,6 +10,7 @@ import {
   regionKind,
   storedValues,
 } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
 import { isEditRangeLocked } from './edit-lock.js';
 import { isHostContentAt } from './host-content.js';
 
@@ -46,7 +47,7 @@ function pattern(query: string, { caseSensitive, wholeWord }: SearchOptions): Re
 
 // The text a node's DOM spec writes, such as a mention's `@` and label or a marker's number.
 function specText(spec: unknown): string {
-  if (typeof spec === 'string') return spec;
+  if (isString(spec)) return spec;
   if (!Array.isArray(spec)) return '';
   return spec.slice(1).map(specText).join('');
 }

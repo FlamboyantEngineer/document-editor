@@ -3,6 +3,7 @@
 // its blocks cite.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { isString } from '../utils/value-guards.js';
 
 /** A footnote area's measurements, in CSS pixels. */
 export interface FootnoteArea {
@@ -60,7 +61,7 @@ export function footnoteAreaOf(
   area.forEach((entry, _offset, index) => {
     const id = entry.attrs.footnoteId as unknown;
     const box = room.children[index];
-    if (box && typeof id === 'string' && id) placed.push({ id, ...box });
+    if (box && isString(id) && id) placed.push({ id, ...box });
   });
   return areaOf(placed, (first, end) => room.height - (end.bottom - first.top));
 }

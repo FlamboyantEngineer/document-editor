@@ -2,6 +2,7 @@
 // processing document. fflate writes it.
 
 import { zipSync } from 'fflate';
+import { isString } from '../../utils/value-guards.js';
 
 /** A file to put in an archive: its path and its content. */
 export interface ZipEntry {
@@ -19,7 +20,7 @@ export function writeZip(entries: readonly ZipEntry[]): Uint8Array {
   const files = Object.fromEntries(
     entries.map((entry) => [
       entry.path,
-      typeof entry.data === 'string' ? encoder.encode(entry.data) : entry.data,
+      isString(entry.data) ? encoder.encode(entry.data) : entry.data,
     ]),
   );
   return zipSync(files, { level: 6, mtime: FIXED_DATE });

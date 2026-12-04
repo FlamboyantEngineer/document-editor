@@ -4,9 +4,10 @@
 
 import type { EditorView } from 'prosemirror-view';
 import { objectBoxOf } from '../pagination/object-boxes.js';
+import { isNumber } from '../utils/value-guards.js';
 
 const side = (value: unknown) =>
-  typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
+  isNumber(value) && Number.isFinite(value) && value > 0 ? value : null;
 
 /**
  * The whole-pixel size the figure at `pos` is laid out at: the engine's image box, or, where the

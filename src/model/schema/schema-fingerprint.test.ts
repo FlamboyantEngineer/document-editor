@@ -10,6 +10,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { expectJsonSnapshot } from '../../../test/json-snapshot.js';
+import { isBoolean, isFunction, isNumber, isString } from '../../utils/value-guards.js';
 import { createDocumentSchema, DOCUMENT_MARK_ORDER, DOCUMENT_NODE_ORDER } from '../index.js';
 
 // The schema's fingerprint: everything about each type that decides how stored and pasted
@@ -20,7 +21,7 @@ function parseRuleFingerprint(rule: ParseRule): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(rule)
       .filter(([, value]) => value !== undefined)
-      .map(([key, value]) => [key, typeof value === 'function' ? 'function' : value]),
+      .map(([key, value]) => [key, isFunction(value) ? 'function' : value]),
   );
 }
 
@@ -40,7 +41,7 @@ function attrFingerprints(specs: AttrSpecs) {
         ...('default' in attr ? { default: attr.default ?? null } : { required: true }),
         ...(attr.validate === undefined
           ? {}
-          : { validate: typeof attr.validate === 'function' ? 'function' : attr.validate }),
+          : { validate: isFunction(attr.validate) ? 'function' : attr.validate }),
       },
     ]),
   );
@@ -48,7 +49,7 @@ function attrFingerprints(specs: AttrSpecs) {
 
 /** Whether a value is of a kind an attribute's `validate` string allows. */
 function isValid(attr: AttrSpec, value: unknown): boolean {
-  if (typeof attr.validate !== 'string') return 'default' in attr || value !== undefined;
+  if (!isString(attr.validate)) return 'default' in attr || value !== undefined;
   const kind = value === null ? 'null' : typeof value;
   return attr.validate.split('|').includes(kind);
 }
@@ -70,11 +71,10 @@ const SAMPLES: Readonly<Record<string, unknown>> = {
 /** A value unlike an attribute's default, of a kind it takes, so its markup shows where it goes. */
 function sampleValue(name: string, attr: AttrSpec): unknown {
   if (Object.hasOwn(SAMPLES, name)) return SAMPLES[name];
-  const kinds = typeof attr.validate === 'string' ? attr.validate.split('|') : [];
+  const kinds = isString(attr.validate) ? attr.validate.split('|') : [];
   const fallback = attr.default;
-  if (typeof fallback === 'boolean' || (fallback == null && kinds.includes('boolean')))
-    return !fallback;
-  if (typeof fallback === 'number') return fallback + 2;
+  if (isBoolean(fallback) || (fallback == null && kinds.includes('boolean'))) return !fallback;
+  if (isNumber(fallback)) return fallback + 2;
   if (fallback == null && kinds.includes('number')) return 2;
   if (Array.isArray(fallback)) return [...(fallback as unknown[]), 2];
   return `sample-${name}`;
@@ -139,7 +139,7 @@ function nodeFingerprint(type: NodeType, ordinal: number) {
     flags: Object.fromEntries(
       NODE_FLAGS.filter((flag) => spec[flag] !== undefined).map((flag) => [
         flag,
-        typeof spec[flag] === 'function' ? 'function' : spec[flag],
+        isFunction(spec[flag]) ? 'function' : spec[flag],
       ]),
     ),
     attrs: attrFingerprints(spec.attrs),

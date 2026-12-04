@@ -1,3 +1,4 @@
+import { isNumber } from '../utils/value-guards.js';
 // The layout's trace for debugging: one short line per event, key=value pairs with short keys. A
 // `render` line tells of something drawn on the pages (a layout, a canonical change mirrored, a
 // change refused and drawn again); a `trace` line of scheduling (a layout asked for, an edit left
@@ -28,7 +29,7 @@ type TraceValues = Partial<Record<keyof typeof KEYS, number | string>>;
 /** The line of an event and its values, under their short keys. */
 export function traceLine(event: string, values: TraceValues = {}): string {
   const pairs = Object.entries(values).map(([key, value]) => {
-    const shown = typeof value === 'number' && !Number.isInteger(value) ? value.toFixed(3) : value;
+    const shown = isNumber(value) && !Number.isInteger(value) ? value.toFixed(3) : value;
     return `${KEYS[key as keyof typeof KEYS]}=${String(shown)}`;
   });
   return [event, ...pairs].join(' ');

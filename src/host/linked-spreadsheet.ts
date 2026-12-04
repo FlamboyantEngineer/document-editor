@@ -1,3 +1,4 @@
+import { isString } from '../utils/value-guards.js';
 import type { EmbedContent, EmbedSource, EmbedSourceAdapter, HostResult } from './adapters.js';
 import { buildLinkedSpreadsheetTable } from './linked-spreadsheet-table.js';
 
@@ -49,7 +50,7 @@ export interface LinkedSpreadsheetCapture {
 function isReadyPublication(publication: LinkedSpreadsheetCapture['publication']): boolean {
   return (
     publication.status === 'ready' &&
-    typeof publication.inputKey === 'string' &&
+    isString(publication.inputKey) &&
     publication.inputKey.length > 0 &&
     Number.isSafeInteger(publication.revision) &&
     publication.revision >= 0 &&
@@ -68,7 +69,7 @@ export function createLinkedSpreadsheetEmbed(
     capture.kind !== 'linked-spreadsheet' ||
     capture.schemaVersion !== 1 ||
     ![source.id, source.revision, sheetId, range].every(
-      (value) => typeof value === 'string' && value.length > 0,
+      (value) => isString(value) && value.length > 0,
     ) ||
     !isReadyPublication(capture.publication) ||
     table.kind !== 'table' ||
@@ -95,7 +96,7 @@ export function readLinkedSpreadsheetSource(embed: EmbedSource): LinkedSpreadshe
     if (
       !Array.isArray(value) ||
       value.length !== 3 ||
-      !value.every((part: unknown) => typeof part === 'string' && part.length > 0)
+      !value.every((part: unknown) => isString(part) && part.length > 0)
     )
       return null;
     const [id, sheetId, range] = value as [string, string, string];

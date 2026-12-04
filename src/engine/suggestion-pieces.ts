@@ -5,6 +5,7 @@
 // after it, rather than walking the document (DOCE-COMMENTS-3.7).
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { isString } from '../utils/value-guards.js';
 import { previousVersion } from './child-sums.js';
 import type { SuggestedFormat } from './format-change-marks.js';
 import { type BreakChange, breakOf } from './suggested-breaks.js';
@@ -38,7 +39,7 @@ export interface Piece {
 }
 
 /** A string attribute's value, or null for none or an empty one. */
-export const text = (value: unknown) => (typeof value === 'string' && value ? value : null);
+export const text = (value: unknown) => (isString(value) && value ? value : null);
 
 /** The key of a part: its own id, or, for a part that has none, the thread it is discussed in. */
 export function keyOf(dataId: string | null, thread: string | null): string | null {

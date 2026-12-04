@@ -6,6 +6,7 @@
 // inside that document, which refines its format key to `<type>-<kind>`. A host adds its own external
 // types through the schema options.
 
+import { isBoolean, isString } from '../utils/value-guards.js';
 import { textOf as toText } from './stored-text.js';
 
 /** The kinds of target a reference can point at. */
@@ -84,15 +85,14 @@ export function referenceFormatKeys(externalTypes: readonly string[] = []): stri
 }
 
 function hasStringKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
-  return keys.every((key) => typeof value[key] === 'string');
+  return keys.every((key) => isString(value[key]));
 }
 
 function isTargetBaseline(value: unknown): boolean {
   if (!value || typeof value !== 'object') return false;
   const target = value as Record<string, unknown>;
   return (
-    hasStringKeys(target, ['id', 'kind', 'numbering', 'title', 'label']) &&
-    typeof target.stable === 'boolean'
+    hasStringKeys(target, ['id', 'kind', 'numbering', 'title', 'label']) && isBoolean(target.stable)
   );
 }
 
@@ -100,17 +100,16 @@ function isTargetBaseline(value: unknown): boolean {
 export function readReferenceBaseline(value: unknown): ReferenceBaseline | null {
   let data: unknown;
   try {
-    data = typeof value === 'string' ? JSON.parse(value) : value;
+    data = isString(value) ? JSON.parse(value) : value;
   } catch {
     return null;
   }
   if (!data || typeof data !== 'object') return null;
   const record = data as Record<string, unknown>;
-  if (record.version !== 1 || typeof record.documentId !== 'string') return null;
+  if (record.version !== 1 || !isString(record.documentId)) return null;
   if (!hasStringKeys(record, ['numbering', 'title', 'revisionLabel', 'defaultLabel'])) return null;
   const optionalText = ['revisionId', 'revisionRootId', 'bibliographyLabel'];
-  if (optionalText.some((key) => record[key] !== undefined && typeof record[key] !== 'string'))
-    return null;
+  if (optionalText.some((key) => record[key] !== undefined && !isString(record[key]))) return null;
   if (record.target != null && !isTargetBaseline(record.target)) return null;
   return {
     ...(record as unknown as ReferenceBaseline),
@@ -121,7 +120,7 @@ export function readReferenceBaseline(value: unknown): ReferenceBaseline | null 
 
 /** Why a reference format is not valid, or null when it is. */
 export function referenceFormatError(value: unknown): string | null {
-  if (typeof value !== 'string') return 'Reference formats must be plain text.';
+  if (!isString(value)) return 'Reference formats must be plain text.';
   if (value.length > MAX_FORMAT_LENGTH)
     return 'Reference formats must be at most 2,000 characters.';
   const rest = value.replaceAll(FORMAT_TOKEN_PATTERN, (match, key: string) =>
@@ -149,7 +148,7 @@ export function referenceFormatKeyForMark(
   baseline: unknown,
   keys: ReadonlySet<string>,
 ): string | null {
-  const type = typeof refType === 'string' && refType ? refType : 'internal-heading';
+  const type = isString(refType) && refType ? refType : 'internal-heading';
   const target =
     type.startsWith('internal-') || !baseline ? null : readReferenceBaseline(baseline)?.target;
   const key = referenceFormatKey(type, target);
@@ -179,7 +178,7 @@ export function formatReference(input: FormatReferenceInput): string {
   const format =
     input.formats && Object.hasOwn(input.formats, key) ? input.formats[key] : undefined;
   const fallback = input.fallback ?? baseline.defaultLabel;
-  if (typeof format !== 'string' || !format.trim() || referenceFormatError(format)) return fallback;
+  if (!isString(format) || !format.trim() || referenceFormatError(format)) return fallback;
   const values: Record<string, string> = {
     'ref.numbering': target?.numbering ?? baseline.numbering,
     'ref.title': target?.title ?? baseline.title,

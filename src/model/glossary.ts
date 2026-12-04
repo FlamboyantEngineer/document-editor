@@ -1,3 +1,4 @@
+import { isString } from '../utils/value-guards.js';
 /** A glossary of abbreviations, and the text a document's references to its entries keep. */
 export interface GlossaryEntry {
   id: string;
@@ -26,8 +27,8 @@ export function normalizeGlossaryInput(input: { abbreviation?: unknown; expansio
   abbreviation: string;
   expansion: string;
 } {
-  const abbreviation = typeof input.abbreviation === 'string' ? input.abbreviation.trim() : '';
-  const expansion = typeof input.expansion === 'string' ? input.expansion.trim() : '';
+  const abbreviation = isString(input.abbreviation) ? input.abbreviation.trim() : '';
+  const expansion = isString(input.expansion) ? input.expansion.trim() : '';
   if (!abbreviation || abbreviation.length > 32)
     throw new Error('Abbreviation must contain 1–32 characters.');
   if (!expansion || expansion.length > 256)

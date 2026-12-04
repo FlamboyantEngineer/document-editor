@@ -5,6 +5,7 @@
 // repairing at once write one value and the room keeps unique ids.
 
 import * as Y from '@y/y';
+import { isString } from '../utils/value-guards.js';
 import { isVisible, unitsOf } from './shared-units.js';
 
 const ID = 'dataId';
@@ -66,11 +67,11 @@ export function repeatedIdRepairs(
   const repairs: { type: Y.Type; id: string }[] = [];
   const walk = (type: Y.Type) => {
     const id: unknown = type.getAttr(ID);
-    if (typeof id === 'string' && seen.has(id) && type._item) {
+    if (isString(id) && seen.has(id) && type._item) {
       const fresh = idOfItem(type._item);
       repairs.push({ type, id: fresh });
       seen.add(fresh);
-    } else if (typeof id === 'string') seen.add(id);
+    } else if (isString(id)) seen.add(id);
     if (GENERATED_CONTAINERS.has(String(type.name))) return;
     const doubled = doubledCells(type);
     for (const child of childTypes(type)) if (!doubled.has(child)) walk(child);

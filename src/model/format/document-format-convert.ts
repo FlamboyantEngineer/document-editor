@@ -3,6 +3,7 @@
 // the first problem; a lenient one drops or keeps what it cannot read and lists each problem.
 
 import type { Node as ProseMirrorNode, NodeType, Schema } from 'prosemirror-model';
+import { isBoolean, isString } from '../../utils/value-guards.js';
 import { cloneJson } from '../clone-json.js';
 import { canonicalLanguage, isDocumentValues, isTextDirection } from '../document-values.js';
 import { orderDocumentMarks } from '../schema/mark-order.js';
@@ -29,8 +30,8 @@ function checkTemplatePin(pin: unknown): void {
   if (pin === null || pin === undefined) return;
   const valid =
     isRecord(pin) &&
-    typeof pin.id === 'string' &&
-    (pin.revision === null || pin.revision === undefined || typeof pin.revision === 'string');
+    isString(pin.id) &&
+    (pin.revision === null || pin.revision === undefined || isString(pin.revision));
   if (!valid) throw formatError('template', 'must be an id with an optional revision');
 }
 
@@ -120,9 +121,9 @@ function readSectionAttrs(stored: Attrs, at: Located): Attrs {
     if (!SECTION_KEYS.has(key))
       report({ ...at, path: `${at.path}.${key}` }, `unknown setting ${key}`);
   return {
-    dataId: setting('id', (value) => typeof value === 'string'),
-    sectionName: setting('name', (value) => typeof value === 'string') || null,
-    editable: setting('editable', (value) => typeof value === 'boolean') ?? true,
+    dataId: setting('id', (value) => isString(value)),
+    sectionName: setting('name', (value) => isString(value)) || null,
+    editable: setting('editable', (value) => isBoolean(value)) ?? true,
     pageHeader: cloneJson(setting('header', region)),
     pageFooter: cloneJson(setting('footer', region)),
   };

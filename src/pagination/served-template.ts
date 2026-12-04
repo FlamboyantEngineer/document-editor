@@ -5,6 +5,7 @@ import type { FontFiles } from '../host/font-files.js';
 import type { TemplateFile } from '../model/index.js';
 import { firstFamily, splitFontFamilies } from '../model/templates/template-css-values.js';
 import { familyKey, isGenericFamily } from '../utils/font-keys.js';
+import { isString } from '../utils/value-guards.js';
 
 // The editor's drawn templates keep their resolved source for cross-document layout comparisons.
 const portableTemplates = new WeakMap<TemplateFile, TemplateFile>();
@@ -21,7 +22,7 @@ function replaceFonts(value: unknown, replace: (stack: string) => string): unkno
   return Object.fromEntries(
     Object.entries(value).map(([key, child]) => [
       key,
-      key === 'font' && typeof child === 'string' ? replace(child) : replaceFonts(child, replace),
+      key === 'font' && isString(child) ? replace(child) : replaceFonts(child, replace),
     ]),
   );
 }

@@ -8,6 +8,7 @@ import * as Y from '@y/y';
 import * as delta from 'lib0/delta';
 import type { Node, Schema } from 'prosemirror-model';
 import { COLUMN_ATTR, columnOfCell, columnsOf } from '../model/table-columns.js';
+import { isString } from '../utils/value-guards.js';
 import { type AnyDelta, deltaToNode } from './delta.js';
 import { tablesOf } from './table-diff.js';
 
@@ -78,8 +79,7 @@ function cellEditsOf(
       const column: unknown = cell?.getAttr(COLUMN_ATTR);
       const edit = op.value as AnyDelta;
       const placing = attrKeys(edit).some((key) => PLACING.has(key));
-      if (!cell || typeof column !== 'string' || placing || !onlyCellOf(shared, column))
-        return false;
+      if (!cell || !isString(column) || placing || !onlyCellOf(shared, column)) return false;
       cells.push({ row, column, change: edit, shared: cell });
       index += 1;
     }

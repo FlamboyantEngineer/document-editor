@@ -1,6 +1,7 @@
 // Catalog entries from complete runs of a listed mark, including across fragments of a textblock.
 
 import type { Mark, Node as ProseMirrorNode } from 'prosemirror-model';
+import { isString } from '../../utils/value-guards.js';
 import { splitPartOf } from '../pagination/split-part.js';
 import { type CatalogEntry, type ContentsKind, entryParts } from './contents-kinds.js';
 
@@ -26,7 +27,7 @@ interface Continuation {
 
 function fragmentKey(block: ProseMirrorNode, doc: ProseMirrorNode, pos: number): string {
   const id: unknown = block.attrs.dataId;
-  if (typeof id === 'string' && id) return `id:${id}`;
+  if (isString(id) && id) return `id:${id}`;
   // A fresh stored document may have no element ids yet. Each column continues independently.
   const $pos = doc.resolve(pos);
   const path = [$pos.index(0)];

@@ -3,6 +3,7 @@ import type { Node, NodeRange, NodeType } from 'prosemirror-model';
 import { wrapRangeInList } from 'prosemirror-schema-list';
 import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import { pickIdentityAttrs } from '../model/schema/element-attributes.js';
+import { isBoolean } from '../utils/value-guards.js';
 import { isBodySelection } from './body-selection.js';
 
 interface Group {
@@ -31,7 +32,7 @@ function listGroups(state: EditorState): Group[] {
 function listMatches(list: Node | undefined, type: NodeType, checklist: boolean): boolean {
   return (
     list?.type === type &&
-    list.content.content.every((item) => (typeof item.attrs.checked === 'boolean') === checklist)
+    list.content.content.every((item) => isBoolean(item.attrs.checked) === checklist)
   );
 }
 

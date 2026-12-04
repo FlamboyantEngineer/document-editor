@@ -14,6 +14,7 @@ import {
   storedValues,
   type TemplateFile,
 } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
 import { templateBlockKeys } from './template-block-render.js';
 
 /** Where a refresh takes the variables' texts from. */
@@ -40,7 +41,7 @@ function storedKeys(value: unknown, keys: Set<string>): void {
   if (!value || typeof value !== 'object') return;
   const record = value as Record<string, unknown>;
   const attrs = record.attrs as Record<string, unknown> | undefined;
-  if (record.type === 'variable' && typeof attrs?.key === 'string') keys.add(attrs.key);
+  if (record.type === 'variable' && isString(attrs?.key)) keys.add(attrs.key);
   for (const child of Object.values(record)) storedKeys(child, keys);
 }
 

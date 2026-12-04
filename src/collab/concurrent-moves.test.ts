@@ -18,6 +18,7 @@ import {
 import { documentSchema } from '../../test/document-markup.js';
 import { suggestTransaction } from '../engine/suggestions.js';
 import { type DocumentFile, readDocumentFile } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
 import { CONTENT_TYPE, readContent, writeContent } from './delta.js';
 import type { GuardPermissions } from './guard-comments.js';
 import { openRoomChangeGuard } from './room-change-guard.js';
@@ -432,7 +433,7 @@ describe('element ids after a rebase (DOCE-COLLAB-4.9)', () => {
     const shared = sharedDocument(relay.room) as Node;
     const ids: string[] = [];
     shared.descendants((node) => {
-      if (typeof node.attrs.dataId === 'string') ids.push(node.attrs.dataId);
+      if (isString(node.attrs.dataId)) ids.push(node.attrs.dataId);
       return !node.isTextblock;
     });
     expect(new Set(ids).size).toBe(ids.length);
@@ -444,7 +445,7 @@ describe('element ids two changes repeat (DOCE-COLLAB-4.11)', () => {
   const idsOf = (doc: Node) => {
     const ids: string[] = [];
     doc.descendants((node) => {
-      if (typeof node.attrs.dataId === 'string') ids.push(node.attrs.dataId);
+      if (isString(node.attrs.dataId)) ids.push(node.attrs.dataId);
       return !node.isTextblock;
     });
     return ids;

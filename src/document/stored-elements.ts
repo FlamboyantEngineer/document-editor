@@ -9,6 +9,7 @@ import {
   type StoredSection,
 } from '../model/index.js';
 import { stableKey } from '../utils/stable-key.js';
+import { isString } from '../utils/value-guards.js';
 import { nextPath, storedElementId, storedMarkRuns, walkStoredFile } from './stored-walk.js';
 
 /** A stored element and where it is. */
@@ -79,7 +80,7 @@ const THREAD_MARKS: readonly ThreadMarkType[] = [
   'formatChange',
 ];
 
-const stringOf = (value: unknown): string | null => (typeof value === 'string' ? value : null);
+const stringOf = (value: unknown): string | null => (isString(value) ? value : null);
 
 /** The element of a stored document with an id, and where it is; null when none has it. */
 export function findStoredElement(file: DocumentFile, id: string): StoredElement | null {

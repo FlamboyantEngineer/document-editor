@@ -8,6 +8,7 @@ import {
   FourSidePropertyStrip,
 } from '@flamboyantengineer/ui-components/four-side-property-strip';
 import { useContext, useEffect, useState } from 'react';
+import { isString } from '../../utils/value-guards.js';
 import { useCommitOnLeave, useTemplateDraft, useTextDraft } from './setting-drafts.js';
 import { SettingProblemsContext } from './template-problems.js';
 import type { Rows } from './template-rows.js';
@@ -36,7 +37,7 @@ function lengthIn(value: unknown, unit: 'mm' | 'in' | 'pt' | 'px'): number | nul
 
 /** The unit a page size's margins are written in: millimetres for A and B sizes, else inches. */
 const marginUnit = (size: unknown): 'mm' | 'in' =>
-  typeof size === 'string' && /^[AB]\d+$/.test(size) ? 'mm' : 'in';
+  isString(size) && /^[AB]\d+$/.test(size) ? 'mm' : 'in';
 
 const SIDES: readonly BoxSide[] = ['top', 'right', 'bottom', 'left'];
 

@@ -4,6 +4,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { LayoutBlock } from '../model/index.js';
 import { documentPages } from '../model/pagination/document-pages.js';
+import { isString } from '../utils/value-guards.js';
 
 // The footnotes each block cites, by the suggestion mark the markup hides, which a citation under it
 // does not count.
@@ -17,7 +18,7 @@ function citedIn(node: ProseMirrorNode, hidden: string | null): readonly string[
   const ids: string[] = [];
   node.descendants((child) => {
     const id = child.attrs.footnoteId as unknown;
-    if (child.type.name !== 'footnote_reference' || typeof id !== 'string' || !id) return;
+    if (child.type.name !== 'footnote_reference' || !isString(id) || !id) return;
     if (!child.marks.some((mark) => mark.type.name === hidden)) ids.push(id);
   });
   known.set(node, ids);

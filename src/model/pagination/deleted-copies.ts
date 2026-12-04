@@ -4,6 +4,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Transform } from 'prosemirror-transform';
+import { isString } from '../../utils/value-guards.js';
 
 /** The start of the element id of each deleted block's copy the pages lay out. */
 export const DELETED_COPY_ID = 'deleted-copy:';
@@ -11,7 +12,7 @@ export const DELETED_COPY_ID = 'deleted-copy:';
 // Whether a node's own element id names it a copy.
 function hasCopyId(node: ProseMirrorNode): boolean {
   const id: unknown = node.attrs.dataId;
-  return typeof id === 'string' && id.startsWith(DELETED_COPY_ID);
+  return isString(id) && id.startsWith(DELETED_COPY_ID);
 }
 
 /**

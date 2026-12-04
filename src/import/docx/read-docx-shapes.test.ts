@@ -12,6 +12,7 @@ import {
 import type { StoredNode } from '../../model/format/document-format.js';
 import { readDocumentFile } from '../../model/format/document-format-convert.js';
 import { createDocumentSchema } from '../../model/schema/document-schema.js';
+import { isString } from '../../utils/value-guards.js';
 import { type DocxRead, type DocxReadOptions, readDocx } from './read-docx.js';
 
 type Read = Extract<DocxRead, { ok: true }>;
@@ -20,7 +21,7 @@ const schema = createDocumentSchema();
 
 // The body read, checked to read in the editor with no problem (DOCE-IMPORT-2.9).
 async function read(body: string | DocxFixture, options: DocxReadOptions = {}): Promise<Read> {
-  const result = await readDocx(buildDocx(typeof body === 'string' ? { body } : body), options);
+  const result = await readDocx(buildDocx(isString(body) ? { body } : body), options);
   if (!result.ok) throw new Error(result.message);
   expect(readDocumentFile(result.file, schema).problems).toEqual([]);
   return result;

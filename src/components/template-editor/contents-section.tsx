@@ -14,6 +14,7 @@ import {
 } from '@flamboyantengineer/ui-components/property-panel';
 import { SelectField } from '@flamboyantengineer/ui-components/select-field';
 import { type ReactNode, useState } from 'react';
+import { isString } from '../../utils/value-guards.js';
 import { CONTENTS_KINDS, contentsSettings, hasLevels, withAllLevels } from './contents-catalog.js';
 import { SettingCard } from './setting-card.js';
 import { rows } from './setting-row.js';
@@ -52,7 +53,7 @@ function Picker({
         options={options}
         value={value}
         onChange={(key: Key | null) => {
-          if (typeof key === 'string') onChange(key);
+          if (isString(key)) onChange(key);
         }}
         isDisabled={isDisabled}
       />

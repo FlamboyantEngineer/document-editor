@@ -1,5 +1,6 @@
 // The layout engine a projection lays its pages out with, once it can.
 
+import { isString } from '../utils/value-guards.js';
 import { writeTrace } from './layout-trace.js';
 import { mathReadiness } from './math-wait.js';
 import type { Session } from './projection-session.js';
@@ -21,7 +22,7 @@ export function readyEngine(
   again: () => void,
 ): ReadyLayoutEngine | 'pending' | 'failed' {
   const engine = engineOrFailure(pace.text);
-  if (typeof engine === 'string') {
+  if (isString(engine)) {
     writeTrace(options.trace, 'fail', () => ({ reason: engine }));
     return 'failed';
   }

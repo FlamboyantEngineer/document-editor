@@ -7,6 +7,7 @@
 
 import * as delta from 'lib0/delta';
 import { type Fragment, Mark, type Node } from 'prosemirror-model';
+import { isString } from '../utils/value-guards.js';
 import {
   type AnyDelta,
   flowAttrs,
@@ -110,7 +111,7 @@ function unitsOf({ node }: Entry): number {
 
 const elementId = (node: Node): string | null => {
   const id: unknown = node.attrs['dataId'];
-  return typeof id === 'string' && id !== '' ? id : null;
+  return isString(id) && id !== '' ? id : null;
 };
 
 // A node's key: its element id, or for a block with none of its own, such as a table's figure, the

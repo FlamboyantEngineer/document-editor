@@ -21,6 +21,7 @@ import {
 } from '../../model/index.js';
 import { pageMap } from '../../pagination/index.js';
 import { sameFields } from '../../utils/same-fields.js';
+import { isString } from '../../utils/value-guards.js';
 import {
   type EditorContext,
   useEditorPart,
@@ -146,7 +147,7 @@ function DocumentRows(described: Described) {
 // The template section name of the section at the caret, or null for a plain section or none.
 const selectSectionName = ({ state }: EditorContext) => {
   const { section } = caretNodes(state);
-  return typeof section?.attrs.sectionName === 'string' ? section.attrs.sectionName : null;
+  return isString(section?.attrs.sectionName) ? section.attrs.sectionName : null;
 };
 
 function SectionRows(described: Described) {
@@ -234,7 +235,7 @@ function PropertiesOfEditor(props: DocumentPropertiesProps) {
   if (!inEditor) return null;
   const labels = { ...DEFAULT_PANELS_LABELS, ...props.labels };
   const sections = props.sections ?? BUILT_IN_SECTIONS;
-  const keys = sections.map((section) => (typeof section === 'string' ? section : section.id));
+  const keys = sections.map((section) => (isString(section) ? section : section.id));
   return (
     <PropertyPanel
       className={props.className}
@@ -243,7 +244,7 @@ function PropertiesOfEditor(props: DocumentPropertiesProps) {
       defaultExpandedKeys={keys}
     >
       {sections.map((section) => {
-        if (typeof section !== 'string') {
+        if (!isString(section)) {
           return (
             <PropertySection
               key={section.id}

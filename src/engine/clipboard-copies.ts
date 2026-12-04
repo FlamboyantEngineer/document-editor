@@ -5,6 +5,7 @@
 // cut and pasted back is no copy: it comes in where no other anchor of its thread is left.
 
 import { Fragment, type Mark, type Node as ProseMirrorNode, Slice } from 'prosemirror-model';
+import { isString } from '../utils/value-guards.js';
 import { clearCopiedIdentity } from './element-ids.js';
 
 /**
@@ -53,7 +54,7 @@ export function commentThreadsIn(fragment: Fragment, { standing = false } = {}):
     if (standing && node.marks.some((mark) => mark.type.name === deletion)) return true;
     for (const mark of node.marks) {
       const thread: unknown = mark.attrs.commentId;
-      if (mark.type.name === 'comment_highlight' && typeof thread === 'string') threads.add(thread);
+      if (mark.type.name === 'comment_highlight' && isString(thread)) threads.add(thread);
     }
     return true;
   });

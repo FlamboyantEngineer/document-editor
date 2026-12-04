@@ -16,6 +16,7 @@ import {
   resolveTemplateFile,
   type TemplateFile,
 } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
 import { createPagesTextEngine } from './text-engine.js';
 
 const SET = join(import.meta.dirname, '../../test/fixtures/documents');
@@ -37,7 +38,7 @@ const TEMPLATES = new Map<string, TemplateFile>([
 // A stored document's template, resolved on the set's templates over the base template.
 function templateOf(file: DocumentFile): TemplateFile {
   const pin = file.template;
-  const id = (typeof pin === 'string' ? pin : pin?.id) ?? BASE_TEMPLATE_ID;
+  const id = (isString(pin) ? pin : pin?.id) ?? BASE_TEMPLATE_ID;
   const own = TEMPLATES.get(id) ?? BASE_TEMPLATE;
   return resolveTemplateFile(own, {
     loadTemplate: (each) => TEMPLATES.get(each) ?? null,

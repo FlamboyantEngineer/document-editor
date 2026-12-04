@@ -32,6 +32,7 @@ import {
 } from '../../src/model/index.js';
 import type { PageTextLines } from '../../src/pagination/index.js';
 import type { DocumentSession } from '../../src/session/index.js';
+import { isFunction } from '../../src/utils/value-guards.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { createSessionRooms } from '../../test/session-rooms.js';
 import { sampleDocument } from './lab-document.js';
@@ -260,7 +261,7 @@ function FreshPane() {
             (last) =>
               last && {
                 ...last,
-                state: typeof update === 'function' ? update(last.state) : update,
+                state: isFunction(update) ? update(last.state) : update,
               },
           )
         }

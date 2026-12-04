@@ -18,6 +18,7 @@ import {
 } from '../../engine/index.js';
 import type { ReferenceSourceAdapter } from '../../host/index.js';
 import type { TemplateFile } from '../../model/index.js';
+import { isString } from '../../utils/value-guards.js';
 import { applying, type DialogProps, EditorModal, titleOf } from './dialog-parts.js';
 import { ExternalReferenceDialog } from './external-reference-dialog.js';
 
@@ -71,7 +72,7 @@ function InternalReferenceDialog({
         value={kind}
         tracksChanges={false}
         onChange={(key) => {
-          if (typeof key !== 'string') return;
+          if (!isString(key)) return;
           setKind(key);
           // A target of another kind no longer fits.
           if (targets.find((each) => each.id === targetId)?.kind !== key) setTargetId(null);

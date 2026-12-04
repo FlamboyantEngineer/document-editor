@@ -1,6 +1,7 @@
 import { DOMParser, DOMSerializer, type Node, type Slice } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
+import { isString } from '../../utils/value-guards.js';
 import { contentSlice } from '../index.js';
 import { copiedSectionSlice } from './page-slice.js';
 
@@ -10,7 +11,7 @@ const { nodes } = documentSchema;
 function create(name: string, attrs: Attrs | null, content?: Node[] | string): Node {
   const type = nodes[name];
   if (!type) throw new Error(name);
-  const children = typeof content === 'string' ? [documentSchema.text(content)] : content;
+  const children = isString(content) ? [documentSchema.text(content)] : content;
   return type.create(attrs, children);
 }
 

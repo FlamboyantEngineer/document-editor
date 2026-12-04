@@ -28,6 +28,7 @@ import {
   resolveTemplateFile,
   type StoredNode,
 } from '../../src/model/index.js';
+import { isFunction, isString } from '../../src/utils/value-guards.js';
 import { text } from './lab-document.js';
 import { markReadyWhenSettled } from './lab-ready.js';
 import { LAB_FONTS } from './served-fonts.js';
@@ -43,7 +44,7 @@ const DOCUMENT_ID = 'lab';
 const line = (id: string, value: StoredNode[] | string): StoredNode => ({
   type: 'paragraph',
   attrs: { id },
-  content: typeof value === 'string' ? [text(value)] : value,
+  content: isString(value) ? [text(value)] : value,
 });
 
 const heading = (id: string, value: string): StoredNode => ({
@@ -260,7 +261,7 @@ function Lab({ versions }: { versions: readonly DocumentVersion[] }) {
               ? (update) =>
                   setPair({
                     ...pair,
-                    newer: typeof update === 'function' ? update(pair.newer) : update,
+                    newer: isFunction(update) ? update(pair.newer) : update,
                   })
               : setEdited
           }

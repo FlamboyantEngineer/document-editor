@@ -5,6 +5,7 @@
 // `Table 2.1` (DOCE-REFERENCES-1.13).
 
 import type { Mark, Node as ProseMirrorNode } from 'prosemirror-model';
+import { isString } from '../utils/value-guards.js';
 import { readReferenceBaseline } from './reference-format.js';
 
 /** A reference in the text: its range and its mark. */
@@ -34,7 +35,7 @@ export function referencesIn(block: ProseMirrorNode, start: number): ReferenceAt
 export function internalTargetId(mark: Mark): string | null {
   const type = String(mark.attrs.refType ?? '');
   const id = mark.attrs.targetId as unknown;
-  return type.startsWith('internal-') && typeof id === 'string' && id ? id : null;
+  return type.startsWith('internal-') && isString(id) && id ? id : null;
 }
 
 // Each identifier a citation reads, by where it first reads in its text.

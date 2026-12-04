@@ -7,6 +7,7 @@ import { cellAround, TableMap } from 'prosemirror-tables';
 import type { EditorView } from 'prosemirror-view';
 import { type RefObject, useEffect, useState } from 'react';
 import { tableLineCount } from '../../engine/index.js';
+import { isNumber, isString } from '../../utils/value-guards.js';
 
 /**
  * A cell of the table before `table`, by the row and column it starts in. The table's id and
@@ -69,8 +70,8 @@ function cellTarget(view: EditorView, element: Element): TableTarget | null {
 function identity(table: ProseMirrorNode): Pick<TableTarget, 'id' | 'part'> {
   const { dataId, splitPartIndex } = table.attrs as { dataId?: unknown; splitPartIndex?: unknown };
   return {
-    id: typeof dataId === 'string' ? dataId : null,
-    part: typeof splitPartIndex === 'number' ? splitPartIndex : null,
+    id: isString(dataId) ? dataId : null,
+    part: isNumber(splitPartIndex) ? splitPartIndex : null,
   };
 }
 

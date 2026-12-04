@@ -2,6 +2,7 @@
 // the spaces at its ends, left out, its formats, footnotes and comments kept.
 
 import type { StoredNode } from '../../model/format/document-format.js';
+import { isString } from '../../utils/value-guards.js';
 import { CAPTION_LABEL_MARK } from './docx-fields.js';
 
 /** What a caption numbers, as its label says; null when it says nothing the reader knows. */
@@ -66,7 +67,7 @@ export function captionOf(
   const last = content.findLastIndex(isLabel);
   if (last >= 0) {
     const field = content.find(isLabel)?.marks?.find((mark) => mark.type === CAPTION_LABEL_MARK);
-    const named = typeof field?.attrs?.label === 'string' ? field.attrs.label : '';
+    const named = isString(field?.attrs?.label) ? field.attrs.label : '';
     const rest = trimmedContent(content.slice(last + 1), SEPARATOR);
     const label = labelOf(named || plainText(content.slice(0, last + 1)));
     return {

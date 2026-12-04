@@ -5,6 +5,7 @@
 import katex from 'katex';
 import type { MathTree } from '../src/engine/math-typeset.js';
 import type { MathLayouter } from '../src/layout-engine/math-atoms.js';
+import { isString } from '../src/utils/value-guards.js';
 
 /** LaTeX sources: the regression set's, tall ones, and a sweep of KaTeX's functions. */
 export const MATH_SOURCES: readonly string[] = [
@@ -86,9 +87,7 @@ export function katexTree(source: string, display: boolean): MathTree {
       strict: 'ignore',
     }),
   );
-  return tree.tag === 'math'
-    ? tree
-    : (tree.children.find((child) => typeof child !== 'string') as MathTree);
+  return tree.tag === 'math' ? tree : (tree.children.find((child) => !isString(child)) as MathTree);
 }
 
 /** Every source inline and displayed. */

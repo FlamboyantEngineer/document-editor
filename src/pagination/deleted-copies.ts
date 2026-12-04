@@ -10,6 +10,7 @@ import { Transform } from 'prosemirror-transform';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import { isObjectBlock } from '../engine/version-objects.js';
 import { DELETED_COPY_ID, isDeletedCopy } from '../model/index.js';
+import { isNumber } from '../utils/value-guards.js';
 
 interface DeletedBlockSpec {
   readonly deletedBlock?: unknown;
@@ -94,7 +95,7 @@ export function withDeletedCopies(
     return before.shown;
   const sides = (widget: Decoration) => {
     const side = (widget.spec as DeletedBlockSpec).side;
-    return typeof side === 'number' ? side : 0;
+    return isNumber(side) ? side : 0;
   };
   // Later positions first, so the earlier ones stay put; at one position, in drawing order.
   const ordered = [...widgets].sort((a, b) => b.from - a.from || sides(a) - sides(b));

@@ -4,6 +4,7 @@
 // changes shown over several blocks and counted once.
 
 import type { DocumentFile, StoredNode } from '../../src/model/index.js';
+import { isString } from '../../src/utils/value-guards.js';
 import { text } from './lab-document.js';
 import { sampleId } from './sample-ids.js';
 import { VERSION_DRAWING_CASES } from './version-drawing-cases.js';
@@ -11,7 +12,7 @@ import { VERSION_DRAWING_CASES } from './version-drawing-cases.js';
 const p = (id: string, value: string | StoredNode[]): StoredNode => ({
   type: 'paragraph',
   attrs: { id: sampleId(id) },
-  content: typeof value === 'string' ? [text(value)] : value,
+  content: isString(value) ? [text(value)] : value,
 });
 const h = (id: string, value: string): StoredNode => ({
   type: 'heading',

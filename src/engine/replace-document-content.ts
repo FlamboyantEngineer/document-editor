@@ -8,6 +8,7 @@ import type { EditorState, Transaction } from 'prosemirror-state';
 import { copyDocumentAttrs } from '../model/document-attrs.js';
 import { regionKind } from '../model/schema/document-structure.js';
 import { diffFragments } from '../utils/fragment-diff.js';
+import { isString } from '../utils/value-guards.js';
 import { commonSubsequence } from './common-subsequence.js';
 import { markSystemChange } from './transaction-kind.js';
 
@@ -33,7 +34,7 @@ function childKeys(node: ProseMirrorNode): string[] {
   const keys: string[] = [];
   node.forEach((child) => {
     const id = child.attrs.dataId as unknown;
-    if (typeof id === 'string') {
+    if (isString(id)) {
       keys.push(`${child.type.name}:${id}`);
       return;
     }

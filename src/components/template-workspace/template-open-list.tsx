@@ -7,6 +7,7 @@ import { FolderGlyph, type Key } from '@flamboyantengineer/ui-components/core';
 import { SearchField } from '@flamboyantengineer/ui-components/search-field';
 import { Tree } from '@flamboyantengineer/ui-components/tree';
 import type { TemplateSummary } from '../../host/adapters.js';
+import { isString } from '../../utils/value-guards.js';
 import type { TemplateCatalog } from './template-open-dialog.js';
 import { workspaceHooks } from './template-workspace-hooks.js';
 import type { TemplateWorkspaceLabels } from './workspace-labels.js';
@@ -100,7 +101,7 @@ export function TemplateOpenList(props: OpenListProps) {
         selectedKeys={selected === null ? [] : [selected]}
         onSelectionChange={(keys) => {
           const key = keys === 'all' ? undefined : [...keys][0];
-          props.onSelectedChange(typeof key === 'string' && ids.has(key) ? key : null);
+          props.onSelectedChange(isString(key) && ids.has(key) ? key : null);
         }}
         onAction={(key) => props.onOpen(String(key))}
         emptyMessage={labels.noTemplates}

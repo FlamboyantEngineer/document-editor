@@ -8,6 +8,7 @@ import { reservedValueTree, valueWordTree } from '../document/print-lines.js';
 import { printNodes, type PrintTree } from '../document/print-tree.js';
 import { type LineMark, valueWordBreaks } from '../layout-engine/line-marks.js';
 import type { ValueBoxAt } from '../layout-engine/line-table.js';
+import { isString } from '../utils/value-guards.js';
 import { forcedLinesKey } from './forced-lines.js';
 import { forcedRegionsKey } from './forced-regions.js';
 import type { DrawnLines } from './text-engine-types.js';
@@ -85,7 +86,7 @@ function wordsAt(set: DecorationSet, at: number): Map<number, Decoration> {
   const words = new Map<number, Decoration>();
   for (const widget of set.find(at, at)) {
     const spec = widget.spec as VariableWord;
-    if (widget.from === at && typeof spec.text === 'string') words.set(spec.side, widget);
+    if (widget.from === at && isString(spec.text)) words.set(spec.side, widget);
   }
   return words;
 }

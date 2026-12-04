@@ -2,6 +2,7 @@
 // level or a custom style), numbered from the template where it is part of the document's
 // structure, as the editor numbers it.
 
+import { isString } from '../../../utils/value-guards.js';
 import { hasParagraphNumberingText } from '../../numbering/paragraph-numbering.js';
 import type { StoredNode } from '../document-format.js';
 import { countHeading } from './counting.js';
@@ -30,7 +31,7 @@ export function paragraph(
 export const styled = (style: string, extra = ''): string =>
   `<w:pStyle w:val="${escapeXml(style)}"/>${extra}`;
 
-const text = (value: unknown) => (typeof value === 'string' ? value : '');
+const text = (value: unknown) => (isString(value) ? value : '');
 
 // A level from 1 to 6, 1 for anything else.
 function levelOf(value: unknown): number {

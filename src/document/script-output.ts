@@ -4,6 +4,7 @@
 
 import type { StoredMark, StoredNode } from '../model/index.js';
 import { storedCaption } from '../model/schema/caption-content.js';
+import { isString } from '../utils/value-guards.js';
 
 /** A run of text a script writes, with its marks. */
 export interface ScriptTextRun {
@@ -51,7 +52,7 @@ const isList = (text: ScriptText): text is readonly ScriptInline[] => Array.isAr
 
 // The stored node of one part, or none for an empty one.
 function inlineNode(part: ScriptInline): StoredNode | null {
-  if (typeof part === 'string') return part ? { type: 'text', text: part } : null;
+  if (isString(part)) return part ? { type: 'text', text: part } : null;
   if ('math' in part) {
     return { type: 'math', ...(part.math ? { attrs: { source: part.math } } : {}) };
   }
@@ -113,7 +114,7 @@ export type ScriptCaption = string | false | undefined;
 // A captioned object's stored caption for a script's caption, its first child: empty when the
 // script gives no text.
 const storedCaptionFor = (caption: ScriptCaption): StoredNode =>
-  storedCaption(typeof caption === 'string' ? caption : '');
+  storedCaption(isString(caption) ? caption : '');
 
 // A hidden caption's attribute; the caption text is the object's first child.
 const hiddenCaption = (caption: ScriptCaption) =>

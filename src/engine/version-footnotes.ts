@@ -7,6 +7,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { regionKind } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
 
 /** The marker of a footnote in the text, and its entry in the footnote area. */
 export const FOOTNOTE_MARKER = 'footnote_reference';
@@ -18,7 +19,7 @@ export const isFootnoteArea = (node: ProseMirrorNode): boolean => regionKind(nod
 /** A footnote entry's footnote id, or null for any other node. */
 export function footnoteOfEntry(node: ProseMirrorNode): string | null {
   const id: unknown = node.attrs.footnoteId;
-  return node.type.name === FOOTNOTE_ENTRY && typeof id === 'string' ? id : null;
+  return node.type.name === FOOTNOTE_ENTRY && isString(id) ? id : null;
 }
 
 /** The key a footnote's entry is compared by. */

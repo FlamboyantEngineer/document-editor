@@ -1,3 +1,4 @@
+import { isString } from '../../utils/value-guards.js';
 // Numbering formats: a template writes a format such as `1.a)` or `I-1`, one character per level,
 // and each character names a counter style. Roman numerals have counter styles of their own, since
 // a browser's built-in roman styles stop at 3999.
@@ -58,7 +59,7 @@ export function formatRoman(value: number, letterCase: 'upper' | 'lower' = 'uppe
 
 /** The value of canonical subtractive roman numerals, thousands repeated; null for anything else. */
 export function parseRoman(value: unknown): number | null {
-  if (typeof value !== 'string' || !value || value.length > MAX_ROMAN_LENGTH) return null;
+  if (!isString(value) || !value || value.length > MAX_ROMAN_LENGTH) return null;
   if (!/^(?:[IVXLCDM]+|[ivxlcdm]+)$/.test(value)) return null;
   const upper = value.toUpperCase();
   let cursor = 0;

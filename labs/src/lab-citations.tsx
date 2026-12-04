@@ -16,6 +16,7 @@ import type {
   ReferenceTargetBaseline,
   StoredNode,
 } from '../../src/model/index.js';
+import { isString } from '../../src/utils/value-guards.js';
 
 const document = (documentId: string, numbering: string, title: string): ReferenceBaseline => ({
   version: 1,
@@ -131,7 +132,7 @@ function CatalogueDialog({ view, onClose }: HostDialogProps) {
         value={entryId}
         tracksChanges={false}
         onChange={(key) => {
-          setEntryId(typeof key === 'string' ? key : null);
+          setEntryId(isString(key) ? key : null);
           // A new entry offers its newest revision; nothing tracks a later one.
           setRevision(CATALOGUE.find((each) => each.id === key)?.revisions[0] ?? null);
         }}
@@ -143,7 +144,7 @@ function CatalogueDialog({ view, onClose }: HostDialogProps) {
         options={(entry?.revisions ?? []).map((id) => ({ id, label: `Rev ${id}` }))}
         value={revision}
         tracksChanges={false}
-        onChange={(key) => setRevision(typeof key === 'string' ? key : null)}
+        onChange={(key) => setRevision(isString(key) ? key : null)}
       />
     </EditorModal>
   );

@@ -8,13 +8,14 @@ import { isComposingKey } from '@flamboyantengineer/ui-components/core';
 import { SelectField } from '@flamboyantengineer/ui-components/select-field';
 import { TextField } from '@flamboyantengineer/ui-components/text-field';
 import { type CSSProperties, useEffect, useRef } from 'react';
+import { isString } from '../../utils/value-guards.js';
 import { NUMBERING_OPTIONS } from './numbering-presets.js';
 import type { ControlProps } from './setting-controls.js';
 import { useCommitOnLeave, useTemplateDraft, useTextDraft } from './setting-drafts.js';
 import { templateEditorHooks as hooks } from './template-editor-hooks.js';
 
 const shown = (value: unknown) =>
-  value === undefined || value === null ? '' : typeof value === 'string' ? value : String(value);
+  value === undefined || value === null ? '' : isString(value) ? value : String(value);
 
 // A length: a non-negative number and a unit, such as `12pt` or `20mm`.
 const LENGTH = /^\d+(\.\d+)?(pt|px|mm|cm|in|em|rem)$/;
@@ -178,7 +179,7 @@ const inFont = (font: string): CSSProperties =>
 /** A font, picked from those offered, each drawn in its own font; picking commits it at once. */
 export function FontControl(props: ControlProps) {
   const { value, onChange, fonts = [], common, inheritedLabel, inheritedFrom, placeholder } = props;
-  const own = typeof value === 'string' && value ? value : null;
+  const own = isString(value) && value ? value : null;
   // A font the template names that is not offered stays listed, so it shows.
   const listed = own && !fonts.includes(own) ? [own, ...fonts] : fonts;
   return (

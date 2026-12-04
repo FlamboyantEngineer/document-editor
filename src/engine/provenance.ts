@@ -10,6 +10,7 @@ import type { Transaction } from 'prosemirror-state';
 import { ReplaceStep } from 'prosemirror-transform';
 import { isStructureNode } from '../model/schema/document-structure.js';
 import { diffFragments } from '../utils/fragment-diff.js';
+import { isString } from '../utils/value-guards.js';
 import { automationActor } from './automation.js';
 import { isInPageRegion } from './block-place.js';
 import { isLocalEdit, isRemoteTransaction } from './transaction-kind.js';
@@ -99,14 +100,14 @@ function writtenBy(node: ProseMirrorNode, block: ProseMirrorNode | null): Contri
   const mark = node.marks.find((each) => each.type.name === 'contributor');
   if (!mark) return blockWriter(block);
   const author: unknown = mark.attrs.dataAuthor;
-  if (typeof author !== 'string' || !author) return null;
+  if (!isString(author) || !author) return null;
   return { author, aiSession: (mark.attrs.dataAiSession as string | null | undefined) ?? null };
 }
 
 // The writer of a block, which its unmarked text reads as.
 function blockWriter(block: ProseMirrorNode | null): Contributor | null {
   const author: unknown = block?.attrs.dataAuthor;
-  return typeof author === 'string' && author ? { author } : null;
+  return isString(author) && author ? { author } : null;
 }
 
 const sameWriter = (a: Contributor | null, b: Contributor | null) =>

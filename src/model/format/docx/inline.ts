@@ -2,6 +2,7 @@
 // footnote references, abbreviations, mentions, signers' names, page fields and variables, each run inside the
 // ranges of the comments that mark it. Suggestions are left out by the writers' rule.
 
+import { isString } from '../../../utils/value-guards.js';
 import { safeHref } from '../../schema/dom-attributes.js';
 import { type StoredMark, storedMathSource, type StoredNode } from '../document-format.js';
 import { isLeftOut, writtenFormats } from '../left-out.js';
@@ -23,7 +24,7 @@ const MARK_PROPERTIES: readonly (readonly [string, string])[] = [
   ['subscript', '<w:vertAlign w:val="subscript"/>'],
 ];
 
-const text = (value: unknown) => (typeof value === 'string' ? value : '');
+const text = (value: unknown) => (isString(value) ? value : '');
 
 // Text as a run's content: a tab and a line break in it as Word's own, which the editor shows as
 // such, and the rest as text.

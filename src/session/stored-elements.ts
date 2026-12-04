@@ -1,6 +1,7 @@
 // The elements of a stored document, as the session's merges and comparisons read them.
 
 import type { StoredNode, StoredSection } from '../model/format/document-format.js';
+import { isString } from '../utils/value-guards.js';
 
 /**
  * The attribute that holds a stored node's element id. A footnote stores its footnote id as `id`,
@@ -12,7 +13,7 @@ export const elementIdKey = (node: StoredNode): string =>
 /** A stored node's element id, or null when it has none. */
 export function elementIdOf(node: StoredNode): string | null {
   const id = node.attrs?.[elementIdKey(node)];
-  return typeof id === 'string' ? id : null;
+  return isString(id) ? id : null;
 }
 
 /** The key a merge uses for a section, reserving single leading hashes for positions. */

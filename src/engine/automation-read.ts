@@ -9,6 +9,7 @@ import {
   isSectionNode,
   type TemplateFile,
 } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
 import { textOf } from './automation-address.js';
 
 /** An element of the document as the automation API reads it. */
@@ -58,7 +59,7 @@ export function describeBlocks(
   const described = new Map<string, DescribedBlock>();
   let section: number | null = null;
   const visit = (node: ProseMirrorNode, pos: number, parentId: string | null) => {
-    const id = typeof node.attrs.dataId === 'string' && node.isBlock ? node.attrs.dataId : null;
+    const id = isString(node.attrs.dataId) && node.isBlock ? node.attrs.dataId : null;
     if (id) {
       const text = node.isTextblock
         ? textOf({ node, pos }).text

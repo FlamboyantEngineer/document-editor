@@ -2,6 +2,7 @@ import type { Node } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
+import { isString } from '../../utils/value-guards.js';
 import {
   continuesFragment,
   FRAGMENT_RULES,
@@ -17,7 +18,7 @@ const { nodes } = documentSchema;
 function create(name: string, attrs: Attrs | null, content?: Node[] | string): Node {
   const type = nodes[name];
   if (!type) throw new Error(name);
-  const children = typeof content === 'string' ? [documentSchema.text(content)] : content;
+  const children = isString(content) ? [documentSchema.text(content)] : content;
   return type.create(attrs, children);
 }
 
@@ -27,7 +28,7 @@ const paragraph = (attrs: Attrs | null, ...content: (Node | string)[]) =>
   create(
     'paragraph',
     attrs,
-    content.map((part) => (typeof part === 'string' ? documentSchema.text(part) : part)),
+    content.map((part) => (isString(part) ? documentSchema.text(part) : part)),
   );
 
 function captionedFigure(

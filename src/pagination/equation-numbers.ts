@@ -1,6 +1,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { catalogDocument, ELEMENT_KINDS } from '../model/contents/document-catalog.js';
 import type { TemplateFile } from '../model/format/template-format.js';
+import { isString } from '../utils/value-guards.js';
 
 const equations = { equations: ELEMENT_KINDS.equations };
 
@@ -12,7 +13,7 @@ interface EquationNumbers {
 
 const idOf = (node: ProseMirrorNode) => {
   const id: unknown = node.attrs.dataId;
-  return typeof id === 'string' && id ? id : null;
+  return isString(id) && id ? id : null;
 };
 
 /** The automatic numbers of body equations, including ones before the contents. */

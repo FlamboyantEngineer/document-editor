@@ -1,3 +1,4 @@
+import { isBoolean, isNumber, isString } from '../utils/value-guards.js';
 import { parseKey, type RecordKey } from './comment-records.js';
 
 export const fieldsOf = (value: unknown): Record<string, unknown> =>
@@ -49,17 +50,17 @@ function isTarget(value: unknown): boolean {
   if (value === null) return true;
   if (!hasOnly(value, ['ranges', 'quote'])) return false;
   const { ranges, quote } = fieldsOf(value);
-  if (typeof quote !== 'string' || !Array.isArray(ranges)) return false;
+  if (!isString(quote) || !Array.isArray(ranges)) return false;
   return ranges.every((range) => {
     if (!hasOnly(range, ['element', 'start', 'end', 'text'])) return false;
     const { element, start, end, text } = fieldsOf(range);
     return (
-      typeof element === 'string' &&
-      typeof text === 'string' &&
-      typeof start === 'number' &&
+      isString(element) &&
+      isString(text) &&
+      isNumber(start) &&
       Number.isFinite(start) &&
       start >= 0 &&
-      typeof end === 'number' &&
+      isNumber(end) &&
       Number.isFinite(end) &&
       end >= start
     );
@@ -72,8 +73,8 @@ function isChange(value: unknown): boolean {
   const { kind, inserted, deleted } = fieldsOf(value);
   return (
     ['insert', 'delete', 'replace', 'format'].includes(String(kind)) &&
-    (inserted === undefined || typeof inserted === 'string') &&
-    (deleted === undefined || typeof deleted === 'string')
+    (inserted === undefined || isString(inserted)) &&
+    (deleted === undefined || isString(deleted))
   );
 }
 
@@ -82,25 +83,25 @@ function isStateRecord(record: unknown): boolean {
   const value = fieldsOf(record);
   return (
     hasOnly(record, recordFields.state ?? []) &&
-    typeof value.at === 'string' &&
+    isString(value.at) &&
     (value.state === 'open' || value.state === 'resolved') &&
-    typeof value.by === 'string'
+    isString(value.by)
   );
 }
 
 /** A field record must be readable rather than silently discarded by the discussion reader. */
 export function isDiscussionField(kind: string, record: unknown): boolean {
   const value = fieldsOf(record);
-  if (typeof value.at !== 'string') return false;
+  if (!isString(value.at)) return false;
   if (kind === 'state') return isStateRecord(record);
   if (kind === 'decision')
     return (
       (value.decision === 'accept' || value.decision === 'reject') &&
-      typeof value.by === 'string' &&
-      typeof value.suggestion === 'string' &&
+      isString(value.by) &&
+      isString(value.suggestion) &&
       (value.before === undefined || value.before === null || isStateRecord(value.before))
     );
-  if (kind === 'quote') return typeof value.value === 'string';
+  if (kind === 'quote') return isString(value.value);
   return kind === 'target' ? isTarget(value.value) : isChange(value.value);
 }
 
@@ -108,7 +109,7 @@ export function isDiscussionField(kind: string, record: unknown): boolean {
 function hasValidLabels(value: unknown): boolean {
   const { agent, meta } = fieldsOf(value);
   const isRecord = typeof meta === 'object' && meta !== null && !Array.isArray(meta);
-  return (agent === undefined || typeof agent === 'string') && (meta === undefined || isRecord);
+  return (agent === undefined || isString(agent)) && (meta === undefined || isRecord);
 }
 
 // A thread's or a comment's record names the id its key does, and its labels are well formed.
@@ -121,7 +122,7 @@ function hasRecordIdentity(key: RecordKey, value: unknown): boolean {
 /** Who deleted a thread and when, as its removal record says. */
 function isRemoval(value: unknown): boolean {
   const { by, at } = fieldsOf(value);
-  return hasOnly(value, ['by', 'at']) && typeof by === 'string' && typeof at === 'string';
+  return hasOnly(value, ['by', 'at']) && isString(by) && isString(at);
 }
 
 /** Rejects dangling records and removals of threads that are not there. */
@@ -144,12 +145,12 @@ export function hasConsistentRecords(records: ReadonlyMap<string, unknown>): boo
 function hasInitialThreadFields(record: Record<string, unknown>): boolean {
   const validScope =
     record.scope === undefined || record.scope === 'text' || record.scope === 'document';
-  const validSuggestion = record.suggestion === null || typeof record.suggestion === 'string';
+  const validSuggestion = record.suggestion === null || isString(record.suggestion);
   return (
     validScope &&
     validSuggestion &&
-    (record.automatic === undefined || typeof record.automatic === 'boolean') &&
-    (record.updatedAt === undefined || typeof record.updatedAt === 'string')
+    (record.automatic === undefined || isBoolean(record.automatic)) &&
+    (record.updatedAt === undefined || isString(record.updatedAt))
   );
 }
 
@@ -162,7 +163,7 @@ export function isInitialThread(value: unknown): boolean {
     record.decision === undefined &&
     record.resolvedBy === undefined &&
     record.resolvedAt === undefined &&
-    typeof record.quote === 'string' &&
+    isString(record.quote) &&
     (record.target === undefined || isTarget(record.target)) &&
     (record.change === undefined || isChange(record.change))
   );

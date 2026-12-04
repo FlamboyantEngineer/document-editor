@@ -23,6 +23,7 @@ import {
   resolveTemplateFile,
   type StoredNode,
 } from '../../src/model/index.js';
+import { isFunction } from '../../src/utils/value-guards.js';
 import { text } from './lab-document.js';
 import { LAB_FONTS } from './served-fonts.js';
 
@@ -84,7 +85,7 @@ export function PresenceByAddress() {
   const change =
     (person: Person) => (update: EditorState | ((last: EditorState) => EditorState)) => {
       const last = latest.current;
-      const next = typeof update === 'function' ? update(last[person]) : update;
+      const next = isFunction(update) ? update(last[person]) : update;
       const at = presenceSelection(next);
       const peer = other(person);
       const placed = last[peer].apply(

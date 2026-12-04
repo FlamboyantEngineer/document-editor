@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type SettingShape, TEMPLATE_SHAPE } from '../../model/index.js';
+import { isString } from '../../utils/value-guards.js';
 import { CONTENTS_KINDS, contentsSettings } from './contents-catalog.js';
 import { TEMPLATE_SECTIONS } from './settings-catalog.js';
 import { styleKeys } from './style-rows.js';
@@ -8,7 +9,7 @@ import type { TemplateSetting, TemplateSettingCard } from './template-settings.j
 // Every path the template format knows, below the template, with `#` for a list's index and `*`
 // for a record's key.
 function shapePaths(shape: SettingShape, path: string[] = []): string[] {
-  if (typeof shape === 'string') return [path.join('.')];
+  if (isString(shape)) return [path.join('.')];
   if ('object' in shape)
     return Object.entries(shape.object).flatMap(([key, child]) =>
       shapePaths(child, [...path, key]),

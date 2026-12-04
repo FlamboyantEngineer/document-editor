@@ -4,13 +4,14 @@
 // out so the section before does not end on an empty page.
 
 import type { StoredNode, StoredSection } from '../../model/format/document-format.js';
+import { isNumber } from '../../utils/value-guards.js';
 
 const LABELLED = /^\s*(appendix|annex)\s+([A-Z]|\d+)\b/i;
 
 const textOf = (node: StoredNode): string =>
   node.type === 'text' ? (node.text ?? '') : (node.content ?? []).map(textOf).join('');
 
-const level = (node: StoredNode) => (typeof node.attrs?.level === 'number' ? node.attrs.level : 1);
+const level = (node: StoredNode) => (isNumber(node.attrs?.level) ? node.attrs.level : 1);
 
 // Where the appendices start: a section's index and a block's index in it; null for none.
 function appendixStart(

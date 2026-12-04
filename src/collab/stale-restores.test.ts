@@ -3,6 +3,7 @@
 import * as Y from '@y/y';
 import * as delta from 'lib0/delta';
 import { describe, expect, it } from 'vitest';
+import { isString } from '../utils/value-guards.js';
 import { repairRestores, staleRestores } from './stale-restores.js';
 
 type Ops = (change: delta.DeltaBuilderAny) => void;
@@ -42,7 +43,7 @@ function read(doc: Y.Doc): string {
   for (let op = doc.get('text').toDelta().children.start; op !== null; op = op.next) {
     const insert = (op as { insert?: unknown }).insert;
     const format = (op as { format?: Record<string, unknown> | null }).format;
-    if (typeof insert === 'string') text += format?.bold ? `[${insert}]` : insert;
+    if (isString(insert)) text += format?.bold ? `[${insert}]` : insert;
   }
   return text;
 }
@@ -55,7 +56,7 @@ function links(doc: Y.Doc): string[] {
   for (let op = doc.get('text').toDelta().children.start; op !== null; op = op.next) {
     const insert = (op as { insert?: unknown }).insert;
     const link = (op as { format?: { link?: { href: string } } | null }).format?.link;
-    if (typeof insert === 'string' && link) runs.push(`${insert} ${link.href}`);
+    if (isString(insert) && link) runs.push(`${insert} ${link.href}`);
   }
   return runs;
 }

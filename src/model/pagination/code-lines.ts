@@ -1,4 +1,5 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { isNumber } from '../../utils/value-guards.js';
 
 /** Which code the layout engine measures with a line-number gutter. */
 export type CodeLineNumbers = boolean | 'linked';
@@ -30,8 +31,7 @@ function lineCount(text: string): number {
 /** The digits a gutter fits, at least three. Each split part keeps the whole block's width. */
 export function gutterDigits(node: ProseMirrorNode, rows?: number): number {
   const projected = node.attrs.codeGutterDigits;
-  if (typeof projected === 'number' && Number.isInteger(projected) && projected >= 3)
-    return projected;
+  if (isNumber(projected) && Number.isInteger(projected) && projected >= 3) return projected;
   const known = digitsOf.get(node);
   if (known !== undefined) return known;
   const last = firstCodeLine(node) + (rows ?? lineCount(gutterText(node))) - 1;

@@ -4,6 +4,7 @@
 import { Fragment, type Node as ProseMirrorNode, type ResolvedPos } from 'prosemirror-model';
 import { type EditorState, PluginKey } from 'prosemirror-state';
 import { regionBeside, regionKind } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
 import { inlineCommandSelection } from './inline-command-selection.js';
 
 /** Where a footnote is, its marker in the text and its entry. */
@@ -63,7 +64,7 @@ export const footnotesKey = new PluginKey<FootnotesPluginState>('footnotes');
 /** The footnote id a marker or entry carries, or null. */
 export const idOf = (node: ProseMirrorNode): string | null => {
   const id = node.attrs.footnoteId as unknown;
-  return typeof id === 'string' && id ? id : null;
+  return isString(id) && id ? id : null;
 };
 
 export const isFootnoteMarker = (node: ProseMirrorNode | null | undefined): boolean =>

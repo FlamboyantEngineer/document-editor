@@ -6,6 +6,7 @@
 // every reader, every unit stays where it is, and nothing is written.
 
 import type { NodeType, Schema } from 'prosemirror-model';
+import { isString } from '../utils/value-guards.js';
 import type { Wrapper } from './room-layout.js';
 
 /** A block of a flow as the wrappers see it: the wrappers it names and its type. */
@@ -17,7 +18,7 @@ interface WrappedBlock {
 /** What groups the blocks of one wrapper: its type and element id, or all its attributes without one. */
 export function wrapperKey({ type, attrs }: Wrapper): string {
   const id = attrs['dataId'];
-  return typeof id === 'string' && id !== '' ? `${type}#${id}` : `${type}${JSON.stringify(attrs)}`;
+  return isString(id) && id !== '' ? `${type}#${id}` : `${type}${JSON.stringify(attrs)}`;
 }
 
 // How many wrappers two blocks in a row share, from the outermost.

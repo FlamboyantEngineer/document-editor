@@ -5,6 +5,7 @@ import { isComposingKey } from '@flamboyantengineer/ui-components/core';
 import type { Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import type { CompletionContext } from '../host/index.js';
+import { isString } from '../utils/value-guards.js';
 import { isInPageRegion } from './block-place.js';
 
 /**
@@ -57,7 +58,7 @@ export function completionRequest(state: EditorState, context = 2000): Completio
   return {
     before,
     after: readText(state.doc, $head.pos, $head.end()),
-    elementId: typeof id === 'string' && id ? id : null,
+    elementId: isString(id) && id ? id : null,
     blockType: block.type.name,
   };
 }

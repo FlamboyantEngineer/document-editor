@@ -15,6 +15,7 @@ import {
   writeStoredContent,
 } from '../model/index.js';
 import { findTemplateSection } from '../model/templates/template-sections.js';
+import { isNumber } from '../utils/value-guards.js';
 import { documentSectionsKey } from './document-sections.js';
 
 /** A page region: the header or the footer. */
@@ -83,8 +84,8 @@ function stepRange(tr: Transaction, index: number): readonly [number, number][] 
     ranges.push([range[2] ?? 0, range[3] ?? 0]),
   );
   if (ranges.length) return ranges;
-  if (typeof step?.from === 'number' && typeof step.to === 'number') return [[step.from, step.to]];
-  return typeof step?.pos === 'number' ? [[step.pos, step.pos + 1]] : [];
+  if (isNumber(step?.from) && isNumber(step.to)) return [[step.from, step.to]];
+  return isNumber(step?.pos) ? [[step.pos, step.pos + 1]] : [];
 }
 
 // The regions a writer's change edited, by key, with their content now.

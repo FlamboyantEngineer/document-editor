@@ -7,6 +7,7 @@
 import type { Attrs, Mark, Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
 import { CAPTION_HOLDER_TYPES } from '../model/schema/caption-content.js';
 import { isStructureNode } from '../model/schema/document-structure.js';
+import { isString } from '../utils/value-guards.js';
 import { marksBeforeFormatChange } from './format-change-marks.js';
 import { blockBeforeFormatChange } from './suggested-formatting.js';
 import { FOOTNOTE_MARKER } from './version-footnotes.js';
@@ -303,8 +304,7 @@ interface VersionContainers {
   readonly parent: string | null;
 }
 
-const idOf = (node: ProseMirrorNode) =>
-  typeof node.attrs.dataId === 'string' ? node.attrs.dataId : null;
+const idOf = (node: ProseMirrorNode) => (isString(node.attrs.dataId) ? node.attrs.dataId : null);
 
 // A container's element id: its own, or, for a holder such as a table's or a code block's with its
 // caption, the id of the first object it holds that has one, which for a code block is a text block.

@@ -16,6 +16,7 @@ import {
 import { splitPartOf } from '../model/pagination/split-part.js';
 import { isTableHeaderCopy } from '../model/pagination/table-header-copies.js';
 import { leadingHeaderRows, projectedHeaderRows } from '../model/pagination/table-headers.js';
+import { isString } from '../utils/value-guards.js';
 import { footnoteAt, footnoteCopies } from './footnote-positions.js';
 import type { MapDirection } from './page-positions.js';
 import type { Mirrored, ProjectionMap } from './projection-map.js';
@@ -203,7 +204,7 @@ function headerEdit(step: RangeStep, doc: ProseMirrorNode) {
     const original = table.child(row);
     if (step.to > start + original.nodeSize) return null;
     return {
-      id: typeof id === 'string' && id ? id : null,
+      id: isString(id) && id ? id : null,
       row,
       start,
       original,
@@ -216,10 +217,7 @@ function headerEdit(step: RangeStep, doc: ProseMirrorNode) {
 function mayRepeatRow(table: ProseMirrorNode, parent: ProseMirrorNode | null, row: number) {
   const count = projectedHeaderRows(table);
   if (count !== null) return row < count;
-  if (
-    parent?.type.name === 'table_figure' &&
-    typeof parent.firstChild?.attrs.continuedText !== 'string'
-  )
+  if (parent?.type.name === 'table_figure' && !isString(parent.firstChild?.attrs.continuedText))
     return false;
   return row < leadingHeaderRows(table);
 }

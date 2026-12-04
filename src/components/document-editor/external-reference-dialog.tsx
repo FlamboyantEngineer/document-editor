@@ -22,6 +22,7 @@ import {
   type ReferenceTargetBaseline,
   type TemplateFile,
 } from '../../model/index.js';
+import { isString } from '../../utils/value-guards.js';
 import { applying, type DialogProps, EditorModal, titleOf } from './dialog-parts.js';
 
 /** A citation of another document, as the dialog edits it. */
@@ -134,8 +135,8 @@ function DocumentPicker({
       knownOptions={citation ? [{ id: citation.id, label: citation.reference.label }] : []}
       defaultInputValue={draft.initial?.citation.reference.label}
       onChange={(id) => {
-        const picked = typeof id === 'string' ? found.current.get(id) : undefined;
-        draft.pickCitation(picked && typeof id === 'string' ? { id, reference: picked } : null);
+        const picked = isString(id) ? found.current.get(id) : undefined;
+        draft.pickCitation(picked && isString(id) ? { id, reference: picked } : null);
       }}
       loadItems={async (query, signal) => {
         const result = await source.search(query, signal);
@@ -175,7 +176,7 @@ function TargetFields({
         isDisabled={!citation}
         tracksChanges={false}
         onChange={(key) => {
-          if (typeof key === 'string') draft.pickKind(key);
+          if (isString(key)) draft.pickKind(key);
         }}
       />
       {kind === WHOLE_DOCUMENT ? null : (

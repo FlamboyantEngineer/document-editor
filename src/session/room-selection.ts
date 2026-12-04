@@ -5,6 +5,7 @@ import { isBodySelection } from '../engine/body-selection.js';
 import { addressResolver } from '../engine/presence-address.js';
 import { createSectionTextSelection } from '../engine/section-text-selection.js';
 import { markRemote } from '../engine/transaction-kind.js';
+import { isString } from '../utils/value-guards.js';
 import { mapRoomText } from './room-text-map.js';
 
 function uniqueTextblock(doc: ProseMirrorNode, block: ProseMirrorNode): number | null {
@@ -29,7 +30,7 @@ function keptTextblock(
   const block = $pos.parent;
   if (!block.isTextblock) return null;
   const id = block.attrs.dataId as unknown;
-  if (typeof id === 'string' && id) return resolveAddress({ elementId: id, offset: 0 });
+  if (isString(id) && id) return resolveAddress({ elementId: id, offset: 0 });
   return uniqueTextblock($pos.doc, block) === $pos.start() ? uniqueTextblock(doc, block) : null;
 }
 

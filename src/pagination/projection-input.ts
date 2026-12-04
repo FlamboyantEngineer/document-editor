@@ -20,6 +20,7 @@ import { ReplaceAroundStep, type Step } from 'prosemirror-transform';
 import type { EditorView } from 'prosemirror-view';
 import { bodyReplacement, isBodySelection } from '../engine/body-selection.js';
 import { isSectionTextSelection } from '../engine/section-text-selection.js';
+import { isNumber } from '../utils/value-guards.js';
 import { characterWidth } from './graphemes.js';
 import type { ProjectionMap } from './projection-map.js';
 import {
@@ -71,7 +72,7 @@ function atBreak(doc: ProseMirrorNode, pos: number): boolean {
   if (!$pos.parent.isTextblock) return false;
   if ($pos.parentOffset !== 0 && $pos.parentOffset !== $pos.parent.content.size) return false;
   for (let depth = $pos.depth; depth > 0; depth -= 1) {
-    if (typeof $pos.node(depth).attrs.splitPartIndex === 'number') return true;
+    if (isNumber($pos.node(depth).attrs.splitPartIndex)) return true;
   }
   return false;
 }
@@ -79,7 +80,7 @@ function atBreak(doc: ProseMirrorNode, pos: number): boolean {
 /** Whether a step's range starts or ends at a page break inside a split block. */
 export function touchesBreak(step: Step, doc: ProseMirrorNode): boolean {
   const range = step as unknown as { from?: unknown; to?: unknown };
-  if (typeof range.from !== 'number' || typeof range.to !== 'number') return false;
+  if (!isNumber(range.from) || !isNumber(range.to)) return false;
   return atBreak(doc, range.from) || atBreak(doc, range.to);
 }
 
@@ -90,7 +91,7 @@ const PAGE_STRUCTURE = new Set(['doc', 'page_section', 'page']);
 // Whether a step's range lies inside one region of one page.
 function withinRegion(step: Step, doc: ProseMirrorNode): boolean {
   const range = step as unknown as { from?: unknown; to?: unknown };
-  if (typeof range.from !== 'number' || typeof range.to !== 'number') return false;
+  if (!isNumber(range.from) || !isNumber(range.to)) return false;
   const $from = doc.resolve(range.from);
   const shared = $from.node($from.sharedDepth(range.to));
   return !PAGE_STRUCTURE.has(shared.type.name);

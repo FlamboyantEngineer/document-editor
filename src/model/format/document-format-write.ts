@@ -3,6 +3,7 @@
 // cited, with its text, and the editor keeps its text in the page's footnote area.
 
 import type { Fragment, Mark, Node as ProseMirrorNode } from 'prosemirror-model';
+import { isString } from '../../utils/value-guards.js';
 import { cloneJson } from '../clone-json.js';
 import { ownDirection, ownLanguage, storedValues } from '../document-values.js';
 import { FRAGMENT_RULES, type FragmentRules, joinFragments } from '../pagination/fragments.js';
@@ -45,7 +46,7 @@ function sameValue(left: unknown, right: unknown): boolean {
 }
 
 function storedValue(name: string, value: unknown): unknown {
-  if (name !== 'referenceBaseline' || typeof value !== 'string') return copyAttribute(value);
+  if (name !== 'referenceBaseline' || !isString(value)) return copyAttribute(value);
   try {
     return JSON.parse(value) as unknown;
   } catch {
@@ -177,8 +178,8 @@ const isPlaceholder = (content: StoredContent) =>
 function writeSection(section: ProseMirrorNode | null, content: StoredContent): StoredSection {
   const { dataId, sectionName, editable, pageHeader, pageFooter } = section?.attrs ?? {};
   return {
-    ...(typeof dataId === 'string' && dataId ? { id: dataId } : {}),
-    name: typeof sectionName === 'string' && sectionName ? sectionName : null,
+    ...(isString(dataId) && dataId ? { id: dataId } : {}),
+    name: isString(sectionName) && sectionName ? sectionName : null,
     ...(editable === false ? { editable: false } : {}),
     ...(isRecord(pageHeader) ? { header: cloneJson(pageHeader) } : {}),
     ...(isRecord(pageFooter) ? { footer: cloneJson(pageFooter) } : {}),

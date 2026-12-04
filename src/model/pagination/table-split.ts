@@ -3,6 +3,7 @@
 // with it: each part holds the caption, which a later part repeats as its text alone.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { isNumber } from '../../utils/value-guards.js';
 import { firstRowColumnWidths } from '../schema/object-layout.js';
 import type { ChildLayout, ContainerMeasurement } from './container-split.js';
 import { continuedCaptionOf, splitHeldWith } from './held-split.js';
@@ -34,7 +35,7 @@ function closedRows(rows: readonly ProseMirrorNode[]): boolean[] {
   return rows.map((row, index) => {
     row.forEach((cell) => {
       const span = cell.attrs.rowspan as unknown;
-      const rowspan = typeof span === 'number' && span > 1 ? span : 1;
+      const rowspan = isNumber(span) && span > 1 ? span : 1;
       open = Math.max(open, index + rowspan - 1);
     });
     return open <= index;

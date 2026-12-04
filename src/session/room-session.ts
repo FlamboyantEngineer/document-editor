@@ -8,6 +8,7 @@ import type { HostResult, SavedState } from '../host/adapters.js';
 import { hostResult } from '../host/host-result.js';
 import type { TemplatePin } from '../model/format/template-format.js';
 import { createDocumentSchema } from '../model/schema/document-schema.js';
+import { isFunction } from '../utils/value-guards.js';
 import type {
   DocumentSession,
   DocumentSessionOptions,
@@ -231,7 +232,7 @@ function roomUpdate(run: RoomRun): DocumentSession['update'] {
     if (!shown) return;
     const binding = run.current.room?.binding;
     const held = binding?.held(shown.state) ?? shown.state;
-    const whole = typeof update !== 'function';
+    const whole = !isFunction(update);
     const state = whole ? update : update(held);
     if (state === shown.state) return;
     if (state.doc !== held.doc && (!whole || held === shown.state)) binding?.write(state);

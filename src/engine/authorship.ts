@@ -7,6 +7,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type Command, type EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
+import { isString } from '../utils/value-guards.js';
 import { changedChildren, previousVersion } from './child-sums.js';
 import { colorSlotsSetBy, placePeers, PRESENCE_COLOR_SLOTS } from './presence.js';
 
@@ -18,7 +19,7 @@ export interface DocumentAuthor {
   readonly slot: number;
 }
 
-const named = (value: unknown) => (typeof value === 'string' && value ? value : null);
+const named = (value: unknown) => (isString(value) && value ? value : null);
 
 // Who wrote a text node: its contributor, its suggested insertion's writer, or its block's writer.
 function writerOf(node: ProseMirrorNode, block: string | null): string | null {

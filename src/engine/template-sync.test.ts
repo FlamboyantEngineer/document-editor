@@ -9,6 +9,7 @@ import {
   type TemplateFile,
   writeDocumentFile,
 } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
 import { createDocumentEditing } from './document-editing.js';
 import { anyLock, createEditLock } from './edit-lock.js';
 import { listSuggestions } from './suggestion-decisions.js';
@@ -340,6 +341,6 @@ describe('template sections', () => {
       section.content.map((block) => block.attrs?.id),
     );
     expect(ids).toHaveLength(2);
-    expect(ids.every((id) => typeof id === 'string' && /^[a-f0-9]{8}$/.test(id))).toBe(true);
+    expect(ids.every((id) => isString(id) && /^[a-f0-9]{8}$/.test(id))).toBe(true);
   });
 });

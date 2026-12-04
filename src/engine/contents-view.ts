@@ -7,6 +7,7 @@ import type { Decoration, EditorView } from 'prosemirror-view';
 import type { ContentsDrawn } from '../layout-engine/blocks/types.js';
 import type { ContentsLabels } from '../model/contents/contents-labels.js';
 import type { CatalogEntry, ContentsListProperties, CustomProperties } from '../model/index.js';
+import { isNumber, isString } from '../utils/value-guards.js';
 import { chooseEntryWith } from './contents-keys.js';
 
 export type { ContentsLabels } from '../model/contents/contents-labels.js';
@@ -192,7 +193,7 @@ function entryPart(entry: CatalogEntry, index: number, drawing: ContentsDrawing)
   const width = drawing.drawn?.pageWidths[level - 1];
   const style = [
     propertiesStyle(drawing.properties.levels[level - 1]),
-    typeof width === 'number' ? `--de-contents-page-width: ${String(width)}px;` : '',
+    isNumber(width) ? `--de-contents-page-width: ${String(width)}px;` : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -258,7 +259,7 @@ function partElement(
   const element = document.createElement(tag);
   for (const [name, value] of Object.entries(attrs)) element.setAttribute(name, value);
   element.append(
-    ...children.map((child) => (typeof child === 'string' ? child : partElement(child, navigate))),
+    ...children.map((child) => (isString(child) ? child : partElement(child, navigate))),
   );
   if (attrs['data-choosable'] !== undefined) {
     chooseEntryWith(

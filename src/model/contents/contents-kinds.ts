@@ -2,6 +2,7 @@
 // marks it lists and how it shows them; an entry has its number, text, level, position and page.
 
 import type { Mark, Node as ProseMirrorNode } from 'prosemirror-model';
+import { isString } from '../../utils/value-guards.js';
 import { abbreviationTargetId, compareAbbreviations } from '../glossary.js';
 import { EXTERNAL_DOCUMENT_REFERENCE_TYPE } from '../reference-format.js';
 import { captionNodeOf } from '../schema/caption-content.js';
@@ -90,7 +91,7 @@ export interface ContentsKind {
   readonly anchor?: ((node: ProseMirrorNode, mark?: Mark) => string) | undefined;
 }
 
-const attrText = (value: unknown) => (typeof value === 'string' ? value : '');
+const attrText = (value: unknown) => (isString(value) ? value : '');
 
 // Whether a citation names another document, not a place in this one.
 const isExternal = (_node: ProseMirrorNode, mark?: Mark) =>
@@ -285,6 +286,6 @@ export function nodeEntry(
     pos,
     page,
     ...entryParts(kind, node),
-    ...(typeof target === 'string' && target ? { target } : {}),
+    ...(isString(target) && target ? { target } : {}),
   };
 }

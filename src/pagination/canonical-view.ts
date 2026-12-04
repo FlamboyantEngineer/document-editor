@@ -6,6 +6,7 @@
 
 import type { EditorState, Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { isFunction } from '../utils/value-guards.js';
 import { bindViewPages } from './object-boxes.js';
 import { bindPageMaps, pageMap } from './page-map.js';
 import type { ProjectionMap } from './projection-map.js';
@@ -70,7 +71,7 @@ export function canonicalView(view: EditorView, source: CanonicalViewSource): Ed
       if (key === 'state') return source.canonical();
       if (Object.hasOwn(methods, key)) return methods[key];
       const value: unknown = Reflect.get(target, key, target);
-      return typeof value === 'function' ? (value as () => unknown).bind(target) : value;
+      return isFunction(value) ? (value as () => unknown).bind(target) : value;
     },
   });
   bindPageMaps(canonical, (state) => pageMap(state, view));

@@ -1,4 +1,5 @@
 import type { ProoferAdapter, ProofingText } from '../host/proofing-adapters.js';
+import { isString } from '../utils/value-guards.js';
 import type { ProofingOptions, ProofingStatus, SourcedIssue } from './proofing.js';
 import { type ProofedBlock, proofingTextKey, segmentsOf } from './proofing-text.js';
 
@@ -66,7 +67,7 @@ function collectIssues(
 
 function reasonOf(error: unknown): string | null {
   const reason = (error as { reason?: unknown } | null | undefined)?.reason;
-  return typeof reason === 'string' ? reason : null;
+  return isString(reason) ? reason : null;
 }
 
 const statusOf = (passed: number, failed: number): ProofingStatus =>

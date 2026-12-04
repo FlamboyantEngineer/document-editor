@@ -8,6 +8,7 @@ import type { LineTable, TextLine } from '../layout-engine/line-table.js';
 import { shownRanges } from '../layout-engine/line-visibility.js';
 import { splitPartOf } from '../model/pagination/split-part.js';
 import { countPrefix } from '../utils/count-prefix.js';
+import { isString } from '../utils/value-guards.js';
 import type { ForcedBlock } from './forced-blocks.js';
 import { forcedLinesKey } from './forced-lines.js';
 import { type ForcedRegion, pagesForcedBlocks } from './forced-regions.js';
@@ -93,7 +94,7 @@ function blockOf(reading: Reading, block: ForcedBlock, region?: ForcedRegion): B
   // Linked code is read as its element, with the lines of the code it is laid out as.
   const element = block.owner ?? node;
   const id: unknown = element.attrs.dataId;
-  const elementId = typeof id === 'string' ? id : '';
+  const elementId = isString(id) ? id : '';
   const part = splitPartOf(element) ?? 0;
   // A header's, footer's or footnote area's block is whole on the page it is drawn on.
   const start =
@@ -133,7 +134,7 @@ function blockOf(reading: Reading, block: ForcedBlock, region?: ForcedRegion): B
 function captionOf(block: ForcedBlock, elementId: string): Pick<BlockTextLines, 'captionOf'> {
   const object = block.holder?.lastChild;
   const id: unknown = object?.attrs.dataId;
-  if (elementId || !object || typeof id !== 'string' || !id) return {};
+  if (elementId || !object || !isString(id) || !id) return {};
   return { captionOf: { elementId: id, part: Number(object.attrs.splitPartIndex ?? 0) } };
 }
 

@@ -5,6 +5,7 @@
 // go with it, so a deleted list item after its list shows in a list of its own.
 
 import { Fragment, type Node as ProseMirrorNode, type ResolvedPos } from 'prosemirror-model';
+import { isString } from '../utils/value-guards.js';
 import type { VersionBlock } from './version-collect.js';
 
 /** Deleted blocks as they show in the newer version: between its blocks, each of its own kind. */
@@ -61,7 +62,7 @@ function shownDeleted(node: ProseMirrorNode): ProseMirrorNode {
 }
 
 const idOf = (node: ProseMirrorNode): string | null =>
-  typeof node.attrs.dataId === 'string' ? node.attrs.dataId : null;
+  isString(node.attrs.dataId) ? node.attrs.dataId : null;
 
 // Whether a newer container is an older one: of its type, with its element id.
 const sameContainer = (older: ProseMirrorNode, newer: ProseMirrorNode) =>

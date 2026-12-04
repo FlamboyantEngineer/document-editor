@@ -3,11 +3,12 @@
 
 import type { Mark, Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
+import { isString } from '../utils/value-guards.js';
 
 // The session a contributor mark names, which marks its text as generated, or null.
 const sessionOf = (mark: Mark | undefined): string | null => {
   const session: unknown = mark?.attrs.dataAiSession;
-  return typeof session === 'string' && session ? session : null;
+  return isString(session) && session ? session : null;
 };
 
 /**

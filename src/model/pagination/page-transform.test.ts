@@ -2,6 +2,7 @@ import { Fragment, type Node } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
+import { isString } from '../../utils/value-guards.js';
 import { joinDocumentPages, joinFragments, repaginate } from '../index.js';
 import { FRAGMENT_RULES } from './fragments.js';
 
@@ -11,7 +12,7 @@ const { nodes } = documentSchema;
 function create(name: string, attrs: Attrs | null, content?: Node[] | string): Node {
   const type = nodes[name];
   if (!type) throw new Error(name);
-  const children = typeof content === 'string' ? [documentSchema.text(content)] : content;
+  const children = isString(content) ? [documentSchema.text(content)] : content;
   return type.create(attrs, children);
 }
 

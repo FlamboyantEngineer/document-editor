@@ -1,6 +1,7 @@
 // The XML a word processing document is written in: its declaration, the namespaces its parts use,
 // escaped text, and the units its lengths, sizes and colors are written in.
 
+import { isString } from '../../../utils/value-guards.js';
 import { lengthToCssPx } from '../../templates/template-css-values.js';
 
 /** The declaration every part starts with. */
@@ -51,7 +52,7 @@ const channel = (value: string) =>
  * numbers; null for anything else, which Word leaves to its default.
  */
 export function toWordColor(color: unknown): string | null {
-  if (typeof color !== 'string') return null;
+  if (!isString(color)) return null;
   const rgb = /^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)\s*(?:[,/][\s\d.%]*)?\)$/i.exec(color.trim());
   if (rgb)
     return rgb
@@ -77,7 +78,7 @@ const GENERIC_FONTS: Readonly<Record<string, string>> = {
 
 /** The font family Word uses for a template font: its first family, a generic one named. */
 export function toWordFont(font: unknown): string | null {
-  if (typeof font !== 'string') return null;
+  if (!isString(font)) return null;
   const first = font.split(',')[0]?.replaceAll(/["']/g, '').trim() ?? '';
   if (!first) return null;
   return GENERIC_FONTS[first.toLowerCase()] ?? first;

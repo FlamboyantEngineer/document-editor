@@ -9,6 +9,7 @@ import {
   MATH_DRAWING_ELEMENTS,
   type PlacedMath,
 } from '../layout-engine/math-atoms.js';
+import { isString } from '../utils/value-guards.js';
 import type { MathTree } from './math-typeset.js';
 
 /** What a math node's decoration says: where the engine placed its layout. */
@@ -68,7 +69,7 @@ function heldTree(tree: MathTree): MathTree | null {
   for (const [name, value] of Object.entries(tree.attrs))
     if (MATH_DRAWING_ATTRIBUTES.has(name)) attrs[name] = value;
   const children = tree.children.flatMap((child) => {
-    if (typeof child === 'string') return [];
+    if (isString(child)) return [];
     const held = heldTree(child);
     return held ? [held] : [];
   });
@@ -150,6 +151,6 @@ function svgElement(tree: MathTree, document: Document): SVGElement {
   const element = document.createElementNS(SVG_NAMESPACE, tree.tag);
   for (const [name, value] of Object.entries(tree.attrs)) element.setAttribute(name, value);
   for (const child of tree.children)
-    if (typeof child !== 'string') element.append(svgElement(child, document));
+    if (!isString(child)) element.append(svgElement(child, document));
   return element;
 }

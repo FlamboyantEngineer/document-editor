@@ -3,6 +3,7 @@
 // one text, as when deciding a suggested split joins two blocks' text into one.
 
 import { Mark, type Node } from 'prosemirror-model';
+import { isString } from '../utils/value-guards.js';
 import { storedInline } from './room-change-footnotes.js';
 
 /** One character of text, one inline node, or the start of a text block. */
@@ -43,7 +44,7 @@ export function unitsOf(block: Node, withStart = false): Unit[] {
 function isReformatted(a: Node, b: Node): boolean {
   const id: unknown = a.attrs.dataId;
   return (
-    typeof id === 'string' &&
+    isString(id) &&
     id === b.attrs.dataId &&
     Boolean(a.attrs.suggestionFormat || b.attrs.suggestionFormat)
   );

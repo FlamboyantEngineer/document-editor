@@ -5,6 +5,7 @@
 import type { RegionSettings } from '../model/format/template-format.js';
 import type { DocumentFile, StoredMark, StoredNode } from '../model/index.js';
 import { stableKey } from '../utils/stable-key.js';
+import { isString } from '../utils/value-guards.js';
 import { storedElementId } from './stored-walk.js';
 
 /** What `authoredContent` reads, and what else it leaves out. */
@@ -67,7 +68,7 @@ function joinText(nodes: StoredNode[]): StoredNode[] {
 
 function projectNode(node: StoredNode, projection: Projection): StoredNode {
   const source = node.type === 'script' ? node.attrs?.source : null;
-  const output = typeof source === 'string' && projection.leaveOutput(source);
+  const output = isString(source) && projection.leaveOutput(source);
   const content =
     node.content && !output
       ? joinText(node.content.map((child) => projectNode(child, projection)))

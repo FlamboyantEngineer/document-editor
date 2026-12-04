@@ -3,6 +3,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { AtomSize } from '../layout-engine/atoms.js';
+import { isString } from '../utils/value-guards.js';
 import type { TextEngineStats } from './text-engine-types.js';
 
 // The most nodes kept in the stats' list of those that could not be laid out.
@@ -17,7 +18,7 @@ export function createRefusals() {
     refuse: (node: ProseMirrorNode, reason: string) => {
       counts.refused += 1;
       counts.reasons.set(reason, (counts.reasons.get(reason) ?? 0) + 1);
-      const id = typeof node.attrs.dataId === 'string' ? node.attrs.dataId : '';
+      const id = isString(node.attrs.dataId) ? node.attrs.dataId : '';
       const key = `${node.type.name}#${id}`;
       nodes.delete(key);
       nodes.set(key, reason);

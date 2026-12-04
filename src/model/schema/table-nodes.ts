@@ -4,6 +4,7 @@
 import type { RichTextExtension } from '@flamboyantengineer/ui-components/rich-text-editor/kit';
 import type { Node as ProseMirrorNode, NodeSpec } from 'prosemirror-model';
 import { tableNodes } from 'prosemirror-tables';
+import { isNumber } from '../../utils/value-guards.js';
 import { proportionColumns } from '../layout/column-widths.js';
 import { type DomAttributes, TABLE_BORDER_CLASSES } from './dom-attributes.js';
 import { DOCUMENT_NODE_ORDER } from './node-order.js';
@@ -159,7 +160,7 @@ function readSpan(dom: HTMLElement, name: 'colspan' | 'rowspan'): number {
 // each row and column a cell spans, so a stored or synced span without a limit would hang the
 // editor of everyone who opens the document.
 function checkSpan(value: unknown): void {
-  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > MAX_SPAN) {
+  if (!isNumber(value) || !Number.isInteger(value) || value < 1 || value > MAX_SPAN) {
     throw new RangeError(`a cell spans 1 to ${String(MAX_SPAN)} rows or columns`);
   }
 }

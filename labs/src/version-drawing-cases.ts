@@ -2,13 +2,14 @@
 // that can change, deleted, new or edited, in the place they changed.
 
 import type { DocumentFile, StoredNode } from '../../src/model/index.js';
+import { isString } from '../../src/utils/value-guards.js';
 import { text } from './lab-document.js';
 import type { VersionCase } from './version-cases.js';
 
 const p = (id: string, value: string | StoredNode[]): StoredNode => ({
   type: 'paragraph',
   attrs: { id },
-  content: typeof value === 'string' ? [text(value)] : value,
+  content: isString(value) ? [text(value)] : value,
 });
 const scope: StoredNode = {
   type: 'heading',

@@ -2,6 +2,7 @@
 // settings over the lists', each level's type over the entries' and its leader over the list's),
 // the entries of a host's keyed extension collection, and the settings a template leaves unset.
 
+import { isBoolean, isNumber } from '../../utils/value-guards.js';
 import type {
   ContentsKindSettings,
   ContentsLeader,
@@ -49,8 +50,8 @@ const DEFAULT_LEADER = '.';
 function levelFont(entry: FontSettings, level: ContentsLevelSettings): FontSettings {
   const own: FontSettings = {};
   if (level.size) own.size = level.size;
-  if (typeof level.weight === 'number') own.weight = level.weight;
-  if (typeof level.italic === 'boolean') own.italic = level.italic;
+  if (isNumber(level.weight)) own.weight = level.weight;
+  if (isBoolean(level.italic)) own.italic = level.italic;
   return { ...entry, ...own };
 }
 

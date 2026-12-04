@@ -1,3 +1,4 @@
+import { isString } from '../../utils/value-guards.js';
 // The CSS values a template's settings become: page sizes, lengths in pixels and safe font stacks.
 // The editor and a host's export both read them, so a printed page matches the screen.
 
@@ -45,7 +46,7 @@ const PX_PER_UNIT: Readonly<Record<string, number>> = Object.freeze({
  * such as `2em`, or anything that is not a length.
  */
 export function lengthToCssPx(length: unknown): string | null {
-  if (typeof length !== 'string') return null;
+  if (!isString(length)) return null;
   const match = /^(-?\d+(?:\.\d+)?)(px|pt|pc|in|mm|cm|Q)$/.exec(length.trim());
   const unit = match?.[2];
   if (!match || !unit) return null;
@@ -126,7 +127,7 @@ export function resolveFontStack(
   fallback = '',
   fontStacks: Readonly<Record<string, string>> = {},
 ): string {
-  const raw = (typeof font === 'string' ? font.trim() : '') || fallback;
+  const raw = (isString(font) ? font.trim() : '') || fallback;
   const hosted = Object.hasOwn(fontStacks, raw) ? fontStacks[raw] : undefined;
   if (hosted) return hosted;
   return splitFontFamilies(raw).map(sanitizeFontFamily).filter(Boolean).join(', ') || fallback;

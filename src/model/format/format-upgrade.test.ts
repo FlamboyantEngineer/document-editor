@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isString } from '../../utils/value-guards.js';
 import {
   DOCUMENT_FORMAT_VERSION,
   type SettingShape,
@@ -17,7 +18,7 @@ const FROZEN = false;
 
 /** Every setting path a stored template may hold, such as `page.margins.top`. */
 function settingPaths(shape: SettingShape, path: string, paths: string[] = []): string[] {
-  if (typeof shape === 'string' || 'oneOf' in shape) paths.push(path);
+  if (isString(shape) || 'oneOf' in shape) paths.push(path);
   else if ('object' in shape) {
     for (const [key, field] of Object.entries(shape.object))
       settingPaths(field, `${path}.${key}`, paths);

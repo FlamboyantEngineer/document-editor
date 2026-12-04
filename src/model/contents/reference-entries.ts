@@ -5,10 +5,11 @@
 // number, the documents that recorded no number last.
 
 import type { Mark, Node as ProseMirrorNode } from 'prosemirror-model';
+import { isString } from '../../utils/value-guards.js';
 import { readReferenceBaseline } from '../reference-format.js';
 import type { CatalogEntry } from './contents-kinds.js';
 
-const attrText = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+const attrText = (value: unknown) => (isString(value) ? value.trim() : '');
 
 /** A citation's recorded parts, as its reference mark keeps them. */
 interface CitedParts {

@@ -12,6 +12,7 @@ import {
   resolveContentsList,
   type TemplateFile,
 } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
 import { type Kinds, rowsOf } from './contents-listing.js';
 import type { ContentsLabels } from './contents-view.js';
 
@@ -80,7 +81,7 @@ export function kindsOf(
     all,
     of: (node) => {
       const type: unknown = node.attrs.tocType;
-      return typeof type === 'string' && Object.hasOwn(all, type) ? type : 'toc';
+      return isString(type) && Object.hasOwn(all, type) ? type : 'toc';
     },
     groupTitle: (key, group) =>
       labels[key]?.groups?.[group] ?? defaults[key]?.groups?.[group] ?? null,

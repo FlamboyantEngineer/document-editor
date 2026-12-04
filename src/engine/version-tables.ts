@@ -3,6 +3,7 @@
 // in the newer version, or a deletion whose text holds a line per row, its cells separated.
 
 import type { ResolvedPos } from 'prosemirror-model';
+import { isString } from '../utils/value-guards.js';
 
 /** The table a block is in: the outermost table, with its caption, by its element id. */
 export interface VersionTable {
@@ -25,7 +26,7 @@ export function tableOf($pos: ResolvedPos): VersionTable | null {
     node.forEach((child) => {
       if (child.type.name === 'table') id ??= child.attrs.dataId;
     });
-    if (typeof id !== 'string') return null;
+    if (!isString(id)) return null;
     let row: number | null = null;
     for (let inner = depth + 1; inner <= $pos.depth && row === null; inner += 1) {
       if ($pos.node(inner).type.name === 'table_row') row = $pos.before(inner);

@@ -16,6 +16,7 @@ import {
   type Step,
 } from 'prosemirror-transform';
 import { addMarkInOrder } from '../model/schema/mark-order.js';
+import { isString } from '../utils/value-guards.js';
 import type { LoggedStep, Range, StepLog } from './undo-log.js';
 import { tableInverse, tableReads, tablesWithin, writeReads } from './undo-tables.js';
 
@@ -370,7 +371,7 @@ function inverseKeeping(
       wholeTables,
     });
     keptBlock ||= mapped === 'gone' || mapped === 'kept';
-    if (mapped === null || typeof mapped === 'string') continue;
+    if (mapped === null || isString(mapped)) continue;
     const done = tr.steps.length;
     const result = applyKeeping(tr, mapped, { inline: !step.structural, kept, keptTables });
     if (result === 'failed') return null;

@@ -11,6 +11,7 @@ import { useMemo } from 'react';
 import { documentCounts, scriptBlockStates, scriptMessage } from '../../engine/index.js';
 import { documentRegions, type TemplateFile } from '../../model/index.js';
 import { diffFragments } from '../../utils/fragment-diff.js';
+import { isString } from '../../utils/value-guards.js';
 import { viewOnlyInline, viewOnlyNode, viewOnlyWidget } from '../../utils/view-only-decorations.js';
 import { heldSelectionDecorations } from './held-selection.js';
 import { type SectionInsertButtons, sectionInsertDecorations } from './section-insert-buttons.js';
@@ -245,8 +246,8 @@ export function useWritingDecorations(
   held: boolean,
 ) {
   const { placeholderText: placeholder, formattingMarks, caretBlock, editable = true } = props;
-  const document = typeof placeholder === 'string' ? placeholder : placeholder?.document;
-  const emptyLine = typeof placeholder === 'string' ? undefined : placeholder?.emptyLine;
+  const document = isString(placeholder) ? placeholder : placeholder?.document;
+  const emptyLine = isString(placeholder) ? undefined : placeholder?.emptyLine;
   const insert =
     editable && typeof props.slashMenu === 'object' && props.slashMenu.emptyLineButton === true;
   // Sections are added only while the writer edits the document, not while suggesting.

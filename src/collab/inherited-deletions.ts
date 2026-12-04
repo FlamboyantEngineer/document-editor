@@ -7,6 +7,7 @@
 
 import * as Y from '@y/y';
 import * as delta from 'lib0/delta';
+import { isString } from '../utils/value-guards.js';
 
 type Item = InstanceType<typeof Y.Item>;
 
@@ -24,7 +25,7 @@ const isDeletionKey = (key: string) => key.startsWith('deletion--');
 
 function formatOf(item: Item): { key: string; value: unknown } | null {
   const content = item.content as { key?: unknown; value?: unknown };
-  return item.content instanceof Y.ContentFormat && typeof content.key === 'string'
+  return item.content instanceof Y.ContentFormat && isString(content.key)
     ? { key: content.key, value: content.value ?? null }
     : null;
 }

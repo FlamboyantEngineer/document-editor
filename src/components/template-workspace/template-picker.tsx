@@ -6,6 +6,7 @@ import type { Key } from '@flamboyantengineer/ui-components/core';
 import { SelectField } from '@flamboyantengineer/ui-components/select-field';
 import type { TemplateSummary } from '../../host/adapters.js';
 import { createHooks } from '../../utils/hooks.js';
+import { isString } from '../../utils/value-guards.js';
 
 const hooks = createHooks('template-picker');
 
@@ -46,7 +47,7 @@ export function TemplatePicker(props: TemplatePickerProps) {
       value={props.selectedKey}
       isDisabled={props.isDisabled}
       onChange={(key: Key | null) => {
-        if (typeof key === 'string' && key !== props.selectedKey) props.onSelectionChange(key);
+        if (isString(key) && key !== props.selectedKey) props.onSelectionChange(key);
       }}
     />
   );

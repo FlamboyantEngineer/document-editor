@@ -9,6 +9,7 @@ import {
   type TemplateFile,
 } from '../../model/index.js';
 import type { PagedProjection } from '../../pagination/index.js';
+import { isFunction } from '../../utils/value-guards.js';
 import { engineRules, projectionStates, sameRules, sectionRules } from './start-paging.js';
 import type { DocumentLayoutOptions } from './use-document-layout.js';
 
@@ -36,7 +37,7 @@ describe('the layout rules of each section', () => {
       current: { template: withSections('annex') },
     } as unknown as RefObject<DocumentLayoutOptions>;
     const rulesOf = sectionRules(latest);
-    if (typeof rulesOf !== 'function') throw new Error('no rules by section');
+    if (!isFunction(rulesOf)) throw new Error('no rules by section');
     expect(rulesOf(section('annex'), 0)).not.toBe(rulesOf(section('other'), 1));
     // The section renamed and the host's rules changed, without paging starting again.
     const heading = { keepsWithHeading: false };

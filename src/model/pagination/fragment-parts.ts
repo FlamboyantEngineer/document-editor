@@ -1,5 +1,6 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Transform } from 'prosemirror-transform';
+import { isString } from '../../utils/value-guards.js';
 import { splitPartOf } from './split-part.js';
 
 interface JoinedParts {
@@ -24,7 +25,7 @@ export function partsOfJoin(tr: Transform): WeakMap<ProseMirrorNode, JoinedParts
 function heldObjectId(node: ProseMirrorNode): string | null {
   if (node.type.name !== 'code_figure' && node.type.name !== 'table_figure') return null;
   const id = node.lastChild?.attrs.dataId as unknown;
-  return typeof id === 'string' && id ? id : null;
+  return isString(id) && id ? id : null;
 }
 
 function blockParts(

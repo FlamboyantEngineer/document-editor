@@ -12,6 +12,7 @@ import {
   type DocumentCatalog,
   type TemplateFile,
 } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
 import { hasContents } from './contents-presence.js';
 import type { ContentsRows } from './contents-view.js';
 
@@ -37,7 +38,7 @@ export interface Kinds {
 /** The groups a list block shows, from its stored filter; null for every group. */
 function shownGroups(node: ProseMirrorNode): ReadonlySet<string> | null {
   const filter: unknown = node.attrs.refFilter;
-  if (typeof filter !== 'string' || !filter.trim()) return null;
+  if (!isString(filter) || !filter.trim()) return null;
   return new Set(filter.split(',').map((group) => group.trim()));
 }
 

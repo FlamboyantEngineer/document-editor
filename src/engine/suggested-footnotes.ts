@@ -8,6 +8,7 @@
 
 import type { Node } from 'prosemirror-model';
 import { ReplaceStep, type Step } from 'prosemirror-transform';
+import { isString } from '../utils/value-guards.js';
 import { isOwnInsertedText } from './suggested-blocks.js';
 
 // Whether a step inserts footnote entries only.
@@ -32,7 +33,7 @@ export function footnoteStep(step: Step): 'insert' | null {
 // The footnote id a marker or entry carries, or null.
 function noteId(node: Node): string | null {
   const id = node.attrs.footnoteId as unknown;
-  return typeof id === 'string' && id ? id : null;
+  return isString(id) && id ? id : null;
 }
 
 // Whether a footnote entry holds inline content that is not `author`'s own pending insertion.
