@@ -150,6 +150,28 @@ describe('the slash menu', () => {
     }
   });
 
+  it('DOCE-EDITOR-4.22 stays open as the document scrolls, as when the caret is brought into view', async () => {
+    const { user, type, lastBlock } = await setup();
+    type('/');
+    await screen.findByRole('listbox', { name: 'Insert' });
+    const scroller = screen.getByRole('textbox', { name: 'Report' }).parentElement;
+    act(() => {
+      scroller?.dispatchEvent(new Event('scroll'));
+    });
+    // Past the frame the list waits before it shows, and the scroll's own listeners.
+    await act(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(resolve, 50);
+        }),
+    );
+    expect(menu()).toBeInTheDocument();
+    type('head');
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(menu()).toBeNull());
+    expect(lastBlock()?.type.name).toBe('heading');
+  });
+
   it('DOCE-EDITOR-4.22 offers the host options, and says when nothing matches', async () => {
     const run = vi.fn();
     const { user, type } = await setup({
