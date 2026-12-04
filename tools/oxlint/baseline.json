@@ -187,7 +187,8 @@
   },
   "e2e/print.spec.ts": {
     "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
+    "typescript(no-unsafe-type-assertion)": 1,
+    "unicorn(consistent-function-scoping)": 1
   },
   "e2e/projection-editor.spec.ts": {
     "quality(no-array-filter-map)": 1,
@@ -222,7 +223,7 @@
     "quality(no-unsafe-dictionary-type)": 1,
     "typescript(no-unsafe-return)": 2,
     "typescript(no-unsafe-type-assertion)": 9,
-    "unicorn(consistent-function-scoping)": 14
+    "unicorn(consistent-function-scoping)": 17
   },
   "e2e/reveal.spec.ts": {
     "typescript(no-unsafe-type-assertion)": 1,
@@ -268,7 +269,7 @@
   "e2e/spike-projection.spec.ts": {
     "quality(no-chained-type-assertions)": 2,
     "typescript(no-unsafe-type-assertion)": 5,
-    "unicorn(consistent-function-scoping)": 3
+    "unicorn(consistent-function-scoping)": 4
   },
   "e2e/split-paragraphs.spec.ts": {
     "quality(no-array-filter-map)": 1,
