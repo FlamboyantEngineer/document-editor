@@ -131,10 +131,10 @@ test.describe('session lab', () => {
   });
 });
 
-test.describe('session status UI', () => {
-  const saveItem = (page: Page) =>
-    page.locator('.de-document-editor__status-item[data-status="save"]');
+const saveItem = (page: Page) =>
+  page.locator('.de-document-editor__status-item[data-status="save"]');
 
+test.describe('session status UI', () => {
   test('DOCE-SESSION-9.1 shows the save status and retries a failed save', async ({
     lab,
     page,

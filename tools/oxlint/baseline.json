@@ -2,7 +2,7 @@
   "e2e/automation-lab.spec.ts": {
     "typescript(no-unsafe-return)": 1,
     "typescript(no-unsafe-type-assertion)": 2,
-    "unicorn(consistent-function-scoping)": 2
+    "unicorn(consistent-function-scoping)": 1
   },
   "e2e/block-geometry.spec.ts": {
     "typescript(no-unsafe-type-assertion)": 1,
@@ -27,9 +27,6 @@
     "quality(no-chained-type-assertions)": 1,
     "typescript(no-unsafe-type-assertion)": 5,
     "unicorn(consistent-function-scoping)": 2
-  },
-  "e2e/change-bars.spec.ts": {
-    "unicorn(consistent-function-scoping)": 1
   },
   "e2e/chrome-render.spec.ts": {
     "quality(no-chained-type-assertions)": 2,
@@ -58,17 +55,14 @@
   "e2e/document-editor.spec.ts": {
     "quality(no-chained-type-assertions)": 3,
     "quality(no-known-value-widening)": 1,
-    "typescript(no-unsafe-type-assertion)": 7,
-    "unicorn(consistent-function-scoping)": 1
+    "typescript(no-unsafe-type-assertion)": 7
   },
   "e2e/document-place.spec.ts": {
-    "typescript(no-unsafe-type-assertion)": 3,
-    "unicorn(consistent-function-scoping)": 3
+    "typescript(no-unsafe-type-assertion)": 3
   },
   "e2e/document-viewer.spec.ts": {
     "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 1,
-    "unicorn(consistent-function-scoping)": 1
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "e2e/drawn-lines.ts": {
     "anti-slop(no-runtime-typeof)": 2,
@@ -92,7 +86,7 @@
   },
   "e2e/equations-layout.spec.ts": {
     "quality(no-array-filter-map)": 1,
-    "unicorn(consistent-function-scoping)": 5
+    "unicorn(consistent-function-scoping)": 4
   },
   "e2e/fixtures.ts": {
     "anti-slop(no-runtime-typeof)": 1
@@ -124,11 +118,10 @@
     "quality(no-conditional-empty-object-spread)": 1,
     "quality(no-unsafe-dictionary-type)": 1,
     "typescript(no-unsafe-type-assertion)": 12,
-    "unicorn(consistent-function-scoping)": 12
+    "unicorn(consistent-function-scoping)": 7
   },
   "e2e/layout-invariant.spec.ts": {
-    "typescript(no-unsafe-type-assertion)": 2,
-    "unicorn(consistent-function-scoping)": 2
+    "typescript(no-unsafe-type-assertion)": 2
   },
   "e2e/layout-rules.spec.ts": {
     "unicorn(consistent-function-scoping)": 1
@@ -137,8 +130,7 @@
     "typescript(no-unsafe-type-assertion)": 3
   },
   "e2e/links.spec.ts": {
-    "typescript(no-unsafe-return)": 1,
-    "unicorn(consistent-function-scoping)": 1
+    "typescript(no-unsafe-return)": 1
   },
   "e2e/near-pages.spec.ts": {
     "quality(no-known-value-widening)": 1,
@@ -162,12 +154,10 @@
     "unicorn(consistent-function-scoping)": 2
   },
   "e2e/pagination.spec.ts": {
-    "quality(no-array-filter-map)": 1,
-    "unicorn(consistent-function-scoping)": 1
+    "quality(no-array-filter-map)": 1
   },
   "e2e/performance.spec.ts": {
-    "typescript(no-unsafe-type-assertion)": 1,
-    "unicorn(consistent-function-scoping)": 2
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "e2e/pretext-fuzz.ts": {
     "quality(no-chained-type-assertions)": 1,
@@ -193,12 +183,11 @@
     "unicorn(consistent-function-scoping)": 4
   },
   "e2e/print-lines.spec.ts": {
-    "unicorn(consistent-function-scoping)": 2
+    "unicorn(consistent-function-scoping)": 1
   },
   "e2e/print.spec.ts": {
     "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 1,
-    "unicorn(consistent-function-scoping)": 1
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "e2e/projection-editor.spec.ts": {
     "quality(no-array-filter-map)": 1,
@@ -217,8 +206,7 @@
     "typescript(no-unsafe-type-assertion)": 1
   },
   "e2e/region-geometry.spec.ts": {
-    "typescript(no-unsafe-type-assertion)": 3,
-    "unicorn(consistent-function-scoping)": 1
+    "typescript(no-unsafe-type-assertion)": 3
   },
   "e2e/region-geometry.ts": {
     "unicorn(consistent-function-scoping)": 2
@@ -234,11 +222,10 @@
     "quality(no-unsafe-dictionary-type)": 1,
     "typescript(no-unsafe-return)": 2,
     "typescript(no-unsafe-type-assertion)": 9,
-    "unicorn(consistent-function-scoping)": 17
+    "unicorn(consistent-function-scoping)": 14
   },
   "e2e/reveal.spec.ts": {
     "typescript(no-unsafe-type-assertion)": 1,
-    "unicorn(consistent-function-scoping)": 2,
     "unicorn(prefer-dom-node-append)": 1
   },
   "e2e/search.spec.ts": {
@@ -267,9 +254,6 @@
   "e2e/session-room.spec.ts": {
     "typescript(no-unsafe-type-assertion)": 4
   },
-  "e2e/session.spec.ts": {
-    "unicorn(consistent-function-scoping)": 1
-  },
   "e2e/shared-room.spec.ts": {
     "typescript(no-unsafe-type-assertion)": 1,
     "unicorn(consistent-function-scoping)": 1
@@ -284,7 +268,7 @@
   "e2e/spike-projection.spec.ts": {
     "quality(no-chained-type-assertions)": 2,
     "typescript(no-unsafe-type-assertion)": 5,
-    "unicorn(consistent-function-scoping)": 4
+    "unicorn(consistent-function-scoping)": 3
   },
   "e2e/split-paragraphs.spec.ts": {
     "quality(no-array-filter-map)": 1,
@@ -300,8 +284,7 @@
     "quality(no-conditional-empty-object-spread)": 2
   },
   "e2e/tables.spec.ts": {
-    "typescript(no-unsafe-type-assertion)": 2,
-    "unicorn(consistent-function-scoping)": 1
+    "typescript(no-unsafe-type-assertion)": 2
   },
   "e2e/template-content.spec.ts": {
     "typescript(no-unsafe-type-assertion)": 2
@@ -328,8 +311,7 @@
   },
   "e2e/templates.spec.ts": {
     "quality(no-unsafe-dictionary-type)": 1,
-    "typescript(no-unsafe-type-assertion)": 2,
-    "unicorn(consistent-function-scoping)": 1
+    "typescript(no-unsafe-type-assertion)": 2
   },
   "e2e/text-layout.performance.spec.ts": {
     "quality(no-chained-type-assertions)": 2,
@@ -339,7 +321,7 @@
   "e2e/text-layout.spec.ts": {
     "quality(no-array-filter-map)": 1,
     "typescript(no-unsafe-type-assertion)": 2,
-    "unicorn(consistent-function-scoping)": 6
+    "unicorn(consistent-function-scoping)": 4
   },
   "e2e/version-cases.spec.ts": {
     "quality(no-array-filter-map)": 1,
@@ -348,8 +330,7 @@
   },
   "e2e/versions.spec.ts": {
     "typescript(no-unsafe-type-assertion)": 1,
-    "typescript(require-array-sort-compare)": 4,
-    "unicorn(consistent-function-scoping)": 1
+    "typescript(require-array-sort-compare)": 4
   },
   "e2e/web-layout.spec.ts": {
     "unicorn(consistent-function-scoping)": 1

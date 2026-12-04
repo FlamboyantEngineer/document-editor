@@ -57,6 +57,25 @@ test.afterAll(() => {
   console.table(all);
 });
 
+function expectMeets(budget: Budget, value: number) {
+  report(budget, value);
+  expect(budget.meets(value), `${budget.metric}: ${String(value)}, target ${budget.target}`).toBe(
+    true,
+  );
+}
+
+// The typing budgets are enforced, on each key's own work (`keystrokeWork`).
+async function typingWork(
+  lab: Parameters<typeof openScale>[0],
+  page: Page,
+  size: number,
+  options: { compare?: boolean } = {},
+) {
+  await openScale(lab, page, size, options);
+  await caretAtEnd(page, 3);
+  return percentile(await keystrokeWork(page, 60), 0.95);
+}
+
 test.describe('performance', () => {
   test('DOCE-LABS-2.3 DOCE-LABS-2.4 lays out one section of 5000 blocks', async ({ lab, page }) => {
     await openScale(lab, page, SIZE.single5000);
@@ -127,25 +146,6 @@ test.describe('performance', () => {
     // trace counts restyles at all.
     for (const count of perEnter) expect(count).toBeGreaterThan(0);
   });
-
-  // The typing budgets are enforced, on each key's own work (`keystrokeWork`).
-  async function typingWork(
-    lab: Parameters<typeof openScale>[0],
-    page: Page,
-    size: number,
-    options: { compare?: boolean } = {},
-  ) {
-    await openScale(lab, page, size, options);
-    await caretAtEnd(page, 3);
-    return percentile(await keystrokeWork(page, 60), 0.95);
-  }
-
-  function expectMeets(budget: Budget, value: number) {
-    report(budget, value);
-    expect(budget.meets(value), `${budget.metric}: ${String(value)}, target ${budget.target}`).toBe(
-      true,
-    );
-  }
 
   // The pages are laid out with the layout engine (DOCE-PAGINATION-11.5): only those near the
   // screen are drawn on its lines and the others skip their layout. These hold the typing budgets

@@ -66,9 +66,9 @@ test.describe('automation on stored documents', () => {
   });
 });
 
-test.describe('stored-file readers in the automation lab', () => {
-  const output = (page: Page) => page.getByRole('region', { name: 'Reader output' });
+const output = (page: Page) => page.getByRole('region', { name: 'Reader output' });
 
+test.describe('stored-file readers in the automation lab', () => {
   test('DOCE-LABS-3.5 DOCE-FORMAT-9.2 DOCE-FORMAT-9.3 DOCE-FORMAT-9.4 reads the text, citations and targets without an editor', async ({
     lab,
     page,
@@ -126,7 +126,6 @@ test.describe('stored-file readers in the automation lab', () => {
 });
 
 test.describe('stored-file tools in the automation lab', () => {
-  const output = (page: Page) => page.getByRole('region', { name: 'Reader output' });
   const shown = async (page: Page) => JSON.parse((await output(page).textContent()) ?? 'null');
 
   test('DOCE-LABS-3.5 DOCE-AUTOMATION-1.4 DOCE-TABLES-4.1 replaces, deletes and re-levels blocks and adds a table of rows', async ({

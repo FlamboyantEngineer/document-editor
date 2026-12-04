@@ -140,13 +140,13 @@ test.describe('links', () => {
   });
 });
 
+const card = (page: Page) => page.getByRole('toolbar', { name: 'Link' });
+
 test.describe('link card', () => {
   test.beforeEach(async ({ lab, context }) => {
     await serveAddress(context);
     await lab.open('full-editor');
   });
-
-  const card = (page: Page) => page.getByRole('toolbar', { name: 'Link' });
 
   test('DOCE-EDITOR-4.33 shows the address of the link at the caret, reached with Alt+F10, and hides on Escape', async ({
     page,

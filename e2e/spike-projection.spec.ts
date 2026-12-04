@@ -79,6 +79,19 @@ async function expectInSync(page: Page) {
   expect({ outOfSync, resyncs, refused }).toEqual({ outOfSync: 0, resyncs: 0, refused: 0 });
 }
 
+const where = () => {
+  const selection = document.getSelection();
+  const side = (node: Node | null | undefined, offset: number | undefined) => {
+    const part = node?.parentElement?.closest('[data-split-part-index]');
+    const index = part instanceof HTMLElement ? part.dataset.splitPartIndex : '-';
+    const text = node?.textContent ?? '';
+    const at = offset ?? 0;
+    return `${String(index)}:${String(at)}${JSON.stringify(text.slice(Math.max(0, at - 3), at + 3))}`;
+  };
+  const focus = side(selection?.focusNode, selection?.focusOffset);
+  return `${side(selection?.anchorNode, selection?.anchorOffset)}..${focus}`;
+};
+
 // Each key at the split paragraph's break, as the page saw it: the browser's selection, the
 // canonical one and the pages' own as the key went down, whether a handler took it, and the same
 // after it. Check 1 loses a Shift+ArrowLeft at the break now and then on CI only, never locally
@@ -87,18 +100,6 @@ async function expectInSync(page: Page) {
 function recordBreakKeys() {
   const log: string[] = [];
   (window as unknown as { breakKeys: string[] }).breakKeys = log;
-  const where = () => {
-    const selection = document.getSelection();
-    const side = (node: Node | null | undefined, offset: number | undefined) => {
-      const part = node?.parentElement?.closest('[data-split-part-index]');
-      const index = part instanceof HTMLElement ? part.dataset.splitPartIndex : '-';
-      const text = node?.textContent ?? '';
-      const at = offset ?? 0;
-      return `${String(index)}:${String(at)}${JSON.stringify(text.slice(Math.max(0, at - 3), at + 3))}`;
-    };
-    const focus = side(selection?.focusNode, selection?.focusOffset);
-    return `${side(selection?.anchorNode, selection?.anchorOffset)}..${focus}`;
-  };
   const canonical = () => {
     try {
       const { from, to, text } = window.projectionSpike?.canonicalSelection() ?? {};

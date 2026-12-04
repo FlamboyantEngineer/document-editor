@@ -119,6 +119,21 @@ const offPlan = (page: Page) =>
     EDITOR,
   );
 
+const expectSpacing = async (view: Page, root: string) => {
+  const boxes = await equationSpacing(view, root);
+  expect(boxes.map(({ number }) => number)).toEqual(['"(Eq. 1.)"', '"(Eq. 2.)"', '"(Eq. 3.)"']);
+  const [short, plain, tagged] = boxes;
+  // A short equation's block is as tall as its number's line, the equation centred in it
+  // (DOCE-PAGINATION-12.14).
+  for (const box of boxes) expect(box.numberRoom).toBeGreaterThanOrEqual(-0.01);
+  expect(short?.numberRoom).toBeCloseTo(0, 1);
+  expect(short?.offCentre).toBeLessThan(0.1);
+  expect(plain?.lineWidth).toBeCloseTo(400, 1);
+  expect(plain?.numberGap).toBeGreaterThan(0);
+  expect(tagged?.tagGap).toBeGreaterThan(4);
+  expect(tagged?.numberGap).toBeGreaterThan(0);
+};
+
 test.describe('equations on the engine’s lines', () => {
   test('DOCE-PAGINATION-12.9 DOCE-PAGINATION-12.12 reserves equation boxes when the MathJax chunk fails', async ({
     page,
@@ -313,20 +328,6 @@ test.describe('equations on the engine’s lines', () => {
     await expect(page.locator(`${MATH}[data-math-layout='laid']`)).toHaveCount(3);
     await expect.poll(() => provisional(page)).toBe(false);
 
-    const expectSpacing = async (view: Page, root: string) => {
-      const boxes = await equationSpacing(view, root);
-      expect(boxes.map(({ number }) => number)).toEqual(['"(Eq. 1.)"', '"(Eq. 2.)"', '"(Eq. 3.)"']);
-      const [short, plain, tagged] = boxes;
-      // A short equation's block is as tall as its number's line, the equation centred in it
-      // (DOCE-PAGINATION-12.14).
-      for (const box of boxes) expect(box.numberRoom).toBeGreaterThanOrEqual(-0.01);
-      expect(short?.numberRoom).toBeCloseTo(0, 1);
-      expect(short?.offCentre).toBeLessThan(0.1);
-      expect(plain?.lineWidth).toBeCloseTo(400, 1);
-      expect(plain?.numberGap).toBeGreaterThan(0);
-      expect(tagged?.tagGap).toBeGreaterThan(4);
-      expect(tagged?.numberGap).toBeGreaterThan(0);
-    };
     await expectSpacing(page, EDITOR);
     await showViewer(page);
     await expectSpacing(page, VIEWER);
