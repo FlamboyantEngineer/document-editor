@@ -27,6 +27,8 @@ export interface DocumentMenuFeatures {
   readonly exports?: DocumentExports | undefined;
   /** Saves the document, the session's or the host's `onSave`; without it there is no Save button. */
   readonly save?: (() => void) | undefined;
+  /** Whether the menubar shows: its Tools and File menus hold the same entries, so the menu hides. */
+  readonly menubar?: boolean | undefined;
 }
 
 // The Tools entries the document menu takes, in its order, with their icons.
@@ -64,7 +66,10 @@ function documentMenuEntries(context: EditorContext, features: DocumentMenuFeatu
   ];
 }
 
-/** The document menu, a toolbar menu item shown while it has an entry (`document-menu`). */
+/**
+ * The document menu, a toolbar menu item shown while it has an entry and the menubar does not show
+ * (`document-menu`).
+ */
 export function documentMenuItem(
   labels: DocumentEditorLabels,
   features: DocumentMenuFeatures,
@@ -76,7 +81,8 @@ export function documentMenuItem(
     icon: MenuGlyph,
     // Each entry says itself why it cannot run.
     isEnabled: () => true,
-    isVisible: (context) => documentMenuEntries(context, features).length > 0,
+    isVisible: (context) =>
+      features.menubar !== true && documentMenuEntries(context, features).length > 0,
     entries: (context) => documentMenuEntries(context, features),
   };
 }
