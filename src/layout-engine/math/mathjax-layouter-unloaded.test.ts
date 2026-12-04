@@ -1,16 +1,17 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { katexTree } from '../../../test/math-layouts.js';
-import { createMathJaxLayouter } from './mathjax-layouter.js';
+import { createMathJaxLayouter, MATHJAX_LOADS } from './mathjax-layouter.js';
 
 // A chunk of MathJax's that fails to load, as on a network error.
-vi.mock('@mathjax/src/js/output/svg.js', () => {
-  throw new Error('chunk failed to load');
-});
+const unloaded = {
+  ...MATHJAX_LOADS,
+  mathJax: () => Promise.reject(new Error('chunk failed to load')),
+};
 
 describe('DOCE-PAGINATION-12.9 MathJax that cannot load', () => {
   it('leaves math in the reserved box, under the reserved key', async () => {
-    const math = createMathJaxLayouter();
+    const math = createMathJaxLayouter(unloaded);
     const tree = katexTree('x^2', false);
     await math.prepare([tree]);
     expect(math.key).toBe('reserved-math');

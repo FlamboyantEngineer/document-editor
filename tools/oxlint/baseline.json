@@ -4055,18 +4055,10 @@
     "unicorn(consistent-function-scoping)": 1
   },
   "src/layout-engine/math/mathjax-layouter-deadline.test.ts": {
-    "anti-slop(no-module-mocking)": 1,
     "eslint(no-promise-executor-return)": 1
-  },
-  "src/layout-engine/math/mathjax-layouter-loading.test.ts": {
-    "anti-slop(no-module-mocking)": 1
   },
   "src/layout-engine/math/mathjax-layouter-stalled.test.ts": {
-    "anti-slop(no-module-mocking)": 1,
     "eslint(no-promise-executor-return)": 1
-  },
-  "src/layout-engine/math/mathjax-layouter-unloaded.test.ts": {
-    "anti-slop(no-module-mocking)": 1
   },
   "src/layout-engine/math/mathjax-layouter.test.ts": {
     "anti-slop(no-runtime-typeof)": 1,
@@ -5525,7 +5517,6 @@
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/pagination/typing-reveal.test.ts": {
-    "anti-slop(no-module-mocking)": 1,
     "quality(no-chained-type-assertions)": 1,
     "typescript(no-unsafe-type-assertion)": 1
   },

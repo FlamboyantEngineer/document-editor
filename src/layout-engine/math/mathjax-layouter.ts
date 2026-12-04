@@ -60,15 +60,42 @@ async function loadRange(name: string): Promise<void> {
   await load();
 }
 
+const importMathJax = () =>
+  Promise.all([
+    import('@mathjax/src/js/mathjax.js'),
+    import('@mathjax/src/js/input/mathml.js'),
+    import('@mathjax/src/js/output/svg.js'),
+    import('@mathjax/src/js/adaptors/liteAdaptor.js'),
+    import('@mathjax/src/js/handlers/html/HTMLHandler.js'),
+    import('@mathjax/mathjax-stix2-font/js/svg.js'),
+  ]);
+
+/**
+ * Where a MathJax layouter's code comes from: MathJax with its STIX2 font, as the first equation
+ * asks for it, and each glyph range of the font as an equation needs it. A load that fails or never
+ * ends leaves the math it was for in the reserved box (DOCE-PAGINATION-12.9).
+ */
+export interface MathJaxLoads {
+  readonly mathJax: () => ReturnType<typeof importMathJax>;
+  readonly range: (name: string) => Promise<void>;
+}
+
+/** The layouter's own loads: MathJax's modules and the font's glyph ranges as bundled chunks. */
+export const MATHJAX_LOADS: MathJaxLoads = { mathJax: importMathJax, range: loadRange };
+
 // The files register glyph data with MathJax's font class. Loading and applying that data belong
 // to this font instance, so a host's global loader and each range's shared load state stay intact.
-function isolateFontRanges(font: MathJaxStix2Font, retryAfter: (wait: Promise<void>) => void) {
+function isolateFontRanges(
+  font: MathJaxStix2Font,
+  retryAfter: (wait: Promise<void>) => void,
+  load: MathJaxLoads['range'],
+) {
   let pending: Promise<void> | null = null;
   const clear = () => {
     pending = null;
   };
   font.loadDynamicFile = (range) => {
-    const loaded = loadRange(range.file).then(() => range.setup(font));
+    const loaded = load(range.file).then(() => range.setup(font));
     // An equation can resume once a range settles, even if another equation needed a failed range.
     pending = loaded.then(clear, clear);
     return loaded;
@@ -182,20 +209,13 @@ interface Converter {
   isRetry(error: unknown): boolean;
 }
 
-async function createConverter(): Promise<Converter | null> {
-  const modules = await Promise.all([
-    import('@mathjax/src/js/mathjax.js'),
-    import('@mathjax/src/js/input/mathml.js'),
-    import('@mathjax/src/js/output/svg.js'),
-    import('@mathjax/src/js/adaptors/liteAdaptor.js'),
-    import('@mathjax/src/js/handlers/html/HTMLHandler.js'),
-    import('@mathjax/mathjax-stix2-font/js/svg.js'),
-  ]).catch(() => null);
+async function createConverter(loads: MathJaxLoads): Promise<Converter | null> {
+  const modules = await loads.mathJax().catch(() => null);
   if (!modules) return null;
   const [{ mathjax }, { MathML }, { SVG }, { liteAdaptor }, { HTMLHandler }, { MathJaxStix2Font }] =
     modules;
   const font = new MathJaxStix2Font();
-  const waitForFont = isolateFontRanges(font, mathjax.retryAfter);
+  const waitForFont = isolateFontRanges(font, mathjax.retryAfter, loads.range);
   const handler = new HTMLHandler(liteAdaptor());
   const document = handler.create('', {
     InputJax: new MathML(),
@@ -329,16 +349,18 @@ function convertingWith(converter: Converter) {
  * The MathJax layouter. MathJax and its STIX2 font load when the first equation is prepared, so
  * one made for a document without math loads nothing (DOCE-PAGINATION-12.12); until they have,
  * `prepare` is pending. When they cannot load, its key becomes `reserved-math` and math takes the
- * reserved box (DOCE-PAGINATION-12.9).
+ * reserved box (DOCE-PAGINATION-12.9). `loads` says where MathJax and its glyph ranges come from.
  */
-export function createMathJaxLayouter(): MathLayouter {
+export function createMathJaxLayouter(loads: MathJaxLoads = MATHJAX_LOADS): MathLayouter {
   // Undefined until an equation asks for MathJax, null when it could not load.
   let converting: ReturnType<typeof convertingWith> | null | undefined;
   let starting: Promise<void> | null = null;
   const start = () =>
-    (starting ??= askBefore(createConverter, { timeout: MATH_LOAD_TIMEOUT }).then((asked) => {
-      converting = asked.answered && asked.value ? convertingWith(asked.value) : null;
-    }));
+    (starting ??= askBefore(() => createConverter(loads), { timeout: MATH_LOAD_TIMEOUT }).then(
+      (asked) => {
+        converting = asked.answered && asked.value ? convertingWith(asked.value) : null;
+      },
+    ));
   const prepare = (trees: readonly MathTree[]): Promise<void> | null => {
     if (!trees.length || converting === null) return null;
     if (converting === undefined) return start().then(() => prepare(trees) ?? undefined);

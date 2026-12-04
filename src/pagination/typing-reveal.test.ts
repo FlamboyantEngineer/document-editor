@@ -2,8 +2,8 @@ import type { EditorView } from 'prosemirror-view';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTypingReveal } from './typing-reveal.js';
 
-const revealCaret = vi.hoisted(() => vi.fn<(view: EditorView) => boolean>());
-vi.mock('../engine/selection-reveal.js', () => ({ revealCaret }));
+// Counts the reveals, each finding the caret unless a test says otherwise.
+const revealCaret = vi.fn<(view: EditorView) => boolean>();
 
 // A view in a scrolling area, and frames run by hand.
 function setup() {
@@ -16,6 +16,7 @@ function setup() {
   const frames: (() => void)[] = [];
   const reveal = createTypingReveal({
     view,
+    revealCaret,
     schedule: (run) => {
       frames.push(run);
       return () => frames.splice(frames.indexOf(run), 1);
