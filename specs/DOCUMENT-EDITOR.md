@@ -735,6 +735,13 @@ With the host's print (`exports.print`, DOCE-HOST-1.22), the menubar's File menu
 Implementation: `src/components/document-editor/use-document-exports.ts`, `src/components/document-editor/menubar-menus.ts`, `src/components/document-editor/export-labels.ts`, `src/engine/shortcuts.ts`, `labs/src/host-exports.ts`
 Verification: `src/components/document-editor/use-document-exports.test.tsx`, `e2e/full-editor-options.spec.ts`
 
+### DOCE-EDITOR-6.39 - Fit width
+
+`zoomFit: 'width'` shall zoom the pages so the widest of them, with the content's own side room, fits the width of the document's scroller, in whole percent and never under 10, in place of `zoom`; the zoom follows the scroller's size, as when the window or a panel changes it, and a scroller with no room for a moment keeps the fit it had. Every zoom-dependent part follows it as it does `zoom` (`--de-zoom`, the reader's place, DOCE-EDITOR-6.35), so the caret, the selection and the comments line up at the fractional zoom it gives. With `onZoomFitChange`, in the page layout, the zoom control offers a menu (`Zoom presets`) of the zoom levels and Fit width (`zoomFitWidth`), and the View menu offers Fit width, led by its glyph; choosing either calls `onZoomFitChange('width')`. A level chosen while the zoom fits, by the control, a menu, a key or the wheel, which steps from the fitted value, ends the fit (`onZoomFitChange(undefined)`) before `onZoomChange` is given the level. A host opens a document fitted by giving `zoomFit` from the start, such as on a narrow screen; without `zoomFit` and `onZoomFitChange` nothing changes. The comments margin beside the pages is not part of the width fitted. The full editor lab opens fitted in a window narrower than 600 pixels.
+
+Implementation: `src/components/document-editor/zoom-fit.ts`, `src/components/document-editor/view-props.ts`, `src/components/document-editor/editor-chrome.tsx`, `src/components/document-editor/document-status-bar.tsx`, `src/components/document-editor/menubar-menus.ts`, `labs/src/full-editor.lab.tsx`
+Verification: `src/components/document-editor/document-status-bar.test.tsx`, `src/components/document-editor/menubar-menus.test.ts`, `e2e/zoom-fit.spec.ts`
+
 ## DOCE-EDITOR-7 - Banners
 
 ### DOCE-EDITOR-7.1 - The banner region

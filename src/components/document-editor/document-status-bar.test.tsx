@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
 import { EditorState } from 'prosemirror-state';
 import { type ReactNode, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -161,5 +162,41 @@ describe('DocumentStatusBar', () => {
     );
     const bar = screen.getByRole('group', { name: 'Document status' });
     await vi.waitFor(() => expect(bar).toHaveTextContent('Page 1 / 1'));
+  });
+
+  it('DOCE-EDITOR-6.39 offers Fit width beside the levels on pages, and a level chosen ends the fit', async () => {
+    const user = userEvent.setup();
+    const onZoomFitChange = vi.fn();
+    const onZoomChange = vi.fn();
+    const { unmount } = render(
+      <Harness
+        statusBar
+        layout="page"
+        fonts={TEST_FONTS}
+        zoom={100}
+        zoomFit="width"
+        onZoomChange={onZoomChange}
+        onZoomFitChange={onZoomFitChange}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Zoom presets' }));
+    const items = screen.getAllByRole('menuitem').map((item) => item.textContent);
+    expect(items).toEqual(['50%', '75%', '100%', '125%', '150%', 'Fit width']);
+    await user.click(screen.getByRole('menuitem', { name: 'Fit width' }));
+    expect(onZoomFitChange).toHaveBeenLastCalledWith('width');
+    await user.click(screen.getByRole('button', { name: 'Zoom in' }));
+    expect(onZoomFitChange).toHaveBeenLastCalledWith(undefined);
+    expect(onZoomChange).toHaveBeenLastCalledWith(125);
+    unmount();
+    // In the web layout, or without onZoomFitChange, the control has no presets.
+    render(
+      <Harness
+        statusBar
+        zoom={100}
+        onZoomChange={onZoomChange}
+        onZoomFitChange={onZoomFitChange}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Zoom presets' })).not.toBeInTheDocument();
   });
 });
