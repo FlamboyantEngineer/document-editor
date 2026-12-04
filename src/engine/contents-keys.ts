@@ -12,7 +12,7 @@ const ENTRY_MOVES: Readonly<Record<string, (entries: number, at: number) => numb
  * Enter or Space chooses an entry; the arrow keys, Home and End move the focus between a list's
  * entries, keeping the one focused in the tab order.
  */
-function onEntryKey(event: KeyboardEvent, row: HTMLElement, choose: (() => void) | null) {
+function onEntryKey(event: KeyboardEvent, row: HTMLElement, choose: Choose | null) {
   if (choose && (event.key === 'Enter' || event.key === ' ')) {
     event.preventDefault();
     choose();
@@ -29,6 +29,9 @@ function onEntryKey(event: KeyboardEvent, row: HTMLElement, choose: (() => void)
   next.focus();
 }
 
+// Goes to an entry: on a click, which it may decline, or on a key.
+type Choose = (event?: MouseEvent) => void;
+
 // The rows the keys reach: those that take the reader somewhere.
 const CHOOSABLE = '[data-choosable]';
 
@@ -36,9 +39,9 @@ const CHOOSABLE = '[data-choosable]';
  * Makes an entry reachable with the keys, and choosable with a click or Enter or Space; a link
  * (`choose` null) opens as a link does. The list puts its first one in the tab order.
  */
-export function chooseEntryWith(row: HTMLElement, choose: (() => void) | null) {
+export function chooseEntryWith(row: HTMLElement, choose: Choose | null) {
   row.tabIndex = -1;
   row.dataset.choosable = '';
-  if (choose) row.addEventListener('click', choose);
+  if (choose) row.addEventListener('click', (event) => choose(event));
   row.addEventListener('keydown', (event) => onEntryKey(event, row, choose));
 }

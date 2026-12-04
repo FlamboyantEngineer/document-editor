@@ -39,6 +39,7 @@ import {
   partRows,
   rowsIn,
 } from './contents-view.js';
+import { followsLink } from './link-follow.js';
 
 export { CONTENTS_LABELS } from '../model/contents/contents-labels.js';
 export type { ContentsGroup } from './contents-listing.js';
@@ -115,8 +116,7 @@ function goTo(view: EditorView, entry: CatalogEntry) {
  * or a Ctrl or Cmd click in an edited one; false when no list shows its entry.
  */
 function followAnchor(view: EditorView, node: ProseMirrorNode, event: MouseEvent): boolean {
-  if (node.type.name !== 'abbreviation_reference') return false;
-  if (view.editable && !event.ctrlKey && !event.metaKey) return false;
+  if (node.type.name !== 'abbreviation_reference' || !followsLink(view, event)) return false;
   const target = view.dom.ownerDocument.getElementById(
     abbreviationTargetId(String(node.attrs.entryId)),
   );
@@ -248,7 +248,9 @@ export function createContents({
     dom.contentEditable = 'false';
     let current = node;
     let rows = partRows(rowsIn(decorations), node);
-    const navigate = (index: number) => {
+    // An entry clicked follows the links' rule; one chosen with the keys always goes.
+    const navigate = (index: number, event?: MouseEvent) => {
+      if (event && !followsLink(editor, event)) return;
       const entry = rows.entries[index];
       if (entry) goTo(editor, entry);
     };
