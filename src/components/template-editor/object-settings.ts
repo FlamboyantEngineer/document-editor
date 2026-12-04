@@ -10,15 +10,15 @@ import {
   type TemplateSettingSection,
 } from './template-settings.js';
 
-/** A font's rows: its font and size, its weight, slant and underline, and its colour. */
-export const FONT_PARTS: readonly StylePart[] = ['font', 'face', 'colour'];
+/** A font's rows: its font and size, its weight, slant and underline, and its color. */
+export const FONT_PARTS: readonly StylePart[] = ['font', 'face', 'color'];
 
 /** Running text's rows: a font's, with its alignment, justified too, spacing and line height. */
 export const RUNNING_PARTS: readonly StylePart[] = [
   'font',
   'face',
   'justify',
-  'colour',
+  'color',
   'spacing',
   'lineHeight',
 ];
@@ -40,7 +40,7 @@ const CAPTIONED: readonly TemplateSettingCard[] = [
       setting(
         'alignment',
         'Alignment',
-        choice(['left', 'Left'], ['center', 'Centre'], ['right', 'Right']),
+        choice(['left', 'Left'], ['center', 'Center'], ['right', 'Right']),
       ),
       {
         ...setting('continuedSuffix', 'After a continued caption', { type: 'text' }),
@@ -73,10 +73,10 @@ export const OBJECT_SECTIONS: readonly TemplateSettingSection[] = [
     scope: ['styles', 'table'],
     settings: [
       setting('border.width', 'Border width', length),
-      setting('border.color', 'Border colour', color),
+      setting('border.color', 'Border color', color),
       setting('cellPadding', 'Cell padding', length),
       setting('header.background', 'Header background', color),
-      setting('header.color', 'Header text colour', color),
+      setting('header.color', 'Header text color', color),
       setting('header.weight', 'Header weight', { type: 'number', min: 100, max: 900, step: 100 }),
       setting('rows.odd', 'Odd rows', color),
       setting('rows.even', 'Even rows', color),

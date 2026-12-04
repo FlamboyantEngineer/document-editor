@@ -61,7 +61,7 @@ const file = (...content: StoredNode[]): DocumentFile => ({
 const fruit = () =>
   table(
     't1',
-    row('1', 'Fruit', 'Colour', true),
+    row('1', 'Fruit', 'Color', true),
     row('2', 'Apple', 'Red or green'),
     row('3', 'Lemon', 'Yellow'),
   );
@@ -140,7 +140,7 @@ export const VERSION_CASES: Readonly<Record<string, VersionCase>> = {
       p('a1', 'Before the table.'),
       table(
         't1',
-        row('1', 'Fruit', 'Colour', true),
+        row('1', 'Fruit', 'Color', true),
         row('2', 'Apple', 'Red'),
         row('4', 'Plum', 'Purple'),
       ),
@@ -218,7 +218,7 @@ export const VERSION_CASES: Readonly<Record<string, VersionCase>> = {
       h('h1', 'Scope'),
       captioned(
         'Fruit',
-        row('1', 'Fruit', 'Colour', true),
+        row('1', 'Fruit', 'Color', true),
         row('2', 'Apple', 'Red'),
         row('3', 'Lemon', 'Yellow'),
       ),
@@ -228,8 +228,8 @@ export const VERSION_CASES: Readonly<Record<string, VersionCase>> = {
     newer: file(
       h('h1', 'Scope'),
       captioned(
-        'Fruit we grow, by colour',
-        row('1', 'Fruit', 'Colour', true),
+        'Fruit we grow, by color',
+        row('1', 'Fruit', 'Color', true),
         row('3', 'Lemon', 'Yellow'),
         row('2', 'Apple', 'Red'),
       ),

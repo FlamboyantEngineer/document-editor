@@ -36,7 +36,7 @@ function Host({
 
 describe('custom styles', () => {
   it(
-    'DOCE-TEMPLATE-EDITOR-1.10 adds custom_style_1 with its defaults and no colour',
+    'DOCE-TEMPLATE-EDITOR-1.10 adds custom_style_1 with its defaults and no color',
     async () => {
       const user = userEvent.setup();
       const written: TemplateFile[] = [];
@@ -59,7 +59,7 @@ describe('custom styles', () => {
         'custom_style_2',
       ]);
       await user.click(screen.getByRole('button', { name: /^custom_style_1\b/ }));
-      expect(screen.queryByRole('textbox', { name: 'Colour' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('textbox', { name: 'Color' })).not.toBeInTheDocument();
       expect(screen.getByRole('textbox', { name: 'Line height' })).toBeInTheDocument();
     },
     SLOW,

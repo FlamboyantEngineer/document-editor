@@ -48,7 +48,7 @@ const TEXT_STYLE_CARDS: Readonly<Record<string, string>> = {
 
 const ALIGNMENTS: Readonly<Record<string, string>> = {
   left: 'Left',
-  center: 'Centre',
+  center: 'Center',
   right: 'Right',
   justify: 'Justify',
 };
@@ -68,7 +68,7 @@ function styleField(key: string, value: unknown): Field | null {
     weight: { label: 'Bold', kind: 'toggle', value: Number(value) >= 600 },
     italic: { label: 'Italic', kind: 'toggle', value },
     underline: { label: 'Underline', kind: 'toggle', value },
-    color: { label: 'Colour', kind: 'color', value },
+    color: { label: 'Color', kind: 'color', value },
     alignment: { label: ALIGNMENTS[String(value)] ?? '', kind: 'segment', value },
     spaceBefore: { label: 'Space before', kind: 'points', value },
     spaceAfter: { label: 'Space after', kind: 'points', value },
@@ -143,7 +143,7 @@ const PART_OF: Readonly<Record<string, readonly StylePart[]>> = {
   weight: ['face', 'emphasis'],
   italic: ['face', 'emphasis'],
   underline: ['face'],
-  color: ['colour'],
+  color: ['color'],
   alignment: ['align', 'justify'],
   spaceBefore: ['spacing'],
   spaceAfter: ['spacing'],
@@ -214,8 +214,8 @@ function stepOf(path: readonly string[], value: unknown): SettingStep | null {
 }
 
 // The settings the format holds that the editor offers no field for: the title's and headings'
-// own line height, a custom style's colour, and a footnote's numbering mode, text after the
-// number, colours, underline and text spacing.
+// own line height, a custom style's color, and a footnote's numbering mode, text after the
+// number, colors, underline and text spacing.
 const NOT_OFFERED = [
   /^styles\.(title|heading[1-6])\.lineHeight$/,
   /^styles\.custom\.[^.]+\.color$/,

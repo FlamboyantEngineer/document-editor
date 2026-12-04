@@ -37,7 +37,7 @@ test.describe('contributor colours lab', () => {
         elements.map((element) => getComputedStyle(element).backgroundColor),
       );
     expect(new Set(tints).size).toBe(12);
-    await page.getByLabel('Colour slots').selectOption('8');
+    await page.getByLabel('Color slots').selectOption('8');
     await expect.poll(() => distinct(page, '.de-presence-caret', 'data-presence-slot')).toBe(8);
     expect(
       await distinct(page, '.de-document-editor__content [data-author-slot]', 'data-author-slot'),

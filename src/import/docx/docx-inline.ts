@@ -2,7 +2,7 @@
 // strike, superscript, subscript and code marks, line and page breaks, tabs and symbols, links,
 // tracked insertions and deletions, comment ranges, footnotes, images, fields (`docx-fields.ts`)
 // and variables.
-// Formatting the stored format keeps in the template, such as fonts, sizes and colours, is left
+// Formatting the stored format keeps in the template, such as fonts, sizes and colors, is left
 // out with a warning; so is the result of a field it has no node for, which stays as text.
 
 import type { StoredMark, StoredNode } from '../../model/format/document-format.js';
@@ -75,7 +75,7 @@ const TOGGLES: readonly (readonly [string, readonly string[], string | null])[] 
 function warnFormatting(rPr: XmlElement | null, reading: DocxReading): void {
   const color = childValue(rPr, 'w:color');
   if (color && !/^(auto|000000)$/i.test(color))
-    reading.warnings.add('formatting-left-out', 'colour');
+    reading.warnings.add('formatting-left-out', 'color');
   if (childElement(rPr, 'w:highlight') || childElement(rPr, 'w:shd')) {
     reading.warnings.add('formatting-left-out', 'highlight');
   }

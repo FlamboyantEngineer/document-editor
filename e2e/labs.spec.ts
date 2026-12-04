@@ -141,6 +141,23 @@ test.describe('lab chrome', () => {
     expect(await colorOf(page, '.pm-page', 'background-color')).toBe('rgb(255, 255, 255)');
   });
 
+  test('DOCE-LABS-1.3 wraps each control group within a phone-wide page', async ({ lab, page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    for (const name of ['document-editor', 'full-editor', 'template-workspace', 'import-export']) {
+      await lab.open(name);
+      const overflowing = await page
+        .locator('fieldset')
+        .evaluateAll((groups) =>
+          groups
+            .filter((group) => group.getBoundingClientRect().right > window.innerWidth)
+            .map(
+              (group) => group.querySelector('legend')?.textContent ?? group.outerHTML.slice(0, 80),
+            ),
+        );
+      expect(overflowing, name).toEqual([]);
+    }
+  });
+
   test('DOCE-LABS-1.3 loads a custom stylesheet from its URL', async ({ lab, page }) => {
     await lab.open('contents');
     await chrome(page).getByRole('combobox', { name: 'Stylesheet' }).selectOption('custom');
