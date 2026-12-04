@@ -21,6 +21,7 @@ import type {
   FeedbackAdapter,
   FontsAdapter,
   GlossaryAdapter,
+  LinkAdapter,
   ReferenceSourceAdapter,
   ScriptRunnerAdapter,
   TelemetryAdapter,
@@ -331,6 +332,11 @@ export interface DocumentEditorProps
   variables?: VariablesAdapter | undefined;
   /** Tells the reader what failed, such as an upload. */
   feedback?: FeedbackAdapter | undefined;
+  /**
+   * Opens the addresses the document's links lead to; without it the editor opens them in a new
+   * tab. The browser never follows a link in place of the host's page (DOCE-HOST-1.27).
+   */
+  links?: LinkAdapter | undefined;
   /**
    * The host's exports, offered under File > Export in the menubar: each runs at most once at a
    * time and tells the reader through `feedback` when it starts and how it ends.

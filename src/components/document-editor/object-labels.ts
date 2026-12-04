@@ -54,6 +54,10 @@ export interface ObjectLabels {
   readonly superscript: string;
   readonly subscript: string;
   readonly link: string;
+  /** Opens the address of the link at the selection. */
+  readonly openLink: string;
+  /** Copies the address of the link at the selection. */
+  readonly copyLinkAddress: string;
   readonly editLink: string;
   readonly removeLink: string;
   readonly linkAddress: string;
@@ -207,6 +211,8 @@ export const DEFAULT_OBJECT_LABELS: ObjectLabels = {
   superscript: 'Superscript',
   subscript: 'Subscript',
   link: 'Link',
+  openLink: 'Open link',
+  copyLinkAddress: 'Copy link address',
   editLink: 'Edit link…',
   removeLink: 'Remove link',
   linkAddress: 'Address',

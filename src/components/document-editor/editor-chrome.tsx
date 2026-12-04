@@ -227,6 +227,7 @@ export function EditorContextMenu({
       suggestionPolicy={editorSuggestionPolicy(props)}
       startCommentRef={startCommentRef}
       copyLink={props.onCopyLink}
+      links={props.links}
       openDialog={openDialog}
       {...contextFeatures(props)}
       referenceKinds={props.referenceKinds}

@@ -791,6 +791,37 @@ describe('DocumentViewer', () => {
     expect(scrolled).toEqual([]);
   });
 
+  it('DOCE-HOST-1.27 opens a link to an address through the host, never in place of its page', async () => {
+    vi.stubGlobal('IntersectionObserver', FakeObserver);
+    const open = vi.fn();
+    const { container } = render(
+      <DocumentViewer layout={tenPages()} template={BASE_TEMPLATE} overscan={0} links={{ open }} />,
+    );
+    showInView([0]);
+    const addresses = ['https://example.org/a', 'mailto:someone@example.org', 'page.html'];
+    for (const href of addresses) {
+      const link = document.createElement('a');
+      link.setAttribute('href', href);
+      link.textContent = href;
+      sheets(container)[0]?.append(link);
+    }
+    const defaults: boolean[] = [];
+    container.addEventListener('click', (event) => defaults.push(event.defaultPrevented));
+    const user = userEvent.setup();
+    for (const href of addresses) await user.click(screen.getByRole('link', { name: href }));
+    await user.keyboard('{Control>}');
+    await user.click(screen.getByRole('link', { name: addresses[0] }));
+    await user.keyboard('{/Control}');
+    // A relative address opens nothing; every click is kept from the host's page.
+    expect(open.mock.calls.map(([address]) => address)).toEqual([
+      'https://example.org/a',
+      'mailto:someone@example.org',
+      'https://example.org/a',
+    ]);
+    expect(open.mock.calls[2]?.[1]).toMatchObject({ ctrlKey: true });
+    expect(defaults).toEqual([true, true, true, true]);
+  });
+
   it('DOCE-PAGINATION-13.9 follows a link activated with Enter to a distant page', async () => {
     const { container, scrolled, link } = linkOnFirstPage('#Part8');
     link.focus();
