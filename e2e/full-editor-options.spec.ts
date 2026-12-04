@@ -102,6 +102,41 @@ test.describe('full editor lab host options', () => {
     await expect(given).toHaveText('none');
   });
 
+  test('DOCE-EDITOR-6.38 DOCE-HOST-1.28 prints the pages alone on Mod-P and from File > Print', async ({
+    lab,
+    page,
+  }) => {
+    // Each frame's print records what it would print; the lab's own page records that it printed.
+    await page.addInitScript(() => {
+      window.print = () => {
+        const record = window.top as unknown as { printed?: string[] };
+        record.printed ??= [];
+        record.printed.push(
+          window === window.top
+            ? 'the whole page'
+            : `${String(document.querySelectorAll('.pm-page').length)} pages, ${String(document.styleSheets.length)} sheets, chrome ${String(document.querySelectorAll('[role="toolbar"]').length)}`,
+        );
+        window.dispatchEvent(new Event('afterprint'));
+      };
+    });
+    await lab.open('full-editor');
+    const printed = () => page.evaluate(() => (window as { printed?: string[] }).printed ?? []);
+    const pages = await page.locator('.de-document-editor__content .pm-page').count();
+    await content(page).getByText(/\w/).first().click();
+    await page.keyboard.press('ControlOrMeta+p');
+    await expect.poll(printed).toHaveLength(1);
+    const [shown] = await printed();
+    expect(shown).toMatch(new RegExp(`^${String(pages)} pages, [1-9]\\d* sheets, chrome 0$`));
+    await expect(page.locator('iframe[aria-hidden="true"]')).toHaveCount(0);
+    const menubar = page.getByRole('menubar', { name: 'Menu' });
+    await menubar.getByRole('menuitem', { name: 'File' }).click();
+    const entry = page.getByRole('menuitem', { name: /^Print…/ });
+    await expect(entry).toContainText(/(Ctrl|⌘)\+?P/);
+    await entry.click();
+    await expect.poll(printed).toHaveLength(2);
+    expect(await printed()).not.toContain('the whole page');
+  });
+
   test('DOCE-EDITOR-4.12 disables the markup the host turns off, saying why', async ({
     lab,
     page,

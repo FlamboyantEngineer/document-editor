@@ -116,10 +116,25 @@ const groupEntries = (features: MenubarFeatures, id: string, context: EditorCont
     entryOf(item, context),
   );
 
-// File > Export: the host's exports, each disabled while it runs.
+// File > Print, showing its key, and File > Export, the host's exports; each disabled while it runs.
 function fileEntries(context: EditorContext, exports: DocumentExports | undefined): MenuEntry[] {
+  const { labels } = context;
   const items = exportEntries(context, exports);
-  return items.length === 0 ? [] : [{ id: 'export', label: context.labels.exportMenu, items }];
+  const print = exports?.print;
+  return [
+    ...(print
+      ? [
+          {
+            id: 'print',
+            label: labels.print,
+            isDisabled: print.isRunning,
+            shortcut: shortcutLabel(shortcutsOf(context.state), 'print'),
+            onAction: () => print.run(labels),
+          },
+        ]
+      : []),
+    ...(items.length === 0 ? [] : [{ id: 'export', label: labels.exportMenu, items }]),
+  ];
 }
 
 // Edit's entries: the history, the clipboard as the context menu offers it, then selecting all,
