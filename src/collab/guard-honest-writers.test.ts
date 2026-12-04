@@ -272,12 +272,10 @@ const withGraceInsertion = () => {
   return opened;
 };
 
-const split = (id: string, kind: string, author?: string) => ({
-  id,
-  ...(author ? { author } : {}),
-  suggestionKind: kind,
-  suggestionId: 'c9b81e74',
-});
+const split = (id: string, kind: string, author?: string) => {
+  const suggestion = { suggestionKind: kind, suggestionId: 'c9b81e74' };
+  return author ? { id, author, ...suggestion } : { id, ...suggestion };
+};
 
 describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 another writer’s pending suggestion', () => {
   it('admits an editor who may decide typing inside it, which stays the suggester’s', () => {

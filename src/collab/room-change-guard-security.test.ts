@@ -2248,7 +2248,12 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.4 the blocks a pending suggestion h
   const deleted = (value: string, id: string, thread?: string) => ({
     type: 'text',
     text: value,
-    marks: [{ type: 'deletion', attrs: { id, author: 'other', ...(thread ? { thread } : {}) } }],
+    marks: [
+      {
+        type: 'deletion',
+        attrs: thread ? { id, author: 'other', thread } : { id, author: 'other' },
+      },
+    ],
   });
 
   // Marks the figure for deletion under a suggestion id, as a suggest and decide writer.
