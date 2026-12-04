@@ -158,6 +158,20 @@ test.describe('lab chrome', () => {
     }
   });
 
+  test('DOCE-LABS-1.3 keeps the controls in place while a later group grows', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('host-services');
+    const box = page.getByLabel('The typesetter answers');
+    const before = await box.boundingBox();
+    // The host log, the last group of the row, grows by ten lines as the editor reports.
+    await page.getByRole('list', { name: 'Host log' }).evaluate((list) => {
+      for (let line = 0; line < 10; line += 1) list.append(document.createElement('li'));
+    });
+    expect(await box.boundingBox()).toEqual(before);
+  });
+
   test('DOCE-LABS-1.3 loads a custom stylesheet from its URL', async ({ lab, page }) => {
     await lab.open('contents');
     await chrome(page).getByRole('combobox', { name: 'Stylesheet' }).selectOption('custom');

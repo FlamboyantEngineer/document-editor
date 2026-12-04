@@ -80,7 +80,8 @@ fieldset > legend {
   flex: none;
   flex-wrap: wrap;
   gap: 4px 24px;
-  align-items: center;
+  /* Top-aligned, so a group that grows, such as a host log, never moves the groups before it under the pointer. */
+  align-items: flex-start;
   margin-bottom: 8px;
   font-size: 0.8125rem;
 }
