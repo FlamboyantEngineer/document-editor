@@ -566,3 +566,33 @@ Hosted CI shall run the lab tests, the one-result invariant's page checks at a d
 
 Implementation: `scripts/lab-shards.mjs`, `scripts/lib/lab-shards.mjs`, `scripts/lab-durations.json`, `.github/workflows/ci.yml`
 Verification: `test/lab-shards.test.ts`
+
+## DOCE-LABS-11 - Anti-slop checks
+
+### DOCE-LABS-11.1 - Oxlint ratchet
+
+`npm run lint:oxlint` shall run Oxlint with `oxlint.config.ts` over the repository's hand-written source, tests, scripts and configs, leaving out the vendored plugin and generated output, and fail on any finding of a file and rule beyond its count in `tools/oxlint/baseline.json`, on any finding without a rule, and on any rule whose total in the baseline passes the target branch's. `--update` shall only lower the counts; `--accept` shall write the current counts. `npm run check` shall run it once.
+
+Implementation: `scripts/oxlint-ratchet.mjs`, `scripts/lib/oxlint-ratchet.mjs`, `oxlint.config.ts`, `tools/oxlint/baseline.json`, `scripts/check.mjs`
+Verification: `test/oxlint-ratchet.test.ts`
+
+### DOCE-LABS-11.2 - Mutation pilot
+
+`npm run test:mutation` shall run Stryker on the pilot's production source only, with the repository's Vitest set-up limited to the pilot's unit tests, write an HTML and a JSON report under `reports/mutation/`, and exit non-zero when the mutation score is under `thresholds.break`. The ordinary unit tests shall not start Stryker.
+
+Implementation: `stryker.config.mjs`, `vitest.mutation.config.ts`
+Verification: `test/mutation-freshness.test.ts`
+
+### DOCE-LABS-11.3 - Mutation freshness
+
+The `Mutation freshness` check shall pass a pull request at once when the newest result made under the current policy, that landed on the target branch or tested the same candidate tree, passed less than 168 hours before; it shall otherwise run the mutation pilot on the candidate and pass only when the run passed. A run shall pass only when Stryker exited cleanly, its report holds scored mutants and the score reaches the floor. The newest qualifying result shall decide, and a newer result that cannot be read shall ask for a run.
+
+Implementation: `scripts/mutation-freshness.mjs`, `scripts/lib/mutation-freshness.mjs`, `.github/workflows/mutation.yml`
+Verification: `test/mutation-freshness.test.ts`
+
+### DOCE-LABS-11.4 - Landed mutation runs
+
+A push to the target branch shall record the candidate run that tested the pushed tree as landed there, keeping its original completion time; a reused result shall record nothing. The policy shall be a hash of the mutation scope, runner settings and floor files.
+
+Implementation: `scripts/mutation-freshness.mjs`, `scripts/lib/mutation-freshness.mjs`, `.github/workflows/mutation.yml`
+Verification: `test/mutation-freshness.test.ts`

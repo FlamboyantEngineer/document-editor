@@ -38,25 +38,29 @@ describe('PredictionWorker', () => {
     const { worker, client } = openWorker();
     const first = client.request({ width: 150 });
     const second = client.request({ width: 300 });
-    const failed = expect(first).rejects.toThrow('Could not predict');
     await Promise.resolve();
     const [one, two] = worker.sent;
     if (!one || !two || !('id' in one) || !('id' in two)) throw new Error('Requests not sent');
     expect([one.request.width, two.request.width]).toEqual([150, 300]);
     worker.respond({ id: two.id, result });
     worker.respond({ id: one.id, error: 'Could not predict' });
-    await expect(second).resolves.toBe(result);
-    await failed;
+    await Promise.all([
+      expect(second).resolves.toBe(result),
+      expect(first).rejects.toThrow('Could not predict'),
+    ]);
     client.close();
   });
 
   it('DOCE-LABS-5.1 rejects waiting and later requests when closed', async () => {
     const { worker, client } = openWorker();
-    const sent = expect(client.request({ width: 150 })).rejects.toThrow('closed');
+    const sent = client.request({ width: 150 });
     await Promise.resolve();
-    const queued = expect(client.request({ width: 300 })).rejects.toThrow('closed');
+    const queued = client.request({ width: 300 });
     client.close();
-    await Promise.all([sent, queued]);
+    await Promise.all([
+      expect(sent).rejects.toThrow('closed'),
+      expect(queued).rejects.toThrow('closed'),
+    ]);
     await expect(client.request({ width: 600 })).rejects.toThrow('closed');
     expect(worker.sent).toHaveLength(1);
     expect(worker.terminate).toHaveBeenCalledOnce();
@@ -64,9 +68,9 @@ describe('PredictionWorker', () => {
 
   it('DOCE-LABS-5.1 rejects all requests after a worker error', async () => {
     const { worker, client } = openWorker();
-    const pending = expect(client.request({ width: 150 })).rejects.toThrow('Worker stopped');
+    const pending = client.request({ width: 150 });
     worker.dispatchEvent(new ErrorEvent('error', { message: 'Worker stopped' }));
-    await pending;
+    await expect(pending).rejects.toThrow('Worker stopped');
     await expect(client.request({ width: 300 })).rejects.toThrow('Worker stopped');
     expect(worker.terminate).toHaveBeenCalledOnce();
   });

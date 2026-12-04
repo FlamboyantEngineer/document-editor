@@ -104,8 +104,15 @@ function settled(
 
 const confirmed = (provider: RoomProvider) =>
   settled(provider, (state) => state.synced && !state.hasUnconfirmedChanges);
-const refusedWrite = (provider: RoomProvider) =>
-  settled(provider, (state) => state.refusal === 'unauthorized-write');
+// Waits for the room to answer the last write, then expects it to have refused it: a write the room
+// confirmed fails here rather than at the test's time limit.
+async function expectRefusedWrite(provider: RoomProvider): Promise<void> {
+  await settled(
+    provider,
+    (state) => state.refusal !== null || (state.synced && !state.hasUnconfirmedChanges),
+  );
+  expect(provider.getState().refusal).toBe('unauthorized-write');
+}
 
 describe('the shared room write rules', () => {
   it('DOCE-COLLAB-6.1 lets an editor write content, meta and comments', async () => {
@@ -132,7 +139,7 @@ describe('the shared room write rules', () => {
     await settled(editor, () => editor.doc.get('comments').getAttr('thread-1') !== undefined);
 
     commenter.doc.get('meta').setAttr('template', null);
-    await refusedWrite(commenter);
+    await expectRefusedWrite(commenter);
     expect(editor.doc.get('meta').getAttr('template')).toBeUndefined();
   });
 
@@ -140,7 +147,7 @@ describe('the shared room write rules', () => {
     const room = openRoom();
     const commenter = await room.join('commenter');
     commenter.doc.get('content').setAttr('title', 'Changed');
-    await refusedWrite(commenter);
+    await expectRefusedWrite(commenter);
   });
 
   it('DOCE-COLLAB-6.1 lets a suggester write content and comments but not meta', async () => {
@@ -150,7 +157,7 @@ describe('the shared room write rules', () => {
     suggester.doc.get('comments').setAttr('thread-1', { body: 'Why' });
     await confirmed(suggester);
     suggester.doc.get('meta').setAttr('formatVersion', 1);
-    await refusedWrite(suggester);
+    await expectRefusedWrite(suggester);
   });
 
   it('DOCE-COLLAB-6.1 lets a reader who decides on suggestions write content and comments', async () => {
@@ -160,7 +167,7 @@ describe('the shared room write rules', () => {
     decider.doc.get('comments').setAttr('thread-1', { decision: 'accepted' });
     await confirmed(decider);
     decider.doc.get('meta').setAttr('formatVersion', 1);
-    await refusedWrite(decider);
+    await expectRefusedWrite(decider);
   });
 
   it('DOCE-COLLAB-6.1 refuses a type outside the layout and admits a reader read-only', async () => {
@@ -169,6 +176,6 @@ describe('the shared room write rules', () => {
     const reader = await room.join('reader');
     expect(reader.getState().access).toBe('read-only');
     editor.doc.get('notes').setAttr('key', 'value');
-    await refusedWrite(editor);
+    await expectRefusedWrite(editor);
   });
 });

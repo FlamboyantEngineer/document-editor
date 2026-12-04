@@ -412,8 +412,9 @@ async function press(page: Page, key: MatrixCell['key']) {
   await settle(page);
 }
 
-// The same key at a fragment boundary on the pages, then at the same place in the whole block.
-async function editAcross(
+// Presses the same key at a fragment boundary on the pages, then at the same place in the whole
+// block, and expects both to give the same document.
+async function expectEditAcross(
   page: Page,
   { block, edit }: { block: (typeof BLOCKS)[number]; edit: (typeof EDITS)[number] },
 ) {
@@ -448,7 +449,7 @@ test.describe('split-paragraph repagination matrix', () => {
       test(`DOCE-LABS-4.2 DOCE-EDITING-2.4 DOCE-PAGINATION-3.5 DOCE-PAGINATION-7.17 ${titleOf(block, edit)}`, async ({
         page,
       }) => {
-        await editAcross(page, { block, edit });
+        await expectEditAcross(page, { block, edit });
       });
     }
   }

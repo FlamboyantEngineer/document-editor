@@ -25,6 +25,8 @@
     "e2e",
     "vitest.config.ts",
     "vitest.guard.config.ts",
+    "vitest.mutation.config.ts",
+    "oxlint.config.ts",
     "playwright.config.ts"
   ]
 }

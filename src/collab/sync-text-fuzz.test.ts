@@ -135,7 +135,7 @@ const ownText = (doc: Node): string =>
 
 type Run = { held: boolean; ids: 'rising' | 'falling' };
 
-function run(seed: number, { held, ids }: Run): void {
+function expectWordsKept(seed: number, { held, ids }: Run): void {
   const random = seededRandom(seed);
   const start = readFixture(DOCUMENTS[seed % DOCUMENTS.length] as DocumentFile);
   const seedEditor = headlessEditor(start);
@@ -175,7 +175,8 @@ describe('words written at once in a shared room', () => {
   it.each(VARIANTS)(
     'DOCE-COLLAB-4.12 keeps every word typed once, and every word deleted gone (ids $ids)',
     (variant) => {
-      for (let seed = 1; seed <= SEEDS; seed += 1) run(seed, { held: false, ...variant });
+      for (let seed = 1; seed <= SEEDS; seed += 1)
+        expectWordsKept(seed, { held: false, ...variant });
     },
     TIMEOUT,
   );
@@ -183,7 +184,8 @@ describe('words written at once in a shared room', () => {
   it.each(VARIANTS)(
     'DOCE-COLLAB-4.13 keeps them so while editors hold the room’s changes and go on editing (ids $ids)',
     (variant) => {
-      for (let seed = 1; seed <= SEEDS; seed += 1) run(seed, { held: true, ...variant });
+      for (let seed = 1; seed <= SEEDS; seed += 1)
+        expectWordsKept(seed, { held: true, ...variant });
     },
     TIMEOUT,
   );

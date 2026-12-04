@@ -28,9 +28,9 @@ const documents = readdirSync(fixtures)
     readFixture(JSON.parse(readFileSync(join(fixtures, file), 'utf8')) as DocumentFile),
   );
 
-// Sends `b` to a room holding `a`, as the binding sends a change: the room then reads as `b`.
+// Sends `b` to a room holding `a`, as the binding sends a change, and expects the room to read as `b`.
 // Answers how many characters of text the change deleted.
-function send(a: Node, b: Node): number {
+function expectSent(a: Node, b: Node): number {
   const doc = new Y.Doc();
   const type = doc.get('content');
   writeContent(type, a);
@@ -56,7 +56,7 @@ describe('changes sent on the flowing layout', () => {
     ['a list item lifted', liftListItem(schema.nodes['list_item'] as never), 'eight'],
     ['a list item sunk', sinkListItem(schema.nodes['list_item'] as never), 'eight'],
   ] as const)('DOCE-COLLAB-6.10 sends %s without deleting text', (_name, command, text) => {
-    expect(send(START, afterCommand(command as Command, text))).toBe(0);
+    expect(expectSent(START, afterCommand(command as Command, text))).toBe(0);
   });
 
   it('DOCE-COLLAB-6.10 sends a change of an embedded block’s own attributes', () => {
@@ -81,8 +81,8 @@ describe('changes sent on the flowing layout', () => {
         } else if (embedded.has(node.type.name)) tr.setNodeAttribute(pos, 'dataAuthor', 'lin');
         return !embedded.has(node.type.name);
       });
-      expect(send(doc, tr.doc)).toBe(0);
-      expect(send(tr.doc, doc)).toBe(0);
+      expect(expectSent(doc, tr.doc)).toBe(0);
+      expect(expectSent(tr.doc, doc)).toBe(0);
     }
   });
 
@@ -106,8 +106,8 @@ describe('changes sent on the flowing layout', () => {
         tr.setNodeAttribute(pos, 'suggestionSplitId', 's0000001');
         return false;
       });
-      expect(send(doc, tr.doc)).toBe(0);
-      expect(send(tr.doc, doc)).toBe(0);
+      expect(expectSent(doc, tr.doc)).toBe(0);
+      expect(expectSent(tr.doc, doc)).toBe(0);
     }
   });
 
@@ -119,7 +119,7 @@ describe('changes sent on the flowing layout', () => {
       positionOf(tr.doc, 'four') + 4,
       (schema.marks['strong'] as MarkType).create(),
     );
-    expect(send(START, tr.doc)).toBe(3);
+    expect(expectSent(START, tr.doc)).toBe(3);
   });
 
   // Text of one writer's suggestion is deleted up to a character equal to one of another writer's
@@ -241,7 +241,7 @@ describe('changes sent on the flowing layout', () => {
 
   it('DOCE-COLLAB-6.10 sends any document over any other', () => {
     for (let index = 1; index < documents.length; index += 1)
-      send(documents[index - 1] as Node, documents[index] as Node);
+      expectSent(documents[index - 1] as Node, documents[index] as Node);
   });
 });
 
@@ -267,7 +267,7 @@ describe('a long deletion that joins blocks', () => {
     const [from, to] = [positionOf(a, 'Quotes') + 'Quotes'.length, positionOf(a, 'barrel')];
     const b = new Transform(a).delete(from, to).doc;
     expect(b.textBetween(0, b.content.size)).toContain('Quotesbarrel at each corner');
-    expect(send(a, b)).toBe(30 * 100);
+    expect(expectSent(a, b)).toBe(30 * 100);
   });
 });
 
@@ -356,7 +356,7 @@ describe('an embedded block with no id of its own', () => {
   it('DOCE-COLLAB-6.10 keeps each table in its own shared type when one is inserted before it', () => {
     const a = file([table('b000000', 'cell text')]);
     const b = file([table('c000000', 'new'), table('b000000', 'cell text more')]);
-    expect(send(a, b)).toBe(0);
+    expect(expectSent(a, b)).toBe(0);
   });
 
   it('DOCE-COLLAB-6.10 changes a table’s caption in place when it gains an element id as its cell changes', () => {
@@ -369,7 +369,7 @@ describe('an embedded block with no id of its own', () => {
     const b = new Transform(a)
       .setNodeAttribute(at, 'dataId', 'd0000001')
       .insert(positionOf(a, 'cell text') + 'cell text'.length, schema.text(' more')).doc;
-    expect(send(a, b)).toBe(0);
+    expect(expectSent(a, b)).toBe(0);
   });
 
   it('DOCE-COLLAB-6.10 keeps a page in its shared type when a block goes in before its first', () => {
@@ -378,7 +378,7 @@ describe('an embedded block with no id of its own', () => {
       [table('b000000', 'cell text')],
       [{ type: 'paragraph', attrs: { id: 'p0000002' }, content: [{ type: 'text', text: 'New' }] }],
     );
-    expect(send(a, b)).toBe(0);
+    expect(expectSent(a, b)).toBe(0);
   });
 
   it('DOCE-COLLAB-6.10 keeps each footnote’s entry in its own shared type when one goes in before it', () => {
@@ -405,6 +405,6 @@ describe('an embedded block with no id of its own', () => {
         words(' two'),
       ),
     );
-    expect(send(a, b)).toBe(0);
+    expect(expectSent(a, b)).toBe(0);
   });
 });

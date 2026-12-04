@@ -70,7 +70,7 @@ Adapted from the agent-rules testing set ([coding-rules/README.md](coding-rules/
 
 **T21. Assert what a caller or reader can observe:** rendered roles, names and hooks, and the calls a callback prop receives. Do not assert private function names, call counts or internal call order unless the spec requires them.
 
-**T22. Mock at a module or network boundary,** never the module under test.
+**T22. Exercise the real implementation.** Reach what is outside the editor through a host adapter seam (an in-memory host, a fake clock or storage adapter passed in), never by replacing a module: `vi.mock` and `vi.doMock` fail lint (`anti-slop/no-module-mocking`), and the mocks that predate the rule are held in the Oxlint baseline until they move to a seam ([ANTI-SLOP.md](ANTI-SLOP.md)).
 
 **T23. A snapshot is never the only assertion** for logic or markup.
 
@@ -79,6 +79,8 @@ Adapted from the agent-rules testing set ([coding-rules/README.md](coding-rules/
 **T25. Cover the failure paths a change introduces or touches:** invalid, empty, disabled, read-only and error states, where they exist.
 
 **T26. Never weaken an assertion or skip a test to make it pass.** Fix the code, or change the spec requirement and its test together.
+
+**T27. Every test asserts, and a helper that asserts says so.** A test with no assertion fails lint (`vitest/expect-expect`, `playwright/expect-expect`), and so does an async assertion that is not awaited. A helper that holds a test's assertions is named `expect…` (`expectRefusedWrite`, `expectNumberedAsFresh`); a helper that only waits for a state is followed by an assertion on that state, so a wrong outcome fails at once rather than at the time limit.
 
 ## Testing helpers
 

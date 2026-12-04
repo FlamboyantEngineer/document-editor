@@ -76,7 +76,15 @@ jobs:
       # bundle sizes are measured in the step after: beside the unit tests, their webpack builds took
       # the runner's cores for the tests' first minutes, and tests with a time limit failed on a slow
       # runner.
+      # The Oxlint ratchet holds each rule's total to the target branch's baseline (DOCE-LABS-11.1).
+      - name: The target branch, for the Oxlint baseline
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.base_ref }}
+        run: git fetch --no-tags --depth=1 origin "+refs/heads/$BASE:refs/remotes/origin/$BASE"
       - name: Checks
+        env:
+          OXLINT_BASE: origin/${{ github.base_ref || github.ref_name }}
         run: npm run check -- --skip test:labs --skip check:consumer --skip test:guard-budgets --skip check:bundle-size
       - name: Bundle sizes
         run: npm run check:bundle-size

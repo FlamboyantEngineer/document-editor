@@ -8,3 +8,7 @@ CHANGELOG.md
 .changeset/*.md
 labs/build/
 test/fixtures/markdown/
+reports/
+.stryker-tmp/
+# Vendored with its upstream formatting (tools/oxlint/anti-slop/UPSTREAM.md).
+tools/oxlint/anti-slop/

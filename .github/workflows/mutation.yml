@@ -1,0 +1,118 @@
+name: Mutation
+
+# The Mutation freshness check (DOCE-LABS-11.3, docs/ANTI-SLOP.md). A pull request passes it when a
+# mutation run passed under the current policy less than 168 hours ago, on the target branch or on
+# this very candidate; otherwise it runs `npm run test:mutation` on the candidate and needs it to
+# pass. The run is never part of the ordinary checks (ci.yml), and a reused result never moves the
+# clock: only a real run prints a record in its job's log, which later runs read back from the
+# workflow's run history, and a push records a landed run with its original completion time.
+#
+# The dev branch has no GitHub merge queue (one pull request lands at a time, kept up to date with
+# dev), so the age is checked at a pull request's last open, reopen or push: an idle pull request
+# can keep a green check past seven days, until its next push. A merge queue would add
+# `merge_group: { types: [checks_requested] }` below.
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+  push:
+    branches: [dev, main]
+  workflow_dispatch:
+
+concurrency:
+  group: mutation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  decide:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      action: ${{ steps.decide.outputs.action }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      # Plain Node: the decision reads the results and the policy files, and installs nothing.
+      - id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_BRANCH: ${{ github.base_ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node scripts/mutation-freshness.mjs decide
+
+  mutate:
+    needs: decide
+    # A pull request whose result is stale, failed or missing; or any manual run on its branch.
+    if: ${{ always() && (github.event_name == 'workflow_dispatch' || needs.decide.outputs.action == 'run') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/install
+        with:
+          read-token: ${{ secrets.UI_COMPONENTS_READ_TOKEN }}
+      - name: Stryker on the candidate
+        id: stryker
+        run: |
+          echo "started=$(date -u +%FT%TZ)" >> "$GITHUB_OUTPUT"
+          set +e
+          npm run test:mutation
+          echo "exit=$?" >> "$GITHUB_OUTPUT"
+      # Fails the job when Stryker failed, the score is under the floor or the report is empty or
+      # unreadable; the result, the report and the surviving mutants are kept either way.
+      - name: Record the result
+        env:
+          # A manual run tests the branch it is started on, which counts as landed there.
+          TARGET_BRANCH: ${{ github.base_ref || github.ref_name }}
+          LANDED: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          node scripts/mutation-freshness.mjs record --exit-code "${{ steps.stryker.outputs.exit }}" \
+            --started "${{ steps.stryker.outputs.started }}" $([ "$LANDED" = true ] && echo --landed)
+
+  freshness:
+    # The check to require in the dev ruleset: its job name, "Mutation freshness".
+    name: Mutation freshness
+    needs: [decide, mutate]
+    if: ${{ always() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          DECIDED: ${{ needs.decide.result }}
+          ACTION: ${{ needs.decide.outputs.action }}
+          MUTATED: ${{ needs.mutate.result }}
+        run: |
+          if [ "$DECIDED" != success ]; then echo "The decision job ended $DECIDED."; exit 1; fi
+          case "$ACTION" in
+            reuse)
+              if [ "$MUTATED" = skipped ]; then echo "Reused a recent passing run (see the decision job's summary)."; exit 0; fi
+              echo "The decision reused a run, yet the mutation job ended $MUTATED."; exit 1 ;;
+            run)
+              if [ "$MUTATED" = success ]; then echo "The mutation run on this candidate passed."; exit 0; fi
+              echo "The mutation run was needed and ended $MUTATED."; exit 1 ;;
+            *)
+              echo "The decision gave no action ('$ACTION')."; exit 1 ;;
+          esac
+
+  land:
+    # A push to dev or main: the candidate run that tested this very tree (a merge or a squash of an
+    # up-to-date pull request) is recorded on the branch, keeping its original completion time.
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_BRANCH: ${{ github.ref_name }}
+        run: node scripts/mutation-freshness.mjs land

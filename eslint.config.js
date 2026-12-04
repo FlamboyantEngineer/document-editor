@@ -126,7 +126,13 @@ export default tseslint.config(
     defaultExportLoaders: DEFAULT_EXPORT_LOADERS,
     sourceFiles: ['src/**/*.{ts,tsx}'],
     nodeFiles: ['scripts/**/*.mjs', 'eslint-rules/**/*.js', '*.config.{js,mjs,ts}'],
-    ignores: ['labs/build/', 'playwright-report/'],
+    ignores: [
+      'labs/build/',
+      'playwright-report/',
+      'reports/',
+      '.stryker-tmp/',
+      'tools/oxlint/anti-slop/',
+    ],
     components: true,
   }),
   {

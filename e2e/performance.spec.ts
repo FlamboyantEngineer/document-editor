@@ -92,9 +92,10 @@ test.describe('performance', () => {
     lab,
     page,
   }) => {
-    const { sectionsRelaid, blocksMeasured } = await measureSuggestionSteps(lab, page);
+    const { layouts, sectionsRelaid, blocksMeasured } = await measureSuggestionSteps(lab, page);
     report(BUDGETS.suggestSectionsRelaid, sectionsRelaid);
     report(BUDGETS.suggestBlocksMeasured, blocksMeasured);
+    expect(layouts).toBeGreaterThan(0);
   });
 
   test('DOCE-LABS-2.3 scrolls 5 and 40 pages by the wheel', async ({ lab, page }) => {
