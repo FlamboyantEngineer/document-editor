@@ -75,7 +75,7 @@ export function kindsOf(
   added: Readonly<Record<string, ContentsKind>> = {},
   labels: Readonly<Record<string, Partial<ContentsLabels>>> = {},
 ): Kinds {
-  const all: Record<string, ContentsKind> = { ...DEFAULT_CONTENTS_KINDS, ...added };
+  const all = { ...DEFAULT_CONTENTS_KINDS, ...added } satisfies Record<string, ContentsKind>;
   const defaults: Readonly<Record<string, ContentsLabels>> = CONTENTS_LABELS;
   return {
     all,

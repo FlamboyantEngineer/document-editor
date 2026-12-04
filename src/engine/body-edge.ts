@@ -26,9 +26,9 @@ export function moveToBodyEdge(direction: -1 | 1, extend: boolean): Command {
 }
 
 /** The keys that go to the document's first and last text. */
-export const BODY_EDGE_KEYS: Readonly<Record<string, Command>> = {
+export const BODY_EDGE_KEYS = {
   'Mod-Home': moveToBodyEdge(-1, false),
   'Mod-End': moveToBodyEdge(1, false),
   'Shift-Mod-Home': moveToBodyEdge(-1, true),
   'Shift-Mod-End': moveToBodyEdge(1, true),
-};
+} satisfies Readonly<Record<string, Command>>;

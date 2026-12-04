@@ -21,7 +21,7 @@ const paragraph = (text: string): StoredNode => ({
   content: [{ type: 'text', text }],
 });
 
-const places: Record<string, StoredNode[]> = {
+const places = {
   'a paragraph': [paragraph('Before'), paragraph('Rainfall by month')],
   'a table cell’s paragraph': [
     paragraph('Before'),
@@ -38,7 +38,7 @@ const places: Record<string, StoredNode[]> = {
       ],
     },
   ],
-};
+} satisfies Record<string, StoredNode[]>;
 
 // The type and suggestion authors of each text block, in order.
 function blocksOf(doc: Node | null | undefined) {

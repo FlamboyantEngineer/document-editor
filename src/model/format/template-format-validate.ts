@@ -55,7 +55,7 @@ function isRecord(value: unknown): value is LooseRecord {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
-const LEAF_CHECKS: Readonly<Record<string, [(value: unknown) => boolean, string]>> = {
+const LEAF_CHECKS = {
   length: [isTemplateLength, 'must be a length with a unit, such as 12pt'],
   pageLength: [
     isTemplatePageLength,
@@ -73,7 +73,7 @@ const LEAF_CHECKS: Readonly<Record<string, [(value: unknown) => boolean, string]
   bullet: [isTemplateBullet, 'must be disc, circle, square, none or up to 8 characters of text'],
   weight: [isTemplateWeight, 'must be a font weight from 1 to 1000'],
   any: [() => true, ''],
-};
+} satisfies Readonly<Record<string, [(value: unknown) => boolean, string]>>;
 
 // The first node of a region's content that a page header or footer does not allow, such as a
 // column layout, which only a section's content holds; null when the region can hold them all.

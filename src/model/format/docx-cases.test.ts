@@ -43,7 +43,7 @@ const threads = (...ids: string[]) => ({
   })),
 });
 
-const CASES: Readonly<Record<string, readonly [DocumentFile, DocxOptions]>> = {
+const CASES = {
   'comment in a footnote': [
     documentOf(paragraph(text('Plain text'), footnote('n1', text('noted', 't1')))),
     { comments: threads('t1') },
@@ -130,7 +130,7 @@ const CASES: Readonly<Record<string, readonly [DocumentFile, DocxOptions]>> = {
     },
     {},
   ],
-};
+} satisfies Readonly<Record<string, readonly [DocumentFile, DocxOptions]>>;
 
 const written = new Map(
   Object.entries(CASES).map(([name, [file, options]]) => [
