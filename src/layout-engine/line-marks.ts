@@ -5,6 +5,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { countPrefix } from '../utils/count-prefix.js';
+import type { Writable } from '../utils/writable.js';
 import { clusterEnd, clusterStart } from './graphemes.js';
 import { atomAt, endsInCodeSpace, positionText } from './inline-content.js';
 import type { LineTable, TextLine, ValueWordAt } from './line-table.js';
@@ -429,12 +430,10 @@ export function labelParts(table: LineTable): LabelPart[] | null {
     const indent = index > 0 && line ? indentOf(table, line) : 0;
     const reserved = partBoxes(table.prefixReserved, { start, end: start + text.length });
     start += text.length;
-    return {
-      text,
-      ...(indent > 0.001 ? { style: `--de-line-indent: ${px(indent)}` } : {}),
-      breaks: ends || index < texts.length - 1,
-      ...(reserved.length ? { reserved } : {}),
-    };
+    const part: Writable<LabelPart> = { text, breaks: ends || index < texts.length - 1 };
+    if (indent > 0.001) part.style = `--de-line-indent: ${px(indent)}`;
+    if (reserved.length) part.reserved = reserved;
+    return part;
   });
 }
 

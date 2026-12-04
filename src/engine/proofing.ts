@@ -9,7 +9,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type EditorState, Plugin, PluginKey, type Transaction } from 'prosemirror-state';
-import { DecorationSet } from 'prosemirror-view';
+import { type DecorationAttrs, DecorationSet } from 'prosemirror-view';
 import type { ProoferAdapter, ProofingIssue, ProofingKind } from '../host/proofing-adapters.js';
 import { viewOnlyInline } from '../utils/view-only-decorations.js';
 import { hasUncheckedText } from './proofing-pending.js';
@@ -212,18 +212,15 @@ function issuesOf(doc: ProseMirrorNode, value: ProofingState) {
 function decorate(doc: ProseMirrorNode, value: ProofingState): ProofingState {
   const decorations = DecorationSet.create(
     doc,
-    issuesOf(doc, value).map(({ issue, language }) =>
-      viewOnlyInline(
-        issue,
-        {
-          [PROOFING_ISSUE_ATTR]: issue.kind,
-          [PROOFING_CATEGORY_ATTR]: issue.category ?? issue.kind,
-          ...(issue.rule ? { [PROOFING_RULE_ATTR]: issue.rule.id } : {}),
-          ...(issue.key === value.flash ? { [PROOFING_FLASH_ATTR]: 'true' } : {}),
-        },
-        { issue, language },
-      ),
-    ),
+    issuesOf(doc, value).map(({ issue, language }) => {
+      const attrs: DecorationAttrs = {
+        [PROOFING_ISSUE_ATTR]: issue.kind,
+        [PROOFING_CATEGORY_ATTR]: issue.category ?? issue.kind,
+      };
+      if (issue.rule) attrs[PROOFING_RULE_ATTR] = issue.rule.id;
+      if (issue.key === value.flash) attrs[PROOFING_FLASH_ATTR] = 'true';
+      return viewOnlyInline(issue, attrs, { issue, language });
+    }),
   );
   return { ...value, decorations };
 }

@@ -249,7 +249,7 @@ export function insertContents(kind = 'toc', depth?: number): Command {
   return (state, dispatch) => {
     const type = state.schema.nodes.toc_block;
     if (!type) return false;
-    const attrs = { tocType: kind, ...(depth ? { minLevel: depth } : {}) };
+    const attrs = depth ? { tocType: kind, minLevel: depth } : { tocType: kind };
     return insertBlock(type.create(attrs), 'select')(state, dispatch);
   };
 }

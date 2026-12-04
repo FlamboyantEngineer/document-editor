@@ -123,10 +123,9 @@ function FigurePreview({ url, labels }: { url: string; labels: DocumentEditorLab
 function diagramFields(diagram: StoredDiagram, fields: FigureFields, bounds: FigureBounds) {
   const size = { width: diagram.width, height: diagram.height };
   const sizing = { locked: true, ratio: sizeRatio(size), bounds };
-  return {
-    asset: { fileAssetId: diagram.assetId, snapshotId: diagram.snapshotId ?? diagram.assetId },
-    ...(fields.width === null && fields.height === null ? clampFigureSize(size, sizing) : {}),
-  };
+  const asset = { fileAssetId: diagram.assetId, snapshotId: diagram.snapshotId ?? diagram.assetId };
+  const unsized = fields.width === null && fields.height === null;
+  return unsized ? { asset, ...clampFigureSize(size, sizing) } : { asset };
 }
 
 function pickedFields(picked: PickedAsset, bounds: FigureBounds): Partial<FigureFields> {

@@ -150,9 +150,9 @@ const symbol: RunChildReader = (element, reading, marks) => {
 const noteReference: RunChildReader = (element, reading, marks) => {
   const kind = element.name === 'w:footnoteReference' ? 'footnote' : 'endnote';
   const content = reading.note(kind, element.attrs['w:id'] ?? '');
-  return content
-    ? [{ type: 'footnote', ...reviewAttrs(marks), ...(content.length ? { content } : {}) }]
-    : [];
+  if (!content) return [];
+  const note = { type: 'footnote', ...reviewAttrs(marks) };
+  return [content.length ? { ...note, content } : note];
 };
 
 // A drawing: its picture; else a text box's text, its paragraphs parted by line breaks; else a

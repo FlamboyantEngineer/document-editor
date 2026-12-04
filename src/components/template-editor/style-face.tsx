@@ -128,12 +128,10 @@ export function AlignRow({
   const alignment = styleValue(scope, ['alignment']);
   const own = isString(alignment.own) ? alignment.own : null;
   const inherited = isString(alignment.inherited) ? alignment.inherited : null;
-  const aligns = ALIGNMENTS.map((id) => ({
-    value: id,
-    label: labels.alignments[id],
-    icon: ALIGNMENT_GLYPHS[id],
-    ...(id === 'justify' && align !== 'justify' ? { isDisabled: true } : {}),
-  }));
+  const aligns = ALIGNMENTS.map((id) => {
+    const choice = { value: id, label: labels.alignments[id], icon: ALIGNMENT_GLYPHS[id] };
+    return id === 'justify' && align !== 'justify' ? { ...choice, isDisabled: true } : choice;
+  });
   return (
     <PropertyRow
       label={align === 'none' ? labels.lineHeight : labels.alignment}

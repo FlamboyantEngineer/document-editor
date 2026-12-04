@@ -11,11 +11,12 @@ import type { StoredNode } from './document-format.js';
 import { withObjects } from './markdown-read-captions.js';
 import { type InlineContext, readInline } from './markdown-read-inline.js';
 
-const withContent = (type: string, content: StoredNode[], attrs?: Record<string, unknown>) => ({
-  type,
-  ...(attrs ? { attrs } : {}),
-  ...(content.length ? { content } : {}),
-});
+function withContent(type: string, content: StoredNode[], attrs?: StoredNode['attrs']): StoredNode {
+  const node: StoredNode = { type };
+  if (attrs) node.attrs = attrs;
+  if (content.length) node.content = content;
+  return node;
+}
 
 const TASK_BOX = /^\[([ xX])\][ \t]/;
 const emptied = (content: StoredNode[]): StoredNode[] =>

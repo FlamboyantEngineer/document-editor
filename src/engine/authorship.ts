@@ -6,7 +6,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type Command, type EditorState, Plugin, PluginKey } from 'prosemirror-state';
-import { Decoration, DecorationSet } from 'prosemirror-view';
+import { Decoration, type DecorationAttrs, DecorationSet } from 'prosemirror-view';
 import { isString } from '../utils/value-guards.js';
 import { changedChildren, previousVersion } from './child-sums.js';
 import { colorSlotsSetBy, placePeers, PRESENCE_COLOR_SLOTS } from './presence.js';
@@ -167,13 +167,14 @@ function decorate(doc: ProseMirrorNode, shown: boolean, count: number): Decorati
   const slots = new Map(documentAuthors(doc, count).map((author) => [author.id, author.slot]));
   return DecorationSet.create(
     doc,
-    authoredRuns(doc).map((run) =>
-      Decoration.inline(run.from, run.to, {
+    authoredRuns(doc).map((run) => {
+      const attrs: DecorationAttrs = {
         'data-author': run.author,
         'data-author-slot': String(slots.get(run.author) ?? 0),
-        ...(run.generated ? { 'data-author-source': 'generated' } : {}),
-      }),
-    ),
+      };
+      if (run.generated) attrs['data-author-source'] = 'generated';
+      return Decoration.inline(run.from, run.to, attrs);
+    }),
   );
 }
 

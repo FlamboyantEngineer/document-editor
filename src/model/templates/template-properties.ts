@@ -243,8 +243,8 @@ export function templateProperties(
         ? section.changeBars && mergeTemplateSettings(template.changeBars, section.changeBars)
         : template.changeBars,
     ),
-    ...(section ? {} : referenceProperties(template.references)),
   };
+  if (!section) Object.assign(properties, referenceProperties(template.references));
   for (const [name, value] of buildCaptionCssVarEntries(styles, fontStacks)) {
     if (value) properties[name] = value;
   }

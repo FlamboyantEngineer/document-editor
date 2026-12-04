@@ -137,14 +137,16 @@ export function DocumentPresence({ renderCard }: DocumentPresenceProps = {}) {
       cardTrigger="hover"
       renderCard={card}
       onAction={view ? (id) => void scrollToPeer(view, id) : undefined}
-      people={peers.map((peer) => ({
-        id: peer.id,
-        name: peer.name,
-        colorIndex: peer.slot,
-        status: peer.status ?? 'active',
-        statusLabel: doingOf(peer, labels),
-        ...(peer.avatar ? { src: peer.avatar } : {}),
-      }))}
+      people={peers.map((peer) => {
+        const person = {
+          id: peer.id,
+          name: peer.name,
+          colorIndex: peer.slot,
+          status: peer.status ?? 'active',
+          statusLabel: doingOf(peer, labels),
+        };
+        return peer.avatar ? { ...person, src: peer.avatar } : person;
+      })}
     />
   );
 }

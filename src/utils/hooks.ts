@@ -28,8 +28,8 @@ export function createHooks<const Slot extends string = never>(
   const className = `de-${name}`;
   return {
     className,
-    root: ({ className: extra, data, props } = {}) => ({
-      ...(props ? pickDataAttributes(props) : {}),
+    root: ({ className: extra, data, props = {} } = {}) => ({
+      ...pickDataAttributes(props),
       ...dataAttributes(data),
       className: mergeClassNames(className, extra),
     }),

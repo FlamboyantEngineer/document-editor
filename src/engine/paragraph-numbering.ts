@@ -10,6 +10,7 @@ import { ReplaceStep } from 'prosemirror-transform';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import {
   advanceParagraphCounters,
+  type DomAttributes,
   findTemplateSection,
   formatCounterValue,
   hasParagraphNumberingContent,
@@ -242,13 +243,14 @@ export function paragraphNumberHooks({
   text,
   style,
   continued,
-}: Omit<NumberedParagraph, 'pos' | 'levelStyle'>) {
-  return {
+}: Omit<NumberedParagraph, 'pos' | 'levelStyle'>): DomAttributes {
+  const hooks: DomAttributes = {
     'data-paragraph-number': text,
     'data-paragraph-level': String(level),
-    ...(continued ? { 'data-paragraph-continued': 'true' } : {}),
-    style,
   };
+  if (continued) hooks['data-paragraph-continued'] = 'true';
+  hooks.style = style;
+  return hooks;
 }
 
 function decorate(doc: ProseMirrorNode, template: TemplateFile): DecorationSet {

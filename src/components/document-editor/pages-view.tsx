@@ -8,6 +8,7 @@ import type { RichTextEngineEvents } from '@flamboyantengineer/ui-components/ric
 import type { EditorState, Transaction } from 'prosemirror-state';
 import { type DirectEditorProps, EditorView } from 'prosemirror-view';
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { DomAttributes } from '../../model/index.js';
 import { drawKeepingSelection, readDomSelection } from '../../utils/dom-selection.js';
 import { canvasPageView, type DocumentRendering } from './canvas-page-view.js';
 import type { DocumentEditorProps } from './document-editor.js';
@@ -123,17 +124,17 @@ export function useContentAttributes(
   const { editable = true } = props;
   const label = props['aria-label'];
   const labelledBy = props['aria-labelledby'];
-  return useMemo(
-    () => ({
+  return useMemo(() => {
+    const attributes: DomAttributes = {
       class: `${CONTENT_CLASS} ${hook ?? ''}`,
       role: 'textbox',
       'aria-multiline': 'true',
-      ...(editable ? {} : { 'aria-readonly': 'true' }),
-      ...(label ? { 'aria-label': label } : {}),
-      ...(labelledBy ? { 'aria-labelledby': labelledBy } : {}),
-    }),
-    [editable, label, labelledBy, hook],
-  );
+    };
+    if (!editable) attributes['aria-readonly'] = 'true';
+    if (label) attributes['aria-label'] = label;
+    if (labelledBy) attributes['aria-labelledby'] = labelledBy;
+    return attributes;
+  }, [editable, label, labelledBy, hook]);
 }
 
 // The engine's own class on its content element, which the pages view keeps.

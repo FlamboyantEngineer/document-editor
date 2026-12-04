@@ -45,10 +45,10 @@ const DEFAULT_DRAFT_DELAY = 300;
 export const defaultState =
   (schema: Schema) => (doc: ProseMirrorNode, context: SessionStateContext) => {
     const { room } = context;
-    const editing = createDocumentEditing(schema, {
-      ...context,
-      ...(room ? { history: false, isRemote: isRemoteTransaction } : {}),
-    });
+    const editing = createDocumentEditing(
+      schema,
+      room ? { ...context, history: false, isRemote: isRemoteTransaction } : context,
+    );
     return EditorState.create({ doc, plugins: [...editing, ...(room?.plugins ?? [])] });
   };
 

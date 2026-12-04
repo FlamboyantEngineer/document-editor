@@ -132,12 +132,14 @@ export function referenceSection(
         id: 'formats',
         title: 'Format',
         path: ['formats'],
-        settings: keys.map((key, index) => ({
-          ...setting(key, referenceTitle(key, all), text),
-          ...(index === 0 ? { hint: REFERENCE_TOKENS } : {}),
-          check: (value: unknown) =>
-            typeof value === 'string' ? referenceFormatError(value) : null,
-        })),
+        settings: keys.map((key, index) => {
+          const format = {
+            ...setting(key, referenceTitle(key, all), text),
+            check: (value: unknown) =>
+              typeof value === 'string' ? referenceFormatError(value) : null,
+          };
+          return index === 0 ? { ...format, hint: REFERENCE_TOKENS } : format;
+        }),
       },
       {
         id: 'links',

@@ -166,7 +166,8 @@ function withCaption(
   { caption, continuedCaption }: { caption: number; continuedCaption: number },
 ): BlockMeasurement | undefined {
   if (caption <= 0 || measurement?.kind !== 'container') return measurement;
-  return { ...measurement, caption, ...(continuedCaption ? { continuedCaption } : {}) };
+  const captioned = { ...measurement, caption };
+  return continuedCaption ? { ...captioned, continuedCaption } : captioned;
 }
 
 /**

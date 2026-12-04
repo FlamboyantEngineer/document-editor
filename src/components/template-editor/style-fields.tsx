@@ -57,8 +57,9 @@ export function Field({
 }): ReactNode {
   const { context } = scope;
   const value = styleValue(scope, name.split('.'));
+  const setting = { id: name, path: name.split('.'), label, kind };
   const props: SettingRowProps = {
-    setting: { id: name, path: name.split('.'), label, kind, ...(tip ? { tip } : {}) },
+    setting: tip ? { ...setting, tip } : setting,
     path: [...scope.path, ...name.split('.')],
     value: value.own,
     inherited: value.inherited,

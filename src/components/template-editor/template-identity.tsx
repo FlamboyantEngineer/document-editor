@@ -210,11 +210,11 @@ function ParentRow(props: TemplateIdentityProps) {
         tracksChanges={false}
         options={[
           { id: '', label: labels.noParent },
-          ...parents.map((option) => ({
-            id: option.id,
-            label: option.label,
-            ...(option.cycle ? { isDisabled: true, description: labels.parentCycle } : {}),
-          })),
+          ...parents.map(({ id, label, cycle }) =>
+            cycle
+              ? { id, label, isDisabled: true, description: labels.parentCycle }
+              : { id, label },
+          ),
         ]}
         value={template.parent ?? ''}
         isDisabled={isDisabled}

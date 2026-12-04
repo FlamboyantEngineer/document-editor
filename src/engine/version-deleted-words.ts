@@ -3,7 +3,11 @@
 
 import { DOMSerializer, type Node as ProseMirrorNode } from 'prosemirror-model';
 import { Decoration } from 'prosemirror-view';
+import type { Writable } from '../utils/writable.js';
 import type { DeletedObject } from './version-objects.js';
+
+// What a deleted word's widget carries: the view's widget options and the word.
+type WidgetSpec = Writable<NonNullable<Parameters<typeof Decoration.widget>[2]>>;
 
 /** What marks a decoration as a block's own change, in its spec. */
 export const OWN = { ownChange: true };
@@ -130,6 +134,14 @@ export function deletedWords(words: DeletedWords): Decoration[] {
     }
     const { word, group } = each;
     const object = objects[index] ?? null;
+    const spec: WidgetSpec = {
+      insertedText: word,
+      insertedGroup: group,
+      side,
+      key: `${index === 0 ? key : `${key}#${String(index)}`}${objectKey(object)}`,
+    };
+    if (words.own) Object.assign(spec, OWN);
+    if (alone) spec.alone = alone;
     return Decoration.widget(
       pos,
       (view) => {
@@ -138,14 +150,7 @@ export function deletedWords(words: DeletedWords): Decoration[] {
         if (object) drawObject(element, object);
         return element;
       },
-      {
-        ...(words.own ? OWN : {}),
-        insertedText: word,
-        insertedGroup: group,
-        ...(alone ? { alone } : {}),
-        side,
-        key: `${index === 0 ? key : `${key}#${String(index)}`}${objectKey(object)}`,
-      },
+      spec,
     );
   });
 }

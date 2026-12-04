@@ -4,6 +4,7 @@
 
 import type { FontFaceFile, FontFiles } from '../../host/font-files.js';
 import { fontFaceKey } from '../../utils/font-keys.js';
+import type { Writable } from '../../utils/writable.js';
 import type { ServedFace } from './faces.js';
 import { readWoff } from './woff.js';
 
@@ -88,17 +89,16 @@ export async function readHostFaces(files: FontFiles): Promise<{
         if (!isOpenType(unpacked)) {
           return { problem: { kind: 'format', family: String(face.family), index } } as const;
         }
-        return {
-          face: {
-            file: face,
-            key: fontFaceKey(face),
-            family: face.family,
-            weight: face.weight,
-            italic: face.style === 'italic',
-            bytes: unpacked,
-            ...(face.unicodeRange ? { unicodeRange: face.unicodeRange } : {}),
-          },
+        const read: Writable<ReadFace> = {
+          file: face,
+          key: fontFaceKey(face),
+          family: face.family,
+          weight: face.weight,
+          italic: face.style === 'italic',
+          bytes: unpacked,
         };
+        if (face.unicodeRange) read.unicodeRange = face.unicodeRange;
+        return { face: read };
       } catch {
         return { problem: { kind: 'format', family: String(face.family), index } } as const;
       }

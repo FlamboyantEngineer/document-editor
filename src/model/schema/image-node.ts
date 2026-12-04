@@ -139,9 +139,9 @@ function renderTemplateImage(
   const src = fileId
     ? options.assetPreviewUrl(fileId, snapshotId, { asOf: options.assetsAsOf() })
     : '';
+  const leading: DomAttributes = src ? { src, ...attrs } : attrs;
   const imageAttrs: DomAttributes = {
-    ...(src ? { src } : {}),
-    ...attrs,
+    ...leading,
     'data-template-asset-image': 'true',
     'data-template-file-id': fileId,
     'data-file-asset-id': fileId,
@@ -166,10 +166,10 @@ function renderTemplateImage(
   const wrapper: DomAttributes = {
     'data-template-asset-image-wrapper': 'true',
     'data-template-image-alignment': alignment,
-    ...(src ? {} : { 'data-image-missing': 'true' }),
-    // Across its line, which it stands on as the pages lay it out (DOCE-PAGINATION-14.5).
-    style: `display: inline-block; inline-size: 100%; text-align: ${alignment}; line-height: 0;`,
   };
+  if (!src) wrapper['data-image-missing'] = 'true';
+  // Across its line, which it stands on as the pages lay it out (DOCE-PAGINATION-14.5).
+  wrapper.style = `display: inline-block; inline-size: 100%; text-align: ${alignment}; line-height: 0;`;
   return ['span', wrapper, ['img', imageAttrs]] as const;
 }
 

@@ -58,12 +58,9 @@ export function listOf(
     kind: key,
     title: titled ? labels.title : null,
     empty: titled && rows.empty ? labels.empty : null,
-    entries: rows.entries.map((entry) => ({
-      level: entry.level,
-      number: entry.number,
-      text: entry.text,
-      ...(entry.heading ? { heading: true } : {}),
-    })),
+    entries: rows.entries.map(({ level, number, text, heading }) =>
+      heading ? { level, number, text, heading: true } : { level, number, text },
+    ),
     separator: rows.separator,
     showPage: rows.showPage && showPage,
     leaders: leaders.map((character) => character !== null),

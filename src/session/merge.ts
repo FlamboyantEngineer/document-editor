@@ -4,6 +4,7 @@
 // the same way; a block both sides changed differently is a conflict for the reader to settle.
 
 import type { DocumentFile, StoredNode, StoredSection } from '../model/format/document-format.js';
+import type { Writable } from '../utils/writable.js';
 import { withMergedChildren } from './merge-children.js';
 import { identifyBlocks } from './merge-identity.js';
 import { mergeOrder } from './merge-order.js';
@@ -299,11 +300,8 @@ export function mergeDocuments(input: MergeInput): DocumentMerge {
   const template = same(base.template ?? null, mine.template ?? null)
     ? (theirs.template ?? null)
     : (mine.template ?? null);
-  const content: DocumentFile = {
-    formatVersion: mine.formatVersion,
-    ...(template ? { template } : {}),
-    ...mergedSettings({ base, mine, theirs }),
-    sections,
-  };
+  const head: Writable<Omit<DocumentFile, 'sections'>> = { formatVersion: mine.formatVersion };
+  if (template) head.template = template;
+  const content: DocumentFile = { ...head, ...mergedSettings({ base, mine, theirs }), sections };
   return { content, conflicts: context.conflicts };
 }

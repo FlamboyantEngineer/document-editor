@@ -13,6 +13,12 @@ export type EntryAvailability = Pick<
   'isDisabled' | 'focusableWhenDisabled' | 'description'
 >;
 
+/** An entry disabled while there is a reason, which it shows and stays focusable to tell. */
+export function disabledFor(reason: string | undefined): EntryAvailability {
+  if (reason === undefined) return { isDisabled: false, focusableWhenDisabled: false };
+  return { isDisabled: true, focusableWhenDisabled: true, description: reason };
+}
+
 /** Whether an entry is disabled, and why when the writer cannot change the document there. */
 export function unavailable(context: EditorContext, disabled: boolean): EntryAvailability {
   const reason = disabled ? unavailableReason(context) : undefined;

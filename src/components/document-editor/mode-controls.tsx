@@ -18,6 +18,7 @@ import { listPeers } from '../../engine/presence.js';
 import type { EditingMode } from '../../host/index.js';
 import type { DocumentMarkup, EditorContext } from './editor-context.js';
 import { useEditorPart } from './editor-store.js';
+import { disabledFor } from './menu-entries.js';
 import { DocumentPresence } from './presence-avatars.js';
 import type { ShellLabels } from './shell-labels.js';
 import type { ToolbarItem } from './toolbar-items.js';
@@ -84,9 +85,7 @@ export function modeEntries(
       label: context.labels[MODE_LABELS[mode]],
       icon: MODE_ICONS[mode],
       isSelected: context.mode === mode,
-      isDisabled: reason !== undefined,
-      focusableWhenDisabled: reason !== undefined,
-      ...(reason === undefined ? {} : { description: reason }),
+      ...disabledFor(reason),
       onAction: () => onModeChange?.(mode),
     };
   });
@@ -104,9 +103,7 @@ export function markupEntries(
       label: context.labels[label],
       icon,
       isSelected: context.markup === markup,
-      isDisabled: reason !== undefined,
-      focusableWhenDisabled: reason !== undefined,
-      ...(reason === undefined ? {} : { description: reason }),
+      ...disabledFor(reason),
       onAction: () => onMarkupChange?.(markup),
     };
   });

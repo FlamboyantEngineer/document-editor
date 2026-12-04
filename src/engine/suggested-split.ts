@@ -4,6 +4,7 @@
 import type { Attrs, Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import { pickIdentityAttrs } from '../model/schema/element-attributes.js';
+import type { Writable } from '../utils/writable.js';
 
 /** The attributes of the blocks an accepted split removes, by suggestion id, until a half takes them. */
 export type ReplacedBlocks = Map<string, Attrs>;
@@ -37,10 +38,9 @@ export function keepSuggestedBlock(
   const split = String(node.attrs.suggestionSplitId);
   const original = replaced.get(split);
   replaced.delete(split);
-  tr.setNodeMarkup(pos, null, {
-    ...node.attrs,
-    ...(original ? elementIdentity(node, original) : {}),
-    suggestionSplitKind: null,
-    suggestionSplitId: null,
-  });
+  const attrs: Writable<Attrs> = { ...node.attrs };
+  if (original) Object.assign(attrs, elementIdentity(node, original));
+  attrs.suggestionSplitKind = null;
+  attrs.suggestionSplitId = null;
+  tr.setNodeMarkup(pos, null, attrs);
 }

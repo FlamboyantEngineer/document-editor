@@ -186,12 +186,8 @@ function withMeta(value: CompletionState, meta: CompletionMeta): CompletionState
   if ('asking' in meta) return { ...value, asking: meta.asking, offer: null };
   // A provider that cannot be asked any more takes its question and its offer with it.
   if ('availability' in meta) {
-    const gone = !meta.availability.available;
-    return {
-      ...value,
-      availability: meta.availability,
-      ...(gone ? { asking: null, offer: null } : {}),
-    };
+    const next = { ...value, availability: meta.availability };
+    return meta.availability.available ? next : { ...next, asking: null, offer: null };
   }
   return meta.enabled
     ? { ...value, enabled: true }
@@ -203,7 +199,8 @@ function apply(tr: Transaction, value: CompletionState, before: EditorState): Co
   if (meta) return withMeta(value, meta);
   const busy = value.asking !== null || value.offer !== null;
   if (takesWriterAway(tr, before)) {
-    return { ...value, own: value.own + 1, ...(busy ? { asking: null, offer: null } : {}) };
+    const away = { ...value, own: value.own + 1 };
+    return busy ? { ...away, asking: null, offer: null } : away;
   }
   if (!busy || (!tr.docChanged && !tr.selectionSet)) return value;
   const held = followChange(tr, value, before);

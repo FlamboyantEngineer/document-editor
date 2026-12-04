@@ -125,11 +125,10 @@ function ChoiceControl({ setting, value, onChange, common, placeholder }: Contro
       aria-label={common.label}
       size="sm"
       isDisabled={common.isDisabled}
-      options={optionsOf(setting).map(({ id, label }) => ({
-        value: id,
-        label,
-        ...(CHOICE_GLYPHS[id] ? { icon: CHOICE_GLYPHS[id] } : {}),
-      }))}
+      options={optionsOf(setting).map(({ id, label }) => {
+        const icon = CHOICE_GLYPHS[id];
+        return icon ? { value: id, label, icon } : { value: id, label };
+      })}
       value={own ?? placeholder ?? null}
       isInherited={own === null}
       isInvalid={common.errorMessage !== undefined}

@@ -13,7 +13,13 @@ import {
   PluginKey,
   TextSelection,
 } from 'prosemirror-state';
-import type { Decoration, EditorView, NodeView, NodeViewConstructor } from 'prosemirror-view';
+import type {
+  Decoration,
+  EditorProps,
+  EditorView,
+  NodeView,
+  NodeViewConstructor,
+} from 'prosemirror-view';
 import type { LineTable } from '../layout-engine/line-table.js';
 import { normalizeSignatureVector } from '../model/index.js';
 import { firstRowColumnWidths } from '../model/schema/object-layout.js';
@@ -293,6 +299,12 @@ export function createObjectViews({
       codeView(node, view, { numbered: lined, decorations });
   const code = codeViews(numbered === 'all');
   const linked = codeViews(numbered !== 'none');
+  const nodeViews: NonNullable<EditorProps['nodeViews']> = {
+    table: (node, view) => tableView(node, view),
+    signature: (node, view) => signatureView(node, view),
+    linked_code_block: linked,
+  };
+  if (numbered === 'all') nodeViews.code_block = code;
   return new Plugin({
     key: objectViewsKey,
     lineNumbers: numbered,
@@ -302,12 +314,7 @@ export function createObjectViews({
       handleClickOn: selectFigureOnImage,
       handleTextInput: ({ state }) =>
         state.selection instanceof NodeSelection && !isReplacedOnType(state.selection.node),
-      nodeViews: {
-        table: (node, view) => tableView(node, view),
-        signature: (node, view) => signatureView(node, view),
-        linked_code_block: linked,
-        ...(numbered === 'all' ? { code_block: code } : {}),
-      },
+      nodeViews,
     },
   });
 }
