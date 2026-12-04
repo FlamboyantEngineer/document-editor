@@ -76,12 +76,30 @@ function describe(record) {
   ];
 }
 
-function gh(path, encoding) {
-  return execFileSync('gh', ['api', '-H', 'Accept: application/vnd.github+json', path], {
+/**
+ * @param {string} path
+ * @param {BufferEncoding} encoding
+ * @param {string[]} [flags]
+ */
+function gh(path, encoding, flags = []) {
+  return execFileSync('gh', ['api', '-H', 'Accept: application/vnd.github+json', ...flags, path], {
     cwd: root,
     encoding,
     maxBuffer: 64 * 1024 * 1024,
   });
+}
+
+// Job logs hold the runner's colour codes, and newer gh releases refuse to print a response with
+// terminal escape sequences unless told to; older ones have no such flag and print it as it is.
+/** @type {string[] | undefined} */
+let logFlags;
+function jobLogFlags() {
+  logFlags ??= execFileSync('gh', ['api', '--help'], { encoding: 'utf8' }).includes(
+    '--allow-escape-sequences',
+  )
+    ? ['--allow-escape-sequences']
+    : [];
+  return logFlags;
 }
 
 // The records the workflow's `mutate` and `land` jobs printed in the last 169 hours (a result any
@@ -142,12 +160,13 @@ function readRun(repository, run, scoped) {
 // The record a job printed, or null when its log is gone or holds none.
 function readJobRecord(repository, jobId) {
   try {
-    const log = gh(`repos/${repository}/actions/jobs/${String(jobId)}/logs`, 'utf8');
+    const log = gh(`repos/${repository}/actions/jobs/${String(jobId)}/logs`, 'utf8', jobLogFlags());
     const line = log.split('\n').findLast((each) => each.includes(MARKER));
     if (!line) return null;
     const value = JSON.parse(line.slice(line.indexOf(MARKER) + MARKER.length));
     return isMutationRecord(value) ? value : null;
-  } catch {
+  } catch (error) {
+    console.warn(`The log of job ${String(jobId)} could not be read: ${String(error)}`);
     return null;
   }
 }
