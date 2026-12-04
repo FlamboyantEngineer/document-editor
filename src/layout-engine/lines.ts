@@ -192,8 +192,7 @@ function runLines(
   return lines.map((line, index) => {
     const inLabel = first && index > 0 && line.item === input.label?.item;
     const { from, side, inWord, wordOffset } = lineStart(run, line, index);
-    return {
-      ...(inLabel ? { labelStart: line.sourceStart } : {}),
+    const placed: Writable<Placed> = {
       from,
       side,
       inWord,
@@ -204,6 +203,8 @@ function runLines(
       lastOfRun: index === lines.length - 1,
       run,
     };
+    if (inLabel) placed.labelStart = line.sourceStart;
+    return placed;
   });
 }
 

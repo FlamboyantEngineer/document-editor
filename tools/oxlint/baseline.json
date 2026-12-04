@@ -198,7 +198,6 @@
     "typescript(no-unsafe-type-assertion)": 1
   },
   "e2e/random-documents.ts": {
-    "quality(no-conditional-empty-object-spread)": 10,
     "quality(no-known-value-widening)": 1,
     "quality(no-unsafe-dictionary-type)": 1,
     "typescript(no-unsafe-type-assertion)": 3
@@ -3043,9 +3042,6 @@
   "src/layout-engine/blocks/tables.ts": {
     "quality(no-conditional-empty-object-spread)": 1
   },
-  "src/layout-engine/blocks/text-blocks.ts": {
-    "quality(no-conditional-empty-object-spread)": 5
-  },
   "src/layout-engine/code-boxes.ts": {
     "quality(no-known-value-widening)": 2
   },
@@ -3097,7 +3093,6 @@
   },
   "src/layout-engine/lines.ts": {
     "eslint(eqeqeq)": 1,
-    "quality(no-conditional-empty-object-spread)": 1,
     "quality(no-object-parameters)": 1
   },
   "src/layout-engine/math/mathjax-layouter.test.ts": {

@@ -4,7 +4,8 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { isString } from '../../utils/value-guards.js';
-import { lineTableMeasurement } from '../text-layout.js';
+import type { Writable } from '../../utils/writable.js';
+import { lineTableMeasurement, type TextBlockPlace } from '../text-layout.js';
 import { type BlockContext, type BlockParent, type Laid, laid, notLaid } from './context.js';
 
 // Where the stylesheet zeroes a paragraph's margins (`li > p`, `td > p`).
@@ -27,15 +28,13 @@ export function layTextBlock(context: BlockContext, node: ProseMirrorNode): Laid
   const label = options.labelOf?.(node);
   const footnoteNumber =
     node.type.name === 'footnote_entry' ? options.footnoteOf?.(node) : undefined;
-  const result = options.text.layoutText(node, {
-    width: place.width,
-    scope,
-    ...(label ? { label } : {}),
-    ...(footnoteNumber === undefined ? {} : { footnoteNumber }),
-    ...(place.variables ? { variables: place.variables } : {}),
-    ...(place.region === 'header' || place.region === 'footer' ? { inRegion: true } : {}),
-    ...(align ? { align } : {}),
-  });
+  const textPlace: Writable<TextBlockPlace> = { width: place.width, scope };
+  if (label) textPlace.label = label;
+  if (footnoteNumber !== undefined) textPlace.footnoteNumber = footnoteNumber;
+  if (place.variables) textPlace.variables = place.variables;
+  if (place.region === 'header' || place.region === 'footer') textPlace.inRegion = true;
+  if (align) textPlace.align = align;
+  const result = options.text.layoutText(node, textPlace);
   if (!result.ok) return notLaid(node, result.reason);
   const { table } = result;
   const margins = flushMargins(node, parent)

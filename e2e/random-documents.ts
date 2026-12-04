@@ -6,6 +6,9 @@
 
 import type { DocumentFile, StoredMark, StoredNode, TemplateFile } from '../src/model/index.js';
 
+// A stored node's attributes, set one at a time as the draws decide them.
+type StoredAttrs = NonNullable<StoredNode['attrs']>;
+
 /** The block kinds a profile draws from, and whether it holds inline nodes and footnotes. */
 export interface Profile {
   readonly kinds: readonly BlockKind[];
@@ -274,7 +277,8 @@ function paragraph(draw: Draw, profile: Profile, longest = 140, footnotes = true
 
 function heading(draw: Draw, profile: Profile): StoredNode {
   const level = draw.between(1, 6);
-  const attrs = { id: draw.id(), ...(level > 1 ? { level } : {}) };
+  const attrs: StoredAttrs = { id: draw.id() };
+  if (level > 1) attrs.level = level;
   const words = draw.chance(0.15) ? draw.between(15, 40) : draw.between(1, 8);
   return { type: 'heading', attrs, content: inlineContent(draw, plain(profile), words) };
 }
@@ -282,10 +286,8 @@ function heading(draw: Draw, profile: Profile): StoredNode {
 function list(draw: Draw, profile: Profile, depth = 0): StoredNode {
   const ordered = draw.chance(0.5);
   const items = draw.between(1, depth ? 4 : 12);
-  const attrs = {
-    id: draw.id(),
-    ...(ordered && draw.chance(0.2) ? { start: draw.between(2, 120) } : {}),
-  };
+  const attrs: StoredAttrs = { id: draw.id() };
+  if (ordered && draw.chance(0.2)) attrs.start = draw.between(2, 120);
   const item = (): StoredNode => {
     const itemAttrs = { id: draw.id() };
     const content = [paragraph(draw, profile, 70)];
@@ -312,10 +314,8 @@ function caption(draw: Draw, profile: Profile, longest: number): StoredNode {
 
 // A cell's paragraphs take no style or level: their attributes are their ids alone.
 function cell(draw: Draw, profile: Profile, type: string, wide: boolean): StoredNode {
-  const attrs = {
-    id: draw.id(),
-    ...(draw.chance(0.15) ? { align: draw.pick(['left', 'center', 'right']) } : {}),
-  };
+  const attrs: StoredAttrs = { id: draw.id() };
+  if (draw.chance(0.15)) attrs.align = draw.pick(['left', 'center', 'right']);
   const content = [{ ...paragraph(draw, profile, wide ? 60 : 12), attrs: { id: draw.id() } }];
   if (draw.chance(0.08))
     content.push({ ...paragraph(draw, profile, 20), attrs: { id: draw.id() } });
@@ -367,7 +367,8 @@ function figure(draw: Draw, profile: Profile): StoredNode {
 function columnsBlock(draw: Draw, profile: Profile): StoredNode {
   const preset = draw.pick([undefined, 'thirds', 'third_two_thirds', 'two_thirds_third']);
   const count = preset === 'thirds' ? 3 : 2;
-  const attrs = { id: draw.id(), ...(preset ? { preset } : {}) };
+  const attrs: StoredAttrs = { id: draw.id() };
+  if (preset) attrs.preset = preset;
   const column = (): StoredNode => {
     const columnAttrs = { id: draw.id() };
     const content = Array.from({ length: draw.between(1, 3) }, () =>
@@ -455,16 +456,15 @@ function randomRegion(draw: Draw, lines: number) {
     return { type: 'paragraph', content: [text, ...numbers] };
   };
   const content = Array.from({ length: lines }, (_, at) => line(at));
-  return { content, ...(draw.chance(0.5) ? { spacingToContent: draw.pick(REGION_SPACES) } : {}) };
+  return draw.chance(0.5) ? { content, spacingToContent: draw.pick(REGION_SPACES) } : { content };
 }
 
 function randomStyles(draw: Draw) {
   const page = randomPage(draw);
-  const paragraphStyle = {
-    ...textStyle(draw),
-    alignment: draw.pick(ALIGNMENTS),
-    ...(draw.chance(0.3) ? { indentation: draw.pick(SPACES) } : {}),
-  };
+  const aligned = { ...textStyle(draw), alignment: draw.pick(ALIGNMENTS) };
+  const paragraphStyle = draw.chance(0.3)
+    ? { ...aligned, indentation: draw.pick(SPACES) }
+    : aligned;
   const title = { ...textStyle(draw), size: '22pt', alignment: draw.pick(ALIGNMENTS) };
   const heading1 = {
     ...textStyle(draw),
@@ -612,7 +612,7 @@ function styledRegion(draw: Draw, inherits: boolean) {
   const content = Array.from({ length: draw.between(1, 3) }, (_, at) =>
     regionBlock(draw, at === 0),
   );
-  return { content, ...(draw.chance(0.5) ? { spacingToContent: draw.pick(REGION_SPACES) } : {}) };
+  return draw.chance(0.5) ? { content, spacingToContent: draw.pick(REGION_SPACES) } : { content };
 }
 
 function randomFootnotes(draw: Draw) {
@@ -642,15 +642,11 @@ function randomPage(draw: Draw) {
 export const SECTION_NAMES = ['part_1', 'part_2', 'part_3'] as const;
 
 function templateSection(draw: Draw, name: string) {
-  return {
-    name,
-    label: name,
-    ...(draw.chance(0.5) ? { page: randomPage(draw) } : {}),
-    header: styledRegion(draw, true),
-    footer: styledRegion(draw, true),
-    ...(draw.chance(0.5) ? { footnotes: randomFootnotes(draw) } : {}),
-    ...(draw.chance(0.3) ? { styles: { paragraph: textStyle(draw) } } : {}),
-  };
+  const named = { name, label: name };
+  const paged = draw.chance(0.5) ? { ...named, page: randomPage(draw) } : named;
+  const regions = { ...paged, header: styledRegion(draw, true), footer: styledRegion(draw, true) };
+  const noted = draw.chance(0.5) ? { ...regions, footnotes: randomFootnotes(draw) } : regions;
+  return draw.chance(0.3) ? { ...noted, styles: { paragraph: textStyle(draw) } } : noted;
 }
 
 function sectionsTemplate(draw: Draw): TemplateFile {
