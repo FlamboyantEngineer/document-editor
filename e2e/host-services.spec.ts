@@ -52,8 +52,11 @@ test.describe('host services', () => {
     const width = await first.getAttribute('data-colwidth');
     // No entry changes the rows and columns the host keeps.
     await embed(page).locator('td').first().click({ button: 'right' });
+    const actions = page.getByRole('menu', { name: 'Document actions' });
+    await expect(actions.getByRole('menuitem', { name: 'Insert', exact: true })).toHaveCount(0);
+    await actions.getByRole('menuitem', { name: 'Table', exact: true }).hover();
     await expect(page.getByRole('menuitem', { name: 'Align cells' })).toBeVisible();
-    await expect(page.getByRole('menuitem', { name: 'Insert row' })).toHaveCount(0);
+    await expect(page.getByRole('menuitem', { name: 'Merge cells' })).toHaveCount(0);
     await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: 'Change Operating limits at the host' }).click();

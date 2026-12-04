@@ -83,8 +83,8 @@ export interface DocumentEditorLabels
   readonly paragraphAfter: string;
   readonly deleteBlock: string;
   readonly table: string;
-  readonly insertRow: string;
-  readonly insertColumn: string;
+  /** Names the context menu's submenu inserting a row or a column in a table. */
+  readonly insert: string;
   readonly delete: string;
   readonly header: string;
   readonly rowAbove: string;
@@ -233,8 +233,7 @@ export const DEFAULT_EDITOR_LABELS: DocumentEditorLabels = {
   paragraphAfter: 'Add paragraph after',
   deleteBlock: 'Delete',
   table: 'Table',
-  insertRow: 'Insert row',
-  insertColumn: 'Insert column',
+  insert: 'Insert',
   delete: 'Delete',
   header: 'Header',
   rowAbove: 'Row above',

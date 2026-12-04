@@ -20,6 +20,7 @@ import {
   DeleteGlyph,
   MergeCellsGlyph,
   PlusGlyph,
+  TableGlyph,
   UnmergeCellsGlyph,
 } from '@flamboyantengineer/ui-components/core';
 import type { IconSource } from '@flamboyantengineer/ui-components/icon';
@@ -199,7 +200,7 @@ function alignmentEntries(view: EditorView, labels: DocumentEditorLabels): MenuE
   );
 }
 
-// The entries changing a table's rows and columns: inserting, deleting, merging and splitting.
+// The entries inserting and deleting rows and columns, and deleting the table.
 function structureEntries(
   item: (command: Command, entry: EntryOf) => MenuItemEntry,
   labels: DocumentEditorLabels,
@@ -207,19 +208,13 @@ function structureEntries(
   const danger = 'danger' as const;
   return [
     {
-      id: 'table-insert-row',
-      label: labels.insertRow,
+      id: 'table-insert',
+      label: labels.insert,
       icon: PlusGlyph,
       items: [
         item(insertTableLines('row', 'before'), { id: 'row-above', label: labels.rowAbove }),
         item(insertTableLines('row', 'after'), { id: 'row-below', label: labels.rowBelow }),
-      ],
-    },
-    {
-      id: 'table-insert-column',
-      label: labels.insertColumn,
-      icon: PlusGlyph,
-      items: [
+        separator('insert-columns'),
         item(insertTableLines('column', 'before'), { id: 'column-left', label: labels.columnLeft }),
         item(insertTableLines('column', 'after'), {
           id: 'column-right',
@@ -241,6 +236,15 @@ function structureEntries(
         }),
       ],
     },
+  ];
+}
+
+// Merging and splitting cells.
+function cellEntries(
+  item: (command: Command, entry: EntryOf) => MenuItemEntry,
+  labels: DocumentEditorLabels,
+): MenuEntry[] {
+  return [
     item(mergeCells, { id: 'merge-cells', label: labels.mergeCells, icon: MergeCellsGlyph }),
     {
       id: 'split-cell',
@@ -251,13 +255,16 @@ function structureEntries(
         item(splitTableCell('row'), { id: 'split-rows', label: labels.splitCellRows }),
       ],
     },
+    separator('table-layout'),
   ];
 }
 
 /**
- * The table entries of the context menu in a table cell, at the top level in this order: insert a
- * row, insert a column, delete, merge, split, header, distribute rows and columns, align the
- * table (`alignTable`, the host's object alignment entry) and align the cells.
+ * The table entries of the context menu in a table cell: insert (a row above or below, a column
+ * to the left or right) and delete (the row, the column or the table) at the top level, then a
+ * `Table` submenu with the rarer ones, in this order: merge, split, header, distribute rows and
+ * columns, align the table (`alignTable`, the host's object alignment entry) and align the cells.
+ * A table an embed holds offers no entry changing its rows and columns.
  */
 export function tableCellEntries(
   view: EditorView,
@@ -266,11 +273,9 @@ export function tableCellEntries(
 ): MenuEntry[] {
   const item = (command: Command, entry: EntryOf) => commandEntry(view, entry, command);
   // The rows and columns of a table an embed holds are the host's: no entry changes them.
-  const structure = inEmbeddedTable(view.state.selection.$from)
-    ? []
-    : structureEntries(item, labels);
-  return [
-    ...structure,
+  const embedded = inEmbeddedTable(view.state.selection.$from);
+  const more: MenuEntry[] = [
+    ...(embedded ? [] : cellEntries(item, labels)),
     {
       id: 'table-header',
       label: labels.header,
@@ -288,6 +293,10 @@ export function tableCellEntries(
       icon: CellAlignmentGlyph,
       items: alignmentEntries(view, labels),
     },
+  ];
+  return [
+    ...(embedded ? [] : structureEntries(item, labels)),
+    { id: 'table-more', label: labels.table, icon: TableGlyph, items: more },
   ];
 }
 

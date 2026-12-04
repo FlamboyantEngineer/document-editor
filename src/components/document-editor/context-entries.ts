@@ -203,9 +203,9 @@ export const CONTEXT_MENU_GROUPS = [
   'clipboard',
   'editing',
   'element',
+  'paragraphs',
   'table',
   'object',
-  'paragraphs',
 ] as const;
 
 /**
@@ -249,9 +249,9 @@ export function contextGroups(
           }).concat(scriptEntries(view, { ...options, openDialog: options.openDialog ?? null }))
         : linkReadingEntries(view, options),
     },
+    { id: 'paragraphs', entries: objects.paragraphs },
     { id: 'table', entries: objects.table },
     { id: 'object', entries: objects.object },
-    { id: 'paragraphs', entries: objects.paragraphs },
   ];
 }
 
