@@ -20,7 +20,7 @@ export interface ProjectionMap {
    */
   readonly length: number;
   /** A projection position in the canonical document, as `PageMap.toCanonical`. */
-  toCanonical(pos: number, assoc?: -1 | 1): number | null;
+  toCanonical: (pos: number, assoc?: -1 | 1) => number | null;
   /** A canonical position in the projection, as `PageMap.toProjection`. */
   toProjection(pos: number, assoc?: -1 | 1): number | null;
   /** The mapping from canonical positions to projection positions, as a decoration set maps by. */

@@ -198,7 +198,7 @@ export interface PagedProjection {
    */
   canonicalView(view: EditorView): EditorView;
   /** Lays the pages out now. */
-  layout(): void;
+  layout: () => void;
   /**
    * Has the projection's own plugins of these keys draw the pages again, as after a value they
    * show changed, with no change to the pages.
@@ -230,7 +230,7 @@ export interface PagedProjection {
   pagesLayout(): PagesLayout | null;
   /** With `textLayout`, the served faces the pages are measured and drawn with; null without. */
   servedFonts(): FontFiles | null;
-  destroy(): void;
+  destroy: () => void;
 }
 
 // What the canonical plugins run on: the session's canonical state, map and dispatch.

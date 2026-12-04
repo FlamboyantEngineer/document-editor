@@ -83,9 +83,9 @@ export interface DocumentSave {
 }
 
 export interface DocumentStoreAdapter {
-  load(documentId: string, signal?: AbortSignal): Promise<HostResult<StoredDocument>>;
+  load: (documentId: string, signal?: AbortSignal) => Promise<HostResult<StoredDocument>>;
   /** Saves new content and returns the new saved state. */
-  save(documentId: string, save: DocumentSave): Promise<HostResult<SavedState>>;
+  save: (documentId: string, save: DocumentSave) => Promise<HostResult<SavedState>>;
   /**
    * Calls `onSaved` with a document's saved state whenever it is saved, by the reader or anyone
    * else, until the returned function is called. The editor loads the content it lacks.
@@ -126,19 +126,19 @@ export interface DocumentVersionSnapshot {
 /** A document's saved versions, to show its history and compare one with another. */
 export interface VersionStoreAdapter {
   /** The document's versions, newest first. */
-  list(documentId: string, signal?: AbortSignal): Promise<HostResult<DocumentVersion[]>>;
+  list: (documentId: string, signal?: AbortSignal) => Promise<HostResult<DocumentVersion[]>>;
   /** A version's content, by its revision. */
-  load(
+  load: (
     documentId: string,
     revision: string,
     signal?: AbortSignal,
-  ): Promise<HostResult<DocumentFile>>;
+  ) => Promise<HostResult<DocumentFile>>;
   /** Reads an immutable revision bundle; never substitutes the current discussion. */
-  loadSnapshot?(
+  loadSnapshot?: (
     documentId: string,
     revision: string,
     signal?: AbortSignal,
-  ): Promise<HostResult<DocumentVersionSnapshot>>;
+  ) => Promise<HostResult<DocumentVersionSnapshot>>;
   /**
    * Saves content and its pinned template, capturing discussion atomically when loadSnapshot is
    * supported: one host transaction commits content, captures discussion and resolves the entire
@@ -149,7 +149,7 @@ export interface VersionStoreAdapter {
    * match the current authoritative body and template before any label or history change. Omitting
    * baseContent explicitly makes creation unconditional; it offers no concurrent-save protection.
    */
-  create?(
+  create?: (
     documentId: string,
     version: {
       content: DocumentFile;
@@ -157,7 +157,7 @@ export interface VersionStoreAdapter {
       /** Compare body and template atomically before any side effect; mismatch returns conflict. */
       baseContent?: DocumentFile | undefined;
     },
-  ): Promise<HostResult<DocumentVersion>>;
+  ) => Promise<HostResult<DocumentVersion>>;
   /** Names a version, or takes its name away with null, and returns it. */
   rename?(
     documentId: string,
@@ -189,7 +189,7 @@ export interface TemplateLoadOptions {
 }
 
 export interface TemplateSourceAdapter {
-  load(templateId: string, options?: TemplateLoadOptions): Promise<HostResult<StoredTemplate>>;
+  load: (templateId: string, options?: TemplateLoadOptions) => Promise<HostResult<StoredTemplate>>;
   /**
    * Calls `onSaved` with a template's latest saved state whenever it is saved, until the returned
    * function is called.
@@ -251,12 +251,12 @@ export interface FontsAdapter {
    * Under Pretext layout: the faces of these families, as files, for the widths and the drawn
    * pages alike. Asked again for each family a document names later.
    */
-  files?(
+  files?: (
     families: readonly string[],
     options: { signal?: AbortSignal | undefined },
-  ): Promise<HostResult<FontFiles>>;
+  ) => Promise<HostResult<FontFiles>>;
   /** Under Pretext layout: the shaper the widths come from, asked once per editor. */
-  shaper?(options: { signal?: AbortSignal | undefined }): Promise<HostResult<FontShaper>>;
+  shaper?: (options: { signal?: AbortSignal | undefined }) => Promise<HostResult<FontShaper>>;
   /**
    * Under Pretext layout: told the characters no served face draws, each once, with the scripts
    * they are written in, so the host can serve a face for them (`files` is asked again for a
@@ -348,10 +348,10 @@ export interface ScriptRunnerAdapter {
    * The key of what a script would read now. An output whose provenance records another key is
    * stale; without it, no output is.
    */
-  inputsKey?(
+  inputsKey?: (
     request: Omit<ScriptRunRequest, 'purpose'>,
     signal?: AbortSignal,
-  ): Promise<HostResult<string>>;
+  ) => Promise<HostResult<string>>;
   /** The names a script can use, which the script editor completes and documents. */
   readonly vocabulary?: readonly ScriptVocabularyEntry[] | undefined;
   /**
@@ -360,11 +360,11 @@ export interface ScriptRunnerAdapter {
    */
   readonly standardVocabulary?: boolean | undefined;
   /** Checks a script without running it, where it is; an error keeps it from being applied. */
-  check?(
+  check?: (
     source: string,
     signal?: AbortSignal,
     context?: ScriptCheckContext,
-  ): Promise<HostResult<readonly ScriptDiagnostic[]>>;
+  ) => Promise<HostResult<readonly ScriptDiagnostic[]>>;
 }
 
 /** A citation of another document, or of a target in it, that a host found. */
@@ -503,7 +503,7 @@ export interface VariablesAdapter {
   /** Calls `onChange` whenever a value may have changed, until the returned function is called. */
   subscribe?(onChange: () => void): () => void;
   /** The host's variables a writer may insert, which the variable menu lists after the editor's own. */
-  catalog?(): readonly VariableEntry[];
+  catalog?: () => readonly VariableEntry[];
 }
 
 /**

@@ -43,7 +43,7 @@ export type DocumentDraft =
 export interface DraftsAdapter {
   get(documentId: string, mode: DocumentDraft['mode']): Promise<HostResult<DocumentDraft | null>>;
   /** Keeps a draft, in place of the document's earlier draft in the same mode. */
-  put(documentId: string, draft: DocumentDraft): Promise<HostResult<null>>;
+  put: (documentId: string, draft: DocumentDraft) => Promise<HostResult<null>>;
   clear(documentId: string, mode: DocumentDraft['mode']): Promise<HostResult<null>>;
 }
 

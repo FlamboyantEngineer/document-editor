@@ -29,7 +29,7 @@ export interface MatchedFace {
   readonly family: string;
   readonly face: HarfBuzzFace;
   /** Whether the face's `unicode-range` holds a code point. */
-  covers(codePoint: number): boolean;
+  covers: (codePoint: number) => boolean;
 }
 
 export interface FaceSet {

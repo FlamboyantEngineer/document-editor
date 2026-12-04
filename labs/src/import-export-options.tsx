@@ -114,11 +114,11 @@ export interface TemplateToolsProps {
   readonly template: TemplateFile;
   readonly html: string;
   /** Opens a stored document as it is, replacing the open one. */
-  onOpen(file: DocumentFile, report: string): void;
+  onOpen: (file: DocumentFile, report: string) => void;
   /** Replaces the open document's state. */
-  onState(state: EditorState, report: string): void;
+  onState: (state: EditorState, report: string) => void;
   /** Reports what a tool found. */
-  onReport(report: string): void;
+  onReport: (report: string) => void;
 }
 
 /** The tools on the open document and the template. */

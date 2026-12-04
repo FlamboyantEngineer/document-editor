@@ -19,10 +19,10 @@ import type { EditorContext } from './editor-context.js';
 /** A value the editor shows last, such as its context, with a way to hear when it changes. */
 export interface ShownStore<T> {
   /** The value of the editor's last commit. */
-  get(): T;
+  get: () => T;
   /** The value of the editor's latest render, for the parts that follow it at once. */
   drawn(): T;
-  subscribe(listener: () => void): () => void;
+  subscribe: (listener: () => void) => () => void;
 }
 
 type EditorStore = ShownStore<EditorContext>;

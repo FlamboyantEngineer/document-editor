@@ -21,7 +21,7 @@ export interface ExportRequest {
   /** The document as stored, as the editor shows it now. */
   readonly content: DocumentFile;
   /** The document's print snapshot, once its pages have settled and their images and fonts loaded. */
-  snapshot(options?: ExportSnapshotOptions): Promise<string>;
+  snapshot: (options?: ExportSnapshotOptions) => Promise<string>;
   /** Aborted when the editor unmounts or a React Activity hides it. */
   readonly signal: AbortSignal;
 }

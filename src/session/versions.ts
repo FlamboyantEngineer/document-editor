@@ -105,7 +105,7 @@ export interface DocumentVersions<R> {
     options: { returnTo: R; compareWith?: string | null | undefined },
   ): Promise<HostResult<HistoricalView<R>>>;
   /** Commits the editor state of the version shown, such as a new selection: the view's `onStateChange`. */
-  updateView(update: SessionStateUpdate): void;
+  updateView: (update: SessionStateUpdate) => void;
   /**
    * Ends the historical view, and any version still being read, giving back what the reader had
    * before it; null when none shows.

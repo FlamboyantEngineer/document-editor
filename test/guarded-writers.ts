@@ -33,7 +33,7 @@ export interface WriterRights extends GuardPermissions {
 export interface GuardedWriter {
   readonly state: EditorState;
   /** Makes a local change as the editor's dispatch body makes it. */
-  dispatch(tr: Transaction): void;
+  dispatch: (tr: Transaction) => void;
   /** Makes a local change as it is, as a writer's own client could send it. */
   raw(tr: Transaction): void;
   /** Puts the caret, or a selection, at document positions. */

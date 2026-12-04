@@ -28,7 +28,7 @@ export interface BlockTextLayout {
   /** A text's width in a block's font, such as a display equation's automatic number. */
   textWidth(text: string, node: ProseMirrorNode, scope?: string | null): number;
   /** A text's width in a list of contents level's font, as its row sizes it. */
-  contentsTextWidth(text: string, level: ContentsTextLevel): number;
+  contentsTextWidth: (text: string, level: ContentsTextLevel) => number;
   /** A list of contents' title or empty message on lines. */
   layoutContentsText(text: string, place: ContentsTextPlace): ContentsTextLayout;
 }

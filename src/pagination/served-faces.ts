@@ -10,7 +10,7 @@ import { addFontGenerics, familyKey, uniqueFontFaces } from '../utils/font-keys.
 /** The files and local family names in one rendering of the template. */
 export interface ServedFontDrawing {
   readonly files: FontFiles;
-  drawnFamily(family: string): string;
+  drawnFamily: (family: string) => string;
   /** The files under both their served names and the aliases this template draws with. */
   drawnFiles(): FontFiles;
   /** Gives up older registrations once the surface has applied this drawing's family names. */
@@ -26,9 +26,9 @@ interface RegisteredFamily {
 
 interface ServedFaces {
   readonly generics: Readonly<Record<string, string>>;
-  isServed(family: string): boolean;
-  files(): FontFiles;
-  drawing(): ServedFontDrawing;
+  isServed: (family: string) => boolean;
+  files: () => FontFiles;
+  drawing: () => ServedFontDrawing;
   add(faces: readonly ReadFace[], generics?: FontFiles['generics']): Promise<boolean>;
   destroy(): void;
 }

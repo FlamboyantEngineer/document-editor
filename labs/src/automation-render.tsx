@@ -30,7 +30,7 @@ export interface RenderToolsProps {
   /** The address a print server reaches for each image the document shows, or null to keep it. */
   readonly printImage: (src: string) => string | null;
   /** Shows what a tool read. */
-  show(output: unknown): void;
+  show: (output: unknown) => void;
 }
 
 type Markup = 'all' | 'final' | 'original';

@@ -19,7 +19,7 @@ interface CaptionNumbers {
    * caption without text, or linked code's own; none when it shows none. A caption numbered as
    * another, such as one typed in, is labelled with the other's number and its own text, `shown`.
    */
-  labelOf(caption: ProseMirrorNode, shown?: ProseMirrorNode): string | undefined;
+  labelOf: (caption: ProseMirrorNode, shown?: ProseMirrorNode) => string | undefined;
   /** A caption's label without the separator, which its text decides; none when it shows none. */
   numberOf(caption: ProseMirrorNode): string | undefined;
   /** Every caption's label, in the document's order, as one key. */

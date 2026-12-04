@@ -12,7 +12,7 @@ export const CONNECTING: SessionConnection = {
 export function createRoomPause(
   run: RoomRun,
   flush: () => Promise<boolean>,
-  { join, leave }: { join(run: RoomRun): Promise<boolean>; leave(run: RoomRun): void },
+  { join, leave }: { join: (run: RoomRun) => Promise<boolean>; leave: (run: RoomRun) => void },
 ): Pick<DocumentSession, 'suspend' | 'resume'> {
   const { signal, stores } = run;
   let suspended = false;

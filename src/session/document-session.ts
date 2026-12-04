@@ -141,7 +141,7 @@ export interface DocumentSession {
    */
   readonly reloads: ValueStore<RoomReloadNotice | null>;
   /** Commits an editor state: the editor's `onStateChange`. */
-  update(update: SessionStateUpdate): void;
+  update: (update: SessionStateUpdate) => void;
   /** Pins another template, or another revision of it, which is then a change to save. */
   setTemplate(pin: TemplatePin | null): Promise<boolean>;
   /** Settles one of `conflicts` by the reader's choice, by its block's element id. */

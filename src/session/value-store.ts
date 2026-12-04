@@ -2,9 +2,9 @@
 
 /** A value now, and its changes. */
 export interface ValueStore<T> {
-  get(): T;
+  get: () => T;
   /** Calls `listener` whenever the value changes, until the returned function is called. */
-  subscribe(listener: (value: T) => void): () => void;
+  subscribe: (listener: (value: T) => void) => () => void;
 }
 
 /** A store a session writes: `set` replaces the value and tells the listeners when it changed. */

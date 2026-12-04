@@ -9,7 +9,7 @@ export interface PendingEdits {
    * returns its release. The commit changes the document through the editor, as committing the
    * edit there does, or does nothing when nothing is held back.
    */
-  hold(commit: () => void): () => void;
+  hold: (commit: () => void) => () => void;
   /** Runs every held commit. */
   commit(): void;
 }
