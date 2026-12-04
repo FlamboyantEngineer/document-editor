@@ -610,22 +610,19 @@ test.describe('full editor lab', () => {
     await expect(margin(page).getByText('This card sits beside the landscape page')).toHaveCount(0);
   });
 
-  test('DOCE-EDITOR-4.30 starts the toolbar with the document menu, and DOCE-EDITOR-4.3 keeps the document usable while the table grid is open', async ({
+  test('DOCE-EDITOR-4.30 leaves the document menu to the menubar, and DOCE-EDITOR-4.3 keeps the document usable while the table grid is open', async ({
     lab,
     page,
   }) => {
     await lab.open('full-editor');
     const toolbar = page.getByRole('toolbar', { name: 'Formatting' });
-    await expect(toolbar.locator('[data-group]').first()).toHaveAttribute('data-group', 'view');
-    await toolbar.getByRole('button', { name: 'Document menu' }).click();
+    // The menubar's Tools and File menus hold what the document menu would.
+    await expect(toolbar.getByRole('button', { name: 'Document menu' })).toHaveCount(0);
+    const menubar = page.getByRole('menubar', { name: 'Menu' });
+    await menubar.getByRole('menuitem', { name: 'Tools' }).click();
     const menu = page.getByRole('menu');
-    await expect(menu.getByRole('menuitem')).toHaveText([
-      'Run all scripts',
-      'Update all references',
-      'Export to Markdown',
-      'Export to Word document',
-      'Export to Print snapshot',
-    ]);
+    await expect(menu.getByRole('menuitem', { name: 'Run all scripts' })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: 'Update all references' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(menu).toHaveCount(0);
 

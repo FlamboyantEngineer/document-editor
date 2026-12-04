@@ -114,8 +114,8 @@ test.describe('focus after a menu', () => {
     const document = page.getByRole('textbox', { name: 'Sample document' });
     const toolbar = page.getByRole('toolbar', { name: 'Formatting' });
     await content(page).locator('p').first().click();
-    await toolbar.getByRole('button', { name: 'Document menu' }).click();
-    await expect(page.getByRole('menu', { name: 'Document menu' })).toBeVisible();
+    await toolbar.getByRole('button', { name: 'Figure' }).click();
+    await expect(page.getByRole('menu', { name: 'Figure' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(document).toBeFocused();
     await toolbar.getByRole('button', { name: /Text style/ }).click();
@@ -137,10 +137,10 @@ test.describe('focus after a menu', () => {
     const toolbar = page.getByRole('toolbar', { name: 'Formatting' });
     await content(page).locator('p').first().click();
     await page.keyboard.press('Alt+F10');
-    const trigger = toolbar.getByRole('button', { name: 'Document menu' });
+    const trigger = toolbar.getByRole('button', { name: 'Figure' });
     await trigger.focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('menu', { name: 'Document menu' })).toBeVisible();
+    await expect(page.getByRole('menu', { name: 'Figure' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(trigger).toBeFocused();
     // Still there a moment later.
