@@ -10,6 +10,7 @@ export default defineConfig({
       'src/collab/room-change-guard.test.ts',
       'src/collab/room-change-guard-perf.test.ts',
       'src/engine/edit-lock-perf.test.ts',
+      'src/engine/comment-anchors-perf.test.ts',
     ],
     exclude: [],
     maxWorkers: 1,

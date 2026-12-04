@@ -8,6 +8,7 @@ export default defineConfig({
       'src/collab/room-change-guard.test.ts',
       'src/collab/room-change-guard-perf.test.ts',
       'src/engine/edit-lock-perf.test.ts',
+      'src/engine/comment-anchors-perf.test.ts',
     ],
     setupFiles: ['test/setup.ts'],
     // Each file runs in its own VM context: a fresh jsdom window and a fresh module graph, React Aria
