@@ -94,9 +94,10 @@ export function LinkDialog({ view, labels, onClose }: DialogProps) {
           }}
           errorMessage={refused ? labels.linkAddressInvalid : undefined}
           onFocus={(event) => {
-            if (selected.current || !(event.target instanceof HTMLInputElement)) return;
+            const field = event.target as Partial<HTMLInputElement>;
+            if (selected.current || typeof field.select !== 'function') return;
             selected.current = true;
-            event.target.select();
+            field.select();
           }}
           onKeyDown={(event) => {
             if (event.key !== 'Enter') return;
