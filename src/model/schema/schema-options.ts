@@ -24,6 +24,11 @@ export interface DocumentSchemaOptions {
   /** The text a new page footer holds until its template sets one. */
   footerPlaceholder?: string | undefined;
   /**
+   * The name assistive technology reads for a checklist item's box, a checkbox ticked or not, before
+   * the item's text. Defaults to `Done`.
+   */
+  checklistBoxLabel?: string | undefined;
+  /**
    * The address a stored file asset's snapshot is previewed at, such as a figure's or a template
    * image's; an empty string when the host has none. `asOf` is the time the document shows its
    * assets as of (`assetsAsOf`). Defaults to none, so only figures with an address of their own
@@ -59,6 +64,7 @@ export function resolveSchemaOptions(options: DocumentSchemaOptions = {}): Resol
     mentionClass: options.mentionClass ?? 'de-mention',
     headerPlaceholder: options.headerPlaceholder ?? 'Header (Template)',
     footerPlaceholder: options.footerPlaceholder ?? 'Footer (Template)',
+    checklistBoxLabel: options.checklistBoxLabel ?? 'Done',
     assetPreviewUrl: options.assetPreviewUrl ?? (() => ''),
     assetsAsOf: options.assetsAsOf ?? (() => null),
     referenceTypes: options.referenceTypes ?? [],
