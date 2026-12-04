@@ -172,11 +172,18 @@ As Tab stays in the document, the shortcut table's region keys (DOCE-EDITOR-6.2)
 Implementation: `src/components/document-editor/chrome-regions.ts`, `src/components/document-editor/document-focus.ts`, `src/components/document-editor/selection-toolbar.tsx`, `src/engine/shortcuts.ts`
 Verification: `src/engine/shortcuts.test.ts`, `e2e/chrome-keys.spec.ts`
 
+### DOCE-EDITING-2.15 - Leaving a table or code block that ends the body
+
+A table or code block that is the last block of a page's content or of an unpaged section, which nothing follows for the caret to move to, shall not hold the caret. ArrowDown on the last drawn line of its last row (any cell of that row) or of its code, and a press in the empty space below it on its page, in the page's content or on the page under the content (as the web view's page, whose content is as tall as its blocks, has), when its last row or line is that page's last text, shall add an empty paragraph after it and put the caret there, as "Add paragraph after" does, an ordinary edit of the writer's. Where its caption is drawn below the block, as a template may place it, ArrowDown goes to the caption first and leaves from the caption's last line. Nothing changes with Shift, Alt, Ctrl or Meta, while composing, with a selection that is not a caret, in a document that cannot be edited, or where the edit lock holds the place after the block. `createObjectExits`, which the editing installs before the table keys (priority 849), handles the key and, in the web view, the press; on pages the press below content (DOCE-PAGINATION-7.21) adds the paragraph.
+
+Implementation: `src/engine/object-exits.ts`, `src/engine/object-plugins.ts`, `src/pagination/page-caret.ts`
+Verification: `src/engine/object-exits.test.ts`, `e2e/table-exits.spec.ts`
+
 ## DOCE-EDITING-3 - Installing editing
 
 ### DOCE-EDITING-3.1 - The editing extension
 
-`createDocumentEditingExtension(options)` shall contribute the history (priority 100), the edit lock when given the template or a lock (470, DOCE-EDITING-4.2), the element ids (480), footnotes (490, DOCE-FOOTNOTES-1.3), the footnote numbers its view draws (491, DOCE-FOOTNOTES-2.2), the comment being started (495, DOCE-COMMENTS-1.6), typeset math (500, DOCE-OBJECTS-1.7), code line numbers and signatures (505, DOCE-OBJECTS-3), the clipboard (510, DOCE-EDITING-5.1), deleting across homes in place (511, DOCE-EDITING-2.10), script blocks (512, DOCE-OBJECTS-4.3), embeds (513, DOCE-EMBEDS-2.1), custom styles when given the template (515, DOCE-TEMPLATES-7.1), numbered paragraphs when given the template (516, DOCE-NUMBERING-6.1), the typing shortcuts unless `typingRules` is false (835, DOCE-EDITING-6), typed variable tokens (840, DOCE-TEMPLATES-8.3), keeping tables within the page when given the template (845, DOCE-TABLES-3.7), table editing (850), the gap cursor (860), the paging keys (880, DOCE-EDITING-2.13) and the keymaps (900) to a kit, leaving the history out with `history: false` for an editor that keeps its own, such as a collaborative one. `createDocumentEditing(schema, options)` gives the same plugins, in the same order, without a kit.
+`createDocumentEditingExtension(options)` shall contribute the history (priority 100), the edit lock when given the template or a lock (470, DOCE-EDITING-4.2), the element ids (480), footnotes (490, DOCE-FOOTNOTES-1.3), the footnote numbers its view draws (491, DOCE-FOOTNOTES-2.2), the comment being started (495, DOCE-COMMENTS-1.6), typeset math (500, DOCE-OBJECTS-1.7), code line numbers and signatures (505, DOCE-OBJECTS-3), the clipboard (510, DOCE-EDITING-5.1), deleting across homes in place (511, DOCE-EDITING-2.10), script blocks (512, DOCE-OBJECTS-4.3), embeds (513, DOCE-EMBEDS-2.1), custom styles when given the template (515, DOCE-TEMPLATES-7.1), numbered paragraphs when given the template (516, DOCE-NUMBERING-6.1), the typing shortcuts unless `typingRules` is false (835, DOCE-EDITING-6), typed variable tokens (840, DOCE-TEMPLATES-8.3), keeping tables within the page when given the template (845, DOCE-TABLES-3.7), leaving a table or code block that ends the body (849, DOCE-EDITING-2.15), table editing (850), the gap cursor (860), the paging keys (880, DOCE-EDITING-2.13) and the keymaps (900) to a kit, leaving the history out with `history: false` for an editor that keeps its own, such as a collaborative one. `createDocumentEditing(schema, options)` gives the same plugins, in the same order, without a kit.
 
 Implementation: `src/engine/document-editing.ts`, `src/engine/tables.ts`, `src/engine/variable-tokens.ts`, `src/engine/typing-rules.ts`
 Verification: `src/engine/document-editing.test.ts`
@@ -216,8 +223,10 @@ Verification: `src/engine/hot-path.test.ts`
 
 An undo or a redo of the history is a writer's change, so one that would change a position locked since is refused, and the history, which a refused change leaves as it was, offers the same one again: undo stops at that change until the lock opens. `undoCommand` and `redoCommand`, run on the history under a lock, shall then dispatch no such change but a transaction that reports it to the lock (`editLockKey` meta, `undo` or `redo`), still handling their key, and asked without a dispatch they shall answer false from then on, so a control that asks shows undo as unavailable, until a change the history records gives it another to offer. The lock's state holds what it refused (`refused`).
 
-Implementation: `src/engine/edit-lock.ts`, `src/engine/undo-commands.ts`
-Verification: `src/engine/edit-lock.test.ts`, `src/engine/undo-commands.test.ts`
+A range is checked in time that grows with its length, not with its length times the document's: a lock that knows its shape answers a run of positions at once (`withRangeForm`), as asking each position would, as the locked sections (`lockedTemplateSections`) do by the sections the run reaches and `anyLock` does by its locks; any other lock is asked position by position. An undo or redo the lock let through is not checked again when it is dispatched. Bold over a whole document of 600 blocks, and its undo, take at most 2.2 times as long as over 360 blocks.
+
+Implementation: `src/engine/edit-lock.ts`, `src/engine/undo-commands.ts`, `src/engine/template-sync.ts`
+Verification: `src/engine/edit-lock.test.ts`, `src/engine/undo-commands.test.ts`, `src/engine/edit-lock-ranges.test.ts`, `src/engine/edit-lock-perf.test.ts`
 
 ### DOCE-EDITING-4.2 - Locked sections by default
 

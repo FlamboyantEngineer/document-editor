@@ -18,6 +18,7 @@ import { takeKey } from '../../engine/taken-keys.js';
 import { documentDirection } from '../../model/index.js';
 import { keepInputAfterFocus } from '../../utils/dom-selection.js';
 import { createHooks } from '../../utils/hooks.js';
+import { followLinkClick } from '../../utils/link-opening.js';
 import { DocumentComments } from '../document-comments/document-comments.js';
 import { AbbreviationTip } from './abbreviation-tip.js';
 import { useCommentedDocument, useCommentsProps } from './body-comments.js';
@@ -58,16 +59,36 @@ import {
 } from './use-paged-projection.js';
 import { useWritingDecorations } from './writing-decorations.js';
 
-// The body's handlers: the held selection's, and the comments', which follow presses and clicks in
-// the document: a click back into the page puts a thread being started away, and one on commented
-// text goes to its thread.
-function useBodyHandlers(pointer: CommentRefs['commentPointerRef']) {
+// The body's slots, in the editor's hooks.
+const hooks = createHooks('document-editor', ['body', 'content']);
+
+// Whether a link is in the document itself, rather than in the comments or the host's chrome.
+const inDocument = (link: Element) => link.closest(`.${hooks.slot('content').className}`) !== null;
+
+// A list of contents' citation rows open in an edited document too (DOCE-CONTENTS-2.11).
+const inContents = (link: Element) => link.closest('.de-contents') !== null;
+
+// The body's handlers: the held selection's; the links', which the browser never follows in place
+// of the host's page, and which a click opens in a read document (DOCE-EDITOR-3.10); and the
+// comments', which follow presses and clicks in the document: a click back into the page puts a
+// thread being started away, and one on commented text goes to its thread.
+function useBodyHandlers(pointer: CommentRefs['commentPointerRef'], props: DocumentEditorProps) {
   const { held, handlers } = useHeldSelection();
+  const { editable = true, links } = props;
+  const onLink = (event: ReactMouseEvent<HTMLElement>) =>
+    followLinkClick(event.nativeEvent, {
+      owner: event.currentTarget,
+      opens: editable ? inContents : () => true,
+      links,
+      owns: inDocument,
+    });
   return {
     held,
     handlers: {
       ...handlers,
       onPointerDown: (event: ReactPointerEvent) => pointer.current?.down(event),
+      onClickCapture: onLink,
+      onAuxClickCapture: onLink,
       onClick: (event: ReactMouseEvent) => pointer.current?.click(event),
     },
   };
@@ -75,9 +96,6 @@ function useBodyHandlers(pointer: CommentRefs['commentPointerRef']) {
 
 // The view's decorations while no writing helper draws.
 const noDecorations = () => DecorationSet.empty;
-
-// The body's slots, in the editor's hooks.
-const hooks = createHooks('document-editor', ['body', 'content']);
 
 /** What the editor body reads. */
 interface EditorBodyProps {
@@ -270,7 +288,7 @@ export function EditorBody({
 }: EditorBodyProps) {
   const { startCommentRef, openThreadRef, commentPointerRef } = commentRefs;
   const { onStateChange, editable = true, suggesting = false } = props;
-  const { held, handlers: bodyHandlers } = useBodyHandlers(commentPointerRef);
+  const { held, handlers: bodyHandlers } = useBodyHandlers(commentPointerRef, props);
   const viewProps = useBodyViewProps({ props, labels, startCommentRef, onDialog, menuKeys, held });
   useReadOnlyCommentKey(view, startCommentRef, isCommentsOnly(props));
   const engineProps = useEngineProps(props, { engine, paged, viewProps });

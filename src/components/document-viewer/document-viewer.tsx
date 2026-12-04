@@ -5,7 +5,7 @@
 // elements, and every number is the one the engine laid the pages out with, whichever pages are
 // drawn.
 
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import type { PagesLayout } from '../../document/pages-layout.js';
 import {
   drawLayoutPages,
@@ -13,9 +13,11 @@ import {
   VIEW_CLASSES,
 } from '../../document/print-pages.js';
 import { printElement, printHtml } from '../../document/print-tree.js';
+import type { LinkAdapter } from '../../host/index.js';
 import { type TemplateFile, templateProperties } from '../../model/index.js';
 import { createHooks } from '../../utils/hooks.js';
 import { isElement } from '../../utils/is-element.js';
+import { followLinkClick } from '../../utils/link-opening.js';
 import { watchNearbySheets } from './nearby-sheets.js';
 import { useViewerFonts } from './use-viewer-fonts.js';
 
@@ -35,6 +37,11 @@ export interface DocumentViewerProps {
   overscan?: number | undefined;
   /** The viewer's accessible name. */
   label?: string | undefined;
+  /**
+   * Opens the addresses the pages' links lead to; without it the viewer opens them in a new tab.
+   * The browser never follows a link in place of the host's page (DOCE-HOST-1.27).
+   */
+  links?: LinkAdapter | undefined;
   className?: string | undefined;
 }
 
@@ -247,6 +254,31 @@ function mountViewerPages(
   };
 }
 
+// Every link of the pages opens.
+const always = () => true;
+
+// Opens the pages' links to addresses, never in place of the host's page; fragment links are the
+// viewer's own (`followLinks`).
+function useAddressClicks(content: RefObject<HTMLElement | null>, links: LinkAdapter | undefined) {
+  const latest = useRef(links);
+  useEffect(() => {
+    latest.current = links;
+  });
+  useEffect(() => {
+    const element = content.current;
+    if (!element) return undefined;
+    const owns = (link: Element) => !link.getAttribute('href')?.startsWith('#');
+    const onClick = (event: MouseEvent) =>
+      followLinkClick(event, { owner: element, opens: always, links: latest.current, owns });
+    element.addEventListener('click', onClick, true);
+    element.addEventListener('auxclick', onClick, true);
+    return () => {
+      element.removeEventListener('click', onClick, true);
+      element.removeEventListener('auxclick', onClick, true);
+    };
+  }, [content]);
+}
+
 /**
  * A document's laid-out pages, read-only (DOCE-PAGINATION-13.6): `de-document-viewer` beside the
  * editor's root class, in the template's properties, around an element with the classes of the
@@ -268,6 +300,7 @@ export function DocumentViewer(props: DocumentViewerProps) {
     const element = content.current;
     return element ? mountViewerPages(element, drawing, overscan) : undefined;
   }, [drawing, overscan]);
+  useAddressClicks(content, props.links);
   return (
     <div
       {...hooks.root({

@@ -42,6 +42,7 @@ export {
   createContents,
 } from './contents.js';
 export { setContentsDepth, setContentsGroups } from './contents-commands.js';
+export { anyLock } from './edit-lock.js';
 export {
   inEmbeddedTable,
   isPresentationStep,
@@ -247,7 +248,6 @@ export {
 } from './tables.js';
 export type { SectionDrift } from './template-sync.js';
 export {
-  anyLock,
   lockedTemplateSections,
   syncTemplateSections,
   templateSectionDrift,

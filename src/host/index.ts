@@ -18,6 +18,7 @@ export type {
   HostError,
   HostResult,
   IdentityAdapter,
+  LinkAdapter,
   PermissionsAdapter,
   ReferenceSourceAdapter,
   ResolvedCode,

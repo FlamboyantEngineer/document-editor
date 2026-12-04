@@ -218,6 +218,13 @@ Verification: `src/engine/selection-actions.test.ts`
 Implementation: `src/host/pdf-export.ts`
 Verification: `src/host/pdf-export.test.ts`
 
+### DOCE-HOST-1.27 - Opening links
+
+A host that opens the addresses of the document's links itself shall pass a links adapter (`LinkAdapter`, the `links` prop of the editor and of the viewer): `open(address, event)` receives each web, mail or telephone address (`http`, `https`, `mailto` or `tel`) a reader opens, trimmed, with the click that asked for it, or null for the context menu's Open link, and opens it as the host chooses, such as in a new tab or in its own view of an address it serves. Without one, the editor and the viewer open the address in a new tab with no opener and no referrer (`openLink`). A fragment, a relative address or another scheme opens nothing. The browser never follows a link of the document in place of the host's page.
+
+Implementation: `src/host/adapters.ts`, `src/utils/link-opening.ts`, `src/components/document-viewer/document-viewer.tsx`
+Verification: `src/utils/link-opening.test.ts`, `src/components/document-viewer/document-viewer.test.tsx`
+
 ## DOCE-HOST-2 - Capabilities
 
 ### DOCE-HOST-2.1 - Capabilities, not roles
