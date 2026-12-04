@@ -3,6 +3,7 @@
 // template gives and the reader ignores. The writer names its abstract numberings `Headings`,
 // `Paragraphs`, `Bullets` and `Numbers`; any other numbering is a list.
 
+import type { Writable } from '../../utils/writable.js';
 import { childElement, childElements, childValue, type XmlElement } from '../xml-read.js';
 
 /** What a paragraph's numbering makes it. */
@@ -77,15 +78,22 @@ function startOf(value: string | null): number | null {
   return Number.isSafeInteger(start) && start >= 0 ? start : null;
 }
 
+// A numbering level's format, first number and the paragraph style it numbers.
+function levelOf(level: XmlElement): Level {
+  const read: Writable<Level> = {
+    format: childValue(level, 'w:numFmt') ?? 'decimal',
+    start: startOf(childValue(level, 'w:start')) ?? 1,
+  };
+  const style = childValue(level, 'w:pStyle');
+  if (style) read.style = style;
+  return read;
+}
+
 const levelsOf = (element: XmlElement) =>
   new Map(
     childElements(element, 'w:lvl').map((level): [number, Level] => [
       Number(level.attrs['w:ilvl'] ?? 0),
-      {
-        format: childValue(level, 'w:numFmt') ?? 'decimal',
-        start: startOf(childValue(level, 'w:start')) ?? 1,
-        ...(childValue(level, 'w:pStyle') ? { style: childValue(level, 'w:pStyle') ?? '' } : {}),
-      },
+      levelOf(level),
     ]),
   );
 
@@ -109,13 +117,10 @@ export function readNumbering(root: XmlElement | null): DocxNumbering {
             const start =
               startOf(childValue(override, 'w:startOverride')) ??
               startOf(childValue(level, 'w:start'));
-            return [
-              Number(override.attrs['w:ilvl'] ?? 0),
-              {
-                ...(format ? { format } : {}),
-                ...(start === null ? {} : { start }),
-              },
-            ];
+            const overridden: Writable<Partial<Level>> = {};
+            if (format) overridden.format = format;
+            if (start !== null) overridden.start = start;
+            return [Number(override.attrs['w:ilvl'] ?? 0), overridden];
           }),
         ),
       },

@@ -76,10 +76,9 @@ function closingTags(tokens: readonly Token[]): Map<number, number> {
 
 const linkMark = (token: Token): StoredMark => {
   const title = token.attrGet('title');
-  return {
-    type: 'link',
-    attrs: { href: token.attrGet('href') ?? '', ...(title ? { title } : {}) },
-  };
+  const attrs: NonNullable<StoredMark['attrs']> = { href: token.attrGet('href') ?? '' };
+  if (title) attrs.title = title;
+  return { type: 'link', attrs };
 };
 
 // A footnote's text: its paragraphs' content, one space between them, and the text of any other
@@ -109,7 +108,7 @@ function footnoteOf(token: Token, marks: readonly StoredMark[], context: InlineC
   const { id, label } = token.meta as { id: number; label?: string };
   if (context.inNote || label === undefined) return [textNode(`[^${label ?? ''}]`, marks)];
   const content = noteContent(id, context);
-  return [{ type: 'footnote', ...(content.length ? { content } : {}) }];
+  return [content.length ? { type: 'footnote', content } : { type: 'footnote' }];
 }
 
 function htmlOf(token: Token, context: InlineContext): StoredNode[] {
@@ -144,7 +143,10 @@ function imageOf(token: Token, context: InlineContext): StoredNode[] {
     return [];
   }
   const alt = imageDescription(token.children ?? []);
-  const attrs = { src, ...(alt ? { alt } : {}), width: size.width, height: size.height };
+  const attrs: NonNullable<StoredNode['attrs']> = { src };
+  if (alt) attrs.alt = alt;
+  attrs.width = size.width;
+  attrs.height = size.height;
   return [{ type: 'image', attrs }];
 }
 

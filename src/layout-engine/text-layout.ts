@@ -6,6 +6,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { TemplateFile } from '../model/format/template-format.js';
 import type { CodeLineNumbers } from '../model/pagination/code-lines.js';
 import type { FontStacks } from '../model/templates/template-text-properties.js';
+import type { Writable } from '../utils/writable.js';
 import { labelInput, leadingItem, leadReserved, withLabelBoxes } from './block-lead.js';
 import type { BodyVariables } from './body-variables.js';
 import { codeGutterWidth } from './code-gutter.js';
@@ -260,11 +261,11 @@ function laidExtras({
   hidden: readonly (readonly [number, number])[];
   continued: { readonly text: string } | null;
 }): Partial<LineTable> {
-  return {
-    ...(starts.inset ? { inset: starts.inset } : {}),
-    ...(hidden.length ? { hidden } : {}),
-    ...(continued ? { text: continued.text } : {}),
-  };
+  const extras: Writable<Partial<LineTable>> = {};
+  if (starts.inset) extras.inset = starts.inset;
+  if (hidden.length) extras.hidden = hidden;
+  if (continued) extras.text = continued.text;
+  return extras;
 }
 
 /** What laying a text block out reads, made once per engine. */

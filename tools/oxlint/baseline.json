@@ -2135,7 +2135,6 @@
   },
   "src/engine/contents-view.ts": {
     "quality(no-array-filter-map)": 2,
-    "quality(no-conditional-empty-object-spread)": 3,
     "quality(no-known-value-widening)": 2,
     "typescript(no-unsafe-type-assertion)": 3
   },
@@ -2799,9 +2798,6 @@
   "src/engine/version-deleted-words.ts": {
     "quality(no-conditional-empty-object-spread)": 2
   },
-  "src/engine/version-deletions.ts": {
-    "quality(no-conditional-empty-object-spread)": 3
-  },
   "src/engine/version-objects.test.ts": {
     "anti-slop(no-unknown-parameters)": 2,
     "quality(no-chained-type-assertions)": 3,
@@ -2907,9 +2903,6 @@
   },
   "src/import/docx/docx-notes.ts": {
     "unicorn(consistent-function-scoping)": 1
-  },
-  "src/import/docx/docx-numbering.ts": {
-    "quality(no-conditional-empty-object-spread)": 3
   },
   "src/import/docx/docx-package.test.ts": {
     "quality(no-known-value-widening)": 1
@@ -3142,7 +3135,6 @@
     "unicorn(consistent-function-scoping)": 8
   },
   "src/layout-engine/text-layout.ts": {
-    "quality(no-conditional-empty-object-spread)": 3,
     "quality(no-known-value-widening)": 2
   },
   "src/layout-engine/text-runs.test.ts": {
@@ -3405,7 +3397,6 @@
     "unicorn(consistent-function-scoping)": 2
   },
   "src/model/format/markdown-read-inline.ts": {
-    "quality(no-conditional-empty-object-spread)": 3,
     "quality(no-known-value-widening)": 1,
     "typescript(no-unsafe-type-assertion)": 4
   },
