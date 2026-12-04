@@ -35,6 +35,7 @@ import {
   showsCellSelection,
 } from './selection-mirror.js';
 import type { TypingProbe } from './typing-probe.js';
+import type { TypingReveal } from './typing-reveal.js';
 
 /** Marks the transactions the projection takes: a layout's, or a canonical change mirrored. */
 const PROJECTION_META = 'projection-view';
@@ -56,6 +57,8 @@ export interface Session {
   destroyed: boolean;
   readonly edits: ReturnType<typeof settleEdits>;
   readonly probe: TypingProbe;
+  /** Brings the caret into view after typed text, which the pages take without a scroll. */
+  reveal?: TypingReveal | undefined;
   readonly pace: LayoutPace;
   canonical: EditorState;
   projection: EditorState;
@@ -266,18 +269,14 @@ export function layout(session: Session): void {
   else if (result === 'failed') readiness.fail();
   else if (result) {
     readiness.laidOut(() => isIdle(session));
+    session.reveal?.laidOut();
     session.options.onLayout?.(result);
   }
 }
 
 // Whether no layout is due: none scheduled, no edit waiting and nothing the pages wait for.
-export function isIdle({
-  cancelLayout,
-  cancelComposition,
-  edits,
-  pace,
-  options,
-}: Session): boolean {
+export function isIdle(session: Session): boolean {
+  const { cancelLayout, cancelComposition, edits, pace, options } = session;
   return (
     !cancelLayout &&
     !cancelComposition &&
@@ -367,6 +366,7 @@ function routeInput(session: Session, tr: Transaction): void {
     const ctr = routeColumnWidth(tr, session);
     return ctr ? dispatchCanonical(session, ctr) : refuse(session);
   }
+  session.reveal?.typed();
   syncSelection(session);
   const replacement = routeBodyReplacement(tr, session.canonical);
   if (replacement) return dispatchCanonical(session, replacement);
@@ -378,7 +378,7 @@ function routeInput(session: Session, tr: Transaction): void {
   // The pages now show the routed document, which the canonical state takes next.
   session.shown = routed.canonical.doc;
   // The mirror carries the edit's meta and not its scroll: scrolling to the caret reads its place,
-  // a layout, on each typed key.
+  // a layout, on each typed key. The caret is brought into view on the next frame (`reveal`).
   copyMeta(tr, routed.projection);
   take(session, routed.projection);
   const made = send(session, routed.canonical);

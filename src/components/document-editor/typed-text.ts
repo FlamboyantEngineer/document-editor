@@ -2,9 +2,10 @@
 // browser's `beforeinput`, rather than letting the browser write it into the page and reading the
 // change back. Where the browser writes a character beside a fragment's edge depends on the
 // browser, and a character it writes into a drawing the view ignores would be lost. Composition
-// keeps the browser's own input.
+// keeps the browser's own input. The web layout inserts typed text the same way, so it asks to show
+// the caret as every other edit does (DOCE-EDITING-2.12).
 
-import type { EditorView } from 'prosemirror-view';
+import type { EditorProps, EditorView } from 'prosemirror-view';
 import { readDomSelection } from '../../utils/dom-selection.js';
 
 // The controls a host's node view may draw that take typing of their own.
@@ -43,4 +44,20 @@ export function insertTypedText(view: EditorView, event: InputEvent): boolean {
   );
   if (!handled) view.dispatch(insert().scrollIntoView());
   return true;
+}
+
+/**
+ * View props whose `beforeinput` inserts typed text (`insertTypedText`) once their own handler
+ * leaves the event: the web layout's, whose engine would insert it without showing the caret.
+ */
+export function withTypedText<Props extends EditorProps>(props: Props): Props {
+  const handlers = props.handleDOMEvents;
+  return {
+    ...props,
+    handleDOMEvents: {
+      ...handlers,
+      beforeinput: (view: EditorView, event: InputEvent) =>
+        handlers?.beforeinput?.(view, event) === true || insertTypedText(view, event),
+    },
+  };
 }

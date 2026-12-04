@@ -43,6 +43,7 @@ import { useStaleScripts } from './script-entries.js';
 import { suggestionAuthor } from './suggestion-policy.js';
 import { TableHandles } from './table-handles.js';
 import { type MenuKeys, menuTakesKey } from './trigger-menu.js';
+import { withTypedText } from './typed-text.js';
 import {
   READ_SELECTION_FIRST,
   SelectionFirst,
@@ -232,7 +233,7 @@ function useEngineProps(
   const projection = paged?.projection ?? null;
   const events = useProjectionEvents(projection, engine.events);
   const shownProps = useMemo(
-    () => canonicalViewProps(viewProps, projection),
+    () => (projection ? canonicalViewProps(viewProps, projection) : withTypedText(viewProps)),
     [viewProps, projection],
   );
   const dispatchTransaction = useMemo(

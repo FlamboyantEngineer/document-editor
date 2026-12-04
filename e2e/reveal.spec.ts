@@ -211,6 +211,69 @@ test.describe('the caret and matches come into view', () => {
   });
 });
 
+// Whether the caret shows inside the document's scrolling area.
+async function caretInView(page: Page) {
+  const frame = await scroller(page).boundingBox();
+  const caret = await caretBox(page);
+  return Boolean(frame && caret && caret.top >= frame.y && caret.bottom <= frame.y + frame.height);
+}
+
+// Switches the lab's document to the web layout, unless it stays on pages.
+async function showLayout(page: Page, layout: 'pages' | 'web') {
+  if (layout === 'pages') return;
+  await page.getByRole('button', { name: 'Web view' }).click();
+  await expect(page.locator('.de-document-editor')).toHaveAttribute('data-layout', 'web');
+}
+
+test.describe('typed text keeps the caret in view', () => {
+  for (const layout of ['pages', 'web'] as const) {
+    test(`DOCE-EDITING-2.12 follows typed text that wraps past the bottom edge, ${layout}`, async ({
+      lab,
+      page,
+    }) => {
+      await lab.open('document-editor');
+      await showLayout(page, layout);
+      const block = content(page).locator('p').nth(2);
+      // The block's last line rests on the bottom edge of the scrolling area.
+      await block.scrollIntoViewIfNeeded();
+      const frame = await scroller(page).boundingBox();
+      const box = await block.boundingBox();
+      if (!frame || !box) throw new Error('No document on screen');
+      const below = box.y + box.height - (frame.y + frame.height) + 2;
+      await scroller(page).evaluate((element, by) => element.scrollBy(0, by), below);
+      const shown = await block.boundingBox();
+      if (!shown) throw new Error('No block on screen');
+      await page.mouse.click(shown.x + 40, shown.y + shown.height - 8);
+      await page.keyboard.press('End');
+      const top = await scroller(page).evaluate((element) => element.scrollTop);
+      for (let line = 0; line < 5; line += 1) {
+        await page.keyboard.type(' typing more words here until the line wraps', { delay: 5 });
+        await expect.poll(() => caretInView(page)).toBe(true);
+      }
+      expect(await scroller(page).evaluate((element) => element.scrollTop)).toBeGreaterThan(top);
+      expect(await outerScroll(page)).toEqual([0, 0, 0, 0]);
+    });
+
+    test(`DOCE-EDITING-2.12 brings the caret back with a letter or a space typed after scrolling away, ${layout}`, async ({
+      lab,
+      page,
+    }) => {
+      await lab.open('document-editor');
+      await showLayout(page, layout);
+      const heading = content(page).locator('h2').nth(1);
+      for (const key of ['x', 'Space']) {
+        await heading.scrollIntoViewIfNeeded();
+        await heading.click();
+        await page.keyboard.press('End');
+        await scroller(page).evaluate((element) => element.scrollBy(0, 2500));
+        await expect.poll(() => caretInView(page)).toBe(false);
+        await page.keyboard.press(key);
+        await expect.poll(() => caretInView(page)).toBe(true);
+      }
+    });
+  }
+});
+
 test.describe('paging keys', () => {
   // The document's scroll offsets.
   const offsets = (page: Page) =>
