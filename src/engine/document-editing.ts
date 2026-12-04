@@ -13,12 +13,18 @@ import {
 } from 'prosemirror-commands';
 import { gapCursor } from 'prosemirror-gapcursor';
 import { keymap } from 'prosemirror-keymap';
-import type { Node as ProseMirrorNode, Schema } from 'prosemirror-model';
+import type { Schema } from 'prosemirror-model';
 import { liftListItem, sinkListItem } from 'prosemirror-schema-list';
 import { type Command, NodeSelection, type Plugin, type Transaction } from 'prosemirror-state';
 import type { TelemetryAdapter } from '../host/index.js';
 import { findTemplateSection, type TemplateFile, templatePageMetrics } from '../model/index.js';
-import { addParagraphNear, deleteEmptyParagraph } from './block-keys.js';
+import {
+  addParagraphNear,
+  deleteEmptyParagraph,
+  leaveCodeBlock,
+  selectAtom,
+  selectMarker,
+} from './block-keys.js';
 import { BODY_EDGE_KEYS } from './body-edge.js';
 import { replaceBodyWithBreak } from './body-selection.js';
 import { bodySelectionView } from './body-selection-view.js';
@@ -136,36 +142,6 @@ const always =
     return true;
   };
 
-// The objects Backspace or Delete selects before deleting, beside the atoms: a figure and a table
-// with their captions, and a template block, which holds what its markup rendered.
-const CAPTIONED_OBJECTS = new Set(['figure', 'table_figure', 'dynamic_template']);
-
-// Whether a block beside a text block is an object Backspace or Delete selects before deleting: an
-// atom, such as an equation, a figure, or a table with its caption.
-const isObjectBlock = (node: ProseMirrorNode) =>
-  !node.isTextblock &&
-  !node.isInline &&
-  NodeSelection.isSelectable(node) &&
-  (node.isAtom || CAPTIONED_OBJECTS.has(node.type.name));
-
-// At the edge of a text block beside an object, Backspace or Delete selects the object first; a
-// second press deletes it.
-const selectAtom =
-  (side: -1 | 1): Command =>
-  (state, dispatch) => {
-    const { $from, empty } = state.selection;
-    if (!empty || !$from.parent.isTextblock) return false;
-    const offset = side < 0 ? 0 : $from.parent.content.size;
-    if ($from.parentOffset !== offset || $from.depth === 0) return false;
-    const pos = side < 0 ? $from.before() : $from.after();
-    const $edge = state.doc.resolve(pos);
-    const neighbour = side < 0 ? $edge.nodeBefore : $edge.nodeAfter;
-    if (!neighbour || !isObjectBlock(neighbour)) return false;
-    const at = side < 0 ? pos - neighbour.nodeSize : pos;
-    dispatch?.(state.tr.setSelection(NodeSelection.create(state.doc, at)).scrollIntoView());
-    return true;
-  };
-
 // The text blocks that are one line of text each: a footnote entry and a caption.
 const ONE_LINE = new Set(['footnote_entry', 'figure_caption', 'table_caption', 'code_caption']);
 
@@ -207,6 +183,7 @@ export function documentKeys(
       chainCommands(
         inOneLine,
         replaceBodyWithBreak(false),
+        leaveCodeBlock,
         newlineInCode,
         noteSplitSource(listKey(splitChecklistItem)),
         addParagraphNear,
@@ -218,6 +195,7 @@ export function documentKeys(
     Backspace: chainCommands(
       deleteAcrossHomes,
       deleteSelection,
+      selectMarker(-1),
       atOneLineEdge(-1),
       deleteEmptyListItem,
       selectAtom(-1),
@@ -227,6 +205,7 @@ export function documentKeys(
     Delete: chainCommands(
       deleteAcrossHomes,
       deleteSelection,
+      selectMarker(1),
       atOneLineEdge(1),
       deleteEmptyParagraph(1),
       selectAtom(1),

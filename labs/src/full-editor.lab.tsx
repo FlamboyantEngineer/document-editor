@@ -17,6 +17,7 @@ import {
   type DocumentEditorHandle,
   type DocumentMarkup,
   inlineCompletionItem,
+  type ZoomFit,
 } from '../../src/components/index.js';
 import {
   createAbbreviationHealth,
@@ -193,6 +194,9 @@ const DIAGRAMS = ASSETS && labDiagrams(ASSETS);
 
 // A provider that completes one sentence, as a language model would.
 // Whether the writer suggests, which a taken completion follows.
+// Below this width, in pixels, the lab opens with the pages fitted to the window's width.
+const NARROW_WINDOW = 600;
+
 const SUGGESTING = { current: false };
 // Tells the reader what the references found, once the lab shows.
 const NOTICES = { current: (message: string): void => void message };
@@ -407,6 +411,10 @@ function Lab() {
   const [restricted, setRestricted] = useState(false);
   const [markup, setMarkup] = useState<DocumentMarkup>('all');
   const [zoom, setZoom] = useState(100);
+  // A narrow window opens with the pages fitted to its width, as a host would on a phone.
+  const [zoomFit, setZoomFit] = useState<ZoomFit | undefined>(() =>
+    window.innerWidth < NARROW_WINDOW ? 'width' : undefined,
+  );
   const [collaborators, setCollaborators] = useState(false);
   const [panels, setPanels] = useState(true);
   const [authorship, setAuthorship] = useState(false);
@@ -576,6 +584,8 @@ function Lab() {
         find
         zoom={zoom}
         onZoomChange={setZoom}
+        zoomFit={zoomFit}
+        onZoomFitChange={setZoomFit}
         telemetry={host.telemetry}
         assets={ASSETS}
         diagrams={DIAGRAMS}

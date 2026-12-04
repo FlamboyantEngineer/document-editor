@@ -147,6 +147,26 @@ describe('typing shortcuts', () => {
     ]);
   });
 
+  it('DOCE-EDITING-6.1 makes a code block of a code fence ended by Enter, which Backspace takes back', () => {
+    const view = viewOf([paragraph()]);
+    type(view, '```');
+    expect(press(view, 'Enter')).toBe(true);
+    expect(shape(view.state.doc)).toEqual(['code_figure', 'code_caption:', 'code_block:']);
+    expect(view.state.selection.$from.parent.type.name).toBe('code_block');
+    expect(press(view, 'Backspace')).toBe(true);
+    expect(shape(view.state.doc)).toEqual(['paragraph:```']);
+
+    // Text after the fence is a paragraph's, which Enter splits.
+    const named = viewOf([paragraph('```js')], '```js');
+    press(named, 'Enter');
+    expect(shape(named.state.doc)).toEqual(['paragraph:```js', 'paragraph:']);
+
+    const off = viewOf([paragraph()], '', { typingRules: { blocks: false } });
+    type(off, '```');
+    press(off, 'Enter');
+    expect(shape(off.state.doc)).toEqual(['paragraph:```', 'paragraph:']);
+  });
+
   it('DOCE-EDITING-6.1 leaves a heading or code typed with a block mark as typed', () => {
     const heading = viewOf([{ type: 'heading', attrs: { level: 1 }, content: [] }]);
     type(heading, '- x');

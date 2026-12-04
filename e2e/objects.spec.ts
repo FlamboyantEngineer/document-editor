@@ -111,7 +111,7 @@ test.describe('objects', () => {
     await expect(caption.locator('.footnote-reference')).toHaveCount(1);
   });
 
-  test('DOCE-FOOTNOTES-1.3 DOCE-FOOTNOTES-1.4 deletes a footnote with Backspace after or on its marker and Delete before it', async ({
+  test('DOCE-FOOTNOTES-1.3 DOCE-FOOTNOTES-1.4 DOCE-EDITING-2.7 deletes a footnote with Backspace after or on its marker and Delete before it, selecting the marker first', async ({
     page,
   }) => {
     await newParagraph(page, 'Power', 'Drift is small');
@@ -125,8 +125,12 @@ test.describe('objects', () => {
       await entry.click({ button: 'right' });
       await item(page, 'Go to footnote reference').click();
     };
-    // Backspace after the marker deletes it, and its entry with it.
+    // Backspace after the marker selects it first (DOCE-EDITING-2.7); the next deletes it, and
+    // its entry with it.
     await toMarker();
+    await page.keyboard.press('Backspace');
+    await expect(marker).toHaveClass(/ProseMirror-selectednode/);
+    await expect(entry).toHaveCount(1);
     await page.keyboard.press('Backspace');
     await expect(marker).toHaveCount(0);
     await expect(entry).toHaveCount(0);
@@ -145,6 +149,8 @@ test.describe('objects', () => {
     await toMarker();
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('Delete');
+    await expect(marker).toHaveClass(/ProseMirror-selectednode/);
     await page.keyboard.press('Delete');
     await expect(marker).toHaveCount(0);
     await expect(entry).toHaveCount(0);

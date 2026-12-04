@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
 import { createEditLock } from '../../engine/index.js';
+import type { EditorZoom } from './document-status-bar.js';
 import { createEditorContext } from './editor-context.js';
 import { DEFAULT_EDITOR_LABELS } from './editor-labels.js';
 import { menubarMenus } from './menubar-menus.js';
@@ -34,7 +35,7 @@ function editItems(editable: boolean) {
 const linedUp = (entries: readonly MenuEntry[]) =>
   entries.every((entry) => entry.type === 'separator' || 'icon' in entry || entry.inset === true);
 
-function zoomEntries(value: number, levels: readonly number[]) {
+function zoomEntries(value: number, levels: readonly number[], fit?: EditorZoom['fit']) {
   const onChange = vi.fn<(zoom: number) => void>();
   const context = createEditorContext(null, EditorState.create({ schema: documentSchema }), {
     editable: true,
@@ -44,7 +45,7 @@ function zoomEntries(value: number, levels: readonly number[]) {
     view: null,
     groups: [],
     openFind: null,
-    zoom: { value, onChange, levels },
+    zoom: { value, onChange, levels, fit },
   });
   const entries = menus.find((menu) => menu.id === 'view')?.entries(context) ?? [];
   const entry = (id: string) => {
@@ -52,7 +53,12 @@ function zoomEntries(value: number, levels: readonly number[]) {
     if (!found || !('onAction' in found)) throw new Error(`No ${id} entry.`);
     return found;
   };
-  return { onChange, zoomIn: entry('zoom-in'), zoomOut: entry('zoom-out') };
+  return {
+    onChange,
+    zoomIn: entry('zoom-in'),
+    zoomOut: entry('zoom-out'),
+    fitWidth: entries.find((candidate) => candidate.id === 'zoom-fit-width'),
+  };
 }
 
 describe('menubarMenus', () => {
@@ -74,13 +80,22 @@ describe('menubarMenus', () => {
     expect(ids).not.toContain('layout-web');
   });
 
+  it('DOCE-EDITOR-6.39 offers Fit width while the reader can fit the zoom', () => {
+    const onFit = vi.fn();
+    const { fitWidth } = zoomEntries(37, [50, 100], onFit);
+    expect(fitWidth).toMatchObject({ label: 'Fit width' });
+    if (fitWidth && 'onAction' in fitWidth) fitWidth.onAction?.();
+    expect(onFit).toHaveBeenCalledTimes(1);
+    expect(zoomEntries(100, [50, 100]).fitWidth).toBeUndefined();
+  });
+
   it('DOCE-EDITOR-6.4 disables zooming past the first and last level', () => {
     const { zoomIn, zoomOut } = zoomEntries(150, [50, 100, 150]);
     expect(zoomIn.isDisabled).toBe(true);
     expect(zoomOut.isDisabled).toBe(false);
   });
 
-  it('DOCE-EDITOR-4.10 says why the text styles and the table cannot be used, locked or read', () => {
+  it('DOCE-EDITOR-4.10 DOCE-EDITOR-4.32 says why the text styles and the table cannot be used where locked, and leaves Insert and Format out while reading', () => {
     const locked = EditorState.create({
       schema: documentSchema,
       plugins: [createEditLock({ isLocked: () => true })],
@@ -104,18 +119,29 @@ describe('menubarMenus', () => {
           .find((each) => each.id === id);
       return [entry('format', 'text-style'), entry('insert', 'insert-table')];
     };
-    for (const [state, editable, reason] of [
-      [locked, true, DEFAULT_EDITOR_LABELS.reasonLocked],
-      [plain, false, DEFAULT_EDITOR_LABELS.reasonReading],
-    ] as const) {
-      for (const entry of entriesOf(state, editable)) {
-        expect(entry).toMatchObject({
-          isDisabled: true,
-          focusableWhenDisabled: true,
-          description: reason,
-        });
-      }
+    for (const entry of entriesOf(locked, true)) {
+      expect(entry).toMatchObject({
+        isDisabled: true,
+        focusableWhenDisabled: true,
+        description: DEFAULT_EDITOR_LABELS.reasonLocked,
+      });
     }
+    const reading = createEditorContext(null, plain, {
+      editable: false,
+      labels: DEFAULT_EDITOR_LABELS,
+    });
+    const menus = menubarMenus(reading, { view: null, groups: [], openFind: null, zoom: null });
+    expect(menus.map((menu) => menu.id)).not.toContain('insert');
+    expect(menus.map((menu) => menu.id)).not.toContain('format');
+    // A host's entries keep their menu while reading.
+    const hosted = menubarMenus(
+      reading,
+      { view: null, groups: [], openFind: null, zoom: null },
+      { items: [{ menu: 'insert', entries: () => [{ id: 'host-note', label: 'Note' }] }] },
+    );
+    expect(hosted.find((menu) => menu.id === 'insert')?.entries(reading)).toMatchObject([
+      { id: 'host-note' },
+    ]);
   });
 
   it('DOCE-EDITOR-4.10 offers the clipboard, finding and replacing in Edit, labels lined up', () => {

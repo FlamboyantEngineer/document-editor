@@ -515,13 +515,39 @@ test.describe('full editor lab', () => {
     await toolbar.getByRole('button', { name: 'Layout' }).click();
     await page.getByRole('menuitem', { name: 'Remove the layout section' }).click();
     await expect(content(page).locator('[data-layout-preset="thirds"]')).toHaveCount(0);
-    // While the document is read, a control stays focusable and says why it is off.
-    await toolbar.locator('[data-item="mode"]').click();
-    await page.getByRole('menuitemcheckbox', { name: 'Reading' }).click();
+    // In a locked paragraph, a control stays focusable and says why it is off.
+    await content(page).getByText('Locked by its workflow state').click();
     const bold = toolbar.getByRole('button', { name: 'Bold' });
     await expect(bold).toBeDisabled();
     await bold.hover();
-    await expect(page.getByRole('tooltip')).toContainText('The document is open for reading');
+    await expect(page.getByRole('tooltip')).toContainText('This part of the document is locked');
+  });
+
+  test('DOCE-EDITOR-4.32 shows only what can apply while reading, and switches back from the status bar', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('full-editor');
+    const root = page.locator('.de-document-editor');
+    const toolbar = page.getByRole('toolbar', { name: 'Formatting' });
+    const menubar = page.getByRole('menubar', { name: 'Menu' });
+    await expect(toolbar.getByRole('button', { name: 'Bold' })).toBeVisible();
+    await expect(menubar.getByRole('menuitem', { name: 'Format' })).toBeVisible();
+    await toolbar.locator('[data-item="mode"]').click();
+    await page.getByRole('menuitemcheckbox', { name: 'Reading' }).click();
+    await expect(root).toHaveAttribute('data-mode', 'reading');
+    await expect(toolbar.getByRole('button', { name: 'Bold' })).toHaveCount(0);
+    await expect(toolbar.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+    await expect(menubar.getByRole('menuitem', { name: 'Format' })).toHaveCount(0);
+    await expect(menubar.getByRole('menuitem', { name: 'View' })).toBeVisible();
+    await expect(toolbar.locator('[data-item="mode"]')).toBeVisible();
+    // The status bar's mode is the way back.
+    const status = page.getByRole('group', { name: 'Document status' });
+    await status.getByRole('button', { name: /Reading/ }).click();
+    await page.getByRole('menuitemcheckbox', { name: /Editing/ }).click();
+    await expect(root).toHaveAttribute('data-mode', 'authoring');
+    await expect(toolbar.getByRole('button', { name: 'Bold' })).toBeVisible();
+    await expect(menubar.getByRole('menuitem', { name: 'Format' })).toBeVisible();
   });
 
   test('DOCE-EDITOR-4.15 DOCE-EDITOR-4.16 scrolls the toolbar and opens the host dialogs', async ({

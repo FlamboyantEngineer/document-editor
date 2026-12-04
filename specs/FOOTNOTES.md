@@ -38,7 +38,7 @@ Verification: `src/engine/footnote-reconcile.test.ts`, `src/engine/suggested-foo
 
 ### DOCE-FOOTNOTES-1.4 - Finding, editing and deleting
 
-`listFootnotes(doc)` shall give each footnote's marker and entry positions by id, `footnoteAt(state)` the footnote whose marker is selected or whose entry holds the selection, `editFootnote(id)` put the caret at the end of its entry, `goToFootnoteMarker(id)` put the caret after its marker, and `deleteFootnote(id)` delete both. Backspace after a marker or with it selected, and Delete before it, delete the marker, and its entry goes with it (DOCE-FOOTNOTES-1.3). The part the reader arrives at carries `data-de-revealed` (`entry` or `marker`) until the writer moves the selection or edits.
+`listFootnotes(doc)` shall give each footnote's marker and entry positions by id, `footnoteAt(state)` the footnote whose marker is selected or whose entry holds the selection, `editFootnote(id)` put the caret at the end of its entry, `goToFootnoteMarker(id)` put the caret after its marker, and `deleteFootnote(id)` delete both. Backspace after a marker, and Delete before it, select the marker first (DOCE-EDITING-2.7); Backspace or Delete with it selected deletes the marker, and its entry goes with it (DOCE-FOOTNOTES-1.3). The part the reader arrives at carries `data-de-revealed` (`entry` or `marker`) until the writer moves the selection or edits.
 
 Implementation: `src/engine/footnotes.ts`
 Verification: `src/engine/footnotes.test.ts`, `e2e/objects.spec.ts`
