@@ -3,6 +3,21 @@ import { documentSchema } from '../../../test/document-markup.js';
 import type { StoredNode } from '../format/document-format.js';
 import { readTemplateContent } from './template-content.js';
 
+const paragraph = (value: string): StoredNode => ({
+  type: 'paragraph',
+  content: [{ type: 'text', text: value }],
+});
+
+const lists = (tokens?: Record<string, string>) =>
+  readTemplateContent(
+    ['list_of_references', 'list_of_abbreviations', 'list_of_parts'].map((token) => ({
+      type: 'paragraph',
+      content: [{ type: 'text', text: `{{${token}}}` }],
+    })),
+    documentSchema,
+    tokens ? { contentsTokens: tokens } : {},
+  ).map((node) => (node.type.name === 'toc_block' ? String(node.attrs.tocType) : 'variable'));
+
 describe('template content', () => {
   it('DOCE-TEMPLATES-8.1 reads tokens as live variables and list tokens as lists of contents', () => {
     const [heading, list] = readTemplateContent(
@@ -49,24 +64,11 @@ describe('template content', () => {
   });
 
   it("DOCE-TEMPLATES-8.1 reads the reference and abbreviation list tokens and a host's own", () => {
-    const lists = (tokens?: Record<string, string>) =>
-      readTemplateContent(
-        ['list_of_references', 'list_of_abbreviations', 'list_of_parts'].map((token) => ({
-          type: 'paragraph',
-          content: [{ type: 'text', text: `{{${token}}}` }],
-        })),
-        documentSchema,
-        tokens ? { contentsTokens: tokens } : {},
-      ).map((node) => (node.type.name === 'toc_block' ? String(node.attrs.tocType) : 'variable'));
     expect(lists()).toEqual(['references', 'abbreviations', 'variable']);
     expect(lists({ list_of_parts: 'parts' })).toEqual(['variable', 'variable', 'parts']);
   });
 
   it('DOCE-TEMPLATES-8.1 leaves a token as it is where its place holds no variable or list', () => {
-    const paragraph = (value: string): StoredNode => ({
-      type: 'paragraph',
-      content: [{ type: 'text', text: value }],
-    });
     const nodes = readTemplateContent(
       [
         { type: 'codeBlock', content: [{ type: 'text', text: 'Hello {{name}}!' }] },

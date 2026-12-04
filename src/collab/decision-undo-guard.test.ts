@@ -264,15 +264,16 @@ function decide(
   return tr;
 }
 
+const accepted = (doc: Node) => {
+  const state = headlessEditor(doc).state;
+  return state.apply(decide(state, 'accept')).doc;
+};
+
 describe('DOCE-COLLAB-7.7 what a writer may bring back', () => {
   const base = readFixture(file);
   const suggested = (make: (state: EditorState) => Transaction | null) => {
     const state = headlessEditor(base).state;
     return state.apply(make(state) as Transaction).doc;
-  };
-  const accepted = (doc: Node) => {
-    const state = headlessEditor(doc).state;
-    return state.apply(decide(state, 'accept')).doc;
   };
 
   it('lets a writer bring back only what their own admitted change took away, as it was', () => {

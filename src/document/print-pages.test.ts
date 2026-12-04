@@ -52,6 +52,9 @@ function bothDrawings(doc: Node, engine = stubEngine(), template: TemplateFile =
   return { view: view.dom, printed, rules: printed.head.textContent };
 }
 
+const directions = (root: ParentNode) =>
+  [...root.querySelectorAll<HTMLElement>('p.de-forced-lines')].map((each) => each.dir);
+
 describe('renderLayoutPrintPage', () => {
   it('DOCE-PAGINATION-13.3 draws each forced block on its lines as the pages view draws it', () => {
     const doc = pagesDocument([
@@ -244,8 +247,6 @@ describe('renderLayoutPrintPage', () => {
       ]),
       page([paragraph([text('later part')], { dataId: 'h', splitPartIndex: 1 })]),
     ]);
-    const directions = (root: ParentNode) =>
-      [...root.querySelectorAll<HTMLElement>('p.de-forced-lines')].map((each) => each.dir);
     const ltr = bothDrawings(doc);
     expect(directions(ltr.printed)).toEqual(['ltr', 'ltr', 'ltr']);
     expect(directions(ltr.printed)).toEqual(directions(ltr.view));

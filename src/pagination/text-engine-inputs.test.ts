@@ -76,6 +76,9 @@ function tableOf(block: LayoutBlock | null | undefined): LineTable | undefined {
 const notes = (count: number) =>
   Array.from({ length: count }, (_, index) => paragraph(note(`n${String(index)}`, 'note')));
 
+const shape = (each: readonly { from: number; to: number; left: number }[], from: number) =>
+  each.map((line) => [line.from - from, line.to - from, line.left]);
+
 describe('the pages engine and its inputs', () => {
   it('DOCE-PAGINATION-11.1 lays a block with footnote markers out with their numbers, again when they change', () => {
     const cited = paragraph(text('aaaa '), note('last', 'its note'));
@@ -180,8 +183,6 @@ describe('the pages engine and its inputs', () => {
       documentSchema.text(rest),
     );
     const parted = engine.lines(part, { scope: null, number: { ...number, continued: true } });
-    const shape = (each: readonly { from: number; to: number; left: number }[], from: number) =>
-      each.map((line) => [line.from - from, line.to - from, line.left]);
     expect(shape(parted?.lines ?? [], 0)).toEqual(shape(lines.slice(2), split.from));
     engine.destroy();
   });

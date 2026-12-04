@@ -41,17 +41,17 @@ describe('host notifications', () => {
   });
 });
 
-describe('repairing the document a view opens with', () => {
-  // A view of a document whose paragraph has no element id, which the repair gives one.
-  function viewToRepair(): EditorView {
-    const { doc } = readDocumentFile(
-      { formatVersion: 1, sections: [{ name: null, content: [{ type: 'paragraph' }] }] },
-      documentSchema,
-    );
-    view = new EditorView(document.createElement('div'), { state: EditorState.create({ doc }) });
-    return view;
-  }
+// A view of a document whose paragraph has no element id, which the repair gives one.
+function viewToRepair(): EditorView {
+  const { doc } = readDocumentFile(
+    { formatVersion: 1, sections: [{ name: null, content: [{ type: 'paragraph' }] }] },
+    documentSchema,
+  );
+  view = new EditorView(document.createElement('div'), { state: EditorState.create({ doc }) });
+  return view;
+}
 
+describe('repairing the document a view opens with', () => {
   it('DOCE-EDITING-1.4 repairs a live view and dispatches nothing to a destroyed one', () => {
     const live = viewToRepair();
     const dispatched = vi.spyOn(live, 'dispatch');

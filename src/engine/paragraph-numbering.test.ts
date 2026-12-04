@@ -50,11 +50,13 @@ function documentOf(...sections: { name: string | null; content: StoredNode[] }[
 const numbersOf = (doc: ReturnType<typeof documentOf>, template = TEMPLATE) =>
   numberedParagraphs(doc, template).map((entry) => entry.text);
 
+const rtl = (value: string) => documentSchema.text(value);
+
+const br = () => node('hard_break', null);
+
 describe('paragraph numbering', () => {
   it('DOCE-NUMBERING-6.1 numbers a split paragraph on its blank first part when another part has text', () => {
     installFakeCanvas();
-    const br = () => node('hard_break', null);
-    const rtl = (value: string) => documentSchema.text(value);
     const whole = node('paragraph', { dataId: 'split' }, [
       br(),
       br(),

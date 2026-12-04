@@ -124,11 +124,11 @@ describe('dragging a row border', () => {
   });
 });
 
-describe('the row border under the pointer', () => {
-  const cursor = (view: EditorView) => view.dom.hasAttribute('data-row-resize');
-  const highlights = (view: EditorView) =>
-    view.dom.querySelectorAll('.de-row-resize-handle').length;
+const highlights = (view: EditorView) => view.dom.querySelectorAll('.de-row-resize-handle').length;
 
+const cursor = (view: EditorView) => view.dom.hasAttribute('data-row-resize');
+
+describe('the row border under the pointer', () => {
   it('DOCE-TABLES-3.6 highlights the border from the cell above it and from the cell below', () => {
     const view = tableView();
     hoverAt(cellElement(view, 'Pump'), 39);

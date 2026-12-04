@@ -18,12 +18,14 @@ export interface RegionMismatch {
   readonly drawn: number;
 }
 
+const round = (value: number) => Math.round(value * 100) / 100;
+
+// Half a pixel, and one layout unit (1/64 px) for every 20 px, as block geometry allows.
+const allowed = (length: number) => 0.5 + Math.abs(length) / 1280;
+
 /** Every page's header, footer and footnote area against their planned rooms. It runs in the page. */
 export function readRegionGeometry(page: Page): Promise<RegionMismatch[]> {
   return page.evaluate(() => {
-    // Half a pixel, and one layout unit (1/64 px) for every 20 px, as block geometry allows.
-    const allowed = (length: number) => 0.5 + Math.abs(length) / 1280;
-    const round = (value: number) => Math.round(value * 100) / 100;
     const found: RegionMismatch[] = [];
     const pages = document.querySelectorAll<HTMLElement>(
       ':not(.de-document-viewer) > .de-document-editor__content .pm-page',

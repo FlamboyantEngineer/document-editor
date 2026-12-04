@@ -181,13 +181,13 @@ describe('DiagramDrawing', () => {
   );
 });
 
-describe('Figure upload', () => {
-  const stored: AssetAdapter['upload'] = (file) =>
-    Promise.resolve({
-      ok: true,
-      value: { id: 'new', snapshotId: 'new-1', url: '', name: file.name, mediaType: file.type },
-    });
+const stored: AssetAdapter['upload'] = (file) =>
+  Promise.resolve({
+    ok: true,
+    value: { id: 'new', snapshotId: 'new-1', url: '', name: file.name, mediaType: file.type },
+  });
 
+describe('Figure upload', () => {
   it('DOCE-OBJECTS-1.4 DOCE-HOST-1.8 names the figure asset it replaces, and refuses a file over the limit', async () => {
     const user = userEvent.setup();
     const upload = vi.fn<AssetAdapter['upload']>(stored);

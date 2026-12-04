@@ -72,6 +72,12 @@ const outline = (state: EditorState) =>
     .child(1)
     .children.map((block) => `${block.type.name}:${block.textContent}`);
 
+const marksAt = (next: EditorState) =>
+  next.doc
+    .nodeAt(find(next, 'https://a.example'))
+    ?.marks.map((mark) => mark.type.name)
+    .sort();
+
 describe('object commands', () => {
   it('DOCE-OBJECTS-1.1 turns the selected lines into a code block and sets its language', () => {
     let state = stateOf(paragraph('let a = 1;'), paragraph('let b = 2;'), paragraph('After'));
@@ -268,11 +274,6 @@ describe('object commands', () => {
     expect(setLink('https://a.example')(state, (tr) => changes.push(tr))).toBe(true);
     const [typed] = changes;
     if (!typed) throw new Error('No change');
-    const marksAt = (next: EditorState) =>
-      next.doc
-        .nodeAt(find(next, 'https://a.example'))
-        ?.marks.map((mark) => mark.type.name)
-        .sort();
     expect(marksAt(state.apply(typed))).toEqual(['link', 'strong']);
     expect(state.apply(typed).selection.from).toBe(state.selection.from + 17);
     const suggested = suggestTransaction(typed, state, { author: 'ada' });

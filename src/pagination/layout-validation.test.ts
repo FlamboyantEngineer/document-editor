@@ -94,18 +94,19 @@ function drawPagesApart() {
   return read;
 }
 
-describe('checkDraws', () => {
-  const twoBlocks = (name: string) =>
-    page([
-      node('paragraph', null, [documentSchema.text(`${name} one`)]),
-      node('paragraph', null, [documentSchema.text(`${name} two`)]),
-    ]);
-  const counted = (view: EditorView) => {
-    const counts: number[] = [];
-    checkDraws({ overflow: () => true, count: (pages) => counts.push(pages) }).drawn(view, null);
-    return counts;
-  };
+const counted = (view: EditorView) => {
+  const counts: number[] = [];
+  checkDraws({ overflow: () => true, count: (pages) => counts.push(pages) }).drawn(view, null);
+  return counts;
+};
 
+const twoBlocks = (name: string) =>
+  page([
+    node('paragraph', null, [documentSchema.text(`${name} one`)]),
+    node('paragraph', null, [documentSchema.text(`${name} two`)]),
+  ]);
+
+describe('checkDraws', () => {
   it('DOCE-PAGINATION-11.6 reads only the pages near the frame until the pages near the screen are known', () => {
     const doc = pagesDocument([twoBlocks('a'), twoBlocks('b'), twoBlocks('c')]);
     for (const engine of [null, stubEngine()]) {
@@ -125,23 +126,39 @@ describe('checkDraws', () => {
   });
 });
 
+const lineBreak = (top: number) => {
+  const element = document.createElement('br');
+  element.getClientRects = () => [new DOMRect(50, top, 0, 16)] as unknown as DOMRectList;
+  return element;
+};
+
+const atom = (top: number, height: number) => {
+  const element = document.createElement('span');
+  element.contentEditable = 'false';
+  element.getClientRects = () => [new DOMRect(60, top, 120, height)] as unknown as DOMRectList;
+  const part = document.createElement('span');
+  part.getClientRects = () => [new DOMRect(60, 0, 10, 8)] as unknown as DOMRectList;
+  element.append(part);
+  return element;
+};
+
+const forced = (id: string, lines: number) => {
+  const block = document.createElement('p');
+  block.className = 'de-forced-lines';
+  block.dataset.id = id;
+  block.dataset.lines = String(lines);
+  block.textContent = 'text';
+  return block;
+};
+
+// Draws every range's boxes on lines 20 pixels apart, `lines` of them.
+function drawLines(lines: number) {
+  const boxes = Array.from({ length: lines }, (_, line) => new DOMRect(0, line * 20, 100, 18));
+  // The test DOM draws nothing, so its ranges have no boxes to spy on.
+  Object.assign(Range.prototype, { getClientRects: () => boxes });
+}
+
 describe('findWrappedLines', () => {
-  // Draws every range's boxes on lines 20 pixels apart, `lines` of them.
-  function drawLines(lines: number) {
-    const boxes = Array.from({ length: lines }, (_, line) => new DOMRect(0, line * 20, 100, 18));
-    // The test DOM draws nothing, so its ranges have no boxes to spy on.
-    Object.assign(Range.prototype, { getClientRects: () => boxes });
-  }
-
-  const forced = (id: string, lines: number) => {
-    const block = document.createElement('p');
-    block.className = 'de-forced-lines';
-    block.dataset.id = id;
-    block.dataset.lines = String(lines);
-    block.textContent = 'text';
-    return block;
-  };
-
   it('DOCE-PAGINATION-11.4 finds each forced block the browser drew on other lines than computed', () => {
     drawLines(2);
     const root = document.createElement('div');
@@ -162,15 +179,6 @@ describe('findWrappedLines', () => {
     });
     const block = forced('signed', 1);
     block.textContent = 'Signed: ';
-    const atom = (top: number, height: number) => {
-      const element = document.createElement('span');
-      element.contentEditable = 'false';
-      element.getClientRects = () => [new DOMRect(60, top, 120, height)] as unknown as DOMRectList;
-      const part = document.createElement('span');
-      part.getClientRects = () => [new DOMRect(60, 0, 10, 8)] as unknown as DOMRectList;
-      element.append(part);
-      return element;
-    };
     block.append(atom(0, 65), atom(44, 22));
     const root = document.createElement('div');
     root.append(block);
@@ -203,11 +211,6 @@ describe('findWrappedLines', () => {
     });
     const block = forced('breaks', 3);
     block.textContent = 'before';
-    const lineBreak = (top: number) => {
-      const element = document.createElement('br');
-      element.getClientRects = () => [new DOMRect(50, top, 0, 16)] as unknown as DOMRectList;
-      return element;
-    };
     block.append(lineBreak(0), lineBreak(20), 'after');
     const root = document.createElement('div');
     root.append(block);

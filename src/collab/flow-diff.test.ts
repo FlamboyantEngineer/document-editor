@@ -46,6 +46,21 @@ function expectSent(a: Node, b: Node): number {
   return deleted;
 }
 
+// A transaction with the footnotes the deletion took out deleted as well, as the editor does.
+const withoutNotes = (tr: Transaction) => {
+  tr.doc.descendants((node, pos) => {
+    if (node.type.name === 'footnote_entry') tr.delete(pos, pos + node.nodeSize);
+    return !node.isTextblock;
+  });
+  return tr;
+};
+
+// Text of one writer's suggestion is deleted up to a character equal to one of another writer's
+// suggestion that the editor keeps: the room keeps that character, not the deleted one beside
+// it, so no change lays a suggestion on text the room held outside it (DOCE-COLLAB-7.2).
+const suggest = (kind: 'insertion' | 'deletion', author: string, id: string) =>
+  (schema.marks[kind] as MarkType).create({ dataId: id, dataAuthor: author });
+
 describe('changes sent on the flowing layout', () => {
   it.each([
     ['a split', splitBlock, 'two'],
@@ -122,11 +137,6 @@ describe('changes sent on the flowing layout', () => {
     expect(expectSent(START, tr.doc)).toBe(3);
   });
 
-  // Text of one writer's suggestion is deleted up to a character equal to one of another writer's
-  // suggestion that the editor keeps: the room keeps that character, not the deleted one beside
-  // it, so no change lays a suggestion on text the room held outside it (DOCE-COLLAB-7.2).
-  const suggest = (kind: 'insertion' | 'deletion', author: string, id: string) =>
-    (schema.marks[kind] as MarkType).create({ dataId: id, dataAuthor: author });
   const paragraph = (id: string, ...content: object[]) => ({
     type: 'paragraph',
     attrs: { id },
@@ -137,14 +147,6 @@ describe('changes sent on the flowing layout', () => {
     type: 'footnote',
     attrs: { id: 'fn-0001', elementId: 'e0000001' },
     content: [words('A note.')],
-  };
-  // A transaction with the footnotes the deletion took out deleted as well, as the editor does.
-  const withoutNotes = (tr: Transaction) => {
-    tr.doc.descendants((node, pos) => {
-      if (node.type.name === 'footnote_entry') tr.delete(pos, pos + node.nodeSize);
-      return !node.isTextblock;
-    });
-    return tr;
   };
   const pages = (...content: object[]) =>
     readFixture({ formatVersion: 1, sections: [{ name: null, content }] } as DocumentFile);

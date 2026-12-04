@@ -241,12 +241,13 @@ describe('line numbers', () => {
   });
 });
 
+const signature = (person: string, label: string, vector?: unknown) => ({
+  type: 'signature',
+  attrs: { person, label, ...(vector ? { vector } : {}) },
+});
+
 describe('signatures', () => {
   it('DOCE-OBJECTS-3.2 draws an unsigned signature a script produced as the name alone, with no graphic', () => {
-    const signature = (person: string, label: string, vector?: unknown) => ({
-      type: 'signature',
-      attrs: { person, label, ...(vector ? { vector } : {}) },
-    });
     const vector = {
       viewBox: { width: 100, height: 40 },
       paths: [{ d: 'M5 30 L95 10', fill: false, strokeWidth: 2 }],

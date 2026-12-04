@@ -82,6 +82,14 @@ function storedMath(): DocumentFile {
   return writeDocumentFile(readDocumentFile(stored, documentSchema).doc);
 }
 
+const suggested = (kind: string, node: StoredNode): StoredNode => ({
+  ...node,
+  attrs: { ...node.attrs, suggestionKind: kind, suggestionId: `s-${kind}` },
+});
+
+const written = (...content: StoredNode[]) =>
+  writeMarkdown({ formatVersion: 1, sections: [{ name: null, content }] });
+
 describe('writeMarkdown', () => {
   it('DOCE-FORMAT-4.1 writes headings, formats, lists, code, tables, figures and footnotes', () => {
     expect(writeMarkdown(FILE)).toBe(
@@ -209,9 +217,6 @@ describe('writeMarkdown', () => {
     expect(escaped).toBe('a\\*b\\_c \\[d\\]\n');
   });
 
-  const written = (...content: StoredNode[]) =>
-    writeMarkdown({ formatVersion: 1, sections: [{ name: null, content }] });
-
   it('DOCE-FORMAT-4.2 escapes what would start a block at the start of a line', () => {
     const lines: [string, string][] = [
       ['1. Not a list', String.raw`1\. Not a list`],
@@ -267,10 +272,6 @@ describe('writeMarkdown', () => {
   });
 
   it('DOCE-FORMAT-4.3 leaves out the blocks a suggestion inserts or deletes, as decided', () => {
-    const suggested = (kind: string, node: StoredNode): StoredNode => ({
-      ...node,
-      attrs: { ...node.attrs, suggestionKind: kind, suggestionId: `s-${kind}` },
-    });
     const file: DocumentFile = {
       formatVersion: 1,
       sections: [

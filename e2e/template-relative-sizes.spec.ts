@@ -11,20 +11,21 @@ async function open(page: Page) {
   await waitForLab(page);
 }
 
+const style = (element: Element | null | undefined, pseudo?: string) => {
+  if (!element) return null;
+  const computed = getComputedStyle(element, pseudo);
+  return {
+    family: computed.fontFamily,
+    size: computed.fontSize,
+    lineHeight: computed.lineHeight,
+    weight: computed.fontWeight,
+  };
+};
+
 const readSizes = (page: Page) =>
   page.evaluate(() => {
     const paragraph = document.querySelector('.pm-page-content > p');
     const heading = document.querySelector('.pm-page-content > h1');
-    const style = (element: Element | null | undefined, pseudo?: string) => {
-      if (!element) return null;
-      const computed = getComputedStyle(element, pseudo);
-      return {
-        family: computed.fontFamily,
-        size: computed.fontSize,
-        lineHeight: computed.lineHeight,
-        weight: computed.fontWeight,
-      };
-    };
     const caption = (kind: string) => {
       const line = document.querySelector(`.doc-${kind}-caption-line`);
       return {

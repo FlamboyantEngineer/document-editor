@@ -28,6 +28,10 @@ function canvasRun(dpr: number, width: number) {
   return { dpr, devicePixelRatio: dpr, canvas: { auto: { [key]: width } }, dom: {} };
 }
 
+const font = (fontFiles: Record<string, number>) => ({
+  node: { fontFiles, fingerprints: { fontFiles: 'fingerprint' } },
+});
+
 describe('width report comparison', () => {
   it('DOCE-LABS-7.1 compares corresponding device ratios regardless of run order', () => {
     const one = canvasRun(1, 3);
@@ -51,9 +55,6 @@ describe('width report comparison', () => {
   });
 
   it('DOCE-LABS-7.1 reports missing measurements alongside the largest comparable difference', () => {
-    const font = (fontFiles: Record<string, number>) => ({
-      node: { fontFiles, fingerprints: { fontFiles: 'fingerprint' } },
-    });
     const report = compare('font-widths', font({ [key]: 3 }), font({ [key]: 7, [extra]: 8 }));
     expect(report).toContain('max 4.0000');
     expect(report).toContain('1 missing');

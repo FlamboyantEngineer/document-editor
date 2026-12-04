@@ -218,6 +218,16 @@ describe('a plain insertion inside a run another writer takes off, in a guarded 
   }
 });
 
+const give = (
+  reader: { state: { doc: Node; tr: Transaction }; dispatch(tr: Transaction): void },
+  word: string,
+  name: string,
+  attrs: Record<string, unknown>,
+) => {
+  const from = textAt(reader.state.doc, word);
+  reader.dispatch(reader.state.tr.addMark(from, from + word.length, mark(name, attrs)));
+};
+
 describe("a writer's format changes one after another", () => {
   const MARKS = [
     [
@@ -238,15 +248,6 @@ describe("a writer's format changes one after another", () => {
       documentSchema.node('paragraph', null, [documentSchema.text('one two three')]),
       documentSchema.node('paragraph', null, [documentSchema.text('alpha beta gamma')]),
     ]);
-  const give = (
-    reader: { state: { doc: Node; tr: Transaction }; dispatch(tr: Transaction): void },
-    word: string,
-    name: string,
-    attrs: Record<string, unknown>,
-  ) => {
-    const from = textAt(reader.state.doc, word);
-    reader.dispatch(reader.state.tr.addMark(from, from + word.length, mark(name, attrs)));
-  };
 
   for (const [name, first, second] of MARKS)
     for (const [word, place] of PLACES)

@@ -74,6 +74,9 @@ const deleteWord = (state: EditorState, edit: (tr: Transaction) => Transaction =
 const anchoredText = (state: EditorState) =>
   commentAnchors(state).map((anchor) => `${anchor.thread}@${anchor.from}:${anchor.text}`);
 
+const text = (doc: Node, range: { from: number; to: number } | undefined) =>
+  range ? doc.textBetween(range.from - 3, range.to + 1) : null;
+
 describe('threads whose text is deleted', () => {
   it('DOCE-COMMENTS-2.44 keeps a thread whose marked text is deleted unanchored, not on the next same word', () => {
     const state = marked();
@@ -148,8 +151,6 @@ describe('threads whose text is deleted', () => {
     const range = { element: 'aaaa0001', start: 40, end: 45, text: 'alarm' };
     const target: CommentTarget = { ranges: [range], quote: 'alarm' };
     const found = resolveCommentTarget(moved, target);
-    const text = (doc: Node, range: { from: number; to: number } | undefined) =>
-      range ? doc.textBetween(range.from - 3, range.to + 1) : null;
     expect(text(moved, found?.ranges[0])).toBe('an alarm ');
     // In another element, only where the word stands alone.
     const elsewhere = { ...target, ranges: [{ ...range, element: 'ffffffff' }] };

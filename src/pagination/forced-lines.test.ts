@@ -206,6 +206,24 @@ function stateWithWords(doc: Node, read: () => { pos: number; side: number }) {
   return { engine, state, breaks };
 }
 
+const lineCount = (on: EditorState) =>
+  drawn(on)
+    .filter((each) => each.class === 'de-forced-lines')
+    .map((each) => each['data-lines']);
+
+// An engine that lays a caption out on the lines given, its other blocks as the stub does.
+function withCaptionLines(caption: Node, table: DrawnLines) {
+  const { engine } = stubEngine();
+  const own = engine.nestedLines.bind(engine);
+  engine.nestedLines = (container, scope) => new Map([...own(container, scope), [caption, table]]);
+  return engine;
+}
+
+const directions = (current: EditorState) =>
+  drawn(current)
+    .filter((each) => each.class === 'de-forced-lines')
+    .map((each) => each.dir);
+
 describe('forcedLines', () => {
   it('DOCE-PAGINATION-11.2 marks each top-level paragraph and ends each wrapped line', () => {
     const doc = pagesDoc([[paragraph('aaaaaaaaaabbbbbbbbbbcc', { dataId: 'p1' })]]);
@@ -275,10 +293,6 @@ describe('forcedLines', () => {
       [paragraph('שלום world', { dataId: 'h' }), paragraph('hello مرحبا', { dataId: 'l' })],
       [paragraph('later part', { dataId: 'h', splitPartIndex: 1 })],
     ]);
-    const directions = (current: EditorState) =>
-      drawn(current)
-        .filter((each) => each.class === 'de-forced-lines')
-        .map((each) => each.dir);
     // Left to right when neither the document nor its template sets a direction.
     const state = stateWith(doc, stubEngine().engine);
     expect(directions(state)).toEqual(['ltr', 'ltr', 'ltr']);
@@ -614,15 +628,6 @@ describe('forcedLines', () => {
     height: 20,
     end: 'wrap',
   });
-
-  // An engine that lays a caption out on the lines given, its other blocks as the stub does.
-  function withCaptionLines(caption: Node, table: DrawnLines) {
-    const { engine } = stubEngine();
-    const own = engine.nestedLines.bind(engine);
-    engine.nestedLines = (container, scope) =>
-      new Map([...own(container, scope), [caption, table]]);
-    return engine;
-  }
 
   it("DOCE-PAGINATION-11.2 draws a later part's caption, the first part's text and the continued suffix, on its lines", () => {
     const code = create('code_block', { codeBlockContinued: true }, [documentSchema.text('ee')]);
@@ -1184,10 +1189,6 @@ describe('forcedLines', () => {
         (container.textContent.length > 12 ? narrow : wide).nestedLines(container, scope),
     };
     const state = stateWith(doc, engine);
-    const lineCount = (on: EditorState) =>
-      drawn(on)
-        .filter((each) => each.class === 'de-forced-lines')
-        .map((each) => each['data-lines']);
     expect(lineCount(state)).toEqual(['1', '1']);
     const typed = state.apply(state.tr.insertText('x', positionOf(doc, 'aaaa') + 1));
     expect(lineCount(typed)).toEqual(['2', '2']);

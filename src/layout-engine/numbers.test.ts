@@ -37,6 +37,8 @@ function documentOf(content: StoredNode[]) {
 
 beforeEach(() => installFakeCanvas());
 
+const measure = (value: string) => value.length * 6;
+
 describe('documentNumbers', () => {
   it('DOCE-PAGINATION-9.9 numbers headings and paragraphs as the stylesheet shows them', () => {
     const doc = documentOf([
@@ -58,7 +60,6 @@ describe('documentNumbers', () => {
   });
 
   it('DOCE-PAGINATION-9.9 places a number in its gutter and the text after it', () => {
-    const measure = (value: string) => value.length * 6;
     const reserved = placeNumber({
       number: { label: '1.', level: 1, levelStyle: { styleConfig: null } },
       size: 12,

@@ -151,13 +151,14 @@ describe('table formatting', () => {
   });
 });
 
+const captionOf = (at: EditorState) => {
+  const found = captionedAt(at);
+  return found ? captionNodeAt(at.doc, found)?.node.textContent : undefined;
+};
+
 describe('captions', () => {
   it('DOCE-OBJECTS-2.1 sets the caption of the object at the selection, and hides and shows it', () => {
     let state = stateAt(grid(), 'B2');
-    const captionOf = (at: EditorState) => {
-      const found = captionedAt(at);
-      return found ? captionNodeAt(at.doc, found)?.node.textContent : undefined;
-    };
     expect(captionOf(state)).toBe('Limits');
     state = run(state, setCaption('  Power   limits '));
     expect(captionOf(state)).toBe('Power limits');
@@ -255,16 +256,16 @@ describe('tables under the pointer', () => {
   });
 });
 
-describe('the cells a menu acts on', () => {
-  // The text of each selected cell, when the selection is still a cell selection.
-  function selectedTexts(state: EditorState): string[] | null {
-    const { selection } = state;
-    if (!(selection instanceof CellSelection)) return null;
-    const texts: string[] = [];
-    selection.forEachCell((node) => texts.push(node.textContent));
-    return texts;
-  }
+// The text of each selected cell, when the selection is still a cell selection.
+function selectedTexts(state: EditorState): string[] | null {
+  const { selection } = state;
+  if (!(selection instanceof CellSelection)) return null;
+  const texts: string[] = [];
+  selection.forEachCell((node) => texts.push(node.textContent));
+  return texts;
+}
 
+describe('the cells a menu acts on', () => {
   it('DOCE-TABLES-3.13 keeps two cells selected after an action that deletes none of them', () => {
     const start = stateAt(grid(), 'A1');
     const $a1 = start.doc.resolve(positionOf(start.doc, 'A1') - 2);

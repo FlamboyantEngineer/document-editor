@@ -31,13 +31,15 @@ export interface GeometryMismatch {
   readonly brokenImage?: boolean;
 }
 
+const round = (value: number) => Math.round(value * 100) / 100;
+
+// How far a drawn length may differ from its plan: half a pixel, and one layout unit (1/64 px)
+// for every 20 px, as Chromium rounds each line box to layout units.
+const allowed = (length: number) => 0.5 + Math.abs(length) / 1280;
+
 /** The pages' geometry against their plan, in the order drawn. It runs in the page. */
 export function readBlockGeometry(page: Page): Promise<GeometryMismatch[]> {
   return page.evaluate(() => {
-    // How far a drawn length may differ from its plan: half a pixel, and one layout unit (1/64 px)
-    // for every 20 px, as Chromium rounds each line box to layout units.
-    const allowed = (length: number) => 0.5 + Math.abs(length) / 1280;
-    const round = (value: number) => Math.round(value * 100) / 100;
     const length = (value: string) => Number.parseFloat(value) || 0;
     // The margin a block draws below it, its last children's passed through as the browser
     // collapses them: through a block box with no padding or border at its end that is no flow root.

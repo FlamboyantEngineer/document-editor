@@ -145,6 +145,9 @@ const panel = (name: string) => screen.getByRole('region', { name });
 
 installEditorDom();
 
+const row = (label: string) =>
+  within(panel('Details')).getByText(label).closest('[role="row"], div, dt')?.parentElement;
+
 describe('the side panels as the writer types', () => {
   it('DOCE-EDITOR-8.5 draws nothing in the panels for a letter typed inside a word, though written inline', async () => {
     render(<Editor end="properties" />);
@@ -182,8 +185,6 @@ describe('the side panels as the writer types', () => {
 
   it('DOCE-EDITOR-8.4 shows the words, the style and the element of the caret as they change', async () => {
     render(<Editor end="properties" />);
-    const row = (label: string) =>
-      within(panel('Details')).getByText(label).closest('[role="row"], div, dt')?.parentElement;
     expect(row('Words')).toHaveTextContent('6');
     await panelsDrawnBy(typeAfter('gamma', ' omega'));
     expect(row('Words')).toHaveTextContent('7');

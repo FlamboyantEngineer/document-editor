@@ -37,12 +37,21 @@ describe('TOOLBAR_GROUPS', () => {
   });
 });
 
-describe('built-in toolbar groups', () => {
-  const groupsWith = (optional?: readonly ('link' | 'checklist')[]) =>
-    builtInToolbarGroups(documentSchema, DEFAULT_EDITOR_LABELS, { templateStyle: {}, optional });
-  const idsOf = (groups: ReturnType<typeof groupsWith>, id: string) =>
-    groups.find((group) => group.id === id)?.items.map((item) => item.id);
+const figureOf = (diagrams: boolean) =>
+  builtInToolbarGroups(documentSchema, DEFAULT_EDITOR_LABELS, {
+    templateStyle: {},
+    features: { linkedCode: false, symbols: DEFAULT_SYMBOLS, glossary: false, diagrams },
+  })
+    .find((group) => group.id === 'insert')
+    ?.items.find((item) => item.id === 'figure');
 
+const groupsWith = (optional?: readonly ('link' | 'checklist')[]) =>
+  builtInToolbarGroups(documentSchema, DEFAULT_EDITOR_LABELS, { templateStyle: {}, optional });
+
+const idsOf = (groups: ReturnType<typeof groupsWith>, id: string) =>
+  groups.find((group) => group.id === id)?.items.map((item) => item.id);
+
+describe('built-in toolbar groups', () => {
   it('DOCE-EDITOR-4.3 names each group and sets off the marks, lists, references, layout and mode', () => {
     const groups = groupsWith();
     expect(groups.map((group) => group.label)).toEqual([
@@ -88,13 +97,6 @@ describe('built-in toolbar groups', () => {
   });
 
   it('DOCE-EDITOR-4.5 offers the kinds of figure from a menu, a diagram while the host draws them', () => {
-    const figureOf = (diagrams: boolean) =>
-      builtInToolbarGroups(documentSchema, DEFAULT_EDITOR_LABELS, {
-        templateStyle: {},
-        features: { linkedCode: false, symbols: DEFAULT_SYMBOLS, glossary: false, diagrams },
-      })
-        .find((group) => group.id === 'insert')
-        ?.items.find((item) => item.id === 'figure');
     const doc = parseMarkup('<p>Text</p>');
     const context = createEditorContext(null, EditorState.create({ doc }), {
       editable: true,
@@ -110,12 +112,13 @@ describe('built-in toolbar groups', () => {
   });
 });
 
+const contextOf = (options: { editable: boolean }) =>
+  createEditorContext(null, EditorState.create({ schema: documentSchema }), {
+    ...options,
+    labels: DEFAULT_EDITOR_LABELS,
+  });
+
 describe('disabled reasons', () => {
-  const contextOf = (options: { editable: boolean }) =>
-    createEditorContext(null, EditorState.create({ schema: documentSchema }), {
-      ...options,
-      labels: DEFAULT_EDITOR_LABELS,
-    });
   const item: ToolbarButtonItem = {
     kind: 'button',
     id: 'host',

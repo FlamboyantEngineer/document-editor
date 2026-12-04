@@ -28,14 +28,16 @@ async function open(page: Page, name: RegressionDocumentName, plain = false) {
   await waitForLab(page);
 }
 
+const regionKey = (page: number, region: string, index: number) =>
+  `${String(page)}:${region}:${String(index)}`;
+
+const key = (id: string, part: number) => `${id}#${String(part)}`;
+
 // What the pages drew: the forced blocks' computed lines, the guard's faults and the engine's
 // lines. A header's, footer's or footnote area's block has no element id: it is named by its page,
 // its region and its index in it.
 const readLines = (page: Page) =>
   page.evaluate(() => {
-    const key = (id: string, part: number) => `${id}#${String(part)}`;
-    const regionKey = (page: number, region: string, index: number) =>
-      `${String(page)}:${region}:${String(index)}`;
     const computed = new Map(
       window.regressionLab.textLines().flatMap((each, page) => {
         const inRegion = new Map<string, number>();
@@ -524,6 +526,43 @@ test.describe('served fonts', () => {
   }
 });
 
+// Each drawn line of a block, but its last unless `last`: how far its first and last characters
+// stand in from the block's text column, spaces left out. The column is the block's box less its
+// end overhang.
+const lineInsets = (page: Page, selector: string, last = false) =>
+  page
+    .locator(selector)
+    .first()
+    .evaluate((element, keepLast) => {
+      const box = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      const left = box.left + parseFloat(style.paddingLeft);
+      const right = box.right - parseFloat(style.paddingRight) - 8;
+      const lines = new Map<number, { left: number; right: number }>();
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const text = node.nodeValue ?? '';
+        for (let at = 0; at < text.length; at += 1) {
+          if (/\s/u.test(text[at] ?? '')) continue;
+          range.setStart(node, at);
+          range.setEnd(node, at + 1);
+          const rect = range.getBoundingClientRect();
+          if (rect.width === 0) continue;
+          const top = Math.round(rect.top + rect.height / 2);
+          const line = lines.get(top) ?? { left: Infinity, right: -Infinity };
+          lines.set(top, {
+            left: Math.min(line.left, rect.left),
+            right: Math.max(line.right, rect.right),
+          });
+        }
+      }
+      return [...lines.entries()]
+        .sort(([a], [b]) => a - b)
+        .slice(0, keepLast ? undefined : -1)
+        .map(([, line]) => ({ before: line.left - left, after: right - line.right }));
+    }, last);
+
 // Editing on the engine's lines: what the forced-lines spike showed on its own lab (DOCE-LABS-6.1,
 // withdrawn), shown on the editor's pages.
 test.describe('editing on the engine lines', () => {
@@ -541,43 +580,6 @@ test.describe('editing on the engine lines', () => {
     expect(laid.wrapped).toEqual([]);
     expect(laid.mismatched).toEqual([]);
   }
-
-  // Each drawn line of a block, but its last unless `last`: how far its first and last characters
-  // stand in from the block's text column, spaces left out. The column is the block's box less its
-  // end overhang.
-  const lineInsets = (page: Page, selector: string, last = false) =>
-    page
-      .locator(selector)
-      .first()
-      .evaluate((element, keepLast) => {
-        const box = element.getBoundingClientRect();
-        const style = getComputedStyle(element);
-        const left = box.left + parseFloat(style.paddingLeft);
-        const right = box.right - parseFloat(style.paddingRight) - 8;
-        const lines = new Map<number, { left: number; right: number }>();
-        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-        const range = document.createRange();
-        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-          const text = node.nodeValue ?? '';
-          for (let at = 0; at < text.length; at += 1) {
-            if (/\s/u.test(text[at] ?? '')) continue;
-            range.setStart(node, at);
-            range.setEnd(node, at + 1);
-            const rect = range.getBoundingClientRect();
-            if (rect.width === 0) continue;
-            const top = Math.round(rect.top + rect.height / 2);
-            const line = lines.get(top) ?? { left: Infinity, right: -Infinity };
-            lines.set(top, {
-              left: Math.min(line.left, rect.left),
-              right: Math.max(line.right, rect.right),
-            });
-          }
-        }
-        return [...lines.entries()]
-          .sort(([a], [b]) => a - b)
-          .slice(0, keepLast ? undefined : -1)
-          .map(([, line]) => ({ before: line.left - left, after: right - line.right }));
-      }, last);
 
   test('DOCE-PAGINATION-11.2 draws the caret of an empty centred block and line where their text will start', async ({
     page,

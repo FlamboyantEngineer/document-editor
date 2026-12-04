@@ -41,10 +41,11 @@ function documentWithRegions() {
   return { doc: filled, footerPos };
 }
 
+const named = (name: string) => ({ 'document.name': name });
+
 describe('page variables', () => {
   it('DOCE-PAGINATION-8.2 shows page numbers from the region and other values as stored', () => {
     const { doc, footerPos } = documentWithRegions();
-    const named = (name: string) => ({ 'document.name': name });
     const view = new EditorView(document.createElement('div'), {
       state: EditorState.create({
         doc: new Transform(doc).setDocAttribute('values', named('Interface notes')).doc,

@@ -122,6 +122,8 @@ describe('caption labels', () => {
   });
 });
 
+const code = (text: string) => documentSchema.text(text, [mark('code')]);
+
 describe('line widths', () => {
   // A block's last line is the line it would be before a hard break: Chromium counts the spaces
   // and tabs that end it in both cases, hanging only those past the room.
@@ -178,7 +180,6 @@ describe('line widths', () => {
   it('DOCE-PAGINATION-9.4 counts the tabs that end a block, as before a hard break', () => {
     const plain = (text: string) => documentSchema.text(text);
     const bold = (text: string) => documentSchema.text(text, [mark('strong')]);
-    const code = (text: string) => documentSchema.text(text, [mark('code')]);
     const mention = create('mention', [], { userId: 'u1', label: 'A' });
     for (const [children, width] of [
       [[plain('abc \t\t ')], 400],

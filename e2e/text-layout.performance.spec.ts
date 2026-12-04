@@ -27,6 +27,11 @@ const PASTED = Array.from(
   (_, index) => `Pasted sentence ${String(index)} with a few more words to lay out.`,
 ).join(' ');
 
+const frame = () =>
+  new Promise((resolve) => {
+    requestAnimationFrame(resolve);
+  });
+
 // The time from a key's press to the pages settled with its change laid out, in milliseconds: a
 // layout after the key, then no layout pending.
 async function settledAfter(page: Page, act: () => Promise<void>): Promise<number> {
@@ -45,10 +50,6 @@ async function settledAfter(page: Page, act: () => Promise<void>): Promise<numbe
   await act();
   return page.evaluate(async () => {
     const start = (window as unknown as { editStart: { at: number; layouts: number } }).editStart;
-    const frame = () =>
-      new Promise((resolve) => {
-        requestAnimationFrame(resolve);
-      });
     for (;;) {
       await frame();
       const layouts = window.stressLab.layoutStats()?.layouts ?? 0;

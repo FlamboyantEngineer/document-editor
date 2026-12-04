@@ -31,6 +31,12 @@ const bold: Command = (state, dispatch) => {
   return strong ? toggleMark(strong)(state, dispatch) : false;
 };
 
+const paragraph = (id: string, text: string, type = 'paragraph') => ({
+  type,
+  attrs: { id, ...(type === 'heading' ? { level: 1 } : {}) },
+  content: [{ type: 'text', text }],
+});
+
 describe('a suggested break inside another writer’s suggestion, in a guarded room', () => {
   for (const kind of ['insertion', 'deletion'] as const) {
     it(`DOCE-SUGGESTIONS-1.4 DOCE-COLLAB-7.2 admits a suggester’s Enter inside another writer’s ${kind}`, () => {
@@ -102,11 +108,6 @@ describe('a suggested break inside another writer’s suggestion, in a guarded r
   }
 
   it('DOCE-SUGGESTIONS-1.14 DOCE-COLLAB-6.6 admits a deletion across a list that takes back the writer’s own break before it', () => {
-    const paragraph = (id: string, text: string, type = 'paragraph') => ({
-      type,
-      attrs: { id, ...(type === 'heading' ? { level: 1 } : {}) },
-      content: [{ type: 'text', text }],
-    });
     const { writers, sync, refused, room } = guardedWriters(
       [
         paragraph('a0000001', 'one two', 'heading'),

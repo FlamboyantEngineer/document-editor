@@ -20,12 +20,18 @@ export interface PageEndMismatch {
   readonly by: number;
 }
 
+// Change bars, overlays and the like are drawn beside what they mark, not in its stack.
+const stacked = (element: Element) =>
+  !['absolute', 'fixed'].includes(getComputedStyle(element).position) &&
+  element.getBoundingClientRect().height > 0;
+
+const round = (value: number) => Math.round(value * 100) / 100;
+
 /** Every page of the editor whose regions overlap or end past its bottom margin. It runs in the page. */
 export function readPageEnds(page: Page): Promise<PageEndMismatch[]> {
   return page.evaluate(() => {
     // Half a pixel, as the other geometry readers allow at a page's scale.
     const allowed = 0.5;
-    const round = (value: number) => Math.round(value * 100) / 100;
     const found: PageEndMismatch[] = [];
     const pages = document.querySelectorAll<HTMLElement>(
       ':not(.de-document-viewer) > .de-document-editor__content .pm-page',
@@ -39,10 +45,6 @@ export function readPageEnds(page: Page): Promise<PageEndMismatch[]> {
       const style = getComputedStyle(sheet);
       const top = box.top + Number.parseFloat(style.paddingTop) * scale;
       const bottom = box.bottom - Number.parseFloat(style.paddingBottom) * scale;
-      // Change bars, overlays and the like are drawn beside what they mark, not in its stack.
-      const stacked = (element: Element) =>
-        !['absolute', 'fixed'].includes(getComputedStyle(element).position) &&
-        element.getBoundingClientRect().height > 0;
       const alone = [...content.children].filter(stacked).length === 1;
       let end = top;
       let last = '';

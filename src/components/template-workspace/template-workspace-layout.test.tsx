@@ -37,6 +37,8 @@ async function tabMenu(user: User, name: string, action: string) {
 // The workspace draws its own preview, a document editor, unless a test draws one.
 installEditorDom();
 
+let route: (id: string | null, revision?: string | null) => void = () => undefined;
+
 describe('TemplateWorkspace layout', () => {
   it(
     'DOCE-TEMPLATE-EDITOR-3.10 DOCE-TEMPLATE-EDITOR-2.3 shows a tab per section and edits sections from their tabs',
@@ -161,7 +163,6 @@ describe('TemplateWorkspace layout', () => {
       const user = userEvent.setup();
       const store = storeOf(REPORT, { ...REPORT, name: 'Report 2' }, LETTER);
       const changes: (string | null)[] = [];
-      let route: (id: string | null, revision?: string | null) => void = () => undefined;
       function Host() {
         const [at, setAt] = useState<{ id: string | null; revision: string | null }>({
           id: 'report',

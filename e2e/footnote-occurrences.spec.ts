@@ -57,15 +57,16 @@ async function openNotes(page: Page) {
   });
 }
 
+const row = (cell: string, content: StoredNode[]) => ({
+  type: 'tableRow',
+  content: [{ type: cell, content: [{ type: 'paragraph', content }] }],
+});
+
 async function openEditableNotes(page: Page) {
   await page.goto('regression.html?document=minimal-paragraph');
   await waitForLab(page);
   await page.evaluate((template) => {
     const text = (value: string) => ({ type: 'text', text: value });
-    const row = (cell: string, content: StoredNode[]) => ({
-      type: 'tableRow',
-      content: [{ type: cell, content: [{ type: 'paragraph', content }] }],
-    });
     const header = row('tableHeader', [
       text('Heading '),
       {

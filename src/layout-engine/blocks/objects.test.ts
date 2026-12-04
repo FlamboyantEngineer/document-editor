@@ -109,6 +109,9 @@ describe('code', () => {
   });
 });
 
+const labelOf = (line: Node) =>
+  line.type.name === 'code_caption' ? 'Code Block 1.1 - ' : undefined;
+
 describe('later parts of code', () => {
   it("DOCE-PAGINATION-11.2 measures how much taller a later part's caption, with the continued suffix, is", () => {
     const standIn = standInTextLayout();
@@ -122,8 +125,6 @@ describe('later parts of code', () => {
         return standIn.layoutText(copy, at);
       },
     };
-    const labelOf = (line: Node) =>
-      line.type.name === 'code_caption' ? 'Code Block 1.1 - ' : undefined;
     const { layout } = standInBlockLayout({ text, labelOf });
     // The 17-character label and 80 characters fill a line of 97; " (continued)" takes another.
     const held = node('code_figure', null, [caption('code_caption', 80), code(10)]);

@@ -26,6 +26,8 @@ import {
   listFootnotes,
 } from './footnotes.js';
 
+const caption = (...content: Parameters<typeof paragraph>) => ({ type: 'caption', content });
+
 describe('footnotes', () => {
   it('DOCE-FOOTNOTES-1.1 inserts a marker and an entry in marker order, with the caret in the entry', () => {
     let state = footnoteState([paragraph(text('Before after.'), note('n1', 'Old'))]);
@@ -99,7 +101,6 @@ describe('footnotes', () => {
   });
 
   it('DOCE-FOOTNOTES-1.2 cites a footnote in a figure or table caption, numbered in reading order', () => {
-    const caption = (...content: Parameters<typeof paragraph>) => ({ type: 'caption', content });
     let state = footnoteState([
       paragraph(text('Intro'), note('n1', 'First')),
       {

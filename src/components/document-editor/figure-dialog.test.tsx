@@ -88,6 +88,8 @@ function uploadInput(): HTMLInputElement {
   return input;
 }
 
+const choose = () => screen.queryByRole('button', { name: 'Choose an image…' });
+
 // Each case renders the dialog's fields and lists, which a busy runner takes seconds to draw.
 describe('FigureDialog', { timeout: 15_000 }, () => {
   it.each(['upload', 'picker', 'address'])(
@@ -185,7 +187,6 @@ describe('FigureDialog', { timeout: 15_000 }, () => {
   it('DOCE-OBJECTS-1.4 follows the asset adapter while the dialog is open', () => {
     const props = { view: editorView(), labels: DEFAULT_EDITOR_LABELS, onClose: () => {} };
     const { rerender } = render(<FigureDialog {...props} />);
-    const choose = () => screen.queryByRole('button', { name: 'Choose an image…' });
     expect(choose()).not.toBeInTheDocument();
     rerender(<FigureDialog {...props} assets={ASSETS} />);
     expect(choose()).toBeInTheDocument();

@@ -185,6 +185,24 @@ function roomDoc(handle: RoomHandle): Y.Doc {
   return doc;
 }
 
+const embedMarks = (handle: RoomHandle) => {
+  const marks: string[] = [];
+  readContent(schema, roomDoc(handle).get(CONTENT_TYPE))?.descendants((node) => {
+    if (node.type.name === 'embed_inline') marks.push(...node.marks.map((mark) => mark.type.name));
+  });
+  return marks;
+};
+
+// Suggests removing the embed, which marks it as a suggested deletion.
+const removeEmbed = (state: EditorState): Transaction => {
+  let at = -1;
+  state.doc.descendants((node, pos) => {
+    if (node.type.name === 'embed_inline') at = pos;
+    return at < 0;
+  });
+  return state.tr.delete(at, at + 1);
+};
+
 describe('room change guard', () => {
   it('DOCE-COLLAB-6.7 keeps each writer to the permissions the host resolves, on a real room server', async () => {
     const room = await serveRoom(3);
@@ -342,23 +360,6 @@ describe('room change guard', () => {
         },
       ],
     } as DocumentFile;
-    // Suggests removing the embed, which marks it as a suggested deletion.
-    const removeEmbed = (state: EditorState): Transaction => {
-      let at = -1;
-      state.doc.descendants((node, pos) => {
-        if (node.type.name === 'embed_inline') at = pos;
-        return at < 0;
-      });
-      return state.tr.delete(at, at + 1);
-    };
-    const embedMarks = (handle: RoomHandle) => {
-      const marks: string[] = [];
-      readContent(schema, roomDoc(handle).get(CONTENT_TYPE))?.descendants((node) => {
-        if (node.type.name === 'embed_inline')
-          marks.push(...node.marks.map((mark) => mark.type.name));
-      });
-      return marks;
-    };
 
     it('admits the mark as the suggester’s own', async () => {
       const room = await serveRoom(0, holding);

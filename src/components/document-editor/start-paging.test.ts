@@ -27,6 +27,9 @@ const withSections = (name: string): TemplateFile => ({
   ],
 });
 
+// A host rule with its own size sizes signatures instead.
+const size = () => ({ width: 80, height: 30 });
+
 describe('the layout rules of each section', () => {
   it('DOCE-PAGINATION-4.5 reads the latest template and host rules as a section lays out', () => {
     const latest = {
@@ -68,8 +71,6 @@ describe('the layout rules of each section', () => {
     const rules = engineRules(() => host);
     expect(rules().signature?.size).toBe(signatureSize);
     expect(rules()).toBe(rules());
-    // A host rule with its own size sizes signatures instead.
-    const size = () => ({ width: 80, height: 30 });
     host = { signature: { size } };
     expect(rules().signature?.size).toBe(size);
     expect(rules().paragraph).toBeDefined();

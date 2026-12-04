@@ -120,46 +120,46 @@ const readOf = (doc: EditorView['state']['doc'] | null) => ({
     : [],
 });
 
+// Grace suggests "promptly "; offline, Ada decides it while Grace types inside it; Grace comes
+// back and the room refuses her typing as a conflict.
+async function typedWhileDecided(decide: typeof rejectSuggestion, typed: string) {
+  const room = guardedRoom();
+  const ada = openAs('ada');
+  const grace = openAs('grace');
+  await Promise.all([ada.ready, grace.ready]);
+  const adaView = mount(ada);
+  const graceView = mount(grace, 'grace');
+
+  graceView.dispatch(graceView.state.tr.insertText('promptly ', at(graceView, 'within')));
+  await vi.waitFor(() => expect(roomDoc(room)?.textContent).toContain('promptly within'));
+  await vi.waitFor(() => expect(listSuggestions(adaView.state.doc)).toHaveLength(1));
+
+  room.providerOf('grace')?.disconnect();
+  const id = listSuggestions(adaView.state.doc)[0]?.id ?? '';
+  decide(id)(adaView.state, adaView.dispatch, adaView);
+  await vi.waitFor(() => expect(listSuggestions(roomDoc(room) ?? adaView.state.doc)).toEqual([]));
+  graceView.dispatch(
+    graceView.state.tr.insertText(typed, at(graceView, 'promptly') + 'prompt'.length),
+  );
+  room.providerOf('grace')?.connect();
+  await vi.waitFor(() => expect(grace.reloads.get()?.reason).toBe('conflict'));
+  return { room, adaView, graceView };
+}
+
+async function expectEverywhere(
+  { room, adaView, graceView }: Awaited<ReturnType<typeof typedWhileDecided>>,
+  expected: ReturnType<typeof readOf>,
+) {
+  await vi.waitFor(() => expect(readOf(roomDoc(room))).toEqual(expected));
+  await vi.waitFor(() => expect(readOf(adaView.state.doc)).toEqual(expected));
+  expect(readOf(graceView.state.doc)).toEqual(expected);
+  expect(room.providerOf('grace')?.getState()).toMatchObject({
+    refusal: null,
+    refusedChanges: 1,
+  });
+}
+
 describe('typing in an insertion the room refused', () => {
-  // Grace suggests "promptly "; offline, Ada decides it while Grace types inside it; Grace comes
-  // back and the room refuses her typing as a conflict.
-  async function typedWhileDecided(decide: typeof rejectSuggestion, typed: string) {
-    const room = guardedRoom();
-    const ada = openAs('ada');
-    const grace = openAs('grace');
-    await Promise.all([ada.ready, grace.ready]);
-    const adaView = mount(ada);
-    const graceView = mount(grace, 'grace');
-
-    graceView.dispatch(graceView.state.tr.insertText('promptly ', at(graceView, 'within')));
-    await vi.waitFor(() => expect(roomDoc(room)?.textContent).toContain('promptly within'));
-    await vi.waitFor(() => expect(listSuggestions(adaView.state.doc)).toHaveLength(1));
-
-    room.providerOf('grace')?.disconnect();
-    const id = listSuggestions(adaView.state.doc)[0]?.id ?? '';
-    decide(id)(adaView.state, adaView.dispatch, adaView);
-    await vi.waitFor(() => expect(listSuggestions(roomDoc(room) ?? adaView.state.doc)).toEqual([]));
-    graceView.dispatch(
-      graceView.state.tr.insertText(typed, at(graceView, 'promptly') + 'prompt'.length),
-    );
-    room.providerOf('grace')?.connect();
-    await vi.waitFor(() => expect(grace.reloads.get()?.reason).toBe('conflict'));
-    return { room, adaView, graceView };
-  }
-
-  async function expectEverywhere(
-    { room, adaView, graceView }: Awaited<ReturnType<typeof typedWhileDecided>>,
-    expected: ReturnType<typeof readOf>,
-  ) {
-    await vi.waitFor(() => expect(readOf(roomDoc(room))).toEqual(expected));
-    await vi.waitFor(() => expect(readOf(adaView.state.doc)).toEqual(expected));
-    expect(readOf(graceView.state.doc)).toEqual(expected);
-    expect(room.providerOf('grace')?.getState()).toMatchObject({
-      refusal: null,
-      refusedChanges: 1,
-    });
-  }
-
   it('DOCE-SESSION-3.11 DOCE-SUGGESTIONS-2.11 writes typing refused beside a rejection again as the writer’s pending insertion', async () => {
     const opened = await typedWhileDecided(rejectSuggestion, 'LY ');
     await expectEverywhere(opened, {

@@ -84,33 +84,48 @@ function inCell(state: EditorState, value: string): EditorState {
   return state.apply(state.tr.setSelection(TextSelection.create(state.doc, at)));
 }
 
-describe('tables an embed holds', () => {
-  it('DOCE-EMBEDS-3.2 preserves a nested table’s widths and caption when a list refreshes', () => {
-    const inList = (value: string, edited: boolean): StoredContent => [
+const withCaption = (name: string, children: StoredContent = []): StoredNode => ({
+  type: 'table',
+  content: [
+    { type: 'caption', content: [text(name)] },
+    {
+      type: 'tableRow',
+      content: [{ type: 'tableCell', content: [{ type: 'paragraph' }, ...children] }],
+    },
+  ],
+});
+
+const inList = (value: string, edited: boolean): StoredContent => [
+  {
+    type: 'bulletList',
+    content: [
       {
-        type: 'bulletList',
+        type: 'listItem',
         content: [
+          { type: 'paragraph' },
           {
-            type: 'listItem',
+            type: 'table',
             content: [
-              { type: 'paragraph' },
+              { type: 'caption', content: [text(edited ? 'My caption' : 'Host caption')] },
               {
-                type: 'table',
-                content: [
-                  { type: 'caption', content: [text(edited ? 'My caption' : 'Host caption')] },
-                  {
-                    type: 'tableRow',
-                    content: [
-                      { ...cell(value), ...(edited ? { attrs: { colwidth: [140] } } : {}) },
-                    ],
-                  },
-                ],
+                type: 'tableRow',
+                content: [{ ...cell(value), ...(edited ? { attrs: { colwidth: [140] } } : {}) }],
               },
             ],
           },
         ],
       },
-    ];
+    ],
+  },
+];
+
+const make = (hasInner: boolean, prefix: string) => [
+  withCaption(prefix + ' first', hasInner ? [withCaption(prefix + ' inner')] : []),
+  withCaption(prefix + ' second'),
+];
+
+describe('tables an embed holds', () => {
+  it('DOCE-EMBEDS-3.2 preserves a nested table’s widths and caption when a list refreshes', () => {
     const state = stateWith(inList('Old', true));
     const next = run(
       state,
@@ -128,20 +143,6 @@ describe('tables an embed holds', () => {
   it.each([true, false])(
     'DOCE-EMBEDS-3.2 keeps outer captions when a refresh changes an inner table (original nested %s)',
     (nested) => {
-      const withCaption = (name: string, children: StoredContent = []): StoredNode => ({
-        type: 'table',
-        content: [
-          { type: 'caption', content: [text(name)] },
-          {
-            type: 'tableRow',
-            content: [{ type: 'tableCell', content: [{ type: 'paragraph' }, ...children] }],
-          },
-        ],
-      });
-      const make = (hasInner: boolean, prefix: string) => [
-        withCaption(prefix + ' first', hasInner ? [withCaption(prefix + ' inner')] : []),
-        withCaption(prefix + ' second'),
-      ];
       const state = stateWith(make(nested, 'Writer'));
       const next = run(
         state,

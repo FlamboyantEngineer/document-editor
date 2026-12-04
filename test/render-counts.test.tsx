@@ -50,6 +50,12 @@ const Tree = treeOf(createElement);
 const builtFile = (file: string) =>
   fileURLToPath(new URL(['..', 'node_modules', file].join('/'), import.meta.url));
 
+// These builds have no `act`: each step waits for React's scheduler to finish its work.
+const settled = () =>
+  new Promise((resolve) => {
+    setTimeout(resolve, 20);
+  });
+
 describe('render counts', () => {
   it('DOCE-LABS-2.7 counts the commit and the components a state change drew, not the memoized parts it skipped', async () => {
     const user = userEvent.setup();
@@ -104,11 +110,6 @@ describe('render counts', () => {
     const container = document.createElement('div');
     document.body.append(container);
     const root = createRoot(container);
-    // These builds have no `act`: each step waits for React's scheduler to finish its work.
-    const settled = () =>
-      new Promise((resolve) => {
-        setTimeout(resolve, 20);
-      });
     try {
       const mounted = await countCommits(async () => {
         root.render(production.createElement(BuildTree));

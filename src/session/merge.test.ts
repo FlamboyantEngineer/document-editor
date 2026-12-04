@@ -40,6 +40,15 @@ const TWO = paragraph('a0000002', 'Two');
 const THREE = paragraph('a0000003', 'Three');
 const BASE = file(ONE, TWO, THREE);
 
+// Two sections, so a block can move from one to the other.
+const sections = (first: StoredNode[], second: StoredNode[]): DocumentFile => ({
+  formatVersion: 1,
+  sections: [
+    { id: 's0000001', content: first },
+    { id: 's0000002', content: second },
+  ],
+});
+
 describe('mergeDocuments', () => {
   it('DOCE-SESSION-4.1 takes each side’s changes to different blocks without a conflict', () => {
     const mine = file(paragraph('a0000001', 'One, mine'), TWO, THREE);
@@ -93,15 +102,6 @@ describe('mergeDocuments', () => {
     const theirs = file(THREE, ONE, TWO);
     const merge = mergeDocuments({ base: BASE, mine, theirs });
     expect(merge.content).toEqual(file(THREE, paragraph('a0000001', 'One, mine'), TWO));
-  });
-
-  // Two sections, so a block can move from one to the other.
-  const sections = (first: StoredNode[], second: StoredNode[]): DocumentFile => ({
-    formatVersion: 1,
-    sections: [
-      { id: 's0000001', content: first },
-      { id: 's0000002', content: second },
-    ],
   });
 
   it('DOCE-SESSION-4.1 keeps a block the reader moved to another section once, with the other writer’s change', () => {

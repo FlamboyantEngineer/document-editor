@@ -23,6 +23,14 @@ function hidden(markup: string): string[] {
   });
 }
 
+const breaks = (set: DecorationSet) => set.find().map(({ from, to }) => [from, to]);
+
+const column = (inner: string) =>
+  `<div class="doc-layout-column" data-layout-column="">${inner}</div>`;
+
+const columns = (part: number, ...inner: string[]) =>
+  `<div class="doc-layout-section" data-layout-preset="halves" data-split-part-index="${part}">${inner.map(column).join('')}</div>`;
+
 describe('split breaks', () => {
   it('DOCE-PAGINATION-3.6 hides the hard break a later fragment starts with', () => {
     const markup = section(
@@ -41,10 +49,6 @@ describe('split breaks', () => {
   });
 
   it('DOCE-PAGINATION-3.6 hides the break each column of a continued layout section starts with', () => {
-    const column = (inner: string) =>
-      `<div class="doc-layout-column" data-layout-column="">${inner}</div>`;
-    const columns = (part: number, ...inner: string[]) =>
-      `<div class="doc-layout-section" data-layout-preset="halves" data-split-part-index="${part}">${inner.map(column).join('')}</div>`;
     const markup = section(
       page(
         columns(
@@ -83,7 +87,6 @@ describe('split breaks', () => {
       typed = state.apply(state.tr.insertText('x', at + 1));
     });
     expect(visited).toBe(1);
-    const breaks = (set: DecorationSet) => set.find().map(({ from, to }) => [from, to]);
     const fresh = EditorState.create({
       schema: documentSchema,
       doc: typed.doc,

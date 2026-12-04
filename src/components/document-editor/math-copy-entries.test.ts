@@ -169,10 +169,11 @@ describe('math copy entries', () => {
   });
 });
 
+const annotated = (display: string, tex: string) =>
+  `<math xmlns="${MATHML}"${display}><semantics><mrow><mi>x</mi></mrow><annotation encoding="application/x-tex">${tex}</annotation></semantics></math>`;
+
 describe('pasted equations', () => {
   it('DOCE-OBJECTS-1.12 reads MathML with a TeX annotation back as math of its display', () => {
-    const annotated = (display: string, tex: string) =>
-      `<math xmlns="${MATHML}"${display}><semantics><mrow><mi>x</mi></mrow><annotation encoding="application/x-tex">${tex}</annotation></semantics></math>`;
     const doc = parseMarkup(
       `<p>Area ${annotated('', String.raw`\pi r^2`)} here</p>${annotated(' display="block"', SOURCE)}<p><math><mi>y</mi></math></p>`,
     );

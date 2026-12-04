@@ -59,6 +59,8 @@ const displayEquation = (latex: string): StoredNode => ({
   attrs: { source: latex },
 });
 
+let loaded = () => undefined as void;
+
 describe('math measured before its typeset answer', () => {
   it('DOCE-PAGINATION-12.13 lays an equation out again once it is typeset, keeping no reserved box', () => {
     const { engine, answer } = engineAnsweringLater();
@@ -108,7 +110,6 @@ describe('math measured before its typeset answer', () => {
   });
 
   it('DOCE-PAGINATION-12.13 lays an equation out again once its glyphs have loaded', async () => {
-    let loaded = () => undefined as void;
     const loading = new Promise<void>((resolve) => {
       loaded = resolve;
     });

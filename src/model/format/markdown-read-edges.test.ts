@@ -17,6 +17,9 @@ const linked = (value: string, href: string): StoredNode => ({
   marks: [{ type: 'link', attrs: { href } }],
 });
 
+const wideTable = (columns: number) =>
+  ['| a '.repeat(columns), '|---'.repeat(columns), '| 1 '.repeat(columns)].join('|\n') + '|';
+
 describe('reading Markdown edge cases', () => {
   it('DOCE-IMPORT-4.4 reads a single paragraph with more inline runs than a call can take', () => {
     const count = 75_000;
@@ -147,8 +150,6 @@ describe('reading Markdown edge cases', () => {
       }
       return best;
     };
-    const wideTable = (columns: number) =>
-      ['| a '.repeat(columns), '|---'.repeat(columns), '| 1 '.repeat(columns)].join('|\n') + '|';
     // Sixteen times the text: about sixteen to twenty times the time, where rescanning to the end
     // gives 256. The wide margin keeps a slow or busy runner from failing a linear reader.
     const grows = (label: string, small: string, large: string) => {

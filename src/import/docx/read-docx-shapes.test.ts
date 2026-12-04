@@ -34,6 +34,17 @@ const para = (text: string): StoredNode => ({
   content: [{ type: 'text', text }],
 });
 
+const hidden = (inner: string) => `<w:r><w:rPr><w:vanish/></w:rPr>${inner}</w:r>`;
+
+const level = (ilvl: number, format: string, style = '') =>
+  `<w:lvl w:ilvl="${String(ilvl)}"><w:start w:val="1"/><w:numFmt w:val="${format}"/>${style ? `<w:pStyle w:val="${style}"/>` : ''}</w:lvl>`;
+
+const deletedRun = (text: string) =>
+  `<w:del w:id="8" w:author="Ann"><w:r><w:delText>${text}</w:delText></w:r></w:del>`;
+
+const alternative = (choice: string, fallback: string) =>
+  `<mc:AlternateContent><mc:Choice Requires="w14">${choice}</mc:Choice><mc:Fallback>${fallback}</mc:Fallback></mc:AlternateContent>`;
+
 describe('shapes of Word markup the reader takes in', () => {
   it('DOCE-IMPORT-2.4 leaves out a table with no cell, with a warning, and the document reads', async () => {
     const result = await read(
@@ -68,8 +79,6 @@ describe('shapes of Word markup the reader takes in', () => {
   });
 
   it('DOCE-IMPORT-2.8 reads block-level alternative content, its choice or else its fallback', async () => {
-    const alternative = (choice: string, fallback: string) =>
-      `<mc:AlternateContent><mc:Choice Requires="w14">${choice}</mc:Choice><mc:Fallback>${fallback}</mc:Fallback></mc:AlternateContent>`;
     const result = await read(
       alternative(paragraph(run('Choice')), paragraph(run('Unused fallback'))) +
         alternative('', paragraph(run('Fallback'))),
@@ -116,8 +125,6 @@ describe('shapes of Word markup the reader takes in', () => {
     const ann = 'w:id="9" w:author="Ann"';
     const markDeleted = (text: string, properties = '') =>
       `<w:p><w:pPr>${properties}<w:rPr><w:del ${ann}/></w:rPr></w:pPr>${run(text)}</w:p>`;
-    const deletedRun = (text: string) =>
-      `<w:del w:id="8" w:author="Ann"><w:r><w:delText>${text}</w:delText></w:r></w:del>`;
     const row = (text: string, change = '') =>
       `<w:tr>${change ? `<w:trPr>${change}</w:trPr>` : ''}<w:tc>${paragraph(run(text))}</w:tc></w:tr>`;
     const body = [
@@ -248,8 +255,6 @@ describe('shapes of Word markup the reader takes in', () => {
   });
 
   describe('lists', () => {
-    const level = (ilvl: number, format: string, style = '') =>
-      `<w:lvl w:ilvl="${String(ilvl)}"><w:start w:val="1"/><w:numFmt w:val="${format}"/>${style ? `<w:pStyle w:val="${style}"/>` : ''}</w:lvl>`;
     const numbering = [
       `<w:abstractNum w:abstractNumId="1">${level(0, 'decimal')}${level(1, 'lowerLetter')}</w:abstractNum>`,
       `<w:abstractNum w:abstractNumId="2">${level(0, 'bullet', 'ListBullet')}</w:abstractNum>`,
@@ -404,7 +409,6 @@ describe('shapes of Word markup the reader takes in', () => {
 
   describe('text as Word shows it', () => {
     it('DOCE-IMPORT-2.2 leaves out hidden text with a warning, reading a field through it', async () => {
-      const hidden = (inner: string) => `<w:r><w:rPr><w:vanish/></w:rPr>${inner}</w:r>`;
       const result = await read(
         paragraph(
           [

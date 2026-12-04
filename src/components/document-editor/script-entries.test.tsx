@@ -134,17 +134,18 @@ function Harness({
 
 installEditorDom();
 
+// A runner that records the inputs key `k1`, for which every output is current but `old`.
+const keyed = () => ({
+  run: vi.fn<ScriptRunnerAdapter['run']>(() =>
+    Promise.resolve({ ok: true, value: { content: [] } }),
+  ),
+  inputsKey: vi.fn<NonNullable<ScriptRunnerAdapter['inputsKey']>>(() =>
+    Promise.resolve({ ok: true, value: 'k1' }),
+  ),
+});
+
 describe('a document as it opens', () => {
   const report = () => screen.getByRole('textbox', { name: 'Report' });
-  // A runner that records the inputs key `k1`, for which every output is current but `old`.
-  const keyed = () => ({
-    run: vi.fn<ScriptRunnerAdapter['run']>(() =>
-      Promise.resolve({ ok: true, value: { content: [] } }),
-    ),
-    inputsKey: vi.fn<NonNullable<ScriptRunnerAdapter['inputsKey']>>(() =>
-      Promise.resolve({ ok: true, value: 'k1' }),
-    ),
-  });
 
   it('DOCE-EDITOR-4.8 DOCE-OBJECTS-4.2 runs no script, its stored policy of running on opening aside, through each switch of layout', async () => {
     const scriptRunner = counting();

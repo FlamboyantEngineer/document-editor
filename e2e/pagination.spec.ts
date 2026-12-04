@@ -29,6 +29,8 @@ async function expectPagesHoldContent(page: Page) {
   await expect(page.locator('html')).toHaveAttribute('data-lab-joins-whole', 'true');
 }
 
+let release: () => void = () => undefined;
+
 test.describe('pagination lab', () => {
   test('DOCE-PAGINATION-5.1 lays a measured document out on pages that hold their content', async ({
     lab,
@@ -200,7 +202,6 @@ test.describe('pagination lab', () => {
   }) => {
     // A face far larger than its fallback, which the server holds back until the pages are laid out.
     const face = await readFile('node_modules/katex/dist/fonts/KaTeX_Main-Regular.woff2');
-    let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => {
       release = resolve;
     });

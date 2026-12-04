@@ -67,12 +67,12 @@ test.describe('templates lab', () => {
   });
 });
 
-test.describe('template file checks in the templates lab', () => {
-  const checks = async (page: Page) =>
-    JSON.parse(
-      (await page.getByRole('region', { name: 'Template file checks' }).textContent()) ?? 'null',
-    ) as Record<string, unknown>;
+const checks = async (page: Page) =>
+  JSON.parse(
+    (await page.getByRole('region', { name: 'Template file checks' }).textContent()) ?? 'null',
+  ) as Record<string, unknown>;
 
+test.describe('template file checks in the templates lab', () => {
   test('DOCE-LABS-3.4 DOCE-FORMAT-2.1 DOCE-FORMAT-2.2 DOCE-FORMAT-2.3 DOCE-FORMAT-2.4 DOCE-TEMPLATES-10.1 DOCE-TEMPLATES-10.3 DOCE-TEMPLATES-10.9 reports what is wrong with a template file', async ({
     lab,
     page,

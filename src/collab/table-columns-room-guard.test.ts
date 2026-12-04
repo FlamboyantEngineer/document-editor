@@ -120,6 +120,14 @@ function appendCell(writer: Y.Doc, at: number, cellNode: Node): void {
   target.applyDelta(change.done() as never);
 }
 
+const column = (writer: Y.Doc) => rowOf(sharedTable(writer), 1).get(1) as Y.Type;
+
+const key = (writer: Y.Doc, name: string, value: string | null) => {
+  const table = sharedTable(writer);
+  if (value === null) table.deleteAttr(`${COLUMNS_ATTR}.${name}`);
+  else table.setAttr(`${COLUMNS_ATTR}.${name}`, value);
+};
+
 describe('a table read by its columns, in a guarded room', () => {
   it('DOCE-TABLES-1.8 DOCE-COLLAB-7.2 refuses a cell of a column the table does not hold', () => {
     const { answer, cellLike } = guardedTable();
@@ -142,11 +150,6 @@ describe('a table read by its columns, in a guarded room', () => {
   it('DOCE-TABLES-1.8 DOCE-COLLAB-7.2 refuses a suggester adding, removing or reordering a column', () => {
     const { answer, columns } = guardedTable();
     const [first, second] = Object.keys(columns()) as [string, string];
-    const key = (writer: Y.Doc, name: string, value: string | null) => {
-      const table = sharedTable(writer);
-      if (value === null) table.deleteAttr(`${COLUMNS_ATTR}.${name}`);
-      else table.setAttr(`${COLUMNS_ATTR}.${name}`, value);
-    };
     expect(answer(SUGGESTER, (writer) => key(writer, 'abcdef12', 'zz'))).toBe(false);
     expect(answer(SUGGESTER, (writer) => key(writer, first, null))).toBe(false);
     expect(answer(SUGGESTER, (writer) => key(writer, second, '0'))).toBe(false);
@@ -154,7 +157,6 @@ describe('a table read by its columns, in a guarded room', () => {
 
   it('DOCE-TABLES-1.8 DOCE-COLLAB-7.2 refuses a suggester’s second cell of a column whose cell holds text', () => {
     const { answer, cellLike } = guardedTable();
-    const column = (writer: Y.Doc) => rowOf(sharedTable(writer), 1).get(1) as Y.Type;
     expect(
       answer(SUGGESTER, (writer) =>
         appendCell(

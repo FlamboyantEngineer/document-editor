@@ -88,6 +88,24 @@ function run(state: EditorState, command: Command): EditorState | null {
 
 const caretText = (state: EditorState | null) => state?.selection.$from.parent.textContent;
 
+const headers = (value: EditorState) => {
+  const all: string[] = [];
+  value.doc.descendants((node) => {
+    if (node.type.name === 'page_header') all.push(node.textContent);
+    return node.type.name !== 'page_header';
+  });
+  return all;
+};
+
+const widgets = (current: EditorState) =>
+  (documentSectionsKey.getState(current)?.find() ?? []).filter((decoration) =>
+    String((decoration.spec as { key?: string }).key ?? '').startsWith('placeholder'),
+  );
+
+const height = (style = '') => Number(/--doc-page-height: ([\d.]+)px/.exec(style)?.[1]);
+
+const width = (style = '') => Number(/--doc-page-width: ([\d.]+)px/.exec(style)?.[1]);
+
 describe('section scopes', () => {
   it('DOCE-SECTIONS-1.1 sets each named section its template values, restarts and editing', () => {
     const doc = read(
@@ -109,8 +127,6 @@ describe('section scopes', () => {
     expect(attrs[0]?.contenteditable).toBe('false');
     expect(attrs[1]?.['data-numbering']).toBe('restart');
     expect(attrs[1]?.style).toMatch(/--doc-page-width: [\d.]+px/);
-    const width = (style = '') => Number(/--doc-page-width: ([\d.]+)px/.exec(style)?.[1]);
-    const height = (style = '') => Number(/--doc-page-height: ([\d.]+)px/.exec(style)?.[1]);
     expect(width(attrs[1]?.style)).toBeGreaterThan(height(attrs[1]?.style));
   });
 
@@ -124,10 +140,6 @@ describe('section scopes', () => {
         doc: read({ name: 'summary', content }),
         plugins: [createDocumentSections({ template: () => template })],
       });
-    const widgets = (current: EditorState) =>
-      (documentSectionsKey.getState(current)?.find() ?? []).filter((decoration) =>
-        String((decoration.spec as { key?: string }).key ?? '').startsWith('placeholder'),
-      );
     expect(widgets(state([{ type: 'paragraph' }]))).toHaveLength(1);
     expect(widgets(state([paragraph('Written')]))).toHaveLength(0);
   });
@@ -144,14 +156,6 @@ describe('section scopes', () => {
     const { state: next, transactions } = state.applyTransaction(
       state.tr.setMeta(documentSectionsKey, true),
     );
-    const headers = (value: EditorState) => {
-      const all: string[] = [];
-      value.doc.descendants((node) => {
-        if (node.type.name === 'page_header') all.push(node.textContent);
-        return node.type.name !== 'page_header';
-      });
-      return all;
-    };
     expect(headers(next)).toEqual(['', 'Appendix']);
     expect(transactions.at(-1)?.getMeta('addToHistory')).toBe(false);
     expect(next.apply(next.tr.setMeta(documentSectionsKey, true)).doc.eq(next.doc)).toBe(true);

@@ -42,6 +42,21 @@ const TEMPLATE: TemplateFile = {
   extensions: { host: { anything: [1, 2] } },
 };
 
+const page = (left: string, right: string) => ({
+  size: 'A4' as const,
+  margins: { left, right },
+});
+
+const colored = (color: string) =>
+  validateTemplateFile({ formatVersion: 1, id: 'colors', styles: { paragraph: { color } } });
+
+const sectioned = (section: Record<string, unknown>) =>
+  validateTemplateFile({
+    formatVersion: 1,
+    id: 'sectioned',
+    sections: [{ name: 'body', ...section }],
+  });
+
 describe('stored template format', () => {
   it('DOCE-FORMAT-2.1 accepts every setting of the format', () => {
     expect(validateTemplateFile(TEMPLATE, { schema: documentSchema })).toEqual([]);
@@ -111,12 +126,6 @@ describe('stored template format', () => {
   });
 
   it("DOCE-FORMAT-2.1 keeps a section's own extensions, and rejects keys it does not know", () => {
-    const sectioned = (section: Record<string, unknown>) =>
-      validateTemplateFile({
-        formatVersion: 1,
-        id: 'sectioned',
-        sections: [{ name: 'body', ...section }],
-      });
     expect(sectioned({ extensions: { review: { stage: 'draft' } } })).toEqual([]);
     expect(sectioned({ workflow: 'draft' })).toEqual([
       'template.sections[0].workflow is not a template setting',
@@ -124,8 +133,6 @@ describe('stored template format', () => {
   });
 
   it('DOCE-FORMAT-2.1 takes any plain CSS color, and no color that carries more', () => {
-    const colored = (color: string) =>
-      validateTemplateFile({ formatVersion: 1, id: 'colors', styles: { paragraph: { color } } });
     for (const color of [
       '#1f2937',
       'rgb(31 41 55)',
@@ -274,10 +281,6 @@ describe('stored template format', () => {
     ).toEqual([`template.page ${roomDown}`]);
   });
   it('DOCE-FORMAT-2.5 reports margins that leave no ten characters of text across', () => {
-    const page = (left: string, right: string) => ({
-      size: 'A4' as const,
-      margins: { left, right },
-    });
     const across = 'leave no room for ten characters of text between the left and right margins';
     // A4 is 210 mm across; ten characters of the 11pt paragraph text take 29.1 mm.
     expect(validateTemplateFile({ ...TEMPLATE, page: page('105mm', '105mm') })).toEqual([
@@ -357,6 +360,11 @@ describe('stored template format', () => {
   });
 });
 
+const image = (attrs: Record<string, unknown>) => ({
+  type: 'paragraph',
+  content: [{ type: 'image', attrs }],
+});
+
 describe('template setting rules', () => {
   it('DOCE-TEMPLATES-10.1 accepts numbering formats of up to six levels with their separators', () => {
     for (const format of ['', '1', '1.1.', 'A-1', 'a)', 'I.1.a', '1:1_1/1 1)', '1.1.1.1.1.1.']) {
@@ -410,10 +418,6 @@ describe('template setting rules', () => {
   });
 
   it('DOCE-TEMPLATES-10.9 reports template images stored by address or without an asset', () => {
-    const image = (attrs: Record<string, unknown>) => ({
-      type: 'paragraph',
-      content: [{ type: 'image', attrs }],
-    });
     const errors = validateTemplateFile(
       {
         ...TEMPLATE,

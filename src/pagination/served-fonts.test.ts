@@ -51,6 +51,10 @@ const fontAdapter = (files: NonNullable<FontsAdapter['files']>): FontsAdapter =>
 
 afterEach(() => vi.unstubAllGlobals());
 
+const fail = () => {
+  throw new Error('Font service unavailable');
+};
+
 describe('loadPagesFonts', () => {
   it('DOCE-PAGINATION-12.8 draws the whole augmented family and releases the old registration after adoption', async () => {
     const { doc, faces } = fontDocument();
@@ -201,9 +205,6 @@ describe('loadPagesFonts', () => {
       load: () => Promise.resolve(ok([])),
       shaper: () => Promise.resolve(ok(harfBuzzWasm())),
       files: (families) => Promise.resolve(ok(filesOf(families))),
-    };
-    const fail = () => {
-      throw new Error('Font service unavailable');
     };
     await expect(
       loadPagesFonts({ ...fonts, shaper: fail }, ['Lab Geist'], { doc }),

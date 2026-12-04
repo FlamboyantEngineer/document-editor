@@ -5,6 +5,8 @@ const PAGE_HEIGHT = 360;
 
 const pages = (page: Page) => page.locator('.lab-pages .pm-page');
 
+const style = (block: Element | undefined) => (block ? getComputedStyle(block) : null);
+
 // Each page's content blocks, with their heights, top margins and line heights, and how far the
 // blocks reach from the top of the first.
 async function pageSummaries(page: Page) {
@@ -13,7 +15,6 @@ async function pageSummaries(page: Page) {
       const blocks = [...(each.querySelector('.pm-page-content')?.children ?? [])];
       const first = blocks[0]?.getBoundingClientRect();
       const last = blocks.at(-1)?.getBoundingClientRect();
-      const style = (block: Element | undefined) => (block ? getComputedStyle(block) : null);
       return {
         height: first && last ? last.bottom - first.top : 0,
         blocks: blocks.map((block) => ({

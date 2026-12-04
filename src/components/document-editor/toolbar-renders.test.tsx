@@ -141,6 +141,8 @@ async function setup(props: Partial<DocumentEditorProps> = {}) {
 const drawnOf = (drawn: Readonly<Record<string, number>>) =>
   Object.fromEntries(Object.entries(drawn).filter(([name]) => CHROME_PARTS.includes(name)));
 
+const count = (text: string) => screen.findByText(new RegExp(`of ${text}`));
+
 describe('the toolbar, menubar, find bar and selection toolbar', () => {
   it('DOCE-EDITOR-1.7 draw nothing for a letter typed inside a word', async () => {
     const { caretIn, typeInWord } = await setup();
@@ -300,7 +302,6 @@ describe('the toolbar, menubar, find bar and selection toolbar', () => {
     act(() => {
       setSearch('o')(view.state, view.dispatch, view);
     });
-    const count = (text: string) => screen.findByText(new RegExp(`of ${text}`));
     expect(await count('3')).toBeInTheDocument();
     dispatch((state) => state.tr.insertText('o', startOf(state, 'there')));
     expect(await count('4')).toBeInTheDocument();

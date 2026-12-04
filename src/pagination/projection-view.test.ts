@@ -36,6 +36,21 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+const tall = (paragraph: ProseMirrorNode) => (paragraph.textContent.includes('Z') ? 1000 : 400);
+
+const regionAt = (doc: EditorState['doc'], name: string, nth: number) => {
+  const found: number[] = [];
+  doc.descendants((node, pos) => {
+    if (node.type.name === name) found.push(pos);
+    return !node.isTextblock;
+  });
+  return found[nth] ?? -1;
+};
+
+const selected = ({ doc, selection }: EditorState) => doc.textBetween(selection.from, selection.to);
+
+const views = () => document.querySelectorAll('.ProseMirror').length;
+
 describe('projection view', () => {
   it('DOCE-PAGINATION-7.10 shows the canonical state on pages, which join into it', () => {
     const { projection } = mount();
@@ -47,7 +62,6 @@ describe('projection view', () => {
 
   it('DOCE-PAGINATION-7.17 renders the document only on its pages, laid out from a state with no view', () => {
     const { projection, drain } = mount();
-    const views = () => document.querySelectorAll('.ProseMirror').length;
     expect(views()).toBe(1);
     const at = positionOf(projection.view.state.doc, 'Alpha');
     projection.view.dispatch(layoutNow(projection.view.state.tr.insertText('New ', at)));
@@ -268,8 +282,6 @@ describe('projection view', () => {
       );
     });
     projection.update(click);
-    const selected = ({ doc, selection }: EditorState) =>
-      doc.textBetween(selection.from, selection.to);
     expect(selected(view.state)).toBe('Delta');
     expect(selected(projection.state)).toBe('Delta');
     // With nothing newer in the browser, the state's selection is drawn.
@@ -384,14 +396,6 @@ describe('projection view', () => {
 
   it('DOCE-PAGINATION-8.7 types in each page copy of the header and footer, the caret kept in it', () => {
     const { projection, drain } = mount();
-    const regionAt = (doc: EditorState['doc'], name: string, nth: number) => {
-      const found: number[] = [];
-      doc.descendants((node, pos) => {
-        if (node.type.name === name) found.push(pos);
-        return !node.isTextblock;
-      });
-      return found[nth] ?? -1;
-    };
     edit(projection, (state) => {
       const tr = state.tr;
       for (const name of ['page_footer', 'page_header']) {
@@ -454,7 +458,6 @@ describe('projection view', () => {
 
   it('DOCE-PAGINATION-8.5 hides the chrome of a page a typed letter adds, numbered with the rest', () => {
     const texts = TEXTS.concat('Sixth one');
-    const tall = (paragraph: ProseMirrorNode) => (paragraph.textContent.includes('Z') ? 1000 : 400);
     const { projection, drain } = mount({ state: canonicalState([], texts) }, { paragraph: tall });
     const { view } = projection;
     expect(pageCount(view.state.doc)).toBe(3);

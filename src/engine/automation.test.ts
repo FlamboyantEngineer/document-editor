@@ -56,6 +56,9 @@ function apply(
   return { state: state.apply(result.tr), result };
 }
 
+const insert = (from: number, text: string) =>
+  [{ op: 'insertText', at: { elementId: 'a1a1a1a1', from }, text }] as const;
+
 describe('automation', () => {
   it('DOCE-AUTOMATION-1.1 reads each element once, with its text', () => {
     const state = stateOf(paragraph('a1a1a1a1', 'First block'), paragraph('b2b2b2b2', 'Second'));
@@ -122,8 +125,6 @@ describe('automation', () => {
   );
 
   it('DOCE-AUTOMATION-1.2 gives text written inside an actor’s text that actor’s mark alone', () => {
-    const insert = (from: number, text: string) =>
-      [{ op: 'insertText', at: { elementId: 'a1a1a1a1', from }, text }] as const;
     const first = apply(stateOf(paragraph('a1a1a1a1', 'The log.')), insert(4, 'fault '), AGENT);
     const other: AutomationOptions = { actor: { id: 'agent-2', kind: 'agent' }, mode: 'direct' };
     const second = apply(first.state, insert(6, 'XX'), other);

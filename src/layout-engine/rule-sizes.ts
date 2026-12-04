@@ -170,6 +170,8 @@ function callRule(rule: LayoutRule, input: SizeInput, checked: Set<string>): Rul
   }
 }
 
+const latest = (failing: Map<unknown, string>) => [...failing.values()].at(-1) ?? '';
+
 // The errors of the nodes whose rules fail, by type and by node: by its element id, which an edit
 // keeps, or by the node itself for one with none.
 function createRuleErrors() {
@@ -212,7 +214,6 @@ function createRuleErrors() {
       }
     },
     read(): ReadonlyMap<string, string> {
-      const latest = (failing: Map<unknown, string>) => [...failing.values()].at(-1) ?? '';
       return new Map([...byType].map(([type, failing]) => [type, latest(failing)]));
     },
   };

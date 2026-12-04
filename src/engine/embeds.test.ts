@@ -494,33 +494,33 @@ describe('embed status and updates', () => {
   });
 });
 
-describe('live spreadsheet embeds', () => {
-  // A host that holds a workbook's range: it answers with the range's rows as they are now, as
-  // the live-spreadsheet recipe gives them (DOCE-TABLES-4.1), and counts the loads asked of it.
-  function workbook(values: string[]) {
-    const host = {
-      loads: 0,
-      values,
-      finish: null as (() => void) | null,
-      deferred: false,
-      kinds: [KIND],
-      resolve: () => Promise.resolve({ ok: true as const, value: [] }),
-      load: () => {
-        host.loads += 1;
-        const value: EmbedContent = {
-          snapshot: `r${String(host.loads + 1)}`,
-          label: 'Set 7',
-          content: [tableFromRows(host.values.map((each) => [{ text: each }]))],
-        };
-        if (!host.deferred) return Promise.resolve({ ok: true as const, value });
-        return new Promise<{ ok: true; value: EmbedContent }>((done) => {
-          host.finish = () => done({ ok: true, value });
-        });
-      },
-    };
-    return host;
-  }
+// A host that holds a workbook's range: it answers with the range's rows as they are now, as
+// the live-spreadsheet recipe gives them (DOCE-TABLES-4.1), and counts the loads asked of it.
+function workbook(values: string[]) {
+  const host = {
+    loads: 0,
+    values,
+    finish: null as (() => void) | null,
+    deferred: false,
+    kinds: [KIND],
+    resolve: () => Promise.resolve({ ok: true as const, value: [] }),
+    load: () => {
+      host.loads += 1;
+      const value: EmbedContent = {
+        snapshot: `r${String(host.loads + 1)}`,
+        label: 'Set 7',
+        content: [tableFromRows(host.values.map((each) => [{ text: each }]))],
+      };
+      if (!host.deferred) return Promise.resolve({ ok: true as const, value });
+      return new Promise<{ ok: true; value: EmbedContent }>((done) => {
+        host.finish = () => done({ ok: true, value });
+      });
+    },
+  };
+  return host;
+}
 
+describe('live spreadsheet embeds', () => {
   it('DOCE-EMBEDS-3.3 keeps a historical embed as it was captured, and never loads it', async () => {
     const host = workbook(['Pump', 'Valve']);
     const plugins = [

@@ -218,6 +218,61 @@ describe('room conversion', () => {
   });
 });
 
+const headers = (state: EditorState) => {
+  const found: [string, unknown][] = [];
+  state.doc.descendants((node) => {
+    if (node.type.name === 'page_header') found.push([node.textContent, node.attrs.editable]);
+    return node.type.name !== 'page_content';
+  });
+  return found;
+};
+
+// A writer in the room whose editor sets its headers and footers from the template.
+function writer(start: DocumentFile, template: () => TemplateFile) {
+  const doc = seeded(start);
+  const editor = headlessEditor(readFixture(start), {
+    doc,
+    manual: true,
+    plugins: [createDocumentSections({ template })],
+  });
+  editor.runScheduled();
+  editor.dispatch(editor.state.tr.setMeta(documentSectionsKey, true));
+  editor.runScheduled();
+  return { doc, editor };
+}
+
+const section = (name: string | null, id: string) => ({
+  name,
+  content: [paragraph(id, `Text ${id}`)],
+});
+
+const plain = (value: string) => ({
+  type: 'paragraph',
+  content: [{ type: 'text', text: value }],
+});
+
+// The shared type and index of a unit of the paragraph at `index` in the room's first page, in
+// the page's flow (DOCE-COLLAB-6.10).
+const placeIn = (doc: Y.Doc, index: number, offset: number) => {
+  let page: Y.Type = doc.get('content');
+  for (const step of [0, 0, 1]) page = page.get(step) as Y.Type;
+  const block = flowBlocksOf(schema, page)[index];
+  if (!block) throw new Error(`No block ${String(index)}.`);
+  return { type: page, index: block.start + 1 + offset };
+};
+
+const peerOf = (doc: Y.Doc): Y.Doc => {
+  const peer = new Y.Doc();
+  Y.applyUpdate(peer, Y.encodeStateAsUpdate(doc));
+  return peer;
+};
+
+function seeded(file: DocumentFile): Y.Doc {
+  const doc = new Y.Doc();
+  writeRoomDocument(doc, file, { schema });
+  return doc;
+}
+
 describe('room updates', () => {
   const three = small([
     paragraph('a0000001', 'Alpha'),
@@ -229,28 +284,6 @@ describe('room updates', () => {
     paragraph('a0000002', 'Beta'),
     paragraph('a0000003', 'Gamma'),
   ]);
-
-  function seeded(file: DocumentFile): Y.Doc {
-    const doc = new Y.Doc();
-    writeRoomDocument(doc, file, { schema });
-    return doc;
-  }
-
-  const peerOf = (doc: Y.Doc): Y.Doc => {
-    const peer = new Y.Doc();
-    Y.applyUpdate(peer, Y.encodeStateAsUpdate(doc));
-    return peer;
-  };
-
-  // The shared type and index of a unit of the paragraph at `index` in the room's first page, in
-  // the page's flow (DOCE-COLLAB-6.10).
-  const placeIn = (doc: Y.Doc, index: number, offset: number) => {
-    let page: Y.Type = doc.get('content');
-    for (const step of [0, 0, 1]) page = page.get(step) as Y.Type;
-    const block = flowBlocksOf(schema, page)[index];
-    if (!block) throw new Error(`No block ${String(index)}.`);
-    return { type: page, index: block.start + 1 + offset };
-  };
 
   it('DOCE-COLLAB-6.5 writes only what changed, as one transaction under its origin', () => {
     const doc = seeded(three);
@@ -331,10 +364,6 @@ describe('room updates', () => {
   });
 
   describe('page headers after a server write', () => {
-    const plain = (value: string) => ({
-      type: 'paragraph',
-      content: [{ type: 'text', text: value }],
-    });
     const named: TemplateFile = {
       ...BASE_TEMPLATE,
       id: 'report',
@@ -342,35 +371,9 @@ describe('room updates', () => {
       sections: [{ name: 'annex', header: { content: [plain('Annex')] } }],
     };
     const other: TemplateFile = { ...named, header: { content: [plain('Other')] } };
-    const section = (name: string | null, id: string) => ({
-      name,
-      content: [paragraph(id, `Text ${id}`)],
-    });
     const file = (sections: unknown[], revision = '3'): DocumentFile =>
       ({ formatVersion: 1, template: { id: 'report', revision }, sections }) as DocumentFile;
     const two = file([section(null, 'b0000001'), section('annex', 'b0000002')]);
-
-    // A writer in the room whose editor sets its headers and footers from the template.
-    function writer(start: DocumentFile, template: () => TemplateFile) {
-      const doc = seeded(start);
-      const editor = headlessEditor(readFixture(start), {
-        doc,
-        manual: true,
-        plugins: [createDocumentSections({ template })],
-      });
-      editor.runScheduled();
-      editor.dispatch(editor.state.tr.setMeta(documentSectionsKey, true));
-      editor.runScheduled();
-      return { doc, editor };
-    }
-    const headers = (state: EditorState) => {
-      const found: [string, unknown][] = [];
-      state.doc.descendants((node) => {
-        if (node.type.name === 'page_header') found.push([node.textContent, node.attrs.editable]);
-        return node.type.name !== 'page_content';
-      });
-      return found;
-    };
 
     it('DOCE-COLLAB-6.5 keeps derived headers when a server transmits the same pin in another key order', () => {
       const { doc, editor } = writer(two, () => named);

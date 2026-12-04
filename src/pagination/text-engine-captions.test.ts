@@ -86,22 +86,22 @@ function insertFigures(state: EditorState, count: number): Transaction {
   return state.tr.insert(contentStart(state.doc), nodes);
 }
 
+// A warm engine, which laid out every state before, matches a fresh one at the last.
+function expectWarmMatchesFresh(states: readonly EditorState[]) {
+  const warm = engineOf();
+  for (const state of states) geometry(warm, state.doc);
+  const last = states.at(-1);
+  if (!last) throw new Error('no state');
+  const fresh = engineOf();
+  expect(geometry(warm, last.doc)).toEqual(geometry(fresh, last.doc));
+  warm.destroy();
+  fresh.destroy();
+}
+
 describe('caption labels in the engine’s kept blocks', () => {
   beforeEach(() => {
     installFakeCanvas();
   });
-
-  // A warm engine, which laid out every state before, matches a fresh one at the last.
-  function expectWarmMatchesFresh(states: readonly EditorState[]) {
-    const warm = engineOf();
-    for (const state of states) geometry(warm, state.doc);
-    const last = states.at(-1);
-    if (!last) throw new Error('no state');
-    const fresh = engineOf();
-    expect(geometry(warm, last.doc)).toEqual(geometry(fresh, last.doc));
-    warm.destroy();
-    fresh.destroy();
-  }
 
   it('DOCE-PAGINATION-11.1 lays a figure out again when blocks inserted before it renumber its caption', () => {
     const before = stateOf([figure(WATCHED)]);

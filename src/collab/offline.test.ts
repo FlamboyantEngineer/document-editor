@@ -339,19 +339,23 @@ describe('room-mode drafts', () => {
   });
 });
 
+const textOfState = (state: EditorState) => state.doc.textBetween(0, state.doc.content.size, '|');
+
+const paragraph = (id: string, text: string) => ({
+  type: 'paragraph',
+  attrs: { id },
+  content: [{ type: 'text', text }],
+});
+
+const file = (...texts: string[]): DocumentFile => ({
+  formatVersion: 1,
+  sections: [
+    { name: null, content: texts.map((text, at) => paragraph(`a000000${String(at + 1)}`, text)) },
+  ],
+});
+
 describe('merging a room draft into a new generation', () => {
   const schema = createDocumentSchema();
-  const paragraph = (id: string, text: string) => ({
-    type: 'paragraph',
-    attrs: { id },
-    content: [{ type: 'text', text }],
-  });
-  const file = (...texts: string[]): DocumentFile => ({
-    formatVersion: 1,
-    sections: [
-      { name: null, content: texts.map((text, at) => paragraph(`a000000${String(at + 1)}`, text)) },
-    ],
-  });
   const editorOf = (content: DocumentFile) =>
     EditorState.create({ doc: readDocumentFile(content, schema).doc });
   const draftOf = (mine: DocumentFile, confirmed: DocumentFile | null): RoomDraft => {
@@ -365,7 +369,6 @@ describe('merging a room draft into a new generation', () => {
       savedAt: '2026-01-01T00:00:00.000Z',
     };
   };
-  const textOfState = (state: EditorState) => state.doc.textBetween(0, state.doc.content.size, '|');
 
   it('DOCE-SESSION-6.9 takes offline edits into blocks the new generation left alone', () => {
     const state = editorOf(file('One', 'Two changed'));

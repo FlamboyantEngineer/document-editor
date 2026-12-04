@@ -23,6 +23,8 @@ function fakePage(ready: () => Promise<unknown>, load = () => Promise.resolve())
   return { page, calls };
 }
 
+let finishLoad = () => {};
+
 describe('printSnapshot', () => {
   it('DOCE-EDITOR-6.26 loads the snapshot, waits for its fonts and images, then prints it', async () => {
     const { page, calls } = fakePage(() => Promise.resolve({ failed: [] }));
@@ -67,7 +69,6 @@ describe('printSnapshot', () => {
     expect(calls).not.toContain('pdf true true true true');
   });
   it('DOCE-EDITOR-6.26 times out a load and never starts readiness or prints afterward', async () => {
-    let finishLoad = () => {};
     const { page, calls } = fakePage(
       () => Promise.resolve({ failed: [] }),
       () =>

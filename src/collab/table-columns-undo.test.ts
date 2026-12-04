@@ -136,24 +136,21 @@ describe('undo of a column change another writer typed in', () => {
   });
 });
 
-describe('undo of a row or column change after another writer changed the table', () => {
-  // Ada's change, then Grace's, then Ada's undo: the rows every writer then reads.
-  async function undoneAfter(
-    adas: [string, Command],
-    graces: [string, Command],
-  ): Promise<string[]> {
-    const { ada, grace, sync } = await room();
-    ada.caret(adas[0]);
-    expect(ada.run(adas[1])).toBe(true);
-    await sync();
-    grace.caret(graces[0]);
-    expect(grace.run(graces[1])).toBe(true);
-    await sync();
-    expect(ada.undo()).toBe(true);
-    await sync();
-    return rowsOf(grace.state.doc);
-  }
+// Ada's change, then Grace's, then Ada's undo: the rows every writer then reads.
+async function undoneAfter(adas: [string, Command], graces: [string, Command]): Promise<string[]> {
+  const { ada, grace, sync } = await room();
+  ada.caret(adas[0]);
+  expect(ada.run(adas[1])).toBe(true);
+  await sync();
+  grace.caret(graces[0]);
+  expect(grace.run(graces[1])).toBe(true);
+  await sync();
+  expect(ada.undo()).toBe(true);
+  await sync();
+  return rowsOf(grace.state.doc);
+}
 
+describe('undo of a row or column change after another writer changed the table', () => {
   it('DOCE-TABLES-1.8 DOCE-COLLAB-6.11 takes a row out and keeps a column added since', async () => {
     const rows = await undoneAfter(['a1', addRowAfter], ['H1', addColumnAfter]);
     expect(rows).toEqual(['H1||H2', 'a1||a2']);

@@ -26,17 +26,18 @@ const body = node('paragraph', [schema.text(`Body ${words(120)}`)]);
 
 let contexts: Record<'arimo' | 'cousine', () => MeasureContext>;
 
+const contextOf = async (face: 'arimo' | 'cousine') => {
+  const measurer = await createFontFileMeasurer({
+    wasm: harfBuzzWasm(),
+    faces: fontsourceFaces(face, FAMILY),
+  });
+  return () => measurer.createContext() as unknown as MeasureContext;
+};
+
 beforeAll(async () => {
   // jsdom's Blob cannot stream nor inflate, which reading a WOFF file needs.
   vi.stubGlobal('Blob', NodeBlob);
   vi.stubGlobal('DecompressionStream', NodeDecompressionStream);
-  const contextOf = async (face: 'arimo' | 'cousine') => {
-    const measurer = await createFontFileMeasurer({
-      wasm: harfBuzzWasm(),
-      faces: fontsourceFaces(face, FAMILY),
-    });
-    return () => measurer.createContext() as unknown as MeasureContext;
-  };
   contexts = { arimo: await contextOf('arimo'), cousine: await contextOf('cousine') };
   vi.unstubAllGlobals();
 });

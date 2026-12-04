@@ -56,6 +56,16 @@ function selected(from: string, to: string) {
   return EditorState.create({ doc, selection: TextSelection.create(doc, start, end) });
 }
 
+const cell = (value: string): StoredNode => ({
+  type: 'tableCell',
+  content: [paragraph(value)],
+});
+
+const caption = (value: string): StoredNode => ({
+  type: 'caption',
+  content: [{ type: 'text', text: value }],
+});
+
 describe('comment anchors', () => {
   it('DOCE-COMMENTS-1.1 anchors a thread to the selected text, across blocks', () => {
     const state = selected('blue', 'Gamma');
@@ -77,10 +87,6 @@ describe('comment anchors', () => {
   });
 
   it('DOCE-COMMENTS-1.1 anchors a thread in a figure or table caption, kept when stored', () => {
-    const caption = (value: string): StoredNode => ({
-      type: 'caption',
-      content: [{ type: 'text', text: value }],
-    });
     const doc = read(
       {
         type: 'figure',
@@ -131,10 +137,6 @@ describe('comment anchors', () => {
   });
 
   it('DOCE-COMMENTS-1.2 anchors a cell selection with one range per selected cell', () => {
-    const cell = (value: string): StoredNode => ({
-      type: 'tableCell',
-      content: [paragraph(value)],
-    });
     const doc = read({
       type: 'table',
       content: [

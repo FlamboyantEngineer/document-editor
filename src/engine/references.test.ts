@@ -172,9 +172,10 @@ describe('references', () => {
   });
 });
 
+const selected = (state: EditorState) => (state.selection as NodeSelection).node;
+
 describe('abbreviations', () => {
   const entry = { id: 'g1', abbreviation: 'GSE', expansion: 'Ground support equipment' };
-  const selected = (state: EditorState) => (state.selection as NodeSelection).node;
 
   it('DOCE-REFERENCES-2.1 inserts an abbreviation, switches its form and turns it into text', () => {
     let state = run(at(stateOf(paragraph('Use the  here.')), ' here'), insertAbbreviation(entry));
@@ -208,18 +209,18 @@ describe('abbreviations', () => {
   });
 });
 
-describe('external references', () => {
-  const baseline = (revisionLabel: string) => ({
-    version: 1 as const,
-    documentId: 'pwr-100',
-    numbering: 'PWR-100',
-    title: 'Power interface',
-    revision: null,
-    revisionLabel,
-    target: null,
-    defaultLabel: `PWR-100 ${revisionLabel}`,
-  });
+const baseline = (revisionLabel: string) => ({
+  version: 1 as const,
+  documentId: 'pwr-100',
+  numbering: 'PWR-100',
+  title: 'Power interface',
+  revision: null,
+  revisionLabel,
+  target: null,
+  defaultLabel: `PWR-100 ${revisionLabel}`,
+});
 
+describe('external references', () => {
   it('DOCE-REFERENCES-1.5 marks a citation unavailable or updated, and takes its update', () => {
     const doc = readDocumentFile(
       { formatVersion: 1, sections: [{ name: null, content: [paragraph('See .')] }] },

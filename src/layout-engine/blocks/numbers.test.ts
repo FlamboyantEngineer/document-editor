@@ -30,6 +30,8 @@ function shown(doc: ProseMirrorNode, read: (node: ProseMirrorNode) => string | u
   return found;
 }
 
+const measure = (from: number, to: number) => ({ height: (to - from) * 10, lines: 1 });
+
 describe('caption labels', () => {
   it('DOCE-PAGINATION-10.7 labels each shown caption as its counter would, by kind and heading', () => {
     const file = readRegressionDocument('caption-numbering');
@@ -77,7 +79,6 @@ describe('caption labels', () => {
     });
     if (!figure) throw new Error('no code figure');
     const block = { node: figure, height: 100, marginTop: 0, marginBottom: 0 };
-    const measure = (from: number, to: number) => ({ height: (to - from) * 10, lines: 1 });
     const split = splitHeldWith(splitCode)(
       { ...block, measurement: { kind: 'text', offset: 0, measure, overhead: 40 } },
       70,

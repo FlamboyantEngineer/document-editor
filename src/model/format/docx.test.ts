@@ -54,6 +54,16 @@ function storedMath(): DocumentFile {
   return writeDocumentFile(readDocumentFile(stored, documentSchema).doc);
 }
 
+const row = (cellType: string, ...content: StoredNode[]): StoredNode => ({
+  type: 'tableRow',
+  content: [{ type: cellType, content }],
+});
+
+const paragraph = (value: string): StoredNode => ({
+  type: 'paragraph',
+  content: [text(value)],
+});
+
 describe('writeDocx', () => {
   it('DOCE-FORMAT-5.14 writes the math a stored document holds as Word equations', () => {
     const document = readZipParts(writeDocx(storedMath())).get('word/document.xml') ?? '';
@@ -64,14 +74,6 @@ describe('writeDocx', () => {
   });
 
   it('DOCE-FORMAT-5.4 scopes Word table header and quote styles to the paragraphs they own', () => {
-    const paragraph = (value: string): StoredNode => ({
-      type: 'paragraph',
-      content: [text(value)],
-    });
-    const row = (cellType: string, ...content: StoredNode[]): StoredNode => ({
-      type: 'tableRow',
-      content: [{ type: cellType, content }],
-    });
     const inner: StoredNode = {
       type: 'table',
       attrs: { captionEnabled: false },

@@ -39,11 +39,12 @@ const editor = (state: EditorState, template: TemplateFile) => (
 
 installEditorDom();
 
+const content = () => screen.getByRole('textbox', { name: 'Notes' });
+
 describe('document direction', () => {
   it('DOCE-PAGINATION-9.12 runs the content in the document direction, else the template one, else left to right', () => {
     const plain: TemplateFile = { formatVersion: 1, id: 'plain' };
     const rtl: TemplateFile = { formatVersion: 1, id: 'rtl', direction: 'rtl' };
-    const content = () => screen.getByRole('textbox', { name: 'Notes' });
     const { rerender } = render(editor(stateWith(), plain));
     // Right-to-left text does not decide the direction of a left-to-right document.
     expect(content()).toHaveAttribute('dir', 'ltr');

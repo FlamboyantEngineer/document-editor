@@ -8,6 +8,8 @@ import { TemplateWorkspace, type TemplateWorkspaceParts } from './template-works
 
 installEditorDom();
 
+const styles = () => screen.getByRole('button', { name: /^Text styles\b/ });
+
 describe('TemplateWorkspace drafts', () => {
   it(
     'DOCE-TEMPLATE-EDITOR-3.1 keeps the properties section expanded across template changes',
@@ -21,7 +23,6 @@ describe('TemplateWorkspace drafts', () => {
       const user = userEvent.setup();
       await nameField();
       await openSections(user, 'Text styles');
-      const styles = () => screen.getByRole('button', { name: /^Text styles\b/ });
       expect(styles()).toHaveAttribute('aria-expanded', 'true');
       rerender(<TemplateWorkspace {...props} templateId="letter" />);
       await screen.findByDisplayValue('Letter', {}, LOADED);

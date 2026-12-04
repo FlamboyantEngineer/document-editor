@@ -23,6 +23,11 @@ const REVIEW_STATE: IdentityAttribute = {
 };
 const ORIGIN: IdentityAttribute = { name: 'origin', dom: 'data-origin', onCopy: 'keep' };
 
+const names = (type: string) =>
+  identityAttributesOf(documentSchema.nodes[type] ?? documentSchema.topNodeType).map(
+    (attribute) => attribute.name,
+  );
+
 describe('element attributes', () => {
   it('DOCE-SCHEMA-2.1 gives every node type but text an id, its author and its split part', () => {
     for (const [name, type] of Object.entries(documentSchema.nodes)) {
@@ -74,10 +79,6 @@ describe('element attributes', () => {
   });
 
   it('DOCE-SCHEMA-2.3 declares the built-in identity attributes on every node type but text', () => {
-    const names = (type: string) =>
-      identityAttributesOf(documentSchema.nodes[type] ?? documentSchema.topNodeType).map(
-        (attribute) => attribute.name,
-      );
     expect(names('table')).toEqual(['dataId', 'dataAuthor', 'dataAiSession', 'splitPartIndex']);
     expect(names('heading')).toEqual([
       'dataId',

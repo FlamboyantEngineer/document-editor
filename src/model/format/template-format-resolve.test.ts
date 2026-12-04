@@ -201,6 +201,9 @@ describe('template inheritance', () => {
   });
 });
 
+const formats = (styles: TemplateStyles | null | undefined) =>
+  ([1, 2, 3, 4] as const).map((level) => styles?.[`heading${level}`]?.numbering?.format);
+
 describe('heading formats', () => {
   it('DOCE-FORMAT-3.5 gives a heading level without a format the nearest higher one the styles set', () => {
     const parent = template('parent', {
@@ -218,8 +221,6 @@ describe('heading formats', () => {
       sections: [{ name: 'annex', styles: { heading2: { numbering: { format: 'I.i.' } } } }],
     });
     const merged = mergeTemplateFiles(parent, child);
-    const formats = (styles: TemplateStyles | null | undefined) =>
-      ([1, 2, 3, 4] as const).map((level) => styles?.[`heading${level}`]?.numbering?.format);
     expect(formats(merged.styles)).toEqual(['A.1.1.', 'A.1.1.', '', undefined]);
     const annex = templateScopeStyles(merged, merged.sections?.[0]);
     expect(formats(annex)).toEqual(['A.1.1.', 'I.i.', 'I.i.', 'I.i.']);

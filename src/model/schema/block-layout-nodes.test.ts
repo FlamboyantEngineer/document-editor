@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { documentSchema, findNode, parseMarkup, roundTrip } from '../../../test/document-markup.js';
 
+const layout = (preset: string) =>
+  `<div data-layout-preset="${preset}"><div data-layout-column=""><p>A</p></div></div>`;
+
 describe('block layout nodes', () => {
   it('DOCE-SCHEMA-3.6 keeps a layout section and its columns at the top level', () => {
     const html =
@@ -16,8 +19,6 @@ describe('block layout nodes', () => {
   });
 
   it('DOCE-SCHEMA-3.6 keeps a preset it does not know and reads a malformed one as the default', () => {
-    const layout = (preset: string) =>
-      `<div data-layout-preset="${preset}"><div data-layout-column=""><p>A</p></div></div>`;
     expect(findNode(parseMarkup(layout('nine')), 'layout_section')?.attrs.preset).toBe('nine');
     expect(findNode(parseMarkup(layout('Nine!')), 'layout_section')?.attrs.preset).toBe('halves');
   });

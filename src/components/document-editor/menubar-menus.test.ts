@@ -61,6 +61,27 @@ function zoomEntries(value: number, levels: readonly number[], fit?: EditorZoom[
   };
 }
 
+const icon = () => null;
+
+const entriesOf = (state: EditorState, editable: boolean) => {
+  const context = createEditorContext(null, state, {
+    editable,
+    labels: DEFAULT_EDITOR_LABELS,
+  });
+  const menus = menubarMenus(context, {
+    view: null,
+    groups: [],
+    openFind: null,
+    zoom: null,
+  });
+  const entry = (menu: string, id: string) =>
+    menus
+      .find((each) => each.id === menu)
+      ?.entries(context)
+      .find((each) => each.id === id);
+  return [entry('format', 'text-style'), entry('insert', 'insert-table')];
+};
+
 describe('menubarMenus', () => {
   it('DOCE-EDITOR-6.4 zooms in and out to the next of the zoom levels', () => {
     const { onChange, zoomIn, zoomOut } = zoomEntries(100, [50, 100, 150]);
@@ -101,24 +122,6 @@ describe('menubarMenus', () => {
       plugins: [createEditLock({ isLocked: () => true })],
     });
     const plain = EditorState.create({ schema: documentSchema });
-    const entriesOf = (state: EditorState, editable: boolean) => {
-      const context = createEditorContext(null, state, {
-        editable,
-        labels: DEFAULT_EDITOR_LABELS,
-      });
-      const menus = menubarMenus(context, {
-        view: null,
-        groups: [],
-        openFind: null,
-        zoom: null,
-      });
-      const entry = (menu: string, id: string) =>
-        menus
-          .find((each) => each.id === menu)
-          ?.entries(context)
-          .find((each) => each.id === id);
-      return [entry('format', 'text-style'), entry('insert', 'insert-table')];
-    };
     for (const entry of entriesOf(locked, true)) {
       expect(entry).toMatchObject({
         isDisabled: true,
@@ -171,7 +174,6 @@ describe('menubarMenus', () => {
       editable: true,
       labels: DEFAULT_EDITOR_LABELS,
     });
-    const icon = () => null;
     const menus = menubarMenus(
       context,
       { view: null, groups: [], openFind: null, zoom: null },

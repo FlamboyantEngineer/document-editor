@@ -62,6 +62,11 @@ const FIRST = { element: 'aaaa0001', start: 6, end: 14, text: 'blue sky' };
 const SECOND = { element: 'aaaa0002', start: 0, end: 5, text: 'Gamma' };
 const TARGET: CommentTarget = { ranges: [FIRST, SECOND], quote: 'blue sky Gamma' };
 
+const at = (each: EditorState | null | undefined) => {
+  const range = each && commentAnchors(each)[0]?.ranges[0];
+  return range ? each.doc.textBetween(range.from - 4, range.to) : null;
+};
+
 describe('portable comment targets', () => {
   it('DOCE-COMMENTS-1.10 describes an anchor by element ids and offsets, and resolves it back', () => {
     const state = anchored();
@@ -195,10 +200,6 @@ describe('portable comment targets', () => {
     // Text typed before the anchor moves it; the stored target still names the old offsets.
     const typed = placed?.apply(placed.tr.insertText('Then, at last: ', positionOf(doc, 'One')));
     const again = typed && run(typed, anchorThreads(threads));
-    const at = (each: EditorState | null | undefined) => {
-      const range = each && commentAnchors(each)[0]?.ranges[0];
-      return range ? each.doc.textBetween(range.from - 4, range.to) : null;
-    };
     expect(at(typed)).toBe('two blue');
     expect(at(again)).toBe('two blue');
   });

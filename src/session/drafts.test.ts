@@ -77,6 +77,23 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+// The newer save changed nothing the draft did: only a base tells the two apart.
+async function restoreOverNewerSave(host: EditorHost, opened: EditorHost = host) {
+  await crashAfterTyping(host, 'Oh ');
+  const added = JSON.parse(JSON.stringify(DOCUMENT)) as DocumentFile;
+  added.sections[0]?.content.push({
+    type: 'paragraph',
+    attrs: { id: 'a0000002' },
+    content: [{ type: 'text', text: 'Bye' }],
+  });
+  await host.documents.save('doc', { content: added, baseRevision: 'rev-1' });
+  const session = open(opened);
+  await session.ready;
+  expect(await session.restoreDraft()).toBe(true);
+  await session.save();
+  return session;
+}
+
 describe('store-mode drafts', () => {
   it('DOCE-SESSION-6.1 keeps unsaved content as a draft shortly after a change', async () => {
     vi.useFakeTimers();
@@ -416,23 +433,6 @@ describe('store-mode drafts', () => {
     expect(session.conflicts.get()).toMatchObject([{ id: 'a0000001' }]);
     expect(await storedJson(host)).not.toContain('HOh ello');
   });
-
-  // The newer save changed nothing the draft did: only a base tells the two apart.
-  async function restoreOverNewerSave(host: EditorHost, opened: EditorHost = host) {
-    await crashAfterTyping(host, 'Oh ');
-    const added = JSON.parse(JSON.stringify(DOCUMENT)) as DocumentFile;
-    added.sections[0]?.content.push({
-      type: 'paragraph',
-      attrs: { id: 'a0000002' },
-      content: [{ type: 'text', text: 'Bye' }],
-    });
-    await host.documents.save('doc', { content: added, baseRevision: 'rev-1' });
-    const session = open(opened);
-    await session.ready;
-    expect(await session.restoreDraft()).toBe(true);
-    await session.save();
-    return session;
-  }
 
   it('DOCE-SESSION-6.4 asks before a draft overwrites a newer save when the host keeps no versions', async () => {
     vi.useFakeTimers();

@@ -51,6 +51,17 @@ function struck(older: ProseMirrorNode, newer: ProseMirrorNode) {
     });
 }
 
+const figure = (src: string, caption: string): StoredNode => ({
+  type: 'figure',
+  attrs: { id: 'f0000001', src, alt: 'Drawing', width: 30, height: 9 },
+  content: [{ type: 'caption', content: [text(caption)] }],
+});
+
+const block = (source: string): StoredNode => ({
+  type: 'mathBlock',
+  attrs: { id: 'm0000001', source },
+});
+
 describe('objects in a comparison', () => {
   it('DOCE-VERSIONS-2.1 marks an equation whose text changed whole, never its words', () => {
     const older = read(paragraph('a0000001', text('Only '), math('x^2'), text(' changes.')));
@@ -80,10 +91,6 @@ describe('objects in a comparison', () => {
   });
 
   it('DOCE-VERSIONS-2.1 marks a display equation whole, with no lines', () => {
-    const block = (source: string): StoredNode => ({
-      type: 'mathBlock',
-      attrs: { id: 'm0000001', source },
-    });
     expect(drawn(read(block('a^2')), read(block('a^3')), 'markup')).toEqual([
       'math_display {"data-diff-change":"modification","data-diff-object":"modification"}',
     ]);
@@ -94,11 +101,6 @@ describe('objects in a comparison', () => {
   });
 
   it('DOCE-VERSIONS-2.1 marks a figure whose picture changed on the figure, a caption edit in its words', () => {
-    const figure = (src: string, caption: string): StoredNode => ({
-      type: 'figure',
-      attrs: { id: 'f0000001', src, alt: 'Drawing', width: 30, height: 9 },
-      content: [{ type: 'caption', content: [text(caption)] }],
-    });
     const pictured = drawn(
       read(figure('a.png', 'Valve')),
       read(figure('b.png', 'Valve')),

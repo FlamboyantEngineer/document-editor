@@ -17,6 +17,25 @@ const item = (attrs: Attrs | null, content: Node[]) => node('list_item', attrs, 
 const row = (cell: string, text: string) =>
   node('table_row', null, [node(cell, null, [paragraph(null, text)])]);
 
+const section = (part: number, columns: Node[]) =>
+  node('layout_section', { dataId: 'ls1', splitPartIndex: part }, columns);
+
+const column = (id: string, content: Node[]) => node('layout_column', { dataId: id }, content);
+
+const quote = (index: number, text: string) =>
+  node('blockquote', { dataId: 'q1', splitPartIndex: index }, [paragraph(null, text)]);
+
+const fragment = (index: number, text: string) =>
+  node('table_figure', { splitPartIndex: index }, [
+    node('table_caption', index ? { continuedText: 'Totals' } : null, [
+      ...(index ? [] : [documentSchema.text('Totals')]),
+    ]),
+    node('table', { dataId: 't1', splitPartIndex: index }, [
+      row('table_header', 'Name'),
+      row('table_cell', text),
+    ]),
+  ]);
+
 describe('split block fragments', () => {
   it('DOCE-PAGINATION-1.1 tells a fragment from a whole block by its part attributes', () => {
     expect(isFragment(paragraph({ dataId: 'p1' }, 'Whole'))).toBe(false);
@@ -117,16 +136,6 @@ describe('split block fragments', () => {
   });
 
   it('DOCE-PAGINATION-1.4 keeps a split table header once', () => {
-    const fragment = (index: number, text: string) =>
-      node('table_figure', { splitPartIndex: index }, [
-        node('table_caption', index ? { continuedText: 'Totals' } : null, [
-          ...(index ? [] : [documentSchema.text('Totals')]),
-        ]),
-        node('table', { dataId: 't1', splitPartIndex: index }, [
-          row('table_header', 'Name'),
-          row('table_cell', text),
-        ]),
-      ]);
     const [joined] = joinFragments([fragment(0, 'One'), fragment(1, 'Two')]);
     expect(joined?.attrs.splitPartIndex).toBeNull();
     expect(joined?.lastChild?.childCount).toBe(3);
@@ -236,8 +245,6 @@ describe('split block fragments', () => {
   it('DOCE-PAGINATION-1.7 joins a type only by the rule it has', () => {
     const { blockquote: rule, ...withoutQuotes } = FRAGMENT_RULES;
     if (!rule) throw new Error('blockquote rule');
-    const quote = (index: number, text: string) =>
-      node('blockquote', { dataId: 'q1', splitPartIndex: index }, [paragraph(null, text)]);
     expect(joinFragments([quote(0, 'A'), quote(1, 'B')], withoutQuotes)).toHaveLength(2);
     const [joined] = joinFragments([quote(0, 'A'), quote(1, 'B')], {
       ...withoutQuotes,
@@ -254,10 +261,7 @@ describe('split block fragments', () => {
     const [output] = joinFragments([script(0, 'Head'), script(1, 'Tail')]);
     expect(output?.childCount).toBe(2);
     expect(output?.attrs).toMatchObject({ script: 'run()', splitPartIndex: null });
-    const column = (id: string, content: Node[]) => node('layout_column', { dataId: id }, content);
     const empty = () => node('paragraph', { continuationPlaceholder: true });
-    const section = (part: number, columns: Node[]) =>
-      node('layout_section', { dataId: 'ls1', splitPartIndex: part }, columns);
     const head = section(0, [
       column('c1', [
         paragraph({ dataId: 'a' }, 'A'),

@@ -325,12 +325,12 @@ test.describe('table handles', () => {
   });
 });
 
-test.describe('cell alignment on the engine lines', () => {
-  // The regression document's cells: the header "Group" at the default, the header "Period"
-  // centred across two columns and a body cell "12" right-aligned.
-  const header = (scope: Page | Locator, text: string) =>
-    scope.locator('td, th', { hasText: new RegExp(`^${text}$`, 'u') }).first();
+// The regression document's cells: the header "Group" at the default, the header "Period"
+// centred across two columns and a body cell "12" right-aligned.
+const header = (scope: Page | Locator, text: string) =>
+  scope.locator('td, th', { hasText: new RegExp(`^${text}$`, 'u') }).first();
 
+test.describe('cell alignment on the engine lines', () => {
   test('DOCE-PAGINATION-10.5 DOCE-PAGINATION-11.2 draws an aligned cell’s text where it aligns it, in the editor, the viewer and print', async ({
     page,
   }) => {

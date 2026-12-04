@@ -265,6 +265,12 @@ function dragBorder(view: EditorView, event: MouseEvent, handle: number): void {
   view.dispatch(view.state.tr.setMeta(resizeKey, { handle, dragging: true }));
 }
 
+const marker = (view: EditorView) => {
+  const element = view.dom.ownerDocument.createElement('div');
+  element.className = 'column-resize-handle';
+  return element;
+};
+
 // The handle drawn on the right border of each cell of the column the pointer is on.
 function handleDecorations(state: EditorState, handle: number): DecorationSet {
   const { table, pos, map, column } = tableOfCell(state, handle);
@@ -277,11 +283,6 @@ function handleDecorations(state: EditorState, handle: number): DecorationSet {
     seen.add(offset);
     const cell = table.nodeAt(offset);
     if (!cell) continue;
-    const marker = (view: EditorView) => {
-      const element = view.dom.ownerDocument.createElement('div');
-      element.className = 'column-resize-handle';
-      return element;
-    };
     decorations.push(Decoration.widget(pos + 1 + offset + cell.nodeSize - 1, marker));
   }
   return DecorationSet.create(state.doc, decorations);

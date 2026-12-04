@@ -179,6 +179,8 @@ const shapeOf = (list: StoredNode): Shape[] =>
     return nested ? shapeOf(nested) : 0;
   });
 
+const times = <T>(count: number, value: T) => Array.from({ length: count }, () => value);
+
 describe('list split stress', () => {
   it('DOCE-LABS-4.3 holds the four ordered lists before its runways', () => {
     const file = JSON.parse(
@@ -186,7 +188,6 @@ describe('list split stress', () => {
     ) as DocumentFile;
     const lists = (file.sections[0]?.content ?? []).filter((node) => node.type.endsWith('List'));
     const [single, pairs, long, deep, ...runways] = lists;
-    const times = <T>(count: number, value: T) => Array.from({ length: count }, () => value);
     expect(single && shapeOf(single)).toEqual(times(30, 0));
     expect(pairs && shapeOf(pairs)).toEqual(times(30, [0, 0]));
     expect(long && shapeOf(long)).toEqual(times(2, times(20, 0)));
@@ -200,9 +201,10 @@ describe('list split stress', () => {
 const typesOf = (file: DocumentFile, name: string) =>
   new Set(file.sections.find((section) => section.name === name)?.content.map(({ type }) => type));
 
+const read = (name: string) =>
+  JSON.parse(readFileSync(join(here, `${name}.json`), 'utf8')) as DocumentFile;
+
 describe('numbering stress', () => {
-  const read = (name: string) =>
-    JSON.parse(readFileSync(join(here, `${name}.json`), 'utf8')) as DocumentFile;
   const objects = ['figure', 'table', 'codeBlock', 'mathBlock'];
 
   it('DOCE-LABS-4.12 holds Roman lists from their subtractive and thousand edges', () => {

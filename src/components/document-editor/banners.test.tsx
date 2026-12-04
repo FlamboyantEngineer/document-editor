@@ -110,6 +110,16 @@ function PagedHarness({ template }: { template: TemplateFile }) {
 
 installEditorDom();
 
+function Dismissable() {
+  const [ids, setIds] = useState(['first', 'second', 'third']);
+  const banners = ids.map((id) => ({
+    id,
+    title: `Notice ${id}`,
+    onDismiss: () => setIds((current) => current.filter((each) => each !== id)),
+  }));
+  return <Harness banners={banners} />;
+}
+
 describe('DocumentBanners', () => {
   it('DOCE-EDITOR-7.1 shows the host banners in a named region and dismisses them', async () => {
     const user = userEvent.setup();
@@ -136,15 +146,6 @@ describe('DocumentBanners', () => {
 
   it('DOCE-EDITOR-7.10 moves focus to the next banner, then the one before, then the document', async () => {
     const user = userEvent.setup();
-    function Dismissable() {
-      const [ids, setIds] = useState(['first', 'second', 'third']);
-      const banners = ids.map((id) => ({
-        id,
-        title: `Notice ${id}`,
-        onDismiss: () => setIds((current) => current.filter((each) => each !== id)),
-      }));
-      return <Harness banners={banners} />;
-    }
     render(<Dismissable />);
     const region = screen.getByRole('region', { name: 'Document notices' });
     const dismissOf = (id: string) => {

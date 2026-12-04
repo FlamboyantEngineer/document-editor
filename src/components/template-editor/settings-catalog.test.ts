@@ -93,6 +93,8 @@ const asShapePath = (path: string[]) =>
     )
     .join('.');
 
+const offered = (path: string) => !NOT_IN_EDITOR.some((rule) => rule.test(path));
+
 describe('TEMPLATE_SECTIONS', () => {
   it('DOCE-TEMPLATE-EDITOR-1.9 has a row for every setting of the template format', () => {
     // The contents section shows every list's settings or one kind's, and one level's at a time.
@@ -108,7 +110,6 @@ describe('TEMPLATE_SECTIONS', () => {
         ])
         .map(asShapePath),
     ]);
-    const offered = (path: string) => !NOT_IN_EDITOR.some((rule) => rule.test(path));
     const missing = shapePaths(TEMPLATE_SHAPE).filter(
       (path) => !ELSEWHERE.test(path) && offered(path) && !rows.has(path),
     );

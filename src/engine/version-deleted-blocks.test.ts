@@ -57,6 +57,15 @@ function shownBetween(older: ProseMirrorNode, newer: ProseMirrorNode) {
 
 const kept = paragraph('a0000009', 'Kept after');
 
+const merged = (id: string, value: string, at: 'first' | 'last'): StoredNode => {
+  const wide: StoredNode = {
+    type: 'tableCell',
+    attrs: { id: `c${id}${at === 'first' ? '0' : '1'}`, colspan: 2 },
+    content: [paragraph(`p${id}${at === 'first' ? '0' : '1'}`, value)],
+  };
+  return { type: 'tableRow', attrs: { id: `r${id}` }, content: [wide] };
+};
+
 describe('deleted blocks between blocks', () => {
   it('DOCE-VERSIONS-1.3 shows a deleted paragraph or heading between blocks, of its kind', () => {
     const newer = read(heading('h0000001', 'Scope'), kept);
@@ -134,14 +143,6 @@ describe('deleted blocks between blocks', () => {
   });
 
   it('DOCE-VERSIONS-1.3 shows a cell merged away inside the cell that took its place', () => {
-    const merged = (id: string, value: string, at: 'first' | 'last'): StoredNode => {
-      const wide: StoredNode = {
-        type: 'tableCell',
-        attrs: { id: `c${id}${at === 'first' ? '0' : '1'}`, colspan: 2 },
-        content: [paragraph(`p${id}${at === 'first' ? '0' : '1'}`, value)],
-      };
-      return { type: 'tableRow', attrs: { id: `r${id}` }, content: [wide] };
-    };
     const older = read(
       table('t0000001', row('1', 'Fruit', 'Colour'), row('2', 'Apple', 'Red')),
       kept,

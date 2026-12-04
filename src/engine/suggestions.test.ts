@@ -257,12 +257,12 @@ describe('suggest mode', () => {
   });
 });
 
-describe('joining blocks while suggesting', () => {
-  const three = () =>
-    EditorState.create({
-      doc: read(paragraph('first para'), paragraph('second para'), paragraph('third para')),
-    });
+const three = () =>
+  EditorState.create({
+    doc: read(paragraph('first para'), paragraph('second para'), paragraph('third para')),
+  });
 
+describe('joining blocks while suggesting', () => {
   it('DOCE-SUGGESTIONS-1.9 suggests joining a block to the one before as the break before it taken away', () => {
     const doc = parseMarkup(
       '<p data-id="aaaa0001">first para</p><p data-id="aaaa0002">second para</p>',

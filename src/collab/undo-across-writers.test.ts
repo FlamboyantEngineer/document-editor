@@ -211,6 +211,14 @@ function footnotes(editor: HeadlessEditor): number {
 const count = (editor: HeadlessEditor, text: string) =>
   editor.state.doc.textContent.split(text).length - 1;
 
+// Grace selects from the start of one text to the end of another and presses Backspace.
+function deleteAcross(grace: Writer, from: string, to: string) {
+  const start = positionOf(grace.state.doc, from);
+  const end = positionOf(grace.state.doc, to) + to.length;
+  grace.dispatch(grace.state.tr.setSelection(TextSelection.create(grace.state.doc, start, end)));
+  grace.press('Backspace');
+}
+
 describe('undo after another writer changed the same place', () => {
   it('DOCE-COLLAB-6.11 takes back typing in a paragraph another writer split since (U1)', async () => {
     const { ada, grace, sync } = await room();
@@ -483,14 +491,6 @@ describe('undo after another writer changed the same place', () => {
     expect(undoKeptCount(ada.state)).toBe(1);
     expect(ada.undo()).toBe(false);
   });
-
-  // Grace selects from the start of one text to the end of another and presses Backspace.
-  function deleteAcross(grace: Writer, from: string, to: string) {
-    const start = positionOf(grace.state.doc, from);
-    const end = positionOf(grace.state.doc, to) + to.length;
-    grace.dispatch(grace.state.tr.setSelection(TextSelection.create(grace.state.doc, start, end)));
-    grace.press('Backspace');
-  }
 
   it('DOCE-COLLAB-6.11 leaves no empty list item when the item a join took in lost its first paragraph (R14)', async () => {
     const { ada, grace, sync } = await room(LIST_FILE);

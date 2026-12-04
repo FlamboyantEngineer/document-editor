@@ -62,6 +62,8 @@ function updateEntry(glossary: GlossaryAdapter) {
   return { shown, entry };
 }
 
+let answer: () => void = () => undefined;
+
 describe('Tools entries', () => {
   it('DOCE-EDITOR-4.17 changes nothing when the glossary fails or the view is gone meanwhile', async () => {
     const resolve = vi.fn<GlossaryAdapter['resolve']>(() => Promise.reject(new Error('offline')));
@@ -72,7 +74,6 @@ describe('Tools entries', () => {
     await Promise.resolve();
     expect(shown.state.doc).toBe(before);
 
-    let answer: () => void = () => undefined;
     const entry1 = {
       id: 'g1',
       abbreviation: 'GSE',

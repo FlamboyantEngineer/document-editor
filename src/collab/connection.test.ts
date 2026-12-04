@@ -14,13 +14,14 @@ const SYNCED: RoomState = {
   saveStatus: 'saved',
 };
 
+let notify = (_state: RoomState) => {};
+
 describe('room provider lifetime', () => {
   it.each([true, false])(
     'DOCE-SESSION-3.7 releases the first-sync subscription once when the initial callback is synchronous (%s)',
     async (immediate) => {
       const stop = vi.fn();
       const close = vi.fn();
-      let notify = (_state: RoomState) => {};
       const provider: RoomProviderLike<null, null> = {
         doc: null,
         awareness: null,

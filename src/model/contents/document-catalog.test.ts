@@ -69,6 +69,24 @@ const doc = readDocumentFile(
 const brief = (entries: readonly { number: string; text: string; page: number }[] = []) =>
   entries.map(({ number, text: value, page }) => `${number}|${value}|${String(page)}`);
 
+const citation = (value: string, target: string): StoredNode => ({
+  type: 'text',
+  text: value,
+  marks: [{ type: 'reference', attrs: { referenceType: 'external-document', target } }],
+});
+
+const code = (caption: string, shown = true): StoredNode => ({
+  type: 'codeBlock',
+  ...(shown ? {} : { attrs: { captionEnabled: false } }),
+  content: [storedCaption(caption), text('x = 1')],
+});
+
+const figure = (caption: string, shown = true): StoredNode => ({
+  type: 'figure',
+  attrs: { src: 'a.png', ...(shown ? {} : { captionEnabled: false }), width: 40, height: 30 },
+  content: [storedCaption(caption)],
+});
+
 describe('document catalog', () => {
   it('DOCE-CONTENTS-1.1 numbers headings as the stylesheet does, by section scope', () => {
     const catalog = catalogDocument(doc, appendix);
@@ -174,16 +192,6 @@ describe('document catalog', () => {
   });
 
   it('DOCE-CONTENTS-1.2 neither numbers nor lists a figure or code block whose caption is hidden', () => {
-    const figure = (caption: string, shown = true): StoredNode => ({
-      type: 'figure',
-      attrs: { src: 'a.png', ...(shown ? {} : { captionEnabled: false }), width: 40, height: 30 },
-      content: [storedCaption(caption)],
-    });
-    const code = (caption: string, shown = true): StoredNode => ({
-      type: 'codeBlock',
-      ...(shown ? {} : { attrs: { captionEnabled: false } }),
-      content: [storedCaption(caption), text('x = 1')],
-    });
     const objects = readDocumentFile(
       {
         formatVersion: 1,
@@ -395,11 +403,6 @@ describe('document catalog', () => {
   });
 
   it('DOCE-CONTENTS-1.5 DOCE-CONTENTS-1.6 lists footnotes in the order of their markers', () => {
-    const citation = (value: string, target: string): StoredNode => ({
-      type: 'text',
-      text: value,
-      marks: [{ type: 'reference', attrs: { referenceType: 'external-document', target } }],
-    });
     const notes = readDocumentFile(
       {
         formatVersion: 1,

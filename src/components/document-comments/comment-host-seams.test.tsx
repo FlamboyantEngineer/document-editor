@@ -32,6 +32,8 @@ function tracedHost(): { traced: EditorHost; calls: Call[] } {
   return { traced: { ...store, comments: traced }, calls };
 }
 
+let answer: () => void = () => undefined;
+
 describe('Comment store seams', () => {
   it('DOCE-HOST-1.5 asks the host’s store for every change, with the editor’s ids and plain text', async () => {
     const user = userEvent.setup();
@@ -78,7 +80,6 @@ describe('Comment store seams', () => {
     const user = userEvent.setup();
     const store = host();
     const comments = store.comments as CommentStoreAdapter;
-    let answer: () => void = () => undefined;
     const asked: string[] = [];
     const slow: CommentStoreAdapter = {
       ...comments,

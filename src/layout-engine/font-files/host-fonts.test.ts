@@ -26,6 +26,10 @@ const adapter = (overrides: Partial<FontsAdapter>): FontsAdapter => ({
   ...overrides,
 });
 
+const broken = () => {
+  throw new Error('broken adapter');
+};
+
 describe('DOCE-HOST-1.14.1 Pretext layout waits for the host font files', () => {
   it('starts nothing and measures nothing before the files arrive', async () => {
     const files = deferred<HostResult<FontFiles>>();
@@ -117,9 +121,6 @@ describe('DOCE-HOST-1.14.1 Pretext layout waits for the host font files', () => 
   });
 
   it('fails with a reason, never a throw, when the adapter throws instead of rejecting', async () => {
-    const broken = () => {
-      throw new Error('broken adapter');
-    };
     await expect(
       loadHostFonts(
         adapter({ shaper: broken, files: () => Promise.resolve(ok(served())) }),

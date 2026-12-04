@@ -49,12 +49,12 @@ describe('table widths', () => {
   });
 });
 
-describe('table lines', () => {
-  const lines = (border?: string) =>
-    /<w:tblBorders>.*?<\/w:tblBorders>/.exec(
-      tableXml({ type: 'table', attrs: border ? { border } : {}, content: [row(cell('x'))] }),
-    )?.[0] ?? '';
+const lines = (border?: string) =>
+  /<w:tblBorders>.*?<\/w:tblBorders>/.exec(
+    tableXml({ type: 'table', attrs: border ? { border } : {}, content: [row(cell('x'))] }),
+  )?.[0] ?? '';
 
+describe('table lines', () => {
   it('DOCE-FORMAT-5.9 draws a table’s lines in the template’s border', () => {
     expect(lines()).not.toContain('w:val="nil"');
     expect(lines()).toContain('<w:insideV w:val="single"');

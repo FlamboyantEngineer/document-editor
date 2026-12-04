@@ -57,6 +57,23 @@ function partsOf(doc: Node): string[] {
   return parts;
 }
 
+const marks = (doc: Node) => {
+  const found: string[] = [];
+  doc.descendants((node) => {
+    if (node.type.name === 'template_variable')
+      found.push(...node.marks.map((mark) => mark.type.name));
+  });
+  return found;
+};
+
+const paragraph = (value: string, mark: string): StoredNode => ({
+  type: 'paragraph',
+  content: [{ type: 'text', text: value, marks: [{ type: mark }] }],
+});
+
+// A suggester, whose suggestion cannot hold a variable, keeps the text they typed.
+const asTyped = (tr: Transaction, state: EditorState) => typedAsWritten(tr, state) ?? tr;
+
 describe('variable tokens', () => {
   it('DOCE-TEMPLATES-8.3 turns a typed {{key}} into a variable once its braces close', () => {
     const doc = typeInto(
@@ -73,8 +90,6 @@ describe('variable tokens', () => {
   });
 
   it('DOCE-TEMPLATES-8.3 gives the token as typed for a writer whose variable cannot be kept', () => {
-    // A suggester, whose suggestion cannot hold a variable, keeps the text they typed.
-    const asTyped = (tr: Transaction, state: EditorState) => typedAsWritten(tr, state) ?? tr;
     const doc = typeInto(
       { type: 'paragraph', content: [{ type: 'text', text: 'By' }] },
       'By',
@@ -123,18 +138,6 @@ describe('variable tokens', () => {
   );
 
   it('DOCE-TEMPLATES-8.3 DOCE-TEMPLATES-8.7 retains marked token content and leaves inline code literal', () => {
-    const paragraph = (value: string, mark: string): StoredNode => ({
-      type: 'paragraph',
-      content: [{ type: 'text', text: value, marks: [{ type: mark }] }],
-    });
-    const marks = (doc: Node) => {
-      const found: string[] = [];
-      doc.descendants((node) => {
-        if (node.type.name === 'template_variable')
-          found.push(...node.marks.map((mark) => mark.type.name));
-      });
-      return found;
-    };
     expect(marks(typeInto(paragraph('A ', 'bold'), 'A ', '{{name}}'))).toEqual(['strong']);
     const repaired = repairVariableTokens(
       EditorState.create({

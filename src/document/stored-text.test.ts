@@ -6,6 +6,12 @@ import type { DocumentFile } from '../model/index.js';
 import { acceptedDocumentText } from './accepted-text.js';
 import { storedDocumentText } from './stored-text.js';
 
+const paragraph = (text: string, attrs: Record<string, unknown> = {}) => ({
+  type: 'paragraph',
+  attrs,
+  content: [{ type: 'text', text }],
+});
+
 describe('storedDocumentText', () => {
   it('DOCE-FORMAT-9.2 reads a line per text block, with suggestions as if accepted', () => {
     expect(typeof document).toBe('undefined');
@@ -23,11 +29,6 @@ describe('storedDocumentText', () => {
   });
 
   it('DOCE-FORMAT-9.2 DOCE-SUGGESTIONS-1.4 reads a paragraph break suggested taken away as accepted', () => {
-    const paragraph = (text: string, attrs: Record<string, unknown> = {}) => ({
-      type: 'paragraph',
-      attrs,
-      content: [{ type: 'text', text }],
-    });
     const taken = { suggestionBreak: { change: 'delete', id: 'b1', author: 'ada' } };
     const added = { suggestionBreak: { change: 'insert', id: 'b2', author: 'ada' } };
     const file: DocumentFile = {

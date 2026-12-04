@@ -89,6 +89,12 @@ function viewOf(
 
 const marked = (state: EditorState) => listProofingIssues(state).map((issue) => issue.text);
 
+const atom = (word: string, marks?: StoredNode['marks']): StoredNode => ({
+  type: 'abbreviation',
+  attrs: { entry: word, abbreviation: word, expansion: '', display: 'short' },
+  ...(marks ? { marks } : {}),
+});
+
 describe('proofing options', () => {
   it('DOCE-PROOFING-1.7 recognises acronyms, part numbers, standards and identifiers', () => {
     for (const token of [
@@ -242,11 +248,6 @@ describe('proofing options', () => {
 
   it('DOCE-PROOFING-1.1 omits displayed values of inline atoms in code or deletion marks', async () => {
     const { proofer, checks } = recordingProofer(() => []);
-    const atom = (word: string, marks?: StoredNode['marks']): StoredNode => ({
-      type: 'abbreviation',
-      attrs: { entry: word, abbreviation: word, expansion: '', display: 'short' },
-      ...(marks ? { marks } : {}),
-    });
     viewOf(
       docOf(
         paragraph(
@@ -495,26 +496,26 @@ describe('proofing options', () => {
   });
 });
 
+const next = (view: EditorView) => {
+  selectNextProofingIssue(view.state, view.dispatch);
+  return view.state.doc.textBetween(view.state.selection.from, view.state.selection.to);
+};
+
+// Two issues over the same text and one after, as one proofer finds them.
+const overlapping = (value: string): ProofingIssue[] => {
+  const at = value.indexOf('teh');
+  const later = value.indexOf('recieve');
+  if (at < 0) return [];
+  return [
+    { from: at, to: at + 3, kind: 'spelling', suggestions: ['the'] },
+    { from: at, to: at + 3, kind: 'grammar', suggestions: [], rule: { id: 'ARTICLE' } },
+    ...(later < 0
+      ? []
+      : [{ from: later, to: later + 7, kind: 'spelling' as const, suggestions: [] }]),
+  ];
+};
+
 describe('the next issue', () => {
-  // Two issues over the same text and one after, as one proofer finds them.
-  const overlapping = (value: string): ProofingIssue[] => {
-    const at = value.indexOf('teh');
-    const later = value.indexOf('recieve');
-    if (at < 0) return [];
-    return [
-      { from: at, to: at + 3, kind: 'spelling', suggestions: ['the'] },
-      { from: at, to: at + 3, kind: 'grammar', suggestions: [], rule: { id: 'ARTICLE' } },
-      ...(later < 0
-        ? []
-        : [{ from: later, to: later + 7, kind: 'spelling' as const, suggestions: [] }]),
-    ];
-  };
-
-  const next = (view: EditorView) => {
-    selectNextProofingIssue(view.state, view.dispatch);
-    return view.state.doc.textBetween(view.state.selection.from, view.state.selection.to);
-  };
-
   it('DOCE-PROOFING-2.3 visits issues over the same text one by one and goes on from the last visited', async () => {
     const { proofer } = recordingProofer(overlapping);
     const view = viewOf(docOf(paragraph(text('A teh and a recieve.')), paragraph(text('End.'))), {

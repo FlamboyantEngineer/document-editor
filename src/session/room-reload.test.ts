@@ -226,6 +226,11 @@ const roomText = (room: SessionRooms) => {
   return content ? content.textBetween(0, content.content.size, ' ') : null;
 };
 
+const pause = () =>
+  new Promise((resolve) => {
+    setTimeout(resolve, 600);
+  });
+
 describe('a room that refuses a change for its merge', () => {
   it('DOCE-SESSION-3.2 opens the replacement room when its first template load was still pending', async () => {
     const original = { id: 'memo', revision: 'rev-1' };
@@ -745,10 +750,6 @@ describe('a room that refuses a change for its merge', () => {
     await Promise.all([ada.ready, bob.ready]);
     const adaView = mount(ada);
     const bobView = mount(bob);
-    const pause = () =>
-      new Promise((resolve) => {
-        setTimeout(resolve, 600);
-      });
 
     room.providerOf('bob')?.disconnect();
     moveItem(adaView, 'One', 'after intro');

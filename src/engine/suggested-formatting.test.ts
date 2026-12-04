@@ -246,54 +246,59 @@ describe('tracked formatting', () => {
   });
 });
 
+const decide = (state: EditorState, decision: 'accept' | 'reject', author: string) => {
+  const tr = state.tr;
+  const ids = listSuggestions(state.doc)
+    .filter((each) => each.author === author)
+    .map((each) => each.id);
+  decideSuggestions(tr, decision, { ids: new Set(ids) });
+  return tr.doc;
+};
+
+// The reason suggest mode refuses a command's change by a writer, or null when it records it.
+function refusal(state: EditorState, command: Command, author: string) {
+  let reason: string | null = 'not dispatched';
+  command(state, (tr) => {
+    reason = suggestTransaction(tr, state, { author })
+      ? null
+      : suggestionRefusalReason(tr, { author });
+  });
+  return reason;
+}
+
+const formatChanges = (doc: Node) => {
+  const out: Mark[] = [];
+  doc.descendants((node) => {
+    out.push(...node.marks.filter((mark) => mark.type.name === 'format_change'));
+  });
+  return out;
+};
+
+// Each run's format changes, by writer and the types they change.
+const records = (doc: Node) => {
+  const out: string[] = [];
+  doc.descendants((node) => {
+    if (!node.isText) return true;
+    const changes = node.marks.filter((mark) => mark.type.name === 'format_change');
+    if (changes.length)
+      out.push(
+        `${node.text}: ${changes.map((mark) => `${String(mark.attrs.dataAuthor)}${JSON.stringify(mark.attrs.changed)}`).join(' ')}`,
+      );
+    return false;
+  });
+  return out;
+};
+
+// Grace's suggested bold on "blue".
+const graceBold = () =>
+  suggest(
+    selectText(EditorState.create({ doc: read(paragraph('Alpha blue gamma')) }), 'blue'),
+    toggleMark(strong as never),
+    'grace',
+  );
+
 describe("two writers' formatting", () => {
   const { em } = documentSchema.marks;
-  // Grace's suggested bold on "blue".
-  const graceBold = () =>
-    suggest(
-      selectText(EditorState.create({ doc: read(paragraph('Alpha blue gamma')) }), 'blue'),
-      toggleMark(strong as never),
-      'grace',
-    );
-  // Each run's format changes, by writer and the types they change.
-  const records = (doc: Node) => {
-    const out: string[] = [];
-    doc.descendants((node) => {
-      if (!node.isText) return true;
-      const changes = node.marks.filter((mark) => mark.type.name === 'format_change');
-      if (changes.length)
-        out.push(
-          `${node.text}: ${changes.map((mark) => `${String(mark.attrs.dataAuthor)}${JSON.stringify(mark.attrs.changed)}`).join(' ')}`,
-        );
-      return false;
-    });
-    return out;
-  };
-  const formatChanges = (doc: Node) => {
-    const out: Mark[] = [];
-    doc.descendants((node) => {
-      out.push(...node.marks.filter((mark) => mark.type.name === 'format_change'));
-    });
-    return out;
-  };
-  // The reason suggest mode refuses a command's change by a writer, or null when it records it.
-  function refusal(state: EditorState, command: Command, author: string) {
-    let reason: string | null = 'not dispatched';
-    command(state, (tr) => {
-      reason = suggestTransaction(tr, state, { author })
-        ? null
-        : suggestionRefusalReason(tr, { author });
-    });
-    return reason;
-  }
-  const decide = (state: EditorState, decision: 'accept' | 'reject', author: string) => {
-    const tr = state.tr;
-    const ids = listSuggestions(state.doc)
-      .filter((each) => each.author === author)
-      .map((each) => each.id);
-    decideSuggestions(tr, decision, { ids: new Set(ids) });
-    return tr.doc;
-  };
 
   it('DOCE-SUGGESTIONS-4.6 records italic over another writer’s suggested bold beside it, each decided by itself', () => {
     const both = suggest(selectText(graceBold(), 'blue'), toggleMark(em as never), 'ada');

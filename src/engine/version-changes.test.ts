@@ -140,6 +140,19 @@ const typeIn = (state: EditorState, blocks: readonly string[]) =>
     state,
   );
 
+const tableOf = (...rows: StoredNode[]) =>
+  read({ type: 'table', attrs: { id: 't0000001' }, content: rows });
+
+const row = (id: string, a: string, b: string): StoredNode => ({
+  type: 'tableRow',
+  attrs: { id: `r${id}` },
+  content: [a, b].map((value, index) => ({
+    type: 'tableCell',
+    attrs: { id: `c${id}${String(index)}` },
+    content: [node('paragraph', `p${id}${String(index)}`, value)],
+  })),
+});
+
 describe('typing while changes show', () => {
   it('DOCE-VERSIONS-2.5 compares only the blocks typed in, and reads the older version once', () => {
     const whole = vi.mocked(compare.compareWithOlder);
@@ -191,17 +204,6 @@ describe('typing while changes show', () => {
   );
 
   it('DOCE-VERSIONS-1.13 still counts a row that moved whole once after typing in it', () => {
-    const row = (id: string, a: string, b: string): StoredNode => ({
-      type: 'tableRow',
-      attrs: { id: `r${id}` },
-      content: [a, b].map((value, index) => ({
-        type: 'tableCell',
-        attrs: { id: `c${id}${String(index)}` },
-        content: [node('paragraph', `p${id}${String(index)}`, value)],
-      })),
-    });
-    const tableOf = (...rows: StoredNode[]) =>
-      read({ type: 'table', attrs: { id: 't0000001' }, content: rows });
     const one = row('000001', 'One', 'Two');
     const three = row('000003', 'Three', 'Four');
     const plugin = createVersionChanges({ previous: () => tableOf(one, three) });
@@ -250,6 +252,10 @@ describe('typing while changes show', () => {
   });
 });
 
+const dimmed = (current: EditorState) =>
+  versionChangesDecorations(current).filter((attrs) => attrs['data-diff-scope'] === 'outside')
+    .length;
+
 describe('scoped comparisons', () => {
   it('DOCE-VERSIONS-2.6 shows only the changes in the scope, marks the blocks outside and counts', () => {
     let scope: string[] = ['h0000002'];
@@ -263,9 +269,6 @@ describe('scoped comparisons', () => {
       move: 0,
       total: 2,
     });
-    const dimmed = (current: EditorState) =>
-      versionChangesDecorations(current).filter((attrs) => attrs['data-diff-scope'] === 'outside')
-        .length;
     expect(dimmed(state)).toBe(2);
     scope = ['a0000001'];
     state = state.apply(refreshVersionChanges(state.tr));
@@ -291,17 +294,17 @@ function versionChangesDecorations(state: EditorState): Record<string, string>[]
     );
 }
 
-describe('generated values in the editor comparison', () => {
-  const cited = (label: string) =>
-    read({
-      type: 'paragraph',
-      attrs: { id: 'a0000001' },
-      content: [
-        { type: 'text', text: 'See ' },
-        { type: 'text', text: label, marks: [{ type: 'reference', attrs: { target: 'x' } }] },
-      ],
-    });
+const cited = (label: string) =>
+  read({
+    type: 'paragraph',
+    attrs: { id: 'a0000001' },
+    content: [
+      { type: 'text', text: 'See ' },
+      { type: 'text', text: label, marks: [{ type: 'reference', attrs: { target: 'x' } }] },
+    ],
+  });
 
+describe('generated values in the editor comparison', () => {
   it('DOCE-VERSIONS-1.10 shows a changed generated value only when the comparison asks', () => {
     const before = cited('Section 3');
     const after = cited('Section 10');

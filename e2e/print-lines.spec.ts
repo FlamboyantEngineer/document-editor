@@ -106,6 +106,11 @@ function missingFrom(pdf: Buffer, pages: readonly (readonly string[])[], streamO
   });
 }
 
+const read = (html: string) =>
+  [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('h2[data-number]')]
+    .map((heading) => heading.getAttribute('data-number'))
+    .slice(0, 3);
+
 test.describe('print on the layout engine lines', () => {
   for (const name of NAMES) {
     test(`DOCE-PAGINATION-13.5 DOCE-PAGINATION-13.8 prints the snapshot of ${name} on the computed lines in the served faces`, async ({
@@ -168,10 +173,6 @@ test.describe('print on the layout engine lines', () => {
   }) => {
     await open(page, 'heading-keep-with-next');
     const numbers = await page.evaluate(() => {
-      const read = (html: string) =>
-        [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('h2[data-number]')]
-          .map((heading) => heading.getAttribute('data-number'))
-          .slice(0, 3);
       const shown = [...document.querySelectorAll('.pm-page-content > h2.de-forced-lines')]
         .map((heading) => heading.getAttribute('data-number'))
         .slice(0, 3);
@@ -187,6 +188,10 @@ test.describe('print on the layout engine lines', () => {
     expect(numbers.layout).toEqual(numbers.shown);
   });
 });
+
+// The root's language, and its direction (DOCE-PAGINATION-9.12), the document's left to right.
+const rootOf = (html: string) =>
+  /^<!doctype html><html(?: lang="([^"]*)")?(?: dir="([^"]*)")?>/u.exec(html)?.slice(1) ?? null;
 
 test('DOCE-PAGINATION-13.10 DOCE-PAGINATION-9.16 prints and views the layout in the document language', async ({
   page,
@@ -210,9 +215,6 @@ test('DOCE-PAGINATION-13.10 DOCE-PAGINATION-9.16 prints and views the layout in 
     return window.stressLab.whenSettled();
   });
   expect(await page.evaluate(() => window.regressionLab.layout()?.language)).toBe('tr');
-  // The root's language, and its direction (DOCE-PAGINATION-9.12), the document's left to right.
-  const rootOf = (html: string) =>
-    /^<!doctype html><html(?: lang="([^"]*)")?(?: dir="([^"]*)")?>/u.exec(html)?.slice(1) ?? null;
   expect(rootOf(await printOf(page, 'snapshot'))).toEqual(['tr', 'ltr']);
   expect(rootOf(await printOf(page, 'layoutPrint'))).toEqual(['tr', 'ltr']);
   expect(await page.evaluate(() => window.regressionLab.showViewer())).toBe(true);

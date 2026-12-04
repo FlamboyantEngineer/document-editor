@@ -20,6 +20,8 @@ function marked(doc: Node): string[] {
   });
 }
 
+const column = (...blocks: Node[]) => node('layout_column', null, blocks);
+
 describe('block edges', () => {
   it("DOCE-PAGINATION-2.2 marks a page's first and last block and the blocks their margins pass through to", () => {
     const doc = pagesDocument([
@@ -64,7 +66,6 @@ describe('block edges', () => {
   });
 
   it("DOCE-PAGINATION-2.2 marks both edges of every header and footer block and a column's ends", () => {
-    const column = (...blocks: Node[]) => node('layout_column', null, blocks);
     const doc = pagesDocument([
       page(
         [

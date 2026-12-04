@@ -112,6 +112,32 @@ function findText(doc: Node, value: string): number {
   return found;
 }
 
+const variable = (key: string): StoredNode => ({ type: 'variable', attrs: { key } });
+
+const selectHello: Command = (state, dispatch) => {
+  const from = findText(state.doc, 'Hello');
+  dispatch?.(state.tr.setSelection(TextSelection.create(state.doc, from, from + 5)));
+  return true;
+};
+
+const idsOf = (state: EditorState | null) => {
+  const ids: unknown[] = [];
+  state?.doc.descendants((node) => {
+    if (node.type.name === 'paragraph') ids.push(node.attrs.dataId);
+  });
+  return ids;
+};
+
+function CaptionedParagraph({ nodeProps, children, ...props }: RichTextNodeViewProps) {
+  void nodeProps;
+  return (
+    <div {...props}>
+      <input aria-label="Note" />
+      <p>{children}</p>
+    </div>
+  );
+}
+
 describe('DocumentEditor', () => {
   it('DOCE-EDITOR-1.1 shows the document with its layout, mode and template values', () => {
     const { container } = render(<Harness editable layout="web" />);
@@ -461,15 +487,6 @@ describe('DocumentEditor', () => {
   });
 
   it('DOCE-EDITOR-1.8 leaves text typed in a host view’s own field to the field', async () => {
-    function CaptionedParagraph({ nodeProps, children, ...props }: RichTextNodeViewProps) {
-      void nodeProps;
-      return (
-        <div {...props}>
-          <input aria-label="Note" />
-          <p>{children}</p>
-        </div>
-      );
-    }
     const views = { paragraph: CaptionedParagraph };
     const handle = createRef<DocumentEditorHandle>();
     render(
@@ -526,13 +543,6 @@ describe('DocumentEditor', () => {
     }
     render(<Shown />);
     await handle.current?.whenSettled();
-    const idsOf = (state: EditorState | null) => {
-      const ids: unknown[] = [];
-      state?.doc.descendants((node) => {
-        if (node.type.name === 'paragraph') ids.push(node.attrs.dataId);
-      });
-      return ids;
-    };
     let given: unknown[] = [];
     handle.current?.run((state, dispatch, view) => {
       const end = textStart(state) + 'Hello'.length + 1;
@@ -793,11 +803,6 @@ describe('DocumentEditor', () => {
       );
     }
     render(<Reviewing />);
-    const selectHello: Command = (state, dispatch) => {
-      const from = findText(state.doc, 'Hello');
-      dispatch?.(state.tr.setSelection(TextSelection.create(state.doc, from, from + 5)));
-      return true;
-    };
     expect(handle.current?.run(selectHello)).toBe(true);
     expect(handle.current?.run(addCommentAnchor('t1'))).toBe(true);
     await waitFor(() => expect(reviews).toEqual([{ threads: ['t1'], suggestions: [] }]));
@@ -904,7 +909,6 @@ describe('DocumentEditor', () => {
   });
 
   it('DOCE-HOST-1.12 DOCE-PAGINATION-8.4 stores the host variables as edits and shows them with page numbers', async () => {
-    const variable = (key: string): StoredNode => ({ type: 'variable', attrs: { key } });
     const line = (...content: StoredNode[]) => ({ content: [{ type: 'paragraph', content }] });
     const template: TemplateFile = {
       ...TEMPLATE,

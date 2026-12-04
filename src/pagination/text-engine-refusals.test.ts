@@ -84,10 +84,10 @@ beforeEach(() => {
   installFakeCanvas();
 });
 
-describe('the blocks the pages text layout engine leaves to the DOM', () => {
-  const counts = () =>
-    readJson<DocumentFile>(SET).map(({ name, value }) => ({ name, ...refusalsOf(value) }));
+const counts = () =>
+  readJson<DocumentFile>(SET).map(({ name, value }) => ({ name, ...refusalsOf(value) }));
 
+describe('the blocks the pages text layout engine leaves to the DOM', () => {
   it('DOCE-LABS-8.11 refuses no more and no fewer blocks of each document than pinned', () => {
     const all = counts();
     expect(all).toHaveLength(62);

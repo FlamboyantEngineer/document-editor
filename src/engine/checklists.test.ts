@@ -184,6 +184,17 @@ describe('making checklists', () => {
   });
 });
 
+const click = (view: EditorView) => {
+  const box = view.dom.querySelector('.de-task-box');
+  const pos = view.posAtDOM(box?.parentElement ?? view.dom, 0) - 1;
+  const node = view.state.doc.nodeAt(pos);
+  const event = new MouseEvent('click', { bubbles: true });
+  Object.defineProperty(event, 'target', { value: box });
+  return view.someProp('handleClickOn', (handle) =>
+    node ? handle(view, pos + 1, node, pos, event, true) : false,
+  );
+};
+
 describe('ticking items', () => {
   it('DOCE-EDITING-7.2 ticks and clears the item at the selection with Mod-Enter', () => {
     const view = viewOf([bullets(item('Tent', false))], 'Tent');
@@ -197,16 +208,6 @@ describe('ticking items', () => {
   });
 
   it('DOCE-EDITING-7.2 ticks an item when its box is clicked, only while editable', () => {
-    const click = (view: EditorView) => {
-      const box = view.dom.querySelector('.de-task-box');
-      const pos = view.posAtDOM(box?.parentElement ?? view.dom, 0) - 1;
-      const node = view.state.doc.nodeAt(pos);
-      const event = new MouseEvent('click', { bubbles: true });
-      Object.defineProperty(event, 'target', { value: box });
-      return view.someProp('handleClickOn', (handle) =>
-        node ? handle(view, pos + 1, node, pos, event, true) : false,
-      );
-    };
     const view = viewOf([bullets(item('Tent', false))], 'Tent');
     expect(click(view)).toBe(true);
     expect(items(view.state.doc)).toEqual(['x Tent']);

@@ -10,6 +10,17 @@ const thread: CommentThread = {
   entries: [{ id: 'c1', author: 'ada', text: 'Why?', createdAt: '' }],
 };
 
+const changeable = (each: CommentThread, options: Parameters<typeof resolveThreadPermissions>[1]) =>
+  each.entries.filter(resolveThreadPermissions(each, options).mayChange).map(({ id }) => id);
+
+const entry = (id: string, author: string, deletedAt?: string) => ({
+  id,
+  author,
+  text: id,
+  createdAt: '',
+  ...(deletedAt ? { deletedAt } : {}),
+});
+
 describe('resolveThreadPermissions', () => {
   it('DOCE-COMMENTS-2.22 allows what commenting allows unless the host takes it away', () => {
     expect(resolveThreadPermissions(thread, { me: 'ada', canComment: true })).toMatchObject({
@@ -46,13 +57,6 @@ describe('resolveThreadPermissions', () => {
     });
   });
 
-  const entry = (id: string, author: string, deletedAt?: string) => ({
-    id,
-    author,
-    text: id,
-    createdAt: '',
-    ...(deletedAt ? { deletedAt } : {}),
-  });
   const replies: CommentThread = {
     ...thread,
     entries: [
@@ -63,10 +67,6 @@ describe('resolveThreadPermissions', () => {
       entry('r4', 'bea', '2026-01-01'),
     ],
   };
-  const changeable = (
-    each: CommentThread,
-    options: Parameters<typeof resolveThreadPermissions>[1],
-  ) => each.entries.filter(resolveThreadPermissions(each, options).mayChange).map(({ id }) => id);
 
   it('DOCE-COMMENTS-2.30 lets the reader change their opening comment and their last reply left', () => {
     expect(changeable(replies, { me: 'ada', canComment: true })).toEqual(['c1', 'r3']);

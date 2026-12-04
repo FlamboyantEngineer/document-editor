@@ -24,6 +24,14 @@ const read = (...content: StoredNode[]) =>
 const summary = (older: StoredNode[], newer: StoredNode[]) =>
   compareVersions(read(...older), read(...newer)).map(({ kind, id, text }) => [kind, id, text]);
 
+const keys = (older: StoredNode, newer: StoredNode) => {
+  const doc = read(newer);
+  const changes = compareVersions(read(older), doc, { suggestions: 'accepted' });
+  return versionChangeDecorations(doc, changes, 'markup')
+    .find()
+    .map((decoration) => String((decoration.spec as { key?: string }).key ?? ''));
+};
+
 describe('comparing versions', () => {
   it('DOCE-VERSIONS-1.1 finds inserted, deleted and modified blocks by element id', () => {
     const older = [
@@ -168,13 +176,6 @@ describe('comparing versions', () => {
 
   it('DOCE-VERSIONS-1.6 does not show suggested-deleted text a second time as deleted text', () => {
     const deletion = { type: 'deletion', attrs: { id: 's1', author: 'w' } };
-    const keys = (older: StoredNode, newer: StoredNode) => {
-      const doc = read(newer);
-      const changes = compareVersions(read(older), doc, { suggestions: 'accepted' });
-      return versionChangeDecorations(doc, changes, 'markup')
-        .find()
-        .map((decoration) => String((decoration.spec as { key?: string }).key ?? ''));
-    };
     // Struck text alone: its line keeps a deletion bar, with no deleted text beside the struck.
     const struck = keys(paragraph('a0000001', 'Keep every word'), {
       type: 'paragraph',
@@ -253,37 +254,63 @@ describe('comparing versions', () => {
   });
 });
 
-describe('comparing structure, pairing and targets', () => {
-  const item = (id: string, value: string): StoredNode => ({
-    type: 'listItem',
-    attrs: { id: `${id}9` },
-    content: [paragraph(id, value)],
-  });
-  const linked = (href: string): StoredNode => ({
-    type: 'paragraph',
-    attrs: { id: 'a0000001' },
-    content: [
-      { type: 'text', text: 'See ' },
-      { type: 'text', text: 'the site', marks: [{ type: 'link', attrs: { href } }] },
-    ],
-  });
-  const cited = (target: string, label: string): StoredNode => ({
-    type: 'paragraph',
-    attrs: { id: 'a0000001' },
-    content: [
-      { type: 'text', text: 'See ' },
-      { type: 'text', text: label, marks: [{ type: 'reference', attrs: { target } }] },
-    ],
-  });
-  const facts = (older: StoredNode[], newer: StoredNode[], generated = false) =>
-    compareVersions(read(...older), read(...newer), { generated }).map((change) => ({
-      kind: change.kind,
-      text: change.text,
-      structureChanged: change.structureChanged,
-      targets: change.targets,
-      generated: change.generated,
-    }));
+const script = (output: string): StoredNode => ({
+  type: 'script',
+  attrs: { id: 'e0000001', source: 'return [];' },
+  content: [paragraph('e0000002', output)],
+});
 
+const bare = (value: string): StoredNode => ({
+  type: 'paragraph',
+  content: [{ type: 'text', text: value }],
+});
+
+const table = (...cells: StoredNode[]): StoredNode => ({
+  type: 'table',
+  attrs: { id: 'c0000001' },
+  content: [{ type: 'tableRow', attrs: { id: 'c0000002' }, content: cells }],
+});
+
+const cell = (id: string, value: string, colspan = 1): StoredNode => ({
+  type: 'tableCell',
+  attrs: { id: `${id}9`, colspan },
+  content: [paragraph(id, value)],
+});
+
+const facts = (older: StoredNode[], newer: StoredNode[], generated = false) =>
+  compareVersions(read(...older), read(...newer), { generated }).map((change) => ({
+    kind: change.kind,
+    text: change.text,
+    structureChanged: change.structureChanged,
+    targets: change.targets,
+    generated: change.generated,
+  }));
+
+const cited = (target: string, label: string): StoredNode => ({
+  type: 'paragraph',
+  attrs: { id: 'a0000001' },
+  content: [
+    { type: 'text', text: 'See ' },
+    { type: 'text', text: label, marks: [{ type: 'reference', attrs: { target } }] },
+  ],
+});
+
+const linked = (href: string): StoredNode => ({
+  type: 'paragraph',
+  attrs: { id: 'a0000001' },
+  content: [
+    { type: 'text', text: 'See ' },
+    { type: 'text', text: 'the site', marks: [{ type: 'link', attrs: { href } }] },
+  ],
+});
+
+const item = (id: string, value: string): StoredNode => ({
+  type: 'listItem',
+  attrs: { id: `${id}9` },
+  content: [paragraph(id, value)],
+});
+
+describe('comparing structure, pairing and targets', () => {
   it('DOCE-VERSIONS-1.7 finds blocks wrapped in, taken out of or moved between containers', () => {
     const plain = [paragraph('a0000001', 'One'), paragraph('a0000002', 'Two')];
     const listed: StoredNode[] = [
@@ -319,16 +346,6 @@ describe('comparing structure, pairing and targets', () => {
   });
 
   it('DOCE-VERSIONS-1.7 finds a table cell merged or split', () => {
-    const cell = (id: string, value: string, colspan = 1): StoredNode => ({
-      type: 'tableCell',
-      attrs: { id: `${id}9`, colspan },
-      content: [paragraph(id, value)],
-    });
-    const table = (...cells: StoredNode[]): StoredNode => ({
-      type: 'table',
-      attrs: { id: 'c0000001' },
-      content: [{ type: 'tableRow', attrs: { id: 'c0000002' }, content: cells }],
-    });
     expect(
       facts(
         [table(cell('a0000001', 'Left'), cell('a0000002', 'Right'))],
@@ -347,10 +364,6 @@ describe('comparing structure, pairing and targets', () => {
   });
 
   it('DOCE-VERSIONS-1.8 pairs blocks without ids by how alike their words are', () => {
-    const bare = (value: string): StoredNode => ({
-      type: 'paragraph',
-      content: [{ type: 'text', text: value }],
-    });
     const older = [bare('The pump starts when the tank is low.'), bare('Valves close at night.')];
     const newer = [
       bare('The pump starts when the tank is nearly empty.'),
@@ -428,17 +441,37 @@ describe('comparing structure, pairing and targets', () => {
         generated: true,
       },
     ]);
-    const script = (output: string): StoredNode => ({
-      type: 'script',
-      attrs: { id: 'e0000001', source: 'return [];' },
-      content: [paragraph('e0000002', output)],
-    });
     expect(facts([script('Generated')], [script('Generated again')])).toEqual([]);
     expect(facts([script('Generated')], [script('Generated again')], true)).toMatchObject([
       { kind: 'modification', generated: true },
     ]);
   });
 });
+
+// The words of each deleted text, by what the pages lay out, in drawing order; a deleted
+// block's, as when it has nowhere to show between blocks.
+const words = (before: StoredNode[], after: StoredNode[]) => {
+  const doc = read(...after);
+  const changes = compareVersions(read(...before), doc).map(({ shown: _, ...change }) => change);
+  return versionChangeDecorations(doc, changes, 'markup')
+    .find()
+    .map((decoration) => decoration.spec as { insertedText?: string; side?: number })
+    .filter((spec) => spec.insertedText !== undefined || spec.side !== undefined)
+    .sort((a, b) => (a.side ?? 0) - (b.side ?? 0))
+    .map(({ insertedText, side }) => [insertedText ?? 'break', side]);
+};
+
+const marks = (before: string, after: string) => {
+  const [change] = compareVersions(
+    read(paragraph('a0000001', before)),
+    read(paragraph('a0000001', after)),
+  );
+  // Positions from the paragraph's start.
+  const start = (change?.parts[0]?.from ?? 0) + 1;
+  return change
+    ? changeLineMarks(change).map(({ kind, from, to }) => [kind, from - start, to - start])
+    : [];
+};
 
 describe('showing version changes', () => {
   const older = read(paragraph('a0000001', 'Alpha blue'), paragraph('a0000002', 'Gone'));
@@ -474,37 +507,12 @@ describe('showing version changes', () => {
   });
 
   it('DOCE-VERSIONS-2.1 marks a changed line by its kind: inserted, deleted or replaced text', () => {
-    const marks = (before: string, after: string) => {
-      const [change] = compareVersions(
-        read(paragraph('a0000001', before)),
-        read(paragraph('a0000001', after)),
-      );
-      // Positions from the paragraph's start.
-      const start = (change?.parts[0]?.from ?? 0) + 1;
-      return change
-        ? changeLineMarks(change).map(({ kind, from, to }) => [kind, from - start, to - start])
-        : [];
-    };
     expect(marks('Alpha', 'Alpha beta')).toEqual([['insertion', 5, 10]]);
     expect(marks('Alpha beta', 'Alpha')).toEqual([['deletion', 5, 5]]);
     expect(marks('Alpha blue', 'Alpha gamma')).toEqual([['modification', 6, 11]]);
   });
 
   it('DOCE-PAGINATION-11.11 draws deleted text word by word, and deleted blocks on lines of their own', () => {
-    // The words of each deleted text, by what the pages lay out, in drawing order; a deleted
-    // block's, as when it has nowhere to show between blocks.
-    const words = (before: StoredNode[], after: StoredNode[]) => {
-      const doc = read(...after);
-      const changes = compareVersions(read(...before), doc).map(
-        ({ shown: _, ...change }) => change,
-      );
-      return versionChangeDecorations(doc, changes, 'markup')
-        .find()
-        .map((decoration) => decoration.spec as { insertedText?: string; side?: number })
-        .filter((spec) => spec.insertedText !== undefined || spec.side !== undefined)
-        .sort((a, b) => (a.side ?? 0) - (b.side ?? 0))
-        .map(({ insertedText, side }) => [insertedText ?? 'break', side]);
-    };
     expect(
       words([paragraph('a0000001', 'Keep two old words')], [paragraph('a0000001', 'Keep words')]),
     ).toEqual([

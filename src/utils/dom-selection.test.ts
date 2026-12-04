@@ -150,17 +150,18 @@ describe('keepInputAfterFocus', () => {
   });
 });
 
+// A view over two text nodes, the browser's caret placed in the second one.
+function viewWithCaret({ read }: { read: boolean }) {
+  const { view, flush } = watchedView({ shown: read });
+  const first = document.createTextNode('one');
+  const second = document.createTextNode('two');
+  view.dom.append(first, second);
+  document.body.append(view.dom);
+  getSelection()?.collapse(second, 2);
+  return { view, flush, first, second };
+}
+
 describe('drawKeepingSelection', () => {
-  // A view over two text nodes, the browser's caret placed in the second one.
-  function viewWithCaret({ read }: { read: boolean }) {
-    const { view, flush } = watchedView({ shown: read });
-    const first = document.createTextNode('one');
-    const second = document.createTextNode('two');
-    view.dom.append(first, second);
-    document.body.append(view.dom);
-    getSelection()?.collapse(second, 2);
-    return { view, flush, first, second };
-  }
   afterEach(() => {
     document.body.replaceChildren();
   });

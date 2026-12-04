@@ -98,6 +98,8 @@ function typeRemotely({ view }: ReturnType<typeof mounted>) {
   act(() => view.dispatch(markRemote(view.state.tr.insertText('Earlier ', 2))));
 }
 
+let release = () => undefined as void;
+
 describe('ObjectEditors', () => {
   // First, while the field has not loaded yet: once loaded, it stays loaded.
   it('DOCE-ENTRY-2.2 DOCE-ENTRY-2.4 leaves the math as it is when its field fails to load, and loads it again next time', async () => {
@@ -126,7 +128,6 @@ describe('ObjectEditors', () => {
     const user = userEvent.setup();
     const editor = mounted();
     const load = vi.spyOn(SURFACE_LOADERS, 'math');
-    let release = () => undefined as void;
     const actual = await import('./math-source-field.js');
     load.mockImplementation(
       () =>

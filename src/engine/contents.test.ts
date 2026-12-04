@@ -100,13 +100,14 @@ describe('drawing a list', () => {
   });
 });
 
+const key = (target: HTMLElement, name: string) =>
+  target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }));
+
 describe('choosing an entry', () => {
   it('DOCE-CONTENTS-2.4 reaches the entries with the keyboard and goes to one on Enter or Space', () => {
     const view = render(TEMPLATE);
     const entries = [...view.querySelectorAll<HTMLElement>('.de-contents__entry')];
     expect(entries.map((entry) => entry.tabIndex)).toEqual([0, -1]);
-    const key = (target: HTMLElement, name: string) =>
-      target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }));
     const [first, second] = entries;
     if (!first || !second || !editor) throw new Error('Two entries');
     key(first, 'ArrowDown');
@@ -296,84 +297,85 @@ describe('two lists of one kind', () => {
   });
 });
 
-describe('a list of references', () => {
-  const baseline = (documentId: string) =>
-    JSON.stringify({
-      version: 1,
-      documentId,
-      numbering: documentId,
-      title: documentId,
-      revision: null,
-      revisionLabel: '',
-      target: null,
-      defaultLabel: documentId,
-    });
-  const cite = (value: string, attrs: Record<string, unknown>): StoredNode => ({
-    type: 'text',
-    text: value,
-    marks: [{ type: 'reference', attrs }],
+const rows = (view: EditorView) =>
+  [...view.dom.querySelectorAll<HTMLElement>('.de-contents__entry')].map((row) =>
+    [row.tagName, row.textContent, row.getAttribute('href') ?? ''].join('|'),
+  );
+
+const cite = (value: string, attrs: Record<string, unknown>): StoredNode => ({
+  type: 'text',
+  text: value,
+  marks: [{ type: 'reference', attrs }],
+});
+
+const baseline = (documentId: string) =>
+  JSON.stringify({
+    version: 1,
+    documentId,
+    numbering: documentId,
+    title: documentId,
+    revision: null,
+    revisionLabel: '',
+    target: null,
+    defaultLabel: documentId,
   });
 
-  function referencesView(options: { href?: boolean; filter?: string } = {}) {
-    const doc = readDocumentFile(
-      {
-        formatVersion: 1,
-        sections: [
-          {
-            name: null,
-            content: [
-              {
-                type: 'contents',
-                attrs: {
-                  kind: 'references',
-                  ...(options.filter ? { referenceFilter: options.filter } : {}),
-                },
+function referencesView(options: { href?: boolean; filter?: string } = {}) {
+  const doc = readDocumentFile(
+    {
+      formatVersion: 1,
+      sections: [
+        {
+          name: null,
+          content: [
+            {
+              type: 'contents',
+              attrs: {
+                kind: 'references',
+                ...(options.filter ? { referenceFilter: options.filter } : {}),
               },
-              {
-                type: 'paragraph',
-                content: [
-                  cite('the catalogue entry', {
-                    referenceType: 'catalogue-entry',
-                    number: 'C-1',
-                    title: 'Catalogued',
-                    target: 'c1',
-                  }),
-                  { type: 'text', text: ' and ' },
-                  cite('the handbook', {
-                    referenceType: 'external-document',
-                    number: 'HB-1',
-                    title: 'Handbook',
-                    target: 'd1',
-                    baseline: baseline('d1'),
-                  }),
-                ],
-              },
-            ],
-          },
-        ],
-      },
-      documentSchema,
-    ).doc;
-    const state = EditorState.create({
-      doc,
-      plugins: [
-        createContents({
-          template: () => BASE_TEMPLATE,
-          labels: { references: { groups: { 'catalogue-entry': 'Catalogue' } } },
-          ...(options.href
-            ? { citationHref: ({ baseline: cited }) => `/documents/${cited.documentId}` }
-            : {}),
-        }),
+            },
+            {
+              type: 'paragraph',
+              content: [
+                cite('the catalogue entry', {
+                  referenceType: 'catalogue-entry',
+                  number: 'C-1',
+                  title: 'Catalogued',
+                  target: 'c1',
+                }),
+                { type: 'text', text: ' and ' },
+                cite('the handbook', {
+                  referenceType: 'external-document',
+                  number: 'HB-1',
+                  title: 'Handbook',
+                  target: 'd1',
+                  baseline: baseline('d1'),
+                }),
+              ],
+            },
+          ],
+        },
       ],
-    });
-    return new EditorView(document.body.appendChild(document.createElement('div')), { state });
-  }
+    },
+    documentSchema,
+  ).doc;
+  const state = EditorState.create({
+    doc,
+    plugins: [
+      createContents({
+        template: () => BASE_TEMPLATE,
+        labels: { references: { groups: { 'catalogue-entry': 'Catalogue' } } },
+        ...(options.href
+          ? { citationHref: ({ baseline: cited }) => `/documents/${cited.documentId}` }
+          : {}),
+      }),
+    ],
+  });
+  return new EditorView(document.body.appendChild(document.createElement('div')), { state });
+}
 
-  const rows = (view: EditorView) =>
-    [...view.dom.querySelectorAll<HTMLElement>('.de-contents__entry')].map((row) =>
-      [row.tagName, row.textContent, row.getAttribute('href') ?? ''].join('|'),
-    );
-
+describe('a list of references', () => {
   it('DOCE-CONTENTS-2.11 lists each group under its heading, a cited document as a link', () => {
     const view = referencesView({ href: true });
     expect(rows(view)).toEqual([

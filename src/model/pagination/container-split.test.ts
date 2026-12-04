@@ -64,6 +64,11 @@ const lines = (offset = 0): TextMeasurement => ({
 const words = (count: number) =>
   Array.from({ length: count }, (_, index) => `w${String(index).padStart(2, '0')}`).join(' ');
 
+// The list cites footnotes that take about half of a 98-pixel page: 48 pixels fit, one line of
+// the second item's two.
+const pageHeight = (blocks: readonly LayoutBlock[]) =>
+  blocks.some((each) => each.node.type.name === 'bullet_list') ? 48 : 98;
+
 describe('container splits', () => {
   it('DOCE-PAGINATION-4.1 splits a list between items, the second part numbering on', () => {
     const list = node('ordered_list', { dataId: 'l1', order: 1 }, [
@@ -127,10 +132,6 @@ describe('container splits', () => {
       { top: 0, bottom: 30 },
       { top: 30, bottom: 50, measurement: itemMeasurement },
     ]);
-    // The list cites footnotes that take about half of a 98-pixel page: 48 pixels fit, one line of
-    // the second item's two.
-    const pageHeight = (blocks: readonly LayoutBlock[]) =>
-      blocks.some((each) => each.node.type.name === 'bullet_list') ? 48 : 98;
     const queue = [block];
     const page = layoutNextPage(queue, 0, { pageHeight, rules: LAYOUT_RULES });
     expect(page.map((each) => each.node.childCount)).toEqual([1]);
@@ -462,13 +463,20 @@ describe('container splits', () => {
   );
 });
 
-describe('script block and layout section splits', () => {
-  const column = (id: string, children: Node[]) => node('layout_column', { dataId: id }, children);
-  const parts = (split: ReturnType<typeof splitContainer>) =>
-    [split?.head.node, ...(split?.tail.map((part) => part.node) ?? [])].filter(
-      (part): part is Node => Boolean(part),
-    );
+const columnLayout = (count: number) => ({
+  top: 0,
+  bottom: count * 20 + 10,
+  measurement: { kind: 'container' as const, children: rows(count, 20), overhead: 10 },
+});
 
+const parts = (split: ReturnType<typeof splitContainer>) =>
+  [split?.head.node, ...(split?.tail.map((part) => part.node) ?? [])].filter((part): part is Node =>
+    Boolean(part),
+  );
+
+const column = (id: string, children: Node[]) => node('layout_column', { dataId: id }, children);
+
+describe('script block and layout section splits', () => {
   it('DOCE-PAGINATION-4.6 splits a script block’s output between and through its blocks, and joins it back', () => {
     const text = words(10);
     const script = node('script_block', { dataId: 's1', script: 'report()' }, [
@@ -512,11 +520,6 @@ describe('script block and layout section splits', () => {
         paragraph('F', { dataId: 'f' }),
       ]),
     ]);
-    const columnLayout = (count: number) => ({
-      top: 0,
-      bottom: count * 20 + 10,
-      measurement: { kind: 'container' as const, children: rows(count, 20), overhead: 10 },
-    });
     const block = measured(section, 90, [columnLayout(2), columnLayout(4)]);
     const split = splitLayoutSection(block, 55, context);
     const tail = split?.tail[0];

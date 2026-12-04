@@ -12,6 +12,11 @@ const columnBoxes = (page: Page) =>
     }),
   );
 
+const section = (name: string, text: string) => ({
+  name,
+  content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+});
+
 test.describe('web layout lab', () => {
   test('DOCE-LAYOUT-4.1 applies each configured web margin when other sides are unset', async ({
     page,
@@ -19,10 +24,6 @@ test.describe('web layout lab', () => {
     await page.goto('regression.html?layout=web');
     await waitForLab(page);
     await page.evaluate((id) => {
-      const section = (name: string, text: string) => ({
-        name,
-        content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
-      });
       window.regressionLab.load(
         {
           formatVersion: 1,

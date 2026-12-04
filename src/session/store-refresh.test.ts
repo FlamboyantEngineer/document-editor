@@ -101,12 +101,13 @@ const storedText = async (host: EditorHost) => {
   return loaded.ok ? JSON.stringify(loaded.value.content) : '';
 };
 
+const file = (...content: StoredNode[]): DocumentFile => ({
+  formatVersion: 1,
+  sections: [{ id: 's0000001', content }],
+});
+
 describe('store-mode merges', () => {
   it('DOCE-SESSION-4.1 saves both quotes after concurrent moves would nest each inside the other', async () => {
-    const file = (...content: StoredNode[]): DocumentFile => ({
-      formatVersion: 1,
-      sections: [{ id: 's0000001', content }],
-    });
     const first = (text: string, ...children: StoredNode[]): StoredNode => ({
       type: 'blockquote',
       attrs: { id: 'b0000001' },
