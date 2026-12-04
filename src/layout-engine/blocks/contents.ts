@@ -8,6 +8,8 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { LayoutBlock, RowsMeasurement } from '../../model/index.js';
 import { lengthToCssPx } from '../../model/templates/template-css-values.js';
 import type { ResolvedContentsList } from '../../model/templates/template-settings.js';
+import type { Writable } from '../../utils/writable.js';
+import type { ContentsRow } from '../contents-row.js';
 import { type BlockContext, type Laid, laid, notLaid } from './context.js';
 import { stackContainer } from './stack.js';
 import type { BlockTextLayout, ContentsList, ContentsListEntry } from './types.js';
@@ -87,22 +89,17 @@ function layRow(
   const level = Math.min(6, Math.max(1, entry.level || 1));
   const leader = list.showPage && Boolean(list.leaders[level - 1]);
   const page = list.showPage && !entry.heading ? at.page : undefined;
-  const result = at.text.layoutContentsRow(
-    {
-      level,
-      text: entry.text,
-      ...(entry.number ? { number: entry.number } : {}),
-      ...(entry.number && entry.text && list.separator ? { separator: list.separator } : {}),
-      ...(page === undefined ? {} : { page }),
-      ...(entry.heading ? { heading: true } : {}),
-    },
-    {
-      width: at.width,
-      kind: list.kind,
-      scope: context.place.scope,
-      ...rowPlace(settings, { level, leader }),
-    },
-  );
+  const row: Writable<ContentsRow> = { level, text: entry.text };
+  if (entry.number) row.number = entry.number;
+  if (entry.number && entry.text && list.separator) row.separator = list.separator;
+  if (page !== undefined) row.page = page;
+  if (entry.heading) row.heading = true;
+  const result = at.text.layoutContentsRow(row, {
+    width: at.width,
+    kind: list.kind,
+    scope: context.place.scope,
+    ...rowPlace(settings, { level, leader }),
+  });
   if (!result.ok) return { reason: result.reason };
   const own = settings.levels[level - 1];
   return {

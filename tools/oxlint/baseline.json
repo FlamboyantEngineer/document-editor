@@ -2957,7 +2957,6 @@
     "unicorn(consistent-function-scoping)": 2
   },
   "src/import/docx/read-docx.ts": {
-    "quality(no-conditional-empty-object-spread)": 4,
     "quality(no-known-value-widening)": 2
   },
   "src/import/import-entry.test.ts": {
@@ -3006,8 +3005,7 @@
     "unicorn(consistent-function-scoping)": 1
   },
   "src/layout-engine/blocks/contents.ts": {
-    "anti-slop(no-unknown-parameters)": 1,
-    "quality(no-conditional-empty-object-spread)": 4
+    "anti-slop(no-unknown-parameters)": 1
   },
   "src/layout-engine/blocks/linked-code.ts": {
     "typescript(no-unsafe-assignment)": 1
@@ -3244,7 +3242,6 @@
   },
   "src/model/format/document-format-write.ts": {
     "anti-slop(no-unknown-parameters)": 3,
-    "quality(no-conditional-empty-object-spread)": 4,
     "quality(no-unknown-returns)": 1,
     "quality(no-unsafe-dictionary-type)": 1,
     "typescript(no-unsafe-assignment)": 1,

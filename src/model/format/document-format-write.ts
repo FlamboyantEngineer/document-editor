@@ -180,14 +180,13 @@ const isPlaceholder = (content: StoredContent) =>
 // A section's stored settings, each left out at its default; content outside any section has none.
 function writeSection(section: ProseMirrorNode | null, content: StoredContent): StoredSection {
   const { dataId, sectionName, editable, pageHeader, pageFooter } = section?.attrs ?? {};
-  return {
-    ...(isString(dataId) && dataId ? { id: dataId } : {}),
-    name: isString(sectionName) && sectionName ? sectionName : null,
-    ...(editable === false ? { editable: false } : {}),
-    ...(isRecord(pageHeader) ? { header: cloneJson(pageHeader) } : {}),
-    ...(isRecord(pageFooter) ? { footer: cloneJson(pageFooter) } : {}),
-    content,
-  };
+  const settings: Omit<StoredSection, 'content'> = {};
+  if (isString(dataId) && dataId) settings.id = dataId;
+  settings.name = isString(sectionName) && sectionName ? sectionName : null;
+  if (editable === false) settings.editable = false;
+  if (isRecord(pageHeader)) settings.header = cloneJson(pageHeader);
+  if (isRecord(pageFooter)) settings.footer = cloneJson(pageFooter);
+  return { ...settings, content };
 }
 
 const isRecord = (value: unknown): value is RegionSettings =>
