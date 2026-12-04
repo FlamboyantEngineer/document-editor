@@ -1,7 +1,7 @@
 // The context menu's entries for the element at the selection: going between a footnote's marker
 // and its entry, or deleting it; editing or converting math; a code block's language, or its linked
 // code; editing and aligning a figure, and aligning a table; a list of contents' depth; and editing
-// or removing a link.
+// or removing a link, after opening it and copying its address.
 
 import {
   DeleteGlyph,
@@ -30,11 +30,13 @@ import {
   setLink,
   setObjectLayout,
 } from '../../engine/index.js';
+import type { LinkAdapter } from '../../host/index.js';
 import { abbreviationEntries } from './abbreviation-entries.js';
 import { captionEntries } from './caption-entries.js';
 import { contentsEntries } from './contents-entries.js';
 import type { ObjectDialog, ReferenceKind } from './editor-context.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
+import { linkReadingEntries } from './link-entries.js';
 import { commandEntry } from './table-actions.js';
 
 /** The languages a code block's language menu offers by default. */
@@ -62,6 +64,8 @@ interface ElementEntriesOptions {
   /** The host's own reference types, whose references its dialogs edit. */
   readonly referenceKinds: readonly ReferenceKind[];
   readonly codeLanguages: readonly string[];
+  /** The host's links adapter, which Open link hands a link's address to. */
+  readonly links?: LinkAdapter | null | undefined;
 }
 
 // The innermost node of a type holding, or selected at, the selection, with its position.
@@ -262,6 +266,7 @@ function linkEntries(view: EditorView, options: ElementEntriesOptions): MenuEntr
   if (linkAt(view.state) === null) return [];
   const { labels } = options;
   return [
+    ...linkReadingEntries(view, options),
     ...dialogEntry(options, { id: 'edit-link', label: labels.editLink }, { kind: 'link' }),
     commandEntry(view, { id: 'remove-link', label: labels.removeLink }, setLink('')),
   ];

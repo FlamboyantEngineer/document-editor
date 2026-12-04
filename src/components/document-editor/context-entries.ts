@@ -22,7 +22,7 @@ import {
   suggestionPermissions,
   type SuggestionPolicy,
 } from '../../engine/index.js';
-import type { ScriptRunnerAdapter } from '../../host/index.js';
+import type { LinkAdapter, ScriptRunnerAdapter } from '../../host/index.js';
 import { clipboardEntries } from './clipboard-entries.js';
 import type { ContextTarget } from './context-target.js';
 import { contentLinkAddress } from './copy-link.js';
@@ -30,6 +30,7 @@ import type { ObjectDialog, ReferenceKind } from './editor-context.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 import { alignEntry, CODE_LANGUAGES, elementEntries } from './element-entries.js';
 import type { FigurePasteOptions } from './figure-paste.js';
+import { linkReadingEntries } from './link-entries.js';
 import { mathCopyEntries } from './math-copy-entries.js';
 import { proofingEntries } from './proofing-entries.js';
 import { scriptEntries } from './script-entries.js';
@@ -71,6 +72,8 @@ export interface ContextEntriesOptions {
   readonly suggesting?: boolean | undefined;
   /** Uploads the images Paste finds on the clipboard, while the host stores assets. */
   readonly images?: FigurePasteOptions | null | undefined;
+  /** The host's links adapter, which Open link hands a link's address to. */
+  readonly links?: LinkAdapter | null | undefined;
   /** Whether the host still shows the same editable document. */
   readonly isClipboardCurrent?: (() => boolean) | undefined;
 }
@@ -242,8 +245,9 @@ export function contextGroups(
             linkedCode: options.linkedCode ?? false,
             referenceKinds: options.referenceKinds ?? [],
             codeLanguages: options.codeLanguages ?? CODE_LANGUAGES,
+            links: options.links,
           }).concat(scriptEntries(view, { ...options, openDialog: options.openDialog ?? null }))
-        : [],
+        : linkReadingEntries(view, options),
     },
     { id: 'table', entries: objects.table },
     { id: 'object', entries: objects.object },
