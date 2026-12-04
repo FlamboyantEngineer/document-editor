@@ -10,11 +10,10 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { platform, release } from 'node:os';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import * as esbuild from 'esbuild';
+import { build } from 'esbuild';
 import { chromium } from 'playwright';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const root = join(import.meta.dirname, '..');
 const require = createRequire(import.meta.url);
 const [out] = process.argv.slice(2);
 
@@ -71,7 +70,7 @@ globalThis.fontWidthsProbe = async ({ wasm, faces }) => {
 };
 globalThis.fontWidthsFaces = REFERENCE_FACES;
 `;
-const bundle = await esbuild.build({
+const bundle = await build({
   stdin: { contents: entry, resolveDir: root, loader: 'ts' },
   bundle: true,
   write: false,

@@ -2,7 +2,7 @@
 // last state it confirmed all of, kept through the host's drafts adapter so the editor opens and
 // edits with no connection and sends what it kept once connected again (D25).
 
-import * as Y from '@y/y';
+import { applyUpdate, Doc, encodeStateAsUpdate, mergeUpdates } from '@y/y';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import { createElementId } from '../engine/element-ids.js';
 import { replaceDocumentContent } from '../engine/replace-document-content.js';
@@ -35,13 +35,13 @@ const ROOM_META_TYPE = '__room';
 const GENERATION_KEY = 'generation';
 
 /** The generation of the room a shared document was synced from, or null for none. */
-export function readRoomGeneration(doc: Y.Doc): string | null {
+export function readRoomGeneration(doc: Doc): string | null {
   const value: unknown = doc.get(ROOM_META_TYPE).getAttr(GENERATION_KEY);
   return isString(value) && value !== '' ? value : null;
 }
 
 /** Whether Yjs holds updates it could not integrate yet (DOCE-COLLAB-4.6). */
-function hasPending(doc: Y.Doc): boolean {
+function hasPending(doc: Doc): boolean {
   const store = doc.store as unknown as { pendingStructs: unknown; pendingDs: unknown };
   return store.pendingStructs !== null || store.pendingDs !== null;
 }
@@ -53,13 +53,13 @@ function hasPending(doc: Y.Doc): boolean {
  * hand them to the connection (`unconfirmedUpdates`) so it sends them again, one by one. Returns false when the
  * state could not be integrated whole.
  */
-export function restoreRoomDraft(doc: Y.Doc, draft: RoomDraft, origin?: unknown): boolean {
+export function restoreRoomDraft(doc: Doc, draft: RoomDraft, origin?: unknown): boolean {
   const updates = [draft.state, ...draft.unconfirmed].filter(
     (update) => update.length > 0,
   ) as Uint8Array<ArrayBuffer>[];
   // Merged, the updates are one complete update in causal order, whatever order they hold.
-  Y.applyUpdate(doc, Y.mergeUpdates(updates), origin);
-  if (hasPending(doc)) Y.applyUpdate(doc, Y.encodeStateAsUpdate(doc), origin);
+  applyUpdate(doc, mergeUpdates(updates), origin);
+  if (hasPending(doc)) applyUpdate(doc, encodeStateAsUpdate(doc), origin);
   return !hasPending(doc);
 }
 
@@ -67,7 +67,7 @@ export function restoreRoomDraft(doc: Y.Doc, draft: RoomDraft, origin?: unknown)
 export interface RoomDraftsOptions {
   documentId: string;
   drafts: DraftsAdapter;
-  connection: RoomConnection<Y.Doc>;
+  connection: RoomConnection<Doc>;
   /** Keeps the draft at once when the page is hidden or left. */
   lifecycle?: LifecycleAdapter | undefined;
   /** The draft the document was restored from, whose confirmed state stands until a newer one. */
@@ -94,11 +94,11 @@ const DEFAULT_DELAY = 1000;
  * and `confirmed`, an earlier one, otherwise.
  */
 export function captureRoomDraft(
-  connection: RoomConnection<Y.Doc>,
+  connection: RoomConnection<Doc>,
   { confirmed, now = () => new Date() }: { confirmed: Uint8Array | null; now?: () => Date },
 ): RoomDraft {
   const { doc } = connection;
-  const state = Y.encodeStateAsUpdate(doc);
+  const state = encodeStateAsUpdate(doc);
   const unconfirmed = connection.unconfirmedUpdates().map((update) => new Uint8Array(update));
   const settled = unconfirmed.length === 0 && !connection.state().hasUnconfirmedChanges;
   return {
@@ -158,7 +158,7 @@ export function keepRoomDrafts(options: RoomDraftsOptions): RoomDrafts {
     // at each confirmation would read the whole document for every keystroke the room echoes.
     const connected = state.status === 'connected';
     if (connectedBefore && !connected && !state.hasUnconfirmedChanges) {
-      confirmed = Y.encodeStateAsUpdate(doc);
+      confirmed = encodeStateAsUpdate(doc);
     }
     connectedBefore = connected;
     unconfirmedBefore = state.hasUnconfirmedChanges;
@@ -236,7 +236,7 @@ export function mergeRoomDraft(
  * when one is bound, which sends its changes itself, or else written into the shared document as
  * one local change the connection sends, and which the editor takes once it binds.
  */
-export function sendRoomDocument(doc: Y.Doc, { from, to }: { from: EditorState; to: EditorState }) {
+export function sendRoomDocument(doc: Doc, { from, to }: { from: EditorState; to: EditorState }) {
   if (getCollabSync(to)?.bound) return;
   const type = getCollabSync(to)?.type ?? doc.get(CONTENT_TYPE);
   const held = readContent(to.schema, type);
@@ -250,7 +250,7 @@ export function sendRoomDocument(doc: Y.Doc, { from, to }: { from: EditorState; 
 
 // Reads the draft from a temporary room, releasing its updates even if decoding fails.
 function readDraftContent(draft: RoomDraft, options: RoomReadOptions) {
-  const doc = new Y.Doc();
+  const doc = new Doc();
   try {
     if (!restoreRoomDraft(doc, draft)) throw new Error('The cached room draft is incomplete.');
     return readRoomDocument(doc, options);

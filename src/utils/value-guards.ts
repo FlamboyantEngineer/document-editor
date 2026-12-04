@@ -14,3 +14,22 @@ export const isBoolean = (value: unknown): value is boolean => typeof value === 
 /** Whether a value can be called. */
 // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type -- the predicate proves only that the value is callable, as typeof does.
 export const isFunction = (value: unknown): value is Function => typeof value === 'function';
+
+/** Whether a value is an object, an array included, and not null. */
+export const isObject = (value: unknown): value is object =>
+  typeof value === 'object' && value !== null;
+
+/**
+ * The fields of an object read from outside the editor, each still to be decoded by the reader
+ * that knows what it holds.
+ */
+// oxlint-disable-next-line quality/no-unsafe-dictionary-type -- the decoding boundary: a field's type is unknown until the reader that owns it decodes it.
+type Fields = { readonly [field: string]: unknown };
+
+/** Whether a value is an object with fields: not null, not an array. */
+export const isFields = (value: unknown): value is Fields =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** A value as JSON, a stored document or a room's record holds it, before a reader decodes it. */
+export type JsonValue =
+  string | number | boolean | null | readonly JsonValue[] | { readonly [field: string]: JsonValue };

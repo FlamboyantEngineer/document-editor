@@ -4,8 +4,7 @@
 // over the base template with no setting missing, and give its scopes custom properties.
 
 import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   BASE_TEMPLATE,
@@ -21,7 +20,7 @@ import {
 import { isString } from '../../../src/utils/value-guards.js';
 import { documentSchema } from '../../document-markup.js';
 
-const here = dirname(fileURLToPath(import.meta.url));
+const here = import.meta.dirname;
 
 const fixtures = readdirSync(here)
   .filter((file) => file.endsWith('.json'))

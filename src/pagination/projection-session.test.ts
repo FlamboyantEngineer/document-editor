@@ -1,4 +1,4 @@
-import * as Y from '@y/y';
+import { applyUpdate, Doc } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import { type EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
@@ -349,11 +349,11 @@ const insertedBy = (doc: Node | null | undefined, text: string) => {
 
 // A room the pages' canonical state is bound to, and each update it receives, read back.
 async function suggestingInRoom() {
-  const doc = new Y.Doc();
+  const doc = new Doc();
   const sent: (Node | null)[] = [];
-  const mirror = new Y.Doc();
+  const mirror = new Doc();
   doc.on('update', (update: Uint8Array) => {
-    Y.applyUpdate(mirror, update);
+    applyUpdate(mirror, update);
     sent.push(readContent(documentSchema, resolveRoomScope(mirror).content));
   });
   const sync = createCollabSync({ doc });

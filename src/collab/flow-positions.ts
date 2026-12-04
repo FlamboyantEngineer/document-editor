@@ -5,7 +5,7 @@
 // types at the block's end or splits the block after it; a position between blocks sticks to the
 // block after it.
 
-import type * as Y from '@y/y';
+import type { Type } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import { blockAt, inlineOffset, type Placed, placedBlocks } from './flow-units.js';
 import { positionOfUnit } from './replay-steps.js';
@@ -21,7 +21,7 @@ export interface FlowIndex {
 interface FlowAt {
   readonly node: Node;
   readonly start: number;
-  readonly shared: Y.Type;
+  readonly shared: Type;
 }
 
 const blocksOf = ({ node, start, shared }: FlowAt): Placed[] | null =>

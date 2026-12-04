@@ -15,11 +15,10 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { platform } from 'node:os';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import * as esbuild from 'esbuild';
+import { build } from 'esbuild';
 import { chromium } from 'playwright';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const root = join(import.meta.dirname, '..');
 const require = createRequire(import.meta.url);
 const [out] = process.argv.slice(2);
 const packageDir = (name) => dirname(require.resolve(`${name}/package.json`));
@@ -152,7 +151,7 @@ globalThis.fontWidthsCoverage = async ({ wasm, faces, cases }) => {
   return { widths, problems: { missingGlyphs: [...measurer.problems.missingGlyphs].map((c) => c.toString(16)), unservedFonts: [...measurer.problems.unservedFonts] } };
 };
 `;
-const bundle = await esbuild.build({
+const bundle = await build({
   stdin: { contents: entry, resolveDir: root, loader: 'ts' },
   bundle: true,
   write: false,

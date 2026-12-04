@@ -6,22 +6,22 @@
 // without it is left. The shared document is read rather than the editor's, since the editor fills
 // a shape the schema refuses as it replays it.
 
-import * as Y from '@y/y';
-import * as delta from 'lib0/delta';
+import { ContentType, type Transaction, type Type } from '@y/y';
+import { create as createDelta, type DeltaBuilderAny } from 'lib0/delta';
 import type { NodeType, Schema } from 'prosemirror-model';
 import { isFlowContainer } from './room-layout.js';
 import { isVisible, parentOf, type SharedUnit, unitsOf } from './shared-units.js';
 
 // The child types a type holds that everyone sees, in order.
-function childTypes(type: Y.Type): { unit: SharedUnit; type: Y.Type }[] {
+function childTypes(type: Type): { unit: SharedUnit; type: Type }[] {
   return unitsOf(type)
     .filter(isVisible)
     .flatMap((unit) =>
-      unit.item.content instanceof Y.ContentType ? [{ unit, type: unit.item.content.type }] : [],
+      unit.item.content instanceof ContentType ? [{ unit, type: unit.item.content.type }] : [],
     );
 }
 
-const nodeTypeOf = (schema: Schema, type: Y.Type): NodeType | undefined =>
+const nodeTypeOf = (schema: Schema, type: Type): NodeType | undefined =>
   schema.nodes[String(type.name)];
 
 // Whether a container's children, by name, make content its schema allows.
@@ -35,7 +35,7 @@ function allows(nodeType: NodeType, schema: Schema, names: readonly string[]): b
 }
 
 // Whether a shared type is a container that holds nothing and may not.
-function isEmptyRefused(schema: Schema, type: Y.Type): boolean {
+function isEmptyRefused(schema: Schema, type: Type): boolean {
   const nodeType = nodeTypeOf(schema, type);
   if (!nodeType || nodeType.isTextblock || nodeType.isLeaf || nodeType.inlineContent) return false;
   // A flow holds its blocks, and its reader settles it when it holds none.
@@ -46,8 +46,8 @@ function isEmptyRefused(schema: Schema, type: Y.Type): boolean {
 // The deletion that puts right an empty container: of the container itself, or of the nearest
 // ancestor whose parent can do without it. A table both writers emptied of rows goes with its
 // figure and caption, which cannot stand without it. A flow can do without any of its blocks.
-function deletionOf(schema: Schema, empty: Y.Type): { parent: Y.Type; index: number } | null {
-  for (let at: Y.Type = empty; at._item;) {
+function deletionOf(schema: Schema, empty: Type): { parent: Type; index: number } | null {
+  for (let at: Type = empty; at._item;) {
     const parent = parentOf(at._item);
     const nodeType = parent && nodeTypeOf(schema, parent);
     // A cell is left as it is: without it the row would be shorter than the others.
@@ -68,29 +68,29 @@ function deletionOf(schema: Schema, empty: Y.Type): { parent: Y.Type; index: num
 }
 
 /** The indexes of the units each shared type deletes. */
-type Deletions = Map<Y.Type, Set<number>>;
+type Deletions = Map<Type, Set<number>>;
 
 /** The deletions that put right the empty containers among the types a change touched. */
 export function emptyContainerDeletions({
   transaction,
   schema,
 }: {
-  transaction: Y.Transaction;
+  transaction: Transaction;
   schema: Schema;
 }): Deletions {
   const deletions: Deletions = new Map();
-  const done = new Set<Y.Type>();
-  const repair = (empty: Y.Type) => {
+  const done = new Set<Type>();
+  const repair = (empty: Type) => {
     const deletion = deletionOf(schema, empty);
     const unit = deletion && unitsOf(deletion.parent).filter(isVisible)[deletion.index];
-    const key = unit?.item.content instanceof Y.ContentType ? unit.item.content.type : null;
+    const key = unit?.item.content instanceof ContentType ? unit.item.content.type : null;
     if (!deletion || !key || done.has(key)) return;
     done.add(key);
     const indexes = deletions.get(deletion.parent) ?? new Set<number>();
     deletions.set(deletion.parent, indexes.add(deletion.index));
   };
   for (const changed of transaction.changed.keys()) {
-    const type = changed as Y.Type;
+    const type = changed as Type;
     if (type._item?.deleted) continue;
     if (isEmptyRefused(schema, type)) repair(type);
     for (const child of childTypes(type))
@@ -102,7 +102,7 @@ export function emptyContainerDeletions({
 /** Makes the deletions, each type's in one change of its content. */
 export function deleteUnits(deletions: Deletions): void {
   for (const [type, indexes] of deletions) {
-    const change = delta.create() as delta.DeltaBuilderAny;
+    const change = createDelta() as DeltaBuilderAny;
     let cursor = 0;
     for (const index of [...indexes].sort((a, b) => a - b)) {
       if (index > cursor) change.retain(index - cursor);

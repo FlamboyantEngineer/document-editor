@@ -6,8 +6,8 @@
 // empty read cell does; or, for two cells read as one, into each cell the part of the content it
 // holds.
 
-import * as Y from '@y/y';
-import type * as delta from 'lib0/delta';
+import { ContentType, Type } from '@y/y';
+import type { DeltaBuilderAny } from 'lib0/delta';
 import { Fragment, type Node, type Schema } from 'prosemirror-model';
 import { columnOfCell } from '../model/table-columns.js';
 import { diffFragments } from '../utils/fragment-diff.js';
@@ -19,15 +19,15 @@ import { mergedCell, type ReadBlock, readBlocks } from './table-read.js';
 type CellChange = (
   a: Node,
   b: Node,
-  at: { readonly shared: Y.Type; readonly atA?: number; readonly atB?: number },
+  at: { readonly shared: Type; readonly atA?: number; readonly atB?: number },
 ) => AnyDelta;
 
 /** A shared document's tables by their element ids, found the first time one is asked for. */
-export function tablesOf(root: Y.Type): (id: string) => Y.Type | undefined {
-  let found: Map<string, Y.Type> | null = null;
-  const walk = (type: Y.Type) => {
+export function tablesOf(root: Type): (id: string) => Type | undefined {
+  let found: Map<string, Type> | null = null;
+  const walk = (type: Type) => {
     for (let item = type._start; item !== null; item = item.right) {
-      if (item.deleted || !(item.content instanceof Y.ContentType)) continue;
+      if (item.deleted || !(item.content instanceof ContentType)) continue;
       const child = item.content.type;
       const id: unknown = child.getAttr('dataId');
       if (String(child.name) === 'table' && isString(id) && !found?.has(id)) found?.set(id, child);
@@ -44,13 +44,13 @@ export function tablesOf(root: Y.Type): (id: string) => Y.Type | undefined {
 }
 
 // The room's cells of a row by the column each names, in the room's order.
-function roomCells(row: Y.Type): { cells: (Y.Type | null)[]; byColumn: Map<string, number[]> } {
-  const cells: (Y.Type | null)[] = [];
+function roomCells(row: Type): { cells: (Type | null)[]; byColumn: Map<string, number[]> } {
+  const cells: (Type | null)[] = [];
   const byColumn = new Map<string, number[]>();
   for (let index = 0; index < row.length; index += 1) {
     const child: unknown = row.get(index);
-    cells.push(child instanceof Y.Type ? child : null);
-    if (!(child instanceof Y.Type)) continue;
+    cells.push(child instanceof Type ? child : null);
+    if (!(child instanceof Type)) continue;
     const column: unknown = child.getAttr('column');
     if (!isString(column)) continue;
     const held = byColumn.get(column);
@@ -122,7 +122,7 @@ function cutParts(read: ReadBlock, block: Node): Node[] {
 // cell's attributes on the first cell.
 function sharedOutChange(
   schema: Schema,
-  { a, b, cells }: { a: Node; b: Node; cells: readonly Y.Type[] },
+  { a, b, cells }: { a: Node; b: Node; cells: readonly Type[] },
   change: CellChange,
 ): AnyDelta[] {
   const nodes = cells.map((shared) =>
@@ -156,7 +156,7 @@ function sharedOutChange(
   return nodes.map((node, index) => {
     const attrs = index === 0 ? changedAttrs(a, b, node.attrs) : node.attrs;
     const content = readCells.has(index) ? Fragment.fromArray(parts[index] ?? []) : node.content;
-    const shared = cells[index] as Y.Type;
+    const shared = cells[index] as Type;
     return change(node, node.type.create(attrs, content, node.marks), { shared });
   });
 }
@@ -176,7 +176,7 @@ function columnEdit(
     change,
   }: { room: ReturnType<typeof roomCells>; edits: RowEdits['edits']; change: CellChange },
 ): void {
-  const cells = held.map((at) => room.cells[at] as Y.Type);
+  const cells = held.map((at) => room.cells[at] as Type);
   if (cells.length > 1) {
     const { schema } = cell.node.type;
     sharedOutChange(schema, { a: was.node, b: cell.node, cells }, change).forEach((each, index) =>
@@ -185,7 +185,7 @@ function columnEdit(
     return;
   }
   // A merged cell's content is not where the editor's steps placed it.
-  const shared = cells[0] as Y.Type;
+  const shared = cells[0] as Type;
   const at = was.merged || cell.merged ? { shared } : { shared, atA: was.index, atB: cell.index };
   edits.set(held[0] as number, change(was.node, cell.node, at));
 }
@@ -221,8 +221,8 @@ function rowEdits(
  * without.
  */
 export function appendRowByColumn(
-  builder: delta.DeltaBuilderAny,
-  { a, b, shared }: { a: Node; b: Node; shared: Y.Type },
+  builder: DeltaBuilderAny,
+  { a, b, shared }: { a: Node; b: Node; shared: Type },
   change: CellChange,
 ): boolean {
   const [before, after] = [editorCells(a), editorCells(b)];

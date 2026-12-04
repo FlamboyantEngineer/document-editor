@@ -5,8 +5,7 @@
 // locked section's template content carries none.
 
 import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { format, resolveConfig } from 'prettier';
 import { describe, expect, it } from 'vitest';
 import {
@@ -20,7 +19,7 @@ import {
 } from '../../../src/model/index.js';
 import { documentSchema } from '../../document-markup.js';
 
-const here = dirname(fileURLToPath(import.meta.url));
+const here = import.meta.dirname;
 
 function readJsonFiles(dir: string): { name: string; text: string }[] {
   return readdirSync(dir)

@@ -3,10 +3,19 @@
 // of type one marker inserted, deleted or changed.
 
 import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import * as Y from '@y/y';
-import * as delta from 'lib0/delta';
+import { join } from 'node:path';
+import {
+  applyUpdate,
+  ContentString,
+  ContentType,
+  Doc,
+  encodeStateAsUpdate,
+  Item,
+  iterateStructsByIdSet,
+  type Transaction,
+  type Type,
+} from '@y/y';
+import { create as createDelta } from 'lib0/delta';
 import { Fragment, type Node, Slice } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import { readFixture } from '../../test/collab-fixtures.js';
@@ -19,7 +28,7 @@ import { flowBlocksOf } from './flow.js';
 import { settleFlowsOnPath } from './flow-settle.js';
 import { IN_KEY, MARKER, TYPE_KEY } from './room-layout.js';
 
-const fixtures = join(dirname(fileURLToPath(import.meta.url)), '../../test/fixtures/documents');
+const fixtures = join(import.meta.dirname, '../../test/fixtures/documents');
 const documents = readdirSync(fixtures)
   .filter((file) => file.endsWith('.json'))
   .sort()
@@ -44,26 +53,26 @@ const file = (content: unknown[]): DocumentFile =>
 
 // The room of a document in the flowing layout, its content type, and a second client synced to it.
 function room(doc: Node) {
-  const ada = new Y.Doc();
+  const ada = new Doc();
   ada.clientID = 1;
-  const grace = new Y.Doc();
+  const grace = new Doc();
   grace.clientID = 2;
   writeContent(ada.get('content'), doc);
-  Y.applyUpdate(grace, Y.encodeStateAsUpdate(ada));
+  applyUpdate(grace, encodeStateAsUpdate(ada));
   return { ada, grace };
 }
 
-const read = (doc: Y.Doc) => readContent(schema, doc.get('content'));
+const read = (doc: Doc) => readContent(schema, doc.get('content'));
 
 // Delivers each client's changes to the other.
-function sync(...docs: Y.Doc[]) {
+function sync(...docs: Doc[]) {
   for (const from of docs)
-    for (const to of docs) if (from !== to) Y.applyUpdate(to, Y.encodeStateAsUpdate(from));
+    for (const to of docs) if (from !== to) applyUpdate(to, encodeStateAsUpdate(from));
 }
 
 // The section body's flow: the content's section, its page, then the page's content.
-function bodyOf(doc: Y.Doc): Y.Type {
-  const below = (type: Y.Type, index: number) => type.get(index) as Y.Type;
+function bodyOf(doc: Doc): Type {
+  const below = (type: Type, index: number) => type.get(index) as Type;
   return below(below(below(doc.get('content'), 0), 0), 1);
 }
 
@@ -88,11 +97,11 @@ function ids(node: Node): string[] {
 }
 
 // Counts the text items a transaction deleted.
-function deletedTextIn(doc: Y.Doc, change: () => void): number {
+function deletedTextIn(doc: Doc, change: () => void): number {
   let deleted = 0;
-  const count = (transaction: Y.Transaction) => {
-    Y.iterateStructsByIdSet(transaction, transaction.deleteSet, (struct) => {
-      if (struct instanceof Y.Item && struct.content instanceof Y.ContentString)
+  const count = (transaction: Transaction) => {
+    iterateStructsByIdSet(transaction, transaction.deleteSet, (struct) => {
+      if (struct instanceof Item && struct.content instanceof ContentString)
         deleted += struct.length;
     });
   };
@@ -140,12 +149,10 @@ describe('the flowing room layout', () => {
   it('DOCE-COLLAB-6.10 splits, joins and retypes a block without deleting its text', () => {
     const { ada } = room(TWO);
     const body = bodyOf(ada);
-    const split = delta
-      .create()
+    const split = createDelta()
       .retain(4)
       .insert([
-        delta
-          .create(MARKER)
+        createDelta(MARKER)
           .setAttrs({ [TYPE_KEY]: 'paragraph', dataId: 'a0000003' })
           .done(),
       ])
@@ -155,13 +162,12 @@ describe('the flowing room layout', () => {
       'paragraph a0000001: one',
       'paragraph a0000003:  two',
     ]);
-    const retype = delta
-      .create()
+    const retype = createDelta()
       .retain(4)
-      .modify(delta.create().setAttr(TYPE_KEY, 'heading').setAttr('level', 2).done())
+      .modify(createDelta().setAttr(TYPE_KEY, 'heading').setAttr('level', 2).done())
       .done();
     expect(deletedTextIn(ada, () => body.applyDelta(retype as never))).toBe(0);
-    const join = delta.create().retain(4).delete(1).done();
+    const join = createDelta().retain(4).delete(1).done();
     expect(deletedTextIn(ada, () => body.applyDelta(join as never))).toBe(0);
     expect(outline(read(ada) as Node)).toEqual([
       'paragraph a0000001: one two',
@@ -172,8 +178,8 @@ describe('the flowing room layout', () => {
   it('DOCE-COLLAB-6.10 keeps text typed in a paragraph another writer deletes, at the end of the paragraph before', () => {
     const { ada, grace } = room(TWO);
     // Ada deletes the second paragraph, marker and text; Grace types inside it meanwhile.
-    bodyOf(ada).applyDelta(delta.create().retain(8).delete(11).done() as never);
-    bodyOf(grace).applyDelta(delta.create().retain(14).insert('GRACE ').done() as never);
+    bodyOf(ada).applyDelta(createDelta().retain(8).delete(11).done() as never);
+    bodyOf(grace).applyDelta(createDelta().retain(14).insert('GRACE ').done() as never);
     sync(ada, grace);
     expect(outline(read(ada) as Node)).toEqual(['paragraph a0000001: one twoGRACE ']);
     expect(read(grace)?.eq(read(ada) as Node)).toBe(true);
@@ -182,8 +188,8 @@ describe('the flowing room layout', () => {
   it('DOCE-COLLAB-6.10 reads text with no marker before it as a paragraph every reader names alike', () => {
     const { ada, grace } = room(TWO);
     // Ada deletes the first paragraph; Grace types inside it meanwhile.
-    bodyOf(ada).applyDelta(delta.create().delete(8).done() as never);
-    bodyOf(grace).applyDelta(delta.create().retain(4).insert('GRACE ').done() as never);
+    bodyOf(ada).applyDelta(createDelta().delete(8).done() as never);
+    bodyOf(grace).applyDelta(createDelta().retain(4).insert('GRACE ').done() as never);
     sync(ada, grace);
     const [kept, next] = outline(read(ada) as Node);
     expect(kept).toMatch(/^paragraph [0-9a-f]{8}: GRACE $/);
@@ -204,7 +210,7 @@ describe('the flowing room layout', () => {
     const { ada, grace } = room(doc);
     // Ada takes the second item out of the list; Grace changes nothing but reads after.
     bodyOf(ada).applyDelta(
-      delta.create().retain(4).modify(delta.create().deleteAttr(IN_KEY).done()).done() as never,
+      createDelta().retain(4).modify(createDelta().deleteAttr(IN_KEY).done()).done() as never,
     );
     sync(ada, grace);
     const held = read(ada) as Node;
@@ -249,10 +255,10 @@ describe('the flowing room layout', () => {
         ]),
       );
       const { ada, grace } = room(doc);
-      bodyOf(ada).applyDelta(delta.create().delete(4).done() as never);
-      const moved = delta.create().setAttr(IN_KEY, wrappers);
+      bodyOf(ada).applyDelta(createDelta().delete(4).done() as never);
+      const moved = createDelta().setAttr(IN_KEY, wrappers);
       if (retyped) moved.setAttr(TYPE_KEY, retyped).setAttr('level', 2);
-      bodyOf(grace).applyDelta(delta.create().retain(4).modify(moved.done()).done() as never);
+      bodyOf(grace).applyDelta(createDelta().retain(4).modify(moved.done()).done() as never);
       sync(ada, grace);
       const held = read(ada) as Node;
       expect(held.check()).toBeUndefined();
@@ -302,7 +308,7 @@ describe('the flowing room layout', () => {
     );
     const { ada, grace } = room(doc);
     // Ada deletes the item's paragraph, marker and text, as a join with a block before it would.
-    bodyOf(ada).applyDelta(delta.create().delete(4).done() as never);
+    bodyOf(ada).applyDelta(createDelta().delete(4).done() as never);
     sync(ada, grace);
     const held = read(ada) as Node;
     expect(held.check()).toBeUndefined();
@@ -330,7 +336,7 @@ describe('the flowing room layout', () => {
     const { ada } = room(doc);
     // Another writer took the second item out of the list, leaving the list's items in two groups.
     bodyOf(ada).applyDelta(
-      delta.create().retain(4).modify(delta.create().deleteAttr(IN_KEY).done()).done() as never,
+      createDelta().retain(4).modify(createDelta().deleteAttr(IN_KEY).done()).done() as never,
     );
     const before = read(ada) as Node;
     let end = -1;
@@ -375,12 +381,12 @@ describe('the flowing room layout', () => {
       ]),
     );
     const { ada, grace } = room(doc);
-    const cellOf = (client: Y.Doc): Y.Type => {
-      const walk = (type: Y.Type): Y.Type | null => {
+    const cellOf = (client: Doc): Type => {
+      const walk = (type: Type): Type | null => {
         if (String(type.name) === 'table_cell') return type;
         for (let at = type._start; at !== null; at = at.right) {
           const found =
-            !at.deleted && at.content instanceof Y.ContentType ? walk(at.content.type) : null;
+            !at.deleted && at.content instanceof ContentType ? walk(at.content.type) : null;
           if (found) return found;
         }
         return null;
@@ -389,8 +395,8 @@ describe('the flowing room layout', () => {
       if (!cell) throw new Error('No cell.');
       return cell;
     };
-    cellOf(ada).applyDelta(delta.create().delete(4).done() as never);
-    cellOf(grace).applyDelta(delta.create().retain(4).delete(4).done() as never);
+    cellOf(ada).applyDelta(createDelta().delete(4).done() as never);
+    cellOf(grace).applyDelta(createDelta().retain(4).delete(4).done() as never);
     sync(ada, grace);
     const held = read(ada) as Node;
     expect(held.check()).toBeUndefined();
@@ -401,7 +407,7 @@ describe('the flowing room layout', () => {
 
   it('DOCE-COLLAB-6.10 reads a block’s marker without the marks of a format across it', () => {
     const { ada } = room(TWO);
-    bodyOf(ada).applyDelta(delta.create().retain(5).retain(5, { strong: {} }).done() as never);
+    bodyOf(ada).applyDelta(createDelta().retain(5).retain(5, { strong: {} }).done() as never);
     const held = read(ada) as Node;
     expect(held.check()).toBeUndefined();
     expect(outline(held)).toEqual([

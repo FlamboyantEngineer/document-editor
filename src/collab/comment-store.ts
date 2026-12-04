@@ -3,7 +3,7 @@
 // thread, each field of it that changes, each comment and each reaction is its own attribute, so
 // two people changing one thread at once both keep what they did (`comment-records.ts`).
 
-import type * as Y from '@y/y';
+import type { Doc, Type } from '@y/y';
 import { toHexString } from 'lib0/buffer';
 import type { IdentityAdapter } from '../host/adapters.js';
 import { mayChangeComment } from '../host/comment-rules.js';
@@ -13,6 +13,7 @@ import type {
   CommentThread,
   HostResult,
 } from '../host/index.js';
+import { isObject, type JsonValue } from '../utils/value-guards.js';
 import {
   entryOf,
   keyOf,
@@ -30,7 +31,7 @@ import { resolveRoomScope, type RoomScope } from './room-scope.js';
 /** The room's shared document and how the store tells time and makes ids. */
 export interface RoomCommentStoreOptions {
   /** The shared document, such as a room provider's; the threads are its `comments` type. */
-  doc: Y.Doc;
+  doc: Doc;
   /** Shared handles for an embedded document field. */
   scope?: RoomScope | undefined;
   identity: IdentityAdapter;
@@ -70,7 +71,7 @@ type RecordChange = readonly [name: string, value: unknown];
 
 /** What the store's changes act through: the type, the writer, the reader and the time. */
 interface Room {
-  type: Y.Type;
+  type: Type;
   /** Makes the changes in one transaction; false, making none, when the guard would refuse them. */
   write: (changes: readonly RecordChange[]) => boolean;
   me: () => string;
@@ -109,7 +110,7 @@ function fieldChanges(
     if (!left) return [];
     if (decision.before === undefined) return [state(threadId, 'open')];
     const { before } = decision;
-    const restored = typeof before === 'object' && before !== null ? roomRecord(before) : undefined;
+    const restored = isObject(before) ? roomRecord(before) : undefined;
     return [[keyOf(['state', threadId]), restored]];
   };
   return {
@@ -141,8 +142,8 @@ function fieldChanges(
 // Makes record changes in one transaction of the reader's, after asking the guard's rule when the
 // store was told what the guard lets the reader do (DOCE-COMMENTS-2.39).
 function recordWriter(
-  doc: Y.Doc,
-  type: Y.Type,
+  doc: Doc,
+  type: Type,
   { me, permissions }: { me: () => string; permissions: (() => GuardPermissions) | undefined },
 ): Room['write'] {
   const origin = { roomComments: true };
@@ -242,9 +243,9 @@ export function createRoomCommentStore({
 }
 
 // The deletions of the records whose keys `matches` takes.
-function deletedRecords(type: Y.Type, matches: (key: RecordKey) => boolean): RecordChange[] {
+function deletedRecords(type: Type, matches: (key: RecordKey) => boolean): RecordChange[] {
   const changes: RecordChange[] = [];
-  type.forEachAttr((_value: unknown, name: string | number) => {
+  type.forEachAttr((_value: JsonValue, name: string | number) => {
     const key = parseKey(String(name));
     if (key && matches(key)) changes.push([String(name), undefined]);
   });

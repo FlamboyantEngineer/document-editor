@@ -3,7 +3,7 @@
 // as the rest of the document is.
 
 import type { Mark, NodeType, Schema } from 'prosemirror-model';
-import { isString } from '../../utils/value-guards.js';
+import { isFields, isString } from '../../utils/value-guards.js';
 import { STORED_MARK_TYPES, STORED_NODE_TYPES } from './document-format.js';
 
 type Attrs = Record<string, unknown>;
@@ -14,8 +14,7 @@ interface NodeShape {
   readonly attrs?: Attrs | undefined;
 }
 
-const isRecord = (value: unknown): value is Attrs =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
+const isRecord = (value: unknown): value is Attrs => isFields(value);
 
 /** The marks a format change replaced, each as `writeMark` stores it. */
 export function writeRecordedMarks(

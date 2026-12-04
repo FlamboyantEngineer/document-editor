@@ -4,11 +4,11 @@
 // to the table's columns, its rows or which cells a row holds, reads the table again, its text kept
 // in place.
 
-import * as Y from '@y/y';
-import * as delta from 'lib0/delta';
+import { Type } from '@y/y';
+import { $modifyOp, $retainOp } from 'lib0/delta';
 import type { Node, Schema } from 'prosemirror-model';
 import { COLUMN_ATTR, columnOfCell, columnsOf } from '../model/table-columns.js';
-import { isString } from '../utils/value-guards.js';
+import { isString, type JsonValue } from '../utils/value-guards.js';
 import { type AnyDelta, deltaToNode } from './delta.js';
 import { tablesOf } from './table-diff.js';
 
@@ -18,13 +18,13 @@ interface TableReplay {
   /** The position of the table. */
   readonly at: number;
   /** The table's shared type after the change. */
-  readonly shared: Y.Type;
+  readonly shared: Type;
   /** The table as the editor holds it now. */
   table(): Node;
   /** Replays the change of a row's own attributes, on the row at a position. */
   row(at: number, change: AnyDelta): void;
   /** Replays the change of a cell, on the cell at a position. */
-  cell(at: number, change: AnyDelta, shared: Y.Type): void;
+  cell(at: number, change: AnyDelta, shared: Type): void;
   /** Replaces the table's attributes and rows with those of the table as the room reads it. */
   reread(table: Node): void;
 }
@@ -43,13 +43,13 @@ const opsOf = (change: AnyDelta): Op[] => {
   return ops;
 };
 
-const childOf = (type: Y.Type | undefined, index: number): Y.Type | undefined => {
+const childOf = (type: Type | undefined, index: number): Type | undefined => {
   const child: unknown = type?.get(index);
-  return child instanceof Y.Type ? child : undefined;
+  return child instanceof Type ? child : undefined;
 };
 
 // The one cell of a column in a row of the room, or none when it holds none or more than one.
-function onlyCellOf(row: Y.Type, column: unknown): boolean {
+function onlyCellOf(row: Type, column: JsonValue): boolean {
   let count = 0;
   for (let index = 0; index < row.length; index += 1)
     if (childOf(row, index)?.getAttr(COLUMN_ATTR) === column) count += 1;
@@ -61,19 +61,19 @@ interface CellEdit {
   readonly row: number;
   readonly column: string;
   readonly change: AnyDelta;
-  readonly shared: Y.Type;
+  readonly shared: Type;
 }
 
 // The changes a row's change makes to the cells it holds one of a column of, appended to `cells`;
 // false when it makes another.
 function cellEditsOf(
   value: AnyDelta,
-  { row, shared, cells }: { row: number; shared: Y.Type; cells: CellEdit[] },
+  { row, shared, cells }: { row: number; shared: Type; cells: CellEdit[] },
 ): boolean {
   let index = 0;
   for (const op of opsOf(value)) {
-    if (delta.$retainOp.check(op)) index += op.retain;
-    else if (!delta.$modifyOp.check(op)) return false;
+    if ($retainOp.check(op)) index += op.retain;
+    else if (!$modifyOp.check(op)) return false;
     else {
       const cell = childOf(shared, index);
       const column: unknown = cell?.getAttr(COLUMN_ATTR);
@@ -90,15 +90,15 @@ function cellEditsOf(
 // The changes of cells and rows' attributes a table's change makes, or null when it makes another.
 function editsOf(
   change: AnyDelta,
-  shared: Y.Type,
+  shared: Type,
 ): { rows: Map<number, AnyDelta>; cells: CellEdit[] } | null {
   if (attrKeys(change).length > 0) return null;
   const rows = new Map<number, AnyDelta>();
   const cells: CellEdit[] = [];
   let row = 0;
   for (const op of opsOf(change)) {
-    if (delta.$retainOp.check(op)) row += op.retain;
-    else if (!delta.$modifyOp.check(op)) return null;
+    if ($retainOp.check(op)) row += op.retain;
+    else if (!$modifyOp.check(op)) return null;
     else {
       const value = op.value as AnyDelta;
       const sharedRow = childOf(shared, row);
@@ -136,7 +136,7 @@ export function tablePosition(doc: Node, id: string): number | null {
 }
 
 /** A table as the room reads it from its shared type. */
-export function readTable(schema: Schema, shared: Y.Type): Node {
+export function readTable(schema: Schema, shared: Type): Node {
   const value = shared.toDelta({ deep: true }) as unknown as AnyDelta;
   return deltaToNode(schema, value, { shared: () => shared });
 }
@@ -191,7 +191,7 @@ function reshapedTables(before: Node | null, after: Node, out: Node[]): void {
  * row left with two cells of one column or without a cell of one (DOCE-TABLES-1.8): only tables
  * whose cells it moved, added or removed are read.
  */
-export function misreadTables(before: Node, after: Node, root: Y.Type): string[] {
+export function misreadTables(before: Node, after: Node, root: Type): string[] {
   const reshaped: Node[] = [];
   reshapedTables(before, after, reshaped);
   if (reshaped.length === 0) return [];

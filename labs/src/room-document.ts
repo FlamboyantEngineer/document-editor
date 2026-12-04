@@ -3,7 +3,7 @@
 // paragraphs two writers can each delete one of, and threads written into the room with `writeRoomComments` (DOCE-COLLAB-6.8), among them
 // one an assistant started, a deleted thread and a deleted reply kept as records.
 
-import * as Y from '@y/y';
+import { Doc, encodeStateAsUpdate } from '@y/y';
 import { EditorState } from 'prosemirror-state';
 import { writeRoomComments, writeRoomDocument } from '../../src/collab/index.js';
 import { applyEdits } from '../../src/engine/index.js';
@@ -171,8 +171,8 @@ export const ROOM_THREADS: CommentThread[] = [
 
 /** The room's first state: the document, then its threads (DOCE-COLLAB-6.8). */
 export function roomSeedWithThreads(): Uint8Array {
-  const doc = new Y.Doc();
+  const doc = new Doc();
   writeRoomDocument(doc, ROOM_DOCUMENT, { schema: ROOM_SCHEMA });
   writeRoomComments(doc, ROOM_THREADS);
-  return Y.encodeStateAsUpdate(doc);
+  return encodeStateAsUpdate(doc);
 }

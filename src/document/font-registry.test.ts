@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import type { FontFaceFile } from '../host/font-files.js';
+import type { JsonValue } from '../utils/value-guards.js';
 import { registerFaces } from './font-registry.js';
 
 // A document whose face set the test reads, with faces the browser loads unless told to refuse.
@@ -12,7 +13,7 @@ function browserDocument({
   class Face {
     constructor(
       readonly family: string,
-      _bytes: unknown,
+      _bytes: JsonValue,
       readonly descriptors: FontFaceDescriptors = {},
     ) {
       if (refuseAt === 'construction' && this.isRefused()) throw new Error('Cannot create face');
@@ -33,8 +34,8 @@ function browserDocument({
   const added = new Set<unknown>();
   const doc = {
     fonts: {
-      add: (face: unknown) => added.add(face),
-      delete: (face: unknown) => added.delete(face),
+      add: (face: JsonValue) => added.add(face),
+      delete: (face: JsonValue) => added.delete(face),
     },
   } as unknown as Document;
   return { doc, made, added };

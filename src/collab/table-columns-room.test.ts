@@ -1,7 +1,7 @@
 // Two writers change one table at the same moment, through a shared room that reads every table's
 // rows by column id (DOCE-TABLES-1.8): nothing is written to even a table, so nothing can cross.
 
-import * as Y from '@y/y';
+import { ContentType, type Doc, type Type } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import { type Command, TextSelection } from 'prosemirror-state';
 import { addColumnAfter, addRowAfter, deleteColumn } from 'prosemirror-tables';
@@ -46,11 +46,11 @@ function rowsOf(doc: Node | null): string[] {
 }
 
 // How many cells each row of the room holds, read or not.
-function heldCells(doc: Y.Doc): number[] {
+function heldCells(doc: Doc): number[] {
   const counts: number[] = [];
-  const walk = (type: Y.Type) => {
+  const walk = (type: Type) => {
     for (let item = type._start; item !== null; item = item.right) {
-      if (item.deleted || !(item.content instanceof Y.ContentType)) continue;
+      if (item.deleted || !(item.content instanceof ContentType)) continue;
       const child = item.content.type;
       if (String(child.name) === 'table_row') counts.push(child.length);
       else walk(child);

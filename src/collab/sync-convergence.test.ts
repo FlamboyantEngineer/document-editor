@@ -5,7 +5,7 @@
 // overlap (comments), their own undo and redo, and editors that apply the room's changes late or
 // whose views update late. Every editor must end with the same document as the room.
 
-import type * as Y from '@y/y';
+import type { UndoManager } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
@@ -46,7 +46,7 @@ function markType(name: string) {
 
 interface Person {
   readonly editor: HeadlessEditor;
-  readonly undo: Y.UndoManager;
+  readonly undo: UndoManager;
 }
 
 type Textblock = { node: Node; from: number; to: number };

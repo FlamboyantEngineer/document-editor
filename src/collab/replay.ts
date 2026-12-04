@@ -8,6 +8,7 @@ import * as delta from 'lib0/delta';
 import { Fragment, type Node, type Schema, Slice } from 'prosemirror-model';
 import { ReplaceStep, type Transform } from 'prosemirror-transform';
 import { diffFragments } from '../utils/fragment-diff.js';
+import { isObject } from '../utils/value-guards.js';
 import {
   type AnyDelta,
   contentToDelta,
@@ -45,9 +46,7 @@ interface Place {
 // The shared type of a container's child at `index`, when the container's own is known.
 function sharedChild(shared: Y.Type | undefined, index: number): Y.Type | undefined {
   const child: unknown = shared?.get(index);
-  return typeof child === 'object' && child !== null && 'toDelta' in child
-    ? (child as Y.Type)
-    : undefined;
+  return isObject(child) && 'toDelta' in child ? (child as Y.Type) : undefined;
 }
 
 // The inline content a change gives a node. Yjs reports a format change on an inline embed, such

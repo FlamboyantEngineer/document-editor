@@ -7,6 +7,7 @@ import { documentSchema, findNode } from '../../test/document-markup.js';
 import { installEditorDom } from '../../test/editor-dom.js';
 import { BASE_TEMPLATE, readDocumentFile, type TemplateFile } from '../model/index.js';
 import { createCodeFigure } from '../model/schema/caption-content.js';
+import type { JsonValue } from '../utils/value-guards.js';
 import { createDocumentEditing } from './document-editing.js';
 import { createObjectViews } from './object-views.js';
 
@@ -241,7 +242,7 @@ describe('line numbers', () => {
   });
 });
 
-const signature = (person: string, label: string, vector?: unknown) => ({
+const signature = (person: string, label: string, vector?: JsonValue) => ({
   type: 'signature',
   attrs: { person, label, ...(vector ? { vector } : {}) },
 });

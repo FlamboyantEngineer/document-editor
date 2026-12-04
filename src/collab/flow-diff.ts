@@ -5,7 +5,7 @@
 // its characters, so a split, a join or a change of type or nesting inserts, deletes or changes
 // markers and keeps every character another writer may be editing.
 
-import * as delta from 'lib0/delta';
+import { $deleteAttrOp, $setAttrOp, create as createDelta, type DeltaBuilderAny } from 'lib0/delta';
 import { type Fragment, Mark, type Node } from 'prosemirror-model';
 import { isString } from '../utils/value-guards.js';
 import {
@@ -20,7 +20,7 @@ import {
 import { IN_KEY, isWrapper, type Wrapper } from './room-layout.js';
 import { matchKept, type MatchUnit, suggestionKey } from './suggested-match.js';
 
-type Builder = delta.DeltaBuilderAny;
+type Builder = DeltaBuilderAny;
 type Format = Record<string, unknown>;
 
 /** Where two blocks start in the contents of their flow containers, when known. */
@@ -176,7 +176,7 @@ function tokensOf(
 
 // The attribute writes that turn one set of attributes into another.
 function attrChange(was: Format, is: Format): AnyDelta | null {
-  const change = delta.create();
+  const change = createDelta();
   let changed = false;
   for (const [key, value] of Object.entries(is)) {
     if (JSON.stringify(was[key]) === JSON.stringify(value)) continue;
@@ -205,7 +205,7 @@ function appendBlock(change: Builder, at: { a: Entry; b: Entry; differ: FlowDiff
     change.retain(1);
     return;
   }
-  const modify = delta.create();
+  const modify = createDelta();
   if (a.key !== b.key) {
     if (b.wrappers.length > 0) modify.setAttr(IN_KEY, b.wrappers);
     else modify.deleteAttr(IN_KEY);
@@ -218,8 +218,8 @@ function appendBlock(change: Builder, at: { a: Entry; b: Entry; differ: FlowDiff
 // content, which would leave an attribute the change sets or removes out of the room.
 function appendWhole(change: Builder, own: AnyDelta): void {
   for (const op of own.attrs as Iterable<{ key: string; value?: unknown }>) {
-    if (delta.$setAttrOp.check(op)) change.setAttr(op.key, op.value);
-    else if (delta.$deleteAttrOp.check(op)) change.deleteAttr(op.key);
+    if ($setAttrOp.check(op)) change.setAttr(op.key, op.value);
+    else if ($deleteAttrOp.check(op)) change.deleteAttr(op.key);
   }
   change.append(own);
 }

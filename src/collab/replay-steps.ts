@@ -2,7 +2,7 @@
 // a unit of the shared text falls in a node, a format change as mark steps, and the content an
 // insertion brings.
 
-import * as delta from 'lib0/delta';
+import { create as createDelta, type InsertOp, type TextOp } from 'lib0/delta';
 import type { Mark, MarkType, Node, Schema } from 'prosemirror-model';
 import type { Transform } from 'prosemirror-transform';
 import { addMarkInOrder } from '../model/schema/mark-order.js';
@@ -63,8 +63,8 @@ export function replayFormat(
 }
 
 // The content an insertion of the shared text brings, and how many units it holds.
-export function insertedContent(schema: Schema, op: delta.TextOp | delta.InsertOp<unknown>) {
-  const inserted = delta.create();
+export function insertedContent(schema: Schema, op: TextOp | InsertOp<unknown>) {
+  const inserted = createDelta();
   inserted.insert(op.insert as never, op.format);
   return { content: deltaToFragment(schema, inserted.done()), units: op.insert.length };
 }

@@ -3,7 +3,7 @@
 // docs/collaboration.md: the canonical state in `content`, the stored format version and template
 // pin in `meta`, the threads in `comments`.
 
-import * as Y from '@y/y';
+import { applyUpdate, Doc, encodeStateAsUpdate } from '@y/y';
 import { Fragment, type Node as ProseMirrorNode, type Schema } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 import { withElementIds } from '../engine/element-ids.js';
@@ -139,7 +139,7 @@ function checkFormatVersion(version: unknown): void {
  * content into `content` and its format version and template pin into `meta`. An element without
  * its own valid id gets one here, as the editor would give it.
  */
-export function writeRoomDocument(doc: Y.Doc, file: DocumentFile, options: RoomWriteOptions): void {
+export function writeRoomDocument(doc: Doc, file: DocumentFile, options: RoomWriteOptions): void {
   const content = resolveRoomScope(doc, options.scope).content;
   if (content.length > 0) throw new Error('The room already holds a document.');
   const read = readDocumentFile(file, options.schema, { unknown: options.unknown });
@@ -161,11 +161,7 @@ export function writeRoomDocument(doc: Y.Doc, file: DocumentFile, options: RoomW
  * room that holds no document takes the whole of it, as `writeRoomDocument` writes it. Throws, and
  * changes nothing, when the room holds what the schema cannot read.
  */
-export function updateRoomDocument(
-  doc: Y.Doc,
-  file: DocumentFile,
-  options: RoomUpdateOptions,
-): void {
+export function updateRoomDocument(doc: Doc, file: DocumentFile, options: RoomUpdateOptions): void {
   const content = resolveRoomScope(doc, options.scope).content;
   const held = readContent(options.schema, content);
   const read = readDocumentFile(file, options.schema, { unknown: options.unknown });
@@ -192,7 +188,7 @@ export function updateRoomDocument(
 }
 
 /** The stored document a Yjs document holds, or `null` when its `content` is empty. */
-export function readRoomDocument(doc: Y.Doc, options: RoomReadOptions): DocumentFile | null {
+export function readRoomDocument(doc: Doc, options: RoomReadOptions): DocumentFile | null {
   const node = readContent(options.schema, resolveRoomScope(doc, options.scope).content);
   if (!node) return null;
   const meta = resolveRoomScope(doc, options.scope).meta;
@@ -207,10 +203,10 @@ export function readRoomDocument(doc: Y.Doc, options: RoomReadOptions): Document
  * server's seed.
  */
 export function documentToYjs(file: DocumentFile, options: RoomWriteOptions): Uint8Array {
-  const doc = new Y.Doc();
+  const doc = new Doc();
   try {
     writeRoomDocument(doc, file, options);
-    return Y.encodeStateAsUpdate(doc);
+    return encodeStateAsUpdate(doc);
   } finally {
     doc.destroy();
   }
@@ -221,9 +217,9 @@ export function documentToYjs(file: DocumentFile, options: RoomWriteOptions): Ui
  * server stores, for readers outside the room; `null` for a room with no document.
  */
 export function yjsToDocument(update: Uint8Array, options: RoomReadOptions): DocumentFile | null {
-  const doc = new Y.Doc();
+  const doc = new Doc();
   try {
-    Y.applyUpdate(doc, update);
+    applyUpdate(doc, update);
     return readRoomDocument(doc, options);
   } finally {
     doc.destroy();

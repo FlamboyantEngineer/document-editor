@@ -3,7 +3,7 @@
 // plugin view, so it works on the canonical state of the paged layout, whose plugin views run on a
 // view of that state, as on any editor view.
 
-import type * as Y from '@y/y';
+import type { Doc, Type } from '@y/y';
 import { Plugin, PluginKey, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { isReviewOnlyChange } from '../engine/review-changes.js';
@@ -22,7 +22,7 @@ import {
 /** How an editor joins a shared document. */
 export interface CollabSyncOptions {
   /** The shared document, such as a room provider's; the document is its `content` type. */
-  doc: Y.Doc;
+  doc: Doc;
   /** Shared handles for an embedded document field. */
   scope?: RoomScope | undefined;
   /**
@@ -52,10 +52,10 @@ export interface CollabSyncOptions {
 
 /** A sync plugin's shared document and the origins of the changes it makes there. */
 export interface CollabSync {
-  readonly doc: Y.Doc;
+  readonly doc: Doc;
   readonly scope: RoomScope;
   /** The shared type that holds the document. */
-  readonly type: Y.Type;
+  readonly type: Type;
   /** The origin of the editor's own changes: the one its undo manager tracks. */
   readonly origin: object;
   /** The origin of changes the binding makes for the editor, such as derived writes. */

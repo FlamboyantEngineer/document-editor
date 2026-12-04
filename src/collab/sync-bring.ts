@@ -2,7 +2,7 @@
 // document's changes as steps, with the editor's local steps since the two last agreed moved after
 // them (DOCE-COLLAB-4.13), and what goes out to the shared document after.
 
-import * as Y from '@y/y';
+import { UndoManager } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import { type Step, Transform } from 'prosemirror-transform';
@@ -100,7 +100,7 @@ function bring(
 
 // The kind of change a Yjs transaction origin makes.
 export function kindOf(from: unknown, source: BindingSource): CollabChangeKind {
-  if (from instanceof Y.UndoManager) return 'undo';
+  if (from instanceof UndoManager) return 'undo';
   return source.isRemoteOrigin(from) ? 'remote' : 'system';
 }
 

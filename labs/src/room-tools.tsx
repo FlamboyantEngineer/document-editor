@@ -4,8 +4,8 @@
 // id (DOCE-COLLAB-7.5), the guard's self-check made to fail once (DOCE-COLLAB-7.3), and a block the
 // editors' schema cannot read, written by a service on the server (DOCE-COLLAB-4.7).
 
-import * as Y from '@y/y';
-import * as delta from 'lib0/delta';
+import { ContentType, type Doc, type Type } from '@y/y';
+import { create as createDelta } from 'lib0/delta';
 import type { Node } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import type { DocumentSession } from '../../src/session/index.js';
@@ -89,8 +89,8 @@ const emptyCell: Change = (state, writer) => {
 };
 
 // The room's body: the document, its first section, then the section's body.
-function bodyOf(doc: Y.Doc): Y.Type {
-  const below = (type: Y.Type, index: number) => type.get(index) as Y.Type;
+function bodyOf(doc: Doc): Type {
+  const below = (type: Type, index: number) => type.get(index) as Type;
   return below(below(below(doc.get('content'), 0), 0), 1);
 }
 
@@ -105,11 +105,11 @@ function sendCopiedId(rooms: SessionRooms) {
   let index = 0;
   for (let item = body._start; item; item = item.right) {
     const content: unknown = item.content;
-    const marker = content instanceof Y.ContentType ? content.type : null;
+    const marker = content instanceof ContentType ? content.type : null;
     if (!item.deleted && marker?.getAttr('dataId') === 'a0000002') {
-      const copy = (marker as Y.Type & { clone(): Y.Type }).clone();
+      const copy = (marker as Type & { clone(): Type }).clone();
       const sentence = 'The system shall report each fault within one second.';
-      body.applyDelta(delta.create().retain(index).insert([copy]).insert(sentence).done() as never);
+      body.applyDelta(createDelta().retain(index).insert([copy]).insert(sentence).done() as never);
       return;
     }
     if (!item.deleted && item.countable) index += item.length;
@@ -117,10 +117,10 @@ function sendCopiedId(rooms: SessionRooms) {
 }
 
 // A block of a type a newer schema added, written into the room's content after its first block.
-function writeUnknownBlock(doc: Y.Doc) {
+function writeUnknownBlock(doc: Doc) {
   const blocks = bodyOf(doc);
-  const added = delta.create('hologram').insert('Seen from every side.').done();
-  blocks.applyDelta(delta.create().retain(1).insert([added]).done() as never);
+  const added = createDelta('hologram').insert('Seen from every side.').done();
+  blocks.applyDelta(createDelta().retain(1).insert([added]).done() as never);
 }
 
 /** The room's controls, above the readers. */

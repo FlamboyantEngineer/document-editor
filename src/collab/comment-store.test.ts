@@ -9,7 +9,7 @@ import {
   type RoomWriteRules,
 } from '@flamboyantengineer/collaboration-tools/server';
 import { connectToServer } from '@flamboyantengineer/collaboration-tools/testing';
-import * as Y from '@y/y';
+import { applyUpdate, Doc, encodeStateAsUpdate, encodeStateVector } from '@y/y';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type CommentThread, createMemoryHost } from '../host/index.js';
 import { readRoomThreads } from './comment-records.js';
@@ -71,7 +71,7 @@ function openRoom() {
     const provider = createRoomProvider({
       endpoint: 'ws://in-process.test/rooms',
       room: 'comments',
-      doc: new Y.Doc(),
+      doc: new Doc(),
       getToken: () => name,
       createSocket,
     });
@@ -239,12 +239,12 @@ describe('createRoomCommentStore', () => {
 
 // Two writers' documents, which take each other's changes when asked, as a room relays them.
 function writers() {
-  const [first, second] = [new Y.Doc(), new Y.Doc()];
+  const [first, second] = [new Doc(), new Doc()];
   const exchange = () => {
-    Y.applyUpdate(second, Y.encodeStateAsUpdate(first, Y.encodeStateVector(second)));
-    Y.applyUpdate(first, Y.encodeStateAsUpdate(second, Y.encodeStateVector(first)));
+    applyUpdate(second, encodeStateAsUpdate(first, encodeStateVector(second)));
+    applyUpdate(first, encodeStateAsUpdate(second, encodeStateVector(first)));
   };
-  const storeOf = (doc: Y.Doc, name: string) => {
+  const storeOf = (doc: Doc, name: string) => {
     let ids = 0;
     return createRoomCommentStore({
       doc,
@@ -256,11 +256,11 @@ function writers() {
   return { first, second, exchange, ada: storeOf(first, 'ada'), bea: storeOf(second, 'bea') };
 }
 
-const attribute = (doc: Y.Doc, key: readonly string[], record: unknown) =>
+const attribute = (doc: Doc, key: readonly string[], record: unknown) =>
   doc.get('comments').setAttr(JSON.stringify(key), record);
 
 // The names of the attributes the room keeps.
-function attributeNames(doc: Y.Doc): string[] {
+function attributeNames(doc: Doc): string[] {
   const names: string[] = [];
   doc.get('comments').forEachAttr((_value: unknown, name: string | number) => {
     names.push(String(name));
@@ -475,7 +475,7 @@ describe('createRoomCommentStore, its comments', () => {
   it('DOCE-COMMENTS-2.20 makes its own ids where the page is not a secure context', async () => {
     // Only a secure context has `crypto.randomUUID`.
     vi.stubGlobal('crypto', { getRandomValues: crypto.getRandomValues.bind(crypto) });
-    const doc = new Y.Doc();
+    const doc = new Doc();
     const { identity } = createMemoryHost({ person: { id: 'ada', name: 'Ada' } });
     const store = createRoomCommentStore({ doc, identity });
     await store.create('doc', { id: 't1', quote: 'blue', text: 'First' });

@@ -1,4 +1,4 @@
-import { isString } from '../utils/value-guards.js';
+import { isString, type JsonValue } from '../utils/value-guards.js';
 import type { EmbedContent, EmbedSource, EmbedSourceAdapter, HostResult } from './adapters.js';
 import { buildLinkedSpreadsheetTable } from './linked-spreadsheet-table.js';
 
@@ -96,7 +96,7 @@ export function readLinkedSpreadsheetSource(embed: EmbedSource): LinkedSpreadshe
     if (
       !Array.isArray(value) ||
       value.length !== 3 ||
-      !value.every((part: unknown) => isString(part) && part.length > 0)
+      !value.every((part: JsonValue) => isString(part) && part.length > 0)
     )
       return null;
     const [id, sheetId, range] = value as [string, string, string];

@@ -1,3 +1,4 @@
+import type { JsonValue } from '../src/utils/value-guards.js';
 // Counts React's work (specs/LABS.md DOCE-LABS-2.7): the commits in every React root of the page
 // and the components each commit drew, through a stand-in for the React DevTools hook, which React
 // calls after every commit in every build. `test/setup.ts` installs it before React loads; the
@@ -53,7 +54,7 @@ export function installCommitCounter(): void {
   interface Hook {
     supportsFiber?: boolean;
     renderers?: Map<number, unknown>;
-    inject?: (renderer: unknown) => number;
+    inject?: (renderer: JsonValue) => number;
     onCommitFiberRoot?: (id: number, root: { current: Fiber }, ...rest: unknown[]) => void;
     onCommitFiberUnmount?: () => void;
     onPostCommitFiberRoot?: () => void;

@@ -1,11 +1,11 @@
+import { isFields } from '../../utils/value-guards.js';
 // Renaming and deleting a custom style with what refers to it: the style in every scope's custom
 // styles, a section's override of it too, and each block of the template's content in the style
 // (its stored `attrs.style`).
 
 type Settings = Record<string, unknown>;
 
-const isRecord = (value: unknown): value is Settings =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
+const isRecord = (value: unknown): value is Settings => isFields(value);
 
 // Custom styles with one renamed in place, keeping their order, or taken out for null.
 function renamedStyles(custom: Settings, from: string, to: string | null): Settings {

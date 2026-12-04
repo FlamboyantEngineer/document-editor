@@ -3,6 +3,7 @@
 // elements written with no closing tag.
 
 import type { DOMOutputSpec } from 'prosemirror-model';
+import { isFields } from '../utils/value-guards.js';
 
 /** An output spec's element: its tag and attributes by local name, and the children after them. */
 interface OutputSpecElement {
@@ -38,7 +39,7 @@ export const VOID_ELEMENTS: ReadonlySet<string> = new Set([
 const localName = (name: string) => name.split(' ').pop() ?? name;
 
 function isAttrs(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+  return isFields(value);
 }
 
 /**

@@ -2,9 +2,8 @@
 // document becomes the writer's, and a caret in text that moved follows it.
 
 import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import * as Y from '@y/y';
+import { join } from 'node:path';
+import { applyUpdate, Doc, encodeStateAsUpdate, encodeStateVector, type YEvent } from '@y/y';
 import { joinBackward, setBlockType, splitBlock } from 'prosemirror-commands';
 import type { MarkType, Node } from 'prosemirror-model';
 import { liftListItem, sinkListItem, wrapInList } from 'prosemirror-schema-list';
@@ -19,7 +18,7 @@ import { type AnyDelta, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import { replayChange } from './replay.js';
 
-const fixtures = join(dirname(fileURLToPath(import.meta.url)), '../../test/fixtures/documents');
+const fixtures = join(import.meta.dirname, '../../test/fixtures/documents');
 const documents = readdirSync(fixtures)
   .filter((file) => file.endsWith('.json'))
   .sort()
@@ -29,19 +28,19 @@ const documents = readdirSync(fixtures)
 
 // Sends `b` from a writer whose room holds `a`, and replays what a reader sees on `a`.
 function replayed(a: Node, b: Node): Transform {
-  const writer = new Y.Doc();
+  const writer = new Doc();
   writeContent(writer.get('content'), a);
-  const reader = new Y.Doc();
-  Y.applyUpdate(reader, Y.encodeStateAsUpdate(writer));
+  const reader = new Doc();
+  applyUpdate(reader, encodeStateAsUpdate(writer));
   const tr = new Transform(a);
   const shared = reader.get('content');
-  shared.observeDeep(((event: Y.YEvent<never>) => {
+  shared.observeDeep(((event: YEvent<never>) => {
     const change = event.deltaDeep as unknown as AnyDelta;
     replayChange({ tr, schema, at: -1, shared }, change);
   }) as never);
-  const before = Y.encodeStateVector(writer);
+  const before = encodeStateVector(writer);
   writer.transact(() => writer.get('content').applyDelta(diffNodes(a, b) as never));
-  Y.applyUpdate(reader, Y.encodeStateAsUpdate(writer, before));
+  applyUpdate(reader, encodeStateAsUpdate(writer, before));
   return tr;
 }
 

@@ -1,7 +1,7 @@
 // A change that leaves a restore stale (DOCE-COLLAB-4.14) reaching an editor that does not repair
 // it, as a change under one of the host's own origins: the editor shows the run as the shared
 // document holds it, not as a repair the editor never sends would leave it.
-import * as Y from '@y/y';
+import { applyUpdate, Doc, encodeStateAsUpdate, encodeStateVector } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import {
@@ -55,16 +55,16 @@ function textAt(doc: Node, text: string): number {
   return found;
 }
 
-const sendTo = (from: HeadlessEditor, to: Y.Doc, origin: string) =>
-  Y.applyUpdate(to, Y.encodeStateAsUpdate(from.doc, Y.encodeStateVector(to)), origin);
+const sendTo = (from: HeadlessEditor, to: Doc, origin: string) =>
+  applyUpdate(to, encodeStateAsUpdate(from.doc, encodeStateVector(to)), origin);
 
 describe('a stale restore the reader does not repair', () => {
   it('DOCE-COLLAB-4.14 shows a run a change under the host’s own origin spread as the shared document holds it', async () => {
     const content = readFixture(FILE);
     const reader = headlessEditor(content, { isRemoteOrigin: (from) => from === 'network' });
     const writer = (): HeadlessEditor => {
-      const doc = new Y.Doc();
-      Y.applyUpdate(doc, Y.encodeStateAsUpdate(reader.doc));
+      const doc = new Doc();
+      applyUpdate(doc, encodeStateAsUpdate(reader.doc));
       return headlessEditor(content, { doc });
     };
     const [paster, remover] = [writer(), writer()];

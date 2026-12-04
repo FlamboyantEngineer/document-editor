@@ -6,7 +6,7 @@
 // change is replayed on it as the editor's binding replays it, and the content before and after are
 // compared.
 
-import type * as Y from '@y/y';
+import type { Doc, Transaction, Type, YEvent } from '@y/y';
 import type { Node, Schema } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
 import { COMMENTS_TYPE, META_TYPE } from './convert.js';
@@ -44,7 +44,7 @@ export interface RoomChangeWatch {
    * What `transaction` needs, from a room document's `afterTransaction` or a later observer of the
    * same transaction: no permissions, and not outside, when it changes nothing.
    */
-  classify(transaction: Y.Transaction, actor: RoomChangeActor): RoomChange;
+  classify(transaction: Transaction, actor: RoomChangeActor): RoomChange;
   /** Stops watching the room. */
   destroy(): void;
 }
@@ -56,7 +56,7 @@ const UNREAD: ContentChange = {
   withdrawn: new Set(),
 };
 
-function rootOf(type: Y.Type): Y.Type {
+function rootOf(type: Type): Type {
   let root = type;
   while (root.parent) root = root.parent;
   return root;
@@ -80,11 +80,11 @@ function contentNeeds(change: ContentChange, { author }: RoomChangeActor, into: 
  * change to `meta` needs `edit`, and a change to another type is `outside` the room's layout.
  * Create it while the room holds its seed, before connections write.
  */
-export function watchRoomChanges(doc: Y.Doc, { schema }: RoomChangeOptions): RoomChangeWatch {
+export function watchRoomChanges(doc: Doc, { schema }: RoomChangeOptions): RoomChangeWatch {
   const content = doc.get(CONTENT_TYPE);
   const comments = doc.get(COMMENTS_TYPE);
   const meta = doc.get(META_TYPE);
-  const changes = new WeakMap<Y.Transaction, ContentChange>();
+  const changes = new WeakMap<Transaction, ContentChange>();
   let before: Node | null = readable(() => readContent(schema, content));
 
   function readable<T>(read: () => T): T | null {
@@ -97,7 +97,7 @@ export function watchRoomChanges(doc: Y.Doc, { schema }: RoomChangeOptions): Roo
 
   // The content after the change, replayed on the content before it as the binding replays it, and
   // what the change did between the two.
-  const observer = (event: Y.YEvent<never>, transaction: Y.Transaction) => {
+  const observer = (event: YEvent<never>, transaction: Transaction) => {
     const held = before;
     before = readable(() => {
       if (!held) return readContent(schema, content);

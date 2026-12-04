@@ -3,6 +3,7 @@
 // writing a setting by its path, where an absent value inherits from the parent template.
 
 import { PAGE_SIZE_DIMENSIONS, type TemplateFile } from '../../model/index.js';
+import { isFields, type JsonValue } from '../../utils/value-guards.js';
 
 /** The kinds of value a setting takes. */
 export type SettingKind =
@@ -60,7 +61,7 @@ export interface TemplateSetting {
   /** Whether it applies on pages only, so a template for the web layout has no row for it. */
   readonly pagesOnly?: boolean;
   /** Why a value is not valid, shown on the field; null while it is. */
-  readonly check?: (value: unknown) => string | null;
+  readonly check?: (value: JsonValue) => string | null;
 }
 
 /**
@@ -254,8 +255,7 @@ export const DEFAULT_CODE_FONTS: readonly string[] = [
 
 type Settings = Record<string, unknown>;
 
-const isRecord = (value: unknown): value is Settings =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
+const isRecord = (value: unknown): value is Settings => isFields(value);
 
 /** The value at a path of a template, or undefined. */
 export function settingAt(template: TemplateFile, path: readonly string[]): unknown {

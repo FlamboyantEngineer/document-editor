@@ -3,22 +3,28 @@
 // quotes) an attribute of every block they hold. A split, a join or a change of type is then a
 // marker inserted, deleted or changed, never text deleted and written again.
 
-import * as Y from '@y/y';
-import * as delta from 'lib0/delta';
+import { ContentType, type Item, type Type } from '@y/y';
+import {
+  $insertOp,
+  $setAttrOp,
+  $textOp,
+  create as createDelta,
+  type DeltaBuilderAny,
+} from 'lib0/delta';
 import type { Fragment, Mark, Node, NodeType, Schema } from 'prosemirror-model';
 import { derivedId } from '../model/element-id.js';
-import { isString } from '../utils/value-guards.js';
+import { isObject, isString } from '../utils/value-guards.js';
 import type { AnyDelta } from './delta.js';
 import { placedInWrappers, wrapperKey } from './flow-wrappers.js';
 import { IN_KEY, isWrapper, MARKER, TYPE_KEY, type Wrapper } from './room-layout.js';
 
-type Builder = delta.DeltaBuilderAny;
+type Builder = DeltaBuilderAny;
 type Format = Record<string, unknown>;
 type AttrOp = { key: string; value?: unknown };
 
 /** One unit of a shared type: an item and the unit's offset in it. */
 interface SharedUnit {
-  readonly item: Y.Item;
+  readonly item: Item;
   readonly offset: number;
 }
 
@@ -57,7 +63,7 @@ export function markerOf(
   if (cached) return cached;
   const attrs: Format = { [TYPE_KEY]: node.type.name, ...at.writer.attrs(node) };
   if (!plain) attrs[IN_KEY] = at.wrappers;
-  const marker = delta.create(MARKER).setAttrs(attrs).done();
+  const marker = createDelta(MARKER).setAttrs(attrs).done();
   if (plain) markers.set(node, marker);
   return marker;
 }
@@ -86,7 +92,7 @@ export const orphanIdOf = ({ item, offset }: SharedUnit): string =>
   derivedId(`${String(item.id.client)}:${String(item.id.clock + offset)}`);
 
 /** The unit at `index` of a shared type's content, counting what is not deleted; null past it. */
-export function unitAt(type: Y.Type, index: number): SharedUnit | null {
+export function unitAt(type: Type, index: number): SharedUnit | null {
   let left = index;
   for (let item = type._start; item !== null; item = item.right) {
     if (item.deleted || !item.countable) continue;
@@ -106,14 +112,13 @@ type TextPiece = Extract<Piece, { inline: Node[] }>;
 function attrsOf(value: AnyDelta): Format {
   const attrs: Format = {};
   for (const op of value.attrs as Iterable<AttrOp>) {
-    if (delta.$setAttrOp.check(op)) attrs[op.key] = op.value;
+    if ($setAttrOp.check(op)) attrs[op.key] = op.value;
   }
   return attrs;
 }
 
 const isWrapperValue = (value: unknown): value is Wrapper =>
-  typeof value === 'object' &&
-  value !== null &&
+  isObject(value) &&
   typeof (value as Wrapper).type === 'string' &&
   typeof (value as Wrapper).attrs === 'object' &&
   (value as Wrapper).attrs !== null;
@@ -184,11 +189,11 @@ function piecesOf(value: AnyDelta, reader: FlowReader): Piece[] {
   const collector = pieceCollector(reader);
   let index = 0;
   for (let op = value.children.start; op !== null; op = op.next) {
-    if (delta.$textOp.check(op)) {
+    if ($textOp.check(op)) {
       const marks = reader.marks(op.format);
       if (op.insert.length > 0) collector.text(index, reader.schema.text(op.insert, marks));
       index += op.insert.length;
-    } else if (delta.$insertOp.check(op)) {
+    } else if ($insertOp.check(op)) {
       const marks = reader.marks(op.format);
       for (const child of op.insert as AnyDelta[]) {
         collector.embedded(child, { index, marks });
@@ -316,23 +321,23 @@ export function readFlow(value: AnyDelta, reader: FlowReader): Node[] {
 interface FlowBlock {
   readonly start: number;
   /** Its marker or embedded type; null for content with no marker before it. */
-  readonly type: Y.Type | null;
+  readonly type: Type | null;
   readonly length: number;
 }
 
 // Whether an item of a flow starts a block of its own: a marker or an embedded block.
-function startsBlock(schema: Schema, item: Y.Item): Y.Type | null {
-  if (!(item.content instanceof Y.ContentType)) return null;
+function startsBlock(schema: Schema, item: Item): Type | null {
+  if (!(item.content instanceof ContentType)) return null;
   const { type } = item.content;
   const name = String(type.name);
   return name === MARKER || schema.nodes[name]?.isInline === false ? type : null;
 }
 
 /** The blocks of a flow's shared type, in order, each with its start and length in units. */
-export function flowBlocksOf(schema: Schema, type: Y.Type): FlowBlock[] {
-  const blocks: { start: number; type: Y.Type | null; length: number }[] = [];
+export function flowBlocksOf(schema: Schema, type: Type): FlowBlock[] {
+  const blocks: { start: number; type: Type | null; length: number }[] = [];
   let index = 0;
-  let open: { start: number; type: Y.Type | null; length: number } | null = null;
+  let open: { start: number; type: Type | null; length: number } | null = null;
   for (let item = type._start; item !== null; item = item.right) {
     if (item.deleted || !item.countable) continue;
     const starts = startsBlock(schema, item);

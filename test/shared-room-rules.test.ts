@@ -9,7 +9,7 @@ import {
   type RoomWriteRules,
 } from '@flamboyantengineer/collaboration-tools/server';
 import { connectToServer } from '@flamboyantengineer/collaboration-tools/testing';
-import * as Y from '@y/y';
+import { Doc } from '@y/y';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   type EditorCapabilities,
@@ -73,7 +73,7 @@ function openRoom() {
     const provider = createRoomProvider({
       endpoint: 'ws://in-process.test/rooms',
       room: 'rules',
-      doc: new Y.Doc(),
+      doc: new Doc(),
       getToken: () => name,
       createSocket,
     });

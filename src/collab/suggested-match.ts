@@ -2,7 +2,7 @@
 // (DOCE-COLLAB-6.10, DOCE-COLLAB-7.2): a character under one writer's suggestion is never kept as
 // an equal character under another's, which would lay a suggestion on text the room held.
 
-import * as delta from 'lib0/delta';
+import { create as createDelta } from 'lib0/delta';
 import type { Fragment, Mark, Node } from 'prosemirror-model';
 import { type AnyDelta, contentToDelta, formatChange } from './delta.js';
 import { matchUnits } from './kept-text.js';
@@ -160,7 +160,7 @@ export function keptTextChange(
   const was = inlineUnits(a, start, endA);
   const is = inlineUnits(b, start, endB);
   if (![...was, ...is].some((unit) => unit.writer)) return null;
-  const change = delta.create();
+  const change = createDelta();
   if (start > 0) change.retain(start);
   let [atA, atB] = [0, 0];
   const gap = (toA: number, toB: number) => {

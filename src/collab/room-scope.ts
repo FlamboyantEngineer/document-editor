@@ -1,11 +1,11 @@
-import type * as Y from '@y/y';
+import type { Doc, Type } from '@y/y';
 
 /** Independent document fields sharing one room and transport. */
 export interface RoomScope {
   readonly key?: string | undefined;
-  readonly content: Y.Type;
-  readonly meta: Y.Type;
-  readonly comments: Y.Type;
+  readonly content: Type;
+  readonly meta: Type;
+  readonly comments: Type;
   /** Awareness field reserved for this document's presence. */
   readonly presence: string;
 }
@@ -14,7 +14,7 @@ const rootName = (kind: string, key?: string) =>
   key === undefined ? kind : `field:${JSON.stringify(key)}:${kind}`;
 
 /** Resolves a document's shared handles; omitting a key keeps the whole-document format. */
-export function createRoomScope(doc: Y.Doc, key?: string): RoomScope {
+export function createRoomScope(doc: Doc, key?: string): RoomScope {
   if (key === '') throw new Error('A field key must not be empty.');
   return {
     key,
@@ -25,7 +25,7 @@ export function createRoomScope(doc: Y.Doc, key?: string): RoomScope {
   };
 }
 
-function nameOf(type: Y.Type, expected: string): string {
+function nameOf(type: Type, expected: string): string {
   if (!type.doc) throw new Error('A field handle must be attached to a shared document.');
   if (type.doc.share.get(expected) === type) return expected;
   // A host can provide top-level handles with names of its own.
@@ -34,7 +34,7 @@ function nameOf(type: Y.Type, expected: string): string {
 }
 
 /** Resolves the same field in a cloned or restored room. */
-export function resolveRoomScope(doc: Y.Doc, scope?: RoomScope): RoomScope {
+export function resolveRoomScope(doc: Doc, scope?: RoomScope): RoomScope {
   if (!scope) return createRoomScope(doc);
   const types = [scope.content, scope.meta, scope.comments];
   if (types.some((type) => type.doc !== scope.content.doc))

@@ -4,7 +4,7 @@
 // block until a writer settles it, takes no marker unit, so the blocks after it start one unit
 // earlier than the editor's own blocks say.
 
-import type * as Y from '@y/y';
+import type { Type } from '@y/y';
 import type { Fragment, Node, Schema } from 'prosemirror-model';
 import { flowBlocksOf } from './flow.js';
 import { readOncePerNode } from './node-readings.js';
@@ -19,7 +19,7 @@ export interface Placed {
   /** Whether a marker starts it: false for content with no marker before it. */
   readonly marker: boolean;
   /** Its shared type, for an embedded block whose flow is known. */
-  readonly shared?: Y.Type | undefined;
+  readonly shared?: Type | undefined;
 }
 
 const inlineUnits = readOncePerNode((node: Node): number => {
@@ -33,7 +33,7 @@ const inlineUnits = readOncePerNode((node: Node): number => {
 type Shape = {
   readonly marker: boolean;
   /** The shared type of an embedded block, null for a textblock, undefined when unknown. */
-  readonly shared: Y.Type | null | undefined;
+  readonly shared: Type | null | undefined;
 };
 
 function placeBlocks(
@@ -66,7 +66,7 @@ function placeBlocks(
  */
 export function placedBlocks(
   container: { readonly node: Node; readonly start: number },
-  flow: { readonly schema: Schema; readonly shared?: Y.Type | undefined },
+  flow: { readonly schema: Schema; readonly shared?: Type | undefined },
 ): Placed[] | null {
   const shapes: Shape[] | null = flow.shared
     ? flowBlocksOf(flow.schema, flow.shared).map(({ type }) => {

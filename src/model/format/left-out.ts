@@ -4,6 +4,7 @@
 // deletion mark; a suggested paragraph break by its record on the block after it. Every writer
 // applies this one rule.
 
+import { isObject } from '../../utils/value-guards.js';
 import type { StoredMark, StoredNode } from './document-format.js';
 
 /** A stored node a writer leaves out because it cannot write it, reported to the host. */
@@ -74,7 +75,7 @@ export function keptContent(
 }
 
 const isStoredMark = (value: unknown): value is StoredMark =>
-  typeof value === 'object' && value !== null && 'type' in value && typeof value.type === 'string';
+  isObject(value) && 'type' in value && typeof value.type === 'string';
 
 const listOf = (value: unknown): string[] | null =>
   Array.isArray(value) ? value.filter((each): each is string => typeof each === 'string') : null;

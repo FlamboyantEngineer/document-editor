@@ -1,5 +1,5 @@
 // @vitest-environment node
-import * as Y from '@y/y';
+import { Doc, type Transaction, UndoManager } from '@y/y';
 import { joinBackward, splitBlock } from 'prosemirror-commands';
 import type { Node } from 'prosemirror-model';
 import { type Command, EditorState, TextSelection } from 'prosemirror-state';
@@ -69,7 +69,7 @@ function labelOf({ needs, outside }: RoomChange): string | null {
 }
 
 function createRoom(...texts: string[]) {
-  const doc = new Y.Doc();
+  const doc = new Doc();
   const newId = counter();
   writeRoomDocument(doc, file(...texts), { schema, newId });
   const watch = watchRoomChanges(doc, { schema });
@@ -77,7 +77,7 @@ function createRoom(...texts: string[]) {
   let state = EditorState.create({ doc: readContent(schema, doc.get(CONTENT_TYPE)) ?? undefined });
   const tiers: { tier: string | null; author: string | null }[] = [];
   let author: string | null = null;
-  doc.on('afterTransaction', (transaction: Y.Transaction) => {
+  doc.on('afterTransaction', (transaction: Transaction) => {
     tiers.push({ tier: labelOf(watch.classify(transaction, { author })), author });
   });
   const send = (next: EditorState) => {
@@ -264,11 +264,11 @@ describe('room change classification', () => {
 
   it('DOCE-COLLAB-6.6 lets a guard revert what a writer may not change', () => {
     const room = createRoom('hello world');
-    const undo = new Y.UndoManager(room.doc.get(CONTENT_TYPE), {
+    const undo = new UndoManager(room.doc.get(CONTENT_TYPE), {
       trackedOrigins: new Set(['writer']),
       captureTimeout: 0,
     });
-    room.doc.on('afterTransaction', (transaction: Y.Transaction) => {
+    room.doc.on('afterTransaction', (transaction: Transaction) => {
       if (transaction.origin !== 'writer') return;
       if (room.watch.classify(transaction, { author: 'w1' }).needs.has('edit')) undo.undo();
     });

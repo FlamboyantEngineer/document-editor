@@ -6,7 +6,7 @@
 // blocks only deletes the others, so every editor deletes the same ones and the room settles on
 // one copy. Renders are derived changes, on nobody's undo stack.
 
-import type * as Y from '@y/y';
+import type { Doc } from '@y/y';
 import { history, undo } from 'prosemirror-history';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { Plugin } from 'prosemirror-state';
@@ -69,7 +69,7 @@ function shown(doc: ProseMirrorNode | null) {
   return texts;
 }
 
-const countUpdates = (doc: Y.Doc) => {
+const countUpdates = (doc: Doc) => {
   const counted = { updates: 0 };
   doc.on('update', () => (counted.updates += 1));
   return counted;

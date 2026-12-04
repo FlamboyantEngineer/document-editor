@@ -2,7 +2,7 @@
 // (`table_figure`, `code_figure`), which is not stored, and the stored format keeps it on the
 // object, with an insertion's writer as the object's writer.
 
-import { isString } from '../../utils/value-guards.js';
+import { isFields, isString } from '../../utils/value-guards.js';
 import type { StoredNode } from './document-format.js';
 
 type Attrs = Record<string, unknown>;
@@ -12,10 +12,10 @@ type Attrs = Record<string, unknown>;
  * that suggestion as its holder's attributes.
  */
 export function holderAttrsOf(stored: unknown): { holder: Attrs; object: unknown } {
-  if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) {
+  if (!isFields(stored)) {
     return { holder: {}, object: stored };
   }
-  const { suggestionKind, suggestionId, ...object } = stored as Attrs;
+  const { suggestionKind, suggestionId, ...object } = stored;
   if (!isString(suggestionKind) || !isString(suggestionId)) {
     return { holder: {}, object: stored };
   }

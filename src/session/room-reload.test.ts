@@ -1,4 +1,4 @@
-import * as Y from '@y/y';
+import { applyUpdate, Doc } from '@y/y';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -132,8 +132,8 @@ function openAs(person: string, onRoomReload?: (reload: RoomReloadNotice) => voi
 function replaceable(room: SessionRooms) {
   const adapter = room.adapter('ada');
   const connect = adapter.connect.bind(adapter);
-  let replay: ((reload: RoomReload<Y.Doc>) => void) | undefined;
-  let replacement: Y.Doc | null = null;
+  let replay: ((reload: RoomReload<Doc>) => void) | undefined;
+  let replacement: Doc | null = null;
   adapter.connect = async (...args) => {
     const opened = await connect(...args);
     if (!opened.ok) return opened;
@@ -155,7 +155,7 @@ function replaceable(room: SessionRooms) {
   };
   return {
     adapter,
-    reload: (doc: Y.Doc) => {
+    reload: (doc: Doc) => {
       const previous = replacement ?? room.providerOf('ada')?.doc;
       if (!previous) throw new Error('The room did not open.');
       replacement = doc;
@@ -261,8 +261,8 @@ describe('a room that refuses a change for its merge', () => {
     });
     sessions.push(session);
     await asked.promise;
-    const shared = new Y.Doc();
-    Y.applyUpdate(
+    const shared = new Doc();
+    applyUpdate(
       shared,
       documentToYjs(
         {
@@ -327,8 +327,8 @@ describe('a room that refuses a change for its merge', () => {
       },
       { schema: documentSchema },
     );
-    const shared = new Y.Doc();
-    Y.applyUpdate(shared, update);
+    const shared = new Doc();
+    applyUpdate(shared, update);
     reload(shared);
     expect(plainText(stateOf(session).doc)).not.toContain('Replacement');
     expect(session.document.get()?.editingMode).toBe('read');
@@ -372,8 +372,8 @@ describe('a room that refuses a change for its merge', () => {
       });
       sessions.push(session);
       expect(await session.ready).toBe(true);
-      const shared = new Y.Doc();
-      Y.applyUpdate(
+      const shared = new Doc();
+      applyUpdate(
         shared,
         documentToYjs(
           {
@@ -422,7 +422,7 @@ describe('a room that refuses a change for its merge', () => {
     expect(await session.ready).toBe(true);
     const before = stateOf(session);
     expect(selectBody(before, (tr) => session.update(() => before.apply(tr)))).toBe(true);
-    const shared = new Y.Doc();
+    const shared = new Doc();
     const next = documentWithRegions('New first', 'New second');
     writeContent(createRoomScope(shared).content, next);
     try {
@@ -455,8 +455,8 @@ describe('a room that refuses a change for its merge', () => {
         const anchor = range ? positionOf(state.doc, 'Two') + 2 : head;
         return state.apply(state.tr.setSelection(TextSelection.create(state.doc, anchor, head)));
       });
-      const shared = new Y.Doc();
-      Y.applyUpdate(
+      const shared = new Doc();
+      applyUpdate(
         shared,
         documentToYjs(
           {
@@ -516,8 +516,8 @@ describe('a room that refuses a change for its merge', () => {
           state.tr.setSelection(TextSelection.create(state.doc, ...endpoints(state.doc))),
         ),
       );
-      const shared = new Y.Doc();
-      Y.applyUpdate(shared, documentToYjs(content(after), { schema: documentSchema }));
+      const shared = new Doc();
+      applyUpdate(shared, documentToYjs(content(after), { schema: documentSchema }));
       try {
         reload(shared);
         const { doc, selection } = stateOf(session);
@@ -542,8 +542,8 @@ describe('a room that refuses a change for its merge', () => {
     });
     sessions.push(session);
     expect(await session.ready).toBe(true);
-    const previous = new Y.Doc();
-    const shared = new Y.Doc();
+    const previous = new Doc();
+    const shared = new Doc();
     const inserted = paragraph('a0000010', 'An unrelated paragraph before the selected text');
     // Write an older room directly, before the stored-file conversion assigned missing IDs.
     writeContent(createRoomScope(previous).content, readDocumentFile(original, documentSchema).doc);
@@ -589,8 +589,8 @@ describe('a room that refuses a change for its merge', () => {
     });
     sessions.push(session);
     expect(await session.ready).toBe(true);
-    const first = new Y.Doc();
-    const second = new Y.Doc();
+    const first = new Doc();
+    const second = new Doc();
     for (const [doc, text, template] of [
       [first, 'First replacement', null],
       [second, 'Second replacement', pin],
@@ -600,7 +600,7 @@ describe('a room that refuses a change for its merge', () => {
         template,
         sections: [{ content: [paragraph('a0000001', text)] }],
       };
-      Y.applyUpdate(doc, documentToYjs(content, { schema: documentSchema }));
+      applyUpdate(doc, documentToYjs(content, { schema: documentSchema }));
     }
     const stop = session.document.subscribe((shown) => {
       if (shown?.state.doc.textContent !== 'First replacement') return;
@@ -643,12 +643,12 @@ describe('a room that refuses a change for its merge', () => {
     sessions.push(session);
     expect(await session.ready).toBe(true);
     expect(session.document.get()?.editingMode).toBe('edit');
-    const shared = new Y.Doc();
+    const shared = new Doc();
     const content = {
       ...DOCUMENT,
       sections: [{ content: [paragraph('a0000001', 'Replacement')] }],
     };
-    Y.applyUpdate(shared, documentToYjs(content, { schema: documentSchema }));
+    applyUpdate(shared, documentToYjs(content, { schema: documentSchema }));
     try {
       reload(shared);
       expect(session.document.get()?.editingMode).toBe('read');

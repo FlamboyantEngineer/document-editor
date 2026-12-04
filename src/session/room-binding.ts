@@ -2,7 +2,7 @@
 // binds to and the template pin in the `meta` type (docs/collaboration.md). The only session module
 // that loads the realtime library, so the session loads it on demand (DOCE-SESSION-3.1).
 
-import type * as Y from '@y/y';
+import type { Doc, Transaction } from '@y/y';
 import type { Node as ProseMirrorNode, Schema } from 'prosemirror-model';
 import type { EditorState, Plugin } from 'prosemirror-state';
 import {
@@ -102,7 +102,7 @@ function withContent(state: EditorState, content: ProseMirrorNode): EditorState 
 /** Binds a session to a room's shared document, a Y.Doc of `@y/y`. */
 export function bindRoom(shared: unknown, options: RoomBindingOptions): RoomBinding {
   const { schema, isRemoteOrigin, mayEdit } = options;
-  const doc = shared as Y.Doc;
+  const doc = shared as Doc;
   const scope = resolveRoomScope(doc, options.scope ?? createRoomScope(doc, options.fieldKey));
   const meta = scope.meta;
   const origin = { session: 'template' };
@@ -169,7 +169,7 @@ export function bindRoom(shared: unknown, options: RoomBindingOptions): RoomBind
     },
     followPin: (onPin) => {
       let following = true;
-      const observer = (_event: unknown, tr: Y.Transaction) => {
+      const observer = (_event: unknown, tr: Transaction) => {
         if (tr.origin !== origin) onPin(asPin(meta.getAttr(TEMPLATE_ATTR)));
       };
       meta.observe(observer);

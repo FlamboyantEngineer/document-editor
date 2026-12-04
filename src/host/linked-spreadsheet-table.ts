@@ -1,6 +1,6 @@
 import { tableFromRows } from '../document/stored-table.js';
 import type { StoredNode } from '../model/format/document-format.js';
-import { isNumber, isString } from '../utils/value-guards.js';
+import { isNumber, isObject, isString } from '../utils/value-guards.js';
 import type { LinkedSpreadsheetCapture } from './linked-spreadsheet.js';
 
 type Rows = LinkedSpreadsheetCapture['table']['rows'];
@@ -11,8 +11,7 @@ const optional = (value: unknown, type: 'boolean' | 'string') =>
 
 function checkCell(cell: Cell): void {
   if (
-    typeof cell !== 'object' ||
-    cell === null ||
+    !isObject(cell) ||
     !isString(cell.text) ||
     !isNumber(cell.colspan) ||
     !isNumber(cell.rowspan) ||

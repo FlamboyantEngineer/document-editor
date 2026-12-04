@@ -3,12 +3,12 @@
 // elsewhere. A peer's concurrent edit beside such a range then lands where its writer put it,
 // rather than where the smallest difference of two texts would weave it in (DOCE-COLLAB-4.12).
 
-import * as delta from 'lib0/delta';
+import { create as createDelta, type DeltaBuilderAny } from 'lib0/delta';
 import { type Fragment, Mark, type Node } from 'prosemirror-model';
 import { type AnyDelta, contentToDelta, markFormat } from './delta.js';
 import type { ChangedRange } from './step-ranges.js';
 
-type Builder = delta.DeltaBuilderAny;
+type Builder = DeltaBuilderAny;
 
 /** Two inline contents and the ranges replaced between them, as offsets into each content. */
 interface RangedInline {
@@ -155,7 +155,7 @@ function appendReplaced(change: Builder, replaced: RangedInline): void {
  * these contents.
  */
 export function diffInlineByRanges(change: RangedInline): AnyDelta | null {
-  const built = delta.create();
+  const built = createDelta();
   let [atA, atB] = [0, 0];
   for (const range of wholeRanges(change)) {
     const gap = { ...change, a: change.a.cut(atA, range.fromA), b: change.b.cut(atB, range.fromB) };

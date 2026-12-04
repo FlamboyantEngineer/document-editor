@@ -1,4 +1,12 @@
-import * as Y from '@y/y';
+import {
+  ContentString,
+  createAbsolutePositionFromRelativePosition,
+  createRelativePositionFromJSON,
+  createRelativePositionFromTypeIndex,
+  Doc,
+  relativePositionToJSON,
+  type Type,
+} from '@y/y';
 import { EditorState } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema as schema } from '../../test/document-markup.js';
@@ -54,20 +62,20 @@ const file: DocumentFile = {
 };
 
 // The character a relative position names, when it names one.
-function characterOf(value: unknown, doc: Y.Doc): string | null {
-  const absolute = Y.createAbsolutePositionFromRelativePosition(
-    Y.createRelativePositionFromJSON(value),
+function characterOf(value: unknown, doc: Doc): string | null {
+  const absolute = createAbsolutePositionFromRelativePosition(
+    createRelativePositionFromJSON(value),
     doc,
   );
-  const item = absolute && unitAt(absolute.type as Y.Type, absolute.index);
-  return item?.item.content instanceof Y.ContentString
+  const item = absolute && unitAt(absolute.type as Type, absolute.index);
+  return item?.item.content instanceof ContentString
     ? (item.item.content.str[item.offset] ?? null)
     : null;
 }
 
 describe('guard positions', () => {
   it('DOCE-COLLAB-7.2 DOCE-COLLAB-6.10 batches the same relative anchors at every boundary, UTF-16 character and nested/leaf node', () => {
-    const doc = new Y.Doc();
+    const doc = new Doc();
     const type = doc.get('content');
     const read = readDocumentFile(file, schema, {}).doc;
     writeContent(type, withElementIds(read, {}));
@@ -114,7 +122,7 @@ describe('guard positions', () => {
     expect(lost.map(({ pos }) => [pos, content.textBetween(0, pos)])).toEqual([]);
     const unrelated = doc.get('other');
     unrelated.insert(0, 'Other');
-    const elsewhere = Y.relativePositionToJSON(Y.createRelativePositionFromTypeIndex(unrelated, 1));
+    const elsewhere = relativePositionToJSON(createRelativePositionFromTypeIndex(unrelated, 1));
     expect(moved.isAt(elsewhere, 0)).toBe(false);
     doc.destroy();
   });

@@ -4,14 +4,14 @@
 // one type by place, turning one block into another elsewhere and keeping its characters as the
 // other's, under suggestions they never had (DOCE-COLLAB-7.2).
 
-import * as delta from 'lib0/delta';
+import { create as createDelta, type DeltaBuilderAny, diff as diffDelta } from 'lib0/delta';
 import type { Fragment, Node, NodeType } from 'prosemirror-model';
 import { isString } from '../utils/value-guards.js';
 import { type AnyDelta, nodeToDelta } from './delta.js';
 import { passed } from './flow-diff.js';
 import { matchUnits } from './kept-text.js';
 
-type Builder = delta.DeltaBuilderAny;
+type Builder = DeltaBuilderAny;
 
 /** The children of two contents between two kept ones, and how a pair of them changes. */
 interface ChildrenGap {
@@ -66,7 +66,7 @@ function sameParts({ a, b, fromA, toA, fromB, toB }: ChildrenGap): boolean {
 }
 
 function insertAll(content: Fragment, [from, to]: readonly [number, number]): AnyDelta {
-  const inserted = delta.create();
+  const inserted = createDelta();
   for (let index = from; index < to; index += 1)
     inserted.insert([nodeToDelta(content.child(index))]);
   return inserted.done();
@@ -76,7 +76,7 @@ function insertAll(content: Fragment, [from, to]: readonly [number, number]): An
 // the kept child after them is changed where it is.
 function appendLib0Gap(change: Builder, gap: ChildrenGap): void {
   const { a, b, fromA, toA, fromB, toB } = gap;
-  const between = delta.diff(insertAll(a, [fromA, toA]), insertAll(b, [fromB, toB]));
+  const between = diffDelta(insertAll(a, [fromA, toA]), insertAll(b, [fromB, toB]));
   change.append(between);
   const left = toA - fromA - passed(between);
   if (left > 0) change.retain(left);

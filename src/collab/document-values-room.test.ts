@@ -4,7 +4,7 @@
 // refill is the editor's, as its `useDocumentValues` runs it: whenever the stored texts change, the
 // texts of the keys the document shows and stores none for.
 
-import type * as Y from '@y/y';
+import type { Doc } from '@y/y';
 import { Plugin, type PluginView } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import {
@@ -72,7 +72,7 @@ function insertVariable(editor: HeadlessEditor, text: string, key: string): void
   editor.dispatch(editor.state.tr.insert(at, variable));
 }
 
-const countUpdates = (doc: Y.Doc) => {
+const countUpdates = (doc: Doc) => {
   const counted = { updates: 0 };
   doc.on('update', () => (counted.updates += 1));
   return counted;

@@ -1,4 +1,4 @@
-import * as Y from '@y/y';
+import { applyUpdate, Doc, encodeStateAsUpdate, encodeStateVector } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import { EditorState, Plugin, Selection, TextSelection, type Transaction } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
@@ -75,15 +75,15 @@ function pair(
 ) {
   const undo = () => createCollabUndo({ captureTimeout: 0 });
   const a = headlessEditor(content, { plugins: [...(plugins.a ?? []), undo()] });
-  const docB = new Y.Doc();
-  Y.applyUpdate(docB, Y.encodeStateAsUpdate(a.doc));
+  const docB = new Doc();
+  applyUpdate(docB, encodeStateAsUpdate(a.doc));
   const b = headlessEditor(content, {
     doc: docB,
     plugins: [...(plugins.b ?? []), undo()],
   });
   const sync = async () => {
-    Y.applyUpdate(b.doc, Y.encodeStateAsUpdate(a.doc, Y.encodeStateVector(b.doc)), 'network');
-    Y.applyUpdate(a.doc, Y.encodeStateAsUpdate(b.doc, Y.encodeStateVector(a.doc)), 'network');
+    applyUpdate(b.doc, encodeStateAsUpdate(a.doc, encodeStateVector(b.doc)), 'network');
+    applyUpdate(a.doc, encodeStateAsUpdate(b.doc, encodeStateVector(a.doc)), 'network');
     await settle();
   };
   return { a, b, sync };
@@ -133,7 +133,7 @@ describe('shared document undo', () => {
     await sync();
     type(b, 0, ' from B');
     // Grace's change reaches Ada and waits for the flush: Ada's typing and thread action queue.
-    Y.applyUpdate(a.doc, Y.encodeStateAsUpdate(b.doc, Y.encodeStateVector(a.doc)), 'network');
+    applyUpdate(a.doc, encodeStateAsUpdate(b.doc, encodeStateVector(a.doc)), 'network');
     type(a, 1, ' More.');
     const end = paragraphEnd(a.state.doc, 0);
     a.dispatch(a.state.tr.setSelection(TextSelection.create(a.state.doc, end - 5, end)));
@@ -261,7 +261,7 @@ describe('shared document undo', () => {
     const view = new EditorView(document.createElement('div'), {
       state: EditorState.create({
         doc: readFixture(FILE),
-        plugins: [createCollabSync({ doc: new Y.Doc() }), createCollabUndo({ captureTimeout: 0 })],
+        plugins: [createCollabSync({ doc: new Doc() }), createCollabUndo({ captureTimeout: 0 })],
       }),
     });
     view.dispatch(view.state.tr.insertText(' Once.', paragraphEnd(view.state.doc, 1)));
@@ -276,7 +276,7 @@ describe('shared document undo', () => {
   });
 
   it('DOCE-COLLAB-6.3 tracks new edits after replacing the sync plugin on the same room', () => {
-    const doc = new Y.Doc();
+    const doc = new Doc();
     const undo = createCollabUndo({ captureTimeout: 0 });
     const view = new EditorView(document.createElement('div'), {
       state: EditorState.create({
@@ -306,7 +306,7 @@ describe('shared document undo', () => {
     const view = new EditorView(document.createElement('div'), {
       state: EditorState.create({
         doc: readFixture(FILE),
-        plugins: [createCollabSync({ doc: new Y.Doc() }), createCollabUndo({ captureTimeout: 0 })],
+        plugins: [createCollabSync({ doc: new Doc() }), createCollabUndo({ captureTimeout: 0 })],
       }),
     });
     const dispatch = (tr: Transaction) => {

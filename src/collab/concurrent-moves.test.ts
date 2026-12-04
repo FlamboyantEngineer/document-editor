@@ -4,7 +4,7 @@
 // deletes or formats inside it. Every word must survive exactly once where it was typed, on both
 // sides and in the room, whichever change the room takes first (DOCE-COLLAB-4.8, 4.9, 4.10).
 
-import * as Y from '@y/y';
+import { Doc, type Transaction } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import { liftListItem } from 'prosemirror-schema-list';
 import { TextSelection } from 'prosemirror-state';
@@ -59,7 +59,7 @@ interface Room {
 function openRoom(content: Content): Room {
   const file = { formatVersion: 1, sections: [{ name: null, content }] } as DocumentFile;
   const start = readDocumentFile(file, documentSchema).doc;
-  const seed = new Y.Doc();
+  const seed = new Doc();
   writeContent(seed.get(CONTENT_TYPE), start);
   const relay = createRelayRoom(seed, { echo: true });
   const join = (client: number) => {
@@ -562,7 +562,7 @@ describe('repairs by what the reader may do (DOCE-COLLAB-4.9, 4.10, 4.11)', () =
   function guardedRoom(content: Content, grace: GuardPermissions) {
     const file = { formatVersion: 1, sections: [{ name: null, content }] } as DocumentFile;
     const start = readDocumentFile(file, documentSchema).doc;
-    const seed = new Y.Doc();
+    const seed = new Doc();
     writeContent(seed.get(CONTENT_TYPE), start);
     const relay = createRelayRoom(seed, { echo: true });
     const rights = new Map<string, GuardPermissions>([
@@ -575,8 +575,8 @@ describe('repairs by what the reader may do (DOCE-COLLAB-4.9, 4.10, 4.11)', () =
       permissions: (actor) => rights.get(actor.id) ?? SUGGESTER,
     });
     const refused: string[] = [];
-    relay.room.on('afterTransaction', (transaction: Y.Transaction) => {
-      const from = (transaction.origin as { doc?: Y.Doc } | null)?.doc;
+    relay.room.on('afterTransaction', (transaction: Transaction) => {
+      const from = (transaction.origin as { doc?: Doc } | null)?.doc;
       if (!from) return;
       const id = String(from.clientID);
       const answer = guard.check({ actor: { id }, capabilities: new Set(), transaction });

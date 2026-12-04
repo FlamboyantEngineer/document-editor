@@ -1,44 +1,39 @@
 // Restore markers a writer's change wrote inside a run another writer removed at the same moment
 // (DOCE-COLLAB-4.14), read from two shared texts that exchange their changes in either order.
-import * as Y from '@y/y';
-import * as delta from 'lib0/delta';
+import { applyUpdate, Doc, encodeStateAsUpdate, encodeStateVector, type Transaction } from '@y/y';
+import { create as createDelta, type DeltaBuilderAny } from 'lib0/delta';
 import { describe, expect, it } from 'vitest';
 import { isString } from '../utils/value-guards.js';
 import { repairRestores, staleRestores } from './stale-restores.js';
 
-type Ops = (change: delta.DeltaBuilderAny) => void;
+type Ops = (change: DeltaBuilderAny) => void;
 
 const BOLD = { bold: true };
 
 // A shared text holding "each fault", bolded, in a sentence, on two peers.
 function peers() {
-  const seed = new Y.Doc();
+  const seed = new Doc();
   seed
     .get('text')
     .applyDelta(
-      delta
-        .create()
-        .insert('Report ')
-        .insert('each fault', BOLD)
-        .insert(' within.')
-        .done() as never,
+      createDelta().insert('Report ').insert('each fault', BOLD).insert(' within.').done() as never,
     );
   return [1, 2].map((client) => {
-    const doc = new Y.Doc();
+    const doc = new Doc();
     doc.clientID = client;
-    Y.applyUpdate(doc, Y.encodeStateAsUpdate(seed));
+    applyUpdate(doc, encodeStateAsUpdate(seed));
     return doc;
-  }) as [Y.Doc, Y.Doc];
+  }) as [Doc, Doc];
 }
 
-const change = (doc: Y.Doc, ops: Ops) => {
-  const built = delta.create() as delta.DeltaBuilderAny;
+const change = (doc: Doc, ops: Ops) => {
+  const built = createDelta() as DeltaBuilderAny;
   ops(built);
   doc.get('text').applyDelta(built.done() as never);
 };
 
 // The text with each bold run in brackets.
-function read(doc: Y.Doc): string {
+function read(doc: Doc): string {
   let text = '';
   for (let op = doc.get('text').toDelta().children.start; op !== null; op = op.next) {
     const insert = (op as { insert?: unknown }).insert;
@@ -51,7 +46,7 @@ function read(doc: Y.Doc): string {
 const REMOTE = Symbol('remote');
 
 // Each run of the text that carries a link, with the link's address.
-function links(doc: Y.Doc): string[] {
+function links(doc: Doc): string[] {
   const runs: string[] = [];
   for (let op = doc.get('text').toDelta().children.start; op !== null; op = op.next) {
     const insert = (op as { insert?: unknown }).insert;
@@ -63,17 +58,17 @@ function links(doc: Y.Doc): string[] {
 
 // Sends `from`'s changes to `to`, then `to`'s back, each peer repairing what a change it receives
 // left stale, as an editor does, twice over so that a repair reaches the other peer.
-function deliver(from: Y.Doc, to: Y.Doc): void {
+function deliver(from: Doc, to: Doc): void {
   const repairs = [from, to].map((doc) => {
-    const repair = (transaction: Y.Transaction) => {
+    const repair = (transaction: Transaction) => {
       const found = transaction.origin === REMOTE ? staleRestores(transaction) : [];
       if (found.length > 0) doc.transact(() => repairRestores(found));
     };
     doc.on('afterTransaction', repair);
     return () => doc.off('afterTransaction', repair);
   });
-  const send = (a: Y.Doc, b: Y.Doc) =>
-    Y.applyUpdate(b, Y.encodeStateAsUpdate(a, Y.encodeStateVector(b)), REMOTE);
+  const send = (a: Doc, b: Doc) =>
+    applyUpdate(b, encodeStateAsUpdate(a, encodeStateVector(b)), REMOTE);
   // A repair one peer makes on receiving reaches the other on the next round.
   for (let round = 0; round < 2; round += 1) {
     send(from, to);
@@ -131,7 +126,7 @@ describe('stale restores', () => {
     it(`DOCE-COLLAB-4.14 keeps a writer's second format change apart from the first, sent ${sent}`, () => {
       const [ada, linus] = peers();
       const found: number[] = [];
-      linus.on('afterTransaction', (transaction: Y.Transaction) => {
+      linus.on('afterTransaction', (transaction: Transaction) => {
         found.push(staleRestores(transaction).length);
       });
       // "Report " then "each" (7 to 11), " " and "fault" (12 to 17).
@@ -155,9 +150,9 @@ describe('stale restores', () => {
   });
 
   it('DOCE-COLLAB-4.14 finds nothing stale in content inserted with its own formatting', () => {
-    const doc = new Y.Doc();
+    const doc = new Doc();
     const found: number[] = [];
-    doc.on('afterTransaction', (transaction: Y.Transaction) => {
+    doc.on('afterTransaction', (transaction: Transaction) => {
       found.push(staleRestores(transaction).length);
     });
     change(doc, (ops) => ops.insert('New ', BOLD).insert('old ').insert('bold', BOLD));

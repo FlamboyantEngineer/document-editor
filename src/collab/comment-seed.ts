@@ -2,7 +2,7 @@
 // written into a room that holds none yet, each with its authors, dates, comments, reactions and
 // deletions as they were, so a room seeded again from storage shows what the store kept.
 
-import type * as Y from '@y/y';
+import type { Doc, Type } from '@y/y';
 import type { CommentEntry, CommentThread } from '../host/index.js';
 import { keyOf, readRoomThreads, roomRecord } from './comment-records.js';
 import { resolveRoomScope, type RoomScope } from './room-scope.js';
@@ -13,13 +13,13 @@ export interface RoomCommentsOptions {
 }
 
 /** Every thread a room holds, as the room's comment store lists them, comments oldest first. */
-export function readRoomComments(doc: Y.Doc, options: RoomCommentsOptions = {}): CommentThread[] {
+export function readRoomComments(doc: Doc, options: RoomCommentsOptions = {}): CommentThread[] {
   return readRoomThreads(resolveRoomScope(doc, options.scope).comments);
 }
 
 // The reactions a thread or comment has, each person's as a record of its own.
 function writeReactions(
-  type: Y.Type,
+  type: Type,
   {
     threadId,
     entryId,
@@ -32,13 +32,13 @@ function writeReactions(
   }
 }
 
-function writeEntry(type: Y.Type, threadId: string, entry: CommentEntry): void {
+function writeEntry(type: Type, threadId: string, entry: CommentEntry): void {
   const { reactions, ...record } = entry;
   type.setAttr(keyOf(['entry', threadId, entry.id]), roomRecord(record));
   writeReactions(type, { threadId, entryId: entry.id, reactions });
 }
 
-function writeThread(type: Y.Type, thread: CommentThread): void {
+function writeThread(type: Type, thread: CommentThread): void {
   const { entries, reactions, deletedBy, deletedAt, state, ...fields } = thread;
   // A deleted thread keeps the state it had before; its removal is a record of its own.
   const kept = state === 'resolved' ? 'resolved' : 'open';
@@ -55,7 +55,7 @@ function writeThread(type: Y.Type, thread: CommentThread): void {
  * Throws, and writes nothing, when the room holds threads already.
  */
 export function writeRoomComments(
-  doc: Y.Doc,
+  doc: Doc,
   threads: readonly CommentThread[],
   options: RoomCommentsOptions = {},
 ): void {

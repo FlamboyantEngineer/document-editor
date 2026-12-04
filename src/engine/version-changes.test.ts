@@ -10,7 +10,7 @@ import {
   versionChangeCounts,
   versionChanges,
 } from './version-changes.js';
-import * as compare from './version-compare.js';
+import { compareWithOlder, readOlderVersion } from './version-compare.js';
 
 vi.mock('./version-compare.js', { spy: true });
 
@@ -50,7 +50,7 @@ const stateWith = (plugin: Plugin, doc = newer) => EditorState.create({ doc, plu
 
 describe('following the document', () => {
   it('DOCE-VERSIONS-2.5 compares with the document as opened, and not while it is unchanged', () => {
-    const spy = vi.mocked(compare.compareWithOlder);
+    const spy = vi.mocked(compareWithOlder);
     spy.mockClear();
     let state = stateWith(createVersionChanges({ previous: () => 'opened' }));
     expect(versionChanges(state)).toEqual([]);
@@ -64,7 +64,7 @@ describe('following the document', () => {
   });
 
   it('DOCE-VERSIONS-2.5 does not compare again on a change that only follows the layout', () => {
-    const spy = vi.mocked(compare.compareWithOlder);
+    const spy = vi.mocked(compareWithOlder);
     let state = stateWith(
       createVersionChanges({ previous: () => older, scope: () => ['h0000002'] }),
     );
@@ -155,8 +155,8 @@ const row = (id: string, a: string, b: string): StoredNode => ({
 
 describe('typing while changes show', () => {
   it('DOCE-VERSIONS-2.5 compares only the blocks typed in, and reads the older version once', () => {
-    const whole = vi.mocked(compare.compareWithOlder);
-    const reads = vi.mocked(compare.readOlderVersion);
+    const whole = vi.mocked(compareWithOlder);
+    const reads = vi.mocked(readOlderVersion);
     whole.mockClear();
     reads.mockClear();
     let state = stateWith(createVersionChanges({ previous: () => older }));
@@ -218,7 +218,7 @@ describe('typing while changes show', () => {
   });
 
   it('DOCE-VERSIONS-2.6 shows after typing in the scope what comparing the versions shows', () => {
-    const whole = vi.mocked(compare.compareWithOlder);
+    const whole = vi.mocked(compareWithOlder);
     const plugin = () =>
       createVersionChanges({ previous: () => longer, scope: () => ['h0000002'] });
     let state = stateWith(plugin(), reordered);
@@ -230,7 +230,7 @@ describe('typing while changes show', () => {
   });
 
   it('DOCE-VERSIONS-2.5 compares the versions for typing it cannot follow block by block', () => {
-    const whole = vi.mocked(compare.compareWithOlder);
+    const whole = vi.mocked(compareWithOlder);
     const loose: StoredNode = { type: 'paragraph', content: [{ type: 'text', text: 'Loose' }] };
     const many = Array.from({ length: 9 }, (_, index) =>
       node('paragraph', `b000000${String(index)}`, `Item ${String(index)}`),

@@ -4,7 +4,7 @@
 // burst of updates renders once; local changes made in between are moved after them. Changes
 // from the binding's own undo manager reach the editor at once.
 
-import type * as Y from '@y/y';
+import type { Doc, Transaction as YTransaction, Type, YEvent } from '@y/y';
 import type { Node, Schema } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import type { Step, Transform } from 'prosemirror-transform';
@@ -46,8 +46,8 @@ export interface CollabChange {
 
 /** What a binding needs from the plugin that made it. */
 export interface BindingSource {
-  readonly doc: Y.Doc;
-  readonly type: Y.Type;
+  readonly doc: Doc;
+  readonly type: Type;
   /** The origin of the editor's own changes, which its undo manager tracks. */
   readonly origin: object;
   /** The origin of changes the binding makes for the editor, which nobody undoes. */
@@ -135,7 +135,7 @@ function sendChange(
 // a commenter's repair would be refused by a room's guard and cut them off.
 function repairChange(
   source: BindingSource,
-  { transaction, schema }: { transaction: Y.Transaction; schema: Schema },
+  { transaction, schema }: { transaction: YTransaction; schema: Schema },
   by: object,
 ): void {
   const mayEdit = source.mayEdit?.() ?? true;
@@ -157,8 +157,8 @@ function repairChange(
 // `repairChange`.
 function watchRepairs(source: BindingSource, schema: Schema) {
   const by = {};
-  const replayed = new WeakSet<Y.Transaction>();
-  const repair = (transaction: Y.Transaction) => {
+  const replayed = new WeakSet<YTransaction>();
+  const repair = (transaction: YTransaction) => {
     // Only a change from elsewhere that the observer replayed: the editor's own sends, which
     // every origin being remote by default would count, and the repairs themselves are not.
     if (!replayed.has(transaction) || transaction.origin === by) return;
@@ -168,7 +168,7 @@ function watchRepairs(source: BindingSource, schema: Schema) {
   source.doc.on('afterTransaction', repair);
   return {
     /** Notes a change from elsewhere the observer replays; whether the reader repairs it. */
-    remember: (transaction: Y.Transaction, kind: CollabChangeKind): boolean => {
+    remember: (transaction: YTransaction, kind: CollabChangeKind): boolean => {
       if (kind !== 'remote' || transaction.origin === by) return false;
       replayed.add(transaction);
       return true;
@@ -212,8 +212,8 @@ function joinChange(
 // on what the schema cannot read.
 function replayEvent(
   schema: Schema,
-  event: Y.YEvent<never>,
-  { shared, repaired }: { shared: Y.Type; repaired: boolean },
+  event: YEvent<never>,
+  { shared, repaired }: { shared: Type; repaired: boolean },
 ) {
   const runs = repaired ? restoreRuns(staleRestores(event.transaction), shared) : [];
   return (tr: Transform) => {
@@ -334,7 +334,7 @@ export function bindView(view: EditorView, source: BindingSource): Binding {
     source.schedule(() => (source.held?.() ? undefined : flush()));
   };
 
-  const observer = (event: Y.YEvent<never>, transaction: Y.Transaction) => {
+  const observer = (event: YEvent<never>, transaction: YTransaction) => {
     const from = transaction.origin;
     if (sender.isOwn(from)) return;
     const kind = kindOf(from, source);

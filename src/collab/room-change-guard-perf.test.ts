@@ -4,7 +4,7 @@ import {
   createMemoryPersistence,
   createRoomServer,
 } from '@flamboyantengineer/collaboration-tools/server';
-import * as Y from '@y/y';
+import { applyUpdate, Doc, encodeStateAsUpdate, encodeStateVector } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 import { expect, it, vi } from 'vitest';
@@ -17,7 +17,7 @@ import { diffNodes } from './diff.js';
 import { openRoomChangeGuard } from './room-change-guard.js';
 
 function seedDocument(file: DocumentFile, proposals: number): Uint8Array {
-  const doc = new Y.Doc();
+  const doc = new Doc();
   writeRoomDocument(doc, file, { schema });
   if (proposals) {
     const held = readContent(schema, doc.get('content'));
@@ -39,12 +39,12 @@ function seedDocument(file: DocumentFile, proposals: number): Uint8Array {
     });
     doc.get('content').applyDelta(diffNodes(held, tr.doc) as never);
   }
-  const update = Y.encodeStateAsUpdate(doc);
+  const update = encodeStateAsUpdate(doc);
   doc.destroy();
   return update;
 }
 
-function prepareUpdates(doc: Y.Doc): Uint8Array[] {
+function prepareUpdates(doc: Doc): Uint8Array[] {
   const initial = readContent(schema, doc.get('content'));
   if (!initial) throw new Error('Missing seeded content.');
   let held: Node = initial;
@@ -60,11 +60,11 @@ function prepareUpdates(doc: Y.Doc): Uint8Array[] {
       at = pos + 1;
   });
   return Array.from({ length: 25 }, () => {
-    const before = Y.encodeStateVector(doc);
+    const before = encodeStateVector(doc);
     const next = EditorState.create({ doc: held }).tr.insertText('x', at).doc;
     doc.get('content').applyDelta(diffNodes(held, next) as never);
     held = next;
-    return encodeSyncUpdate(Y.encodeStateAsUpdate(doc, before));
+    return encodeSyncUpdate(encodeStateAsUpdate(doc, before));
   });
 }
 
@@ -134,8 +134,8 @@ it.each([
       },
     });
     const handle = await server.openRoom('notes');
-    const writer = new Y.Doc();
-    Y.applyUpdate(writer, handle.snapshot());
+    const writer = new Doc();
+    applyUpdate(writer, handle.snapshot());
     const updates = prepareUpdates(writer);
     const connection = server.connect(
       {
@@ -181,8 +181,8 @@ it.each([
       expect(closed).toBe(false);
       expect(median).toBeDefined();
       expect(median).toBeLessThan(medianBudget * factor);
-      const settled = new Y.Doc();
-      Y.applyUpdate(settled, handle.snapshot());
+      const settled = new Doc();
+      applyUpdate(settled, handle.snapshot());
       expect(
         readContent(schema, settled.get('content'))?.eq(
           readContent(schema, writer.get('content')) as NonNullable<ReturnType<typeof readContent>>,
