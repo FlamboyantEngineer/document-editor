@@ -5,6 +5,7 @@
 
 import { Fragment, type ResolvedPos, Slice } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
+import { CellSelection, TableMap } from 'prosemirror-tables';
 import type { EditorView } from 'prosemirror-view';
 import { catalogDocument, regionAt, regionKind, type TemplateFile } from '../model/index.js';
 import { isReviewMark } from './clipboard-copies.js';
@@ -65,6 +66,7 @@ interface CopiedTextOptions {
  * of contents as its rows, each `number text<tab>page`.
  */
 export function copiedText(state: EditorState, options: CopiedTextOptions = {}): string {
+  if (state.selection instanceof CellSelection) return cellsText(state.selection);
   const { $from, $to, ranges: selected } = state.selection;
   // Text copied from within one block, such as a word, is only that text.
   if (selected.length === 1 && $from.sameParent($to) && $from.parent.isTextblock) {
@@ -73,6 +75,33 @@ export function copiedText(state: EditorState, options: CopiedTextOptions = {}):
   const headings = headingNumbers(state, options.template);
   const ranges = [...selected].sort((one, other) => one.$from.pos - other.$from.pos);
   return ranges.flatMap((range) => copiedLines(state, range, headings)).join('\n');
+}
+
+/**
+ * The plain text of selected cells, as a spreadsheet reads it: a line for each row, a tab between
+ * its cells, and a cell's blocks joined by spaces. A merged cell's text stands in its first place,
+ * the others it covers left empty, so every line has as many cells as the selection is wide.
+ */
+function cellsText(selection: CellSelection): string {
+  const table = selection.$anchorCell.node(-1);
+  const start = selection.$anchorCell.start(-1);
+  const map = TableMap.get(table);
+  const rect = map.rectBetween(selection.$anchorCell.pos - start, selection.$headCell.pos - start);
+  const lines: string[] = [];
+  for (let row = rect.top; row < rect.bottom; row += 1) {
+    const cells: string[] = [];
+    for (let column = rect.left; column < rect.right; column += 1) {
+      const offset = map.map[row * map.width + column] ?? 0;
+      const place = map.findCell(offset);
+      // The rectangle takes merged cells whole, so each starts inside it.
+      const first = place.top === row && place.left === column;
+      const cell = table.nodeAt(offset);
+      const text = first && cell ? cell.textBetween(0, cell.content.size, ' ') : '';
+      cells.push(text.replace(/[\t\n]/g, ' '));
+    }
+    lines.push(cells.join('\t'));
+  }
+  return lines.join('\n');
 }
 
 function copiedLines(

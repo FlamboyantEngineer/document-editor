@@ -1,0 +1,170 @@
+import { Fragment, type Node as ProseMirrorNode, Slice } from 'prosemirror-model';
+import { EditorState, TextSelection } from 'prosemirror-state';
+import { CellSelection } from 'prosemirror-tables';
+import { EditorView } from 'prosemirror-view';
+import { describe, expect, it } from 'vitest';
+import { documentSchema } from '../../test/document-markup.js';
+import { installEditorDom } from '../../test/editor-dom.js';
+import { readDocumentFile, type StoredNode } from '../model/index.js';
+import { createClipboard } from './clipboard.js';
+import { createTableEditing } from './tables.js';
+
+installEditorDom();
+
+const paragraph = (value: string): StoredNode => ({
+  type: 'paragraph',
+  content: value ? [{ type: 'text', text: value }] : [],
+});
+const cell = (value: string, header = false): StoredNode => ({
+  type: header ? 'tableHeader' : 'tableCell',
+  content: [paragraph(value)],
+});
+// A table whose first row is a header row, of the values given row by row.
+const table = (rows: readonly (readonly string[])[]): StoredNode => ({
+  type: 'table',
+  content: rows.map((values, index) => ({
+    type: 'tableRow',
+    content: values.map((value) => cell(value, index === 0)),
+  })),
+});
+const read = (...content: StoredNode[]) =>
+  readDocumentFile({ formatVersion: 1, sections: [{ name: null, content }] }, documentSchema).doc;
+
+function at(doc: ProseMirrorNode, value: string): number {
+  let found = -1;
+  doc.descendants((node, pos) => {
+    if (found < 0 && node.isText && node.text === value) found = pos;
+    return found < 0;
+  });
+  return found;
+}
+
+function viewOf(doc: ProseMirrorNode, caret: string) {
+  const state = EditorState.create({ doc, plugins: [createClipboard(), ...createTableEditing()] });
+  return new EditorView(document.createElement('div'), {
+    state: state.apply(state.tr.setSelection(TextSelection.create(doc, at(doc, caret) + 1))),
+  });
+}
+
+const pasteEvent = () => new Event('paste') as unknown as ClipboardEvent;
+
+// Each table's rows as cells `h:` (header) or `c:` (plain) with their text; the blocks around it
+// as `p:` with their text.
+function outline(doc: ProseMirrorNode): string[] {
+  const lines: string[] = [];
+  doc.descendants((node) => {
+    if (node.type.spec.tableRole === 'row') {
+      const cells: string[] = [];
+      node.forEach((one) => {
+        const kind = one.type.spec.tableRole === 'header_cell' ? 'h' : 'c';
+        cells.push(`${kind}:${one.textContent}`);
+      });
+      lines.push(cells.join(' '));
+      return false;
+    }
+    if (node.type.name === 'paragraph') {
+      lines.push(`p:${node.textContent}`);
+      return false;
+    }
+    return true;
+  });
+  return lines;
+}
+
+const SPREADSHEET = '<table><tr><td>1</td><td>2</td></tr><tr><td>3</td><td>4</td></tr></table>';
+
+describe('pasting cells', () => {
+  it('DOCE-TABLES-1.9 pastes the cells of one table into the grid from the caret, not a nested table', () => {
+    const view = viewOf(
+      read(
+        table([
+          ['A', 'B'],
+          ['C', 'D'],
+        ]),
+      ),
+      'C',
+    );
+    view.pasteHTML(SPREADSHEET, pasteEvent());
+    // The table grows by a row for the cells past its end.
+    expect(outline(view.state.doc)).toEqual(['h:A h:B', 'c:1 c:2', 'c:3 c:4']);
+    let figures = 0;
+    view.state.doc.descendants((node) => {
+      if (node.type.name === 'table_figure') figures += 1;
+    });
+    expect(figures).toBe(1);
+    view.destroy();
+  });
+
+  it('DOCE-TABLES-1.9 grows the table by columns too, and pastes a captioned table as its cells', () => {
+    // A captioned table as this editor copies it.
+    const rows =
+      table([
+        ['1', '2'],
+        ['3', '4'],
+      ]).content ?? [];
+    const caption: StoredNode = { type: 'caption', content: [{ type: 'text', text: 'Caption' }] };
+    const source = read({ type: 'table', content: [caption, ...rows] });
+    const figure = source.child(0).child(0).child(1).child(0);
+    const view = viewOf(
+      read(
+        table([
+          ['A', 'B'],
+          ['C', 'D'],
+        ]),
+      ),
+      'D',
+    );
+    const copied = view.serializeForClipboard(new Slice(Fragment.from(figure), 0, 0));
+    view.pasteHTML(copied.dom.innerHTML, pasteEvent());
+    expect(outline(view.state.doc)).toEqual(['h:A h:B h:', 'c:C c:1 c:2', 'c: c:3 c:4']);
+    const { doc } = view.state;
+    expect(doc.textBetween(0, doc.content.size)).not.toContain('Caption');
+    view.destroy();
+  });
+
+  it('DOCE-TABLES-1.9 gives pasted cells the header state of the place they land in', () => {
+    const doc = read(
+      table([
+        ['A', 'B'],
+        ['C', 'D'],
+        ['E', 'F'],
+      ]),
+    );
+    const view = viewOf(doc, 'A');
+    // Header cells pasted into a body row become plain cells; plain cells pasted into the header
+    // row become header cells.
+    view.pasteHTML(
+      '<table><tr><th>x</th><th>y</th></tr><tr><td>z</td><td>w</td></tr></table>',
+      pasteEvent(),
+    );
+    expect(outline(view.state.doc)).toEqual(['h:x h:y', 'c:z c:w', 'c:E c:F']);
+    const state = view.state;
+    view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, at(state.doc, 'E') + 1)));
+    view.pasteHTML('<table><tr><th>m</th><th>n</th></tr></table>', pasteEvent());
+    expect(outline(view.state.doc)).toEqual(['h:x h:y', 'c:z c:w', 'c:m c:n']);
+    view.destroy();
+  });
+
+  it('DOCE-TABLES-1.9 fills selected cells from the pasted ones', () => {
+    const doc = read(
+      table([
+        ['A', 'B'],
+        ['C', 'D'],
+        ['E', 'F'],
+      ]),
+    );
+    const view = viewOf(doc, 'A');
+    const from = at(doc, 'C') - 2;
+    view.dispatch(view.state.tr.setSelection(CellSelection.create(doc, from, at(doc, 'F') - 2)));
+    view.pasteHTML(SPREADSHEET, pasteEvent());
+    expect(outline(view.state.doc)).toEqual(['h:A h:B', 'c:1 c:2', 'c:3 c:4']);
+    view.destroy();
+  });
+
+  it('DOCE-TABLES-1.9 keeps a table pasted outside a table a table', () => {
+    const view = viewOf(read(paragraph('Before')), 'Before');
+    view.pasteHTML(SPREADSHEET, pasteEvent());
+    expect(outline(view.state.doc)).toEqual(['p:B', 'c:1 c:2', 'c:3 c:4', 'p:efore']);
+    view.destroy();
+  });
+});
