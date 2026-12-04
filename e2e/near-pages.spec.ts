@@ -44,9 +44,6 @@ interface PagesState {
   }[];
 }
 
-const id = (element: HTMLElement) =>
-  `${element.dataset.id ?? element.className}#${element.dataset.splitPartIndex ?? '0'}`;
-
 // The frame is the nearest scrolling ancestor of the pages, as DOCE-PAGINATION-11.6 measures it.
 const pagesState = (page: Page): Promise<PagesState> =>
   page.evaluate(() => {
@@ -60,6 +57,8 @@ const pagesState = (page: Page): Promise<PagesState> =>
       frame = frame.parentElement;
     if (!frame) throw new Error('no scrolling frame around the pages');
     const box = frame.getBoundingClientRect();
+    const id = (element: HTMLElement) =>
+      `${element.dataset.id ?? element.className}#${element.dataset.splitPartIndex ?? '0'}`;
     return {
       scrollTop: frame.scrollTop,
       maxScroll: frame.scrollHeight - frame.clientHeight,

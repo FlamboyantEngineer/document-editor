@@ -75,10 +75,6 @@ function expectAllHappen(known: Known, places: ReadonlySet<string>) {
   expect(gone, 'known differences that no longer happen: remove them').toEqual([]);
 }
 
-// Page geometry reads no font-relative length: the section's header takes no space below it, in
-// the plan and on the page, and not the document header's 8pt.
-const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
-
 test.describe('DOCE-LABS-8.13 planned region rooms are the drawn ones', () => {
   for (const name of NAMES) {
     test(`DOCE-LABS-8.13 ${name}`, async ({ page }, testInfo) => {
@@ -120,6 +116,9 @@ test.describe('DOCE-LABS-8.13 planned region rooms are the drawn ones', () => {
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'chromium', 'checked at a device pixel ratio of 1');
     await open(page, 'minimal-paragraph', 100);
+    // Page geometry reads no font-relative length: the section's header takes no space below it, in
+    // the plan and on the page, and not the document header's 8pt.
+    const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
     const template = {
       formatVersion: 1,
       id: 'section-em-gap',

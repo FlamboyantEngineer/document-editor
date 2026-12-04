@@ -72,11 +72,6 @@ const DOCUMENTS: readonly RegressionDocumentName[] = [
   'mixed-geometry-repeated-sections',
 ];
 
-const pageOf = (block: Locator) =>
-  block.evaluate((element) =>
-    [...document.querySelectorAll('.pm-page')].findIndex((each) => each.contains(element)),
-  );
-
 test.describe('change bars on the regression set', () => {
   for (const name of DOCUMENTS) {
     test(`DOCE-VERSIONS-3.2 shows no change bars on ${name} until it is edited`, async ({
@@ -110,6 +105,10 @@ test.describe('change bars on the regression set', () => {
     ]);
     await expect(first.locator('.de-change-lines__line')).toHaveCount(1);
     await expect(later.locator('.de-change-lines__line')).toHaveCount(1);
+    const pageOf = (block: Locator) =>
+      block.evaluate((element) =>
+        [...document.querySelectorAll('.pm-page')].findIndex((each) => each.contains(element)),
+      );
     expect(await pageOf(later)).toBeGreaterThan(await pageOf(first));
   });
 

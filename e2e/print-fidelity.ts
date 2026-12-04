@@ -31,14 +31,6 @@ interface PixelDifference {
   readonly box: string;
 }
 
-const load = (data: string) =>
-  new Promise<HTMLImageElement>((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = reject;
-    image.src = `data:image/png;base64,${data}`;
-  });
-
 // The share of pixels of two same-scale PNGs that differ, by luminance: a pixel differs when
 // neither image has a pixel close to it within one pixel around it, so anti-aliasing, the colour
 // fringes of text drawn on sub-pixels and a sub-pixel offset between where the editor and print
@@ -50,6 +42,13 @@ async function differingShare(
 ): Promise<PixelDifference> {
   return page.evaluate(
     async ([a, b, tolerance]) => {
+      const load = (data: string) =>
+        new Promise<HTMLImageElement>((resolve, reject) => {
+          const image = new Image();
+          image.onload = () => resolve(image);
+          image.onerror = reject;
+          image.src = `data:image/png;base64,${data}`;
+        });
       const [first, second] = await Promise.all([load(a), load(b)]);
       const width = Math.min(first.width, second.width);
       const height = Math.min(first.height, second.height);

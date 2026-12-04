@@ -66,17 +66,6 @@ const headingGaps = (page: Page) =>
     }),
   );
 
-// Draws the pages again on forced lines, and reads which blocks the browser drew otherwise.
-async function drawnAsPlanned(page: Page) {
-  await page.evaluate(() => window.regressionLab.drawAllLines(true));
-  await expect.poll(() => page.evaluate(() => window.regressionLab.wrappedLines())).toEqual([]);
-  expect(await offPlan(page)).toEqual([]);
-}
-
-// The pages' paragraph with that id, as the editor draws it.
-const paragraph = (page: Page, id: string | null) =>
-  page.locator(`.de-document-editor__content .pm-page-content > p[data-id="${String(id)}"]`);
-
 test.describe('inline geometry on the engine’s lines', () => {
   test('DOCE-PAGINATION-9.3 DOCE-PAGINATION-9.6 DOCE-PAGINATION-13.1 draws each block at the height the engine gave it', async ({
     page,
@@ -185,6 +174,17 @@ test.describe('inline geometry on the engine’s lines', () => {
       await page.goto('regression.html?document=inline-geometry&debug&compare=markup');
       await waitForLab(page);
       await page.evaluate(() => window.regressionLab.drawAllLines(true));
+    }
+
+    // The pages' paragraph with that id, as the editor draws it.
+    const paragraph = (page: Page, id: string | null) =>
+      page.locator(`.de-document-editor__content .pm-page-content > p[data-id="${String(id)}"]`);
+
+    // Draws the pages again on forced lines, and reads which blocks the browser drew otherwise.
+    async function drawnAsPlanned(page: Page) {
+      await page.evaluate(() => window.regressionLab.drawAllLines(true));
+      await expect.poll(() => page.evaluate(() => window.regressionLab.wrappedLines())).toEqual([]);
+      expect(await offPlan(page)).toEqual([]);
     }
 
     test('DOCE-PAGINATION-11.11 lays deleted words out on the engine’s lines, word by word', async ({

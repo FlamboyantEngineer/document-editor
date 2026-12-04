@@ -21,9 +21,6 @@ const bar = (page: Page, text: string) =>
     };
   });
 
-const left = (locator: ReturnType<Page['locator']>) =>
-  locator.evaluate((element) => element.getBoundingClientRect().left);
-
 test.describe('versions lab', () => {
   test('DOCE-VERSIONS-2.3 DOCE-VERSIONS-3.1 marks what changed since the version picked', async ({
     lab,
@@ -160,6 +157,8 @@ test.describe('versions lab', () => {
     await compareWith(page, 'Version 1');
     await page.getByLabel('Change bars').check();
     const item = content(page).locator('li p', { hasText: 'Faults go to the log' });
+    const left = (locator: ReturnType<Page['locator']>) =>
+      locator.evaluate((element) => element.getBoundingClientRect().left);
     const itemBar = item.locator('.de-change-lines__line');
     await expect(itemBar).toHaveAttribute('data-diff-line', 'insertion');
     const topLevel = block(page, 'within two seconds').locator('.de-change-lines__line');

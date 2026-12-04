@@ -274,30 +274,30 @@ test.describe('typed text keeps the caret in view', () => {
   }
 });
 
-// Whether the caret, or a selection's head, shows in the document's scrolling area.
-const headShown = (page: Page) =>
-  page.evaluate(() => {
-    const frame = document
-      .querySelector('.de-document-editor__viewport .ui-scroll-region__viewport')
-      ?.getBoundingClientRect();
-    const selection = document.getSelection();
-    if (!frame || !selection?.focusNode) return false;
-    const range = document.createRange();
-    range.setStart(selection.focusNode, selection.focusOffset);
-    const caret = range.getClientRects()[0] ?? range.getBoundingClientRect();
-    return caret.top >= frame.top && caret.bottom <= frame.bottom;
-  });
-
-// The document's scroll offsets.
-const offsets = (page: Page) =>
-  scroller(page).evaluate((element) => ({
-    top: element.scrollTop,
-    left: element.scrollLeft,
-    height: element.clientHeight,
-    end: element.scrollHeight - element.clientHeight,
-  }));
-
 test.describe('paging keys', () => {
+  // The document's scroll offsets.
+  const offsets = (page: Page) =>
+    scroller(page).evaluate((element) => ({
+      top: element.scrollTop,
+      left: element.scrollLeft,
+      height: element.clientHeight,
+      end: element.scrollHeight - element.clientHeight,
+    }));
+
+  // Whether the caret, or a selection's head, shows in the document's scrolling area.
+  const headShown = (page: Page) =>
+    page.evaluate(() => {
+      const frame = document
+        .querySelector('.de-document-editor__viewport .ui-scroll-region__viewport')
+        ?.getBoundingClientRect();
+      const selection = document.getSelection();
+      if (!frame || !selection?.focusNode) return false;
+      const range = document.createRange();
+      range.setStart(selection.focusNode, selection.focusOffset);
+      const caret = range.getClientRects()[0] ?? range.getBoundingClientRect();
+      return caret.top >= frame.top && caret.bottom <= frame.bottom;
+    });
+
   test('DOCE-EDITING-2.13 pages the caret down and up by the view, never sideways or the window', async ({
     lab,
     page,

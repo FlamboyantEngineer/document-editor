@@ -21,8 +21,6 @@ function sheetSizes(pdf: Buffer): string[] {
   );
 }
 
-const read = (pdf: Uint8Array) => Buffer.from(pdf).toString('latin1');
-
 test.describe('print', () => {
   test('DOCE-EDITOR-6.26 loads the font subset for print-only text before starting the PDF', async ({
     page,
@@ -70,6 +68,7 @@ test.describe('print', () => {
       evaluate: <T>(run: () => Promise<T>) => page.evaluate(run),
       pdf: (options: Parameters<Page['pdf']>[0]) => page.pdf(options),
     };
+    const read = (pdf: Uint8Array) => Buffer.from(pdf).toString('latin1');
     const printed = await printSnapshot(headless, html);
     if (!printed.ok) throw new Error('The print did not finish');
     expect(printed.failedImages).toEqual([]);

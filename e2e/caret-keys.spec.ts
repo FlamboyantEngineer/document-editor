@@ -22,18 +22,17 @@ const documentText = (page: Page) =>
     return copy.textContent;
   });
 
-const place = (node: Node | null | undefined) => {
-  const element = node?.nodeType === 1 ? (node as Element) : node?.parentElement;
-  const all = [...document.querySelectorAll('.de-document-editor__content .pm-page')];
-  const at = element?.closest('.pm-page');
-  const block = element?.closest('.pm-page-content > *, .pm-section > *');
-  return { page: at ? all.indexOf(at) : -1, text: (block?.textContent ?? '').slice(0, 24) };
-};
-
 // The page index and text of the block the browser's selection ends in, with what it selects.
 function selection(page: Page) {
   return page.evaluate(() => {
     const chosen = getSelection();
+    const place = (node: Node | null | undefined) => {
+      const element = node?.nodeType === 1 ? (node as Element) : node?.parentElement;
+      const all = [...document.querySelectorAll('.de-document-editor__content .pm-page')];
+      const at = element?.closest('.pm-page');
+      const block = element?.closest('.pm-page-content > *, .pm-section > *');
+      return { page: at ? all.indexOf(at) : -1, text: (block?.textContent ?? '').slice(0, 24) };
+    };
     return {
       anchor: place(chosen?.anchorNode),
       focus: place(chosen?.focusNode),
@@ -60,10 +59,6 @@ function pageHolding(page: Page, value: string) {
   );
 }
 
-const unreported = (event: Event) => {
-  event.stopImmediatePropagation();
-};
-
 // Holds the tasks the page queues with no delay, and the browser's reports of selection changes,
 // until `releaseHeld`: so a key always comes between a press's release and the tasks queued on it,
 // as it does now and then on a busy page.
@@ -78,6 +73,9 @@ async function holdQueuedTasks(page: Page) {
       });
       return 0;
     }) as typeof window.setTimeout;
+    const unreported = (event: Event) => {
+      event.stopImmediatePropagation();
+    };
     window.setTimeout = hold;
     window.addEventListener('selectionchange', unreported, true);
     Object.assign(window, {

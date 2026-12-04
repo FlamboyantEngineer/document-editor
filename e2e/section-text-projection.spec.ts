@@ -21,14 +21,13 @@ async function pointIn(body: Locator, word: string, offset: number) {
   );
 }
 
-const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
-
 async function dragAcrossSections(page: Page, layout: 'page' | 'web') {
   // All four sheets fit together so the pointer crosses actual page boundaries during its drag.
   await page.setViewportSize({ width: 1280, height: 6000 });
   await page.goto(`regression.html?document=minimal-paragraph&layout=${layout}`);
   await waitForLab(page);
   await page.evaluate(() => {
+    const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
     const sections = ['first', 'optional', 'last'].map((name, index) => ({
       id: name,
       name,

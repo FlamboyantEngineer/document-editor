@@ -117,20 +117,6 @@ function expectSplitsFill(pages: readonly PageRead[]) {
   }
 }
 
-const pointIn = ({ id, part, offset }: { id: string; part: number; offset: number }) => {
-  const element = [
-    ...document.querySelectorAll(`.de-document-editor__content p[data-id="${id}"]`),
-  ].find((each) => Number(each.getAttribute('data-split-part-index') ?? 0) === part);
-  const walker = document.createTreeWalker(element ?? document.body, NodeFilter.SHOW_TEXT);
-  let left = offset;
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const length = node.textContent?.length ?? 0;
-    if (left <= length) return [node, left] as const;
-    left -= length;
-  }
-  throw new Error(`No offset ${String(offset)} in ${id}`);
-};
-
 // Selects text of the pages from an offset in one element's text to an offset in another's: an
 // element drawn on the engine's lines holds a text node a line.
 async function selectText(
@@ -140,6 +126,19 @@ async function selectText(
 ) {
   await page.evaluate(
     ([start, end]) => {
+      const pointIn = ({ id, part, offset }: { id: string; part: number; offset: number }) => {
+        const element = [
+          ...document.querySelectorAll(`.de-document-editor__content p[data-id="${id}"]`),
+        ].find((each) => Number(each.getAttribute('data-split-part-index') ?? 0) === part);
+        const walker = document.createTreeWalker(element ?? document.body, NodeFilter.SHOW_TEXT);
+        let left = offset;
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const length = node.textContent?.length ?? 0;
+          if (left <= length) return [node, left] as const;
+          left -= length;
+        }
+        throw new Error(`No offset ${String(offset)} in ${id}`);
+      };
       const editor = document.querySelector<HTMLElement>(
         '.de-document-editor__content [contenteditable="true"]',
       );
@@ -194,8 +193,6 @@ async function loadDocument(page: Page, file: DocumentFile) {
   await page.waitForFunction(() => window.regressionLab.layout()?.provisional === false);
   await settle(page);
 }
-
-const long = (each: Element | undefined) => (each?.textContent?.length ?? 0) > 40;
 
 test.describe('split paragraphs', () => {
   test('DOCE-LABS-4.2 DOCE-PAGINATION-3.1 DOCE-PAGINATION-3.2 fills each page a long paragraph runs over, two lines or more a part', async ({
@@ -313,6 +310,7 @@ test.describe('split paragraphs', () => {
         const blocks = [...body.children];
         for (const [index, block] of blocks.entries()) {
           const next = blocks[index + 1];
+          const long = (each: Element | undefined) => (each?.textContent?.length ?? 0) > 40;
           if (block.tagName === 'P' && next?.tagName === 'P' && long(block) && long(next))
             return [block.getAttribute('data-id'), next.getAttribute('data-id')];
         }

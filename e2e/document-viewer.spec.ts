@@ -85,12 +85,6 @@ async function paragraphNumberGeometry(paragraph: Locator) {
   });
 }
 
-// The regression documents link only within a page, so the test adds a link on the first page to
-// a block of the last, as a reference to it draws one.
-// The page a block of the computed pages is on, by its element id.
-const pageOf = (pages: ReturnType<RegressionProbe['textLines']>, id: string) =>
-  pages.findIndex((each) => each.blocks.some((block) => block.elementId === id));
-
 test.describe('the read-only viewer', () => {
   test('DOCE-PAGINATION-13.7 draws paragraph numbers and split indents in the viewer and print', async ({
     context,
@@ -424,6 +418,12 @@ test.describe('the read-only viewer', () => {
       expect((await shoot()).equals(alone)).toBe(true);
     });
   }
+
+  // The regression documents link only within a page, so the test adds a link on the first page to
+  // a block of the last, as a reference to it draws one.
+  // The page a block of the computed pages is on, by its element id.
+  const pageOf = (pages: ReturnType<RegressionProbe['textLines']>, id: string) =>
+    pages.findIndex((each) => each.blocks.some((block) => block.elementId === id));
 
   for (const rtl of [false, true]) {
     test(`DOCE-PAGINATION-13.9 follows a link to a ${rtl ? 'right-to-left paragraph on a ' : ''}page not drawn yet`, async ({

@@ -12,11 +12,6 @@ declare global {
 // The code block of the code stress document that splits over three pages, captioned "A long block".
 const SPLIT_CODE = 'c0de000a';
 
-const generated = (element: Element | null, pseudo: '::before' | '::after') => {
-  const content = element ? getComputedStyle(element, pseudo).content : 'none';
-  return content === 'none' ? '' : content.replaceAll(/^"|"$/g, '');
-};
-
 test.describe('a split code block', () => {
   test('DOCE-PAGINATION-3.3 DOCE-PAGINATION-9.11 repeats its caption with the continued suffix on each later part, inside its page', async ({
     page,
@@ -24,6 +19,10 @@ test.describe('a split code block', () => {
     await page.goto('regression.html?document=code-block-stress&layout=page');
     await waitForLab(page);
     const parts = await page.evaluate((id) => {
+      const generated = (element: Element | null, pseudo: '::before' | '::after') => {
+        const content = element ? getComputedStyle(element, pseudo).content : 'none';
+        return content === 'none' ? '' : content.replaceAll(/^"|"$/g, '');
+      };
       return [...document.querySelectorAll(`pre[data-id="${id}"][data-split-part-index]`)].map(
         (code) => {
           const caption = code.parentElement?.querySelector('.doc-code-caption-line') ?? null;
