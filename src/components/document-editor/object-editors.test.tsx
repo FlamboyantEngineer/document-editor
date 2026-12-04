@@ -10,16 +10,6 @@ import { readDocumentFile, type TemplateFile } from '../../model/index.js';
 import { DocumentEditor } from './document-editor.js';
 import type { DocumentEditorHandle } from './editor-handle.js';
 import { SURFACE_LOADERS } from './lazy-surfaces.js';
-import type * as MathSourceField from './math-source-field.js';
-
-// The math field's load, which a test makes fail as a dropped connection would.
-vi.mock(import('./lazy-surfaces.js'), async (load) => {
-  const actual = await load();
-  return {
-    ...actual,
-    SURFACE_LOADERS: { ...actual.SURFACE_LOADERS, math: vi.fn(actual.SURFACE_LOADERS.math) },
-  };
-});
 
 const TEMPLATE: TemplateFile = { formatVersion: 1, id: 'article' };
 
@@ -114,7 +104,8 @@ describe('ObjectEditors', () => {
     const user = userEvent.setup();
     const notify = vi.fn();
     const editor = mounted(notify);
-    const load = vi.mocked(SURFACE_LOADERS.math);
+    // The math field's load, which fails as a dropped connection would.
+    const load = vi.spyOn(SURFACE_LOADERS, 'math');
     load.mockRejectedValue(new Error('offline'));
     selectNode(editor, 'math_inline');
     await user.keyboard('{Enter}');
@@ -134,9 +125,9 @@ describe('ObjectEditors', () => {
   it('DOCE-OBJECTS-1.8 ends an edit whose field has not loaded once the writer types elsewhere', async () => {
     const user = userEvent.setup();
     const editor = mounted();
-    const load = vi.mocked(SURFACE_LOADERS.math);
+    const load = vi.spyOn(SURFACE_LOADERS, 'math');
     let release = () => undefined as void;
-    const actual = await vi.importActual<typeof MathSourceField>('./math-source-field.js');
+    const actual = await import('./math-source-field.js');
     load.mockImplementation(
       () =>
         new Promise((resolve) => {

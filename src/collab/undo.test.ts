@@ -63,7 +63,10 @@ const type = (editor: HeadlessEditor, n: number, text: string) => {
 const run = (editor: HeadlessEditor, command: typeof undoCommand) =>
   command(editor.state, (tr) => editor.dispatch(tr));
 
-const settle = () => new Promise<void>((resolve) => queueMicrotask(resolve));
+const settle = () =>
+  new Promise<void>((resolve) => {
+    queueMicrotask(resolve);
+  });
 
 /** Two editors, each with its own undo, on two Yjs documents that exchange updates on `sync`. */
 function pair(

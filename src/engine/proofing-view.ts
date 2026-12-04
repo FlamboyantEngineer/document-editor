@@ -36,7 +36,11 @@ function pointerOn(view: EditorView) {
   for (const end of ends) owner?.addEventListener(end, release, true);
   return {
     released: () =>
-      pressed ? new Promise<void>((resolve) => waiting.push(resolve)) : Promise.resolve(),
+      pressed
+        ? new Promise<void>((resolve) => {
+            waiting.push(resolve);
+          })
+        : Promise.resolve(),
     destroy() {
       view.dom.removeEventListener('mousedown', press);
       for (const end of ends) owner?.removeEventListener(end, release, true);

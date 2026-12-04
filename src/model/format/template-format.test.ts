@@ -116,7 +116,7 @@ describe('stored template format', () => {
         formatVersion: 1,
         id: 'sectioned',
         sections: [{ name: 'body', ...section }],
-      } as TemplateFile);
+      });
     expect(sectioned({ extensions: { review: { stage: 'draft' } } })).toEqual([]);
     expect(sectioned({ workflow: 'draft' })).toEqual([
       'template.sections[0].workflow is not a template setting',

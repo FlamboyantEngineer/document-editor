@@ -11,7 +11,9 @@ async function wordAt(page: Page, word: string) {
       const at = node.textContent?.indexOf(text) ?? -1;
       if (at < 0) continue;
       node.parentElement?.scrollIntoView({ block: 'center' });
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      await new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      });
       const range = document.createRange();
       range.setStart(node, at);
       range.setEnd(node, at + text.length);

@@ -134,7 +134,7 @@ const selectProofingStatus = ({ state, view, labels }: EditorContext) =>
     ? {
         view,
         labels,
-        status: proofingState(state)?.status ?? ('ready' as ProofingStatus),
+        status: proofingState(state)?.status ?? 'ready',
         issues: countDocumentIssues(state),
         pending: isProofingPending(state),
       }

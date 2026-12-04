@@ -35,7 +35,7 @@ function placeOf(view: EditorView, block: Element): number | null {
   const parent = block.parentNode;
   if (!parent) return null;
   try {
-    return view.posAtDOM(parent, Array.prototype.indexOf.call(parent.childNodes, block) as number);
+    return view.posAtDOM(parent, [...parent.childNodes].indexOf(block));
   } catch {
     return null;
   }

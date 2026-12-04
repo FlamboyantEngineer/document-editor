@@ -5,7 +5,6 @@ import { Fragment, type Node, Slice } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import { readFixture } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
-import type { DocumentFile } from '../model/index.js';
 import { tableMatches } from './common-units.js';
 import { keptTextStep } from './kept-text.js';
 
@@ -23,7 +22,7 @@ const START = readFixture({
       ],
     },
   ],
-} as DocumentFile);
+});
 
 describe('units shared by a long run and a short one (DOCE-COLLAB-4.8)', () => {
   it('DOCE-COLLAB-4.8 matches as many units as the runs share, in order', () => {

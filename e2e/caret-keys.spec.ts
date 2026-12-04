@@ -80,7 +80,7 @@ async function holdQueuedTasks(page: Page) {
     window.addEventListener('selectionchange', unreported, true);
     Object.assign(window, {
       releaseHeld: () => {
-        window.setTimeout = queue as typeof window.setTimeout;
+        window.setTimeout = queue;
         window.removeEventListener('selectionchange', unreported, true);
         for (const run of held.splice(0)) run();
         document.dispatchEvent(new Event('selectionchange'));

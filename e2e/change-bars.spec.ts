@@ -25,7 +25,9 @@ async function openCompared(page: Page, name: RegressionDocumentName) {
 
 const settle = (page: Page) =>
   page.evaluate(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 100);
+    });
     return window.stressLab.whenSettled();
   });
 

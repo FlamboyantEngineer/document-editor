@@ -184,11 +184,11 @@ function piecesOf(value: AnyDelta, reader: FlowReader): Piece[] {
   let index = 0;
   for (let op = value.children.start; op !== null; op = op.next) {
     if (delta.$textOp.check(op)) {
-      const marks = reader.marks(op.format as Format | null);
+      const marks = reader.marks(op.format);
       if (op.insert.length > 0) collector.text(index, reader.schema.text(op.insert, marks));
       index += op.insert.length;
     } else if (delta.$insertOp.check(op)) {
-      const marks = reader.marks(op.format as Format | null);
+      const marks = reader.marks(op.format);
       for (const child of op.insert as AnyDelta[]) {
         collector.embedded(child, { index, marks });
         index += 1;

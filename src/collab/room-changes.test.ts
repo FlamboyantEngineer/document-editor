@@ -20,20 +20,19 @@ import { CONTENT_TYPE, readContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import { type RoomChange, watchRoomChanges } from './room-changes.js';
 
-const file = (...texts: string[]): DocumentFile =>
-  ({
-    formatVersion: 1,
-    sections: [
-      {
-        name: null,
-        content: texts.map((text, index) => ({
-          type: 'paragraph',
-          attrs: { id: `p${String(index)}` },
-          content: [{ type: 'text', text }],
-        })),
-      },
-    ],
-  }) as DocumentFile;
+const file = (...texts: string[]): DocumentFile => ({
+  formatVersion: 1,
+  sections: [
+    {
+      name: null,
+      content: texts.map((text, index) => ({
+        type: 'paragraph',
+        attrs: { id: `p${String(index)}` },
+        content: [{ type: 'text', text }],
+      })),
+    },
+  ],
+});
 
 const counter = () => {
   let next = 0;

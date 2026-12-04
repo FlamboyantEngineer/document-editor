@@ -62,5 +62,5 @@ export function rootStyle(
     '--de-zoom': String((props.zoom ?? 100) / 100),
   };
   if (props.webMaxWidth) style['--de-web-max-width'] = props.webMaxWidth;
-  return style as CSSProperties;
+  return style;
 }

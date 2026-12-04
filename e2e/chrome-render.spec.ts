@@ -134,7 +134,10 @@ test('DOCE-LABS-2.8 holds the pause timers that fall due in a count until it sto
   await openCounted(lab, page, SIZE.pages5);
   const ran = await page.evaluate(async () => {
     const order: string[] = [];
-    const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+    const wait = (ms: number) =>
+      new Promise((resolve) => {
+        setTimeout(resolve, ms);
+      });
     window.commitCounter?.start();
     setTimeout(() => order.push('pause'), 500);
     const dropped = setTimeout(() => order.push('dropped'), 500);

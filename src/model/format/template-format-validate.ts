@@ -176,7 +176,7 @@ function referenceErrors(template: LooseRecord, referenceTypes: readonly string[
   const keys = new Set(referenceFormatKeys(referenceTypes));
   const errors: string[] = [];
   for (const group of ['formats', 'links']) {
-    const settings = isRecord(references[group]) ? (references[group] as LooseRecord) : {};
+    const settings = isRecord(references[group]) ? references[group] : {};
     for (const [key, value] of Object.entries(settings)) {
       if (!keys.has(key))
         errors.push(`template.references.${group}.${key} is not a reference type`);

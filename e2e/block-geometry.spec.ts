@@ -83,7 +83,9 @@ async function open(page: Page, name: RegressionDocumentName, zoom = 100) {
   // Every page on forced lines, not only those near the screen (DOCE-PAGINATION-11.6).
   await page.evaluate(async () => {
     window.regressionLab.drawAllLines(true);
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 100);
+    });
     await document.fonts.ready;
     // Each image settled, loaded or failed: a lazy one on a far page starts only once it is near
     // the screen, and the pages measured nothing before the layout engine loaded.
@@ -173,7 +175,9 @@ test.describe('DOCE-LABS-8.10 planned block geometry is the drawn one', () => {
     await waitForLab(page);
     await page.evaluate(async () => {
       window.regressionLab.drawAllLines(true);
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 100);
+      });
       return window.stressLab.whenSettled();
     });
     const parts = page.locator('.pm-page-content > p[data-debug-height]');

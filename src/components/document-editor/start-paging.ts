@@ -133,9 +133,7 @@ export function sameRules(a: LayoutRules | undefined, b: LayoutRules | undefined
   const types = Object.entries(a ?? {});
   return (
     types.length === Object.keys(b ?? {}).length &&
-    types.every(([type, rule]) =>
-      sameEntries(rule as object | undefined, (b as Record<string, object> | undefined)?.[type]),
-    )
+    types.every(([type, rule]) => sameEntries(rule as object | undefined, b?.[type]))
   );
 }
 

@@ -5,7 +5,7 @@
 export function storedText(value: unknown): string | null {
   if (value === null || value === undefined) return null;
   // The cast keeps JavaScript's own conversion, `[object Object]` for an object included.
-  return typeof value === 'string' ? value : String(value as string);
+  return typeof value === 'string' ? value : String(value);
 }
 
 /** A stored value as text, or an empty string when there is none. */

@@ -87,7 +87,10 @@ function paste(view: EditorView) {
 
 const expansions = (view: EditorView) =>
   abbreviationReadings(view.state.doc).map((each) => each.expansion);
-const settle = () => new Promise((done) => setTimeout(done, 0));
+const settle = () =>
+  new Promise((done) => {
+    setTimeout(done, 0);
+  });
 
 describe('abbreviations a writer adds', () => {
   it('DOCE-REFERENCES-2.5 refreshes a pasted abbreviation from the glossary, out of the history', async () => {

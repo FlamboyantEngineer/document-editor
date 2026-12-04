@@ -63,7 +63,7 @@ function normalize(node: StoredNode): unknown {
 export const storedNodeKey = (node: StoredNode): string => JSON.stringify(normalize(node));
 
 const sectionKey = ({ content, ...settings }: StoredSection) => ({
-  settings: withoutIdentity(settings as Record<string, unknown>),
+  settings: withoutIdentity(settings),
   content: content.map(normalize),
 });
 

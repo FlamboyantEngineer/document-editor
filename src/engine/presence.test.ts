@@ -208,7 +208,7 @@ describe('presence', () => {
     });
     scroller.getBoundingClientRect = () => new DOMRect(0, 100, 600, 400);
     const scrollBy = vi.fn();
-    scroller.scrollBy = scrollBy as unknown as typeof scroller.scrollBy;
+    scroller.scrollBy = scrollBy;
     view.dispatch(setPeers(view.state, [{ id: 'grace', name: 'Grace', head: start(view.state) }]));
     const caret = view.dom.querySelector('.de-presence-caret');
     if (!caret) throw new Error('No caret drawn.');

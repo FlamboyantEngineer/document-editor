@@ -124,7 +124,7 @@ it('DOCE-COLLAB-6.6 DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.14 admits a deletion from
 });
 
 it.each([
-  ['whose suggestion has marks elsewhere', 'grace' as string | null],
+  ['whose suggestion has marks elsewhere', 'grace'],
   ['whose suggestion has no marks anywhere', null],
 ])(
   'DOCE-COLLAB-6.6 DOCE-SUGGESTIONS-1.14 refuses withdrawing another writer’s equation deletion, %s, by adding marks with its id',

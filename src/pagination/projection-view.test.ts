@@ -685,7 +685,9 @@ describe('projection layouts', () => {
       drain();
       expect(projection.stats().layouts).toBe(layouts + 1);
     });
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
     drain();
     expect(projection.stats().layouts).toBe(layouts + 1);
   });

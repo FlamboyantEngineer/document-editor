@@ -36,7 +36,9 @@ async function pointAt(page: Page, value: string) {
       if (at < 0) continue;
       node.parentElement?.scrollIntoView({ block: 'center' });
       // A page scrolled into view renders on the next frame.
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      await new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      });
       const range = document.createRange();
       range.setStart(node, at);
       range.setEnd(node, at + text.length);

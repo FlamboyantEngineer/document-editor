@@ -93,7 +93,9 @@ describe('Comment records', () => {
     const { rerender } = render(<Harness host={host} options={{ onActivityShown: shown }} />);
     await waitFor(() => expect(shown).toHaveBeenCalledWith({ threadId: 'open', entryId: 'a1' }));
     rerender(<Harness host={host} options={{ onActivityShown: shown }} />);
-    await new Promise((done) => setTimeout(done, 50));
+    await new Promise((done) => {
+      setTimeout(done, 50);
+    });
     expect(shown).toHaveBeenCalledTimes(1);
   });
 

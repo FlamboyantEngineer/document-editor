@@ -35,13 +35,13 @@ function template(letters: { header: string; footer: string }): TemplateFile {
     },
     header: { content: [line(report(letters.header), variable('page.current'))] },
     footer: { content: [line(report(letters.footer), variable('page.current'))] },
-  } as TemplateFile;
+  };
 }
 
 // Paragraphs of the same words, enough for the pages asked for.
 function documentOf(paragraphs: number): DocumentFile {
   const content = Array.from({ length: paragraphs }, () => line(text(WORDS)));
-  return { formatVersion: 1, sections: [{ name: null, content }] } as DocumentFile;
+  return { formatVersion: 1, sections: [{ name: null, content }] };
 }
 
 async function open(page: Page, file: DocumentFile, own: TemplateFile) {

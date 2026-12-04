@@ -1,13 +1,18 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { katexTree } from '../../../test/math-layouts.js';
-import { createMathJaxLayouter, MATH_LOAD_TIMEOUT } from './mathjax-layouter.js';
+import { createMathJaxLayouter, MATH_LOAD_TIMEOUT, MATHJAX_LOADS } from './mathjax-layouter.js';
 
-// A glyph range whose chunk never arrives, as on a stalled network request.
-vi.mock(
-  '@mathjax/mathjax-stix2-font/js/svg/dynamic/cyrillic.js',
-  () => new Promise(() => undefined),
-);
+// The Cyrillic glyph range's chunk never arrives, as on a stalled network request.
+const stalledCyrillic = {
+  ...MATHJAX_LOADS,
+  range: (name: string) =>
+    name === 'cyrillic'
+      ? new Promise<void>(() => {
+          // Never settles.
+        })
+      : MATHJAX_LOADS.range(name),
+};
 
 afterEach(() => {
   vi.useRealTimers();
@@ -15,7 +20,7 @@ afterEach(() => {
 
 describe('DOCE-PAGINATION-12.12 math loads with a deadline', () => {
   it('DOCE-PAGINATION-12.9 leaves an equation whose glyph range never arrives in the reserved box', async () => {
-    const math = createMathJaxLayouter();
+    const math = createMathJaxLayouter(stalledCyrillic);
     const plain = katexTree('x^2', false);
     await math.prepare([plain]);
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });

@@ -3,7 +3,7 @@
 // every part. The canonical cell selection then stands until the next press or arrow key: the
 // projection's own selection, which the browser moves during the drag, does not reach it.
 
-import type { EditorState, Selection, Transaction } from 'prosemirror-state';
+import type { EditorState, Transaction } from 'prosemirror-state';
 import { CellSelection } from 'prosemirror-tables';
 import type { EditorView } from 'prosemirror-view';
 
@@ -52,7 +52,7 @@ export function holdCellSelection() {
         held = true;
         moved.preventDefault();
         owner.getSelection()?.removeAllRanges();
-        drag.select(tr.setSelection(new CellSelection($anchor, $head) as Selection));
+        drag.select(tr.setSelection(new CellSelection($anchor, $head)));
       };
       const ends = ['mouseup', 'dragstart'] as const;
       stop = () => {

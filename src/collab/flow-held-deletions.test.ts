@@ -66,7 +66,7 @@ const START = readFixture({
       ],
     },
   ],
-} as DocumentFile);
+});
 
 type Range = (doc: Node) => { from: number; to: number };
 

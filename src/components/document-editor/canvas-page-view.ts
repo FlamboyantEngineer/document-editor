@@ -181,7 +181,7 @@ export const canvasPageView: NodeViewConstructor = (node, view) => {
   if (!spec) throw new Error('A canvas page needs a DOM representation.');
   const { dom, contentDOM } = DOMSerializer.renderSpec(owner, spec);
   if (dom.nodeType !== 1 || !contentDOM) throw new Error('A canvas page needs HTML content.');
-  const page = dom as HTMLElement;
+  const page = dom;
   const drawing = drawingIn(owner);
   const painted = drawing ? paintPage(page, drawing) : null;
   if (!painted) page.setAttribute('data-canvas-fallback', 'unsupported' satisfies CanvasFallback);

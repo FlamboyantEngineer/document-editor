@@ -202,9 +202,7 @@ export function createImageNode(options: ResolvedSchemaOptions): NodeSpec {
     toDOM(node: ProseMirrorNode) {
       const attrs = plainImageAttrs(node, options);
       if (!node.attrs.templateAssetImage && !node.attrs.templateFileId) return ['img', attrs];
-      return renderTemplateImage(node, attrs, options) as unknown as ReturnType<
-        NonNullable<NodeSpec['toDOM']>
-      >;
+      return renderTemplateImage(node, attrs, options);
     },
   };
 }

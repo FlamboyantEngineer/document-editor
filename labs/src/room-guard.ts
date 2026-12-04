@@ -9,7 +9,6 @@ import type {
   RoomWriteGuard,
   RoomWriteRules,
 } from '@flamboyantengineer/collaboration-tools/server';
-import type * as Y from '@y/y';
 import type { Schema } from 'prosemirror-model';
 import {
   createRoomScope,
@@ -137,7 +136,7 @@ export function guardedRules(
   return {
     verifyIdleMs: 200,
     openGuard: (shadow): RoomWriteGuard => {
-      const doc = shadow as Y.Doc;
+      const doc = shadow;
       const guard = openRoomChangeGuard(doc, {
         schema,
         scopes: fields?.map((key) => createRoomScope(doc, key)),

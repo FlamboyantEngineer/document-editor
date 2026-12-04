@@ -289,7 +289,7 @@ function refusedValue(
 ) {
   for (const [name, value] of Object.entries(attrs)) {
     const spec = defined[name];
-    const required = !Object.hasOwn((spec ?? {}) as object, 'default');
+    const required = !Object.hasOwn(spec ?? {}, 'default');
     const problem = value === undefined ? required && 'it is required' : kindProblem(spec, value);
     if (problem) return refuse('invalid', `${name} cannot be set: ${problem}`);
   }

@@ -123,7 +123,10 @@ describe('room-mode drafts', () => {
     const put = drafts.put.bind(drafts);
     const held: (() => void)[] = [];
     const writes = vi.spyOn(drafts, 'put').mockImplementation(async (...args) => {
-      if (held.length === 0) await new Promise<void>((resolve) => held.push(resolve));
+      if (held.length === 0)
+        await new Promise<void>((resolve) => {
+          held.push(resolve);
+        });
       return put(...args);
     });
     let onLifecycle: ((event: LifecycleEvent) => void) | undefined;
@@ -317,9 +320,7 @@ describe('room-mode drafts', () => {
   });
 
   it('DOCE-SESSION-6.8 restores cached updates whole, whatever order they were kept in', () => {
-    const updates = (stored as string[]).map(
-      (base64) => new Uint8Array(Buffer.from(base64, 'base64')),
-    );
+    const updates = stored.map((base64) => new Uint8Array(Buffer.from(base64, 'base64')));
     const reference = new Y.Doc();
     Y.applyUpdate(reference, Y.mergeUpdates(updates));
     const half = Math.floor(updates.length / 2);

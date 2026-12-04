@@ -66,7 +66,7 @@ function formatMarks(schema: Schema, format: Format | null | undefined): readonl
     if (attrs === null || attrs === undefined) continue;
     const separator = key.indexOf(KEY_SEPARATOR);
     const type = schema.marks[separator === -1 ? key : key.slice(0, separator)];
-    if (type) marks.push(type.create(attrs as Format));
+    if (type) marks.push(type.create(attrs));
   }
   return orderMarks(Mark.setFrom(marks));
 }
@@ -304,11 +304,11 @@ export function deltaToFragment(
   for (let op = value.children.start; op !== null; op = op.next) {
     if (delta.$textOp.check(op)) {
       if (op.insert.length > 0) {
-        nodes.push(schema.text(op.insert, formatMarks(schema, op.format as Format | null)));
+        nodes.push(schema.text(op.insert, formatMarks(schema, op.format)));
       }
       index += op.insert.length;
     } else if (delta.$insertOp.check(op)) {
-      const marks = formatMarks(schema, op.format as Format | null);
+      const marks = formatMarks(schema, op.format);
       const inserted = op.insert as unknown[];
       nodes.push(...insertedNodes(schema, inserted, { marks, reading, index }));
       index += inserted.length;

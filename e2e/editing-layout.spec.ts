@@ -30,7 +30,9 @@ declare global {
 
 const settle = (page: Page) =>
   page.evaluate(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 60);
+    });
     await document.fonts.ready;
     return window.stressLab.whenSettled();
   });

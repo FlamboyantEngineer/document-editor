@@ -8,7 +8,7 @@ import * as Y from '@y/y';
 import { joinBackward, setBlockType, splitBlock } from 'prosemirror-commands';
 import type { MarkType, Node } from 'prosemirror-model';
 import { liftListItem, sinkListItem, wrapInList } from 'prosemirror-schema-list';
-import { type Command, EditorState, type Transaction } from 'prosemirror-state';
+import { EditorState, type Transaction } from 'prosemirror-state';
 import { Transform } from 'prosemirror-transform';
 import { describe, expect, it } from 'vitest';
 import { readFixture } from '../../test/collab-fixtures.js';
@@ -56,7 +56,7 @@ describe('changes sent on the flowing layout', () => {
     ['a list item lifted', liftListItem(schema.nodes['list_item'] as never), 'eight'],
     ['a list item sunk', sinkListItem(schema.nodes['list_item'] as never), 'eight'],
   ] as const)('DOCE-COLLAB-6.10 sends %s without deleting text', (_name, command, text) => {
-    expect(expectSent(START, afterCommand(command as Command, text))).toBe(0);
+    expect(expectSent(START, afterCommand(command, text))).toBe(0);
   });
 
   it('DOCE-COLLAB-6.10 sends a change of an embedded block’s own attributes', () => {
@@ -292,7 +292,7 @@ describe('a word typed in the change that joins blocks', () => {
           ],
         },
       ],
-    } as DocumentFile);
+    });
     // The writer deletes "lx" and the break after it, then types "ly" there.
     const at = positionOf(a, 'lx');
     const tr = new Transform(a).delete(at, positionOf(a, 'cd'));

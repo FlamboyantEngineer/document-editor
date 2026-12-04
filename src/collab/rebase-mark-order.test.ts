@@ -15,7 +15,7 @@ import {
 } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
 import { positionOf } from '../../test/flow-edits.js';
-import { addMarkInOrder, type DocumentFile } from '../model/index.js';
+import { addMarkInOrder } from '../model/index.js';
 
 const START = readFixture({
   formatVersion: 1,
@@ -31,7 +31,7 @@ const START = readFixture({
       ],
     },
   ],
-} as DocumentFile);
+});
 
 // Anchors comment `id` on `text`.
 function comment(editor: HeadlessEditor, text: string, id: string): void {

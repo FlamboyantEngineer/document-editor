@@ -102,7 +102,9 @@ test.describe('the layout engine on the pages', () => {
     await page.keyboard.press('End');
     await page.keyboard.type(' and some more words to lay out on the lines of this paragraph');
     await page.evaluate(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 100);
+      });
       return window.stressLab.whenSettled();
     });
     const after = await readLines(page);
@@ -129,7 +131,9 @@ test.describe('the layout engine on the pages', () => {
     await page.keyboard.type('שלום עולם ');
     const settle = () =>
       page.evaluate(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 100));
+        await new Promise((resolve) => {
+          setTimeout(resolve, 100);
+        });
         return window.stressLab.whenSettled();
       });
     await settle();
@@ -525,7 +529,9 @@ test.describe('served fonts', () => {
 test.describe('editing on the engine lines', () => {
   const settle = (page: Page) =>
     page.evaluate(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 100);
+      });
       return window.stressLab.whenSettled();
     });
 

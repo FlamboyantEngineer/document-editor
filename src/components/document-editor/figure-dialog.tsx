@@ -49,8 +49,8 @@ type FigureType = 'image' | 'diagram';
 // What the figure dialog edits, from the figure selected or empty.
 function figureFields(node: ProseMirrorNode | null, figureType: FigureType) {
   const attrs = (node?.attrs ?? {}) as Record<string, unknown>;
-  const text = (name: string) => (typeof attrs[name] === 'string' ? (attrs[name] as string) : '');
-  const side = (name: string) => (typeof attrs[name] === 'number' ? (attrs[name] as number) : null);
+  const text = (name: string) => (typeof attrs[name] === 'string' ? attrs[name] : '');
+  const side = (name: string) => (typeof attrs[name] === 'number' ? attrs[name] : null);
   const asset: FigureAsset | null = text('fileAssetId')
     ? { fileAssetId: text('fileAssetId'), snapshotId: text('snapshotId') }
     : null;

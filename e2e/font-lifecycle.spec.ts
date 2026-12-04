@@ -90,7 +90,12 @@ test.describe('a fonts adapter replaced while the editor shows', () => {
       const { asked, answered } = window.regressionLab.fontRequests();
       return asked > 0 && asked === answered;
     });
-    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(null))));
+    await page.evaluate(
+      () =>
+        new Promise((done) => {
+          requestAnimationFrame(() => done(null));
+        }),
+    );
     expect(await lineCount(page)).toBe(fresh);
     expect(await textWidth(page, '.lab-document-editor')).toBeCloseTo(freshWidth ?? 0, 1);
     // Only the new adapter's faces are in the document: four of each served family.

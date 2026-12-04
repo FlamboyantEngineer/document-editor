@@ -113,7 +113,7 @@ function over(base: TextSettings | null | undefined, top: TextSettings): TextSet
   const merged: Record<string, unknown> = { ...base };
   for (const [key, value] of Object.entries(top))
     if (value !== null && value !== undefined) merged[key] = value;
-  return merged as TextSettings;
+  return merged;
 }
 
 interface ScopeFonts {

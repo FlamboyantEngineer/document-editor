@@ -74,7 +74,10 @@ function writer(start: Node, doc: Y.Doc, name: string) {
   });
 }
 
-const settle = () => new Promise<void>((resolve) => queueMicrotask(resolve));
+const settle = () =>
+  new Promise<void>((resolve) => {
+    queueMicrotask(resolve);
+  });
 
 async function room() {
   const start = withElementIds(

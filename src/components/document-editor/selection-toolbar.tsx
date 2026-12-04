@@ -261,7 +261,7 @@ export const DocumentSelectionToolbar = memo(function DocumentSelectionToolbar(
       rowRef={row}
       onFocus={() => setInside(true)}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setInside(false);
+        if (!event.currentTarget.contains(event.relatedTarget)) setInside(false);
       }}
       onDismiss={() => {
         setDismissed(key);

@@ -84,7 +84,7 @@ test.describe('a code line longer than a page', () => {
             ],
           },
         ],
-      } as Parameters<RegressionProbe['load']>[0]);
+      });
     }, code);
     await waitForLab(page);
     await page.evaluate(() => window.stressLab.whenSettled());

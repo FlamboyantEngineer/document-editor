@@ -8,7 +8,7 @@ import * as Y from '@y/y';
 import { joinBackward, setBlockType, splitBlock } from 'prosemirror-commands';
 import type { MarkType, Node } from 'prosemirror-model';
 import { liftListItem, sinkListItem, wrapInList } from 'prosemirror-schema-list';
-import { type Command, EditorState } from 'prosemirror-state';
+import { EditorState } from 'prosemirror-state';
 import { AddMarkStep, ReplaceStep, Transform } from 'prosemirror-transform';
 import { describe, expect, it } from 'vitest';
 import { readFixture } from '../../test/collab-fixtures.js';
@@ -62,7 +62,7 @@ describe('changes replayed on the flowing layout', () => {
   ] as const)(
     'DOCE-COLLAB-6.10 replays %s, carets following the text',
     (_name, command, at, kept) => {
-      const b = afterCommand(command as Command, at);
+      const b = afterCommand(command, at);
       const tr = replayed(START, b);
       expect(tr.doc.toJSON()).toEqual(b.toJSON());
       expect(tr.mapping.map(positionOf(START, kept))).toBe(positionOf(b, kept));
@@ -127,7 +127,7 @@ describe('changes replayed on the flowing layout', () => {
         content: inside ? [quote, pageBreak] : [quote],
       };
       const content = inside ? [blockquote, after] : [blockquote, pageBreak, after];
-      return readFixture({ formatVersion: 1, sections: [{ name: null, content }] } as DocumentFile);
+      return readFixture({ formatVersion: 1, sections: [{ name: null, content }] });
     };
     const [a, b] = [quoted(false), quoted(true)];
     expect(replayed(a, b).doc.toJSON()).toEqual(b.toJSON());

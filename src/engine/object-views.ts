@@ -45,7 +45,7 @@ function codeView(
   const spec = node.type.spec.toDOM?.(node);
   if (!spec) throw new Error(`${node.type.name} has no markup`);
   const { dom, contentDOM } = DOMSerializer.renderSpec(owner, spec);
-  const element = dom as HTMLElement;
+  const element = dom;
   const pre = element.tagName === 'PRE' ? element : element.querySelector('pre');
   const code = pre?.querySelector('code');
   const gutter = owner.createElement('span');

@@ -8,7 +8,7 @@ async function labGeist() {
   const harfBuzz = await createHarfBuzz(harfBuzzWasm());
   const [file] = referenceFaces();
   if (!file) throw new Error('no reference face');
-  return harfBuzz.createFace(await readWoff(file.bytes as Uint8Array<ArrayBuffer>));
+  return harfBuzz.createFace(await readWoff(file.bytes));
 }
 
 describe('HarfBuzz', () => {

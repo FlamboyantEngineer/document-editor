@@ -95,7 +95,10 @@ function pair(options: { manual?: boolean } = {}, content = start()) {
   return { a, b, sync };
 }
 
-const settle = () => new Promise<void>((resolve) => queueMicrotask(resolve));
+const settle = () =>
+  new Promise<void>((resolve) => {
+    queueMicrotask(resolve);
+  });
 
 function expectConverged(...editors: HeadlessEditor[]) {
   const [first] = editors;

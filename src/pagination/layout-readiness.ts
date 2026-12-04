@@ -80,7 +80,9 @@ export function createLayoutReadiness({ schedule, onChange }: LayoutReadinessOpt
     /** Resolves with `settled` or `failed` once no layout is pending. */
     whenSettled(): Promise<LayoutState> {
       if (state !== 'pending') return Promise.resolve(state);
-      return new Promise((resolve) => waiting.push(resolve));
+      return new Promise((resolve) => {
+        waiting.push(resolve);
+      });
     },
     destroy() {
       if (destroyed) return;

@@ -48,20 +48,19 @@ afterEach(async () => {
   await Promise.all(servers.splice(0).map((server) => server.close()));
 });
 
-const file = (count: number): DocumentFile =>
-  ({
-    formatVersion: 1,
-    sections: [
-      {
-        name: null,
-        content: Array.from({ length: count }, (_, index) => ({
-          type: 'paragraph',
-          attrs: { id: `p${String(index)}` },
-          content: [{ type: 'text', text: `Paragraph ${String(index)} of the sample text.` }],
-        })),
-      },
-    ],
-  }) as DocumentFile;
+const file = (count: number): DocumentFile => ({
+  formatVersion: 1,
+  sections: [
+    {
+      name: null,
+      content: Array.from({ length: count }, (_, index) => ({
+        type: 'paragraph',
+        attrs: { id: `p${String(index)}` },
+        content: [{ type: 'text', text: `Paragraph ${String(index)} of the sample text.` }],
+      })),
+    },
+  ],
+});
 
 const counter = () => {
   let next = 0;
@@ -69,7 +68,10 @@ const counter = () => {
 };
 
 const settle = async () => {
-  for (let round = 0; round < 5; round += 1) await new Promise((done) => setImmediate(done));
+  for (let round = 0; round < 5; round += 1)
+    await new Promise((done) => {
+      setImmediate(done);
+    });
 };
 
 // A room server whose rules open the change guard, with a room seeded by the host.

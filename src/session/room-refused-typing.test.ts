@@ -1,7 +1,6 @@
 // A writer who may only suggest types inside their own pending insertion while another reader
 // rejects it; the room refuses the typing as a conflict, and the session writes it again as a new
 // pending insertion of theirs once it reloads (DOCE-SESSION-3.11, DOCE-SUGGESTIONS-2.11).
-import type * as Y from '@y/y';
 import { EditorState, type Transaction } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -57,7 +56,7 @@ function guardedRoom() {
     documents: [{ id: 'doc', content: DOCUMENT }],
     rules: {
       openGuard: (shadow) =>
-        openRoomChangeGuard(shadow as Y.Doc, {
+        openRoomChangeGuard(shadow, {
           schema: documentSchema,
           permissions: (actor) => (actor.id === 'grace' ? SUGGESTER : EDITOR),
         }),

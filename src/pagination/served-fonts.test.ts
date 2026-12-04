@@ -292,11 +292,15 @@ describe('loadPagesFonts', () => {
     context.font = '16px "Lab Geist"';
     expect(served.reserve('\u0628', context.font)).toBe(16);
     context.measureText('a☃');
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
     expect(told).toEqual([{ characters: 'ب☃', scripts: ['Arabic', 'Common'] }]);
     served.destroy();
     served.reserve('\u062a', context.font);
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
     expect(told).toHaveLength(1);
   });
 
@@ -395,7 +399,9 @@ describe('loadPagesFonts', () => {
     const fonts = fontAdapter((families, { signal }) => {
       if (!families.includes('Lab Geist Mono')) return Promise.resolve(ok(filesOf(families)));
       if (signal) signals.push(signal);
-      return new Promise(() => undefined);
+      return new Promise(() => {
+        // Never settles.
+      });
     });
     const served = await loadPagesFonts(fonts, ['Lab Geist'], { doc });
     if (served.phase !== 'pretext') throw new Error('not served');
@@ -793,12 +799,16 @@ describe('widths that follow the served faces', () => {
     expect(told).toHaveBeenCalledTimes(1);
     // A new width source for the new faces; the one before holds nothing.
     expect(served.measureContext).not.toBe(before);
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
     expect(forgetMeasureContext(before)).toBe(0);
     const now = served.measureContext;
     measureWith(now);
     served.destroy();
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
     expect(forgetMeasureContext(now)).toBe(0);
     // The other editor's widths stay.
     expect(forgetMeasureContext(other.measureContext)).toBe(1);

@@ -6,7 +6,12 @@ import type { Locator, Page } from '@playwright/test';
 import { expect } from './fixtures.js';
 
 const nextFrame = (page: Page) =>
-  page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+  page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        requestAnimationFrame(resolve);
+      }),
+  );
 
 /**
  * Presses a control once it stands still in view, holds it two frames, checking that it stays
@@ -17,7 +22,12 @@ export async function holdPress(page: Page, control: Locator): Promise<void> {
   // Once the cards have stopped moving to their places (the sheet eases them there).
   let box = await control.boundingBox();
   await expect(async () => {
-    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(resolve, 100);
+        }),
+    );
     const now = await control.boundingBox();
     const settled = now?.y === box?.y;
     box = now;

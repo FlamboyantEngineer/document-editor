@@ -33,7 +33,10 @@ const FILE: DocumentFile = {
   ],
 };
 
-const settle = () => new Promise<void>((resolve) => queueMicrotask(resolve));
+const settle = () =>
+  new Promise<void>((resolve) => {
+    queueMicrotask(resolve);
+  });
 
 const strong = () => {
   const type = documentSchema.marks['strong'];

@@ -55,7 +55,9 @@ describe('DocumentSessionBoundary', () => {
     const editor = await screen.findByRole('textbox', { name: 'Report' });
     expect(editor).toHaveTextContent('Hello');
     // What the editor derives on opening, such as heading levels, is not a change to save.
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
     const versions = await host.versions?.list('doc');
     expect(versions?.ok && versions.value).toHaveLength(1);
     // The pages, drawn in a view of their own once laid out (DOCE-EDITOR-1.8), take the typing.
@@ -136,7 +138,9 @@ describe('DocumentSessionBoundary', () => {
     });
     render(<Host host={host} documentId="doc" />);
     await screen.findByRole('textbox', { name: 'Report' });
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
     await user.click(screen.getByRole('textbox', { name: 'Report' }));
     await user.keyboard('!');
     await vi.waitFor(async () => {

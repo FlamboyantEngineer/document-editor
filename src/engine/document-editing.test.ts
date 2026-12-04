@@ -391,11 +391,11 @@ describe('the editing extension', () => {
       ],
     };
     let state = stateAt(read(table, paragraph('After')), 'After');
-    state = run(state, keys.Backspace as Command);
+    state = run(state, keys.Backspace);
     // The table is selected whole, as cells, and still there; the next press deletes it.
     expect(state.selection.empty).toBe(false);
     expect(state.doc.textBetween(state.selection.from, state.selection.to)).toBe('Cell');
-    state = run(state, keys.Backspace as Command);
+    state = run(state, keys.Backspace);
     expect(state.doc.textBetween(0, state.doc.content.size)).toBe('After');
   });
 
@@ -412,7 +412,7 @@ describe('the editing extension', () => {
     const entry = state.selection.$from.parent;
     expect(entry.type.name).toBe('footnote_entry');
     for (const key of ['Enter', 'Shift-Enter', 'Backspace'] as const) {
-      const next = run(state, keys[key] as Command);
+      const next = run(state, keys[key]);
       expect(next.doc.eq(state.doc)).toBe(true);
     }
   });

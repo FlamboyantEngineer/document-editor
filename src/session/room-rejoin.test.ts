@@ -1,6 +1,5 @@
 // A room session after the room cut the reader off for a change outside their rights: the status
 // says so, nothing reconnects by itself, and saving opens the room again (DOCE-SESSION-3.12).
-import type * as Y from '@y/y';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { createSessionRooms, type SessionRooms } from '../../test/session-rooms.js';
@@ -47,7 +46,7 @@ function openRefusable(notices: RoomReloadNotice[]) {
     documents: [{ id: 'doc', content: DOCUMENT }],
     rules: {
       openGuard: (shadow) =>
-        openRoomChangeGuard(shadow as Y.Doc, {
+        openRoomChangeGuard(shadow, {
           schema: documentSchema,
           permissions: () => SUGGEST_ONLY,
         }),
@@ -87,7 +86,9 @@ describe('DOCE-SESSION-3.12 a room session after a refusal for the reader’s ri
       kind: 'denied',
       message: 'unauthorized-write',
     });
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 100);
+    });
     // Nothing reconnects by itself, so a writer the room keeps refusing cannot loop.
     expect(opened.providers).toHaveLength(1);
     expect(opened.providers[0]?.getState().refusal).toBe('unauthorized-write');

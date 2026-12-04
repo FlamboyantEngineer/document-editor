@@ -53,7 +53,10 @@ const refill = () =>
   });
 
 const settle = async () => {
-  for (let round = 0; round < 3; round += 1) await new Promise((done) => setImmediate(done));
+  for (let round = 0; round < 3; round += 1)
+    await new Promise((done) => {
+      setImmediate(done);
+    });
 };
 
 // Inserts a variable at the end of a paragraph, as a writer does from the menu.

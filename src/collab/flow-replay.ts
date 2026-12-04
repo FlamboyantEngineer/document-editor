@@ -182,7 +182,7 @@ function blockChange({ block, ops }: Touch): AnyDelta {
 // the flow it held.
 function changedContent(replay: FlowReplay, change: AnyDelta): Fragment {
   const { node, schema, shared } = replay;
-  const id = typeof node.attrs['dataId'] === 'string' ? (node.attrs['dataId'] as string) : null;
+  const id = typeof node.attrs['dataId'] === 'string' ? node.attrs['dataId'] : null;
   if (shared) {
     const value = shared.toDelta({ deep: true }) as unknown as AnyDelta;
     return flowContentOf(schema, value, { type: node.type, id, shared: () => shared });

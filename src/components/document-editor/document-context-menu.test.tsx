@@ -76,7 +76,9 @@ async function openMenu(user: ReturnType<typeof userEvent.setup>, at?: string) {
   if (text) {
     document.getSelection()?.collapse(text, 1);
     document.dispatchEvent(new Event('selectionchange'));
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 30);
+    });
   }
   await user.keyboard('{Shift>}{F10}{/Shift}');
   return screen.findByRole('menu');
@@ -333,7 +335,9 @@ describe('the menu of a read document', () => {
     const target = screen.getByText('Linked');
     const event = createEvent.contextMenu(target, { button: 2, buttons: 0 });
     fireEvent(target, event);
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
     expect(event.defaultPrevented).toBe(false);
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });

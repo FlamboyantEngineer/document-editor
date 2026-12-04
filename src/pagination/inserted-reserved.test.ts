@@ -5,7 +5,7 @@ import { documentSchema } from '../../test/document-markup.js';
 import { node, page, pagesDocument, pagesState, stubEngine } from '../../test/pages-fixtures.js';
 import { compareVersions } from '../engine/version-compare.js';
 import { versionChangeDecorations } from '../engine/version-decorations.js';
-import { type DocumentFile, readDocumentFile } from '../model/index.js';
+import { readDocumentFile } from '../model/index.js';
 import { forcedLinesKey } from './forced-lines.js';
 import { drawReservedText, insertedReservedBoxes, withReservedWords } from './inserted-reserved.js';
 import { insertedTexts } from './inserted-texts.js';
@@ -81,7 +81,7 @@ describe('inserted words on the pages', () => {
               ],
             },
           ],
-        } as unknown as DocumentFile,
+        },
         documentSchema,
       ).doc;
     const newer = stored('Keep words');

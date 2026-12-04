@@ -105,7 +105,10 @@ describe('render counts', () => {
     document.body.append(container);
     const root = createRoot(container);
     // These builds have no `act`: each step waits for React's scheduler to finish its work.
-    const settled = () => new Promise((resolve) => setTimeout(resolve, 20));
+    const settled = () =>
+      new Promise((resolve) => {
+        setTimeout(resolve, 20);
+      });
     try {
       const mounted = await countCommits(async () => {
         root.render(production.createElement(BuildTree));

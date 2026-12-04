@@ -115,7 +115,10 @@ function source(answers: {
   return adapter;
 }
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+const settle = () =>
+  new Promise((resolve) => {
+    setTimeout(resolve, 5);
+  });
 
 function viewOf(state: EditorState) {
   return new EditorView(document.createElement('div'), { state });

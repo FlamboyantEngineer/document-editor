@@ -174,7 +174,12 @@ describe('starting the projection', () => {
       schedule: () => () => undefined,
       dispatch: () => undefined,
       onProjection: () => undefined,
-      textLayout: { template: () => BASE_TEMPLATE, fonts: new Promise<never>(() => undefined) },
+      textLayout: {
+        template: () => BASE_TEMPLATE,
+        fonts: new Promise<never>(() => {
+          // Never settles.
+        }),
+      },
     });
     expect(projection.stats().layouts).toBe(0);
     expect(projection.layoutState()).toBe('pending');
@@ -357,7 +362,9 @@ describe('a change the host rewrites', () => {
       },
     });
     // The room takes the element ids the canonical state's seed gave it on the next microtask.
-    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0);
+    });
     drain();
     return { projection, drain, sent, taken };
   }

@@ -54,7 +54,12 @@ describe('printSnapshot', () => {
   });
 
   it('DOCE-EDITOR-6.26 prints nothing when the page is not ready in time', async () => {
-    const { page, calls } = fakePage(() => new Promise(() => undefined));
+    const { page, calls } = fakePage(
+      () =>
+        new Promise(() => {
+          // Never settles.
+        }),
+    );
     expect(await printSnapshot(page, '<p>Hi</p>', { timeout: 10 })).toEqual({
       ok: false,
       reason: 'timeout',
@@ -65,7 +70,10 @@ describe('printSnapshot', () => {
     let finishLoad = () => {};
     const { page, calls } = fakePage(
       () => Promise.resolve({ failed: [] }),
-      () => new Promise<void>((resolve) => (finishLoad = resolve)),
+      () =>
+        new Promise<void>((resolve) => {
+          finishLoad = resolve;
+        }),
     );
     await expect(printSnapshot(page, '<p>Hi</p>', { timeout: 5 })).resolves.toEqual({
       ok: false,
@@ -80,8 +88,14 @@ describe('printSnapshot', () => {
     vi.useFakeTimers();
     try {
       const { page, calls } = fakePage(
-        () => new Promise((resolve) => setTimeout(() => resolve({ failed: [] }), 6)),
-        () => new Promise<void>((resolve) => setTimeout(resolve, 6)),
+        () =>
+          new Promise((resolve) => {
+            setTimeout(() => resolve({ failed: [] }), 6);
+          }),
+        () =>
+          new Promise<void>((resolve) => {
+            setTimeout(resolve, 6);
+          }),
       );
       const print = printSnapshot(page, '<p>Hi</p>', { timeout: 10 });
       await vi.advanceTimersByTimeAsync(10);

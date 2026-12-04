@@ -115,7 +115,9 @@ describe('the editor state for a host component', () => {
     await waitFor(() => expect(draws.at(-1)).toBe('function object function'));
     const settled = draws.length;
     for (const text of ['text', 'lain', 'Bold', 'plain']) move(text);
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
     expect(draws.length).toBe(settled);
   });
 
@@ -185,13 +187,17 @@ describe('the editor state for a host component', () => {
     }
     render(<Editor />);
     await waitFor(() => expect(draws.length).toBeGreaterThan(0));
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
     for (const text of ['text', 'lain', 'Bold']) {
       const before = draws.length;
       move(text);
       const at = String(startOf(initial(), text) + 1);
       await waitFor(() => expect(screen.getByRole('status', { name: 'At' })).toHaveTextContent(at));
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 20);
+      });
       // The store draws it once for the state.
       expect(draws.slice(before)).toEqual([at]);
     }
@@ -230,7 +236,9 @@ describe('the editor state for a host component', () => {
     await waitFor(() => expect(draws.length).toBeGreaterThan(0));
     const settled = draws.length;
     for (const text of ['text', 'lain', 'Bold']) move(text);
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
     expect(draws.length).toBe(settled);
     expect(draws.at(-1)).toMatchObject({ comments: { documentId: 'doc' } });
   });

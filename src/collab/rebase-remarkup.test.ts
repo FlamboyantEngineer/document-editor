@@ -24,7 +24,7 @@ const BASE = readFixture({
       ],
     },
   ],
-} as DocumentFile);
+});
 
 const startOf = (doc: Node, text: string) => {
   let found = -1;
@@ -81,7 +81,7 @@ const MOVED = readFixture({
       ],
     },
   ],
-} as DocumentFile);
+});
 
 // The shared steps as a replay reads them: one replacement of the run from 'one' to the list, with
 // 'one' wrapped in a quote and 'three' lifted out of its list, its text kept in place.
@@ -134,7 +134,7 @@ describe('letters a replaced run only happens to share (DOCE-COLLAB-4.8)', () =>
   const BEFORE = readFixture({
     formatVersion: 1,
     sections: [{ name: null, content: [para('c0000001', 'hello word'), para('c0000002', 'x')] }],
-  } as DocumentFile);
+  });
 
   it('keeps a letter another writer typed out of a local deletion of a word they deleted', () => {
     const hello = startOf(BEFORE, 'hello word');
@@ -224,7 +224,7 @@ describe('a local join whose ends another writer split apart (DOCE-COLLAB-4.13)'
     sections: [
       { name: null, content: [para('g0000001', 'aaaa bbbb cccc'), para('g0000002', 'dddd')] },
     ],
-  } as DocumentFile);
+  });
   const begins = (doc: Node, text: string) => {
     let found = -1;
     doc.descendants((node, pos) => {
@@ -386,7 +386,7 @@ describe('a local deletion of the writer’s own typing between texts another wr
           ],
         },
       ],
-    } as DocumentFile);
+    });
     const text = startOf(base, 'abcdef') + 1;
     const local = new Transform(base)
       .insert(text + 3, schema.text('MN'))
@@ -417,7 +417,7 @@ describe('typing made again in a block whose text another writer replaced (DOCE-
           ],
         },
       ],
-    } as DocumentFile);
+    });
     const text = startOf(base, 'abcdef') + 1;
     const local = new Transform(base)
       .insert(text + 4, schema.text('PQ'))
@@ -449,7 +449,7 @@ describe('a local split in typing whose block another writer deleted (DOCE-COLLA
           ],
         },
       ],
-    } as DocumentFile);
+    });
     const empty = startOf(base, 'one') + 5;
     const local = new Transform(base)
       .insert(empty + 1, schema.text('abcdef'))
@@ -482,7 +482,7 @@ describe('typing inside text another writer deleted from its block (DOCE-COLLAB-
           ],
         },
       ],
-    } as DocumentFile);
+    });
     const text = startOf(base, 'Item with abc a word after') + 1;
     const local = new Transform(base).insert(text + 4, schema.text('Q')).steps;
     const shared = new Transform(base).delete(text, text + 16).steps;

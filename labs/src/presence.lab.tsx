@@ -25,7 +25,6 @@ import {
   createAwarenessPresence,
   createCollabSync,
   documentToYjs,
-  type PresenceAwareness,
 } from '../../src/collab/index.js';
 import { ConnectionStatus, DocumentEditor, DocumentPresence } from '../../src/components/index.js';
 import { createDocumentEditing, createPresence } from '../../src/engine/index.js';
@@ -200,7 +199,7 @@ function createPersonState({ person, provider, bound }: PersonDocumentProps): Ed
   if (bound) {
     plugins.push(
       createAwarenessPresence({
-        awareness: provider.awareness as unknown as PresenceAwareness,
+        awareness: provider.awareness,
         user: person,
         idleAfter: 30_000,
       }),

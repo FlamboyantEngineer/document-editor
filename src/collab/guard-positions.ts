@@ -144,7 +144,7 @@ function typeAt(flow: Y.Type, index: number): Y.Type {
   const unit = unitAt(flow, index);
   const content = unit?.item.content;
   if (!(content instanceof Y.ContentType)) throw new Error('Missing shared child.');
-  return content.type as Y.Type;
+  return content.type;
 }
 
 // A flow place (DOCE-COLLAB-6.10): every block of the container's content, through its wrappers,

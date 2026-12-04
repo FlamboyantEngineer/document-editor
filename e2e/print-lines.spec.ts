@@ -204,7 +204,9 @@ test('DOCE-PAGINATION-13.10 DOCE-PAGINATION-9.16 prints and views the layout in 
     .locator('.lab-document-editor')
     .evaluate((editor) => editor.setAttribute('lang', 'de'));
   await page.evaluate(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 100);
+    });
     return window.stressLab.whenSettled();
   });
   expect(await page.evaluate(() => window.regressionLab.layout()?.language)).toBe('tr');

@@ -78,7 +78,9 @@ describe('typing in a block split across pages', () => {
     drain();
     expect(projection.stats().layouts).toBe(layouts);
     // The pause lays the split quote out again, with the quote the probe laid out: once in all.
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 200);
+    });
     drain();
     expect(projection.stats().layouts).toBe(layouts + 1);
     expect(engine.stats().laid - laid).toBe(1);
@@ -94,7 +96,9 @@ describe('typing in a block split across pages', () => {
       settle: 5,
     });
     drain();
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 20);
+    });
     drain();
     const layouts = projection.stats().layouts;
     const measured = vi.spyOn(engine, 'measureBlock');
@@ -113,7 +117,9 @@ describe('typing in a block split across pages', () => {
       keystroke(index);
       drain();
       if (index % 50 === 49) {
-        await new Promise((resolve) => setTimeout(resolve, 20));
+        await new Promise((resolve) => {
+          setTimeout(resolve, 20);
+        });
         drain();
       }
     }

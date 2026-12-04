@@ -20,7 +20,6 @@ import {
 import { documentSchema as schema } from '../../test/document-markup.js';
 import { positionOf } from '../../test/flow-edits.js';
 import { assignElementIds } from '../engine/element-ids.js';
-import type { DocumentFile } from '../model/index.js';
 
 const paragraph = (id: string, text: string) => ({
   type: 'paragraph',
@@ -41,7 +40,7 @@ const START = readFixture({
       ],
     },
   ],
-} as DocumentFile);
+});
 
 const WORDS = 'zero nil one two three four five six alpha beta omega psi'.split(' ');
 
@@ -127,7 +126,7 @@ describe('structure changed at once on the flowing layout', () => {
     ] as [number, number][]) {
       for (const adaFirst of [true, false]) {
         const tag = `ids ${ids.join(',')}, ${adaFirst ? 'first' : 'second'} edit first`;
-        const { room, docs } = together([one as string, other as string], { ids, adaFirst });
+        const { room, docs } = together([one, other], { ids, adaFirst });
         for (const doc of docs) expect(textOf(doc), tag).toBe(textOf(room));
         const text = textOf(room);
         // A join glues two words, so words are found by search, not by splitting.

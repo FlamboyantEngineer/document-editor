@@ -668,7 +668,7 @@ const TEMPLATE_ID = 'random-document';
 
 function baseTemplate(draw: Draw): TemplateFile {
   const styles = { paragraph: { alignment: draw.pick(ALIGNMENTS) }, custom: CUSTOM_STYLES };
-  return { formatVersion: 1, id: TEMPLATE_ID, parent: 'regression-base', styles } as TemplateFile;
+  return { formatVersion: 1, id: TEMPLATE_ID, parent: 'regression-base', styles };
 }
 
 // The blocks shared out between the template's sections, in order, each with at least one.

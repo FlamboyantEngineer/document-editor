@@ -15,7 +15,7 @@ export function installEditorDom(): void {
     document.elementFromPoint ??= () => document.body;
     Document.prototype.elementFromPoint ??= () => document.body;
     Range.prototype.getClientRects ??= () =>
-      Object.assign([emptyRect()], { item: () => emptyRect() }) as unknown as DOMRectList;
+      Object.assign([emptyRect()], { item: () => emptyRect() });
     Range.prototype.getBoundingClientRect ??= emptyRect;
   });
 }

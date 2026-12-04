@@ -54,7 +54,9 @@ async function open(page: Page, name: RegressionDocumentName, zoom: number) {
   // Every page on forced lines, not only those near the screen (DOCE-PAGINATION-11.6).
   await page.evaluate(async () => {
     window.regressionLab.drawAllLines(true);
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 100);
+    });
     await document.fonts.ready;
     return window.stressLab.whenSettled();
   });
@@ -141,7 +143,9 @@ test.describe('DOCE-LABS-8.13 planned region rooms are the drawn ones', () => {
     await page.evaluate(
       async ([doc, tpl]) => {
         window.regressionLab.load(doc as never, tpl as never);
-        await new Promise((resolve) => setTimeout(resolve, 100));
+        await new Promise((resolve) => {
+          setTimeout(resolve, 100);
+        });
         window.regressionLab.drawAllLines(true);
         await document.fonts.ready;
         return window.stressLab.whenSettled();

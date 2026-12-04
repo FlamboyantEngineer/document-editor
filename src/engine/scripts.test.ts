@@ -157,7 +157,10 @@ describe('script blocks', () => {
     let release: () => void = () => undefined;
     const slow = {
       run: async ({ source }: { source: string }) => {
-        if (source === 'slow') await new Promise<void>((resolve) => (release = resolve));
+        if (source === 'slow')
+          await new Promise<void>((resolve) => {
+            release = resolve;
+          });
         return runner.run({ source });
       },
     };
@@ -180,7 +183,9 @@ describe('script blocks', () => {
       inputsKey: () => Promise.resolve({ ok: true as const, value: inputs }),
       run: async ({ source }: { source: string }) => {
         const read = inputs;
-        await new Promise<void>((resolve) => (release = resolve));
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
         const ran = await runner.run({ source });
         return ran.ok ? { ...ran, value: { ...ran.value, provenance: { inputs: read } } } : ran;
       },
@@ -188,13 +193,17 @@ describe('script blocks', () => {
     const view = viewWith('one');
     const changed = runScripts(view, keyed);
     await vi.waitFor(() => expect(scriptsState(view.state).running.size).toBe(1));
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
     inputs = 'k2';
     release();
     expect(await changed).toEqual([]);
     expect(outputText(view)).toBe('');
     const kept = runScripts(view, keyed);
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
     release();
     await kept;
     expect(outputText(view)).toBe('Ran one');
@@ -377,7 +386,9 @@ describe('script blocks', () => {
     let release: () => void = () => undefined;
     const slow = {
       run: async ({ source }: { source: string }) => {
-        await new Promise<void>((resolve) => (release = resolve));
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
         return runner.run({ source });
       },
     };
@@ -385,7 +396,9 @@ describe('script blocks', () => {
     const view = viewWith('one');
     view.setProps({ editable: () => editable });
     const readOnly = runScripts(view, slow);
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
     editable = false;
     view.setProps({ editable: () => editable });
     release();
@@ -394,7 +407,9 @@ describe('script blocks', () => {
     editable = true;
     view.setProps({ editable: () => editable });
     const swapped = runScripts(view, slow);
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
     const other = viewWith('one');
     view.updateState(other.state);
     release();

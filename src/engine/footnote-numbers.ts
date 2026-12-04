@@ -168,7 +168,7 @@ function numberedView(numberIn: (dom: HTMLElement) => HTMLElement | null): NodeV
     const toDOM = node.type.spec.toDOM;
     const spec: DOMOutputSpec = toDOM ? toDOM(node) : ['span', 0];
     const rendered = DOMSerializer.renderSpec(view.dom.ownerDocument, spec);
-    const dom = rendered.dom as HTMLElement;
+    const dom = rendered.dom;
     const parts = { number: numberIn(dom), tooltip: tooltipOf(node) };
     let current = node;
     const show = (decorations: readonly Decoration[]) => showNumber(dom, parts, decorations);

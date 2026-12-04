@@ -271,9 +271,9 @@ function Lab() {
         // As a host's font loading does, it gives up after `timeout`, with no family loaded.
         const wait = { load: 0, slow: 2000, late: 8000 }[fontBehaviour];
         const loaded = wait <= timeout ? families : [];
-        return new Promise((resolve) =>
-          setTimeout(() => resolve({ ok: true, value: loaded }), Math.min(wait, timeout)),
-        );
+        return new Promise((resolve) => {
+          setTimeout(() => resolve({ ok: true, value: loaded }), Math.min(wait, timeout));
+        });
       },
     }),
     // A new adapter is a new font request, which the editor makes again.

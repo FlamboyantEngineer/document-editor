@@ -46,7 +46,7 @@ describe('withRegionChange', () => {
       formatVersion: 1,
       id: 'plain',
       sections: [{ name: 'annex', header: { inherit: false } }],
-    } as TemplateFile;
+    };
     const next = withRegionChange(template, change);
     expect(next.sections?.[0]?.header?.content).toEqual(CONTENT);
     expect(next.header).toBeUndefined();
@@ -57,7 +57,7 @@ describe('withRegionChange', () => {
       formatVersion: 1,
       id: 'plain',
       sections: [{ name: 'annex', header: { inherit: true, content: [] } }],
-    } as TemplateFile;
+    };
     const next = withRegionChange(template, change);
     expect(next.header?.content).toEqual(CONTENT);
     expect(next.sections?.[0]?.header?.content).toEqual([]);

@@ -110,7 +110,7 @@ function guardedRooms(content: DocumentFile = DOCUMENT) {
     documents: [{ id: 'doc', content }],
     rules: {
       openGuard: (shadow) =>
-        openRoomChangeGuard(shadow as Y.Doc, { schema: documentSchema, permissions: () => EDIT }),
+        openRoomChangeGuard(shadow, { schema: documentSchema, permissions: () => EDIT }),
     },
   });
   return rooms;
@@ -297,7 +297,10 @@ describe('a room that refuses a change for its merge', () => {
     const load = templates.load.bind(templates);
     const held: (() => void)[] = [];
     templates.load = async (...args) => {
-      if (args[0] === next.id) await new Promise<void>((resolve) => held.push(resolve));
+      if (args[0] === next.id)
+        await new Promise<void>((resolve) => {
+          held.push(resolve);
+        });
       return load(...args);
     };
     const session = createDocumentSession({
@@ -742,7 +745,10 @@ describe('a room that refuses a change for its merge', () => {
     await Promise.all([ada.ready, bob.ready]);
     const adaView = mount(ada);
     const bobView = mount(bob);
-    const pause = () => new Promise((resolve) => setTimeout(resolve, 600));
+    const pause = () =>
+      new Promise((resolve) => {
+        setTimeout(resolve, 600);
+      });
 
     room.providerOf('bob')?.disconnect();
     moveItem(adaView, 'One', 'after intro');

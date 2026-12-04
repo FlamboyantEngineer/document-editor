@@ -167,7 +167,10 @@ describe('math typeset ahead', () => {
 describe("the editing's math options", () => {
   it("DOCE-PAGINATION-10.8 waits for the editing's renderer as long as its timeout, with the host's reason", async () => {
     vi.useFakeTimers();
-    const render = () => new Promise<{ ok: true; mathml: string }>(() => undefined);
+    const render = () =>
+      new Promise<{ ok: true; mathml: string }>(() => {
+        // Never settles.
+      });
     const plugins = createDocumentEditing(documentSchema, {
       math: { render, timeout: 2000, timeoutMessage: 'The typesetter is busy' },
     });

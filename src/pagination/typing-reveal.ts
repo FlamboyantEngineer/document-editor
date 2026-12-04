@@ -15,6 +15,8 @@ interface TypingRevealOptions {
   readonly view: EditorView;
   /** Runs a callback on the next animation frame and returns how to cancel it. */
   readonly schedule: (run: () => void) => () => void;
+  /** Brings the caret into view, saying whether it found the caret; by default `revealCaret`. */
+  readonly revealCaret?: ((view: EditorView) => boolean) | undefined;
 }
 
 /** Brings the caret into view after typed keys, once a frame at most. */
@@ -27,7 +29,11 @@ export interface TypingReveal {
 }
 
 /** Brings the caret into view after the keys that type text, on the frame after them. */
-export function createTypingReveal({ view, schedule }: TypingRevealOptions): TypingReveal {
+export function createTypingReveal({
+  view,
+  schedule,
+  revealCaret: reveal = revealCaret,
+}: TypingRevealOptions): TypingReveal {
   // Whether the caret was in view when last shown, and nothing has moved the view or the pages since.
   let inView = false;
   // Whether text was typed since the pages were last laid out.
@@ -49,16 +55,16 @@ export function createTypingReveal({ view, schedule }: TypingRevealOptions): Typ
   };
   // On the frame after the key the pages are laid out for drawing anyway, so the caret's box costs
   // no layout of its own.
-  const reveal = () => {
+  const show = () => {
     cancel = null;
     if (view.isDestroyed) return;
-    inView = revealCaret(view);
+    inView = reveal(view);
     const scroller = scrollerOf(view.dom);
     watch(scroller);
     watched.top = scroller?.scrollTop ?? 0;
   };
   const request = () => {
-    cancel ??= schedule(reveal);
+    cancel ??= schedule(show);
   };
   return {
     typed() {

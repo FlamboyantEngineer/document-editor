@@ -106,7 +106,11 @@ const typesetter = { answers: true };
 /** The editing's math: the base library's typesetter, unless the lab makes it stop answering. */
 export const LAB_MATH: EditingMathOptions = {
   render: (source, options) =>
-    typesetter.answers ? renderKatexMath(source, options) : new Promise(() => undefined),
+    typesetter.answers
+      ? renderKatexMath(source, options)
+      : new Promise(() => {
+          // Never settles.
+        }),
   timeout: 3000,
   timeoutMessage: 'The lab typesetter did not answer',
 };
