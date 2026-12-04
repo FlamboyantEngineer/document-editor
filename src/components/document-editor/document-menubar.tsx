@@ -14,7 +14,13 @@ import {
   menubarMenus,
 } from './menubar-menus.js';
 import { builtInToolbarGroups } from './toolbar-groups.js';
-import { ALL_OPTIONAL, sameBasics, toolbarBasics } from './toolbar-items.js';
+import {
+  ALL_OPTIONAL,
+  arrangeToolbar,
+  sameBasics,
+  toolbarBasics,
+  type ToolbarItem,
+} from './toolbar-items.js';
 
 const hooks = createHooks('document-editor', ['menubar']);
 
@@ -56,11 +62,14 @@ export const DocumentMenubar = memo(function DocumentMenubar({
   features,
   options,
   menus,
+  toolbarItems,
 }: {
   templateStyle: Readonly<Record<string, string>>;
   features: InsertFeatures;
   options: DocumentMenubarOptions;
   menus: Omit<MenubarFeatures, 'groups'>;
+  /** The host's toolbar items, which the menus offer in their groups' menus too. */
+  toolbarItems?: readonly ToolbarItem[] | undefined;
 }) {
   const basics = useEditorPart(toolbarBasics, sameBasics);
   const facts = useEditorPart(modeFacts, sameFacts);
@@ -69,15 +78,18 @@ export const DocumentMenubar = memo(function DocumentMenubar({
   const built = useMemo(() => {
     const context = read();
     if (!basics || !facts || !context) return null;
-    const groups = builtInToolbarGroups(basics.schema, basics.labels, {
+    // The host's items join their groups as on the toolbar; its arrangement of the toolbar, which
+    // makes room there, leaves the menus whole.
+    const builtIn = builtInToolbarGroups(basics.schema, basics.labels, {
       templateStyle,
       features,
       shortcuts: basics.shortcuts,
       shell,
       optional: ALL_OPTIONAL,
     });
+    const groups = arrangeToolbar(builtIn, { items: toolbarItems });
     return { labels: basics.labels, menus: menubarMenus(context, { ...menus, groups }, options) };
-  }, [basics, facts, read, templateStyle, features, shell, menus, options]);
+  }, [basics, facts, read, templateStyle, features, shell, menus, options, toolbarItems]);
   // The menu open now, as the bar reports it: while one is, the bar draws again for each state, so
   // the open menu builds its entries from it; with every menu closed, the states draw nothing. The
   // base library reports no close for a menu that leaves the bar while open, so an id no longer

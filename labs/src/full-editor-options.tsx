@@ -161,6 +161,7 @@ export const reportingPins = (
   exports: ExportsAdapter,
   onRun: (pin: string) => void,
 ): ExportsAdapter => ({
+  ...exports,
   entries: exports.entries.map((entry) => ({
     ...entry,
     run: (request) => {

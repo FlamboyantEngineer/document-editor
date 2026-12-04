@@ -14,6 +14,7 @@ const context = createEditorContext(null, EditorState.create({ schema: documentS
 const exports = (run: DocumentExports['run']): DocumentExports => ({
   entries: [{ id: 'pdf', label: 'PDF', isRunning: false }],
   run,
+  print: null,
 });
 
 describe('document menu', () => {

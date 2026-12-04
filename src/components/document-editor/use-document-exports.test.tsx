@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
 import { TEST_FONTS } from '../../../test/served-fonts.js';
-import { createDocumentEditing } from '../../engine/index.js';
+import { createDocumentEditing, type ShortcutOverrides } from '../../engine/index.js';
 import type { DocumentExport, ExportRequest, FeedbackTone, HostResult } from '../../host/index.js';
 import {
   BASE_TEMPLATE,
@@ -19,7 +19,7 @@ import type { DocumentEditorHandle } from './editor-handle.js';
 
 installEditorDom();
 
-const initial = (layout: 'page' | 'web') =>
+const initial = (layout: 'page' | 'web', shortcuts?: ShortcutOverrides) =>
   EditorState.create({
     doc: readDocumentFile(
       {
@@ -41,7 +41,7 @@ const initial = (layout: 'page' | 'web') =>
       },
       documentSchema,
     ).doc,
-    plugins: createDocumentEditing(documentSchema),
+    plugins: createDocumentEditing(documentSchema, shortcuts ? { shortcuts } : {}),
   });
 
 // An export whose runs wait until the test ends them, recording what each was given.
@@ -61,18 +61,22 @@ function pendingExport(id: string, label: string) {
 
 function Harness({
   entries,
+  print,
+  shortcuts,
   template = BASE_TEMPLATE,
   templatePin,
   layout = 'web',
   handleRef,
 }: {
   entries: readonly DocumentExport[];
+  print?: DocumentExport;
+  shortcuts?: ShortcutOverrides;
   template?: TemplateFile;
   templatePin?: TemplatePin;
   layout?: 'page' | 'web';
   handleRef?: DocumentEditorProps['handleRef'];
 }) {
-  const [state, setState] = useState(() => initial(layout));
+  const [state, setState] = useState(() => initial(layout, shortcuts));
   const [told, setTold] = useState<string[]>([]);
   return (
     <>
@@ -84,7 +88,7 @@ function Harness({
         fonts={layout === 'page' ? TEST_FONTS : undefined}
         handleRef={handleRef}
         menubar
-        exports={{ entries }}
+        exports={{ entries, print }}
         templatePin={templatePin}
         feedback={{
           notify: ({ tone, text }: { tone: FeedbackTone; text: string }) =>
@@ -308,5 +312,80 @@ describe('File > Export', () => {
     expect(running).toHaveAttribute('aria-disabled', 'true');
     await act(async () => pdf.end({ ok: true, value: undefined }));
     await waitFor(() => expect(running).not.toHaveAttribute('aria-disabled', 'true'));
+  });
+});
+
+describe('File > Print', () => {
+  it('DOCE-EDITOR-6.38 DOCE-HOST-1.22 offers Print before Export with its key, and runs the host print', async () => {
+    const user = userEvent.setup();
+    const print = pendingExport('print', 'Print');
+    render(<Harness entries={[pendingExport('pdf', 'PDF').entry]} print={print.entry} />);
+    await user.click(screen.getByRole('menuitem', { name: 'File' }));
+    const items = await screen.findAllByRole('menuitem');
+    const entry = items.find((item) => item.textContent.startsWith('Print…'));
+    expect(entry).toHaveTextContent(/Ctrl\+P/);
+    expect(items.indexOf(entry as HTMLElement)).toBeLessThan(
+      items.findIndex((item) => item.textContent.startsWith('Export')),
+    );
+    await user.click(entry as HTMLElement);
+    await waitFor(() => expect(print.requests).toHaveLength(1));
+    expect(await print.requests[0]?.snapshot({ title: 'Notes' })).toContain('<title>Notes</title>');
+    print.end({ ok: true, value: undefined });
+    // The print dialog shows the print started; nothing is told unless it fails.
+    await waitFor(() => expect(told()).toEqual([]));
+  });
+
+  it('DOCE-EDITOR-6.38 prints on Mod-P in the editor, once at a time, and tells a failure', async () => {
+    const user = userEvent.setup();
+    const print = pendingExport('print', 'Print');
+    render(<Harness entries={[]} print={print.entry} />);
+    await user.click(screen.getByRole('textbox'));
+    const pressed = new KeyboardEvent('keydown', {
+      key: 'p',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      screen.getByRole('textbox').dispatchEvent(pressed);
+    });
+    expect(pressed.defaultPrevented).toBe(true);
+    await waitFor(() => expect(print.requests).toHaveLength(1));
+    await user.keyboard('{Control>}p{/Control}');
+    expect(print.requests).toHaveLength(1);
+    await act(async () =>
+      print.end({ ok: false, error: { kind: 'unavailable', message: 'No printer' } }),
+    );
+    await waitFor(() => expect(told()).toEqual(['error: Printing failed: No printer']));
+    await user.keyboard('{Control>}p{/Control}');
+    await waitFor(() => expect(print.requests).toHaveLength(2));
+  });
+
+  it('DOCE-EDITOR-6.38 leaves Mod-P to the browser without a host print or with the key unbound', async () => {
+    const user = userEvent.setup();
+    const print = pendingExport('print', 'Print');
+    const pressCtrlP = () => {
+      const pressed = new KeyboardEvent('keydown', {
+        key: 'p',
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      act(() => {
+        screen.getByRole('textbox').dispatchEvent(pressed);
+      });
+      return pressed.defaultPrevented;
+    };
+    const { unmount } = render(
+      <Harness entries={[]} print={print.entry} shortcuts={{ print: null }} />,
+    );
+    expect(pressCtrlP()).toBe(false);
+    await user.click(screen.getByRole('menuitem', { name: 'File' }));
+    expect(await screen.findByRole('menuitem', { name: 'Print…' })).toBeInTheDocument();
+    unmount();
+    render(<Harness entries={[]} />);
+    expect(pressCtrlP()).toBe(false);
+    expect(screen.queryByRole('menuitem', { name: 'File' })).not.toBeInTheDocument();
+    expect(print.requests).toHaveLength(0);
   });
 });

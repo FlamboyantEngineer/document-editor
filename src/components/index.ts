@@ -34,6 +34,7 @@ export type {
   EditorContext,
   EditorSession,
   EditorSessionDocument,
+  EditorViewProps,
   FindBarMode,
   HostDialogProps,
   MentionOptions,
@@ -58,6 +59,7 @@ export type {
   StatusBarItem,
   VisibleElement,
   VisiblePage,
+  ZoomFit,
 } from './document-editor/index.js';
 export type { ConnectionStatusLabels, ConnectionStatusProps } from './document-editor/index.js';
 export type { LazyEditorSurface } from './document-editor/index.js';
