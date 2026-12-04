@@ -55,7 +55,7 @@ fieldset {
  * status a group reports, such as a list of events, breaks rather than widen the page. Wider pages
  * keep their rows as they were.
  */
-@media (width < 600px) {
+@media (width < 480px) {
   fieldset {
     min-inline-size: 0;
     max-inline-size: 100%;
@@ -321,7 +321,7 @@ body:has(.lab-fill .de-document-editor[data-scrollable]) #lab-root.lab-fill {
  * lets the page scroll instead, its editor as tall as most of the window (after the rules above,
  * which it overrides).
  */
-@media (width < 600px) {
+@media (width < 480px) {
   :root[data-reference-document] body:has(.lab-fill .de-document-editor[data-scrollable]) {
     height: auto;
   }
