@@ -117,11 +117,7 @@ function TopChrome({
   toolbarMenus,
 }: TopChromeProps) {
   const features = useInsertFeatures(props);
-  const { onModeChange, modeReasons, onMarkupChange, markupReasons, modes } = props;
-  const shell = useMemo<ShellFeatures>(
-    () => ({ onModeChange, modeReasons, onMarkupChange, markupReasons, modes }),
-    [onModeChange, modeReasons, onMarkupChange, markupReasons, modes],
-  );
+  const shell = useShellFeatures(props);
   const { template, scriptRunner, session, onSave, glossary, variables, assets, feedback } = props;
   const documentMenu = useMemo<DocumentMenuFeatures>(() => {
     // The toolbar's Save does what the save key does (DOCE-SESSION-9.2).
@@ -178,10 +174,25 @@ function TopChrome({
   );
 }
 
+// What the mode and markup controls change, the same while the host's props are.
+function useShellFeatures(
+  props: Pick<
+    DocumentEditorProps,
+    'onModeChange' | 'modeReasons' | 'onMarkupChange' | 'markupReasons' | 'modes'
+  >,
+) {
+  const { onModeChange, modeReasons, onMarkupChange, markupReasons, modes } = props;
+  return useMemo<ShellFeatures>(
+    () => ({ onModeChange, modeReasons, onMarkupChange, markupReasons, modes }),
+    [onModeChange, modeReasons, onMarkupChange, markupReasons, modes],
+  );
+}
+
 /** The status bar below the document, and the toolbar over selected text. */
 function BottomChrome({ props, labels, view, startCommentRef }: BottomChromeProps) {
   const { layout = 'page' } = props;
   const zoom = useEditorZoom(props);
+  const shell = useShellFeatures(props);
   return (
     <>
       {props.statusBar ? (
@@ -192,6 +203,7 @@ function BottomChrome({ props, labels, view, startCommentRef }: BottomChromeProp
           options={props.statusBar === true ? NO_STATUS_BAR_OPTIONS : props.statusBar}
           session={props.session}
           zoom={zoom}
+          shell={shell}
           onLayoutChange={props.onLayoutChange}
         />
       ) : null}

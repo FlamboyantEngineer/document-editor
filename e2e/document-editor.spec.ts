@@ -492,7 +492,8 @@ test.describe('document editor lab', () => {
     await page.getByRole('grid', { name: 'Insert table' }).press('Enter');
     await expect.poll(() => content(page).locator('table').count()).toBeGreaterThan(tables);
     await page.getByLabel('Authoring').uncheck();
-    await expect(bold).toBeDisabled();
+    // Reading leaves out what cannot apply (DOCE-EDITOR-4.32).
+    await expect(bold).toHaveCount(0);
   });
 
   test('DOCE-EDITOR-4.21 floats a toolbar over the selected text on pages', async ({

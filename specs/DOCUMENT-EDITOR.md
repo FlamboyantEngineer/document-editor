@@ -275,7 +275,7 @@ Verification: `src/components/document-editor/layout-items.test.ts`, `e2e/full-e
 
 ### DOCE-EDITOR-4.14 - Disabled reasons
 
-A disabled toolbar button, toolbar menu or menu entry shall stay focusable and say why it is disabled: a button or a menu's trigger in its tooltip after its label, a menu entry in its description. The reason is the item's `disabledReason`, or, by default, that the document is read (`reasonReading`) or the position locked (`reasonLocked`) (`unavailableReason`), or, in a footnote's text, that blocks go in the body (`reasonFootnote`); an item without a reason is plainly disabled. The key of a block insert (a page break, code block, table, footnote, script, figure or display math) pressed in a footnote's text is taken from the browser and the host's `feedback` says the same reason.
+A disabled toolbar button, toolbar menu or menu entry shall stay focusable and say why it is disabled: a button or a menu's trigger in its tooltip after its label, a menu entry in its description. The reason is the item's `disabledReason`, or, by default, that the document is read (`reasonReading`, for an item that still shows while reading, DOCE-EDITOR-4.32) or the position locked (`reasonLocked`) (`unavailableReason`), or, in a footnote's text, that blocks go in the body (`reasonFootnote`); an item without a reason is plainly disabled. The key of a block insert (a page break, code block, table, footnote, script, figure or display math) pressed in a footnote's text is taken from the browser and the host's `feedback` says the same reason.
 
 Implementation: `src/components/document-editor/toolbar-items.ts`, `src/components/document-editor/document-toolbar.tsx`, `src/components/document-editor/symbol-button.tsx`, `src/components/document-editor/menubar-menus.ts`, `src/components/document-editor/footnote-keys.ts`
 Verification: `src/components/document-editor/toolbar-items.test.ts`, `src/components/document-editor/footnote-keys.test.ts`, `src/components/document-editor/document-editor.test.tsx`, `src/components/document-editor/symbol-button.test.tsx`, `e2e/full-editor.spec.ts`
@@ -400,6 +400,13 @@ When a menu, list or popover of the toolbar or the menubar that was opened by po
 
 Implementation: `src/components/document-editor/menu-focus.ts`, `src/components/document-editor/document-focus.ts`
 Verification: `e2e/chrome-keys.spec.ts`
+
+### DOCE-EDITOR-4.32 - Reading shows what can apply
+
+While the reader cannot change the document (reading or commenting, `editable` false), the toolbar shall leave out the editor's own items that change it: the history, the text style, the marks, the lists, the references, the inserts and the column layout, and the Save button; the document menu, with the host's exports, and the mode, markup and presence items stay. The menubar shall leave out Insert and Format, unless the host adds entries to them, which stay; File, Edit, View and Tools stay. A host's own toolbar items stay, and the editor's items keep their place when the host moves them (`arrange`). The status bar's mode item, while the host offers the modes (`onModeChange`), shall be the mode menu (`mode-status`, opening above it) while the reader reads or comments, so the reader switches back where they read the mode; while editing or suggesting it stays the mode's name. Editing again shows every item as before.
+
+Implementation: `src/components/document-editor/toolbar-groups.tsx`, `src/components/document-editor/menubar-menus.ts`, `src/components/document-editor/mode-controls.tsx`, `src/components/document-editor/document-status-bar.tsx`, `src/components/document-editor/editor-chrome.tsx`
+Verification: `src/components/document-editor/toolbar-renders.test.tsx`, `src/components/document-editor/menubar-menus.test.ts`, `src/components/document-editor/document-status-bar.test.tsx`, `e2e/full-editor.spec.ts`
 
 ## DOCE-EDITOR-5 - Status bar
 
