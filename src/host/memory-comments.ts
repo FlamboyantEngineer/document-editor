@@ -176,7 +176,7 @@ function entryId(next: () => string, entries: CommentEntry[], requested?: string
 export function createMemoryComments(
   identity: IdentityAdapter,
   { threads = {}, now = () => new Date(), moderates = false }: MemoryCommentsOptions = {},
-): CommentStoreAdapter & { snapshot(documentId: string): CommentThread[] } {
+): CommentStoreAdapter & { snapshot: (documentId: string) => CommentThread[] } {
   const stored = new Map<string, Map<string, CommentThread>>(
     Object.entries(threads).map(([id, list]) => [
       id,

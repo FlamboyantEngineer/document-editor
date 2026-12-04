@@ -57,7 +57,7 @@ export function scriptOf(character: string): string {
 /** Tells the host the characters no served face draws, batched, each once. */
 interface UnservedReport {
   /** A code point no served face draws, told once. */
-  add(code: number): void;
+  add: (code: number) => void;
   /** Stops telling, dropping what was not told yet. */
   stop(): void;
 }

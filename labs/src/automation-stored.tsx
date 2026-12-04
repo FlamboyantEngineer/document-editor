@@ -41,9 +41,9 @@ export interface StoredToolsProps {
   /** Who opened each thread, for a suggestion that records no writer. */
   readonly threadWriters: Readonly<Record<string, string>>;
   /** Saves a change of the stored document, as the host's server would. */
-  save(change: (file: DocumentFile) => DocumentFile | null, what: string): Promise<void>;
+  save: (change: (file: DocumentFile) => DocumentFile | null, what: string) => Promise<void>;
   /** Shows what a tool read. */
-  show(output: unknown): void;
+  show: (output: unknown) => void;
 }
 
 const THREAD_CHANGES: readonly StoredThreadChange[] = ['resolved', 'open', 'deleted', 'removed'];

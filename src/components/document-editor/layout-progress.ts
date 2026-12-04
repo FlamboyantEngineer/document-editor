@@ -13,11 +13,11 @@ import type { PagesFontsState } from './use-pages-fonts.js';
 /** What the layout tells of its pages: when they settle, and what their layouts did. */
 export interface LayoutProgress {
   /** Resolves with `settled` or `failed` once no layout is pending; at once in the web layout. */
-  whenSettled(): Promise<LayoutState>;
+  whenSettled: () => Promise<LayoutState>;
   /** What the layouts did since the pages were first laid out; null in the web layout. */
-  stats(): PaginationStats | null;
+  stats: () => PaginationStats | null;
   /** The lines the layout engine drew the pages' text on; none in the web layout. */
-  textLines(): PageTextLines[];
+  textLines: () => PageTextLines[];
   /** The pages' layout as data; null in the web layout. */
   pagesLayout(): PagesLayout | null;
   /** Runs `take` and tells it whether the pages could be laid out in the requested markup. */
@@ -30,7 +30,7 @@ export interface LayoutProgress {
    */
   drawnFonts(): FontFiles | null;
   /** With the layout engine, draws every page on its lines, or only those near the screen again. */
-  drawAllLines(all: boolean): void;
+  drawAllLines: (all: boolean) => void;
   /** Draws every page on the engine's lines until the function it returns is called. */
   holdAllLines(): () => void;
 }

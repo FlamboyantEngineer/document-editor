@@ -117,7 +117,7 @@ function hostCommit(
     own,
   }: {
     onStateChange: CanonicalCommit['onStateChange'];
-    resync(made?: CanonicalChange | null): void;
+    resync: (made?: CanonicalChange | null) => void;
     made: CanonicalChange | null;
     own: OwnHostStates;
   },

@@ -16,7 +16,7 @@ interface ObservedSize extends CanvasSize {
 /** Follows a page's CSS size onto its canvas and the canvas's device-pixel size. */
 interface CanvasSizeObserver {
   /** The backing size to paint at now. */
-  read(): CanvasSize;
+  read: () => CanvasSize;
   disconnect(): void;
 }
 

@@ -13,7 +13,7 @@ export interface FaceRegistration {
    * The family the surface draws a held family under: the family itself, or another one when a
    * surface already draws other files under it.
    */
-  drawnFamily(family: string): string;
+  drawnFamily: (family: string) => string;
   /** Whether the surface draws some served family under another name. */
   readonly renamed: boolean;
   /**

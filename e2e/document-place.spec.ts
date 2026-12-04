@@ -52,6 +52,36 @@ const firstPage = (page: Page) =>
 const zoom = (page: Page, step: 'in' | 'out') =>
   page.locator(`.de-document-editor__zoom .ui-zoom-control__zoom-${step}`).click();
 
+const showLayout = async (page: Page, name: 'Web view' | 'Page view', layout: string) => {
+  await page.getByRole('button', { name }).click();
+  await expect(page.locator('.de-document-editor')).toHaveAttribute('data-layout', layout);
+};
+
+// A block's first part's top from the area's top, by its element id.
+const topOf = (page: Page, id: string) =>
+  page.evaluate(
+    ([selector, wanted]) => {
+      const frame = document.querySelector(selector)?.getBoundingClientRect();
+      const block = document.querySelector(`.de-document-editor__content [data-id="${wanted}"]`);
+      return frame && block ? block.getBoundingClientRect().top - frame.top : Number.NaN;
+    },
+    [SCROLLER, id] as const,
+  );
+
+// The first block that starts in the document's area: its element id and its top from the area's.
+const firstShown = (page: Page) =>
+  page.evaluate((selector) => {
+    const frame = document.querySelector(selector)?.getBoundingClientRect();
+    const blocks = document.querySelectorAll(
+      '.de-document-editor__content [data-id]:not([data-id] *)',
+    );
+    for (const block of blocks) {
+      const top = block.getBoundingClientRect().top - (frame?.top ?? 0);
+      if (top >= 0) return { id: block.getAttribute('data-id') ?? '', top };
+    }
+    return null;
+  }, SCROLLER);
+
 test.describe("the reader's place", () => {
   test('DOCE-EDITOR-6.35 DOCE-EDITOR-6.4 keeps the text in the middle of the view through zoom steps', async ({
     lab,
@@ -143,36 +173,6 @@ test.describe("the reader's place", () => {
       .toBeLessThan(800);
     expect(await leftOf()).toBe(left);
   });
-
-  // The first block that starts in the document's area: its element id and its top from the area's.
-  const firstShown = (page: Page) =>
-    page.evaluate((selector) => {
-      const frame = document.querySelector(selector)?.getBoundingClientRect();
-      const blocks = document.querySelectorAll(
-        '.de-document-editor__content [data-id]:not([data-id] *)',
-      );
-      for (const block of blocks) {
-        const top = block.getBoundingClientRect().top - (frame?.top ?? 0);
-        if (top >= 0) return { id: block.getAttribute('data-id') ?? '', top };
-      }
-      return null;
-    }, SCROLLER);
-
-  // A block's first part's top from the area's top, by its element id.
-  const topOf = (page: Page, id: string) =>
-    page.evaluate(
-      ([selector, wanted]) => {
-        const frame = document.querySelector(selector)?.getBoundingClientRect();
-        const block = document.querySelector(`.de-document-editor__content [data-id="${wanted}"]`);
-        return frame && block ? block.getBoundingClientRect().top - frame.top : Number.NaN;
-      },
-      [SCROLLER, id] as const,
-    );
-
-  const showLayout = async (page: Page, name: 'Web view' | 'Page view', layout: string) => {
-    await page.getByRole('button', { name }).click();
-    await expect(page.locator('.de-document-editor')).toHaveAttribute('data-layout', layout);
-  };
 
   test('DOCE-EDITOR-6.35 keeps the block at the top of the view through a switch of layout', async ({
     lab,

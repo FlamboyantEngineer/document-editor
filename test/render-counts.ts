@@ -19,9 +19,9 @@ export interface CommitCounts {
 /** The counter `installCommitCounter` puts on the page's global object. */
 export interface CommitCounter {
   /** Starts counting from zero. */
-  start(): void;
+  start: () => void;
   /** Stops counting and returns what was counted since `start`. */
-  stop(): CommitCounts;
+  stop: () => CommitCounts;
 }
 
 declare global {

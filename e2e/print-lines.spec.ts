@@ -188,6 +188,10 @@ test.describe('print on the layout engine lines', () => {
   });
 });
 
+// The root's language, and its direction (DOCE-PAGINATION-9.12), the document's left to right.
+const rootOf = (html: string) =>
+  /^<!doctype html><html(?: lang="([^"]*)")?(?: dir="([^"]*)")?>/u.exec(html)?.slice(1) ?? null;
+
 test('DOCE-PAGINATION-13.10 DOCE-PAGINATION-9.16 prints and views the layout in the document language', async ({
   page,
 }) => {
@@ -210,9 +214,6 @@ test('DOCE-PAGINATION-13.10 DOCE-PAGINATION-9.16 prints and views the layout in 
     return window.stressLab.whenSettled();
   });
   expect(await page.evaluate(() => window.regressionLab.layout()?.language)).toBe('tr');
-  // The root's language, and its direction (DOCE-PAGINATION-9.12), the document's left to right.
-  const rootOf = (html: string) =>
-    /^<!doctype html><html(?: lang="([^"]*)")?(?: dir="([^"]*)")?>/u.exec(html)?.slice(1) ?? null;
   expect(rootOf(await printOf(page, 'snapshot'))).toEqual(['tr', 'ltr']);
   expect(rootOf(await printOf(page, 'layoutPrint'))).toEqual(['tr', 'ltr']);
   expect(await page.evaluate(() => window.regressionLab.showViewer())).toBe(true);

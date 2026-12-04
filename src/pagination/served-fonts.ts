@@ -42,7 +42,7 @@ export interface ServedFonts {
   /** The served family each generic keyword stands for, as the pages draw it (`servedTemplate`). */
   readonly generics: Readonly<Record<string, string>>;
   /** The faces the pages measure and draw with, and the family each generic stands for. */
-  files(): FontFiles;
+  files: () => FontFiles;
   /** The files and local family names of a template drawn with the currently loaded faces. */
   drawing(): ServedFontDrawing;
   /** Waits for the requested families' new or pending loads; true if they changed the fonts. */

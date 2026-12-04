@@ -177,47 +177,47 @@ export interface CommentStoreAdapter {
    */
   remove(documentId: string, threadId: string): Promise<HostResult<null>>;
   /** Changes the text of the reader's own comment. */
-  edit?(
+  edit?: (
     documentId: string,
     change: { threadId: string; entryId: string; text: string },
-  ): Promise<HostResult<CommentThread>>;
+  ) => Promise<HostResult<CommentThread>>;
   /** Deletes the reader's own reply: keeps it, deleted by the reader and now, shown nowhere. */
-  removeEntry?(
+  removeEntry?: (
     documentId: string,
     entry: { threadId: string; entryId: string },
-  ): Promise<HostResult<CommentThread>>;
+  ) => Promise<HostResult<CommentThread>>;
   /** Adds or takes back the reader's reaction to a comment, or to the thread without `entryId`. */
-  react?(
+  react?: (
     documentId: string,
     reaction: { threadId: string; entryId?: string | undefined; emoji: string; reacted: boolean },
-  ): Promise<HostResult<CommentThread>>;
+  ) => Promise<HostResult<CommentThread>>;
   /**
    * Records how the thread's suggestion was decided, by the reader and now, with the thread's
    * state as it found it (`before`), and resolves the thread.
    */
-  decide?(
+  decide?: (
     documentId: string,
     decision: Pick<CommentDecision, 'decision' | 'suggestion' | 'dependsOn'> & { threadId: string },
-  ): Promise<HostResult<CommentThread>>;
+  ) => Promise<HostResult<CommentThread>>;
   /**
    * Takes back the decision recorded on a thread and returns the thread to the state the decision
    * found (`CommentDecision.before`; open for a decision that kept none), as when the reader undoes
    * the decision they made (DOCE-COMMENTS-2.42, DOCE-COMMENTS-2.46).
    */
-  undecide?(documentId: string, threadId: string): Promise<HostResult<CommentThread>>;
+  undecide?: (documentId: string, threadId: string) => Promise<HostResult<CommentThread>>;
   /** Changes what a thread is about: its quote, target or change, as its suggestion changes. */
-  update?(
+  update?: (
     documentId: string,
     threadId: string,
     change: Partial<Pick<CommentThread, 'quote' | 'target' | 'change'>>,
-  ): Promise<HostResult<CommentThread>>;
+  ) => Promise<HostResult<CommentThread>>;
   /** Cancels a pending reply, or retries a failed one. */
-  settleEntry?(
+  settleEntry?: (
     documentId: string,
     entry: { threadId: string; entryId: string; action: 'cancel' | 'retry' },
-  ): Promise<HostResult<CommentThread>>;
+  ) => Promise<HostResult<CommentThread>>;
   /** Tells others the reader is writing in a thread, or has stopped. */
-  setTyping?(documentId: string, threadId: string, isTyping: boolean): void;
+  setTyping?: (documentId: string, threadId: string, isTyping: boolean) => void;
   /** Calls `onActivity` with what others are doing in a document's threads, until unsubscribed. */
   subscribeActivity?(
     documentId: string,

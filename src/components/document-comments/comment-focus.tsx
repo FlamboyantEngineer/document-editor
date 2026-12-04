@@ -44,7 +44,7 @@ interface CommentFocus {
   openSuggestion(id: string, threadId: string | null): void;
   /** The text the thread being started begins with. */
   readonly newText: string | null;
-  setNewText(text: string | null): void;
+  setNewText: (text: string | null) => void;
 }
 
 const CommentFocusContext = createContext<CommentFocus | null>(null);

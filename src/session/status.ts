@@ -24,7 +24,7 @@ export interface SessionStatus {
 
 /** A session's status now, and its changes. */
 export interface SessionStatusStore {
-  get(): SessionStatus;
+  get: () => SessionStatus;
   /** Calls `listener` whenever the status changes, until the returned function is called. */
-  subscribe(listener: (status: SessionStatus) => void): () => void;
+  subscribe: (listener: (status: SessionStatus) => void) => () => void;
 }

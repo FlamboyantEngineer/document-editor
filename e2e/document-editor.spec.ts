@@ -99,6 +99,12 @@ async function pasteHtml(page: Page, html: string) {
   }, html);
 }
 
+const containment = (one: Locator) =>
+  one.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return `${style.contain}|${style.contentVisibility}`;
+  });
+
 test.describe('document editor lab', () => {
   test('DOCE-EDITING-5.5 DOCE-OBJECTS-1.12 pastes images at web addresses sized, in an editor without image storage and beside math copied as an image', async ({
     lab,
@@ -1239,11 +1245,6 @@ test.describe('document editor lab', () => {
     // The page holding the selection and the page next to it never skip their layout
     // (DOCE-PAGINATION-11.6); the selection is on the first page, so the last is neither.
     const others = page.locator('.de-document-editor__content .pm-page:not([data-selection-page])');
-    const containment = (one: Locator) =>
-      one.evaluate((element) => {
-        const style = getComputedStyle(element);
-        return `${style.contain}|${style.contentVisibility}`;
-      });
     await expect(pages(page).first()).toHaveAttribute('data-selection-page', 'true');
     expect(await containment(others.first())).toBe('layout paint|visible');
     // Off screen a page skips its style and layout; the engine numbers it (DOCE-PAGINATION-11.9).

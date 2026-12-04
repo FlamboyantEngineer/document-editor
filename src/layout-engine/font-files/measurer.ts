@@ -49,7 +49,7 @@ export interface FontFileMeasurer {
    * Tells `listener` each code point no served face draws, the first time it is measured or a
    * cluster holding it is reserved (DOCE-HOST-1.14.3); gives the function that stops telling.
    */
-  onMissing(listener: (code: number) => void): () => void;
+  onMissing: (listener: (code: number) => void) => () => void;
 }
 
 const unpacked = (faces: readonly ServedFace[]) =>

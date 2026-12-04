@@ -358,79 +358,77 @@ test.describe('DOCE-LABS-8.3 the caret at forced line starts', () => {
   });
 });
 
-test.describe('DOCE-LABS-8.4 inline offers are laid out with their lines', () => {
-  // Opens the long lab with lines forced on the pages near the screen, and the line starts of
-  // its first paragraph of three lines or more.
-  async function openLong(page: Page) {
-    await page.goto('stress-long.html');
-    await waitForLab(page);
-    await settle(page);
-    await page
-      .locator('.de-document-editor__content .pm-page')
-      .nth(2)
-      .evaluate((element) => element.scrollIntoView());
-    await expect
-      .poll(() =>
-        page
-          .locator('.pm-page p.de-forced-lines')
-          .evaluateAll((all) => all.some((each) => Number(each.getAttribute('data-lines')) >= 3)),
-      )
-      .toBe(true);
-    const starts = await lineStartsOf(page, 3);
-    const [first, second] = starts ?? [];
-    if (!first || !second) throw new Error('No paragraph with three lines.');
-    return { first, second };
-  }
-
-  // Types after the caret, waits for the offer, and reads the lines its block draws against
-  // those the engine computed, and the words of the block's own text the offer lies over.
-  async function offerAfter(page: Page, typed: string) {
-    await page.keyboard.type(typed);
-    const offer = page.locator('.de-document-editor__content .de-inline-completion');
-    await expect(offer.first()).toBeVisible();
-    await expect.poll(async () => (await offer.allTextContents()).join('')).toBe(' as planned.');
-    const block = await offer.first().evaluate((element) => {
-      const forced = element.closest('.de-forced-lines');
-      return {
-        page: [...document.querySelectorAll('.pm-page')].findIndex((each) =>
-          each.contains(element),
-        ),
-        elementId: forced?.getAttribute('data-id') ?? '',
-        part: Number(forced?.getAttribute('data-split-part-index') ?? 0),
-        computed: Number(forced?.getAttribute('data-lines') ?? 0),
-      };
-    });
-    const [drawn] = await readDrawnLines(page, [block]);
-    const covered = await offer.evaluateAll((words) => {
-      const forced = words[0]?.closest('.de-forced-lines');
-      if (!forced) return ['no block'];
-      const boxes = words.flatMap((word) => [...word.getClientRects()]);
-      const range = document.createRange();
-      const hits: string[] = [];
-      const walker = document.createTreeWalker(forced, NodeFilter.SHOW_TEXT);
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        if (words.some((word) => word.contains(node))) continue;
-        const text = node.textContent ?? '';
-        for (let at = 0; at < text.length; at += 1) {
-          if (!text[at]?.trim()) continue;
-          range.setStart(node, at);
-          range.setEnd(node, at + 1);
-          const glyph = range.getBoundingClientRect();
-          const over = boxes.some(
-            (box) =>
-              glyph.left < box.right - 1 &&
-              glyph.right > box.left + 1 &&
-              glyph.top < box.bottom - 2 &&
-              glyph.bottom > box.top + 2,
-          );
-          if (over) hits.push(text.slice(Math.max(0, at - 4), at + 4));
-        }
+// Types after the caret, waits for the offer, and reads the lines its block draws against
+// those the engine computed, and the words of the block's own text the offer lies over.
+async function offerAfter(page: Page, typed: string) {
+  await page.keyboard.type(typed);
+  const offer = page.locator('.de-document-editor__content .de-inline-completion');
+  await expect(offer.first()).toBeVisible();
+  await expect.poll(async () => (await offer.allTextContents()).join('')).toBe(' as planned.');
+  const block = await offer.first().evaluate((element) => {
+    const forced = element.closest('.de-forced-lines');
+    return {
+      page: [...document.querySelectorAll('.pm-page')].findIndex((each) => each.contains(element)),
+      elementId: forced?.getAttribute('data-id') ?? '',
+      part: Number(forced?.getAttribute('data-split-part-index') ?? 0),
+      computed: Number(forced?.getAttribute('data-lines') ?? 0),
+    };
+  });
+  const [drawn] = await readDrawnLines(page, [block]);
+  const covered = await offer.evaluateAll((words) => {
+    const forced = words[0]?.closest('.de-forced-lines');
+    if (!forced) return ['no block'];
+    const boxes = words.flatMap((word) => [...word.getClientRects()]);
+    const range = document.createRange();
+    const hits: string[] = [];
+    const walker = document.createTreeWalker(forced, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (words.some((word) => word.contains(node))) continue;
+      const text = node.textContent ?? '';
+      for (let at = 0; at < text.length; at += 1) {
+        if (!text[at]?.trim()) continue;
+        range.setStart(node, at);
+        range.setEnd(node, at + 1);
+        const glyph = range.getBoundingClientRect();
+        const over = boxes.some(
+          (box) =>
+            glyph.left < box.right - 1 &&
+            glyph.right > box.left + 1 &&
+            glyph.top < box.bottom - 2 &&
+            glyph.bottom > box.top + 2,
+        );
+        if (over) hits.push(text.slice(Math.max(0, at - 4), at + 4));
       }
-      return hits;
-    });
-    return { drawn: drawn?.length, computed: block.computed, covered };
-  }
+    }
+    return hits;
+  });
+  return { drawn: drawn?.length, computed: block.computed, covered };
+}
 
+// Opens the long lab with lines forced on the pages near the screen, and the line starts of
+// its first paragraph of three lines or more.
+async function openLong(page: Page) {
+  await page.goto('stress-long.html');
+  await waitForLab(page);
+  await settle(page);
+  await page
+    .locator('.de-document-editor__content .pm-page')
+    .nth(2)
+    .evaluate((element) => element.scrollIntoView());
+  await expect
+    .poll(() =>
+      page
+        .locator('.pm-page p.de-forced-lines')
+        .evaluateAll((all) => all.some((each) => Number(each.getAttribute('data-lines')) >= 3)),
+    )
+    .toBe(true);
+  const starts = await lineStartsOf(page, 3);
+  const [first, second] = starts ?? [];
+  if (!first || !second) throw new Error('No paragraph with three lines.');
+  return { first, second };
+}
+
+test.describe('DOCE-LABS-8.4 inline offers are laid out with their lines', () => {
   test('DOCE-LABS-8.4 DOCE-PAGINATION-11.8 an offer at the end of a full line goes on to the next', async ({
     page,
   }, testInfo) => {

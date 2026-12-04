@@ -66,6 +66,42 @@ const headingGaps = (page: Page) =>
     }),
   );
 
+// Devanagari, which no lab font serves, in a heading's number and a table's caption label:
+// the browser's fallback draws it at a width nothing predicts, the engine gives it 1 em.
+const cell = (text: string) => ({
+  type: 'tableCell',
+  content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+});
+
+const fonts = (lineHeight: number) => ({
+  formatVersion: 1,
+  id: 'mixed-fonts',
+  page: { size: 'A5', orientation: 'portrait' },
+  styles: {
+    paragraph: { font: 'Lab Geist', size: '11pt', lineHeight },
+    heading1: { font: 'Times New Roman', size: '17pt' },
+    codeBlock: { font: 'Courier New', size: '14pt' },
+  },
+  sections: [{ name: 'body', label: 'Body', required: true }],
+});
+
+// Draws the pages again on forced lines, and reads which blocks the browser drew otherwise.
+async function drawnAsPlanned(page: Page) {
+  await page.evaluate(() => window.regressionLab.drawAllLines(true));
+  await expect.poll(() => page.evaluate(() => window.regressionLab.wrappedLines())).toEqual([]);
+  expect(await offPlan(page)).toEqual([]);
+}
+
+// The pages' paragraph with that id, as the editor draws it.
+const paragraph = (page: Page, id: string | null) =>
+  page.locator(`.de-document-editor__content .pm-page-content > p[data-id="${String(id)}"]`);
+
+async function compare(page: Page) {
+  await page.goto('regression.html?document=inline-geometry&debug&compare=markup');
+  await waitForLab(page);
+  await page.evaluate(() => window.regressionLab.drawAllLines(true));
+}
+
 test.describe('inline geometry on the engine’s lines', () => {
   test('DOCE-PAGINATION-9.3 DOCE-PAGINATION-9.6 DOCE-PAGINATION-13.1 draws each block at the height the engine gave it', async ({
     page,
@@ -170,23 +206,6 @@ test.describe('inline geometry on the engine’s lines', () => {
   });
 
   test.describe('a comparison’s deleted words', () => {
-    async function compare(page: Page) {
-      await page.goto('regression.html?document=inline-geometry&debug&compare=markup');
-      await waitForLab(page);
-      await page.evaluate(() => window.regressionLab.drawAllLines(true));
-    }
-
-    // The pages' paragraph with that id, as the editor draws it.
-    const paragraph = (page: Page, id: string | null) =>
-      page.locator(`.de-document-editor__content .pm-page-content > p[data-id="${String(id)}"]`);
-
-    // Draws the pages again on forced lines, and reads which blocks the browser drew otherwise.
-    async function drawnAsPlanned(page: Page) {
-      await page.evaluate(() => window.regressionLab.drawAllLines(true));
-      await expect.poll(() => page.evaluate(() => window.regressionLab.wrappedLines())).toEqual([]);
-      expect(await offPlan(page)).toEqual([]);
-    }
-
     test('DOCE-PAGINATION-11.11 lays deleted words out on the engine’s lines, word by word', async ({
       page,
     }) => {
@@ -488,17 +507,6 @@ test.describe('inline geometry on the engine’s lines', () => {
         },
       ],
     };
-    const fonts = (lineHeight: number) => ({
-      formatVersion: 1,
-      id: 'mixed-fonts',
-      page: { size: 'A5', orientation: 'portrait' },
-      styles: {
-        paragraph: { font: 'Lab Geist', size: '11pt', lineHeight },
-        heading1: { font: 'Times New Roman', size: '17pt' },
-        codeBlock: { font: 'Courier New', size: '14pt' },
-      },
-      sections: [{ name: 'body', label: 'Body', required: true }],
-    });
     for (const lineHeight of [1, 1.15, 1.5]) {
       await page.evaluate(
         ([stored, template]) => {
@@ -529,12 +537,6 @@ test.describe('inline geometry on the engine’s lines', () => {
   }) => {
     await page.goto('regression.html?document=minimal-paragraph&debug');
     await waitForLab(page);
-    // Devanagari, which no lab font serves, in a heading's number and a table's caption label:
-    // the browser's fallback draws it at a width nothing predicts, the engine gives it 1 em.
-    const cell = (text: string) => ({
-      type: 'tableCell',
-      content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
-    });
     const file = {
       formatVersion: 1,
       template: { id: 'unserved-numbers' },

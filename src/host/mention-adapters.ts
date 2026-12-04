@@ -28,14 +28,14 @@ export interface MentionsAdapter {
    * Writes a target into the text. Defaults to `@[Name](id)` for a person and `@kind[Name](id)`
    * for another kind.
    */
-  serialize?(target: MentionTarget): string;
+  serialize?: (target: MentionTarget) => string;
   /** Splits stored text into text and mentions; the inverse of `serialize`. */
-  parse?(text: string): readonly MentionTextRun[];
+  parse?: (text: string) => readonly MentionTextRun[];
   /**
    * Turns text pasted into a comment into text and mentions, such as a reserved name into its
    * token; null, or left out, pastes it as plain text. Typed text never becomes a mention.
    */
-  resolvePaste?(text: string): readonly MentionTextRun[] | null | undefined;
+  resolvePaste?: (text: string) => readonly MentionTextRun[] | null | undefined;
   /**
    * Whether a group, or another target that stands for people, includes a person, so a thread
    * that mentions it counts as theirs.

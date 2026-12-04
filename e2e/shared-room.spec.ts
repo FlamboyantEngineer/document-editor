@@ -59,6 +59,20 @@ async function openLab(lab: { open(name: string): Promise<void> }, page: Page) {
   await expect(status(page, 'Grace')).toHaveText(/^ready · /);
 }
 
+// How many times a text shows in each writer's pages and in each one's own document.
+async function countsOf(page: Page, token: string) {
+  const count = (text: string | null) => (text ?? '').split(token).length - 1;
+  const canonical = await page.evaluate(() => [
+    window.collabRoom.canonicalText('Ada'),
+    window.collabRoom.canonicalText('Grace'),
+  ]);
+  return [
+    count(await documentText(page, 'Ada')),
+    count(await documentText(page, 'Grace')),
+    ...canonical.map(count),
+  ];
+}
+
 test.describe('shared room lab', () => {
   test('DOCE-COLLAB-6.4 shows one document to two writers at their own widths and zooms', async ({
     lab,
@@ -164,20 +178,6 @@ test.describe('shared room lab', () => {
     await web.uncheck();
     await expectSameDocument(page);
   });
-
-  // How many times a text shows in each writer's pages and in each one's own document.
-  async function countsOf(page: Page, token: string) {
-    const count = (text: string | null) => (text ?? '').split(token).length - 1;
-    const canonical = await page.evaluate(() => [
-      window.collabRoom.canonicalText('Ada'),
-      window.collabRoom.canonicalText('Grace'),
-    ]);
-    return [
-      count(await documentText(page, 'Ada')),
-      count(await documentText(page, 'Grace')),
-      ...canonical.map(count),
-    ];
-  }
 
   const expectOnce = async (page: Page, token: string) => {
     await expect.poll(() => countsOf(page, token)).toEqual([1, 1, 1, 1]);

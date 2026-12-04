@@ -8,7 +8,7 @@ import type { EditorView } from 'prosemirror-view';
 
 /** Whether a gesture holds the others' changes back. */
 interface GestureHold {
-  held(): boolean;
+  held: () => boolean;
   destroy(): void;
 }
 
