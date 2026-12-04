@@ -37,6 +37,14 @@ describe('document menu', () => {
     expect(item.isVisible?.(context)).toBe(false);
   });
 
+  it('DOCE-EDITOR-4.30 hides while the menubar shows, which holds its entries', () => {
+    const item = documentMenuItem(DEFAULT_EDITOR_LABELS, {
+      exports: exports(() => undefined),
+      menubar: true,
+    });
+    expect(item.isVisible?.(context)).toBe(false);
+  });
+
   it('DOCE-EDITOR-4.30 takes its words from the labels', () => {
     const labels = {
       ...DEFAULT_EDITOR_LABELS,

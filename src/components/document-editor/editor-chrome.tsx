@@ -118,11 +118,12 @@ function TopChrome({
   const features = useInsertFeatures(props);
   const shell = useShellFeatures(props);
   const { template, scriptRunner, session, onSave, glossary, variables, assets, feedback } = props;
+  const menubar = Boolean(props.menubar);
   const documentMenu = useMemo<DocumentMenuFeatures>(() => {
     // The toolbar's Save does what the save key does (DOCE-SESSION-9.2).
     const save = session ? () => void session.save().catch(() => undefined) : onSave;
-    return { template, scriptRunner, exports, save };
-  }, [template, scriptRunner, exports, session, onSave]);
+    return { template, scriptRunner, exports, save, menubar };
+  }, [template, scriptRunner, exports, session, onSave, menubar]);
   const zoom = useEditorZoom(props);
   const images = useMemo(
     () => figurePasteOptions({ assets, feedback }, labels),
