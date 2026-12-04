@@ -35,7 +35,7 @@ test.describe('math input', () => {
     await newParagraph(page, 'Power', '$$');
     await page.keyboard.press('Enter');
     await expect(source(page)).toBeFocused();
-    await page.keyboard.type('\\frac{a}{b}');
+    await page.keyboard.type(String.raw`\frac{a}{b}`);
     await page.keyboard.press('ControlOrMeta+Enter');
     await expect(mathField(page)).toHaveCount(0);
     const display = content(page).locator('.de-math[data-display="display"]', {

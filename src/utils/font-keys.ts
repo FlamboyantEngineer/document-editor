@@ -11,7 +11,7 @@ const genericFamilies = new Set([
 ]);
 
 /** A CSS family name without surrounding quotes. */
-export const unquoteFamily = (family: string) => family.trim().replace(/^["']|["']$/gu, '');
+export const unquoteFamily = (family: string) => family.trim().replaceAll(/^["']|["']$/gu, '');
 
 /** A family's key, as CSS matches family names. */
 export const familyKey = (family: string) => unquoteFamily(family).toLowerCase();

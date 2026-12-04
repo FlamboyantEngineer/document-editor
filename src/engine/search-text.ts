@@ -33,13 +33,13 @@ const skipped: ReadonlySet<RegionKind | null> = new Set(['header', 'footer', 'fo
 // The longest selection that seeds a search; a longer one is a passage, not a query.
 const seedLimit = 200;
 
-const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const escape = (text: string) => text.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 
 function pattern(query: string, { caseSensitive, wholeWord }: SearchOptions): RegExp | null {
   // A query of spaces alone would match every gap between words: it finds nothing.
   if (!query.trim()) return null;
   // A word goes on through letters, numbers and the marks combining with them.
-  const word = '[\\p{L}\\p{N}\\p{M}]';
+  const word = String.raw`[\p{L}\p{N}\p{M}]`;
   const body = wholeWord ? `(?<!${word})${escape(query)}(?!${word})` : escape(query);
   return new RegExp(body, caseSensitive ? 'gu' : 'giu');
 }

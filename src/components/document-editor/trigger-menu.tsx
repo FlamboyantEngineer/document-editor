@@ -89,6 +89,38 @@ function useCloseOnLeave(
   }, [view, menu, dismiss]);
 }
 
+// Whether a close request comes from the document scrolling: the base library's list closes when
+// an element holding its anchor scrolls, but the editor scrolls the caret into view a frame after
+// a typed key, which may come just after the menu opened, and the writer may scroll on while
+// choosing. The menu stays open and moves with the trigger instead. The listener runs before React
+// Aria's, which the list's popover registers on the same window after the menu is drawn.
+function useScrollHold(view: EditorView) {
+  const isHolding = useRef(false);
+  useLayoutEffect(() => {
+    const { dom } = view;
+    const owner = dom.ownerDocument.defaultView;
+    if (!owner) return undefined;
+    let release: number | undefined;
+    const onScroll = (event: Event) => {
+      const target = event.composedPath()[0];
+      if (!(target instanceof owner.Node) || !target.contains(dom)) return;
+      isHolding.current = true;
+      // The hold lasts for this scroll's listeners only.
+      owner.clearTimeout(release);
+      release = owner.setTimeout(() => {
+        isHolding.current = false;
+      });
+    };
+    owner.addEventListener('scroll', onScroll, true);
+    return () => {
+      owner.removeEventListener('scroll', onScroll, true);
+      owner.clearTimeout(release);
+      isHolding.current = false;
+    };
+  }, [view]);
+  return isHolding;
+}
+
 // The option the arrows move to, from the first for each new query.
 function useActiveIndex(match: TriggerMatch, count: number) {
   const key = `${String(match.from)}:${match.query}`;
@@ -147,6 +179,7 @@ export function TriggerMenu(props: TriggerMenuProps) {
     dismiss.current = props.dismiss;
   });
   useCloseOnLeave(view, menu, dismiss);
+  const isScrolling = useScrollHold(view);
   // The keys reach the menu from the commit that draws it, before the browser paints it, so a key
   // pressed as soon as it shows, such as Escape, is the menu's rather than the chrome's around it.
   useLayoutEffect(() => {
@@ -181,7 +214,7 @@ export function TriggerMenu(props: TriggerMenuProps) {
       aria-label={props.label}
       isOpen
       onOpenChange={(open) => {
-        if (!open) props.dismiss();
+        if (!open && !isScrolling.current) props.dismiss();
       }}
       onShownChange={(isShown) => {
         shown.current = isShown;

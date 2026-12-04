@@ -24,7 +24,7 @@ const FORMATS = new Set([...Object.keys(MARKS), 'code']);
 
 // Code or math as a table's cell holds it: a pipe there ends the cell unless it is escaped.
 const inCell = (value: string, writing: Writing) =>
-  writing.inTable ? value.replaceAll('|', '\\|') : value;
+  writing.inTable ? value.replaceAll('|', String.raw`\|`) : value;
 
 // A text's spaces at its edges and the text between them.
 const edges = (value: string) => /^(\s*)(.*?)(\s*)$/s.exec(value) ?? ['', '', value, ''];
@@ -139,7 +139,9 @@ export function inlines(content: readonly StoredNode[] | undefined, writing: Wri
     .filter(Boolean);
   return parts
     .map((part, index) =>
-      part.endsWith('!') && parts[index + 1]?.startsWith('[') ? part.slice(0, -1) + '\\!' : part,
+      part.endsWith('!') && parts[index + 1]?.startsWith('[')
+        ? part.slice(0, -1) + String.raw`\!`
+        : part,
     )
     .join('');
 }

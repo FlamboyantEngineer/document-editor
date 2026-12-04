@@ -131,7 +131,7 @@ describe('consumer bundle budgets', () => {
       'dist/components/document-editor/figure-dialog.js',
       'dist/components/document-editor/document-editor.js',
     ];
-    expect(matchingModules(modules, ['-dialog\\.js$'])).toEqual([modules[0]]);
+    expect(matchingModules(modules, [String.raw`-dialog\.js$`])).toEqual([modules[0]]);
   });
 
   it('DOCE-ENTRY-2.6 reads what each import() fetches on first use, and not the entry', () => {
@@ -161,9 +161,9 @@ describe('consumer bundle budgets', () => {
       { requests: ['../pagination/text-engine.js'], files: ['3.chunk.js', '7.chunk.js'] },
       { requests: ['./dialog.js'], files: ['2.chunk.js', '7.chunk.js'] },
     ];
-    const files = loadedFiles(loads, '(^|/)text-engine\\.js$');
+    const files = loadedFiles(loads, String.raw`(^|/)text-engine\.js$`);
     expect(files).toEqual(['1.chunk.js', '7.chunk.js', '3.chunk.js']);
-    expect(loadedFiles(loads, '/host-fonts\\.js$')).toEqual([]);
+    expect(loadedFiles(loads, String.raw`/host-fonts\.js$`)).toEqual([]);
   });
 
   it('DOCE-ENTRY-2.1 keeps a reviewed budget for every consumer the check bundles', () => {

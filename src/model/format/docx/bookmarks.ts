@@ -20,7 +20,7 @@ const text = (value: unknown) => (typeof value === 'string' ? value : '');
  * letters, digits and `_` only, up to 40 characters.
  */
 export const bookmarkName = (id: string): string =>
-  `_${id.replace(/[^A-Za-z\d_]/g, '_')}`.slice(0, 40);
+  `_${id.replaceAll(/[^A-Za-z\d_]/g, '_')}`.slice(0, 40);
 
 /** The element id a link points at in the document: its `#id`; null for any other address. */
 export function linkTarget(mark: StoredMark | undefined): string | null {

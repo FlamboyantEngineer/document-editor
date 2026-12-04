@@ -92,8 +92,8 @@ export function resolveSectionScope(template: TemplateFile, section: StoredSecti
 // A page's width and height in twips, turned for landscape.
 function pageSize(page: PageSettings): { width: number; height: number } {
   const size = PAGE_SIZE_DIMENSIONS[page.size ?? 'A4'] ?? A4;
-  const across = toTwips(size.width) ?? 11906;
-  const down = toTwips(size.height) ?? 16838;
+  const across = toTwips(size.width) ?? 11_906;
+  const down = toTwips(size.height) ?? 16_838;
   return page.orientation === 'landscape'
     ? { width: down, height: across }
     : { width: across, height: down };

@@ -134,7 +134,7 @@ const table: NodeSpec = {
 
 /** A colour from a stored attribute, without the characters that would end a style. */
 function safeColor(value: unknown): string {
-  return String(value).replace(/[;"<>]/g, '');
+  return String(value).replaceAll(/[;"<>]/g, '');
 }
 
 // The alignments a cell takes. A cell's alignment is written into its style, so any other text,

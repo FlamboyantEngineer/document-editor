@@ -95,7 +95,7 @@ function tokensOf(node: ProseMirrorNode): readonly CodeTokenAt[] {
 
 /** The name of the highlight a kind of token of a code block is painted with: `de-code-<kind>`. */
 export const codeHighlightName = (kind: string): string =>
-  `de-code-${kind.toLowerCase().replace(/[^a-z0-9-]/g, '-')}`;
+  `de-code-${kind.toLowerCase().replaceAll(/[^a-z0-9-]/g, '-')}`;
 
 // The highlights of the window a view shows in, when it paints highlights.
 interface Highlights {

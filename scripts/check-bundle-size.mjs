@@ -37,8 +37,8 @@ const { webpack } = webpackModule;
 
 // What the editor loads the first time a writer opens it, never with the entry (DOCE-ENTRY-2.2).
 const ON_FIRST_USE = [
-  'dist/components/document-editor/(figure|reference|abbreviation|script|linked-code)-dialog\\.js',
-  'dist/components/document-editor/math-source-field\\.js',
+  String.raw`dist/components/document-editor/(figure|reference|abbreviation|script|linked-code)-dialog\.js`,
+  String.raw`dist/components/document-editor/math-source-field\.js`,
   `${UI}/math-preview/math-field\\.js`,
   `${UI}/(asset-picker|file-upload|character-grid)/`,
   'node_modules/katex/',
@@ -51,11 +51,11 @@ const ON_FIRST_USE = [
 // measurer of a host's font files, and MathJax's equation layouter with its STIX2 data
 // (DOCE-PAGINATION-12.12).
 const ON_RECORD = [
-  { name: 'text-layout-engine', request: '(^|/)text-engine\\.js$' },
-  { name: 'font-file-measurer', request: '/font-files/host-fonts\\.js$' },
-  { name: 'math-layouter', request: '/math/mathjax-layouter\\.js$' },
+  { name: 'text-layout-engine', request: String.raw`(^|/)text-engine\.js$` },
+  { name: 'font-file-measurer', request: String.raw`/font-files/host-fonts\.js$` },
+  { name: 'math-layouter', request: String.raw`/math/mathjax-layouter\.js$` },
   // MathJax's SVG output with the STIX2 data it loads as its default font; glyph ranges load later.
-  { name: 'mathjax-stix2', request: '^@mathjax/src/js/output/svg\\.js$' },
+  { name: 'mathjax-stix2', request: String.raw`^@mathjax/src/js/output/svg\.js$` },
 ];
 
 const use = (/** @type {string[]} */ names) => `import { ${names.join(', ')} } from ${ENTRY};
@@ -66,14 +66,14 @@ const CONSUMERS = [
     name: 'editor',
     entry: use(['DocumentEditor']),
     lazy: ON_FIRST_USE,
-    holds: ['dist/components/document-editor/figure-dialog\\.js', 'node_modules/katex/'],
+    holds: [String.raw`dist/components/document-editor/figure-dialog\.js`, 'node_modules/katex/'],
     record: ON_RECORD,
   },
   {
     name: 'editor-with-panels',
     entry: use(['DocumentEditor', 'DocumentSidePanel', 'DocumentCommentsPanel']),
     lazy: ON_FIRST_USE,
-    holds: ['dist/components/document-panels/document-side-panel\\.js'],
+    holds: [String.raw`dist/components/document-panels/document-side-panel\.js`],
   },
   {
     name: 'template-workspace',
@@ -81,12 +81,12 @@ const CONSUMERS = [
     // What the workspace loads the first time it shows (DOCE-ENTRY-2.5).
     lazy: [
       `${UI}/code-editor/`,
-      'dist/components/template-workspace/template-open-list\\.js',
-      'dist/components/template-workspace/template-preview-editor\\.js',
-      'dist/components/document-editor/document-editor\\.js',
-      'dist/model/format/template-format-validate\\.js',
+      String.raw`dist/components/template-workspace/template-open-list\.js`,
+      String.raw`dist/components/template-workspace/template-preview-editor\.js`,
+      String.raw`dist/components/document-editor/document-editor\.js`,
+      String.raw`dist/model/format/template-format-validate\.js`,
     ],
-    holds: ['dist/components/template-workspace/template-workspace\\.js'],
+    holds: [String.raw`dist/components/template-workspace/template-workspace\.js`],
   },
 ];
 

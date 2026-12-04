@@ -493,7 +493,7 @@ describe('shapes of Word markup the reader takes in', () => {
   describe('links, breaks and pictures', () => {
     // A picture drawn at a size in inches, related as `rId<id>`.
     const picture = (id: string, inches: readonly [number, number]) =>
-      `<w:r><w:drawing><wp:inline><wp:extent cx="${String(inches[0] * 914400)}" cy="${String(inches[1] * 914400)}"/><wp:docPr id="1" name="p"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:blipFill><a:blip r:embed="rId${id}"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+      `<w:r><w:drawing><wp:inline><wp:extent cx="${String(inches[0] * 914_400)}" cy="${String(inches[1] * 914_400)}"/><wp:docPr id="1" name="p"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:blipFill><a:blip r:embed="rId${id}"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
     const media = { 'plot.png': new Uint8Array([137, 80, 78, 71]) };
 
     it('DOCE-IMPORT-2.2 points a link to a bookmark at the block it marks, and drops one nothing marks', async () => {

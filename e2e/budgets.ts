@@ -197,7 +197,7 @@ export const BUDGETS = {
     bar: 'Load, 24 pages',
     metric: 'whenSettled p95 (ms)',
     target: '≤ 12000',
-    meets: atMost(12000),
+    meets: atMost(12_000),
   },
   loadCold18: {
     bar: 'Workload load, 18 pages',

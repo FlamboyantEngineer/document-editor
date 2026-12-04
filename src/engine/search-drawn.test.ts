@@ -83,7 +83,7 @@ describe('search with many matches', () => {
   it('DOCE-SEARCH-1.1 follows typing inside, before and after a match and across a block edge with 10,000 matches', () => {
     let state = run(stateOf(100, 100), setSearch('ab'));
     expect(searchState(state)?.list.length).toBe(10_000);
-    state = run(state, revealMatchAt(5_000));
+    state = run(state, revealMatchAt(5000));
     const middle = paragraphStart(state, 50);
     const edits: ((each: EditorState) => Transaction)[] = [
       // Inside a match: it is no longer one.

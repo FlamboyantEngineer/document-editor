@@ -62,6 +62,7 @@ const MONOSPACE =
 
 // The character style the writer sets inline code in, whatever its font.
 const INLINE_CODE = 'InlineCode';
+const EDGE_SPACE = /^[ \t\r\n]+|[ \t\r\n]+$/g;
 
 // The run properties that turn a mark on, and the character styles that mean the same.
 const TOGGLES: readonly (readonly [string, readonly string[], string | null])[] = [
@@ -121,8 +122,7 @@ type RunChildReader = (
 // Text, its edge white space dropped unless it is preserved (`xml:space="preserve"`), as Word does.
 const text: RunChildReader = (element, reading, marks) => {
   const all = element.children.filter((child) => typeof child === 'string').join('');
-  const raw =
-    element.attrs['xml:space'] === 'preserve' ? all : all.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '');
+  const raw = element.attrs['xml:space'] === 'preserve' ? all : all.replaceAll(EDGE_SPACE, '');
   return [textNode(shownText(raw, reading.open.run, reading.warnings), marks)];
 };
 

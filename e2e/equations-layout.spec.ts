@@ -25,7 +25,7 @@ const documentOf = (...content: Stored[]): DocumentFile =>
   ({ formatVersion: 1, sections: [{ name: null, content }] }) as DocumentFile;
 
 // A thirteen-row matrix, much taller than the source drawn while it is typeset.
-const TALL = `\\begin{matrix}${Array.from({ length: 13 }, (_, row) => String(row + 1)).join('\\\\')}\\end{matrix}`;
+const TALL = `\\begin{matrix}${Array.from({ length: 13 }, (_, row) => String(row + 1)).join(String.raw`\\`)}\\end{matrix}`;
 
 // The editor's pages, the read-only viewer's and a print's.
 const EDITOR = ':not(.de-document-viewer) > .de-document-editor__content';
@@ -213,7 +213,7 @@ test.describe('equations on the engine’s lines', () => {
     const change = { kind: 'delete', from, to: from + size } as const;
     await page.evaluate((each) => window.regressionLab.remote(each), change);
     await expect(page.locator(MATH)).toHaveCount(0);
-    await expect.poll(() => provisional(page), { timeout: 5_000 }).toBe(false);
+    await expect.poll(() => provisional(page), { timeout: 5000 }).toBe(false);
     await expect.poll(() => offPlan(page)).toEqual([]);
   });
 
@@ -282,7 +282,7 @@ test.describe('equations on the engine’s lines', () => {
     await showViewer(page);
     expect(await drawnMath(page, VIEWER)).toEqual(editor);
     // The source is kept only as the MathML's annotation, which is not shown.
-    expect(await page.locator(VIEWER).innerText()).not.toContain('\\frac');
+    expect(await page.locator(VIEWER).innerText()).not.toContain(String.raw`\frac`);
     const printed = await printed_(page);
     expect(await drawnMath(printed, PRINTED)).toEqual(editor);
     await printed.close();

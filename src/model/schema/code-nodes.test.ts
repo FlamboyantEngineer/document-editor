@@ -48,13 +48,13 @@ describe('code nodes', () => {
 
   it('DOCE-SCHEMA-3.4 keeps inline and display math as LaTeX text', () => {
     const inline = '<p>Area <span data-inline-type="latex" data-inline-content="">x^2</span></p>';
-    const display = '<div class="math-node-display">\\frac{a}{b}</div>';
+    const display = String.raw`<div class="math-node-display">\frac{a}{b}</div>`;
     expect(findNode(parseMarkup(inline), 'math_inline')?.textContent).toBe('x^2');
     expect(roundTrip(inline)).toBe(
       '<p>Area <span data-inline-type="latex" data-inline-content="x^2">x^2</span></p>',
     );
     expect(roundTrip(display)).toBe(
-      '<div data-block-type="latex" data-latex-content="\\frac{a}{b}">\\frac{a}{b}</div>',
+      String.raw`<div data-block-type="latex" data-latex-content="\frac{a}{b}">\frac{a}{b}</div>`,
     );
   });
 });

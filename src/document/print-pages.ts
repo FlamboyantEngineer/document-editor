@@ -84,7 +84,7 @@ function forcedHooks(element: PrintElement, block: PagesLayoutBlock) {
 }
 
 // A value as a CSS string.
-const cssString = (value: string) => `"${value.replace(/["\\]/gu, (char) => `\\${char}`)}"`;
+const cssString = (value: string) => `"${value.replaceAll(/["\\]/gu, (char) => `\\${char}`)}"`;
 
 // A style declaration added to an element's own.
 function addStyle(element: PrintElement, declaration: string) {

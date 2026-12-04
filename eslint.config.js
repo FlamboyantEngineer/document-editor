@@ -94,8 +94,7 @@ const SOURCE_SYNTAX = [
   },
   {
     // A frame's or a popup window's nodes come from other constructors.
-    selector:
-      "BinaryExpression[operator='instanceof'][right.name=/^(Node|Element|(HTML|SVG)\\w*Element)$/]",
+    selector: String.raw`BinaryExpression[operator='instanceof'][right.name=/^(Node|Element|(HTML|SVG)\w*Element)$/]`,
     message:
       'Use isNode, isElement or isHTMLElement (src/utils/is-element.ts), which hold for nodes of any window.',
   },

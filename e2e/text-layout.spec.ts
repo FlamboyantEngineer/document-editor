@@ -500,7 +500,7 @@ test.describe('served fonts', () => {
       // drawn (DOCE-PAGINATION-10.8); serving its font is the math atoms' open item (Q2).
       const unserved = await page.evaluate(() => {
         const served = new Set(
-          [...document.fonts].map((face) => face.family.replace(/^"|"$/gu, '')),
+          [...document.fonts].map((face) => face.family.replaceAll(/^"|"$/gu, '')),
         );
         const found = new Set<string>();
         const root = document.querySelector('.de-document-editor__content');
@@ -510,7 +510,7 @@ test.describe('served fonts', () => {
           if (!element || !node.textContent?.trim() || element.closest('math')) continue;
           if (!element.closest('.pm-page')) continue;
           const first = getComputedStyle(element).fontFamily.split(',')[0]?.trim() ?? '';
-          const family = first.replace(/^"|"$/gu, '');
+          const family = first.replaceAll(/^"|"$/gu, '');
           if (!served.has(family)) found.add(`${element.localName}: ${first}`);
         }
         return [...found].sort();

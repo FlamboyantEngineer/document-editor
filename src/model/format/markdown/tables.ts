@@ -29,7 +29,7 @@ function grid(node: StoredNode, writing: Writing, blocks: BlocksWriter): string[
     };
     for (const cell of row.content ?? []) {
       skipCovered();
-      cells[column] = blocks(cell.content, inTable).join('<br>').replace(/\n+/g, ' ').trim();
+      cells[column] = blocks(cell.content, inTable).join('<br>').replaceAll(/\n+/g, ' ').trim();
       const columns = span(cell.attrs?.colspan);
       const rows = span(cell.attrs?.rowspan);
       for (let offset = 0; offset < columns; offset += 1) {

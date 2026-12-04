@@ -58,11 +58,11 @@ export function readOutputSpec(spec: DOMOutputSpec): OutputSpecElement {
 
 /** Text escaped for HTML content. */
 export function escapeHtmlText(text: string, { nbsp = false }: EscapeOptions = {}): string {
-  const escaped = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  return nbsp ? escaped.replace(/\u00a0/g, '&nbsp;') : escaped;
+  const escaped = text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  return nbsp ? escaped.replaceAll('\u00A0', '&nbsp;') : escaped;
 }
 
 /** Text escaped for a double-quoted HTML attribute value. */
 export function escapeHtmlAttribute(text: string, options: EscapeOptions = {}): string {
-  return escapeHtmlText(text, options).replace(/"/g, '&quot;');
+  return escapeHtmlText(text, options).replaceAll('"', '&quot;');
 }

@@ -200,7 +200,7 @@ describe('reading the structure of word processing documents', () => {
         style('Caption'),
       ),
       paragraph(
-        `${run('See ')}${field('REF _Ref2 \\h', 'Figure 1')}${run(' and ')}${field('REF _Ref1 \\h', 'Scope')}${run(' or ')}${field('REF _Missing \\h', 'gone')}`,
+        `${run('See ')}${field(String.raw`REF _Ref2 \h`, 'Figure 1')}${run(' and ')}${field(String.raw`REF _Ref1 \h`, 'Scope')}${run(' or ')}${field(String.raw`REF _Missing \h`, 'gone')}`,
       ),
     ]);
     const [heading, plot, cites] = blocks(result);

@@ -22,7 +22,7 @@ const WORDS = /\S+\s*/gu;
  * A value with each CR LF and lone CR read as a line feed, as the browser draws them: done where a
  * value enters, so the engine measures and the pages draw the same text (DOCE-PAGINATION-9.5).
  */
-const withLineFeeds = (value: string) => value.replace(/\r\n?/gu, '\n');
+const withLineFeeds = (value: string) => value.replaceAll(/\r\n?/gu, '\n');
 
 /**
  * A variable's value in its pieces: its words, each with the white space after it up to a line

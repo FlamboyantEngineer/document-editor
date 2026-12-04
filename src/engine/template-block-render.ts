@@ -40,7 +40,7 @@ function filledBody(source: string, owner: Document, valueOf: TemplateValue) {
   for (let text = walker.nextNode(); text; text = walker.nextNode()) {
     const value = text.nodeValue ?? '';
     if (value.includes('{{')) {
-      text.nodeValue = value.replace(TOKEN, (_token, key: string) => valueOf(key));
+      text.nodeValue = value.replaceAll(TOKEN, (_token, key: string) => valueOf(key));
     }
   }
   return body;

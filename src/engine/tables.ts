@@ -153,7 +153,7 @@ export function insertTable({ rows, columns }: { rows: number; columns: number }
   // A table map has one JavaScript array entry per cell.
   const valid =
     [rows, columns].every((count) => Number.isSafeInteger(count) && count >= 1) &&
-    rows * columns <= 0xffff_ffff;
+    rows * columns <= 0xff_ff_ff_ff;
   return (state, dispatch) => {
     const { table, table_row: row, table_cell: cell, table_header: header } = state.schema.nodes;
     const range = newBlockRange(state);

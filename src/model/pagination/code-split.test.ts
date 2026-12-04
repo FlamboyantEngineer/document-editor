@@ -9,7 +9,7 @@ const OVERHEAD = 6;
 
 describe('code splits', () => {
   it('DOCE-PAGINATION-3.3 lays out many continuations without scanning their remaining lines', () => {
-    const rows = 4_096;
+    const rows = 4096;
     const rowsPerPage = 32;
     const width = 8;
     const source = 'x'.repeat(rows * width);

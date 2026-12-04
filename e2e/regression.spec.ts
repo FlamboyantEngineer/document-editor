@@ -1360,7 +1360,7 @@ test.describe('footnote stress', () => {
       expect(each.footnoteMarks.map(({ number }) => number)).toEqual(
         each.footnoteMarks.map((_, index) => String(index + 1)),
       );
-      expect(each.footnoteEntries.map(({ number }) => number.replace(/\D/g, ''))).toEqual(
+      expect(each.footnoteEntries.map(({ number }) => number.replaceAll(/\D/g, ''))).toEqual(
         each.footnoteMarks.map(({ number }) => number),
       );
     }
@@ -1543,7 +1543,7 @@ test.describe('mixed geometry', () => {
       );
     }
     const starts = stored.map((list) => Number(list.attrs?.start ?? 1));
-    expect(starts).toEqual(expect.arrayContaining([4 - 1, 9 - 1, 3998, 3999, 7998, 12000]));
+    expect(starts).toEqual(expect.arrayContaining([4 - 1, 9 - 1, 3998, 3999, 7998, 12_000]));
     const long = stored.find((list) => (list.content?.length ?? 0) > 200);
     expect(pagesOfList.get(String(long?.attrs?.id))).toBeGreaterThan(1);
     // Lists number in their section's style: lower-case Roman in the body, upper-case in the annex.

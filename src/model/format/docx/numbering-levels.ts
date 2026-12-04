@@ -54,7 +54,7 @@ interface LevelText {
 // heading's own format has none. Word reads `%` in a level's text as a level number, so the literal
 // text leaves it out.
 function contextText(config: NumberingStyleConfig, context: ParagraphContext | undefined): string {
-  const text = context?.text.replace(/%/g, '') ?? '';
+  const text = context?.text.replaceAll('%', '') ?? '';
   if (!text || context?.separated || !config.hasTrailingSeparator) return text;
   return text + config.trailingSeparator;
 }

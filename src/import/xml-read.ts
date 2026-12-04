@@ -30,13 +30,13 @@ const xmlSpace = /^[\t\n\r ]*$/;
 const malformed = () => importError('damaged', 'An XML part is not well formed.');
 
 function decode(value: string): string {
-  return value.replace(/&(?:(#x[0-9a-fA-F]+|#\d+|[a-z]+);)?/g, (_, name: string | undefined) => {
+  return value.replaceAll(/&(?:(#x[0-9a-fA-F]+|#\d+|[a-z]+);)?/g, (_, name: string | undefined) => {
     if (!name) throw malformed();
     if (name.startsWith('#')) {
       const code = name.startsWith('#x')
         ? Number.parseInt(name.slice(2), 16)
         : Number(name.slice(1));
-      if (code > 0x10ffff) throw malformed();
+      if (code > 0x10_ff_ff) throw malformed();
       const character = String.fromCodePoint(code);
       if (!xmlCharacters.test(character)) throw malformed();
       return character;

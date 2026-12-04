@@ -62,10 +62,10 @@ const noLigatures = ['-liga', '-clig', '-dlig', '-hlig', '-calt'];
 // Kana and ideographs, which Canvas shapes as words of their own (Pretext's isCanvasWordLetter).
 function isCanvasWordLetter(code: number) {
   return (
-    (code >= 0x3041 && code <= 0x3096) ||
-    (code >= 0x30a1 && code <= 0x30fa) ||
-    (code >= 0x3400 && code <= 0x9fff) ||
-    (code >= 0xf900 && code <= 0xfaff)
+    (code >= 0x30_41 && code <= 0x30_96) ||
+    (code >= 0x30_a1 && code <= 0x30_fa) ||
+    (code >= 0x34_00 && code <= 0x9f_ff) ||
+    (code >= 0xf9_00 && code <= 0xfa_ff)
   );
 }
 
@@ -97,13 +97,15 @@ function splitCanvasWords(text: string): string[] {
 // HanKerning in han_kerning.cc) through the font's `halt` feature: an opening bracket after
 // punctuation, and a closing bracket or ideographic comma or stop before closing punctuation.
 const opening = new Set([
-  0x3008, 0x300a, 0x300c, 0x300e, 0x3010, 0x3014, 0x3016, 0x3018, 0x301a, 0xff08, 0xff3b, 0xff5b,
+  0x30_08, 0x30_0a, 0x30_0c, 0x30_0e, 0x30_10, 0x30_14, 0x30_16, 0x30_18, 0x30_1a, 0xff_08, 0xff_3b,
+  0xff_5b,
 ]);
 const closing = new Set([
-  0x3009, 0x300b, 0x300d, 0x300f, 0x3011, 0x3015, 0x3017, 0x3019, 0x301b, 0xff09, 0xff3d, 0xff5d,
+  0x30_09, 0x30_0b, 0x30_0d, 0x30_0f, 0x30_11, 0x30_15, 0x30_17, 0x30_19, 0x30_1b, 0xff_09, 0xff_3d,
+  0xff_5d,
 ]);
-const dots = new Set([0x3001, 0x3002, 0xff0c, 0xff0e]);
-const middles = new Set([0x30fb, 0xff1a, 0xff1b]);
+const dots = new Set([0x30_01, 0x30_02, 0xff_0c, 0xff_0e]);
+const middles = new Set([0x30_fb, 0xff_1a, 0xff_1b]);
 
 /** UTF-16 offsets of the punctuation Chromium draws at half width in one shaped word. */
 function trimmedPunctuation(text: string): number[] {
@@ -225,7 +227,7 @@ function measureWord(input: WordInput, shaping: Shaping) {
       if (at >= start) halves.push(`halt[${String(at - start)}]`);
     start = end;
     const features = halves.length ? [...shaping.features, ...halves] : shaping.features;
-    const run = face.shape(text.replace(drawnAsSpace, ' '), {
+    const run = face.shape(text.replaceAll(drawnAsSpace, ' '), {
       ...shaping,
       ...runOptions(scriptRun),
       features,
@@ -312,7 +314,7 @@ export function createFontFileContext(
       let left = Infinity;
       let right = -Infinity;
       const matched = current();
-      const spaced = text.replace(asciiWhitespace, ' ');
+      const spaced = text.replaceAll(asciiWhitespace, ' ');
       const runAt = createScriptRunCursor(spaced);
       let offset = 0;
       for (const word of splitCanvasWords(spaced)) {

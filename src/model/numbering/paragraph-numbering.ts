@@ -56,7 +56,7 @@ export function advanceParagraphCounters(counters: number[], level: number): num
 
 /** Whether text earns a number: whitespace and line-break placeholders do not. */
 export function hasParagraphNumberingText(text: string): boolean {
-  return Boolean(text.replace(/[\u200b\ufeff]/g, '').trim());
+  return Boolean(text.replaceAll(/[\u200b\ufeff]/g, '').trim());
 }
 
 /** Whether a paragraph earns a number: text that does, or an inline atom other than a break. */

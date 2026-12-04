@@ -48,7 +48,7 @@ describe('lists of contents', () => {
       ['TOC2', '1.1. Banks'],
     ]);
     expect(xml).toContain(
-      '<w:r><w:fldChar w:fldCharType="begin" w:dirty="true"/></w:r><w:r><w:instrText xml:space="preserve"> TOC \\o &quot;1-2&quot; \\h \\z \\u </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>',
+      String.raw`<w:r><w:fldChar w:fldCharType="begin" w:dirty="true"/></w:r><w:r><w:instrText xml:space="preserve"> TOC \o &quot;1-2&quot; \h \z \u </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>`,
     );
     // The field ends after the last entry, before the headings.
     const end = xml.indexOf('<w:fldChar w:fldCharType="end"/>');
@@ -72,7 +72,7 @@ describe('lists of contents', () => {
       ['TOCHeading', 'Table of Figures'],
       ['TableofFigures', 'Figure 1 - Delta'],
     ]);
-    expect(xml).toContain(' TOC \\h \\z \\t &quot;caption,1&quot; ');
+    expect(xml).toContain(String.raw` TOC \h \z \t &quot;caption,1&quot; `);
   });
 
   it('DOCE-FORMAT-5.13 shows what an empty list shows, and the host’s words', () => {

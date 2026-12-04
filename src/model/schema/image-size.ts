@@ -59,9 +59,9 @@ function webpSize(bytes: Uint8Array): ImageSize | null {
   if (chunk === 'VP8X') return sized(read.u24(24) + 1, read.u24(27) + 1);
   if (chunk === 'VP8L') {
     const bits = read.u32(21, true);
-    return sized((bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1);
+    return sized((bits & 0x3f_ff) + 1, ((bits >> 14) & 0x3f_ff) + 1);
   }
-  if (chunk === 'VP8 ') return sized(read.u16(26, true) & 0x3fff, read.u16(28, true) & 0x3fff);
+  if (chunk === 'VP8 ') return sized(read.u16(26, true) & 0x3f_ff, read.u16(28, true) & 0x3f_ff);
   return null;
 }
 
@@ -75,7 +75,7 @@ function exifOrientation(bytes: Uint8Array, start: number): number {
   const count = read.u16(entries, little);
   for (let index = 0; index < count; index += 1) {
     const entry = entries + 2 + index * 12;
-    if (read.u16(entry, little) === 0x0112) return read.u16(entry + 8, little) || 1;
+    if (read.u16(entry, little) === 0x01_12) return read.u16(entry + 8, little) || 1;
   }
   return 1;
 }
@@ -155,7 +155,7 @@ export function dataImageSize(src: string): ImageSize | null {
   const body = src.slice(match[0].length);
   try {
     const bytes = (match[1] ?? '').toLowerCase().endsWith(';base64')
-      ? Uint8Array.from(atob(body.replace(/\s+/g, '')), (char) => char.charCodeAt(0))
+      ? Uint8Array.from(atob(body.replaceAll(/\s+/g, '')), (char) => char.charCodeAt(0))
       : new TextEncoder().encode(decodeURIComponent(body));
     return imageSizeOf(bytes);
   } catch {

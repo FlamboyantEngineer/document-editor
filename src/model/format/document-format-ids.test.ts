@@ -150,7 +150,7 @@ describe('stored element ids', () => {
         ...FILE.sections,
       ],
     };
-    let next = 0x100;
+    let next = 0x1_00;
     const copy = copyDocumentFile(commented, {
       newId: () => (next++).toString(16).padStart(8, '0'),
       author: 'cy',

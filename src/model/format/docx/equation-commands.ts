@@ -224,7 +224,7 @@ const font: Command = (parser, name) => parser.inStyle(FONTS[name] ?? {}).group(
 const text: Command = (parser) => {
   const source = parser
     .raw()
-    .replace(/\\([%#$&_{} ])/g, '$1')
+    .replaceAll(/\\([%#$&_{} ])/g, '$1')
     .replaceAll('~', ' ');
   return source ? [{ text: source, style: { nor: true } }] : [];
 };

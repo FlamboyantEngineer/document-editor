@@ -21,7 +21,7 @@ test.describe('a split code block', () => {
     const parts = await page.evaluate((id) => {
       const generated = (element: Element | null, pseudo: '::before' | '::after') => {
         const content = element ? getComputedStyle(element, pseudo).content : 'none';
-        return content === 'none' ? '' : content.replace(/^"|"$/g, '');
+        return content === 'none' ? '' : content.replaceAll(/^"|"$/g, '');
       };
       return [...document.querySelectorAll(`pre[data-id="${id}"][data-split-part-index]`)].map(
         (code) => {

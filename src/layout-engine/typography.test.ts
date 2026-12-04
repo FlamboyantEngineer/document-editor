@@ -44,7 +44,7 @@ describe('typography', () => {
     ];
     let state = 5;
     const pick = <T>(values: readonly T[]): T => {
-      state = (state * 1664525 + 1013904223) >>> 0;
+      state = (state * 1_664_525 + 1_013_904_223) >>> 0;
       return values[state % values.length] as T;
     };
     for (let round = 0; round < 600; round += 1) {

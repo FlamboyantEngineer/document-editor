@@ -223,7 +223,7 @@ describe('loadPagesFonts', () => {
 
   it('DOCE-HOST-1.14.2 keeps usable faces during initial and incremental loads', async () => {
     const bytes = new Uint8Array(44);
-    new DataView(bytes.buffer).setUint32(0, 0x774f4646);
+    new DataView(bytes.buffer).setUint32(0, 0x77_4f_46_46);
     const files = (families: readonly string[]) =>
       ok<FontFiles>({
         ...filesOf(families),
@@ -693,7 +693,7 @@ afterEach(() => vi.useRealTimers());
 // family arriving later changes the widths of Hebrew text without changing any font string.
 const HEBREW = 'Lab Noto Hebrew';
 const stacked = JSON.parse(
-  JSON.stringify(BASE_TEMPLATE).replace(/"(?:Arial|Courier New)"/gu, `"Lab Geist, ${HEBREW}"`),
+  JSON.stringify(BASE_TEMPLATE).replaceAll(/"(?:Arial|Courier New)"/gu, `"Lab Geist, ${HEBREW}"`),
 ) as typeof BASE_TEMPLATE;
 const withHebrew = (families: readonly string[]): FontFiles => ({
   ...filesOf(families),

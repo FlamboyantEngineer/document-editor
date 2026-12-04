@@ -124,7 +124,7 @@ export function referenceFormatError(value: unknown): string | null {
   if (typeof value !== 'string') return 'Reference formats must be plain text.';
   if (value.length > MAX_FORMAT_LENGTH)
     return 'Reference formats must be at most 2,000 characters.';
-  const rest = value.replace(FORMAT_TOKEN_PATTERN, (match, key: string) =>
+  const rest = value.replaceAll(FORMAT_TOKEN_PATTERN, (match, key: string) =>
     FORMAT_TOKENS.has(key) ? '' : match,
   );
   return /\{\{|\}\}/.test(rest)
@@ -187,6 +187,6 @@ export function formatReference(input: FormatReferenceInput): string {
     'doc.numbering': baseline.numbering,
     'doc.title': baseline.title,
   };
-  const text = format.replace(FORMAT_TOKEN_PATTERN, (_, key: string) => values[key] ?? '');
+  const text = format.replaceAll(FORMAT_TOKEN_PATTERN, (_, key: string) => values[key] ?? '');
   return text.trim() || fallback;
 }

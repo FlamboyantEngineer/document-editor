@@ -411,7 +411,7 @@ function Lab() {
             >
               <option value={5000}>5 seconds (the default)</option>
               <option value={1000}>1 second</option>
-              <option value={12000}>12 seconds</option>
+              <option value={12_000}>12 seconds</option>
             </select>
           </label>{' '}
           <button type="button" onClick={() => setOpening((count) => count + 1)}>

@@ -36,7 +36,11 @@ export interface PrintLinkOptions {
 export type PrintMarkup = 'all' | 'final' | 'original';
 
 const escapeHtml = (value: string) =>
-  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
 
 // A signature draws from its stored vector, as the editor's view draws it.
 export function drawNode(node: ProseMirrorNode, drawn: PrintTree[]): PrintTree[] {

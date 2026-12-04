@@ -64,9 +64,10 @@ export function shownText(
  */
 export function symbolCharacter(element: XmlElement, warnings: ImportWarnings): string | null {
   const code = Number.parseInt(element.attrs['w:char'] ?? '', 16);
-  if (!Number.isInteger(code) || code < 0 || code > 0x10ffff) return null;
+  if (!Number.isInteger(code) || code < 0 || code > 0x10_ff_ff) return null;
   const font = symbolFont(element.attrs['w:font']);
-  if (!font) return String.fromCodePoint(code >= 0xf020 && code <= 0xf0ff ? code - 0xf000 : code);
+  if (!font)
+    return String.fromCodePoint(code >= 0xf0_20 && code <= 0xf0_ff ? code - 0xf0_00 : code);
   const shown = symbolText(font, code);
   if (shown === null) unmatched(warnings, font, code);
   return shown;

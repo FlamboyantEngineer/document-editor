@@ -172,13 +172,13 @@ describe('the dialog the editor shows', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Display math' });
     const sheet = within(dialog).getByRole('region', { name: 'Common math' });
     expect(within(sheet).getByText('Fraction')).toBeInTheDocument();
-    expect(within(sheet).getByText('\\frac{a}{b}')).toBeInTheDocument();
+    expect(within(sheet).getByText(String.raw`\frac{a}{b}`)).toBeInTheDocument();
     expect(within(sheet).getByRole('link', { name: /^Full LaTeX math reference/ })).toHaveAttribute(
       'href',
       'https://en.wikibooks.org/wiki/LaTeX/Mathematics',
     );
     // The preview says invalid math is invalid, with its reason, and recovers once it is fixed.
-    await user.type(within(dialog).getByRole('textbox', { name: 'LaTeX' }), '\\frac{{a}');
+    await user.type(within(dialog).getByRole('textbox', { name: 'LaTeX' }), String.raw`\frac{{a}`);
     expect(await within(dialog).findByText('Invalid math')).toBeInTheDocument();
     await user.type(within(dialog).getByRole('textbox', { name: 'LaTeX' }), '{{}{{b}');
     await waitFor(() => expect(within(dialog).queryByText('Invalid math')).not.toBeInTheDocument());
@@ -218,11 +218,11 @@ describe('the dialog the editor shows', () => {
     const source = within(dialog).getByRole('textbox', { name: 'LaTeX' });
     await user.type(source, 'y = ');
     await user.click(within(dialog).getByRole('button', { name: /^Fraction/ }));
-    expect(source).toHaveValue('y = \\frac{a}{b}');
+    expect(source).toHaveValue(String.raw`y = \frac{a}{b}`);
     // The caret follows the example, in the source, so typing goes on after it.
     expect(source).toHaveFocus();
     await user.type(source, ' + 1');
-    expect(source).toHaveValue('y = \\frac{a}{b} + 1');
+    expect(source).toHaveValue(String.raw`y = \frac{a}{b} + 1`);
     await user.keyboard('{Control>}{Enter}{/Control}');
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: 'Display math' })).not.toBeInTheDocument(),

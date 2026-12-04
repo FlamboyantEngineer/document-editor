@@ -18,7 +18,7 @@ async function cardTexts(): Promise<string[]> {
   const groups = await within(margin).findAllByRole('group', { name: 'Suggestion' });
   return groups.map((group) => {
     const post = group.querySelector('.de-document-comments__change, [data-slot="change"]');
-    return (post ?? group).textContent.replace(/\s+/g, ' ').trim();
+    return (post ?? group).textContent.replaceAll(/\s+/g, ' ').trim();
   });
 }
 

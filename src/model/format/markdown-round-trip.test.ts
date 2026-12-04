@@ -245,8 +245,8 @@ describe('writing then reading Markdown', () => {
 
   it('DOCE-FORMAT-4.4 reads back inline math holding a dollar sign', () => {
     expect(written([paragraph(math('a$b'))])).toBe('$a\\$b$\n');
-    expect(readBack([paragraph(math('a$b'))])).toEqual([paragraph(math('a\\$b'))]);
-    const escaped = [paragraph(text('x '), math('\\$5 + y'), text(' z'))];
+    expect(readBack([paragraph(math('a$b'))])).toEqual([paragraph(math(String.raw`a\$b`))]);
+    const escaped = [paragraph(text('x '), math(String.raw`\$5 + y`), text(' z'))];
     expect(readBack(escaped)).toEqual(escaped);
   });
 });

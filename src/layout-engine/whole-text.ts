@@ -11,7 +11,7 @@ export function wholeText(
   item: RichInlineItem,
   widthOfText = textWidth,
 ): RichInlineItem | { readonly width: number } {
-  const collapsed = item.text.replace(/[ \t\n\r\f]+/gu, ' ');
+  const collapsed = item.text.replaceAll(/[ \t\n\r\f]+/gu, ' ');
   if (!collapsed) return { width: 0 };
   const leading = collapsed.startsWith(' ');
   const trailing = collapsed.endsWith(' ');

@@ -22,8 +22,8 @@ const inFont = (reserve: ReserveCluster): ReserveCluster =>
 function rng(seed: number) {
   let state = seed >>> 0;
   return () => {
-    state = (state * 1664525 + 1013904223) >>> 0;
-    return state / 4294967296;
+    state = (state * 1_664_525 + 1_013_904_223) >>> 0;
+    return state / 4_294_967_296;
   };
 }
 
@@ -52,11 +52,11 @@ describe('DOCE-PAGINATION-12.4 reserved boxes of plain text', () => {
   // A whole-plane scan: a few seconds alone, several times slower beside the other files on a
   // runner, so it has a timeout of its own.
   it('splits any two such units apart, across the whole basic plane', { timeout: 30_000 }, () => {
-    const lone = Array.from({ length: 0x10000 }, (_, code) => code).filter(isLoneCluster);
+    const lone = Array.from({ length: 0x1_00_00 }, (_, code) => code).filter(isLoneCluster);
     const next = rng(3);
     const pick = () => String.fromCharCode(lone[Math.floor(next() * lone.length)] ?? 0x61);
     const joined: string[] = [];
-    for (let round = 0; round < 20000; round += 1) {
+    for (let round = 0; round < 20_000; round += 1) {
       const pair = pick() + pick();
       if ([...graphemeSegmenter().segment(pair)].length !== 2) joined.push(pair);
     }

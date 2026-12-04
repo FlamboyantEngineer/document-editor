@@ -12,10 +12,10 @@ export function createElementId(): string {
 
 /** An element id made from a text, the same for every reader: eight hex digits of its FNV-1a hash. */
 export function derivedId(text: string): string {
-  let hash = 0x811c9dc5;
+  let hash = 0x81_1c_9d_c5;
   for (const char of text) {
     hash ^= char.charCodeAt(0);
-    hash = Math.imul(hash, 0x01000193) >>> 0;
+    hash = Math.imul(hash, 0x01_00_01_93) >>> 0;
   }
   return hash.toString(16).padStart(8, '0');
 }

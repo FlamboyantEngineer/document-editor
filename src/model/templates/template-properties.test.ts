@@ -357,7 +357,7 @@ describe('template properties', () => {
       ];
     expect(list('square')).toBe('square');
     expect(list('–')).toBe('"– "');
-    expect(list('"</style>')).toBe('"\\"\\3C /style\\3E  "');
+    expect(list('"</style>')).toBe(String.raw`"\"\3C /style\3E  "`);
   });
 
   it('DOCE-TEMPLATES-10.5 writes list number affixes', () => {

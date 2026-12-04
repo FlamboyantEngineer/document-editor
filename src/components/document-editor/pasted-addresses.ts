@@ -88,7 +88,7 @@ export async function sizeAddresses(
     if (!size) missing.push(addresses[index] ?? '');
     const written = size
       ? tag
-          .replace(/\s(?:width|height)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+          .replaceAll(/\s(?:width|height)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
           .replace(/^<img\b/i, `<img width="${String(size.width)}" height="${String(size.height)}"`)
       : '';
     sized = sized.split(tag).join(written);

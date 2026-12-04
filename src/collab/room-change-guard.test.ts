@@ -279,7 +279,7 @@ describe('room change guard', () => {
   });
 
   it('DOCE-COLLAB-6.7 sorts each keystroke of a 1,000-paragraph room without copying the room', async () => {
-    const room = await serveRoom(1_000);
+    const room = await serveRoom(1000);
     const editor = joinAs(room, 'editor');
     await settle();
     const size = room.handle.snapshot().length;

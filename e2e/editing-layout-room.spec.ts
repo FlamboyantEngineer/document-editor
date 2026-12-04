@@ -225,7 +225,7 @@ test.describe('DOCE-LABS-9.2 edited pages in a shared room equal a fresh layout'
         for (const name of NAMES) await expect(status(page, name)).toHaveText(/^ready · /);
         await settle(page);
         const cdp = await context.newCDPSession(page);
-        const next = random(seed * 104729 + document.length);
+        const next = random(seed * 104_729 + document.length);
         const room: Room = { online: { Ada: true, Grace: true } };
         const done: string[] = [];
         for (let index = 0; index < LENGTH; index += 1) {

@@ -23,7 +23,7 @@ const PIXELS = /^\d+(\.\d+)?$/;
 
 /** A typed length as a template writes it: a number alone in pixels; null when it is not one. */
 function lengthOf(text: string): string | null {
-  const length = text.trim().replace(/\s+/g, '');
+  const length = text.trim().replaceAll(/\s+/g, '');
   if (PIXELS.test(length)) return `${length}px`;
   return LENGTH.test(length) ? length : null;
 }
@@ -32,7 +32,7 @@ function lengthOf(text: string): string | null {
 const NOT_NUMBERING = /[^1aAiI.\-) _]/g;
 
 /** A numbering format with what it may not hold left out. */
-const cleanNumbering = (text: string) => text.replace(NOT_NUMBERING, '');
+const cleanNumbering = (text: string) => text.replaceAll(NOT_NUMBERING, '');
 
 // The props of a typed field that commits a draft: the field's value, kept until it is committed,
 // whether the field is dirty, and the committed value.

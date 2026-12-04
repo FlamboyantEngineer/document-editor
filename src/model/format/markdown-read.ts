@@ -90,7 +90,7 @@ function takeNotes(tokens: readonly Token[]) {
  */
 export function readMarkdown(markdown: string, options: MarkdownReadOptions = {}): MarkdownRead {
   const warnings: ImportWarnings = createImportWarnings();
-  const text = markdown.replace(/\r\n?/g, '\n').replace(/^\uFEFF/, '');
+  const text = markdown.replaceAll(/\r\n?/g, '\n').replace(/^\uFEFF/, '');
   const source = text.replace(/^---\n[\s\S]*?\n(?:---|\.\.\.)\n/, '');
   const { notes, body } = takeNotes(markdownParser().parse(source, {}));
   const met = createSourceWarnings();

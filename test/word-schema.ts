@@ -23,7 +23,8 @@ const isSchemaPart = (path: string) =>
 
 // The attributes of Word's later extensions, which markup compatibility lets a reader ignore and
 // the schema does not know, such as a comment paragraph's `w14:paraId`.
-const withoutExtensions = (xml: string) => xml.replace(/\s(?:w14|w15|mc):[A-Za-z]+="[^"]*"/g, '');
+const withoutExtensions = (xml: string) =>
+  xml.replaceAll(/\s(?:w14|w15|mc):[A-Za-z]+="[^"]*"/g, '');
 
 /**
  * The schema errors of written documents' parts, each as `<document>:<part>: <message>`; empty
@@ -55,7 +56,7 @@ export async function wordSchemaErrors(
     const file = error.loc?.fileName ?? '';
     const message = error.message
       .replace('Schemas validity error : ', '')
-      .replace(/\{http:\/\/schemas\.openxmlformats\.org\/wordprocessingml\/2006\/main\}/g, 'w:')
+      .replaceAll('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}', 'w:')
       .trim();
     return `${names.get(file) ?? file}: ${message}`;
   });

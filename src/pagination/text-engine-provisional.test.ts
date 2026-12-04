@@ -135,7 +135,7 @@ describe('math measured before its typeset answer', () => {
       typesetOf: (): TypesetMath => ({ state: 'invalid', text: 'Invalid math', message: 'no' }),
       mathLayouter: () => layouter,
     });
-    const doc = read([displayEquation('\\bad')]);
+    const doc = read([displayEquation(String.raw`\bad`)]);
     engine.number(doc);
     const [block] = blocksOf(doc);
     if (!block) throw new Error('no block');

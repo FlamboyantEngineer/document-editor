@@ -66,7 +66,7 @@ function propertyName(node) {
 
 function toCamelCase(name) {
   if (name.startsWith('--')) return name;
-  return name.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+  return name.replaceAll(/-([a-z])/g, (_, letter) => letter.toUpperCase());
 }
 
 function isAllowedStyleProperty(name) {

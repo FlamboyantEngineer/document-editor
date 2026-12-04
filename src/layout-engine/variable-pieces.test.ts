@@ -90,7 +90,7 @@ describe('line ends in a value', () => {
       faces: referenceFaces(),
     });
     const template = JSON.parse(
-      JSON.stringify(BASE_TEMPLATE).replace(/"Arial"/gu, '"Lab Geist"'),
+      JSON.stringify(BASE_TEMPLATE).replaceAll('"Arial"', '"Lab Geist"'),
     ) as typeof BASE_TEMPLATE;
     const context = () => createContext() as unknown as OffscreenCanvasRenderingContext2D;
     setEngine('blink');

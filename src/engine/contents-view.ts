@@ -43,9 +43,9 @@ function measureKey(
         `${String(entry.level)}|${entry.number}|${entry.text}|${String(entry.page)}|${entry.anchor ?? ''}|${entry.target ?? ''}|${entry.heading ? 'h' : ''}|${entry.cites ? (href(entry, index) ?? '') : ''}`,
     ),
   ].join('\n');
-  let hash = 0x811c9dc5;
+  let hash = 0x81_1c_9d_c5;
   for (let index = 0; index < text.length; index += 1) {
-    hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193);
+    hash = Math.imul(hash ^ text.charCodeAt(index), 0x01_00_01_93);
   }
   return (hash >>> 0).toString(36);
 }

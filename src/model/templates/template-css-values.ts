@@ -96,7 +96,7 @@ export function splitFontFamilies(stack: string): string[] {
 
 /** The first family of a font stack, unquoted. */
 export function firstFamily(family: string): string {
-  return (splitFontFamilies(family)[0] ?? '').replace(/^["']|["']$/g, '');
+  return (splitFontFamilies(family)[0] ?? '').replaceAll(/^["']|["']$/g, '');
 }
 
 // One font name of an authored stack, made safe to write in a `font-family` declaration inside a
@@ -104,10 +104,10 @@ export function firstFamily(family: string): string {
 // identifier stays unquoted, and any other name is quoted.
 function sanitizeFontFamily(token: string): string {
   const stripped = token
-    .replace(/["']/g, '')
-    .replace(/[{}<>;]/g, '')
+    .replaceAll(/["']/g, '')
+    .replaceAll(/[{}<>;]/g, '')
     // eslint-disable-next-line no-control-regex -- removes control characters on purpose
-    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .replaceAll(/[\u0000-\u001f\u007f]/g, '')
     .trim();
   if (!stripped) return '';
   const lower = stripped.toLowerCase();

@@ -275,7 +275,7 @@ test.describe('objects', () => {
       .click();
     await expect(source).toBeFocused();
     await page.keyboard.type(' + 1');
-    await expect(source).toHaveValue('r = \\frac{a}{b} + 1');
+    await expect(source).toHaveValue(String.raw`r = \frac{a}{b} + 1`);
     await page.keyboard.press('ControlOrMeta+Enter');
     await expect(dialog(page)).toHaveCount(0);
     const inline = content(page).locator('.de-math[data-display="inline"]');

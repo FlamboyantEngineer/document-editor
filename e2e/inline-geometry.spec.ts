@@ -147,7 +147,7 @@ test.describe('inline geometry on the engine’s lines', () => {
       ),
     );
     expect(ends.length).toBeGreaterThan(3);
-    expect(new Set(ends)).toEqual(new Set(['"‐\\a "']));
+    expect(new Set(ends)).toEqual(new Set([String.raw`"‐\a "`]));
   });
 
   test('DOCE-REFERENCES-1.13 DOCE-PAGINATION-9.4 keeps each citation identifier on one line', async ({

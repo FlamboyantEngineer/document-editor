@@ -54,12 +54,12 @@ describe('reading Markdown edge cases', () => {
       paragraph(text('Tickets cost $5-$10 each.')),
     ]);
     expect(blocksOf('From US$5 to US$10')).toEqual([paragraph(text('From US$5 to US$10'))]);
-    expect(blocksOf('Cost $x$ and $a\\$b$.')).toEqual([
+    expect(blocksOf(String.raw`Cost $x$ and $a\$b$.`)).toEqual([
       paragraph(
         text('Cost '),
         { type: 'math', attrs: { source: 'x' } },
         text(' and '),
-        { type: 'math', attrs: { source: 'a\\$b' } },
+        { type: 'math', attrs: { source: String.raw`a\$b` } },
         text('.'),
       ),
     ]);
@@ -91,7 +91,7 @@ describe('reading Markdown edge cases', () => {
     expect(blocksOf('Text[^n].\n\n[^n]: First.\n\n    Second.')).toEqual([
       paragraph(text('Text'), { type: 'footnote', content: [text('First. Second.')] }, text('.')),
     ]);
-    expect(blocksOf('\\{{key}} and {{key}}')).toEqual([
+    expect(blocksOf(String.raw`\{{key}} and {{key}}`)).toEqual([
       paragraph(text('{{key}} and '), { type: 'variable', attrs: { key: 'key' } }),
     ]);
   });
@@ -118,7 +118,7 @@ describe('reading Markdown edge cases', () => {
   });
 
   it('DOCE-IMPORT-4.4 reads a link address holding balanced or escaped parentheses', () => {
-    expect(blocksOf('[x](a(1)) [y](b\\(2) [z](<c d>)')).toEqual([
+    expect(blocksOf(String.raw`[x](a(1)) [y](b\(2) [z](<c d>)`)).toEqual([
       paragraph(linked('x', 'a(1)'), text(' '), linked('y', 'b(2'), text(' '), linked('z', 'c d')),
     ]);
     expect(blocksOf('[x](a(1) rest')).toEqual([paragraph(text('[x](a(1) rest'))]);

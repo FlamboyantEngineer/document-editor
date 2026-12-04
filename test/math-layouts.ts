@@ -9,40 +9,40 @@ import type { MathLayouter } from '../src/layout-engine/math-atoms.js';
 /** LaTeX sources: the regression set's, tall ones, and a sweep of KaTeX's functions. */
 export const MATH_SOURCES: readonly string[] = [
   'E = mc^2',
-  '\\frac{a}{b}',
-  'V_{0} = \\pi r^2 h',
+  String.raw`\frac{a}{b}`,
+  String.raw`V_{0} = \pi r^2 h`,
   'a^2 + b^2 = c^2',
-  '\\int_0^1 x^2 \\, dx = \\frac{1}{3}',
-  '\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}',
-  '\\sqrt{\\frac{x^2+1}{y}} \\leq \\alpha',
-  '\\frac{1}{1 + \\frac{1}{1 + \\frac{1}{x}}}',
-  '\\begin{pmatrix} a_{11} & a_{12} & a_{13} \\\\ a_{21} & a_{22} & a_{23} \\\\ a_{31} & a_{32} & a_{33} \\end{pmatrix}',
-  '\\sum_{\\substack{0 \\le i \\le m \\\\ 0 < j < n}}^{N} \\prod_{k=1}^{K} x_{ijk}',
-  'f(x) = \\begin{cases} 1 & x > 0 \\\\ 0 & \\text{otherwise} \\end{cases}',
-  '\\begin{aligned} a &= b + c \\\\ d &= e \\end{aligned}',
-  '\\begin{array}{|c|c|} \\hline 1 & 2 \\\\ \\hline \\end{array}',
-  '\\mathbb{R} \\mathcal{L} \\mathfrak{g} \\mathbf{v} \\mathsf{A} \\mathtt{t} \\boldsymbol{\\alpha}',
-  '\\operatorname{sinc}(x) + \\lim_{x \\to 0} \\frac{\\sin x}{x}',
-  '\\hat{x} \\vec{v} \\dot{a} \\bar{x} \\tilde{y} \\widehat{abc} \\overline{AB} \\underline{x}',
-  '\\overbrace{a+b}^{n} \\underbrace{c+d}_{m} \\xrightarrow[below]{above}',
-  '\\binom{n}{k} \\dfrac{1}{2} \\sqrt[3]{x} \\left\\langle x \\right\\rangle \\lVert x \\rVert',
-  '\\Biggl( \\bigl[ x \\bigr] \\Biggr) \\left\\{ \\frac{a}{b} \\middle| c \\right.',
-  '\\color{red}{x} + \\textcolor{blue}{y} \\cancel{z} \\boxed{w}',
-  '\\text{Текст и } x',
-  '\\text{日本} x',
+  String.raw`\int_0^1 x^2 \, dx = \frac{1}{3}`,
+  String.raw`\sum_{i=1}^{n} i = \frac{n(n+1)}{2}`,
+  String.raw`\sqrt{\frac{x^2+1}{y}} \leq \alpha`,
+  String.raw`\frac{1}{1 + \frac{1}{1 + \frac{1}{x}}}`,
+  String.raw`\begin{pmatrix} a_{11} & a_{12} & a_{13} \\ a_{21} & a_{22} & a_{23} \\ a_{31} & a_{32} & a_{33} \end{pmatrix}`,
+  String.raw`\sum_{\substack{0 \le i \le m \\ 0 < j < n}}^{N} \prod_{k=1}^{K} x_{ijk}`,
+  String.raw`f(x) = \begin{cases} 1 & x > 0 \\ 0 & \text{otherwise} \end{cases}`,
+  String.raw`\begin{aligned} a &= b + c \\ d &= e \end{aligned}`,
+  String.raw`\begin{array}{|c|c|} \hline 1 & 2 \\ \hline \end{array}`,
+  String.raw`\mathbb{R} \mathcal{L} \mathfrak{g} \mathbf{v} \mathsf{A} \mathtt{t} \boldsymbol{\alpha}`,
+  String.raw`\operatorname{sinc}(x) + \lim_{x \to 0} \frac{\sin x}{x}`,
+  String.raw`\hat{x} \vec{v} \dot{a} \bar{x} \tilde{y} \widehat{abc} \overline{AB} \underline{x}`,
+  String.raw`\overbrace{a+b}^{n} \underbrace{c+d}_{m} \xrightarrow[below]{above}`,
+  String.raw`\binom{n}{k} \dfrac{1}{2} \sqrt[3]{x} \left\langle x \right\rangle \lVert x \rVert`,
+  String.raw`\Biggl( \bigl[ x \bigr] \Biggr) \left\{ \frac{a}{b} \middle| c \right.`,
+  String.raw`\color{red}{x} + \textcolor{blue}{y} \cancel{z} \boxed{w}`,
+  String.raw`\text{Текст и } x`,
+  String.raw`\text{日本} x`,
 ];
 
 const ELEMENT = /<(\/?)([a-zA-Z][\w-]*)((?:\s+[\w:-]+="[^"]*")*)\s*(\/?)>|([^<]+)/gu;
 const ATTRIBUTE = /([\w:-]+)="([^"]*)"/gu;
 const unescape = (text: string) =>
   text
-    .replace(/&lt;/gu, '<')
-    .replace(/&gt;/gu, '>')
-    .replace(/&quot;/gu, '"')
-    .replace(/&#x([0-9a-f]+);/giu, (_, hex: string) =>
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&quot;', '"')
+    .replaceAll(/&#x([0-9a-f]+);/giu, (_, hex: string) =>
       String.fromCodePoint(Number.parseInt(hex, 16)),
     )
-    .replace(/&amp;/gu, '&');
+    .replaceAll('&amp;', '&');
 
 /** KaTeX's MathML markup as a math tree, without a DOM. */
 export function parseMathMarkup(markup: string): MathTree {
@@ -102,11 +102,11 @@ export function mathCases(): { source: string; display: boolean; tree: MathTree 
 export async function fingerprintLayouts(layouter: MathLayouter): Promise<string> {
   const cases = mathCases();
   await layouter.prepare(cases.map(({ tree }) => tree));
-  let hash = 0x811c9dc5;
+  let hash = 0x81_1c_9d_c5;
   for (const { tree, display } of cases) {
     const text = JSON.stringify(layouter.layout(tree, display, 16));
     for (let index = 0; index < text.length; index += 1)
-      hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193) >>> 0;
+      hash = Math.imul(hash ^ text.charCodeAt(index), 0x01_00_01_93) >>> 0;
   }
   return hash.toString(16).padStart(8, '0');
 }

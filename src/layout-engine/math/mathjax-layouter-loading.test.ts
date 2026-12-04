@@ -27,7 +27,7 @@ describe('DOCE-PAGINATION-12.12 MathJax loaded with the first equation', () => {
 
   it('is pending until MathJax has loaded, then lays the equation out', async () => {
     const math = await fresh();
-    const tree = katexTree('\\frac{a}{b}', true);
+    const tree = katexTree(String.raw`\frac{a}{b}`, true);
     expect(math.layout(tree, true, 16)).toBeNull();
     const pending = math.prepare([tree]);
     expect(pending).toBeInstanceOf(Promise);

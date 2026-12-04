@@ -39,7 +39,7 @@ describe('grapheme clusters of a block', () => {
     const pieces = [FAMILY, ACCENTS, FLAGS, SUBDIVISION, CONJUNCT, HALFWIDTH, 'x', ' ', 'é', '😀'];
     // A fixed pseudo-random sequence of pieces, so a failure repeats.
     let seed = 7;
-    const next = () => (seed = (seed * 48271) % 2147483647);
+    const next = () => (seed = (seed * 48_271) % 2_147_483_647);
     for (let run = 0; run < 20; run += 1) {
       const text = Array.from({ length: 12 }, () => pieces[next() % pieces.length]).join('');
       const node = paragraph(text);

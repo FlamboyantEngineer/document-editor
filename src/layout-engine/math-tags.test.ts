@@ -27,7 +27,7 @@ describe('display equation tags', () => {
             ],
             { width: '100%' },
           ),
-          element('annotation', ['E \\tag{3}']),
+          element('annotation', [String.raw`E \tag{3}`]),
         ]),
       ],
       { display: 'block' },

@@ -33,7 +33,7 @@ describe('limits and refusals of the word processing reader', () => {
   it('DOCE-IMPORT-2.1 reads an archive whose comment contains the directory signature', async () => {
     const zip = pack({});
     const comment = new TextEncoder().encode(
-      'note PK\x05\x06 followed by enough text to look like a record',
+      'note PK\u0005\u0006 followed by enough text to look like a record',
     );
     const bytes = new Uint8Array(zip.length + comment.length);
     bytes.set(zip);

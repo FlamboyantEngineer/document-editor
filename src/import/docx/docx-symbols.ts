@@ -50,6 +50,6 @@ export function symbolFont(name: string | null | undefined): 'symbol' | 'wingdin
  * private-use form (0xF020 to 0xF0FF); null for a code the font shows nothing Unicode has.
  */
 export function symbolText(font: 'symbol' | 'wingdings', code: number): string | null {
-  const own = code >= 0xf000 && code <= 0xf0ff ? code - 0xf000 : code;
+  const own = code >= 0xf0_00 && code <= 0xf0_ff ? code - 0xf0_00 : code;
   return font === 'symbol' ? symbolCharacter(own) : (WINGDINGS.get(own) ?? null);
 }

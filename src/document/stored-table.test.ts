@@ -140,7 +140,7 @@ describe('tables from rows', () => {
         revision: 'r1',
         actor: { id: 'host', kind: 'system' },
         mode: 'direct',
-        newId: () => (0xd0000000 + (count += 1)).toString(16),
+        newId: () => (0xd0_00_00_00 + (count += 1)).toString(16),
       },
     );
     if (!result.ok) throw new Error(result.error.message);

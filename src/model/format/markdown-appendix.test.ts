@@ -106,7 +106,7 @@ describe('writeMarkdown title, front matter, threads and suggestions', () => {
     expect(markdown).toBe(
       [
         '---',
-        'title: "Garden: \\"plan\\""',
+        String.raw`title: "Garden: \"plan\""`,
         'tags: ["soil","water"]',
         'pages: 3',
         'draft: true',
@@ -114,7 +114,7 @@ describe('writeMarkdown title, front matter, threads and suggestions', () => {
         '"first name": "Ada"',
         '---',
         '',
-        '# Garden #1 \\*plan\\*',
+        String.raw`# Garden #1 \*plan\*`,
         '',
         'Body',
         '',
@@ -130,8 +130,8 @@ describe('writeMarkdown title, front matter, threads and suggestions', () => {
         '',
         '- On "north bed"',
         '  - **Ada** · 2026-11-01: Which bed?',
-        '    \\- the old one',
-        '  - **Bo** · 2026-11-01: The \\*old\\* one.',
+        String.raw`    \- the old one`,
+        String.raw`  - **Bo** · 2026-11-01: The \*old\* one.`,
         '- On "Shade" (resolved)',
         '  - **Ada** · 2026-11-02: Fixed.',
         '- On the document',
@@ -150,7 +150,7 @@ describe('writeMarkdown title, front matter, threads and suggestions', () => {
         '- Replace "little" with "more" (Ada)',
         '- Insert "daily" (Bo)',
         '- Format "soil"',
-        '- Insert "\\[figure: Bed\\]"',
+        String.raw`- Insert "\[figure: Bed\]"`,
         '',
       ].join('\n'),
     );

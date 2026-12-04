@@ -34,22 +34,22 @@ const unknown = (): never => {
 
 // Characters LaTeX gives a meaning of its own, written so they stand for themselves.
 const ESCAPES: Readonly<Record<string, string>> = {
-  '\\': '\\backslash ',
-  '{': '\\{',
-  '}': '\\}',
-  '#': '\\#',
-  $: '\\$',
-  '%': '\\%',
-  '&': '\\&',
-  _: '\\_',
-  '^': '\\hat{}',
-  '~': '\\sim ',
+  '\\': String.raw`\backslash `,
+  '{': String.raw`\{`,
+  '}': String.raw`\}`,
+  '#': String.raw`\#`,
+  $: String.raw`\$`,
+  '%': String.raw`\%`,
+  '&': String.raw`\&`,
+  _: String.raw`\_`,
+  '^': String.raw`\hat{}`,
+  '~': String.raw`\sim `,
 };
 
 // A mathematical letter or digit (U+1D400 to U+1D7FF) as its plain form, which LaTeX styles itself.
 const plainLetter = (character: string) => {
   const code = character.codePointAt(0) ?? 0;
-  return code >= 0x1d400 && code <= 0x1d7ff ? character.normalize('NFKC') : character;
+  return code >= 0x1_d4_00 && code <= 0x1_d7_ff ? character.normalize('NFKC') : character;
 };
 
 // Joins LaTeX pieces, a space after a command that a letter would otherwise continue.
@@ -101,10 +101,10 @@ function runLatex(run: XmlElement): string {
 // Text in `\text`, braces and backslashes left out and LaTeX's own characters escaped.
 const textMode = (text: string) =>
   text
-    .replace(/[\\{}]/g, '')
-    .replace(/[&%#$_]/g, '\\$&')
-    .replace(/\^/g, '\\textasciicircum{}')
-    .replace(/~/g, '\\textasciitilde{}');
+    .replaceAll(/[\\{}]/g, '')
+    .replaceAll(/[&%#$_]/g, String.raw`\$&`)
+    .replaceAll('^', String.raw`\textasciicircum{}`)
+    .replaceAll('~', String.raw`\textasciitilde{}`);
 
 // The LaTeX of an argument element, such as `m:num` or `m:e`.
 const argument = (element: XmlElement, name: string) => content(childElement(element, name));
@@ -135,7 +135,7 @@ function delimited(element: XmlElement): string {
     MATH_DELIMITERS[property(element, 'm:dPr', name) ?? fallback] ?? unknown();
   const separator = delimiter('m:sepChr', '|');
   const parts = childElements(element, 'm:e').map(content);
-  const inner = parts.join(separator === '|' ? ' \\mid ' : ` ${separator} `);
+  const inner = parts.join(separator === '|' ? String.raw` \mid ` : ` ${separator} `);
   return `\\left${delimiter('m:begChr', '(')} ${inner} \\right${delimiter('m:endChr', ')')}`;
 }
 
@@ -149,7 +149,13 @@ function radical(element: XmlElement): string {
   return `\\sqrt${degree ? `[${degree}]` : ''}{${argument(element, 'm:e')}}`;
 }
 
-const LIMIT_FUNCTIONS = new Set(['\\lim', '\\max', '\\min', '\\sup', '\\inf']);
+const LIMIT_FUNCTIONS = new Set([
+  String.raw`\lim`,
+  String.raw`\max`,
+  String.raw`\min`,
+  String.raw`\sup`,
+  String.raw`\inf`,
+]);
 
 function lowerLimit(element: XmlElement): string {
   const base = argument(element, 'm:e');
@@ -159,13 +165,14 @@ function lowerLimit(element: XmlElement): string {
 
 function groupCharacter(element: XmlElement): string {
   const character = property(element, 'm:groupChrPr', 'm:chr') ?? '\u23df';
-  const command = { '\u23df': '\\underbrace', '\u23de': '\\overbrace' }[character] ?? unknown();
+  const command =
+    { '\u23df': String.raw`\underbrace`, '\u23de': String.raw`\overbrace` }[character] ?? unknown();
   return `${command}{${argument(element, 'm:e')}}`;
 }
 
 // Rows of arguments in an environment: a matrix's rows of cells, or an equation array's lines.
 const environment = (name: string, rows: readonly string[]) =>
-  `\\begin{${name}} ${rows.join(' \\\\ ')} \\end{${name}}`;
+  `\\begin{${name}} ${rows.join(String.raw` \\ `)} \\end{${name}}`;
 
 function func(element: XmlElement): string {
   const name = argument(element, 'm:fName');
@@ -189,7 +196,7 @@ const STRUCTURES: Readonly<Record<string, (element: XmlElement) => string>> = {
   'm:d': delimited,
   'm:acc': accent,
   'm:bar': (element) =>
-    `${property(element, 'm:barPr', 'm:pos') === 'top' ? '\\overline' : '\\underline'}{${argument(element, 'm:e')}}`,
+    `${property(element, 'm:barPr', 'm:pos') === 'top' ? String.raw`\overline` : String.raw`\underline`}{${argument(element, 'm:e')}}`,
   'm:limLow': lowerLimit,
   'm:limUpp': (element) => `\\overset{${argument(element, 'm:lim')}}{${argument(element, 'm:e')}}`,
   'm:groupChr': groupCharacter,
@@ -204,7 +211,7 @@ const STRUCTURES: Readonly<Record<string, (element: XmlElement) => string>> = {
   'm:eqArr': (element) =>
     environment(
       'aligned',
-      childElements(element, 'm:e').map((line) => content(line).replace(/\\&/g, '&')),
+      childElements(element, 'm:e').map((line) => content(line).replaceAll('\\&', '&')),
     ),
   'm:func': func,
   'm:box': (element) => argument(element, 'm:e'),

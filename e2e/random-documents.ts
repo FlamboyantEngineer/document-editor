@@ -110,8 +110,8 @@ type Next = () => number;
 function numbers(seed: number): Next {
   let state = seed >>> 0;
   return () => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    return state / 4294967296;
+    state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
+    return state / 4_294_967_296;
   };
 }
 
@@ -138,12 +138,18 @@ const RARE = [
   'tab\tbed',
 ];
 const MARKS = ['bold', 'italic', 'underline', 'strike', 'code', 'superscript', 'subscript', 'link'];
-const INLINE_MATH = ['E = mc^2', '\\frac{a}{b}', 'x_i^2', '\\sum_{i=1}^{n} i', '\\sqrt{x^2+y^2}'];
+const INLINE_MATH = [
+  'E = mc^2',
+  String.raw`\frac{a}{b}`,
+  'x_i^2',
+  String.raw`\sum_{i=1}^{n} i`,
+  String.raw`\sqrt{x^2+y^2}`,
+];
 const DISPLAY_MATH = [
   'a^2 + b^2 = c^2',
-  '\\int_0^1 x^2 \\, dx = \\frac{1}{3}',
-  '\\begin{aligned} a &= b + c \\\\ d &= e + f + g \\end{aligned}',
-  '\\sum_{k=1}^{n} k = \\frac{n(n+1)}{2}',
+  String.raw`\int_0^1 x^2 \, dx = \frac{1}{3}`,
+  String.raw`\begin{aligned} a &= b + c \\ d &= e + f + g \end{aligned}`,
+  String.raw`\sum_{k=1}^{n} k = \frac{n(n+1)}{2}`,
 ];
 const STYLES = [
   'al-left',
@@ -172,7 +178,7 @@ function drawer(next: Next) {
   // An element id: random high digits, and the count in the low ones, so no two are the same.
   const id = () => {
     ids += 1;
-    const value = (Math.floor(next() * 0xffff) << 16) | (ids & 0xffff);
+    const value = (Math.floor(next() * 0xff_ff) << 16) | (ids & 0xff_ff);
     return (value >>> 0).toString(16).padStart(8, '0');
   };
   return { next, pick, between, chance, words, id };
@@ -676,7 +682,7 @@ function sectionsOf(draw: Draw, template: TemplateFile, content: StoredNode[]) {
 
 // One seed's numbers, apart for each profile and kind of template.
 const seedOf = (seed: number, profile: ProfileName, kind: TemplateKind) =>
-  seed * 2654435761 + profile.length * 97 + { base: 0, random: 13, sections: 29 }[kind];
+  seed * 2_654_435_761 + profile.length * 97 + { base: 0, random: 13, sections: 29 }[kind];
 
 /** The document of a seed, a profile and a kind of template: a title and sixty blocks. */
 export function randomDocument(

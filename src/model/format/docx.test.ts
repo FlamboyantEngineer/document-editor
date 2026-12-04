@@ -24,11 +24,11 @@ describe('writeZip', () => {
       ['dir/b.txt', 'Beta'],
     ]);
     const view = new DataView(archive.buffer, archive.byteOffset, archive.byteLength);
-    expect(view.getUint32(0, true)).toBe(0x04034b50);
+    expect(view.getUint32(0, true)).toBe(0x04_03_4b_50);
     // Compression method 8, deflate, and less than the 300 bytes of text it holds.
     expect(view.getUint16(8, true)).toBe(8);
     expect(view.getUint32(18, true)).toBeLessThan(300);
-    expect(view.getUint32(archive.length - 22, true)).toBe(0x06054b50);
+    expect(view.getUint32(archive.length - 22, true)).toBe(0x06_05_4b_50);
   });
 
   it('DOCE-FORMAT-5.1 writes the same archive for the same files', () => {

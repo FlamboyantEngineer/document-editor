@@ -10,24 +10,24 @@ import { MATH_STRUCTURES } from './word-math.js';
 // An equation's XML with its text runs shown as `[text]` and its properties as `name=value`.
 const shown = (latex: string) =>
   officeMath(latex)
-    .replace(
+    .replaceAll(
       /<m:r>(?:<m:rPr>(.*?)<\/m:rPr>)?<m:t xml:space="preserve">([^<]*)<\/m:t><\/m:r>/g,
       '$1[$2]',
     )
-    .replace(/<m:(\w+) m:val="([^"]*)"\/>/g, '$1=$2 ')
-    .replace(/<\/?m:oMath>/g, '');
+    .replaceAll(/<m:(\w+) m:val="([^"]*)"\/>/g, '$1=$2 ')
+    .replaceAll(/<\/?m:oMath>/g, '');
 
 const SOURCES = [
-  'x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}',
-  '\\sum_{i=1}^{n} i^2 + \\int_0^\\infty e^{-x}\\,dx',
-  '\\lim_{x \\to 0} \\frac{\\sin x}{x} = 1',
-  '\\left( \\frac{a}{b} \\right) \\left\\{ x \\mid x > 0 \\right\\}',
-  '\\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix} \\begin{cases} x & x \\ge 0 \\\\ -x \\end{cases}',
-  '\\begin{aligned} a &= b \\\\ c &= d \\end{aligned}',
-  '\\hat{x} \\overline{z} \\underbrace{a+b}_{n} \\overset{!}{=} \\boxed{y} \\phantom{w}',
-  '\\mathbb{R} \\mathbf{v} \\text{if } \\alpha \\operatorname{argmax}_x f \\binom{n}{k} \\not\\in',
-  '\\unknown{x}{y} + \\frac{1}{',
-  'a \\\\ b',
+  String.raw`x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}`,
+  String.raw`\sum_{i=1}^{n} i^2 + \int_0^\infty e^{-x}\,dx`,
+  String.raw`\lim_{x \to 0} \frac{\sin x}{x} = 1`,
+  String.raw`\left( \frac{a}{b} \right) \left\{ x \mid x > 0 \right\}`,
+  String.raw`\begin{pmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix} \begin{cases} x & x \ge 0 \\ -x \end{cases}`,
+  String.raw`\begin{aligned} a &= b \\ c &= d \end{aligned}`,
+  String.raw`\hat{x} \overline{z} \underbrace{a+b}_{n} \overset{!}{=} \boxed{y} \phantom{w}`,
+  String.raw`\mathbb{R} \mathbf{v} \text{if } \alpha \operatorname{argmax}_x f \binom{n}{k} \not\in`,
+  String.raw`\unknown{x}{y} + \frac{1}{`,
+  String.raw`a \\ b`,
 ];
 
 const fileOf = (...content: StoredNode[]): DocumentFile => ({
@@ -45,52 +45,52 @@ const inline = (source: string): StoredNode => ({
 
 describe('equations', () => {
   it('DOCE-FORMAT-5.14 builds fractions, roots and scripts', () => {
-    expect(shown('\\frac{a}{b_1} + \\sqrt[3]{x^2}')).toBe(
+    expect(shown(String.raw`\frac{a}{b_1} + \sqrt[3]{x^2}`)).toBe(
       '<m:f><m:num>[a]</m:num><m:den><m:sSub><m:e>[b]</m:e><m:sub>[1]</m:sub></m:sSub></m:den></m:f>[+]' +
         '<m:rad><m:deg>[3]</m:deg><m:e><m:sSup><m:e>[x]</m:e><m:sup>[2]</m:sup></m:sSup></m:e></m:rad>',
     );
-    expect(shown('\\sqrt{x}')).toBe(
+    expect(shown(String.raw`\sqrt{x}`)).toBe(
       '<m:rad><m:radPr>degHide=1 </m:radPr><m:deg></m:deg><m:e>[x]</m:e></m:rad>',
     );
   });
 
   it('DOCE-FORMAT-5.14 puts an n-ary operator over the term after it, its limits under and over it', () => {
-    expect(shown('\\sum_{i=1}^n a_i = 1')).toBe(
+    expect(shown(String.raw`\sum_{i=1}^n a_i = 1`)).toBe(
       '<m:nary><m:naryPr>chr=∑ limLoc=undOvr </m:naryPr><m:sub>[i=1]</m:sub><m:sup>[n]</m:sup>' +
         '<m:e><m:sSub><m:e>[a]</m:e><m:sub>[i]</m:sub></m:sSub></m:e></m:nary>[=1]',
     );
-    expect(shown('\\int f')).toBe(
+    expect(shown(String.raw`\int f`)).toBe(
       '<m:nary><m:naryPr>chr=∫ limLoc=subSup subHide=1 supHide=1 </m:naryPr><m:sub></m:sub><m:sup></m:sup><m:e>[f]</m:e></m:nary>',
     );
   });
 
   it('DOCE-FORMAT-5.14 writes delimiters, matrices, cases and equation arrays', () => {
-    expect(shown('\\left[ a \\middle| b \\right.')).toBe(
+    expect(shown(String.raw`\left[ a \middle| b \right.`)).toBe(
       '<m:d><m:dPr>begChr=[ endChr= </m:dPr><m:e>[a]</m:e><m:e>[b]</m:e></m:d>',
     );
-    expect(shown('\\begin{bmatrix} 1 & 2 \\\\ 3 \\end{bmatrix}')).toBe(
+    expect(shown(String.raw`\begin{bmatrix} 1 & 2 \\ 3 \end{bmatrix}`)).toBe(
       '<m:d><m:dPr>begChr=[ endChr=] </m:dPr><m:e><m:m><m:mPr><m:mcs><m:mc><m:mcPr>count=2 mcJc=center </m:mcPr></m:mc></m:mcs></m:mPr>' +
         '<m:mr><m:e>[1]</m:e><m:e>[2]</m:e></m:mr><m:mr><m:e>[3]</m:e><m:e></m:e></m:mr></m:m></m:e></m:d>',
     );
-    expect(shown('\\begin{aligned} a &= b \\\\ c &= d \\\\ \\end{aligned}')).toBe(
+    expect(shown(String.raw`\begin{aligned} a &= b \\ c &= d \\ \end{aligned}`)).toBe(
       '<m:eqArr><m:e>[a&amp;=b]</m:e><m:e>[c&amp;=d]</m:e></m:eqArr>',
     );
   });
 
   it('DOCE-FORMAT-5.14 writes functions upright, a limit under its name, and text and alphabets in their styles', () => {
-    expect(shown('\\lim_{x \\to 0} x')).toBe(
+    expect(shown(String.raw`\lim_{x \to 0} x`)).toBe(
       '<m:func><m:fName><m:limLow><m:e>sty=p [lim]</m:e><m:lim>[x→0]</m:lim></m:limLow></m:fName><m:e>[x]</m:e></m:func>',
     );
-    expect(shown('\\sin(2x)')).toBe(
+    expect(shown(String.raw`\sin(2x)`)).toBe(
       '<m:func><m:fName>sty=p [sin]</m:fName><m:e>[(2x)]</m:e></m:func>',
     );
-    expect(shown('\\mathbb{R} \\mathbf{v} \\text{if } \\alpha')).toBe(
+    expect(shown(String.raw`\mathbb{R} \mathbf{v} \text{if } \alpha`)).toBe(
       'scr=double-struck [R]sty=b [v]<m:nor/>[if ][α]',
     );
   });
 
   it('DOCE-FORMAT-5.14 writes accents, bars, limits, braces and boxes', () => {
-    expect(shown('\\hat{x}\\overline{y}\\underset{a}{b}\\overbrace{c}^{d}\\boxed{e}')).toBe(
+    expect(shown(String.raw`\hat{x}\overline{y}\underset{a}{b}\overbrace{c}^{d}\boxed{e}`)).toBe(
       '<m:acc><m:accPr>chr=\u0302 </m:accPr><m:e>[x]</m:e></m:acc>' +
         '<m:bar><m:barPr>pos=top </m:barPr><m:e>[y]</m:e></m:bar>' +
         '<m:limLow><m:e>[b]</m:e><m:lim>[a]</m:lim></m:limLow>' +
@@ -100,9 +100,9 @@ describe('equations', () => {
   });
 
   it('DOCE-FORMAT-5.14 writes a command it does not know, and LaTeX that does not read, as its source', () => {
-    expect(shown('\\unknown{x}{y} + 1')).toBe('<m:nor/>[\\unknown{x}{y}][+1]');
-    expect(shown('\\frac{1}{')).toBe('<m:f><m:num>[1]</m:num><m:den></m:den></m:f>');
-    const deep = `${'{'.repeat(20000)}x${'}'.repeat(20000)}`;
+    expect(shown(String.raw`\unknown{x}{y} + 1`)).toBe(String.raw`<m:nor/>[\unknown{x}{y}][+1]`);
+    expect(shown(String.raw`\frac{1}{`)).toBe('<m:f><m:num>[1]</m:num><m:den></m:den></m:f>');
+    const deep = `${'{'.repeat(20_000)}x${'}'.repeat(20_000)}`;
     expect(shown(deep)).toBe(`<m:nor/>[${deep}]`);
     expect(officeMath('')).toBe('<m:oMath></m:oMath>');
   });

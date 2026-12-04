@@ -60,7 +60,11 @@ const ROOT_CLASS = 'de-document-editor';
 const SHEET_ATTRIBUTE = 'data-print-sheet';
 
 const escapeHtml = (value: string) =>
-  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
 
 // A print sheet's size, as `@page` takes it.
 const sheetSize = ({ width, height }: { width: number; height: number }) =>

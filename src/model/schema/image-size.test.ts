@@ -14,8 +14,8 @@ function file(...parts: (number | readonly number[] | string)[]): Uint8Array {
 
 const u16 = (value: number) => [value >> 8, value & 0xff];
 const u16le = (value: number) => [value & 0xff, value >> 8];
-const u32 = (value: number) => [...u16(value >>> 16), ...u16(value & 0xffff)];
-const u32le = (value: number) => [...u16le(value & 0xffff), ...u16le(value >>> 16)];
+const u32 = (value: number) => [...u16(value >>> 16), ...u16(value & 0xff_ff)];
+const u32le = (value: number) => [...u16le(value & 0xff_ff), ...u16le(value >>> 16)];
 const u24le = (value: number) => [value & 0xff, (value >> 8) & 0xff, value >> 16];
 
 const png = (width: number, height: number) =>
@@ -31,7 +31,7 @@ function jpeg(width: number, height: number, orientation?: number) {
         ...file('Exif', 0, 0),
         ...file('MM', u16(42), u32(8)),
         ...u16(1),
-        ...u16(0x0112),
+        ...u16(0x01_12),
         ...u16(3),
         ...u32(1),
         ...u16(orientation),

@@ -8,15 +8,15 @@ import type { MathExample } from './math-labels.js';
 
 // Common math as LaTeX writes it, with what each is: math-mode notation only.
 const MATH_EXAMPLES: readonly (readonly [MathExample, string])[] = [
-  ['fraction', '\\frac{a}{b}'],
-  ['root', '\\sqrt{x}'],
+  ['fraction', String.raw`\frac{a}{b}`],
+  ['root', String.raw`\sqrt{x}`],
   ['power', 'x^{2}'],
   ['index', 'x_{i}'],
-  ['sum', '\\sum_{i=1}^{n} x_i'],
-  ['integral', '\\int_{a}^{b} f(x)\\,dx'],
-  ['limit', '\\lim_{x \\to 0} f(x)'],
-  ['derivative', '\\frac{d}{dx} f(x)'],
-  ['greek', '\\alpha, \\beta, \\pi'],
+  ['sum', String.raw`\sum_{i=1}^{n} x_i`],
+  ['integral', String.raw`\int_{a}^{b} f(x)\,dx`],
+  ['limit', String.raw`\lim_{x \to 0} f(x)`],
+  ['derivative', String.raw`\frac{d}{dx} f(x)`],
+  ['greek', String.raw`\alpha, \beta, \pi`],
 ];
 
 /**

@@ -23,7 +23,7 @@ export interface TriggerMatch {
 // The longest query a trigger reads; past it, the writer is typing text, not a query.
 const MAX_QUERY = 40;
 
-const escaped = (char: string) => char.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const escaped = (char: string) => char.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 
 // The pattern a trigger's text matches at the end of the text before the caret.
 function patternOf({ char, allowSpaces = false }: TextTrigger): RegExp {

@@ -19,7 +19,7 @@ describe('DOCE-PAGINATION-12.12 math loads with a deadline', () => {
     const plain = katexTree('x^2', false);
     await math.prepare([plain]);
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    const tree = katexTree('\\text{Ж}', false);
+    const tree = katexTree(String.raw`\text{Ж}`, false);
     const pending = math.prepare([tree]);
     expect(pending).toBeInstanceOf(Promise);
     await vi.advanceTimersByTimeAsync(MATH_LOAD_TIMEOUT);

@@ -17,7 +17,7 @@ const change = (id: string, author: string, fields: Record<string, unknown>) => 
 async function cardTexts(): Promise<string[]> {
   const margin = screen.getByRole('list', { name: 'Comments' });
   const groups = await within(margin).findAllByRole('group', { name: 'Suggestion' });
-  return groups.map((group) => group.textContent.replace(/\s+/g, ' ').trim());
+  return groups.map((group) => group.textContent.replaceAll(/\s+/g, ' ').trim());
 }
 
 describe('The card of a formatting suggestion', () => {

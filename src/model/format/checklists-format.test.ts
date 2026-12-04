@@ -49,7 +49,7 @@ describe('checklists in Markdown', () => {
       { type: 'bulletList', content: [item('[ ] Plain')] },
     ]);
     expect(writeMarkdown(fileOf({ type: 'bulletList', content: [item('[ ] Plain')] }))).toContain(
-      '- \\[ \\] Plain',
+      String.raw`- \[ \] Plain`,
     );
   });
 });

@@ -214,13 +214,13 @@ describe('writeMarkdown', () => {
 
   it('DOCE-FORMAT-4.2 escapes what would start a block at the start of a line', () => {
     const lines: [string, string][] = [
-      ['1. Not a list', '1\\. Not a list'],
-      ['12) Nor this', '12\\) Nor this'],
-      ['# Not a heading', '\\# Not a heading'],
-      ['- Not a bullet', '\\- Not a bullet'],
-      ['+ Nor this', '\\+ Nor this'],
-      ['---', '\\---'],
-      ['===', '\\==='],
+      ['1. Not a list', String.raw`1\. Not a list`],
+      ['12) Nor this', String.raw`12\) Nor this`],
+      ['# Not a heading', String.raw`\# Not a heading`],
+      ['- Not a bullet', String.raw`\- Not a bullet`],
+      ['+ Nor this', String.raw`\+ Nor this`],
+      ['---', String.raw`\---`],
+      ['===', String.raw`\===`],
       // Text that starts no block is left as it is.
       ['#tag', '#tag'],
       ['-5 degrees', '-5 degrees'],
@@ -357,10 +357,10 @@ describe('writeMarkdown', () => {
       [
         '| Abbreviation | Expansion |',
         '| --- | --- |',
-        '| GSE | Ground \\| support |',
+        String.raw`| GSE | Ground \| support |`,
         '| PDU | Power distribution unit |',
         '',
-        'Power distribution unit (PDU) and Ground \\| support (GSE) and Power distribution unit (PDU)',
+        String.raw`Power distribution unit (PDU) and Ground \| support (GSE) and Power distribution unit (PDU)`,
         '',
       ].join('\n'),
     );

@@ -36,7 +36,7 @@ const levelName = (index: number) => `Level ${String(index + 1)}`;
 function pageSizeLabel(size: string): string {
   const found = PAGE_SIZE_DIMENSIONS[size];
   if (!found) return size;
-  const unit = found.width.replace(/[\d.]/g, '');
+  const unit = found.width.replaceAll(/[\d.]/g, '');
   const across = found.width.replace(unit, '');
   const down = found.height.replace(unit, '');
   return `${size} (${across} × ${down} ${unit})`;

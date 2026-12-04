@@ -77,10 +77,10 @@ const inputsOf = (provenance: unknown) => (provenance as ScriptProvenance | null
 // The element id of the output element at a place, counted in document order from 0, of the
 // script block with an id: the same block and place always give the same id (FNV-1a, 32 bits).
 function scriptOutputId(blockId: string, place: number): string {
-  let hash = 0x811c9dc5;
+  let hash = 0x81_1c_9d_c5;
   for (const character of `${blockId}:${String(place)}`) {
     hash ^= character.charCodeAt(0);
-    hash = Math.imul(hash, 0x01000193) >>> 0;
+    hash = Math.imul(hash, 0x01_00_01_93) >>> 0;
   }
   return hash.toString(16).padStart(8, '0');
 }

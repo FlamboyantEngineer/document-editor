@@ -20,7 +20,7 @@ export async function readWoff(
 ): Promise<Uint8Array<ArrayBuffer>> {
   const bytes = source instanceof Uint8Array ? source : new Uint8Array(source);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (bytes.byteLength < 4 || view.getUint32(0) !== 0x774f4646) return bytes;
+  if (bytes.byteLength < 4 || view.getUint32(0) !== 0x77_4f_46_46) return bytes;
   if (bytes.byteLength < HEADER || view.getUint32(8) !== bytes.byteLength) {
     throw new Error('Invalid WOFF header');
   }

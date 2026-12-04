@@ -29,7 +29,7 @@ const TIMEOUT = 60_000;
 // A word no fixture holds: a letter of the writer, a number and two characters around them.
 const TOKEN = /[一-巿][a-z]\d+[帀-淿]/g;
 const tokenOf = (writer: number, n: number) =>
-  `${String.fromCharCode(0x4e00 + n)}${'agl'[writer] ?? 'x'}${String(n)}${String.fromCharCode(0x5e00 + n)}`;
+  `${String.fromCharCode(0x4e_00 + n)}${'agl'[writer] ?? 'x'}${String(n)}${String.fromCharCode(0x5e_00 + n)}`;
 
 type Textblock = { node: Node; from: number; to: number };
 
@@ -128,9 +128,9 @@ function edit(world: World, editor: HeadlessEditor, writer: number): void {
 // The text of a document's blocks without the words the writers wrote, which keeps its order.
 const ownText = (doc: Node): string =>
   textblocks(doc)
-    .map(({ node }) => node.textContent.replace(TOKEN, ''))
+    .map(({ node }) => node.textContent.replaceAll(TOKEN, ''))
     .join(' ')
-    .replace(/\s+/g, ' ')
+    .replaceAll(/\s+/g, ' ')
     .trim();
 
 type Run = { held: boolean; ids: 'rising' | 'falling' };

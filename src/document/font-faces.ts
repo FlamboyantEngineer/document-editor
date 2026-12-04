@@ -7,7 +7,7 @@ import type { FontFaceFile, FontFiles } from '../host/font-files.js';
 import { encodeBase64 } from '../utils/base64.js';
 
 // A value as a CSS string.
-const cssString = (value: string) => `"${value.replace(/["\\]/gu, (char) => `\\${char}`)}"`;
+const cssString = (value: string) => `"${value.replaceAll(/["\\]/gu, (char) => `\\${char}`)}"`;
 
 // A face's media type, from its signature: WOFF 1.0, or an OpenType or TrueType file.
 function mediaType(bytes: Uint8Array): string {

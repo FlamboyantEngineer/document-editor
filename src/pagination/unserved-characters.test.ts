@@ -48,12 +48,12 @@ describe('the characters no served face draws', () => {
     vi.useFakeTimers();
     const silent: UnservedCharacters[] = [];
     const without = createUnservedReport(adapter(silent, false));
-    without.add(0x0628);
+    without.add(0x06_28);
     vi.runAllTimers();
     expect(silent).toEqual([]);
     const told: UnservedCharacters[] = [];
     const stopped = createUnservedReport(adapter(told));
-    stopped.add(0x0628);
+    stopped.add(0x06_28);
     stopped.stop();
     vi.runAllTimers();
     expect(told).toEqual([]);
@@ -63,7 +63,7 @@ describe('the characters no served face draws', () => {
         throw new Error('host failure');
       },
     });
-    throwing.add(0x0628);
+    throwing.add(0x06_28);
     expect(() => vi.runAllTimers()).not.toThrow();
   });
 });

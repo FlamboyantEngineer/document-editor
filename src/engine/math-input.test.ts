@@ -93,9 +93,9 @@ describe('math input rules', () => {
 
   it('DOCE-OBJECTS-1.8 leaves dollars next to spaces, escaped dollars and dollars in code as text', () => {
     const shown = viewOf(['']);
-    type(shown, 'From $5 to $8, \\$x$ or $ y$');
+    type(shown, String.raw`From $5 to $8, \$x$ or $ y$`);
     expect(findNode(shown.state.doc, 'math_inline')).toBeUndefined();
-    expect(paragraphText(shown, 0)).toBe('From $5 to $8, \\$x$ or $ y$');
+    expect(paragraphText(shown, 0)).toBe(String.raw`From $5 to $8, \$x$ or $ y$`);
     shown.destroy();
     const code = viewOf(['let a = '], true);
     type(code, '$x$');
@@ -123,8 +123,8 @@ describe('math input rules', () => {
     const editing = mathEditingAt(shown.state);
     expect(editing?.node.type.name).toBe('math_display');
     expect(shown.state.selection).toBeInstanceOf(NodeSelection);
-    expect(commitMathEditing('\\sum x')(shown.state, shown.dispatch)).toBe(true);
-    expect(findNode(shown.state.doc, 'math_display')?.textContent).toBe('\\sum x');
+    expect(commitMathEditing(String.raw`\sum x`)(shown.state, shown.dispatch)).toBe(true);
+    expect(findNode(shown.state.doc, 'math_display')?.textContent).toBe(String.raw`\sum x`);
     expect(mathEditingAt(shown.state)).toBeNull();
     // Enter in other paragraphs splits them as before.
     const plain = viewOf(['$ $']);

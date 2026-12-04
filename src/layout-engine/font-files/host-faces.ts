@@ -24,10 +24,10 @@ export interface ReadFace extends ServedFace {
   readonly key: string;
 }
 
-const WOFF = 0x774f4646;
-const TRUE_TYPE = 0x00010000;
-const OPEN_TYPE = 0x4f54544f;
-const APPLE_TRUE_TYPE = 0x74727565;
+const WOFF = 0x77_4f_46_46;
+const TRUE_TYPE = 0x00_01_00_00;
+const OPEN_TYPE = 0x4f_54_54_4f;
+const APPLE_TRUE_TYPE = 0x74_72_75_65;
 const readable = new Set([WOFF, TRUE_TYPE, OPEN_TYPE, APPLE_TRUE_TYPE]);
 
 function bytesOf(face: FontFaceFile): Uint8Array<ArrayBuffer> | null {
@@ -55,9 +55,9 @@ function isOpenType(bytes: Uint8Array): boolean {
   const end = 12 + 16 * count;
   if (end > bytes.byteLength || !count) return false;
   const required = new Map([
-    [0x68656164, 54], // head
-    [0x636d6170, 4], // cmap
-    [0x6d617870, 6], // maxp
+    [0x68_65_61_64, 54], // head
+    [0x63_6d_61_70, 4], // cmap
+    [0x6d_61_78_70, 6], // maxp
   ]);
   for (let at = 12; at < end; at += 16) {
     const tag = view.getUint32(at);

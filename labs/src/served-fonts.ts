@@ -69,7 +69,7 @@ function bytesOf(file: string): Promise<ArrayBuffer> {
 const key = (family: string) =>
   family
     .trim()
-    .replace(/^["']|["']$/gu, '')
+    .replaceAll(/^["']|["']$/gu, '')
     .toLowerCase();
 
 async function filesOf(families: readonly string[], served: Families): Promise<FontFaceFile[]> {

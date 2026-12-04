@@ -10,7 +10,7 @@ function stringBytes(text: string): number {
   for (let index = 0; index < json.length; index += 1) {
     const code = json.charCodeAt(index);
     if (code < 0x80) continue;
-    bytes += code < 0x800 || (code >= 0xd800 && code <= 0xdfff) ? 1 : 2;
+    bytes += code < 0x8_00 || (code >= 0xd8_00 && code <= 0xdf_ff) ? 1 : 2;
   }
   return bytes;
 }

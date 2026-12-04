@@ -44,7 +44,7 @@ const AGENT: StoredEditOptions = {
   revision: 'r1',
   actor: { id: 'agent-1', kind: 'agent', session: 's1' },
   mode: 'direct',
-  newId: () => (0xc0000000 + (count += 1)).toString(16),
+  newId: () => (0xc0_00_00_00 + (count += 1)).toString(16),
 };
 
 const texts = (content: DocumentFile) =>

@@ -91,7 +91,7 @@ interface TemplateIdentityProps {
 export function templateIdOf(text: string): string {
   return text
     .trim()
-    .replace(/[^A-Za-z0-9_]+/g, '_')
+    .replaceAll(/[^A-Za-z0-9_]+/g, '_')
     .replace(/^[^A-Za-z]+/, '')
     .slice(0, 64)
     .replace(/_+$/, '');
@@ -175,7 +175,7 @@ function NameRow(props: TemplateIdentityProps) {
         onChange={(typed) => {
           // The stored limit counts UTF-16 units. Drop a high surrogate cut off from its pair.
           const kept = typed
-            .replace(NOT_IN_NAME, '')
+            .replaceAll(NOT_IN_NAME, '')
             .slice(0, NAME_LENGTH)
             .replace(/[\uD800-\uDBFF]$/u, '');
           setRefused(kept !== typed);
