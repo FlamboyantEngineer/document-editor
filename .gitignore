@@ -6,3 +6,5 @@ playwright-report/
 *.tgz
 .DS_Store
 labs/build/
+reports/
+.stryker-tmp/

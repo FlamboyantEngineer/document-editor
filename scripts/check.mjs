@@ -10,6 +10,7 @@ import { startNpm } from '@flamboyantengineer/ui-components/tooling/lib/npm.mjs'
 const STAGES = [
   [
     'lint',
+    'lint:oxlint',
     'format:check',
     'typecheck',
     'check:references',

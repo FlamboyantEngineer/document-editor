@@ -388,7 +388,7 @@ describe('changes made one after the other (DOCE-COLLAB-4.9)', () => {
         ),
     ],
   ];
-  const pasteAgain = (word: string, paste: (editor: HeadlessEditor) => void) => {
+  const expectPastedAgain = (word: string, paste: (editor: HeadlessEditor) => void) => {
     const room = openRoom([
       paragraph('0000000a', 'intro'),
       paragraph('0000000b', 'one two three four'),
@@ -405,7 +405,7 @@ describe('changes made one after the other (DOCE-COLLAB-4.9)', () => {
   };
   it.each(PASTES)(
     'DOCE-COLLAB-6.10 keeps a deleted word pasted again while %s',
-    (_name, word, paste) => pasteAgain(word, paste),
+    (_name, word, paste) => expectPastedAgain(word, paste),
   );
 });
 
