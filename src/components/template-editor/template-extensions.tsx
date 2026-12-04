@@ -5,6 +5,7 @@
 
 import { PropertyRow, PropertySection } from '@flamboyantengineer/ui-components/property-panel';
 import type { ReactNode } from 'react';
+import type { Writable } from '../../utils/writable.js';
 import { isUnset } from './setting-controls.js';
 import { rows } from './setting-row.js';
 import type { Rows } from './template-rows.js';
@@ -102,14 +103,14 @@ export function extensionRows(
 ): ReactNode[] {
   return extensionRows.flatMap((row): ReactNode[] => {
     if (!row.kind) return [<DrawnRow key={row.id} context={context} row={row} />];
-    const setting: TemplateSetting = {
+    const setting: Writable<TemplateSetting> = {
       id: row.id,
       path: row.path,
       label: row.label,
       kind: row.kind,
-      ...(row.keywords ? { keywords: row.keywords } : {}),
-      ...(row.hint ? { hint: row.hint } : {}),
     };
+    if (row.keywords) setting.keywords = row.keywords;
+    if (row.hint) setting.hint = row.hint;
     return rows(context, EXTENSIONS, [setting]);
   });
 }

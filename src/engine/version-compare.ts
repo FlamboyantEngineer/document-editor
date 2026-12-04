@@ -6,6 +6,7 @@
 
 import type { Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
 import { isString } from '../utils/value-guards.js';
+import type { Writable } from '../utils/writable.js';
 import { commonSubsequence } from './common-subsequence.js';
 import { diffText, type TextSegment } from './text-diff.js';
 import { type CompareSuggestions, containersOf, readVersionBlock } from './version-blocks.js';
@@ -177,7 +178,7 @@ function changeOf(
   const modified = kind === 'modification' || (kind === 'move' && edited);
   const segments = textChanged ? diffText(older.text, newer.text) : [];
   const changedObjects = modified ? changedObjectsOf(newer, older, segments) : [];
-  return {
+  const versionChange: Writable<VersionChange> = {
     kind,
     id: newer.id,
     parts: newer.parts,
@@ -187,13 +188,14 @@ function changeOf(
     segments,
     positions: newer.positions,
     formatChanged: modified && formatChanged,
-    ...(kind === 'move' ? { modified } : {}),
-    structureChanged,
-    targets,
-    generated: kind === 'modification' && !edited,
-    ...footnotesOf(newer, older),
-    ...(changedObjects.length ? { changedObjects } : {}),
   };
+  if (kind === 'move') versionChange.modified = modified;
+  versionChange.structureChanged = structureChanged;
+  versionChange.targets = targets;
+  versionChange.generated = kind === 'modification' && !edited;
+  Object.assign(versionChange, footnotesOf(newer, older));
+  if (changedObjects.length) versionChange.changedObjects = changedObjects;
+  return versionChange;
 }
 
 // A changed block's footnote facts: its own footnote, and its older text's footnotes.
@@ -237,7 +239,7 @@ function changedObjectsOf(
 
 const insertionOf = (block: VersionBlock): VersionChange => {
   const owner = captionOwner(block);
-  return {
+  const versionChange: Writable<VersionChange> = {
     kind: 'insertion',
     id: block.id,
     parts: block.parts,
@@ -246,9 +248,10 @@ const insertionOf = (block: VersionBlock): VersionChange => {
     previousText: null,
     segments: [],
     positions: block.positions,
-    ...(owner === null ? {} : { countsWith: owner }),
-    ...(block.note === undefined ? {} : { note: block.note }),
   };
+  if (owner !== null) versionChange.countsWith = owner;
+  if (block.note !== undefined) versionChange.note = block.note;
+  return versionChange;
 };
 
 // A table only the newer version holds, whole: one insertion over it and its caption.

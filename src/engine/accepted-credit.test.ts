@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { EMPTY_AI_SESSION } from '../model/schema/dom-attributes.js';
+import type { Writable } from '../utils/writable.js';
 import { type Actor, applyEdits, type AutomationEdit } from './automation.js';
 import { acceptSuggestion, listSuggestions } from './suggestion-decisions.js';
 import { decideWithPolicy } from './suggestion-policy.js';
@@ -48,11 +49,11 @@ function accepted(state: EditorState, me: string | null): EditorState {
   return next;
 }
 
-const agent = (session?: string): Actor => ({
-  id: 'agent-1',
-  kind: 'agent',
-  ...(session ? { session } : {}),
-});
+const agent = (session?: string): Actor => {
+  const actor: Writable<Actor> = { id: 'agent-1', kind: 'agent' };
+  if (session) actor.session = session;
+  return actor;
+};
 
 describe('accepted generated text', () => {
   it('DOCE-AUTOMATION-1.2 marks an agent’s text as generated even when it names no session', () => {

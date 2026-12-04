@@ -6,6 +6,7 @@
 // line's width, none of which the whole block's line did.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import type { Writable } from '../utils/writable.js';
 import type { LineTable } from './line-table.js';
 import type { TextBlockLayout } from './text-layout.js';
 
@@ -62,13 +63,10 @@ function linesBefore(table: LineTable, end: number): LineTable | null {
   const ranges = (hidden ?? []).flatMap(([from, to]): (readonly [number, number])[] =>
     from < end ? [[from, Math.min(to, end)]] : [],
   );
-  return {
-    ...rest,
-    lines: kept,
-    height,
-    ...(boxes.length ? { reserved: boxes } : {}),
-    ...(ranges.length ? { hidden: ranges } : {}),
-    ...(words.length ? { valueWords: words } : {}),
-    ...(values.length ? { valueBoxes: values } : {}),
-  };
+  const lineTable: Writable<LineTable> = { ...rest, lines: kept, height };
+  if (boxes.length) lineTable.reserved = boxes;
+  if (ranges.length) lineTable.hidden = ranges;
+  if (words.length) lineTable.valueWords = words;
+  if (values.length) lineTable.valueBoxes = values;
+  return lineTable;
 }

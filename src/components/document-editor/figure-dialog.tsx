@@ -24,6 +24,7 @@ import type {
 import { captionTextOf } from '../../model/schema/caption-content.js';
 import type { ImageSize } from '../../model/schema/image-size.js';
 import { isNumber, isString } from '../../utils/value-guards.js';
+import type { Writable } from '../../utils/writable.js';
 import { applying, type DialogProps, EditorModal, selectedNode, titleOf } from './dialog-parts.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 import {
@@ -88,7 +89,7 @@ function figureSource(
     isUnsized(fields) && natural
       ? newFigureBox(view, view.state.selection.from, natural)
       : { width: fields.width ?? undefined, height: fields.height ?? undefined };
-  return {
+  const built: Writable<FigureSource> = {
     figureType: fields.figureType,
     src: fields.asset ? '' : fields.src.trim(),
     fileAssetId: fields.asset?.fileAssetId ?? '',
@@ -96,8 +97,9 @@ function figureSource(
     alt: fields.alt.trim() || 'figure',
     caption: fields.caption,
     ...size,
-    ...(fields.objectLayout === undefined ? {} : { objectLayout: fields.objectLayout }),
   };
+  if (fields.objectLayout !== undefined) built.objectLayout = fields.objectLayout;
+  return built;
 }
 
 // The image or diagram the figure shows, once there is one; a placeholder until then.

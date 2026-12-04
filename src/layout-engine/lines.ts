@@ -12,6 +12,7 @@ import {
   type RichInlineCursor,
 } from '@chenglou/pretext/rich-inline';
 import { countPrefix } from '../utils/count-prefix.js';
+import type { Writable } from '../utils/writable.js';
 import { lineHeight } from './line-height.js';
 import type { LineTable, TextLine } from './line-table.js';
 import type { Strut } from './metrics.js';
@@ -292,7 +293,7 @@ export function layoutLines(cache: LineCache, input: LineLayoutInput): LineTable
   placed.forEach((line, index) => {
     const next = placed[index + 1];
     const left = line.start + alignedLeft(input.align, input.width - line.start, line.width);
-    lines.push({
+    const textLine: Writable<TextLine> = {
       from: line.from,
       to: line.lastOfRun ? line.run.end : (next?.from ?? line.run.end),
       width: line.width,
@@ -300,18 +301,20 @@ export function layoutLines(cache: LineCache, input: LineLayoutInput): LineTable
       top,
       height: line.height,
       end: line.lastOfRun ? (line.run.endsWithBreak ? 'break' : 'end') : 'wrap',
-      ...(line.side === undefined ? {} : { side: line.side }),
-      ...(line.inWord ? { inWord: true } : {}),
-      ...(line.wordOffset === undefined ? {} : { wordOffset: line.wordOffset }),
-    });
+    };
+    if (line.side !== undefined) textLine.side = line.side;
+    if (line.inWord) textLine.inWord = true;
+    if (line.wordOffset !== undefined) textLine.wordOffset = line.wordOffset;
+    lines.push(textLine);
     top += line.height;
   });
   const label = drawnLabel(input, placed);
-  return {
+  const lineTable: Writable<LineTable> = {
     width: input.width + 2 * input.padding,
     lines,
     height: top,
     overhead: 2 * input.padding,
-    ...(label === null ? {} : { label }),
   };
+  if (label !== null) lineTable.label = label;
+  return lineTable;
 }

@@ -5,6 +5,7 @@
 // atom is known, is never kept (DOCE-PAGINATION-12.13).
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import type { Writable } from '../utils/writable.js';
 import { LAYOUT_UNITS_PER_PX } from './layout-units.js';
 import type { MathLayouts } from './math-atoms.js';
 
@@ -148,13 +149,11 @@ function isSize(size: AtomSize | null | undefined): size is AtomSize {
 function inlineSize(size: AtomSize | null): AtomSize | null {
   if (!size) return null;
   const { width, height, baseline, align, math } = size;
-  return {
-    width,
-    height,
-    ...(baseline === undefined ? {} : { baseline }),
-    ...(align ? { align } : {}),
-    ...(math ? { math } : {}),
-  };
+  const atomSize: Writable<AtomSize> = { width, height };
+  if (baseline !== undefined) atomSize.baseline = baseline;
+  if (align) atomSize.align = align;
+  if (math) atomSize.math = math;
+  return atomSize;
 }
 
 /** Creates an atom cache over a measurer. */

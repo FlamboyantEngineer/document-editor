@@ -8,6 +8,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import { isString } from '../utils/value-guards.js';
+import type { Writable } from '../utils/writable.js';
 import type { VersionChange } from './version-compare.js';
 import { deletedBlockWidgets } from './version-deleted-widgets.js';
 import { deletedWords, OWN } from './version-deleted-words.js';
@@ -100,14 +101,10 @@ function deletionMark(
   objects: readonly DeletedObject[] | undefined,
 ): ChangeLineMark {
   const notes = (objects ?? []).flatMap((each) => (each.note === null ? [] : [each.note]));
-  return {
-    kind: 'deletion',
-    from: pos,
-    to: pos,
-    text,
-    ...(notes.length ? { notes } : {}),
-    ...(objects?.length ? { objects } : {}),
-  };
+  const changeLineMark: Writable<ChangeLineMark> = { kind: 'deletion', from: pos, to: pos, text };
+  if (notes.length) changeLineMark.notes = notes;
+  if (objects?.length) changeLineMark.objects = objects;
+  return changeLineMark;
 }
 
 // Whether the document still shows `text` at `pos` as text suggested for deletion: a comparison

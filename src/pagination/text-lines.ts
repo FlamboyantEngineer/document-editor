@@ -9,6 +9,7 @@ import { shownRanges } from '../layout-engine/line-visibility.js';
 import { splitPartOf } from '../model/pagination/split-part.js';
 import { countPrefix } from '../utils/count-prefix.js';
 import { isString } from '../utils/value-guards.js';
+import type { Writable } from '../utils/writable.js';
 import type { ForcedBlock } from './forced-blocks.js';
 import { forcedLinesKey } from './forced-lines.js';
 import { type ForcedRegion, pagesForcedBlocks } from './forced-regions.js';
@@ -101,7 +102,7 @@ function blockOf(reading: Reading, block: ForcedBlock, region?: ForcedRegion): B
     elementId && !region
       ? startOfPart(reading.before, element, { elementId, part, size: node.content.size })
       : 0;
-  return {
+  const blockTextLines: Writable<BlockTextLines> = {
     elementId,
     part,
     type: element.type.name,
@@ -123,11 +124,12 @@ function blockOf(reading: Reading, block: ForcedBlock, region?: ForcedRegion): B
             variable: (offset) => reading.variableAt(pos + 1 + offset),
           }),
       })) ?? null,
-    ...(reason ? { reason } : {}),
-    ...(block.nested ? { nested: true as const } : {}),
-    ...(region ? { region } : {}),
-    ...captionOf(block, elementId),
   };
+  if (reason) blockTextLines.reason = reason;
+  if (block.nested) blockTextLines.nested = true as const;
+  if (region) blockTextLines.region = region;
+  Object.assign(blockTextLines, captionOf(block, elementId));
+  return blockTextLines;
 }
 
 // The object a caption without an element id captions, by which a reader finds it.

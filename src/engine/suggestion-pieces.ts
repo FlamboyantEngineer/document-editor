@@ -6,6 +6,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { isString } from '../utils/value-guards.js';
+import type { Writable } from '../utils/writable.js';
 import { previousVersion } from './child-sums.js';
 import type { SuggestedFormat } from './format-change-marks.js';
 import { type BreakChange, breakOf } from './suggested-breaks.js';
@@ -88,7 +89,7 @@ function addMarkPieces(node: ProseMirrorNode, range: Range, pieces: Piece[]) {
     const inserting = mark.type === insertion;
     const author = text(mark.attrs.dataAuthor);
     const objects: readonly PieceObject[] = [{ change: inserting ? 'insert' : 'delete', node }];
-    pieces.push({
+    const piece: Writable<Piece> = {
       key,
       dataId,
       thread,
@@ -96,8 +97,9 @@ function addMarkPieces(node: ProseMirrorNode, range: Range, pieces: Piece[]) {
       ...range,
       inserted: inserting ? value : '',
       deleted: inserting ? '' : value,
-      ...(node.isText ? {} : { objects }),
-    });
+    };
+    if (!node.isText) piece.objects = objects;
+    pieces.push(piece);
   }
 }
 
@@ -111,15 +113,16 @@ function addOwnPieces(node: ProseMirrorNode, pos: number, pieces: Piece[]): bool
     // An inserted block is the suggester's own; a block suggested for deletion is its writer's.
     const author = kind === 'insertion' ? text(node.attrs.dataAuthor) : null;
     const objects = blockObject(node, kind);
-    pieces.push({
+    const piece: Writable<Piece> = {
       key: `id:${block}`,
       dataId: block,
       thread: null,
       author,
       ...range,
       block: kind === 'insertion' ? 'insertion' : 'deletion',
-      ...(objects ? { objects } : {}),
-    });
+    };
+    if (objects) piece.objects = objects;
+    pieces.push(piece);
   }
   const pending = breakOf(node);
   if (pending) {

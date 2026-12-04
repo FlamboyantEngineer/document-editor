@@ -4,6 +4,7 @@
 
 import { PAGE_SIZE_DIMENSIONS, type TemplateFile } from '../../model/index.js';
 import { isFields, type JsonValue } from '../../utils/value-guards.js';
+import type { Writable } from '../../utils/writable.js';
 
 /** The kinds of value a setting takes. */
 export type SettingKind =
@@ -202,12 +203,17 @@ export const strip = (
   path: string,
   label: string,
   cells: readonly TemplateSetting[],
-): TemplateSetting => ({
-  ...setting(path, label, { type: 'strip', cells }),
-  // A strip at its section's own path is named by its label.
-  ...(path ? {} : { id: label, path: [] }),
-  keywords: cells.map((cell) => cell.label),
-});
+): TemplateSetting => {
+  const templateSetting: Writable<TemplateSetting> = {
+    ...setting(path, label, { type: 'strip', cells }),
+  };
+  if (!path) {
+    templateSetting.id = label;
+    templateSetting.path = [];
+  }
+  templateSetting.keywords = cells.map((cell) => cell.label);
+  return templateSetting;
+};
 
 /** A strip's cell: a setting with the short label before its field. */
 export const cell = (letter: string, each: TemplateSetting): TemplateSetting => ({
