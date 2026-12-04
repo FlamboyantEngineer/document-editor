@@ -10,11 +10,11 @@ import type { DocumentFile, StoredNode } from './document-format.js';
 import { type DocxOptions, writeDocx } from './docx.js';
 import type { LeftOutNode } from './left-out.js';
 
-const text = (value: string, thread?: string): StoredNode => ({
-  type: 'text',
-  text: value,
-  ...(thread ? { marks: [{ type: 'comment', attrs: { thread } }] } : {}),
-});
+const text = (value: string, thread?: string): StoredNode => {
+  const node: StoredNode = { type: 'text', text: value };
+  if (thread) node.marks = [{ type: 'comment', attrs: { thread } }];
+  return node;
+};
 const paragraph = (...content: StoredNode[]): StoredNode => ({ type: 'paragraph', content });
 const footnote = (id: string, ...content: StoredNode[]): StoredNode => ({
   type: 'footnote',

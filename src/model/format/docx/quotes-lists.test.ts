@@ -6,11 +6,11 @@ import type { DocumentFile, StoredMark, StoredNode } from '../document-format.js
 import { writeDocx } from '../docx.js';
 import type { TemplateFile } from '../template-format.js';
 
-const text = (value: string, marks?: StoredMark[]): StoredNode => ({
-  type: 'text',
-  text: value,
-  ...(marks ? { marks } : {}),
-});
+const text = (value: string, marks?: StoredMark[]): StoredNode => {
+  const node: StoredNode = { type: 'text', text: value };
+  if (marks) node.marks = marks;
+  return node;
+};
 const paragraph = (...content: StoredNode[]): StoredNode => ({ type: 'paragraph', content });
 const quote = (...content: StoredNode[]): StoredNode => ({ type: 'blockquote', content });
 const item = (content: StoredNode[], checked?: boolean): StoredNode => ({

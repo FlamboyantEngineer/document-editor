@@ -268,11 +268,11 @@ function mergedSettings({ base, mine, theirs }: MergeInput): Partial<DocumentFil
       return text === undefined ? [] : [[key, text] as const];
     }),
   );
-  return {
-    ...(language ? { language } : {}),
-    ...(direction ? { direction } : {}),
-    ...(Object.keys(values).length ? { values } : {}),
-  };
+  const partial: Partial<DocumentFile> = {};
+  if (language) partial.language = language;
+  if (direction) partial.direction = direction;
+  if (Object.keys(values).length) partial.values = values;
+  return partial;
 }
 
 /**

@@ -101,7 +101,9 @@ function storedEmpty(type: NodeType): StoredNode | null {
       if (!child) return null;
       content.push(child);
     }
-    return { type: name, ...(content.length ? { content } : {}) };
+    const built: StoredNode = { type: name };
+    if (content.length) built.content = content;
+    return built;
   };
   return node ? write(node) : null;
 }

@@ -40,12 +40,8 @@ export function searchSplit(room: SplitRoom): SplitBlock | null {
   const { top, everyNote, at, roomFor } = room;
   const first = at(top);
   if (first && first.head.height <= roomFor(first.head)) return first;
-  const bounds: Bounds = {
-    low: 0,
-    high: top,
-    next: first ? roomFor(first.head) : everyNote,
-    ...(first ? { split: top } : {}),
-  };
+  const bounds: Bounds = { low: 0, high: top, next: first ? roomFor(first.head) : everyNote };
+  if (first) bounds.split = top;
   for (let count = 1; count < SPLIT_TRIES && bounds.high - bounds.low >= 1; count += 1) {
     narrow(bounds, room);
   }

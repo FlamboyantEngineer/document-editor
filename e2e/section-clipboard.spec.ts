@@ -9,11 +9,11 @@ declare global {
   }
 }
 
-const text = (value: string, mark?: string): StoredNode => ({
-  type: 'text',
-  text: value,
-  ...(mark ? { marks: [{ type: mark }] } : {}),
-});
+const text = (value: string, mark?: string): StoredNode => {
+  const node: StoredNode = { type: 'text', text: value };
+  if (mark) node.marks = [{ type: mark }];
+  return node;
+};
 const paragraph = (...content: StoredNode[]): StoredNode => ({ type: 'paragraph', content });
 const region = (name: string) => ({ content: [paragraph(text(name))] });
 const file: DocumentFile = {

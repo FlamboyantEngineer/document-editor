@@ -69,11 +69,12 @@ const withContent = (
   type: string,
   attrs: Record<string, unknown>,
   content: StoredNode[],
-): StoredNode => ({
-  type,
-  ...(Object.keys(attrs).length ? { attrs } : {}),
-  ...(content.length ? { content } : {}),
-});
+): StoredNode => {
+  const node: StoredNode = { type };
+  if (Object.keys(attrs).length) node.attrs = attrs;
+  if (content.length) node.content = content;
+  return node;
+};
 
 // A paragraph holding only one image, or only display math, as a block of its own.
 function objectBlock(content: readonly StoredNode[], display: boolean): StoredNode | null {

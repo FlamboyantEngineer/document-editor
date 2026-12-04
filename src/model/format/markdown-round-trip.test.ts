@@ -4,11 +4,11 @@ import type { StoredNode } from './document-format.js';
 import { type MarkdownOptions, writeMarkdown } from './markdown.js';
 import { readMarkdown } from './markdown-read.js';
 
-const text = (value: string, ...marks: string[]): StoredNode => ({
-  type: 'text',
-  text: value,
-  ...(marks.length ? { marks: marks.map((type) => ({ type })) } : {}),
-});
+const text = (value: string, ...marks: string[]): StoredNode => {
+  const node: StoredNode = { type: 'text', text: value };
+  if (marks.length) node.marks = marks.map((type) => ({ type }));
+  return node;
+};
 const paragraph = (...content: StoredNode[]): StoredNode => ({ type: 'paragraph', content });
 const written = (content: StoredNode[], options?: MarkdownOptions) =>
   writeMarkdown({ formatVersion: 1, sections: [{ name: null, content }] }, options);

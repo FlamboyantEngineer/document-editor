@@ -6,11 +6,11 @@ import { readDocumentFile } from './document-format-convert.js';
 import { writeDocumentFile } from './document-format-write.js';
 import { writeMarkdown } from './markdown.js';
 
-const text = (value: string, ...marks: string[]): StoredNode => ({
-  type: 'text',
-  text: value,
-  ...(marks.length ? { marks: marks.map((type) => ({ type })) } : {}),
-});
+const text = (value: string, ...marks: string[]): StoredNode => {
+  const node: StoredNode = { type: 'text', text: value };
+  if (marks.length) node.marks = marks.map((type) => ({ type }));
+  return node;
+};
 const paragraph = (...content: StoredNode[]): StoredNode => ({ type: 'paragraph', content });
 const cell = (type: string, value: string): StoredNode => ({
   type,

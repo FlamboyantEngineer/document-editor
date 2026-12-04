@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest';
 import type { DocumentFile, StoredNode } from './document-format.js';
 import { type MarkdownThread, writeMarkdown } from './markdown.js';
 
-const text = (value: string, ...marks: StoredNode['marks'] & object): StoredNode => ({
-  type: 'text',
-  text: value,
-  ...(marks.length ? { marks } : {}),
-});
+const text = (value: string, ...marks: StoredNode['marks'] & object): StoredNode => {
+  const node: StoredNode = { type: 'text', text: value };
+  if (marks.length) node.marks = marks;
+  return node;
+};
 const paragraph = (...content: StoredNode[]): StoredNode => ({ type: 'paragraph', content });
 const mark = (type: string, attrs: Record<string, unknown>) => ({ type, attrs });
 

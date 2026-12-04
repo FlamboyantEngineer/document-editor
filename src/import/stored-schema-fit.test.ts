@@ -7,11 +7,11 @@ import { createDocumentSchema } from '../model/schema/document-schema.js';
 import { createImportWarnings } from './import-warnings.js';
 import { fitStoredBlocks } from './stored-schema-fit.js';
 
-const text = (value: string, ...marks: string[]): StoredNode => ({
-  type: 'text',
-  text: value,
-  ...(marks.length ? { marks: marks.map((type) => ({ type })) } : {}),
-});
+const text = (value: string, ...marks: string[]): StoredNode => {
+  const node: StoredNode = { type: 'text', text: value };
+  if (marks.length) node.marks = marks.map((type) => ({ type }));
+  return node;
+};
 const para = (...content: StoredNode[]): StoredNode => ({ type: 'paragraph', content });
 const cell = (...content: StoredNode[]): StoredNode => ({ type: 'tableCell', content });
 const row = (...content: StoredNode[]): StoredNode => ({ type: 'tableRow', content });

@@ -39,7 +39,10 @@ type Change = (
 function stateOf(thread: CommentThread): CommentStateBefore {
   if (thread.state !== 'resolved') return { state: 'open' };
   const { resolvedBy: by, resolvedAt: at } = thread;
-  return { state: 'resolved', ...(by ? { by } : {}), ...(at ? { at } : {}) };
+  const commentStateBefore: CommentStateBefore = { state: 'resolved' };
+  if (by) commentStateBefore.by = by;
+  if (at) commentStateBefore.at = at;
+  return commentStateBefore;
 }
 
 // Whether a thread is still resolved as its decision resolved it: nobody opened or resolved it since.

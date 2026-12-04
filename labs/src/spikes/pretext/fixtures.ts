@@ -147,11 +147,10 @@ function stressCopy(node: StoredNode, copy: number): StoredNode {
   if (node.type === 'codeBlock' && content?.[0]?.text) {
     content[0] = { ...content[0], text: (content[0].text + '\n').repeat(1 + (copy % 6)) };
   }
-  return {
-    ...node,
-    ...(Object.keys(attrs).length ? { attrs } : {}),
-    ...(content ? { content } : {}),
-  };
+  const built: StoredNode = { ...node };
+  if (Object.keys(attrs).length) built.attrs = attrs;
+  if (content) built.content = content;
+  return built;
 }
 
 const stressFixtures = {

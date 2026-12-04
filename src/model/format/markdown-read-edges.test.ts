@@ -5,11 +5,11 @@ import { readMarkdown } from './markdown-read.js';
 import { MAX_MARKDOWN_DEPTH } from './markdown-read-depth.js';
 
 const blocksOf = (markdown: string) => readMarkdown(markdown).file.sections[0]?.content ?? [];
-const text = (value: string, ...marks: string[]): StoredNode => ({
-  type: 'text',
-  text: value,
-  ...(marks.length ? { marks: marks.map((type) => ({ type })) } : {}),
-});
+const text = (value: string, ...marks: string[]): StoredNode => {
+  const node: StoredNode = { type: 'text', text: value };
+  if (marks.length) node.marks = marks.map((type) => ({ type }));
+  return node;
+};
 const paragraph = (...content: StoredNode[]): StoredNode => ({ type: 'paragraph', content });
 const linked = (value: string, href: string): StoredNode => ({
   type: 'text',

@@ -18,11 +18,11 @@ const comment = (thread: string) => ({
   type: 'comment',
   attrs: { thread, state: 'open' },
 });
-const text = (value: string, marks?: StoredNode['marks']): StoredNode => ({
-  type: 'text',
-  text: value,
-  ...(marks ? { marks } : {}),
-});
+const text = (value: string, marks?: StoredNode['marks']): StoredNode => {
+  const node: StoredNode = { type: 'text', text: value };
+  if (marks) node.marks = marks;
+  return node;
+};
 const reference: StoredNode = {
   type: 'abbreviation',
   attrs: { entry: 'g1', abbreviation: 'GSE', expansion: 'Ground support equipment' },

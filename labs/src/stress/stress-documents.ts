@@ -30,11 +30,11 @@ const WORDS = (
   'and switches to the backup channel when the primary channel stops answering'
 ).split(' ');
 
-const text = (value: string, marks?: StoredNode['marks']): StoredNode => ({
-  type: 'text',
-  text: value,
-  ...(marks ? { marks } : {}),
-});
+const text = (value: string, marks?: StoredNode['marks']): StoredNode => {
+  const node: StoredNode = { type: 'text', text: value };
+  if (marks) node.marks = marks;
+  return node;
+};
 
 function sentence(rng: Random, words = rng.int(8, 22)): string {
   const chosen = Array.from({ length: words }, () => rng.pick(WORDS)).join(' ');
