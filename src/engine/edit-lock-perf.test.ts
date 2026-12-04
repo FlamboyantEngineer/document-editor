@@ -4,7 +4,8 @@ import { EditorState, type Transaction } from 'prosemirror-state';
 import { expect, it } from 'vitest';
 import { documentSchema as schema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode, type TemplateFile } from '../model/index.js';
-import { anyLock, createEditLock } from './edit-lock.js';
+import { anyLock, createEditLock, touchesLock } from './edit-lock.js';
+import { captureTransaction } from './table-parts.js';
 import { lockedTemplateSections } from './template-sync.js';
 import { undoCommand } from './undo-commands.js';
 
@@ -22,6 +23,9 @@ const STRONG = (() => {
   if (!strong) throw new Error('Missing strong.');
   return strong;
 })();
+
+// The template's locked sections, as the editing installs them.
+const LOCK = anyLock(lockedTemplateSections(() => TEMPLATE));
 
 const SENTENCE = 'A quiet river runs past the old mill where the village keeps its records. ';
 
@@ -41,49 +45,57 @@ function editorAt(blocks: number): EditorState {
     ],
   };
   const { doc } = readDocumentFile(file, schema);
-  const isLocked = anyLock(lockedTemplateSections(() => TEMPLATE));
-  return EditorState.create({ doc, plugins: [history(), createEditLock({ isLocked })] });
+  return EditorState.create({ doc, plugins: [history(), createEditLock({ isLocked: LOCK })] });
 }
 
-// Bold over the whole body, as the writer's Ctrl+A, Ctrl+B there, then its undo; the time of each.
-function boldAndUndo(blocks: number): { bold: number; undo: number } {
-  let state = editorAt(blocks);
+// The writer's bold over the whole body, as Ctrl+A, Ctrl+B there, and the undo the history then
+// offers: the two changes whose lock checks are timed.
+function boldAndUndo(blocks: number): { bold: Transaction; undo: Transaction } {
+  const state = editorAt(blocks);
   const body = state.doc.lastChild;
   if (!body) throw new Error('Missing body.');
   const from = state.doc.content.size - body.nodeSize + 1;
-  const tr = state.tr.addMark(from, state.doc.content.size - 1, STRONG.create());
-  let started = performance.now();
-  const bolded = state.applyTransaction(tr).state;
-  const bold = performance.now() - started;
-  expect(bolded.doc.eq(state.doc)).toBe(false);
-  state = bolded;
-  started = performance.now();
-  undoCommand(state, (undone: Transaction) => {
-    state = state.apply(undone);
-  });
-  const undo = performance.now() - started;
-  expect(state.doc.eq(editorAt(blocks).doc)).toBe(true);
+  const bold = state.tr.addMark(from, state.doc.content.size - 1, STRONG.create());
+  const undo = captureTransaction(undoCommand, state.apply(bold));
+  if (!undo) throw new Error('Missing undo.');
   return { bold, undo };
 }
 
-const median = (values: number[]) => [...values].sort((a, b) => a - b)[values.length >> 1] ?? 0;
-
-function timed(blocks: number) {
-  const runs = Array.from({ length: 11 }, () => boldAndUndo(blocks));
-  return {
-    bold: median(runs.map((run) => run.bold)),
-    undo: median(runs.map((run) => run.undo)),
-  };
+// The time to check a change against the lock once, from as many checks as fill 20 ms: one takes a
+// fraction of a millisecond, too short to time alone. ProseMirror's own steps copy the body's
+// blocks for each block they change, which grows faster than the length, so the check is timed
+// apart from applying the change.
+function checking(tr: Transaction): number {
+  const started = performance.now();
+  let runs = 0;
+  let elapsed = 0;
+  while (elapsed < 20) {
+    if (touchesLock(tr, LOCK)) throw new Error('The body is not locked.');
+    runs += 1;
+    elapsed = performance.now() - started;
+  }
+  return elapsed / runs;
 }
 
 it('DOCE-EDITING-4.1 checks bold over a whole document and its undo in time that grows with its length', () => {
-  boldAndUndo(PAGES.small);
-  const small = timed(PAGES.small);
-  const large = timed(PAGES.large);
+  const small = { ...boldAndUndo(PAGES.small), times: { bold: Infinity, undo: Infinity } };
+  const large = { ...boldAndUndo(PAGES.large), times: { bold: Infinity, undo: Infinity } };
+  // Each size's fastest of several runs, the sizes taken in turn, so a pause or a slower stretch of
+  // the runner does not land on one size alone.
+  for (let sample = 0; sample < 8; sample += 1) {
+    for (const size of [small, large]) {
+      size.times.bold = Math.min(size.times.bold, checking(size.bold));
+      size.times.undo = Math.min(size.times.undo, checking(size.undo));
+    }
+  }
   // The large document is 5/3 the small one: linear growth stays near 1.7; the check per position
-  // grew quadratically and read 2.4 to 2.5 here.
-  // Reported, so a failure says by how much.
-  const ratios = { bold: large.bold / small.bold, undo: large.undo / small.undo, small, large };
+  // grew quadratically. Reported, so a failure says by how much.
+  const ratios = {
+    bold: large.times.bold / small.times.bold,
+    undo: large.times.undo / small.times.undo,
+    small: small.times,
+    large: large.times,
+  };
   expect(ratios.bold, JSON.stringify(ratios)).toBeLessThan(2.2);
   expect(ratios.undo, JSON.stringify(ratios)).toBeLessThan(2.2);
 });

@@ -50,12 +50,7 @@ import type { ToolbarMenus } from './document-toolbar.js';
 import { EditorBody } from './editor-body.js';
 import { type ChromeProps, useRootScrollReset, useWheelZoom } from './editor-chrome.js';
 import type { EditorContentsOptions } from './editor-contents.js';
-import {
-  type DocumentMarkup,
-  type ObjectDialog,
-  type ReferenceKind,
-  useShownContext,
-} from './editor-context.js';
+import { type ObjectDialog, type ReferenceKind, useShownContext } from './editor-context.js';
 import { type DocumentEditorHandle, useCommentRefs } from './editor-handle.js';
 import { useKeyDialog } from './editor-keys.js';
 import { DEFAULT_EDITOR_LABELS, type DocumentEditorLabels } from './editor-labels.js';
@@ -89,7 +84,9 @@ import {
 import { useHostReach } from './use-host-reach.js';
 import { usePagesStore } from './use-paged-projection.js';
 import { useShownFonts } from './use-pages-fonts.js';
+import type { EditorViewProps } from './view-props.js';
 import type { VisibleElement } from './visible-elements.js';
+import { useZoomFit } from './zoom-fit.js';
 import { useZoomKeys } from './zoom-keys.js';
 
 /** How the editor repairs the element ids of the documents it is given. */
@@ -114,7 +111,12 @@ import type { DocumentComparison, DocumentLayout } from './use-document-layout.j
 
 /** What a document editor shows and how. */
 export interface DocumentEditorProps
-  extends BaseProps, AriaLabellingProps, DocumentEditorNotifications, TextChromeProps {
+  extends
+    BaseProps,
+    AriaLabellingProps,
+    DocumentEditorNotifications,
+    TextChromeProps,
+    EditorViewProps {
   /** Receives the editor's handle, for a host that drives it from outside. */
   handleRef?: Ref<DocumentEditorHandle> | undefined;
   /** The state shown, with the plugins the document runs (`createDocumentEditing` and others). */
@@ -205,26 +207,6 @@ export interface DocumentEditorProps
    * offers no accept or reject. Defaults to every capability.
    */
   capabilities?: EditorCapabilities | undefined;
-  /** Switches the layout: the status bar then offers a switch between pages and the web layout. */
-  onLayoutChange?: ((layout: DocumentLayout) => void) | undefined;
-  /** The document's zoom, in percent. Defaults to 100. */
-  zoom?: number | undefined;
-  /** Lets the reader zoom: a zoom control in the status bar, and Ctrl+wheel over the document. */
-  onZoomChange?: ((zoom: number) => void) | undefined;
-  /** The zoom levels the reader steps through, in percent, ascending. Defaults to `ZOOM_LEVELS`. */
-  zoomLevels?: readonly number[] | undefined;
-  /**
-   * How suggestions show: all their markup (the default), `simple` (the document as if accepted,
-   * with a bar beside each changed block), `final` (as if accepted) or `original` (as if rejected).
-   */
-  markup?: DocumentMarkup | undefined;
-  /**
-   * Lets the reader choose how suggestions show: the toolbar's and the View menu's markup control,
-   * offering no markup (`final`), change bars (`simple`) and inline markup (`all`).
-   */
-  onMarkupChange?: ((markup: DocumentMarkup) => void) | undefined;
-  /** Why a markup is unavailable, by markup: the markup control offers it disabled with the reason. */
-  markupReasons?: Readonly<Partial<Record<DocumentMarkup, string>>> | undefined;
   /**
    * Lets the writer switch the editing mode: the toolbar's and the View menu's mode control offer
    * the `modes`. The host then sets `editable` and `suggesting`.
@@ -396,8 +378,8 @@ const hooks = createHooks('document-editor', ['toolbar', 'body', 'content', 'sta
  * with overlay scrollbars.
  */
 export function DocumentEditor(given: DocumentEditorProps) {
-  const authored = usePinnedScripts(useActiveProps(given));
   const root = useRef<HTMLDivElement>(null);
+  const authored = useZoomFit(root, usePinnedScripts(useActiveProps(given)));
   const { props, ...fonts } = useShownFonts(authored, root);
   const { state, template, editable = true, className } = props;
   useWheelZoom(root, props);

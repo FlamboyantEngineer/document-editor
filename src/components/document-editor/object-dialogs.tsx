@@ -3,19 +3,12 @@
 // resolves, and a symbol. Each changes the object selected, or inserts one where the selection is.
 
 import type { CharacterGridCategory } from '@flamboyantengineer/ui-components/character-grid';
-import { MathPreview } from '@flamboyantengineer/ui-components/math-preview';
 import type { RichTextNodeViewProps } from '@flamboyantengineer/ui-components/rich-text-editor';
 import { TextField } from '@flamboyantengineer/ui-components/text-field';
 import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { type ComponentType, memo, Suspense, useCallback, useState } from 'react';
-import {
-  captionedAt,
-  captionNodeAt,
-  insertMath,
-  setCaption,
-  setMathSource,
-} from '../../engine/index.js';
+import { captionedAt, captionNodeAt, setCaption } from '../../engine/index.js';
 import type {
   AssetAdapter,
   CodeSourceAdapter,
@@ -31,7 +24,6 @@ import {
   type DialogProps,
   EditorModal,
   type HostDialogProps,
-  selectedNode,
   titleOf,
 } from './dialog-parts.js';
 import type { ObjectDialog } from './editor-context.js';
@@ -39,7 +31,7 @@ import type { DocumentEditorLabels } from './editor-labels.js';
 import { DialogLoadFailed, lazyDialog } from './lazy-dialog.js';
 import { SURFACE_LOADERS } from './lazy-surfaces.js';
 import { LinkDialog } from './link-dialog.js';
-import { MathCheatSheet } from './math-cheat-sheet.js';
+import { MathDialog } from './math-dialog.js';
 import { SymbolDialog } from './symbol-dialog.js';
 import { DEFAULT_SYMBOLS } from './symbols.js';
 
@@ -116,47 +108,6 @@ export function useObjectDialog(editable: boolean) {
   const open: (dialog: ObjectDialog) => void = editable ? setDialog : ignore;
   const close = useCallback(() => setDialog(null), []);
   return { dialog: editable ? dialog : null, open, close };
-}
-
-function MathDialog({ view, labels, onClose, display }: DialogProps & { display: boolean }) {
-  const [initial] = useState(() => {
-    const node = selectedNode(view.state, ['math_inline', 'math_display']);
-    if (node) {
-      return { latex: node.textContent, display: node.type.name === 'math_display', node };
-    }
-    const { from, to } = view.state.selection;
-    return { latex: view.state.doc.textBetween(from, to, ' '), display, node: null };
-  });
-  const [latex, setLatex] = useState(initial.latex);
-  const editing = initial.node !== null;
-  const command = editing ? setMathSource(latex) : insertMath(latex, { display: initial.display });
-  return (
-    <EditorModal
-      view={view}
-      onClose={onClose}
-      data-dialog="math"
-      title={titleOf(
-        editing ? labels.editMath : initial.display ? labels.displayMath : labels.inlineMath,
-      )}
-      primaryAction={applying(view, {
-        label: editing ? labels.applyAction : labels.insertAction,
-        command,
-      })}
-    >
-      <TextField
-        label={labels.mathSource}
-        multiline
-        minRows={3}
-        spellCheck={false}
-        autoFocus
-        tracksChanges={false}
-        value={latex}
-        onChange={setLatex}
-      />
-      <MathPreview source={latex} display={initial.display ? 'display' : 'inline'} />
-      <MathCheatSheet labels={labels} />
-    </EditorModal>
-  );
 }
 
 function captionTextOf(state: EditorState): string {

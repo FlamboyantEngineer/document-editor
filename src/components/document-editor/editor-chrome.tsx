@@ -117,11 +117,7 @@ function TopChrome({
   toolbarMenus,
 }: TopChromeProps) {
   const features = useInsertFeatures(props);
-  const { onModeChange, modeReasons, onMarkupChange, markupReasons, modes } = props;
-  const shell = useMemo<ShellFeatures>(
-    () => ({ onModeChange, modeReasons, onMarkupChange, markupReasons, modes }),
-    [onModeChange, modeReasons, onMarkupChange, markupReasons, modes],
-  );
+  const shell = useShellFeatures(props);
   const { template, scriptRunner, session, onSave, glossary, variables, assets, feedback } = props;
   const documentMenu = useMemo<DocumentMenuFeatures>(() => {
     // The toolbar's Save does what the save key does (DOCE-SESSION-9.2).
@@ -178,10 +174,25 @@ function TopChrome({
   );
 }
 
+// What the mode and markup controls change, the same while the host's props are.
+function useShellFeatures(
+  props: Pick<
+    DocumentEditorProps,
+    'onModeChange' | 'modeReasons' | 'onMarkupChange' | 'markupReasons' | 'modes'
+  >,
+) {
+  const { onModeChange, modeReasons, onMarkupChange, markupReasons, modes } = props;
+  return useMemo<ShellFeatures>(
+    () => ({ onModeChange, modeReasons, onMarkupChange, markupReasons, modes }),
+    [onModeChange, modeReasons, onMarkupChange, markupReasons, modes],
+  );
+}
+
 /** The status bar below the document, and the toolbar over selected text. */
 function BottomChrome({ props, labels, view, startCommentRef }: BottomChromeProps) {
   const { layout = 'page' } = props;
   const zoom = useEditorZoom(props);
+  const shell = useShellFeatures(props);
   return (
     <>
       {props.statusBar ? (
@@ -192,6 +203,7 @@ function BottomChrome({ props, labels, view, startCommentRef }: BottomChromeProp
           options={props.statusBar === true ? NO_STATUS_BAR_OPTIONS : props.statusBar}
           session={props.session}
           zoom={zoom}
+          shell={shell}
           onLayoutChange={props.onLayoutChange}
         />
       ) : null}
@@ -282,25 +294,30 @@ export function EditorTypedMenus({ props, view, menuKeys, templateStyle }: Chrom
   );
 }
 
+// What the zoom the bars offer is made of.
+type ZoomSources = Pick<
+  DocumentEditorProps,
+  'zoom' | 'onZoomChange' | 'zoomLevels' | 'onZoomFitChange' | 'layout'
+>;
+
 // The zoom the status bar and the menubar offer, while the reader can zoom.
 function editorZoom({
   zoom = 100,
   onZoomChange: onChange,
   zoomLevels = ZOOM_LEVELS,
-}: Pick<DocumentEditorProps, 'zoom' | 'onZoomChange' | 'zoomLevels'>): EditorZoom | null {
+  onZoomFitChange,
+  layout = 'page',
+}: ZoomSources): EditorZoom | null {
   if (!onChange) return null;
-  return { value: zoom, onChange, levels: zoomLevels };
+  const fit = onZoomFitChange && layout === 'page' ? () => onZoomFitChange('width') : undefined;
+  return { value: zoom, onChange, levels: zoomLevels, fit };
 }
 
 // The zoom as `editorZoom`, the same while its values are.
-function useEditorZoom({
-  zoom,
-  onZoomChange,
-  zoomLevels,
-}: Pick<DocumentEditorProps, 'zoom' | 'onZoomChange' | 'zoomLevels'>) {
+function useEditorZoom({ zoom, onZoomChange, zoomLevels, onZoomFitChange, layout }: ZoomSources) {
   return useMemo(
-    () => editorZoom({ zoom, onZoomChange, zoomLevels }),
-    [zoom, onZoomChange, zoomLevels],
+    () => editorZoom({ zoom, onZoomChange, zoomLevels, onZoomFitChange, layout }),
+    [zoom, onZoomChange, zoomLevels, onZoomFitChange, layout],
   );
 }
 

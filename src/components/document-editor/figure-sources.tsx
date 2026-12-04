@@ -176,13 +176,15 @@ export function ImageSource({
 }) {
   const search = useMemo(() => assets?.search?.bind(assets), [assets]);
   return (
-    <>
+    // The three ways to an image, set apart from the fields after them (`de-figure-sources`).
+    <div className="de-figure-sources" role="group" aria-label={labels.figureSources}>
       {assets ? (
         <FileUpload
           label={labels.figureFile}
           acceptedFileTypes={['image/*']}
           maxSize={max}
-          description={max === undefined ? undefined : labels.uploadLimit(max)}
+          // The kinds named in words, not the raw `image/*` the control would show.
+          description={labels.uploadLimit(max)}
           onReject={(rejections) => {
             const rejected = rejections.find((each) => each.reason === 'size');
             if (rejected) refuse(rejected.file);
@@ -215,7 +217,7 @@ export function ImageSource({
           onAddress(address);
         }}
       />
-    </>
+    </div>
   );
 }
 
