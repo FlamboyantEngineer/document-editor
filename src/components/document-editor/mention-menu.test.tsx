@@ -114,11 +114,16 @@ function mentionsIn(view: { state: EditorState }) {
   return found;
 }
 
+// The person the query finds, once the menu lists them: the query runs 120 ms after the last key,
+// and the first menu a test file opens also mounts its popover, which a busy runner can take more
+// than the library's 1 s default to show.
+const findPerson = (name: RegExp) => screen.findByRole('option', { name }, { timeout: 5000 });
+
 describe('the mention menu', () => {
   it('DOCE-EDITOR-4.23 removes results from the previous mentions service immediately', async () => {
     const { type, update } = await setup();
     type('@a');
-    await screen.findByRole('option', { name: /Ada Lovelace/ });
+    await findPerson(/Ada Lovelace/);
     update({ mentions: { find: async () => [] } });
     expect(screen.queryByRole('option', { name: /Ada Lovelace/ })).not.toBeInTheDocument();
     expect(await screen.findByText('No people found')).toBeInTheDocument();
@@ -127,7 +132,7 @@ describe('the mention menu', () => {
   it('DOCE-EDITOR-4.23 finds the people for the typed query and mentions the one chosen', async () => {
     const { user, type, view, lastBlock } = await setup();
     type('Ask @a');
-    expect(await screen.findByRole('option', { name: /Ada Lovelace/ })).toBeInTheDocument();
+    expect(await findPerson(/Ada Lovelace/)).toBeInTheDocument();
     // People only: the document's mentions name a person.
     expect(screen.queryByRole('option', { name: 'Analysts' })).not.toBeInTheDocument();
     type('da L');
@@ -145,7 +150,7 @@ describe('the mention menu', () => {
   it('DOCE-EDITOR-4.23 leaves a candidate-confirming key to the input method', async () => {
     const { type, view } = await setup();
     type('@ada');
-    await screen.findByRole('option', { name: /Ada Lovelace/ });
+    await findPerson(/Ada Lovelace/);
     // eslint-disable-next-line testing-library/prefer-user-event -- an IME confirmation after compositionend has key code 229
     fireEvent.keyDown(view.dom, { key: 'Enter', keyCode: 229 });
     expect(mentionsIn(view)).toEqual([]);
@@ -154,7 +159,7 @@ describe('the mention menu', () => {
   it('DOCE-EDITOR-4.23 shows each person with their picture and second line', async () => {
     const { type } = await setup();
     type('@ada');
-    const option = await screen.findByRole('option', { name: /Ada Lovelace/ });
+    const option = await findPerson(/Ada Lovelace/);
     expect(option).toHaveTextContent('Analyst');
     expect(option.querySelector('.ui-avatar')).not.toBeNull();
   });

@@ -1,11 +1,12 @@
-// The link dialog: the address of the link at the selection, or of a new one over the selected
-// text, with removing it. It takes a whole web, mail or telephone address, as a reader can follow
-// it; a word or a sentence typed by mistake is not one, nor is an address the document refuses to
-// store, such as a `javascript:` one.
+// The link dialog: the address of the link at the selection, selected so typing replaces it, or of
+// a new one over the selected text, with removing it. It takes a whole web, mail or telephone
+// address, as a reader can follow it, completing a bare web or mail address (`example.org/page`,
+// `someone@example.org`); a word or a sentence typed by mistake is not one, nor is an address the
+// document refuses to store, such as a `javascript:` one.
 
 import type { DialogAction } from '@flamboyantengineer/ui-components/dialog';
 import { TextField } from '@flamboyantengineer/ui-components/text-field';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { linkAt, setLink } from '../../engine/index.js';
 import { safeHref } from '../../model/schema/dom-attributes.js';
 import { applying, type DialogProps, EditorModal, titleOf } from './dialog-parts.js';
@@ -14,9 +15,26 @@ import { runCommand } from './table-actions.js';
 // The schemes whose addresses name a host to reach.
 const HOSTED = new Set(['http:', 'https:']);
 
-/** The address to link to, trimmed, or null when the text typed is not a whole address. */
+// A host name of two or more labels ending in letters, with a port, before a path, a query, a
+// fragment or the end: what a web address without its scheme starts with.
+const BARE_HOST =
+  /^(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?\.)+\p{L}{2,}(?::\d+)?(?:[/?#]|$)/u;
+// A mail address without its scheme.
+const BARE_MAIL = /^[^\s@/:]+@(?:[\p{L}\p{N}-]+\.)+\p{L}{2,}$/u;
+
+// The address a bare web or mail address stands for, with its scheme; any other text as it is.
+function completed(address: string): string {
+  if (BARE_MAIL.test(address)) return `mailto:${address}`;
+  return BARE_HOST.test(address) ? `https://${address}` : address;
+}
+
+/**
+ * The address to link to, trimmed and completed when bare (`example.org/page` to
+ * `https://example.org/page`, `someone@example.org` to `mailto:someone@example.org`), or null when
+ * the text typed is not a whole address.
+ */
 export function linkAddressOf(text: string): string | null {
-  const address = text.trim();
+  const address = completed(text.trim());
   if (!address || /\s/.test(address) || safeHref(address) === null) return null;
   try {
     const url = new URL(address);
@@ -32,6 +50,8 @@ export function LinkDialog({ view, labels, onClose }: DialogProps) {
   const [href, setHref] = useState(initial ?? '');
   // The error shows once the writer asks for a text that is not an address, until they change it.
   const [refused, setRefused] = useState(false);
+  // The address of a link being edited is selected once, as the field first takes focus.
+  const selected = useRef(initial === null);
   const address = linkAddressOf(href);
   const apply: DialogAction = {
     label: labels.applyAction,
@@ -73,6 +93,12 @@ export function LinkDialog({ view, labels, onClose }: DialogProps) {
             setRefused(false);
           }}
           errorMessage={refused ? labels.linkAddressInvalid : undefined}
+          onFocus={(event) => {
+            const field = event.target as Partial<HTMLInputElement>;
+            if (selected.current || typeof field.select !== 'function') return;
+            selected.current = true;
+            field.select();
+          }}
           onKeyDown={(event) => {
             if (event.key !== 'Enter') return;
             // The key stays in the dialog, rather than reaching the document focus returns to.
