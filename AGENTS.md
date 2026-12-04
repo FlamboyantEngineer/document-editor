@@ -14,7 +14,7 @@ npm run test:changed   # related unit tests, then the mandatory isolated guard b
 
 For a change to pagination, measuring or a lab (`labs/`, `e2e/`, `src/pagination/`), also run the browser tests: `npm run build:labs && npm run test:labs`. Set `CHROMIUM_PATH` when Playwright's own browser is not installed.
 
-`npm run test:guard-budgets` runs both guard test files sequentially with one worker. Ordinary `test` excludes them; `test:changed` always runs this dedicated gate after its related ordinary tests. Keep timing checks free of other test, bundle or consumer work.
+`npm run test:guard-budgets` runs both guard test files and the edit lock's budget sequentially with one worker. Ordinary `test` excludes them; `test:changed` always runs this dedicated gate after its related ordinary tests. Keep timing checks free of other test, bundle or consumer work.
 
 `npm run check` runs every gate, as CI does. Never weaken a lint rule, the denylist or a check to get green.
 

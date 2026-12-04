@@ -4,7 +4,11 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}', 'labs/src/**/*.test.{ts,tsx}', 'test/**/*.test.{ts,tsx}'],
-    exclude: ['src/collab/room-change-guard.test.ts', 'src/collab/room-change-guard-perf.test.ts'],
+    exclude: [
+      'src/collab/room-change-guard.test.ts',
+      'src/collab/room-change-guard-perf.test.ts',
+      'src/engine/edit-lock-perf.test.ts',
+    ],
     setupFiles: ['test/setup.ts'],
     // Each file runs in its own VM context: a fresh jsdom window and a fresh module graph, React Aria
     // included, so native observers, queued overlay callbacks and module state cannot reach another

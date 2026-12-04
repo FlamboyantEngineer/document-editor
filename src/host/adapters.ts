@@ -457,6 +457,19 @@ export interface GlossaryAdapter {
   resolve(ids: readonly string[]): Promise<HostResult<GlossaryEntry[]>>;
 }
 
+/**
+ * Opens the addresses the document's links lead to. The editor never lets the browser follow a link
+ * in place of the host's page: it hands each address it opens here instead.
+ */
+export interface LinkAdapter {
+  /**
+   * Opens a web, mail or telephone address (`http`, `https`, `mailto` or `tel`), as the host
+   * chooses, such as in a new tab or in its own view of an address it serves. `event` is the click
+   * that asked for it, with its keys, or null when the reader chose Open link from a menu.
+   */
+  open(address: string, event: MouseEvent | null): void;
+}
+
 export type FeedbackTone = 'info' | 'success' | 'warning' | 'error';
 
 export interface FeedbackAdapter {
@@ -513,6 +526,7 @@ export interface EditorHost {
   comments?: CommentStoreAdapter | undefined;
   versions?: VersionStoreAdapter | undefined;
   feedback?: FeedbackAdapter | undefined;
+  links?: LinkAdapter | undefined;
   exports?: ExportsAdapter | undefined;
   telemetry?: TelemetryAdapter | undefined;
   proofer?: ProoferAdapter | undefined;
