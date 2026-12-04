@@ -18,8 +18,8 @@ export type DocumentMarkup = 'all' | 'simple' | 'final' | 'original';
 
 /**
  * A dialog of the editor's that inserts or changes an object at the selection: math, inline or as
- * a block, a figure or its size, a link, linked code, the caption of a table, figure or code block, a reference
- * or an abbreviation, or one of the host's own. It changes the object selected, or inserts one.
+ * a block, a figure or its size, a link, linked code, the caption of a table, figure or code block, a reference,
+ * an abbreviation or a symbol, or one of the host's own. It changes the object selected, or inserts one.
  */
 export type ObjectDialog =
   | { readonly kind: 'math'; readonly display: boolean }
@@ -36,6 +36,8 @@ export type ObjectDialog =
   | { readonly kind: 'reference-update' }
   | { readonly kind: 'abbreviation' }
   | { readonly kind: 'script' }
+  /** The symbol picker as a dialog, for the menus that cannot hold its grid. */
+  | { readonly kind: 'symbol' }
   /** One of the host's own dialogs (`dialogs`), by its name, with what the opener hands it. */
   | { readonly kind: 'host'; readonly name: string; readonly data?: unknown };
 
