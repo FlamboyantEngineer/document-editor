@@ -1,13 +1,14 @@
 // The symbol picker of the toolbar's insert group: a button opening a grid of characters by
-// category, shown in the font of the text at the caret, inserting the one picked.
+// category, shown in the font of the text at the caret, inserting the one picked. The menus open
+// the same grid in a dialog (`SymbolDialog`).
 
 import { Button } from '@flamboyantengineer/ui-components/button';
 import type { CharacterGridCategory } from '@flamboyantengineer/ui-components/character-grid';
 import { SpecialCharacterGlyph } from '@flamboyantengineer/ui-components/core';
 import { Popover, PopoverTrigger } from '@flamboyantengineer/ui-components/popover';
+import type { EditorView } from 'prosemirror-view';
 import { lazy, Suspense, useCallback, useState } from 'react';
 import { insertCharacter } from '../../engine/index.js';
-import type { EditorContext } from './editor-context.js';
 import { SURFACE_LOADERS } from './lazy-surfaces.js';
 import { useCommandShown, usePopoverCommand } from './popover-command.js';
 
@@ -17,8 +18,8 @@ const CharacterGrid = /* @__PURE__ */ lazy(async () => ({
   default: (await SURFACE_LOADERS.symbols()).CharacterGrid,
 }));
 
-// The look of the text at the caret, which the characters show in.
-function lookAtCaret({ view }: EditorContext) {
+/** The look of the text at the caret, which the characters show in. */
+export function lookAtCaret(view: EditorView | null) {
   if (!view) return {};
   const { node } = view.domAtPos(view.state.selection.from);
   const element = node.nodeType === 1 ? (node as Element) : node.parentElement;
@@ -39,6 +40,32 @@ const COLUMNS = 8;
 // Whether a character can go at the selection.
 const ANY_CHARACTER = insertCharacter('Ω');
 
+/** The characters, eight to a row, in a look, loaded the first time it shows; picking one chooses it. */
+export function SymbolGrid({
+  label,
+  symbols,
+  look,
+  onChoose,
+}: {
+  label: string;
+  symbols: readonly CharacterGridCategory[];
+  look: ReturnType<typeof lookAtCaret>;
+  onChoose: (char: string) => void;
+}) {
+  return (
+    <Suspense fallback={null}>
+      <CharacterGrid
+        aria-label={label}
+        categories={symbols}
+        {...look}
+        columns={COLUMNS}
+        autoFocus
+        onSelect={({ char }) => onChoose(char)}
+      />
+    </Suspense>
+  );
+}
+
 /** The symbol picker: a button opening the characters, eight to a row, in the look of the text at the caret. */
 export function SymbolButton({ symbols }: { symbols: readonly CharacterGridCategory[] }) {
   const { isOpen, setOpen, choose, read } = usePopoverCommand();
@@ -48,7 +75,7 @@ export function SymbolButton({ symbols }: { symbols: readonly CharacterGridCateg
   const open = useCallback(
     (next: boolean) => {
       const context = read();
-      if (next && context) setLook(lookAtCaret(context));
+      if (next && context) setLook(lookAtCaret(context.view));
       setOpen(next);
     },
     [read, setOpen],
@@ -69,18 +96,12 @@ export function SymbolButton({ symbols }: { symbols: readonly CharacterGridCateg
         focusableWhenDisabled={reason !== undefined}
       />
       <Popover placement="bottom start" aria-label={labels.symbol} isNonModal>
-        <Suspense fallback={null}>
-          <CharacterGrid
-            aria-label={labels.symbol}
-            categories={symbols}
-            {...look}
-            columns={COLUMNS}
-            autoFocus
-            onSelect={({ char }) => {
-              choose(insertCharacter(char));
-            }}
-          />
-        </Suspense>
+        <SymbolGrid
+          label={labels.symbol}
+          symbols={symbols}
+          look={look}
+          onChoose={(char) => choose(insertCharacter(char))}
+        />
       </Popover>
     </PopoverTrigger>
   );

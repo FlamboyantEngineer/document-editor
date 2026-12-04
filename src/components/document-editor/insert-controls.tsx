@@ -155,9 +155,11 @@ function figureItem(labels: DocumentEditorLabels, features: InsertFeatures): Too
 
 function mathEntries(context: EditorContext): MenuEntry[] {
   const { labels } = context;
+  const shortcuts = shortcutsOf(context.state);
   return ([false, true] as const).map((display) => ({
     id: display ? 'display-math' : 'inline-math',
     label: display ? labels.displayMath : labels.inlineMath,
+    shortcut: shortcutLabel(shortcuts, display ? 'display-math' : 'math'),
     isDisabled: !can(context, insertMath('x', { display })),
     onAction: () => context.openDialog({ kind: 'math', display }),
   }));

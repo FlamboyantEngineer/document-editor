@@ -1,7 +1,8 @@
 // The editor's dialogs for the objects at the selection: math written as LaTeX with its preview, a
-// figure uploaded or by address, a link's address, and code linked from an address the host
-// resolves. Each changes the object selected, or inserts one where the selection is.
+// figure uploaded or by address, a link's address, code linked from an address the host
+// resolves, and a symbol. Each changes the object selected, or inserts one where the selection is.
 
+import type { CharacterGridCategory } from '@flamboyantengineer/ui-components/character-grid';
 import { MathPreview } from '@flamboyantengineer/ui-components/math-preview';
 import type { RichTextNodeViewProps } from '@flamboyantengineer/ui-components/rich-text-editor';
 import { TextField } from '@flamboyantengineer/ui-components/text-field';
@@ -39,6 +40,8 @@ import { DialogLoadFailed, lazyDialog } from './lazy-dialog.js';
 import { SURFACE_LOADERS } from './lazy-surfaces.js';
 import { LinkDialog } from './link-dialog.js';
 import { MathCheatSheet } from './math-cheat-sheet.js';
+import { SymbolDialog } from './symbol-dialog.js';
+import { DEFAULT_SYMBOLS } from './symbols.js';
 
 /** What the editor's dialogs need beside the view. */
 interface ObjectDialogsProps {
@@ -62,6 +65,8 @@ interface ObjectDialogsProps {
   readonly template: TemplateFile;
   /** The host's node views, which the script preview draws as the editor does. */
   readonly nodeViews?: Readonly<Record<string, ComponentType<RichTextNodeViewProps>>> | undefined;
+  /** The symbol picker's characters, as the toolbar's (`symbols`). */
+  readonly symbols?: readonly CharacterGridCategory[] | undefined;
   /** The host's own dialogs by name, which `openDialog({ kind: 'host', name })` opens. */
   readonly dialogs?: Readonly<Record<string, ComponentType<HostDialogProps>>> | undefined;
   readonly onClose: () => void;
@@ -190,10 +195,11 @@ function CaptionDialog({ view, labels, onClose }: DialogProps) {
   );
 }
 
-type HostedKind = 'abbreviation' | 'script' | 'linked-code' | 'host';
+type HostedKind = 'abbreviation' | 'script' | 'linked-code' | 'symbol' | 'host';
 
 // The dialogs that need what the host provides: its glossary, its script runner, its code source,
-// or its own registered dialogs. None while the host does not provide it.
+// its symbols or its own registered dialogs. None while the host does not provide it, but the
+// symbols, which default to the editor's.
 function HostedDialog({
   dialog,
   shared,
@@ -218,6 +224,8 @@ function HostedDialog({
       ) : null;
     case 'linked-code':
       return codeSource ? <LinkedCodeDialog {...shared} codeSource={codeSource} /> : null;
+    case 'symbol':
+      return <SymbolDialog {...shared} symbols={hosted.symbols ?? DEFAULT_SYMBOLS} />;
     case 'host': {
       const Dialog = hosted.dialogs?.[dialog.name];
       return Dialog ? <Dialog {...shared} data={dialog.data} /> : null;
@@ -270,6 +278,7 @@ function OpenDialog({
     case 'abbreviation':
     case 'script':
     case 'linked-code':
+    case 'symbol':
     case 'host':
       return <HostedDialog dialog={dialog} shared={shared} hosted={hosted} />;
   }

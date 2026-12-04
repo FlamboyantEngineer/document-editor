@@ -87,7 +87,9 @@ export function anyLock(...locks: Locked[]): Locked {
 function isRangeLocked(doc: ProseMirrorNode, range: Range, isLocked: Locked): boolean {
   const { from, to } = range;
   if (isRunLocked(doc, { from, to: Math.max(from + 1, to) }, isLocked)) return true;
-  return from < to && doc.nodeAt(to - 1)?.isTextblock === true && isLocked(doc, to);
+  // The lock at the end first: finding the node before it walks the blocks, so ask only when locked.
+  if (from >= to || !isRunLocked(doc, { from: to, to: to + 1 }, isLocked)) return false;
+  return doc.nodeAt(to - 1)?.isTextblock === true;
 }
 
 // Comments may be added to locked content: only their highlight changes it.
