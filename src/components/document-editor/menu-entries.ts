@@ -1,0 +1,54 @@
+// Menu entries the menubar's menus share: whether an entry is disabled, and why, and the marks
+// Format offers beside the toolbar's.
+
+import { CodeGlyph } from '@flamboyantengineer/ui-components/core';
+import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
+import { toggleMark } from 'prosemirror-commands';
+import { clearFormatting, shortcutLabel, shortcutsOf } from '../../engine/index.js';
+import { type EditorContext, unavailableReason } from './editor-context.js';
+
+/** Whether an entry is disabled, and why when the writer cannot change the document there. */
+export function unavailable(context: EditorContext, disabled: boolean) {
+  const reason = disabled ? unavailableReason(context) : undefined;
+  return {
+    isDisabled: disabled,
+    focusableWhenDisabled: reason !== undefined,
+    ...(reason === undefined ? {} : { description: reason }),
+  };
+}
+
+/**
+ * Format's marks the toolbar draws elsewhere: inline code, the code menu's first entry, and
+ * clearing every format, which only the context menu and the keys offer there (DOCE-EDITOR-4.10).
+ */
+export function markEntries(context: EditorContext): MenuEntry[] {
+  const { labels } = context;
+  const editable = context.editable && !context.locked;
+  const shortcuts = shortcutsOf(context.state);
+  const type = context.state.schema.marks.code;
+  const code: MenuEntry[] = type
+    ? [
+        {
+          id: 'inline-code',
+          label: labels.inlineCode,
+          icon: CodeGlyph,
+          shortcut: shortcutLabel(shortcuts, 'code'),
+          ...unavailable(context, !editable || !context.canRun(toggleMark(type))),
+          onAction: () => context.run(toggleMark(type)),
+        },
+      ]
+    : [];
+  return [
+    ...code,
+    {
+      id: 'clear-formatting',
+      label: labels.clearFormatting,
+      shortcut: shortcutLabel(shortcuts, 'clear-formatting'),
+      ...unavailable(context, !editable || !context.canRun(clearFormatting)),
+      onAction: () => context.run(clearFormatting),
+    },
+  ];
+}
+
+/** The toolbar's marks that Insert offers instead of Format: a link is inserted. */
+export const MOVED_TO_INSERT = ['link'];

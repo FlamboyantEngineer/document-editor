@@ -1,19 +1,22 @@
-// The host's exports as File > Export runs them: each one at most once at a time, given the
-// document as stored and its print snapshot once the pages are ready, the reader told through the
-// host's feedback when it starts and how it ends. Hiding the editor with an Activity or unmounting
-// it aborts every active run.
+// The host's exports as File > Export runs them, and its print as File > Print and the `print` key
+// run it: each one at most once at a time, given the document as stored and its print snapshot once
+// the pages are ready, the reader told through the host's feedback when an export starts and how it
+// ends, and when a print fails. Hiding the editor with an Activity or unmounting it aborts every
+// active run.
 
 import type { EditorView } from 'prosemirror-view';
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import { matchesShortcut, shortcutsOf } from '../../engine/index.js';
 import type {
   DocumentExport,
   ExportRequest,
   FeedbackAdapter,
+  HostError,
   HostResult,
 } from '../../host/index.js';
 import { writeDocumentFile } from '../../model/index.js';
 import type { DocumentEditorProps } from './document-editor.js';
-import type { DocumentEditorLabels } from './editor-labels.js';
+import { DEFAULT_EDITOR_LABELS, type DocumentEditorLabels } from './editor-labels.js';
 import { captureEditorSnapshot, type SnapshotDrawing } from './editor-snapshots.js';
 import type { LayoutProgress } from './layout-progress.js';
 
@@ -30,7 +33,20 @@ export interface DocumentExports {
   readonly entries: readonly ExportEntry[];
   /** Runs an export by its id, unless it is running; the labels word the feedback. */
   run(id: string, labels: DocumentEditorLabels): void;
+  /** The host's print, which File > Print and the `print` key run; null without one. */
+  readonly print: DocumentPrint | null;
 }
+
+/** The host's print, as File > Print and the `print` key run it. */
+interface DocumentPrint {
+  /** Whether it is running, so it cannot run again until it ends. */
+  readonly isRunning: boolean;
+  /** Prints, unless printing already; the labels word a failure. */
+  run(labels: DocumentEditorLabels): void;
+}
+
+// The key a print runs under, which no export's id can take.
+const PRINT_RUN = Symbol('print');
 
 /** What an export runs on, read when it starts. */
 interface ExportSources {
@@ -61,13 +77,20 @@ function exportRequest(
   };
 }
 
-// Runs an export, telling the reader through the host's feedback when it starts and how it ends.
+// What the reader is told as a run goes: an export's start, end and failure, a print's failure.
+interface RunNotices {
+  readonly started?: string | undefined;
+  readonly done?: string | undefined;
+  readonly failed: (error: HostError) => string;
+}
+
+// Runs an export or a print, telling the reader through the host's feedback what `notices` words.
 async function runExport(
   entry: DocumentExport,
   request: ExportRequest,
-  { feedback, labels }: { feedback: FeedbackAdapter | undefined; labels: DocumentEditorLabels },
+  { feedback, notices }: { feedback: FeedbackAdapter | undefined; notices: RunNotices },
 ) {
-  feedback?.notify({ tone: 'info', text: labels.exportStarted(entry.label) });
+  if (notices.started) feedback?.notify({ tone: 'info', text: notices.started });
   let result: HostResult<void>;
   try {
     result = await entry.run(request);
@@ -75,20 +98,31 @@ async function runExport(
     result = { ok: false, error: { kind: 'unavailable', message: String(error) } };
   }
   if (request.signal.aborted) return;
-  if (result.ok) feedback?.notify({ tone: 'success', text: labels.exportDone(entry.label) });
-  else feedback?.notify({ tone: 'error', text: labels.exportFailed(entry.label, result.error) });
+  if (!result.ok) feedback?.notify({ tone: 'error', text: notices.failed(result.error) });
+  else if (notices.done) feedback?.notify({ tone: 'success', text: notices.done });
 }
 
-/** The host's exports for File > Export, from its `exports` adapter; none without it. */
+// What the reader is told as an export runs.
+const exportNotices = (labels: DocumentEditorLabels, label: string): RunNotices => ({
+  started: labels.exportStarted(label),
+  done: labels.exportDone(label),
+  failed: (error) => labels.exportFailed(label, error),
+});
+
+/**
+ * The host's exports for File > Export and its print for File > Print, from its `exports` adapter;
+ * none without it.
+ */
 export function useDocumentExports(
   props: DocumentEditorProps,
   view: EditorView | null,
   { progress, drawing }: { progress: LayoutProgress; drawing: RefObject<SnapshotDrawing | null> },
 ): DocumentExports {
-  const [running, setRunning] = useState<ReadonlySet<string>>(() => new Set());
+  type RunKey = string | typeof PRINT_RUN;
+  const [running, setRunning] = useState<ReadonlySet<RunKey>>(() => new Set());
   // Read when a run starts: an export runs on the editor as it is then.
   const sources = useRef<ExportSources>({ props, view, progress });
-  const started = useRef(new Map<string, AbortController>());
+  const started = useRef(new Map<RunKey, AbortController>());
   useEffect(() => {
     sources.current = { props, view, progress };
   });
@@ -105,11 +139,23 @@ export function useDocumentExports(
   }, []);
   const exports = props.exports;
   return useMemo(() => {
-    const done = (id: string, controller: AbortController) => {
-      if (started.current.get(id) !== controller) return;
-      started.current.delete(id);
-      setRunning((current) => new Set([...current].filter((each) => each !== id)));
+    const done = (key: RunKey, controller: AbortController) => {
+      if (started.current.get(key) !== controller) return;
+      started.current.delete(key);
+      setRunning((current) => new Set([...current].filter((each) => each !== key)));
     };
+    const start = (key: RunKey, entry: DocumentExport, notices: RunNotices) => {
+      // The guard holds from the click itself, before the running state renders.
+      if (started.current.has(key)) return;
+      const controller = new AbortController();
+      const request = exportRequest(sources.current, controller.signal, drawing);
+      const feedback = sources.current.props.feedback;
+      started.current.set(key, controller);
+      setRunning((current) => new Set([...current, key]));
+      const finish = () => done(key, controller);
+      void runExport(entry, request, { feedback, notices }).then(finish, finish);
+    };
+    const print = exports?.print;
     return {
       entries: (exports?.entries ?? []).map(({ id, label }) => ({
         id,
@@ -118,16 +164,43 @@ export function useDocumentExports(
       })),
       run: (id, labels) => {
         const entry = exports?.entries.find((each) => each.id === id);
-        // The guard holds from the click itself, before the running state renders.
-        if (!entry || started.current.has(id)) return;
-        const controller = new AbortController();
-        const request = exportRequest(sources.current, controller.signal, drawing);
-        const feedback = sources.current.props.feedback;
-        started.current.set(id, controller);
-        setRunning((current) => new Set([...current, id]));
-        const finish = () => done(id, controller);
-        void runExport(entry, request, { feedback, labels }).then(finish, finish);
+        if (entry) start(id, entry, exportNotices(labels, entry.label));
       },
+      print: print
+        ? {
+            isRunning: running.has(PRINT_RUN),
+            run: (labels) => start(PRINT_RUN, print, { failed: labels.printFailed }),
+          }
+        : null,
     };
   }, [drawing, exports, running]);
+}
+
+/**
+ * The `print` shortcut (Mod-P) anywhere in the editor, its chrome included, runs the host's print in
+ * place of the browser's print of the whole page; without a host print, or with the key unbound,
+ * the browser prints as before.
+ */
+export function usePrintShortcut(
+  root: RefObject<HTMLElement | null>,
+  print: DocumentPrint | null,
+  { labels, state }: Pick<DocumentEditorProps, 'labels' | 'state'>,
+) {
+  const shortcuts = shortcutsOf(state);
+  // Read when the key is pressed, so a host's labels written anew with each render bind nothing.
+  const given = useRef(labels);
+  useEffect(() => {
+    given.current = labels;
+  });
+  useEffect(() => {
+    const element = root.current;
+    if (!element || !print) return undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!matchesShortcut(shortcuts, 'print', event)) return;
+      event.preventDefault();
+      print.run({ ...DEFAULT_EDITOR_LABELS, ...given.current });
+    };
+    element.addEventListener('keydown', onKeyDown);
+    return () => element.removeEventListener('keydown', onKeyDown);
+  }, [root, print, shortcuts]);
 }

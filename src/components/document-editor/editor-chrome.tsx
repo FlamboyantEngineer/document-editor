@@ -157,6 +157,7 @@ function TopChrome({
           features={features}
           options={props.menubar === true ? NO_MENUBAR_OPTIONS : props.menubar}
           menus={menubarMenus}
+          toolbarItems={typeof props.toolbar === 'object' ? props.toolbar.items : undefined}
         />
       ) : null}
       {props.toolbar ? (

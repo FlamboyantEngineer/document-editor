@@ -1,8 +1,8 @@
 // The menubar's menus as data: File, with the host's exports, Edit, View, Insert, Format and
-// Tools. They are built from the toolbar's own items, so the menus and the toolbar run the same
-// commands, beside entries the toolbar has no room for: the clipboard, selecting everything,
-// finding and replacing, the layouts, the zoom and the tools. The host adds entries to any menu, or
-// a menu of its own, and arranges them.
+// Tools. They are built from the toolbar's own items and the host's, so the menus and the toolbar
+// run the same commands, beside entries the toolbar has no room for: the clipboard, selecting
+// everything, finding and replacing, the layouts, the zoom and the tools. The host adds entries to
+// any menu, or a menu of its own, and arranges them.
 
 import { TableGlyph } from '@flamboyantengineer/ui-components/core';
 import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
@@ -18,10 +18,12 @@ import {
 import { clipboardEntries } from './clipboard-entries.js';
 import { exportEntries } from './document-menu.js';
 import type { EditorZoom } from './document-status-bar.js';
-import { type EditorContext, unavailableReason } from './editor-context.js';
+import type { EditorContext } from './editor-context.js';
 import type { FigurePasteOptions } from './figure-paste.js';
+import { markEntries, MOVED_TO_INSERT, unavailable } from './menu-entries.js';
 import { alignMenuIcons } from './menu-icons.js';
 import { markupEntries, modeEntries, type ShellFeatures } from './mode-controls.js';
+import { symbolEntry } from './symbol-dialog.js';
 import { itemAvailability, type ToolbarGroup, type ToolbarItem } from './toolbar-items.js';
 import { toolsEntries, type ToolsFeatures } from './tools-entries.js';
 import type { DocumentExports } from './use-document-exports.js';
@@ -67,16 +69,6 @@ export interface MenubarFeatures extends ToolsFeatures {
 
 const separator = (id: string): MenuEntry => ({ type: 'separator', id });
 
-// Whether an entry is disabled, and why when the writer cannot change the document there.
-function unavailable(context: EditorContext, disabled: boolean) {
-  const reason = disabled ? unavailableReason(context) : undefined;
-  return {
-    isDisabled: disabled,
-    focusableWhenDisabled: reason !== undefined,
-    ...(reason === undefined ? {} : { description: reason }),
-  };
-}
-
 // A toolbar item as a menu entry: a button runs, a menu becomes a submenu; a control the host
 // draws has no entry.
 function entryOf(item: ToolbarItem, context: EditorContext): MenuEntry[] {
@@ -110,16 +102,35 @@ function entryOf(item: ToolbarItem, context: EditorContext): MenuEntry[] {
   ];
 }
 
-// The entries of the toolbar's items in a group, by its id.
-const groupEntries = (features: MenubarFeatures, id: string, context: EditorContext) =>
-  (features.groups.find((group) => group.id === id)?.items ?? []).flatMap((item) =>
-    entryOf(item, context),
-  );
+// The toolbar's items in a group, by its id.
+const groupItems = (features: MenubarFeatures, id: string) =>
+  features.groups.find((group) => group.id === id)?.items ?? [];
 
-// File > Export: the host's exports, each disabled while it runs.
+// The entries of the toolbar's items in a group, by its id, but those another menu shows.
+const groupEntries = (features: MenubarFeatures, id: string, context: EditorContext) =>
+  groupItems(features, id)
+    .filter((item) => !MOVED_TO_INSERT.includes(item.id))
+    .flatMap((item) => entryOf(item, context));
+
+// File > Print, showing its key, and File > Export, the host's exports; each disabled while it runs.
 function fileEntries(context: EditorContext, exports: DocumentExports | undefined): MenuEntry[] {
+  const { labels } = context;
   const items = exportEntries(context, exports);
-  return items.length === 0 ? [] : [{ id: 'export', label: context.labels.exportMenu, items }];
+  const print = exports?.print;
+  return [
+    ...(print
+      ? [
+          {
+            id: 'print',
+            label: labels.print,
+            isDisabled: print.isRunning,
+            shortcut: shortcutLabel(shortcutsOf(context.state), 'print'),
+            onAction: () => print.run(labels),
+          },
+        ]
+      : []),
+    ...(items.length === 0 ? [] : [{ id: 'export', label: labels.exportMenu, items }]),
+  ];
 }
 
 // Edit's entries: the history, the clipboard as the context menu offers it, then selecting all,
@@ -222,6 +233,7 @@ function formatEntries(context: EditorContext, features: MenubarFeatures): MenuE
   ];
   return [
     ...groupEntries(features, 'marks', context),
+    ...markEntries(context),
     separator('format-style'),
     {
       id: 'text-style',
@@ -235,17 +247,32 @@ function formatEntries(context: EditorContext, features: MenubarFeatures): MenuE
   ];
 }
 
-// The Insert menu's entries: a table, then the toolbar's references and insert items.
+const TABLE = insertTable({ rows: 3, columns: 3 });
+
+// An item of the toolbar's insert group as Insert's entries: the symbol picker, which the toolbar
+// draws as a popover, opens in a dialog; the table, which Insert offers first, is left out.
+const insertEntryOf = (item: ToolbarItem, context: EditorContext): MenuEntry[] => {
+  if (item.id === 'insert-table') return [];
+  if (item.id === 'symbol' && item.kind === 'custom') return [symbolEntry(context)];
+  return entryOf(item, context);
+};
+
+// The Insert menu's entries: a table and a link, then the toolbar's references and insert items,
+// the host's among them.
 const insertEntries = (context: EditorContext, features: MenubarFeatures): MenuEntry[] => [
   {
     id: 'insert-table',
-    label: context.labels.insertTable,
+    label: context.labels.table,
     icon: TableGlyph,
-    ...unavailable(context, !context.canRun(insertTable({ rows: 3, columns: 3 }))),
-    onAction: () => context.run(insertTable({ rows: 3, columns: 3 })),
+    shortcut: shortcutLabel(shortcutsOf(context.state), 'insert-table'),
+    ...unavailable(context, !context.canRun(TABLE)),
+    onAction: () => context.run(TABLE),
   },
+  ...groupItems(features, 'marks')
+    .filter((item) => MOVED_TO_INSERT.includes(item.id))
+    .flatMap((item) => entryOf(item, context)),
   ...groupEntries(features, 'references', context),
-  ...groupEntries(features, 'insert', context),
+  ...groupItems(features, 'insert').flatMap((item) => insertEntryOf(item, context)),
 ];
 
 // The menus' entries, by the menu's id, as a state and the features build them.

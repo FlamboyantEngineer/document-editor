@@ -58,6 +58,7 @@ export const DEFAULT_SHORTCUTS = {
   'focus-toolbar': ['Alt-F10'],
   'focus-document': ['Escape'],
   save: ['Mod-s'],
+  print: ['Mod-p'],
   debug: ['Mod-Alt-b', 'Mod-Alt-Shift-b'],
 } as const satisfies Readonly<Record<string, readonly string[]>>;
 

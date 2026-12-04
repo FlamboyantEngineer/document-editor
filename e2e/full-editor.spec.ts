@@ -426,6 +426,43 @@ test.describe('full editor lab', () => {
     await expect(page.getByRole('status', { name: 'Host feedback' })).toHaveText('Saved');
   });
 
+  test("DOCE-EDITOR-4.10 inserts a link, a symbol and the host's items from Insert, and formats code from Format", async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('full-editor');
+    const paragraph = content(page)
+      .locator('p')
+      .filter({ hasText: 'Each requirement names' })
+      .first();
+    await paragraph.click();
+    await page.keyboard.press('End');
+    const menubar = page.getByRole('menubar', { name: 'Menu' });
+    await menubar.getByRole('menuitem', { name: 'Insert' }).click();
+    const insert = page.getByRole('menu').last();
+    // The table is named once, by its menu; its key shows beside it.
+    await expect(insert.getByRole('menuitem', { name: /^Table Control Alt T/ })).toHaveCount(1);
+    for (const name of [/^Link/, /^Symbol…/, /^Insert date/])
+      await expect(insert.getByRole('menuitem', { name })).toHaveCount(1);
+    // The symbol picker opens as a dialog and inserts the character picked.
+    await insert.getByRole('menuitem', { name: /^Symbol…/ }).click();
+    const dialog = page.getByRole('dialog', { name: 'Symbol' });
+    await dialog
+      .getByRole('row', { name: 'Section sign', exact: true })
+      .getByRole('gridcell')
+      .click();
+    await expect(dialog).toBeHidden();
+    await expect(paragraph).toContainText('§');
+    // Format offers inline code and clearing the formats, and no link, which Insert offers.
+    await menubar.getByRole('menuitem', { name: 'Format' }).click();
+    const format = page.getByRole('menu').last();
+    await expect(format.getByRole('menuitem', { name: /^Inline code Control Alt I/ })).toHaveCount(
+      1,
+    );
+    await expect(format.getByRole('menuitem', { name: /^Clear formatting/ })).toHaveCount(1);
+    await expect(format.getByRole('menuitem', { name: /^Link/ })).toHaveCount(0);
+  });
+
   test('DOCE-EDITOR-4.12 DOCE-EDITOR-4.4 switches the editing mode and the markup', async ({
     lab,
     page,

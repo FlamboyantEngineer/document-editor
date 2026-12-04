@@ -55,6 +55,8 @@ export type {
   StoredAsset,
   StoredDiagram,
 } from './asset-adapters.js';
+export type { BrowserPrintOptions } from './browser-print.js';
+export { browserPrint } from './browser-print.js';
 export type {
   ConnectionAccess,
   EditingMode,

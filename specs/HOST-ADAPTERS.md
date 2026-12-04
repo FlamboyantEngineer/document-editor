@@ -185,7 +185,7 @@ Verification: `src/components/document-comments/comment-mentions.test.tsx`
 
 ### DOCE-HOST-1.22 - Exports
 
-The host's optional `exports` adapter shall list the exports File > Export offers (`entries`: each a `DocumentExport` with its `id`, `label` and `run`), each run given the document as stored (`content`), its print snapshot once the pages are ready (`snapshot`) and a signal aborted when the editor unmounts or a React `Activity` hides it. Each run answers with a `HostResult` (DOCE-EDITOR-6.28).
+The host's optional `exports` adapter shall list the exports File > Export offers (`entries`: each a `DocumentExport` with its `id`, `label` and `run`), each run given the document as stored (`content`), its print snapshot once the pages are ready (`snapshot`) and a signal aborted when the editor unmounts or a React `Activity` hides it. Each run answers with a `HostResult` (DOCE-EDITOR-6.28). Its optional `print`, a `DocumentExport` run the same way, prints the document for File > Print and the `print` key (DOCE-EDITOR-6.38).
 
 Implementation: `src/host/adapters.ts`, `src/host/export-adapters.ts`
 Verification: `src/components/document-editor/use-document-exports.test.tsx`
@@ -224,6 +224,13 @@ A host that opens the addresses of the document's links itself shall pass a link
 
 Implementation: `src/host/adapters.ts`, `src/utils/link-opening.ts`, `src/components/document-viewer/document-viewer.tsx`
 Verification: `src/utils/link-opening.test.ts`, `src/components/document-viewer/document-viewer.test.tsx`
+
+### DOCE-HOST-1.28 - A browser print
+
+`browserPrint({ snapshot, document, id, label })` shall make a host print (`exports.print`, `print`, labelled `Print`, by default) through the browser's print dialog: it takes the document's print snapshot once the pages are ready, with the snapshot options given, such as the stylesheets that style the pages, puts it in a hidden frame (`aria-hidden`, out of the tab order) of the host's page (`document`, the page's own by default), prints the frame once its document, stylesheets, images and fonts have loaded, so the dialog shows the pages alone, and removes the frame once the print ends. Nothing prints, and the frame goes, once the editor unmounts first.
+
+Implementation: `src/host/browser-print.ts`
+Verification: `src/host/browser-print.test.ts`
 
 ## DOCE-HOST-2 - Capabilities
 
