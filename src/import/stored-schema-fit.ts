@@ -136,7 +136,7 @@ const placedType = (node: StoredNode, fitting: Fitting): NodeType | undefined =>
 // Empty nodes of types, as stored; null when one of them has no stored empty form.
 function storedFill(types: readonly NodeType[]): StoredNode[] | null {
   const stored = types.map(storedEmpty);
-  return stored.every((each) => each !== null) ? (stored as StoredNode[]) : null;
+  return stored.every((each) => each !== null) ? stored : null;
 }
 
 interface Placing {

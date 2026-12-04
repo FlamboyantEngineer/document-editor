@@ -294,7 +294,7 @@ export function paginationDocument(): DocumentFile {
     { type: 'pageBreak' },
     paragraph(rng, 1, false),
     heading(1, 'Empty paragraphs'),
-    ...Array.from({ length: 30 }, () => ({ type: 'paragraph' }) as StoredNode),
+    ...Array.from({ length: 30 }, () => ({ type: 'paragraph' })),
     heading(1, 'A quote across pages'),
     {
       type: 'blockquote',

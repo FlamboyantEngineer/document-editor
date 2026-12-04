@@ -73,7 +73,9 @@ async function open(page: Page, made: RandomDocument, zoom: number) {
   await page.evaluate(async () => {
     // Every page on forced lines, not only those near the screen (DOCE-PAGINATION-11.6).
     window.regressionLab.drawAllLines(true);
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 100);
+    });
     await document.fonts.ready;
     await window.stressLab.whenSettled();
     // Each image loaded: a lazy one on a far page starts only once it is near the screen.

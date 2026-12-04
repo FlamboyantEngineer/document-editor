@@ -42,7 +42,7 @@ function paragraphAt(doc: Node, index: number) {
 function drawnMarks(view: EditorView) {
   const found: string[] = [];
   view.someProp('decorations', (decorations) => {
-    const set = decorations.call(view as never, view.state);
+    const set = decorations.call(view, view.state);
     if (!(set instanceof DecorationSet)) return;
     for (const mark of set.find()) {
       const attrs = (mark as unknown as { type: { attrs: Record<string, string> } }).type.attrs;

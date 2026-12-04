@@ -135,7 +135,12 @@ describe('the mode and markup controls', () => {
       const counts = await countCommits(async () => {
         rerender(<EditorStoreScope context={context}>{controls}</EditorStoreScope>);
         // The transition the menus draw in.
-        await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+        await act(
+          () =>
+            new Promise((resolve) => {
+              setTimeout(resolve, 20);
+            }),
+        );
       });
       return Object.fromEntries(
         Object.entries(counts.drawn).filter(

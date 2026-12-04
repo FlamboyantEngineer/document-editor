@@ -59,7 +59,7 @@ function writeMark(mark: Mark, inline: boolean): { dom: Child; content: Element 
   const toDOM = mark.type.spec.toDOM;
   if (!toDOM) return null;
   const built = build(toDOM(mark, inline));
-  const content = built.content ?? (('tag' in built.dom ? built.dom : null) as Element | null);
+  const content = built.content ?? ('tag' in built.dom ? built.dom : null);
   return content ? { dom: built.dom, content } : null;
 }
 

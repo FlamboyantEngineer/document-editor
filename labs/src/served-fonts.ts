@@ -91,7 +91,10 @@ export const LAB_UNSERVED: UnservedCharacters[] = [];
 // A fonts host serving `served`, its files `delay` ms after they are asked for, the first `failing`
 // file requests failing as a host offline for a moment would.
 function labFonts(served: Families, { delay = 0, failing = 0 } = {}): FontsAdapter {
-  const later = () => new Promise((resolve) => setTimeout(resolve, delay));
+  const later = () =>
+    new Promise((resolve) => {
+      setTimeout(resolve, delay);
+    });
   let failures = failing;
   return {
     load: (families) => Promise.resolve({ ok: true, value: families }),

@@ -40,7 +40,9 @@ const pane = (page: Page, name: Name) => page.getByRole('region', { name, exact:
 
 const settle = (page: Page) =>
   page.evaluate(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 80));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 80);
+    });
     await document.fonts.ready;
     window.collabRoom.drawAllLines();
     await window.collabRoom.settled();

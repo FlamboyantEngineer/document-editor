@@ -176,7 +176,9 @@ describe('proofing options', () => {
     let editable = false;
     const view = viewOf(docOf(paragraph(text('A teh report.'))), { proofer }, () => editable);
     await vi.waitFor(() => expect(proofingKey.getState(view.state)?.enabled).toBe(false));
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 20);
+    });
     expect(checks).toHaveLength(0);
     expect(isProofingPending(view.state)).toBe(false);
     editable = true;
@@ -197,9 +199,9 @@ describe('proofing options', () => {
     const proofer: ProoferAdapter = {
       check: (texts, { signal }) => {
         signals.push(signal);
-        return new Promise((resolve) =>
-          setTimeout(() => resolve(texts.map(() => wordsIn({ teh: {} })('teh'))), 300),
-        );
+        return new Promise((resolve) => {
+          setTimeout(() => resolve(texts.map(() => wordsIn({ teh: {} })('teh'))), 300);
+        });
       },
     };
     const view = viewOf(docOf(paragraph(text('teh'))), { proofer, isEnabled: () => on });
@@ -207,7 +209,9 @@ describe('proofing options', () => {
     on = false;
     view.setProps({});
     expect(signals[0]?.aborted).toBe(true);
-    await new Promise((resolve) => setTimeout(resolve, 350));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 350);
+    });
     expect(proofingKey.getState(view.state)?.results.size).toBe(0);
   });
 
@@ -226,7 +230,9 @@ describe('proofing options', () => {
     enabled = true;
     view.setProps({});
     setProofingLanguage('fr')(view.state, view.dispatch);
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 20);
+    });
     expect(checks).toEqual([]);
     start();
     await vi.waitFor(() =>
@@ -268,11 +274,15 @@ describe('proofing options', () => {
         return cancel;
       },
     });
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 20);
+    });
     expect(checks).toHaveLength(0);
     // A change before the host runs it waits for it too.
     view.dispatch(view.state.tr.insertText('!', view.state.doc.content.size - 1));
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 20);
+    });
     expect(checks).toHaveLength(0);
     (start as (() => void) | null)?.();
     await vi.waitFor(() => expect(marked(view.state)).toEqual(['teh']));
@@ -296,7 +306,9 @@ describe('proofing options', () => {
   it('DOCE-PROOFING-1.2 DOCE-PROOFING-1.6 checks nothing in a blank document and stays usable when a proofer fails', async () => {
     const { proofer, checks } = recordingProofer(() => []);
     viewOf(docOf(paragraph(text('   '))), { proofer });
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 20);
+    });
     expect(checks).toHaveLength(0);
     // A proofer answering something other than lists marks nothing and reports it unavailable.
     const broken: ProoferAdapter = { check: () => Promise.resolve({} as never) };
@@ -405,7 +417,9 @@ describe('proofing options', () => {
     await vi.waitFor(() => expect(answers).toHaveLength(1));
     view.dispatch(view.state.tr.insertText('x', 1));
     answers[0]?.([[{ from: 0, to: 3, kind: 'spelling', suggestions: [] }]]);
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 10);
+    });
     expect(
       proofingKey
         .getState(view.state)

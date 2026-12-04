@@ -142,11 +142,11 @@ function nodeFingerprint(type: NodeType, ordinal: number) {
         typeof spec[flag] === 'function' ? 'function' : spec[flag],
       ]),
     ),
-    attrs: attrFingerprints(spec.attrs as AttrSpecs),
+    attrs: attrFingerprints(spec.attrs),
     parseDOM: (spec.parseDOM ?? []).map(parseRuleFingerprint),
     toDOM: {
-      defaults: nodeMarkup(type, defaultAttrs(spec.attrs as AttrSpecs)),
-      filled: nodeMarkup(type, filledAttrs(spec.attrs as AttrSpecs)),
+      defaults: nodeMarkup(type, defaultAttrs(spec.attrs)),
+      filled: nodeMarkup(type, filledAttrs(spec.attrs)),
     },
   };
 }
@@ -160,11 +160,11 @@ function markFingerprint(type: MarkType, ordinal: number) {
     excludes: spec.excludes ?? null,
     group: spec.group ?? null,
     spanning: spec.spanning ?? null,
-    attrs: attrFingerprints(spec.attrs as AttrSpecs),
+    attrs: attrFingerprints(spec.attrs),
     parseDOM: (spec.parseDOM ?? []).map(parseRuleFingerprint),
     toDOM: {
-      defaults: markMarkup(type, defaultAttrs(spec.attrs as AttrSpecs)),
-      filled: markMarkup(type, filledAttrs(spec.attrs as AttrSpecs)),
+      defaults: markMarkup(type, defaultAttrs(spec.attrs)),
+      filled: markMarkup(type, filledAttrs(spec.attrs)),
     },
   };
 }

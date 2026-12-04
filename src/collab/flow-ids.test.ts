@@ -14,7 +14,6 @@ import {
 } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
 import { positionOf } from '../../test/flow-edits.js';
-import type { DocumentFile } from '../model/index.js';
 
 const paragraph = (id: string, text: string) => ({
   type: 'paragraph',
@@ -25,7 +24,7 @@ const paragraph = (id: string, text: string) => ({
 const START = readFixture({
   formatVersion: 1,
   sections: [{ name: null, content: [paragraph('a0000001', 'one'), paragraph('a0000002', 'two')] }],
-} as DocumentFile);
+});
 
 // A copy of a block the writers both hold: the same id, as a paste of it keeps.
 const copy = (text: string) => schema.node('paragraph', { dataId: 'c0000001' }, schema.text(text));

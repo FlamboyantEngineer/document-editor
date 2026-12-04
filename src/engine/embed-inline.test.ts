@@ -93,7 +93,10 @@ function defined<T>(value: T | undefined): T {
   return value;
 }
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+const settle = () =>
+  new Promise((resolve) => {
+    setTimeout(resolve, 5);
+  });
 const viewOf = (state: EditorState) => new EditorView(document.createElement('div'), { state });
 
 describe('inline embeds', () => {

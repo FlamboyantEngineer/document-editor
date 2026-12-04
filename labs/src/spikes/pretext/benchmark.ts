@@ -24,7 +24,9 @@ export async function timed<Result>(run: (start: number) => Promise<Result>) {
   try {
     const result = await run(start);
     const end = performance.now();
-    await new Promise((resolve) => setTimeout(resolve, 25));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 25);
+    });
     if (observer) tasks.push(...observer.takeRecords());
     const observed = tasks.filter(
       (task) => task.startTime < end && task.startTime + task.duration > start,

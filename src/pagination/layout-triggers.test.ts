@@ -9,7 +9,9 @@ describe('what the layout waits for', () => {
     const loaded = awaitReady(Promise.resolve(), () => settled.push('loaded'));
     const failed = awaitReady(Promise.reject(new Error('offline')), () => settled.push('failed'));
     expect([loaded.waiting(), failed.waiting()]).toEqual([true, true]);
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
     expect([loaded.waiting(), failed.waiting()]).toEqual([false, false]);
     expect(settled).toEqual(['loaded', 'failed']);
   });

@@ -201,7 +201,10 @@ function asking(options: { availability?: () => CompletionAvailability } = {}) {
   const answers: ((result: HostResult<{ text: string; session?: string }>) => void)[] = [];
   const listeners: (() => void)[] = [];
   const complete = vi.fn<CompletionAdapter['complete']>(
-    () => new Promise((resolve) => answers.push(resolve)),
+    () =>
+      new Promise((resolve) => {
+        answers.push(resolve);
+      }),
   );
   const host: CompletionAdapter = {
     agent: 'agent-1',

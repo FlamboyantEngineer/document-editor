@@ -41,7 +41,9 @@ describe('DOCE-HOST-1.14.1 Pretext layout waits for the host font files', () => 
       settled = true;
       return fonts;
     });
-    await new Promise((done) => setTimeout(done, 50));
+    await new Promise((done) => {
+      setTimeout(done, 50);
+    });
     expect(settled).toBe(false);
     expect(PENDING_FONTS).toEqual({ phase: 'browser', reason: 'pending' });
     files.resolve(ok(served()));
@@ -98,7 +100,9 @@ describe('DOCE-HOST-1.14.1 Pretext layout waits for the host font files', () => 
         shaper: () => Promise.resolve(ok<FontShaper>(harfBuzzWasm())),
         files: (_families, { signal }) => {
           aborted = signal;
-          return new Promise(() => undefined);
+          return new Promise(() => {
+            // Never settles.
+          });
         },
       }),
       ['Lab Geist'],

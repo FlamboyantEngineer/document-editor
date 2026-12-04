@@ -98,7 +98,10 @@ export function createMemorySessionParts(initial: EditorCapabilities) {
   const faulty =
     <A extends unknown[], T>(request: MemoryRequest, run: (...args: A) => Promise<HostResult<T>>) =>
     async (...args: A): Promise<HostResult<T>> => {
-      if (latency > 0) await new Promise((resolve) => setTimeout(resolve, latency));
+      if (latency > 0)
+        await new Promise((resolve) => {
+          setTimeout(resolve, latency);
+        });
       const failure = failures.get(request);
       if (!failure) return run(...args);
       if (failure.times <= 1) failures.delete(request);

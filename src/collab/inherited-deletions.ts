@@ -67,7 +67,7 @@ function addMovedIn(type: Y.Type, heldBefore: (item: Item) => boolean, moved: Mo
     if (run) moved.set(key, [...(moved.get(key) ?? []), run]);
     runs.delete(key);
   };
-  for (let item = type._start as Item | null; item !== null; item = item.right as Item | null) {
+  for (let item = type._start; item !== null; item = item.right) {
     if (!heldBefore(item)) continue;
     const format = formatOf(item);
     if (format?.value === null) {
@@ -75,7 +75,7 @@ function addMovedIn(type: Y.Type, heldBefore: (item: Item) => boolean, moved: Mo
       open.delete(format.key);
     } else if (format) open.add(format.key);
     if (!(item.content instanceof Y.ContentString)) continue;
-    const { str } = item.content as InstanceType<typeof Y.ContentString>;
+    const { str } = item.content;
     const keys = [...open].filter(isDeletionKey);
     if (!item.deleted) keys.forEach(end);
     else for (const key of keys) runs.set(key, (runs.get(key) ?? '') + str);
@@ -152,7 +152,7 @@ function inheritedIn({ transaction, takes, moved }: Reading, type: Y.Type) {
   const open = new Map<string, Item>();
   const runs: InheritedDeletion[] = [];
   let unit = 0;
-  for (let item = type._start as Item | null; item !== null; item = item.right as Item | null) {
+  for (let item = type._start; item !== null; item = item.right) {
     const format = item.deleted ? null : formatOf(item);
     if (format && format.value === null) open.delete(format.key);
     else if (format) open.set(format.key, item);

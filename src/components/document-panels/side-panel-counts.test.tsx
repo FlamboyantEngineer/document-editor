@@ -112,7 +112,9 @@ async function panelsDrawnBy(edit: (state: EditorState) => EditorState) {
   const counts = await countCommits(async () => {
     await act(async () => {
       change.current(edit);
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 20);
+      });
     });
   });
   return Object.fromEntries(Object.entries(counts.drawn).filter(([name]) => PANEL_PARTS.has(name)));

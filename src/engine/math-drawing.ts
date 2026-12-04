@@ -147,7 +147,7 @@ export function drawnMathIn(dom: HTMLElement, decorations: readonly Decoration[]
 
 /** A drawing's tree as SVG elements in a document. */
 function svgElement(tree: MathTree, document: Document): SVGElement {
-  const element = document.createElementNS(SVG_NAMESPACE, tree.tag) as SVGElement;
+  const element = document.createElementNS(SVG_NAMESPACE, tree.tag);
   for (const [name, value] of Object.entries(tree.attrs)) element.setAttribute(name, value);
   for (const child of tree.children)
     if (typeof child !== 'string') element.append(svgElement(child, document));

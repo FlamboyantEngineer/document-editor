@@ -78,7 +78,10 @@ function Editor() {
   );
 }
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+const settle = () =>
+  new Promise((resolve) => {
+    setTimeout(resolve, 30);
+  });
 
 describe("the editor's own render", () => {
   it('DOCE-EDITOR-1.5 runs the editor once for each state it takes', async () => {

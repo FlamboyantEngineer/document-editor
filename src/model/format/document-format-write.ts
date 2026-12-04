@@ -113,13 +113,13 @@ function writeHolder(node: ProseMirrorNode, context: WriteContext): StoredNode {
 function writeElement(node: ProseMirrorNode, context: WriteContext): StoredNode {
   const name = node.type.name;
   const mapping = STORED_NODE_TYPES[name];
-  const attrs = writeAttrs(node.attrs, node.type.spec as StoredTypeSpec, mapping);
+  const attrs = writeAttrs(node.attrs, node.type.spec, mapping);
   if (attrs?.suggestionFormat) {
     attrs.suggestionFormat = convertBlockRecord(attrs.suggestionFormat, (shape) => {
       const type = node.type.schema.nodes[shape.type];
       const stored = STORED_NODE_TYPES[shape.type];
       if (!type) return null;
-      const written = writeAttrs(shape.attrs ?? {}, type.spec as StoredTypeSpec, stored);
+      const written = writeAttrs(shape.attrs ?? {}, type.spec, stored);
       return { type: stored?.type ?? shape.type, attrs: written };
     });
   }

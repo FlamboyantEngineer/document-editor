@@ -1025,7 +1025,9 @@ describe('DocumentEditor', () => {
     );
     // Once the texts are stored, nothing answers them: no further change is made.
     const changes = committed.mock.calls.length;
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
     expect(committed.mock.calls.length).toBe(changes);
   });
 

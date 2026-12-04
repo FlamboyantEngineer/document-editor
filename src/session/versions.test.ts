@@ -39,7 +39,10 @@ const version = (sequence: number, label: string | null = null): DocumentVersion
 
 const textOf = (state: EditorState) => state.doc.textContent;
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const settle = () =>
+  new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
 
 async function openWithVersions(host: EditorHost = hostWith()) {
   const session = createDocumentSession({

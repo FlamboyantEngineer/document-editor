@@ -7,7 +7,11 @@ import { createMathJaxLayouter, MATH_LOAD_TIMEOUT, MATHJAX_LOADS } from './mathj
 const stalledCyrillic = {
   ...MATHJAX_LOADS,
   range: (name: string) =>
-    name === 'cyrillic' ? new Promise<void>(() => undefined) : MATHJAX_LOADS.range(name),
+    name === 'cyrillic'
+      ? new Promise<void>(() => {
+          // Never settles.
+        })
+      : MATHJAX_LOADS.range(name),
 };
 
 afterEach(() => {

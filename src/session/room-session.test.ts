@@ -266,7 +266,10 @@ describe('createDocumentSession in room mode', () => {
     const load = templates.load.bind(templates);
     const held: (() => void)[] = [];
     templates.load = async (...args) => {
-      if (args[0] === pin.id) await new Promise<void>((resolve) => held.push(resolve));
+      if (args[0] === pin.id)
+        await new Promise<void>((resolve) => {
+          held.push(resolve);
+        });
       return load(...args);
     };
     const session = createDocumentSession({
@@ -291,7 +294,9 @@ describe('createDocumentSession in room mode', () => {
     const grace = openAs('grace');
     await Promise.all([ada.ready, grace.ready]);
     const graceView = mount(grace);
-    const arrived = new Promise((resolve) => room.providerOf('ada')?.doc.once('update', resolve));
+    const arrived = new Promise((resolve) => {
+      room.providerOf('ada')?.doc.once('update', resolve);
+    });
     graceView.dispatch(graceView.state.tr.insertText('!', graceView.state.doc.content.size - 3));
     await arrived;
     // A whole state made from what the session shows, which the room has moved on from, is not

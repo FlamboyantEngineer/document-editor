@@ -278,7 +278,9 @@ describe('proofing', () => {
     try {
       view.dom.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
       // A native drag fires dragend, and no mouseup, when it ends.
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 20);
+      });
       expect(issueTexts(view.state)).toEqual([]);
       view.dom.dispatchEvent(new Event('dragend', { bubbles: true }));
       await vi.waitFor(() => {
@@ -301,10 +303,14 @@ describe('proofing', () => {
     });
     try {
       view.dom.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 20);
+      });
       view.dom.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
       view.dom.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 20);
+      });
       expect(issueTexts(view.state)).toEqual([]);
       view.dom.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
       await vi.waitFor(() => expect(issueTexts(view.state)).toEqual(['spelling:teh']));

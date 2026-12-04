@@ -88,7 +88,10 @@ function awarenessRoom() {
   };
 }
 
-const settle = () => new Promise<void>((resolve) => queueMicrotask(resolve));
+const settle = () =>
+  new Promise<void>((resolve) => {
+    queueMicrotask(resolve);
+  });
 
 const editors: HeadlessEditor[] = [];
 
@@ -253,7 +256,7 @@ describe('awareness presence', () => {
   it('DOCE-COLLAB-1.5 lists a person who left no more', async () => {
     const { b, awarenessA } = await pair();
     expect(listPeers(b.state)).toHaveLength(1);
-    (awarenessA as PresenceAwareness & { leave(): void }).leave();
+    awarenessA.leave();
     await settle();
     expect(listPeers(b.state)).toEqual([]);
   });

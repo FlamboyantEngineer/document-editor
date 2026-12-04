@@ -103,7 +103,7 @@ function opensContent(doc: Y.Doc, marker: Item): boolean {
 function orderOf(type: Y.Type): { items: Item[]; index: Map<Item, number> } {
   const items: Item[] = [];
   const index = new Map<Item, number>();
-  for (let item = type._start as Item | null; item !== null; item = item.right as Item | null) {
+  for (let item = type._start; item !== null; item = item.right) {
     index.set(item, items.length);
     items.push(item);
   }

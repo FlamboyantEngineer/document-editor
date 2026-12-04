@@ -295,10 +295,16 @@ const stats = (page: Page) =>
 // later (DOCE-EDITOR-1.7), to draw it.
 const settle = (page: Page) =>
   page.evaluate(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
     await window.stressLab.whenSettled();
-    await new Promise((resolve) => requestIdleCallback(resolve, { timeout: 1000 }));
-    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await new Promise((resolve) => {
+      requestIdleCallback(resolve, { timeout: 1000 });
+    });
+    await new Promise((resolve) => {
+      requestAnimationFrame(resolve);
+    });
   });
 
 function difference(after: PaginationStats, before: PaginationStats): PaginationStats {
@@ -325,7 +331,9 @@ async function recalculatedElements(page: Page, action: () => Promise<void>): Pr
     transferMode: 'ReportEvents',
   });
   await action();
-  const complete = new Promise((resolve) => cdp.once('Tracing.tracingComplete', resolve));
+  const complete = new Promise((resolve) => {
+    cdp.once('Tracing.tracingComplete', resolve);
+  });
   await cdp.send('Tracing.end');
   await complete;
   await cdp.detach();
@@ -416,7 +424,9 @@ export async function remoteKeystrokeLatencies(page: Page, keys: number): Promis
   const latencies = await page.evaluate(async (count) => {
     const found: number[] = [];
     for (let index = 0; index < count; index += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 100);
+      });
       const arrived = performance.now();
       window.stressLab.typeRemotely('x');
       await new Promise((resolve) => {

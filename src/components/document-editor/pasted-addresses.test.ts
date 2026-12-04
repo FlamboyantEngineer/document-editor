@@ -37,7 +37,10 @@ describe('pasted images at addresses', () => {
     // An address that never answers.
     Object.defineProperty(proto, 'decode', {
       configurable: true,
-      value: () => new Promise(() => undefined),
+      value: () =>
+        new Promise(() => {
+          // Never settles.
+        }),
     });
     restore = () => void Reflect.deleteProperty(proto, 'decode');
     const html = '<p>A <img src="https://example.com/slow.png"> b</p>';

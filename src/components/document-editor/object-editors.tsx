@@ -222,7 +222,7 @@ export const ObjectEditors = memo(function ObjectEditors({
   const shown = Boolean(math && box && loaded);
   useEditLeftEnded(view, state, { key, shown });
   const onBlur = (event: FocusEvent<HTMLDivElement>) => {
-    if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+    if (event.currentTarget.contains(event.relatedTarget)) return;
     finish(draft.current);
   };
   return (

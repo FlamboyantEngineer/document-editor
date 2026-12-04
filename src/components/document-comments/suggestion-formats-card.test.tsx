@@ -34,7 +34,7 @@ describe('The card of a formatting suggestion', () => {
           over: ['f1'],
         }),
       ],
-    } as StoredNode;
+    };
     render(<Harness host={host()} content={[text('The sky is '), word, text(' today.')]} />);
     const cards = await cardTexts();
     expect(cards).toHaveLength(2);

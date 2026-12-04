@@ -152,7 +152,9 @@ describe('a document as it opens', () => {
     const paged = await screen.findByRole('textbox', { name: 'Report' });
     rerender(<Harness scriptRunner={scriptRunner} layout="web" />);
     await waitFor(() => expect(report()).not.toBe(paged));
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
     expect(scriptRunner.run).not.toHaveBeenCalled();
     expect(report()).not.toHaveTextContent('Twelve');
   });
@@ -203,7 +205,9 @@ describe('a run of the scripts in the editor', () => {
   it('DOCE-EDITOR-4.8 DOCE-OBJECTS-4.2 waits while another run is in flight, saying why', async () => {
     let release: () => void = () => undefined;
     const run = vi.fn<ScriptRunnerAdapter['run']>(async () => {
-      await new Promise<void>((resolve) => (release = resolve));
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
       return { ok: true, value: { content: [] } };
     });
     const shown = viewOf([{ id: 'a0000001', source: 'count()' }]);
@@ -234,7 +238,9 @@ describe('a run of the scripts in the editor', () => {
     const handle = createRef<DocumentEditorHandle>();
     let release: () => void = () => undefined;
     const run = vi.fn<ScriptRunnerAdapter['run']>(async ({ source }) => {
-      await new Promise<void>((resolve) => (release = resolve));
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
       return source === 'fail()'
         ? { ok: false, error: { kind: 'unavailable', message: 'count is not defined' } }
         : { ok: true, value: { content: [] } };

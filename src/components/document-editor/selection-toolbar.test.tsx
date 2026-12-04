@@ -152,7 +152,9 @@ describe('the selection toolbar', () => {
   it('DOCE-EDITOR-4.21 is off unless the host asks for it', async () => {
     const { select } = await setup({ selectionToolbar: false });
     select('plain');
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 20);
+    });
     expect(toolbar()).toBeNull();
   });
 

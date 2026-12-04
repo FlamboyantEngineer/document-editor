@@ -93,7 +93,9 @@ describe('Tools entries', () => {
     late.entry.onAction?.();
     late.shown.destroy();
     answer();
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
     expect(dispatch).not.toHaveBeenCalled();
   });
 

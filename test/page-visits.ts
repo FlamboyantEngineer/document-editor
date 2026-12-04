@@ -17,7 +17,7 @@ export function pagesVisited(run: () => void): number {
     ) {
       if (this.type.name === 'page') pages.add(this);
       return original.apply(this, args);
-    } as never);
+    });
   });
   try {
     run();

@@ -61,7 +61,10 @@ function show(host: ScriptRunnerAdapter, enabled = true) {
   });
 }
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+const settle = () =>
+  new Promise((resolve) => {
+    setTimeout(resolve, 5);
+  });
 
 describe('template script previews', () => {
   it('DOCE-TEMPLATES-8.9 shows what a part script produces beside it, never in the document', async () => {

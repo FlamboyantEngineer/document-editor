@@ -54,7 +54,10 @@ function room() {
   return { view, writerTypes, text: () => view.state.doc.textContent };
 }
 
-const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+const settle = () =>
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, 0);
+  });
 
 describe('the others’ changes during a gesture', () => {
   it('DOCE-COLLAB-2.3 holds them while the pointer is pressed in the content and applies them on release', async () => {

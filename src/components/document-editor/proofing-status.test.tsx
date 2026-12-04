@@ -94,7 +94,9 @@ describe('proofing status', () => {
     await vi.waitFor(() =>
       expect(screen.getByRole('group', { name: 'Document status' })).toHaveTextContent('3 words'),
     );
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 20);
+    });
     expect(status(container)).toBeNull();
   });
 

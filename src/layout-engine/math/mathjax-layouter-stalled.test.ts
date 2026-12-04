@@ -4,7 +4,13 @@ import { katexTree } from '../../../test/math-layouts.js';
 import { createMathJaxLayouter, MATH_LOAD_TIMEOUT, MATHJAX_LOADS } from './mathjax-layouter.js';
 
 // MathJax's chunks never arrive, as on a stalled network request.
-const stalled = { ...MATHJAX_LOADS, mathJax: () => new Promise<never>(() => undefined) };
+const stalled = {
+  ...MATHJAX_LOADS,
+  mathJax: () =>
+    new Promise<never>(() => {
+      // Never settles.
+    }),
+};
 
 describe('DOCE-PAGINATION-12.9 MathJax that never loads', () => {
   it('stops waiting after the deadline and leaves math in the reserved box', async () => {

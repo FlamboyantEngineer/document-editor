@@ -194,7 +194,9 @@ describe('the slash menu', () => {
   it('DOCE-EDITOR-4.22 is off unless the host asks for it', async () => {
     const { type } = await setup({ slashMenu: false });
     type('/');
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 20);
+    });
     expect(menu()).toBeNull();
   });
 

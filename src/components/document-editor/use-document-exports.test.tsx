@@ -53,7 +53,9 @@ function pendingExport(id: string, label: string) {
     label,
     run: (request) => {
       requests.push(request);
-      return new Promise((resolve) => endings.push(resolve));
+      return new Promise((resolve) => {
+        endings.push(resolve);
+      });
     },
   };
   return { entry, requests, end: (result: HostResult<void>) => endings.shift()?.(result) };

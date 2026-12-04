@@ -93,12 +93,7 @@ export function installCommitCounter(): void {
   };
 
   let counting = false;
-  let counts = { commits: 0, drawn: {}, mounted: {}, contexts: {} } as {
-    commits: number;
-    drawn: Record<string, number>;
-    mounted: Record<string, number>;
-    contexts: Record<string, number>;
-  };
+  let counts = { commits: 0, drawn: {}, mounted: {}, contexts: {} };
   const visitMounted = (fiber: Fiber) => {
     const name = nameOf(fiber);
     if (name) add(counts.mounted, name);

@@ -145,7 +145,12 @@ describe('the link card', () => {
     await waitFor(() => expect(card()).toBeNull());
     expect(screen.getByRole('textbox', { name: 'Report' })).toHaveFocus();
     select(AFTER_LINK);
-    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    await act(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(resolve, 20);
+        }),
+    );
     select(IN_LINK);
     await waitFor(() => expect(card()).toBeInTheDocument());
   });
@@ -155,7 +160,12 @@ describe('the link card', () => {
       const { select } = await setup(props);
       select(IN_LINK);
       // Give the chrome a render to follow the state.
-      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+      await act(
+        () =>
+          new Promise((resolve) => {
+            setTimeout(resolve, 20);
+          }),
+      );
       expect(card()).toBeNull();
       document.body.replaceChildren();
     }

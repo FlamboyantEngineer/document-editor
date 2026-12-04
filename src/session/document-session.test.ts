@@ -163,7 +163,10 @@ describe('createDocumentSession in store mode', () => {
     const load = templates.load.bind(templates);
     const held: (() => void)[] = [];
     templates.load = async (...args) => {
-      if (args[0] === 'memo') await new Promise<void>((resolve) => held.push(resolve));
+      if (args[0] === 'memo')
+        await new Promise<void>((resolve) => {
+          held.push(resolve);
+        });
       return load(...args);
     };
     const session = open(host);
@@ -236,7 +239,10 @@ describe('template changes in quick succession', () => {
     templates.load = async (...args) => {
       const loaded = await load(...args);
       // The first revision asked for answers only once the test lets it.
-      if (args[1]?.revision === 'rev-1') await new Promise<void>((resolve) => held.push(resolve));
+      if (args[1]?.revision === 'rev-1')
+        await new Promise<void>((resolve) => {
+          held.push(resolve);
+        });
       return loaded;
     };
     const session = open(host);

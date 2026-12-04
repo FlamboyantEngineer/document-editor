@@ -71,7 +71,7 @@ function toFlowTypeIndex(root: Y.Type, doc: Node, pos: number): TypeIndex | null
 // Whether a shared type is `root` or inside it.
 function isUnder(root: Y.Type, type: Y.Type): boolean {
   let ancestor: Y.Type | null = type;
-  while (ancestor && ancestor !== root) ancestor = ancestor.parent as Y.Type | null;
+  while (ancestor && ancestor !== root) ancestor = ancestor.parent;
   return ancestor !== null;
 }
 

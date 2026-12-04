@@ -180,8 +180,7 @@ function createFigureNode(options: ResolvedSchemaOptions): NodeSpec {
         contentElement: captionElement,
       },
     ],
-    toDOM: (node) =>
-      renderFigure(node, options) as unknown as ReturnType<NonNullable<NodeSpec['toDOM']>>,
+    toDOM: (node) => renderFigure(node, options),
   };
 }
 

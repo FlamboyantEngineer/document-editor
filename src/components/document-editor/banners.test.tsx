@@ -262,7 +262,12 @@ describe('DocumentBanners', () => {
   it('DOCE-EDITOR-7.2 leaves a read document and one in step with its template alone', async () => {
     render(<Harness cover="Edited cover" editable={false} />);
     // The check waits for the document to rest.
-    await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+    await act(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(resolve, 600);
+        }),
+    );
     expect(screen.queryByRole('region', { name: 'Document notices' })).not.toBeInTheDocument();
   });
 

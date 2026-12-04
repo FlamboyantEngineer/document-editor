@@ -7,7 +7,6 @@
 
 import {
   type CodeLanguage,
-  type CodeToken,
   type CodeTokenizer,
   resolveCodeTokenizer,
 } from '@flamboyantengineer/ui-components/code-editor';
@@ -63,7 +62,7 @@ export function highlightCode(code: string, language: unknown): CodeTokenAt[] {
   if (!tokenize) return [];
   const found: CodeTokenAt[] = [];
   let offset = 0;
-  for (const token of tokenize(code) as readonly CodeToken[]) {
+  for (const token of tokenize(code)) {
     const to = offset + token.text.length;
     const last = found.at(-1);
     // A run of tokens of one kind, as a tokenizer gives text it cannot read, is one token.

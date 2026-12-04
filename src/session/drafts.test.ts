@@ -255,7 +255,10 @@ describe('store-mode drafts', () => {
     const put = adapter.put.bind(adapter);
     const held: (() => void)[] = [];
     const writes = vi.spyOn(adapter, 'put').mockImplementation(async (...args) => {
-      if (held.length === 0) await new Promise<void>((resolve) => held.push(resolve));
+      if (held.length === 0)
+        await new Promise<void>((resolve) => {
+          held.push(resolve);
+        });
       return put(...args);
     });
     const session = open(host);
@@ -285,7 +288,9 @@ describe('store-mode drafts', () => {
     const put = adapter.put.bind(adapter);
     const held: (() => void)[] = [];
     vi.spyOn(adapter, 'put').mockImplementation(async (...args) => {
-      await new Promise<void>((resolve) => held.push(resolve));
+      await new Promise<void>((resolve) => {
+        held.push(resolve);
+      });
       return put(...args);
     });
     const clear = vi.spyOn(adapter, 'clear');

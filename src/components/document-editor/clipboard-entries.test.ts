@@ -191,7 +191,9 @@ describe('the context menu clipboard entries', () => {
     await vi.waitFor(() => expect(uploaded).toHaveLength(1));
     shown.updateState(makeState('Another document'));
     stored.resolve({ ok: true, value: { id: 'image', url: '', name: '', mediaType: 'image/png' } });
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await new Promise<void>((resolve) => {
+      setImmediate(resolve);
+    });
     expect(blocks(shown)).toEqual(['Another document']);
   });
 
@@ -222,7 +224,9 @@ describe('the context menu clipboard entries', () => {
     const before = shown.state.doc;
     press('paste');
     press('paste-text');
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await new Promise<void>((resolve) => {
+      setImmediate(resolve);
+    });
     expect(shown.state.doc).toBe(before);
   });
 
@@ -265,7 +269,10 @@ describe('the context menu clipboard entries', () => {
       shown.state.tr.setSelection(TextSelection.create(doc, from, TextSelection.atEnd(doc).to)),
     );
   };
-  const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+  const settle = () =>
+    new Promise<void>((resolve) => {
+      setTimeout(resolve, 0);
+    });
 
   it('DOCE-EDITOR-3.2 cuts the selection in both formats, deleting it once the clipboard has it', async () => {
     const written = stubWritableClipboard();
@@ -351,7 +358,9 @@ describe('the context menu clipboard entries', () => {
     const before = shown.state;
     plain.resolve(', plain');
     rich.resolve([clipboardItem({ 'text/html': '<p><strong>, rich</strong></p>' })]);
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await new Promise<void>((resolve) => {
+      setImmediate(resolve);
+    });
     expect(shown.state).toBe(before);
   });
 

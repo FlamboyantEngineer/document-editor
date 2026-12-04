@@ -164,7 +164,10 @@ function writer(start: Node, doc: Y.Doc, name: string): Writer {
   });
 }
 
-const settle = () => new Promise<void>((resolve) => queueMicrotask(resolve));
+const settle = () =>
+  new Promise<void>((resolve) => {
+    queueMicrotask(resolve);
+  });
 
 /** Ada and Grace in one room, their changes delivered on `sync`. */
 async function room(file = FILE) {
@@ -382,7 +385,9 @@ describe('undo after another writer changed the same place', () => {
       ada.write(mark);
       await sync();
       // A pause past the room's grouping, so its undo keeps the mark and the rule apart.
-      await new Promise((resolve) => setTimeout(resolve, 600));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 600);
+      });
       ada.write(' ');
       await sync();
       grace.caret('five');

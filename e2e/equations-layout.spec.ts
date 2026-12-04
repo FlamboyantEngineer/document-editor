@@ -18,11 +18,13 @@ declare global {
 
 type Stored = DocumentFile['sections'][number]['content'][number];
 
-const text = (value: string): Stored => ({ type: 'text', text: value }) as Stored;
-const math = (source: string): Stored => ({ type: 'math', attrs: { source } }) as Stored;
-const paragraph = (...content: Stored[]): Stored => ({ type: 'paragraph', content }) as Stored;
-const documentOf = (...content: Stored[]): DocumentFile =>
-  ({ formatVersion: 1, sections: [{ name: null, content }] }) as DocumentFile;
+const text = (value: string): Stored => ({ type: 'text', text: value });
+const math = (source: string): Stored => ({ type: 'math', attrs: { source } });
+const paragraph = (...content: Stored[]): Stored => ({ type: 'paragraph', content });
+const documentOf = (...content: Stored[]): DocumentFile => ({
+  formatVersion: 1,
+  sections: [{ name: null, content }],
+});
 
 // A thirteen-row matrix, much taller than the source drawn while it is typeset.
 const TALL = `\\begin{matrix}${Array.from({ length: 13 }, (_, row) => String(row + 1)).join(String.raw`\\`)}\\end{matrix}`;
@@ -131,7 +133,7 @@ test.describe('equations on the engine’s lines', () => {
     });
     await load(
       page,
-      documentOf(paragraph(math('x+1')), { type: 'mathBlock', attrs: { source: 'x+1' } } as Stored),
+      documentOf(paragraph(math('x+1')), { type: 'mathBlock', attrs: { source: 'x+1' } }),
     );
     expect(requested).toBe(true);
     const kept = page.locator(`${MATH}[data-state='ready'][data-math-layout='reserved']`);
@@ -163,7 +165,7 @@ test.describe('equations on the engine’s lines', () => {
       page,
       documentOf(
         paragraph(text('Before '), math(TALL), text(' after')),
-        { type: 'mathBlock', attrs: { source: TALL } } as Stored,
+        { type: 'mathBlock', attrs: { source: TALL } },
         paragraph(text('Following paragraph')),
       ),
     );

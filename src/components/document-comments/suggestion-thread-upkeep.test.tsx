@@ -63,7 +63,12 @@ describe('Suggestion threads kept', () => {
       />,
     );
     // The editor sees the suggestion in the document at a pause first.
-    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    await act(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(resolve, 50);
+        }),
+    );
     // Withdrawing the insertion takes its text away.
     act(() => {
       handle.current?.run((state, dispatch) => {
@@ -81,7 +86,12 @@ describe('Suggestion threads kept', () => {
   it('DOCE-COMMENTS-2.21 skips creating automatic threads in read-only mode', async () => {
     const store = storeWith([]);
     render(<Harness host={store} editable={false} options={{ suggestionThreads: { delay: 0 } }} />);
-    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    await act(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(resolve, 50);
+        }),
+    );
     expect(await storedIds(store)).toEqual([]);
   });
 
@@ -136,7 +146,9 @@ describe('Suggestion threads kept', () => {
         options={{ suggestionThreads: { delay: 0 } }}
       />,
     );
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
     expect(await storedIds(store)).toEqual([]);
   });
 
@@ -144,7 +156,12 @@ describe('Suggestion threads kept', () => {
     const deleted = { ...thread('auto', 'deleted', 'Gone'), suggestion: 's1', author: 'ada' };
     const store = storeWith([deleted]);
     render(<Harness host={store} content={LINKED} options={{ suggestionThreads: { delay: 0 } }} />);
-    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    await act(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(resolve, 50);
+        }),
+    );
     const listed = await store.comments?.list('doc');
     expect(listed?.ok && listed.value.map((each) => [each.id, each.state])).toEqual([
       ['auto', 'deleted'],
@@ -200,7 +217,12 @@ describe('Suggestion threads kept', () => {
       }
     });
     await waitFor(() => expect(calls).toContain('create'));
-    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    await act(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(resolve, 300);
+        }),
+    );
     expect(calls).toEqual(['create']);
     expect(seen.state && listSuggestions(seen.state.doc)).toEqual([
       expect.objectContaining({ inserted: 'burst', thread: expect.any(String) }),

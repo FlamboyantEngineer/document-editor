@@ -4,7 +4,6 @@
 // text while others edit, so every editor places a caret on the same characters whatever its
 // width or layout.
 
-import type { Node } from 'prosemirror-model';
 import { type EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { isBodySelection } from '../engine/body-selection.js';
@@ -187,7 +186,7 @@ const samePeers = (a: readonly Peer[], b: readonly Peer[]): boolean =>
 function cursorOf(state: EditorState): PublishedState['cursor'] {
   const sync = getCollabSync(state);
   if (!sync) return null;
-  const relative = (pos: number) => toRelativeJSON(sync, state.doc as Node, pos);
+  const relative = (pos: number) => toRelativeJSON(sync, state.doc, pos);
   const head = relative(state.selection.head);
   if (head === null) return null;
   // An editor that predates body selections can still place the caret without highlighting chrome.

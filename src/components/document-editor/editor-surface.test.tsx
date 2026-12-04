@@ -97,7 +97,9 @@ describe('EditorSurface', () => {
       // A host whose own font loading never settles.
       load: (families) => {
         asked.push([...families]);
-        return new Promise(() => undefined);
+        return new Promise(() => {
+          // Never settles.
+        });
       },
     };
     const { container } = render(

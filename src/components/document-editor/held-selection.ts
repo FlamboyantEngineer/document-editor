@@ -78,7 +78,7 @@ export function useHeldSelection() {
     () => ({
       onBlur(event: FocusEvent) {
         const root = editableRoot(event.target);
-        const next = event.relatedTarget as Element | null;
+        const next = event.relatedTarget;
         if (root && next && !root.contains(next) && takesSelection(next)) setHeld(true);
       },
       onFocus(event: FocusEvent) {

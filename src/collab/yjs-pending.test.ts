@@ -10,7 +10,7 @@ import * as Y from '@y/y';
 import { describe, expect, it } from 'vitest';
 import stored from '../../test/fixtures/yjs-pending-updates.json' with { type: 'json' };
 
-const updates = (stored as string[]).map((base64) => new Uint8Array(Buffer.from(base64, 'base64')));
+const updates = stored.map((base64) => new Uint8Array(Buffer.from(base64, 'base64')));
 
 function hasPending(doc: Y.Doc): boolean {
   const store = doc.store as unknown as { pendingStructs: unknown; pendingDs: unknown };

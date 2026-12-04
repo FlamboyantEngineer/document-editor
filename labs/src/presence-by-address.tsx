@@ -90,7 +90,7 @@ export function PresenceByAddress() {
       const placed = last[peer].apply(
         setPeers(last[peer], [{ id: person, name: PEOPLE[person], at }]),
       );
-      latest.current = { ...last, [person]: next, [peer]: placed } as Record<Person, EditorState>;
+      latest.current = { ...last, [person]: next, [peer]: placed };
       setShared((before) => ({ ...before, [person]: at }));
       setStates(latest.current);
     };

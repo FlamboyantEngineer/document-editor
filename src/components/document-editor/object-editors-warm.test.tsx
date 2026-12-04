@@ -52,7 +52,9 @@ describe('ObjectEditors, warmed', () => {
     // The editor warms the field once it shows, when the browser is idle; jsdom cannot tell idle,
     // so the editor warms it a second after it shows.
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 1200));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 1200);
+      });
     });
     act(() => view.focus());
     // No wait between starting the edit and typing on.

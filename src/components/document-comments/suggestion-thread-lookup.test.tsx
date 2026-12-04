@@ -181,7 +181,12 @@ describe('A suggestion’s thread in the margin', () => {
     await waitFor(async () => expect(await stored(store)).toHaveLength(1));
     // Pauses after other changes find the thread by the suggestion it names.
     for (let pause = 0; pause < 3; pause++)
-      await act(() => new Promise((resolve) => setTimeout(resolve, 30)));
+      await act(
+        () =>
+          new Promise((resolve) => {
+            setTimeout(resolve, 30);
+          }),
+      );
     expect(await stored(store)).toEqual([
       expect.objectContaining({ suggestion: 'f1', automatic: true, change: { kind: 'format' } }),
     ]);

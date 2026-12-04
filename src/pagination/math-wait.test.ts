@@ -15,7 +15,10 @@ describe('mathReadiness', () => {
     const lines: LayoutTrace[] = [];
     // A math layouter whose load never ends.
     const engine = {
-      mathPending: () => new Promise<void>(() => undefined),
+      mathPending: () =>
+        new Promise<void>(() => {
+          // Never settles.
+        }),
     } as unknown as PagesTextEngine;
     const waiting = {
       ...lateWaiting(engine),
@@ -35,7 +38,10 @@ describe('mathReadiness', () => {
   it('DOCE-PAGINATION-14.4 resumes as soon as the math is ready', async () => {
     let ready = () => undefined as void;
     const engine = {
-      mathPending: () => new Promise<void>((resolve) => (ready = resolve)),
+      mathPending: () =>
+        new Promise<void>((resolve) => {
+          ready = resolve;
+        }),
     } as unknown as PagesTextEngine;
     const waiting = lateWaiting(engine);
     const resume = vi.fn();
@@ -47,7 +53,9 @@ describe('mathReadiness', () => {
   it('DOCE-PAGINATION-14.4 lays the pages out again when the late math arrives', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     let arrive = () => undefined as void;
-    const pending = new Promise<void>((resolve) => (arrive = resolve));
+    const pending = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
     const engine = {
       mathPending: () => pending,
     } as unknown as PagesTextEngine;
@@ -66,7 +74,9 @@ describe('mathReadiness', () => {
   it('DOCE-PAGINATION-14.4 lays the pages out again for math typed after the wait, one ask at a time', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const settles: (() => void)[] = [];
-    let pending: Promise<void> | null = new Promise<void>((resolve) => settles.push(resolve));
+    let pending: Promise<void> | null = new Promise<void>((resolve) => {
+      settles.push(resolve);
+    });
     const engine = { mathPending: () => pending } as unknown as PagesTextEngine;
     const waiting = lateWaiting(engine);
     const resume = vi.fn();
@@ -76,7 +86,9 @@ describe('mathReadiness', () => {
     settles[0]?.();
     await vi.waitFor(() => expect(resume).toHaveBeenCalledTimes(2));
     // A new equation's typeset: the pages are not held, but asked for again once it settles.
-    pending = new Promise<void>((resolve) => settles.push(resolve));
+    pending = new Promise<void>((resolve) => {
+      settles.push(resolve);
+    });
     expect(mathReadiness(waiting, resume)).toBe('provisional');
     expect(mathReadiness(waiting, resume)).toBe('provisional');
     settles[1]?.();

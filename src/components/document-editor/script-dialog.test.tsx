@@ -166,7 +166,9 @@ describe('ScriptDialog', () => {
     const host = {
       run: vi.fn<ScriptRunnerAdapter['run']>((_request, signal) => {
         if (signal) signals.push(signal);
-        return new Promise(() => undefined);
+        return new Promise(() => {
+          // Never settles.
+        });
       }),
     };
     openDialog(host);

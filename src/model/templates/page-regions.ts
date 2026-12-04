@@ -30,7 +30,7 @@ interface RegionTarget {
 // A document section's own region, as stored (DOCE-FORMAT-1.6), or null.
 function ownRegion(section: ProseMirrorNode, region: 'header' | 'footer'): RegionSettings | null {
   const own: unknown = section.attrs[region === 'header' ? 'pageHeader' : 'pageFooter'];
-  return own && typeof own === 'object' ? (own as RegionSettings) : null;
+  return own && typeof own === 'object' ? own : null;
 }
 
 // A region's content as its page region holds it, or null when the region cannot hold it: content

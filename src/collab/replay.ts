@@ -55,10 +55,7 @@ function sharedChild(shared: Y.Type | undefined, index: number): Y.Type | undefi
 // the format, though it holds the change; so where the shared type is known, its content is read.
 function changedInline(place: Place, node: Node, change: AnyDelta): Fragment {
   if (place.shared) {
-    return deltaToFragment(
-      place.schema,
-      place.shared.toDelta({ deep: true }) as unknown as AnyDelta,
-    );
+    return deltaToFragment(place.schema, place.shared.toDelta({ deep: true }));
   }
   const next = delta.clone(contentToDelta(node.content)) as delta.DeltaBuilderAny;
   next.apply(change, { final: true });

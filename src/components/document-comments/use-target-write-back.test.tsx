@@ -128,7 +128,9 @@ describe('Targets written back', () => {
   it('DOCE-COMMENTS-1.14 writes nothing back for a reader who may not edit', async () => {
     const store = host();
     render(<Harness host={store} editable={false} />);
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 1000);
+    });
     expect(await storedTarget(store)).toBeUndefined();
   });
 });

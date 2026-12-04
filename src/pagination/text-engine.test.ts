@@ -722,7 +722,7 @@ describe('holdTextEngine', () => {
     const template = { ...BASE_TEMPLATE, textStyles: { paragraph: paragraphStyle } };
     const holder = holdTextEngine({
       setting: {
-        template: () => template as typeof BASE_TEMPLATE,
+        template: () => template,
         fonts: Promise.resolve(served(added)),
       },
       changed,

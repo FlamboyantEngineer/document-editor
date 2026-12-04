@@ -25,7 +25,7 @@ function inEm(): TemplateFile {
       entrySpacing: '0.5em',
       separator: { enabled: true, thickness: '0.2em', color: '#000000' },
     },
-  } as TemplateFile;
+  };
 }
 
 describe('block metrics', () => {
@@ -48,7 +48,7 @@ describe('block metrics', () => {
         paragraph: { ...styles.paragraph, spaceAfter: '0.5rem' },
         list: { ...styles.list, indentation: '50%', spaceBefore: '-1em' },
       },
-    } as TemplateFile);
+    });
     expect(metrics.paragraphAfter).toBe(8);
     // A percentage or a negative length is not a template length: the stylesheet is not given it.
     expect(metrics.list.indent).toBe(32);

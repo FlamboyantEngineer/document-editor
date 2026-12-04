@@ -149,7 +149,9 @@ it.each([
       { url: '/live/notes', headers: {} },
     );
     await vi.waitFor(() => expect(sent).toBeGreaterThan(0));
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await new Promise<void>((resolve) => {
+      setImmediate(resolve);
+    });
     try {
       const samples: number[] = [];
       for (const [index, frame] of updates.entries()) {

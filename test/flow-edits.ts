@@ -4,7 +4,6 @@
 import type { Node } from 'prosemirror-model';
 import { type Command, EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import { assignElementIds } from '../src/engine/element-ids.js';
-import type { DocumentFile } from '../src/model/index.js';
 import { readFixture } from './collab-fixtures.js';
 
 const paragraph = (id: string, words: string) => ({
@@ -41,7 +40,7 @@ export const FLOW_START = readFixture({
       ],
     },
   ],
-} as DocumentFile);
+});
 
 /** The position of the first `text` in `doc`. */
 export function positionOf(doc: Node, text: string): number {

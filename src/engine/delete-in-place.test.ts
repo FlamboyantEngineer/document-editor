@@ -109,7 +109,7 @@ describe('Backspace and Delete across a table, caption or footnote edge (DOCE-ED
     const doc = read(
       paragraph(
         words('Body'),
-        { type: 'footnote', attrs: { id: 'n1' }, content: [words('Note words')] } as StoredNode,
+        { type: 'footnote', attrs: { id: 'n1' }, content: [words('Note words')] },
         words(' text after'),
       ),
     );

@@ -91,7 +91,9 @@ async function partsDrawnBy(edit: (state: EditorState) => EditorState) {
   const counts = await countCommits(async () => {
     await act(async () => {
       change.current(edit);
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 20);
+      });
     });
   });
   return Object.fromEntries(

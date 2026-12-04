@@ -9,7 +9,7 @@ import { shownRanges } from '../layout-engine/line-visibility.js';
 import { splitPartOf } from '../model/pagination/split-part.js';
 import { countPrefix } from '../utils/count-prefix.js';
 import type { ForcedBlock } from './forced-blocks.js';
-import { forcedLinesKey, type ForcedLinesState } from './forced-lines.js';
+import { forcedLinesKey } from './forced-lines.js';
 import { type ForcedRegion, pagesForcedBlocks } from './forced-regions.js';
 import { insertedTexts } from './inserted-texts.js';
 import { pageVariablesKey, shownVariableWords, type ShownWord } from './page-variables.js';
@@ -213,7 +213,7 @@ function ownText(node: ProseMirrorNode, at: TextBetween): string {
  * in tables (`forcedBlocksOf`); none without forced lines.
  */
 export function pageTextLines(state: EditorState): PageTextLines[] {
-  const engine = (forcedLinesKey.getState(state) as ForcedLinesState | undefined)?.engine;
+  const engine = forcedLinesKey.getState(state)?.engine;
   if (!engine) return [];
   const numbers = footnoteNumbersKey.getState(state)?.set;
   const markerAt = (pos: number) => {

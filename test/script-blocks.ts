@@ -54,7 +54,10 @@ export function trackUnhandledRejections() {
   return {
     unhandled,
     // Node tells of a rejection nothing handled before it runs the next immediate.
-    settled: () => new Promise<void>((resolve) => setImmediate(resolve)),
+    settled: () =>
+      new Promise<void>((resolve) => {
+        setImmediate(resolve);
+      }),
     stop: () => process.off('unhandledRejection', unhandled),
   };
 }

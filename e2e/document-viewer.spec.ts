@@ -316,7 +316,9 @@ test.describe('the read-only viewer', () => {
     });
     await page.evaluate(
       () =>
-        new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(null)))),
+        new Promise((done) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => done(null)));
+        }),
     );
     await page.evaluate(() => {
       const frame = document.querySelector('.moved-frame');
@@ -443,7 +445,9 @@ test.describe('the read-only viewer', () => {
           if (stored) window.regressionLab.load({ ...stored, direction: 'rtl' });
         });
         await page.evaluate(async () => {
-          await new Promise((resolve) => setTimeout(resolve, 100));
+          await new Promise((resolve) => {
+            setTimeout(resolve, 100);
+          });
           return window.stressLab.whenSettled();
         });
       }

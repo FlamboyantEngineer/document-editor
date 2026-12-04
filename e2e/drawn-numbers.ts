@@ -77,7 +77,10 @@ export async function drawnNumbers(page: Page): Promise<string[][]> {
     const each = pages.nth(index);
     await each.scrollIntoViewIfNeeded();
     await each.evaluate(
-      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+      () =>
+        new Promise((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(resolve));
+        }),
     );
     found.push(await numbersOnPage(page, index));
   }
