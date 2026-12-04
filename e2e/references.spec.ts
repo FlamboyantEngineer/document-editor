@@ -102,9 +102,9 @@ test.describe('references', () => {
     await page.keyboard.press('End');
     await page.keyboard.type(' budget');
     await expect(reference(page)).toHaveText(/Timing budget$/);
-    // DOCE-REFERENCES-1.3: a plain click while editing takes the reader to the heading, at the top
-    // of the view.
-    await reference(page).click();
+    // DOCE-REFERENCES-1.3 DOCE-EDITOR-3.10: a Ctrl or Cmd click while editing takes the reader to
+    // the heading, at the top of the view.
+    await reference(page).click({ modifiers: ['ControlOrMeta'] });
     await expect(async () => {
       const offset = await content(page)
         .locator('h1', { hasText: 'Timing budget' })

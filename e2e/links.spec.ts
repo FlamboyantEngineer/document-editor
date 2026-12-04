@@ -77,6 +77,18 @@ test.describe('links', () => {
     expect(context.pages()).toHaveLength(tabs);
   });
 
+  test('DOCE-EDITOR-3.10 opens a link on a Ctrl or Cmd click in an edited document', async ({
+    page,
+    context,
+  }) => {
+    const link = await linkedWord(page);
+    const before = page.url();
+    const opened = context.waitForEvent('page');
+    await link.click({ modifiers: ['ControlOrMeta'] });
+    await expect.poll(async () => (await opened).url()).toBe(ADDRESS);
+    expect(page.url()).toBe(before);
+  });
+
   test('DOCE-EDITOR-3.10 opens the link and copies its address from the context menu, in a read document too', async ({
     page,
     context,

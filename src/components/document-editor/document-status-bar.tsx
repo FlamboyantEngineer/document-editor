@@ -12,6 +12,7 @@ import { ZoomControl } from '@flamboyantengineer/ui-components/zoom-control';
 import { memo, type ReactNode } from 'react';
 import { createHooks } from '../../utils/hooks.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
+import { ModeStatus, type ShellFeatures } from './mode-controls.js';
 import { ConnectionStatusItem, type EditorSession, SaveStatusItem } from './save-status-item.js';
 import { LayoutToggle } from './status-controls.js';
 import { useStatusFit } from './status-fit.js';
@@ -40,7 +41,12 @@ export interface EditorZoom {
   readonly onChange: (zoom: number) => void;
   /** In percent, ascending. */
   readonly levels: readonly number[];
+  /** Fitting the zoom to the pages' width, while the reader can (`onZoomFitChange`, on pages). */
+  readonly fit?: (() => void) | undefined;
 }
+
+// The zoom control's preset that fits the pages' width.
+const FIT_WIDTH = 'fit-width';
 
 /** The zoom levels the reader steps through by default, in percent. */
 export const ZOOM_LEVELS = [50, 75, 100, 125, 150] as const;
@@ -84,6 +90,8 @@ interface DocumentStatusBarProps {
   session?: EditorSession | undefined;
   /** The document's zoom and how the reader changes it, when they can. */
   zoom?: EditorZoom | null;
+  /** The modes the host offers, which the mode item then switches while reading or commenting. */
+  shell?: ShellFeatures | undefined;
   /** Switches the layout, which the bar then offers. */
   onLayoutChange?: ((layout: DocumentLayout) => void) | undefined;
   className?: string | undefined;
@@ -95,6 +103,7 @@ function editorItems({
   layout,
   session,
   zoom,
+  shell,
   onLayoutChange,
 }: DocumentStatusBarProps): StatusBarItem[] {
   const items: StatusBarItem[] = [
@@ -110,7 +119,11 @@ function editorItems({
         </>
       ),
     },
-    { id: 'mode', side: 'start', content: <DocumentModeStatus /> },
+    {
+      id: 'mode',
+      side: 'start',
+      content: shell?.onModeChange ? <ModeStatus features={shell} /> : <DocumentModeStatus />,
+    },
   ];
   if (session?.connection) {
     const content = (
@@ -141,6 +154,10 @@ function editorItems({
           value={zoom.value}
           resetValue={100}
           onChange={zoom.onChange}
+          presets={
+            zoom.fit ? [...zoom.levels, { id: FIT_WIDTH, label: labels.zoomFitWidth }] : undefined
+          }
+          onPresetAction={zoom.fit}
         />
       ),
     });

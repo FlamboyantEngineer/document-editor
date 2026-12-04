@@ -21,6 +21,7 @@ import {
 } from '../model/index.js';
 import { isScriptOutputAt } from './host-content.js';
 import { inlineCommandSelection, inlineCommandTransaction } from './inline-command-selection.js';
+import { followsLink } from './link-follow.js';
 import { isReferencePlace, repairMovedReferences } from './reference-places.js';
 import {
   internalBaseline,
@@ -275,7 +276,7 @@ export function createReferences({
     },
     props: {
       handleClick(view, pos, event) {
-        if (event.button !== 0 || event.shiftKey || event.altKey) return false;
+        if (!followsLink(view, event)) return false;
         const $pos = view.state.doc.resolve(pos);
         const mark = [...$pos.marks(), ...($pos.nodeAfter?.marks ?? [])].find(
           (each) => each.type.name === 'reference',

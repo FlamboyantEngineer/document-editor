@@ -100,25 +100,50 @@ function paragraphTo(
   });
 }
 
-// Typing the pattern at the start of a paragraph makes it a code block after an empty caption, the
-// paragraph's text its code and the caret where the pattern was.
-function paragraphToCode(pattern: RegExp, schema: Schema): InputRule {
-  return new InputRule(pattern, (state, _match, ...[start, end]: RuleRange) => {
-    const $start = state.doc.resolve(start);
-    const paragraph = $start.parent;
-    const holder = schema.nodes.code_figure;
-    const index = $start.index(-1);
-    if (paragraph.type.name !== 'paragraph' || !holder) return null;
-    if (!$start.node(-1).canReplaceWith(index, index + 1, holder)) return null;
-    const rest = state.doc.textBetween(end, $start.end(), '\n', ' ');
-    const code = schema.nodes.code_block?.create(null, rest ? schema.text(rest) : null);
-    const figure = code && createCodeFigure(schema, code);
-    if (!figure) return null;
-    const tr = state.tr.replaceWith($start.before(), $start.after(), figure);
-    const inside = $start.before() + 1 + (figure.firstChild?.nodeSize ?? 0) + 1;
-    return tr.setSelection(TextSelection.create(tr.doc, inside));
-  });
+// The paragraph from `start` made a code block after an empty caption, the text after `end` its
+// code and the caret where the pattern was; null where no code block can stand.
+function paragraphCode(state: EditorState, start: number, end: number): Transaction | null {
+  const { schema } = state;
+  const $start = state.doc.resolve(start);
+  const paragraph = $start.parent;
+  const holder = schema.nodes.code_figure;
+  const index = $start.index(-1);
+  if (paragraph.type.name !== 'paragraph' || !holder) return null;
+  if (!$start.node(-1).canReplaceWith(index, index + 1, holder)) return null;
+  const rest = state.doc.textBetween(end, $start.end(), '\n', ' ');
+  const code = schema.nodes.code_block?.create(null, rest ? schema.text(rest) : null);
+  const figure = code && createCodeFigure(schema, code);
+  if (!figure) return null;
+  const tr = state.tr.replaceWith($start.before(), $start.after(), figure);
+  const inside = $start.before() + 1 + (figure.firstChild?.nodeSize ?? 0) + 1;
+  return tr.setSelection(TextSelection.create(tr.doc, inside));
 }
+
+// Typing the pattern at the start of a paragraph makes it a code block.
+const paragraphToCode = (pattern: RegExp): InputRule =>
+  new InputRule(pattern, (state, _match, ...[start, end]: RuleRange) =>
+    paragraphCode(state, start, end),
+  );
+
+// The fence a paragraph holding nothing else makes a code block of when Enter ends it.
+const CODE_FENCE = '```';
+
+/**
+ * Enter at the end of a paragraph holding only ```` ``` ```` makes it an empty code block, as the
+ * fence and a space do, recorded as `rules`' shortcut so Backspace takes it back.
+ */
+const fenceEnter =
+  (rules: Plugin): Command =>
+  (state, dispatch) => {
+    const { $from, empty } = state.selection;
+    const block = $from.parent;
+    if (!empty || block.type.name !== 'paragraph' || block.textContent !== CODE_FENCE) return false;
+    if ($from.parentOffset !== block.content.size || block.childCount !== 1) return false;
+    const tr = paragraphCode(state, $from.start(), $from.pos);
+    if (!tr) return false;
+    dispatch?.(tr.setMeta(rules, { from: $from.pos, to: $from.pos, text: '' }).scrollIntoView());
+    return true;
+  };
 
 // Typing the pattern at the start of a paragraph wraps it in a list or a quote. A number typed
 // right after a list of the same kind that ends there joins that list when it carries on its count.
@@ -185,7 +210,7 @@ function blockRules(schema: Schema): InputRule[] {
   const rules: (InputRule | false | undefined)[] = [
     horizontalRule && ruleLine(horizontalRule),
     heading && paragraphTo(/^(#{1,6})\s$/, heading, (match) => ({ level: match[1]?.length ?? 1 })),
-    codeBlock && paragraphToCode(/^```\s$/, schema),
+    codeBlock && paragraphToCode(/^```\s$/),
     blockquote && paragraphInto(/^\s*>\s$/, blockquote),
     bulletList && schema.nodes.list_item?.spec.attrs?.checked && checklistItem(bulletList),
     bulletList && paragraphInto(/^\s*[-+*]\s$/, bulletList),
@@ -321,7 +346,9 @@ export function createTypingRules(schema: Schema, options: TypingRulesOptions = 
   ];
   if (!rules.length) return [];
   const plugin = inputRules({ rules });
-  const typed = [plugin, lastShortcut(plugin), keymap({ Backspace: undoTypingRule })];
+  const keys: Record<string, Command> = { Backspace: undoTypingRule };
+  if (blocks && schema.nodes.code_figure) keys.Enter = fenceEnter(plugin);
+  const typed = [plugin, lastShortcut(plugin), keymap(keys)];
   return links ? [...typed, createAddressLinks()] : typed;
 }
 
@@ -346,6 +373,8 @@ export function typedAsWritten(tr: Transaction, state: EditorState): Transaction
   for (const plugin of state.plugins) {
     if (!(plugin.spec as { isInputRules?: boolean }).isInputRules) continue;
     const typed = tr.getMeta(plugin) as { from: number; to: number; text: string } | undefined;
+    // A shortcut a key made, typing nothing, such as Enter after a code fence, has no text to keep.
+    if (typed && !typed.text && typed.from === typed.to) return null;
     if (typed) return state.tr.insertText(typed.text, typed.from, typed.to);
   }
   return null;
