@@ -107,4 +107,23 @@ test.describe('links', () => {
     await item(page, 'Open link').click();
     await expect.poll(async () => (await opened).url()).toBe(ADDRESS);
   });
+
+  test('DOCE-EDITING-6.7 links a typed address and an address pasted over selected text', async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await content(page).locator('h1', { hasText: 'Power' }).click();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('Visit www.example.org/a, then the datasheet');
+    await expect(content(page).locator('a[href="https://www.example.org/a"]')).toHaveText(
+      'www.example.org/a',
+    );
+    await page.keyboard.press('Shift+ControlOrMeta+ArrowLeft');
+    await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toBe('datasheet');
+    await page.evaluate((address) => navigator.clipboard.writeText(address), ADDRESS);
+    await page.keyboard.press('ControlOrMeta+v');
+    await expect(content(page).locator(`a[href="${ADDRESS}"]`)).toHaveText('datasheet');
+  });
 });

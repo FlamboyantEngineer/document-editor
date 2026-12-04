@@ -315,7 +315,7 @@ Verification: `src/engine/typing-rules.test.ts`
 
 ### DOCE-EDITING-6.5 - Choosing the shortcuts
 
-`createTypingRules(schema, { blocks, marks, typography })` shall give the shortcuts' plugins, each group on unless false. The editing extension's `typingRules` option shall take the same groups, or false for none.
+`createTypingRules(schema, { blocks, marks, typography, links })` shall give the shortcuts' plugins, each group on unless false. The editing extension's `typingRules` option shall take the same groups, or false for none.
 
 Implementation: `src/engine/typing-rules.ts`, `src/engine/document-editing.ts`
 Verification: `src/engine/typing-rules.test.ts`
@@ -326,6 +326,13 @@ While suggesting, a shortcut a suggestion cannot record, such as wrapping a para
 
 Implementation: `src/engine/typing-rules.ts`, `src/components/document-editor/use-editor-engine.ts`
 Verification: `src/engine/typing-rules.test.ts`, `e2e/editing.spec.ts`
+
+### DOCE-EDITING-6.7 - Addresses as links
+
+A web address typed (`http://`, `https://` or `www.`, at the start of a block or after a space or an opening bracket or quote) and followed by a space shall become a link to itself (`www.` addresses to `https://`), without the punctuation that ends a sentence after it or a closing bracket it does not open, and Backspace right after takes it back as any shortcut (DOCE-EDITING-6.4); one the writer ends with Enter becomes a link too, which undo takes back with the new block. Text that is not a whole address (a web one names a host with a dot) and code stay as typed. A web, mail or telephone address pasted over selected text in one block, as the clipboard's whole text, shall link that text instead of replacing it. This is the `links` group of the typing shortcuts (`address-links.ts`).
+
+Implementation: `src/engine/address-links.ts`, `src/engine/typing-rules.ts`
+Verification: `src/engine/address-links.test.ts`, `e2e/links.spec.ts`
 
 ## DOCE-EDITING-7 - Checklists
 
