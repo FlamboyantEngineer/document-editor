@@ -417,11 +417,12 @@ const ids = (doc: ReturnType<typeof readDocumentFile>['doc'], name: string) => {
   return found;
 };
 
-const note = (text: string, id?: string): StoredNode => ({
-  type: 'footnote',
-  ...(id ? { attrs: { id } } : {}),
-  content: [{ type: 'text', text }],
-});
+const note = (text: string, id?: string): StoredNode => {
+  const node: StoredNode = { type: 'footnote' };
+  if (id) node.attrs = { id };
+  node.content = [{ type: 'text', text }];
+  return node;
+};
 
 describe('footnote ids on reading', () => {
   it('DOCE-FORMAT-1.2 gives a footnote stored without an id, or with a repeated one, an id of its own', () => {

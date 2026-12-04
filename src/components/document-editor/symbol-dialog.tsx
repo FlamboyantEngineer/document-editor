@@ -52,13 +52,14 @@ const ANY_CHARACTER = insertCharacter('Ω');
 export const symbolEntry = (context: EditorContext): MenuItemEntry => {
   const enabled = context.canRun(ANY_CHARACTER);
   const reason = enabled ? undefined : unavailableReason(context);
-  return {
+  const menuItemEntry: MenuItemEntry = {
     id: 'symbol',
     label: context.labels.symbolMenuEntry,
     icon: SpecialCharacterGlyph,
     isDisabled: !enabled,
     focusableWhenDisabled: reason !== undefined,
-    ...(reason === undefined ? {} : { description: reason }),
-    onAction: () => context.openDialog({ kind: 'symbol' }),
   };
+  if (reason !== undefined) menuItemEntry.description = reason;
+  menuItemEntry.onAction = () => context.openDialog({ kind: 'symbol' });
+  return menuItemEntry;
 };

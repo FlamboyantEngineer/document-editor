@@ -86,11 +86,12 @@ const cell = (
   type: 'tableCell' | 'tableHeader',
   value: string,
   attrs?: Record<string, unknown>,
-): StoredNode => ({
-  type,
-  ...(attrs ? { attrs } : {}),
-  content: [{ type: 'paragraph', content: value ? [text(value)] : [] }],
-});
+): StoredNode => {
+  const node: StoredNode = { type };
+  if (attrs) node.attrs = attrs;
+  node.content = [{ type: 'paragraph', content: value ? [text(value)] : [] }];
+  return node;
+};
 
 const row = (cells: StoredNode[]): StoredNode => ({ type: 'tableRow', content: cells });
 

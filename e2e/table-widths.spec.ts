@@ -16,24 +16,26 @@ const template: TemplateFile = {
 };
 
 const text = 'A paragraph that wraps more often when its column is narrow. '.repeat(4);
-const cell = (width?: number, sample = text): StoredNode => ({
-  type: 'tableCell',
-  ...(width ? { attrs: { colwidth: [width] } } : {}),
-  content: [{ type: 'paragraph', content: [{ type: 'text', text: sample }] }],
-});
+const cell = (width?: number, sample = text): StoredNode => {
+  const node: StoredNode = { type: 'tableCell' };
+  if (width) node.attrs = { colwidth: [width] };
+  node.content = [{ type: 'paragraph', content: [{ type: 'text', text: sample }] }];
+  return node;
+};
 
 const table = (
   label: string,
   widths: (number | undefined)[],
   attrs?: StoredNode['attrs'],
-): StoredNode => ({
-  type: 'table',
-  ...(attrs ? { attrs } : {}),
-  content: [
+): StoredNode => {
+  const node: StoredNode = { type: 'table' };
+  if (attrs) node.attrs = attrs;
+  node.content = [
     { type: 'caption', content: [{ type: 'text', text: label }] },
     { type: 'tableRow', content: widths.map((width) => cell(width, text.slice(0, 108))) },
-  ],
-});
+  ];
+  return node;
+};
 
 const editor = '.lab-document-editor .de-document-editor__content';
 

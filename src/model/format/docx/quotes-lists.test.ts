@@ -13,11 +13,12 @@ const text = (value: string, marks?: StoredMark[]): StoredNode => {
 };
 const paragraph = (...content: StoredNode[]): StoredNode => ({ type: 'paragraph', content });
 const quote = (...content: StoredNode[]): StoredNode => ({ type: 'blockquote', content });
-const item = (content: StoredNode[], checked?: boolean): StoredNode => ({
-  type: 'listItem',
-  ...(checked === undefined ? {} : { attrs: { checked } }),
-  content,
-});
+const item = (content: StoredNode[], checked?: boolean): StoredNode => {
+  const node: StoredNode = { type: 'listItem' };
+  if (checked !== undefined) node.attrs = { checked };
+  node.content = content;
+  return node;
+};
 const bullets = (...items: StoredNode[]): StoredNode => ({ type: 'bulletList', content: items });
 
 const fileOf = (...content: StoredNode[]): DocumentFile => ({

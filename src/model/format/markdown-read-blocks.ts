@@ -41,20 +41,18 @@ function taskItem(item: StoredNode, boxed: WeakSet<StoredNode>): StoredNode {
 function listOf(open: Token, items: StoredNode[], boxed: WeakSet<StoredNode>): StoredNode {
   const ordered = open.type === 'ordered_list_open';
   const start = Number(open.attrGet('start') ?? 1);
-  return {
-    type: ordered ? 'orderedList' : 'bulletList',
-    ...(ordered && start !== 1 ? { attrs: { start } } : {}),
-    content: ordered ? items : items.map((item) => taskItem(item, boxed)),
-  };
+  const node: StoredNode = { type: ordered ? 'orderedList' : 'bulletList' };
+  if (ordered && start !== 1) node.attrs = { start };
+  node.content = ordered ? items : items.map((item) => taskItem(item, boxed));
+  return node;
 }
 
 function cellOf(open: Token, content: StoredNode[]): StoredNode {
   const align = /text-align:(center|right)/.exec(String(open.attrGet('style') ?? ''))?.[1];
-  return {
-    type: open.type === 'th_open' ? 'tableHeader' : 'tableCell',
-    ...(align ? { attrs: { align } } : {}),
-    content: [withContent('paragraph', content)],
-  };
+  const node: StoredNode = { type: open.type === 'th_open' ? 'tableHeader' : 'tableCell' };
+  if (align) node.attrs = { align };
+  node.content = [withContent('paragraph', content)];
+  return node;
 }
 
 // A paragraph holding only `$$` math, which is display math written on one line.

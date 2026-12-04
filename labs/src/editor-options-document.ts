@@ -25,11 +25,14 @@ const SENTENCES = [
   'The notes below list the rooms in the order they were visited.',
 ];
 
-const paragraph = (id: string | null, from: number, count = 2): StoredNode => ({
-  type: 'paragraph',
-  ...(id === null ? {} : { attrs: { id } }),
-  content: [text(Array.from({ length: count }, (_, at) => SENTENCES[(from + at) % 4]).join(' '))],
-});
+const paragraph = (id: string | null, from: number, count = 2): StoredNode => {
+  const node: StoredNode = { type: 'paragraph' };
+  if (id !== null) node.attrs = { id };
+  node.content = [
+    text(Array.from({ length: count }, (_, at) => SENTENCES[(from + at) % 4]).join(' ')),
+  ];
+  return node;
+};
 
 const row = (cells: readonly string[], header = false): StoredNode => ({
   type: 'tableRow',

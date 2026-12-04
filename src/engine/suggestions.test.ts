@@ -434,16 +434,17 @@ const types = (doc: Node) => {
   return names;
 };
 
-const captioned = (type: 'figure' | 'table', text: string): StoredNode => ({
-  type,
-  ...(type === 'figure' ? { attrs: { src: 'sample.png', width: 40, height: 30 } } : {}),
-  content: [
+const captioned = (type: 'figure' | 'table', text: string): StoredNode => {
+  const node: StoredNode = { type };
+  if (type === 'figure') node.attrs = { src: 'sample.png', width: 40, height: 30 };
+  node.content = [
     { type: 'caption', content: text ? [{ type: 'text', text }] : [] },
     ...(type === 'table'
       ? [{ type: 'table_row', content: [{ type: 'table_cell', content: [paragraph('Cell')] }] }]
       : []),
-  ],
-});
+  ];
+  return node;
+};
 
 describe('whole objects while suggesting', () => {
   const selectNode = (state: EditorState, name: string) =>

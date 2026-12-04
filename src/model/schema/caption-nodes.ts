@@ -38,34 +38,35 @@ function captionSpec(kind: CaptionKind, tag: string): NodeSpec {
     'data-caption-kind': kind,
   };
   const repeats = kind !== 'figure';
-  return {
+  const nodeSpec: NodeSpec = {
     content: 'inline*',
     defining: true,
     isolating: true,
     selectable: false,
     attrs: repeats ? { continuedText: { default: null } } : {},
-    ...(repeats ? { identityAttributes: [CONTINUED_TEXT] } : {}),
-    parseDOM: [
-      {
-        tag: kind === 'figure' ? 'figcaption' : `${tag}[data-caption-kind="${kind}"]`,
-        getAttrs: (dom) => {
-          if (!repeats) return null;
-          const text = dom.querySelector(`:scope > [${CONTINUED_TEXT_ATTR}]`);
-          return { continuedText: text?.getAttribute(CONTINUED_TEXT_ATTR) ?? null };
-        },
-        contentElement: (dom) => dom.querySelector(':scope > [data-doc-caption-text]') ?? dom,
-      },
-    ],
-    toDOM: (node) => {
-      const continued: unknown = node.attrs.continuedText;
-      if (!isString(continued)) {
-        return [tag, line, ['span', TEXT, 0], ['span', CONTINUED, '']] as unknown as OutputSpec;
-      }
-      const text = { ...TEXT, [CONTINUED_TEXT_ATTR]: continued };
-      const repeated = { ...line, contenteditable: 'false' };
-      return [tag, repeated, ['span', text, 0], ['span', CONTINUED, '']] as unknown as OutputSpec;
-    },
   };
+  if (repeats) nodeSpec.identityAttributes = [CONTINUED_TEXT];
+  nodeSpec.parseDOM = [
+    {
+      tag: kind === 'figure' ? 'figcaption' : `${tag}[data-caption-kind="${kind}"]`,
+      getAttrs: (dom) => {
+        if (!repeats) return null;
+        const text = dom.querySelector(`:scope > [${CONTINUED_TEXT_ATTR}]`);
+        return { continuedText: text?.getAttribute(CONTINUED_TEXT_ATTR) ?? null };
+      },
+      contentElement: (dom) => dom.querySelector(':scope > [data-doc-caption-text]') ?? dom,
+    },
+  ];
+  nodeSpec.toDOM = (node) => {
+    const continued: unknown = node.attrs.continuedText;
+    if (!isString(continued)) {
+      return [tag, line, ['span', TEXT, 0], ['span', CONTINUED, '']] as unknown as OutputSpec;
+    }
+    const text = { ...TEXT, [CONTINUED_TEXT_ATTR]: continued };
+    const repeated = { ...line, contenteditable: 'false' };
+    return [tag, repeated, ['span', text, 0], ['span', CONTINUED, '']] as unknown as OutputSpec;
+  };
+  return nodeSpec;
 }
 
 /** A figure's caption: its only child. */

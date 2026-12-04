@@ -21,11 +21,12 @@ const paragraph = (text = ''): StoredNode => ({
   type: 'paragraph',
   content: text ? [{ type: 'text', text }] : [],
 });
-const item = (text: string, checked?: boolean): StoredNode => ({
-  type: 'listItem',
-  ...(checked === undefined ? {} : { attrs: { checked } }),
-  content: [paragraph(text)],
-});
+const item = (text: string, checked?: boolean): StoredNode => {
+  const node: StoredNode = { type: 'listItem' };
+  if (checked !== undefined) node.attrs = { checked };
+  node.content = [paragraph(text)];
+  return node;
+};
 const bullets = (...items: StoredNode[]): StoredNode => ({ type: 'bulletList', content: items });
 
 const views: EditorView[] = [];

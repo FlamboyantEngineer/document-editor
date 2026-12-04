@@ -273,11 +273,12 @@ describe('the paste pipeline', () => {
 
 const template = () => BASE_TEMPLATE;
 
-const cell = (value: string, attrs?: Record<string, unknown>): StoredNode => ({
-  type: 'tableCell',
-  ...(attrs ? { attrs } : {}),
-  content: [paragraph(text(value)), paragraph(text(`${value}\tmore`))],
-});
+const cell = (value: string, attrs?: Record<string, unknown>): StoredNode => {
+  const node: StoredNode = { type: 'tableCell' };
+  if (attrs) node.attrs = attrs;
+  node.content = [paragraph(text(value)), paragraph(text(`${value}\tmore`))];
+  return node;
+};
 
 describe('copied text', () => {
   const doc = read(

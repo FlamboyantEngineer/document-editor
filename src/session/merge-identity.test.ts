@@ -5,21 +5,23 @@ import { resolveMergeConflict } from './merge-conflicts.js';
 import { identifyBlocks } from './merge-identity.js';
 
 // A paragraph as a host that gives no element ids stores it, or as an editor identified it.
-const paragraph = (text: string, attrs?: StoredNode['attrs']): StoredNode => ({
-  type: 'paragraph',
-  ...(attrs ? { attrs } : {}),
-  content: [{ type: 'text', text }],
-});
+const paragraph = (text: string, attrs?: StoredNode['attrs']): StoredNode => {
+  const node: StoredNode = { type: 'paragraph' };
+  if (attrs) node.attrs = attrs;
+  node.content = [{ type: 'text', text }];
+  return node;
+};
 
-const list = (id: string | null, items: StoredNode[]): StoredNode => ({
-  type: 'bulletList',
-  ...(id ? { attrs: { id } } : {}),
-  content: items.map((item, index) => ({
+const list = (id: string | null, items: StoredNode[]): StoredNode => {
+  const node: StoredNode = { type: 'bulletList' };
+  if (id) node.attrs = { id };
+  node.content = items.map((item, index) => ({
     type: 'listItem',
     ...(id ? { attrs: { id: `${id.slice(0, 7)}${String(index)}` } } : {}),
     content: [item],
-  })),
-});
+  }));
+  return node;
+};
 
 const file = (...content: StoredNode[]): DocumentFile => ({
   formatVersion: 1,
