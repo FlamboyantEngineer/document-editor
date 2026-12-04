@@ -138,6 +138,22 @@ function CaptionedParagraph({ nodeProps, children, ...props }: RichTextNodeViewP
   );
 }
 
+const note = (id: string): StoredNode => ({
+  type: 'footnote',
+  attrs: { id },
+  content: [{ type: 'text', text: id }],
+});
+
+// A reader sees the texts the document stores; the host's change edits nothing.
+const valued = () => {
+  const doc = initial().doc;
+  return EditorState.create({
+    doc: doc.type.create({ ...doc.attrs, values: { 'document.name': 'Stored name' } }, doc.content),
+  });
+};
+
+const line = (...content: StoredNode[]) => ({ content: [{ type: 'paragraph', content }] });
+
 describe('DocumentEditor', () => {
   it('DOCE-EDITOR-1.1 shows the document with its layout, mode and template values', () => {
     const { container } = render(<Harness editable layout="web" />);
@@ -909,7 +925,6 @@ describe('DocumentEditor', () => {
   });
 
   it('DOCE-HOST-1.12 DOCE-PAGINATION-8.4 stores the host variables as edits and shows them with page numbers', async () => {
-    const line = (...content: StoredNode[]) => ({ content: [{ type: 'paragraph', content }] });
     const template: TemplateFile = {
       ...TEMPLATE,
       header: line(variable('document.name')),
@@ -966,16 +981,6 @@ describe('DocumentEditor', () => {
     await waitFor(() => expect(stored()).toEqual({ 'document.name': 'Timing notes' }));
     unmount();
     expect(listeners.size).toBe(0);
-    // A reader sees the texts the document stores; the host's change edits nothing.
-    const valued = () => {
-      const doc = initial().doc;
-      return EditorState.create({
-        doc: doc.type.create(
-          { ...doc.attrs, values: { 'document.name': 'Stored name' } },
-          doc.content,
-        ),
-      });
-    };
     const view = render(<Shown editable={false} start={valued} />);
     const read = () => view.container.querySelector('.de-document-editor__content .pm-page-header');
     await waitFor(() => expect(read()).toHaveTextContent('Stored name'));
@@ -1036,11 +1041,6 @@ describe('DocumentEditor', () => {
   });
 
   it('DOCE-FOOTNOTES-2.1 numbers footnotes in each section in the web layout', async () => {
-    const note = (id: string): StoredNode => ({
-      type: 'footnote',
-      attrs: { id },
-      content: [{ type: 'text', text: id }],
-    });
     const section = (...ids: string[]) => ({
       name: null,
       content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Text' }, ...ids.map(note)] }],
@@ -1077,10 +1077,11 @@ describe('DocumentEditor', () => {
   });
 });
 
+const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+
 describe('DocumentEditor host layout rules', () => {
   it('DOCE-PAGINATION-5.11 lays its pages out with the host layout rules over the library rules', async () => {
     const handle = createRef<DocumentEditorHandle>();
-    const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
     const state = EditorState.create({
       doc: readDocumentFile(
         { formatVersion: 1, sections: [{ content: [paragraph('One'), paragraph('Two')] }] },
@@ -1112,7 +1113,6 @@ describe('DocumentEditor host layout rules', () => {
 
   it('DOCE-PAGINATION-5.11 lays every section out again when the host hands in other rules', async () => {
     const handle = createRef<DocumentEditorHandle>();
-    const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
     const state = EditorState.create({
       doc: readDocumentFile(
         { formatVersion: 1, sections: [{ content: [paragraph('One'), paragraph('Two')] }] },

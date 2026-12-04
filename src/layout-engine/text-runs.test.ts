@@ -35,6 +35,8 @@ beforeEach(() => {
   installFakeCanvas();
 });
 
+const at = (sides: number[]): InsertedText[] => [{ offset: 5, pieces: ['xx ', 'yy '], sides }];
+
 describe('inserted words in the engine’s runs', () => {
   it('DOCE-PAGINATION-11.11 lays words inserted at a template variable out before it', () => {
     const node = paragraph(
@@ -88,7 +90,6 @@ describe('inserted words in the engine’s runs', () => {
   });
 
   it('DOCE-PAGINATION-11.11 keys inserted words by their sides too', () => {
-    const at = (sides: number[]): InsertedText[] => [{ offset: 5, pieces: ['xx ', 'yy '], sides }];
     expect(insertedKey(at([-4, -2]))).not.toBe(insertedKey(at([2, 4])));
     expect(insertedKey(at([-4, -2]))).toBe(insertedKey(at([-4, -2])));
   });
@@ -164,17 +165,18 @@ describe('atoms and variables in their marks’ fonts', () => {
   });
 });
 
+const width = (children: ProseMirrorNode[], hidden?: string) => {
+  const node = paragraph(...children);
+  const engine = createTextLayout({ template: BASE_TEMPLATE, hidden: () => hidden ?? null });
+  const result = engine.layoutText(node, { width: 400 });
+  if (!result.ok) throw new Error(result.reason);
+  return result.table.lines[0]?.width ?? 0;
+};
+
 describe('inline code boxes', () => {
   const code = mark('code');
   const text = (value: string, ...marks: ReturnType<typeof mark>[]) =>
     documentSchema.text(value, Mark.setFrom(marks));
-  const width = (children: ProseMirrorNode[], hidden?: string) => {
-    const node = paragraph(...children);
-    const engine = createTextLayout({ template: BASE_TEMPLATE, hidden: () => hidden ?? null });
-    const result = engine.layoutText(node, { width: 400 });
-    if (!result.ok) throw new Error(result.reason);
-    return result.table.lines[0]?.width ?? 0;
-  };
 
   it('DOCE-PAGINATION-9.3 keeps spaces at adjoining code atoms when merging their padding', () => {
     const embed = (value: string) =>

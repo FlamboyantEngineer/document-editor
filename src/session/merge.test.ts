@@ -427,6 +427,8 @@ describe('mergeDocuments', () => {
   });
 });
 
+const newId = () => 'f0000001';
+
 describe('resolveMergeConflict', () => {
   const conflict = {
     id: 'a0000002',
@@ -434,7 +436,6 @@ describe('resolveMergeConflict', () => {
     theirs: paragraph('a0000002', 'Two, theirs'),
   };
   const merged = file(ONE, paragraph('a0000002', 'Two, mine, then more'), THREE);
-  const newId = () => 'f0000001';
 
   it('DOCE-SESSION-4.2 keeps the reader’s block as it is now', () => {
     expect(resolveMergeConflict(merged, conflict, { choice: 'mine', newId })).toEqual(merged);

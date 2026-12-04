@@ -36,6 +36,14 @@ function run(state: EditorState, command: Command | undefined): EditorState {
   return next;
 }
 
+const marked = (state: EditorState, name: string) => {
+  const type = state.schema.marks[name];
+  return type !== undefined && state.doc.rangeHasMark(6, 11, type);
+};
+
+const selected = (state: EditorState) =>
+  state.apply(state.tr.setSelection(TextSelection.create(state.doc, 6, 11)));
+
 describe('the shortcut table', () => {
   it('DOCE-EDITOR-6.2 remaps, adds and unbinds keys over the library table', () => {
     const table = resolveShortcuts({ bold: 'Mod-Shift-b', italic: ['Mod-i', 'Mod-e'], find: null });
@@ -266,12 +274,6 @@ describe('the shortcut table', () => {
     const keys = documentKeys(documentSchema);
     const doc = read(paragraph('Alpha'));
     const plugins = createDocumentEditing(documentSchema);
-    const selected = (state: EditorState) =>
-      state.apply(state.tr.setSelection(TextSelection.create(state.doc, 6, 11)));
-    const marked = (state: EditorState, name: string) => {
-      const type = state.schema.marks[name];
-      return type !== undefined && state.doc.rangeHasMark(6, 11, type);
-    };
     const start = selected(EditorState.create({ doc, plugins }));
     expect(marked(run(start, keys['Mod-;']), 'superscript')).toBe(true);
     expect(marked(run(start, keys["Mod-'"]), 'subscript')).toBe(true);

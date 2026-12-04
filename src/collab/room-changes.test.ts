@@ -143,6 +143,12 @@ const deleting: Command = (state, dispatch) => {
 
 const suggestionIds = (doc: Node) => listSuggestions(doc).map((each) => each.id);
 
+const bold: Command = (state, dispatch) => {
+  const { from, to } = state.selection;
+  dispatch?.(state.tr.addMark(from, to, schema.mark('strong')));
+  return true;
+};
+
 describe('room change classification', () => {
   it('DOCE-COLLAB-6.6 sorts a thread change and a comment highlight as a comment', () => {
     const room = createRoom('hello world');
@@ -225,11 +231,6 @@ describe('room change classification', () => {
     const room = createRoom('hello world', 'second line');
     room.as('w1');
     expect(room.run(typing('X'), { select: ['world'] })).toBe('edit');
-    const bold: Command = (state, dispatch) => {
-      const { from, to } = state.selection;
-      dispatch?.(state.tr.addMark(from, to, schema.mark('strong')));
-      return true;
-    };
     expect(room.run(bold, { select: ['hello', 5] })).toBe('edit');
     expect(room.run(deleting, { select: ['second', 3] })).toBe('edit');
     expect(room.run(splitBlock, { select: ['ond', 0] })).toBe('edit');

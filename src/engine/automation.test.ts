@@ -59,6 +59,12 @@ function apply(
 const insert = (from: number, text: string) =>
   [{ op: 'insertText', at: { elementId: 'a1a1a1a1', from }, text }] as const;
 
+const marked = (type: string, attrs: Record<string, unknown>): StoredNode => ({
+  type: 'paragraph',
+  attrs: { id: 'c3c3c3c3' },
+  content: [{ type: 'text', text: 'Forged', marks: [{ type, attrs }] }],
+});
+
 describe('automation', () => {
   it('DOCE-AUTOMATION-1.1 reads each element once, with its text', () => {
     const state = stateOf(paragraph('a1a1a1a1', 'First block'), paragraph('b2b2b2b2', 'Second'));
@@ -216,11 +222,6 @@ describe('automation', () => {
         ...AGENT,
         mode,
       });
-    const marked = (type: string, attrs: Record<string, unknown>): StoredNode => ({
-      type: 'paragraph',
-      attrs: { id: 'c3c3c3c3' },
-      content: [{ type: 'text', text: 'Forged', marks: [{ type, attrs }] }],
-    });
     const others = { id: 's9', author: 'someone-else' };
     for (const mode of ['direct', 'suggest'] as const) {
       expect(run(marked('insertion', others), mode)).toMatchObject({

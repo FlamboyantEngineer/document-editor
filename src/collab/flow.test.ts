@@ -115,6 +115,20 @@ const TWO = readFixture(
   file([paragraph('a0000001', 'one two'), paragraph('a0000002', 'three four')]),
 );
 
+const cellOf = (client: Doc): Type => {
+  const walk = (type: Type): Type | null => {
+    if (String(type.name) === 'table_cell') return type;
+    for (let at = type._start; at !== null; at = at.right) {
+      const found = !at.deleted && at.content instanceof ContentType ? walk(at.content.type) : null;
+      if (found) return found;
+    }
+    return null;
+  };
+  const cell = walk(client.get('content'));
+  if (!cell) throw new Error('No cell.');
+  return cell;
+};
+
 describe('the flowing room layout', () => {
   it.each(documents)(
     'DOCE-COLLAB-6.10 reads the regression document $name back as it was written',
@@ -381,20 +395,6 @@ describe('the flowing room layout', () => {
       ]),
     );
     const { ada, grace } = room(doc);
-    const cellOf = (client: Doc): Type => {
-      const walk = (type: Type): Type | null => {
-        if (String(type.name) === 'table_cell') return type;
-        for (let at = type._start; at !== null; at = at.right) {
-          const found =
-            !at.deleted && at.content instanceof ContentType ? walk(at.content.type) : null;
-          if (found) return found;
-        }
-        return null;
-      };
-      const cell = walk(client.get('content'));
-      if (!cell) throw new Error('No cell.');
-      return cell;
-    };
     cellOf(ada).applyDelta(createDelta().delete(4).done() as never);
     cellOf(grace).applyDelta(createDelta().retain(4).delete(4).done() as never);
     sync(ada, grace);

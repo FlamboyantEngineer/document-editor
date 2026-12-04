@@ -650,6 +650,8 @@ describe('projection view', () => {
   });
 });
 
+let answer: (value: { ok: true; mathml: string }) => void = () => undefined;
+
 describe('projection layouts', () => {
   it('DOCE-PAGINATION-10.8 lays out a document holding more math than the typesets keep', async () => {
     const render = (source: string) => ({
@@ -670,7 +672,6 @@ describe('projection layouts', () => {
   });
 
   it('DOCE-PAGINATION-10.8 DOCE-PAGINATION-14.4 lays new math out once it is typeset, and not again when it is drawn', async () => {
-    let answer: (value: { ok: true; mathml: string }) => void = () => undefined;
     const render = () =>
       new Promise<{ ok: true; mathml: string }>((resolve) => {
         answer = resolve;

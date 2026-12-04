@@ -79,6 +79,8 @@ const notes = (count: number) =>
 const shape = (each: readonly { from: number; to: number; left: number }[], from: number) =>
   each.map((line) => [line.from - from, line.to - from, line.left]);
 
+const copy = (node: ProseMirrorNode) => node.type.create(node.attrs, node.content, node.marks);
+
 describe('the pages engine and its inputs', () => {
   it('DOCE-PAGINATION-11.1 lays a block with footnote markers out with their numbers, again when they change', () => {
     const cited = paragraph(text('aaaa '), note('last', 'its note'));
@@ -293,7 +295,6 @@ describe('the pages engine and its inputs', () => {
     const doc = read([equation('kept', 'x'), equation('removed', 'x+y'), equation('edited', 'z')]);
     const [kept, removed, edited] = blocksOf(doc);
     if (!kept || !removed || !edited) throw new Error('No equations');
-    const copy = (node: ProseMirrorNode) => node.type.create(node.attrs, node.content, node.marks);
     const changed = EditorState.create({ doc })
       .tr.insertText('+z', positionOf(doc, edited) + 2)
       .delete(positionOf(doc, removed), positionOf(doc, removed) + removed.nodeSize).doc;

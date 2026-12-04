@@ -156,6 +156,11 @@ describe('values wider than their line', () => {
   });
 });
 
+const px = (style: string | undefined) => Number.parseFloat(style?.split(':')[1] ?? '0');
+
+const breaks = (marks: ReturnType<typeof lineMarks>) =>
+  marks.filter((mark) => mark.class === 'de-forced-lines__break');
+
 describe('justified values', () => {
   it('DOCE-PAGINATION-9.5 DOCE-PAGINATION-11.2 bounds line and word reads for a long variable value', () => {
     installFakeCanvas();
@@ -213,8 +218,6 @@ describe('justified values', () => {
       })),
     };
     const aligned = lineMarks(node, { ...drawn, justify: true });
-    const breaks = (marks: ReturnType<typeof lineMarks>) =>
-      marks.filter((mark) => mark.class === 'de-forced-lines__break');
     expect(aligned.filter((mark) => mark.class === 'de-forced-lines__gap').length).toBeGreaterThan(
       100,
     );
@@ -256,7 +259,6 @@ describe('justified values', () => {
     // A line wholly inside the value is stretched by gaps after its words, but its last.
     const inner = wrapped.filter((line) => line.to <= line.from);
     expect(inner.length).toBeGreaterThan(0);
-    const px = (style: string | undefined) => Number.parseFloat(style?.split(':')[1] ?? '0');
     for (const line of inner) {
       const room = table.width - table.overhead / 2 - line.left - line.width;
       const gaps = marks.filter(

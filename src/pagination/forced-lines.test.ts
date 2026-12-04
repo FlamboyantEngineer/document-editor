@@ -224,6 +224,39 @@ const directions = (current: EditorState) =>
     .filter((each) => each.class === 'de-forced-lines')
     .map((each) => each.dir);
 
+const otherDecoration = (on: EditorState) => {
+  const pos = positionOf(on.doc, 'Other');
+  const found = decorations(on).find(pos, pos + 7)[0];
+  return (found as unknown as { type: unknown } | undefined)?.type;
+};
+
+const lineCountOf = (on: EditorState, text: string) => {
+  const at = positionOf(on.doc, text);
+  const block = drawn(on).find((each) => each.from === at && each.class === 'de-forced-lines');
+  return block?.['data-lines'];
+};
+
+// An engine whose lines of one block hold `width` characters a line, which a test changes as a
+// renumbering or a stored value would.
+const widening = (state: { perLine: number; numbers: number }) => {
+  const engine: PagesTextEngine = {
+    ...stubEngine().engine,
+    numbersVersion: () => state.numbers,
+    lines: (node, place) => stubEngine({ perLine: state.perLine }).engine.lines(node, place),
+  };
+  return engine;
+};
+
+const lineOf = (from: number, to: number, left = 0): TextLine => ({
+  from,
+  to,
+  width: 10,
+  left,
+  top: 0,
+  height: 20,
+  end: 'wrap',
+});
+
 describe('forcedLines', () => {
   it('DOCE-PAGINATION-11.2 marks each top-level paragraph and ends each wrapped line', () => {
     const doc = pagesDoc([[paragraph('aaaaaaaaaabbbbbbbbbbcc', { dataId: 'p1' })]]);
@@ -617,16 +650,6 @@ describe('forcedLines', () => {
       { from: third, to: third + 4, class: 'de-forced-lines', 'data-lines': '1', dir: 'ltr' },
       { from: third + 1, to: third + 2, ...line },
     ]);
-  });
-
-  const lineOf = (from: number, to: number, left = 0): TextLine => ({
-    from,
-    to,
-    width: 10,
-    left,
-    top: 0,
-    height: 20,
-    end: 'wrap',
   });
 
   it("DOCE-PAGINATION-11.2 draws a later part's caption, the first part's text and the continued suffix, on its lines", () => {
@@ -1194,22 +1217,6 @@ describe('forcedLines', () => {
     expect(lineCount(typed)).toEqual(['2', '2']);
   });
 
-  // An engine whose lines of one block hold `width` characters a line, which a test changes as a
-  // renumbering or a stored value would.
-  const widening = (state: { perLine: number; numbers: number }) => {
-    const engine: PagesTextEngine = {
-      ...stubEngine().engine,
-      numbersVersion: () => state.numbers,
-      lines: (node, place) => stubEngine({ perLine: state.perLine }).engine.lines(node, place),
-    };
-    return engine;
-  };
-  const lineCountOf = (on: EditorState, text: string) => {
-    const at = positionOf(on.doc, text);
-    const block = drawn(on).find((each) => each.from === at && each.class === 'de-forced-lines');
-    return block?.['data-lines'];
-  };
-
   it('DOCE-PAGINATION-11.2 redraws unchanged pages and their nested blocks in a different section scope', () => {
     installFakeCanvas();
     const engine = createPagesTextEngine({
@@ -1227,11 +1234,6 @@ describe('forcedLines', () => {
       stable,
     ]);
     const state = stateWith(doc, engine);
-    const otherDecoration = (on: EditorState) => {
-      const pos = positionOf(on.doc, 'Other');
-      const found = decorations(on).find(pos, pos + 7)[0];
-      return (found as unknown as { type: unknown } | undefined)?.type;
-    };
     const moved = state.apply(state.tr.setNodeMarkup(0, undefined, { sectionName: 'narrow' }));
     expect(moved.doc.firstChild?.firstChild).toBe(reused);
     const fresh = stateWith(moved.doc, engine);
@@ -1532,6 +1534,20 @@ describe('pageTextLines', () => {
   });
 });
 
+const forcedTexts = (view: EditorView) =>
+  [...view.dom.querySelectorAll('.de-forced-lines')].map((element) => element.textContent);
+
+function mounted(doc: Node, engine: PagesTextEngine) {
+  let view: EditorView | null = null;
+  const redraw = () => view?.dispatch(view.state.tr.setMeta(forcedLinesKey, true));
+  const state = EditorState.create({
+    doc,
+    plugins: [forcedLines({ engine: () => engine, version: () => 0, redraw })],
+  });
+  view = new EditorView(document.createElement('div'), { state });
+  return view;
+}
+
 describe('forced lines on the pages near the screen', () => {
   // An IntersectionObserver the test drives: `show` reports which observed elements are near.
   function stubObserver() {
@@ -1562,20 +1578,6 @@ describe('forced lines on the pages near the screen', () => {
     };
   }
 
-  function mounted(doc: Node, engine: PagesTextEngine) {
-    let view: EditorView | null = null;
-    const redraw = () => view?.dispatch(view.state.tr.setMeta(forcedLinesKey, true));
-    const state = EditorState.create({
-      doc,
-      plugins: [forcedLines({ engine: () => engine, version: () => 0, redraw })],
-    });
-    view = new EditorView(document.createElement('div'), { state });
-    return view;
-  }
-
-  const forcedTexts = (view: EditorView) =>
-    [...view.dom.querySelectorAll('.de-forced-lines')].map((element) => element.textContent);
-
   it('DOCE-PAGINATION-11.6 draws forced lines on the pages near the screen and the caret page only', () => {
     const show = stubObserver();
     const doc = pagesDoc([[paragraph('first')], [paragraph('second')], [paragraph('third')]]);
@@ -1590,25 +1592,25 @@ describe('forced lines on the pages near the screen', () => {
   });
 });
 
-describe('the caret at a forced line start', () => {
-  // Where the caret is drawn after the view writes the position between a block's two lines,
-  // in a view mounted in `mount`.
-  function caretBetweenLines(mount: HTMLElement, engine: PagesTextEngine) {
-    const doc = pagesDoc([[paragraph('aaaaaaaaaabbbbbbbbbb')]]);
-    const state = EditorState.create({
-      doc,
-      plugins: [forcedLines({ engine: () => engine, version: () => 0 })],
-    });
-    const view = new EditorView(mount, { state });
-    view.focus();
-    const at = positionOf(doc, 'aaaaaaaaaabbbbbbbbbb') + 11;
-    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at)));
-    const selection = document.getSelection();
-    const drawn = { text: selection?.anchorNode?.textContent, offset: selection?.anchorOffset };
-    view.destroy();
-    return drawn;
-  }
+// Where the caret is drawn after the view writes the position between a block's two lines,
+// in a view mounted in `mount`.
+function caretBetweenLines(mount: HTMLElement, engine: PagesTextEngine) {
+  const doc = pagesDoc([[paragraph('aaaaaaaaaabbbbbbbbbb')]]);
+  const state = EditorState.create({
+    doc,
+    plugins: [forcedLines({ engine: () => engine, version: () => 0 })],
+  });
+  const view = new EditorView(mount, { state });
+  view.focus();
+  const at = positionOf(doc, 'aaaaaaaaaabbbbbbbbbb') + 11;
+  view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at)));
+  const selection = document.getSelection();
+  const drawn = { text: selection?.anchorNode?.textContent, offset: selection?.anchorOffset };
+  view.destroy();
+  return drawn;
+}
 
+describe('the caret at a forced line start', () => {
   it('DOCE-PAGINATION-11.7 draws the caret at the next line start when the line ends in a box of its own', () => {
     const base = stubEngine().engine;
     // The first line's last character is drawn in a reserved box inside the line's end mark.

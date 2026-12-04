@@ -185,16 +185,17 @@ describe('layout sections', () => {
   });
 });
 
-describe('margins through empty blocks', () => {
-  const box = (height: number, marginTop: number, marginBottom: number): LayoutBlock => ({
-    node: paragraph(1),
-    height,
-    marginTop,
-    marginBottom,
-  });
-  const spans = (blocks: readonly LayoutBlock[]) =>
-    stackBoxes(blocks).children.map(({ top, bottom }) => [top, bottom]);
+const spans = (blocks: readonly LayoutBlock[]) =>
+  stackBoxes(blocks).children.map(({ top, bottom }) => [top, bottom]);
 
+const box = (height: number, marginTop: number, marginBottom: number): LayoutBlock => ({
+  node: paragraph(1),
+  height,
+  marginTop,
+  marginBottom,
+});
+
+describe('margins through empty blocks', () => {
   it('DOCE-PAGINATION-10.3 collapses the margins either side of a block of no height into one', () => {
     // 8 below the first, an empty block with margins of 4 and 12, 10 above the last: one margin of
     // 12, as the stylesheet's flow collapses margins through a box of no height. The empty block

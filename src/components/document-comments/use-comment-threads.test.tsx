@@ -39,6 +39,9 @@ function useThreads(store: CommentStoreAdapter, identity: ReturnType<typeof host
   return useCommentThreads({ store, documentId: 'doc', identity, failed: 'Not saved.' });
 }
 
+let tell: (activity: { threadId: string; person: string; kind: 'typing' }[]) => void = () =>
+  undefined;
+
 describe('useCommentThreads', () => {
   it('DOCE-COMMENTS-2.1 names the people who reacted to or decided a thread', async () => {
     const reacted: CommentThread = {
@@ -228,8 +231,6 @@ describe('useCommentThreads', () => {
       },
     ]);
     const settled: unknown[] = [];
-    let tell: (activity: { threadId: string; person: string; kind: 'typing' }[]) => void = () =>
-      undefined;
     const lively: CommentStoreAdapter = {
       ...store,
       settleEntry: (_documentId, entry) => {

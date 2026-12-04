@@ -45,6 +45,8 @@ function measurer(
   return { measure, calls, missing, refused };
 }
 
+let loaded = () => undefined as void;
+
 describe('math atoms sized from their layout', () => {
   it('DOCE-PAGINATION-12.10 fits an equation into its room with one uniform scale, never above 1 and with no floor', () => {
     expect(fitScale(100, 200)).toBe(1);
@@ -173,7 +175,6 @@ describe('math atoms sized from their layout', () => {
 
   it('DOCE-PAGINATION-12.10 DOCE-PAGINATION-14.4 tells that math waits for its glyphs, and sizes it from its layout once they load', async () => {
     const atom = inline('ab');
-    let loaded = () => undefined as void;
     const loading = new Promise<void>((resolve) => {
       loaded = resolve;
     });

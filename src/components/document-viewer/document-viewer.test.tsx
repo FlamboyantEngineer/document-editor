@@ -130,6 +130,11 @@ afterEach(() => {
   observed.length = 0;
 });
 
+const served = (bytes: Uint8Array<ArrayBuffer>) => ({
+  ...tenPages(1),
+  fonts: { faces: [{ family: 'Arial', weight: 400, style: 'normal' as const, bytes }] },
+});
+
 describe('DocumentViewer', () => {
   it('DOCE-PAGINATION-13.6 shows every page sheet and draws the ones in view with their neighbours', () => {
     vi.stubGlobal('IntersectionObserver', FakeObserver);
@@ -510,10 +515,6 @@ describe('DocumentViewer', () => {
       delete: (face: unknown) => added.delete(face),
     };
     Object.defineProperty(document, 'fonts', { value: fonts, configurable: true });
-    const served = (bytes: Uint8Array<ArrayBuffer>) => ({
-      ...tenPages(1),
-      fonts: { faces: [{ family: 'Arial', weight: 400, style: 'normal' as const, bytes }] },
-    });
     const arimo = served(new Uint8Array([1]));
     const cousine = served(new Uint8Array([2]));
     const template = {

@@ -735,6 +735,11 @@ async function heldWith(served: ServedFonts) {
   return { holder, changed, lines };
 }
 
+const measureWith = (source: ServedFonts['measureContext']) => {
+  setMeasureContext(source);
+  prepare('Widths kept by their source', '16px "Lab Geist Mono", "Lab Geist"');
+};
+
 describe('widths that follow the served faces', () => {
   for (const arrival of ['add', 'retry'] as const) {
     it(`DOCE-PAGINATION-12.6 DOCE-PAGINATION-12.5 measures text again with faces that arrive on ${arrival === 'add' ? 'a request' : 'a retry'}, another editor measuring between`, async () => {
@@ -787,10 +792,6 @@ describe('widths that follow the served faces', () => {
     const served = await loadPagesFonts(adapter, ['Lab Geist'], { doc });
     const other = await loadPagesFonts(adapter, ['Lab Geist'], { doc });
     if (served.phase !== 'pretext' || other.phase !== 'pretext') throw new Error('not served');
-    const measureWith = (source: ServedFonts['measureContext']) => {
-      setMeasureContext(source);
-      prepare('Widths kept by their source', '16px "Lab Geist Mono", "Lab Geist"');
-    };
     const before = served.measureContext;
     measureWith(before);
     measureWith(other.measureContext);

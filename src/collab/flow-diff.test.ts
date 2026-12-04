@@ -68,6 +68,11 @@ const withoutNotes = (tr: Transaction) => {
 const suggest = (kind: 'insertion' | 'deletion', author: string, id: string) =>
   (schema.marks[kind] as MarkType).create({ dataId: id, dataAuthor: author });
 
+const pages = (...content: object[]) =>
+  readFixture({ formatVersion: 1, sections: [{ name: null, content }] } as DocumentFile);
+
+const words = (text: string) => ({ type: 'text', text });
+
 describe('changes sent on the flowing layout', () => {
   it.each([
     ['a split', splitBlock, 'two'],
@@ -149,14 +154,11 @@ describe('changes sent on the flowing layout', () => {
     attrs: { id },
     content,
   });
-  const words = (text: string) => ({ type: 'text', text });
   const note = {
     type: 'footnote',
     attrs: { id: 'fn-0001', elementId: 'e0000001' },
     content: [words('A note.')],
   };
-  const pages = (...content: object[]) =>
-    readFixture({ formatVersion: 1, sections: [{ name: null, content }] } as DocumentFile);
   it.each([
     [
       'in one flow',
@@ -322,27 +324,28 @@ describe('a word typed in the change that joins blocks', () => {
   });
 });
 
+const table = (id: string, text: string) => ({
+  type: 'table',
+  attrs: { id: `${id}1` },
+  content: [
+    { type: 'caption', content: [{ type: 'text', text: `Table ${id}` }] },
+    {
+      type: 'tableRow',
+      attrs: { id: `${id}2` },
+      content: [
+        {
+          type: 'tableCell',
+          attrs: { id: `${id}3` },
+          content: [
+            { type: 'paragraph', attrs: { id: `${id}4` }, content: [{ type: 'text', text }] },
+          ],
+        },
+      ],
+    },
+  ],
+});
+
 describe('an embedded block with no id of its own', () => {
-  const table = (id: string, text: string) => ({
-    type: 'table',
-    attrs: { id: `${id}1` },
-    content: [
-      { type: 'caption', content: [{ type: 'text', text: `Table ${id}` }] },
-      {
-        type: 'tableRow',
-        attrs: { id: `${id}2` },
-        content: [
-          {
-            type: 'tableCell',
-            attrs: { id: `${id}3` },
-            content: [
-              { type: 'paragraph', attrs: { id: `${id}4` }, content: [{ type: 'text', text }] },
-            ],
-          },
-        ],
-      },
-    ],
-  });
   const file = (tables: object[], before: object[] = []) =>
     readFixture({
       formatVersion: 1,
@@ -391,14 +394,11 @@ describe('an embedded block with no id of its own', () => {
   });
 
   it('DOCE-COLLAB-6.10 keeps each footnote’s entry in its own shared type when one goes in before it', () => {
-    const words = (text: string) => ({ type: 'text', text });
     const paragraph = (...content: object[]) => ({
       type: 'paragraph',
       attrs: { id: 'a1' },
       content,
     });
-    const pages = (...content: object[]) =>
-      readFixture({ formatVersion: 1, sections: [{ name: null, content }] } as DocumentFile);
     const footnote = (index: number, text: string) => ({
       type: 'footnote',
       attrs: { id: `fn-000${String(index)}`, elementId: `e000000${String(index)}` },

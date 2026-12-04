@@ -30,6 +30,9 @@ const sizing: LayoutRules = {
 const block = (id: string, content: string) =>
   schema.node('paragraph', { dataId: id }, schema.text(content));
 
+// A failing node without an element id, edited so it sizes well: the old node is gone.
+const plain = (content: string) => schema.node('paragraph', null, schema.text(content));
+
 describe('rule sizes', () => {
   it('DOCE-PAGINATION-14.1 keeps a node’s error while another node of its type sizes well', () => {
     const rules = { current: sizing };
@@ -69,8 +72,6 @@ describe('rule sizes', () => {
     const good = block('b4', 'good');
     sizes.block(good, 100, null);
     expect(sizes.errors(doc(good)).size).toBe(0);
-    // A failing node without an element id, edited so it sizes well: the old node is gone.
-    const plain = (content: string) => schema.node('paragraph', null, schema.text(content));
     const before = plain('bad');
     sizes.block(before, 100, null);
     expect(sizes.errors(doc(before)).size).toBe(1);

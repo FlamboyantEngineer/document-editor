@@ -29,6 +29,8 @@ const pr = (name: string, values: Record<string, string>) =>
     .map(([key, value]) => `<m:${key} m:val="${value}"/>`)
     .join('')}</m:${name}>`;
 
+const math = (text: string) => `<m:oMath>${r(text)}</m:oMath>`;
+
 describe('Word equations read as LaTeX', () => {
   it.each([
     ['fraction', `<m:f>${arg('num', r('a'))}${arg('den', r('b'))}</m:f>`, String.raw`\frac{a}{b}`],
@@ -138,7 +140,6 @@ describe('Word equations read as LaTeX', () => {
   });
 
   it('DOCE-IMPORT-2.2 reads a display paragraph of several equations one per line', () => {
-    const math = (text: string) => `<m:oMath>${r(text)}</m:oMath>`;
     expect(latexOf(math('a=b'), 'm:oMathPara')).toBe('a=b');
     expect(latexOf(math('a=b') + math('c=d'), 'm:oMathPara')).toBe(
       String.raw`\begin{gathered} a=b \\ c=d \end{gathered}`,

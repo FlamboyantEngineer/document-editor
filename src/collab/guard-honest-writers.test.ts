@@ -112,18 +112,19 @@ describe('DOCE-COLLAB-7.2 a suggester’s own text takes the formatting around i
   });
 });
 
-describe('DOCE-COLLAB-6.10 DOCE-COLLAB-7.2 an editor deleting across another writer’s suggestion', () => {
-  const item = (id: string, ...content: StoredNode[]): StoredNode => ({
-    type: 'list_item',
-    attrs: { id },
-    content,
-  });
-  const list = (type: string, id: string, ...content: StoredNode[]): StoredNode => ({
-    type,
-    attrs: { id },
-    content,
-  });
+const list = (type: string, id: string, ...content: StoredNode[]): StoredNode => ({
+  type,
+  attrs: { id },
+  content,
+});
 
+const item = (id: string, ...content: StoredNode[]): StoredNode => ({
+  type: 'list_item',
+  attrs: { id },
+  content,
+});
+
+describe('DOCE-COLLAB-6.10 DOCE-COLLAB-7.2 an editor deleting across another writer’s suggestion', () => {
   it('admits a deletion from a paragraph into text another writer suggested deleting', () => {
     const { writers, sync, refused, room: shared } = room({ ada: EDITOR, grace: SUGGESTER });
     const { ada, grace } = writers;
@@ -271,6 +272,13 @@ const withGraceInsertion = () => {
   return opened;
 };
 
+const split = (id: string, kind: string, author?: string) => ({
+  id,
+  ...(author ? { author } : {}),
+  suggestionKind: kind,
+  suggestionId: 'c9b81e74',
+});
+
 describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 another writer’s pending suggestion', () => {
   it('admits an editor who may decide typing inside it, which stays the suggester’s', () => {
     const { writers, sync, refused, room: shared } = withGraceInsertion();
@@ -317,12 +325,6 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 another writer’s pending sugge
     const del = { type: 'deletion', attrs: { id: 'c9b81e74', author: 'lin' } };
     const grace = ins('39e285f9', 'grace');
     const lin = ins('c9b81e74', 'lin');
-    const split = (id: string, kind: string, author?: string) => ({
-      id,
-      ...(author ? { author } : {}),
-      suggestionKind: kind,
-      suggestionId: 'c9b81e74',
-    });
     // Lin's pending split of the second paragraph inside Grace's "GRACE ", struck and copied.
     const opened = guardedWriters(
       [
@@ -581,22 +583,22 @@ describe('DOCE-COLLAB-7.4 DOCE-SUGGESTIONS-2.11 typing in one’s own suggestion
   });
 });
 
-describe('DOCE-COLLAB-7.2 Enter right after another writer’s pending format change', () => {
-  // Lin suggests bold on a word; grace, who may only suggest, presses Enter right after it. A
-  // format change's end sticks to what follows it, which the Enter moves into a block of its own.
-  const enterAfter = (word: string) => {
-    const opened = room({ lin: SUGGESTER, grace: SUGGESTER });
-    const { lin, grace } = opened.writers;
-    const from = textAt(lin.state.doc, word);
-    lin.select(from, from + word.length);
-    lin.run(toggleMark(schema.marks.strong as MarkType));
-    opened.sync();
-    grace.select(textAt(grace.state.doc, word) + word.length);
-    grace.key('Enter');
-    opened.sync();
-    return opened;
-  };
+// Lin suggests bold on a word; grace, who may only suggest, presses Enter right after it. A
+// format change's end sticks to what follows it, which the Enter moves into a block of its own.
+const enterAfter = (word: string) => {
+  const opened = room({ lin: SUGGESTER, grace: SUGGESTER });
+  const { lin, grace } = opened.writers;
+  const from = textAt(lin.state.doc, word);
+  lin.select(from, from + word.length);
+  lin.run(toggleMark(schema.marks.strong as MarkType));
+  opened.sync();
+  grace.select(textAt(grace.state.doc, word) + word.length);
+  grace.key('Enter');
+  opened.sync();
+  return opened;
+};
 
+describe('DOCE-COLLAB-7.2 Enter right after another writer’s pending format change', () => {
   it('admits the Enter where text follows the format change in its block', () => {
     const { refused, conflicted, room: shared } = enterAfter('beta');
     expect(refused).toEqual([]);
@@ -640,30 +642,30 @@ describe('DOCE-COLLAB-7.2 Enter right after another writer’s pending format ch
   });
 });
 
-describe('DOCE-COLLAB-7.4 withdrawing one’s own text while another writer’s change reaches it first', () => {
-  // Grace takes back "promptly", which she suggested, while lin suggests deleting it or ada accepts
-  // it; the other change reaches the room first, so grace's withdrawal would take lin's suggestion
-  // away, or delete accepted text, which she may not do: an honest change that no longer merges.
-  const withdrawn = (
-    other: 'lin' | 'ada',
-    meanwhile: (writers: Record<'lin' | 'ada', GuardedWriter>) => void,
-  ) => {
-    const opened = room({
-      [other]: other === 'lin' ? SUGGESTER : EDITOR,
-      grace: SUGGESTER,
-    } as Record<'lin' | 'ada' | 'grace', WriterRights>);
-    const { grace } = opened.writers;
-    grace.select(textAt(grace.state.doc, 'gamma'));
-    grace.type('promptly ');
-    opened.sync();
-    meanwhile(opened.writers);
-    const at = textAt(grace.state.doc, 'promptly');
-    grace.select(at, at + 'promptly'.length);
-    grace.key('Backspace');
-    opened.sync();
-    return opened;
-  };
+// Grace takes back "promptly", which she suggested, while lin suggests deleting it or ada accepts
+// it; the other change reaches the room first, so grace's withdrawal would take lin's suggestion
+// away, or delete accepted text, which she may not do: an honest change that no longer merges.
+const withdrawn = (
+  other: 'lin' | 'ada',
+  meanwhile: (writers: Record<'lin' | 'ada', GuardedWriter>) => void,
+) => {
+  const opened = room({
+    [other]: other === 'lin' ? SUGGESTER : EDITOR,
+    grace: SUGGESTER,
+  } as Record<'lin' | 'ada' | 'grace', WriterRights>);
+  const { grace } = opened.writers;
+  grace.select(textAt(grace.state.doc, 'gamma'));
+  grace.type('promptly ');
+  opened.sync();
+  meanwhile(opened.writers);
+  const at = textAt(grace.state.doc, 'promptly');
+  grace.select(at, at + 'promptly'.length);
+  grace.key('Backspace');
+  opened.sync();
+  return opened;
+};
 
+describe('DOCE-COLLAB-7.4 withdrawing one’s own text while another writer’s change reaches it first', () => {
   it('answers the suggester with a conflict when another suggests deleting it meanwhile', () => {
     const {
       refused,
@@ -697,24 +699,48 @@ describe('DOCE-COLLAB-7.4 withdrawing one’s own text while another writer’s 
   });
 });
 
-describe('DOCE-COLLAB-4.15 DOCE-COLLAB-7.4 typing inside a deletion suggested at the same moment', () => {
-  // Grace suggests deleting "beta gamma" while ada types "NEW " inside it; neither has the other's
-  // change. The shared text carries a format to all it holds between the format's ends, so ada's
-  // text would take Grace's deletion.
-  const typedInside = <Name extends 'ada' | 'grace'>(first: Name) => {
-    const rights =
-      first === 'ada' ? { ada: EDITOR, grace: SUGGESTER } : { grace: SUGGESTER, ada: EDITOR };
-    const opened = room(rights as Record<'ada' | 'grace', WriterRights>);
-    const { ada, grace } = opened.writers;
-    const beta = textAt(grace.state.doc, 'beta');
-    grace.select(beta, beta + 'beta gamma'.length);
-    grace.key('Backspace');
-    ada.select(textAt(ada.state.doc, 'gamma'));
-    ada.type('NEW ');
-    opened.sync();
-    return opened;
-  };
+// Ada sends the paragraph as it was before her deletion, Grace's whole deletion with it.
+const paragraph = (doc: Node) => {
+  const $alpha = doc.resolve(textAt(doc, 'alpha'));
+  return { from: $alpha.start(), to: $alpha.end() };
+};
 
+// An editor deletes "gamma", which Grace suggests deleting, directly, a decision; ada writes text
+// back under the deletion, as undoing that does.
+const restoredUnder = (text: string) => {
+  const opened = room({ ada: EDITOR, grace: SUGGESTER });
+  const { ada, grace } = opened.writers;
+  const beta = textAt(grace.state.doc, 'beta');
+  grace.select(beta, beta + 'beta gamma'.length);
+  grace.key('Backspace');
+  opened.sync();
+  const gamma = textAt(ada.state.doc, 'gamma');
+  const struck = ada.state.doc.nodeAt(gamma)?.marks ?? [];
+  ada.raw(ada.state.tr.delete(gamma, gamma + 'gamma'.length));
+  opened.sync();
+  ada.raw(ada.state.tr.insert(gamma, schema.text(text, struck)));
+  opened.sync();
+  return opened;
+};
+
+// Grace suggests deleting "beta gamma" while ada types "NEW " inside it; neither has the other's
+// change. The shared text carries a format to all it holds between the format's ends, so ada's
+// text would take Grace's deletion.
+const typedInside = <Name extends 'ada' | 'grace'>(first: Name) => {
+  const rights =
+    first === 'ada' ? { ada: EDITOR, grace: SUGGESTER } : { grace: SUGGESTER, ada: EDITOR };
+  const opened = room(rights as Record<'ada' | 'grace', WriterRights>);
+  const { ada, grace } = opened.writers;
+  const beta = textAt(grace.state.doc, 'beta');
+  grace.select(beta, beta + 'beta gamma'.length);
+  grace.key('Backspace');
+  ada.select(textAt(ada.state.doc, 'gamma'));
+  ada.type('NEW ');
+  opened.sync();
+  return opened;
+};
+
+describe('DOCE-COLLAB-4.15 DOCE-COLLAB-7.4 typing inside a deletion suggested at the same moment', () => {
   it('keeps the text outside the deletion when the editor’s change reaches the room first', () => {
     const { writers, refused, conflicted, room: shared } = typedInside('ada');
     expect(refused).toEqual([]);
@@ -726,24 +752,6 @@ describe('DOCE-COLLAB-4.15 DOCE-COLLAB-7.4 typing inside a deletion suggested at
     expect(writers.ada.state.doc.eq(shared() as Node)).toBe(true);
     expect(writers.grace.state.doc.eq(shared() as Node)).toBe(true);
   });
-
-  // An editor deletes "gamma", which Grace suggests deleting, directly, a decision; ada writes text
-  // back under the deletion, as undoing that does.
-  const restoredUnder = (text: string) => {
-    const opened = room({ ada: EDITOR, grace: SUGGESTER });
-    const { ada, grace } = opened.writers;
-    const beta = textAt(grace.state.doc, 'beta');
-    grace.select(beta, beta + 'beta gamma'.length);
-    grace.key('Backspace');
-    opened.sync();
-    const gamma = textAt(ada.state.doc, 'gamma');
-    const struck = ada.state.doc.nodeAt(gamma)?.marks ?? [];
-    ada.raw(ada.state.tr.delete(gamma, gamma + 'gamma'.length));
-    opened.sync();
-    ada.raw(ada.state.tr.insert(gamma, schema.text(text, struck)));
-    opened.sync();
-    return opened;
-  };
 
   // Her own admitted change took that part of Grace's suggestion away, so bringing it back as it
   // was is a restoration (DOCE-COLLAB-7.7). The restored text takes the deletion from Grace's
@@ -778,11 +786,6 @@ describe('DOCE-COLLAB-4.15 DOCE-COLLAB-7.4 typing inside a deletion suggested at
     expect(listSuggestions(opened.room() as Node)).toMatchObject([
       { author: 'grace', deleted: 'beta  ' },
     ]);
-    // Ada sends the paragraph as it was before her deletion, Grace's whole deletion with it.
-    const paragraph = (doc: Node) => {
-      const $alpha = doc.resolve(textAt(doc, 'alpha'));
-      return { from: $alpha.start(), to: $alpha.end() };
-    };
     const was = paragraph(taken);
     const now = paragraph(ada.state.doc);
     ada.raw(ada.state.tr.replace(now.from, now.to, taken.slice(was.from, was.to)));
@@ -892,24 +895,25 @@ describe('DOCE-COLLAB-4.15 an editor joining paragraphs a deletion suggested at 
   });
 });
 
-describe('DOCE-COLLAB-7.4 what stays refused beside text another writer’s change took away', () => {
-  const plainAt = (writer: GuardedWriter, pos: number, text: string) =>
-    writer.raw(writer.state.tr.insertText(text, pos));
-  const seeded = () => {
-    const opened = guardedWriters(
-      [
-        {
-          type: 'paragraph',
-          attrs: { id: 'a0000001' },
-          content: [{ type: 'text', text: 'alpha beta gamma' }],
-        },
-      ],
-      { ada: EDITOR, grace: SUGGESTER },
-    );
-    opened.sync();
-    return opened;
-  };
+const seeded = () => {
+  const opened = guardedWriters(
+    [
+      {
+        type: 'paragraph',
+        attrs: { id: 'a0000001' },
+        content: [{ type: 'text', text: 'alpha beta gamma' }],
+      },
+    ],
+    { ada: EDITOR, grace: SUGGESTER },
+  );
+  opened.sync();
+  return opened;
+};
 
+const plainAt = (writer: GuardedWriter, pos: number, text: string) =>
+  writer.raw(writer.state.tr.insertText(text, pos));
+
+describe('DOCE-COLLAB-7.4 what stays refused beside text another writer’s change took away', () => {
   it('cuts off plain text a suggester types beside another writer’s deleted text', () => {
     const { writers, sync, refused, conflicted, room } = seeded();
     const { ada, grace } = writers;

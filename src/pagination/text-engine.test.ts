@@ -482,6 +482,12 @@ function served(added: string[] = []): ServedFonts {
   };
 }
 
+const make = (template: TemplateFile) =>
+  holdTextEngine({
+    setting: { template: () => template, fonts: Promise.resolve(served()) },
+    changed: () => undefined,
+  });
+
 describe('holdTextEngine', () => {
   it('DOCE-PAGINATION-13.12 records portable template inputs across local font aliases', async () => {
     const portable = {
@@ -491,11 +497,6 @@ describe('holdTextEngine', () => {
         paragraph: { ...BASE_TEMPLATE.styles?.paragraph, font: 'Lab Sans' },
       },
     };
-    const make = (template: TemplateFile) =>
-      holdTextEngine({
-        setting: { template: () => template, fonts: Promise.resolve(served()) },
-        changed: () => undefined,
-      });
     const firstTemplate = aliasTemplateFonts(portable, (font) =>
       font === 'Lab Sans' ? 'Lab Sans de-2' : font,
     );

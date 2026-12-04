@@ -93,6 +93,8 @@ describe('quotes', () => {
   });
 });
 
+const numId = (xml: string) => /<w:numId w:val="(\d+)"\/>/.exec(xml)?.[1];
+
 describe('checklists', () => {
   const checklist = bullets(
     item([paragraph(text('Done'))], true),
@@ -103,7 +105,6 @@ describe('checklists', () => {
   it('DOCE-FORMAT-5.5 shows a checklist item’s box in place of its bullet and strikes a ticked one', () => {
     const parts = written(fileOf(checklist));
     const [done = '', open = '', plain = ''] = paragraphs(parts.get('word/document.xml') ?? '');
-    const numId = (xml: string) => /<w:numId w:val="(\d+)"\/>/.exec(xml)?.[1];
     expect(numId(done)).toBe(numId(open));
     expect(numId(done)).not.toBe(numId(plain));
     expect(done).toContain('<w:t xml:space="preserve">☒ </w:t>');

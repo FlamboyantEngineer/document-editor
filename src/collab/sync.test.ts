@@ -110,6 +110,8 @@ function expectConverged(...editors: HeadlessEditor[]) {
   }
 }
 
+const template = () => BASE_TEMPLATE;
+
 describe('collab sync', () => {
   it('DOCE-COLLAB-4.1 sends typing, splits, marks and attributes both ways', async () => {
     const { a, b, sync } = pair();
@@ -211,7 +213,6 @@ describe('collab sync', () => {
   });
 
   it('DOCE-COLLAB-4.2 sends nothing when it joins a room and nobody edits', async () => {
-    const template = () => BASE_TEMPLATE;
     const plugins = createDocumentEditing(documentSchema, { template, history: false });
     const a = headlessEditor(start(), { plugins });
     const docB = new Doc();
@@ -228,7 +229,6 @@ describe('collab sync', () => {
   });
 
   it('DOCE-COLLAB-4.2 DOCE-FOOTNOTES-2.2 sends nothing back for another writer’s footnote, in any layout', async () => {
-    const template = () => BASE_TEMPLATE;
     const plugins = createDocumentEditing(documentSchema, { template, history: false });
     const a = headlessEditor(start(), { plugins });
     const docB = new Doc();
@@ -481,7 +481,6 @@ describe('collab sync derived writes', () => {
   });
 
   it('DOCE-COLLAB-2.2 DOCE-EDITING-3.3 sends nothing back for a shared change the editing plugins receive', async () => {
-    const template = () => BASE_TEMPLATE;
     const plugins = createDocumentEditing(documentSchema, { template, history: false });
     const a = headlessEditor(start(), { plugins });
     const docB = new Doc();

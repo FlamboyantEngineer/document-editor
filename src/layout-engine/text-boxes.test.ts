@@ -106,13 +106,14 @@ describe('reserved boxes of unbreakable items', () => {
   });
 });
 
+const caption = (hidden: boolean) =>
+  create('table_caption', [
+    ...(hidden ? [documentSchema.text('xx', [mark('deletion', { id: 's1' })])] : []),
+    documentSchema.text('ffffffffff'),
+  ]);
+
 describe('caption labels', () => {
   it('DOCE-PAGINATION-9.11 records a label that ends its line though hidden content starts the caption', () => {
-    const caption = (hidden: boolean) =>
-      create('table_caption', [
-        ...(hidden ? [documentSchema.text('xx', [mark('deletion', { id: 's1' })])] : []),
-        documentSchema.text('ffffffffff'),
-      ]);
     // `Table 1 - ` is 51px: the content goes on the next line, so the label ends its own.
     const plain = laid(caption(false), {}, 'Table 1 - ');
     expect(plain.label).toBe('Table 1 - \n');
@@ -124,32 +125,36 @@ describe('caption labels', () => {
 
 const code = (text: string) => documentSchema.text(text, [mark('code')]);
 
-describe('line widths', () => {
-  // A block's last line is the line it would be before a hard break: Chromium counts the spaces
-  // and tabs that end it in both cases, hanging only those past the room.
-  const atEnd = (
-    children: ProseMirrorNode[],
-    place: { width?: number; align?: 'left' | 'center' | 'right' } = {},
-  ) => {
-    const layout = createTextLayout({ template: BASE_TEMPLATE });
-    const lines = (content: ProseMirrorNode[]) => {
-      const result = layout.layoutText(create('paragraph', content), {
-        width: place.width ?? 400,
-        align: place.align ?? 'center',
-      });
-      if (!result.ok) throw new Error(result.reason);
-      return result.table.lines;
-    };
-    const ending = lines(children);
-    const broken = lines([...children, create('hard_break', []), documentSchema.text('x')]);
-    const line = ending.at(-1);
-    const before = broken.at(-2);
-    return {
-      ending: [line?.from, line?.width, line?.left, line?.end],
-      broken: [before?.from, before?.width, before?.left, 'end'],
-    };
-  };
+const italic = (text: string) => documentSchema.text(text, [mark('em')]);
 
+const bold = (text: string) => documentSchema.text(text, [mark('strong')]);
+
+// A block's last line is the line it would be before a hard break: Chromium counts the spaces
+// and tabs that end it in both cases, hanging only those past the room.
+const atEnd = (
+  children: ProseMirrorNode[],
+  place: { width?: number; align?: 'left' | 'center' | 'right' } = {},
+) => {
+  const layout = createTextLayout({ template: BASE_TEMPLATE });
+  const lines = (content: ProseMirrorNode[]) => {
+    const result = layout.layoutText(create('paragraph', content), {
+      width: place.width ?? 400,
+      align: place.align ?? 'center',
+    });
+    if (!result.ok) throw new Error(result.reason);
+    return result.table.lines;
+  };
+  const ending = lines(children);
+  const broken = lines([...children, create('hard_break', []), documentSchema.text('x')]);
+  const line = ending.at(-1);
+  const before = broken.at(-2);
+  return {
+    ending: [line?.from, line?.width, line?.left, line?.end],
+    broken: [before?.from, before?.width, before?.left, 'end'],
+  };
+};
+
+describe('line widths', () => {
   it('DOCE-PAGINATION-9.4 counts the spaces that end a block, as before a hard break', () => {
     const plain = (text: string) => documentSchema.text(text);
     for (const align of ['left', 'center', 'right'] as const) {
@@ -164,8 +169,6 @@ describe('line widths', () => {
   });
 
   it('DOCE-PAGINATION-9.4 counts the spaces that end a block across elements in other fonts', () => {
-    const bold = (text: string) => documentSchema.text(text, [mark('strong')]);
-    const italic = (text: string) => documentSchema.text(text, [mark('em')]);
     const plain = (text: string) => documentSchema.text(text);
     for (const children of [
       [bold('word '), plain(' ')],
@@ -179,7 +182,6 @@ describe('line widths', () => {
 
   it('DOCE-PAGINATION-9.4 counts the tabs that end a block, as before a hard break', () => {
     const plain = (text: string) => documentSchema.text(text);
-    const bold = (text: string) => documentSchema.text(text, [mark('strong')]);
     const mention = create('mention', [], { userId: 'u1', label: 'A' });
     for (const [children, width] of [
       [[plain('abc \t\t ')], 400],

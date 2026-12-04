@@ -291,12 +291,13 @@ describe('signatures', () => {
   });
 });
 
+const cell = (text: string) => ({
+  type: 'tableCell',
+  content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+});
+
 describe('tables', () => {
   it('DOCE-TABLES-1.8 keeps a table’s rows drawn when only its columns’ ids change', () => {
-    const cell = (text: string) => ({
-      type: 'tableCell',
-      content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
-    });
     const { doc } = readDocumentFile(
       {
         formatVersion: 1,

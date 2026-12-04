@@ -46,6 +46,18 @@ const deletedRun = (text: string) =>
 const alternative = (choice: string, fallback: string) =>
   `<mc:AlternateContent><mc:Choice Requires="w14">${choice}</mc:Choice><mc:Fallback>${fallback}</mc:Fallback></mc:AlternateContent>`;
 
+// A picture drawn at a size in inches, related as `rId<id>`.
+const picture = (id: string, inches: readonly [number, number]) =>
+  `<w:r><w:drawing><wp:inline><wp:extent cx="${String(inches[0] * 914_400)}" cy="${String(inches[1] * 914_400)}"/><wp:docPr id="1" name="p"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:blipFill><a:blip r:embed="rId${id}"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+
+const sym = (font: string, code: string) => `<w:r><w:sym w:font="${font}" w:char="${code}"/></w:r>`;
+
+const item = (text: string, numId: string, ilvl = 0) =>
+  paragraph(
+    run(text),
+    `<w:numPr><w:ilvl w:val="${String(ilvl)}"/><w:numId w:val="${numId}"/></w:numPr>`,
+  );
+
 describe('shapes of Word markup the reader takes in', () => {
   it('DOCE-IMPORT-2.4 leaves out a table with no cell, with a warning, and the document reads', async () => {
     const result = await read(
@@ -278,11 +290,6 @@ describe('shapes of Word markup the reader takes in', () => {
           `<w:style w:type="paragraph" w:styleId="${id ?? ''}"><w:name w:val="${name ?? ''}"/><w:pPr><w:numPr><w:numId w:val="${numId ?? ''}"/></w:numPr></w:pPr></w:style>`,
       )
       .join('');
-    const item = (text: string, numId: string, ilvl = 0) =>
-      paragraph(
-        run(text),
-        `<w:numPr><w:ilvl w:val="${String(ilvl)}"/><w:numId w:val="${numId}"/></w:numPr>`,
-      );
     const styled = (text: string, style: string, ilvl?: number) =>
       paragraph(
         run(text),
@@ -452,8 +459,6 @@ describe('shapes of Word markup the reader takes in', () => {
     });
 
     it('DOCE-IMPORT-2.2 reads symbol-font characters as the characters they show', async () => {
-      const sym = (font: string, code: string) =>
-        `<w:r><w:sym w:font="${font}" w:char="${code}"/></w:r>`;
       const result = await read(
         paragraph(
           [
@@ -496,9 +501,6 @@ describe('shapes of Word markup the reader takes in', () => {
   });
 
   describe('links, breaks and pictures', () => {
-    // A picture drawn at a size in inches, related as `rId<id>`.
-    const picture = (id: string, inches: readonly [number, number]) =>
-      `<w:r><w:drawing><wp:inline><wp:extent cx="${String(inches[0] * 914_400)}" cy="${String(inches[1] * 914_400)}"/><wp:docPr id="1" name="p"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:blipFill><a:blip r:embed="rId${id}"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
     const media = { 'plot.png': new Uint8Array([137, 80, 78, 71]) };
 
     it('DOCE-IMPORT-2.2 points a link to a bookmark at the block it marks, and drops one nothing marks', async () => {

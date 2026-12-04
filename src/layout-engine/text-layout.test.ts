@@ -47,6 +47,12 @@ const layoutWith = (digits: number) =>
     },
   });
 
+const aligned = () => ({ width: 30, height: 60, align: 'top' as const });
+
+const raised = () => ({ width: 30, height: 44, baseline: 44 });
+
+const box = () => ({ width: 30, height: 10 });
+
 describe('createTextLayout', () => {
   it('DOCE-PAGINATION-11.12 lays a paragraph out without the suggestions its markup hides', () => {
     const node = block(
@@ -310,7 +316,6 @@ describe('createTextLayout', () => {
       documentSchema.text('aa', marks),
     ]);
     if (!coded) throw new Error('schema has no paragraph');
-    const box = () => ({ width: 30, height: 10 });
     // One code element: its 3px paddings at its two ends only, around 5px code characters.
     const measured = table(coded, 400, { measureAtom: box });
     expect(measured.lines[0]?.width).toBe(3 + 10 + 30 + 10 + 3);
@@ -331,8 +336,6 @@ describe('createTextLayout', () => {
       },
     };
     const small = () => ({ width: 30, height: 10 });
-    const raised = () => ({ width: 30, height: 44, baseline: 44 });
-    const aligned = () => ({ width: 30, height: 60, align: 'top' as const });
     // The 32px code would take a 48px box; it takes none, so a small object keeps the 18px line.
     expect(table(paragraph, 400, { template, sizeAtom: small }).lines[0]?.height).toBe(18);
     expect(table(paragraph, 400, { template, measureAtom: small }).lines[0]?.height).toBe(18);

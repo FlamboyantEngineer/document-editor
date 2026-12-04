@@ -79,13 +79,14 @@ const imagePaste = (...names: string[]) =>
 
 installEditorDom();
 
+const report = () => screen.getByRole('textbox', { name: 'Report' });
+
 describe('EditorBody', () => {
   it('DOCE-EDITOR-2.2 keeps the chrome inside the editor as the pages start and the layout switches', async () => {
     const user = userEvent.setup();
     const onMount = vi.fn();
     const { rerender } = render(<Harness layout="page" onMount={onMount} />);
     const note = screen.getByRole('textbox', { name: 'Note' });
-    const report = () => screen.getByRole('textbox', { name: 'Report' });
     await waitFor(() => expect(report().querySelector('.pm-page')).toBeInTheDocument());
     const paged = report();
     expect(onMount).toHaveBeenCalledTimes(1);
@@ -110,7 +111,6 @@ describe('EditorBody', () => {
       const user = userEvent.setup();
       const { assets } = createMemoryHost();
       render(<Harness layout={layout} onMount={vi.fn()} assets={assets} />);
-      const report = () => screen.getByRole('textbox', { name: 'Report' });
       if (layout === 'page') {
         await waitFor(() => expect(report().querySelector('.pm-page')).toBeInTheDocument());
       }
