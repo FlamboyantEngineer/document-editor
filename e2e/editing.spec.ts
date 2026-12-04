@@ -231,6 +231,53 @@ test.describe('editing lab', () => {
     await expect(page.locator('.lab-pages p', { hasText: /^# kept$/ })).toHaveCount(1);
   });
 
+  test('DOCE-EDITING-6.1 DOCE-EDITING-2.3 makes a code block of a fence and Enter, and leaves it on a second empty last line', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('editing');
+    await caretIn(scopeConditions(page));
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('```');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('x = 1');
+    for (const key of ['Enter', 'Enter', 'Enter']) await page.keyboard.press(key);
+    await page.keyboard.type('After the code');
+    const code = page.locator('.lab-pages pre', { hasText: 'x = 1' });
+    await expect(code).toHaveCount(1);
+    await expect(code.locator('code')).toHaveText('x = 1');
+    await expect(page.locator('.lab-pages p', { hasText: /^After the code$/ })).toHaveCount(1);
+  });
+
+  test('DOCE-EDITING-2.7 selects a footnote marker with the first Backspace and deletes it with the second', async ({
+    lab,
+    page,
+  }) => {
+    await lab.open('editing');
+    await caretIn(scopeConditions(page));
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('Noted');
+    await page.keyboard.press('ControlOrMeta+Alt+f');
+    await page.keyboard.type('The note');
+    const marker = page.locator('.lab-pages p', { hasText: /^Noted/ }).locator('sup');
+    await expect(marker).toHaveCount(1);
+    await marker.click();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Backspace');
+    await expect(marker).toHaveClass(/ProseMirror-selectednode/);
+    await expect(
+      page.locator('.lab-pages .pm-page-footnotes', { hasText: 'The note' }),
+    ).toHaveCount(1);
+    await page.keyboard.press('Backspace');
+    await expect(marker).toHaveCount(0);
+    await expect(
+      page.locator('.lab-pages .pm-page-footnotes', { hasText: 'The note' }),
+    ).toHaveCount(0);
+    await expect(page.locator('.lab-pages p', { hasText: /^Noted$/ })).toHaveCount(1);
+  });
+
   test('DOCE-EDITING-2.4 joins text across a page break with Backspace, and selects a page break', async ({
     lab,
     page,

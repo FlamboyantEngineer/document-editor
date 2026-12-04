@@ -78,7 +78,7 @@ Verification: `src/engine/document-editing.test.ts`, `src/engine/list-joins.test
 
 ### DOCE-EDITING-2.3 - Enter
 
-Enter shall add a line in code, split a list item, add a paragraph after a selected block, such as a figure, a page break, a rule, a list of contents, a template block or linked code, wherever the block stands, with the caret in it and the block left as it was, lift an empty block out of its parent, or split the text block, in a table cell within the cell, replacing a selected range of text; a split paragraph's new half shall keep its level. A split at the start of a text block, or of a list item, shall keep the element's identity with its content and make the empty block before it the new element, with a fresh id by the writer (`keepIdentityWithContent`), so a referenced heading keeps its id; a block split by the pagination is left to it.
+Enter shall add a line in code, except on a second empty line at the end of a code block, where it takes both empty lines out and adds a paragraph after the code with the caret in it, split a list item, add a paragraph after a selected block, such as a figure, a page break, a rule, a list of contents, a template block or linked code, wherever the block stands, with the caret in it and the block left as it was, lift an empty block out of its parent, or split the text block, in a table cell within the cell, replacing a selected range of text; a split paragraph's new half shall keep its level. A split at the start of a text block, or of a list item, shall keep the element's identity with its content and make the empty block before it the new element, with a fresh id by the writer (`keepIdentityWithContent`), so a referenced heading keeps its id; a block split by the pagination is left to it.
 
 When all section bodies are selected, Enter replaces their contents with a paragraph break in the first body. Shift+Enter puts a hard line break there. Both keep the other bodies empty and preserve every section's page regions (DOCE-EDITING-2.6).
 
@@ -116,10 +116,10 @@ Verification: `src/engine/body-selection.test.ts`, `src/engine/body-inline-comma
 
 ### DOCE-EDITING-2.7 - Objects beside text
 
-At the start of a text block after an object, a table or an atom such as an equation or a figure, Backspace shall select the object instead of joining into it, and Delete at the end of a text block before one likewise; the next press deletes it. A gap cursor stands between objects where no text block is, in the pages' content too, and Enter there adds a paragraph. Mod-Space clears formatting.
+At the start of a text block after an object, a table or an atom such as an equation or a figure, Backspace shall select the object instead of joining into it, and Delete at the end of a text block before one likewise; the next press deletes it. A footnote marker is met the same way: Backspace right after it, or Delete right before it, selects the marker, and the next press deletes it with its note. A gap cursor stands between objects where no text block is, in the pages' content too, and Enter there adds a paragraph. Mod-Space clears formatting.
 
 Implementation: `src/engine/document-editing.ts`, `src/engine/block-keys.ts`
-Verification: `src/engine/document-editing.test.ts`, `src/engine/block-keys.test.ts`
+Verification: `src/engine/document-editing.test.ts`, `src/engine/block-keys.test.ts`, `e2e/editing.spec.ts`
 
 ### DOCE-EDITING-2.8 - Footnote entries
 
@@ -287,10 +287,10 @@ Verification: `src/components/document-editor/plain-paste.test.ts`, `e2e/documen
 
 ### DOCE-EDITING-6.1 - Blocks
 
-Typed at the start of a paragraph, `#` to `######` and a space shall make it a heading of that level, ` ``` ` and a space a code block, with its empty caption before it, `>` and a space a quote, `-`, `+` or `*` and a space a bulleted list, `[ ]` or `[x]` and a space a checklist item, clear or ticked (the plain list item it starts, or else a new bulleted list), and a number, a full stop and a space a numbered list starting at that number, joining a numbered list just before it whose count it carries on. `---` or `___` alone in a paragraph shall make a horizontal rule with an empty paragraph after it, the caret in that paragraph. A heading, a code block or any text block other than a paragraph shall keep what is typed, and so shall a place the new block may not stand, such as a page header. A paragraph converted to a heading by typing keeps its element identity and writer as in DOCE-EDITING-2.1.
+Typed at the start of a paragraph, `#` to `######` and a space shall make it a heading of that level, ` ``` ` and a space a code block, with its empty caption before it, as ` ``` ` alone followed by Enter does, `>` and a space a quote, `-`, `+` or `*` and a space a bulleted list, `[ ]` or `[x]` and a space a checklist item, clear or ticked (the plain list item it starts, or else a new bulleted list), and a number, a full stop and a space a numbered list starting at that number, joining a numbered list just before it whose count it carries on. `---` or `___` alone in a paragraph shall make a horizontal rule with an empty paragraph after it, the caret in that paragraph. A heading, a code block or any text block other than a paragraph shall keep what is typed, and so shall a place the new block may not stand, such as a page header. A paragraph converted to a heading by typing keeps its element identity and writer as in DOCE-EDITING-2.1. Backspace right after a shortcut takes it back to what was typed, ` ``` ` and Enter included.
 
 Implementation: `src/engine/typing-rules.ts`
-Verification: `src/engine/typing-rules.test.ts`
+Verification: `src/engine/typing-rules.test.ts`, `e2e/editing.spec.ts`
 
 ### DOCE-EDITING-6.2 - Marks
 

@@ -165,6 +165,23 @@ describe('Enter in each text block', () => {
     expect(row.child(0).childCount).toBe(2);
     expect(next.selection.$from.node(-1).type.name).toBe('table_cell');
   });
+  it('DOCE-EDITING-2.3 leaves a code block on Enter on its second empty last line', () => {
+    const doc = read([code('x = 1\ny\n\n')]);
+    const next = press(stateAt(doc, positionOf(doc, 'x = 1') + 'x = 1\ny\n\n'.length), 'Enter');
+    expect(outline(next.doc)).toEqual(['code_figure:x = 1\ny', 'paragraph:']);
+    expect(next.selection.$from.parent.type.name).toBe('paragraph');
+  });
+
+  it('DOCE-EDITING-2.3 adds a line in code on Enter on one empty last line, or two not at the end', () => {
+    const one = read([code('x\n')]);
+    expect(outline(press(stateAt(one, positionOf(one, 'x') + 2), 'Enter').doc)).toEqual([
+      'code_figure:x\n\n',
+    ]);
+    const inside = read([code('x\n\ny')]);
+    expect(outline(press(stateAt(inside, positionOf(inside, 'x') + 3), 'Enter').doc)).toEqual([
+      'code_figure:x\n\n\ny',
+    ]);
+  });
 });
 
 describe('Backspace and Delete in each text block', () => {
@@ -207,6 +224,29 @@ describe('Backspace and Delete in each text block', () => {
       (keys[name] as Command)(state, (tr) => (next = next.apply(tr)));
       expect(outline(next.doc)).toEqual(['table_figure:AlphaBeta']);
       expect(next.doc.child(0).child(0).child(1).child(0).child(1).child(0).childCount).toBe(2);
+    }
+  });
+
+  it('DOCE-EDITING-2.7 selects a footnote marker with Backspace after it or Delete before it, then deletes it with its note', () => {
+    const cited: StoredNode = {
+      type: 'paragraph',
+      content: [
+        ...text('Body'),
+        { type: 'footnote', attrs: { id: 'n1' }, content: text('Note') },
+        ...text('After'),
+      ],
+    };
+    const doc = read([cited]);
+    for (const [at, name] of [
+      [positionOf(doc, 'After'), 'Backspace'],
+      [positionOf(doc, 'Body') + 4, 'Delete'],
+    ] as const) {
+      let next = press(stateAt(doc, at), name);
+      expect(next.selection).toBeInstanceOf(NodeSelection);
+      expect((next.selection as NodeSelection).node.type.name).toBe('footnote_reference');
+      expect(next.doc.eq(doc)).toBe(true);
+      next = press(next, name);
+      expect(next.doc.textBetween(0, next.doc.content.size)).toBe('BodyAfter');
     }
   });
 
