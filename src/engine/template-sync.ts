@@ -11,6 +11,7 @@ import {
   type DocumentSection,
   documentSections,
   findTemplateSection,
+  isSectionNode,
   joinDocumentPages,
   type RegionKind,
   sectionAt,
@@ -21,7 +22,7 @@ import {
 import { identityAttributesOf } from '../model/schema/element-attributes.js';
 import { readTemplateParts } from '../model/templates/template-content.js';
 import { footnotesOf, sectionOf } from './document-sections.js';
-import type { EditLockOptions } from './edit-lock.js';
+import { type EditLockOptions, withRangeForm } from './edit-lock.js';
 import { assignElementIds } from './element-ids.js';
 import { citedEntries } from './footnote-model.js';
 import { placeOf } from './section-insertion.js';
@@ -267,20 +268,28 @@ function insertMissing(
 
 /**
  * Whether a position is in a section the template does not let the writer edit; for an edit lock
- * (`createEditLock`), alone or with the host's own locks (`anyLock`).
+ * (`createEditLock`), alone or with the host's own locks (`anyLock`). A run of positions is answered
+ * by the sections it reaches, without resolving each position.
  */
 export function lockedTemplateSections(template: () => TemplateFile): EditLockOptions['isLocked'] {
-  return (doc, pos) => {
-    const section = sectionAt(doc.resolve(pos));
-    if (!section) return false;
-    // A section of the template's follows the template as it is now, whatever it stored when it
-    // was made; any other section follows its own setting.
-    const own = findTemplateSection(template(), section.name);
-    return own ? own.editable === false : section.node.attrs.editable === false;
+  // A section of the template's follows the template as it is now, whatever it stored when it was
+  // made; any other section follows its own setting.
+  const isLockedSection = (node: ProseMirrorNode) => {
+    const own = findTemplateSection(template(), node.attrs.sectionName as string | null);
+    return own ? own.editable === false : node.attrs.editable === false;
   };
-}
-
-/** A lock that holds where any of the locks given holds. */
-export function anyLock(...locks: EditLockOptions['isLocked'][]): EditLockOptions['isLocked'] {
-  return (doc, pos) => locks.some((lock) => lock(doc, pos));
+  const isLocked = (doc: ProseMirrorNode, pos: number) => {
+    const section = sectionAt(doc.resolve(pos));
+    return section !== null && isLockedSection(section.node);
+  };
+  // The positions inside a top-level node are those after its opening token and before its closing one.
+  return withRangeForm(isLocked, (doc, from, to) => {
+    for (let index = 0, pos = 0; index < doc.childCount && pos < to - 1; index += 1) {
+      const node = doc.child(index);
+      const reached = pos + node.nodeSize - 1 >= from;
+      if (reached && isSectionNode(node) && isLockedSection(node)) return true;
+      pos += node.nodeSize;
+    }
+    return false;
+  });
 }

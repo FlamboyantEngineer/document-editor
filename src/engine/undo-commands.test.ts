@@ -73,4 +73,28 @@ describe('undo commands', () => {
     expect(undoCommand(state, dispatch)).toBe(true);
     expect(texts()).toEqual(['Alpha!', 'Beta']);
   });
+
+  it('DOCE-EDITING-4.1 checks an undo against the lock once', () => {
+    // Counts the positions the lock is asked about.
+    let asked = 0;
+    const isLocked = () => {
+      asked += 1;
+      return false;
+    };
+    let state = EditorState.create({
+      doc: parseMarkup('<p>Alpha</p><p>Beta</p>'),
+      plugins: [history(), createEditLock({ isLocked })],
+    });
+    const dispatch = (tr: Transaction) => {
+      state = state.apply(tr);
+    };
+    const strong = state.schema.marks.strong;
+    if (!strong) throw new Error('Missing strong.');
+    dispatch(state.tr.addMark(1, state.doc.content.size - 1, strong.create()));
+    const once = asked;
+    asked = 0;
+    expect(undoCommand(state, dispatch)).toBe(true);
+    expect(state.doc.rangeHasMark(1, 6, strong)).toBe(false);
+    expect(asked).toBe(once);
+  });
 });

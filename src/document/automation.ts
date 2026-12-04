@@ -14,9 +14,9 @@ import {
   type CreatedThread,
 } from '../engine/automation.js';
 import { describeBlocks, type DescribedBlock } from '../engine/automation-read.js';
-import { createEditLock, type EditLockOptions } from '../engine/edit-lock.js';
+import { anyLock, createEditLock, type EditLockOptions } from '../engine/edit-lock.js';
 import { createElementIds } from '../engine/element-ids.js';
-import { anyLock, lockedTemplateSections } from '../engine/template-sync.js';
+import { lockedTemplateSections } from '../engine/template-sync.js';
 import {
   type DocumentFile,
   type DocumentReadProblem,

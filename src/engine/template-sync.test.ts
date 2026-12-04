@@ -10,11 +10,10 @@ import {
   writeDocumentFile,
 } from '../model/index.js';
 import { createDocumentEditing } from './document-editing.js';
-import { createEditLock } from './edit-lock.js';
+import { anyLock, createEditLock } from './edit-lock.js';
 import { listSuggestions } from './suggestion-decisions.js';
 import { suggestTransaction } from './suggestions.js';
 import {
-  anyLock,
   lockedTemplateSections,
   syncTemplateSections,
   templateSectionDrift,

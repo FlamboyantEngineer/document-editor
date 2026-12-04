@@ -48,13 +48,45 @@ interface Range {
  */
 export const editLockKey = new PluginKey<EditLockState>('edit-lock');
 
+// A lock's answer for a run of positions, `from` up to but not including `to`: whether any of them
+// is locked. A lock that knows its own shape answers a whole run at once (`withRangeForm`); any other
+// is asked position by position.
+type RangeLocked = (doc: ProseMirrorNode, from: number, to: number) => boolean;
+
+const rangeForms = new WeakMap<Locked, RangeLocked>();
+
+/**
+ * Gives a lock a way to answer a run of positions at once, which must answer as asking each
+ * position of the run would. Returns the lock.
+ */
+export function withRangeForm(isLocked: Locked, inRange: RangeLocked): Locked {
+  rangeForms.set(isLocked, inRange);
+  return isLocked;
+}
+
+// Whether a lock locks any position from `from` up to but not including `to`.
+function isRunLocked(doc: ProseMirrorNode, run: Range, isLocked: Locked): boolean {
+  const inRange = rangeForms.get(isLocked);
+  if (inRange) return inRange(doc, run.from, run.to);
+  for (let pos = run.from; pos < run.to; pos += 1) {
+    if (isLocked(doc, pos)) return true;
+  }
+  return false;
+}
+
+/** A lock that holds where any of the locks given holds. */
+export function anyLock(...locks: Locked[]): Locked {
+  const any: Locked = (doc, pos) => locks.some((lock) => lock(doc, pos));
+  return withRangeForm(any, (doc, from, to) =>
+    locks.some((lock) => isRunLocked(doc, { from, to }, lock)),
+  );
+}
+
 // A host can lock an individual character or an inline object. A block's opening token
 // also changes that block when a structural step touches only the token.
 function isRangeLocked(doc: ProseMirrorNode, range: Range, isLocked: Locked): boolean {
   const { from, to } = range;
-  for (let pos = from; pos < Math.max(from + 1, to); pos += 1) {
-    if (isLocked(doc, pos)) return true;
-  }
+  if (isRunLocked(doc, { from, to: Math.max(from + 1, to) }, isLocked)) return true;
   return from < to && doc.nodeAt(to - 1)?.isTextblock === true && isLocked(doc, to);
 }
 
@@ -126,9 +158,22 @@ export function touchesLock(tr: Transaction, isLocked: Locked, fromStep = 0): bo
 export const isWritersChange = (tr: Transaction) =>
   tr.getMeta('addToHistory') !== false && isLocalEdit(tr);
 
-/** Whether a lock refuses a transaction: a writer's change that touches a locked position. */
-export const isRefusedBy = (lock: EditLockOptions, tr: Transaction): boolean =>
-  isWritersChange(tr) && touchesLock(tr, lock.isLocked);
+// The writer's changes a lock was asked about and let through, by the lock and how many of their
+// steps it checked, so the plugin's filter asks it only about steps added since.
+const passed = new WeakMap<Transaction, { readonly lock: Locked; readonly steps: number }>();
+
+/**
+ * Whether a lock refuses a transaction: a writer's change that touches a locked position. A change
+ * it lets through is not checked again when it is dispatched, only the steps it takes on after.
+ */
+export function isRefusedBy(lock: EditLockOptions, tr: Transaction): boolean {
+  if (!isWritersChange(tr)) return false;
+  const asked = passed.get(tr);
+  const fromStep = asked?.lock === lock.isLocked ? asked.steps : 0;
+  if (touchesLock(tr, lock.isLocked, fromStep)) return true;
+  passed.set(tr, { lock: lock.isLocked, steps: tr.steps.length });
+  return false;
+}
 
 // The refused undo a transaction leaves: the one it reports, or none once a change the history
 // records gives it another to offer; a change kept out of the history leaves the same one on offer.
