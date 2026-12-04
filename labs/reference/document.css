@@ -2447,6 +2447,16 @@ a.de-contents__entry {
 }
 
 /*
+ * A selected footnote marker, as the first Backspace after it or Delete before it leaves it
+ * (DOCE-EDITING-2.7), is highlighted, so the writer sees what the next press deletes with its note.
+ */
+.de-document-editor .pm-page-content .footnote-reference.ProseMirror-selectednode {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ref-accent, #0969da) 22%, transparent);
+  outline: 2px solid color-mix(in srgb, var(--ref-accent, #0969da) 55%, transparent);
+}
+
+/*
  * A heading inside a list, a table or a quote, at any depth, is text set as a heading: it is
  * neither counted nor numbered (`isStructuralHeading`). A script's output keeps its headings.
  */
