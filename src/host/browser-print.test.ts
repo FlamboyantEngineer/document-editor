@@ -1,0 +1,93 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { DocumentFile } from '../model/format/document-format.js';
+import { browserPrint } from './browser-print.js';
+import type { ExportRequest } from './export-adapters.js';
+
+const CONTENT = { formatVersion: 1, sections: [] } as unknown as DocumentFile;
+
+// An export request whose snapshot names the options it was asked with.
+function request(signal = new AbortController().signal): ExportRequest {
+  return {
+    content: CONTENT,
+    snapshot: (options) =>
+      Promise.resolve(`<title>${options?.title ?? ''}</title>${String(options?.stylesheets)}`),
+    signal,
+  };
+}
+
+// Calls `added` with each frame added to the page, its print given by `print`. jsdom's documents
+// have no font set; a browser's is ready once the frame's fonts have loaded.
+function watchFrames(
+  added: (frame: HTMLIFrameElement) => void,
+  print: (frame: HTMLIFrameElement) => void,
+) {
+  const observer = new MutationObserver((records) => {
+    for (const node of records.flatMap((record) => [...record.addedNodes])) {
+      if (!(node instanceof HTMLIFrameElement) || !node.contentWindow) continue;
+      added(node);
+      node.contentWindow.print = () => print(node);
+      node.contentWindow.focus = () => undefined;
+      const frameDocument = Reflect.get(node.contentWindow, 'Document') as typeof Document;
+      const fonts = { ready: Promise.resolve() };
+      Object.defineProperty(frameDocument.prototype, 'fonts', { value: fonts, configurable: true });
+    }
+  });
+  observer.observe(document.body, { childList: true });
+  return () => observer.disconnect();
+}
+
+// Records the snapshot each frame printed and whether the frame was in the page then; each print
+// blocks, as in Chromium, so it has ended once print returns.
+function blockingPrints() {
+  const printed: string[] = [];
+  const stop = watchFrames(
+    () => undefined,
+    (frame) => {
+      printed.push(`${String(frame.isConnected)} ${frame.srcdoc}`);
+      frame.contentWindow?.dispatchEvent(new Event('afterprint'));
+    },
+  );
+  return { printed, stop };
+}
+
+afterEach(() => {
+  document.body.replaceChildren();
+});
+
+describe('the browser print', () => {
+  it('DOCE-HOST-1.28 prints the snapshot in a hidden frame and removes the frame after', async () => {
+    const frames = blockingPrints();
+    const entry = browserPrint({ snapshot: { title: 'Notes', stylesheets: ['pages.css'] } });
+    expect([entry.id, entry.label]).toEqual(['print', 'Print']);
+    expect(await entry.run(request())).toEqual({ ok: true, value: undefined });
+    frames.stop();
+    expect(frames.printed).toEqual(['true <title>Notes</title>pages.css']);
+    expect(document.querySelector('iframe')).toBeNull();
+  });
+
+  it('DOCE-HOST-1.28 keeps the frame out of reach until a print that does not block ends', async () => {
+    const added: HTMLIFrameElement[] = [];
+    const print = vi.fn();
+    const stop = watchFrames((frame) => added.push(frame), print);
+    await browserPrint().run(request());
+    stop();
+    expect(print).toHaveBeenCalledTimes(1);
+    const [frame] = added;
+    expect(frame?.getAttribute('aria-hidden')).toBe('true');
+    expect(frame?.tabIndex).toBe(-1);
+    expect(frame?.isConnected).toBe(true);
+    frame?.contentWindow?.dispatchEvent(new Event('afterprint'));
+    expect(frame?.isConnected).toBe(false);
+  });
+
+  it('DOCE-HOST-1.28 prints nothing once the editor unmounts', async () => {
+    const frames = blockingPrints();
+    const controller = new AbortController();
+    controller.abort();
+    const result = await browserPrint().run(request(controller.signal));
+    frames.stop();
+    expect(result.ok).toBe(false);
+    expect(frames.printed).toEqual([]);
+    expect(document.querySelector('iframe')).toBeNull();
+  });
+});
