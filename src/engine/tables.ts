@@ -19,6 +19,7 @@ import { Mapping } from 'prosemirror-transform';
 import { TABLE_BORDER_1PX_CLASS } from '../model/index.js';
 import { createTableFigure } from '../model/schema/caption-content.js';
 import { newBlockRange } from './block-place.js';
+import { createCellPaste } from './cell-paste.js';
 import { lineSelection, moveLines, tableAt } from './table-line-moves.js';
 import { appendTransaction, captureTransaction } from './table-parts.js';
 import { createTablePointer } from './table-pointer.js';
@@ -265,6 +266,7 @@ export function createTableEditing({
   return [
     createColumnResize(),
     createRowResize(),
+    createCellPaste(),
     localTableEditing(isRemote),
     createTablePointer(),
     keymap(tableKeys()),

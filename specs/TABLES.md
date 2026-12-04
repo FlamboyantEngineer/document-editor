@@ -70,6 +70,13 @@ When two writers change one table's rows and columns at the same moment, such as
 Implementation: `src/model/table-columns.ts`, `src/engine/element-ids.ts`, `src/engine/object-views.ts`, `src/collab/table-read.ts`, `src/collab/table-diff.ts`, `src/collab/table-replay.ts`, `src/collab/delta.ts`, `src/collab/sync-binding.ts`, `src/collab/undo-log.ts`, `src/collab/undo-inverse.ts`, `src/collab/undo-tables.ts`, `src/collab/guard-positions.ts`
 Verification: `src/collab/table-columns-room.test.ts`, `src/engine/object-views.test.ts`, `e2e/table-selection.spec.ts`, `src/collab/table-columns-guard.test.ts`, `src/collab/table-columns-room-guard.test.ts`, `src/collab/table-columns-undo.test.ts`, `src/collab/sync-convergence.test.ts`, `src/pagination/projection-stranded.test.ts`
 
+### DOCE-TABLES-1.9 - Pasting cells
+
+With the caret in a cell, or cells selected, a paste of cells copied in the editor, or of the cells of one table from elsewhere, such as a spreadsheet's range on the clipboard as HTML, captioned or not, shall paste the cells into the grid from the caret's cell, or into the selected cells, as the table editing pastes cells (growing the table where the cells reach past its last row or column), never nesting a captioned table in the cell (`createCellPaste`, before the table editing). A table pasted outside a table stays a table. Each pasted cell shall take the header state of the place it lands in, whatever it was where it was copied: a header cell where its top left falls in the table's header rows or header columns (`tableHeaders`), a plain cell elsewhere.
+
+Implementation: `src/engine/cell-paste.ts`, `src/engine/tables.ts`
+Verification: `src/engine/cell-paste.test.ts`, `e2e/table-paste.spec.ts`
+
 ## DOCE-TABLES-2 - Table handles in the editor
 
 ### DOCE-TABLES-2.1 - Handles
