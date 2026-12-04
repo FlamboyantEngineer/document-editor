@@ -211,7 +211,7 @@ describe('numbering stress', () => {
       .filter((node) => node.type === 'orderedList')
       .map((list) => Number(list.attrs?.start ?? 1));
     expect(starts).toEqual(
-      expect.arrayContaining([3, 8, 38, 48, 98, 398, 498, 898, 998, 3998, 3999, 7998, 12000]),
+      expect.arrayContaining([3, 8, 38, 48, 98, 398, 498, 898, 998, 3998, 3999, 7998, 12_000]),
     );
     for (const section of ['body', 'annex']) {
       expect([...typesOf(file, section)]).toEqual(expect.arrayContaining(objects));

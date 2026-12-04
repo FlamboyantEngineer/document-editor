@@ -8,10 +8,10 @@ export function stableKey(value: unknown): string {
 }
 
 /** FNV-1a, 32 bits, over a text's UTF-16 units, from `seed`. */
-export function fnv(text: string, seed = 0x811c9dc5): number {
+export function fnv(text: string, seed = 0x81_1c_9d_c5): number {
   let hash = seed;
   for (let index = 0; index < text.length; index += 1) {
-    hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193) >>> 0;
+    hash = Math.imul(hash ^ text.charCodeAt(index), 0x01_00_01_93) >>> 0;
   }
   return hash;
 }

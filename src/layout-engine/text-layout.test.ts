@@ -996,7 +996,7 @@ describe('createTextLayout', () => {
 
   it('DOCE-PAGINATION-9.8 finds ranges in a long line table without reading every line for each call', () => {
     let reads = 0;
-    const lines: LineTable['lines'] = Array.from({ length: 4_096 }, (_, index) => ({
+    const lines: LineTable['lines'] = Array.from({ length: 4096 }, (_, index) => ({
       get from() {
         reads += 1;
         return index * 10;
@@ -1015,6 +1015,6 @@ describe('createTextLayout', () => {
       const offset = page * 300;
       expect(measurement.measure(offset, offset + 21)).toEqual({ height: 36, lines: 3 });
     }
-    expect(reads).toBeLessThan(1_000);
+    expect(reads).toBeLessThan(1000);
   });
 });

@@ -28,7 +28,7 @@ function codePointsOf(cluster: string) {
 
 // A face draws a character its unicode-range holds and its file has a glyph for.
 function hasGlyph({ face, covers }: MatchedFace, code: number) {
-  const drawn = code === 0x2028 || code === 0x2029 ? 0x20 : code;
+  const drawn = code === 0x20_28 || code === 0x20_29 ? 0x20 : code;
   return covers(drawn) && face.glyphOf(drawn) !== null;
 }
 
@@ -98,7 +98,7 @@ export function reserveUnserved(faceSet: FaceSet): ReserveCluster {
     if (matched === undefined) {
       const request = parseFont(font);
       matched = request
-        ? { faces: faceSet.facesFor(request), size: request.size, plain: new Uint8Array(0x10000) }
+        ? { faces: faceSet.facesFor(request), size: request.size, plain: new Uint8Array(0x1_00_00) }
         : null;
       fonts.set(font, matched);
     }

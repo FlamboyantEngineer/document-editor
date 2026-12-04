@@ -122,4 +122,4 @@ export const section = (width: number, height: number, extra = '') =>
   `<w:sectPr>${extra}<w:pgSz w:w="${String(width)}" w:h="${String(height)}"${width > height ? ' w:orient="landscape"' : ''}/><w:pgMar w:top="1440" w:right="1134" w:bottom="1440" w:left="1134" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr>`;
 
 /** An A4 portrait page's section properties. */
-export const A4 = section(11906, 16838);
+export const A4 = section(11_906, 16_838);

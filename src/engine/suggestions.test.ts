@@ -744,7 +744,7 @@ describe('suggestion parts', () => {
   });
 
   it('DOCE-SUGGESTIONS-2.4 groups many distinct part ids in one discussion without exhausting the stack', () => {
-    const count = 50000;
+    const count = 50_000;
     const doc = read({
       type: 'paragraph',
       content: Array.from({ length: count }, (_, index) => ({

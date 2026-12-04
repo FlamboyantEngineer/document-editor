@@ -27,19 +27,19 @@ const { nodes } = documentSchema;
 
 // A document of inline math in a paragraph and a math block, both invalid to the renderer given.
 function docOfMath() {
-  const inline = nodes.math_inline?.create(null, documentSchema.text('\\frac{'));
+  const inline = nodes.math_inline?.create(null, documentSchema.text(String.raw`\frac{`));
   const paragraph = nodes.paragraph?.create(null, [
     documentSchema.text('See '),
     ...(inline ? [inline] : []),
   ]);
-  const block = nodes.math_display?.create(null, documentSchema.text('\\sqrt{'));
+  const block = nodes.math_display?.create(null, documentSchema.text(String.raw`\sqrt{`));
   if (!paragraph || !block) throw new Error('The schema has math');
   const doc = documentSchema.topNodeType.createAndFill(null, [paragraph, block]);
   if (!doc) throw new Error('The document is valid');
   return doc;
 }
 
-const refuse = () => ({ ok: false as const, message: 'Expected group after "\\frac"' });
+const refuse = () => ({ ok: false as const, message: String.raw`Expected group after "\frac"` });
 
 describe('invalid math', () => {
   it('DOCE-OBJECTS-1.7 says invalid math is invalid, inline and as a block, its reason as its title', async () => {
@@ -54,7 +54,7 @@ describe('invalid math', () => {
     await expect.poll(() => block?.getAttribute('data-state')).toBe('invalid');
     expect(inline?.textContent).toBe(DEFAULT_INVALID_MATH_TEXT.inline);
     expect(block?.textContent).toBe(DEFAULT_INVALID_MATH_TEXT.display);
-    expect(inline?.getAttribute('title')).toBe('Expected group after "\\frac"');
+    expect(inline?.getAttribute('title')).toBe(String.raw`Expected group after "\frac"`);
   });
 
   it("DOCE-OBJECTS-1.7 shows the host's own words for invalid math", async () => {
@@ -98,7 +98,7 @@ describe('typeset math kept for static drawings', () => {
       .toEqual({
         state: 'invalid',
         text: DEFAULT_INVALID_MATH_TEXT.inline,
-        message: 'Expected group after "\\frac"',
+        message: String.raw`Expected group after "\frac"`,
       });
   });
 });
@@ -111,7 +111,7 @@ describe('a renderer that does not answer', () => {
       new Promise<{ ok: true; mathml: string }>((resolve) => {
         answer = resolve;
       });
-    const plugins = [createMathViews({ render, timeout: 5_000, timeoutMessage: 'Too slow' })];
+    const plugins = [createMathViews({ render, timeout: 5000, timeoutMessage: 'Too slow' })];
     const inline = nodes.math_inline?.create(null, documentSchema.text('x'));
     const paragraph = nodes.paragraph?.create(null, inline ? [inline] : []);
     const doc = paragraph && documentSchema.topNodeType.createAndFill(null, [paragraph]);
@@ -119,7 +119,7 @@ describe('a renderer that does not answer', () => {
     const state = EditorState.create({ doc, plugins });
     view = new EditorView(document.createElement('div'), { state });
     const drawn = view.dom.querySelector<HTMLElement>('.de-math');
-    await vi.advanceTimersByTimeAsync(4_999);
+    await vi.advanceTimersByTimeAsync(4999);
     expect(drawn?.dataset.state).toBe('pending');
     await vi.advanceTimersByTimeAsync(1);
     expect(drawn?.dataset.state).toBe('invalid');
@@ -169,7 +169,7 @@ describe("the editing's math options", () => {
     vi.useFakeTimers();
     const render = () => new Promise<{ ok: true; mathml: string }>(() => undefined);
     const plugins = createDocumentEditing(documentSchema, {
-      math: { render, timeout: 2_000, timeoutMessage: 'The typesetter is busy' },
+      math: { render, timeout: 2000, timeoutMessage: 'The typesetter is busy' },
     });
     const inline = nodes.math_inline?.create(null, documentSchema.text('x'));
     const paragraph = nodes.paragraph?.create(null, inline ? [inline] : []);
@@ -179,7 +179,7 @@ describe("the editing's math options", () => {
       state: EditorState.create({ doc, plugins }),
     });
     const drawn = view.dom.querySelector<HTMLElement>('.de-math');
-    await vi.advanceTimersByTimeAsync(1_999);
+    await vi.advanceTimersByTimeAsync(1999);
     expect(drawn?.dataset.state).toBe('pending');
     await vi.advanceTimersByTimeAsync(1);
     expect(drawn?.dataset.state).toBe('invalid');

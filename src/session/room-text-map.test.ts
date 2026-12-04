@@ -24,7 +24,7 @@ it('DOCE-SESSION-3.11 keeps UTF-16 offsets across emoji and inline objects', () 
 });
 
 it('DOCE-SESSION-3.11 maps across disjoint replacements around a long repeated run', () => {
-  const text = 'a'.repeat(1_500);
+  const text = 'a'.repeat(1500);
   const previous = Fragment.from(documentSchema.text(`${'X'.repeat(16)}${text}${'Y'.repeat(16)}`));
   const next = Fragment.from(documentSchema.text(`${'P'.repeat(19)}${text}${'Q'.repeat(14)}`));
   const map = mapRoomText(previous, next);
@@ -34,7 +34,7 @@ it('DOCE-SESSION-3.11 maps across disjoint replacements around a long repeated r
 });
 
 it('DOCE-SESSION-3.11 uses one offset for a run inserted beside the caret', () => {
-  const text = 'a'.repeat(1_200);
+  const text = 'a'.repeat(1200);
   const previous = Fragment.from(documentSchema.text(text));
   const next = Fragment.from(documentSchema.text(`12345${text}`));
   expect(mapRoomText(previous, next).map(0)).toBe(5);

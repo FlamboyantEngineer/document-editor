@@ -97,7 +97,7 @@ function cellsText(selection: CellSelection): string {
       const first = place.top === row && place.left === column;
       const cell = table.nodeAt(offset);
       const text = first && cell ? cell.textBetween(0, cell.content.size, ' ') : '';
-      cells.push(text.replace(/[\t\n]/g, ' '));
+      cells.push(text.replaceAll(/[\t\n]/g, ' '));
     }
     lines.push(cells.join('\t'));
   }

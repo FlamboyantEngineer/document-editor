@@ -21,8 +21,8 @@ const widths = [301, 347.25, 389.671875, 412.467, 455, 488.015625, 512.5, 547.98
 function random(seed: number) {
   let state = seed >>> 0;
   return () => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    return state / 4294967296;
+    state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
+    return state / 4_294_967_296;
   };
 }
 
@@ -57,10 +57,10 @@ export function fingerprintLines(
     prepareRichInline(items, { whiteSpace: 'pre-wrap' }),
   );
   const preparedAt = performance.now();
-  let hash = 0x811c9dc5;
+  let hash = 0x81_1c_9d_c5;
   let lines = 0;
   const mix = (value: number) => {
-    hash = Math.imul(hash ^ (value & 0xffff), 0x01000193) >>> 0;
+    hash = Math.imul(hash ^ (value & 0xff_ff), 0x01_00_01_93) >>> 0;
   };
   for (const paragraph of prepared) {
     for (const width of widths) {
@@ -70,7 +70,7 @@ export function fingerprintLines(
         mix(range.end.segmentIndex);
         mix(range.end.graphemeIndex);
       });
-      mix(0xffff);
+      mix(0xff_ff);
     }
   }
   const fingerprint = hash.toString(16).padStart(8, '0');

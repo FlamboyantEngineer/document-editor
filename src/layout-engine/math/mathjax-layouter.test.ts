@@ -32,7 +32,7 @@ describe('DOCE-PAGINATION-12.12 equations laid out and drawn by MathJax', () => 
 
   it('gives a box in pixels from the drawing’s view box, and a drawing of paths and rules', async () => {
     const math = await layouter();
-    const tree = katexTree('\\frac{1}{1 + \\frac{1}{x}}', true);
+    const tree = katexTree(String.raw`\frac{1}{1 + \frac{1}{x}}`, true);
     await math.prepare([tree]);
     const laid = math.layout(tree, true, 16);
     if (!laid) throw new Error('not laid out');
@@ -54,7 +54,7 @@ describe('DOCE-PAGINATION-12.12 equations laid out and drawn by MathJax', () => 
 
   it('names the characters it has no glyph for', async () => {
     const math = await layouter();
-    const tree = katexTree('\\text{日本} x', false);
+    const tree = katexTree(String.raw`\text{日本} x`, false);
     await math.prepare([tree]);
     expect(math.layout(tree, false, 16)?.missing).toBe('日本');
     expect(elements(math.layout(tree, false, 16)?.svg ?? { tag: '', children: [] })).not.toContain(
@@ -92,8 +92,8 @@ describe('DOCE-PAGINATION-12.12 equations laid out and drawn by MathJax', () => 
     try {
       expect(await asyncLoad('host/start.js')).toBe(loaded);
       const [one, other] = await Promise.all([layouter(), layouter()]);
-      const tree = katexTree('\\text{Ж}', false);
-      const second = katexTree('\\text{Ж} + 1', false);
+      const tree = katexTree(String.raw`\text{Ж}`, false);
+      const second = katexTree(String.raw`\text{Ж} + 1`, false);
       await Promise.all([one.prepare([tree, second]), other.prepare([tree])]);
       expect(one.layout(tree, false, 16)).toMatchObject({ missing: '' });
       expect(one.layout(second, false, 16)).toMatchObject({ missing: '' });
@@ -122,7 +122,10 @@ describe('DOCE-PAGINATION-12.12 equations laid out and drawn by MathJax', () => 
       const math = await layouter();
       // MathJax itself loads with the first equation prepared.
       await math.prepare([katexTree('x', false)]);
-      const trees = [katexTree('\\text{Ж} + 2', false), katexTree('\\text{Ж} - 3', true)];
+      const trees = [
+        katexTree(String.raw`\text{Ж} + 2`, false),
+        katexTree(String.raw`\text{Ж} - 3`, true),
+      ];
       const first = math.prepare(trees);
       expect(first).not.toBeNull();
       const before = retries.mock.calls.length;

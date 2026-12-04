@@ -52,7 +52,7 @@ const texts = (nodes: readonly StoredNode[] | undefined) =>
 
 describe('composing imported documents', () => {
   it('DOCE-IMPORT-3.2 composes a wide run of unmatched blocks in order', () => {
-    const content: StoredNode[] = Array.from({ length: 140000 }, () => ({ type: 'paragraph' }));
+    const content: StoredNode[] = Array.from({ length: 140_000 }, () => ({ type: 'paragraph' }));
     content[0] = paragraph('First');
     content[content.length - 1] = paragraph('Last');
     const body = composeDocumentFile(content, { template: TEMPLATE([]), newId: counter() })

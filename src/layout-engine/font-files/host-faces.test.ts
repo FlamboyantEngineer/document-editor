@@ -47,10 +47,10 @@ describe('DOCE-HOST-1.14.2 served faces are checked', () => {
         face({ bytes: new Uint8Array() }),
         face({ style: 'oblique' as FontFaceFile['style'] }),
         face({ weight: 1200 }),
-        face({ bytes: signed(0x774f4632) }),
+        face({ bytes: signed(0x77_4f_46_32) }),
         face({ bytes: undefined as unknown as Uint8Array<ArrayBuffer> }),
-        face({ bytes: signed(0x774f4646) }),
-        face({ bytes: signed(0x00010000) }),
+        face({ bytes: signed(0x77_4f_46_46) }),
+        face({ bytes: signed(0x00_01_00_00) }),
         face({}),
       ],
     });

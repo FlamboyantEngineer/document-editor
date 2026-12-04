@@ -237,7 +237,7 @@ describe('figurePasteHandlers', () => {
       '{\\rtf1{\\*\\shppict{\\pict{\\*\\picprop}\\picw10\\pich10\\pngblip\n' +
       [...pngBytes()].map((byte) => byte.toString(16).padStart(2, '0')).join('') +
       '}}' +
-      '{\\nonshppict{\\pict\\wmetafile8\\picw10 0102}}}';
+      String.raw`{\nonshppict{\pict\wmetafile8\picw10 0102}}}`;
     expect(handlers.handlePaste(view, htmlPasteOf(html, rtf))).toBe(true);
     await vi.waitFor(() => expect(figures(view)).toEqual(['Logo:asset-1']));
     expect(uploaded).toHaveLength(1);

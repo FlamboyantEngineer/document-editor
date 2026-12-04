@@ -60,7 +60,7 @@ export const isPageChrome = (node: ProseMirrorNode) => {
 };
 
 // A block's formatting without its runs' lengths, which change with its text.
-export const withoutLengths = (format: string) => format.replace(/\|\d+:/g, '|');
+export const withoutLengths = (format: string) => format.replaceAll(/\|\d+:/g, '|');
 
 // What a block without an id is known by: a footnote's entry by its footnote, another block by its
 // container, its formatting and its text.

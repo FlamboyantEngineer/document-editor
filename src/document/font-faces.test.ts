@@ -14,8 +14,8 @@ describe('fontFaceRules', () => {
     });
     expect(rules).toBe(
       [
-        `@font-face { font-family: "Times \\"New\\" Roman"; src: url(data:font/woff;base64,${btoa('wOFF\x01\x02\x03')}); font-weight: 700; font-style: italic; font-display: block; }`,
-        `@font-face { font-family: "Arial"; src: url(data:font/woff;base64,${btoa('wOFF\x01\x02\x03')}); font-weight: 400; font-style: normal; unicode-range: U+0-FF; font-display: block; }`,
+        `@font-face { font-family: "Times \\"New\\" Roman"; src: url(data:font/woff;base64,${btoa('wOFF\u0001\u0002\u0003')}); font-weight: 700; font-style: italic; font-display: block; }`,
+        `@font-face { font-family: "Arial"; src: url(data:font/woff;base64,${btoa('wOFF\u0001\u0002\u0003')}); font-weight: 400; font-style: normal; unicode-range: U+0-FF; font-display: block; }`,
       ].join(' '),
     );
   });

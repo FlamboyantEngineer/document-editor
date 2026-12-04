@@ -87,7 +87,7 @@ test.describe('shared room lab', () => {
   }) => {
     await openLab(lab, page);
     // A thirteen-row matrix neither writer's pages have typeset before.
-    const rows = Array.from({ length: 13 }, (_, row) => String(row + 1)).join('\\\\');
+    const rows = Array.from({ length: 13 }, (_, row) => String(row + 1)).join(String.raw`\\`);
     await typeAfter(page, 'Ada', 'Startup conditions', ` $\\begin{matrix}${rows}\\end{matrix}$ `);
     for (const name of ['Ada', 'Grace']) {
       const math = editor(page, name).locator('.de-math', { has: page.locator('mtable') });

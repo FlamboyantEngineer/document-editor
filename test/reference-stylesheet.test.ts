@@ -73,7 +73,7 @@ describe('optional reference presentation', () => {
 // the last combinator or list separator outside parentheses.
 function hasSubjects(css: string): string[] {
   const subjects: string[] = [];
-  const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const text = css.replaceAll(/\/\*[\s\S]*?\*\//g, '');
   for (let at = text.indexOf(':has('); at >= 0; at = text.indexOf(':has(', at + 5)) {
     let depth = 0;
     let start = at;

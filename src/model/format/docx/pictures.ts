@@ -62,7 +62,7 @@ function dataBytes(address: string): Uint8Array | null {
   const body = address.slice(match[0].length);
   try {
     return (match[1] ?? '').toLowerCase().endsWith(';base64')
-      ? Uint8Array.from(atob(body.replace(/\s+/g, '')), (char) => char.charCodeAt(0))
+      ? Uint8Array.from(atob(body.replaceAll(/\s+/g, '')), (char) => char.charCodeAt(0))
       : new TextEncoder().encode(decodeURIComponent(body));
   } catch {
     return null;

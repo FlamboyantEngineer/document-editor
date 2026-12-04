@@ -287,7 +287,7 @@ test.describe('paged projection spike', () => {
     await caretAtBreak(page, 'end');
     await expect
       .poll(async () => (await canonical(page)).before)
-      .toMatch(new RegExp(`${end.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
+      .toMatch(new RegExp(`${end.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)}$`));
     await compose(['n', 'に'], 'に');
     await expect.poll(async () => (await canonical(page)).before).toMatch(/ に$/);
     await expect(page.locator('.lab-pages').getByText('に')).toHaveCount(1);

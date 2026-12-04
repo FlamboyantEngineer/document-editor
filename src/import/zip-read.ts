@@ -38,13 +38,13 @@ interface Entry {
   readonly offset: number;
 }
 
-const END_OF_DIRECTORY = 0x06054b50;
-const DIRECTORY_ENTRY = 0x02014b50;
-const LOCAL_HEADER = 0x04034b50;
+const END_OF_DIRECTORY = 0x06_05_4b_50;
+const DIRECTORY_ENTRY = 0x02_01_4b_50;
+const LOCAL_HEADER = 0x04_03_4b_50;
 
 // The offset of the end-of-central-directory record, searched from the end past any comment.
 function endOfDirectory(view: DataView): number {
-  for (let at = view.byteLength - 22; at >= Math.max(0, view.byteLength - 22 - 0xffff); at -= 1) {
+  for (let at = view.byteLength - 22; at >= Math.max(0, view.byteLength - 22 - 0xff_ff); at -= 1) {
     if (
       view.getUint32(at, true) === END_OF_DIRECTORY &&
       at + 22 + view.getUint16(at + 20, true) === view.byteLength
@@ -166,17 +166,17 @@ async function readEntry(bytes: Uint8Array, entry: Entry, budget: Budget): Promi
 // ZIP stores the CRC-32 of each part's uncompressed bytes (the reflected IEEE polynomial).
 const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, byte) => {
   let crc = byte;
-  for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+  for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ (crc & 1 ? 0xed_b8_83_20 : 0);
   return crc;
 });
 
 function checksum(bytes: Uint8Array): number {
-  let crc = 0xffffffff;
+  let crc = 0xff_ff_ff_ff;
   for (let at = 0; at < bytes.length; at += 1) {
     const index = (crc ^ (bytes[at] ?? 0)) & 0xff;
     crc = (crc >>> 8) ^ (CRC_TABLE[index] ?? 0);
   }
-  return (crc ^ 0xffffffff) >>> 0;
+  return (crc ^ 0xff_ff_ff_ff) >>> 0;
 }
 
 /**

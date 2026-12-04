@@ -16,7 +16,7 @@ function collect(value: unknown, families: Set<string>): void {
   if (!value || typeof value !== 'object') return;
   for (const [key, child] of Object.entries(value)) {
     if (key === 'font' && typeof child === 'string') {
-      const names = splitFontFamilies(child).map((token) => token.replace(/^["']|["']$/gu, ''));
+      const names = splitFontFamilies(child).map((token) => token.replaceAll(/^["']|["']$/gu, ''));
       for (const name of names.filter(Boolean)) families.add(name);
     } else collect(child, families);
   }

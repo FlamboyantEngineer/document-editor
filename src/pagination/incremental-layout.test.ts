@@ -38,8 +38,8 @@ const nodes = (pages: readonly (readonly LayoutBlock[])[]) =>
 function random(seed: number) {
   let value = seed;
   return () => {
-    value = (value * 1103515245 + 12345) % 2147483648;
-    return value / 2147483648;
+    value = (value * 1_103_515_245 + 12_345) % 2_147_483_648;
+    return value / 2_147_483_648;
   };
 }
 
@@ -203,7 +203,7 @@ describe('incremental layout', () => {
   });
 
   it('DOCE-PAGINATION-5.5 looks up a long paragraph’s continuation without scanning every old part', () => {
-    const count = 2_048;
+    const count = 2048;
     const paragraph: LayoutBlock = {
       node: documentSchema.node('paragraph', null, documentSchema.text('x'.repeat(count))),
       height: count,

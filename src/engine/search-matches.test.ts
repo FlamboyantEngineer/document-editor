@@ -43,7 +43,7 @@ describe('MatchList', () => {
       const index = matches.findIndex(passes);
       return index < 0 ? matches.length : index;
     };
-    for (const pos of [0, 1, 2, 3, 4, 2560, 2561, 9_999, 10_000]) {
+    for (const pos of [0, 1, 2, 3, 4, 2560, 2561, 9999, 10_000]) {
       expect(firstStartingAt(list, pos)).toBe(first((match) => match.from >= pos));
       expect(firstEndingAt(list, pos)).toBe(first((match) => match.to >= pos));
     }

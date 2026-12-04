@@ -61,7 +61,7 @@ export function objectNumbers(doc: ProseMirrorNode, template: TemplateFile): Obj
   };
 }
 
-const css = (value: string) => `"${value.replace(/["\\]/gu, (char) => `\\${char}`)}"`;
+const css = (value: string) => `"${value.replaceAll(/["\\]/gu, (char) => `\\${char}`)}"`;
 
 // Map from inside each equation. In a repeated header use the original row's position, even if
 // the equation is itself inside a nested table in that header.

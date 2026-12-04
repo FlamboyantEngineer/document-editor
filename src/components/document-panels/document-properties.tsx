@@ -186,7 +186,7 @@ function styleOf(context: EditorContext, block: ProseMirrorNode | null): string 
   if (!block) return null;
   if (block.type.name === 'heading') return context.labels.heading(Number(block.attrs.level));
   if (block.type.name === 'paragraph') return context.labels.paragraph;
-  return block.type.name.replace(/_/g, ' ');
+  return block.type.name.replaceAll('_', ' ');
 }
 
 // What the selection's rows show of the block at the caret: its style, element id and author.

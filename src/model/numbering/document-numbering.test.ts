@@ -50,7 +50,7 @@ describe('document numbering content', () => {
   });
 
   it('DOCE-NUMBERING-2.4 escapes authored text for a quoted CSS string in a style element', () => {
-    expect(escapeCssContent('a"b\\c\n</style>')).toBe('a\\"b\\\\c\\A \\3C /style\\3E ');
+    expect(escapeCssContent('a"b\\c\n</style>')).toBe(String.raw`a\"b\\c\A \3C /style\3E `);
     expect(escapeCssContent('')).toBe('');
   });
 

@@ -30,7 +30,7 @@ const LOSSY: Readonly<Record<string, string>> = {
 };
 
 // Spaces at line ends, where the writer leaves the ones around content it does not write.
-const trimmed = (markdown: string) => markdown.replace(/ +$/gm, '');
+const trimmed = (markdown: string) => markdown.replaceAll(/ +$/gm, '');
 
 // Images at an address the test's host knows are 320 by 240 pixels.
 const SIZES: MarkdownReadOptions = { imageSize: () => ({ width: 320, height: 240 }) };
@@ -166,7 +166,7 @@ describe('reading Markdown', () => {
         '',
         '| Day | Rain |',
         '| --- | ---: |',
-        '| Mon | 4 \\| 5 |',
+        String.raw`| Mon | 4 \| 5 |`,
         '',
         '![Plot](plot.png)',
         '',

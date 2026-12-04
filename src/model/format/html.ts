@@ -167,9 +167,9 @@ function dropReviewMarkup(body: HTMLElement) {
  */
 export function cleanWordHtml(html: string, owner: Document): string {
   const stripped = html
-    .replace(/<!--\[if[\s\S]*?<!\[endif\]-->/gi, '')
-    .replace(/<!\[if !supportLists\]>|<!\[endif\]>/gi, '')
-    .replace(/<\/?o:p>/gi, '');
+    .replaceAll(/<!--\[if[\s\S]*?<!\[endif\]-->/gi, '')
+    .replaceAll(/<!\[if !supportLists\]>|<!\[endif\]>/gi, '')
+    .replaceAll(/<\/?o:p>/gi, '');
   const body = inertBody(stripped, owner);
   for (const element of body.querySelectorAll('style, meta, link, xml, script, title'))
     element.remove();

@@ -78,7 +78,7 @@ function quoted(argument: string, document: DocumentFile | null): string | null 
   const match = /^(['"`])(.*)\1$/.exec(argument.trim());
   if (!match) return null;
   const read = document ? values(document) : null;
-  return (match[2] ?? '').replace(/\$\{\s*(document\.\w+)\s*\}/g, (all, name: string) =>
+  return (match[2] ?? '').replaceAll(/\$\{\s*(document\.\w+)\s*\}/g, (all, name: string) =>
     read ? (read[name as keyof typeof read] ?? all) : all,
   );
 }
@@ -87,7 +87,7 @@ function quoted(argument: string, document: DocumentFile | null): string | null 
 function tableRows(argumentList: string, document: DocumentFile | null): string[][] | null {
   const strings = argumentList.match(/(['"`])(?:(?!\1).)*\1/g) ?? [];
   const rest = strings.reduce((left, string) => left.replace(string, ''), argumentList);
-  if (strings.length === 0 || rest.replace(/[\s,]/g, '')) return null;
+  if (strings.length === 0 || rest.replaceAll(/[\s,]/g, '')) return null;
   return strings.map((string) =>
     (quoted(string, document) ?? '').split('|').map((cell) => cell.trim()),
   );

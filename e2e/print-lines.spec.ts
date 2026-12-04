@@ -51,11 +51,11 @@ const printOf = (page: Page, kind: Print) =>
     new URL('build/reference.css', page.url()).href,
   ] as const);
 
-const squash = (text: string) => text.replace(/\s+/gu, ' ').trim();
+const squash = (text: string) => text.replaceAll(/\s+/gu, ' ').trim();
 
 // Poppler in stream order can omit inferred spaces beside a separately painted emoji.
 const squashEmojiSpaces = (text: string) =>
-  squash(text).replace(/\s*(\p{Extended_Pictographic})\s*/gu, '$1');
+  squash(text).replaceAll(/\s*(\p{Extended_Pictographic})\s*/gu, '$1');
 
 /**
  * What a print of the pages draws against the computed lines: each page's computed lines missing

@@ -12,9 +12,9 @@ describe('DOCE-PAGINATION-9.2 layout units', () => {
 
   it('scales by 64 as exactly as by its inverse, so each rounding is what its caller wrote', () => {
     let state = 9;
-    for (let round = 0; round < 10000; round += 1) {
-      state = (state * 1664525 + 1013904223) >>> 0;
-      const value = (state / 4294967296) * 400 - 20;
+    for (let round = 0; round < 10_000; round += 1) {
+      state = (state * 1_664_525 + 1_013_904_223) >>> 0;
+      const value = (state / 4_294_967_296) * 400 - 20;
       // The math layouter's and the code gutter's own formulas, before the module.
       expect(ceilUnit(value)).toBe(Math.ceil(value * 64 - 1e-9) / 64);
       expect(downToUnit(value)).toBe(Math.floor(value * 64) / 64);

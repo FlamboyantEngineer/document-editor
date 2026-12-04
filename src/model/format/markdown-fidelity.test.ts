@@ -180,11 +180,11 @@ describe('writeMarkdown fidelity', () => {
     ];
     expect(written(content, { values })).toBe(
       [
-        'Garden \\*log\\*',
+        String.raw`Garden \*log\*`,
         '',
         'By  & team',
         '',
-        'Title: Garden \\*log\\*, owner: {{document.owner}}',
+        String.raw`Title: Garden \*log\*, owner: {{document.owner}}`,
         '',
       ].join('\n'),
     );

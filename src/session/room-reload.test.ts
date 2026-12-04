@@ -174,7 +174,7 @@ const stateOf = (session: DocumentSession) => {
 const plainText = (node: EditorState['doc']) => node.textContent;
 const textOf = (state: EditorState) => state.doc.textBetween(0, state.doc.content.size, ' ');
 // The text with one space between blocks however deep they sit, as in a table cell.
-const wordsOf = (state: EditorState) => textOf(state).replace(/\s+/g, ' ');
+const wordsOf = (state: EditorState) => textOf(state).replaceAll(/\s+/g, ' ');
 
 // An editor on the session's state that takes each state the session shows, as `DocumentEditor`.
 function mount(session: DocumentSession) {
@@ -669,7 +669,7 @@ describe('a room that refuses a change for its merge', () => {
 
     room.providerOf('bob')?.disconnect();
     moveItem(adaView, 'One', 'after intro');
-    await vi.waitFor(() => expect(roomText(room)?.replace(/\s+/g, ' ')).toBe('Intro One Two'));
+    await vi.waitFor(() => expect(roomText(room)?.replaceAll(/\s+/g, ' ')).toBe('Intro One Two'));
     moveItem(bobView, 'One', 'end');
     room.providerOf('bob')?.connect();
 
@@ -726,7 +726,7 @@ describe('a room that refuses a change for its merge', () => {
     const bobView = mount(bob);
     room.providerOf('bob')?.disconnect();
     moveItem(adaView, 'One', 'after intro');
-    await vi.waitFor(() => expect(roomText(room)?.replace(/\s+/g, ' ')).toContain('Intro One'));
+    await vi.waitFor(() => expect(roomText(room)?.replaceAll(/\s+/g, ' ')).toContain('Intro One'));
     moveItem(bobView, 'One', 'end');
     room.providerOf('bob')?.connect();
     // Carol's suggestion keeps its text, so the writer is not cut off.
@@ -759,6 +759,6 @@ describe('a room that refuses a change for its merge', () => {
     const kept = 'Third First IntroOneTwo';
     await vi.waitFor(() => expect(plainText(stateOf(bob).doc)).toBe(kept));
     await vi.waitFor(() => expect(plainText(adaView.state.doc)).toBe(kept));
-    expect(roomText(room)?.replace(/\s+/g, '')).toBe(kept.replace(/\s+/g, ''));
+    expect(roomText(room)?.replaceAll(/\s+/g, '')).toBe(kept.replaceAll(/\s+/g, ''));
   });
 });

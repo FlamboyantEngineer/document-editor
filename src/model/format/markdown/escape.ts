@@ -2,18 +2,21 @@
 // they are: the characters Markdown reads as formatting escaped, code fenced by a longer run of
 // backticks than it holds, and addresses written so a space or a parenthesis cannot end them.
 
-const escapeEntities = (value: string) => value.replace(/&(?=#?\w+;)/g, '\\&');
+const escapeEntities = (value: string) => value.replaceAll(/&(?=#?\w+;)/g, String.raw`\&`);
 
 /**
  * Escapes the characters Markdown would read as formatting or math, an entity it would decode, and
  * a double brace that would open a variable.
  */
 export const escapeText = (value: string): string =>
-  escapeEntities(value.replace(/([\\`*_[\]<>|~$])/g, '\\$1')).replace(/\{(?=\{)/g, '\\{');
+  escapeEntities(value.replaceAll(/([\\`*_[\]<>|~$])/g, String.raw`\$1`)).replaceAll(
+    /\{(?=\{)/g,
+    String.raw`\{`,
+  );
 
 /** Inline math's source between dollar signs: a dollar sign no backslash escapes, escaped. */
 export const mathText = (source: string): string =>
-  source.replace(/\\[\s\S]|\$/g, (found) => (found === '$' ? '\\$' : found));
+  source.replaceAll(/\\[\s\S]|\$/g, (found) => (found === '$' ? String.raw`\$` : found));
 
 /**
  * Escapes what Markdown would read at the start of a line as a block: a heading (`# `), a list item
@@ -22,12 +25,12 @@ export const mathText = (source: string): string =>
  */
 export const escapeLineStart = (line: string): string =>
   line
-    .replace(/^(\s*)(#{1,6}(?:\s|$)|[-+](?:\s|$)|-{3,}\s*$|=+\s*$)/, '$1\\$2')
-    .replace(/^(\s*\d{1,9})([.)])(?=\s|$)/, '$1\\$2');
+    .replace(/^(\s*)(#{1,6}(?:\s|$)|[-+](?:\s|$)|-{3,}\s*$|=+\s*$)/, String.raw`$1\$2`)
+    .replace(/^(\s*\d{1,9})([.)])(?=\s|$)/, String.raw`$1\$2`);
 
 /** Escapes a heading's closing run of number signs, which Markdown would drop. */
 export const escapeHeadingEnd = (value: string): string =>
-  value.replace(/(^|\s)(#+)(\s*)$/, '$1\\$2$3');
+  value.replace(/(^|\s)(#+)(\s*)$/, String.raw`$1\$2$3`);
 
 // The longest run of backticks in a value.
 function longestBackticks(value: string): number {
@@ -62,10 +65,10 @@ export function codeFence(code: string, language: string): string {
 export const linkAddress = (value: string): string =>
   escapeEntities(
     value
-      .replace(/[\s\\\p{Cc}]/gu, (character) => encodeURIComponent(character))
-      .replace(/[()]/g, '\\$&'),
+      .replaceAll(/[\s\\\p{Cc}]/gu, (character) => encodeURIComponent(character))
+      .replaceAll(/[()]/g, String.raw`\$&`),
   );
 
 /** A link's title as Markdown writes it after the address, quoted. */
 export const linkTitle = (value: string): string =>
-  ` "${escapeEntities(value.replace(/(["\\])/g, '\\$1'))}"`;
+  ` "${escapeEntities(value.replaceAll(/(["\\])/g, String.raw`\$1`))}"`;

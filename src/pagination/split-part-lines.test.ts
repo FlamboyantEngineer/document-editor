@@ -19,11 +19,11 @@ const schema = createDocumentSchema();
 function random(seed: number) {
   let state = seed >>> 0;
   return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
+    state = (state + 0x6d_2b_79_f5) >>> 0;
     let t = state;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
   };
 }
 
@@ -95,7 +95,7 @@ function randomBlock(seed: number): ProseMirrorNode {
 
 const aligned = (alignment: string) =>
   JSON.parse(
-    JSON.stringify(BASE_TEMPLATE).replace(/"alignment":"left"/gu, `"alignment":"${alignment}"`),
+    JSON.stringify(BASE_TEMPLATE).replaceAll('"alignment":"left"', `"alignment":"${alignment}"`),
   ) as typeof BASE_TEMPLATE;
 
 const engineFor = (alignment: string) => createPagesTextEngine({ template: aligned(alignment) });
@@ -213,7 +213,7 @@ describe('split parts on the whole block’s lines, in a served font', () => {
     'DOCE-PAGINATION-3.7 lays each part out on the whole block’s lines, a soft hyphen counted (%s)',
     (alignment) => {
       const template = JSON.parse(
-        JSON.stringify(aligned(alignment)).replace(
+        JSON.stringify(aligned(alignment)).replaceAll(
           /"(?:Arial|Courier New)"/gu,
           JSON.stringify(FAMILY),
         ),

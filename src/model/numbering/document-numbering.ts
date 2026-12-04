@@ -51,13 +51,13 @@ export function buildDisabledNumberingStyle(): NumberingStyleConfig {
  */
 export function escapeCssContent(text: string): string {
   return text
-    .replace(/\\/g, '\\\\')
-    .replace(/"/g, '\\"')
-    .replace(/\n/g, '\\A ')
-    .replace(/\r/g, '\\D ')
-    .replace(/\f/g, '\\C ')
-    .replace(/</g, '\\3C ')
-    .replace(/>/g, '\\3E ');
+    .replaceAll('\\', String.raw`\\`)
+    .replaceAll('"', String.raw`\"`)
+    .replaceAll('\n', String.raw`\A `)
+    .replaceAll('\r', String.raw`\D `)
+    .replaceAll('\f', String.raw`\C `)
+    .replaceAll('<', String.raw`\3C `)
+    .replaceAll('>', String.raw`\3E `);
 }
 
 const quoted = (value: string) => `"${escapeCssContent(value)}"`;

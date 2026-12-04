@@ -16,7 +16,7 @@ describe('DOCE-PAGINATION-12.1 widths from the font files', () => {
   it('measures the reference text to the recorded fingerprint', async () => {
     const { createContext, problems } = await measurer();
     expect(fingerprintWidths(measureReference(createContext()))).toBe(WIDTHS_FINGERPRINT);
-    expect([...problems.missingGlyphs]).toEqual([0x2026]);
+    expect([...problems.missingGlyphs]).toEqual([0x20_26]);
   });
 
   it('breaks the seeded paragraphs where every machine breaks them', async () => {
@@ -47,7 +47,7 @@ describe('DOCE-PAGINATION-12.2 Canvas words', () => {
     // The box cuts the word: no kerning reaches across it.
     const alone = context.measureText('a').width + context.measureText('b').width;
     expect(context.measureText('a☃b').width).toBeCloseTo(alone + 16, 4);
-    expect([...problems.missingGlyphs]).toEqual([0x2603]);
+    expect([...problems.missingGlyphs]).toEqual([0x26_03]);
   });
 
   it('DOCE-PAGINATION-12.4 DOCE-PAGINATION-14.4 reserves an em for each cluster no served face draws whole', async () => {
@@ -73,10 +73,10 @@ describe('DOCE-PAGINATION-12.2 Canvas words', () => {
     reserve('\u0628', context.font);
     reserve('\u0628', context.font);
     reserve('a', context.font);
-    expect(told).toEqual([0x2603, 0x0628]);
+    expect(told).toEqual([0x26_03, 0x06_28]);
     stop();
     reserve('\u062a', context.font);
-    expect(told).toEqual([0x2603, 0x0628]);
+    expect(told).toEqual([0x26_03, 0x06_28]);
   });
 
   it('DOCE-PAGINATION-12.4 reserves nothing for a line feed or a tab, which lines lay out as white space', async () => {
@@ -174,7 +174,7 @@ describe('DOCE-PAGINATION-12.2 scripts, emoji and fallback', () => {
     // A text presentation of an emoji only the color face has, and a letter with two marks that
     // no face has together: the browser draws both from a system font.
     context.measureText('☺︎ q\u0323\u0307');
-    expect([...problems.missingGlyphs].sort((a, b) => a - b)).toEqual([0x307, 0x263a]);
+    expect([...problems.missingGlyphs].sort((a, b) => a - b)).toEqual([0x3_07, 0x26_3a]);
   });
 });
 

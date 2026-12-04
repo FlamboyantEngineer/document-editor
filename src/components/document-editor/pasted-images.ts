@@ -106,9 +106,9 @@ function rtfPictures(rtf: string): File[] {
     // its control words, such as its size, are left out.
     const digits = group
       .slice(1, -1)
-      .replace(/\{[^{}]*\}/g, '')
-      .replace(/\\[a-z]+-?\d*\s?/gi, '')
-      .replace(/[^\da-fA-F]/g, '');
+      .replaceAll(/\{[^{}]*\}/g, '')
+      .replaceAll(/\\[a-z]+-?\d*\s?/gi, '')
+      .replaceAll(/[^\da-fA-F]/g, '');
     if (!type || !digits) continue;
     const bytes = new Uint8Array(Math.floor(digits.length / 2));
     for (let index = 0; index < bytes.length; index += 1) {

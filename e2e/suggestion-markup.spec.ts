@@ -57,7 +57,7 @@ async function shownBy(page: Page, html: string) {
     })
     .toBeGreaterThan(0);
   const result = await shown.evaluate(() => ({
-    text: document.body.innerText.replace(/\s+/gu, ' '),
+    text: document.body.innerText.replaceAll(/\s+/gu, ' '),
     marked: document.querySelectorAll('ins, del').length,
   }));
   await shown.close();
@@ -110,7 +110,7 @@ test.describe('DOCE-PAGINATION-11.12 suggestions as the markup shows them', () =
       if (markup === 'all') expect(marked).toBeGreaterThan(0);
       else expect(marked).toBe(0);
       const pdf = await printed(page, html);
-      expectShown(pdf.texts.join(' ').replace(/\s+/gu, ' '), markup);
+      expectShown(pdf.texts.join(' ').replaceAll(/\s+/gu, ' '), markup);
     }
   });
 
@@ -125,8 +125,8 @@ test.describe('DOCE-PAGINATION-11.12 suggestions as the markup shows them', () =
       // The viewer draws its pages in an effect after it takes the new layout, so its text is read
       // until it shows the new markup's.
       await expect(async () => {
-        expectShown((await viewer.innerText()).replace(/\s+/gu, ' '), markup);
-      }).toPass({ timeout: 5_000 });
+        expectShown((await viewer.innerText()).replaceAll(/\s+/gu, ' '), markup);
+      }).toPass({ timeout: 5000 });
       const snapshot = await page.evaluate(
         ([shown, href]) =>
           window.regressionLab.snapshot({ markup: shown, stylesheets: [href] }) ?? '',
@@ -135,7 +135,7 @@ test.describe('DOCE-PAGINATION-11.12 suggestions as the markup shows them', () =
       expectShown((await shownBy(page, snapshot)).text, markup);
     }
     // The editor's own pages keep showing every suggestion after each layout for another markup.
-    expectShown((await editorPages(page).first().innerText()).replace(/\s+/gu, ' '), 'all');
+    expectShown((await editorPages(page).first().innerText()).replaceAll(/\s+/gu, ' '), 'all');
   });
 
   test('DOCE-EDITOR-6.16 the editor in a markup hides thread-only suggestions on its pages', async ({
@@ -143,7 +143,7 @@ test.describe('DOCE-PAGINATION-11.12 suggestions as the markup shows them', () =
   }) => {
     await open(page, '&markup=final');
     const pages = editorPages(page);
-    expectShown((await pages.first().innerText()).replace(/\s+/gu, ' '), 'final');
+    expectShown((await pages.first().innerText()).replaceAll(/\s+/gu, ' '), 'final');
   });
 });
 

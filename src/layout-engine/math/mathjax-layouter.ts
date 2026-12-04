@@ -94,8 +94,8 @@ function isolatedSvg(SVG: typeof SvgOutput, font: MathJaxStix2Font) {
 }
 
 const escapeText = (text: string) =>
-  text.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;');
-const escapeAttribute = (text: string) => escapeText(text).replace(/"/gu, '&quot;');
+  text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+const escapeAttribute = (text: string) => escapeText(text).replaceAll('"', '&quot;');
 
 /** A math tree as MathML markup, MathJax's input. */
 export function mathMarkup(tree: MathTree | string): string {

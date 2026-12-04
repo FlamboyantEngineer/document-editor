@@ -42,7 +42,7 @@ export function clusterStart(block: ProseMirrorNode, at: number, min = 0): numbe
 function characterBefore(text: string, index: number): string | null {
   if (index < 1) return null;
   const unit = text.charCodeAt(index - 1);
-  if (unit < 0xdc00 || unit > 0xdfff) return text.charAt(index - 1);
+  if (unit < 0xdc_00 || unit > 0xdf_ff) return text.charAt(index - 1);
   return index >= 2 ? text.slice(index - 2, index) : null;
 }
 
@@ -60,7 +60,7 @@ export function clusterEnd(block: ProseMirrorNode, at: number, max = block.conte
     // The boundary after the cluster stands only when the window holds the whole character after
     // it: a cluster that reaches the window's end, or half a pair before it, may go on past it.
     const after = text.charCodeAt(first.segment.length);
-    const half = after >= 0xd800 && after <= 0xdbff && first.segment.length + 1 === text.length;
+    const half = after >= 0xd8_00 && after <= 0xdb_ff && first.segment.length + 1 === text.length;
     if (to === max || (first.segment.length < text.length && !half)) {
       return at + first.segment.length;
     }

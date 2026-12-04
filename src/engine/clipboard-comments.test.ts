@@ -22,7 +22,7 @@ let ids = 0;
 // A paragraph with an element id of its own, as targets name blocks by them.
 const paragraph = (...content: StoredNode[]): StoredNode => ({
   type: 'paragraph',
-  attrs: { id: (0xabcd0000 + (ids += 1)).toString(16) },
+  attrs: { id: (0xab_cd_00_00 + (ids += 1)).toString(16) },
   content,
 });
 

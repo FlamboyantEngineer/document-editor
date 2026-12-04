@@ -95,7 +95,8 @@ test.describe('a fonts adapter replaced while the editor shows', () => {
     expect(await textWidth(page, '.lab-document-editor')).toBeCloseTo(freshWidth ?? 0, 1);
     // Only the new adapter's faces are in the document: four of each served family.
     const arial = await page.evaluate(
-      () => [...document.fonts].filter((face) => face.family.replace(/"/gu, '') === 'Arial').length,
+      () =>
+        [...document.fonts].filter((face) => face.family.replaceAll('"', '') === 'Arial').length,
     );
     expect(arial).toBe(4);
   });

@@ -122,7 +122,9 @@ type RunChildReader = (
 const text: RunChildReader = (element, reading, marks) => {
   const all = element.children.filter((child) => typeof child === 'string').join('');
   const raw =
-    element.attrs['xml:space'] === 'preserve' ? all : all.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '');
+    element.attrs['xml:space'] === 'preserve'
+      ? all
+      : all.replaceAll(/^[ \t\r\n]+|[ \t\r\n]+$/g, '');
   return [textNode(shownText(raw, reading.open.run, reading.warnings), marks)];
 };
 

@@ -49,7 +49,7 @@ describe('HTML interchange', () => {
     const clean = cleanWordHtml(WORD, document);
     expect(clean).not.toMatch(/Mso|mso-|o:p|<style/);
     expect(clean).toContain('style="color:red"');
-    expect(clean.replace(/\s+/g, '')).toContain(
+    expect(clean.replaceAll(/\s+/g, '')).toContain(
       '<ul><li><p>One</p><ul><li><p>Nested</p></li></ul></li><li><p>Two</p></li></ul>',
     );
   });
@@ -58,7 +58,7 @@ describe('HTML interchange', () => {
     const item = (list: string, marker: string, text: string) =>
       `<p class="MsoListParagraph" style="mso-list:${list}"><span style="mso-list:Ignore">${marker}</span>${text}</p>`;
     const lists = (...items: string[]) =>
-      cleanWordHtml(`<body>${items.join('')}</body>`, document).replace(/\s+/g, '');
+      cleanWordHtml(`<body>${items.join('')}</body>`, document).replaceAll(/\s+/g, '');
     // A bulleted list, then a numbered one, then another numbered one that starts again.
     expect(
       lists(

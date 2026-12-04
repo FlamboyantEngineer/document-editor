@@ -16,11 +16,11 @@ export const WORD_NAMESPACES =
  */
 export function escapeXml(value: string): string {
   return value
-    .replace(/[^\P{Cc}\t\n\r]|[￾￿]/gu, '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replaceAll(/[^\P{Cc}\t\n\r]|[￾￿]/gu, '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
 }
 
 // CSS pixels in a length, or null for one that is not an absolute length.
@@ -78,7 +78,7 @@ const GENERIC_FONTS: Readonly<Record<string, string>> = {
 /** The font family Word uses for a template font: its first family, a generic one named. */
 export function toWordFont(font: unknown): string | null {
   if (typeof font !== 'string') return null;
-  const first = font.split(',')[0]?.replace(/["']/g, '').trim() ?? '';
+  const first = font.split(',')[0]?.replaceAll(/["']/g, '').trim() ?? '';
   if (!first) return null;
   return GENERIC_FONTS[first.toLowerCase()] ?? first;
 }

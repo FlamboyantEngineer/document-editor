@@ -26,7 +26,7 @@ function insertBefore(properties: string, element: string, after: RegExp): strin
 
 // Written blocks with each paragraph that sets no such property given one, in its place.
 function setParagraphs(xml: string, element: string, after: RegExp): string {
-  return xml.replace(/<w:p>(<w:pPr>.*?<\/w:pPr>)?/g, (_paragraph, properties?: string) =>
+  return xml.replaceAll(/<w:p>(<w:pPr>.*?<\/w:pPr>)?/g, (_paragraph, properties?: string) =>
     properties
       ? `<w:p>${insertBefore(properties, element, after)}`
       : `<w:p><w:pPr>${element}</w:pPr>`,
@@ -50,7 +50,7 @@ const AFTER_STRIKE =
 /** Written runs with each run that is not struck through struck through, as a ticked item's. */
 export function strikeRuns(xml: string): string {
   const element = '<w:strike/>';
-  return xml.replace(/<w:r>(<w:rPr>.*?<\/w:rPr>)?/g, (_run, properties?: string) =>
+  return xml.replaceAll(/<w:r>(<w:rPr>.*?<\/w:rPr>)?/g, (_run, properties?: string) =>
     properties
       ? `<w:r>${insertBefore(properties, element, AFTER_STRIKE)}`
       : `<w:r><w:rPr>${element}</w:rPr>`,
@@ -60,7 +60,7 @@ export function strikeRuns(xml: string): string {
 /** Written blocks with each run that sets no color of its own, and is no link, in a color. */
 export function colorRuns(xml: string, color: string): string {
   const element = `<w:color w:val="${color}"/>`;
-  return xml.replace(/<w:r>(<w:rPr>.*?<\/w:rPr>)?/g, (run, properties?: string) => {
+  return xml.replaceAll(/<w:r>(<w:rPr>.*?<\/w:rPr>)?/g, (run, properties?: string) => {
     if (!properties) return `<w:r><w:rPr>${element}</w:rPr>`;
     if (properties.includes('<w:rStyle w:val="Hyperlink"/>')) return run;
     return `<w:r>${insertBefore(properties, element, AFTER_COLOR)}`;
@@ -144,7 +144,7 @@ export function indentBlocks(xml: string, amount: number): string {
   return byTables(
     xml,
     (part) =>
-      part.replace(
+      part.replaceAll(
         /<w:p>(<w:pPr>.*?<\/w:pPr>)?/g,
         (_paragraph, properties?: string) =>
           `<w:p>${indented(properties ?? '<w:pPr></w:pPr>', amount)}`,

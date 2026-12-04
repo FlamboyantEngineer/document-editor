@@ -128,8 +128,11 @@ describe('script output builders', () => {
       { name: 'math_inline', marks: [], attrs: undefined },
       { name: 'mention', marks: [], attrs: undefined },
     ]);
-    const [equation] = readStoredContent([buildScriptEquation('\\frac{a}{b}')], schema);
-    expect([equation?.type.name, equation?.textContent]).toEqual(['math_display', '\\frac{a}{b}']);
+    const [equation] = readStoredContent([buildScriptEquation(String.raw`\frac{a}{b}`)], schema);
+    expect([equation?.type.name, equation?.textContent]).toEqual([
+      'math_display',
+      String.raw`\frac{a}{b}`,
+    ]);
   });
 
   it('DOCE-OBJECTS-4.5 sets a table out: fitted, stub, alignment, widths, rules, spans and cells of paragraphs', () => {

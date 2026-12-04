@@ -149,7 +149,7 @@ export function layoutInputs(input: {
 export function layoutInputsKey(inputs: LayoutInputs): string {
   const names = Object.keys(inputs).sort() as (keyof LayoutInputs)[];
   const text = names.map((name) => `${name}=${inputs[name]}`).join('\n');
-  return `${String(LAYOUT_KEY_VERSION)}-${hashText(text)}${hashText(text, 0x050c5d1f)}`;
+  return `${String(LAYOUT_KEY_VERSION)}-${hashText(text)}${hashText(text, 0x05_0c_5d_1f)}`;
 }
 
 /** The layout rules the engine sizes nodes by: the host's, else the library's own (`LAYOUT_RULES`). */

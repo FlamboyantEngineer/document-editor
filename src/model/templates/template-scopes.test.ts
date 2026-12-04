@@ -104,7 +104,7 @@ describe('template footnotes and captions', () => {
       buildFootnoteCssVarEntries(settings, { Brand: '"Brand", sans-serif' }),
     );
     expect(entries).toMatchObject({
-      '--doc-footnote-numbering-suffix': '"\\""',
+      '--doc-footnote-numbering-suffix': String.raw`"\""`,
       '--doc-footnote-separator-thickness': '0px',
       '--doc-footnote-spacing-to-content': '12pt',
       '--doc-footnote-marker-font-family': 'inherit',

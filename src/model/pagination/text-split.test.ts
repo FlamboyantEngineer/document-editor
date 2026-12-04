@@ -385,7 +385,7 @@ describe('text splits', () => {
   });
 
   it('DOCE-PAGINATION-9.8 splits only the fitting lines of a long paragraph across repeated fragments', () => {
-    const count = 4_096;
+    const count = 4096;
     let reads = 0;
     const lines = Array.from({ length: count }, (_, index) => ({
       get from() {
@@ -411,7 +411,7 @@ describe('text splits', () => {
     for (let page = 1; page <= 64; page += 1) {
       expect(plan(page * 16)).toMatchObject({ end: 16, next: 16, headHeight: 20 });
     }
-    expect(reads).toBeLessThan(3_000);
+    expect(reads).toBeLessThan(3000);
   });
 
   it('DOCE-PAGINATION-9.8 keeps an exact fit after a fragment with a much taller line', () => {

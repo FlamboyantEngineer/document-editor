@@ -96,7 +96,7 @@ export function scopeStyles(template: TemplateFile, scope: StyleScope): ScopedSt
 export function applyScopedStyles(xml: string, scoped: ScopedStyles): string {
   const { ids } = scoped;
   if (!ids.size) return xml;
-  const styled = xml.replace(/<w:pStyle w:val="([^"]+)"\/>/g, (element, id: string) => {
+  const styled = xml.replaceAll(/<w:pStyle w:val="([^"]+)"\/>/g, (element, id: string) => {
     const scopedId = ids.get(id);
     return scopedId ? `<w:pStyle w:val="${scopedId}"/>` : element;
   });
@@ -104,7 +104,7 @@ export function applyScopedStyles(xml: string, scoped: ScopedStyles): string {
   if (!normal) return styled;
   const style = `<w:pStyle w:val="${normal}"/>`;
   return styled
-    .replace(/<w:p\/>/g, `<w:p><w:pPr>${style}</w:pPr></w:p>`)
-    .replace(/<w:p>(?!<w:pPr>)/g, `<w:p><w:pPr>${style}</w:pPr>`)
-    .replace(/<w:p><w:pPr>(?!<w:pStyle )/g, `<w:p><w:pPr>${style}`);
+    .replaceAll('<w:p/>', `<w:p><w:pPr>${style}</w:pPr></w:p>`)
+    .replaceAll(/<w:p>(?!<w:pPr>)/g, `<w:p><w:pPr>${style}</w:pPr>`)
+    .replaceAll(/<w:p><w:pPr>(?!<w:pStyle )/g, `<w:p><w:pPr>${style}`);
 }

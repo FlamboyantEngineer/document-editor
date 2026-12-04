@@ -70,8 +70,8 @@ function parseUnicodeRange(range: string | undefined): (codePoint: number) => bo
   if (!range) return () => true;
   const spans = range.split(',').map((part) => {
     const [from = '0', to] = part.trim().replace(/^U\+/iu, '').split('-');
-    const low = Number.parseInt(from.replace(/\?/gu, '0'), 16);
-    const high = Number.parseInt((to ?? from).replace(/\?/gu, 'F'), 16);
+    const low = Number.parseInt(from.replaceAll('?', '0'), 16);
+    const high = Number.parseInt((to ?? from).replaceAll('?', 'F'), 16);
     return [low, high] as const;
   });
   return (codePoint) => spans.some(([low, high]) => codePoint >= low && codePoint <= high);

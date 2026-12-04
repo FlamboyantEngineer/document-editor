@@ -3,8 +3,8 @@
 
 export function normalizeCaptionText(value: unknown): string {
   return String(value ?? '')
-    .replace(/[\r\n\t]+/g, ' ')
-    .replace(/\s+/g, ' ')
+    .replaceAll(/[\r\n\t]+/g, ' ')
+    .replaceAll(/\s+/g, ' ')
     .trim();
 }
 

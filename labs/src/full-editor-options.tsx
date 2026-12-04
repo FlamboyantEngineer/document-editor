@@ -233,7 +233,7 @@ export function sampleBlocks(): StoredNode[] {
         text(' and the '),
         abbreviation('glossary-psu-2', 'PSU', 'Programmable supply unit'),
         text('. The margin is '),
-        { type: 'math', attrs: { source: '\\frac{1}{' } },
+        { type: 'math', attrs: { source: String.raw`\frac{1}{` } },
         text(', and each station must recieve the log.'),
       ],
     },

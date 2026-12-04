@@ -25,7 +25,7 @@ export function createShownFootnotes(): ShownFootnotes {
       ids.add(id);
       // Two FNV-1a hashes of the id, from different offsets.
       sum = (sum + fnv(id)) >>> 0;
-      mixed = (mixed ^ fnv(id, 0x01000193)) >>> 0;
+      mixed = (mixed ^ fnv(id, 0x01_00_01_93)) >>> 0;
     },
     get key() {
       return ids.size ? `${String(ids.size)}:${sum.toString(16)}:${mixed.toString(16)}` : '';

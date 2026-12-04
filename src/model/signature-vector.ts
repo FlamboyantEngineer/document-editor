@@ -29,7 +29,7 @@ export const SIGNATURE_VECTOR_LIMITS = Object.freeze({
   maxPaths: 512,
   maxSinglePathLength: 16 * 1024,
   maxTotalPathLength: 64 * 1024,
-  maxViewBoxDimension: 10000,
+  maxViewBoxDimension: 10_000,
   maxStrokeWidth: 1000,
 });
 
@@ -156,7 +156,11 @@ export function normalizeSignatureVector(value: unknown): SignatureVector | null
 }
 
 const escapeMarkup = (value: string) =>
-  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
 
 /**
  * A signature vector as SVG markup, drawn in `currentColor` as the editor draws it, for print and

@@ -70,10 +70,10 @@ export function measureReference(measurer: Measurer): Record<string, number> {
 
 /** A short fingerprint of the widths: FNV-1a over each key and the width's float64 bits. */
 export function fingerprintWidths(widths: Readonly<Record<string, number>>): string {
-  let hash = 0x811c9dc5;
+  let hash = 0x81_1c_9d_c5;
   const bits = new DataView(new ArrayBuffer(8));
   const mix = (byte: number) => {
-    hash = Math.imul(hash ^ byte, 0x01000193) >>> 0;
+    hash = Math.imul(hash ^ byte, 0x01_00_01_93) >>> 0;
   };
   for (const key of Object.keys(widths).sort()) {
     for (const unit of key) mix(unit.charCodeAt(0) & 0xff);

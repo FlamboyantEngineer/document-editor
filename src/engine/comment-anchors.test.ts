@@ -45,7 +45,7 @@ function anchored(doc: Node, anchors: readonly (readonly [number, number, string
 function random(seed: number) {
   let value = seed;
   return (below: number) => {
-    value = (value * 1103515245 + 12345) % 2147483648;
+    value = (value * 1_103_515_245 + 12_345) % 2_147_483_648;
     return value % below;
   };
 }

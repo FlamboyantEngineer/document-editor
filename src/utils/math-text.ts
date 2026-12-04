@@ -22,7 +22,7 @@ function tokenText(node: MathNode, inToken: boolean): string {
 
 /** The text typeset MathML kept as a tree draws, its white space left out. */
 export function mathTreeText(tree: MathNode): string {
-  return tokenText(tree, false).replace(/\s+/gu, '');
+  return tokenText(tree, false).replaceAll(/\s+/gu, '');
 }
 
 /** How many grapheme clusters `text` holds; at least one, so empty math keeps a box. */

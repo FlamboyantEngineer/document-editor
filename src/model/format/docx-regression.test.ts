@@ -184,7 +184,7 @@ describe.each(documents)('the regression document $name in Word', ({ file }) => 
     }
     const names = file.sections.map((section) => section.name ?? '');
     expect(parts.get('word/settings.xml')).toContain(
-      `w:val="${JSON.stringify(names).replace(/"/g, '&quot;')}"`,
+      `w:val="${JSON.stringify(names).replaceAll('"', '&quot;')}"`,
     );
   });
 

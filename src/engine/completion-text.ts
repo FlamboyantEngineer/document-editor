@@ -86,7 +86,7 @@ function overlapWithAfter(text: string, after: string): number {
 export function normalizeCompletion(answer: string, request: CompletionContext): string {
   const [line = ''] = answer.split(/\r\n|\r|\n|\u2028|\u2029/u);
   // eslint-disable-next-line no-control-regex -- the control characters are what it removes
-  let text = line.replace(/\t/g, ' ').replace(/[\u0000-\u001f\u007f]/g, '');
+  let text = line.replaceAll('	', ' ').replaceAll(/[\u0000-\u001f\u007f]/g, '');
   if (/\s$/u.test(request.before)) text = text.trimStart();
   text = text.slice(0, text.length - overlapWithAfter(text, request.after));
   if (/^\s/u.test(request.after)) text = text.trimEnd();

@@ -186,7 +186,7 @@ function changesOf(content: readonly StoredNode[]): Change[] {
   return [...changes.values()];
 }
 
-const quoted = (value: string) => `"${escapeText(value.replace(/\s+/g, ' ').trim())}"`;
+const quoted = (value: string) => `"${escapeText(value.replaceAll(/\s+/g, ' ').trim())}"`;
 
 function changeLine({ inserted, deleted, formatted }: Change): string {
   if (inserted && deleted) return `Replace ${quoted(deleted)} with ${quoted(inserted)}`;

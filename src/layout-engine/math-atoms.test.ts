@@ -105,7 +105,7 @@ describe('math atoms sized from their layout', () => {
   });
 
   it('DOCE-PAGINATION-12.10 lays a display equation and its tag out apart', () => {
-    const equation = display('x \\tag{1}');
+    const equation = display(String.raw`x \tag{1}`);
     const tagged: MathTree = {
       tag: 'math',
       attrs: { display: 'block' },
@@ -138,7 +138,7 @@ describe('math atoms sized from their layout', () => {
                 },
               ],
             },
-            { tag: 'annotation', attrs: {}, children: ['x \\tag{1}'] },
+            { tag: 'annotation', attrs: {}, children: [String.raw`x \tag{1}`] },
           ],
         },
       ],

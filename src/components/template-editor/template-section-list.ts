@@ -11,8 +11,8 @@ export function sectionNameOf(text: string): string {
   return text
     .trim()
     .toLowerCase()
-    .replace(/[^a-z0-9_]+/g, '_')
-    .replace(/^_+|_+$/g, '');
+    .replaceAll(/[^a-z0-9_]+/g, '_')
+    .replaceAll(/^_+|_+$/g, '');
 }
 
 /** A name no section of the template has yet: `section_` and the first free number. */

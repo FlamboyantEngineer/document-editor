@@ -31,7 +31,7 @@ const pr = (name: string, values: Record<string, string>) =>
 
 describe('Word equations read as LaTeX', () => {
   it.each([
-    ['fraction', `<m:f>${arg('num', r('a'))}${arg('den', r('b'))}</m:f>`, '\\frac{a}{b}'],
+    ['fraction', `<m:f>${arg('num', r('a'))}${arg('den', r('b'))}</m:f>`, String.raw`\frac{a}{b}`],
     [
       'linear fraction',
       `<m:f>${pr('fPr', { type: 'lin' })}${arg('num', r('a+1'))}${arg('den', r('b'))}</m:f>`,
@@ -40,7 +40,7 @@ describe('Word equations read as LaTeX', () => {
     [
       'stacked without a bar',
       `<m:f>${pr('fPr', { type: 'noBar' })}${arg('num', r('n'))}${arg('den', r('k'))}</m:f>`,
-      '\\genfrac{}{}{0pt}{}{n}{k}',
+      String.raw`\genfrac{}{}{0pt}{}{n}{k}`,
     ],
     ['superscript', `${r('E=m')}<m:sSup>${e(r('c'))}${arg('sup', r('2'))}</m:sSup>`, 'E=mc^2'],
     ['subscript', `<m:sSub>${e(r('x'))}${arg('sub', r('i+1'))}</m:sSub>`, 'x_{i+1}'],
@@ -57,78 +57,82 @@ describe('Word equations read as LaTeX', () => {
     [
       'square root',
       `<m:rad>${pr('radPr', { degHide: '1' })}<m:deg/>${e(r('y'))}</m:rad>`,
-      '\\sqrt{y}',
+      String.raw`\sqrt{y}`,
     ],
-    ['cube root', `<m:rad>${arg('deg', r('3'))}${e(r('y'))}</m:rad>`, '\\sqrt[3]{y}'],
+    ['cube root', `<m:rad>${arg('deg', r('3'))}${e(r('y'))}</m:rad>`, String.raw`\sqrt[3]{y}`],
     [
       'sum',
       `<m:nary>${pr('naryPr', { chr: '∑' })}${arg('sub', r('i=1'))}${arg('sup', r('n'))}${e(r('i'))}</m:nary>`,
-      '\\sum_{i=1}^n i',
+      String.raw`\sum_{i=1}^n i`,
     ],
     [
       'integral by default',
       `<m:nary>${arg('sub', r('0'))}${arg('sup', r('∞'))}${e(r('f(x)dx'))}</m:nary>`,
-      '\\int_0^\\infty f(x)dx',
+      String.raw`\int_0^\infty f(x)dx`,
     ],
     [
       'brackets with a separator',
       `<m:d>${pr('dPr', { begChr: '[', endChr: ']', sepChr: ',' })}${e(r('a'))}${e(r('b'))}</m:d>`,
-      '\\left[ a , b \\right]',
+      String.raw`\left[ a , b \right]`,
     ],
-    ['parentheses by default', `<m:d>${e(r('x'))}</m:d>`, '\\left( x \\right)'],
+    ['parentheses by default', `<m:d>${e(r('x'))}</m:d>`, String.raw`\left( x \right)`],
     [
       'set braces',
       `<m:d>${pr('dPr', { begChr: '{', endChr: '}' })}${e(r('x'))}</m:d>`,
-      '\\left\\{ x \\right\\}',
+      String.raw`\left\{ x \right\}`,
     ],
-    ['hat by default', `<m:acc>${e(r('x'))}</m:acc>`, '\\hat{x}'],
-    ['vector', `<m:acc>${pr('accPr', { chr: '⃗' })}${e(r('v'))}</m:acc>`, '\\vec{v}'],
-    ['overline', `<m:bar>${pr('barPr', { pos: 'top' })}${e(r('z'))}</m:bar>`, '\\overline{z}'],
-    ['underline by default', `<m:bar>${e(r('z'))}</m:bar>`, '\\underline{z}'],
+    ['hat by default', `<m:acc>${e(r('x'))}</m:acc>`, String.raw`\hat{x}`],
+    ['vector', `<m:acc>${pr('accPr', { chr: '⃗' })}${e(r('v'))}</m:acc>`, String.raw`\vec{v}`],
+    [
+      'overline',
+      `<m:bar>${pr('barPr', { pos: 'top' })}${e(r('z'))}</m:bar>`,
+      String.raw`\overline{z}`,
+    ],
+    ['underline by default', `<m:bar>${e(r('z'))}</m:bar>`, String.raw`\underline{z}`],
     [
       'limit',
       `<m:limLow>${e(r('lim', '<m:sty m:val="p"/>'))}${arg('lim', r('x→0'))}</m:limLow>`,
-      '\\lim_{x\\to0}',
+      String.raw`\lim_{x\to0}`,
     ],
     [
       'over',
       `<m:limUpp>${e(r('=', ''))}${arg('lim', r('def', '<m:sty m:val="p"/>'))}</m:limUpp>`,
-      '\\overset{\\mathrm{def}}{=}',
+      String.raw`\overset{\mathrm{def}}{=}`,
     ],
-    ['brace below', `<m:groupChr>${e(r('a+b'))}</m:groupChr>`, '\\underbrace{a+b}'],
+    ['brace below', `<m:groupChr>${e(r('a+b'))}</m:groupChr>`, String.raw`\underbrace{a+b}`],
     [
       'matrix',
       `<m:m><m:mr>${e(r('a'))}${e(r('b'))}</m:mr><m:mr>${e(r('c'))}${e(r('d'))}</m:mr></m:m>`,
-      '\\begin{matrix} a & b \\\\ c & d \\end{matrix}',
+      String.raw`\begin{matrix} a & b \\ c & d \end{matrix}`,
     ],
     [
       'function',
       `<m:func><m:fName>${r('sin', '<m:sty m:val="p"/>')}</m:fName>${e(r('θ'))}</m:func>`,
-      '\\sin\\theta',
+      String.raw`\sin\theta`,
     ],
-    ['boxed', `<m:borderBox>${e(r('x'))}</m:borderBox>`, '\\boxed{x}'],
+    ['boxed', `<m:borderBox>${e(r('x'))}</m:borderBox>`, String.raw`\boxed{x}`],
     [
       'Greek and operators',
       r('α≤β±γ×δ≠ε'),
-      '\\alpha\\leq\\beta\\pm\\gamma\\times\\delta\\neq\\epsilon',
+      String.raw`\alpha\leq\beta\pm\gamma\times\delta\neq\epsilon`,
     ],
-    ['letters after a command', r('πr'), '\\pi r'],
+    ['letters after a command', r('πr'), String.raw`\pi r`],
     ['mathematical italic letters', r('𝑥+𝑦'), 'x+y'],
-    ['characters LaTeX reads as its own', r('50% &amp; #1_a'), '50\\%\\&\\#1\\_a'],
-    ['plain text', r('if x &gt; 0', '<m:nor/>'), '\\text{if x > 0}'],
+    ['characters LaTeX reads as its own', r('50% &amp; #1_a'), String.raw`50\%\&\#1\_a`],
+    ['plain text', r('if x &gt; 0', '<m:nor/>'), String.raw`\text{if x > 0}`],
     [
       'plain text with characters LaTeX reads',
       r('5% &amp; $_', '<m:nor/>'),
-      '\\text{5\\% \\& \\$\\_}',
+      String.raw`\text{5\% \& \$\_}`,
     ],
-    ['double-struck letters', r('R', '<m:scr m:val="double-struck"/>'), '\\mathbb{R}'],
-    ['script letters', r('L', '<m:scr m:val="script"/>'), '\\mathcal{L}'],
+    ['double-struck letters', r('R', '<m:scr m:val="double-struck"/>'), String.raw`\mathbb{R}`],
+    ['script letters', r('L', '<m:scr m:val="script"/>'), String.raw`\mathcal{L}`],
     [
       'equation array aligned at its ampersands',
       `<m:eqArr>${e(r('x&amp;=1'))}${e(r('y&amp;=2'))}</m:eqArr>`,
-      '\\begin{aligned} x&=1 \\\\ y&=2 \\end{aligned}',
+      String.raw`\begin{aligned} x&=1 \\ y&=2 \end{aligned}`,
     ],
-    ['bold', r('v', '<m:sty m:val="b"/>'), '\\mathbf{v}'],
+    ['bold', r('v', '<m:sty m:val="b"/>'), String.raw`\mathbf{v}`],
   ])('DOCE-IMPORT-2.2 reads a %s', (_name, omml, latex) => {
     expect(latexOf(omml)).toBe(latex);
   });
@@ -137,7 +141,7 @@ describe('Word equations read as LaTeX', () => {
     const math = (text: string) => `<m:oMath>${r(text)}</m:oMath>`;
     expect(latexOf(math('a=b'), 'm:oMathPara')).toBe('a=b');
     expect(latexOf(math('a=b') + math('c=d'), 'm:oMathPara')).toBe(
-      '\\begin{gathered} a=b \\\\ c=d \\end{gathered}',
+      String.raw`\begin{gathered} a=b \\ c=d \end{gathered}`,
     );
   });
 
@@ -180,7 +184,7 @@ describe('Word equations read as LaTeX', () => {
           { type: 'math', attrs: { source: 'xy^2' } },
         ],
       },
-      { type: 'mathBlock', attrs: { source: '\\frac{a}{b}' } },
+      { type: 'mathBlock', attrs: { source: String.raw`\frac{a}{b}` } },
       { type: 'paragraph', content: [{ type: 'text', text: 'x' }] },
     ]);
     expect(result.warnings.map(({ code, count }) => ({ code, count }))).toEqual([

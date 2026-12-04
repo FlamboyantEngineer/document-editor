@@ -207,7 +207,7 @@ describe('reading word processing documents', () => {
     const result = await read({
       body: [
         paragraph(`${run('See ')}${field(' HYPERLINK "https://example.com" ', 'the site')}`),
-        paragraph(field(' HYPERLINK \\l "intro" ', 'the start')),
+        paragraph(field(String.raw` HYPERLINK \l "intro" `, 'the start')),
         paragraph(
           `<w:fldSimple w:instr=" HYPERLINK https://example.org/a ">${run('simple')}</w:fldSimple>`,
         ),

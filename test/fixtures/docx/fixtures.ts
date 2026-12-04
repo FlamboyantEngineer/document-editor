@@ -118,12 +118,12 @@ export const SECTIONS: DocxFixture = {
       '',
       section(
         8391,
-        11906,
+        11_906,
         '<w:headerReference w:type="default" r:id="rIdheader1"/><w:footerReference w:type="default" r:id="rIdfooter1"/>',
       ),
     ),
     paragraph(run('Body text.')),
-    section(16838, 11906),
+    section(16_838, 11_906),
   ].join(''),
 };
 
@@ -261,8 +261,8 @@ export const WRITER_SHAPES: DocxFixture = {
     paragraph(run('Only in spring.'), style('ListParagraph')),
     paragraph(run('After the list.')),
     paragraph(run('Not in a list.'), style('ListParagraph')),
-    paragraph('', section(11906, 16838)),
-    paragraph('', section(11906, 16838)),
+    paragraph('', section(11_906, 16_838)),
+    paragraph('', section(11_906, 16_838)),
     paragraph(run('Last section.')),
     A4,
   ].join(''),

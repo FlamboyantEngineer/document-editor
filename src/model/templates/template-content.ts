@@ -14,7 +14,7 @@ import type { StoredContent, StoredNode } from '../format/document-format.js';
 import { readStoredParts } from '../format/document-format-convert.js';
 import type { RegionSettings, TemplateFile } from '../format/template-format.js';
 
-const KEY = '([A-Za-z][\\w.-]*)';
+const KEY = String.raw`([A-Za-z][\w.-]*)`;
 const TOKEN = new RegExp(`\\{\\{\\s*${KEY}\\s*\\}\\}`, 'g');
 const ONLY_TOKEN = new RegExp(`^\\{\\{\\s*${KEY}\\s*\\}\\}$`);
 

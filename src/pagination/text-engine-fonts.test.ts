@@ -13,7 +13,7 @@ import type { PagesTextEngine } from './text-engine-types.js';
 const FAMILY = 'Body';
 // The base template with every family it names as that one.
 const template = JSON.parse(
-  JSON.stringify(BASE_TEMPLATE).replace(/"(?:Arial|Courier New)"/gu, JSON.stringify(FAMILY)),
+  JSON.stringify(BASE_TEMPLATE).replaceAll(/"(?:Arial|Courier New)"/gu, JSON.stringify(FAMILY)),
 ) as typeof BASE_TEMPLATE;
 const schema = createDocumentSchema();
 const node = (name: string, content: Parameters<typeof schema.node>[2], attrs = null) =>

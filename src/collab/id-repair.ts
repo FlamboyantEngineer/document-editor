@@ -31,10 +31,10 @@ function mayRepeat(transaction: Y.Transaction): boolean {
 
 // An element id made from a shared item's id: eight hexadecimal digits of its FNV-1a hash.
 function idOfItem(item: Y.Item): string {
-  let hash = 0x811c9dc5;
+  let hash = 0x81_1c_9d_c5;
   for (const char of `${String(item.id.client)}:${String(item.id.clock)}`) {
     hash ^= char.charCodeAt(0);
-    hash = Math.imul(hash, 0x01000193) >>> 0;
+    hash = Math.imul(hash, 0x01_00_01_93) >>> 0;
   }
   return hash.toString(16).padStart(8, '0');
 }
