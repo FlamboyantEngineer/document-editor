@@ -179,6 +179,7 @@ test.describe('selecting in tables', () => {
     await cell(page, 'Run').click({ modifiers: ['ControlOrMeta'] });
     await expect(selected(page)).toHaveCount(2);
     await cell(page, 'Run').click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Table', exact: true }).hover();
     await page.getByRole('menuitem', { name: 'Align cells' }).click();
     await page.getByRole('menuitem', { name: 'Center', exact: true }).click();
     await expect(selected(page)).toHaveCount(2);
@@ -191,7 +192,7 @@ test.describe('selecting in tables', () => {
       expect(Math.abs(gaps.left - gaps.right)).toBeLessThan(1.5);
     }).toPass();
     await cell(page, 'Run').click({ button: 'right' });
-    await page.getByRole('menuitem', { name: 'Insert column' }).click();
+    await page.getByRole('menuitem', { name: 'Insert', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Column right' }).click();
     await expect(selected(page)).toHaveCount(2);
     // Typing into a cell the column added puts the text there.
@@ -236,7 +237,7 @@ test.describe('selecting in tables', () => {
     const table = content(page).locator('table').first();
     const menu = (name: string) => page.getByRole('menuitem', { name, exact: true }).click();
     await table.locator('td').first().click({ button: 'right' });
-    await menu('Insert row');
+    await menu('Insert');
     await menu('Row below');
     await expect(table.locator('tr')).toHaveCount(4);
     const below = table.locator('tr').nth(2).locator('td').first();
@@ -245,11 +246,13 @@ test.describe('selecting in tables', () => {
     await expect(below).toHaveText('Below');
     // A split puts the caret in the cell it adds, where typing goes.
     await below.click({ button: 'right' });
+    await menu('Table');
     await menu('Split cell');
     await menu('Into two columns');
     await page.keyboard.type('Right');
     await expect(below.locator('xpath=following-sibling::td[1]')).toHaveText('Right');
     await below.click({ button: 'right' });
+    await menu('Table');
     await menu('Split cell');
     await menu('Into two rows');
     await page.keyboard.type('Under');
@@ -258,6 +261,7 @@ test.describe('selecting in tables', () => {
     // The first column becomes a header column; the columns after it stay plain.
     const last = table.locator('tr').last();
     await last.locator('td').first().click({ button: 'right' });
+    await menu('Table');
     await menu('Header');
     await menu('Header column');
     await expect(last.locator('th')).toHaveCount(1);
@@ -276,11 +280,13 @@ test.describe('selecting in tables', () => {
     const aboveHeaders = await above.locator('th').count();
     const menuItem = (name: string) => page.getByRole('menuitem', { name, exact: true }).click();
     await run.click({ button: 'right' });
+    await menuItem('Table');
     await menuItem('Header');
     await menuItem('Header row');
     await expect(row.locator('td')).toHaveCount(0);
     await expect(above.locator('th')).toHaveCount(aboveHeaders);
     await cell(page, 'Run').click({ button: 'right' });
+    await menuItem('Table');
     await menuItem('Header');
     await menuItem('Header row');
     await expect(row.locator('th')).toHaveCount(0);

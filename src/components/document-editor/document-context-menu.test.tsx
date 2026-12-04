@@ -270,7 +270,7 @@ describe('DocumentContextMenu', () => {
     expect(run).toHaveTextContent('Not available while suggesting');
   });
 
-  it('DOCE-EDITOR-3.4 ends a script block’s menu with adding a paragraph before or after it', async () => {
+  it('DOCE-EDITOR-3.4 ends a script block’s menu with adding a paragraph before or after it, then deleting it', async () => {
     const user = userEvent.setup();
     const handleRef = createRef<DocumentEditorHandle>();
     const arrange = vi.fn((groups: readonly { id: string }[], target: { kind: string }) => {
@@ -291,10 +291,11 @@ describe('DocumentContextMenu', () => {
     const names = within(menu)
       .getAllByRole('menuitem')
       .map((item) => item.textContent);
-    expect(names.slice(-3)).toEqual(['Delete', 'Add paragraph before', 'Add paragraph after']);
-    expect(arrange.mock.lastCall?.[0].map((group) => group.id).slice(-2)).toEqual([
-      'object',
+    expect(names.slice(-3)).toEqual(['Add paragraph before', 'Add paragraph after', 'Delete']);
+    expect(arrange.mock.lastCall?.[0].map((group) => group.id).slice(-3)).toEqual([
       'paragraphs',
+      'table',
+      'object',
     ]);
     await user.click(within(menu).getByRole('menuitem', { name: 'Add paragraph after' }));
     expect(
@@ -449,7 +450,7 @@ describe('copying a link to the content', () => {
     readDomSelection(view);
     const menu = await screen.findByRole('menu');
     expect(view.state.selection.from).toBe(inTable);
-    expect(within(menu).getByRole('menuitem', { name: 'Align' })).toBeInTheDocument();
+    expect(within(menu).getByRole('menuitem', { name: 'Table' })).toBeInTheDocument();
     // The caret read on the way is no undo step, and the host is told of no position but the click's.
     expect(undoDepth(view.state)).toBe(depth);
     expect(onSelectionChange.mock.calls.map(([selection]) => selection.from)).not.toContain(
@@ -533,18 +534,29 @@ function tableState(embedded = false) {
 }
 
 describe('the table entries', () => {
-  it('DOCE-EDITOR-3.5 offers the table entries at the top level, in order', async () => {
+  it('DOCE-EDITOR-3.5 offers twelve entries in a cell, the rarer table entries under Table', async () => {
     const user = userEvent.setup();
     render(<Harness initial={tableState()} />);
     const menu = await openMenu(user, 'Pump');
     const names = within(menu)
       .getAllByRole('menuitem')
       .map((item) => item.textContent);
-    const start = names.indexOf('Insert row');
+    const start = names.indexOf('Add paragraph before');
     expect(names.slice(start)).toEqual([
-      'Insert row',
-      'Insert column',
+      'Add paragraph before',
+      'Add paragraph after',
+      'Insert',
       'Delete',
+      'Table',
+    ]);
+    expect(names.length).toBeLessThanOrEqual(12);
+    await user.hover(within(menu).getByRole('menuitem', { name: 'Table' }));
+    const more = await screen.findByRole('menu', { name: 'Table' });
+    expect(
+      within(more)
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent),
+    ).toEqual([
       'Merge cells',
       'Split cell',
       'Header',
@@ -552,8 +564,6 @@ describe('the table entries', () => {
       'Distribute columns',
       'Align',
       'Align cells',
-      'Add paragraph before',
-      'Add paragraph after',
     ]);
   });
 
@@ -564,18 +574,15 @@ describe('the table entries', () => {
     const names = within(menu)
       .getAllByRole('menuitem')
       .map((item) => item.textContent);
-    const start = names.indexOf('Header');
-    expect(start).toBeGreaterThan(-1);
-    expect(names).not.toContain('Insert row');
-    expect(names).not.toContain('Merge cells');
-    expect(names).not.toContain('Split cell');
-    expect(names.slice(start, start + 5)).toEqual([
-      'Header',
-      'Distribute rows',
-      'Distribute columns',
-      'Align',
-      'Align cells',
-    ]);
+    expect(names).not.toContain('Insert');
+    expect(names.at(-1)).toBe('Table');
+    await user.hover(within(menu).getByRole('menuitem', { name: 'Table' }));
+    const more = await screen.findByRole('menu', { name: 'Table' });
+    expect(
+      within(more)
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Header', 'Distribute rows', 'Distribute columns', 'Align', 'Align cells']);
   });
 
   it('DOCE-EDITOR-3.6 DOCE-EMBEDS-3.4 tells a provider the embed it opens on, for its own embed entries', async () => {
