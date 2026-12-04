@@ -267,6 +267,8 @@ test.describe('editing lab', () => {
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Backspace');
     await expect(marker).toHaveClass(/ProseMirror-selectednode/);
+    // The writer sees the marker selected before the next press deletes it.
+    await expect(marker).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(
       page.locator('.lab-pages .pm-page-footnotes', { hasText: 'The note' }),
     ).toHaveCount(1);

@@ -116,9 +116,9 @@ Verification: `src/engine/body-selection.test.ts`, `src/engine/body-inline-comma
 
 ### DOCE-EDITING-2.7 - Objects beside text
 
-At the start of a text block after an object, a table or an atom such as an equation or a figure, Backspace shall select the object instead of joining into it, and Delete at the end of a text block before one likewise; the next press deletes it. A footnote marker is met the same way: Backspace right after it, or Delete right before it, selects the marker, and the next press deletes it with its note. A gap cursor stands between objects where no text block is, in the pages' content too, and Enter there adds a paragraph. Mod-Space clears formatting.
+At the start of a text block after an object, a table or an atom such as an equation or a figure, Backspace shall select the object instead of joining into it, and Delete at the end of a text block before one likewise; the next press deletes it. A footnote marker is met the same way: Backspace right after it, or Delete right before it, selects the marker, which the reference stylesheet highlights, and the next press deletes it with its note. A gap cursor stands between objects where no text block is, in the pages' content too, and Enter there adds a paragraph. Mod-Space clears formatting.
 
-Implementation: `src/engine/document-editing.ts`, `src/engine/block-keys.ts`
+Implementation: `src/engine/document-editing.ts`, `src/engine/block-keys.ts`, `labs/reference/document.css`
 Verification: `src/engine/document-editing.test.ts`, `src/engine/block-keys.test.ts`, `e2e/editing.spec.ts`
 
 ### DOCE-EDITING-2.8 - Footnote entries

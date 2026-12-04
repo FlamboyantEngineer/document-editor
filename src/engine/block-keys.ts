@@ -2,7 +2,7 @@
 // and an empty paragraph removed when no join takes it away.
 
 import { createParagraphNear } from 'prosemirror-commands';
-import type { ContentMatch, Node as ProseMirrorNode,NodeType } from 'prosemirror-model';
+import type { ContentMatch, Node as ProseMirrorNode, NodeType } from 'prosemirror-model';
 import { type Command, NodeSelection, Selection, TextSelection } from 'prosemirror-state';
 
 // The first text block a place takes, as ProseMirror's own Enter picks one.
