@@ -11,6 +11,7 @@ import { bulletList, listItem, orderedList } from 'prosemirror-schema-list';
 import { canonicalLanguage, isDocumentValues, isTextDirection } from '../document-values.js';
 import { CUSTOM_STYLE_NAME } from '../format/template-format-values.js';
 import { DOCUMENT_NODE_ORDER } from './node-order.js';
+import { type DocumentSchemaOptions, resolveSchemaOptions } from './schema-options.js';
 
 /** The groups block content and top-level layouts belong to. */
 export const BLOCK_GROUP = 'block';
@@ -91,8 +92,9 @@ function readChecked(dom: HTMLElement): boolean | null {
   return null;
 }
 
-// A list item; a checklist item leads with its box, which is not part of the text.
-const listItemNode: NodeSpec = {
+// A list item; a checklist item leads with its box, which is not part of the text. The box is a
+// checkbox to assistive technology, named by `boxLabel`, that says whether the item is ticked.
+const listItemNode = (boxLabel: string): NodeSpec => ({
   ...listItem,
   attrs: { checked: { default: null, validate: 'boolean|null' } },
   content: 'paragraph block*',
@@ -110,11 +112,17 @@ const listItemNode: NodeSpec = {
     const state = String(checked);
     const box = [
       'span',
-      { class: TASK_BOX_CLASS, contenteditable: 'false', 'aria-hidden': 'true' },
+      {
+        class: TASK_BOX_CLASS,
+        contenteditable: 'false',
+        role: 'checkbox',
+        'aria-checked': state,
+        'aria-label': boxLabel,
+      },
     ];
     return ['li', { 'data-checked': state }, box, ['div', { class: 'de-task-content' }, 0]];
   },
-};
+});
 
 function placed(name: keyof typeof DOCUMENT_NODE_ORDER, spec: NodeSpec): RichTextExtensionNode {
   return { name, spec, order: DOCUMENT_NODE_ORDER[name] };
@@ -151,7 +159,7 @@ const doc: NodeSpec = {
 };
 
 /** The top node, paragraphs, headings, quotes, rules, text, hard breaks and lists. */
-export const coreNodesExtension: RichTextExtension = {
+export const createCoreNodesExtension = (options?: DocumentSchemaOptions): RichTextExtension => ({
   name: 'core-nodes',
   nodes: [
     // Layout blocks sit at the top level only, so their group joins `block` here and nowhere else.
@@ -164,6 +172,6 @@ export const coreNodesExtension: RichTextExtension = {
     placed('hard_break', basicNodes.hard_break),
     placed('ordered_list', { ...orderedList, content: 'list_item+', group: BLOCK_GROUP }),
     placed('bullet_list', { ...bulletList, content: 'list_item+', group: BLOCK_GROUP }),
-    placed('list_item', listItemNode),
+    placed('list_item', listItemNode(resolveSchemaOptions(options).checklistBoxLabel)),
   ],
-};
+});

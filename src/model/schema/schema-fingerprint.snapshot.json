@@ -672,7 +672,7 @@
       "parseDOM": [{ "tag": "li", "getAttrs": "function", "contentElement": "function" }],
       "toDOM": {
         "defaults": "<li></li>",
-        "filled": "<li data-checked=\"true\" data-id=\"sample-dataId\" data-au=\"sample-dataAuthor\" data-ai=\"sample-dataAiSession\" data-orphaned-list-continuation=\"true\"><span class=\"de-task-box\" contenteditable=\"false\" aria-hidden=\"true\"></span><div class=\"de-task-content\"></div></li>"
+        "filled": "<li data-checked=\"true\" data-id=\"sample-dataId\" data-au=\"sample-dataAuthor\" data-ai=\"sample-dataAiSession\" data-orphaned-list-continuation=\"true\"><span class=\"de-task-box\" contenteditable=\"false\" role=\"checkbox\" aria-checked=\"true\" aria-label=\"Done\"></span><div class=\"de-task-content\"></div></li>"
       }
     },
     {

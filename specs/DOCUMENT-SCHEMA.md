@@ -140,10 +140,10 @@ Verification: `src/model/schema/page-nodes.test.ts`
 
 ### DOCE-SCHEMA-3.12 - Checklist items
 
-A list item shall carry `checked`, `null` for a plain item and `true` or `false` for a checklist item, ticked or clear, stored as `checked` only when it is set. A checklist item shall render `data-checked`, a box (`de-task-box`) that is not editable and holds no text, and its blocks in `de-task-content`; it shall read from `data-checked`, or from a checkbox an item of pasted markup leads with. A plain item shall render as before.
+A list item shall carry `checked`, `null` for a plain item and `true` or `false` for a checklist item, ticked or clear, stored as `checked` only when it is set. A checklist item shall render `data-checked`, a box (`de-task-box`) that is not editable and holds no text, and its blocks in `de-task-content`; it shall read from `data-checked`, or from a checkbox an item of pasted markup leads with. The box shall be a checkbox to assistive technology (`role="checkbox"`, `aria-checked` `true` or `false` as the item is ticked), named by the schema option `checklistBoxLabel` (`Done` by default), so a reader hears the item's state before its text. A plain item shall render as before.
 
-Implementation: `src/model/schema/core-nodes.ts`, `src/model/format/document-format.ts`
-Verification: `src/engine/checklists.test.ts`
+Implementation: `src/model/schema/core-nodes.ts`, `src/model/schema/schema-options.ts`, `src/model/format/document-format.ts`
+Verification: `src/engine/checklists.test.ts`, `e2e/editing.spec.ts`
 
 ### DOCE-SCHEMA-3.13 - The size an inline SVG figure states
 

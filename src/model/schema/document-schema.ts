@@ -11,7 +11,7 @@ import type { Schema } from 'prosemirror-model';
 import { blockLayoutNodesExtension } from './block-layout-nodes.js';
 import { captionNodesExtension } from './caption-nodes.js';
 import { codeNodesExtension } from './code-nodes.js';
-import { coreNodesExtension } from './core-nodes.js';
+import { createCoreNodesExtension } from './core-nodes.js';
 import { createElementAttributesExtension } from './element-attributes.js';
 import { embedNodesExtension } from './embed-nodes.js';
 import { createFigureNodesExtension } from './figure-nodes.js';
@@ -45,7 +45,7 @@ export function createDocumentSchemaExtensions(
   options?: DocumentSchemaOptions,
 ): RichTextExtension[] {
   return [
-    coreNodesExtension,
+    createCoreNodesExtension(options),
     templateNodesExtension,
     createPageNodesExtension(options),
     createFootnoteNodesExtension(options),
