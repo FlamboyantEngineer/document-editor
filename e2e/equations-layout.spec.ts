@@ -159,10 +159,10 @@ test.describe('equations on the engine’s lines', () => {
     const boxes = await kept.evaluateAll((equations) =>
       equations.map((equation) => {
         const style = getComputedStyle(equation);
-        const em = parseFloat(style.fontSize);
-        const width = parseFloat(style.getPropertyValue('--de-math-width'));
-        const ascent = parseFloat(style.getPropertyValue('--de-math-ascent'));
-        const descent = parseFloat(style.getPropertyValue('--de-math-descent'));
+        const em = Number.parseFloat(style.fontSize);
+        const width = Number.parseFloat(style.getPropertyValue('--de-math-width'));
+        const ascent = Number.parseFloat(style.getPropertyValue('--de-math-ascent'));
+        const descent = Number.parseFloat(style.getPropertyValue('--de-math-descent'));
         return { width: width / em, height: (ascent + descent) / em };
       }),
     );

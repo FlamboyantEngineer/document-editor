@@ -111,7 +111,7 @@ describe('automation', () => {
     expect(written).toEqual(['fault ', 'record']);
   });
 
-  it.each([0.5, NaN, Infinity])(
+  it.each([0.5, Number.NaN, Infinity])(
     'DOCE-AUTOMATION-1.3 refuses a non-integer text offset (%s)',
     (from) => {
       const state = stateOf(paragraph('a1a1a1a1', 'Hello'));

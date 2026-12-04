@@ -258,7 +258,7 @@ test.describe('comment layout', () => {
         return {
           stage: stage ? (stage.left + stage.right) / 2 : 0,
           page: first ? (first.left + first.right) / 2 : 0,
-          margin: parseFloat(columns[1] ?? '-1'),
+          margin: Number.parseFloat(columns[1] ?? '-1'),
           pair: pages && strip ? (pages.left + strip.getBoundingClientRect().right) / 2 : 0,
         };
       });

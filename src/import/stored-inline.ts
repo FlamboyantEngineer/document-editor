@@ -40,7 +40,7 @@ export const textNode = (text: string, marks: readonly StoredMark[]): StoredNode
 export function joinText(nodes: readonly StoredNode[]): StoredNode[] {
   const out: StoredNode[] = [];
   for (const node of nodes) {
-    const last = out[out.length - 1];
+    const last = out.at(-1);
     if (
       node.type === 'text' &&
       last?.type === 'text' &&

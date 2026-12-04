@@ -296,7 +296,7 @@ describe('inserting tables', () => {
 
   it('DOCE-TABLES-1.6 refuses invalid row and column counts before building a table', () => {
     const state = stateAt(grid(), 'A1');
-    for (const count of [NaN, 1.5, Infinity, 2 ** 32]) {
+    for (const count of [Number.NaN, 1.5, Infinity, 2 ** 32]) {
       expect(insertTable({ rows: count, columns: 1 })(state)).toBe(false);
       expect(insertTable({ rows: 1, columns: count })(state)).toBe(false);
     }

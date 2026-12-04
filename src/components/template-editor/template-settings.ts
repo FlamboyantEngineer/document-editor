@@ -276,7 +276,7 @@ function withEntry(target: unknown, index: number, child: unknown): unknown[] | 
   const list: unknown[] = Array.isArray(target) ? [...(target as unknown[])] : [];
   while (list.length <= index) list.push(null);
   list[index] = isGone(child) ? null : child;
-  while (list.length && list[list.length - 1] === null) list.pop();
+  while (list.length && list.at(-1) === null) list.pop();
   return list.length ? list : undefined;
 }
 

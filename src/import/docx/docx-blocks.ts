@@ -93,7 +93,7 @@ function placeItem(
   const item = checklistItem(piece.node, ordered);
   const before = countItem(counts, piece.list);
   let lists = assembly.lists.filter((list) => list.depth <= depth);
-  const top = lists[lists.length - 1];
+  const top = lists.at(-1);
   if (top?.depth === depth && top.ordered === ordered && top.list === numbering) {
     top.node.content.push(item);
     assembly.lists = lists;
@@ -106,7 +106,7 @@ function placeItem(
     ...(ordered && first !== 1 ? { attrs: { start: first } } : {}),
     content: [item],
   };
-  const parent = lists[lists.length - 1]?.node.content.at(-1);
+  const parent = lists.at(-1)?.node.content.at(-1);
   if (parent) (parent.content ??= []).push(node);
   else assembly.out.push(node);
   assembly.lists = [...lists, { node, depth, ordered, list: numbering }];
@@ -162,7 +162,7 @@ function placeCodeLine(assembly: Assembly, line: StoredNode): StoredNode {
 
 // A quote paragraph, in the quote just before it or a new one.
 function placeQuote(out: Entry[], paragraph: StoredNode): void {
-  const last = out[out.length - 1] ?? null;
+  const last = out.at(-1) ?? null;
   if (isNode(last) && last.type === 'blockquote') {
     (last.content ??= []).push(paragraph);
   } else out.push({ type: 'blockquote', content: [paragraph] });

@@ -23,7 +23,7 @@ function inlineRuns(fragment: Fragment, entry: NodeType): ProseMirrorNode[][] {
   fragment.forEach((node) => {
     if (node.isInline) {
       const fitted = fitsEntry(node, entry);
-      if (fitted) runs[runs.length - 1]?.push(fitted);
+      if (fitted) runs.at(-1)?.push(fitted);
     } else if (node.isTextblock) {
       runs.push(inlineRuns(node.content, entry).flat(), []);
     } else {

@@ -181,7 +181,9 @@ test.describe('template editor lab', () => {
     await expect(paragraph).toHaveAttribute('data-custom-style', 'custom_style_1');
     await expect
       .poll(() =>
-        paragraph.evaluate((element) => Math.round(parseFloat(getComputedStyle(element).fontSize))),
+        paragraph.evaluate((element) =>
+          Math.round(Number.parseFloat(getComputedStyle(element).fontSize)),
+        ),
       )
       // A new style is 12pt: 16 pixels.
       .toBe(16);

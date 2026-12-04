@@ -74,7 +74,7 @@ export function objectNumberText(
     );
     text += level.separator;
   });
-  text += counterText(count, styleConfig.levels[styleConfig.levels.length - 1]?.token ?? '1');
+  text += counterText(count, styleConfig.levels.at(-1)?.token ?? '1');
   if (styleConfig.hasTrailingSeparator && !captionLabel) text += styleConfig.trailingSeparator;
   return withPrefix(styleConfig, prefix, text + suffix);
 }

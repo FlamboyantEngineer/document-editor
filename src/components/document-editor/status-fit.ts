@@ -12,10 +12,11 @@ const GIVE_WAY = ['words', 'proofing', 'zoom', 'layout'];
 function roomOf(bar: HTMLElement | null, start: HTMLElement | null, end: HTMLElement | null) {
   const style = bar?.ownerDocument.defaultView?.getComputedStyle(bar);
   if (!bar || !start || !end || !style) return null;
-  const padding = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+  const padding =
+    (Number.parseFloat(style.paddingLeft) || 0) + (Number.parseFloat(style.paddingRight) || 0);
   const inner = bar.clientWidth - padding;
   if (inner <= 0) return null;
-  const needed = start.offsetWidth + end.offsetWidth + (parseFloat(style.columnGap) || 0);
+  const needed = start.offsetWidth + end.offsetWidth + (Number.parseFloat(style.columnGap) || 0);
   return { needed, free: inner - needed };
 }
 

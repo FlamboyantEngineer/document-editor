@@ -10,8 +10,10 @@ export function textGaps(target: Locator) {
   return target.evaluate((element) => {
     const style = getComputedStyle(element);
     const box = element.getBoundingClientRect();
-    const left = box.left + parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth);
-    const right = box.right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth);
+    const left =
+      box.left + Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.borderLeftWidth);
+    const right =
+      box.right - Number.parseFloat(style.paddingRight) - Number.parseFloat(style.borderRightWidth);
     // Every text box on the first line, each text node's own: an element's box, such as the
     // indent before a line's first character, is not text.
     const boxes: DOMRect[] = [];

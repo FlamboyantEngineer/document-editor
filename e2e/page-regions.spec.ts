@@ -19,7 +19,7 @@ async function overflows(page: Page) {
       return Math.max(
         header.bottom - first.top,
         last.bottom - footer.top,
-        footer.bottom - (box.bottom - parseFloat(style.paddingBottom)),
+        footer.bottom - (box.bottom - Number.parseFloat(style.paddingBottom)),
       );
     }),
   );
@@ -63,8 +63,8 @@ test.describe('page regions lab', () => {
         const style = getComputedStyle(each);
         const body =
           each.getBoundingClientRect().height -
-          parseFloat(style.paddingTop) -
-          parseFloat(style.paddingBottom);
+          Number.parseFloat(style.paddingTop) -
+          Number.parseFloat(style.paddingBottom);
         const header = each.querySelector<HTMLElement>('.pm-page-header');
         return {
           body,

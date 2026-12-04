@@ -353,7 +353,8 @@ export function misplacedLineNumbers(page: Page, pagesIn: PagesIn = 'editor'): P
       });
       const last = pre.querySelector('.de-code-gutter__line:last-child');
       const end =
-        code.getBoundingClientRect().bottom - parseFloat(getComputedStyle(code).paddingBottom);
+        code.getBoundingClientRect().bottom -
+        Number.parseFloat(getComputedStyle(code).paddingBottom);
       const gutterEnd = last?.getBoundingClientRect().bottom ?? end;
       if (Math.abs(gutterEnd - end) > 1)
         misplaced.push(

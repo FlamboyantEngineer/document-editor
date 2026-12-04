@@ -32,7 +32,7 @@ function measureTip(element: HTMLElement, scale: number): DebugTip | null {
   const box = element.getBoundingClientRect();
   const at = page.getBoundingClientRect();
   const frame = body.getBoundingClientRect();
-  const margin = (side: string) => parseFloat(style.getPropertyValue(`margin-${side}`)) || 0;
+  const margin = (side: string) => Number.parseFloat(style.getPropertyValue(`margin-${side}`)) || 0;
   const [width, height] = [box.width / scale, box.height / scale];
   return {
     type: element.getAttribute('data-debug-type') ?? '',

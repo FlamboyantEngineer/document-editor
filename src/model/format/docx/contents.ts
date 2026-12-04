@@ -117,7 +117,7 @@ function inField(paragraphs: readonly string[], instruction: string): string {
   const first = all[0] ?? '';
   const opened = /^<w:p>(<w:pPr>.*?<\/w:pPr>)?/.exec(first)?.[0] ?? '<w:p>';
   all[0] = opened + fieldStart(instruction) + first.slice(opened.length);
-  const last = all[all.length - 1] ?? '';
+  const last = all.at(-1) ?? '';
   all[all.length - 1] = `${last.slice(0, -'</w:p>'.length)}${FIELD_END}</w:p>`;
   return all.join('');
 }

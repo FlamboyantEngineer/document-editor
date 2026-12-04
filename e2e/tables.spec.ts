@@ -212,7 +212,11 @@ test.describe('table handles', () => {
       .evaluate((table) => {
         const parent = table.parentElement as HTMLElement;
         const style = getComputedStyle(parent);
-        return parent.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        return (
+          parent.clientWidth -
+          Number.parseFloat(style.paddingLeft) -
+          Number.parseFloat(style.paddingRight)
+        );
       });
     if (!box) throw new Error('The cell is not drawn');
     const border = { x: box.x + box.width - 1, y: box.y + box.height / 2 };

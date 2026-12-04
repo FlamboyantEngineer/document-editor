@@ -148,9 +148,9 @@ test.describe('numbering', () => {
         const range = document.createRange();
         if (text) range.selectNodeContents(text);
         return {
-          margin: parseFloat(style.marginLeft),
-          indent: parseFloat(style.textIndent),
-          gutter: parseFloat(getComputedStyle(element, '::before').minWidth),
+          margin: Number.parseFloat(style.marginLeft),
+          indent: Number.parseFloat(style.textIndent),
+          gutter: Number.parseFloat(getComputedStyle(element, '::before').minWidth),
           textStart: range.getBoundingClientRect().left - element.getBoundingClientRect().left,
         };
       });

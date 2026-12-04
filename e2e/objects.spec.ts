@@ -629,7 +629,7 @@ test.describe('objects', () => {
       const [first, second] = [...pre.querySelectorAll('.de-code-gutter__line')].map((row) =>
         row.getBoundingClientRect(),
       );
-      const height = parseFloat(getComputedStyle(code).lineHeight);
+      const height = Number.parseFloat(getComputedStyle(code).lineHeight);
       // On the engine's lines the code holds a text node a line.
       const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
       let text = walker.nextNode() as Text | null;

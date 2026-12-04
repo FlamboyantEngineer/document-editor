@@ -152,7 +152,7 @@ test.describe('host services', () => {
     const drawn = () =>
       reserved.evaluate((element) => ({
         box: Math.round(
-          parseFloat(getComputedStyle(element).getPropertyValue('--de-reserved-width')),
+          Number.parseFloat(getComputedStyle(element).getPropertyValue('--de-reserved-width')),
         ),
         width: Math.round(element.getBoundingClientRect().width),
         rows: element.getClientRects().length,

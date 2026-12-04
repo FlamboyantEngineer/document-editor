@@ -55,7 +55,7 @@ export function paragraphNumberText(
   { prefix = '', suffix = '', context = '', contextSeparated = false }: ParagraphNumberOptions = {},
 ): string {
   const { levels } = styleConfig;
-  const last = levels[levels.length - 1];
+  const last = levels.at(-1);
   if (!last) return '';
   let text = context;
   // A heading number without a separator of its own takes the paragraph format's.

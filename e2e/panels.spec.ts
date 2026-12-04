@@ -176,7 +176,7 @@ test.describe('side panels lab', () => {
       const shape = await link.evaluate((element) => {
         const label = element.querySelector('.ui-outline__label') ?? element;
         const tree = element.closest('[role="navigation"]');
-        const lineHeight = parseFloat(getComputedStyle(label).lineHeight) || 20;
+        const lineHeight = Number.parseFloat(getComputedStyle(label).lineHeight) || 20;
         const box = label.getBoundingClientRect();
         const start = tree?.getBoundingClientRect().left ?? 0;
         return {

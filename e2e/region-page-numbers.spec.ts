@@ -77,7 +77,7 @@ async function regionsOf(page: Page, index: number) {
     );
     if (!header || !footer || !blocks.length) throw new Error('a page without its regions');
     const box = each.getBoundingClientRect();
-    const bottom = box.bottom - parseFloat(getComputedStyle(each).paddingBottom);
+    const bottom = box.bottom - Number.parseFloat(getComputedStyle(each).paddingBottom);
     return {
       header: header.height,
       footer: footer.height,

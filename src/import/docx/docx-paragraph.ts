@@ -60,7 +60,7 @@ function splitAtPageBreaks(content: readonly StoredNode[]): (StoredNode[] | null
   const parts: (StoredNode[] | null)[] = [[]];
   for (const node of content) {
     if (node.type === 'pageBreak') parts.push(null, []);
-    else (parts[parts.length - 1] ?? []).push(node);
+    else (parts.at(-1) ?? []).push(node);
   }
   return parts;
 }

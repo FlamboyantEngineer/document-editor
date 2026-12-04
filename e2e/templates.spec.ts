@@ -9,7 +9,8 @@ async function pageBoxes(page: Page) {
     all.map((each) => {
       const style = getComputedStyle(each);
       const box = each.getBoundingClientRect();
-      const room = box.height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+      const room =
+        box.height - Number.parseFloat(style.paddingTop) - Number.parseFloat(style.paddingBottom);
       const blocks = [...(each.querySelector('.pm-page-content')?.children ?? [])];
       const first = blocks[0]?.getBoundingClientRect();
       const last = blocks.at(-1)?.getBoundingClientRect();

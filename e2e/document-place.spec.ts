@@ -28,7 +28,9 @@ const markedTop = (page: Page) =>
   page.evaluate((selector) => {
     const frame = document.querySelector(selector)?.getBoundingClientRect();
     const marked = (window as { marked?: Element }).marked;
-    return frame && marked?.isConnected ? marked.getBoundingClientRect().top - frame.top : NaN;
+    return frame && marked?.isConnected
+      ? marked.getBoundingClientRect().top - frame.top
+      : Number.NaN;
   }, SCROLLER);
 
 // The first page's left and right edges from the edges of the document's area, and its width.
@@ -36,7 +38,8 @@ const firstPage = (page: Page) =>
   page.evaluate((selector) => {
     const frame = document.querySelector(selector);
     const sheet = frame?.querySelector('.pm-page')?.getBoundingClientRect();
-    if (!frame || !sheet) return { left: NaN, right: NaN, wide: false, overflows: false };
+    if (!frame || !sheet)
+      return { left: Number.NaN, right: Number.NaN, wide: false, overflows: false };
     const box = frame.getBoundingClientRect();
     return {
       left: sheet.left - box.left,
@@ -60,7 +63,7 @@ const topOf = (page: Page, id: string) =>
     ([selector, wanted]) => {
       const frame = document.querySelector(selector)?.getBoundingClientRect();
       const block = document.querySelector(`.de-document-editor__content [data-id="${wanted}"]`);
-      return frame && block ? block.getBoundingClientRect().top - frame.top : NaN;
+      return frame && block ? block.getBoundingClientRect().top - frame.top : Number.NaN;
     },
     [SCROLLER, id] as const,
   );
@@ -121,7 +124,7 @@ test.describe("the reader's place", () => {
     await page.mouse.click(spot.x, spot.y);
     const start = await markedTop(page);
     const screenTop = async () =>
-      (await markedTop(page)) + ((await scroller(page).boundingBox())?.y ?? NaN);
+      (await markedTop(page)) + ((await scroller(page).boundingBox())?.y ?? Number.NaN);
     const before = await screenTop();
     await page.keyboard.press('ControlOrMeta+f');
     await expect(page.locator('.de-document-editor__find')).toBeVisible();

@@ -41,7 +41,7 @@ export function readRegionGeometry(page: Page): Promise<RegionMismatch[]> {
         if (!region) return 0;
         const style = getComputedStyle(region);
         if (style.display === 'none') return 0;
-        return region.getBoundingClientRect().height / scale + parseFloat(style[side]);
+        return region.getBoundingClientRect().height / scale + Number.parseFloat(style[side]);
       };
       const rooms: [RegionKind, number, number][] = [
         [

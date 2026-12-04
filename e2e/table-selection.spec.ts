@@ -23,7 +23,7 @@ async function paragraphEnd(page: Page, text: string) {
   const box = await cell(page, text).locator('p').boundingBox();
   const end = await cell(page, text).evaluate((element) => {
     const { right } = element.getBoundingClientRect();
-    return right - parseFloat(getComputedStyle(element).paddingRight);
+    return right - Number.parseFloat(getComputedStyle(element).paddingRight);
   });
   if (!box) throw new Error('The paragraph is not drawn');
   return { x: end - 4, y: box.y + box.height / 2 };

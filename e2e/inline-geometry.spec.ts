@@ -52,7 +52,9 @@ const headingGaps = (page: Page) =>
       const rects = [...whole.getClientRects()];
       if (new Set(rects.map((rect) => Math.round(rect.top))).size !== 1) return [];
       const content = heading.closest('.pm-page-content')?.getBoundingClientRect();
-      const indent = parseFloat(getComputedStyle(heading).getPropertyValue('--de-first-indent'));
+      const indent = Number.parseFloat(
+        getComputedStyle(heading).getPropertyValue('--de-first-indent'),
+      );
       return [
         {
           id: heading.dataset.id,
@@ -97,7 +99,7 @@ test.describe('inline geometry on the engine’s lines', () => {
         .filter((code) => code.getClientRects().length > 1)
         .map((code) => {
           const block = code.closest<HTMLElement>('.de-forced-lines');
-          const padding = parseFloat(getComputedStyle(code).paddingInlineStart);
+          const padding = Number.parseFloat(getComputedStyle(code).paddingInlineStart);
           const left = block?.getBoundingClientRect().left ?? 0;
           const range = document.createRange();
           range.selectNodeContents(code);
@@ -431,7 +433,7 @@ test.describe('inline geometry on the engine’s lines', () => {
       ].map((element) => {
         const style = getComputedStyle(element);
         const rect = element.getBoundingClientRect();
-        const length = (name: string) => parseFloat(style.getPropertyValue(name));
+        const length = (name: string) => Number.parseFloat(style.getPropertyValue(name));
         return {
           box: element.dataset.objectBox,
           width: Math.abs(rect.width - length('--de-object-width')) < 0.5,
@@ -592,7 +594,7 @@ test.describe('inline geometry on the engine’s lines', () => {
         const range = document.createRange();
         range.setStart(first, 0);
         range.setEnd(first, 1);
-        const em = parseFloat(getComputedStyle(label).fontSize);
+        const em = Number.parseFloat(getComputedStyle(label).fontSize);
         const boxes = [...label.querySelectorAll<HTMLElement>('.de-forced-lines__reserved')];
         return {
           // Each unserved cluster's box is 1em of the label's font, as the engine reserved it.
@@ -685,7 +687,7 @@ test.describe('inline geometry on the engine’s lines', () => {
       return {
         lines: Number(block?.dataset.lines),
         height: block?.getBoundingClientRect().height ?? 0,
-        line: parseFloat(getComputedStyle(block ?? document.body).lineHeight),
+        line: Number.parseFloat(getComputedStyle(block ?? document.body).lineHeight),
       };
     });
     expect(header.lines).toBeGreaterThan(2);
@@ -838,7 +840,7 @@ test.describe('inline geometry on the engine’s lines', () => {
             indent: start?.classList.contains('de-forced-lines__indent'),
             reserved: box?.textContent,
             drawn: box?.getBoundingClientRect().width ?? 0,
-            measured: parseFloat(box?.style.getPropertyValue('--de-reserved-width') ?? ''),
+            measured: Number.parseFloat(box?.style.getPropertyValue('--de-reserved-width') ?? ''),
           };
         }),
       );

@@ -51,7 +51,7 @@ export function withObjects(blocks: readonly StoredNode[]): StoredNode[] {
   for (const block of blocks) {
     const image =
       block.type === 'paragraph' && block.content?.length === 1 ? block.content[0] : null;
-    const joined = captioned(out[out.length - 1], block);
+    const joined = captioned(out.at(-1), block);
     if (joined) out[out.length - 1] = joined;
     else if (image?.type === 'image') {
       out.push({
