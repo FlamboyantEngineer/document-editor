@@ -256,6 +256,27 @@ test.describe('objects', () => {
     await expect(inline).toHaveCount(0);
   });
 
+  test('DOCE-EDITOR-4.5 writes a cheat sheet example at the caret and inserts math with Mod-Enter', async ({
+    page,
+  }) => {
+    await newParagraph(page, 'Power', 'Ratio ');
+    await toolbar(page).getByRole('button', { name: 'Math' }).click();
+    await item(page, 'Inline math…').click();
+    const source = dialog(page).getByRole('textbox', { name: 'LaTeX' });
+    await source.fill('r = ');
+    await dialog(page)
+      .getByRole('button', { name: /^Fraction/ })
+      .click();
+    await expect(source).toBeFocused();
+    await page.keyboard.type(' + 1');
+    await expect(source).toHaveValue('r = \\frac{a}{b} + 1');
+    await page.keyboard.press('ControlOrMeta+Enter');
+    await expect(dialog(page)).toHaveCount(0);
+    const inline = content(page).locator('.de-math[data-display="inline"]');
+    await expect(inline).toHaveAttribute('data-state', 'ready');
+    await expect(inline.locator('math mfrac')).toHaveCount(1);
+  });
+
   test('DOCE-EDITOR-4.5 links the selected word, and DOCE-EDITOR-3.8 removes the link', async ({
     page,
   }) => {
