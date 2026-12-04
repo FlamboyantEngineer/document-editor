@@ -139,3 +139,60 @@ test.describe('links', () => {
     await expect(content(page).locator(`a[href="${ADDRESS}"]`)).toHaveText('datasheet');
   });
 });
+
+test.describe('link card', () => {
+  test.beforeEach(async ({ lab, context }) => {
+    await serveAddress(context);
+    await lab.open('full-editor');
+  });
+
+  const card = (page: Page) => page.getByRole('toolbar', { name: 'Link' });
+
+  test('DOCE-EDITOR-4.33 shows the address of the link at the caret, reached with Alt+F10, and hides on Escape', async ({
+    page,
+    context,
+  }) => {
+    const link = await linkedWord(page);
+    await link.click();
+    await expect(card(page)).toBeVisible();
+    await expect(card(page)).toContainText(ADDRESS);
+    // The pointer stays on the link past the hover delay, so the card is also the hovered one,
+    // which Escape hides as well.
+    await page.waitForTimeout(600);
+    await page.keyboard.press('Alt+F10');
+    await expect(card(page).getByRole('button', { name: 'Open link' })).toBeFocused();
+    const opened = context.waitForEvent('page');
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await opened).url()).toBe(ADDRESS);
+    await page.bringToFront();
+    await card(page).getByRole('button', { name: 'Open link' }).press('Escape');
+    await expect(card(page)).toHaveCount(0);
+    // Back in the document, Escape hid it until the caret leaves the link.
+    await page.keyboard.press('ArrowLeft');
+    await expect(card(page)).toHaveCount(0);
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await expect(card(page)).toHaveCount(0);
+  });
+
+  test('DOCE-EDITOR-4.33 shows a hovered link card, which edits and removes the link', async ({
+    page,
+  }) => {
+    const link = await linkedWord(page);
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await expect(card(page)).toHaveCount(0);
+    await link.hover();
+    await expect(card(page)).toBeVisible();
+    await card(page).getByRole('button', { name: 'Edit link…' }).click();
+    const field = page.getByRole('dialog').getByRole('textbox', { name: 'Address' });
+    await expect(field).toHaveValue(ADDRESS);
+    await field.fill(`${ADDRESS}/2`);
+    await field.press('Enter');
+    await expect(content(page).locator(`a[href="${ADDRESS}/2"]`)).toHaveText('datasheet');
+    await content(page).locator(`a[href="${ADDRESS}/2"]`).hover();
+    await card(page).getByRole('button', { name: 'Remove link' }).click();
+    await expect(content(page).locator('a[href]', { hasText: 'datasheet' })).toHaveCount(0);
+    await expect(content(page)).toContainText('See the datasheet');
+  });
+});

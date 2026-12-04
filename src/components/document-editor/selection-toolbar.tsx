@@ -75,8 +75,8 @@ function selectedText(state: EditorState): { from: number; to: number } | null {
   return { from: selection.from, to: selection.to };
 }
 
-// The box around the selected text, in the viewport: from its first character's line to its last's.
-function selectionRect(view: EditorView, from: number, to: number): DOMRect | null {
+/** The box around a range of text, in the viewport: from its first character's line to its last's. */
+export function selectionRect(view: EditorView, from: number, to: number): DOMRect | null {
   if (view.isDestroyed) return null;
   try {
     const start = view.coordsAtPos(from, 1);
@@ -94,8 +94,8 @@ function selectionRect(view: EditorView, from: number, to: number): DOMRect | nu
   }
 }
 
-// Whether focus is in the document, and whether a pointer is pressed on it, as the reader selects.
-function useDocumentFocus(view: EditorView | null) {
+/** Whether focus is in the document, and whether a pointer is pressed on it, as the reader selects. */
+export function useDocumentFocus(view: EditorView | null) {
   const [focused, setFocused] = useState(() => view?.hasFocus() ?? false);
   const [pressing, setPressing] = useState(false);
   useEffect(() => {
