@@ -1355,13 +1355,34 @@
   color: var(--ref-muted);
 }
 
+/*
+ * The figure dialog's ways to an image, an upload, the host's images and an address, stacked with
+ * room between them and set off from the fields after them.
+ */
+.de-figure-sources {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--ref-border);
+}
+
+.de-figure-sources > * {
+  justify-self: stretch;
+}
+
+.de-figure-sources > .ui-button {
+  justify-self: start;
+}
+
 /* The figure dialog's preview: the image shrunk to fit a fixed box, or a placeholder. */
 .de-figure-preview {
   display: grid;
   place-items: center;
   min-height: 6rem;
   max-height: 240px;
-  margin: 0;
+  /* Room before the Caption field below it. */
+  margin: 0 0 12px;
   overflow: hidden;
   border: 1px solid var(--ref-border, #cbd5e1);
   border-radius: 6px;
