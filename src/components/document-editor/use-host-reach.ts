@@ -10,7 +10,7 @@ import { useFindBar } from './document-find-bar.js';
 import { type CommentRefs, useEditorHandle } from './editor-handle.js';
 import type { SnapshotDrawing } from './editor-snapshots.js';
 import type { LayoutProgress } from './layout-progress.js';
-import { useDocumentExports } from './use-document-exports.js';
+import { useDocumentExports, usePrintShortcut } from './use-document-exports.js';
 import type { TransactionFeed } from './use-editor-engine.js';
 
 /** What the editor's find bar, handle and scope are built from. */
@@ -28,7 +28,7 @@ interface HostReachOptions {
 }
 
 /**
- * The editor's find bar, its exports and, for `EditorScope`, its comments, transactions and side
+ * The editor's find bar, its exports and print key and, for `EditorScope`, its comments, transactions and side
  * panels.
  */
 export function useHostReach(
@@ -55,5 +55,6 @@ export function useHostReach(
     references: props.referenceSource,
   });
   const exports = useDocumentExports(props, view, { progress, drawing });
+  usePrintShortcut(root, exports.print, props);
   return { find, scope: { comments: props.comments, transactions, panes }, exports };
 }
