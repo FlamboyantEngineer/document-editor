@@ -82,19 +82,17 @@ function objectBlock(content: readonly StoredNode[], display: boolean): StoredNo
   const only = shown.length === 1 ? shown[0] : null;
   if (only?.type === 'image') {
     const { src, alt, width, height } = only.attrs ?? {};
-    return {
-      type: 'figure',
-      attrs: {
-        src,
-        ...(alt ? { alt } : {}),
-        ...(width ? { width, height } : {}),
-        captionEnabled: false,
-      },
-      content: [storedCaption('')],
-    };
+    const attrs: NonNullable<StoredNode['attrs']> = { src };
+    if (alt) attrs.alt = alt;
+    if (width) {
+      attrs.width = width;
+      attrs.height = height;
+    }
+    attrs.captionEnabled = false;
+    return { type: 'figure', attrs, content: [storedCaption('')] };
   }
   if (only?.type === 'math' && display)
-    return { type: 'mathBlock', ...(only.attrs ? { attrs: only.attrs } : {}) };
+    return only.attrs ? { type: 'mathBlock', attrs: only.attrs } : { type: 'mathBlock' };
   return null;
 }
 
@@ -122,12 +120,12 @@ function textBlock(
       if (at !== null)
         return withContent(
           'heading',
-          { ...(at > 1 ? { level: at } : {}), style: role.key },
+          at > 1 ? { level: at, style: role.key } : { style: role.key },
           content,
         );
       return withContent(
         'paragraph',
-        { style: role.key, ...(level.paragraph > 1 ? { level: level.paragraph } : {}) },
+        level.paragraph > 1 ? { style: role.key, level: level.paragraph } : { style: role.key },
         content,
       );
     }
@@ -207,11 +205,8 @@ function textPiece(
 // A code paragraph's text as a code block, or as a line of the code block before it.
 function codePiece(content: StoredNode[], role: Extract<ParagraphRole, { kind: 'code' }>): Piece {
   const text = plainText(content);
-  return {
-    kind: 'block',
-    node: withContent('codeBlock', {}, text ? [{ type: 'text', text }] : []),
-    ...(role.lines ? { line: true } : {}),
-  };
+  const node = withContent('codeBlock', {}, text ? [{ type: 'text', text }] : []);
+  return role.lines ? { kind: 'block', node, line: true } : { kind: 'block', node };
 }
 
 // The piece one part of a paragraph, between page breaks, gives.

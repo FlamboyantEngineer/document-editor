@@ -21,13 +21,7 @@ import type { PrintedContents } from '../engine/contents.js';
 import { isMath, type TypesetMath } from '../engine/math-typeset.js';
 import { typesetMathOf } from '../engine/math-views.js';
 import type { SuggestionMarkup } from '../layout-engine/hidden-suggestions.js';
-import {
-  drawnBlock,
-  firstLineIndent,
-  type LabelPart,
-  labelParts,
-  lineMarks,
-} from '../layout-engine/line-marks.js';
+import { drawnBlock, firstLineIndent, labelParts, lineMarks } from '../layout-engine/line-marks.js';
 import {
   documentDirection,
   type ResolvedFootnoteSettings,
@@ -36,11 +30,12 @@ import {
 import { paragraphNumberingIndentationStyle } from '../model/numbering/paragraph-numbering.js';
 import { documentPages } from '../model/pagination/document-pages.js';
 import { isNumber, isString } from '../utils/value-guards.js';
+import type { Writable } from '../utils/writable.js';
 import { engineNumbersKey } from './engine-numbers.js';
 import { forcedLinesKey } from './forced-lines.js';
 import { pagesForcedBlocks } from './forced-regions.js';
 import { NO_INSERTED } from './inserted-texts.js';
-import { type LayoutInputs, layoutInputsKey } from './layout-inputs.js';
+import { layoutInputsKey } from './layout-inputs.js';
 import type { LayoutState } from './layout-readiness.js';
 import { pageVariablesKey } from './page-variables.js';
 import type { PagesTextEngine } from './text-engine-types.js';
@@ -70,12 +65,6 @@ type ContentsOf = (
   decorations: readonly Decoration[],
 ) => PrintedContents | undefined;
 
-// A caption's label in its parts, where its lines break inside or after it.
-function shownLabel(table: Parameters<typeof labelParts>[0]): { label?: LabelPart[] } {
-  const label = labelParts(table);
-  return label ? { label } : {};
-}
-
 // Each forced block of the pages, with the marks that draw its lines, whether the view draws them
 // now or not: every page of the layout is drawn on its lines.
 function forcedBlocks(state: EditorState, engine: PagesTextEngine): PagesLayoutBlock[] {
@@ -84,18 +73,18 @@ function forcedBlocks(state: EditorState, engine: PagesTextEngine): PagesLayoutB
     page.flatMap(({ block: { node, pos, table, prefix, prefixed } }) => {
       if (!table) return [];
       const indent = prefixed ? firstLineIndent(table) : null;
-      return {
-        pos,
-        lines: table.lines.length,
-        ...(prefix ? { number: prefix } : {}),
-        ...(indent ? { style: indent } : {}),
-        ...(rtl ? { direction: 'rtl' as const } : {}),
-        marks: lineMarks(drawnBlock(node, table), table, { prefixed: Boolean(prefixed) }),
-        ...(table.text === undefined ? {} : { text: table.text }),
-        ...shownLabel(table),
-        // Code laid out beside a gutter of line numbers is drawn with it.
-        ...((table.inset ?? 0) > 0 ? { gutter: true as const } : {}),
-      };
+      const marks = lineMarks(drawnBlock(node, table), table, { prefixed: Boolean(prefixed) });
+      const block: Writable<PagesLayoutBlock> = { pos, lines: table.lines.length, marks };
+      if (prefix) block.number = prefix;
+      if (indent) block.style = indent;
+      if (rtl) block.direction = 'rtl';
+      if (table.text !== undefined) block.text = table.text;
+      // A caption's label in its parts, where its lines break inside or after it.
+      const label = labelParts(table);
+      if (label) block.label = label;
+      // Code laid out beside a gutter of line numbers is drawn with it.
+      if ((table.inset ?? 0) > 0) block.gutter = true;
+      return block;
     }),
   );
 }
@@ -134,13 +123,12 @@ function drawnNumbers(state: EditorState): PagesLayoutNumber[] {
 function drawnParagraphNumbers(
   paragraphs: ReturnType<PagesTextEngine['numbering']>['paragraphs'],
 ): PagesLayoutParagraphNumber[] {
-  return [...paragraphs].map(([pos, { label, level, levelStyle, continued }]) => ({
-    pos,
-    text: label,
-    level,
-    style: paragraphNumberingIndentationStyle(levelStyle, { level, label }),
-    ...(continued ? { continued: true as const } : {}),
-  }));
+  return [...paragraphs].map(([pos, { label, level, levelStyle, continued }]) => {
+    const style = paragraphNumberingIndentationStyle(levelStyle, { level, label });
+    const number: Writable<PagesLayoutParagraphNumber> = { pos, text: label, level, style };
+    if (continued) number.continued = true;
+    return number;
+  });
 }
 
 // Each math node's typeset MathML, or what it shows when invalid, and where the engine placed its
@@ -157,7 +145,11 @@ function drawnMath(
     if (!isMath(node)) return !node.isText;
     const typeset = typesetOf(node);
     const drawing = engine.mathOf(node);
-    if (typeset) math.push({ ...typeset, pos, ...(drawing ? { drawing } : {}) });
+    if (typeset) {
+      const drawn: Writable<PagesLayoutMath> = { ...typeset, pos };
+      if (drawing) drawn.drawing = drawing;
+      math.push(drawn);
+    }
     return false;
   });
   return math;
@@ -194,10 +186,6 @@ function drawnContents(
   });
 }
 
-const contentsIn = (contents: PagesLayoutContents[]) => (contents.length ? { contents } : {});
-
-const objectsOf = (objects: PagesLayoutObject[]) => (objects.length ? { objects } : {});
-
 // The box each node a host rule sized was laid out at (DOCE-PAGINATION-14.2).
 function drawnObjects(state: EditorState, engine: PagesTextEngine): PagesLayoutObject[] {
   const objects: PagesLayoutObject[] = [];
@@ -219,11 +207,6 @@ export function layoutSettled(state: LayoutState, measureIn: HTMLElement): boole
   return state === 'settled' && !isLoadingFaces(measureIn.ownerDocument);
 }
 
-// A layout's inputs and their one key.
-function withInputsKey(inputs: LayoutInputs) {
-  return { inputs, inputsKey: layoutInputsKey(inputs) };
-}
-
 /**
  * The layout of a pages' state drawn on the text layout engine's lines, as data a viewer or a print
  * draws without measuring; null when the pages are not laid out with the engine.
@@ -239,31 +222,38 @@ export function pagesLayout(
   const inputs = engine.inputs();
   const numbering = engine.numbering(state.doc);
   const paragraphNumbers = drawnParagraphNumbers(numbering.paragraphs);
-  return {
+  const blocks = forcedBlocks(state, engine);
+  const variables = drawnVariables(state);
+  const numbers = drawnNumbers(state);
+  const math = drawnMath(state, {
+    typesetOf: options.typesetOf ?? ((node) => typesetMathOf(state, node)),
+    engine,
+  });
+  const contents = options.contentsOf
+    ? drawnContents(state, { engine, contentsOf: options.contentsOf })
+    : [];
+  const objects = drawnObjects(state, engine);
+  // The layout's inputs and their one key.
+  const laidInputs =
+    footnoteNumbering === templateNumbering ? inputs : { ...inputs, footnoteNumbering };
+  const layout: Writable<PagesLayout> = {
     formatVersion: 1,
     doc: state.doc.toJSON() as Record<string, unknown>,
     footnoteNumbering,
     markup: options.markup ?? 'all',
-    blocks: forcedBlocks(state, engine),
-    variables: drawnVariables(state),
-    numbers: drawnNumbers(state),
-    ...(paragraphNumbers.length ? { paragraphNumbers } : {}),
-    math: drawnMath(state, {
-      typesetOf: options.typesetOf ?? ((node) => typesetMathOf(state, node)),
-      engine,
-    }),
-    ...contentsIn(
-      options.contentsOf ? drawnContents(state, { engine, contentsOf: options.contentsOf }) : [],
-    ),
-    ...objectsOf(drawnObjects(state, engine)),
+    blocks,
+    variables,
+    numbers,
+    math,
     fonts: engine.fonts(),
     language: engine.language,
-    ...(documentDirection(state.doc, engine.template) === 'rtl'
-      ? { direction: 'rtl' as const }
-      : {}),
-    ...withInputsKey(
-      footnoteNumbering === templateNumbering ? inputs : { ...inputs, footnoteNumbering },
-    ),
+    inputs: laidInputs,
+    inputsKey: layoutInputsKey(laidInputs),
     provisional: options.settled === false,
   };
+  if (paragraphNumbers.length) layout.paragraphNumbers = paragraphNumbers;
+  if (contents.length) layout.contents = contents;
+  if (objects.length) layout.objects = objects;
+  if (documentDirection(state.doc, engine.template) === 'rtl') layout.direction = 'rtl';
+  return layout;
 }

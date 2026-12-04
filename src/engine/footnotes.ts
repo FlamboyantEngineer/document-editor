@@ -13,6 +13,7 @@ import {
 } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import { isElement } from '../utils/is-element.js';
+import type { Writable } from '../utils/writable.js';
 import { createElementId } from './element-ids.js';
 import {
   canInsertFootnote,
@@ -240,7 +241,8 @@ function reconcileAfter(
     bodies,
     newId,
   });
-  const meta: FootnotesMeta = { reconciled: true, ...(kept.size > 0 ? { bodies: kept } : {}) };
+  const meta: Writable<FootnotesMeta> = { reconciled: true };
+  if (kept.size > 0) meta.bodies = kept;
   tr.setMeta(footnotesKey, meta);
   return changed;
 }

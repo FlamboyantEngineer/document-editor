@@ -18,6 +18,7 @@ import {
 import { isLocalEdit, isRemoteTransaction } from '../engine/transaction-kind.js';
 import { isCssColor } from '../model/schema/css-color.js';
 import { isObject, isString } from '../utils/value-guards.js';
+import type { Writable } from '../utils/writable.js';
 import { activityOf, followReader, type PlacementGate } from './presence-activity.js';
 import { fromRelativeJSON, toRelativeJSON } from './relative-positions.js';
 import { getCollabSync, readCollabChange } from './sync.js';
@@ -104,13 +105,11 @@ function userOf(value: unknown): PresenceUser | null {
   if (!isObject(value)) return null;
   const { id, name, avatar, color, email } = value as Record<string, unknown>;
   if (!isString(id) || !isString(name)) return null;
-  return {
-    id,
-    name,
-    ...(isString(avatar) && pictureAddress.test(avatar) ? { avatar } : {}),
-    ...(isCssColor(color) ? { color } : {}),
-    ...(isString(email) && emailAddress.test(email) ? { email } : {}),
-  };
+  const presenceUser: Writable<PresenceUser> = { id, name };
+  if (isString(avatar) && pictureAddress.test(avatar)) presenceUser.avatar = avatar;
+  if (isCssColor(color)) presenceUser.color = color;
+  if (isString(email) && emailAddress.test(email)) presenceUser.email = email;
+  return presenceUser;
 }
 
 function authenticatedUser(
@@ -154,12 +153,10 @@ export function readAwarenessPeers(
     const activity = ACTIVITIES.includes(published.activity as PresenceActivity)
       ? published.activity
       : undefined;
-    peers.push({
-      ...user,
-      ...peerSelection(published.cursor, at),
-      ...(status ? { status } : {}),
-      ...(activity ? { activity } : {}),
-    });
+    const peer: Writable<Peer> = { ...user, ...peerSelection(published.cursor, at) };
+    if (status) peer.status = status;
+    if (activity) peer.activity = activity;
+    peers.push(peer);
   }
   return peers;
 }

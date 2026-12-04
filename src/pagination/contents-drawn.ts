@@ -6,6 +6,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type ContentsMeasurement, reservedPage } from '../layout-engine/blocks/contents.js';
 import type { BlockTextLayout, ContentsDrawn } from '../layout-engine/blocks/types.js';
 import type { LayoutBlock } from '../model/index.js';
+import type { Writable } from '../utils/writable.js';
 import type { ContentsLists } from './contents-lists.js';
 
 const LEVELS = [1, 2, 3, 4, 5, 6];
@@ -30,12 +31,13 @@ export function drawnContents(
   if (at.block.measurement?.kind !== 'rows') return null;
   const { rows, title, empty } = at.block.measurement as ContentsMeasurement;
   const page = reservedPage(at.contents.digits());
-  return {
+  const contentsDrawn: Writable<ContentsDrawn> = {
     pageWidths: LEVELS.map((level) =>
       list.showPage ? width(page, { kind: list.kind, level, scope: at.scope }) : null,
     ),
     rows: rows.map((row) => row.starts),
-    ...(title ? { title } : {}),
-    ...(empty ? { empty } : {}),
   };
+  if (title) contentsDrawn.title = title;
+  if (empty) contentsDrawn.empty = empty;
+  return contentsDrawn;
 }

@@ -9,6 +9,7 @@ import { createElementId } from '../../model/element-id.js';
 import {
   DOCUMENT_FORMAT_VERSION,
   type DocumentFile,
+  type StoredMark,
   type StoredNode,
   type StoredSection,
 } from '../../model/format/document-format.js';
@@ -245,12 +246,12 @@ async function readSections(
       footer: ids.footer ? await regionContent(ids.footer, shared) : regions.footer,
     };
     const name = names[index];
-    sections.push({
-      ...(name ? { name } : {}),
-      ...(regions.header ? { header: { content: regions.header } } : {}),
-      ...(regions.footer ? { footer: { content: regions.footer } } : {}),
-      content: stripHeadingNumbers(readBlockElements(elements, reading), shared.warnings),
-    });
+    const settings: Omit<StoredSection, 'content'> = {};
+    if (name) settings.name = name;
+    if (regions.header) settings.header = { content: regions.header };
+    if (regions.footer) settings.footer = { content: regions.footer };
+    const content = stripHeadingNumbers(readBlockElements(elements, reading), shared.warnings);
+    sections.push({ ...settings, content });
     const page = readSectionPage(sectPr);
     if (page) shared.warnings.add('section-layout-skipped');
     pages.push(page);
@@ -270,7 +271,9 @@ function changeMarks(newId: () => string): Shared['changeMark'] {
       if (wordId !== undefined) ids.set(wordId, id);
     }
     const author = change.attrs['w:author'];
-    return { type: kind, attrs: { id, ...(author ? { author } : {}) } };
+    const attrs: NonNullable<StoredMark['attrs']> = { id };
+    if (author) attrs.author = author;
+    return { type: kind, attrs };
   };
 }
 

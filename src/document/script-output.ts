@@ -6,6 +6,9 @@ import type { StoredMark, StoredNode } from '../model/index.js';
 import { storedCaption } from '../model/schema/caption-content.js';
 import { isString } from '../utils/value-guards.js';
 
+// A stored node's or mark's attributes, as the schema reads them.
+type NodeAttrs = NonNullable<StoredNode['attrs']>;
+
 /** A run of text a script writes, with its marks. */
 export interface ScriptTextRun {
   text: string;
@@ -42,7 +45,8 @@ function runMarks(run: ScriptTextRun): StoredMark[] {
   if (run.strike) marks.push({ type: 'strike' });
   if (run.code) marks.push({ type: 'code' });
   if (run.href) {
-    const attrs = { href: run.href, ...(run.newTab ? { target: '_blank' } : {}) };
+    const attrs: NodeAttrs = { href: run.href };
+    if (run.newTab) attrs.target = '_blank';
     marks.push({ type: 'link', attrs });
   }
   return marks;
@@ -92,9 +96,10 @@ export function buildScriptHeading(
 ): StoredNode {
   const content = buildScriptText(text);
   const clamped = Math.min(6, Math.max(1, Math.round(level) || 1));
-  const attrs = { ...(clamped === 1 ? {} : { level: clamped }), ...(numbered ? {} : { numbered }) };
-  const node: StoredNode = { type: 'heading' };
-  if (Object.keys(attrs).length) node.attrs = attrs;
+  const attrs: NodeAttrs = {};
+  if (clamped !== 1) attrs.level = clamped;
+  if (!numbered) attrs.numbered = numbered;
+  const node = nodeWith('heading', attrs);
   if (content.length) node.content = content;
   return node;
 }
@@ -122,10 +127,16 @@ const storedCaptionFor = (caption: ScriptCaption): StoredNode =>
   storedCaption(isString(caption) ? caption : '');
 
 // A hidden caption's attribute; the caption text is the object's first child.
-const hiddenCaption = (caption: ScriptCaption) =>
-  caption === false ? { captionEnabled: false } : {};
+function hideCaption(attrs: NodeAttrs, caption: ScriptCaption | undefined): void {
+  if (caption === false) attrs.captionEnabled = false;
+}
 
-const withAttrs = (attrs: Record<string, unknown>) => (Object.keys(attrs).length ? { attrs } : {});
+// A node of the type, with its attributes when it has any.
+function nodeWith(type: string, attrs: NodeAttrs): StoredNode {
+  const node: StoredNode = { type };
+  if (Object.keys(attrs).length) node.attrs = attrs;
+  return node;
+}
 
 /** How a table's lines are drawn: every line, the lines between rows only, or none. */
 export type ScriptTableRules = 'all' | 'horizontal' | 'none';
@@ -175,14 +186,14 @@ const isCell = (cell: ScriptTableCell): cell is ScriptCell =>
 function cellAttrs(
   { colspan, align }: { colspan: number; align: ScriptCellAlign | undefined },
   { column, widths }: { column: number; widths: ScriptTableOptions['widths'] },
-): Record<string, unknown> {
+): NodeAttrs {
   const spanned = widths?.slice(column, column + colspan) ?? [];
   const known = spanned.length === colspan && spanned.every((width) => (width ?? 0) > 0);
-  return {
-    ...(colspan > 1 ? { colspan } : {}),
-    ...(align && align !== 'left' ? { align } : {}),
-    ...(known ? { colwidth: spanned.map((width) => Math.round(width ?? 0)) } : {}),
-  };
+  const attrs: NodeAttrs = {};
+  if (colspan > 1) attrs.colspan = colspan;
+  if (align && align !== 'left') attrs.align = align;
+  if (known) attrs.colwidth = spanned.map((width) => Math.round(width ?? 0));
+  return attrs;
 }
 
 // A row's cells, each a header cell in a header row or as the row's stub.
@@ -201,11 +212,12 @@ function tableRow(
     const align = own ?? options.align?.[column];
     const attrs = cellAttrs({ colspan, align }, { column, widths: options.widths });
     column += colspan;
-    return {
-      type: header || (options.stub && index === 0) ? 'tableHeader' : 'tableCell',
-      ...withAttrs(attrs),
-      content: paragraphs.map(buildScriptParagraph),
-    };
+    const node = nodeWith(
+      header || (options.stub && index === 0) ? 'tableHeader' : 'tableCell',
+      attrs,
+    );
+    node.content = paragraphs.map(buildScriptParagraph);
+    return node;
   });
   return { type: 'tableRow', content };
 }
@@ -220,19 +232,16 @@ export function buildScriptTable(
   options: ScriptTableOptions = {},
 ): StoredNode {
   const { header = false, rules, fit = 'fit', caption } = options;
-  const attrs = {
-    ...(fit === 'fit' ? { layout: 'fit-page-width' } : {}),
-    ...(rules ? { border: RULES[rules] } : {}),
-    ...hiddenCaption(caption),
-  };
-  return {
-    type: 'table',
-    ...withAttrs(attrs),
-    content: [
-      storedCaptionFor(caption),
-      ...rows.map((cells, index) => tableRow(cells, { header: header && index === 0, options })),
-    ],
-  };
+  const attrs: NodeAttrs = {};
+  if (fit === 'fit') attrs.layout = 'fit-page-width';
+  if (rules) attrs.border = RULES[rules];
+  hideCaption(attrs, caption);
+  const table = nodeWith('table', attrs);
+  table.content = [
+    storedCaptionFor(caption),
+    ...rows.map((cells, index) => tableRow(cells, { header: header && index === 0, options })),
+  ];
+  return table;
 }
 
 /** A display equation, as LaTeX. */
@@ -254,7 +263,11 @@ export interface ScriptFigure {
 
 /** A figure showing an image at its size, with its caption (`ScriptCaption`). */
 export function buildScriptFigure({ src, alt, caption, width, height }: ScriptFigure): StoredNode {
-  const attrs = { src, ...(alt ? { alt } : {}), ...hiddenCaption(caption), width, height };
+  const attrs: NodeAttrs = { src };
+  if (alt) attrs.alt = alt;
+  hideCaption(attrs, caption);
+  attrs.width = width;
+  attrs.height = height;
   return { type: 'figure', attrs, content: [storedCaptionFor(caption)] };
 }
 
@@ -263,7 +276,11 @@ export function buildScriptCode(
   code: string,
   { language, caption }: { language?: string | undefined; caption?: ScriptCaption } = {},
 ): StoredNode {
-  const attrs = { ...(language ? { language } : {}), ...hiddenCaption(caption) };
+  const attrs: NodeAttrs = {};
+  if (language) attrs.language = language;
+  hideCaption(attrs, caption);
   const text = code ? [{ type: 'text', text: code }] : [];
-  return { type: 'codeBlock', ...withAttrs(attrs), content: [storedCaptionFor(caption), ...text] };
+  const block = nodeWith('codeBlock', attrs);
+  block.content = [storedCaptionFor(caption), ...text];
+  return block;
 }

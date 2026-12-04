@@ -7,6 +7,7 @@ import type { Mapping } from 'prosemirror-transform';
 import { Decoration } from 'prosemirror-view';
 import { regionKind } from '../model/index.js';
 import { isString } from '../utils/value-guards.js';
+import type { Writable } from '../utils/writable.js';
 import { headingSectionSpan } from './outline.js';
 import type { VersionChange, VersionChangeKind } from './version-compare.js';
 import { countGroupOf } from './version-count-groups.js';
@@ -120,13 +121,14 @@ export function mapVersionChange(change: VersionChange, mapping: Mapping): Versi
     from: mapping.map(part.from, 1),
     to: mapping.map(part.to, -1),
   });
-  return {
+  const versionChange: Writable<VersionChange> = {
     ...change,
     parts: change.parts.map(span),
     at: change.at ? span(change.at) : null,
-    ...(change.shown ? { shown: { ...change.shown, pos: mapping.map(change.shown.pos) } } : {}),
-    positions: mapPositions(change.positions, mapping),
   };
+  if (change.shown) versionChange.shown = { ...change.shown, pos: mapping.map(change.shown.pos) };
+  versionChange.positions = mapPositions(change.positions, mapping);
+  return versionChange;
 }
 
 /** A span mapped through a transaction. */

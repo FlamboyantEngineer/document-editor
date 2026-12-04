@@ -9,6 +9,7 @@ import type { EditorState, PluginKey } from 'prosemirror-state';
 import { type Decoration, DecorationSet } from 'prosemirror-view';
 import { insertedKey, type InsertedText } from '../layout-engine/inserted-text.js';
 import { isNumber, isString } from '../utils/value-guards.js';
+import type { Writable } from '../utils/writable.js';
 
 /** What a widget drawing an inserted word has in its spec. */
 interface InsertedSpec {
@@ -98,12 +99,13 @@ function groupedWords(offset: number, words: readonly Decoration[]): InsertedTex
   const sides = specs.map((spec) => (isNumber(spec.side) ? spec.side : 0));
   const order = sides.map((_, index) => index).sort((a, b) => (sides[a] ?? 0) - (sides[b] ?? 0));
   const alone = specs[0]?.alone;
-  return {
+  const built: Writable<InsertedText> = {
     offset,
     pieces: order.map((index) => String(specs[index]?.insertedText ?? '')),
     sides: order.map((index) => sides[index] ?? 0),
-    ...(alone === 'before' || alone === 'after' ? { alone } : {}),
   };
+  if (alone === 'before' || alone === 'after') built.alone = alone;
+  return built;
 }
 
 /**

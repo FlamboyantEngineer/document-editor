@@ -12,6 +12,7 @@ import { createPageVariables } from '../src/pagination/page-variables.js';
 import type { TextEngineHolder } from '../src/pagination/text-engine-holder.js';
 import type { DrawnLines, PagesTextEngine } from '../src/pagination/text-engine-types.js';
 import { isFunction } from '../src/utils/value-guards.js';
+import type { Writable } from '../src/utils/writable.js';
 import { documentSchema } from './document-markup.js';
 
 /** A node of the document schema. */
@@ -173,14 +174,14 @@ export function stubEngine(options: StubEngineOptions = {}): PagesTextEngine {
         const end = to < size ? 'wrap' : 'end';
         lines.push({ from, to, width: 10, left: options.left ?? 0, top: 0, height: 20, end });
       }
-      const table: DrawnLines = {
+      const table: Writable<DrawnLines> = {
         width: 100,
         lines,
         height: lines.length * 20,
         overhead: 0,
         justify: options.justify ?? false,
-        ...(options.inset ? { inset: options.inset } : {}),
       };
+      if (options.inset) table.inset = options.inset;
       const reserved = options.reserved;
       const boxes = pageBoxes(block, options.pageBox);
       if (!reserved) return boxes.length ? { ...table, reserved: boxes } : table;

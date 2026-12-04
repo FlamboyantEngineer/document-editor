@@ -3,6 +3,7 @@
 
 import type { Mark, Node as ProseMirrorNode } from 'prosemirror-model';
 import { isString } from '../../utils/value-guards.js';
+import type { Writable } from '../../utils/writable.js';
 import { abbreviationTargetId, compareAbbreviations } from '../glossary.js';
 import { EXTERNAL_DOCUMENT_REFERENCE_TYPE } from '../reference-format.js';
 import { captionNodeOf } from '../schema/caption-content.js';
@@ -227,13 +228,14 @@ export function entryParts(
   run?: { readonly mark: Mark; readonly text: string },
 ): Pick<CatalogEntry, 'anchor' | 'identity' | 'group' | 'order' | 'cites'> {
   const { mark, text } = run ?? {};
-  return {
-    ...(kind.anchor ? { anchor: kind.anchor(node, mark) } : {}),
-    ...(kind.identity ? { identity: kind.identity(node, mark, text) } : {}),
-    ...(kind.group ? { group: kind.group(node, mark) } : {}),
-    ...(kind.order ? { order: kind.order(node, mark, text) } : {}),
-    ...(kind.cites ? { cites: kind.cites(node, mark) } : {}),
-  };
+  const parts: Writable<Pick<CatalogEntry, 'anchor' | 'identity' | 'group' | 'order' | 'cites'>> =
+    {};
+  if (kind.anchor) parts.anchor = kind.anchor(node, mark);
+  if (kind.identity) parts.identity = kind.identity(node, mark, text);
+  if (kind.group) parts.group = kind.group(node, mark);
+  if (kind.order) parts.order = kind.order(node, mark, text);
+  if (kind.cites) parts.cites = kind.cites(node, mark);
+  return parts;
 }
 
 /** A document's entries for each kind of list, each in reading order. */
@@ -278,7 +280,7 @@ export function nodeEntry(
   page: number,
 ): CatalogEntry {
   const target: unknown = node.attrs.dataId;
-  return {
+  const entry: Writable<CatalogEntry> = {
     kind: key,
     level: kind.level?.(node) ?? (node.type.name === 'heading' ? headingLevel(node) : 0),
     number: numbered ?? kind.number?.(node) ?? '',
@@ -286,6 +288,7 @@ export function nodeEntry(
     pos,
     page,
     ...entryParts(kind, node),
-    ...(isString(target) && target ? { target } : {}),
   };
+  if (isString(target) && target) entry.target = target;
+  return entry;
 }
