@@ -54,12 +54,16 @@ const isList = (text: ScriptText): text is readonly ScriptInline[] => Array.isAr
 function inlineNode(part: ScriptInline): StoredNode | null {
   if (isString(part)) return part ? { type: 'text', text: part } : null;
   if ('math' in part) {
-    return { type: 'math', ...(part.math ? { attrs: { source: part.math } } : {}) };
+    const node: StoredNode = { type: 'math' };
+    if (part.math) node.attrs = { source: part.math };
+    return node;
   }
   if ('type' in part) return part;
   if (!part.text) return null;
   const marks = runMarks(part);
-  return { type: 'text', text: part.text, ...(marks.length ? { marks } : {}) };
+  const built: StoredNode = { type: 'text', text: part.text };
+  if (marks.length) built.marks = marks;
+  return built;
 }
 
 /** The stored inline content of a script's text; empty runs are left out. */
@@ -70,7 +74,9 @@ export function buildScriptText(text: ScriptText): StoredNode[] {
 /** A paragraph holding the text. */
 export function buildScriptParagraph(text: ScriptText): StoredNode {
   const content = buildScriptText(text);
-  return { type: 'paragraph', ...(content.length ? { content } : {}) };
+  const node: StoredNode = { type: 'paragraph' };
+  if (content.length) node.content = content;
+  return node;
 }
 
 /**
@@ -87,11 +93,10 @@ export function buildScriptHeading(
   const content = buildScriptText(text);
   const clamped = Math.min(6, Math.max(1, Math.round(level) || 1));
   const attrs = { ...(clamped === 1 ? {} : { level: clamped }), ...(numbered ? {} : { numbered }) };
-  return {
-    type: 'heading',
-    ...(Object.keys(attrs).length ? { attrs } : {}),
-    ...(content.length ? { content } : {}),
-  };
+  const node: StoredNode = { type: 'heading' };
+  if (Object.keys(attrs).length) node.attrs = attrs;
+  if (content.length) node.content = content;
+  return node;
 }
 
 /** A list with an item for each text, numbered when `ordered`. */
@@ -232,7 +237,9 @@ export function buildScriptTable(
 
 /** A display equation, as LaTeX. */
 export function buildScriptEquation(latex: string): StoredNode {
-  return { type: 'mathBlock', ...(latex ? { attrs: { source: latex } } : {}) };
+  const node: StoredNode = { type: 'mathBlock' };
+  if (latex) node.attrs = { source: latex };
+  return node;
 }
 
 /** A figure a script shows: an image by its address, at its size, and its caption. */

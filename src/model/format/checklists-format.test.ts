@@ -12,11 +12,12 @@ const paragraph = (value: string): StoredNode => ({
   content: [{ type: 'text', text: value }],
 });
 
-const item = (value: string, checked?: boolean): StoredNode => ({
-  type: 'listItem',
-  ...(checked === undefined ? {} : { attrs: { checked } }),
-  content: [paragraph(value)],
-});
+const item = (value: string, checked?: boolean): StoredNode => {
+  const node: StoredNode = { type: 'listItem' };
+  if (checked !== undefined) node.attrs = { checked };
+  node.content = [paragraph(value)];
+  return node;
+};
 
 const CHECKLIST: StoredNode = {
   type: 'bulletList',

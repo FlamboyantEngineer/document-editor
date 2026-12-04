@@ -5,10 +5,9 @@ import { createUnservedReport, scriptOf } from './unserved-characters.js';
 const ok = <T>(value: T): HostResult<T> => ({ ok: true, value });
 
 function adapter(told: UnservedCharacters[], unserved = true): FontsAdapter {
-  return {
-    load: () => Promise.resolve(ok([])),
-    ...(unserved ? { unserved: (report: UnservedCharacters) => void told.push(report) } : {}),
-  };
+  const fontsAdapter: FontsAdapter = { load: () => Promise.resolve(ok([])) };
+  if (unserved) fontsAdapter.unserved = (report: UnservedCharacters) => void told.push(report);
+  return fontsAdapter;
 }
 
 afterEach(() => vi.useRealTimers());

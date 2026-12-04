@@ -32,7 +32,9 @@ export function textPieces(
     const to = cuts[index + 1] ?? end;
     const text = item.text.slice(from - offset, to - offset);
     const whole = inside.some(([start, stop]) => start <= from && to <= stop);
-    pieces.push({ item: { ...item, text, ...(whole ? { break: 'never' } : {}) }, offset: from });
+    const built: RichInlineItem = { ...item, text };
+    if (whole) built.break = 'never';
+    pieces.push({ item: built, offset: from });
   }
   return pieces;
 }

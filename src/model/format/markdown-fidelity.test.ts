@@ -4,19 +4,20 @@ import { storedCaption } from '../schema/caption-content.js';
 import type { StoredNode } from './document-format.js';
 import { type MarkdownOptions, writeMarkdown } from './markdown.js';
 
-const text = (value: string, ...marks: string[]): StoredNode => ({
-  type: 'text',
-  text: value,
-  ...(marks.length ? { marks: marks.map((type) => ({ type })) } : {}),
-});
+const text = (value: string, ...marks: string[]): StoredNode => {
+  const node: StoredNode = { type: 'text', text: value };
+  if (marks.length) node.marks = marks.map((type) => ({ type }));
+  return node;
+};
 const paragraph = (...content: StoredNode[]): StoredNode => ({ type: 'paragraph', content });
 const written = (content: StoredNode[], options?: MarkdownOptions) =>
   writeMarkdown({ formatVersion: 1, sections: [{ name: null, content }] }, options);
-const cell = (value: string, attrs?: Record<string, unknown>): StoredNode => ({
-  type: 'tableCell',
-  ...(attrs ? { attrs } : {}),
-  content: [paragraph(text(value))],
-});
+const cell = (value: string, attrs?: Record<string, unknown>): StoredNode => {
+  const node: StoredNode = { type: 'tableCell' };
+  if (attrs) node.attrs = attrs;
+  node.content = [paragraph(text(value))];
+  return node;
+};
 const row = (...cells: StoredNode[]): StoredNode => ({ type: 'tableRow', content: cells });
 
 const link = (href: string) => ({ type: 'link', attrs: { href } });

@@ -37,11 +37,11 @@ const KEY = citationKey({ documentId: 'pwr-100', targetId: null });
 const source: ReferenceSourceAdapter = {
   search: () => Promise.resolve({ ok: true, value: [] }),
 };
-const text = (value: string, marks?: StoredNode['marks']): StoredNode => ({
-  type: 'text',
-  text: value,
-  ...(marks ? { marks } : {}),
-});
+const text = (value: string, marks?: StoredNode['marks']): StoredNode => {
+  const node: StoredNode = { type: 'text', text: value };
+  if (marks) node.marks = marks;
+  return node;
+};
 const cited = (baseline: ReferenceBaseline = CITED) => ({
   type: 'reference',
   attrs: {

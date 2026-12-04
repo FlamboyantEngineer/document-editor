@@ -102,11 +102,10 @@ function storedCell(cell: TableRowCell, rowspan: number): StoredNode {
     ...(rowspan > 1 ? { rowspan } : {}),
     ...colors(cell),
   };
-  return {
-    type: 'tableCell',
-    ...(Object.keys(attrs).length > 0 ? { attrs } : {}),
-    content: paragraphs(text, cell),
-  };
+  const node: StoredNode = { type: 'tableCell' };
+  if (Object.keys(attrs).length > 0) node.attrs = attrs;
+  node.content = paragraphs(text, cell);
+  return node;
 }
 
 /**

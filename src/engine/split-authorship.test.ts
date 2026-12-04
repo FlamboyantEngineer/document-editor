@@ -14,11 +14,11 @@ const paragraph = (attrs: Record<string, unknown>, ...content: StoredNode[]): St
   attrs,
   content,
 });
-const text = (value: string, marks?: StoredNode['marks']): StoredNode => ({
-  type: 'text',
-  text: value,
-  ...(marks ? { marks } : {}),
-});
+const text = (value: string, marks?: StoredNode['marks']): StoredNode => {
+  const node: StoredNode = { type: 'text', text: value };
+  if (marks) node.marks = marks;
+  return node;
+};
 
 function positionOf(doc: Node, value: string): number {
   let found = -1;

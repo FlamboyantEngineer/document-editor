@@ -206,19 +206,14 @@ function asking(options: { availability?: () => CompletionAvailability } = {}) {
         answers.push(resolve);
       }),
   );
-  const host: CompletionAdapter = {
-    agent: 'agent-1',
-    complete,
-    ...(options.availability
-      ? {
-          availability: options.availability,
-          subscribe: (listener: () => void) => {
-            listeners.push(listener);
-            return () => listeners.splice(listeners.indexOf(listener), 1);
-          },
-        }
-      : {}),
-  };
+  const host: CompletionAdapter = { agent: 'agent-1', complete };
+  if (options.availability) {
+    host.availability = options.availability;
+    host.subscribe = (listener: () => void) => {
+      listeners.push(listener);
+      return () => listeners.splice(listeners.indexOf(listener), 1);
+    };
+  }
   const start = stateAt('Recovery takes', 'Recovery takes'.length);
   const view = new EditorView(document.createElement('div'), {
     state: EditorState.create({

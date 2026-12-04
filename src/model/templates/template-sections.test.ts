@@ -36,11 +36,12 @@ describe('template sections', () => {
   });
 });
 
-const paragraph = (text: string, id?: string): StoredNode => ({
-  type: 'paragraph',
-  ...(id ? { attrs: { id } } : {}),
-  content: [{ type: 'text', text }],
-});
+const paragraph = (text: string, id?: string): StoredNode => {
+  const node: StoredNode = { type: 'paragraph' };
+  if (id) node.attrs = { id };
+  node.content = [{ type: 'text', text }];
+  return node;
+};
 
 const LOCKED: TemplateFile = {
   formatVersion: 1,

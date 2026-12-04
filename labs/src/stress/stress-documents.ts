@@ -30,11 +30,11 @@ const WORDS = (
   'and switches to the backup channel when the primary channel stops answering'
 ).split(' ');
 
-const text = (value: string, marks?: StoredNode['marks']): StoredNode => ({
-  type: 'text',
-  text: value,
-  ...(marks ? { marks } : {}),
-});
+const text = (value: string, marks?: StoredNode['marks']): StoredNode => {
+  const node: StoredNode = { type: 'text', text: value };
+  if (marks) node.marks = marks;
+  return node;
+};
 
 function sentence(rng: Random, words = rng.int(8, 22)): string {
   const chosen = Array.from({ length: words }, () => rng.pick(WORDS)).join(' ');
@@ -86,11 +86,12 @@ const cell = (
   type: 'tableCell' | 'tableHeader',
   value: string,
   attrs?: Record<string, unknown>,
-): StoredNode => ({
-  type,
-  ...(attrs ? { attrs } : {}),
-  content: [{ type: 'paragraph', content: value ? [text(value)] : [] }],
-});
+): StoredNode => {
+  const node: StoredNode = { type };
+  if (attrs) node.attrs = attrs;
+  node.content = [{ type: 'paragraph', content: value ? [text(value)] : [] }];
+  return node;
+};
 
 const row = (cells: StoredNode[]): StoredNode => ({ type: 'tableRow', content: cells });
 

@@ -63,7 +63,8 @@ export function captionOf(
   bookmarks: readonly string[],
 ): CaptionPiece | null {
   const bare = unlabelled(content);
-  const paragraph: StoredNode = { type: 'paragraph', ...(bare.length ? { content: bare } : {}) };
+  const paragraph: StoredNode = { type: 'paragraph' };
+  if (bare.length) paragraph.content = bare;
   const last = content.findLastIndex(isLabel);
   if (last >= 0) {
     const field = content.find(isLabel)?.marks?.find((mark) => mark.type === CAPTION_LABEL_MARK);

@@ -19,12 +19,9 @@ const template = (id: string, top: string): TemplateFile => ({
 });
 
 async function changedTemplates(parent: string) {
-  const leaf: TemplateFile = {
-    formatVersion: 1,
-    id: 'leaf',
-    ...(parent === 'base' ? {} : { parent }),
-    page: { margins: { left: '12mm' } },
-  };
+  const leaf: TemplateFile = { formatVersion: 1, id: 'leaf' };
+  if (parent !== 'base') leaf.parent = parent;
+  leaf.page = { margins: { left: '12mm' } };
   const content = documentWith({ id: 'leaf' });
   const host = createMemoryHost({
     documents: [{ id: 'doc', content }],

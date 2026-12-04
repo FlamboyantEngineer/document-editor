@@ -7,11 +7,11 @@ import { writeDocumentFile } from './document-format-write.js';
 import { writeDocx } from './docx.js';
 import { writeZip } from './zip.js';
 
-const text = (value: string, ...marks: string[]): StoredNode => ({
-  type: 'text',
-  text: value,
-  ...(marks.length ? { marks: marks.map((type) => ({ type })) } : {}),
-});
+const text = (value: string, ...marks: string[]): StoredNode => {
+  const node: StoredNode = { type: 'text', text: value };
+  if (marks.length) node.marks = marks.map((type) => ({ type }));
+  return node;
+};
 
 describe('writeZip', () => {
   it('DOCE-FORMAT-5.1 deflates each file, in order, with a central directory', () => {

@@ -143,12 +143,14 @@ interface HostSheet {
   denied: boolean;
 }
 
-const cell = (value: string, header: boolean): LinkedSpreadsheetCell => ({
-  text: value,
-  colspan: 1,
-  rowspan: 1,
-  ...(header ? { bold: true, background: '#e0f2fe' } : {}),
-});
+const cell = (value: string, header: boolean): LinkedSpreadsheetCell => {
+  const linkedSpreadsheetCell: LinkedSpreadsheetCell = { text: value, colspan: 1, rowspan: 1 };
+  if (header) {
+    linkedSpreadsheetCell.bold = true;
+    linkedSpreadsheetCell.background = '#e0f2fe';
+  }
+  return linkedSpreadsheetCell;
+};
 
 /** The lab's spreadsheet service: one sheet whose range the controls change or recalculate. */
 export function createSpreadsheetService(onChange: () => void) {

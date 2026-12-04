@@ -20,11 +20,11 @@ import { documentSchema } from './document-markup.js';
 
 const TEMPLATE: TemplateFile = { formatVersion: 1, id: 'article' };
 
-export const text = (value: string, marks?: StoredNode['marks']): StoredNode => ({
-  type: 'text',
-  text: value,
-  ...(marks ? { marks } : {}),
-});
+export const text = (value: string, marks?: StoredNode['marks']): StoredNode => {
+  const node: StoredNode = { type: 'text', text: value };
+  if (marks) node.marks = marks;
+  return node;
+};
 
 export const thread = (
   id: string,

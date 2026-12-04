@@ -35,11 +35,11 @@ import {
 import { proofingTextKey } from './proofing-text.js';
 import { isTechnicalToken } from './proofing-tokens.js';
 
-const text = (value: string, marks?: StoredNode['marks']): StoredNode => ({
-  type: 'text',
-  text: value,
-  ...(marks ? { marks } : {}),
-});
+const text = (value: string, marks?: StoredNode['marks']): StoredNode => {
+  const node: StoredNode = { type: 'text', text: value };
+  if (marks) node.marks = marks;
+  return node;
+};
 const paragraph = (...content: StoredNode[]): StoredNode => ({ type: 'paragraph', content });
 
 const docOf = (...content: StoredNode[]) =>
@@ -89,11 +89,14 @@ function viewOf(
 
 const marked = (state: EditorState) => listProofingIssues(state).map((issue) => issue.text);
 
-const atom = (word: string, marks?: StoredNode['marks']): StoredNode => ({
-  type: 'abbreviation',
-  attrs: { entry: word, abbreviation: word, expansion: '', display: 'short' },
-  ...(marks ? { marks } : {}),
-});
+const atom = (word: string, marks?: StoredNode['marks']): StoredNode => {
+  const node: StoredNode = {
+    type: 'abbreviation',
+    attrs: { entry: word, abbreviation: word, expansion: '', display: 'short' },
+  };
+  if (marks) node.marks = marks;
+  return node;
+};
 
 describe('proofing options', () => {
   it('DOCE-PROOFING-1.7 recognises acronyms, part numbers, standards and identifiers', () => {

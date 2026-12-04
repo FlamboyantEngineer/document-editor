@@ -246,12 +246,15 @@ export function DocumentSlashMenu(props: DocumentSlashMenuProps) {
   // The options draw their icons only while every option has one, so the labels line up.
   const listItems = useMemo(
     () =>
-      items.map((item): CompletionListItem => ({
-        id: item.id,
-        label: item.label,
-        group: item.group,
-        ...(withIcons ? { icon: item.icon } : {}),
-      })),
+      items.map((item): CompletionListItem => {
+        const completionListItem: CompletionListItem = {
+          id: item.id,
+          label: item.label,
+          group: item.group,
+        };
+        if (withIcons) completionListItem.icon = item.icon;
+        return completionListItem;
+      }),
     [items, withIcons],
   );
   const choose = (key: Key, at: TriggerMatch) => {

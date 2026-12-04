@@ -101,7 +101,9 @@ function storedEmpty(type: NodeType): StoredNode | null {
       if (!child) return null;
       content.push(child);
     }
-    return { type: name, ...(content.length ? { content } : {}) };
+    const built: StoredNode = { type: name };
+    if (content.length) built.content = content;
+    return built;
   };
   return node ? write(node) : null;
 }
@@ -258,10 +260,9 @@ export function fitStoredSection(section: StoredSection, warnings: ImportWarning
     ...stored,
     content: fitStoredBlocks(stored.content ?? [], warnings, 'page_header'),
   });
-  return {
-    ...section,
-    ...(section.header ? { header: region(section.header) } : {}),
-    ...(section.footer ? { footer: region(section.footer) } : {}),
-    content: fitStoredBlocks(section.content, warnings),
-  };
+  const built: StoredSection = { ...section };
+  if (section.header) built.header = region(section.header);
+  if (section.footer) built.footer = region(section.footer);
+  built.content = fitStoredBlocks(section.content, warnings);
+  return built;
 }

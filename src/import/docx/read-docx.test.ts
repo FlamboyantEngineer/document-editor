@@ -53,11 +53,11 @@ async function read(
 }
 
 const blocks = (result: Read, section = 0) => result.file.sections[section]?.content ?? [];
-const text = (value: string, ...marks: string[]): StoredNode => ({
-  type: 'text',
-  text: value,
-  ...(marks.length ? { marks: marks.map((type) => ({ type })) } : {}),
-});
+const text = (value: string, ...marks: string[]): StoredNode => {
+  const node: StoredNode = { type: 'text', text: value };
+  if (marks.length) node.marks = marks.map((type) => ({ type }));
+  return node;
+};
 const para = (...content: StoredNode[]): StoredNode => ({ type: 'paragraph', content });
 
 const change = (value: string, type: string, id: string): StoredNode => ({

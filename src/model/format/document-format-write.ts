@@ -74,7 +74,9 @@ function writeMark(mark: Mark): StoredMark {
   const attrs = writeAttrs(mark.attrs, mark.type.spec, mapping);
   if (attrs?.before) attrs.before = writeRecordedMarks(attrs.before, mark.type.schema, writeMark);
   if (attrs?.changed) attrs.changed = writeChangedTypes(attrs.changed);
-  return { type: mapping?.type ?? mark.type.name, ...(attrs ? { attrs } : {}) };
+  const built: StoredMark = { type: mapping?.type ?? mark.type.name };
+  if (attrs) built.attrs = attrs;
+  return built;
 }
 
 interface WriteContext {
@@ -124,7 +126,8 @@ function writeElement(node: ProseMirrorNode, context: WriteContext): StoredNode 
       return { type: stored?.type ?? shape.type, attrs: written };
     });
   }
-  const stored: StoredNode = { type: mapping?.type ?? name, ...(attrs ? { attrs } : {}) };
+  const stored: StoredNode = { type: mapping?.type ?? name };
+  if (attrs) stored.attrs = attrs;
   if (MATH_TYPES.has(name)) {
     stored.attrs = { ...stored.attrs, source: node.textContent };
     return stored;
@@ -197,11 +200,11 @@ function documentAttrs(
   const language = ownLanguage(doc);
   const direction = ownDirection(doc);
   const values = storedValues(doc);
-  return {
-    ...(language ? { language } : {}),
-    ...(direction ? { direction } : {}),
-    ...(Object.keys(values).length ? { values: { ...values } } : {}),
-  };
+  const pick: Pick<DocumentFile, 'language' | 'direction' | 'values'> = {};
+  if (language) pick.language = language;
+  if (direction) pick.direction = direction;
+  if (Object.keys(values).length) pick.values = { ...values };
+  return pick;
 }
 
 /**

@@ -21,17 +21,18 @@ const heading = (level: number, value: string): StoredNode => ({
   content: [text(value)],
 });
 const paragraph = (value: string): StoredNode => ({ type: 'paragraph', content: [text(value)] });
-const table = (caption: string, captionEnabled = true): StoredNode => ({
-  type: 'table',
-  ...(captionEnabled ? {} : { attrs: { captionEnabled: false } }),
-  content: [
+const table = (caption: string, captionEnabled = true): StoredNode => {
+  const node: StoredNode = { type: 'table' };
+  if (!captionEnabled) node.attrs = { captionEnabled: false };
+  node.content = [
     storedCaption(caption),
     {
       type: 'tableRow',
       content: [{ type: 'tableCell', content: [paragraph('Cell')] }],
     },
-  ],
-});
+  ];
+  return node;
+};
 
 const appendix: TemplateFile = {
   ...BASE_TEMPLATE,
@@ -75,11 +76,12 @@ const citation = (value: string, target: string): StoredNode => ({
   marks: [{ type: 'reference', attrs: { referenceType: 'external-document', target } }],
 });
 
-const code = (caption: string, shown = true): StoredNode => ({
-  type: 'codeBlock',
-  ...(shown ? {} : { attrs: { captionEnabled: false } }),
-  content: [storedCaption(caption), text('x = 1')],
-});
+const code = (caption: string, shown = true): StoredNode => {
+  const node: StoredNode = { type: 'codeBlock' };
+  if (!shown) node.attrs = { captionEnabled: false };
+  node.content = [storedCaption(caption), text('x = 1')];
+  return node;
+};
 
 const figure = (caption: string, shown = true): StoredNode => ({
   type: 'figure',

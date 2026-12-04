@@ -285,7 +285,7 @@ export function createMemoryHost(options: MemoryHostOptions = {}): MemoryHost {
     },
     session.faulty,
   );
-  return {
+  const memoryHost: MemoryHost = {
     identity,
     permissions: session.permissions,
     ...stores,
@@ -296,7 +296,8 @@ export function createMemoryHost(options: MemoryHostOptions = {}): MemoryHost {
     glossary: createMemoryGlossary(options.glossary ?? [], now),
     references: createMemoryReferences(options),
     comments,
-    ...(options.scripts ? { scripts: createMemoryScripts(options.scripts, options) } : {}),
-    ...(options.complete ? { completion: createMemoryCompletion(options.complete) } : {}),
   };
+  if (options.scripts) memoryHost.scripts = createMemoryScripts(options.scripts, options);
+  if (options.complete) memoryHost.completion = createMemoryCompletion(options.complete);
+  return memoryHost;
 }
