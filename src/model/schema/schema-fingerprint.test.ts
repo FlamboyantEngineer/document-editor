@@ -35,15 +35,11 @@ type AttrSpecs = Readonly<Record<string, AttrSpec>> | undefined;
 /** Each attribute's default (none when it is required) and the kinds of value it takes. */
 function attrFingerprints(specs: AttrSpecs) {
   return Object.fromEntries(
-    Object.entries(specs ?? {}).map(([name, attr]) => [
-      name,
-      {
-        ...('default' in attr ? { default: attr.default ?? null } : { required: true }),
-        ...(attr.validate === undefined
-          ? {}
-          : { validate: isFunction(attr.validate) ? 'function' : attr.validate }),
-      },
-    ]),
+    Object.entries(specs ?? {}).map(([name, attr]) => {
+      const given = 'default' in attr ? { default: attr.default ?? null } : { required: true };
+      if (attr.validate === undefined) return [name, given];
+      return [name, { ...given, validate: isFunction(attr.validate) ? 'function' : attr.validate }];
+    }),
   );
 }
 

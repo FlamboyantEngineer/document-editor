@@ -330,10 +330,9 @@ function referencesView(options: { href?: boolean; filter?: string } = {}) {
           content: [
             {
               type: 'contents',
-              attrs: {
-                kind: 'references',
-                ...(options.filter ? { referenceFilter: options.filter } : {}),
-              },
+              attrs: options.filter
+                ? { kind: 'references', referenceFilter: options.filter }
+                : { kind: 'references' },
             },
             {
               type: 'paragraph',
@@ -360,16 +359,21 @@ function referencesView(options: { href?: boolean; filter?: string } = {}) {
     },
     documentSchema,
   ).doc;
+  const contentsOptions = {
+    template: () => BASE_TEMPLATE,
+    labels: { references: { groups: { 'catalogue-entry': 'Catalogue' } } },
+  };
   const state = EditorState.create({
     doc,
     plugins: [
-      createContents({
-        template: () => BASE_TEMPLATE,
-        labels: { references: { groups: { 'catalogue-entry': 'Catalogue' } } },
-        ...(options.href
-          ? { citationHref: ({ baseline: cited }) => `/documents/${cited.documentId}` }
-          : {}),
-      }),
+      createContents(
+        options.href
+          ? {
+              ...contentsOptions,
+              citationHref: ({ baseline: cited }) => `/documents/${cited.documentId}`,
+            }
+          : contentsOptions,
+      ),
     ],
   });
   return new EditorView(document.body.appendChild(document.createElement('div')), { state });

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { deferred } from '../../test/deferred.js';
 import { documentSchema } from '../../test/document-markup.js';
 import type { ScriptRunnerAdapter } from '../host/index.js';
-import { readDocumentFile, writeDocumentFile } from '../model/index.js';
+import { readDocumentFile, type StoredNode, writeDocumentFile } from '../model/index.js';
 import { createDocumentEditing } from './document-editing.js';
 import { listScriptBlocks } from './script-output.js';
 import { findStaleScripts } from './script-staleness.js';
@@ -20,16 +20,16 @@ function docWith(recorded: readonly (string | null)[], opening = 0) {
       sections: [
         {
           name: null,
-          content: recorded.map((inputs, index) => ({
-            type: 'script',
-            attrs: {
+          content: recorded.map((inputs, index) => {
+            const attrs: NonNullable<StoredNode['attrs']> = {
               id: `a000000${String(index + 1)}`,
               source: `s${String(index + 1)}`,
-              ...(inputs ? { provenance: { inputs } } : {}),
-              ...(index < opening ? { refresh: 'open' } : {}),
-            },
-            content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Out' }] }],
-          })),
+            };
+            if (inputs) attrs.provenance = { inputs };
+            if (index < opening) attrs.refresh = 'open';
+            const output = { type: 'paragraph', content: [{ type: 'text', text: 'Out' }] };
+            return { type: 'script', attrs, content: [output] };
+          }),
         },
       ],
     },

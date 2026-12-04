@@ -109,7 +109,7 @@ const inList = (value: string, edited: boolean): StoredContent => [
               { type: 'caption', content: [text(edited ? 'My caption' : 'Host caption')] },
               {
                 type: 'tableRow',
-                content: [{ ...cell(value), ...(edited ? { attrs: { colwidth: [140] } } : {}) }],
+                content: [edited ? { ...cell(value), attrs: { colwidth: [140] } } : cell(value)],
               },
             ],
           },

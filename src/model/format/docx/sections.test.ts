@@ -7,11 +7,7 @@ import { writeDocx } from '../docx.js';
 import type { TemplateFile } from '../template-format.js';
 
 const text = (value: string): StoredNode => ({ type: 'text', text: value });
-const paragraph = (value: string, attrs?: Record<string, unknown>): StoredNode => ({
-  type: 'paragraph',
-  ...(attrs ? { attrs } : {}),
-  content: [text(value)],
-});
+const paragraph = (value: string): StoredNode => ({ type: 'paragraph', content: [text(value)] });
 const heading = (value: string): StoredNode => ({
   type: 'heading',
   attrs: { level: 1 },
@@ -79,8 +75,8 @@ const annexDocument: DocumentFile = {
 describe('direction and language', () => {
   const file = (direction: 'ltr' | 'rtl' | null, language: string | null): DocumentFile => ({
     formatVersion: 1,
-    ...(direction ? { direction } : {}),
-    ...(language ? { language } : {}),
+    direction,
+    language,
     sections: [{ name: null, content: [paragraph('مرحبا')] }],
   });
 

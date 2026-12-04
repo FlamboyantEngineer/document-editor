@@ -19,6 +19,7 @@ import { resolveRoomScope } from '../collab/room-scope.js';
 import { createCollabSync } from '../collab/sync.js';
 import { suggestTransaction } from '../engine/suggestions.js';
 import { BASE_TEMPLATE } from '../model/index.js';
+import type { Writable } from '../utils/writable.js';
 import { createPagedProjection } from './projection.js';
 import type { PagesFonts } from './served-fonts.js';
 
@@ -143,8 +144,10 @@ describe('scrolling to the selection on the pages', () => {
 });
 
 // A projection with a layout engine setting, or none, whose frames run at once.
-const started = (textLayout?: Parameters<typeof createPagedProjection>[0]['textLayout']) =>
-  createPagedProjection({
+type ProjectionOptions = Parameters<typeof createPagedProjection>[0];
+
+function started(textLayout?: ProjectionOptions['textLayout']) {
+  const options: Writable<ProjectionOptions> = {
     element: document.body.appendChild(document.createElement('div')),
     state: canonicalState(),
     pageHeight: 1000,
@@ -155,8 +158,10 @@ const started = (textLayout?: Parameters<typeof createPagedProjection>[0]['textL
     },
     dispatch: () => undefined,
     onProjection: () => undefined,
-    ...(textLayout ? { textLayout } : {}),
-  });
+  };
+  if (textLayout) options.textLayout = textLayout;
+  return createPagedProjection(options);
+}
 
 describe('starting the projection', () => {
   it('DOCE-PAGINATION-7.6 fails without an engine', async () => {

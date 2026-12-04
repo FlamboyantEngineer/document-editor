@@ -119,16 +119,16 @@ class Predictor {
     const table = laid.ok ? laid.table : undefined;
     const style = this.cache.typography(node);
     const lines = table?.lines.map((line) => ({ from: line.from, width: line.width })) ?? [];
-    return {
+    const block = {
       node,
       path,
       width,
       lines,
-      ...(table ? { table } : {}),
       height: table ? table.height + table.overhead : 0,
       before: nested ? 0 : style.marginTop,
       after: nested ? 0 : style.marginBottom,
     };
+    return table ? { ...block, table } : block;
   }
 
   children(node: Node, path: string, width: number, nested = true) {

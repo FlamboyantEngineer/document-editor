@@ -111,11 +111,12 @@ export function loadFontSetup(): Promise<FontSetup> {
 /** Adds the served faces to a font set, the page's or the worker's, and waits for them. */
 export async function addServedFaces(fonts: FontFaceSet, faces: readonly ServedFace[]) {
   for (const { family, weight, italic, bytes, unicodeRange } of faces) {
-    const face = new FontFace(family, bytes, {
+    const descriptors: FontFaceDescriptors = {
       weight: String(weight),
       style: italic ? 'italic' : 'normal',
-      ...(unicodeRange ? { unicodeRange } : {}),
-    });
+    };
+    if (unicodeRange) descriptors.unicodeRange = unicodeRange;
+    const face = new FontFace(family, bytes, descriptors);
     fonts.add(await face.load());
   }
 }

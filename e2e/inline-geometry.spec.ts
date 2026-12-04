@@ -423,7 +423,7 @@ test.describe('inline geometry on the engine’s lines', () => {
     const signature = (label: string, signed: boolean) =>
       ({
         type: 'signature',
-        attrs: { person: 'u1', label, ...(signed ? { vector } : {}) },
+        attrs: signed ? { person: 'u1', label, vector } : { person: 'u1', label },
       }) as Stored;
     const words = (value: string) => ({ type: 'text', text: value }) as Stored;
     const content = [

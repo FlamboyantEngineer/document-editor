@@ -24,7 +24,7 @@ const row = (...cells: StoredNode[]): StoredNode => ({ type: 'tableRow', content
 function tableXml(table: StoredNode, direction?: 'rtl'): string {
   const file: DocumentFile = {
     formatVersion: 1,
-    ...(direction ? { direction } : {}),
+    direction: direction ?? null,
     sections: [{ name: null, content: [table] }],
   };
   const xml = readZipParts(writeDocx(file)).get('word/document.xml') ?? '';

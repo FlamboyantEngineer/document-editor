@@ -13,13 +13,10 @@ const thread: CommentThread = {
 const changeable = (each: CommentThread, options: Parameters<typeof resolveThreadPermissions>[1]) =>
   each.entries.filter(resolveThreadPermissions(each, options).mayChange).map(({ id }) => id);
 
-const entry = (id: string, author: string, deletedAt?: string) => ({
-  id,
-  author,
-  text: id,
-  createdAt: '',
-  ...(deletedAt ? { deletedAt } : {}),
-});
+const entry = (id: string, author: string, deletedAt?: string) => {
+  const written = { id, author, text: id, createdAt: '' };
+  return deletedAt ? { ...written, deletedAt } : written;
+};
 
 describe('resolveThreadPermissions', () => {
   it('DOCE-COMMENTS-2.22 allows what commenting allows unless the host takes it away', () => {

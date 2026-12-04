@@ -14,7 +14,7 @@ const stateWith = (direction?: 'ltr' | 'rtl') =>
     doc: readDocumentFile(
       {
         formatVersion: 1,
-        ...(direction ? { direction } : {}),
+        direction: direction ?? null,
         sections: [
           {
             name: null,

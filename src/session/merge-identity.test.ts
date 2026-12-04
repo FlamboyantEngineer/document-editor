@@ -15,11 +15,12 @@ const paragraph = (text: string, attrs?: StoredNode['attrs']): StoredNode => {
 const list = (id: string | null, items: StoredNode[]): StoredNode => {
   const node: StoredNode = { type: 'bulletList' };
   if (id) node.attrs = { id };
-  node.content = items.map((item, index) => ({
-    type: 'listItem',
-    ...(id ? { attrs: { id: `${id.slice(0, 7)}${String(index)}` } } : {}),
-    content: [item],
-  }));
+  node.content = items.map((item, index) => {
+    const listItem: StoredNode = { type: 'listItem' };
+    if (id) listItem.attrs = { id: `${id.slice(0, 7)}${String(index)}` };
+    listItem.content = [item];
+    return listItem;
+  });
   return node;
 };
 

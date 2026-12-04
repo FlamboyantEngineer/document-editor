@@ -28,7 +28,7 @@ const asset = ({ id, revision }: { id: string; revision?: string }) =>
 const linked = (href: string, title?: string): StoredNode => ({
   type: 'text',
   text: 'site',
-  marks: [{ type: 'link', attrs: { href, ...(title ? { title } : {}) } }],
+  marks: [{ type: 'link', attrs: title ? { href, title } : { href } }],
 });
 
 describe('writeMarkdown fidelity', () => {

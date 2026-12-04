@@ -25,7 +25,7 @@ const valued = (title: string | null) =>
   readDocumentFile(
     {
       formatVersion: 1,
-      ...(title === null ? {} : { values: { 'document.title': title } }),
+      values: title === null ? null : { 'document.title': title },
       sections: [{ name: null, content: [{ type: 'paragraph', content: [text('One')] }] }],
     },
     schema,

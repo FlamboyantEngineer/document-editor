@@ -19,7 +19,7 @@ const STYLESHEET = readFileSync(new URL('../labs/reference/document.css', import
 
 const heading = (level: number, text: string, id: string, numbered = true): StoredNode => ({
   type: 'heading',
-  attrs: { level, id, ...(numbered ? {} : { numbered: false }) },
+  attrs: { level, id, numbered },
   content: [{ type: 'text', text }],
 });
 const table = (caption: string): StoredNode => ({

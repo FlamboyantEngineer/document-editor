@@ -2,15 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { StoredNode } from '../format/document-format.js';
 import { fitStoredTables } from './stored-table-widths.js';
 
-const cell = (colwidth: number[] | null, colspan = 1, rowspan = 1): StoredNode => ({
-  type: 'tableCell',
-  attrs: {
-    ...(colspan > 1 ? { colspan } : {}),
-    ...(rowspan > 1 ? { rowspan } : {}),
-    ...(colwidth ? { colwidth } : {}),
-  },
-  content: [{ type: 'paragraph' }],
-});
+function cell(colwidth: number[] | null, colspan = 1, rowspan = 1): StoredNode {
+  const attrs: NonNullable<StoredNode['attrs']> = {};
+  if (colspan > 1) attrs.colspan = colspan;
+  if (rowspan > 1) attrs.rowspan = rowspan;
+  if (colwidth) attrs.colwidth = colwidth;
+  return { type: 'tableCell', attrs, content: [{ type: 'paragraph' }] };
+}
 
 const table = (...rows: StoredNode[][]): StoredNode => ({
   type: 'table',

@@ -410,7 +410,7 @@ const figureOnly = (caption: StoredNode['content']) =>
   read(paragraph('Before'), {
     type: 'figure',
     attrs: { src: 'sample.png', width: 40, height: 30 },
-    content: [{ type: 'caption', ...(caption ? { content: caption } : {}) }],
+    content: [caption ? { type: 'caption', content: caption } : { type: 'caption' }],
   });
 
 const posOf = (doc: Node, name: string) => {
@@ -733,11 +733,11 @@ describe('suggestion parts', () => {
   const runs = (...parts: Part[]) =>
     read({
       type: 'paragraph',
-      content: parts.map(({ text, kind, id, author, thread }) => ({
-        type: 'text',
-        text,
-        ...(kind ? { marks: [{ type: kind, attrs: { id, author, thread } }] } : {}),
-      })),
+      content: parts.map(({ text, kind, id, author, thread }) =>
+        kind
+          ? { type: 'text', text, marks: [{ type: kind, attrs: { id, author, thread } }] }
+          : { type: 'text', text },
+      ),
     });
 
   it('DOCE-SUGGESTIONS-2.4 groups the parts discussed in one thread as one suggestion', () => {

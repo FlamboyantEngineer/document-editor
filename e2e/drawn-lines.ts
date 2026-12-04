@@ -257,7 +257,8 @@ export function blocksToRead(
       if (!block.lines) return [];
       const lines = block.lines.map((line) => plain(line.text));
       const { elementId, part, captionOf } = block;
-      return [{ page: index, elementId, part, region, lines, ...(captionOf ? { captionOf } : {}) }];
+      const drawn = { page: index, elementId, part, region, lines };
+      return [captionOf ? { ...drawn, captionOf } : drawn];
     });
   });
 }

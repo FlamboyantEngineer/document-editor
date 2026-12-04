@@ -1,8 +1,9 @@
-import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import type { Attrs, Node as ProseMirrorNode } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import { documentSchema, findNode, parseMarkup } from '../../test/document-markup.js';
 import type { TemplateFile } from '../model/format/template-format.js';
 import { BASE_TEMPLATE } from '../model/templates/base-template.js';
+import type { Writable } from '../utils/writable.js';
 import { keptTypography } from './kept-typography.js';
 import { resolveLength, resolveSize } from './template-lengths.js';
 import { blockTypography, fontString, markedFont } from './typography.js';
@@ -54,13 +55,10 @@ describe('typography', () => {
     };
     for (let round = 0; round < 600; round += 1) {
       const type = documentSchema.nodes[pick(types)];
-      const attrs = {
-        ...(type?.spec.attrs?.level ? { level: pick([1, 2, 3, 4, 5, 6]) } : {}),
-        ...(type?.spec.attrs?.docTitle ? { docTitle: pick([true, false]) } : {}),
-        ...(type?.spec.attrs?.className
-          ? { className: pick(['', 'Quote', 'Other', 'Quote ']) }
-          : {}),
-      };
+      const attrs: Writable<Attrs> = {};
+      if (type?.spec.attrs?.level) attrs.level = pick([1, 2, 3, 4, 5, 6]);
+      if (type?.spec.attrs?.docTitle) attrs.docTitle = pick([true, false]);
+      if (type?.spec.attrs?.className) attrs.className = pick(['', 'Quote', 'Other', 'Quote ']);
       const node = type?.create(attrs);
       if (!node) throw new Error('no node type');
       const scope = pick([null, undefined, '', 'annex', 'missing']);

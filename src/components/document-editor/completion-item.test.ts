@@ -2,7 +2,8 @@ import { EditorState } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { completionStatus, createInlineCompletion } from '../../engine/inline-completion.js';
-import type { CompletionAvailability } from '../../host/index.js';
+import type { CompletionAdapter, CompletionAvailability } from '../../host/index.js';
+import type { Writable } from '../../utils/writable.js';
 import { inlineCompletionItem } from './completion-item.js';
 import { createEditorContext } from './editor-context.js';
 import { DEFAULT_EDITOR_LABELS } from './editor-labels.js';
@@ -26,11 +27,11 @@ function contextOf(
 }
 
 function stateWith(availability?: CompletionAvailability) {
-  const provider = {
+  const provider: Writable<CompletionAdapter> = {
     agent: 'agent-1',
     complete: () => Promise.resolve({ ok: true as const, value: { text: '' } }),
-    ...(availability ? { availability: () => availability } : {}),
   };
+  if (availability) provider.availability = () => availability;
   return EditorState.create({
     schema: documentSchema,
     plugins: [createInlineCompletion({ provider })],

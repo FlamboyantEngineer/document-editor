@@ -189,10 +189,10 @@ const othersThreadsReadOnly: NonNullable<DocumentCommentsOptions['threadPermissi
 // threads someone else started when the lab asks.
 const threadPolicy =
   (othersReadOnly: boolean): NonNullable<DocumentCommentsOptions['threadPermissions']> =>
-  (thread, me) => ({
-    ...(othersReadOnly ? othersThreadsReadOnly(thread, me) : {}),
-    ...(MODERATOR ? { moderate: true } : {}),
-  });
+  (thread, me) => {
+    const permissions = othersReadOnly ? othersThreadsReadOnly(thread, me) : {};
+    return MODERATOR ? { ...permissions, moderate: true } : permissions;
+  };
 
 // A host's policy: anyone may accept a suggestion, but only its writer may reject it.
 const rejectOnlyOwn = (suggestion: Suggestion, me: string | null) => ({
