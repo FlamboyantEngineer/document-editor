@@ -15,7 +15,7 @@ import {
   type RoomServer,
 } from '@flamboyantengineer/collaboration-tools/server';
 import { connectToServer } from '@flamboyantengineer/collaboration-tools/testing';
-import * as Y from '@y/y';
+import { applyUpdate, Doc } from '@y/y';
 import { EditorState } from 'prosemirror-state';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -136,8 +136,8 @@ interface PersonProps {
 // connection's phase.
 function PersonEditor({ person, cached, online }: PersonProps) {
   const provider = useMemo(() => {
-    const doc = new Y.Doc();
-    if (cached) Y.applyUpdate(doc, SEED);
+    const doc = new Doc();
+    if (cached) applyUpdate(doc, SEED);
     const created = createRoomProvider({
       endpoint: 'ws://in-process.test/rooms',
       room: 'lab',

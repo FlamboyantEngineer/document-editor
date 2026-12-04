@@ -1,6 +1,7 @@
-import type * as Y from '@y/y';
+import type { Doc, Transaction, Type, YEvent } from '@y/y';
 import type { Node, Schema } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
+import type { JsonValue } from '../utils/value-guards.js';
 import { type AnyDelta, readContent } from './delta.js';
 import {
   captureGuardAnchors,
@@ -23,9 +24,9 @@ export interface GuardSnapshot {
   readonly anchors: readonly GuardAnchor[];
 }
 
-export function readGuardRecords(type: Y.Type): Map<string, unknown> {
+export function readGuardRecords(type: Type): Map<string, unknown> {
   const result = new Map<string, unknown>();
-  type.forEachAttr((value: unknown, key: string | number) => result.set(String(key), value));
+  type.forEachAttr((value: JsonValue, key: string | number) => result.set(String(key), value));
   return result;
 }
 
@@ -57,10 +58,10 @@ function fittedReading(
 
 /** Keeps parsed content incrementally while the server owns and rolls back the shadow document. */
 export function watchGuardSnapshots(
-  doc: Y.Doc,
+  doc: Doc,
   options: { scopes: readonly RoomScope[]; schema: Schema },
 ) {
-  const before = new WeakMap<Y.Transaction, readonly GuardSnapshot[]>();
+  const before = new WeakMap<Transaction, readonly GuardSnapshot[]>();
   const content = new Map<RoomScope, Node | null>();
   const invalid = new Set<RoomScope>();
   // What an editor would show of a change the strict replay refused: the reading fitted to the
@@ -79,7 +80,7 @@ export function watchGuardSnapshots(
       const reading = held && fittedReading(replay, held, delta);
       if (reading) fitted.set(scope, reading);
     };
-    const observer = (event: Y.YEvent<never>) => {
+    const observer = (event: YEvent<never>) => {
       restores.get(scope)?.note(event.transaction);
       const held = content.get(scope);
       const delta = event.deltaDeep as unknown as AnyDelta;
@@ -109,18 +110,18 @@ export function watchGuardSnapshots(
     comments: readGuardRecords(scope.comments),
     meta: JSON.stringify([...readGuardRecords(scope.meta)]),
   });
-  const remember = (transaction: Y.Transaction) =>
+  const remember = (transaction: Transaction) =>
     before.set(transaction, options.scopes.map(capture));
   // A change of the shared content moves what the kept positions and capture were placed in; a
   // change the shadow already held, as the room's own copy of an admitted one, moves nothing.
-  const moved = ({ insertSet, deleteSet }: Y.Transaction) => {
+  const moved = ({ insertSet, deleteSet }: Transaction) => {
     if (insertSet.isEmpty() && deleteSet.isEmpty()) return;
     for (const cache of caches.values()) Object.assign(cache, { positions: null, captured: null });
   };
   doc.on('beforeTransaction', remember);
   doc.on('afterTransaction', moved);
   return {
-    before: (transaction: Y.Transaction) => before.get(transaction),
+    before: (transaction: Transaction) => before.get(transaction),
     /** The positions of a reading of a scope in its shared content as it now is. */
     positions: (scope: RoomScope, reading: Node): GuardPositions =>
       guardPositionsOf(scope.content, reading, caches.get(scope) as GuardAnchorCache),

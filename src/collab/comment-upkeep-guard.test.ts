@@ -11,7 +11,7 @@ import {
   createRoomServer,
 } from '@flamboyantengineer/collaboration-tools/server';
 import { connectToServer } from '@flamboyantengineer/collaboration-tools/testing';
-import * as Y from '@y/y';
+import { applyUpdate, Doc, encodeStateAsUpdate } from '@y/y';
 import { EditorState, type Transaction } from 'prosemirror-state';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { documentSchema as schema } from '../../test/document-markup.js';
@@ -86,10 +86,10 @@ function seedRoom(): Uint8Array {
       },
     ],
   };
-  const seed = new Y.Doc();
-  Y.applyUpdate(seed, documentToYjs(file, { schema }));
+  const seed = new Doc();
+  applyUpdate(seed, documentToYjs(file, { schema }));
   writeRoomComments(seed, [graceThread]);
-  const update = Y.encodeStateAsUpdate(seed);
+  const update = encodeStateAsUpdate(seed);
   seed.destroy();
   return update;
 }
@@ -132,7 +132,7 @@ function openGuardedRoom() {
   const { createSocket } = connectToServer(server);
   // A writer's client id orders their record among another's set at once; the higher one wins.
   return async (name: string, clientID?: number) => {
-    const doc = new Y.Doc();
+    const doc = new Doc();
     if (clientID !== undefined) doc.clientID = clientID;
     const provider = createRoomProvider({
       endpoint: 'ws://in-process.test/rooms',

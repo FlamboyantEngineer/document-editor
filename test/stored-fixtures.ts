@@ -2,11 +2,10 @@
 // for tests that run in Node.
 
 import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { type DocumentFile, resolveTemplateFile, type TemplateFile } from '../src/model/index.js';
 
-const documents = join(dirname(fileURLToPath(import.meta.url)), 'fixtures/documents');
+const documents = join(import.meta.dirname, 'fixtures/documents');
 
 const readJson = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'));
 

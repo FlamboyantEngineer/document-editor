@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
+import type { JsonValue } from '../../utils/value-guards.js';
 import { splitPartOf } from './split-part.js';
 
-const paragraph = (splitPartIndex: unknown) =>
+const paragraph = (splitPartIndex: JsonValue) =>
   documentSchema.node('paragraph', { splitPartIndex }, documentSchema.text('Part'));
 
 describe('splitPartOf', () => {

@@ -4,13 +4,12 @@
 // deliberate change, write them again with `npx vitest run -u src/model/format/markdown-golden`.
 
 import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { DocumentFile } from './document-format.js';
 import { type MarkdownOptions, type MarkdownThread, writeMarkdown } from './markdown.js';
 
-const here = dirname(fileURLToPath(import.meta.url));
+const here = import.meta.dirname;
 const documents = join(here, '../../../test/fixtures/documents');
 const golden = join(here, '../../../test/fixtures/markdown');
 

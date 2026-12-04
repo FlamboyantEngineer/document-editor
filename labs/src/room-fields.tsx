@@ -3,7 +3,7 @@
 // to the room that the reader's collaboration adapter leases to both, in the web layout without a
 // toolbar. The room's guard knows both fields and refuses any other root.
 
-import * as Y from '@y/y';
+import { Doc, encodeStateAsUpdate } from '@y/y';
 import { createRoomScope, writeRoomDocument } from '../../src/collab/index.js';
 import {
   DocumentEditor,
@@ -43,21 +43,21 @@ const fieldFile = (words: string, id: string): DocumentFile => ({
 
 /** The room's first state: each field's content in its own namespace. */
 export function fieldsSeed(): Uint8Array {
-  const doc = new Y.Doc();
+  const doc = new Doc();
   FIELDS.forEach((field, index) =>
     writeRoomDocument(doc, fieldFile(field.words, `f000000${String(index + 1)}`), {
       schema: ROOM_SCHEMA,
       scope: createRoomScope(doc, field.key),
     }),
   );
-  return Y.encodeStateAsUpdate(doc);
+  return encodeStateAsUpdate(doc);
 }
 
-type Opened = Promise<HostResult<RoomConnection<Y.Doc>>>;
+type Opened = Promise<HostResult<RoomConnection<Doc>>>;
 
 // A collaboration adapter that opens one connection to the fields' room and leases it to every
 // field session: closing a field ends its lease, and the last one ends the connection.
-function leasedAdapter(rooms: SessionRooms, person: string): CollaborationAdapter<Y.Doc> {
+function leasedAdapter(rooms: SessionRooms, person: string): CollaborationAdapter<Doc> {
   const inner = rooms.adapter(person);
   let lease: { opened: Opened; count: number } | null = null;
   return {
@@ -69,7 +69,7 @@ function leasedAdapter(rooms: SessionRooms, person: string): CollaborationAdapte
       if (!opened.ok) return opened;
       const shared = opened.value;
       let closed = false;
-      const value: RoomConnection<Y.Doc> = Object.create(shared, {
+      const value: RoomConnection<Doc> = Object.create(shared, {
         close: {
           value: () => {
             if (closed) return;
@@ -80,7 +80,7 @@ function leasedAdapter(rooms: SessionRooms, person: string): CollaborationAdapte
             if (lease === held) lease = null;
           },
         },
-      }) as RoomConnection<Y.Doc>;
+      }) as RoomConnection<Doc>;
       return { ok: true, value };
     },
   };

@@ -2,9 +2,16 @@
 // change of nesting insert, delete or change markers, and never delete text.
 
 import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import * as Y from '@y/y';
+import { join } from 'node:path';
+import {
+  applyUpdate,
+  ContentString,
+  Doc,
+  encodeStateAsUpdate,
+  Item,
+  iterateStructsByIdSet,
+  type Transaction as YTransaction,
+} from '@y/y';
 import { joinBackward, setBlockType, splitBlock } from 'prosemirror-commands';
 import type { MarkType, Node } from 'prosemirror-model';
 import { liftListItem, sinkListItem, wrapInList } from 'prosemirror-schema-list';
@@ -20,7 +27,7 @@ import { diffNodes } from './diff.js';
 import { createGuardPositions } from './guard-positions.js';
 import { changedRanges } from './step-ranges.js';
 
-const fixtures = join(dirname(fileURLToPath(import.meta.url)), '../../test/fixtures/documents');
+const fixtures = join(import.meta.dirname, '../../test/fixtures/documents');
 const documents = readdirSync(fixtures)
   .filter((file) => file.endsWith('.json'))
   .sort()
@@ -31,13 +38,13 @@ const documents = readdirSync(fixtures)
 // Sends `b` to a room holding `a`, as the binding sends a change, and expects the room to read as `b`.
 // Answers how many characters of text the change deleted.
 function expectSent(a: Node, b: Node): number {
-  const doc = new Y.Doc();
+  const doc = new Doc();
   const type = doc.get('content');
   writeContent(type, a);
   let deleted = 0;
-  doc.on('afterTransaction', (transaction: Y.Transaction) => {
-    Y.iterateStructsByIdSet(transaction, transaction.deleteSet, (struct) => {
-      if (struct instanceof Y.Item && struct.content instanceof Y.ContentString)
+  doc.on('afterTransaction', (transaction: YTransaction) => {
+    iterateStructsByIdSet(transaction, transaction.deleteSet, (struct) => {
+      if (struct instanceof Item && struct.content instanceof ContentString)
         deleted += struct.length;
     });
   });
@@ -172,7 +179,7 @@ describe('changes sent on the flowing layout', () => {
         .tr.addMark(space, space + 1, suggest('insertion', 'grace', 'd0000001'))
         .addMark(five, five + 5, suggest('insertion', 'lin', 'd0000002')).doc;
       const b = withoutNotes(EditorState.create({ doc: a }).tr.delete(space, five + 4)).doc;
-      const doc = new Y.Doc();
+      const doc = new Doc();
       const type = doc.get('content');
       writeContent(type, a);
       const kept = createGuardPositions(type, a).idAt(five + 4);
@@ -194,7 +201,7 @@ describe('changes sent on the flowing layout', () => {
     tr = tr.addMark(north, north + 11, suggest('deletion', 'lin', 'd0000002'));
     const a = tr.doc;
     const b = EditorState.create({ doc: a }).tr.delete(end + 2, north + 6).doc;
-    const doc = new Y.Doc();
+    const doc = new Doc();
     const type = doc.get('content');
     writeContent(type, a);
     const kept = createGuardPositions(type, a).idAt(north + 6);
@@ -215,7 +222,7 @@ describe('changes sent on the flowing layout', () => {
     const b = joined
       .removeMark(space, space + 1)
       .addMark(space, space + 1, suggest('deletion', 'lin', 'd0000002')).doc;
-    const doc = new Y.Doc();
+    const doc = new Doc();
     const type = doc.get('content');
     writeContent(type, a);
     const grace = createGuardPositions(type, a).idAt(space);
@@ -232,7 +239,7 @@ describe('changes sent on the flowing layout', () => {
       .tr.addMark(two - 1, two, suggest('insertion', 'grace', 'd0000001'))
       .addMark(four - 1, four, suggest('insertion', 'lin', 'd0000002')).doc;
     const b = EditorState.create({ doc: a }).tr.delete(two - 1, four - 1).doc;
-    const doc = new Y.Doc();
+    const doc = new Doc();
     const type = doc.get('content');
     writeContent(type, a);
     const kept = createGuardPositions(type, a).idAt(four - 1);
@@ -300,9 +307,9 @@ describe('a word typed in the change that joins blocks', () => {
     const tr = new Transform(a).delete(at, positionOf(a, 'cd'));
     tr.insert(at, schema.text('ly'));
     const ranges = changedRanges(tr.steps);
-    const [ada, lin] = [new Y.Doc(), new Y.Doc()];
+    const [ada, lin] = [new Doc(), new Doc()];
     writeContent(ada.get('content'), a);
-    Y.applyUpdate(lin, Y.encodeStateAsUpdate(ada));
+    applyUpdate(lin, encodeStateAsUpdate(ada));
     const change = diffNodes(a, tr.doc, { places: { ranges, a: -1, b: -1 } });
     ada.get('content').applyDelta(change as never);
     expect(readContent(schema, ada.get('content'))?.eq(tr.doc)).toBe(true);
@@ -310,7 +317,7 @@ describe('a word typed in the change that joins blocks', () => {
     const other = readContent(schema, lin.get('content')) as Node;
     const typed = new Transform(other).insert(positionOf(other, 'lx') + 1, schema.text('Z')).doc;
     lin.get('content').applyDelta(diffNodes(other, typed) as never);
-    Y.applyUpdate(ada, Y.encodeStateAsUpdate(lin));
+    applyUpdate(ada, encodeStateAsUpdate(lin));
     expect(readContent(schema, ada.get('content'))?.textContent).toContain('ly');
   });
 });

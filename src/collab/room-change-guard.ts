@@ -1,4 +1,4 @@
-import type * as Y from '@y/y';
+import type { Doc, IdSet, Transaction } from '@y/y';
 import type { Node, Schema } from 'prosemirror-model';
 import { hasGuardAnchors } from './guard-anchors.js';
 import { checkReading } from './guard-check.js';
@@ -22,7 +22,7 @@ import { resolveRoomScope, type RoomScope } from './room-scope.js';
 export interface RoomGuardRequest {
   actor: { id: string };
   capabilities: ReadonlySet<string>;
-  transaction: Y.Transaction;
+  transaction: Transaction;
 }
 
 /** Independent document permissions, with an explicit optional moderation exception. */
@@ -69,7 +69,7 @@ function checkSnapshot(
     author: string | null;
     permissions: GuardPermissions;
     taken: TakenSuggestions;
-    inserted: Y.IdSet;
+    inserted: IdSet;
   },
 ): RoomGuardAnswer {
   const exact = options.snapshots.content(before.scope);
@@ -95,7 +95,7 @@ function keepsOthersSuggestions(
     empty: Node;
     author: string | null;
     permissions: GuardPermissions;
-    inserted: Y.IdSet;
+    inserted: IdSet;
     fitted: boolean;
   },
 ): boolean {
@@ -125,7 +125,7 @@ function allowedChange(
     author: string | null;
     permissions: GuardPermissions;
     taken: TakenSuggestions;
-    inserted: Y.IdSet;
+    inserted: IdSet;
     fitted: boolean;
   },
 ): RoomGuardAnswer {
@@ -159,10 +159,7 @@ function allowedChange(
 }
 
 /** Validates candidates on a persistent server-owned shadow before broadcast or persistence. */
-export function openRoomChangeGuard(
-  shadow: Y.Doc,
-  options: RoomChangeGuardOptions,
-): RoomChangeGuard {
+export function openRoomChangeGuard(shadow: Doc, options: RoomChangeGuardOptions): RoomChangeGuard {
   const scopes = (options.scopes ?? [options.scope]).map((scope) =>
     resolveRoomScope(shadow, scope),
   );

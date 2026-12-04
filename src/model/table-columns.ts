@@ -6,7 +6,7 @@
 import type { Fragment, Node } from 'prosemirror-model';
 import { TableMap } from 'prosemirror-tables';
 import { ReplaceAroundStep, ReplaceStep, type Step } from 'prosemirror-transform';
-import { isString } from '../utils/value-guards.js';
+import { isFields, isString } from '../utils/value-guards.js';
 import { createElementId, derivedId } from './element-id.js';
 
 /** A table's columns: each column's id, with the key that orders it. */
@@ -42,10 +42,7 @@ const keyBetween = (a: string | null, b: string | null): string => midpoint(a ??
 
 /** A `columns` attribute's value as a table's columns, or null when it names none. */
 export const asColumns = (value: unknown): TableColumns | null =>
-  typeof value === 'object' &&
-  value !== null &&
-  !Array.isArray(value) &&
-  Object.values(value).every((key) => isString(key))
+  isFields(value) && Object.values(value).every((key) => isString(key))
     ? (value as TableColumns)
     : null;
 

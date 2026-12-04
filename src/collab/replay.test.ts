@@ -1,5 +1,5 @@
 // @vitest-environment node
-import * as Y from '@y/y';
+import { applyUpdate, Doc, encodeStateAsUpdate, encodeStateVector } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import { TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
@@ -44,17 +44,13 @@ function markType(name: string) {
 // Ada, with her caret inside "three", and Grace, whose change reaches Ada when `bring` runs.
 function readers() {
   const ada = headlessEditor(start(), { manual: true });
-  const graceDoc = new Y.Doc();
-  Y.applyUpdate(graceDoc, Y.encodeStateAsUpdate(ada.doc));
+  const graceDoc = new Doc();
+  applyUpdate(graceDoc, encodeStateAsUpdate(ada.doc));
   const grace = headlessEditor(start(), { manual: true, doc: graceDoc });
   const caret = positionOf(ada.state.doc, 'three') + 2;
   ada.dispatch(ada.state.tr.setSelection(TextSelection.create(ada.state.doc, caret)));
   const bring = () => {
-    Y.applyUpdate(
-      ada.doc,
-      Y.encodeStateAsUpdate(grace.doc, Y.encodeStateVector(ada.doc)),
-      'network',
-    );
+    applyUpdate(ada.doc, encodeStateAsUpdate(grace.doc, encodeStateVector(ada.doc)), 'network');
     ada.runScheduled();
     const brought = ada.dispatched.findLast((tr) => readCollabChange(tr) !== null);
     if (!brought) throw new Error('Nothing was brought.');

@@ -6,7 +6,7 @@
 // change alone: the other writer's column or row stays, and a row put back reads an empty cell in a
 // column added since.
 
-import * as Y from '@y/y';
+import { Doc } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import { type Command, TextSelection, type Transaction } from 'prosemirror-state';
 import { addColumnAfter, addRowAfter, deleteColumn, deleteRow } from 'prosemirror-tables';
@@ -53,7 +53,7 @@ function textAt(doc: Node, value: string): number {
   return found;
 }
 
-function writer(start: Node, doc: Y.Doc, name: string) {
+function writer(start: Node, doc: Doc, name: string) {
   const editing = createDocumentEditing(documentSchema, { history: false, author: () => name });
   const editor = headlessEditor(start, {
     doc,
@@ -88,7 +88,7 @@ async function room() {
       ],
     }),
   );
-  const seed = new Y.Doc();
+  const seed = new Doc();
   writeContent(seed.get(CONTENT_TYPE), start);
   const relay = createRelayRoom(seed);
   const ada = writer(start, relay.join(1), 'ada');

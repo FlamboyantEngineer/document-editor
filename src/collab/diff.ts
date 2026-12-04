@@ -3,8 +3,8 @@
 // long document costs a walk down one path, not a comparison of the whole; `lib0/delta`'s `diff`
 // runs only on the changed slice.
 
-import * as Y from '@y/y';
-import * as delta from 'lib0/delta';
+import { Type } from '@y/y';
+import { create as createDelta, type DeltaBuilderAny, diff as diffDelta } from 'lib0/delta';
 import type { Fragment, Node } from 'prosemirror-model';
 import { columnsOf } from '../model/table-columns.js';
 import { diffFragments } from '../utils/fragment-diff.js';
@@ -18,7 +18,7 @@ import type { ChangedRange } from './step-ranges.js';
 import { type HeldDeletions, heldDeletions, keptTextChange } from './suggested-match.js';
 import { appendRowByColumn } from './table-diff.js';
 
-type Builder = delta.DeltaBuilderAny;
+type Builder = DeltaBuilderAny;
 
 /**
  * Where the editor's steps changed two documents (`changedRanges`), and where a node's content
@@ -65,7 +65,7 @@ interface ChildrenContext {
   readonly held: HeldDeletions;
   readonly tables?: TableTypes | undefined;
   /** The shared type of the child of `a` at an index, where the room holds them one by one. */
-  readonly shared?: ((index: number) => Y.Type | undefined) | undefined;
+  readonly shared?: ((index: number) => Type | undefined) | undefined;
 }
 
 function diffChildren(
@@ -117,9 +117,9 @@ function diffChildren(
 }
 
 // The shared type of the child at `index` of a shared type, when it is one.
-function childType(type: Y.Type, index: number): Y.Type | undefined {
+function childType(type: Type, index: number): Type | undefined {
   const child: unknown = type.get(index);
-  return child instanceof Y.Type ? child : undefined;
+  return child instanceof Type ? child : undefined;
 }
 
 // A child's element id, or null when it has none.
@@ -223,16 +223,16 @@ function diffInline(
   const ranged = places && rangedInline(a, b, places);
   if (ranged) return ranged;
   const range = wholeCharacterChange(a, b);
-  if (!range) return delta.create().done();
+  if (!range) return createDelta().done();
   const { start, endA, endB } = range;
   const touched =
     a.textBetween(Math.max(0, start - 1), Math.min(a.size, endA + 1), '', '') +
     b.textBetween(Math.max(0, start - 1), Math.min(b.size, endB + 1), '', '');
   if (!SURROGATE.test(touched))
     return (
-      keptTextChange(a, b, { ...range, held }) ?? delta.diff(contentToDelta(a), contentToDelta(b))
+      keptTextChange(a, b, { ...range, held }) ?? diffDelta(contentToDelta(a), contentToDelta(b))
     );
-  const change = delta.create();
+  const change = createDelta();
   if (start > 0) change.retain(start);
   if (endA > start) change.delete(endA - start);
   change.append(contentToDelta(b.cut(start, endB)));
@@ -312,13 +312,13 @@ interface DiffOptions {
    */
   readonly tables?: TableTypes | undefined;
   /** The shared type that holds `a`, when known. */
-  readonly shared?: Y.Type | undefined;
+  readonly shared?: Type | undefined;
 }
 
-type TableTypes = (id: string) => Y.Type | undefined;
+type TableTypes = (id: string) => Type | undefined;
 
 // The shared type of a table that names its columns, whose rows the room holds one by one.
-function sharedTable(a: Node, { shared, tables }: DiffOptions): Y.Type | undefined {
+function sharedTable(a: Node, { shared, tables }: DiffOptions): Type | undefined {
   if (a.type.spec.tableRole !== 'table' || !columnsOf(a)) return undefined;
   const id = idOf(a);
   return shared ?? (id === null ? undefined : tables?.(id));
@@ -350,7 +350,7 @@ function appendRowChange(
  */
 export function diffNodes(a: Node, b: Node, options: DiffOptions = {}): AnyDelta {
   const { places, held = heldDeletions(a), tables } = options;
-  const change = delta.create();
+  const change = createDelta();
   diffAttrs(change, { a, b });
   if (a.content === b.content) return change.done();
   const inner = places && { ...places, a: places.a + 1, b: places.b + 1 };

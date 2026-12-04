@@ -17,7 +17,7 @@ import {
 } from '../engine/presence.js';
 import { isLocalEdit, isRemoteTransaction } from '../engine/transaction-kind.js';
 import { isCssColor } from '../model/schema/css-color.js';
-import { isString } from '../utils/value-guards.js';
+import { isObject, isString } from '../utils/value-guards.js';
 import { activityOf, followReader, type PlacementGate } from './presence-activity.js';
 import { fromRelativeJSON, toRelativeJSON } from './relative-positions.js';
 import { getCollabSync, readCollabChange } from './sync.js';
@@ -101,7 +101,7 @@ const emailAddress = /^[^\s@]{1,128}@[^\s@]{1,253}$/;
 // The person an awareness state names. Any participant writes it, so a colour is kept only when
 // it is a plain colour, which the carets write into a style, and a picture only by such an address.
 function userOf(value: unknown): PresenceUser | null {
-  if (typeof value !== 'object' || value === null) return null;
+  if (!isObject(value)) return null;
   const { id, name, avatar, color, email } = value as Record<string, unknown>;
   if (!isString(id) || !isString(name)) return null;
   return {
@@ -120,7 +120,7 @@ function authenticatedUser(
   const presentation = userOf(published);
   if (!Object.hasOwn(state, 'actor')) return presentation;
   const actor = state.actor;
-  if (typeof actor !== 'object' || actor === null) return null;
+  if (!isObject(actor)) return null;
   const { id, name } = actor as Record<string, unknown>;
   if (!isString(id) || !id) return null;
   return { ...presentation, id, name: isString(name) ? name : id };

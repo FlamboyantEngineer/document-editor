@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import * as Y from '@y/y';
+import { Doc, encodeStateAsUpdate, encodeStateVector } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import { expect, it, vi } from 'vitest';
 import { headlessEditor, readFixture, undoManagerOf } from '../../test/collab-fixtures.js';
@@ -29,7 +29,7 @@ const file = (text: string): DocumentFile => ({
 });
 
 it('DOCE-COLLAB-7.1 isolates two fields, undo, comments, relative positions and disposal in one room', async () => {
-  const doc = new Y.Doc();
+  const doc = new Doc();
   const first = createRoomScope(doc, 'first');
   const second = createRoomScope(doc, 'second');
   writeRoomDocument(doc, file('First'), { schema, scope: first });
@@ -71,7 +71,7 @@ it('DOCE-COLLAB-7.1 isolates two fields, undo, comments, relative positions and 
 });
 
 it('DOCE-COLLAB-7.1 converts named field snapshots independently with full document defaults unchanged', () => {
-  const doc = new Y.Doc();
+  const doc = new Doc();
   const scope = createRoomScope(doc, 'quoted:key');
   const update = documentToYjs(file('Field'), { schema, scope });
   expect(yjsToDocument(update, { schema, scope })).toEqual(file('Field'));
@@ -92,7 +92,7 @@ it('DOCE-COLLAB-7.1 freezes the named room layout and discussion record contract
     document: DocumentFile;
     thread: CommentThread;
   };
-  const doc = new Y.Doc();
+  const doc = new Doc();
   const scope = createRoomScope(doc, fixture.fieldKey);
   writeRoomDocument(doc, fixture.document, { schema, scope });
   const comments = createRoomCommentStore({
@@ -114,13 +114,13 @@ it('DOCE-COLLAB-7.1 freezes the named room layout and discussion record contract
 });
 
 it('DOCE-COLLAB-7.1 merges only the selected field from a whole-room offline draft', () => {
-  const cached = new Y.Doc();
+  const cached = new Doc();
   const first = createRoomScope(cached, 'first');
   const second = createRoomScope(cached, 'second');
   writeRoomDocument(cached, file('First'), { schema, scope: first });
   writeRoomDocument(cached, file('Second'), { schema, scope: second });
-  const confirmed = Y.encodeStateAsUpdate(cached);
-  const vector = Y.encodeStateVector(cached);
+  const confirmed = encodeStateAsUpdate(cached);
+  const vector = encodeStateVector(cached);
   const offline = headlessEditor(readFixture(file('First')), { doc: cached, scope: first });
   let end = 0;
   offline.state.doc.descendants((node, pos) => {
@@ -130,12 +130,12 @@ it('DOCE-COLLAB-7.1 merges only the selected field from a whole-room offline dra
   const draft = {
     mode: 'room' as const,
     generation: 'old',
-    state: Y.encodeStateAsUpdate(cached),
-    unconfirmed: [Y.encodeStateAsUpdate(cached, vector)],
+    state: encodeStateAsUpdate(cached),
+    unconfirmed: [encodeStateAsUpdate(cached, vector)],
     confirmed,
     savedAt: '2026-01-01T00:00:00.000Z',
   };
-  const current = new Y.Doc();
+  const current = new Doc();
   const currentFirst = createRoomScope(current, 'first');
   const currentSecond = createRoomScope(current, 'second');
   writeRoomDocument(current, file('First'), { schema, scope: currentFirst });
@@ -155,8 +155,8 @@ it('DOCE-COLLAB-7.1 merges only the selected field from a whole-room offline dra
 });
 
 it('DOCE-COLLAB-7.1 resolves standard handles in a restored room without walking unrelated fields', () => {
-  const source = new Y.Doc();
-  const restored = new Y.Doc();
+  const source = new Doc();
+  const restored = new Doc();
   const scopes = Array.from({ length: 240 }, (_, i) =>
     createRoomScope(source, `field-${String(i)}`),
   );

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import * as Y from '@y/y';
+import { Doc } from '@y/y';
 import { EditorState } from 'prosemirror-state';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
@@ -124,7 +124,7 @@ describe('revision discussion snapshots', () => {
 
   it('DOCE-VERSIONS-5.5 reads room discussion through the host atomic snapshot source', async () => {
     const { host, session } = await open();
-    const doc = new Y.Doc();
+    const doc = new Doc();
     const comments = createRoomCommentStore({ doc, identity: host.identity });
     const history = createMemoryHistory(
       () => 'reader',

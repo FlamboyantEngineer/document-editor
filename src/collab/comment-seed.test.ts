@@ -1,5 +1,5 @@
 // @vitest-environment node
-import * as Y from '@y/y';
+import { Doc } from '@y/y';
 import { describe, expect, it } from 'vitest';
 import { type CommentThread, createMemoryHost } from '../host/index.js';
 import { readRoomComments, writeRoomComments } from './comment-seed.js';
@@ -78,7 +78,7 @@ describe('room comment seeds', () => {
   it.each(['input', 'output'] as const)(
     'DOCE-COLLAB-6.8 isolates room comment metadata from the %s snapshot',
     (side) => {
-      const doc = new Y.Doc();
+      const doc = new Doc();
       const threadMeta = { review: { state: 'pending' } };
       const entryMeta = { source: ['external'] };
       const seed: CommentThread = {
@@ -112,13 +112,13 @@ describe('room comment seeds', () => {
   );
 
   it('DOCE-COLLAB-6.8 reads back the stored threads written into a room, authors and dates kept', () => {
-    const doc = new Y.Doc();
+    const doc = new Doc();
     writeRoomComments(doc, STORED);
     expect(readRoomComments(doc)).toEqual(STORED);
   });
 
   it('DOCE-COLLAB-6.8 lists the seeded threads in the room comment store, which carries on from them', async () => {
-    const doc = new Y.Doc();
+    const doc = new Doc();
     writeRoomComments(doc, STORED);
     const { identity } = createMemoryHost({ person: { id: 'ada', name: 'Ada' } });
     const store = createRoomCommentStore({
@@ -137,14 +137,14 @@ describe('room comment seeds', () => {
   });
 
   it('DOCE-COLLAB-6.8 refuses a room that holds threads already and writes nothing', () => {
-    const doc = new Y.Doc();
+    const doc = new Doc();
     writeRoomComments(doc, STORED.slice(0, 1));
     expect(() => writeRoomComments(doc, STORED.slice(1))).toThrow(/already holds/);
     expect(readRoomComments(doc).map(({ id }) => id)).toEqual(['t-1']);
   });
 
   it('DOCE-COLLAB-6.8 writes and reads the threads of an embedded document field', () => {
-    const doc = new Y.Doc();
+    const doc = new Doc();
     const scope = createRoomScope(doc, 'second');
     writeRoomComments(doc, STORED, { scope });
     expect(readRoomComments(doc)).toEqual([]);

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { JsonValue } from '../../utils/value-guards.js';
 import { assignStoredIds, checkStoredIds, copyDocumentFile, type DocumentFile } from '../index.js';
 
 const FILE: DocumentFile = {
@@ -32,7 +33,7 @@ const FILE: DocumentFile = {
 };
 
 const collect = (file: DocumentFile, into: Set<unknown>) =>
-  JSON.stringify(file, (key, value: unknown) => {
+  JSON.stringify(file, (key, value: JsonValue) => {
     if (key === 'id' || key === 'elementId') into.add(value);
     return value;
   });

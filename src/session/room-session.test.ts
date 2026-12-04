@@ -1,6 +1,6 @@
 import { getEventListeners } from 'node:events';
-import type * as Y from '@y/y';
-import * as delta from 'lib0/delta';
+import type { Type } from '@y/y';
+import { create as createDelta } from 'lib0/delta';
 import { type EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -106,10 +106,10 @@ function mount(session: DocumentSession) {
 function writeUnknownBlock(room: SessionRooms, person: string) {
   const doc = room.providerOf(person)?.doc;
   if (!doc) throw new Error(`${person} has no connection.`);
-  const below = (type: Y.Type, index: number) => type.get(index) as Y.Type;
+  const below = (type: Type, index: number) => type.get(index) as Type;
   const blocks = below(below(below(doc.get('content'), 0), 0), 1);
-  const added = delta.create('hologram').insert('Seen from every side.').done();
-  blocks.applyDelta(delta.create().retain(1).insert([added]).done() as never);
+  const added = createDelta('hologram').insert('Seen from every side.').done();
+  blocks.applyDelta(createDelta().retain(1).insert([added]).done() as never);
 }
 
 describe('createDocumentSession in room mode', () => {

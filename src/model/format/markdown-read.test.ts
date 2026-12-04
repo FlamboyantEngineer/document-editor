@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { TableMap } from 'prosemirror-tables';
 import { describe, expect, it } from 'vitest';
 import { findNode } from '../../../test/document-markup.js';
@@ -20,7 +19,7 @@ const warning = (code: string, detail: string, count: number) => ({
   group: importWarningGroup(code),
 });
 
-const documents = join(dirname(fileURLToPath(import.meta.url)), '../../../test/fixtures/documents');
+const documents = join(import.meta.dirname, '../../../test/fixtures/documents');
 
 // Documents whose Markdown the writer cannot give back exactly, and why.
 const LOSSY: Readonly<Record<string, string>> = {

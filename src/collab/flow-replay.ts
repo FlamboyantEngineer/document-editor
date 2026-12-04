@@ -4,8 +4,19 @@
 // type or nesting, reads the flow again and replaces the blocks that differ, with a step whose map
 // keeps every unit of text in place, so carets and the reader's held steps follow text that moved.
 
-import type * as Y from '@y/y';
-import * as delta from 'lib0/delta';
+import type { Type } from '@y/y';
+import {
+  $deleteOp,
+  $insertOp,
+  $modifyOp,
+  $retainOp,
+  $textOp,
+  clone as cloneDelta,
+  create as createDelta,
+  type DeltaAny,
+  type DeltaBuilderAny,
+  type RetainOp,
+} from 'lib0/delta';
 import { type Fragment, type Node, type Schema, Slice } from 'prosemirror-model';
 import { isString } from '../utils/value-guards.js';
 import { type AnyDelta, flowContentOf, nodeToDelta } from './delta.js';
@@ -19,7 +30,7 @@ import {
 } from './flow-units.js';
 import { IN_KEY, MARKER, TYPE_KEY } from './room-layout.js';
 
-type ChildOp = NonNullable<delta.DeltaAny['children']['start']>;
+type ChildOp = NonNullable<DeltaAny['children']['start']>;
 
 /** What replaying a flow takes from the replay of the tree. */
 interface FlowReplay {
@@ -29,11 +40,11 @@ interface FlowReplay {
   /** Where its content starts in the transform's document. */
   readonly start: number;
   /** Its shared type after the change, when the replay has it. */
-  readonly shared?: Y.Type | undefined;
+  readonly shared?: Type | undefined;
   /** Replays a change of inline content on the textblock at `at`. */
   inline(at: number, change: AnyDelta): void;
   /** Replays a change on the embedded block at `at`, whose shared type is `shared`. */
-  block(at: number, change: AnyDelta, shared: Y.Type | undefined): void;
+  block(at: number, change: AnyDelta, shared: Type | undefined): void;
   /** Replaces a range with content, each unit of text the two share kept in place. */
   replace(range: { from: number; to: number }, slice: Slice): void;
 }
@@ -61,16 +72,16 @@ type TouchAt = {
 // when it changes the flow's structure, or a mark on an inline node, which Yjs may report wrongly
 // and which is read from the flow instead.
 function touchOp(op: ChildOp, unit: number, at: TouchAt): number | null {
-  if (delta.$retainOp.check(op)) return touchRetain(op, unit, at);
-  if (delta.$deleteOp.check(op)) {
+  if ($retainOp.check(op)) return touchRetain(op, unit, at);
+  if ($deleteOp.check(op)) {
     const block = blockAt(at.blocks, unit, false);
     const inside = block?.node.isTextblock && inlineOffset(block, unit) >= 0;
     if (!block || !inside || unit + op.delete > block.start + block.units) return null;
     at.touch(block, unit, op);
     return op.delete;
   }
-  if (delta.$insertOp.check(op) || delta.$textOp.check(op)) return touchInsert(op, unit, at);
-  if (!delta.$modifyOp.check(op)) return null;
+  if ($insertOp.check(op) || $textOp.check(op)) return touchInsert(op, unit, at);
+  if (!$modifyOp.check(op)) return null;
   // A change of an inline node, whose mark Yjs may leave out of it, is read from the flow too, and
   // so is a change of the wrappers or type an embedded block names, which moves it.
   const block = blockAt(at.blocks, unit, false);
@@ -88,7 +99,7 @@ function changesShape(value: AnyDelta): boolean {
   return false;
 }
 
-function touchRetain(op: delta.RetainOp, unit: number, at: TouchAt): number | null {
+function touchRetain(op: RetainOp, unit: number, at: TouchAt): number | null {
   if (!op.format) return op.retain;
   if (!formatsTextOnly(at.blocks, { unit, count: op.retain })) return null;
   // Yjs may leave out the inline node a format reaches next to the range it reports.
@@ -99,7 +110,7 @@ function touchRetain(op: delta.RetainOp, unit: number, at: TouchAt): number | nu
 }
 
 function touchInsert(op: ChildOp, unit: number, at: TouchAt): number | null {
-  if (delta.$insertOp.check(op) && isStructural(op.insert as unknown[], at.schema)) return null;
+  if ($insertOp.check(op) && isStructural(op.insert as unknown[], at.schema)) return null;
   const block = blockAt(at.blocks, unit, true);
   if (!block?.node.isTextblock) return null;
   at.touch(block, unit, op);
@@ -142,8 +153,7 @@ function splitRetain(
     const from = inlineOffset(block, unit) < 0 ? unit + 1 : unit;
     const to = Math.min(end, block.start + block.units);
     if (to > from) {
-      const part = delta
-        .create()
+      const part = createDelta()
         .retain(to - from, format)
         .done().children.start as ChildOp;
       at.touch(block, from, part);
@@ -156,22 +166,22 @@ function splitRetain(
 function blockChange({ block, ops }: Touch): AnyDelta {
   if (!block.node.isTextblock) {
     const [{ op } = { op: null }] = ops;
-    return (op as { value: AnyDelta } | null)?.value ?? delta.create().done();
+    return (op as { value: AnyDelta } | null)?.value ?? createDelta().done();
   }
-  const change = delta.create();
+  const change = createDelta();
   let at = block.start + Number(block.marker);
   for (const { unit, op } of ops) {
     if (unit > at) change.retain(unit - at);
     at = unit;
-    if (delta.$retainOp.check(op)) {
+    if ($retainOp.check(op)) {
       change.retain(op.retain, op.format ?? undefined);
       at += op.retain;
-    } else if (delta.$deleteOp.check(op)) {
+    } else if ($deleteOp.check(op)) {
       change.delete(op.delete);
       at += op.delete;
-    } else if (delta.$textOp.check(op)) change.insert(op.insert, op.format ?? undefined);
-    else if (delta.$insertOp.check(op)) change.insert(op.insert as never, op.format ?? undefined);
-    else if (delta.$modifyOp.check(op)) {
+    } else if ($textOp.check(op)) change.insert(op.insert, op.format ?? undefined);
+    else if ($insertOp.check(op)) change.insert(op.insert as never, op.format ?? undefined);
+    else if ($modifyOp.check(op)) {
       change.modify(op.value);
       at += 1;
     }
@@ -188,7 +198,7 @@ function changedContent(replay: FlowReplay, change: AnyDelta): Fragment {
     const value = shared.toDelta({ deep: true }) as unknown as AnyDelta;
     return flowContentOf(schema, value, { type: node.type, id, shared: () => shared });
   }
-  const next = delta.clone(nodeToDelta(node)) as delta.DeltaBuilderAny;
+  const next = cloneDelta(nodeToDelta(node)) as DeltaBuilderAny;
   next.apply(change, { final: true });
   return flowContentOf(schema, next.done(), { type: node.type, id });
 }

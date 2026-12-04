@@ -1,8 +1,15 @@
 // @vitest-environment node
 import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import * as Y from '@y/y';
+import { join } from 'node:path';
+import {
+  applyUpdate,
+  createAbsolutePositionFromRelativePosition,
+  createRelativePositionFromTypeIndex,
+  Doc,
+  encodeStateAsUpdate,
+  type Transaction,
+  type Type,
+} from '@y/y';
 import { EditorState } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { headlessEditor, readFixture } from '../../test/collab-fixtures.js';
@@ -26,7 +33,7 @@ import {
 import { readContent } from './delta.js';
 import { flowBlocksOf } from './flow.js';
 
-const fixtures = join(dirname(fileURLToPath(import.meta.url)), '../../test/fixtures/documents');
+const fixtures = join(import.meta.dirname, '../../test/fixtures/documents');
 const documents = readdirSync(fixtures)
   .filter((file) => file.endsWith('.json'))
   .sort()
@@ -178,7 +185,7 @@ describe('room conversion', () => {
 
   it('DOCE-COLLAB-6.2 keeps the template pin and format version in meta', () => {
     const file = small([paragraph('a0000001', 'Alpha')]);
-    const doc = new Y.Doc();
+    const doc = new Doc();
     writeRoomDocument(doc, file, { schema });
     expect(doc.get(META_TYPE).getAttrs()).toEqual({
       formatVersion: 1,
@@ -189,32 +196,32 @@ describe('room conversion', () => {
   });
 
   it('DOCE-COLLAB-6.2 reads a room changed after its seed', () => {
-    const doc = new Y.Doc();
+    const doc = new Doc();
     writeRoomDocument(doc, small([paragraph('a0000001', 'Alpha')]), { schema });
-    const other = new Y.Doc();
-    Y.applyUpdate(other, Y.encodeStateAsUpdate(doc));
+    const other = new Doc();
+    applyUpdate(other, encodeStateAsUpdate(doc));
     other.get(META_TYPE).setAttr('template', null);
-    const read = yjsToDocument(Y.encodeStateAsUpdate(other), { schema });
+    const read = yjsToDocument(encodeStateAsUpdate(other), { schema });
     expect(read?.template).toBeNull();
     expect(read?.sections).toEqual(small([paragraph('a0000001', 'Alpha')]).sections);
   });
 
   it('DOCE-COLLAB-6.2 refuses to seed a room that holds a document', () => {
-    const doc = new Y.Doc();
+    const doc = new Doc();
     const file = small([paragraph('a0000001', 'Alpha')]);
     writeRoomDocument(doc, file, { schema });
     expect(() => writeRoomDocument(doc, file, { schema })).toThrow(/already holds/);
   });
 
   it('DOCE-COLLAB-6.2 refuses a room of another format version', () => {
-    const doc = new Y.Doc();
+    const doc = new Doc();
     writeRoomDocument(doc, small([paragraph('a0000001', 'Alpha')]), { schema });
     doc.get(META_TYPE).setAttr('formatVersion', 2);
     expect(() => readRoomDocument(doc, { schema })).toThrow(/format version 2/);
   });
 
   it('DOCE-COLLAB-6.2 reads an empty room as no document', () => {
-    expect(yjsToDocument(Y.encodeStateAsUpdate(new Y.Doc()), { schema })).toBeNull();
+    expect(yjsToDocument(encodeStateAsUpdate(new Doc()), { schema })).toBeNull();
   });
 });
 
@@ -253,22 +260,22 @@ const plain = (value: string) => ({
 
 // The shared type and index of a unit of the paragraph at `index` in the room's first page, in
 // the page's flow (DOCE-COLLAB-6.10).
-const placeIn = (doc: Y.Doc, index: number, offset: number) => {
-  let page: Y.Type = doc.get('content');
-  for (const step of [0, 0, 1]) page = page.get(step) as Y.Type;
+const placeIn = (doc: Doc, index: number, offset: number) => {
+  let page: Type = doc.get('content');
+  for (const step of [0, 0, 1]) page = page.get(step) as Type;
   const block = flowBlocksOf(schema, page)[index];
   if (!block) throw new Error(`No block ${String(index)}.`);
   return { type: page, index: block.start + 1 + offset };
 };
 
-const peerOf = (doc: Y.Doc): Y.Doc => {
-  const peer = new Y.Doc();
-  Y.applyUpdate(peer, Y.encodeStateAsUpdate(doc));
+const peerOf = (doc: Doc): Doc => {
+  const peer = new Doc();
+  applyUpdate(peer, encodeStateAsUpdate(doc));
   return peer;
 };
 
-function seeded(file: DocumentFile): Y.Doc {
-  const doc = new Y.Doc();
+function seeded(file: DocumentFile): Doc {
+  const doc = new Doc();
   writeRoomDocument(doc, file, { schema });
   return doc;
 }
@@ -288,21 +295,21 @@ describe('room updates', () => {
   it('DOCE-COLLAB-6.5 writes only what changed, as one transaction under its origin', () => {
     const doc = seeded(three);
     const place = placeIn(doc, 2, 3);
-    const position = Y.createRelativePositionFromTypeIndex(place.type, place.index);
+    const position = createRelativePositionFromTypeIndex(place.type, place.index);
     const origins: unknown[] = [];
-    doc.on('afterTransaction', (transaction: Y.Transaction) => origins.push(transaction.origin));
+    doc.on('afterTransaction', (transaction: Transaction) => origins.push(transaction.origin));
     updateRoomDocument(doc, changed, { schema, origin: 'server' });
     expect(origins).toEqual(['server']);
     expect(readRoomDocument(doc, { schema })).toEqual(changed);
     // The paragraphs it did not change are the same shared types, so places in them hold.
-    const absolute = Y.createAbsolutePositionFromRelativePosition(position, doc);
+    const absolute = createAbsolutePositionFromRelativePosition(position, doc);
     expect(absolute?.type).toBe(placeIn(doc, 2, 3).type);
     expect(absolute?.index).toBe(placeIn(doc, 2, 3).index);
   });
 
   it('DOCE-COLLAB-6.5 DOCE-SCHEMA-3.14 refuses a figure without its size, or keeps it whole as stored', () => {
     const doc = seeded(three);
-    const before = Y.encodeStateAsUpdate(doc);
+    const before = encodeStateAsUpdate(doc);
     const figure = {
       type: 'figure',
       attrs: { id: 'f0000001', src: 'a.png' },
@@ -313,7 +320,7 @@ describe('room updates', () => {
     expect(() => updateRoomDocument(doc, unsized, { schema, origin: 'server' })).toThrow(
       'figure has no width or height',
     );
-    expect(Y.encodeStateAsUpdate(doc)).toEqual(before);
+    expect(encodeStateAsUpdate(doc)).toEqual(before);
     // Kept, it is a placeholder in the room that reads back as it was stored, never a figure
     // with a size made up for it.
     updateRoomDocument(doc, unsized, { schema, origin: 'server', unknown: 'keep' });
@@ -468,8 +475,8 @@ describe('room updates', () => {
     const place = placeIn(peer, 1, 4);
     place.type.insert(place.index, '!');
     updateRoomDocument(doc, changed, { schema });
-    Y.applyUpdate(doc, Y.encodeStateAsUpdate(peer));
-    Y.applyUpdate(peer, Y.encodeStateAsUpdate(doc));
+    applyUpdate(doc, encodeStateAsUpdate(peer));
+    applyUpdate(peer, encodeStateAsUpdate(doc));
     const read = readRoomDocument(doc, { schema });
     expect(read?.sections[0]?.content).toEqual([
       paragraph('a0000001', 'Alpha, changed'),
@@ -491,7 +498,7 @@ describe('room updates', () => {
   });
 
   it('DOCE-COLLAB-6.5 writes the whole document into a room that holds none', () => {
-    const doc = new Y.Doc();
+    const doc = new Doc();
     updateRoomDocument(doc, three, { schema });
     expect(readRoomDocument(doc, { schema })).toEqual(three);
   });

@@ -10,7 +10,7 @@ import {
   createRoomServer,
 } from '@flamboyantengineer/collaboration-tools/server';
 import { connectToServer } from '@flamboyantengineer/collaboration-tools/testing';
-import * as Y from '@y/y';
+import { applyUpdate, Doc, encodeStateAsUpdate, type UndoManager } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -65,7 +65,7 @@ afterEach(async () => {
 interface Reader {
   readonly provider: RoomProvider;
   readonly editor: HeadlessEditor;
-  readonly undo: Y.UndoManager;
+  readonly undo: UndoManager;
   run(make: (state: EditorState) => Transaction | null): void;
 }
 
@@ -97,9 +97,9 @@ function openGuardedRoom() {
       },
       seeds: {
         seed: () => {
-          const seed = new Y.Doc();
-          Y.applyUpdate(seed, documentToYjs(file, { schema }));
-          return Promise.resolve(Y.encodeStateAsUpdate(seed));
+          const seed = new Doc();
+          applyUpdate(seed, documentToYjs(file, { schema }));
+          return Promise.resolve(encodeStateAsUpdate(seed));
         },
       },
     },
@@ -107,7 +107,7 @@ function openGuardedRoom() {
   cleanups.push(() => server.close());
   const { createSocket } = connectToServer(server);
   return async (name: string): Promise<Reader> => {
-    const doc = new Y.Doc();
+    const doc = new Doc();
     const provider = createRoomProvider({
       endpoint: 'ws://in-process.test/rooms',
       room: 'decisions',

@@ -1,4 +1,4 @@
-import * as Y from '@y/y';
+import { applyUpdate, Doc, encodeStateAsUpdate, type Type } from '@y/y';
 import { splitBlock } from 'prosemirror-commands';
 import type { Node } from 'prosemirror-model';
 import { TextSelection } from 'prosemirror-state';
@@ -11,7 +11,7 @@ import { CONTENT_TYPE } from './delta.js';
 import { fromRelativeJSON, toRelativeJSON } from './relative-positions.js';
 
 // A paragraph with text before a template variable, whose text the template's value fills.
-const flowRoot = (type: Y.Type) => ({ type, layout: 'flow' as const });
+const flowRoot = (type: Type) => ({ type, layout: 'flow' as const });
 
 const FILE = {
   formatVersion: 1 as const,
@@ -139,8 +139,8 @@ describe('relative positions', () => {
 
   it('DOCE-COLLAB-1.5 DOCE-COLLAB-6.10 keeps a caret at a block’s end in its block when another writer splits there', () => {
     const ada = headlessEditor(readFixture(TABLE), {});
-    const shared = new Y.Doc();
-    Y.applyUpdate(shared, Y.encodeStateAsUpdate(ada.doc));
+    const shared = new Doc();
+    applyUpdate(shared, encodeStateAsUpdate(ada.doc));
     const grace = headlessEditor(ada.state.doc, { doc: shared });
     const end = positionOf(ada.state.doc, 'Before') + 'Before'.length;
     const json = toRelativeJSON(flowRoot(ada.doc.get(CONTENT_TYPE)), ada.state.doc, end);
@@ -152,7 +152,7 @@ describe('relative positions', () => {
       grace.dispatch(tr);
     });
     grace.dispatch(grace.state.tr.insertText('New'));
-    Y.applyUpdate(ada.doc, Y.encodeStateAsUpdate(grace.doc));
+    applyUpdate(ada.doc, encodeStateAsUpdate(grace.doc));
     const doc: Node = ada.state.doc;
     const back = fromRelativeJSON(flowRoot(ada.doc.get(CONTENT_TYPE)), doc, json);
     expect(back).toBe(positionOf(doc, 'Before') + 'Before'.length);

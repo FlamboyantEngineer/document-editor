@@ -4,7 +4,7 @@
 // gives the later one an id made from its shared item, the same on every client, so clients
 // repairing at once write one value and the room keeps unique ids.
 
-import * as Y from '@y/y';
+import { ContentType, Item, iterateStructsByIdSet, type Transaction, type Type } from '@y/y';
 import { isString } from '../utils/value-guards.js';
 import { isVisible, unitsOf } from './shared-units.js';
 
@@ -15,23 +15,23 @@ const ID = 'dataId';
 const GENERATED_CONTAINERS = new Set(['script_block', 'dynamic_template']);
 
 // The child types a type holds that everyone sees, in order.
-const childTypes = (type: Y.Type): Y.Type[] =>
+const childTypes = (type: Type): Type[] =>
   unitsOf(type)
     .filter(isVisible)
-    .flatMap(({ item }) => (item.content instanceof Y.ContentType ? [item.content.type] : []));
+    .flatMap(({ item }) => (item.content instanceof ContentType ? [item.content.type] : []));
 
 // Whether a change can have given a block an id another holds: it inserted a block or set an id.
-function mayRepeat(transaction: Y.Transaction): boolean {
+function mayRepeat(transaction: Transaction): boolean {
   for (const keys of transaction.changed.values()) if (keys.has(ID)) return true;
   let inserted = false;
-  Y.iterateStructsByIdSet(transaction, transaction.insertSet, (struct) => {
-    inserted ||= struct instanceof Y.Item && struct.content instanceof Y.ContentType;
+  iterateStructsByIdSet(transaction, transaction.insertSet, (struct) => {
+    inserted ||= struct instanceof Item && struct.content instanceof ContentType;
   });
   return inserted;
 }
 
 // An element id made from a shared item's id: eight hexadecimal digits of its FNV-1a hash.
-function idOfItem(item: Y.Item): string {
+function idOfItem(item: Item): string {
   let hash = 0x81_1c_9d_c5;
   for (const char of `${String(item.id.client)}:${String(item.id.clock)}`) {
     hash ^= char.charCodeAt(0);
@@ -43,9 +43,9 @@ function idOfItem(item: Y.Item): string {
 // The cells of a table row that share a column with another, which two writers wrote into one
 // empty read cell at once leave: the table's reading gives their blocks their ids
 // (DOCE-TABLES-1.8), so they are not repaired here.
-function doubledCells(row: Y.Type): Set<Y.Type> {
+function doubledCells(row: Type): Set<Type> {
   if (String(row.name) !== 'table_row') return new Set();
-  const byColumn = new Map<unknown, Y.Type[]>();
+  const byColumn = new Map<unknown, Type[]>();
   for (const cell of childTypes(row)) {
     const column: unknown = cell.getAttr('column');
     byColumn.set(column, [...(byColumn.get(column) ?? []), cell]);
@@ -59,13 +59,13 @@ function doubledCells(row: Y.Type): Set<Y.Type> {
  * marker.
  */
 export function repeatedIdRepairs(
-  transaction: Y.Transaction,
-  root: Y.Type,
-): { type: Y.Type; id: string }[] {
+  transaction: Transaction,
+  root: Type,
+): { type: Type; id: string }[] {
   if (!mayRepeat(transaction)) return [];
   const seen = new Set<string>();
-  const repairs: { type: Y.Type; id: string }[] = [];
-  const walk = (type: Y.Type) => {
+  const repairs: { type: Type; id: string }[] = [];
+  const walk = (type: Type) => {
     const id: unknown = type.getAttr(ID);
     if (isString(id) && seen.has(id) && type._item) {
       const fresh = idOfItem(type._item);

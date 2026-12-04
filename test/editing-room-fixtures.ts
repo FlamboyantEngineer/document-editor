@@ -2,7 +2,7 @@
 // document, and their changes cross only when the room delivers them, so two readers can act at
 // the same moment, each before the other's change reaches them.
 
-import * as Y from '@y/y';
+import { Doc } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import type { Command, Transaction } from 'prosemirror-state';
 import { CONTENT_TYPE, writeContent } from '../src/collab/delta.js';
@@ -20,7 +20,7 @@ import { documentSchema } from './document-markup.js';
 export interface EditingRoom {
   readonly readers: readonly HeadlessEditor[];
   /** The room's shared document. */
-  readonly doc: Y.Doc;
+  readonly doc: Doc;
   /** The document the room holds. */
   shared(): Node | null;
   /** Delivers every change both ways until none is left, for the readers whose editors are open. */
@@ -31,7 +31,7 @@ export interface EditingRoom {
 
 /** A room seeded with `start`, its elements given ids, and a reader for each name. */
 export function editingRoom(start: Node, names: readonly string[]): EditingRoom {
-  const seed = new Y.Doc();
+  const seed = new Doc();
   writeContent(seed.get(CONTENT_TYPE), withElementIds(start, {}));
   const relay = createRelayRoom(seed);
   const readers = names.map((name, index) => {

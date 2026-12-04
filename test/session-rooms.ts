@@ -19,7 +19,7 @@ import {
   connectToServer,
   type PairedSocket,
 } from '@flamboyantengineer/collaboration-tools/testing';
-import * as Y from '@y/y';
+import { Doc } from '@y/y';
 import { documentToYjs } from '../src/collab/convert.js';
 import { restoreRoomDraft } from '../src/collab/offline.js';
 import { roomConnection } from '../src/collab/room-connection.js';
@@ -56,7 +56,7 @@ export interface SessionRooms {
    * `offline`, its first connection stays down until its provider's `connect()`, as a reader who
    * opens with no network.
    */
-  adapter(person: string, options?: { offline?: boolean }): CollaborationAdapter<Y.Doc>;
+  adapter(person: string, options?: { offline?: boolean }): CollaborationAdapter<Doc>;
   /** The providers opened so far, in order. */
   readonly providers: readonly RoomProvider[];
   /** The provider a person opened last, to take them offline and back. */
@@ -140,7 +140,7 @@ export function createSessionRooms({ documents, ...options }: SessionRoomsOption
       return {
         connect: (documentId, options) => {
           // A draft's state first, so the provider names its generation (DOCE-SESSION-6.8).
-          const doc = new Y.Doc();
+          const doc = new Doc();
           if (options?.draft) restoreRoomDraft(doc, options.draft);
           const provider = createRoomProvider({
             endpoint: 'ws://in-process.test/rooms',

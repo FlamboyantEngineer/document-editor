@@ -5,7 +5,7 @@
 // have written it too, so every value is read as untrusted: a record that is not one of its kind
 // is left out, and never stops the others from being read.
 
-import type * as Y from '@y/y';
+import type { Type } from '@y/y';
 import type {
   CommentChange,
   CommentDecision,
@@ -15,7 +15,7 @@ import type {
   CommentTargetRange,
   CommentThread,
 } from '../host/index.js';
-import { isNumber, isString } from '../utils/value-guards.js';
+import { isFields, isNumber, isString } from '../utils/value-guards.js';
 
 /** A field of a thread that changes after it starts, kept apart from the thread's record. */
 export type ThreadFieldKind = 'state' | 'decision' | 'quote' | 'target' | 'change';
@@ -64,8 +64,7 @@ function plain<T extends object>(record: T): T {
   return Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined)) as T;
 }
 
-const fieldsOf = (value: unknown): Fields | null =>
-  typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Fields) : null;
+const fieldsOf = (value: unknown): Fields | null => (isFields(value) ? value : null);
 
 // Yjs keeps attributes by reference. Detach values crossing the room boundary.
 export const roomRecord = <T extends object>(record: T): T => plain(structuredClone(record));
@@ -223,7 +222,7 @@ const isFieldKind = (kind: RecordKey[0]): kind is ThreadFieldKind =>
 
 type Stored = readonly [key: RecordKey, value: unknown];
 
-function recordsOf(type: Y.Type): Stored[] {
+function recordsOf(type: Type): Stored[] {
   const records: Stored[] = [];
   type.forEachAttr((value: unknown, name: string | number) => {
     const key = parseKey(String(name));
@@ -268,7 +267,7 @@ function entriesOf(records: readonly Stored[]): Map<string, Map<string, CommentE
 }
 
 /** Every thread the `comments` type holds, comments oldest first. */
-export function readRoomThreads(type: Y.Type): CommentThread[] {
+export function readRoomThreads(type: Type): CommentThread[] {
   return threadsFrom(recordsOf(type));
 }
 

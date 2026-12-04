@@ -1,9 +1,10 @@
-import * as Y from '@y/y';
+import { applyUpdate, Doc } from '@y/y';
 import { EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { headlessEditor, readFixture } from '../../test/collab-fixtures.js';
 import type { DocumentFile } from '../model/index.js';
+import type { JsonValue } from '../utils/value-guards.js';
 import { holdDuringGestures } from './gesture-hold.js';
 import { createCollabSync } from './sync.js';
 
@@ -27,13 +28,13 @@ afterEach(() => {
 
 // A reader's view on the page and another writer's headless editor, sharing one room at once.
 function room() {
-  const readerDoc = new Y.Doc();
-  const writerDoc = new Y.Doc();
-  readerDoc.on('update', (update: Uint8Array, origin: unknown) => {
-    if (origin !== 'network') Y.applyUpdate(writerDoc, update, 'network');
+  const readerDoc = new Doc();
+  const writerDoc = new Doc();
+  readerDoc.on('update', (update: Uint8Array, origin: JsonValue) => {
+    if (origin !== 'network') applyUpdate(writerDoc, update, 'network');
   });
-  writerDoc.on('update', (update: Uint8Array, origin: unknown) => {
-    if (origin !== 'network') Y.applyUpdate(readerDoc, update, 'network');
+  writerDoc.on('update', (update: Uint8Array, origin: JsonValue) => {
+    if (origin !== 'network') applyUpdate(readerDoc, update, 'network');
   });
   const host = document.body.appendChild(document.createElement('div'));
   const view = new EditorView(host, {

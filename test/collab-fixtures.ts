@@ -2,7 +2,17 @@
 // state, as the paged layout's canonical state does, and peers reach each other through a shared
 // room that relays updates in its own order, as a room server does.
 
-import * as Y from '@y/y';
+import {
+  applyUpdate,
+  type ContentIds,
+  createContentIdsFromUpdate,
+  Doc,
+  encodeStateAsUpdate,
+  excludeContentIds,
+  intersectUpdateWithContentIds,
+  mergeUpdates,
+  UndoManager,
+} from '@y/y';
 import type { Node } from 'prosemirror-model';
 import { EditorState, type Plugin, type PluginView, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -15,7 +25,7 @@ import { documentSchema } from './document-markup.js';
 /** An editor without a DOM: its state, what it dispatched, and its plugin views. */
 export interface HeadlessEditor {
   readonly view: EditorView;
-  readonly doc: Y.Doc;
+  readonly doc: Doc;
   /** Every transaction dispatched, in order. */
   readonly dispatched: Transaction[];
   readonly state: EditorState;
@@ -31,7 +41,7 @@ export interface HeadlessEditor {
 }
 
 export interface HeadlessOptions extends Partial<CollabSyncOptions> {
-  doc?: Y.Doc;
+  doc?: Doc;
   /** Plugins before the sync plugin. */
   plugins?: readonly Plugin[];
   /** Holds scheduled work until `runScheduled`. */
@@ -40,7 +50,7 @@ export interface HeadlessOptions extends Partial<CollabSyncOptions> {
 
 /** A document's state with a shared document's sync plugin, run without a DOM. */
 export function headlessEditor(start: Node, options: HeadlessOptions = {}): HeadlessEditor {
-  const doc = options.doc ?? new Y.Doc();
+  const doc = options.doc ?? new Doc();
   const scheduled: (() => void)[] = [];
   const schedule = options.manual ? (run: () => void) => scheduled.push(run) : options.schedule;
   const sync = createCollabSync({
@@ -106,15 +116,15 @@ export function readFixture(file: DocumentFile): Node {
 }
 
 /** The document a shared document holds. */
-export function sharedDocument(doc: Y.Doc): Node | null {
+export function sharedDocument(doc: Doc): Node | null {
   return readContent(documentSchema, doc.get(CONTENT_TYPE));
 }
 
 /** The undo manager of an editor's own changes, as the conversion thread's undo commands make. */
-export function undoManagerOf(editor: HeadlessEditor): Y.UndoManager {
+export function undoManagerOf(editor: HeadlessEditor): UndoManager {
   const sync = getCollabSync(editor.state);
   if (!sync) throw new Error('The editor runs no sync plugin.');
-  return new Y.UndoManager(sync.type, {
+  return new UndoManager(sync.type, {
     trackedOrigins: new Set([sync.origin]),
     captureTimeout: 0,
   });
@@ -123,28 +133,28 @@ export function undoManagerOf(editor: HeadlessEditor): Y.UndoManager {
 // The updates a peer made that the room has not echoed back yet, as the room provider tracks them
 // (collaboration-tools `getUnconfirmedUpdates()`): each update's content until an update from the
 // room holds it.
-function trackUnconfirmed(doc: Y.Doc) {
-  let pending: Y.ContentIds[] = [];
+function trackUnconfirmed(doc: Doc) {
+  let pending: ContentIds[] = [];
   return {
     record(update: Uint8Array) {
-      pending.push(Y.createContentIdsFromUpdate(update));
+      pending.push(createContentIdsFromUpdate(update));
     },
     confirm(update: Uint8Array) {
-      const received = Y.createContentIdsFromUpdate(update);
+      const received = createContentIdsFromUpdate(update);
       pending = pending
-        .map((ids) => Y.excludeContentIds(ids, received))
+        .map((ids) => excludeContentIds(ids, received))
         .filter((ids) => !(ids.inserts.isEmpty() && ids.deletes.isEmpty()));
     },
     updates(): Uint8Array[] {
       if (pending.length === 0) return [];
-      const state = Y.encodeStateAsUpdate(doc);
-      return pending.map((ids) => Y.intersectUpdateWithContentIds(state, ids));
+      const state = encodeStateAsUpdate(doc);
+      return pending.map((ids) => intersectUpdateWithContentIds(state, ids));
     },
   };
 }
 
 interface RelayPeer {
-  readonly doc: Y.Doc;
+  readonly doc: Doc;
   readonly toRoom: Uint8Array[];
   readonly fromRoom: Uint8Array[];
   readonly unconfirmed: ReturnType<typeof trackUnconfirmed>;
@@ -156,9 +166,9 @@ interface RelayPeer {
  * `echo`, the room sends each update to its sender too, as a room server does, and each peer
  * knows which of its updates the room has not echoed yet (`unconfirmed`).
  */
-export function createRelayRoom(seed: Y.Doc, { echo = false }: { echo?: boolean } = {}) {
-  const room = new Y.Doc();
-  Y.applyUpdate(room, Y.encodeStateAsUpdate(seed));
+export function createRelayRoom(seed: Doc, { echo = false }: { echo?: boolean } = {}) {
+  const room = new Doc();
+  applyUpdate(room, encodeStateAsUpdate(seed));
   const peers: RelayPeer[] = [];
   room.on('update', (update: Uint8Array, origin: unknown) => {
     for (const peer of peers) if (echo || peer !== origin) peer.fromRoom.push(update);
@@ -166,21 +176,21 @@ export function createRelayRoom(seed: Y.Doc, { echo = false }: { echo?: boolean 
   const take = (queue: Uint8Array[], count: number, apply: (update: Uint8Array) => void) => {
     for (let n = 0; n < count && queue.length > 0; n += 1) apply(queue.shift() as Uint8Array);
   };
-  const peerOf = (doc: Y.Doc) => peers.find((peer) => peer.doc === doc) as RelayPeer;
+  const peerOf = (doc: Doc) => peers.find((peer) => peer.doc === doc) as RelayPeer;
   const send = (peer: RelayPeer, count = Infinity) =>
-    take(peer.toRoom, count, (update) => Y.applyUpdate(room, update, peer));
+    take(peer.toRoom, count, (update) => applyUpdate(room, update, peer));
   const receive = (peer: RelayPeer, count = Infinity) =>
     take(peer.fromRoom, count, (update) => {
       peer.unconfirmed.confirm(update);
-      Y.applyUpdate(peer.doc, update, 'network');
+      applyUpdate(peer.doc, update, 'network');
     });
   return {
     room,
     /** A peer's document, synced with the room. */
-    join(clientID: number): Y.Doc {
-      const doc = new Y.Doc();
+    join(clientID: number): Doc {
+      const doc = new Doc();
       doc.clientID = clientID;
-      Y.applyUpdate(doc, Y.encodeStateAsUpdate(room), 'network');
+      applyUpdate(doc, encodeStateAsUpdate(room), 'network');
       const peer: RelayPeer = { doc, toRoom: [], fromRoom: [], unconfirmed: trackUnconfirmed(doc) };
       doc.on('update', (update: Uint8Array, origin: unknown) => {
         if (origin === 'network') return;
@@ -191,18 +201,18 @@ export function createRelayRoom(seed: Y.Doc, { echo = false }: { echo?: boolean 
       return doc;
     },
     /** The updates of a peer's the room has not echoed yet, oldest first. */
-    unconfirmed: (doc: Y.Doc) => () => peerOf(doc).unconfirmed.updates(),
+    unconfirmed: (doc: Doc) => () => peerOf(doc).unconfirmed.updates(),
     /** Lets a peer's updates reach the room. */
-    send: (doc: Y.Doc) => send(peerOf(doc)),
+    send: (doc: Doc) => send(peerOf(doc)),
     /** Lets a peer's updates reach the room as one, as a provider sends them on reconnecting. */
-    sendMerged(doc: Y.Doc): void {
+    sendMerged(doc: Doc): void {
       const peer = peerOf(doc);
       if (peer.toRoom.length === 0) return;
-      const merged = Y.mergeUpdates(peer.toRoom.splice(0) as Uint8Array<ArrayBuffer>[]);
-      Y.applyUpdate(room, merged, peer);
+      const merged = mergeUpdates(peer.toRoom.splice(0) as Uint8Array<ArrayBuffer>[]);
+      applyUpdate(room, merged, peer);
     },
     /** Lets the room's updates reach a peer. */
-    receive: (doc: Y.Doc) => receive(peerOf(doc)),
+    receive: (doc: Doc) => receive(peerOf(doc)),
     /** Lets up to `count()` updates through each way for each peer. */
     deliver(count: () => number): void {
       for (const peer of peers) send(peer, count());

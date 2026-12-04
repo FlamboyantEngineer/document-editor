@@ -20,6 +20,7 @@ import { repairVariableTokens, VARIABLE_TOKENS_REPAIR } from '../../engine/varia
 import type { TemplatePartChange } from '../../model/index.js';
 import { isPaginationTransaction } from '../../pagination/index.js';
 import { readDomSelection } from '../../utils/dom-selection.js';
+import { isObject } from '../../utils/value-guards.js';
 import type { ChangeBar } from './use-change-notifications.js';
 
 /** What the editor tells its host. */
@@ -155,9 +156,7 @@ function sameHostProps(held: object, props: object): boolean {
 }
 
 const isPlain = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' &&
-  value !== null &&
-  (Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype);
+  isObject(value) && (Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype);
 
 // One prop against the one held: the same, or the same members one level down.
 function sameProp(held: unknown, given: unknown): boolean {

@@ -8,7 +8,7 @@ import {
   type RoomServer,
   type RoomWriteRules,
 } from '@flamboyantengineer/collaboration-tools/server';
-import * as Y from '@y/y';
+import { applyUpdate, Doc } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import { EditorState, type Plugin, TextSelection, type Transaction } from 'prosemirror-state';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -111,8 +111,8 @@ function joinAs(
   token: string,
   plugins: readonly Plugin[] = [],
 ) {
-  const doc = new Y.Doc();
-  Y.applyUpdate(doc, room.handle.snapshot());
+  const doc = new Doc();
+  applyUpdate(doc, room.handle.snapshot());
   let closed = false;
   const connection = room.server.connect(
     { send: () => undefined, close: () => (closed = true) },
@@ -135,7 +135,7 @@ function joinAs(
       return closed;
     },
     /** Writes to the writer's copy of the room directly, as a raw client could. */
-    write(change: (doc: Y.Doc) => void) {
+    write(change: (doc: Doc) => void) {
       send(() => change(doc));
     },
     edit(change: (state: EditorState) => Transaction, suggesting?: string) {
@@ -174,14 +174,14 @@ const typeAt =
 
 // The room's text as the server holds it.
 function roomText(handle: RoomHandle): string {
-  const doc = new Y.Doc();
-  Y.applyUpdate(doc, handle.snapshot());
+  const doc = new Doc();
+  applyUpdate(doc, handle.snapshot());
   return readContent(schema, doc.get(CONTENT_TYPE))?.textContent ?? '';
 }
 
-function roomDoc(handle: RoomHandle): Y.Doc {
-  const doc = new Y.Doc();
-  Y.applyUpdate(doc, handle.snapshot());
+function roomDoc(handle: RoomHandle): Doc {
+  const doc = new Doc();
+  applyUpdate(doc, handle.snapshot());
   return doc;
 }
 

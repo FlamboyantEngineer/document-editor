@@ -2,7 +2,7 @@ import * as Y from '@y/y';
 import * as delta from 'lib0/delta';
 import type { Node } from 'prosemirror-model';
 import { COLUMN_ATTR, columnOfCell } from '../model/table-columns.js';
-import { isNumber } from '../utils/value-guards.js';
+import { isNumber, isObject } from '../utils/value-guards.js';
 import { type AnyDelta, deltaToNode } from './delta.js';
 import { flowBlocksOf, unitAt } from './flow.js';
 import { indexItems, type ItemIndex } from './guard-items.js';
@@ -286,7 +286,7 @@ export function createGuardPositions(root: Y.Type, doc: Node) {
   };
   // The place a relative position in JSON names, or null where it names none.
   const placeOf = (value: unknown) => {
-    if (!root.doc || typeof value !== 'object' || value === null) return null;
+    if (!root.doc || !isObject(value)) return null;
     try {
       return named(value) ?? null;
     } catch {

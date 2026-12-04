@@ -6,25 +6,25 @@
 // (and collaboration-tools refuses incomplete updates, COLLAB-SERVER-7.3), so the binding's room
 // path does not meet it; peer-to-peer or replayed offline updates would.
 
-import * as Y from '@y/y';
+import { applyUpdate, Doc, mergeUpdates } from '@y/y';
 import { describe, expect, it } from 'vitest';
 import stored from '../../test/fixtures/yjs-pending-updates.json' with { type: 'json' };
 
 const updates = stored.map((base64) => new Uint8Array(Buffer.from(base64, 'base64')));
 
-function hasPending(doc: Y.Doc): boolean {
+function hasPending(doc: Doc): boolean {
   const store = doc.store as unknown as { pendingStructs: unknown; pendingDs: unknown };
   return store.pendingStructs !== null || store.pendingDs !== null;
 }
 
 describe('Yjs 14 pending updates', () => {
   it('DOCE-COLLAB-4.6 leaves complete updates pending when they arrive out of causal order', () => {
-    const once = new Y.Doc();
-    for (const update of updates) Y.applyUpdate(once, update);
-    const twice = new Y.Doc();
-    for (const update of [...updates, ...updates]) Y.applyUpdate(twice, update);
-    const merged = new Y.Doc();
-    Y.applyUpdate(merged, Y.mergeUpdates(updates));
+    const once = new Doc();
+    for (const update of updates) applyUpdate(once, update);
+    const twice = new Doc();
+    for (const update of [...updates, ...updates]) applyUpdate(twice, update);
+    const merged = new Doc();
+    applyUpdate(merged, mergeUpdates(updates));
     // When this starts failing, Yjs integrates them in one pass: drop the workaround notes.
     expect(hasPending(once)).toBe(true);
     expect(hasPending(twice)).toBe(false);

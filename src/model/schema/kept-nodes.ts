@@ -4,7 +4,7 @@
 
 import type { RichTextExtension } from '@flamboyantengineer/ui-components/rich-text-editor/kit';
 import type { Node as ProseMirrorNode, NodeSpec } from 'prosemirror-model';
-import { isString } from '../../utils/value-guards.js';
+import { isObject, isString } from '../../utils/value-guards.js';
 import { DOCUMENT_NODE_ORDER } from './node-order.js';
 
 const KEPT_ATTR = 'data-kept-node';
@@ -13,10 +13,7 @@ const KEPT_ATTR = 'data-kept-node';
 function storedOf(element: HTMLElement): Record<string, unknown> | false {
   try {
     const stored: unknown = JSON.parse(element.getAttribute(KEPT_ATTR) ?? '');
-    const isNode =
-      typeof stored === 'object' &&
-      stored !== null &&
-      isString((stored as { type?: unknown }).type);
+    const isNode = isObject(stored) && isString((stored as { type?: unknown }).type);
     return isNode ? (stored as Record<string, unknown>) : false;
   } catch {
     return false;

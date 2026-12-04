@@ -7,6 +7,7 @@ import type { AvatarIdentity } from '@flamboyantengineer/ui-components/avatar';
 import { EmptyState } from '@flamboyantengineer/ui-components/empty-state';
 import { useEffect, useState } from 'react';
 import type { TemplateStoreAdapter, TemplateVersion } from '../../host/adapters.js';
+import type { JsonValue } from '../../utils/value-guards.js';
 import { RevisionList } from '../document-panels/document-panels.js';
 import { valueOf } from './template-requests.js';
 import { workspaceHooks } from './template-workspace-hooks.js';
@@ -70,7 +71,7 @@ export function TemplateHistory(props: TemplateHistoryProps) {
     );
   }
   const personOf = props.personOf ?? ((author: string) => ({ name: author }));
-  const versionOf = (key: unknown) => versions?.find((each) => each.revision === key);
+  const versionOf = (key: JsonValue) => versions?.find((each) => each.revision === key);
   return (
     <div {...workspaceHooks.slot('history')}>
       <RevisionList

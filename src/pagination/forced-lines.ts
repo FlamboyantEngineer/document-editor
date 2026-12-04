@@ -21,6 +21,7 @@ import { Decoration, DecorationSet } from 'prosemirror-view';
 import { hasContents } from '../engine/contents-presence.js';
 import { documentDirection } from '../model/index.js';
 import { pageHolding } from '../model/pagination/document-pages.js';
+import { isObject } from '../utils/value-guards.js';
 import { type Heads, headsOf, keptNested, sameHeads } from './drawn-heads.js';
 import { type DrawnPages, watchDrawnPages } from './drawn-pages.js';
 import { continuingParts, forcedBlocksOf } from './forced-blocks.js';
@@ -253,8 +254,7 @@ interface FlushedView {
   readonly domObserver?: { flush(): void };
 }
 
-const isDrawAll = (meta: unknown): meta is DrawAllPages =>
-  typeof meta === 'object' && meta !== null && 'drawAll' in meta;
+const isDrawAll = (meta: unknown): meta is DrawAllPages => isObject(meta) && 'drawAll' in meta;
 
 /**
  * The plugin that draws the forced lines on the pages. It lays out only what changed: a block keeps

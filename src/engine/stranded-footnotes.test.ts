@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import type { HeadlessEditor } from '../../test/collab-fixtures.js';
 import { editingRoom, runOn } from '../../test/editing-room-fixtures.js';
 import { paragraph, positionOf, suggestingState } from '../../test/suggesting.js';
+import type { JsonValue } from '../utils/value-guards.js';
 import { insertFootnote } from './footnotes.js';
 
 const FIRST = 'The system shall report each fault within one second.';
@@ -24,7 +25,7 @@ function caretAt(reader: HeadlessEditor, value: string, offset = 0): void {
 // entry, its text.
 function footnotesOf(doc: Node | null) {
   const ids: string[] = [];
-  const place = (id: unknown) => {
+  const place = (id: JsonValue) => {
     const key = String(id);
     if (!ids.includes(key)) ids.push(key);
     return ids.indexOf(key);

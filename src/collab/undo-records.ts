@@ -3,14 +3,14 @@
 // undo plugin's own undo or redo goes out through the binding as the manager's (`HistorySend`), so
 // the manager records it on the other stack with its steps, as it records its own.
 
-import type * as Y from '@y/y';
+import type { Transaction, UndoManager } from '@y/y';
 import type { EditorState } from 'prosemirror-state';
 import { provideHistorySend } from './history-sends.js';
 import type { CollabSync } from './sync.js';
 import { createStepLog, type LogLink, type StepLog } from './undo-log.js';
 
 /** One of the undo manager's stack items. */
-type StackItem = Y.UndoManager['undoStack'][number];
+type StackItem = UndoManager['undoStack'][number];
 
 /** The steps of the manager's stack items. */
 export interface UndoRecords {
@@ -20,11 +20,7 @@ export interface UndoRecords {
   /** The log numbers of the own steps a stack item made, in order; null when they are not held. */
   of(item: StackItem): readonly number[] | null;
   /** Records the steps of each stack item the manager captures, and gives it the plugin's sends. */
-  watch(options: {
-    manager: Y.UndoManager;
-    sync: CollabSync;
-    state: () => EditorState;
-  }): () => void;
+  watch(options: { manager: UndoManager; sync: CollabSync; state: () => EditorState }): () => void;
 }
 
 interface UndoRecord {
@@ -41,7 +37,7 @@ const KEPT_STEPS = 10_000;
 const recordOf = (item: StackItem) => item.meta.get(RECORD) as UndoRecord | undefined;
 
 // Forgets the records past the last kept items and the steps no record needs.
-function prune(log: StepLog, manager: Y.UndoManager | null): void {
+function prune(log: StepLog, manager: UndoManager | null): void {
   const items = manager ? [...manager.undoStack, ...manager.redoStack] : [];
   const oldest = log.end - KEPT_STEPS;
   let needed = log.end;
@@ -59,7 +55,7 @@ export function createUndoRecords(
   linkOf: (state: EditorState) => LogLink | undefined,
 ): UndoRecords {
   const log = createStepLog();
-  let watched: Y.UndoManager | null = null;
+  let watched: UndoManager | null = null;
   const reach = (state: EditorState) => {
     const link = linkOf(state);
     if (link) log.reach(link);
@@ -86,7 +82,7 @@ export function createUndoRecords(
         touched = stackItem;
       };
       // Runs after the manager's own handler, which captured the transaction's change.
-      const capture = (transaction: Y.Transaction) => {
+      const capture = (transaction: Transaction) => {
         const item = touched;
         touched = null;
         if (transaction.origin !== sync.origin && transaction.origin !== manager) return;

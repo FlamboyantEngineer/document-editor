@@ -6,7 +6,7 @@
 // blocks it changed, the change is taken back as steps on the document as it now is instead
 // (DOCE-COLLAB-6.11).
 
-import * as Y from '@y/y';
+import { UndoManager } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import { type Command, Plugin, Selection, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -47,7 +47,7 @@ function caretAtChange(view: EditorView, before: Node, dispatch: (tr: Transactio
 
 // The manager's undo or redo of the top stack item alone, as it reverts items; whether it changed
 // anything.
-function revertTop(manager: Y.UndoManager, direction: HistoryDirection): boolean {
+function revertTop(manager: UndoManager, direction: HistoryDirection): boolean {
   const key = direction === 'undo' ? 'undoStack' : 'redoStack';
   const rest = manager[key].slice(0, -1);
   manager[key] = manager[key].slice(-1);
@@ -66,7 +66,7 @@ function stepBack(
     manager,
     records,
     direction,
-  }: { manager: Y.UndoManager; records: UndoRecords; direction: HistoryDirection },
+  }: { manager: UndoManager; records: UndoRecords; direction: HistoryDirection },
 ): boolean {
   // The manager's stack, read again each time: a revert replaces it.
   const stack = () => (direction === 'undo' ? manager.undoStack : manager.redoStack);
@@ -99,7 +99,7 @@ function stepBack(
 
 // The manager's undo or redo, with the caret at what it changed.
 function stepping(
-  undo: () => { manager: Y.UndoManager; records: UndoRecords } | null,
+  undo: () => { manager: UndoManager; records: UndoRecords } | null,
   direction: HistoryDirection,
 ): Command {
   return (state, dispatch, view) => {
@@ -123,7 +123,7 @@ function stepping(
  * (`createDocumentEditing({ history: false })`).
  */
 export function createCollabUndo({ captureTimeout = 500 }: CollabUndoOptions = {}): Plugin {
-  let manager: Y.UndoManager | null = null;
+  let manager: UndoManager | null = null;
   // The shared type the manager tracks, and whether a view keeps it.
   let tracked: ReturnType<typeof getCollabSync> = null;
   let kept = false;
@@ -159,7 +159,7 @@ export function createCollabUndo({ captureTimeout = 500 }: CollabUndoOptions = {
       if (!left) manager?.destroy();
       const own =
         left ??
-        new Y.UndoManager(sync.type, { trackedOrigins: new Set([sync.origin]), captureTimeout });
+        new UndoManager(sync.type, { trackedOrigins: new Set([sync.origin]), captureTimeout });
       manager = own;
       tracked = sync;
       kept = true;

@@ -1,7 +1,7 @@
 // A guard places its anchors once for each reading of the shadow's content and keeps them, with the
 // positions they were placed by, while no change moves the shadow's content (DOCE-COLLAB-7.2): a
 // change the shadow already holds, as the room's own copy of an admitted one, places nothing again.
-import * as Y from '@y/y';
+import { applyUpdate, Doc, encodeStateAsUpdate, encodeStateVector, type Transaction } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
@@ -28,15 +28,15 @@ const FILE: DocumentFile = {
   ],
 };
 
-function held(doc: Y.Doc): Node {
+function held(doc: Doc): Node {
   const content = readContent(schema, doc.get('content'));
   if (!content) throw new Error('No content.');
   return content;
 }
 
 // A room whose second paragraph holds another writer's suggested insertion.
-function room(): Y.Doc {
-  const doc = new Y.Doc();
+function room(): Doc {
+  const doc = new Doc();
   writeRoomDocument(doc, FILE, { schema });
   const before = held(doc);
   let at = 0;
@@ -51,15 +51,15 @@ function room(): Y.Doc {
 }
 
 // Types `text` at the start of the first paragraph, in a transaction of its own.
-function typeAtStart(doc: Y.Doc, text: string): Y.Transaction {
+function typeAtStart(doc: Doc, text: string): Transaction {
   const before = held(doc);
   const after = EditorState.create({ doc: before }).tr.insertText(text, firstText(before)).doc;
-  let captured: Y.Transaction | null = null;
+  let captured: Transaction | null = null;
   doc.transact((transaction) => {
     captured = transaction;
     doc.get('content').applyDelta(diffNodes(before, after) as never);
   });
-  return captured as unknown as Y.Transaction;
+  return captured as unknown as Transaction;
 }
 
 function firstText(doc: Node): number {
@@ -76,24 +76,24 @@ describe('the anchors a guard keeps', () => {
     const shadow = room();
     const scope = resolveRoomScope(shadow);
     const snapshots = watchGuardSnapshots(shadow, { scopes: [scope], schema });
-    const writer = new Y.Doc();
-    Y.applyUpdate(writer, Y.encodeStateAsUpdate(shadow));
-    const vector = Y.encodeStateVector(writer);
+    const writer = new Doc();
+    applyUpdate(writer, encodeStateAsUpdate(shadow));
+    const vector = encodeStateVector(writer);
     typeAtStart(writer, 'X');
-    const update = Y.encodeStateAsUpdate(writer, vector);
-    let first: Y.Transaction | null = null;
+    const update = encodeStateAsUpdate(writer, vector);
+    let first: Transaction | null = null;
     shadow.transact((transaction) => {
       first = transaction;
-      Y.applyUpdate(shadow, update);
+      applyUpdate(shadow, update);
     });
-    let again: Y.Transaction | null = null;
+    let again: Transaction | null = null;
     shadow.transact((transaction) => {
       again = transaction;
-      Y.applyUpdate(shadow, update);
+      applyUpdate(shadow, update);
     });
     const next = typeAtStart(shadow, 'Y');
     const [placed, kept, after] = [first, again, next].map(
-      (transaction) => snapshots.before(transaction as unknown as Y.Transaction)?.[0]?.anchors,
+      (transaction) => snapshots.before(transaction as unknown as Transaction)?.[0]?.anchors,
     );
     expect(placed).toHaveLength(1);
     // The same reading of the same shadow content: the capture is the one before.

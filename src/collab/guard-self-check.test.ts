@@ -6,7 +6,14 @@ import {
   type RoomEvent,
 } from '@flamboyantengineer/collaboration-tools/server';
 import { connectToServer } from '@flamboyantengineer/collaboration-tools/testing';
-import * as Y from '@y/y';
+import {
+  applyUpdate,
+  Doc,
+  encodeStateAsUpdate,
+  encodeStateVector,
+  type Transaction,
+  type Type,
+} from '@y/y';
 import { EditorState } from 'prosemirror-state';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema as schema } from '../../test/document-markup.js';
@@ -48,8 +55,8 @@ const file = (text: string): DocumentFile => ({
 });
 
 function seeded(text: string) {
-  const shadow = new Y.Doc();
-  Y.applyUpdate(shadow, documentToYjs(file(text), { schema }));
+  const shadow = new Doc();
+  applyUpdate(shadow, documentToYjs(file(text), { schema }));
   return shadow;
 }
 
@@ -63,14 +70,14 @@ const start = (state: EditorState) => {
   return found;
 };
 
-function edit(doc: Y.Doc, action: (state: EditorState) => EditorState) {
+function edit(doc: Doc, action: (state: EditorState) => EditorState) {
   const held = readContent(schema, doc.get('content'));
   if (!held) throw new Error('Missing seeded content.');
   const next = action(EditorState.create({ doc: held }));
   doc.get('content').applyDelta(diffNodes(held, next.doc) as never);
 }
 
-const open = (shadow: Y.Doc) =>
+const open = (shadow: Doc) =>
   openRoomChangeGuard(shadow, {
     schema,
     permissions: () => ({ edit: true, suggest: true, comment: true, decide: true }),
@@ -128,12 +135,12 @@ describe('DOCE-COLLAB-7.3 guard self-check', () => {
     if (!marker || !insertion) throw new Error('No footnote markers or suggested insertions.');
     const mark = insertion.create({ dataId: 's0000001' });
     // The writer's changes reach the shadow as updates, as the server takes them.
-    const writer = new Y.Doc();
-    Y.applyUpdate(writer, Y.encodeStateAsUpdate(shadow));
+    const writer = new Doc();
+    applyUpdate(writer, encodeStateAsUpdate(shadow));
     const send = (action: (state: EditorState) => EditorState) => {
-      const known = Y.encodeStateVector(shadow);
+      const known = encodeStateVector(shadow);
       edit(writer, action);
-      Y.applyUpdate(shadow, Y.encodeStateAsUpdate(writer, known));
+      applyUpdate(shadow, encodeStateAsUpdate(writer, known));
     };
     // Suggested text, then a marker beside it, which takes the same mark and a new id later.
     send((state) =>
@@ -197,7 +204,7 @@ describe('DOCE-COLLAB-7.3 guard self-check', () => {
         seeds: { seed: () => Promise.resolve(documentToYjs(file('Original'), { schema })) },
       },
     });
-    const doc = new Y.Doc();
+    const doc = new Doc();
     const provider = createRoomProvider({
       endpoint: 'ws://test/rooms',
       room: 'guarded',
@@ -258,12 +265,12 @@ async function suggestedRoom() {
     { actor: { id: 'carol', kind: 'human' }, mode: 'suggest', newId: () => 'b0000001' },
   );
   if (!edit.ok) throw new Error(edit.error.message);
-  const shadow = new Y.Doc();
-  Y.applyUpdate(shadow, documentToYjs(writeDocumentFile(state.apply(edit.tr).doc), { schema }));
+  const shadow = new Doc();
+  applyUpdate(shadow, documentToYjs(writeDocumentFile(state.apply(edit.tr).doc), { schema }));
   return shadow;
 }
 
-const below = (type: Y.Type, index: number) => type.get(index) as Y.Type;
+const below = (type: Type, index: number) => type.get(index) as Type;
 
 describe('a guard whose kept reading the room no longer matches', () => {
   it('DOCE-COLLAB-7.3 takes later transactions without throwing while the room holds what its schema cannot read', async () => {
@@ -295,7 +302,7 @@ describe('a guard whose kept reading the room no longer matches', () => {
       permissions: () => ({ edit: true, suggest: true, comment: true, decide: false }),
     });
     const answers: unknown[] = [];
-    const listen = (transaction: Y.Transaction) =>
+    const listen = (transaction: Transaction) =>
       answers.push(guard.check({ transaction, actor: { id: 'dave' }, capabilities: new Set() }));
     shadow.on('afterTransaction', listen);
     // The kept reading misses the block this change adds, so its structure is no longer the

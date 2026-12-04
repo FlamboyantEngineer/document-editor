@@ -2,18 +2,18 @@
 // or embed counts one, as a shared type's index does. A repair reads which child types a change
 // left and where they stand, which Yjs keeps in its items only.
 
-import * as Y from '@y/y';
+import { type Item, Type } from '@y/y';
 
 /** One unit of a shared type: an item and the unit's offset in it. */
 export interface SharedUnit {
-  readonly item: Y.Item;
+  readonly item: Item;
   readonly offset: number;
 }
 
 export const isVisible = ({ item }: SharedUnit): boolean => !item.deleted;
 
 /** The units of a shared type's content in order, deleted ones included. */
-export function unitsOf(type: Y.Type): SharedUnit[] {
+export function unitsOf(type: Type): SharedUnit[] {
   const units: SharedUnit[] = [];
   for (let item = type._start; item !== null; item = item.right) {
     if (!item.countable) continue;
@@ -23,5 +23,5 @@ export function unitsOf(type: Y.Type): SharedUnit[] {
 }
 
 /** The type that holds an item, when it is a type. */
-export const parentOf = (item: Y.Item): Y.Type | null =>
-  item.parent instanceof Y.Type ? item.parent : null;
+export const parentOf = (item: Item): Type | null =>
+  item.parent instanceof Type ? item.parent : null;

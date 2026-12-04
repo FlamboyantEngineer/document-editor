@@ -8,7 +8,7 @@ import {
   resolveTemplateFile,
   type TemplateFile,
 } from '../model/index.js';
-import { isBoolean, isNumber, isString } from '../utils/value-guards.js';
+import { isBoolean, isFields, isNumber, isString } from '../utils/value-guards.js';
 import { applyStoredEdits, describeDocument } from './automation.js';
 import { AUTOMATION_SCHEMAS } from './automation-schemas.js';
 
@@ -19,7 +19,7 @@ type Schema = Readonly<Record<string, unknown>>;
 const ANNOTATIONS = new Set(['$schema', 'title', 'description', '$defs']);
 
 const TYPES: Readonly<Record<string, (value: unknown) => boolean>> = {
-  object: (value) => typeof value === 'object' && value !== null && !Array.isArray(value),
+  object: (value) => isFields(value),
   array: Array.isArray,
   string: (value) => isString(value),
   integer: Number.isInteger,

@@ -4,8 +4,9 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import type { JsonValue } from '../src/utils/value-guards.js';
 
-function compare(script: string, left: unknown, right: unknown) {
+function compare(script: string, left: JsonValue, right: JsonValue) {
   const dir = mkdtempSync(join(tmpdir(), 'editor-width-reports-'));
   try {
     const files = [left, right].map((report, index) => {

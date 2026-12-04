@@ -1,5 +1,5 @@
-import * as Y from '@y/y';
-import * as delta from 'lib0/delta';
+import { applyUpdate, Doc, encodeStateAsUpdate, encodeStateVector, type Type } from '@y/y';
+import { create as createDelta } from 'lib0/delta';
 import type { Node } from 'prosemirror-model';
 import { Plugin, TextSelection } from 'prosemirror-state';
 import { describe, expect, it, vi } from 'vitest';
@@ -20,7 +20,7 @@ import { insertFootnote } from '../engine/footnotes.js';
 import { createSectionTextSelection } from '../engine/section-text-selection.js';
 import { isRemoteTransaction, isSystemChange, markDerived } from '../engine/transaction-kind.js';
 import { BASE_TEMPLATE, type DocumentFile } from '../model/index.js';
-import { isString } from '../utils/value-guards.js';
+import { isString, type JsonValue } from '../utils/value-guards.js';
 import { readCollabChange } from './sync.js';
 
 const FILE: DocumentFile = {
@@ -86,12 +86,12 @@ const typeAtEnd = (editor: HeadlessEditor, n: number, text: string) => {
 /** Two editors on two Yjs documents that exchange updates when `sync` runs. */
 function pair(options: { manual?: boolean } = {}, content = start()) {
   const a = headlessEditor(content, options);
-  const docB = new Y.Doc();
-  Y.applyUpdate(docB, Y.encodeStateAsUpdate(a.doc));
+  const docB = new Doc();
+  applyUpdate(docB, encodeStateAsUpdate(a.doc));
   const b = headlessEditor(content, { ...options, doc: docB });
   const sync = () => {
-    Y.applyUpdate(b.doc, Y.encodeStateAsUpdate(a.doc, Y.encodeStateVector(b.doc)), 'network');
-    Y.applyUpdate(a.doc, Y.encodeStateAsUpdate(b.doc, Y.encodeStateVector(a.doc)), 'network');
+    applyUpdate(b.doc, encodeStateAsUpdate(a.doc, encodeStateVector(b.doc)), 'network');
+    applyUpdate(a.doc, encodeStateAsUpdate(b.doc, encodeStateVector(a.doc)), 'network');
   };
   return { a, b, sync };
 }
@@ -136,16 +136,16 @@ describe('collab sync', () => {
     const first = headlessEditor(start());
     const editors = [first];
     for (let index = 1; index < 5; index += 1) {
-      const doc = new Y.Doc();
-      Y.applyUpdate(doc, Y.encodeStateAsUpdate(first.doc));
+      const doc = new Doc();
+      applyUpdate(doc, encodeStateAsUpdate(first.doc));
       editors.push(headlessEditor(start(), { doc }));
     }
     const syncAll = () => {
       for (const from of editors) {
         for (const to of editors) {
           if (from === to) continue;
-          const update = Y.encodeStateAsUpdate(from.doc, Y.encodeStateVector(to.doc));
-          Y.applyUpdate(to.doc, update, 'network');
+          const update = encodeStateAsUpdate(from.doc, encodeStateVector(to.doc));
+          applyUpdate(to.doc, update, 'network');
         }
       }
     };
@@ -188,7 +188,7 @@ describe('collab sync', () => {
     const { a, b, sync } = pair();
     const plugin = b.state.plugins.find((each) => each.spec.measured === false);
     const dispatched: unknown[] = [];
-    const hidden = { state: b.state, dispatch: (tr: unknown) => dispatched.push(tr) };
+    const hidden = { state: b.state, dispatch: (tr: JsonValue) => dispatched.push(tr) };
     plugin?.spec.view?.(hidden as never);
     typeAtEnd(a, 1, ' once');
     sync();
@@ -201,8 +201,8 @@ describe('collab sync', () => {
   it('DOCE-COLLAB-4.2 takes the shared document’s content over the editor’s when it joins', async () => {
     const a = headlessEditor(start());
     typeAtEnd(a, 1, ' Shared.');
-    const docB = new Y.Doc();
-    Y.applyUpdate(docB, Y.encodeStateAsUpdate(a.doc));
+    const docB = new Doc();
+    applyUpdate(docB, encodeStateAsUpdate(a.doc));
     const b = headlessEditor(start(), { doc: docB });
     await settle();
     expect(textOf(b.state.doc)).toMatch(/Shared\./);
@@ -214,8 +214,8 @@ describe('collab sync', () => {
     const template = () => BASE_TEMPLATE;
     const plugins = createDocumentEditing(documentSchema, { template, history: false });
     const a = headlessEditor(start(), { plugins });
-    const docB = new Y.Doc();
-    Y.applyUpdate(docB, Y.encodeStateAsUpdate(a.doc));
+    const docB = new Doc();
+    applyUpdate(docB, encodeStateAsUpdate(a.doc));
     const sent: Uint8Array[] = [];
     docB.on('update', (update: Uint8Array, origin: unknown) => {
       if (origin !== 'network') sent.push(update);
@@ -231,8 +231,8 @@ describe('collab sync', () => {
     const template = () => BASE_TEMPLATE;
     const plugins = createDocumentEditing(documentSchema, { template, history: false });
     const a = headlessEditor(start(), { plugins });
-    const docB = new Y.Doc();
-    Y.applyUpdate(docB, Y.encodeStateAsUpdate(a.doc));
+    const docB = new Doc();
+    applyUpdate(docB, encodeStateAsUpdate(a.doc));
     const b = headlessEditor(start(), { doc: docB, plugins });
     // The second writer's layout numbers footnotes in each section, the first's through the document.
     b.dispatch(renumberFootnotes(b.state.tr, 'section'));
@@ -244,7 +244,7 @@ describe('collab sync', () => {
     const at = block(a.state.doc, 1).to;
     a.dispatch(a.state.tr.setSelection(TextSelection.create(a.state.doc, at)));
     expect(insertFootnote({ newId: () => 'f0000001' })(a.state, a.dispatch)).toBe(true);
-    Y.applyUpdate(b.doc, Y.encodeStateAsUpdate(a.doc, Y.encodeStateVector(b.doc)), 'network');
+    applyUpdate(b.doc, encodeStateAsUpdate(a.doc, encodeStateVector(b.doc)), 'network');
     await settle();
     await settle();
     expect(sent).toEqual([]);
@@ -294,7 +294,7 @@ describe('collab sync', () => {
       isRemoteOrigin: (from) => from === 'network',
     });
     typeAtEnd(b, 1, ' restored');
-    Y.applyUpdate(a.doc, Y.encodeStateAsUpdate(b.doc, Y.encodeStateVector(a.doc)), 'restored');
+    applyUpdate(a.doc, encodeStateAsUpdate(b.doc, encodeStateVector(a.doc)), 'restored');
     await settle();
     const tr = host.dispatched.at(-1);
     expect(tr && readCollabChange(tr)).toEqual({ kind: 'system', origins: ['restored'] });
@@ -443,14 +443,14 @@ describe('collab sync derived writes', () => {
 
   it('DOCE-COLLAB-2.2 sends a change a plugin appends to a shared one as the editor’s, not to undo', async () => {
     const a = headlessEditor(start());
-    const docB = new Y.Doc();
-    Y.applyUpdate(docB, Y.encodeStateAsUpdate(a.doc));
+    const docB = new Doc();
+    applyUpdate(docB, encodeStateAsUpdate(a.doc));
     const b = headlessEditor(start(), { doc: docB, plugins: [stampHeadings] });
     await settle();
     const undo = undoManagerOf(b);
     const sync = () => {
-      Y.applyUpdate(b.doc, Y.encodeStateAsUpdate(a.doc, Y.encodeStateVector(b.doc)), 'network');
-      Y.applyUpdate(a.doc, Y.encodeStateAsUpdate(b.doc, Y.encodeStateVector(a.doc)), 'network');
+      applyUpdate(b.doc, encodeStateAsUpdate(a.doc, encodeStateVector(b.doc)), 'network');
+      applyUpdate(a.doc, encodeStateAsUpdate(b.doc, encodeStateVector(a.doc)), 'network');
     };
     a.dispatch(a.state.tr.setNodeAttribute(block(a.state.doc, 0).from - 1, 'level', 2));
     sync();
@@ -484,8 +484,8 @@ describe('collab sync derived writes', () => {
     const template = () => BASE_TEMPLATE;
     const plugins = createDocumentEditing(documentSchema, { template, history: false });
     const a = headlessEditor(start(), { plugins });
-    const docB = new Y.Doc();
-    Y.applyUpdate(docB, Y.encodeStateAsUpdate(a.doc));
+    const docB = new Doc();
+    applyUpdate(docB, encodeStateAsUpdate(a.doc));
     const b = headlessEditor(start(), { doc: docB, plugins });
     await settle();
     const sent: Uint8Array[] = [];
@@ -494,7 +494,7 @@ describe('collab sync derived writes', () => {
     });
     a.dispatch(a.state.tr.split(block(a.state.doc, 1).to - 4));
     typeAtEnd(a, 2, ' and more');
-    Y.applyUpdate(b.doc, Y.encodeStateAsUpdate(a.doc, Y.encodeStateVector(b.doc)), 'network');
+    applyUpdate(b.doc, encodeStateAsUpdate(a.doc, encodeStateVector(b.doc)), 'network');
     await settle();
     expect(sent).toEqual([]);
     expect(b.state.doc.toJSON()).toEqual(a.state.doc.toJSON());
@@ -505,22 +505,18 @@ describe('collab sync derived writes', () => {
 // editor's schema cannot read: by default of a type it lacks, as an editor on a newer schema writes.
 function newerCopy(
   editor: HeadlessEditor,
-  added: unknown = delta.create('hologram').insert('Seen from every side.').done(),
-): Y.Doc {
-  const newer = new Y.Doc();
-  Y.applyUpdate(newer, Y.encodeStateAsUpdate(editor.doc));
-  const below = (type: Y.Type, index: number) => type.get(index) as Y.Type;
+  added: unknown = createDelta('hologram').insert('Seen from every side.').done(),
+): Doc {
+  const newer = new Doc();
+  applyUpdate(newer, encodeStateAsUpdate(editor.doc));
+  const below = (type: Type, index: number) => type.get(index) as Type;
   const blocks = below(below(below(newer.get('content'), 0), 0), 1);
-  blocks.applyDelta(delta.create().retain(1).insert([added]).done() as never);
+  blocks.applyDelta(createDelta().retain(1).insert([added]).done() as never);
   return newer;
 }
 
-const bringFrom = (editor: HeadlessEditor, from: Y.Doc) => {
-  Y.applyUpdate(
-    editor.doc,
-    Y.encodeStateAsUpdate(from, Y.encodeStateVector(editor.doc)),
-    'network',
-  );
+const bringFrom = (editor: HeadlessEditor, from: Doc) => {
+  applyUpdate(editor.doc, encodeStateAsUpdate(from, encodeStateVector(editor.doc)), 'network');
 };
 
 describe('collab sync on a shared document its schema cannot read', () => {
@@ -532,10 +528,10 @@ describe('collab sync on a shared document its schema cannot read', () => {
     expect(told).toHaveLength(1);
     expect(String(told[0])).toContain('hologram');
     // Nothing the reader types reaches the shared document, which the editor no longer shows.
-    const held = Y.encodeStateAsUpdate(editor.doc);
+    const held = encodeStateAsUpdate(editor.doc);
     typeAtEnd(editor, 0, '!');
     editor.destroy();
-    expect(Y.encodeStateAsUpdate(editor.doc)).toEqual(held);
+    expect(encodeStateAsUpdate(editor.doc)).toEqual(held);
     // And nothing more comes from it, so the editor is told once.
     newer.get('content').setAttr('width', 1);
     bringFrom(editor, newer);
@@ -552,19 +548,18 @@ describe('collab sync on a shared document its schema cannot read', () => {
       onUnreadable: (error) => told.push(error),
     });
     expect(told).toHaveLength(1);
-    const held = Y.encodeStateAsUpdate(newer);
+    const held = encodeStateAsUpdate(newer);
     typeAtEnd(editor, 0, '!');
-    expect(Y.encodeStateAsUpdate(newer)).toEqual(held);
+    expect(encodeStateAsUpdate(newer)).toEqual(held);
   });
 
   it('DOCE-COLLAB-4.7 DOCE-SCHEMA-3.14 stops on a figure held without a size, and drops nothing', () => {
     const editor = headlessEditor(start());
     const before = editor.state.doc;
     // A figure as an editor that wrote no size would send it, with its caption.
-    const unsized = delta
-      .create('figure')
+    const unsized = createDelta('figure')
       .setAttrs({ src: 'a.png' })
-      .insert([delta.create('figure_caption').done()])
+      .insert([createDelta('figure_caption').done()])
       .done();
     const told: unknown[] = [];
     const reader = headlessEditor(start(), {
@@ -574,9 +569,9 @@ describe('collab sync on a shared document its schema cannot read', () => {
     expect(told).toHaveLength(1);
     expect(String(told[0])).toMatch(/width/);
     // The reader neither shows the room nor leaves the figure out of it: it sends nothing.
-    const held = Y.encodeStateAsUpdate(reader.doc);
+    const held = encodeStateAsUpdate(reader.doc);
     typeAtEnd(reader, 0, '!');
-    expect(Y.encodeStateAsUpdate(reader.doc)).toEqual(held);
+    expect(encodeStateAsUpdate(reader.doc)).toEqual(held);
     expect(editor.state.doc.eq(before)).toBe(true);
   });
 
@@ -584,9 +579,9 @@ describe('collab sync on a shared document its schema cannot read', () => {
     const editor = headlessEditor(start());
     const newer = newerCopy(editor);
     expect(() => bringFrom(editor, newer)).toThrow(/hologram/);
-    const held = Y.encodeStateAsUpdate(editor.doc);
+    const held = encodeStateAsUpdate(editor.doc);
     typeAtEnd(editor, 0, '!');
-    expect(Y.encodeStateAsUpdate(editor.doc)).toEqual(held);
+    expect(encodeStateAsUpdate(editor.doc)).toEqual(held);
   });
 
   it('DOCE-COLLAB-4.1 sends edits beside characters outside the basic plane as whole characters', async () => {

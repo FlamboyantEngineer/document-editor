@@ -1,7 +1,7 @@
 // One positions index for a reading, kept while the shared content stays as it was
 // (DOCE-COLLAB-7.2).
 
-import type * as Y from '@y/y';
+import type { Type } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import { createGuardPositions, type GuardPositions } from './guard-positions.js';
 
@@ -15,7 +15,7 @@ export type KeptGuardPositions = { readonly content: Node; readonly index: Guard
  * what `kept` holds.
  */
 export function guardPositionsOf(
-  root: Y.Type,
+  root: Type,
   content: Node,
   kept: { positions: KeptGuardPositions },
 ): GuardPositions {

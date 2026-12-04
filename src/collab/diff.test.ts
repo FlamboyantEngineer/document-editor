@@ -1,5 +1,5 @@
 // @vitest-environment node
-import * as Y from '@y/y';
+import { applyUpdate, Doc, encodeStateAsUpdate, encodeStateVector } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import {
@@ -42,11 +42,11 @@ function positionOf(doc: Node, value: string): number {
 function writers(text: string, { graceFirst = false }: { graceFirst?: boolean } = {}) {
   const start = paragraph(text);
   const ada = headlessEditor(start, { manual: true });
-  const graceDoc = new Y.Doc();
-  Y.applyUpdate(graceDoc, Y.encodeStateAsUpdate(ada.doc));
+  const graceDoc = new Doc();
+  applyUpdate(graceDoc, encodeStateAsUpdate(ada.doc));
   const grace = headlessEditor(start, { manual: true, doc: graceDoc });
   const pass = (from: HeadlessEditor, to: HeadlessEditor) => {
-    Y.applyUpdate(to.doc, Y.encodeStateAsUpdate(from.doc, Y.encodeStateVector(to.doc)), 'network');
+    applyUpdate(to.doc, encodeStateAsUpdate(from.doc, encodeStateVector(to.doc)), 'network');
   };
   const exchange = () => {
     for (let round = 0; round < 3; round += 1) {

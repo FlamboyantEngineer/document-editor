@@ -3,9 +3,16 @@
 // it back into a position in its own document. In the shared document, block content is a type's
 // children and inline content its characters, where every inline node other than text counts one.
 
-import * as Y from '@y/y';
+import {
+  createAbsolutePositionFromRelativePosition,
+  createRelativePositionFromJSON,
+  createRelativePositionFromTypeIndex,
+  getPathTo,
+  relativePositionToJSON,
+  Type,
+} from '@y/y';
 import type { Node } from 'prosemirror-model';
-import { isNumber } from '../utils/value-guards.js';
+import { isNumber, isObject } from '../utils/value-guards.js';
 import {
   flowChildAt,
   type FlowIndex,
@@ -16,7 +23,7 @@ import {
 } from './flow-positions.js';
 import { isFlowContainer } from './room-layout.js';
 
-type TypeIndex = FlowIndex & { readonly type: Y.Type };
+type TypeIndex = FlowIndex & { readonly type: Type };
 
 // The child of a node at an index in its shared type, with the offset it starts at in the node;
 // null when the index names text, or nothing.
@@ -46,7 +53,7 @@ function treeStep(at: { node: Node; start: number }, pos: number) {
 }
 
 // A document position as a shared type and an index in it.
-function toFlowTypeIndex(root: Y.Type, doc: Node, pos: number): TypeIndex | null {
+function toFlowTypeIndex(root: Type, doc: Node, pos: number): TypeIndex | null {
   let [node, type, start] = [doc, root, 0];
   for (;;) {
     let next: { node: Node; shared: unknown; start: number };
@@ -64,22 +71,22 @@ function toFlowTypeIndex(root: Y.Type, doc: Node, pos: number): TypeIndex | null
       if (!step.into) return { type, index: step.index, assoc: 0 };
       next = { node: step.into, shared: type.get(step.index), start: step.start };
     }
-    if (!(next.shared instanceof Y.Type)) return null;
+    if (!(next.shared instanceof Type)) return null;
     [node, type, start] = [next.node, next.shared, next.start];
   }
 }
 
 // Whether a shared type is `root` or inside it.
-function isUnder(root: Y.Type, type: Y.Type): boolean {
-  let ancestor: Y.Type | null = type;
+function isUnder(root: Type, type: Type): boolean {
+  let ancestor: Type | null = type;
   while (ancestor && ancestor !== root) ancestor = ancestor.parent;
   return ancestor !== null;
 }
 
 // The node a shared type holds, with where its content starts.
-function flowNodeOf(root: Y.Type, doc: Node, type: Y.Type) {
+function flowNodeOf(root: Type, doc: Node, type: Type) {
   if (!isUnder(root, type)) return null;
-  const path = type === root ? [] : (Y.getPathTo(root, type) as unknown[]);
+  const path = type === root ? [] : (getPathTo(root, type) as unknown[]);
   let [node, shared, start] = [doc, root, 0];
   for (const step of path) {
     if (!isNumber(step)) return null;
@@ -93,14 +100,14 @@ function flowNodeOf(root: Y.Type, doc: Node, type: Y.Type) {
       [node, start] = [node.child(found.child), start + found.offset + 1];
     }
     const child: unknown = shared.get(step);
-    if (!(child instanceof Y.Type)) return null;
+    if (!(child instanceof Type)) return null;
     shared = child;
   }
   return { node, start };
 }
 
 // A shared type and an index in it as a position in the document.
-export function toFlowPosition(root: Y.Type, doc: Node, at: TypeIndex): number | null {
+export function toFlowPosition(root: Type, doc: Node, at: TypeIndex): number | null {
   const found = flowNodeOf(root, doc, at.type);
   if (!found) return null;
   const { node, start } = found;
@@ -118,7 +125,7 @@ export function toFlowPosition(root: Y.Type, doc: Node, at: TypeIndex): number |
 
 /** A room's shared content type. */
 interface SharedRoot {
-  readonly type: Y.Type;
+  readonly type: Type;
 }
 
 /**
@@ -130,7 +137,7 @@ export function toRelativeJSON({ type: root }: SharedRoot, doc: Node, pos: numbe
   if (!found) return null;
   const { type, index } = found;
   const assoc = 'assoc' in found ? found.assoc : 0;
-  return Y.relativePositionToJSON(Y.createRelativePositionFromTypeIndex(type, index, assoc));
+  return relativePositionToJSON(createRelativePositionFromTypeIndex(type, index, assoc));
 }
 
 /**
@@ -142,20 +149,20 @@ export function fromRelativeJSON(
   doc: Node,
   json: unknown,
 ): number | null {
-  if (typeof json !== 'object' || json === null) return null;
+  if (!isObject(json)) return null;
   const ydoc = root.doc;
   if (!ydoc) return null;
-  let absolute: ReturnType<typeof Y.createAbsolutePositionFromRelativePosition>;
+  let absolute: ReturnType<typeof createAbsolutePositionFromRelativePosition>;
   try {
-    absolute = Y.createAbsolutePositionFromRelativePosition(
-      Y.createRelativePositionFromJSON(json),
+    absolute = createAbsolutePositionFromRelativePosition(
+      createRelativePositionFromJSON(json),
       ydoc,
     );
   } catch {
     return null;
   }
   if (!absolute) return null;
-  const at = { type: absolute.type as unknown as Y.Type, index: absolute.index };
+  const at = { type: absolute.type as unknown as Type, index: absolute.index };
   const pos = toFlowPosition(root, doc, { ...at, assoc: absolute.assoc });
   return pos === null || pos > doc.content.size ? null : pos;
 }

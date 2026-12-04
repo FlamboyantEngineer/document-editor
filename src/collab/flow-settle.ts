@@ -4,8 +4,8 @@
 // names. A writer's change is read from the editor, which holds those blocks as the reader reads
 // them, so the flow must hold them so too before the change goes in.
 
-import type * as Y from '@y/y';
-import * as delta from 'lib0/delta';
+import type { Type } from '@y/y';
+import { $deleteOp, $modifyOp, $retainOp, create as createDelta } from 'lib0/delta';
 import type { NodeType, Schema } from 'prosemirror-model';
 import { derivedId } from '../model/element-id.js';
 import { isString } from '../utils/value-guards.js';
@@ -23,13 +23,12 @@ import { IN_KEY, isFlowContainer, MARKER, TYPE_KEY, type Wrapper } from './room-
 type ChildOp = AnyDelta['children']['start'];
 
 const paragraphMarker = (id: string | null): AnyDelta =>
-  delta
-    .create(MARKER)
+  createDelta(MARKER)
     .setAttrs({ [TYPE_KEY]: 'paragraph', ...(id ? { dataId: id } : {}) })
     .done();
 
 // The markers a flow lacks, with where each goes, from its end so each place still holds.
-function missingMarkers(schema: Schema, type: Y.Type, node: NodeType) {
+function missingMarkers(schema: Schema, type: Type, node: NodeType) {
   const blocks = flowBlocksOf(schema, type);
   const missing: { at: number; marker: AnyDelta }[] = [];
   for (const block of blocks) {
@@ -46,7 +45,7 @@ function missingMarkers(schema: Schema, type: Y.Type, node: NodeType) {
 }
 
 // The shape a block of a flow names: its wrappers, its type and its element id.
-function namedShape(schema: Schema, block: Y.Type): BlockShape {
+function namedShape(schema: Schema, block: Type): BlockShape {
   const name = String(block.name);
   const typeName = name === MARKER ? String(block.getAttr(TYPE_KEY)) : name;
   const id: unknown = block.getAttr('dataId');
@@ -62,18 +61,18 @@ const sameWrappers = (a: readonly Wrapper[], b: readonly Wrapper[]) =>
 
 // Writes each block's wrappers and type as the reader reads them where they differ from those the
 // block names, as a later group of a wrapper's blocks reads with an id of its own.
-function settleShapes(schema: Schema, type: Y.Type): void {
+function settleShapes(schema: Schema, type: Type): void {
   const blocks = flowBlocksOf(schema, type).filter((block) => block.type !== null);
-  const named = blocks.map((block) => namedShape(schema, block.type as Y.Type));
+  const named = blocks.map((block) => namedShape(schema, block.type as Type));
   // A flow with no wrappers reads as it is named; one with a block of a type the schema lacks is
   // not read at all.
   if (named.every((shape) => shape.wrappers.length === 0)) return;
   if (named.some((shape) => !(shape.type as NodeType | undefined))) return;
-  const change = delta.create();
+  const change = createDelta();
   let at = 0;
   readShapes(schema, named).forEach((read, index) => {
     const shape = named[index] as BlockShape;
-    const attrs = delta.create();
+    const attrs = createDelta();
     if (sameWrappers(read.wrappers, shape.wrappers)) {
       // The block reads in the wrappers it names.
     } else if (read.wrappers.length > 0) attrs.setAttr(IN_KEY, read.wrappers);
@@ -88,9 +87,9 @@ function settleShapes(schema: Schema, type: Y.Type): void {
   if (at > 0) type.applyDelta(change.done() as never);
 }
 
-function settleFlow(schema: Schema, type: Y.Type, node: NodeType): void {
+function settleFlow(schema: Schema, type: Type, node: NodeType): void {
   for (const { at, marker } of missingMarkers(schema, type, node)) {
-    const change = delta.create();
+    const change = createDelta();
     if (at > 0) change.retain(at);
     change.insert([marker]);
     type.applyDelta(change.done() as never);
@@ -99,9 +98,9 @@ function settleFlow(schema: Schema, type: Y.Type, node: NodeType): void {
 }
 
 // The shared type a modify op at `index` of `type` changes.
-function childAt(type: Y.Type, index: number): Y.Type | null {
+function childAt(type: Type, index: number): Type | null {
   const unit = unitAt(type, index);
-  const content = unit?.item.content as { type?: Y.Type } | undefined;
+  const content = unit?.item.content as { type?: Type } | undefined;
   return content?.type ?? null;
 }
 
@@ -111,16 +110,16 @@ function childAt(type: Y.Type, index: number): Y.Type | null {
  */
 export function settleFlowsOnPath(
   schema: Schema,
-  target: { type: Y.Type; node: NodeType },
+  target: { type: Type; node: NodeType },
   change: AnyDelta,
 ): void {
   const { type, node } = target;
   if (isFlowContainer(node)) settleFlow(schema, type, node);
   let index = 0;
   for (let op: ChildOp | null = change.children.start; op !== null; op = op.next) {
-    if (delta.$retainOp.check(op)) index += op.retain;
-    else if (delta.$deleteOp.check(op)) index += op.delete;
-    else if (delta.$modifyOp.check(op)) {
+    if ($retainOp.check(op)) index += op.retain;
+    else if ($deleteOp.check(op)) index += op.delete;
+    else if ($modifyOp.check(op)) {
       const child = childAt(type, index);
       const childNode = child ? schema.nodes[String(child.name)] : undefined;
       if (child && childNode) settleFlowsOnPath(schema, { type: child, node: childNode }, op.value);

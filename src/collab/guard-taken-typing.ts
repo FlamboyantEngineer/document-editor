@@ -3,21 +3,28 @@
 // rejected or accepted does, or typed inside text another writer suggested deleting meanwhile: the
 // room answers it as a conflict, never as a change outside the writer's rights (DOCE-COLLAB-7.4).
 
-import * as Y from '@y/y';
+import {
+  ContentFormat,
+  ContentString,
+  type IdSet,
+  Item,
+  iterateStructsByIdSet,
+  type Transaction,
+} from '@y/y';
 import { typesUnderUnseenDeletion } from './inherited-deletions.js';
 
-const isFormat = (item: Y.Item) => item.content instanceof Y.ContentFormat;
+const isFormat = (item: Item) => item.content instanceof ContentFormat;
 
 // Text the writer's client wrote before the change, which the room still holds.
-const isOwnKeptText = (item: Y.Item, inserted: Y.IdSet) =>
+const isOwnKeptText = (item: Item, inserted: IdSet) =>
   !item.deleted &&
-  item.content instanceof Y.ContentString &&
+  item.content instanceof ContentString &&
   !inserted.hasId(item.id) &&
   inserted.clients.has(item.id.client);
 
 // The nearest item beside one, past the formats the change itself inserted and past text the
 // writer's client wrote before, as the rest of an insertion one types inside.
-function besideOf(item: Y.Item, side: 'left' | 'right', inserted: Y.IdSet): Y.Item | null {
+function besideOf(item: Item, side: 'left' | 'right', inserted: IdSet): Item | null {
   let next = item[side];
   while (next && (isFormat(next) ? inserted.hasId(next.id) : isOwnKeptText(next, inserted)))
     next = next[side];
@@ -28,9 +35,9 @@ function besideOf(item: Y.Item, side: 'left' | 'right', inserted: Y.IdSet): Y.It
 // deleted before this one, or after the change's own text there. A rejection deletes the writer's
 // text; an acceptance keeps it but deletes the formats that marked it as their insertion. A room may
 // have dropped what the deleted text or format was, but keeps which client wrote it.
-function besideOwnDeleted(item: Y.Item, transaction: Y.Transaction): boolean {
+function besideOwnDeleted(item: Item, transaction: Transaction): boolean {
   const { insertSet, deleteSet } = transaction;
-  const ownGone = (other: Y.Item | null) =>
+  const ownGone = (other: Item | null) =>
     other !== null &&
     other.deleted &&
     !deleteSet.hasId(other.id) &&
@@ -43,18 +50,18 @@ function besideOwnDeleted(item: Y.Item, transaction: Y.Transaction): boolean {
 // Whether a change only types text beside the writer's own earlier text that another writer's
 // change has taken away, or taken its insertion mark off, meanwhile, as typing in one's own pending
 // insertion while it is rejected or accepted does.
-function typesBesideOwnTakenText(transaction: Y.Transaction): boolean {
+function typesBesideOwnTakenText(transaction: Transaction): boolean {
   let typed = false;
   let only = true;
-  Y.iterateStructsByIdSet(transaction, transaction.insertSet, (struct) => {
+  iterateStructsByIdSet(transaction, transaction.insertSet, (struct) => {
     if (!only) return;
-    if (!(struct instanceof Y.Item)) return void (only = false);
+    if (!(struct instanceof Item)) return void (only = false);
     if (isFormat(struct)) return;
-    only = struct.content instanceof Y.ContentString && besideOwnDeleted(struct, transaction);
+    only = struct.content instanceof ContentString && besideOwnDeleted(struct, transaction);
     typed ||= only;
   });
-  Y.iterateStructsByIdSet(transaction, transaction.deleteSet, (struct) => {
-    if (struct instanceof Y.Item && !isFormat(struct)) only = false;
+  iterateStructsByIdSet(transaction, transaction.deleteSet, (struct) => {
+    if (struct instanceof Item && !isFormat(struct)) only = false;
   });
   return typed && only;
 }
@@ -62,17 +69,16 @@ function typesBesideOwnTakenText(transaction: Y.Transaction): boolean {
 // Whether a change only inserts text and formats, and deletes nothing but formats and what the
 // shared texts it types into held, as typing over a selection does. A room may have dropped what
 // the deleted items were, but keeps the text that held them.
-function onlyTypes(transaction: Y.Transaction): boolean {
+function onlyTypes(transaction: Transaction): boolean {
   let only = true;
   const typed = new Set<unknown>();
-  Y.iterateStructsByIdSet(transaction, transaction.insertSet, (struct) => {
+  iterateStructsByIdSet(transaction, transaction.insertSet, (struct) => {
     only &&=
-      struct instanceof Y.Item && (isFormat(struct) || struct.content instanceof Y.ContentString);
-    if (struct instanceof Y.Item && struct.content instanceof Y.ContentString)
-      typed.add(struct.parent);
+      struct instanceof Item && (isFormat(struct) || struct.content instanceof ContentString);
+    if (struct instanceof Item && struct.content instanceof ContentString) typed.add(struct.parent);
   });
-  Y.iterateStructsByIdSet(transaction, transaction.deleteSet, (struct) => {
-    only &&= struct instanceof Y.Item && (isFormat(struct) || typed.has(struct.parent));
+  iterateStructsByIdSet(transaction, transaction.deleteSet, (struct) => {
+    only &&= struct instanceof Item && (isFormat(struct) || typed.has(struct.parent));
   });
   return only;
 }
@@ -81,7 +87,7 @@ function onlyTypes(transaction: Y.Transaction): boolean {
 // writer suggested that the change's markers do not carry: the shared text carries the deletion to
 // it from that writer's markers, so the room reads it as the change laying another writer's
 // deletion over text it typed.
-function typesInsideUnseenDeletion(transaction: Y.Transaction): boolean {
+function typesInsideUnseenDeletion(transaction: Transaction): boolean {
   return onlyTypes(transaction) && typesUnderUnseenDeletion(transaction);
 }
 
@@ -91,6 +97,6 @@ function typesInsideUnseenDeletion(transaction: Y.Transaction): boolean {
  * it suggested. An honest change, which the room answers as a conflict, never as a change outside
  * the writer's rights (DOCE-COLLAB-7.4).
  */
-export function typesWithoutMerging(transaction: Y.Transaction): boolean {
+export function typesWithoutMerging(transaction: Transaction): boolean {
   return typesBesideOwnTakenText(transaction) || typesInsideUnseenDeletion(transaction);
 }

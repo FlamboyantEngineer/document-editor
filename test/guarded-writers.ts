@@ -3,7 +3,7 @@
 // update only once the room change guard passes it on a shadow, as a guarded room server does.
 // A refused writer is cut off: nothing more of theirs reaches the room.
 
-import * as Y from '@y/y';
+import { applyUpdate, Doc, encodeStateAsUpdate } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import { type Command, EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import { CONTENT_TYPE, readContent, writeContent } from '../src/collab/delta.js';
@@ -68,15 +68,15 @@ export function textAt(doc: Node, value: string, nth = 0): number {
   return found;
 }
 
-function guardedRelay(seed: Y.Doc, rights: Readonly<Record<string, GuardPermissions>>) {
-  const room = new Y.Doc();
-  Y.applyUpdate(room, Y.encodeStateAsUpdate(seed));
+function guardedRelay(seed: Doc, rights: Readonly<Record<string, GuardPermissions>>) {
+  const room = new Doc();
+  applyUpdate(room, encodeStateAsUpdate(seed));
   const copy = () => {
-    const shadow = new Y.Doc();
-    Y.applyUpdate(shadow, Y.encodeStateAsUpdate(room));
+    const shadow = new Doc();
+    applyUpdate(shadow, encodeStateAsUpdate(room));
     return shadow;
   };
-  const open = (shadow: Y.Doc) =>
+  const open = (shadow: Doc) =>
     openRoomChangeGuard(shadow, {
       schema: documentSchema,
       permissions: (actor) =>
@@ -86,17 +86,17 @@ function guardedRelay(seed: Y.Doc, rights: Readonly<Record<string, GuardPermissi
   let guard = open(shadow);
   const refused: string[] = [];
   const conflicted: string[] = [];
-  const peers: { name: string; doc: Y.Doc; outbox: Uint8Array[]; cut: boolean }[] = [];
+  const peers: { name: string; doc: Doc; outbox: Uint8Array[]; cut: boolean }[] = [];
   const admit = (peer: (typeof peers)[number], update: Uint8Array) => {
     if (peer.cut) return;
     const transaction = shadow.transact((tr) => {
-      Y.applyUpdate(shadow, update);
+      applyUpdate(shadow, update);
       return tr;
     });
     const answer = guard.check({ actor: { id: peer.name }, capabilities: new Set(), transaction });
     if (answer === true) {
-      Y.applyUpdate(room, update, peer);
-      for (const other of peers) if (other !== peer) Y.applyUpdate(other.doc, update, 'network');
+      applyUpdate(room, update, peer);
+      for (const other of peers) if (other !== peer) applyUpdate(other.doc, update, 'network');
       return;
     }
     // A conflict keeps the writer connected; their editor reloads from the room (DOCE-COLLAB-7.4).
@@ -115,9 +115,9 @@ function guardedRelay(seed: Y.Doc, rights: Readonly<Record<string, GuardPermissi
     refused,
     conflicted,
     join(name: string, clientID: number) {
-      const doc = new Y.Doc();
+      const doc = new Doc();
       doc.clientID = clientID;
-      Y.applyUpdate(doc, Y.encodeStateAsUpdate(room), 'network');
+      applyUpdate(doc, encodeStateAsUpdate(room), 'network');
       const peer = { name, doc, outbox: [] as Uint8Array[], cut: false };
       doc.on('update', (update: Uint8Array, origin: unknown) => {
         if (origin !== 'network') peer.outbox.push(update);
@@ -131,7 +131,7 @@ function guardedRelay(seed: Y.Doc, rights: Readonly<Record<string, GuardPermissi
   };
 }
 
-function writerOf(start: Node, doc: Y.Doc, name: string, rights: WriterRights) {
+function writerOf(start: Node, doc: Doc, name: string, rights: WriterRights) {
   const scheduled: (() => void)[] = [];
   let state = EditorState.create({
     doc: start,
@@ -237,7 +237,7 @@ export function guardedWriters<Name extends string>(
   const start = withElementIds(stored.doc, {
     newId: () => (next += 1).toString(16).padStart(8, 'e'),
   });
-  const seed = new Y.Doc();
+  const seed = new Doc();
   writeContent(seed.get(CONTENT_TYPE), start);
   const relay = guardedRelay(seed, rights);
   const names = Object.keys(rights) as Name[];

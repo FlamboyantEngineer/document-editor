@@ -3,6 +3,7 @@
 // would leave them.
 
 import type { Attrs, Mark, Node as ProseMirrorNode } from 'prosemirror-model';
+import type { JsonValue } from '../utils/value-guards.js';
 
 /** A mark as a format change records it. */
 export interface RecordedMark {
@@ -27,13 +28,13 @@ export const formattingOf = (marks: readonly Mark[]): RecordedMark[] =>
     .map((mark) => ({ type: mark.type.name, attrs: mark.attrs }));
 
 // JSON with object keys sorted, so equal values read back in another order compare equal.
-const stable = (value: unknown): string =>
-  JSON.stringify(value, (_key, each: unknown) =>
+const stable = (value: JsonValue): string =>
+  JSON.stringify(value, (_key, each: JsonValue) =>
     each && typeof each === 'object' && !Array.isArray(each)
       ? Object.fromEntries(Object.entries(each).sort(([x], [y]) => x.localeCompare(y)))
       : each,
   );
-export const same = (a: unknown, b: unknown) => stable(a) === stable(b);
+export const same = (a: JsonValue, b: JsonValue) => stable(a) === stable(b);
 
 /** A run's format changes: one for each writer who suggested formatting it (DOCE-SUGGESTIONS-4.6). */
 export function formatChangesOf(marks: readonly Mark[]): readonly Mark[] {

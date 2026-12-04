@@ -1,4 +1,4 @@
-import * as Y from '@y/y';
+import { applyUpdate, Doc, encodeStateAsUpdate, encodeStateVector } from '@y/y';
 import { type Mark, type Node, Slice } from 'prosemirror-model';
 import { findWrapping, Transform } from 'prosemirror-transform';
 import { describe, expect, it } from 'vitest';
@@ -165,11 +165,11 @@ function heldWhileAdaEdits(
 ) {
   const plugins = createDocumentEditing(documentSchema);
   const adaEditor = headlessEditor(begin(), { manual: true, plugins });
-  const graceDoc = new Y.Doc();
-  Y.applyUpdate(graceDoc, Y.encodeStateAsUpdate(adaEditor.doc));
+  const graceDoc = new Doc();
+  applyUpdate(graceDoc, encodeStateAsUpdate(adaEditor.doc));
   const graceEditor = headlessEditor(begin(), { manual: true, doc: graceDoc, plugins });
   const pass = (from: HeadlessEditor, to: HeadlessEditor) => {
-    Y.applyUpdate(to.doc, Y.encodeStateAsUpdate(from.doc, Y.encodeStateVector(to.doc)), 'network');
+    applyUpdate(to.doc, encodeStateAsUpdate(from.doc, encodeStateVector(to.doc)), 'network');
   };
   grace(graceEditor);
   pass(graceEditor, adaEditor);

@@ -4,7 +4,7 @@
 // generation's document, with the blocks that could not be placed left for the reader to settle.
 // The realtime library loads only with the offline module, on demand (DOCE-SESSION-3.1).
 
-import type * as Y from '@y/y';
+import type { Doc } from '@y/y';
 import type { Schema } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import type { RoomDrafts } from '../collab/offline.js';
@@ -55,7 +55,7 @@ async function keepDraft(context: RoomDraftsContext, keeping: Keeping, room: Ope
   const kept = keepRoomDrafts({
     documentId,
     drafts,
-    connection: room.connection as RoomConnection<Y.Doc>,
+    connection: room.connection as RoomConnection<Doc>,
     lifecycle: host.lifecycle,
     restored: room.draft,
   });
@@ -74,7 +74,7 @@ async function refusedDraft(
   { room, opened }: { room: OpenedRoom; opened: RoomDraft },
 ) {
   const { captureRoomDraft } = await loadOffline();
-  const connection = room.connection as RoomConnection<Y.Doc>;
+  const connection = room.connection as RoomConnection<Doc>;
   const draft =
     keeping.keeper?.capture() ?? captureRoomDraft(connection, { confirmed: opened.confirmed });
   // A storage worker may take ownership of its buffers. The generation merge still needs them.
@@ -120,7 +120,7 @@ export function createRoomDrafts(context: RoomDraftsContext) {
   const show = (room: OpenedRoom, state: EditorState, send: SendRoomDocument) => {
     const shown = document.get();
     if (!shown) return;
-    send((room.connection as RoomConnection<Y.Doc>).doc, { from: shown.state, to: state });
+    send((room.connection as RoomConnection<Doc>).doc, { from: shown.state, to: state });
     document.set({ ...shown, state });
   };
 

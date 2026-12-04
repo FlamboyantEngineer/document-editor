@@ -4,7 +4,7 @@
 // store them (`readRoomComments`, DOCE-COLLAB-6.8), deleted ones kept as records
 // (DOCE-COMMENTS-2.32).
 
-import type * as Y from '@y/y';
+import type { Doc } from '@y/y';
 import { type ReactNode, useMemo, useState } from 'react';
 import {
   createRoomCommentStore,
@@ -15,7 +15,7 @@ import type { DocumentCommentsOptions } from '../../src/components/index.js';
 import type { CommentThread, IdentityAdapter } from '../../src/host/index.js';
 
 interface RoomCommentsProps {
-  doc: Y.Doc;
+  doc: Doc;
   identity: IdentityAdapter;
   documentId: string;
   canComment: boolean;
@@ -43,7 +43,7 @@ function exportLine(thread: CommentThread): string {
   return `${thread.id}: ${thread.state}${by}${agent} (${replies})${place}`;
 }
 
-function ThreadExport({ doc, name }: { doc: Y.Doc; name: string }) {
+function ThreadExport({ doc, name }: { doc: Doc; name: string }) {
   const [threads, setThreads] = useState<CommentThread[] | null>(null);
   return (
     <>

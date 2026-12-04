@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { readdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import { standInBlockLayout } from '../../../test/layout-engine-fixtures.js';
@@ -13,7 +12,7 @@ import { findTemplateSection } from '../../model/templates/template-sections.js'
 import { isString } from '../../utils/value-guards.js';
 
 const schema = createDocumentSchema();
-const documents = join(dirname(fileURLToPath(import.meta.url)), '../../../test/fixtures/documents');
+const documents = join(import.meta.dirname, '../../../test/fixtures/documents');
 const names = readdirSync(documents)
   .filter((name) => name.endsWith('.json'))
   .map((name) => name.slice(0, -'.json'.length));

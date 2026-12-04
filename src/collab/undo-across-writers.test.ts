@@ -1,7 +1,7 @@
 // Each writer's undo in a room where another writer changed the same place since (DOCE-COLLAB-6.11):
 // one writer acts at a time and everything is delivered in between, as two people take turns.
 
-import * as Y from '@y/y';
+import { Doc } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import { TextSelection, type Transaction } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
@@ -115,7 +115,7 @@ function positionOf(doc: Node, text: string): number {
   return found;
 }
 
-function writer(start: Node, doc: Y.Doc, name: string): Writer {
+function writer(start: Node, doc: Doc, name: string): Writer {
   const editing = createDocumentEditing(documentSchema, { history: false, author: () => name });
   const editor = headlessEditor(start, {
     doc,
@@ -172,7 +172,7 @@ const settle = () =>
 /** Ada and Grace in one room, their changes delivered on `sync`. */
 async function room(file = FILE) {
   const start = readFixture(file);
-  const seed = new Y.Doc();
+  const seed = new Doc();
   writeContent(seed.get(CONTENT_TYPE), start);
   const relay = createRelayRoom(seed);
   const ada = writer(start, relay.join(1), 'ada');

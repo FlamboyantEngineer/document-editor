@@ -1,6 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
@@ -12,7 +11,7 @@ import { createContents } from './contents.js';
 import { createDocumentEditing } from './document-editing.js';
 import { assignElementIds, forEachStoredElement, withElementIds } from './element-ids.js';
 
-const fixtures = join(dirname(fileURLToPath(import.meta.url)), '../../test/fixtures/documents');
+const fixtures = join(import.meta.dirname, '../../test/fixtures/documents');
 const documents = readdirSync(fixtures)
   .filter((file) => file.endsWith('.json'))
   .sort()

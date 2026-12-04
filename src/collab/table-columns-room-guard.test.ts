@@ -3,8 +3,8 @@
 // no hidden content; a writer who may only suggest cannot change the columns themselves; and spans
 // two writers' changes left crossing are read cut, as an editor reads them, so honest writers pass.
 
-import * as Y from '@y/y';
-import * as delta from 'lib0/delta';
+import { applyUpdate, ContentType, Doc, encodeStateAsUpdate, type Type } from '@y/y';
+import { create as createDelta } from 'lib0/delta';
 import type { Node } from 'prosemirror-model';
 import {
   addRowAfter,
@@ -48,11 +48,11 @@ const grid = () =>
   );
 
 // The shared table of a room's content.
-function sharedTable(doc: Y.Doc): Y.Type {
-  let found: Y.Type | null = null;
-  const walk = (type: Y.Type) => {
+function sharedTable(doc: Doc): Type {
+  let found: Type | null = null;
+  const walk = (type: Type) => {
     for (let item = type._start; item !== null && !found; item = item.right) {
-      if (item.deleted || !(item.content instanceof Y.ContentType)) continue;
+      if (item.deleted || !(item.content instanceof ContentType)) continue;
       const child = item.content.type;
       if (String(child.name) === 'table') found = child;
       else walk(child);
@@ -63,7 +63,7 @@ function sharedTable(doc: Y.Doc): Y.Type {
   return found;
 }
 
-const rowOf = (table: Y.Type, index: number) => table.get(index) as Y.Type;
+const rowOf = (table: Type, index: number) => table.get(index) as Type;
 
 // The table node of the seed, to make cells from.
 function tableNode(doc: Node): Node {
@@ -78,22 +78,22 @@ function tableNode(doc: Node): Node {
 // A room seeded with the table, and the guard's answer to one writer's change made on a copy.
 function guardedTable() {
   const doc = grid();
-  const room = new Y.Doc();
+  const room = new Doc();
   writeContent(room.get(CONTENT_TYPE), doc);
-  const answer = (rights: GuardPermissions, change: (writer: Y.Doc) => void) => {
-    const writer = new Y.Doc();
-    Y.applyUpdate(writer, Y.encodeStateAsUpdate(room));
+  const answer = (rights: GuardPermissions, change: (writer: Doc) => void) => {
+    const writer = new Doc();
+    applyUpdate(writer, encodeStateAsUpdate(room));
     const updates: Uint8Array[] = [];
     writer.on('update', (update: Uint8Array) => updates.push(update));
     writer.transact(() => change(writer));
-    const shadow = new Y.Doc();
-    Y.applyUpdate(shadow, Y.encodeStateAsUpdate(room));
+    const shadow = new Doc();
+    applyUpdate(shadow, encodeStateAsUpdate(room));
     const guard = openRoomChangeGuard(shadow, {
       schema: documentSchema,
       permissions: () => rights,
     });
     const transaction = shadow.transact((tr) => {
-      for (const update of updates) Y.applyUpdate(shadow, update);
+      for (const update of updates) applyUpdate(shadow, update);
       return tr;
     });
     return guard.check({ actor: { id: 'mo' }, capabilities: new Set(), transaction });
@@ -111,18 +111,17 @@ function guardedTable() {
 }
 
 // Inserts a cell at the end of a row of a writer's room.
-function appendCell(writer: Y.Doc, at: number, cellNode: Node): void {
+function appendCell(writer: Doc, at: number, cellNode: Node): void {
   const target = rowOf(sharedTable(writer), at);
-  const change = delta
-    .create()
+  const change = createDelta()
     .retain(target.length)
     .insert([nodeToDelta(cellNode)]);
   target.applyDelta(change.done() as never);
 }
 
-const column = (writer: Y.Doc) => rowOf(sharedTable(writer), 1).get(1) as Y.Type;
+const column = (writer: Doc) => rowOf(sharedTable(writer), 1).get(1) as Type;
 
-const key = (writer: Y.Doc, name: string, value: string | null) => {
+const key = (writer: Doc, name: string, value: string | null) => {
   const table = sharedTable(writer);
   if (value === null) table.deleteAttr(`${COLUMNS_ATTR}.${name}`);
   else table.setAttr(`${COLUMNS_ATTR}.${name}`, value);

@@ -1,4 +1,4 @@
-import * as Y from '@y/y';
+import { applyUpdate, Doc, encodeStateAsUpdate, encodeStateVector } from '@y/y';
 import type { Node } from 'prosemirror-model';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
@@ -9,6 +9,7 @@ import { selectBody } from '../engine/editing-commands.js';
 import { createPresence, listPeers, presenceKey } from '../engine/presence.js';
 import { suggestionsKey } from '../engine/suggestions.js';
 import type { DocumentFile } from '../model/index.js';
+import type { JsonValue } from '../utils/value-guards.js';
 import {
   type AwarenessChanges,
   type AwarenessPresenceOptions,
@@ -48,7 +49,7 @@ const FILE: DocumentFile = {
   ],
 };
 
-type Listener = (changes: AwarenessChanges, origin: unknown) => void;
+type Listener = (changes: AwarenessChanges, origin: JsonValue) => void;
 
 // Awarenesses that share their states at once, as a room relays them.
 function awarenessRoom() {
@@ -100,7 +101,7 @@ afterEach(() => {
 });
 
 function joinEditor(
-  doc: Y.Doc,
+  doc: Doc,
   awareness: PresenceAwareness,
   user: AwarenessPresenceOptions['user'],
   options: Partial<AwarenessPresenceOptions> = {},
@@ -116,11 +117,11 @@ function joinEditor(
 /** Two editors on one shared document, through Yjs updates and a shared awareness. */
 async function pair(options: Partial<AwarenessPresenceOptions> = {}) {
   const room = awarenessRoom();
-  const docA = new Y.Doc();
-  const docB = new Y.Doc();
+  const docA = new Doc();
+  const docB = new Doc();
   const sync = () => {
-    Y.applyUpdate(docB, Y.encodeStateAsUpdate(docA, Y.encodeStateVector(docB)), 'network');
-    Y.applyUpdate(docA, Y.encodeStateAsUpdate(docB, Y.encodeStateVector(docA)), 'network');
+    applyUpdate(docB, encodeStateAsUpdate(docA, encodeStateVector(docB)), 'network');
+    applyUpdate(docA, encodeStateAsUpdate(docB, encodeStateVector(docA)), 'network');
   };
   const awarenessA = room.join(1);
   const awarenessB = room.join(2);
@@ -190,7 +191,7 @@ describe('awareness presence', () => {
 
   it('DOCE-COLLAB-1.5 publishes the first writer’s caret once their document fills the room', async () => {
     const awareness = awarenessRoom().join(1);
-    joinEditor(new Y.Doc(), awareness, { id: 'ada', name: 'Ada' });
+    joinEditor(new Doc(), awareness, { id: 'ada', name: 'Ada' });
     await settle();
     expect(awareness.getStates().get(1)?.cursor).toMatchObject({ head: expect.anything() });
   });
@@ -265,7 +266,7 @@ describe('awareness presence', () => {
     let lifecycle: ((event: 'hidden' | 'visible' | 'leaving') => void) | null = null;
     const awareness = awarenessRoom().join(1);
     const editor = joinEditor(
-      new Y.Doc(),
+      new Doc(),
       awareness,
       { id: 'ada', name: 'Ada' },
       {
@@ -407,7 +408,7 @@ describe('awareness presence', () => {
 it('DOCE-COLLAB-7.1 keeps field cursors and disposal independent in one awareness', async () => {
   const { createRoomScope } = await import('./room-scope.js');
   const room = awarenessRoom();
-  const shared = new Y.Doc();
+  const shared = new Doc();
   const awareness = room.join(1);
   const first = createRoomScope(shared, 'first');
   const second = createRoomScope(shared, 'second');

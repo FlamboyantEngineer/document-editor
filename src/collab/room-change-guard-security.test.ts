@@ -5,8 +5,8 @@ import {
   createRoomServer,
 } from '@flamboyantengineer/collaboration-tools/server';
 import { connectToServer } from '@flamboyantengineer/collaboration-tools/testing';
-import * as Y from '@y/y';
-import * as delta from 'lib0/delta';
+import { applyUpdate, Doc, encodeStateAsUpdate, encodeStateVector, Type, UndoManager } from '@y/y';
+import { create as createDelta, diff as diffDelta } from 'lib0/delta';
 import {
   Fragment,
   type Mark,
@@ -154,8 +154,8 @@ async function setup(
       seeds: {
         seed: async () => {
           if (options.empty) return null;
-          const seed = new Y.Doc();
-          Y.applyUpdate(seed, documentToYjs(options.seeded?.file ?? file('Original'), { schema }));
+          const seed = new Doc();
+          applyUpdate(seed, documentToYjs(options.seeded?.file ?? file('Original'), { schema }));
           if (options.seeded?.change) change(seed, options.seeded.change, options.seeded.raw);
           if (options.pending)
             change(seed, (state) => {
@@ -188,7 +188,7 @@ async function setup(
             suggestion: options.pending ? 'b0000001' : null,
             text: 'Owned discussion',
           });
-          const update = Y.encodeStateAsUpdate(seed);
+          const update = encodeStateAsUpdate(seed);
           seed.destroy();
           return update;
         },
@@ -196,7 +196,7 @@ async function setup(
     },
   });
   const sockets = connectToServer(server);
-  const doc = new Y.Doc();
+  const doc = new Doc();
   const provider = createRoomProvider({
     endpoint: 'ws://test/rooms',
     room: 'guard',
@@ -204,7 +204,7 @@ async function setup(
     createSocket: sockets.createSocket,
   });
   await vi.waitFor(() => expect(provider.getState().synced).toBe(true));
-  const observerDoc = new Y.Doc();
+  const observerDoc = new Doc();
   const observer = createRoomProvider({
     endpoint: 'ws://test/rooms',
     room: 'guard',
@@ -214,7 +214,7 @@ async function setup(
   });
   await vi.waitFor(() => expect(observer.getState().synced).toBe(true));
   const handle = await server.openRoom('guard');
-  const snapshots: Y.Doc[] = [];
+  const snapshots: Doc[] = [];
   return {
     doc,
     provider,
@@ -225,8 +225,8 @@ async function setup(
     observerDoc,
     events,
     snapshot: () => {
-      const copy = new Y.Doc();
-      Y.applyUpdate(copy, handle.snapshot());
+      const copy = new Doc();
+      applyUpdate(copy, handle.snapshot());
       snapshots.push(copy);
       return copy;
     },
@@ -249,7 +249,7 @@ const generatedBy = (type: MarkType | undefined, author: string) => {
 };
 
 // The contributor marks on a room's text, as author and session.
-function creditsOf(doc: Y.Doc): (readonly [unknown, unknown])[] {
+function creditsOf(doc: Doc): (readonly [unknown, unknown])[] {
   const content = readContent(schema, doc.get('content'));
   const found: (readonly [unknown, unknown])[] = [];
   content?.descendants((node) => {
@@ -262,7 +262,7 @@ function creditsOf(doc: Y.Doc): (readonly [unknown, unknown])[] {
 
 // Sends a change as an editor does, its new elements given ids of their own, or `raw`, as only a
 // writer bypassing the editor would.
-function change(doc: Y.Doc, action: (state: EditorState) => EditorState, raw = false) {
+function change(doc: Doc, action: (state: EditorState) => EditorState, raw = false) {
   const held = readContent(schema, doc.get('content'));
   if (!held) throw new Error('Missing seeded content.');
   const next = action(EditorState.create({ doc: held }));
@@ -273,11 +273,11 @@ function change(doc: Y.Doc, action: (state: EditorState) => EditorState, raw = f
 
 // A change written as lib0's diff of the two documents, which keeps text by its characters alone:
 // a writer who moves a mark onto the equal text beside it keeps that text, as the editor never does.
-function forgeChange(doc: Y.Doc, action: (state: EditorState) => EditorState) {
+function forgeChange(doc: Doc, action: (state: EditorState) => EditorState) {
   const held = readContent(schema, doc.get('content'));
   if (!held) throw new Error('Missing seeded content.');
   const next = action(EditorState.create({ doc: held })).doc;
-  doc.get('content').applyDelta(delta.diff(nodeToDelta(held), nodeToDelta(next)) as never);
+  doc.get('content').applyDelta(diffDelta(nodeToDelta(held), nodeToDelta(next)) as never);
 }
 
 describe('DOCE-COLLAB-7.2 authoritative document guard', () => {
@@ -289,7 +289,7 @@ describe('DOCE-COLLAB-7.2 authoritative document guard', () => {
       expect(room.provider.getState().refusal).toBe('unauthorized-write');
       expect(yjsToDocument(room.handle.snapshot(), { schema })).toEqual(file('Original'));
       expect(await room.provider.whenStored()).toBe(false);
-      expect(yjsToDocument(Y.encodeStateAsUpdate(room.observerDoc), { schema })).toEqual(
+      expect(yjsToDocument(encodeStateAsUpdate(room.observerDoc), { schema })).toEqual(
         file('Original'),
       );
       await room.server.flush();
@@ -304,7 +304,7 @@ describe('DOCE-COLLAB-7.2 authoritative document guard', () => {
     const room = await setup();
     try {
       const origin = {};
-      const undo = new Y.UndoManager(room.doc.get('content'), {
+      const undo = new UndoManager(room.doc.get('content'), {
         trackedOrigins: new Set([origin]),
         captureTimeout: 0,
       });
@@ -444,7 +444,7 @@ describe('DOCE-COLLAB-7.2 authoritative document guard', () => {
   });
 });
 
-const attackCases: readonly [string, (doc: Y.Doc) => void][] = [
+const attackCases: readonly [string, (doc: Doc) => void][] = [
   [
     'foreign thread tombstone',
     (doc) => doc.get('comments').setAttr(JSON.stringify(['removed', 'foreign']), true),
@@ -698,12 +698,12 @@ it('DOCE-COLLAB-7.2 accepts an authorized first document in an empty room', asyn
 });
 
 // Inserts a figure, as raw shared content, after the room's first block.
-function insertRawFigure(doc: Y.Doc, attrs: Record<string, unknown>) {
-  const below = (type: Y.Type, index: number) => type.get(index) as Y.Type;
+function insertRawFigure(doc: Doc, attrs: Record<string, unknown>) {
+  const below = (type: Type, index: number) => type.get(index) as Type;
   const blocks = below(below(below(doc.get('content'), 0), 0), 1);
-  const caption = delta.create('figure_caption').done();
-  const figure = delta.create('figure').setAttrs(attrs).insert([caption]).done();
-  blocks.applyDelta(delta.create().retain(1).insert([figure]).done() as never);
+  const caption = createDelta('figure_caption').done();
+  const figure = createDelta('figure').setAttrs(attrs).insert([caption]).done();
+  blocks.applyDelta(createDelta().retain(1).insert([figure]).done() as never);
 }
 
 it('DOCE-COLLAB-7.2 DOCE-SCHEMA-3.14 refuses a figure without a size even from a direct editor', async () => {
@@ -1574,7 +1574,7 @@ describe('DOCE-COLLAB-7.2 DOCE-EMBEDS-1.4 an inline embed in a guarded room', ()
 
 // The room's document with a node added after its paragraph, built without the schema's checks,
 // as a writer sending raw content could.
-const withRaw = (doc: Y.Doc, added: ProseMirrorNode) => {
+const withRaw = (doc: Doc, added: ProseMirrorNode) => {
   const held = readContent(schema, doc.get('content'));
   if (!held) throw new Error('Missing seeded content.');
   let at = -1;
@@ -1773,7 +1773,7 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
 
   it('refuses a footnote number set by hand in a room, from an editor or a writer who may only suggest', async () => {
     // The shared type of the room's first footnote marker.
-    const markerOf = (type: Y.Type): Y.Type | null => {
+    const markerOf = (type: Type): Type | null => {
       if (type.name === 'footnote_reference') return type;
       const value = type.toDelta() as unknown as {
         children: { start: { insert?: unknown; next: unknown } | null };
@@ -1781,7 +1781,7 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
       for (let op = value.children.start; op; op = op.next as typeof op) {
         if (!Array.isArray(op.insert)) continue;
         for (const child of op.insert as unknown[]) {
-          const found = child instanceof Y.Type ? markerOf(child) : null;
+          const found = child instanceof Type ? markerOf(child) : null;
           if (found) return found;
         }
       }
@@ -2115,10 +2115,10 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
       return state.apply(state.tr.insert(end, list));
     });
   };
-  const deletingItem = (doc: Y.Doc, index: number) => {
-    const copy = new Y.Doc();
-    Y.applyUpdate(copy, Y.encodeStateAsUpdate(doc));
-    const before = Y.encodeStateVector(copy);
+  const deletingItem = (doc: Doc, index: number) => {
+    const copy = new Doc();
+    applyUpdate(copy, encodeStateAsUpdate(doc));
+    const before = encodeStateVector(copy);
     change(copy, (state) => {
       let at = -1;
       state.doc.descendants((each, pos) => {
@@ -2131,7 +2131,7 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
       for (let child = 0; child < index; child += 1) from += found.child(child).nodeSize;
       return state.apply(state.tr.delete(from, from + found.child(index).nodeSize));
     });
-    const update = Y.encodeStateAsUpdate(copy, before);
+    const update = encodeStateAsUpdate(copy, before);
     copy.destroy();
     return update;
   };
@@ -2149,9 +2149,9 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
       );
       const firstDeleted = deletingItem(room.doc, 0);
       const secondDeleted = deletingItem(room.doc, 1);
-      Y.applyUpdate(room.doc, firstDeleted);
+      applyUpdate(room.doc, firstDeleted);
       await room.provider.whenStored();
-      Y.applyUpdate(room.observerDoc, secondDeleted);
+      applyUpdate(room.observerDoc, secondDeleted);
       await room.observer.whenStored();
       expect(room.provider.getState()).toMatchObject({ refusal: null, refusedChanges: 0 });
       expect(room.observer.getState()).toMatchObject({ refusal: null, refusedChanges: 0 });
@@ -2173,12 +2173,12 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 captions in a guarded room', () => {
       listOfTwo(room);
       await room.provider.whenStored();
       const secondDeleted = deletingItem(room.doc, 1);
-      Y.applyUpdate(room.doc, deletingItem(room.doc, 0));
+      applyUpdate(room.doc, deletingItem(room.doc, 0));
       await room.provider.whenStored();
       const admitted = yjsToDocument(room.handle.snapshot(), { schema });
       // The second writer may only suggest.
       granted = permissions;
-      Y.applyUpdate(room.observerDoc, secondDeleted);
+      applyUpdate(room.observerDoc, secondDeleted);
       await vi.waitFor(() => expect(room.observer.getState().refusal).toBe('unauthorized-write'));
       expect(room.observer.getState().refusedChanges).toBe(0);
       expect(yjsToDocument(room.handle.snapshot(), { schema })).toEqual(admitted);
@@ -2336,7 +2336,7 @@ describe('DOCE-COLLAB-7.2 DOCE-OBJECTS-2.1 code captions in a guarded room', () 
     return figure;
   };
   // Inserts a node after the room's paragraph.
-  const insertAfterParagraph = (doc: Y.Doc, node: ProseMirrorNode, mark?: Mark) =>
+  const insertAfterParagraph = (doc: Doc, node: ProseMirrorNode, mark?: Mark) =>
     change(doc, (state) => {
       let end = -1;
       state.doc.descendants((each, pos) => {
@@ -2614,7 +2614,7 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.4 a table suggested whole in a room
     return next;
   };
   // The suggestion kind of each table in the room.
-  const kindsIn = (doc: Y.Doc) => {
+  const kindsIn = (doc: Doc) => {
     const content = readContent(schema, doc.get('content'));
     if (!content) return [];
     return holders(EditorState.create({ doc: content })).map(
@@ -2748,7 +2748,7 @@ describe('DOCE-COLLAB-7.5 element ids in a guarded room', () => {
     return at;
   };
   const editor = { edit: true, suggest: true, comment: true, decide: true };
-  const suggesting = (doc: Y.Doc, id: string, text: string) =>
+  const suggesting = (doc: Doc, id: string, text: string) =>
     change(
       doc,
       (state) => {
@@ -2810,10 +2810,10 @@ describe('DOCE-COLLAB-7.5 element ids in a guarded room', () => {
           'Second',
         ),
       );
-      const moving = (doc: Y.Doc) => {
-        const copy = new Y.Doc();
-        Y.applyUpdate(copy, Y.encodeStateAsUpdate(doc));
-        const vector = Y.encodeStateVector(copy);
+      const moving = (doc: Doc) => {
+        const copy = new Doc();
+        applyUpdate(copy, encodeStateAsUpdate(doc));
+        const vector = encodeStateVector(copy);
         change(copy, (state) => {
           const at = positionOf(state.doc, (node) => node.type.name === 'paragraph');
           const first = state.doc.nodeAt(at);
@@ -2823,16 +2823,16 @@ describe('DOCE-COLLAB-7.5 element ids in a guarded room', () => {
           const end = content + (moved.doc.nodeAt(content)?.nodeSize ?? 0) - 1;
           return state.apply(moved.insert(end, first));
         });
-        const update = Y.encodeStateAsUpdate(copy, vector);
+        const update = encodeStateAsUpdate(copy, vector);
         copy.destroy();
         return update;
       };
       const firstMove = moving(room.doc);
       const secondMove = moving(room.observerDoc);
-      Y.applyUpdate(room.doc, firstMove);
+      applyUpdate(room.doc, firstMove);
       await room.provider.whenStored();
       const admitted = yjsToDocument(room.handle.snapshot(), { schema });
-      Y.applyUpdate(room.observerDoc, secondMove);
+      applyUpdate(room.observerDoc, secondMove);
       await vi.waitFor(() => expect(room.observer.getState().refusedChanges).toBe(1));
       expect(room.observer.getState()).toMatchObject({ status: 'connected', refusal: null });
       expect(yjsToDocument(room.handle.snapshot(), { schema })).toEqual(admitted);
@@ -2854,7 +2854,7 @@ describe('DOCE-COLLAB-7.5 blocks without an id of their own', () => {
     return at;
   };
   // A suggested paragraph sent with `id` as its element id, which the engine never sends.
-  const suggestWithId = (doc: Y.Doc, id: string | null) =>
+  const suggestWithId = (doc: Doc, id: string | null) =>
     change(
       doc,
       (state) => {
@@ -2950,10 +2950,10 @@ describe('DOCE-COLLAB-7.5 blocks without an id of their own', () => {
 });
 
 describe('DOCE-COLLAB-7.5 two type changes of one block', () => {
-  const retype = (doc: Y.Doc, level: number) => {
-    const copy = new Y.Doc();
-    Y.applyUpdate(copy, Y.encodeStateAsUpdate(doc));
-    const vector = Y.encodeStateVector(copy);
+  const retype = (doc: Doc, level: number) => {
+    const copy = new Doc();
+    applyUpdate(copy, encodeStateAsUpdate(doc));
+    const vector = encodeStateVector(copy);
     change(copy, (state) => {
       let at = -1;
       state.doc.descendants((node, pos) => {
@@ -2966,7 +2966,7 @@ describe('DOCE-COLLAB-7.5 two type changes of one block', () => {
         state.tr.setNodeMarkup(at, schema.nodes.heading ?? null, { ...node.attrs, level }),
       );
     });
-    const update = Y.encodeStateAsUpdate(copy, vector);
+    const update = encodeStateAsUpdate(copy, vector);
     copy.destroy();
     return update;
   };
@@ -2989,14 +2989,14 @@ describe('DOCE-COLLAB-7.5 two type changes of one block', () => {
     try {
       const a = retype(room.doc, 1);
       const b = retype(room.observerDoc, 2);
-      Y.applyUpdate(room.doc, a);
+      applyUpdate(room.doc, a);
       await room.provider.whenStored();
-      Y.applyUpdate(room.observerDoc, b);
+      applyUpdate(room.observerDoc, b);
       await room.observer.whenStored();
       expect(room.observer.getState()).toMatchObject({ refusal: null, refusedChanges: 0 });
       expect(room.provider.getState()).toMatchObject({ refusal: null, refusedChanges: 0 });
-      const stored = new Y.Doc();
-      Y.applyUpdate(stored, room.handle.snapshot());
+      const stored = new Doc();
+      applyUpdate(stored, room.handle.snapshot());
       const headings: ProseMirrorNode[] = [];
       readContent(schema, stored.get('content'))?.descendants((node) => {
         if (node.type.name === 'heading') headings.push(node);
@@ -3085,8 +3085,8 @@ describe('DOCE-COLLAB-6.9 DOCE-COLLAB-7.2 stored texts in a guarded room', () =>
       room.doc.get('content').setAttr('values.other', 5);
       await room.provider.whenStored();
       expect(room.provider.getState().refusal).toBe('unauthorized-write');
-      const stored = new Y.Doc();
-      Y.applyUpdate(stored, room.handle.snapshot());
+      const stored = new Doc();
+      applyUpdate(stored, room.handle.snapshot());
       expect(readContent(schema, stored.get('content'))?.attrs.values).toEqual(values);
     } finally {
       await room.close();
@@ -3102,8 +3102,8 @@ describe('DOCE-COLLAB-6.9 DOCE-COLLAB-7.2 stored texts in a guarded room', () =>
       room.doc.get('content').setAttr('values', { 'document.name': 'Whole' });
       await room.provider.whenStored();
       expect(room.provider.getState().refusal).toBe('unauthorized-write');
-      const stored = new Y.Doc();
-      Y.applyUpdate(stored, room.handle.snapshot());
+      const stored = new Doc();
+      applyUpdate(stored, room.handle.snapshot());
       expect(stored.get('content').getAttr('values')).toBeUndefined();
       expect(readContent(schema, stored.get('content'))?.attrs.values).toEqual(values);
     } finally {
@@ -3206,7 +3206,7 @@ describe('DOCE-SUGGESTIONS-4.6 DOCE-COLLAB-7.2 two writers’ formatting in a gu
     if (!tr) throw new Error('Unsupported proposal.');
     return state.apply(tr);
   };
-  const formatChanges = (doc: Y.Doc) => {
+  const formatChanges = (doc: Doc) => {
     const held = readContent(schema, doc.get('content'));
     const found: string[] = [];
     held?.descendants((node) => {
@@ -3490,7 +3490,7 @@ describe('DOCE-COLLAB-7.2 DOCE-SUGGESTIONS-1.15 what stays refused around anothe
       state.apply(state.tr.insert(place(state.doc), schema.text('N', marks(state.doc))));
   const insideGrace = (doc: ProseMirrorNode) => at(doc, 'GRACE') + 2;
   const afterGrace = (doc: ProseMirrorNode) => at(doc, 'beta');
-  const textOf = (doc: Y.Doc) => readContent(schema, doc.get('content'))?.textContent;
+  const textOf = (doc: Doc) => readContent(schema, doc.get('content'))?.textContent;
 
   it('admits plain text typed right after it from a writer who may edit, not that text added to it', async () => {
     const plain = await setup({ seeded, granted: editOnly });

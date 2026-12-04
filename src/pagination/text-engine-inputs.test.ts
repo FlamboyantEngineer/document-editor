@@ -1,6 +1,5 @@
 import { readdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -332,10 +331,7 @@ describe('the pages engine and its inputs', () => {
   });
 
   it('DOCE-PAGINATION-11.1 lays out every block of the stored documents, none left without room', () => {
-    const documents = join(
-      dirname(fileURLToPath(import.meta.url)),
-      '../../test/fixtures/documents',
-    );
+    const documents = join(import.meta.dirname, '../../test/fixtures/documents');
     const names = readdirSync(documents).filter((name) => name.endsWith('.json'));
     const reasons = new Set<string>();
     let laid = 0;

@@ -11,7 +11,7 @@ import { copyFileSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { flag } from '@flamboyantengineer/ui-components/tooling/lib/script.mjs';
-import * as esbuild from 'esbuild';
+import { build as esbuildBuild, context as esbuildContext } from 'esbuild';
 import { labsDir, labSourceDir, listLabSources } from './lib/labs.mjs';
 
 const outdir = join(labsDir, 'build');
@@ -113,10 +113,10 @@ const workerOptions = {
 const builds = [options, bootOptions, workerOptions];
 
 if (watch) {
-  const contexts = await Promise.all(builds.map((build) => esbuild.context(build)));
+  const contexts = await Promise.all(builds.map((build) => esbuildContext(build)));
   await Promise.all(contexts.map((context) => context.watch()));
   console.log(`Watching ${String(labs.length)} labs.`);
 } else {
-  await Promise.all(builds.map((build) => esbuild.build(build)));
+  await Promise.all(builds.map((build) => esbuildBuild(build)));
   console.log(`Built ${String(labs.length)} labs into labs/build/.`);
 }
