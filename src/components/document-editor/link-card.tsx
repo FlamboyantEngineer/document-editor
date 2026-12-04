@@ -1,7 +1,7 @@
 // The card under a link in an edited document: its address, with Open, Edit and Remove. It shows
 // while the caret is in the link and focus in the document, or while the pointer rests on the link
 // or on the card. It never takes focus as it shows; Alt+F10 moves focus into it and Escape hides it
-// until the caret leaves the link, focus back in the document.
+// until neither the caret nor the pointer is on the link, focus back in the document.
 
 import { EditGlyph, ExternalLinkGlyph, UnlinkGlyph } from '@flamboyantengineer/ui-components/core';
 import { FloatingToolbar } from '@flamboyantengineer/ui-components/floating-toolbar';
@@ -199,11 +199,13 @@ function useCardLink(
   const { focused, pressing } = useDocumentFocus(view);
   const [inside, setInside] = useState(false);
   const [dismissed, setDismissed] = useState<string | null>(null);
-  // Escape hides the card until the caret leaves the link.
-  if (dismissed !== null && dismissed !== keyOf(caret)) setDismissed(null);
   const hoveredLink = view && hovered ? linkOfElement(view, hovered) : null;
-  const atCaret = (focused || inside) && !pressing && dismissed !== keyOf(caret) ? caret : null;
-  return { link: hoveredLink ?? atCaret, setInside, setDismissed };
+  // Escape hides the card until neither the caret nor the pointer is on the link it showed.
+  const hidden = (each: LinkRange | null) => each !== null && keyOf(each) === dismissed;
+  if (dismissed !== null && !hidden(caret) && !hidden(hoveredLink)) setDismissed(null);
+  const atCaret = (focused || inside) && !pressing && !hidden(caret) ? caret : null;
+  const link = (hidden(hoveredLink) ? null : hoveredLink) ?? atCaret;
+  return { link, setInside, setDismissed };
 }
 
 /**
@@ -230,7 +232,7 @@ export const DocumentLinkCard = memo(function DocumentLinkCard({
     [view, shown, from, to, href, labels, links],
   );
   const trigger = useMemo(() => ({ current: view?.dom ?? null }), [view]);
-  const onEscape = useMemo(() => () => setDismissed(keyOf(caret)), [caret, setDismissed]);
+  const onEscape = useMemo(() => () => setDismissed(key), [key, setDismissed]);
   useCardKeys(caret && key === keyOf(caret) ? view : null, row, onEscape);
   if (!labels || !view) return null;
   return (
@@ -249,7 +251,7 @@ export const DocumentLinkCard = memo(function DocumentLinkCard({
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setInside(false);
       }}
       onDismiss={() => {
-        setDismissed(keyOf(caret));
+        setDismissed(key);
         setInside(false);
         view.focus();
       }}

@@ -156,6 +156,9 @@ test.describe('link card', () => {
     await link.click();
     await expect(card(page)).toBeVisible();
     await expect(card(page)).toContainText(ADDRESS);
+    // The pointer stays on the link past the hover delay, so the card is also the hovered one,
+    // which Escape hides as well.
+    await page.waitForTimeout(600);
     await page.keyboard.press('Alt+F10');
     await expect(card(page).getByRole('button', { name: 'Open link' })).toBeFocused();
     const opened = context.waitForEvent('page');
