@@ -42,8 +42,13 @@ export interface FigureLabels {
   /** Names the figure dialog's preview of the image, and what it shows before there is one. */
   readonly figurePreview: string;
   readonly figurePreviewEmpty: string;
-  /** Under the upload control: the largest image an upload takes; and a file refused for it. */
-  readonly uploadLimit: (maxBytes: number) => string;
+  /**
+   * Under the upload control: the kinds of image it takes and, when the host limits it, the
+   * largest; and a file refused for its size.
+   */
+  readonly uploadLimit: (maxBytes: number | undefined) => string;
+  /** Names the figure dialog's group of an image's sources: an upload, the host's, an address. */
+  readonly figureSources: string;
   readonly uploadTooLarge: (maxBytes: number) => string;
   /** A file whose natural size its bytes do not give: another format, damaged, or an SVG without one. */
   readonly imageUnreadable: (name: string) => string;
@@ -101,7 +106,11 @@ export const DEFAULT_FIGURE_LABELS: FigureLabels = {
   },
   figurePreview: 'Preview',
   figurePreviewEmpty: 'The image shows here once it is chosen.',
-  uploadLimit: (maxBytes) => `Up to ${sizeOf(maxBytes)}.`,
+  uploadLimit: (maxBytes) =>
+    maxBytes === undefined
+      ? 'PNG, JPEG, SVG or GIF.'
+      : `PNG, JPEG, SVG or GIF, up to ${sizeOf(maxBytes)}.`,
+  figureSources: 'Image source',
   uploadTooLarge: (maxBytes) =>
     `The image is larger than ${sizeOf(maxBytes)}, the most an upload takes.`,
   imageUnreadable: (name) =>

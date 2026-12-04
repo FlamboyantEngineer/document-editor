@@ -208,7 +208,7 @@ describe('Figure upload', () => {
         assets={assets}
       />,
     );
-    expect(screen.getByText('Up to 2 KB.')).toBeInTheDocument();
+    expect(screen.getByText('PNG, JPEG, SVG or GIF, up to 2 KB.')).toBeInTheDocument();
     const input = document.querySelector<HTMLInputElement>('input[type="file"]');
     if (!input) throw new Error('The upload input is missing.');
     await user.upload(input, new File([new Uint8Array(4096)], 'big.png', { type: 'image/png' }));
