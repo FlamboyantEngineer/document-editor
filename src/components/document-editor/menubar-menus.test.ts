@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
 import { createEditLock } from '../../engine/index.js';
+import type { EditorZoom } from './document-status-bar.js';
 import { createEditorContext } from './editor-context.js';
 import { DEFAULT_EDITOR_LABELS } from './editor-labels.js';
 import { menubarMenus } from './menubar-menus.js';
@@ -32,7 +33,7 @@ function editItems(editable: boolean) {
 const linedUp = (entries: readonly MenuEntry[]) =>
   entries.every((entry) => entry.type === 'separator' || 'icon' in entry || entry.inset === true);
 
-function zoomEntries(value: number, levels: readonly number[]) {
+function zoomEntries(value: number, levels: readonly number[], fit?: EditorZoom['fit']) {
   const onChange = vi.fn<(zoom: number) => void>();
   const context = createEditorContext(null, EditorState.create({ schema: documentSchema }), {
     editable: true,
@@ -42,7 +43,7 @@ function zoomEntries(value: number, levels: readonly number[]) {
     view: null,
     groups: [],
     openFind: null,
-    zoom: { value, onChange, levels },
+    zoom: { value, onChange, levels, fit },
   });
   const entries = menus.find((menu) => menu.id === 'view')?.entries(context) ?? [];
   const entry = (id: string) => {
@@ -50,7 +51,12 @@ function zoomEntries(value: number, levels: readonly number[]) {
     if (!found || !('onAction' in found)) throw new Error(`No ${id} entry.`);
     return found;
   };
-  return { onChange, zoomIn: entry('zoom-in'), zoomOut: entry('zoom-out') };
+  return {
+    onChange,
+    zoomIn: entry('zoom-in'),
+    zoomOut: entry('zoom-out'),
+    fitWidth: entries.find((candidate) => candidate.id === 'zoom-fit-width'),
+  };
 }
 
 describe('menubarMenus', () => {
@@ -70,6 +76,15 @@ describe('menubarMenus', () => {
     const ids = menus.flatMap((menu) => menu.entries(context).map((entry) => entry.id));
     expect(ids).not.toContain('layout-page');
     expect(ids).not.toContain('layout-web');
+  });
+
+  it('DOCE-EDITOR-6.39 offers Fit width while the reader can fit the zoom', () => {
+    const onFit = vi.fn();
+    const { fitWidth } = zoomEntries(37, [50, 100], onFit);
+    expect(fitWidth).toMatchObject({ label: 'Fit width' });
+    if (fitWidth && 'onAction' in fitWidth) fitWidth.onAction?.();
+    expect(onFit).toHaveBeenCalledTimes(1);
+    expect(zoomEntries(100, [50, 100]).fitWidth).toBeUndefined();
   });
 
   it('DOCE-EDITOR-6.4 disables zooming past the first and last level', () => {

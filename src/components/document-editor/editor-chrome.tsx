@@ -281,25 +281,30 @@ export function EditorTypedMenus({ props, view, menuKeys, templateStyle }: Chrom
   );
 }
 
+// What the zoom the bars offer is made of.
+type ZoomSources = Pick<
+  DocumentEditorProps,
+  'zoom' | 'onZoomChange' | 'zoomLevels' | 'onZoomFitChange' | 'layout'
+>;
+
 // The zoom the status bar and the menubar offer, while the reader can zoom.
 function editorZoom({
   zoom = 100,
   onZoomChange: onChange,
   zoomLevels = ZOOM_LEVELS,
-}: Pick<DocumentEditorProps, 'zoom' | 'onZoomChange' | 'zoomLevels'>): EditorZoom | null {
+  onZoomFitChange,
+  layout = 'page',
+}: ZoomSources): EditorZoom | null {
   if (!onChange) return null;
-  return { value: zoom, onChange, levels: zoomLevels };
+  const fit = onZoomFitChange && layout === 'page' ? () => onZoomFitChange('width') : undefined;
+  return { value: zoom, onChange, levels: zoomLevels, fit };
 }
 
 // The zoom as `editorZoom`, the same while its values are.
-function useEditorZoom({
-  zoom,
-  onZoomChange,
-  zoomLevels,
-}: Pick<DocumentEditorProps, 'zoom' | 'onZoomChange' | 'zoomLevels'>) {
+function useEditorZoom({ zoom, onZoomChange, zoomLevels, onZoomFitChange, layout }: ZoomSources) {
   return useMemo(
-    () => editorZoom({ zoom, onZoomChange, zoomLevels }),
-    [zoom, onZoomChange, zoomLevels],
+    () => editorZoom({ zoom, onZoomChange, zoomLevels, onZoomFitChange, layout }),
+    [zoom, onZoomChange, zoomLevels, onZoomFitChange, layout],
   );
 }
 

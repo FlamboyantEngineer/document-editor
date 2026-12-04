@@ -4,7 +4,7 @@
 // finding and replacing, the layouts, the zoom and the tools. The host adds entries to any menu, or
 // a menu of its own, and arranges them.
 
-import { TableGlyph } from '@flamboyantengineer/ui-components/core';
+import { FitWidthGlyph, TableGlyph } from '@flamboyantengineer/ui-components/core';
 import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
 import { findNextZoomLevel } from '@flamboyantengineer/ui-components/zoom-control';
 import {
@@ -189,6 +189,16 @@ function zoomEntries(zoom: EditorZoom, context: EditorContext): MenuEntry[] {
       shortcut: shortcutLabel(shortcuts, 'zoom-reset'),
       onAction: () => zoom.onChange(100),
     },
+    ...(zoom.fit
+      ? [
+          {
+            id: 'zoom-fit-width',
+            label: labels.zoomFitWidth,
+            icon: FitWidthGlyph,
+            onAction: zoom.fit,
+          },
+        ]
+      : []),
   ];
 }
 

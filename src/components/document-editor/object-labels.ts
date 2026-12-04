@@ -149,6 +149,8 @@ export interface ObjectLabels {
   readonly zoomIn: string;
   readonly zoomOut: string;
   readonly zoomReset: string;
+  /** Fits the zoom to the pages' width, in the zoom control's menu and the View menu. */
+  readonly zoomFitWidth: string;
   readonly webLayout: string;
   /** Names the layout buttons together. */
   readonly layout: string;
@@ -308,6 +310,7 @@ export const DEFAULT_OBJECT_LABELS: ObjectLabels = {
   zoomIn: 'Zoom in',
   zoomOut: 'Zoom out',
   zoomReset: 'Actual size',
+  zoomFitWidth: 'Fit width',
   webLayout: 'Web view',
   layout: 'Layout',
 };

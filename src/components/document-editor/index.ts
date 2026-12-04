@@ -83,4 +83,5 @@ export type { DocumentComparison, DocumentLayout } from './use-document-layout.j
 export { EDITOR_COUNTS, EDITOR_LAYOUT_PASS, EDITOR_MEASURES } from './use-editor-telemetry.js';
 export type { ContentChangeCause, DocumentEditorNotifications } from './use-host-events.js';
 export { contentChangeCause, isContentChange } from './use-host-events.js';
+export type { EditorViewProps, ZoomFit } from './view-props.js';
 export type { VisibleElement, VisiblePage } from './visible-elements.js';

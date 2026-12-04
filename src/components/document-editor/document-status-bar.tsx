@@ -40,7 +40,12 @@ export interface EditorZoom {
   readonly onChange: (zoom: number) => void;
   /** In percent, ascending. */
   readonly levels: readonly number[];
+  /** Fitting the zoom to the pages' width, while the reader can (`onZoomFitChange`, on pages). */
+  readonly fit?: (() => void) | undefined;
 }
+
+// The zoom control's preset that fits the pages' width.
+const FIT_WIDTH = 'fit-width';
 
 /** The zoom levels the reader steps through by default, in percent. */
 export const ZOOM_LEVELS = [50, 75, 100, 125, 150] as const;
@@ -141,6 +146,10 @@ function editorItems({
           value={zoom.value}
           resetValue={100}
           onChange={zoom.onChange}
+          presets={
+            zoom.fit ? [...zoom.levels, { id: FIT_WIDTH, label: labels.zoomFitWidth }] : undefined
+          }
+          onPresetAction={zoom.fit}
         />
       ),
     });
