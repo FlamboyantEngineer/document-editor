@@ -199,4 +199,22 @@ describe('DocumentStatusBar', () => {
     );
     expect(screen.queryByRole('button', { name: 'Zoom presets' })).not.toBeInTheDocument();
   });
+
+  it('DOCE-EDITOR-4.32 makes the reading mode the control that switches back, while the host offers modes', async () => {
+    const user = userEvent.setup();
+    const onModeChange = vi.fn();
+    const { container, rerender } = render(
+      <Harness statusBar editable={false} onModeChange={onModeChange} />,
+    );
+    const item = () => container.querySelector('[data-status="mode"]');
+    await user.click(await screen.findByRole('button', { name: /Reading/ }));
+    await user.click(screen.getByRole('menuitemcheckbox', { name: /Editing/ }));
+    expect(onModeChange).toHaveBeenCalledWith('edit');
+    rerender(<Harness statusBar onModeChange={onModeChange} />);
+    expect(item()).toHaveTextContent('Editing');
+    expect(item()?.querySelector('button')).toBeNull();
+    rerender(<Harness statusBar editable={false} />);
+    expect(item()).toHaveTextContent('Reading');
+    expect(item()?.querySelector('button')).toBeNull();
+  });
 });

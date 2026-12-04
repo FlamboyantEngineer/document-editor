@@ -209,4 +209,24 @@ describe('the dialog the editor shows', () => {
       'https://example.com/latex',
     );
   });
+
+  it('DOCE-EDITOR-4.5 writes an example at the caret of the source and inserts with Mod-Enter', async () => {
+    const user = userEvent.setup();
+    render(<Harness editable />);
+    await user.click(screen.getByRole('button', { name: 'Open math' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Display math' });
+    const source = within(dialog).getByRole('textbox', { name: 'LaTeX' });
+    await user.type(source, 'y = ');
+    await user.click(within(dialog).getByRole('button', { name: /^Fraction/ }));
+    expect(source).toHaveValue('y = \\frac{a}{b}');
+    // The caret follows the example, in the source, so typing goes on after it.
+    expect(source).toHaveFocus();
+    await user.type(source, ' + 1');
+    expect(source).toHaveValue('y = \\frac{a}{b} + 1');
+    await user.keyboard('{Control>}{Enter}{/Control}');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Display math' })).not.toBeInTheDocument(),
+    );
+    expect(document.querySelector('.de-math[data-display]')).not.toBeNull();
+  });
 });

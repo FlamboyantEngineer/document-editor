@@ -384,6 +384,38 @@ describe('projection map', { timeout: 30_000 }, () => {
     expect(undone?.projection.eq(doc)).toBe(true);
   });
 
+  it('DOCE-PAGINATION-7.9 keeps the same mapping through marks over every block, and maps exactly', () => {
+    const bold = documentSchema.marks.strong?.create();
+    if (!bold) throw new Error('No strong mark');
+    const pages = ['Alpha beta', 'Gamma delta', 'Epsilon zeta'].map((text) =>
+      create('page', null, [
+        create('page_header', null, [create('paragraph', null, 'Header')]),
+        create('page_content', null, [
+          create('paragraph', null, text),
+          create('paragraph', null, `${text} again`),
+        ]),
+        create('page_footnotes', null),
+        create('page_footer', null, [create('paragraph', null, 'Footer')]),
+      ]),
+    );
+    const doc = create('doc', null, [create('page_section', null, pages)]);
+    const map = createProjectionMap(doc);
+    const change = new Transform(map.canonical).addMark(0, map.canonical.content.size, bold);
+    expect(change.steps.length).toBeGreaterThan(3);
+    let mirrored: ProjectionMap = map;
+    for (const [index, step] of change.steps.entries()) {
+      const next = mirrored.mirror(step, change.docs[index + 1] ?? change.doc);
+      if (!next) throw new Error('Formatting did not mirror');
+      mirrored = next.map;
+    }
+    // Marks move no position: the map runs through as many step maps as before.
+    expect(mirrored.length).toBe(map.length);
+    for (let pos = 0; pos <= map.canonical.content.size; pos += 1) {
+      expect(mirrored.toProjection(pos)).toBe(map.toProjection(pos));
+    }
+    expect(textOf(mirrored.projection)).toBe(textOf(doc));
+  });
+
   it.each(['inside the replacement', 'after the replacement'] as const)(
     'DOCE-PAGINATION-7.9 preserves the browser selection %s when an edit echoes across a page break',
     (where) => {

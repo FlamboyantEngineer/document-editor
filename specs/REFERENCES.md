@@ -20,7 +20,7 @@ Verification: `src/engine/references.test.ts`, `e2e/references.spec.ts`
 
 ### DOCE-REFERENCES-1.3 - Following the target
 
-After each change, `createReferences({ template })` shall bring every internal reference up to date, out of the undo history (`updateReferences`): its text as its target reads now, or, when the target is gone, marked broken with its text kept, telling the host the targets whose references became broken (`onBroken`). A click on an internal reference, in a read document or an edited one, with or without Ctrl or Cmd, takes the reader to its target, scrolling the target's element, a figure's, table's or code block's caption included, smoothly to the start of the view (`revealElement`; a stylesheet's `scroll-margin-top` keeps it just below the view's top); a Shift or Alt click, which extends or adjusts the selection, does not.
+After each change, `createReferences({ template })` shall bring every internal reference up to date, out of the undo history (`updateReferences`): its text as its target reads now, or, when the target is gone, marked broken with its text kept, telling the host the targets whose references became broken (`onBroken`). A click on an internal reference in a read document, or a Ctrl or Cmd click in an edited one (DOCE-EDITOR-3.10), takes the reader to its target, scrolling the target's element, a figure's, table's or code block's caption included, smoothly to the start of the view (`revealElement`; a stylesheet's `scroll-margin-top` keeps it just below the view's top); a Shift or Alt click, which extends or adjusts the selection, does not.
 
 Implementation: `src/engine/references.ts`, `src/engine/reveal.ts`
 Verification: `src/engine/references.test.ts`, `e2e/references.spec.ts`

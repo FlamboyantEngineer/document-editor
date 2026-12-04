@@ -65,8 +65,8 @@ const hooks = createHooks('document-editor', ['body', 'content']);
 // Whether a link is in the document itself, rather than in the comments or the host's chrome.
 const inDocument = (link: Element) => link.closest(`.${hooks.slot('content').className}`) !== null;
 
-// A list of contents' citation rows open in an edited document too (DOCE-CONTENTS-2.11).
-const inContents = (link: Element) => link.closest('.de-contents') !== null;
+// In an edited document a Ctrl or Cmd click opens a link, as it follows every kind of link.
+const modified = (_link: Element, event: MouseEvent) => event.ctrlKey || event.metaKey;
 
 // The body's handlers: the held selection's; the links', which the browser never follows in place
 // of the host's page, and which a click opens in a read document (DOCE-EDITOR-3.10); and the
@@ -78,7 +78,7 @@ function useBodyHandlers(pointer: CommentRefs['commentPointerRef'], props: Docum
   const onLink = (event: ReactMouseEvent<HTMLElement>) =>
     followLinkClick(event.nativeEvent, {
       owner: event.currentTarget,
-      opens: editable ? inContents : () => true,
+      opens: editable ? modified : () => true,
       links,
       owns: inDocument,
     });

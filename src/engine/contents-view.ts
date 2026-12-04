@@ -113,7 +113,7 @@ export interface ContentsDrawing {
 /** What a list draws in a view, which takes the reader to an entry it chooses. */
 export interface Drawing extends ContentsDrawing {
   /** Takes the reader to the entry at an index of the rows the list shows now. */
-  readonly navigate: (index: number) => void;
+  readonly navigate: (index: number, event?: MouseEvent) => void;
 }
 
 /** How the layout engine laid a list's rows out, as a decoration hands it to the list's view. */
@@ -253,7 +253,7 @@ export function contentsParts(node: ProseMirrorNode, drawing: ContentsDrawing): 
 // A part as DOM, a row that takes the reader somewhere choosable with a click and the keys.
 function partElement(
   { tag, attrs, children, choose }: ContentsPart,
-  navigate: (index: number) => void,
+  navigate: (index: number, event?: MouseEvent) => void,
 ): HTMLElement {
   const element = document.createElement(tag);
   for (const [name, value] of Object.entries(attrs)) element.setAttribute(name, value);
@@ -261,7 +261,10 @@ function partElement(
     ...children.map((child) => (typeof child === 'string' ? child : partElement(child, navigate))),
   );
   if (attrs['data-choosable'] !== undefined) {
-    chooseEntryWith(element, choose === undefined ? null : () => navigate(choose));
+    chooseEntryWith(
+      element,
+      choose === undefined ? null : (event?: MouseEvent) => navigate(choose, event),
+    );
     element.tabIndex = Number(attrs.tabindex);
   }
   return element;

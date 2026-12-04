@@ -49,7 +49,7 @@ export interface LinkClick {
   /** The element the click is handled on; a link outside it is not followed. */
   readonly owner: Element;
   /** Whether a click opens the link; while it does not, the click opens nothing. */
-  readonly opens: (link: Element) => boolean;
+  readonly opens: (link: Element, event: MouseEvent) => boolean;
   readonly links?: LinkAdapter | undefined;
   /** Whether the link is one this handler follows. */
   readonly owns: (link: Element) => boolean;
@@ -64,6 +64,6 @@ export function followLinkClick(event: MouseEvent, { owner, opens, links, owns }
   const link = isElement(event.target) ? event.target.closest('a[href]') : null;
   if (!link || !owner.contains(link) || !owns(link)) return;
   event.preventDefault();
-  if (event.button <= 1 && opens(link))
+  if (event.button <= 1 && opens(link, event))
     openLink({ owner, links }, link.getAttribute('href'), event);
 }

@@ -95,7 +95,7 @@ describe('menubarMenus', () => {
     expect(zoomOut.isDisabled).toBe(false);
   });
 
-  it('DOCE-EDITOR-4.10 says why the text styles and the table cannot be used, locked or read', () => {
+  it('DOCE-EDITOR-4.10 DOCE-EDITOR-4.32 says why the text styles and the table cannot be used where locked, and leaves Insert and Format out while reading', () => {
     const locked = EditorState.create({
       schema: documentSchema,
       plugins: [createEditLock({ isLocked: () => true })],
@@ -119,18 +119,29 @@ describe('menubarMenus', () => {
           .find((each) => each.id === id);
       return [entry('format', 'text-style'), entry('insert', 'insert-table')];
     };
-    for (const [state, editable, reason] of [
-      [locked, true, DEFAULT_EDITOR_LABELS.reasonLocked],
-      [plain, false, DEFAULT_EDITOR_LABELS.reasonReading],
-    ] as const) {
-      for (const entry of entriesOf(state, editable)) {
-        expect(entry).toMatchObject({
-          isDisabled: true,
-          focusableWhenDisabled: true,
-          description: reason,
-        });
-      }
+    for (const entry of entriesOf(locked, true)) {
+      expect(entry).toMatchObject({
+        isDisabled: true,
+        focusableWhenDisabled: true,
+        description: DEFAULT_EDITOR_LABELS.reasonLocked,
+      });
     }
+    const reading = createEditorContext(null, plain, {
+      editable: false,
+      labels: DEFAULT_EDITOR_LABELS,
+    });
+    const menus = menubarMenus(reading, { view: null, groups: [], openFind: null, zoom: null });
+    expect(menus.map((menu) => menu.id)).not.toContain('insert');
+    expect(menus.map((menu) => menu.id)).not.toContain('format');
+    // A host's entries keep their menu while reading.
+    const hosted = menubarMenus(
+      reading,
+      { view: null, groups: [], openFind: null, zoom: null },
+      { items: [{ menu: 'insert', entries: () => [{ id: 'host-note', label: 'Note' }] }] },
+    );
+    expect(hosted.find((menu) => menu.id === 'insert')?.entries(reading)).toMatchObject([
+      { id: 'host-note' },
+    ]);
   });
 
   it('DOCE-EDITOR-4.10 offers the clipboard, finding and replacing in Edit, labels lined up', () => {

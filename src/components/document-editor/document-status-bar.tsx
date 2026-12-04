@@ -12,6 +12,7 @@ import { ZoomControl } from '@flamboyantengineer/ui-components/zoom-control';
 import { memo, type ReactNode } from 'react';
 import { createHooks } from '../../utils/hooks.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
+import { ModeStatus, type ShellFeatures } from './mode-controls.js';
 import { ConnectionStatusItem, type EditorSession, SaveStatusItem } from './save-status-item.js';
 import { LayoutToggle } from './status-controls.js';
 import { useStatusFit } from './status-fit.js';
@@ -89,6 +90,8 @@ interface DocumentStatusBarProps {
   session?: EditorSession | undefined;
   /** The document's zoom and how the reader changes it, when they can. */
   zoom?: EditorZoom | null;
+  /** The modes the host offers, which the mode item then switches while reading or commenting. */
+  shell?: ShellFeatures | undefined;
   /** Switches the layout, which the bar then offers. */
   onLayoutChange?: ((layout: DocumentLayout) => void) | undefined;
   className?: string | undefined;
@@ -100,6 +103,7 @@ function editorItems({
   layout,
   session,
   zoom,
+  shell,
   onLayoutChange,
 }: DocumentStatusBarProps): StatusBarItem[] {
   const items: StatusBarItem[] = [
@@ -115,7 +119,11 @@ function editorItems({
         </>
       ),
     },
-    { id: 'mode', side: 'start', content: <DocumentModeStatus /> },
+    {
+      id: 'mode',
+      side: 'start',
+      content: shell?.onModeChange ? <ModeStatus features={shell} /> : <DocumentModeStatus />,
+    },
   ];
   if (session?.connection) {
     const content = (

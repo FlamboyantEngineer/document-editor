@@ -168,6 +168,30 @@ function MarkupMenu({ features }: { readonly features: ShellFeatures }) {
 }
 
 /**
+ * The status bar's mode while the host offers the modes: the mode's name, and while the reader
+ * reads or comments, a menu of the modes under it, so the control that left editing is where they
+ * read it (DOCE-EDITOR-4.32).
+ */
+export function ModeStatus({ features }: { readonly features: ShellFeatures }) {
+  const shown = useEditorPart(selectMode, sameMode);
+  if (!shown) return null;
+  const { mode, labels } = shown;
+  const label = labels[MODE_LABELS[mode]];
+  if (mode === 'edit' || mode === 'suggest') return <span>{label}</span>;
+  return (
+    <DropdownMenu
+      data-item="mode-status"
+      size="sm"
+      variant="ghost"
+      label={label}
+      triggerLabel={`${labels.editingModeControl} ${label}`}
+      placement="top start"
+      items={modeEntries(shown, features)}
+    />
+  );
+}
+
+/**
  * The other people in the document, then the mode and markup menus, each showing what it chose,
  * while the host offers it (DOCE-COLLAB-1.3).
  */

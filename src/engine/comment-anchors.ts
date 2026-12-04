@@ -117,11 +117,12 @@ function updateIndex(index: AnchorIndex, tr: Transaction): AnchorIndex {
   if (!tr.steps.every(isKnown)) return buildIndex(tr.doc);
   const touched = changedRanges([tr], stepSpan);
   const blocks = new Map<number, ProseMirrorNode>();
+  // A change over much of the document, such as replacing it or marking it all, is as quick to
+  // scan whole; known once that many blocks are found, before each of its ranges is resolved.
   for (const range of touched) {
     for (const [at, block] of blocksIn(tr.doc, range)) blocks.set(at, block);
+    if (blocks.size > rescanLimit) return buildIndex(tr.doc);
   }
-  // A change over much of the document, such as replacing it, is as quick to scan whole.
-  if (blocks.size > rescanLimit) return buildIndex(tr.doc);
   // A stretch in a scanned block, or one a change spread over several blocks, is scanned again.
   const scanned = [...blocks].map(([at, block]) => ({ from: at, to: at + block.content.size }));
   const next = new Map<string, IndexedRange[]>();

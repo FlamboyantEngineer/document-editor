@@ -1,6 +1,7 @@
 // The math dialog's sheet of common math, each example named beside its LaTeX, and a link to the
-// full LaTeX math reference.
+// full LaTeX math reference. Pressing an example writes its LaTeX into the source at its caret.
 
+import { Button } from '@flamboyantengineer/ui-components/button';
 import { Link } from '@flamboyantengineer/ui-components/link';
 import type { DocumentEditorLabels } from './editor-labels.js';
 import type { MathExample } from './math-labels.js';
@@ -18,20 +19,33 @@ const MATH_EXAMPLES: readonly (readonly [MathExample, string])[] = [
   ['greek', '\\alpha, \\beta, \\pi'],
 ];
 
-/** A short cheat sheet of common math under the preview, and a link to the full LaTeX reference. */
-export function MathCheatSheet({ labels }: { labels: DocumentEditorLabels }) {
+/**
+ * A short cheat sheet of common math under the preview, each example a button that writes its
+ * LaTeX at the source's caret, and a link to the full LaTeX reference.
+ */
+export function MathCheatSheet({
+  labels,
+  onInsert,
+}: {
+  labels: DocumentEditorLabels;
+  onInsert: (latex: string) => void;
+}) {
   return (
     <section className="de-math-help" aria-label={labels.mathCheatSheet}>
-      <dl className="de-math-help__examples">
+      <ul className="de-math-help__examples">
         {MATH_EXAMPLES.map(([name, latex]) => (
-          <div key={name} className="de-math-help__example">
-            <dt>{labels.mathExamples[name]}</dt>
-            <dd>
+          <li key={name}>
+            <Button
+              className="de-math-help__example"
+              variant="bare"
+              onPress={() => onInsert(latex)}
+            >
+              <span className="de-math-help__name">{labels.mathExamples[name]}</span>
               <code>{latex}</code>
-            </dd>
-          </div>
+            </Button>
+          </li>
         ))}
-      </dl>
+      </ul>
       <Link href={labels.mathReferenceHref} isExternal>
         {labels.mathReference}
       </Link>

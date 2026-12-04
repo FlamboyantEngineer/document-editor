@@ -64,6 +64,59 @@ function movesNothing(map: StepMap): boolean {
   return !moves;
 }
 
+// What the moving steps from one on reach, each in the document it applies to: the least start of
+// what they replace, the greatest end, and whether every one replaces a range by one of its size,
+// which leaves every position outside it in place.
+interface Reach {
+  readonly start: number;
+  readonly end: number;
+  readonly sameSize: boolean;
+}
+
+function reachOf(map: StepMap): Reach {
+  let start = Infinity;
+  let end = -Infinity;
+  let sameSize = true;
+  map.forEach((...range: number[]) => {
+    const [oldStart = 0, oldEnd = 0, newStart = 0, newEnd = 0] = range;
+    start = Math.min(start, oldStart);
+    end = Math.max(end, oldEnd);
+    sameSize &&= oldEnd > oldStart && newEnd - newStart === oldEnd - oldStart;
+  });
+  return { start, end, sameSize };
+}
+
+// The reach of each suffix of the moving steps: a range before all of them, or after all of them
+// when none changes a size, keeps its place through every one, so it is not mapped one by one. A
+// layout that patches thousands of blocks from the last would map each block's range through every
+// patch before it otherwise.
+function suffixReaches(moving: readonly { readonly map: StepMap }[]): Reach[] {
+  const reaches: Reach[] = [];
+  let next: Reach = { start: Infinity, end: -Infinity, sameSize: true };
+  for (let index = moving.length - 1; index >= 0; index -= 1) {
+    const own = reachOf((moving[index] as { readonly map: StepMap }).map);
+    next = {
+      start: Math.min(own.start, next.start),
+      end: Math.max(own.end, next.end),
+      sameSize: own.sameSize && next.sameSize,
+    };
+    reaches[index] = next;
+  }
+  return reaches;
+}
+
+// The first moving step after the step at `index`.
+function firstAfter(moving: readonly { readonly index: number }[], index: number): number {
+  let low = 0;
+  let high = moving.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if ((moving[middle] as { readonly index: number }).index <= index) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}
+
 /**
  * The ranges of the last transaction's document that a run of transactions changed: replaced,
  * inserted, marked or given attributes, one for each range a step changed (`rangesOf`, by default
@@ -79,13 +132,21 @@ export function changedRanges(
     const map = step.getMap();
     return movesNothing(map) ? [] : [{ index, map }];
   });
+  const reaches = suffixReaches(moving);
   return steps.flatMap((step, index) =>
     rangesOf(step).map((range) => {
       let { from, to } = range;
-      for (const later of moving) {
-        if (later.index <= index) continue;
-        from = later.map.map(from, -1);
-        to = later.map.map(to, 1);
+      const first = firstAfter(moving, index);
+      const reach = reaches[first];
+      const low = Math.min(from, to);
+      const high = Math.max(from, to);
+      if (!reach || high < reach.start || (reach.sameSize && low >= reach.end)) {
+        return { from, to: Math.max(from, to) };
+      }
+      for (let at = first; at < moving.length; at += 1) {
+        const { map } = moving[at] as { readonly map: StepMap };
+        from = map.map(from, -1);
+        to = map.map(to, 1);
       }
       return { from, to: Math.max(from, to) };
     }),
@@ -105,27 +166,63 @@ export function replacedEnds(transactions: readonly Transaction[]): number[] {
   });
 }
 
+// Ranges sorted by start, those that overlap or touch made one: a node overlaps the union exactly
+// when it overlaps one of them.
+function unionOf(ranges: readonly ChangedRange[]): ChangedRange[] {
+  const sorted = [...ranges].sort((a, b) => a.from - b.from);
+  const union: ChangedRange[] = [];
+  for (const range of sorted) {
+    const last = union[union.length - 1];
+    if (last && range.from <= last.to)
+      union[union.length - 1] = { from: last.from, to: Math.max(last.to, range.to) };
+    else union.push(range);
+  }
+  return union;
+}
+
+// Visits, in document order, each child of `parent.node` (whose content starts at `parent.start`) that overlaps
+// one of `ranges`, disjoint and in order, as `nodesBetween` would for each, and the children of
+// those it descends into.
+function visitOverlapping(
+  parent: { readonly node: ProseMirrorNode; readonly start: number },
+  ranges: readonly ChangedRange[],
+  visit: (node: ProseMirrorNode, pos: number) => boolean,
+): void {
+  const { node, start } = parent;
+  let first = 0;
+  let pos = start;
+  for (let index = 0; index < node.childCount && first < ranges.length; index += 1) {
+    const child = node.child(index);
+    const end = pos + child.nodeSize;
+    while (first < ranges.length && (ranges[first] as ChangedRange).to <= pos) first += 1;
+    let last = first;
+    while (last < ranges.length && (ranges[last] as ChangedRange).from < end) last += 1;
+    if (last > first && visit(child, pos) && child.content.size > 0) {
+      visitOverlapping({ node: child, start: pos + 1 }, ranges.slice(first, last), visit);
+    }
+    pos = end;
+  }
+}
+
 /**
  * Visits the nodes a run of transactions changed in the last one's document, and the nodes holding
- * them, as `nodesBetween` does, each once.
+ * them, as `nodesBetween` does, each once, in document order. The document is walked once for all
+ * the ranges, so a change of thousands of blocks does not walk from its start for each.
  */
 export function changedNodes(
   doc: ProseMirrorNode,
   transactions: readonly Transaction[],
   visit: (node: ProseMirrorNode, pos: number) => boolean,
 ): void {
-  const descendAt = new Map<number, boolean>();
-  for (const { from, to } of changedRanges(transactions)) {
+  const ranges = changedRanges(transactions).map(({ from, to }) => {
     const start = Math.max(0, Math.min(from, doc.content.size));
-    const end = Math.min(doc.content.size, Math.max(to, start + 1));
-    doc.nodesBetween(start, end, (node, pos) => {
-      const previous = descendAt.get(pos);
-      if (previous !== undefined) return previous;
-      const descend = visit(node, pos);
-      descendAt.set(pos, descend);
-      return descend;
-    });
-  }
+    return { from: start, to: Math.min(doc.content.size, Math.max(to, start + 1)) };
+  });
+  visitOverlapping(
+    { node: doc, start: 0 },
+    unionOf(ranges.filter(({ from, to }) => from < to)),
+    visit,
+  );
 }
 
 /**

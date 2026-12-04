@@ -536,4 +536,21 @@ describe('Inherited figure alignment', () => {
     await user.click(screen.getByRole('button', { name: 'Apply' }));
     expect(figureAttrs(view)).toMatchObject({ fileAssetId: 'wide', objectLayout: 'right' });
   });
+
+  it('DOCE-OBJECTS-1.4 groups the sources of an image and names the kinds of image in words', () => {
+    render(
+      <FigureDialog
+        view={editorView()}
+        labels={DEFAULT_EDITOR_LABELS}
+        onClose={() => {}}
+        assets={{ ...ASSETS, maxUploadBytes: 2 * 1024 * 1024 }}
+      />,
+    );
+    const sources = screen.getByRole('group', { name: 'Image source' });
+    expect(within(sources).getByRole('textbox', { name: 'Image address' })).toBeInTheDocument();
+    expect(within(sources).getByText(/^PNG, JPEG, SVG or GIF, up to 2 MB\.$/)).toBeInTheDocument();
+    expect(screen.queryByText('image/*')).not.toBeInTheDocument();
+    // The image's own fields follow the group, outside it.
+    expect(within(sources).queryByRole('textbox', { name: 'Caption' })).not.toBeInTheDocument();
+  });
 });
