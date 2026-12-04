@@ -3633,7 +3633,6 @@
   "src/model/schema/element-attributes.ts": {
     "anti-slop(no-runtime-typeof)": 1,
     "anti-slop(no-unknown-parameters)": 1,
-    "quality(no-conditional-empty-object-spread)": 3,
     "quality(no-known-value-widening)": 3,
     "quality(no-unknown-returns)": 1,
     "quality(no-unsafe-dictionary-type)": 2,
@@ -3901,9 +3900,6 @@
     "anti-slop(no-unknown-parameters)": 1,
     "quality(no-unknown-returns)": 1
   },
-  "src/pagination/forced-blocks.ts": {
-    "quality(no-conditional-empty-object-spread)": 3
-  },
   "src/pagination/forced-caret.ts": {
     "quality(no-chained-type-assertions)": 1,
     "typescript(no-unsafe-type-assertion)": 2
@@ -3937,7 +3933,6 @@
     "quality(no-conditional-empty-object-spread)": 1
   },
   "src/pagination/forced-sets.ts": {
-    "quality(no-conditional-empty-object-spread)": 3,
     "quality(no-known-value-widening)": 2
   },
   "src/pagination/graphemes.test.ts": {
@@ -4008,7 +4003,6 @@
     "unicorn(consistent-function-scoping)": 2
   },
   "src/pagination/numbered-text.ts": {
-    "quality(no-conditional-empty-object-spread)": 3,
     "quality(no-known-value-widening)": 1
   },
   "src/pagination/object-boxes.test.ts": {

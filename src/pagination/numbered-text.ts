@@ -5,7 +5,8 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { BlockTextLayout } from '../layout-engine/blocks/types.js';
 import type { ParagraphNumber } from '../layout-engine/numbers.js';
-import type { createTextLayout } from '../layout-engine/text-layout.js';
+import type { createTextLayout, TextBlockPlace } from '../layout-engine/text-layout.js';
+import type { Writable } from '../utils/writable.js';
 import type { InsertedTexts } from './inserted-texts.js';
 import type { DrawnLines } from './text-engine-types.js';
 
@@ -79,13 +80,12 @@ export function numberedText(
       // While a container is laid out for its drawn lines, a part a later part continues is laid
       // out with it (DOCE-PAGINATION-3.7).
       const next = recording.nextOf(node);
-      const result = text.layoutText(node, {
-        ...place,
-        ...(prefix ? { prefix } : {}),
-        number,
-        ...(words ? { inserted: words } : {}),
-        ...(next ? { next } : {}),
-      });
+      const numbered: Writable<TextBlockPlace> = { ...place };
+      if (prefix) numbered.prefix = prefix;
+      numbered.number = number;
+      if (words) numbered.inserted = words;
+      if (next) numbered.next = next;
+      const result = text.layoutText(node, numbered);
       const into = recording.recording();
       if (result.ok && into) {
         const justify = (place.align ?? text.typography(node, place.scope).align) === 'justify';

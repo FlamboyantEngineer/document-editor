@@ -3,7 +3,7 @@
 // view compares by identity, so a keystroke rebuilds only the sets on the path to what it changed.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import { Decoration, DecorationSet } from 'prosemirror-view';
+import { Decoration, type DecorationAttrs, DecorationSet } from 'prosemirror-view';
 import { shownTrees } from '../document/print-lines.js';
 import { printNodes, type PrintTree } from '../document/print-tree.js';
 import { insertedKey } from '../layout-engine/inserted-text.js';
@@ -93,6 +93,12 @@ export function topLevelBlockKey(
 
 // A break, or an indent, drawn among the words inserted at a position, such as a comparison's
 // deleted words (DOCE-PAGINATION-11.11): an empty element between two of them.
+// A decoration's attributes, with the style when there is one.
+function styled(attrs: DecorationAttrs, style: string | undefined): DecorationAttrs {
+  if (style) attrs.style = style;
+  return attrs;
+}
+
 function breakWidget(
   pos: number,
   mark: { side: number; class: string; style?: string | undefined },
@@ -186,18 +192,16 @@ export function blockSet(
     // a view draws an inline decoration only on text. A box on one, such as a page variable's, is
     // drawn on it too, with the marks on its range: the stylesheet draws its value in the box.
     if (atoms.get(from) === to)
-      return [
-        Decoration.node(from, to, {
-          class: attrs.class,
-          ...(attrs.style ? { style: attrs.style } : {}),
-        }),
-      ];
+      return [Decoration.node(from, to, styled({ class: attrs.class }, attrs.style))];
     return [
-      Decoration.inline(from, to, {
-        ...(inner || around ? { nodeName: 'span' } : {}),
-        class: attrs.class,
-        ...(attrs.style ? { style: attrs.style } : {}),
-      }),
+      Decoration.inline(
+        from,
+        to,
+        styled(
+          inner || around ? { nodeName: 'span', class: attrs.class } : { class: attrs.class },
+          attrs.style,
+        ),
+      ),
     ];
   });
   const decorations = [...shown, ...own];

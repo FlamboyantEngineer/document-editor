@@ -135,24 +135,24 @@ export function normalizeParagraphLevel(value: unknown): number {
 }
 
 function elementAttrSpecs(name: string): NonNullable<NodeSpec['attrs']> {
-  return {
+  const specs: NonNullable<NodeSpec['attrs']> = {
     dataId: { default: null },
     dataAuthor: { default: null },
     dataAiSession: { default: null },
     splitPartIndex: { default: null },
-    ...(SPLIT_SUGGESTION_NODES.includes(name)
-      ? {
-          suggestionSplitKind: { default: null },
-          suggestionSplitId: { default: null },
-          suggestionFormat: { default: null },
-          suggestionBreak: { default: null },
-        }
-      : {}),
-    ...(name === 'paragraph'
-      ? { paragraphLevel: { default: 1 }, continuationPlaceholder: { default: false } }
-      : {}),
-    ...(name === 'list_item' ? { orphanedListContinuation: { default: false } } : {}),
   };
+  if (SPLIT_SUGGESTION_NODES.includes(name)) {
+    specs.suggestionSplitKind = { default: null };
+    specs.suggestionSplitId = { default: null };
+    specs.suggestionFormat = { default: null };
+    specs.suggestionBreak = { default: null };
+  }
+  if (name === 'paragraph') {
+    specs.paragraphLevel = { default: 1 };
+    specs.continuationPlaceholder = { default: false };
+  }
+  if (name === 'list_item') specs.orphanedListContinuation = { default: false };
+  return specs;
 }
 
 // A JSON attribute's value, or null when it is missing or not JSON.

@@ -13,9 +13,10 @@ import { documentPages } from '../model/pagination/document-pages.js';
 import { isContinuationPlaceholder } from '../model/pagination/fragments.js';
 import { countPrefix } from '../utils/count-prefix.js';
 import { isNumber, isString } from '../utils/value-guards.js';
+import type { Writable } from '../utils/writable.js';
 import type { InsertedTexts } from './inserted-texts.js';
 import { isContinued } from './split-parts.js';
-import type { DrawnLines, PagesTextEngine } from './text-engine-types.js';
+import type { DrawnLines, NestedLinesPlace, PagesTextEngine } from './text-engine-types.js';
 
 /** The block types drawn on forced lines. */
 const FORCED_TYPES: ReadonlySet<string> = new Set(['paragraph', 'heading', 'code_block']);
@@ -283,16 +284,19 @@ function linkedCode(
   if (!code) return null;
   const nested = Boolean(at.nested);
   const table = (at.nested ? at.nested.get(code) : engine.lines(code, { scope: at.scope })) ?? null;
-  return { node: code, owner, pos: at.pos, table, nested, ...(table ? {} : NOT_LAID) };
+  const block: Writable<ForcedBlock> = { node: code, owner, pos: at.pos, table, nested };
+  if (!table) block.reason = NOT_LAID.reason;
+  return block;
 }
 
 function inside(engine: PagesTextEngine, container: ProseMirrorNode, at: ForcedPlace) {
   const next = nestedNextParts(container, at);
-  const lines = engine.nestedLines(container, at.scope, {
+  const place: Writable<NestedLinesPlace> = {
     labelOf: at.drawing.labelOf,
     inserted: at.drawing.inserted,
-    ...(next ? { next } : {}),
-  });
+  };
+  if (next) place.next = next;
+  const lines = engine.nestedLines(container, at.scope, place);
   const blocks: ForcedBlock[] = [];
   container.descendants((node, offset, parent) => {
     if (isCaption(node)) {
@@ -312,7 +316,9 @@ function inside(engine: PagesTextEngine, container: ProseMirrorNode, at: ForcedP
     const pos = at.pos + 1 + offset;
     // A part a later part continues is laid out with it, at any depth, as a top-level one is.
     const table = lines.get(node) ?? null;
-    blocks.push({ node, pos, table, ...(table ? {} : NOT_LAID), nested: true });
+    const block: Writable<ForcedBlock> = { node, pos, table, nested: true };
+    if (!table) block.reason = NOT_LAID.reason;
+    blocks.push(block);
     return false;
   });
   return blocks;
