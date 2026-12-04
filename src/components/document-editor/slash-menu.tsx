@@ -4,7 +4,15 @@
 // of the document (`writing-decorations.ts`).
 
 import type { CompletionListItem } from '@flamboyantengineer/ui-components/completion-list';
-import { type Key, TableGlyph } from '@flamboyantengineer/ui-components/core';
+import {
+  FontSizeGlyph,
+  Heading1Glyph,
+  Heading2Glyph,
+  Heading3Glyph,
+  type Key,
+  ParagraphGlyph,
+  TableGlyph,
+} from '@flamboyantengineer/ui-components/core';
 import type { IconSource } from '@flamboyantengineer/ui-components/icon';
 import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
 import type { EditorView } from 'prosemirror-view';
@@ -20,6 +28,7 @@ import { createHooks } from '../../utils/hooks.js';
 import { blockStyles } from './block-styles.js';
 import { contextOnState, type EditorContext } from './editor-context.js';
 import type { InsertFeatures } from './insert-controls.js';
+import { symbolEntry } from './symbol-dialog.js';
 import { builtInToolbarGroups } from './toolbar-groups.js';
 import {
   ALL_OPTIONAL,
@@ -36,6 +45,11 @@ export interface SlashMenuItem {
   readonly id: string;
   readonly label: string;
   readonly icon?: IconSource;
+  /**
+   * The heading of the group it shows under. The menu keeps a group's options together, the
+   * group with the best match first; options without one show without a heading.
+   */
+  readonly group?: string | undefined;
   /** More words the writer finds it by, beside its label. */
   readonly keywords?: readonly string[] | undefined;
   /** Inserts it, once the typed text is gone. */
@@ -54,8 +68,13 @@ export interface SlashMenuOptions {
   readonly emptyLineButton?: boolean | undefined;
 }
 
-// The toolbar groups whose items the menu offers, in its order after the text styles.
-const OFFERED_GROUPS = new Set(['lists', 'references', 'insert']);
+// The text styles with a glyph of their own; the others draw the text style glyph.
+const STYLE_ICONS: Readonly<Record<string, IconSource>> = {
+  paragraph: ParagraphGlyph,
+  'heading-1': Heading1Glyph,
+  'heading-2': Heading2Glyph,
+  'heading-3': Heading3Glyph,
+};
 
 const TABLE: Parameters<typeof insertTable>[0] = { rows: 3, columns: 3 };
 
@@ -69,9 +88,15 @@ function entryItems(entries: readonly MenuEntry[], icon: IconSource | undefined)
   });
 }
 
-// A toolbar item as options: a button as one, a menu as its entries.
+// A toolbar item as options: a button as one, a menu as its entries, the symbol picker as the entry
+// that opens its dialog.
 function toolbarItemOptions(item: ToolbarItem, context: EditorContext): SlashMenuItem[] {
-  if (item.kind === 'custom' || !(item.isVisible?.(context) ?? true)) return [];
+  if (!(item.isVisible?.(context) ?? true)) return [];
+  if (item.kind === 'custom') {
+    if (item.id !== 'symbol') return [];
+    const entry = symbolEntry(context);
+    return entryItems([entry], entry.icon);
+  }
   if (item.kind === 'button') {
     return [
       {
@@ -87,8 +112,8 @@ function toolbarItemOptions(item: ToolbarItem, context: EditorContext): SlashMen
 }
 
 /**
- * The editor's options at the caret: the text styles, the lists, a table and the insert toolbar
- * group's items and menu entries, each with what it does.
+ * The editor's options at the caret, in groups: the text styles, the lists, a table and the insert
+ * toolbar group's items and menu entries, then the references, each with what it does.
  */
 function builtInSlashItems(
   context: EditorContext,
@@ -97,16 +122,18 @@ function builtInSlashItems(
 ): SlashMenuItem[] {
   const { schema } = context.state;
   const { labels } = context;
+  const names = labels.slashGroups;
   const styles = blockStyles(schema, labels, {
     shortcuts: shortcutsOf(context.state),
     customStyles,
   }).map(({ id, label, command }): SlashMenuItem => ({
     id,
     label,
+    icon: STYLE_ICONS[id] ?? FontSizeGlyph,
+    group: names.text,
     run: (current) => current.run(command),
     isEnabled: (current) => current.canRun(command),
   }));
-  const offered = groups.filter((group) => OFFERED_GROUPS.has(group.id));
   const table: SlashMenuItem = {
     id: 'insert-table',
     label: labels.table,
@@ -114,10 +141,18 @@ function builtInSlashItems(
     run: (current) => current.run(insertTable(TABLE)),
     isEnabled: (current) => current.canRun(insertTable(TABLE)),
   };
-  const [lists, ...rest] = offered.map((group) =>
-    group.items.flatMap((item) => toolbarItemOptions(item, context)),
-  );
-  return [...styles, ...(lists ?? []), table, ...rest.flat()];
+  const optionsOf = (id: string) =>
+    (groups.find((group) => group.id === id)?.items ?? []).flatMap((item) =>
+      toolbarItemOptions(item, context),
+    );
+  const inGroup = (group: string, items: readonly SlashMenuItem[]) =>
+    items.map((item) => ({ ...item, group }));
+  return [
+    ...styles,
+    ...inGroup(names.lists, optionsOf('lists')),
+    ...inGroup(names.objects, [table, ...optionsOf('insert')]),
+    ...inGroup(names.references, optionsOf('references')),
+  ];
 }
 
 // How well a word matches the query, ignoring case: 0 when it starts with it, 1 when a word in it
@@ -130,9 +165,15 @@ function scoreOf(word: string, query: string): number | null {
   return /[\s\-_]/.test(text.charAt(at - 1)) ? 1 : 2;
 }
 
-// The options matching the query, best first, as the list shows them.
+// The options with each group's together, in the order its first option comes.
+function groupsTogether(items: readonly SlashMenuItem[]): SlashMenuItem[] {
+  const order = [...new Set(items.map((item) => item.group))];
+  return order.flatMap((group) => items.filter((item) => item.group === group));
+}
+
+// The options matching the query, best first and each group's together, as the list shows them.
 function matching(items: readonly SlashMenuItem[], query: string, context: EditorContext) {
-  return items
+  const found = items
     .filter((item) => item.isEnabled?.(context) ?? true)
     .map((item) => {
       const scores = [item.label, ...(item.keywords ?? [])]
@@ -143,6 +184,7 @@ function matching(items: readonly SlashMenuItem[], query: string, context: Edito
     .filter((each): each is { item: SlashMenuItem; score: number } => each.score !== null)
     .sort((a, b) => a.score - b.score)
     .map(({ item }) => item);
+  return groupsTogether(found);
 }
 
 const SLASH = { char: '/' } as const;
@@ -207,6 +249,7 @@ export function DocumentSlashMenu(props: DocumentSlashMenuProps) {
       items.map((item): CompletionListItem => ({
         id: item.id,
         label: item.label,
+        group: item.group,
         ...(withIcons ? { icon: item.icon } : {}),
       })),
     [items, withIcons],

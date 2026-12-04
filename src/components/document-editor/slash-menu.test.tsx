@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { createRef, useState } from 'react';
@@ -76,6 +76,13 @@ async function setup(props: Partial<DocumentEditorProps> = {}) {
 }
 
 const menu = () => screen.queryByRole('listbox', { name: 'Insert' });
+
+// The headings of the menu's groups, in order.
+const groupNames = () =>
+  screen.getAllByRole('group').map((group) => {
+    const heading = document.getElementById(group.getAttribute('aria-labelledby') ?? '');
+    return heading?.textContent ?? '';
+  });
 
 describe('the slash menu', () => {
   it('DOCE-EDITOR-4.22 opens on a typed slash, narrows by the query and inserts the option chosen', async () => {
@@ -189,12 +196,40 @@ describe('the slash menu', () => {
     expect(seen).toEqual(['Intro']);
   });
 
-  it('DOCE-EDITOR-4.22 draws the icons only while every option offered has one', async () => {
-    const icons = () => document.querySelectorAll('[role="option"] svg').length;
+  it('DOCE-EDITOR-4.22 shows its options in groups, each with an icon, and a symbol', async () => {
     const { type } = await setup();
     type('/');
     await screen.findByRole('listbox', { name: 'Insert' });
-    expect(screen.getByRole('option', { name: /Bulleted list/ })).toBeInTheDocument();
+    expect(groupNames()).toEqual(['Text', 'Lists', 'Objects', 'References']);
+    const text = screen.getByRole('group', { name: 'Text' });
+    expect(within(text).getByRole('option', { name: 'Paragraph' })).toBeInTheDocument();
+    const objects = screen.getByRole('group', { name: 'Objects' });
+    expect(within(objects).getByRole('option', { name: 'Table' })).toBeInTheDocument();
+    expect(within(objects).getByRole('option', { name: 'Symbol…' })).toBeInTheDocument();
+    for (const option of screen.getAllByRole('option')) {
+      expect(option.querySelector('svg')).not.toBeNull();
+    }
+  });
+
+  it('DOCE-EDITOR-4.22 keeps a group together while the query narrows it, the best match first', async () => {
+    const { type } = await setup();
+    type('/list');
+    await screen.findByRole('listbox', { name: 'Insert' });
+    // "List of figures" starts with the query, so its group comes before the lists, which only
+    // hold it inside a word.
+    await waitFor(() => expect(groupNames()).toEqual(['Objects', 'Lists']));
+    expect(screen.getAllByRole('option')[0]).toHaveAccessibleName('List of figures');
+    const lists = screen.getByRole('group', { name: 'Lists' });
+    expect(within(lists).getByRole('option', { name: 'Bulleted list' })).toBeInTheDocument();
+  });
+
+  it('DOCE-EDITOR-4.22 draws the icons only while every option offered has one', async () => {
+    const icons = () => document.querySelectorAll('[role="option"] svg').length;
+    const { type } = await setup({
+      slashMenu: { items: [{ id: 'sample', label: 'Sample block', run: () => undefined }] },
+    });
+    type('/');
+    await screen.findByRole('option', { name: 'Sample block' });
     expect(icons()).toBe(0);
   });
 
