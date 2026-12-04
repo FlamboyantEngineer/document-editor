@@ -193,18 +193,22 @@ function changeOf(
   versionChange.structureChanged = structureChanged;
   versionChange.targets = targets;
   versionChange.generated = kind === 'modification' && !edited;
-  Object.assign(versionChange, footnotesOf(newer, older));
+  addFootnotes(versionChange, newer, older);
   if (changedObjects.length) versionChange.changedObjects = changedObjects;
   return versionChange;
 }
 
-// A changed block's footnote facts: its own footnote, and its older text's footnotes.
-const footnotesOf = (newer: VersionBlock, older: VersionBlock) => ({
-  ...(newer.note === undefined ? {} : { note: newer.note }),
-  ...(older.objectNotes ? { previousNotes: older.objectNotes } : {}),
-  ...(older.objectNumbers ? { previousNoteNumbers: older.objectNumbers } : {}),
-  ...(older.objectNodes.length ? { previousObjects: older.objectNodes } : {}),
-});
+// Sets a changed block's footnote facts: its own footnote, and its older text's footnotes.
+function addFootnotes(
+  change: Writable<VersionChange>,
+  newer: VersionBlock,
+  older: VersionBlock,
+): void {
+  if (newer.note !== undefined) change.note = newer.note;
+  if (older.objectNotes) change.previousNotes = older.objectNotes;
+  if (older.objectNumbers) change.previousNoteNumbers = older.objectNumbers;
+  if (older.objectNodes.length) change.previousObjects = older.objectNodes;
+}
 
 /**
  * The positions of the objects a block's text keeps whose value changed: each object character

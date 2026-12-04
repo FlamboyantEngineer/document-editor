@@ -81,27 +81,29 @@ function textMarks({ bold, italic, strike }: CellLook): StoredNode['marks'] {
 // paragraph.
 function paragraphs(text: string, look: CellLook): StoredNode[] {
   const marks = textMarks(look);
-  return text.split(/\r\n|\r|\n/).map((line) => ({
-    type: 'paragraph',
-    ...(line ? { content: [{ type: 'text', text: line, ...(marks ? { marks } : {}) }] } : {}),
-  }));
+  return text.split(/\r\n|\r|\n/).map((line) => {
+    const paragraph: StoredNode = { type: 'paragraph' };
+    if (line) {
+      const run: StoredNode = { type: 'text', text: line };
+      if (marks) run.marks = marks;
+      paragraph.content = [run];
+    }
+    return paragraph;
+  });
 }
 
-// The colors of a cell that are plain CSS colors, which a stored cell may hold.
-function colors({ color, background }: CellLook) {
-  return {
-    ...(isCssColor(color) ? { color } : {}),
-    ...(isCssColor(background) ? { background } : {}),
-  };
+// Sets the colors of a cell that are plain CSS colors, which a stored cell may hold.
+function addColors(attrs: NonNullable<StoredNode['attrs']>, { color, background }: CellLook): void {
+  if (isCssColor(color)) attrs.color = color;
+  if (isCssColor(background)) attrs.background = background;
 }
 
 function storedCell(cell: TableRowCell, rowspan: number): StoredNode {
   const { text, colspan = 1 } = cell;
-  const attrs = {
-    ...(colspan > 1 ? { colspan } : {}),
-    ...(rowspan > 1 ? { rowspan } : {}),
-    ...colors(cell),
-  };
+  const attrs: NonNullable<StoredNode['attrs']> = {};
+  if (colspan > 1) attrs.colspan = colspan;
+  if (rowspan > 1) attrs.rowspan = rowspan;
+  addColors(attrs, cell);
   const node: StoredNode = { type: 'tableCell' };
   if (Object.keys(attrs).length > 0) node.attrs = attrs;
   node.content = paragraphs(text, cell);

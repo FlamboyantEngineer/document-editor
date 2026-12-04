@@ -1990,9 +1990,6 @@
   "src/document/stored-table.test.ts": {
     "typescript(no-unsafe-type-assertion)": 1
   },
-  "src/document/stored-table.ts": {
-    "quality(no-conditional-empty-object-spread)": 6
-  },
   "src/document/stored-template.test.ts": {
     "anti-slop(no-runtime-typeof)": 1
   },
@@ -2788,7 +2785,6 @@
     "typescript(no-unsafe-type-assertion)": 4
   },
   "src/engine/version-compare.ts": {
-    "quality(no-conditional-empty-object-spread)": 4,
     "unicorn(consistent-function-scoping)": 1
   },
   "src/engine/version-decorations.ts": {
@@ -2928,7 +2924,6 @@
     "unicorn(catch-error-name)": 1
   },
   "src/import/docx/docx-paragraph.ts": {
-    "quality(no-conditional-empty-object-spread)": 6,
     "quality(no-unsafe-dictionary-type)": 1
   },
   "src/import/docx/docx-resolve.ts": {
@@ -3196,7 +3191,6 @@
   },
   "src/model/contents/contents-kinds.ts": {
     "anti-slop(no-unknown-parameters)": 1,
-    "quality(no-conditional-empty-object-spread)": 6,
     "quality(no-unsafe-dictionary-type)": 2
   },
   "src/model/contents/contents-labels.ts": {
