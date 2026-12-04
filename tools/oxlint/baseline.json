@@ -1958,11 +1958,6 @@
   "src/document/script-output.test.ts": {
     "typescript(no-unsafe-return)": 3
   },
-  "src/document/script-output.ts": {
-    "quality(no-conditional-empty-object-spread)": 10,
-    "quality(no-known-value-widening)": 1,
-    "quality(no-unsafe-dictionary-type)": 2
-  },
   "src/document/scripts.test.ts": {
     "anti-slop(no-runtime-typeof)": 3,
     "typescript(no-unsafe-type-assertion)": 1,
