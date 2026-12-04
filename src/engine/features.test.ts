@@ -39,8 +39,10 @@ const EDITING_KEYS = [
   'embeds',
   'checklists',
 ];
-// Column and row resizing, the rows made even, cell selection, the table pointer and the table keys.
+// The way out of a table ending the body, column and row resizing, the rows made even, cell
+// selection, the table pointer and the table keys.
 const TABLE_KEYS = [
+  'object-exits',
   'table-column-resize',
   'table-row-resize',
   'selectingCells',
