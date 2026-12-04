@@ -49,6 +49,8 @@ export interface DocumentEditorLabels
   readonly selectionToolbar: string;
   /** Names the menu `/` opens in the text. */
   readonly slashMenu: string;
+  /** The headings of the slash menu's groups of options. */
+  readonly slashGroups: Readonly<Record<'text' | 'lists' | 'objects' | 'references', string>>;
   /** Shown in a typed menu while nothing matches what was typed. */
   readonly noMatches: string;
   /** The button on an empty line that opens the slash menu. */
@@ -210,6 +212,7 @@ export const DEFAULT_EDITOR_LABELS: DocumentEditorLabels = {
   contextMenu: 'Document actions',
   selectionToolbar: 'Selection formatting',
   slashMenu: 'Insert',
+  slashGroups: { text: 'Text', lists: 'Lists', objects: 'Objects', references: 'References' },
   noMatches: 'No matches',
   insertBlock: 'Insert block',
   addSection: (name) => `Add ${name}`,
