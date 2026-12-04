@@ -37,16 +37,28 @@
   color: var(--ref-accent-ink);
 }
 
-/* A lab's controls: compact rows, each group led by its name on the same line. */
+/*
+ * A lab's controls: compact rows, each group led by its name on the same line. A group is never
+ * wider than the page, so on a phone its controls wrap and a dialog they open stays on screen:
+ * a fieldset is otherwise as wide as its controls on one line.
+ */
 fieldset {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 12px;
   align-items: center;
+  min-inline-size: 0;
+  max-inline-size: 100%;
   margin: 0 0 8px;
   border: 0;
   padding: 0;
   font-size: 0.8125rem;
+}
+
+/* A status a group reports, such as a long list of events, breaks rather than widen the page. */
+fieldset > output {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 
 fieldset > legend {

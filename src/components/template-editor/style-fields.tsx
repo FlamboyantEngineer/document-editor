@@ -1,5 +1,5 @@
 // The rows of a style's card, by its parts: its font, size, weight, slant and underline, its
-// colour and its spacing before and after (the alignment and line height are `style-face.tsx`).
+// color and its spacing before and after (the alignment and line height are `style-face.tsx`).
 // Each field holds the style's own value and shows the one it inherits while it has none.
 
 import {
@@ -108,12 +108,12 @@ export function FontRow({
   );
 }
 
-/** The colour. */
-export function ColourRow({ scope }: { scope: StyleScope }) {
+/** The color. */
+export function ColorRow({ scope }: { scope: StyleScope }) {
   const { labels } = scope.context;
   return (
-    <PropertyRow label={labels.colour}>
-      <Field scope={scope} name="color" label={labels.colour} kind={{ type: 'color' }} />
+    <PropertyRow label={labels.color}>
+      <Field scope={scope} name="color" label={labels.color} kind={{ type: 'color' }} />
     </PropertyRow>
   );
 }

@@ -108,7 +108,7 @@ function Lab() {
       <fieldset>
         <legend>Host</legend>
         <label>
-          Colour slots{' '}
+          Color slots{' '}
           <select value={slots} onChange={(event) => setSlots(Number(event.currentTarget.value))}>
             {SLOT_CHOICES.map((count) => (
               <option key={count} value={count}>

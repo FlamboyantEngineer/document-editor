@@ -291,7 +291,7 @@ describe('reading word processing documents', () => {
     expect(math).toEqual({ type: 'mathBlock', attrs: { source: 'x=2' } });
     expect(result.warnings).toEqual(
       expect.arrayContaining([
-        warning('formatting-left-out', 'colour', 1),
+        warning('formatting-left-out', 'color', 1),
         warning('field-as-text', 'DATE', 1),
       ]),
     );

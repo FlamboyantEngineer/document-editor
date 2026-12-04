@@ -66,7 +66,7 @@ export interface TemplateSetting {
 /**
  * The rows of a style a card starts with: its font and size, or its size alone, its weight, slant
  * and underline, or its weight and slant alone (`emphasis`), its alignment (with justified or not),
- * colour, spacing, line height, and numbering.
+ * color, spacing, line height, and numbering.
  */
 export type StylePart =
   | 'font'
@@ -75,7 +75,7 @@ export type StylePart =
   | 'emphasis'
   | 'align'
   | 'justify'
-  | 'colour'
+  | 'color'
   | 'spacing'
   | 'lineHeight'
   | 'numbering';

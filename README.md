@@ -10,6 +10,65 @@ A paginated, template-driven document editor for React, built on [`@flamboyanten
 
 The library is in early `0.x` development and has no release yet.
 
+## Start here
+
+The smallest working editor: an in-memory store with one empty document, a session that loads it and saves after each pause, and the editor showing it. A real host passes its own adapters in place of `createMemoryHost` ([specs/HOST-ADAPTERS.md](specs/HOST-ADAPTERS.md)).
+
+```tsx
+import {
+  DocumentEditor,
+  DocumentSessionBoundary,
+  useDocumentSession,
+} from '@flamboyantengineer/document-editor';
+import { createMemoryHost, type FontsAdapter } from '@flamboyantengineer/document-editor/host';
+
+const host = createMemoryHost({
+  person: { id: 'ada', name: 'Ada Lovelace' },
+  documents: [
+    { id: 'notes', content: { formatVersion: 1, sections: [{ name: null, content: [] }] } },
+  ],
+});
+
+// The font files the pages are measured and drawn with: harfbuzzjs's shaper and the template's
+// faces (WOFF 1.0 or OpenType), from wherever the host serves them.
+const bytes = (url: string) => fetch(url).then((response) => response.arrayBuffer());
+const fonts: FontsAdapter = {
+  load: async (families) => ({ ok: true, value: families }),
+  shaper: async () => ({ ok: true, value: await bytes('/fonts/harfbuzz.wasm') }),
+  files: async () => ({
+    ok: true,
+    value: {
+      faces: [
+        { family: 'Arial', weight: 400, style: 'normal', bytes: await bytes('/fonts/arimo.woff') },
+      ],
+      generics: { 'sans-serif': 'Arial', serif: 'Arial', monospace: 'Arial' },
+    },
+  }),
+};
+
+export function Notes() {
+  const session = useDocumentSession({ host, documentId: 'notes', mode: 'store' });
+  if (!session) return null;
+  return (
+    <DocumentSessionBoundary session={session}>
+      {(props) => <DocumentEditor {...props} fonts={fonts} toolbar menubar statusBar />}
+    </DocumentSessionBoundary>
+  );
+}
+```
+
+`DocumentSessionBoundary` hands the editor its state, template, editing mode and author from the session. Most hosts then set these five props, and leave the rest of `DocumentEditorProps` at their defaults:
+
+| Prop        | What it does                                                                                                                           | Spec                                                                                  |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `fonts`     | Serves the font files the pages are laid out with. Without it the document shows unpaged, in fallback fonts, with a banner saying why. | [DOCE-HOST-1.14](specs/HOST-ADAPTERS.md#doce-host-114---fonts)                        |
+| `toolbar`   | Shows the formatting toolbar; options add the host's own items.                                                                        | [DOCE-EDITOR-4.1](specs/DOCUMENT-EDITOR.md#doce-editor-41---toolbar)                  |
+| `menubar`   | Shows File, Edit, View, Insert, Format and Tools above the toolbar.                                                                    | [DOCE-EDITOR-4.10](specs/DOCUMENT-EDITOR.md#doce-editor-410---the-menubar)            |
+| `statusBar` | Shows the page, word count, save status, zoom and mode below the document.                                                             | [DOCE-EDITOR-5.5](specs/DOCUMENT-EDITOR.md#doce-editor-55---arranging-the-status-bar) |
+| `comments`  | Shows comment threads and suggestions beside the pages, from the host's comment store and identity.                                    | [DOCE-EDITOR-3.3](specs/DOCUMENT-EDITOR.md#doce-editor-33---suggestions-and-comments) |
+
+The other props, from side panels (`panels`) to assets, references and exports, each name a spec in their doc comments; [specs/README.md](specs/README.md) lists the specs by area, and the labs (below) show each one working.
+
 ## Entry points
 
 | Entry point                                    | Contents                                                                                    |

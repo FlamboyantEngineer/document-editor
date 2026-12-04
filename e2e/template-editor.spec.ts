@@ -89,7 +89,7 @@ test.describe('template editor lab', () => {
     await expect.poll(() => style(page, 'p', 'font-size')).not.toBe('16px');
 
     const heading = await card(page, 'Heading 1');
-    const colour = heading.getByRole('textbox', { name: 'Colour' });
+    const colour = heading.getByRole('textbox', { name: 'Color' });
     await colour.fill('#cc0000');
     await colour.press('Enter');
     await expect.poll(() => style(page, 'h1', 'color')).toBe('rgb(204, 0, 0)');

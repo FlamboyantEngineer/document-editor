@@ -9,7 +9,7 @@ import {
 import type { ReactNode } from 'react';
 import { AlignRow, FaceToggles } from './style-face.js';
 import {
-  ColourRow,
+  ColorRow,
   Field,
   FontRow,
   SizeRow,
@@ -95,7 +95,7 @@ const PART_KEYS: Readonly<Record<StylePart, readonly string[]>> = {
   emphasis: ['weight', 'italic'],
   align: ['alignment'],
   justify: ['alignment'],
-  colour: ['color'],
+  color: ['color'],
   spacing: ['spaceBefore', 'spaceAfter'],
   lineHeight: ['lineHeight'],
   numbering: ['numbering'],
@@ -113,7 +113,7 @@ function togglesOf(scope: StyleScope, has: (part: StylePart) => boolean): ReactN
 
 /**
  * The rows of a style's card, for the parts it has, in order: the font, its size and face; the
- * alignment and line height; the spacing; the colour; the numbering.
+ * alignment and line height; the spacing; the color; the numbering.
  */
 export function StyleRows({
   scope,
@@ -141,7 +141,7 @@ export function StyleRows({
         <AlignRow scope={scope} align={align} lineHeight={has('lineHeight')} />
       ) : null}
       {has('spacing') ? <SpacingRow scope={scope} /> : null}
-      {has('colour') ? <ColourRow scope={scope} /> : null}
+      {has('color') ? <ColorRow scope={scope} /> : null}
       {has('numbering') ? <NumberingRow scope={scope} strip={!numberingElsewhere} /> : null}
     </>
   );

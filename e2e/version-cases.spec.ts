@@ -101,9 +101,7 @@ test.describe('version cases lab', () => {
     const caption = content(page).locator('[data-diff-change="modification"]', {
       hasText: 'Fruit we grow',
     });
-    await expect(caption.locator('[data-diff-change="insertion"]')).toHaveText(
-      /we grow, by colour/,
-    );
+    await expect(caption.locator('[data-diff-change="insertion"]')).toHaveText(/we grow, by color/);
   });
 
   test("DOCE-VERSIONS-1.11 names a deleted footnote's text on its struck marker", async ({

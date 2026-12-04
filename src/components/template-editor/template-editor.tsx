@@ -70,7 +70,7 @@ export interface TemplateEditorLabels
   readonly underline: string;
   readonly alignment: string;
   readonly alignments: Readonly<Record<'left' | 'center' | 'right' | 'justify', string>>;
-  readonly colour: string;
+  readonly color: string;
   readonly spacing: string;
   readonly spaceBefore: string;
   readonly spaceAfter: string;
@@ -115,8 +115,8 @@ export const DEFAULT_TEMPLATE_EDITOR_LABELS: TemplateEditorLabels = {
   italic: 'Italic',
   underline: 'Underline',
   alignment: 'Alignment',
-  alignments: { left: 'Left', center: 'Centre', right: 'Right', justify: 'Justify' },
-  colour: 'Colour',
+  alignments: { left: 'Left', center: 'Center', right: 'Right', justify: 'Justify' },
+  color: 'Color',
   spacing: 'Spacing',
   spaceBefore: 'Space before',
   spaceAfter: 'Space after',

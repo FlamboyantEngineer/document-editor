@@ -16,7 +16,7 @@ import { setting, settingAt, type StylePart, TEXT_STYLES } from './template-sett
 
 // A text style's rows: running text's for the paragraph, with its line height; the title's and a
 // heading's without one, a heading's with its numbering.
-const TEXT_PARTS: readonly StylePart[] = ['font', 'face', 'align', 'colour', 'spacing'];
+const TEXT_PARTS: readonly StylePart[] = ['font', 'face', 'align', 'color', 'spacing'];
 const partsOf = (id: string): readonly StylePart[] =>
   id === 'paragraph'
     ? RUNNING_PARTS

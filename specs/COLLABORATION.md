@@ -25,7 +25,7 @@ While the document has peers, the toolbar shall show them as avatars (`DocumentP
 Implementation: `src/components/document-editor/presence-avatars.tsx`, `src/components/document-editor/mode-controls.tsx`, `src/engine/presence.ts`
 Verification: `src/components/document-editor/presence-avatars.test.tsx`, `src/components/document-editor/status-counts.test.tsx`, `src/engine/presence.test.ts`, `e2e/collaboration.spec.ts`, `e2e/comments-host-options.spec.ts`
 
-### DOCE-COLLAB-1.4 - Colour slots and stacked carets
+### DOCE-COLLAB-1.4 - Color slots and stacked carets
 
 Each peer shall take the colour slot their id gives, or the next one no peer before them has, peers taken in the order the avatars show them (by name, then id, `byName`), so the people shown have colours no other shown person has while there are no more of them than slots (`placePeers(peers, slots)`, `PRESENCE_COLOR_SLOTS` by default). The reader is never a peer, so they take no colour. The slots are the base library's (`getColorIndex` over the ids). Carets at the same position shall carry their place among them (`data-presence-stack`, from 1 for the second) so their labels do not cover each other and the reference sheet offsets each caret sideways by its place, and a peer without a selection is listed without a caret.
 
