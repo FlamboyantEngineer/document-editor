@@ -3013,7 +3013,6 @@
   },
   "src/layout-engine/blocks/objects.ts": {
     "anti-slop(no-unknown-parameters)": 1,
-    "quality(no-conditional-empty-object-spread)": 5,
     "quality(no-known-value-widening)": 2
   },
   "src/layout-engine/blocks/regions.ts": {

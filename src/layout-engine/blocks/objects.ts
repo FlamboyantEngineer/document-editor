@@ -5,9 +5,11 @@
 // (DOCE-PAGINATION-10.4, 12.10, 14.6).
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import type { TextMeasurement } from '../../model/pagination/text-split.js';
 import { parseObjectLayout } from '../../model/schema/object-layout.js';
 import { isNumber, isString } from '../../utils/value-guards.js';
-import { type MathLayouts, placeMath } from '../math-atoms.js';
+import type { Writable } from '../../utils/writable.js';
+import { type MathLayouts, type PlacedMath, placeMath } from '../math-atoms.js';
 import type { TextAlign } from '../typography.js';
 import { type BlockContext, type Laid, laid, notLaid } from './context.js';
 import { linkedCodeFigure } from './linked-code.js';
@@ -42,7 +44,8 @@ function captionHeight(
   caption: ProseMirrorNode,
   { width, align }: { width: number; align?: TextAlign | undefined },
 ) {
-  const place = { ...context.place, width, ...(align ? { align } : {}) };
+  const place: Writable<BlockContext['place']> = { ...context.place, width };
+  if (align) place.align = align;
   return layTextBlock({ ...context, place, parent: 'other' }, caption);
 }
 
@@ -107,20 +110,20 @@ export function layCodeFigure(context: BlockContext, figure: ProseMirrorNode): L
   // Each part of a split code figure draws the caption again, so it is part of the room every
   // part takes beyond its lines; a later part's shows the continued suffix too.
   const { measurement } = body.block;
-  return laid({
+  const block: Writable<Parameters<typeof laid>[0]> = {
     ...body.block,
     node: figure,
     height: above + body.block.height,
-    ...(measurement?.kind === 'text'
-      ? {
-          measurement: {
-            ...measurement,
-            overhead: (measurement.overhead ?? 0) + above,
-            ...(continuedCaption ? { continuedCaption } : {}),
-          },
-        }
-      : {}),
-  });
+  };
+  if (measurement?.kind === 'text') {
+    const captioned: Writable<TextMeasurement> = {
+      ...measurement,
+      overhead: (measurement.overhead ?? 0) + above,
+    };
+    if (continuedCaption) captioned.continuedCaption = continuedCaption;
+    block.measurement = captioned;
+  }
+  return laid(block);
 }
 
 /**
@@ -163,11 +166,12 @@ export function layDisplayMath(context: BlockContext, node: ProseMirrorNode): La
   // least as tall, with the equation centred in it (DOCE-PAGINATION-12.14).
   const numberLine = end.numbered ? context.metrics.em : 0;
   const numberLift = Math.max(0, (numberLine - own) / 2);
-  const placed = {
-    ...fitted,
-    ...(end.tag ? { tagEnd: end.tag } : {}),
-    ...(numberLine ? { numberLine, numberLift } : {}),
-  };
+  const placed: Writable<PlacedMath> = { ...fitted };
+  if (end.tag) placed.tagEnd = end.tag;
+  if (numberLine) {
+    placed.numberLine = numberLine;
+    placed.numberLift = numberLift;
+  }
   context.options.onMath?.(node, placed);
   const height = own + 2 * numberLift;
   const flush = context.parent === 'region';
