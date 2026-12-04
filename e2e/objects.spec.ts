@@ -278,6 +278,29 @@ test.describe('objects', () => {
     await expect(link).toHaveCount(0);
   });
 
+  test('DOCE-EDITOR-4.5 completes a bare address, and selects the address of a link it edits', async ({
+    page,
+  }) => {
+    await newParagraph(page, 'Power', 'See the datasheet');
+    await page.keyboard.press('Shift+ControlOrMeta+ArrowLeft');
+    await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toBe('datasheet');
+    await toolbar(page).getByRole('button', { name: 'Link' }).click();
+    const address = dialog(page).getByRole('textbox', { name: 'Address' });
+    await address.fill('example.org/sheet');
+    await address.press('Enter');
+    await expect(dialog(page)).toHaveCount(0);
+    const link = content(page).locator('a', { hasText: 'datasheet' });
+    await expect(link).toHaveAttribute('href', 'https://example.org/sheet');
+    await link.click({ button: 'right' });
+    await item(page, 'Edit link…').click();
+    await expect(address).toBeFocused();
+    // The address is selected, so what is typed replaces it.
+    await page.keyboard.type('someone@example.org');
+    await expect(address).toHaveValue('someone@example.org');
+    await address.press('Enter');
+    await expect(link).toHaveAttribute('href', 'mailto:someone@example.org');
+  });
+
   test('DOCE-EDITOR-4.5 refuses a link to text that is not an address, and DOCE-EDITOR-4.16 keeps the edited dialog through a stray click', async ({
     page,
   }) => {

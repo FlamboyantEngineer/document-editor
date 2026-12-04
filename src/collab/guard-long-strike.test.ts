@@ -49,4 +49,6 @@ it('DOCE-COLLAB-6.6 DOCE-COLLAB-7.2 reads a long strike over the writer’s own 
   const left = listSuggestions(ada.state.doc);
   expect(left.map((suggestion) => suggestion.inserted).join('')).toBe('');
   expect(left.map((suggestion) => suggestion.deleted).join('')).toContain('End 6.');
-});
+  // About 130 guarded insertions and a strike over 40 sentences: a second alone, but five on a CI
+  // runner shared with the other test files, past the default timeout.
+}, 20_000);
