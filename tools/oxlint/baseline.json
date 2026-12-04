@@ -4069,7 +4069,6 @@
     "unicorn(prefer-structured-clone)": 1
   },
   "src/pagination/pages-layout.ts": {
-    "quality(no-conditional-empty-object-spread)": 9,
     "quality(no-unsafe-dictionary-type)": 1,
     "typescript(no-unsafe-type-assertion)": 3
   },
