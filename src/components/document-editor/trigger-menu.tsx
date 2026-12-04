@@ -147,7 +147,9 @@ export function TriggerMenu(props: TriggerMenuProps) {
     dismiss.current = props.dismiss;
   });
   useCloseOnLeave(view, menu, dismiss);
-  useEffect(() => {
+  // The keys reach the menu from the commit that draws it, before the browser paints it, so a key
+  // pressed as soon as it shows, such as Escape, is the menu's rather than the chrome's around it.
+  useLayoutEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const { props: current, index: at, setIndex: move } = latest.current;
       const count = current.items.length;

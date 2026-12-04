@@ -90,7 +90,9 @@ test.describe('contents lab', () => {
     page,
   }) => {
     await lab.open('contents');
-    await rows(page).filter({ hasText: 'Storage responses' }).click();
+    await rows(page)
+      .filter({ hasText: 'Storage responses' })
+      .click({ modifiers: ['ControlOrMeta'] });
     const heading = await page.evaluate(
       () => document.getSelection()?.anchorNode?.parentElement?.closest('h1, h2')?.textContent,
     );
