@@ -38,11 +38,13 @@ test.describe('the zoom that fits the width', () => {
     await page.setViewportSize({ width: 390, height: 800 });
     await lab.open('full-editor');
     await expect.poll(() => percent(page)).toBeLessThan(50);
-    expect(await pagesOverflow(page)).toBeLessThanOrEqual(1);
+    await expect.poll(() => pagesOverflow(page)).toBeLessThanOrEqual(1);
     const narrow = await percent(page);
+    // The lab's panels settle over a few frames after the window grows; the fit follows the
+    // scroller through each, ending with the pages inside it.
     await page.setViewportSize({ width: 560, height: 800 });
     await expect.poll(() => percent(page)).toBeGreaterThan(narrow);
-    expect(await pagesOverflow(page)).toBeLessThanOrEqual(1);
+    await expect.poll(() => pagesOverflow(page)).toBeLessThanOrEqual(1);
   });
 
   test('DOCE-EDITOR-6.39 ends the fit at a level chosen, and fits again from the View menu', async ({
@@ -55,7 +57,7 @@ test.describe('the zoom that fits the width', () => {
     await choosePreset(page, 'Fit width');
     await expect.poll(() => percent(page)).not.toBe(100);
     const fitted = await percent(page);
-    expect(await pagesOverflow(page)).toBeLessThanOrEqual(1);
+    await expect.poll(() => pagesOverflow(page)).toBeLessThanOrEqual(1);
     await choosePreset(page, '75%');
     await expect(value(page)).toHaveText('75%');
     await page.setViewportSize({ width: 900, height: 800 });
