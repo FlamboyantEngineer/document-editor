@@ -581,10 +581,10 @@ Verification: `src/pagination/layout-trace.test.ts`
 
 ### DOCE-PAGINATION-7.21 - Caret keys and clicks across pages
 
-The browser's caret and selection keys and clicks shall act on the whole document across pages, in both layouts: arrows and Shift+arrows across a page boundary, Home and End on the line, Page Up and Page Down, word moves and word deletes, double, triple and Shift clicks; and a read document shall take none of them as an edit. Mod-Home and Mod-End (`createDocumentEditing`) shall put the caret at the document's first and last text, and Shift with them extend the selection there, past an object that holds no caret, such as a list of contents opening the document, and never into a page's header or footer. On pages, a press on the empty space of a page's content below its last block shall put the caret at the end of that page's last text, or extend the selection there with Shift; a page whose content is empty shall first get an empty paragraph, on the canonical state, while the editor is editable and the place is not locked.
+The browser's caret and selection keys and clicks shall act on the whole document across pages, in both layouts: arrows and Shift+arrows across a page boundary, Home and End on the line, Page Up and Page Down, word moves and word deletes, double, triple and Shift clicks; and a read document shall take none of them as an edit. Mod-Home and Mod-End (`createDocumentEditing`) shall put the caret at the document's first and last text, and Shift with them extend the selection there, past an object that holds no caret, such as a list of contents opening the document, and never into a page's header or footer. On pages, a press on the empty space of a page's content below its last block shall put the caret at the end of that page's last text, or extend the selection there with Shift; a page whose content is empty shall first get an empty paragraph, on the canonical state, while the editor is editable and the place is not locked, and so shall the place after a table or code block that ends its section when its last row or line is that page's last text (DOCE-EDITING-2.15).
 
 Implementation: `src/engine/body-edge.ts`, `src/pagination/page-caret.ts`, `src/pagination/projection.ts`
-Verification: `src/engine/body-edge.test.ts`, `src/pagination/page-caret.test.ts`, `e2e/caret-keys.spec.ts`
+Verification: `src/engine/body-edge.test.ts`, `src/pagination/page-caret.test.ts`, `e2e/caret-keys.spec.ts`, `e2e/table-exits.spec.ts`
 
 ### DOCE-PAGINATION-7.22 - Input right after focus
 

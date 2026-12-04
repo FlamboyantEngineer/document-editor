@@ -3,6 +3,7 @@
 
 import { type Command, Selection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { addParagraphAfterEnding } from '../engine/object-exits.js';
 import type { CanonicalPluginsSource } from './canonical-plugins.js';
 
 // The page content a press landed on itself, not on one of its blocks: the content's position.
@@ -30,10 +31,21 @@ function fillPage(source: CanonicalPluginsSource, pos: number): boolean {
   return command(source.canonical(), (tr) => source.dispatch(tr));
 }
 
+// Below a table or code block that ends its section, whose last row or line is the page's last
+// text: an empty paragraph after it, on the canonical state (DOCE-EDITING-2.15).
+function leaveEndingObject(source: CanonicalPluginsSource, pos: number): boolean {
+  const at = source.map().toCanonical(pos);
+  if (at === null) return false;
+  source.prepare();
+  return addParagraphAfterEnding(at)(source.canonical(), (tr) => source.dispatch(tr));
+}
+
 /**
  * A press on the empty space of a page's content, below its last block: puts the caret at the end
  * of that page's last text, or extends the selection there with Shift; an empty page content gets
- * an empty paragraph first, on the canonical state, while the view is editable. Returns whether it took the press.
+ * an empty paragraph first, on the canonical state, while the view is editable, and so does the
+ * place after a table or code block that ends its section and whose last row or line is that
+ * text (DOCE-EDITING-2.15). Returns whether it took the press.
  */
 export function pressBelowContent(
   view: EditorView,
@@ -49,6 +61,7 @@ export function pressBelowContent(
   const end = view.state.doc.resolve(start + content.content.size);
   const caret = Selection.findFrom(end, -1, true);
   if (!caret) return true;
+  if (!event.shiftKey && view.editable && leaveEndingObject(source, caret.head)) return true;
   const anchor = event.shiftKey ? view.state.selection.$anchor : caret.$head;
   view.dispatch(view.state.tr.setSelection(TextSelection.between(anchor, caret.$head, -1)));
   return true;
