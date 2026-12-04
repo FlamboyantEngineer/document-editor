@@ -335,7 +335,7 @@ describe('copied text', () => {
     view.destroy();
   });
 
-  it('DOCE-EDITING-5.4 copies all rectangular selection cells in document order without their neighbours', () => {
+  it('DOCE-EDITING-5.4 copies rectangular selection cells as rows of tab-separated cells without their neighbours', () => {
     const table = read({
       type: 'table',
       content: [
@@ -357,10 +357,33 @@ describe('copied text', () => {
         ),
       );
       expect(view.serializeForClipboard(view.state.selection.content()).text).toBe(
-        'b1\nc1\nb2\nc2',
+        'b1\tc1\nb2\tc2',
       );
     }
     view.destroy();
+  });
+
+  it('DOCE-EDITING-5.4 copies a merged cell in its first place, the places it covers empty', () => {
+    const cell = (value: string, attrs?: Record<string, unknown>): StoredNode => ({
+      type: 'tableCell',
+      ...(attrs ? { attrs } : {}),
+      content: [paragraph(text(value)), paragraph(text(`${value}\tmore`))],
+    });
+    const table = read({
+      type: 'table',
+      content: [
+        { type: 'tableRow', content: [cell('a1', { colspan: 2 }), cell('c1')] },
+        { type: 'tableRow', content: [cell('a2'), cell('b2'), cell('c2')] },
+      ],
+    });
+    const state = EditorState.create({ doc: table });
+    const selected = state.apply(
+      state.tr.setSelection(CellSelection.create(table, at(table, 'a1') - 2, at(table, 'c2') - 2)),
+    );
+    expect(copiedText(selected).split('\n')).toEqual([
+      'a1 a1 more\t\tc1 c1 more',
+      'a2 a2 more\tb2 b2 more\tc2 c2 more',
+    ]);
   });
 
   it('DOCE-EDITING-5.4 copies a list of contents as its rows, leaders as a tab', () => {

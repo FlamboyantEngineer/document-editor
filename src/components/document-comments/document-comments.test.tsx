@@ -590,14 +590,16 @@ describe('DocumentComments', () => {
   });
 
   it.each([
-    ['beside threads and a suggestion', PARAGRAPH],
-    ['with no thread', [text('Alpha gamma delta')]],
+    ['beside threads and a suggestion', PARAGRAPH, 'Is blue right?'],
+    ['with no thread', [text('Alpha gamma delta')], null],
   ])(
     'DOCE-COMMENTS-3.7 draws none of the margin for a letter that changes no card, %s',
-    async (_, content) => {
+    async (_, content, card) => {
       const handle = createRef<DocumentEditorHandle>();
       render(<Harness host={host()} handleRef={handle} content={content} />);
-      await screen.findByRole('list', { name: 'Comments' });
+      const margin = await screen.findByRole('list', { name: 'Comments' });
+      // The host's threads load after the margin first draws; the count starts once they are in.
+      if (card) await within(margin).findByText(card);
       await waitFor(() => expect(handle.current).not.toBeNull());
       const counts = await countCommits(async () => {
         act(() => {
