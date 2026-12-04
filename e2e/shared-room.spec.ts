@@ -282,6 +282,8 @@ test.describe('shared room lab', () => {
       button: 'right',
     });
     await page.getByRole('menuitem', { name: 'Go to footnote reference' }).click();
+    // The first Backspace selects the marker (DOCE-EDITING-2.7), the second deletes it.
+    await page.keyboard.press('Backspace');
     await page.keyboard.press('Backspace');
     for (const name of ['Ada', 'Grace']) {
       const entries = editor(page, name).locator('.pm-footnote-entry');
