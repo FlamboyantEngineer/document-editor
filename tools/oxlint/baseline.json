@@ -3194,9 +3194,6 @@
     "quality(no-conditional-empty-object-spread)": 3,
     "quality(no-known-value-widening)": 2
   },
-  "src/layout-engine/text-pieces.ts": {
-    "quality(no-conditional-empty-object-spread)": 1
-  },
   "src/layout-engine/text-runs.test.ts": {
     "quality(no-unsafe-dictionary-type)": 1
   },
@@ -4026,7 +4023,6 @@
     "typescript(no-unsafe-type-assertion)": 3
   },
   "src/pagination/layout-document.test.ts": {
-    "quality(no-conditional-empty-object-spread)": 2,
     "unicorn(consistent-function-scoping)": 5
   },
   "src/pagination/layout-document.ts": {

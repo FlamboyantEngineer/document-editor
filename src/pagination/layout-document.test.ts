@@ -37,18 +37,13 @@ const line = (...content: StoredNode[]): StoredNode => ({ type: 'paragraph', con
 const report = (letters: number) => text(`Report ${'A'.repeat(letters)} `);
 
 function templateWith(regions: { header?: StoredNode[]; footer?: StoredNode[] }): TemplateFile {
-  return resolveTemplateFile(
-    {
-      formatVersion: 1,
-      id: 'numbered-regions',
-      ...(regions.header ? { header: { content: regions.header } } : {}),
-      ...(regions.footer ? { footer: { content: regions.footer } } : {}),
-    },
-    {
-      loadTemplate: (id) => (id === BASE_TEMPLATE_ID ? BASE_TEMPLATE : null),
-      baseTemplateId: BASE_TEMPLATE_ID,
-    },
-  );
+  const templateFile: TemplateFile = { formatVersion: 1, id: 'numbered-regions' };
+  if (regions.header) templateFile.header = { content: regions.header };
+  if (regions.footer) templateFile.footer = { content: regions.footer };
+  return resolveTemplateFile(templateFile, {
+    loadTemplate: (id) => (id === BASE_TEMPLATE_ID ? BASE_TEMPLATE : null),
+    baseTemplateId: BASE_TEMPLATE_ID,
+  });
 }
 
 // A state of a document of one-line paragraphs, with the template's header and footer showing
