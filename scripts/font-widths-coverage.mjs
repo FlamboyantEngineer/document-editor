@@ -175,11 +175,9 @@ async function browserWidths(launch) {
           const face = new FontFace(
             family,
             Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0)),
-            {
-              weight: String(weight),
-              style: italic ? 'italic' : 'normal',
-              ...(unicodeRange ? { unicodeRange } : {}),
-            },
+            unicodeRange
+              ? { weight: String(weight), style: italic ? 'italic' : 'normal', unicodeRange }
+              : { weight: String(weight), style: italic ? 'italic' : 'normal' },
           );
           document.fonts.add(face);
         }

@@ -33,7 +33,7 @@ const bold: Command = (state, dispatch) => {
 
 const paragraph = (id: string, text: string, type = 'paragraph') => ({
   type,
-  attrs: { id, ...(type === 'heading' ? { level: 1 } : {}) },
+  attrs: type === 'heading' ? { id, level: 1 } : { id },
   content: [{ type: 'text', text }],
 });
 

@@ -114,7 +114,7 @@ const linesOf = (
   node: ProseMirrorNode,
   next?: ProseMirrorNode,
 ): readonly TextLine[] =>
-  engine.lines(node, { scope: null, ...(next ? { next } : {}) })?.lines ?? [];
+  engine.lines(node, next ? { scope: null, next } : { scope: null })?.lines ?? [];
 
 // Splits a block at each line start a split allows, as `splitParagraph` and `breakToTail` do,
 // and gives each split's parts as the pages lay them out, beside the whole block's lines.

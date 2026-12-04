@@ -32,6 +32,7 @@ import type { FontsAdapter, HostResult } from '../../host/index.js';
 import { findTemplateSection, type TemplateFile } from '../../model/index.js';
 import type { BrowserLayoutReason, PageRegionName } from '../../pagination/index.js';
 import { createHooks } from '../../utils/hooks.js';
+import type { Writable } from '../../utils/writable.js';
 import { useFocusAfterDismiss } from './banner-focus.js';
 import type { EditorContext } from './editor-context.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
@@ -165,12 +166,7 @@ export function useReportedFonts(fonts: FontsAdapter | undefined, timeout?: numb
     const { fonts, timeout } = source;
     if (!fonts) return undefined;
     let newest = 0;
-    const wrapper: FontsAdapter = {
-      // The font files and shaper of Pretext layout pass through unchanged (DOCE-HOST-1.14.1).
-      ...(fonts.files ? { files: fonts.files.bind(fonts) } : {}),
-      ...(fonts.shaper ? { shaper: fonts.shaper.bind(fonts) } : {}),
-      // So does the report of the characters no served face draws (DOCE-HOST-1.14.3).
-      ...(fonts.unserved ? { unserved: fonts.unserved.bind(fonts) } : {}),
+    const wrapper: Writable<FontsAdapter> = {
       async load(families, options) {
         const request = ++newest;
         const result = await Promise.resolve()
@@ -186,6 +182,11 @@ export function useReportedFonts(fonts: FontsAdapter | undefined, timeout?: numb
         return result;
       },
     };
+    // The font files and shaper of Pretext layout pass through unchanged (DOCE-HOST-1.14.1).
+    if (fonts.files) wrapper.files = fonts.files.bind(fonts);
+    if (fonts.shaper) wrapper.shaper = fonts.shaper.bind(fonts);
+    // So does the report of the characters no served face draws (DOCE-HOST-1.14.3).
+    if (fonts.unserved) wrapper.unserved = fonts.unserved.bind(fonts);
     return wrapper;
   }, [source]);
   useLayoutEffect(() => {

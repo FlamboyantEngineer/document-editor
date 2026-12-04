@@ -128,7 +128,7 @@ describe('a caption through Word and back', () => {
     const cell = { type: 'paragraph', content: [{ type: 'text', text: 'Cell' }] };
     const file: DocumentFile = {
       formatVersion: 1,
-      ...(documents[0]?.file.template ? { template: documents[0].file.template } : {}),
+      template: documents[0]?.file.template ?? null,
       sections: [
         {
           name: null,

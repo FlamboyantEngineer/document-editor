@@ -36,8 +36,7 @@ export function readSectionPage(sectPr: XmlElement | null): ImportedPage | null 
   const landscape = size.attrs['w:orient'] === 'landscape' || across > down;
   const name = sizeName(Math.min(across, down), Math.max(across, down));
   const margins = childElement(sectPr, 'w:pgMar')?.attrs ?? {};
-  return {
-    ...(name ? { size: name } : {}),
+  const page: ImportedPage = {
     orientation: landscape ? 'landscape' : 'portrait',
     width: points(size.attrs['w:w']),
     height: points(size.attrs['w:h']),
@@ -48,6 +47,8 @@ export function readSectionPage(sectPr: XmlElement | null): ImportedPage | null 
       left: points(margins['w:left']),
     },
   };
+  // The size goes first, as a stored page lists it.
+  return name ? { size: name, ...page } : page;
 }
 
 /** The relationship ids of a section's default header and footer parts, when it sets them. */

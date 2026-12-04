@@ -145,10 +145,9 @@ async function compare(
             pages.clear();
             reader.scrollTop = 0;
           }
-          const pending = requireValue(worker, 'prediction worker').request({
-            width,
-            ...(cold ? { file } : {}),
-          });
+          const pending = requireValue(worker, 'prediction worker').request(
+            cold ? { width, file } : { width },
+          );
           if (cold) blocks = contentBlocks(readFixture(file));
           const result = await pending;
           const indexMs = performance.now() - start;

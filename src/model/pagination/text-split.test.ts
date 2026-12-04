@@ -369,11 +369,9 @@ describe('text splits', () => {
 
   it('DOCE-PAGINATION-11.11 backs up from a line that starts inside a widget', () => {
     const text = words(12);
-    const lines = [0, 8, 16, 24, 32, 40].map((from) => ({
-      from,
-      height: LINE,
-      ...(from === 24 ? { inWord: true as const } : {}),
-    }));
+    const lines = [0, 8, 16, 24, 32, 40].map((from) =>
+      from === 24 ? { from, height: LINE, inWord: true as const } : { from, height: LINE },
+    );
     expect(
       planParagraphSplit({
         text,

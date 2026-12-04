@@ -42,12 +42,11 @@ function cellOf(
   const align = childValue(tcPr, 'w:vAlign');
   const vertical = align !== null && VERTICAL.has(align) ? align : null;
   const fill = childValue(tcPr, 'w:shd', 'w:fill');
-  const attrs = {
-    ...(span > 1 ? { colspan: span } : {}),
-    ...(colwidth.length === span && colwidth.every((width) => width) ? { colwidth } : {}),
-    ...(vertical ? { verticalAlign: vertical } : {}),
-    ...(fill && /^[0-9a-f]{6}$/i.test(fill) ? { background: `#${fill.toLowerCase()}` } : {}),
-  } satisfies Record<string, unknown>;
+  const attrs: NonNullable<StoredNode['attrs']> = {};
+  if (span > 1) attrs.colspan = span;
+  if (colwidth.length === span && colwidth.every((width) => width)) attrs.colwidth = colwidth;
+  if (vertical) attrs.verticalAlign = vertical;
+  if (fill && /^[0-9a-f]{6}$/i.test(fill)) attrs.background = `#${fill.toLowerCase()}`;
   return { span, continues, attrs, type: header ? 'tableHeader' : 'tableCell' };
 }
 

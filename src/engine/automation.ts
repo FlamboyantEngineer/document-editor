@@ -348,10 +348,12 @@ export function applyEdits(
   const tr = batch.tr.setMeta(automationKey, options.actor);
   if (options.mode === 'direct')
     return { ok: true, tr: tr.scrollIntoView(), threads: batch.threads };
-  const suggested = suggestTransaction(tr, state, {
-    author: options.actor.id,
-    ...(options.newId ? { newId: options.newId } : {}),
-  });
+  const author = options.actor.id;
+  const suggested = suggestTransaction(
+    tr,
+    state,
+    options.newId ? { author, newId: options.newId } : { author },
+  );
   if (!suggested) {
     const error = { kind: 'unsupported', index: 0, message: 'A suggestion cannot record this' };
     return { ok: false, error: error as AutomationError };

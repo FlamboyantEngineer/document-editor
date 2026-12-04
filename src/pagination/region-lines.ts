@@ -132,7 +132,8 @@ export function createRegionLines(source: RegionSource) {
         regions.set(key, found);
         return found;
       }
-      const place = { width: source.widthOf(scope), scope, ...(variables ? { variables } : {}) };
+      const width = source.widthOf(scope);
+      const place = variables ? { width, scope, variables } : { width, scope };
       const entry = entries.layout(placeKey, variablesKey);
       const { laid: result, lines } = source.recording.record(() =>
         source.geometry.layoutRegion(node, place, entry),

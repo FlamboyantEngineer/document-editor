@@ -201,11 +201,11 @@ function entryPart(entry: CatalogEntry, index: number, drawing: ContentsDrawing)
     ...row.attrs,
     class: entry.heading ? 'de-contents__group de-contents__entry' : 'de-contents__entry',
     'data-level': String(level),
-    ...(style ? { style } : {}),
-    ...(entry.anchor ? { id: entry.anchor } : {}),
-    // The element a printed row links to (DOCE-CONTENTS-2.10).
-    ...(entry.target ? { 'data-target': entry.target } : {}),
   };
+  if (style) attrs.style = style;
+  if (entry.anchor) attrs.id = entry.anchor;
+  // The element a printed row links to (DOCE-CONTENTS-2.10).
+  if (entry.target) attrs['data-target'] = entry.target;
   const children: (ContentsPart | string)[] = headOf(entry, index, drawing);
   const character = drawing.leaders[level - 1] ?? null;
   if (character !== null && drawing.showPage) {

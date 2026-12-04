@@ -260,7 +260,7 @@ export function mathNodes(
   marks: readonly StoredMark[],
 ): StoredNode[] {
   const source = mathLatex(element);
-  if (source !== null) return [{ type: 'math', ...(source ? { attrs: { source } } : {}) }];
+  if (source !== null) return [source ? { type: 'math', attrs: { source } } : { type: 'math' }];
   warnings.add('equation-as-text');
   const text = findElements(element, 'm:t')
     .flatMap((each) => each.children)

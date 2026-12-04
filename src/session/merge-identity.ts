@@ -119,11 +119,9 @@ function shareIdentity(versions: readonly (StoredNode | undefined)[], fresh: () 
   for (const node of versions) {
     if (!node) continue;
     const { author: _own, ...attrs } = node.attrs ?? {};
-    node.attrs = {
-      ...attrs,
-      [elementIdKey(node)]: id,
-      ...(author === undefined ? {} : { author }),
-    };
+    const shared: NonNullable<StoredNode['attrs']> = { ...attrs, [elementIdKey(node)]: id };
+    if (author !== undefined) shared.author = author;
+    node.attrs = shared;
   }
 }
 

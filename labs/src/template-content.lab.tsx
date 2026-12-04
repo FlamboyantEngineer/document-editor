@@ -35,7 +35,7 @@ const text = (value: string) => ({ type: 'text', text: value });
 // A table of one row of two cells 120 pixels wide, captioned, aligned as given.
 const benchTable = (caption: string, cells: string[], layout?: string) => ({
   type: 'table',
-  attrs: { captionEnabled: true, ...(layout ? { layout } : {}) },
+  attrs: layout ? { captionEnabled: true, layout } : { captionEnabled: true },
   content: [
     { type: 'caption', content: [{ type: 'text', text: caption }] },
     {

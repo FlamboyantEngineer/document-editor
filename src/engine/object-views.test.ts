@@ -244,7 +244,7 @@ describe('line numbers', () => {
 
 const signature = (person: string, label: string, vector?: JsonValue) => ({
   type: 'signature',
-  attrs: { person, label, ...(vector ? { vector } : {}) },
+  attrs: vector ? { person, label, vector } : { person, label },
 });
 
 describe('signatures', () => {

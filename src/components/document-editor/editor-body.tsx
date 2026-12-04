@@ -15,7 +15,7 @@ import {
 } from 'react';
 import { inlineCompletion, matchesShortcut, shortcutsOf } from '../../engine/index.js';
 import { takeKey } from '../../engine/taken-keys.js';
-import { documentDirection } from '../../model/index.js';
+import { documentDirection, type DomAttributes } from '../../model/index.js';
 import { keepInputAfterFocus } from '../../utils/dom-selection.js';
 import { createHooks } from '../../utils/hooks.js';
 import { followLinkClick } from '../../utils/link-opening.js';
@@ -141,6 +141,14 @@ function useBodyViewProps({
   const dir = documentDirection(props.state.doc, props.template);
   return useMemo(() => {
     const figures = figurePasteHandlers(figurePasteOptions({ assets, feedback }, labels));
+    // The host's proofer checks the text; the browser's own spelling check stays off.
+    const attributes: DomAttributes = { spellcheck: 'false', dir };
+    // The read-only document takes focus as the reader selects in it when they may comment, so
+    // the comment key reaches it.
+    if (commentsOnly) attributes.tabindex = '0';
+    const selecting = host.focus
+      ? { ...READ_SELECTION_FIRST, focus: host.focus }
+      : READ_SELECTION_FIRST;
     return {
       ...figures,
       // An unformatted paste the writer asked for skips the pasted images (DOCE-EDITING-5.6).
@@ -149,10 +157,7 @@ function useBodyViewProps({
       editable: () => editable,
       // Always given, so helpers turned off take their decorations off the pages too.
       decorations: decorations ?? noDecorations,
-      // The host's proofer checks the text; the browser's own spelling check stays off.
-      // The read-only document takes focus as the reader selects in it when they may comment, so
-      // the comment key reaches it.
-      attributes: { spellcheck: 'false', dir, ...(commentsOnly ? { tabindex: '0' } : {}) },
+      attributes,
       handleKeyDown: (view: EditorView, event: KeyboardEvent) => {
         plain.keydown(view, event);
         // An Escape the menu, the host or an inline completion takes is not left for the chrome
@@ -179,11 +184,7 @@ function useBodyViewProps({
       // A secondary click belongs to the context menu, which selects what it opens on: left to the
       // engine, its release would select the clicked object again and take focus from the menu.
       handleClick: (_view: EditorView, _pos: number, event: MouseEvent) => event.button === 2,
-      handleDOMEvents: keepingInput({
-        ...READ_SELECTION_FIRST,
-        ...(host.focus ? { focus: host.focus } : {}),
-        ...plainPasteCancels(plain, host.blur),
-      }),
+      handleDOMEvents: keepingInput({ ...selecting, ...plainPasteCancels(plain, host.blur) }),
     };
   }, [
     editable,
@@ -248,7 +249,7 @@ function useEngineProps(
     onStateChange: paged ? keepProjection : props.onStateChange,
     props: shownProps,
     // The engine takes the decorations apart from the other view props.
-    ...(viewProps.decorations ? { decorations: viewProps.decorations } : {}),
+    decorations: viewProps.decorations,
   };
 }
 

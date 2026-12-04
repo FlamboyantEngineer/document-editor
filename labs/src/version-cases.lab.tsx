@@ -81,11 +81,9 @@ function Lab() {
         author="ada"
         compare={
           older
-            ? {
-                previous: older,
-                display: DISPLAY,
-                ...(CASE?.suggestions ? { suggestions: CASE.suggestions } : {}),
-              }
+            ? CASE?.suggestions
+              ? { previous: older, display: DISPLAY, suggestions: CASE.suggestions }
+              : { previous: older, display: DISPLAY }
             : null
         }
         layout={params.get('layout') === 'web' ? 'web' : 'page'}

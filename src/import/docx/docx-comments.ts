@@ -5,6 +5,7 @@
 import type { CommentEntry, CommentThread } from '../../host/comment-adapters.js';
 import type { DocumentFile, StoredMark, StoredNode } from '../../model/format/document-format.js';
 import { isString } from '../../utils/value-guards.js';
+import type { Writable } from '../../utils/writable.js';
 import { childElements, findElements, type XmlElement } from '../xml-read.js';
 
 /** A document's comments: the mark each comment's range takes, and the threads. */
@@ -128,15 +129,18 @@ export function readComments(
         if (comment !== opening) replies.push(comment.entry);
         threads.set(opening, replies);
       }
-      return [...threads].map(([opening, replies]) => ({
-        id: opening.entry.id,
-        state: isResolved(opening) ? 'resolved' : 'open',
-        quote: quoted.get(opening.entry.id) ?? '',
-        suggestion: null,
-        entries: [opening.entry, ...replies.sort((a, b) => timeOf(a) - timeOf(b))],
-        author: opening.entry.author,
-        ...(opening.entry.createdAt ? { createdAt: opening.entry.createdAt } : {}),
-      }));
+      return [...threads].map(([opening, replies]) => {
+        const thread: Writable<CommentThread> = {
+          id: opening.entry.id,
+          state: isResolved(opening) ? 'resolved' : 'open',
+          quote: quoted.get(opening.entry.id) ?? '',
+          suggestion: null,
+          entries: [opening.entry, ...replies.sort((a, b) => timeOf(a) - timeOf(b))],
+          author: opening.entry.author,
+        };
+        if (opening.entry.createdAt) thread.createdAt = opening.entry.createdAt;
+        return thread;
+      });
     },
   };
 }

@@ -17,6 +17,7 @@ import {
 } from '../../src/engine/index.js';
 import type { ExportsAdapter, ScriptRunnerAdapter } from '../../src/host/index.js';
 import type { DocumentFile, StoredNode, TemplatePin } from '../../src/model/index.js';
+import type { Writable } from '../../src/utils/writable.js';
 import { text } from './lab-document.js';
 
 /** The options a host sets on the full editor lab. */
@@ -97,13 +98,30 @@ const tell = (listeners: Set<() => void>) => {
   for (const listener of listeners) listener();
 };
 
-/** The proofing options the host gives as the document opens. */
-export function proofingOptions(): Pick<
+// The host's first check: held until the lab runs it.
+function scheduleFirstCheck(run: () => void) {
+  FIRST_CHECK.run = () => {
+    FIRST_CHECK.run = null;
+    tell(FIRST_CHECK.listeners);
+    run();
+  };
+  tell(FIRST_CHECK.listeners);
+  return () => {
+    FIRST_CHECK.run = null;
+    tell(FIRST_CHECK.listeners);
+  };
+}
+
+// The proofing options the lab's host gives.
+type HostProofing = Pick<
   ProofingOptions,
   'isEnabled' | 'ignored' | 'disabledRules' | 'onDecision' | 'scheduleFirstCheck'
-> {
+>;
+
+/** The proofing options the host gives as the document opens. */
+export function proofingOptions(): HostProofing {
   const decisions = KEPT.decisions;
-  return {
+  const options: Writable<HostProofing> = {
     isEnabled: () => LIVE.current.proofing,
     ignored: decisions.flatMap((each) => (each.kind === 'ignore' ? [each.word] : [])),
     disabledRules: decisions.flatMap((each) => (each.kind === 'disable-rule' ? [each.rule] : [])),
@@ -111,23 +129,9 @@ export function proofingOptions(): Pick<
       KEPT.decisions = [...KEPT.decisions, decision];
       tell(KEPT.listeners);
     },
-    ...(LIVE.current.firstCheck === 'host'
-      ? {
-          scheduleFirstCheck: (run: () => void) => {
-            FIRST_CHECK.run = () => {
-              FIRST_CHECK.run = null;
-              tell(FIRST_CHECK.listeners);
-              run();
-            };
-            tell(FIRST_CHECK.listeners);
-            return () => {
-              FIRST_CHECK.run = null;
-              tell(FIRST_CHECK.listeners);
-            };
-          },
-        }
-      : {}),
   };
+  if (LIVE.current.firstCheck === 'host') options.scheduleFirstCheck = scheduleFirstCheck;
+  return options;
 }
 
 /**
@@ -181,14 +185,15 @@ export function labRunner(
   onRun: (pin: string) => void,
 ): ScriptRunnerAdapter {
   const { inputsKey, ...rest } = runner;
-  return {
+  const counted: Writable<ScriptRunnerAdapter> = {
     ...rest,
-    ...(keyed && inputsKey ? { inputsKey } : {}),
     run: (request, signal) => {
       onRun(pinName(request.document));
       return runner.run(request, signal);
     },
   };
+  if (keyed && inputsKey) counted.inputsKey = inputsKey;
+  return counted;
 }
 
 const abbreviation = (entry: string, short: string, expansion: string): StoredNode => ({

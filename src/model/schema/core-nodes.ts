@@ -68,11 +68,10 @@ const heading: NodeSpec = {
     }),
   })),
   toDOM(node: ProseMirrorNode) {
-    const attrs = {
-      ...(node.attrs.docTitle ? { 'data-doc-title': 'true' } : {}),
-      ...(node.attrs.numbered === false ? { 'data-numbered': 'false' } : {}),
-      ...styleClass(node),
-    } satisfies Record<string, string>;
+    const attrs: Record<string, string> = {};
+    if (node.attrs.docTitle) attrs['data-doc-title'] = 'true';
+    if (node.attrs.numbered === false) attrs['data-numbered'] = 'false';
+    Object.assign(attrs, styleClass(node));
     // Clamped, so an out-of-range level never writes an invalid tag.
     const level = Math.min(6, Math.max(1, Number(node.attrs.level) || 1));
     return [`h${String(level)}`, attrs, 0];

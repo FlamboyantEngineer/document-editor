@@ -98,7 +98,10 @@ function addMark(groups: Map<number, LineMark[]>, position: number, mark: LineMa
 
 // An empty element of a mark's hooks.
 const emptyMarkTree = (mark: LineMark) =>
-  printElement('span', { class: mark.class, ...(mark.style ? { style: mark.style } : {}) });
+  printElement(
+    'span',
+    mark.style ? { class: mark.class, style: mark.style } : { class: mark.class },
+  );
 
 // The marks drawn as empty elements, as a view draws their widgets: between two children or
 // inside a text, as a line's end after an inline node and the spaces after it.

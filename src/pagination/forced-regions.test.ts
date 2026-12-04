@@ -119,16 +119,11 @@ describe('forcedRegions', () => {
       // The value broken twice, both lines starting among its words, after the side before them.
       lines: (block) => {
         const size = block.content.size;
-        const line = (from: number, to: number, side?: number) => ({
-          from,
-          to,
-          width: 10,
-          left: 0,
-          top: 0,
-          height: 20,
-          end: to === size ? ('end' as const) : ('wrap' as const),
-          ...(side === undefined ? {} : { side }),
-        });
+        const line = (from: number, to: number, side?: number) => {
+          const end = to === size ? ('end' as const) : ('wrap' as const);
+          const drawn = { from, to, width: 10, left: 0, top: 0, height: 20, end };
+          return side === undefined ? drawn : { ...drawn, side };
+        };
         const lines = [line(0, 3), line(3, 3, 1), line(3, size, 3)];
         return { width: 100, lines, height: 60, overhead: 0, justify: false };
       },

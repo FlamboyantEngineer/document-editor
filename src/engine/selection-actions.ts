@@ -145,11 +145,12 @@ export async function runSelectionAction(
   if (!Array.isArray(edits)) return { ok: false, reason: 'outside', index: edits.outside };
   if (edits.length === 0) return { ok: true, threads: [] };
   const actor: Actor = { id: adapter.agent, kind: 'agent', session: answered.value.session };
-  const result = applyEdits(view.state, edits, {
-    actor,
-    mode: options.mode ?? 'suggest',
-    ...(options.newId ? { newId: options.newId } : {}),
-  });
+  const applying = { actor, mode: options.mode ?? 'suggest' };
+  const result = applyEdits(
+    view.state,
+    edits,
+    options.newId ? { ...applying, newId: options.newId } : applying,
+  );
   if (!result.ok) return { ok: false, reason: 'refused', error: result.error };
   view.dispatch(result.tr);
   return { ok: true, threads: result.threads };

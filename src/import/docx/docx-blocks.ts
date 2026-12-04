@@ -101,11 +101,11 @@ function placeItem(
   }
   if (top?.depth === depth) lists = lists.slice(0, -1);
   const first = start + before;
-  const node = {
-    type: ordered ? 'orderedList' : 'bulletList',
-    ...(ordered && first !== 1 ? { attrs: { start: first } } : {}),
-    content: [item],
-  };
+  const type = ordered ? 'orderedList' : 'bulletList';
+  const node =
+    ordered && first !== 1
+      ? { type, attrs: { start: first }, content: [item] }
+      : { type, content: [item] };
   const parent = lists.at(-1)?.node.content.at(-1);
   if (parent) (parent.content ??= []).push(node);
   else assembly.out.push(node);

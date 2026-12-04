@@ -105,10 +105,14 @@ function numberDecorations(doc: ProseMirrorNode, numbering: FootnoteNumbering | 
     // The view draws the number and its hooks on the element itself: a renderer may wrap a node
     // view's element to carry a decoration's attributes.
     parts.map(({ pos, node, number }) =>
-      Decoration.node(pos, pos + node.nodeSize, {}, {
-        footnoteNumber: number,
-        ...(numbering === 'page' ? { footnoteOnPage: true as const } : {}),
-      } satisfies NumberSpec),
+      Decoration.node(
+        pos,
+        pos + node.nodeSize,
+        {},
+        (numbering === 'page'
+          ? { footnoteNumber: number, footnoteOnPage: true }
+          : { footnoteNumber: number }) satisfies NumberSpec,
+      ),
     ),
   );
 }

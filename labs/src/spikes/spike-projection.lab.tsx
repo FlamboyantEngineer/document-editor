@@ -20,7 +20,12 @@ import {
   sameStructure,
   type StoredNode,
 } from '../../../src/model/index.js';
-import { createProjectionView, type ProjectionView } from '../../../src/pagination/index.js';
+import {
+  createProjectionView,
+  type ProjectionView,
+  type ProjectionViewOptions,
+} from '../../../src/pagination/index.js';
+import type { Writable } from '../../../src/utils/writable.js';
 import { labTextLayout } from '../lab-pages.js';
 import { sampleId } from '../sample-ids.js';
 
@@ -224,18 +229,19 @@ function mountProjection(doc: Node, mount: HTMLElement): () => LabStats {
   let outOfSync = 0;
   // The first layout runs as the projection is made, before it is assigned.
   let shown: ProjectionView | null = null;
+  const keys: Writable<NonNullable<ProjectionViewOptions['keys']>> = {
+    'Mod-z': undo,
+    'Mod-y': redo,
+    'Shift-Mod-z': redo,
+  };
+  if (schema.marks.bold) keys['Mod-b'] = toggleMark(schema.marks.bold);
+  if (schema.marks.italic) keys['Mod-i'] = toggleMark(schema.marks.italic);
   const projection = createProjectionView({
     mount,
     state: EditorState.create({ doc: joinDocumentPages(doc).doc, plugins: [history()] }),
     pageHeight: PAGE_HEIGHT,
     textLayout: labTextLayout(() => BASE_TEMPLATE),
-    keys: {
-      'Mod-z': undo,
-      'Mod-y': redo,
-      'Shift-Mod-z': redo,
-      ...(schema.marks.bold ? { 'Mod-b': toggleMark(schema.marks.bold) } : {}),
-      ...(schema.marks.italic ? { 'Mod-i': toggleMark(schema.marks.italic) } : {}),
-    },
+    keys,
     schedule: timedFrame(layoutMs),
     onLayout() {
       if (shown) {

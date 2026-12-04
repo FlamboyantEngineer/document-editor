@@ -4,7 +4,7 @@ import { selectStoredContent } from './select-content.js';
 
 const heading = (id: string, level?: number): StoredNode => ({
   type: 'heading',
-  attrs: { id, ...(level ? { level } : {}) },
+  attrs: level ? { id, level } : { id },
   content: [{ type: 'text', text: id }],
 });
 const paragraph = (id: string): StoredNode => ({ type: 'paragraph', attrs: { id } });

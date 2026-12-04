@@ -6,6 +6,7 @@ import type { TemplateFile } from '../model/index.js';
 import { firstFamily, splitFontFamilies } from '../model/templates/template-css-values.js';
 import { familyKey, isGenericFamily } from '../utils/font-keys.js';
 import { isString } from '../utils/value-guards.js';
+import type { Writable } from '../utils/writable.js';
 
 // The editor's drawn templates keep their resolved source for cross-document layout comparisons.
 const portableTemplates = new WeakMap<TemplateFile, TemplateFile>();
@@ -67,14 +68,10 @@ export function aliasTemplateFonts(
 function withDefaultFonts(template: TemplateFile, paragraph: string, code: string): TemplateFile {
   const styles = template.styles ?? {};
   if (styles.paragraph?.font && styles.codeBlock?.font) return template;
-  return {
-    ...template,
-    styles: {
-      ...styles,
-      ...(!styles.paragraph?.font ? { paragraph: { ...styles.paragraph, font: paragraph } } : {}),
-      ...(!styles.codeBlock?.font ? { codeBlock: { ...styles.codeBlock, font: code } } : {}),
-    },
-  };
+  const served: Writable<NonNullable<TemplateFile['styles']>> = { ...styles };
+  if (!styles.paragraph?.font) served.paragraph = { ...styles.paragraph, font: paragraph };
+  if (!styles.codeBlock?.font) served.codeBlock = { ...styles.codeBlock, font: code };
+  return { ...template, styles: served };
 }
 
 function withoutRefusedFamilies(

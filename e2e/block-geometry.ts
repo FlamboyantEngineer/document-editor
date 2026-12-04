@@ -96,7 +96,7 @@ export function readBlockGeometry(page: Page): Promise<GeometryMismatch[]> {
             kind: 'height',
             planned: round(height),
             drawn: round(drawnHeight),
-            ...(brokenImage ? { brokenImage } : {}),
+            brokenImage,
           });
         const gap = top - plannedBottom;
         const drawnGap = drawnTop - drawnBottom;
@@ -107,7 +107,7 @@ export function readBlockGeometry(page: Page): Promise<GeometryMismatch[]> {
             kind: 'gap',
             planned: round(gap),
             drawn: round(drawnGap),
-            ...(brokenImage ? { brokenImage } : {}),
+            brokenImage,
           });
         plannedBottom = top + height;
         drawnBottom = drawnTop + drawnHeight;

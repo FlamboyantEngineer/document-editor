@@ -13,7 +13,7 @@ import {
 
 const block = (source: string, keys?: string): StoredNode => ({
   type: 'templateBlock',
-  attrs: { source, id: 'block-1', ...(keys === undefined ? {} : { keys }) },
+  attrs: keys === undefined ? { source, id: 'block-1' } : { source, id: 'block-1', keys },
 });
 
 // A document storing the given texts for its variables (DOCE-FORMAT-1.7).

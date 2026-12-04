@@ -76,7 +76,11 @@ function regionBlocksOf(
     if (!node.isTextblock) return true;
     const table = lines.get(node) ?? null;
     const pos = at.pos + 1 + offset;
-    blocks.push({ node, pos, table, ...(table ? {} : NOT_LAID), nested: true });
+    blocks.push(
+      table
+        ? { node, pos, table, nested: true }
+        : { node, pos, table, reason: NOT_LAID.reason, nested: true },
+    );
     return false;
   });
   return blocks;

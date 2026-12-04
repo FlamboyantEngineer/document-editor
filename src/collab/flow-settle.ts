@@ -24,7 +24,7 @@ type ChildOp = AnyDelta['children']['start'];
 
 const paragraphMarker = (id: string | null): AnyDelta =>
   createDelta(MARKER)
-    .setAttrs({ [TYPE_KEY]: 'paragraph', ...(id ? { dataId: id } : {}) })
+    .setAttrs(id ? { [TYPE_KEY]: 'paragraph', dataId: id } : { [TYPE_KEY]: 'paragraph' })
     .done();
 
 // The markers a flow lacks, with where each goes, from its end so each place still holds.

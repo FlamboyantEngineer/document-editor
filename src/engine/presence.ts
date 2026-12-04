@@ -8,6 +8,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type EditorState, Plugin, PluginKey, type Transaction } from 'prosemirror-state';
 import { DecorationSet, type EditorView } from 'prosemirror-view';
 import { isCssColor } from '../model/schema/css-color.js';
+import type { DomAttributes } from '../model/schema/dom-attributes.js';
 import { viewOnlyInline, viewOnlyWidget } from '../utils/view-only-decorations.js';
 import { createBodySelection } from './body-selection.js';
 import { addressResolver, type PresenceRange } from './presence-address.js';
@@ -120,13 +121,14 @@ export function byName(a: Peer, b: Peer): number {
 
 // The attributes a peer's caret and selection carry: who, and their colour. A peer's colour is
 // whatever another participant published, so only a plain colour is written into the style.
-function peerAttrs(peer: PlacedPeer): Record<string, string> {
-  return {
+function peerAttrs(peer: PlacedPeer): DomAttributes {
+  const attrs: DomAttributes = {
     'data-presence-peer': peer.id,
     'data-presence-slot': String(peer.slot),
-    ...(peer.status && peer.status !== 'active' ? { 'data-presence-status': peer.status } : {}),
-    ...(isCssColor(peer.color) ? { style: `--de-presence-color: ${peer.color}` } : {}),
   };
+  if (peer.status && peer.status !== 'active') attrs['data-presence-status'] = peer.status;
+  if (isCssColor(peer.color)) attrs.style = `--de-presence-color: ${peer.color}`;
+  return attrs;
 }
 
 // A caret's key names everything the caret draws. The view keeps the element of a widget whose

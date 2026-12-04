@@ -16,6 +16,7 @@ import {
 import type { GlossaryAdapter, ScriptRunnerAdapter, VariablesAdapter } from '../../host/index.js';
 import type { TemplateFile } from '../../model/index.js';
 import { type EditorContext, unavailableReason } from './editor-context.js';
+import { disabledFor } from './menu-entries.js';
 import { scriptsWaitReason, startScripts } from './script-entries.js';
 
 /** What the Tools menu acts with. */
@@ -60,9 +61,7 @@ function changing(
   return {
     id: entry.id,
     label: entry.label,
-    isDisabled: reason !== undefined,
-    focusableWhenDisabled: reason !== undefined,
-    ...(reason === undefined ? {} : { description: reason }),
+    ...disabledFor(reason),
     onAction: entry.run,
   };
 }

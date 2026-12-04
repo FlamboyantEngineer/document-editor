@@ -65,11 +65,9 @@ describe('code splits', () => {
           offset: 0,
           overhead: OVERHEAD,
           lines: {
-            lines: [0, 8, 16, 24, 32].map((from) => ({
-              from,
-              height: LINE,
-              ...(from === 24 ? marked : {}),
-            })),
+            lines: [0, 8, 16, 24, 32].map((from) =>
+              from === 24 ? { from, height: LINE, ...marked } : { from, height: LINE },
+            ),
           },
           measure: () => ({ lines: 5, height: 5 * LINE }),
         },

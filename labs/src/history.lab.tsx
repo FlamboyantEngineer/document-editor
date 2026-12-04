@@ -34,7 +34,7 @@ const REPORT: TemplateFile = { formatVersion: 1, id: 'report', name: 'Report' };
 
 const file = (rule: string, pinned: boolean): DocumentFile => ({
   formatVersion: 1,
-  ...(pinned ? { template: { id: 'report' } } : {}),
+  template: pinned ? { id: 'report' } : null,
   sections: [
     {
       name: null,

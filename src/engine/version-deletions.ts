@@ -3,6 +3,7 @@
 // between the newer version's blocks (`version-deleted-blocks.ts`).
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import type { Writable } from '../utils/writable.js';
 import type { VersionBlock } from './version-collect.js';
 import type { VersionChange } from './version-compare.js';
 import { captionOwner } from './version-count-groups.js';
@@ -72,19 +73,20 @@ export function deletionsOf(
     const shown = placeDeletedBlocks(versions, { deleted: pending, kept, neighbours });
     for (const { id, text, table, first, countsWith } of deletionsTogether(pending, tables)) {
       const block: DeletedBlock | undefined = shown.get(first);
-      changes.push({
+      const deletion: Writable<VersionChange> = {
         kind: 'deletion',
         id,
         parts: [],
         at,
-        ...(block ? { shown: block } : {}),
         text,
         previousText: text,
         segments: [],
         positions: [],
-        ...(table ? { table } : {}),
-        ...(countsWith === undefined ? {} : { countsWith }),
-      });
+      };
+      if (block) deletion.shown = block;
+      if (table) deletion.table = table;
+      if (countsWith !== undefined) deletion.countsWith = countsWith;
+      changes.push(deletion);
     }
     pending = [];
   };

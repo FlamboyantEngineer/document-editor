@@ -28,13 +28,12 @@ export function scriptState(scripts: readonly TestScript[]): EditorState {
           name: null,
           content: [
             { type: 'paragraph', content: [{ type: 'text', text: 'Before' }] },
-            ...scripts.map(({ id, source, refresh = 'manual', output }) => ({
-              type: 'script',
-              attrs: { id, source, refresh },
-              ...(output
-                ? { content: [{ type: 'paragraph', content: [{ type: 'text', text: output }] }] }
-                : {}),
-            })),
+            ...scripts.map(({ id, source, refresh = 'manual', output }) => {
+              const script = { type: 'script', attrs: { id, source, refresh } };
+              if (!output) return script;
+              const paragraph = { type: 'paragraph', content: [{ type: 'text', text: output }] };
+              return { ...script, content: [paragraph] };
+            }),
           ],
         },
       ],

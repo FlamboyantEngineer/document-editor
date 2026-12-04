@@ -85,7 +85,7 @@ const code = (caption: string, shown = true): StoredNode => {
 
 const figure = (caption: string, shown = true): StoredNode => ({
   type: 'figure',
-  attrs: { src: 'a.png', ...(shown ? {} : { captionEnabled: false }), width: 40, height: 30 },
+  attrs: { src: 'a.png', captionEnabled: shown, width: 40, height: 30 },
   content: [storedCaption(caption)],
 });
 

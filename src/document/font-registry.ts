@@ -68,12 +68,9 @@ function addFaces(doc: Document, name: string, files: readonly FontFaceFile[]): 
   const faces: FontFace[] = [];
   try {
     for (const file of files) {
-      const face = new FontFace(name, file.bytes, {
-        weight: String(file.weight),
-        style: file.style,
-        ...(file.unicodeRange ? { unicodeRange: file.unicodeRange } : {}),
-      });
-      faces.push(face);
+      const descriptors: FontFaceDescriptors = { weight: String(file.weight), style: file.style };
+      if (file.unicodeRange) descriptors.unicodeRange = file.unicodeRange;
+      faces.push(new FontFace(name, file.bytes, descriptors));
     }
     for (const face of faces) doc.fonts.add(face);
   } catch {

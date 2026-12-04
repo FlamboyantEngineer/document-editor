@@ -2,7 +2,7 @@
 // giving rows one height, and inserting as many rows or columns as the selection spans, keeping the header rows and
 // columns leading.
 
-import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import type { Attrs, Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Command, EditorState, Selection, Transaction } from 'prosemirror-state';
 import {
   addColumn,
@@ -17,6 +17,7 @@ import { Transform } from 'prosemirror-transform';
 import type { EditorView } from 'prosemirror-view';
 import { fillColumns } from '../model/layout/column-widths.js';
 import { rowBoxOf } from '../pagination/object-boxes.js';
+import type { Writable } from '../utils/writable.js';
 import { applyHeaders, headerKey, selectedLines, tableHeaders } from './table-headers.js';
 import { MIN_ROW_HEIGHT } from './table-pointer.js';
 import { writeColumnWidths } from './table-resize.js';
@@ -57,11 +58,10 @@ export function setCellAlignment(align: {
     if (dispatch) {
       const tr = state.tr;
       for (const { node, pos } of cells) {
-        tr.setNodeMarkup(pos, undefined, {
-          ...node.attrs,
-          ...(align.textAlign ? { textAlign: align.textAlign } : {}),
-          ...(align.verticalAlign ? { verticalAlign: align.verticalAlign } : {}),
-        });
+        const attrs: Writable<Attrs> = { ...node.attrs };
+        if (align.textAlign) attrs.textAlign = align.textAlign;
+        if (align.verticalAlign) attrs.verticalAlign = align.verticalAlign;
+        tr.setNodeMarkup(pos, undefined, attrs);
       }
       dispatch(tr);
     }

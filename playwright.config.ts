@@ -6,6 +6,8 @@ import { LABS_HOST, LABS_PORT } from './scripts/lib/labs.mjs';
 const origin = `http://${String(LABS_HOST)}:${String(LABS_PORT)}`;
 // A browser of the machine's own, when Playwright's is not installed.
 const executablePath = process.env.CHROMIUM_PATH;
+// The browser's arguments, and the browser `CHROMIUM_PATH` names when Playwright's own is missing.
+const launchOptions = (args: string[]) => (executablePath ? { args, executablePath } : { args });
 // The HTML-in-Canvas API, which pages painted into a canvas use (DOCE-EDITOR-1.9), is behind this
 // switch before Chromium 157 (Playwright's Chromium is 159, which has it on); it changes nothing else.
 const HTML_IN_CANVAS = '--enable-blink-features=CanvasDrawElement';
@@ -40,14 +42,11 @@ function devicePixelRatio(
     use: {
       browserName: 'chromium' as const,
       viewport: null,
-      launchOptions: {
-        args: [
-          `--force-device-scale-factor=${String(ratio)}`,
-          '--window-size=1280,720',
-          HTML_IN_CANVAS,
-        ],
-        ...(executablePath ? { executablePath } : {}),
-      },
+      launchOptions: launchOptions([
+        `--force-device-scale-factor=${String(ratio)}`,
+        '--window-size=1280,720',
+        HTML_IN_CANVAS,
+      ]),
     },
     testMatch: [...testMatch],
     grepInvert: pageChecksLeftOut(name),
@@ -66,7 +65,7 @@ export default defineConfig({
     baseURL: `${origin}/`,
     // Rerun a failing test with `--trace=on` to record one.
     trace: 'off',
-    launchOptions: { args: [HTML_IN_CANVAS], ...(executablePath ? { executablePath } : {}) },
+    launchOptions: launchOptions([HTML_IN_CANVAS]),
   },
   webServer: {
     command: 'node scripts/serve-labs.mjs --strict-port',
