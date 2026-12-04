@@ -13,15 +13,32 @@ const shown = (trees: PrintTree[]) =>
       : '',
   );
 
+const mark = (side: number, name: string): LineMark => ({
+  from: 4,
+  to: 4,
+  side,
+  class: `de-forced-lines__${name}`,
+});
+
+const split = (at: number, style?: string): LineMark => ({
+  from: 4,
+  to: 4,
+  side: 2,
+  split: at,
+  class: 'de-forced-lines__break',
+  style,
+});
+
+const gap = (side: number): LineMark => ({
+  from: 4,
+  to: 4,
+  side,
+  class: 'de-forced-lines__gap',
+  style: '--de-word-gap: 2.000px',
+});
+
 describe('valueTrees', () => {
   it('DOCE-PAGINATION-11.2 draws a justified line’s gaps after a value’s words, its last one too', () => {
-    const gap = (side: number): LineMark => ({
-      from: 4,
-      to: 4,
-      side,
-      class: 'de-forced-lines__gap',
-      style: '--de-word-gap: 2.000px',
-    });
     expect(shown(valueTrees('aa bb ', [gap(1), gap(3)]))).toEqual([
       'aa ',
       'de-forced-lines__gap',
@@ -31,14 +48,6 @@ describe('valueTrees', () => {
   });
 
   it('DOCE-PAGINATION-9.5 DOCE-PAGINATION-11.2 breaks a value’s word where a line starts inside it, inside its element', () => {
-    const split = (at: number, style?: string): LineMark => ({
-      from: 4,
-      to: 4,
-      side: 2,
-      split: at,
-      class: 'de-forced-lines__break',
-      style,
-    });
     const trees = valueTrees(`aa ${'x'.repeat(10)} bb`, [
       split(4),
       split(8, '--de-line-indent: 5.000px'),
@@ -87,12 +96,6 @@ describe('valueTrees', () => {
   });
 
   it('DOCE-PAGINATION-13.3 keeps marks at the same side in order and preserves a value’s white space', () => {
-    const mark = (side: number, name: string): LineMark => ({
-      from: 4,
-      to: 4,
-      side,
-      class: `de-forced-lines__${name}`,
-    });
     expect(
       shown(
         valueTrees(' a\t\r\n\r\nb\u00a0c  ', [

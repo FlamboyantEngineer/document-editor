@@ -441,16 +441,16 @@ describe('element ids after a rebase (DOCE-COLLAB-4.9)', () => {
   });
 });
 
-describe('element ids two changes repeat (DOCE-COLLAB-4.11)', () => {
-  const idsOf = (doc: Node) => {
-    const ids: string[] = [];
-    doc.descendants((node) => {
-      if (isString(node.attrs.dataId)) ids.push(node.attrs.dataId);
-      return !node.isTextblock;
-    });
-    return ids;
-  };
+const idsOf = (doc: Node) => {
+  const ids: string[] = [];
+  doc.descendants((node) => {
+    if (isString(node.attrs.dataId)) ids.push(node.attrs.dataId);
+    return !node.isTextblock;
+  });
+  return ids;
+};
 
+describe('element ids two changes repeat (DOCE-COLLAB-4.11)', () => {
   it('gives one of two blocks made at once with one id a fresh id, the same on every client', () => {
     for (const first of ['ada', 'grace'] as const) {
       const room = openRoom(PARAGRAPHS);
@@ -477,6 +477,15 @@ describe('element ids two changes repeat (DOCE-COLLAB-4.11)', () => {
     }
   });
 });
+
+const deleteRow = (editor: HeadlessEditor, word: string) =>
+  apply(editor, (doc) => {
+    const $pos = doc.resolve(at(doc, word));
+    const depth = [...Array($pos.depth + 1).keys()].find(
+      (each) => $pos.node(each).type.name === 'table_row',
+    ) as number;
+    return editor.state.tr.delete($pos.before(depth), $pos.after(depth));
+  });
 
 describe('a container two changes leave empty (DOCE-COLLAB-4.10)', () => {
   it('deletes a list both writers emptied, once, so editors and room agree', () => {
@@ -524,14 +533,6 @@ describe('a container two changes leave empty (DOCE-COLLAB-4.10)', () => {
       },
       paragraph('0000000c', 'omega psi'),
     ];
-    const deleteRow = (editor: HeadlessEditor, word: string) =>
-      apply(editor, (doc) => {
-        const $pos = doc.resolve(at(doc, word));
-        const depth = [...Array($pos.depth + 1).keys()].find(
-          (each) => $pos.node(each).type.name === 'table_row',
-        ) as number;
-        return editor.state.tr.delete($pos.before(depth), $pos.after(depth));
-      });
     for (const first of ['ada', 'grace'] as const) {
       const room = openRoom(table);
       deleteRow(room.ada, 'First');
@@ -552,6 +553,13 @@ describe('a container two changes leave empty (DOCE-COLLAB-4.10)', () => {
     }
   });
 });
+
+const add = (editor: HeadlessEditor, word: string, text: string) =>
+  apply(editor, (doc) => {
+    const { node, start } = blockAt(doc, at(doc, word));
+    const block = nodeType('paragraph').create({ dataId: '0000000d' }, documentSchema.text(text));
+    return editor.state.tr.insert(start + node.nodeSize, block);
+  });
 
 describe('repairs by what the reader may do (DOCE-COLLAB-4.9, 4.10, 4.11)', () => {
   const EDITOR: GuardPermissions = { edit: true, suggest: true, comment: true, decide: true };
@@ -664,15 +672,6 @@ describe('repairs by what the reader may do (DOCE-COLLAB-4.9, 4.10, 4.11)', () =
 
   it('leaves the id of a block two writers made at once to those who may edit', () => {
     const room = guardedRoom(PARAGRAPHS, EDITOR);
-    const add = (editor: HeadlessEditor, word: string, text: string) =>
-      apply(editor, (doc) => {
-        const { node, start } = blockAt(doc, at(doc, word));
-        const block = nodeType('paragraph').create(
-          { dataId: '0000000d' },
-          documentSchema.text(text),
-        );
-        return editor.state.tr.insert(start + node.nodeSize, block);
-      });
     add(room.ada, 'one', 'Ada wrote this');
     add(room.grace, 'omega', 'Grace wrote this');
     room.settleAll();

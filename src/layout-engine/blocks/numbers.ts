@@ -30,11 +30,11 @@ interface CaptionNumbers {
 const LABEL_SEPARATOR = ' - ';
 
 // Every captioned object, whether its caption shows or not; one that shows none gets no label.
-const CAPTIONED: Readonly<Record<string, ContentsKind>> = {
+const CAPTIONED = {
   figures: { nodes: ['figure'] },
   tables: { nodes: ['table'] },
   code: { nodes: ['code_block', 'linked_code_block'] },
-};
+} satisfies Readonly<Record<string, ContentsKind>>;
 
 // Whether a caption shows text after its label: the separator belongs to the text, so a caption
 // without any shows its label alone (DOCE-PAGINATION-10.7). Linked code's caption is its source's

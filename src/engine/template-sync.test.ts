@@ -58,6 +58,12 @@ const note = (body: string): StoredNode => ({
   content: [{ type: 'footnote', attrs: { id: 'note' }, content: [{ type: 'text', text: body }] }],
 });
 
+const script = (source: string, ...content: StoredNode[]): StoredNode => ({
+  type: 'script',
+  attrs: { source },
+  content,
+});
+
 describe('template sections', () => {
   it('DOCE-SECTIONS-4.2 restores a missing or changed locked note, even when its original id is in use', () => {
     const template: TemplateFile = {
@@ -244,11 +250,6 @@ describe('template sections', () => {
   });
 
   it('DOCE-SECTIONS-4.1 ignores element identity and script output, but not settings', () => {
-    const script = (source: string, ...content: StoredNode[]): StoredNode => ({
-      type: 'script',
-      attrs: { source },
-      content,
-    });
     const template: TemplateFile = {
       ...BASE_TEMPLATE,
       sections: [
@@ -295,11 +296,6 @@ describe('template sections', () => {
   });
 
   it('DOCE-SECTIONS-4.2 keeps the output and run record of each script the template still has', () => {
-    const script = (source: string, ...content: StoredNode[]): StoredNode => ({
-      type: 'script',
-      attrs: { source },
-      content,
-    });
     const template: TemplateFile = {
       ...BASE_TEMPLATE,
       sections: [

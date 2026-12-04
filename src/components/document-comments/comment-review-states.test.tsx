@@ -38,6 +38,10 @@ function historical(): EditorHost {
   };
 }
 
+// The decision arrives as another writer's change.
+const remotely: Command = (state, dispatch) =>
+  acceptSuggestion('s1')(state, (tr) => dispatch?.(markRemote(tr)));
+
 describe('Comments in review states', () => {
   it('DOCE-COMMENTS-4.2 filters a version’s threads without offering any change', async () => {
     const user = userEvent.setup();
@@ -138,9 +142,6 @@ describe('Comments in review states', () => {
     const handle = createRef<DocumentEditorHandle>();
     render(<Harness host={host()} handleRef={handle} />);
     expect(await within(margin()).findByRole('button', { name: 'Accept' })).toBeInTheDocument();
-    // The decision arrives as another writer's change.
-    const remotely: Command = (state, dispatch) =>
-      acceptSuggestion('s1')(state, (tr) => dispatch?.(markRemote(tr)));
     act(() => {
       handle.current?.run(remotely);
     });

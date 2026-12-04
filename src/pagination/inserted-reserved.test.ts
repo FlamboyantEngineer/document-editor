@@ -42,6 +42,25 @@ const second = (() => {
   return found;
 })();
 
+// The boxes are part of the widget's key: a word drawn with other boxes is drawn again.
+const key = (each: DecorationSet) => (each.find()[0]?.spec as { key?: string } | undefined)?.key;
+
+const stored = (text: string) =>
+  readDocumentFile(
+    {
+      formatVersion: 1,
+      sections: [
+        {
+          name: null,
+          content: [
+            { type: 'paragraph', attrs: { id: 'a0000001' }, content: [{ type: 'text', text }] },
+          ],
+        },
+      ],
+    },
+    documentSchema,
+  ).doc;
+
 describe('inserted words on the pages', () => {
   it('DOCE-PAGINATION-12.4 gives an inserted word the clusters the engine reserves', () => {
     const state = pagesState(doc, stubEngine({ reserved: new Set(['☃']) }));
@@ -69,21 +88,6 @@ describe('inserted words on the pages', () => {
   });
 
   it('DOCE-PAGINATION-12.4 draws a comparison’s deleted word with its boxes where the pages draw it', () => {
-    const stored = (text: string) =>
-      readDocumentFile(
-        {
-          formatVersion: 1,
-          sections: [
-            {
-              name: null,
-              content: [
-                { type: 'paragraph', attrs: { id: 'a0000001' }, content: [{ type: 'text', text }] },
-              ],
-            },
-          ],
-        },
-        documentSchema,
-      ).doc;
     const newer = stored('Keep words');
     const deleted = versionChangeDecorations(
       newer,
@@ -109,9 +113,6 @@ describe('inserted words on the pages', () => {
     expect(word?.textContent).toBe('sn\u2603w ');
     expect(word?.getAttribute('data-diff-change')).toBe('deletion');
     expect(word?.querySelector('.de-forced-lines__reserved')?.textContent).toBe('\u2603');
-    // The boxes are part of the widget's key: a word drawn with other boxes is drawn again.
-    const key = (each: DecorationSet) =>
-      (each.find()[0]?.spec as { key?: string } | undefined)?.key;
     expect(key(withReservedWords(state, set))).toMatch(/reserved:2:16\.000$/u);
     const wider = pagesState(twoPages, stubEngine({ reserved: new Set(['\u2603', 'n']) }));
     expect(key(withReservedWords(wider, set))).not.toBe(key(withReservedWords(state, set)));

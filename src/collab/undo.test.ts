@@ -91,6 +91,12 @@ function pair(
 
 const text = (editor: HeadlessEditor) => editor.state.doc.textContent;
 
+const template = () => ({
+  id: 'memo',
+  formatVersion: 1 as const,
+  sections: [{ name: 'middle', insertable: true }],
+});
+
 describe('shared document undo', () => {
   it('DOCE-COLLAB-6.3 undoes only the writer’s own change, keeping another’s', async () => {
     const { a, b, sync } = pair();
@@ -160,11 +166,6 @@ describe('shared document undo', () => {
         'sectionName',
         'middle',
       ).doc;
-      const template = () => ({
-        id: 'memo',
-        formatVersion: 1 as const,
-        sections: [{ name: 'middle', insertable: true }],
-      });
       const plugins = () => [
         ...createDocumentEditing(documentSchema, { template, history: false }),
         createEmptySectionRemoval({ template }),

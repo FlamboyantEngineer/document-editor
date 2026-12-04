@@ -203,6 +203,28 @@ const removeEmbed = (state: EditorState): Transaction => {
   return state.tr.delete(at, at + 1);
 };
 
+// The marker of the footnote put in first, the later one in the room.
+const markerAt = (doc: Node) => {
+  let at = -1;
+  doc.descendants((node, pos) => {
+    if (node.type.name === 'footnote_reference' && idOf(node) !== 'n0000009') at = pos;
+    return at < 0;
+  });
+  return at;
+};
+
+// A room holding one footnote, inserted by an editor or suggested by another writer.
+const insertAt =
+  (value: string, id: string) =>
+  (state: EditorState): Transaction => {
+    const at = positionOf(state.doc, value);
+    const placed = state.apply(state.tr.setSelection(TextSelection.create(state.doc, at)));
+    let made: Transaction | undefined;
+    insertFootnote({ newId: () => id })(placed, (tr) => (made = tr));
+    if (!made) throw new Error('The footnote was not inserted.');
+    return made;
+  };
+
 describe('room change guard', () => {
   it('DOCE-COLLAB-6.7 keeps each writer to the permissions the host resolves, on a real room server', async () => {
     const room = await serveRoom(3);
@@ -390,17 +412,6 @@ describe('room change guard', () => {
   });
 
   describe('DOCE-COLLAB-4.1 DOCE-COLLAB-6.7 a footnote marker’s mark', () => {
-    // A room holding one footnote, inserted by an editor or suggested by another writer.
-    const insertAt =
-      (value: string, id: string) =>
-      (state: EditorState): Transaction => {
-        const at = positionOf(state.doc, value);
-        const placed = state.apply(state.tr.setSelection(TextSelection.create(state.doc, at)));
-        let made: Transaction | undefined;
-        insertFootnote({ newId: () => id })(placed, (tr) => (made = tr));
-        if (!made) throw new Error('The footnote was not inserted.');
-        return made;
-      };
     // A room whose one footnote is inserted by an editor or suggested by another writer; then an
     // editor puts a footnote before it. Neither change holds a number.
     const footnoteRoom = async (suggestedBy?: string) => {
@@ -415,15 +426,6 @@ describe('room change guard', () => {
       await settle();
       if (writer.closed || editor.closed) throw new Error('A footnote was refused.');
       return room;
-    };
-    // The marker of the footnote put in first, the later one in the room.
-    const markerAt = (doc: Node) => {
-      let at = -1;
-      doc.descendants((node, pos) => {
-        if (node.type.name === 'footnote_reference' && idOf(node) !== 'n0000009') at = pos;
-        return at < 0;
-      });
-      return at;
     };
     const markerMarks = (handle: RoomHandle) => {
       const doc = readContent(schema, roomDoc(handle).get(CONTENT_TYPE));

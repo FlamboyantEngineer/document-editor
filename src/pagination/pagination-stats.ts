@@ -44,7 +44,7 @@ type LayoutCounts = Pick<
 
 /** Counts what a projection's layouts do, beside the blocks its layout engine has laid out (`laid`). */
 export function createPaginationCounter(laid: () => number) {
-  const counts: { -readonly [Key in keyof LayoutCounts]: number } = {
+  const counts = {
     layouts: 0,
     sectionsRelaid: 0,
     sectionsReused: 0,
@@ -53,7 +53,7 @@ export function createPaginationCounter(laid: () => number) {
     pagesReused: 0,
     pagesRebuilt: 0,
     unsettled: 0,
-  };
+  } satisfies { -readonly [Key in keyof LayoutCounts]: number };
   const reports = {
     /** Counts a section laid out, by how many of its blocks were measured and pages laid out. */
     onSection({ blocksMeasured, pagesLaidOut }: SectionReport) {

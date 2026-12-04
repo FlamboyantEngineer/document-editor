@@ -464,6 +464,8 @@ it('DOCE-SESSION-1.5 DOCE-SESSION-7.1 follows the template a remote save pinned'
   session.close();
 });
 
+let release = () => undefined as void;
+
 describe('store-mode refresh', () => {
   it('DOCE-SESSION-7.1 applies a metadata-only save without writing the old values back', async () => {
     const host = createMemoryHost({ documents: [{ id: 'doc', content: DOCUMENT }] });
@@ -515,7 +517,6 @@ describe('store-mode refresh', () => {
     if (!templates) throw new Error('The memory host keeps templates.');
     const load = templates.load.bind(templates);
     let asked = false;
-    let release = () => undefined as void;
     templates.load = async (...args) => {
       if (args[0] === 'memo') {
         asked = true;
@@ -551,6 +552,8 @@ describe('store-mode refresh', () => {
   });
 });
 
+let notify = (_saved: { revision: string; sequence: number }) => {};
+
 it('DOCE-SESSION-1.5 keeps the newest template notice when older notifications arrive late', async () => {
   const pin = { id: 'report', revision: 'rev-1' };
   const host = createMemoryHost({
@@ -558,7 +561,6 @@ it('DOCE-SESSION-1.5 keeps the newest template notice when older notifications a
     templates: [{ formatVersion: 1, id: pin.id }],
   });
   if (!host.templates) throw new Error('Missing templates.');
-  let notify = (_saved: { revision: string; sequence: number }) => {};
   const session = open({
     ...host,
     templates: {

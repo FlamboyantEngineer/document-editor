@@ -222,7 +222,7 @@ function breakBlockAttrs(
   node: ProseMirrorNode,
   { id, author }: { id: string; author: string | null },
 ) {
-  const attrs: Record<string, unknown> = {
+  const attrs = {
     ...node.attrs,
     dataId: null,
     dataAuthor: author,
@@ -230,7 +230,7 @@ function breakBlockAttrs(
     suggestionSplitKind: null,
     suggestionSplitId: null,
     suggestionBreak: breakRecord('insert', id, author),
-  };
+  } satisfies Record<string, unknown>;
   if ('suggestionFormat' in attrs) attrs.suggestionFormat = null;
   return attrs;
 }

@@ -90,7 +90,7 @@ function readImageAttrs(dom: HTMLImageElement, options: ResolvedSchemaOptions) {
 
 /** The image's own attributes and size, leaving out those it has no value for. */
 function plainImageAttrs(node: ProseMirrorNode, options: ResolvedSchemaOptions): DomAttributes {
-  const attrs: Record<string, unknown> = {
+  const attrs = {
     src: node.attrs.src,
     alt: node.attrs.alt,
     [options.tooltipAttribute]: node.attrs.title,
@@ -98,7 +98,7 @@ function plainImageAttrs(node: ProseMirrorNode, options: ResolvedSchemaOptions):
     height: node.attrs.templateImageHeight,
     loading: 'lazy',
     decoding: 'async',
-  };
+  } satisfies Record<string, unknown>;
   const written: DomAttributes = {};
   for (const [key, value] of Object.entries(attrs)) {
     if (value !== null && value !== undefined && value !== '') written[key] = String(value);

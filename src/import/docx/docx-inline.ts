@@ -108,11 +108,11 @@ function runMarks(rPr: XmlElement | null, reading: DocxReading): StoredMark[] {
   return marks;
 }
 
-const SYMBOLS: Readonly<Record<string, string>> = {
+const SYMBOLS = {
   'w:tab': '\t',
   'w:noBreakHyphen': '‑',
   'w:softHyphen': '­',
-};
+} satisfies Readonly<Record<string, string>>;
 
 type RunChildReader = (
   element: XmlElement,

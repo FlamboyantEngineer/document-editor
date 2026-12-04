@@ -38,6 +38,14 @@ const at = (size: string) =>
     styles: { ...BASE_TEMPLATE.styles, paragraph: { size } },
   })['--doc-paragraph-font-size'];
 
+const ordered = (styles: TemplateStyles) =>
+  templateProperties({ formatVersion: 1, id: 'lists', styles })['--doc-ol-counter-content'];
+
+const list = (bullet: string) =>
+  templateProperties({ formatVersion: 1, id: 'list', styles: { list: { bullet } } })[
+    '--doc-ul-list-style-type'
+  ];
+
 describe('template properties', () => {
   it('DOCE-TEMPLATES-10.12 writes how each reference type shown as plain text presents', () => {
     const plain: TemplateFile = {
@@ -353,10 +361,6 @@ describe('template properties', () => {
   });
 
   it('DOCE-TEMPLATES-10.2 writes a bullet keyword as a list style and other text as a string', () => {
-    const list = (bullet: string) =>
-      templateProperties({ formatVersion: 1, id: 'list', styles: { list: { bullet } } })[
-        '--doc-ul-list-style-type'
-      ];
     expect(list('square')).toBe('square');
     expect(list('–')).toBe('"– "');
     expect(list('"</style>')).toBe(String.raw`"\"\3C /style\3E  "`);
@@ -383,8 +387,6 @@ describe('template properties', () => {
   });
 
   it('DOCE-TEMPLATES-10.10 numbers a list without a format of its own like heading 1', () => {
-    const ordered = (styles: TemplateStyles) =>
-      templateProperties({ formatVersion: 1, id: 'lists', styles })['--doc-ol-counter-content'];
     expect(ordered({ list: { bullet: 'disc' }, heading1: { numbering: { format: 'A.' } } })).toBe(
       'counter(ordered-list, upper-alpha) "." " "',
     );

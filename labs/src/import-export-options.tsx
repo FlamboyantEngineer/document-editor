@@ -45,10 +45,10 @@ export const DEFAULT_READ_OPTIONS: ReadOptions = {
 };
 
 /** The host's own list token, besides the library's, and the contents kind it stands for. */
-export const LAB_CONTENTS_TOKENS: Readonly<Record<string, string>> = {
+export const LAB_CONTENTS_TOKENS = {
   table_of_contents: 'toc',
   list_of_limits: 'tables',
-};
+} satisfies Readonly<Record<string, string>>;
 
 /** The image a host shows for an image it is still uploading. */
 export const UPLOAD_PLACEHOLDER = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="48"><rect width="96" height="48" fill="#94a3b8"/></svg>')}`;

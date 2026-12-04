@@ -72,7 +72,7 @@ export function dropContents(entries: Entry[], reading: BlockReading): void {
 }
 
 /** Where a caption looks for what it captions, nearest first, and what it takes on each side. */
-const SIDES: Readonly<Record<string, readonly (readonly [-1 | 1, readonly string[]])[]>> = {
+const SIDES = {
   // Word puts a table's caption above it and a figure's below it.
   table: [
     [1, ['table']],
@@ -94,7 +94,7 @@ const SIDES: Readonly<Record<string, readonly (readonly [-1 | 1, readonly string
     [-1, ['table']],
     [1, ['figure']],
   ],
-};
+} satisfies Readonly<Record<string, readonly (readonly [-1 | 1, readonly string[]])[]>>;
 
 const CAPTIONED = new Set(['table', 'figure', 'codeBlock']);
 

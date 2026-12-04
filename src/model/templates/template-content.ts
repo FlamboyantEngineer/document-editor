@@ -23,7 +23,7 @@ const ONLY_TOKEN = new RegExp(`^\\{\\{\\s*${KEY}\\s*\\}\\}$`);
 export const TYPED_VARIABLE_TOKEN = new RegExp(`\\{\\{\\s*${KEY}\\s*\\}\\}$`);
 
 /** The list tokens a paragraph may be, and the kind of contents each is, unless a host gives others. */
-export const CONTENTS_TOKENS: Readonly<Record<string, string>> = {
+export const CONTENTS_TOKENS = {
   table_of_contents: 'toc',
   list_of_figures: 'figures',
   list_of_tables: 'tables',
@@ -31,7 +31,7 @@ export const CONTENTS_TOKENS: Readonly<Record<string, string>> = {
   list_of_equations: 'equations',
   list_of_references: 'references',
   list_of_abbreviations: 'abbreviations',
-};
+} satisfies Readonly<Record<string, string>>;
 
 /** How template content is read. */
 export interface TemplateContentOptions {

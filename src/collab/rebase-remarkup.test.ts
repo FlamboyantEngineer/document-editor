@@ -125,12 +125,13 @@ describe('positions between blocks a replaced run keeps (DOCE-COLLAB-4.8)', () =
   });
 });
 
+const para = (id: string, text: string) => ({
+  type: 'paragraph',
+  attrs: { id },
+  content: [{ type: 'text', text }],
+});
+
 describe('letters a replaced run only happens to share (DOCE-COLLAB-4.8)', () => {
-  const para = (id: string, text: string) => ({
-    type: 'paragraph',
-    attrs: { id },
-    content: [{ type: 'text', text }],
-  });
   const BEFORE = readFixture({
     formatVersion: 1,
     sections: [{ name: null, content: [para('c0000001', 'hello word'), para('c0000002', 'x')] }],
@@ -161,11 +162,6 @@ describe('letters a replaced run only happens to share (DOCE-COLLAB-4.8)', () =>
 });
 
 describe('a local deletion across blocks that no longer applies (DOCE-COLLAB-4.13)', () => {
-  const para = (id: string, text: string) => ({
-    type: 'paragraph',
-    attrs: { id },
-    content: [{ type: 'text', text }],
-  });
   const BEFORE = readFixture({
     formatVersion: 1,
     sections: [
@@ -223,11 +219,6 @@ const begins = (doc: Node, text: string) => {
 };
 
 describe('a local join whose ends another writer split apart (DOCE-COLLAB-4.13)', () => {
-  const para = (id: string, text: string) => ({
-    type: 'paragraph',
-    attrs: { id },
-    content: [{ type: 'text', text }],
-  });
   const BASE_SPLIT = readFixture({
     formatVersion: 1,
     sections: [
@@ -278,11 +269,6 @@ const count = (doc: Node, type: string) => {
 };
 
 describe('a local deletion from the first block of a flow, keeping typing inside it (DOCE-COLLAB-4.13)', () => {
-  const para = (id: string, text: string) => ({
-    type: 'paragraph',
-    attrs: { id },
-    content: [{ type: 'text', text }],
-  });
   const NESTED = readFixture({
     formatVersion: 1,
     sections: [

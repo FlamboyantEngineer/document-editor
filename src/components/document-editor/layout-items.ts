@@ -25,13 +25,13 @@ import type { EditorContext } from './editor-context.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 import type { ToolbarMenuItem } from './toolbar-items.js';
 
-const PRESET_ICONS: Readonly<Record<string, IconSource>> = {
+const PRESET_ICONS = {
   single: LayoutSingleGlyph,
   halves: LayoutHalvesGlyph,
   'third-two-thirds': LayoutThirdTwoThirdsGlyph,
   'two-thirds-third': LayoutTwoThirdsThirdGlyph,
   thirds: LayoutThirdsGlyph,
-};
+} satisfies Readonly<Record<string, IconSource>>;
 
 // A menu entry that runs a command, disabled while it cannot run.
 const commandEntry = (

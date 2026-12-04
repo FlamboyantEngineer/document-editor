@@ -58,6 +58,11 @@ function viewWith(...scripts: string[]) {
 const outputText = (view: EditorView) =>
   listScriptBlocks(view.state.doc)[0]?.node.textContent ?? null;
 
+const idOf = (view: EditorView) =>
+  listScriptBlocks(view.state.doc)[0]?.node.firstChild?.attrs.dataId as unknown;
+
+let release: () => void = () => undefined;
+
 describe('script blocks', () => {
   it('DOCE-OBJECTS-4.1 inserts a script block and sets its script, stored with it', () => {
     const view = viewWith('one');
@@ -154,7 +159,6 @@ describe('script blocks', () => {
   });
 
   it('DOCE-OBJECTS-4.2 refuses a run while another is in flight, and runs again once it ended', async () => {
-    let release: () => void = () => undefined;
     const slow = {
       run: async ({ source }: { source: string }) => {
         if (source === 'slow')
@@ -178,7 +182,6 @@ describe('script blocks', () => {
 
   it('DOCE-OBJECTS-4.2 drops an answer whose inputs changed while it ran', async () => {
     let inputs = 'k1';
-    let release: () => void = () => undefined;
     const keyed = {
       inputsKey: () => Promise.resolve({ ok: true as const, value: inputs }),
       run: async ({ source }: { source: string }) => {
@@ -383,7 +386,6 @@ describe('script blocks', () => {
   });
 
   it('DOCE-OBJECTS-4.2 drops the answers once the view is read-only or shows another document', async () => {
-    let release: () => void = () => undefined;
     const slow = {
       run: async ({ source }: { source: string }) => {
         await new Promise<void>((resolve) => {
@@ -453,8 +455,6 @@ describe('script blocks', () => {
     const second = viewWith('one');
     await runScripts(first, runner);
     await runScripts(second, runner);
-    const idOf = (view: EditorView) =>
-      listScriptBlocks(view.state.doc)[0]?.node.firstChild?.attrs.dataId as unknown;
     expect(idOf(first)).toMatch(/^[0-9a-f]{8}$/);
     expect(idOf(second)).toBe(idOf(first));
     const before = first.state.doc;

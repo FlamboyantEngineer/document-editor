@@ -406,36 +406,46 @@ describe('joining blocks while suggesting', () => {
   });
 });
 
-describe('whole objects while suggesting', () => {
-  const captioned = (type: 'figure' | 'table', text: string): StoredNode => ({
-    type,
-    ...(type === 'figure' ? { attrs: { src: 'sample.png', width: 40, height: 30 } } : {}),
-    content: [
-      { type: 'caption', content: text ? [{ type: 'text', text }] : [] },
-      ...(type === 'table'
-        ? [{ type: 'table_row', content: [{ type: 'table_cell', content: [paragraph('Cell')] }] }]
-        : []),
-    ],
+const figureOnly = (caption: StoredNode['content']) =>
+  read(paragraph('Before'), {
+    type: 'figure',
+    attrs: { src: 'sample.png', width: 40, height: 30 },
+    content: [{ type: 'caption', ...(caption ? { content: caption } : {}) }],
   });
-  const types = (doc: Node) => {
-    const names: string[] = [];
-    doc.descendants((node) => {
-      if (node.type.name === 'figure' || node.type.name === 'table_figure') {
-        const kind = node.attrs.suggestionSplitKind as string | null;
-        names.push(kind ? `${node.type.name}:${kind}` : node.type.name);
-      }
-      return true;
-    });
-    return names;
-  };
-  const posOf = (doc: Node, name: string) => {
-    let found = -1;
-    doc.descendants((node, pos) => {
-      if (found < 0 && node.type.name === name) found = pos;
-      return found < 0;
-    });
-    return found;
-  };
+
+const posOf = (doc: Node, name: string) => {
+  let found = -1;
+  doc.descendants((node, pos) => {
+    if (found < 0 && node.type.name === name) found = pos;
+    return found < 0;
+  });
+  return found;
+};
+
+const types = (doc: Node) => {
+  const names: string[] = [];
+  doc.descendants((node) => {
+    if (node.type.name === 'figure' || node.type.name === 'table_figure') {
+      const kind = node.attrs.suggestionSplitKind as string | null;
+      names.push(kind ? `${node.type.name}:${kind}` : node.type.name);
+    }
+    return true;
+  });
+  return names;
+};
+
+const captioned = (type: 'figure' | 'table', text: string): StoredNode => ({
+  type,
+  ...(type === 'figure' ? { attrs: { src: 'sample.png', width: 40, height: 30 } } : {}),
+  content: [
+    { type: 'caption', content: text ? [{ type: 'text', text }] : [] },
+    ...(type === 'table'
+      ? [{ type: 'table_row', content: [{ type: 'table_cell', content: [paragraph('Cell')] }] }]
+      : []),
+  ],
+});
+
+describe('whole objects while suggesting', () => {
   const selectNode = (state: EditorState, name: string) =>
     state.apply(state.tr.setSelection(NodeSelection.create(state.doc, posOf(state.doc, name))));
 
@@ -522,12 +532,6 @@ describe('whole objects while suggesting', () => {
   });
 
   it('DOCE-SUGGESTIONS-1.5 refuses to delete a whole figure none of whose text would take the writer’s mark', () => {
-    const figureOnly = (caption: StoredNode['content']) =>
-      read(paragraph('Before'), {
-        type: 'figure',
-        attrs: { src: 'sample.png', width: 40, height: 30 },
-        content: [{ type: 'caption', ...(caption ? { content: caption } : {}) }],
-      });
     const mark = (type: string, author: string) => ({
       type,
       attrs: { id: 's0000077', author },
@@ -552,16 +556,27 @@ describe('whole objects while suggesting', () => {
   });
 });
 
-describe('deciding suggestions', () => {
-  const suggested = () => {
-    const doc = read(paragraph('Alpha blue'), paragraph('Gamma'));
-    const at = positionOf(doc, 'blue');
-    let state = suggest(select(EditorState.create({ doc }), at, at + 4), typing('delta'));
-    const gamma = state ? positionOf(state.doc, 'Gamma') + 5 : 0;
-    state = state && suggest(select(state, gamma), typing('!'), 'reviewer');
-    return state;
-  };
+const elements = (state: EditorState | null) => {
+  const found: string[] = [];
+  state?.doc.descendants((node) => {
+    if (!node.isTextblock) return true;
+    const { dataId, dataAuthor } = node.attrs;
+    found.push(`${node.textContent}:${String(dataId)}:${String(dataAuthor)}`);
+    return false;
+  });
+  return found;
+};
 
+const suggested = () => {
+  const doc = read(paragraph('Alpha blue'), paragraph('Gamma'));
+  const at = positionOf(doc, 'blue');
+  let state = suggest(select(EditorState.create({ doc }), at, at + 4), typing('delta'));
+  const gamma = state ? positionOf(state.doc, 'Gamma') + 5 : 0;
+  state = state && suggest(select(state, gamma), typing('!'), 'reviewer');
+  return state;
+};
+
+describe('deciding suggestions', () => {
   it('DOCE-SUGGESTIONS-2.1 accepts and rejects one suggestion', () => {
     const state = suggested();
     const [first] = state ? listSuggestions(state.doc) : [];
@@ -601,16 +616,6 @@ describe('deciding suggestions', () => {
       splitBlock,
       'bea',
     );
-    const elements = (state: EditorState | null) => {
-      const found: string[] = [];
-      state?.doc.descendants((node) => {
-        if (!node.isTextblock) return true;
-        const { dataId, dataAuthor } = node.attrs;
-        found.push(`${node.textContent}:${String(dataId)}:${String(dataAuthor)}`);
-        return false;
-      });
-      return found;
-    };
     expect(elements(decide(split, acceptAllSuggestions))).toEqual([
       'Heading:aaaa0001:ada',
       ' text:null:bea',
@@ -631,6 +636,12 @@ describe('deciding suggestions', () => {
   });
 });
 
+const deciding = (state: EditorState, decision: 'accept' | 'reject', id?: string) => {
+  const tr = state.tr;
+  const report = decideSuggestions(tr, decision, { ids: id ? new Set([id]) : null });
+  return { blocks: markup(tr.doc), report, doc: tr.doc };
+};
+
 describe('text two writers suggested alike', () => {
   type Kind = 'insertion' | 'deletion';
   // A run that two writers suggested inserting or deleting alike, as a shared room merges it.
@@ -649,11 +660,6 @@ describe('text two writers suggested alike', () => {
     ),
   });
   const start = (...content: StoredNode[]) => EditorState.create({ doc: read(...content) });
-  const deciding = (state: EditorState, decision: 'accept' | 'reject', id?: string) => {
-    const tr = state.tr;
-    const report = decideSuggestions(tr, decision, { ids: id ? new Set([id]) : null });
-    return { blocks: markup(tr.doc), report, doc: tr.doc };
-  };
   const inText = (kind: Kind) => start(runs('alpha ', twice(kind, 'beta '), 'gamma delta'));
   const acrossBlocks = (kind: Kind) =>
     start(runs('alpha ', twice(kind, 'beta')), runs(twice(kind, 'gamma'), ' delta'));
@@ -711,6 +717,10 @@ describe('text two writers suggested alike', () => {
   });
 });
 
+const threadAuthor = (thread: string) => (thread === 't1' ? 'opener' : null);
+
+const decideIn = (doc: Node, command: Command) => decide(EditorState.create({ doc }), command);
+
 describe('suggestion parts', () => {
   type Part = {
     text: string;
@@ -728,7 +738,6 @@ describe('suggestion parts', () => {
         ...(kind ? { marks: [{ type: kind, attrs: { id, author, thread } }] } : {}),
       })),
     });
-  const decideIn = (doc: Node, command: Command) => decide(EditorState.create({ doc }), command);
 
   it('DOCE-SUGGESTIONS-2.4 groups the parts discussed in one thread as one suggestion', () => {
     const doc = runs(
@@ -780,7 +789,6 @@ describe('suggestion parts', () => {
   it('DOCE-SUGGESTIONS-2.5 falls back to the thread’s writer for an unattributed suggestion', () => {
     const doc = runs({ text: 'one', kind: 'insertion', id: 'i1', thread: 't1' });
     const [suggestion] = listSuggestions(doc);
-    const threadAuthor = (thread: string) => (thread === 't1' ? 'opener' : null);
     expect(suggestion && suggestionAuthor(suggestion, threadAuthor)).toBe('opener');
     const tr = EditorState.create({ doc }).tr;
     decideSuggestions(tr, 'accept', { threadAuthor });

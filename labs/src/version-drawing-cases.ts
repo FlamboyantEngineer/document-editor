@@ -76,7 +76,7 @@ const suggested = (value: string, kind: 'deletion' | 'insertion'): StoredNode =>
 });
 
 /** The cases by name, in the order the lab lists them. */
-export const VERSION_DRAWING_CASES: Readonly<Record<string, VersionCase>> = {
+export const VERSION_DRAWING_CASES = {
   // A code block deleted between a code block and an equation that both changed.
   code: {
     older: file(
@@ -194,4 +194,4 @@ export const VERSION_DRAWING_CASES: Readonly<Record<string, VersionCase>> = {
       ]),
     ),
   },
-};
+} satisfies Readonly<Record<string, VersionCase>>;

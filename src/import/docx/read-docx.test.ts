@@ -79,6 +79,9 @@ const field = (instruction: string, shown: string) =>
   `<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve">${instruction}</w:instrText></w:r>` +
   `<w:r><w:fldChar w:fldCharType="separate"/></w:r>${run(shown)}<w:r><w:fldChar w:fldCharType="end"/></w:r>`;
 
+const tc = (merge: string, value: string) =>
+  `<w:tc><w:tcPr>${merge}</w:tcPr>${paragraph(run(value))}</w:tc>`;
+
 describe('reading word processing documents', () => {
   it('DOCE-IMPORT-2.1 reads deflated and stored archives in Node without DOM globals', async () => {
     expect(typeof document).toBe('undefined');
@@ -417,8 +420,6 @@ describe('reading word processing documents', () => {
 
   it('DOCE-IMPORT-2.4 leaves out a row with no cell of its own and the span it took', async () => {
     const schema = createDocumentSchema();
-    const tc = (merge: string, value: string) =>
-      `<w:tc><w:tcPr>${merge}</w:tcPr>${paragraph(run(value))}</w:tc>`;
     const result = await read({
       body: `<w:tbl><w:tblGrid><w:gridCol w:w="1500"/></w:tblGrid><w:tr>${tc('<w:vMerge w:val="restart"/>', 'top')}</w:tr><w:tr>${tc('<w:vMerge/>', '')}</w:tr><w:tr>${tc('<w:vMerge/>', '')}</w:tr></w:tbl>`,
     });

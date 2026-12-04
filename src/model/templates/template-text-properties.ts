@@ -165,10 +165,10 @@ export function contentsListProperties(
   list: ResolvedContentsList,
   fontStacks?: FontStacks,
 ): ContentsListProperties {
-  const properties: CustomProperties = {
+  const properties = {
     ...textProperties('--doc-contents-title', list.titleFont, fontStacks),
     ...textProperties('--doc-contents-entry', list.entry, fontStacks),
-  };
+  } satisfies CustomProperties;
   set(properties, '--doc-contents-padding-left', cssLength(list.padding.left));
   set(properties, '--doc-contents-padding-right', cssLength(list.padding.right));
   set(properties, '--doc-contents-margin-top', cssLength(list.spacing.top));

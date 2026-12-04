@@ -199,12 +199,12 @@ describe('DOCE-PAGINATION-12.3 line metrics from the font files', () => {
   });
 });
 
-describe('DOCE-HOST-1.14.1 the measurer from what the host serves', () => {
-  const asFile = ({ italic, ...face }: ReturnType<typeof referenceFaces>[number]) => ({
-    ...face,
-    style: italic ? ('italic' as const) : ('normal' as const),
-  });
+const asFile = ({ italic, ...face }: ReturnType<typeof referenceFaces>[number]) => ({
+  ...face,
+  style: italic ? ('italic' as const) : ('normal' as const),
+});
 
+describe('DOCE-HOST-1.14.1 the measurer from what the host serves', () => {
   it('measures with the host files as with the faces read directly', async () => {
     const { measurer: host, problems } = await createHostMeasurer(harfBuzzWasm(), {
       faces: referenceFaces().map(asFile),

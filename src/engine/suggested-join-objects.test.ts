@@ -219,21 +219,21 @@ function deleteAcross(
 
 const marked = (...content: StoredNode[]): StoredNode => ({ type: 'paragraph', content });
 
+// Ada's suggestion alone, accepted or rejected.
+const decideAda = (state: EditorState, accept: boolean) => {
+  const id = listSuggestions(state.doc).find((each) => each.author === 'ada')?.id ?? '';
+  let next = state;
+  (accept ? acceptSuggestion(id) : rejectSuggestion(id))(state, (tr) => (next = state.apply(tr)));
+  return next;
+};
+
+const inserted = (value: string, author: string): StoredNode => ({
+  type: 'text',
+  text: value,
+  marks: [{ type: 'insertion', attrs: { id: `s-${author}`, author } }],
+});
+
 describe('A join over another writer’s suggestion while suggesting', () => {
-  const inserted = (value: string, author: string): StoredNode => ({
-    type: 'text',
-    text: value,
-    marks: [{ type: 'insertion', attrs: { id: `s-${author}`, author } }],
-  });
-
-  // Ada's suggestion alone, accepted or rejected.
-  const decideAda = (state: EditorState, accept: boolean) => {
-    const id = listSuggestions(state.doc).find((each) => each.author === 'ada')?.id ?? '';
-    let next = state;
-    (accept ? acceptSuggestion(id) : rejectSuggestion(id))(state, (tr) => (next = state.apply(tr)));
-    return next;
-  };
-
   it('DOCE-SUGGESTIONS-1.9 joins over another writer’s pending insertion, which nothing copies and stays theirs', () => {
     const content = [
       paragraph('The system shall report each fault.'),

@@ -273,6 +273,12 @@ describe('the paste pipeline', () => {
 
 const template = () => BASE_TEMPLATE;
 
+const cell = (value: string, attrs?: Record<string, unknown>): StoredNode => ({
+  type: 'tableCell',
+  ...(attrs ? { attrs } : {}),
+  content: [paragraph(text(value)), paragraph(text(`${value}\tmore`))],
+});
+
 describe('copied text', () => {
   const doc = read(
     heading(1, 'Scope'),
@@ -365,11 +371,6 @@ describe('copied text', () => {
   });
 
   it('DOCE-EDITING-5.4 copies a merged cell in its first place, the places it covers empty', () => {
-    const cell = (value: string, attrs?: Record<string, unknown>): StoredNode => ({
-      type: 'tableCell',
-      ...(attrs ? { attrs } : {}),
-      content: [paragraph(text(value)), paragraph(text(`${value}\tmore`))],
-    });
     const table = read({
       type: 'table',
       content: [

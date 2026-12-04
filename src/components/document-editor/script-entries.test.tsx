@@ -202,9 +202,10 @@ describe('a document as it opens', () => {
   });
 });
 
+let release: () => void = () => undefined;
+
 describe('a run of the scripts in the editor', () => {
   it('DOCE-EDITOR-4.8 DOCE-OBJECTS-4.2 waits while another run is in flight, saying why', async () => {
-    let release: () => void = () => undefined;
     const run = vi.fn<ScriptRunnerAdapter['run']>(async () => {
       await new Promise<void>((resolve) => {
         release = resolve;
@@ -237,7 +238,6 @@ describe('a run of the scripts in the editor', () => {
   it('DOCE-EDITOR-4.8 DOCE-EDITOR-7.7 DOCE-OBJECTS-4.3 shows a running banner, then the failure, and a message in each block', async () => {
     const user = userEvent.setup();
     const handle = createRef<DocumentEditorHandle>();
-    let release: () => void = () => undefined;
     const run = vi.fn<ScriptRunnerAdapter['run']>(async ({ source }) => {
       await new Promise<void>((resolve) => {
         release = resolve;

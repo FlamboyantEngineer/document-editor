@@ -55,7 +55,7 @@ const target = (id: string, kind: string, numbering: string, title: string) => (
 });
 
 /** The targets each document holds. */
-export const CITATION_TARGETS: Record<string, ReferenceTargetBaseline[]> = {
+export const CITATION_TARGETS = {
   'pwr-100': [
     target('pwr-h1', 'heading', '1.', 'Scope'),
     target('pwr-h2', 'heading', '2.', 'Supply rails'),
@@ -63,7 +63,7 @@ export const CITATION_TARGETS: Record<string, ReferenceTargetBaseline[]> = {
     target('pwr-e1', 'equation', '(2.1)', ''),
   ],
   'thm-200': [target('thm-h1', 'heading', '1.', 'Heat paths')],
-};
+} satisfies Record<string, ReferenceTargetBaseline[]>;
 
 /** The catalogue's reference type, which the schema is told of. */
 export const CATALOGUE_TYPE = 'catalogue-entry';

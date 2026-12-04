@@ -190,12 +190,12 @@ function numberedView(numberIn: (dom: HTMLElement) => HTMLElement | null): NodeV
   };
 }
 
-const NUMBERED_VIEWS: Readonly<Record<string, NodeViewConstructor>> = {
+const NUMBERED_VIEWS = {
   footnote_reference: numberedView((dom) => dom),
   footnote_entry: numberedView((dom) =>
     dom.querySelector<HTMLElement>('.pm-footnote-entry-number'),
   ),
-};
+} satisfies Readonly<Record<string, NodeViewConstructor>>;
 
 /** How a view numbers its footnotes. */
 export interface FootnoteNumbersOptions {

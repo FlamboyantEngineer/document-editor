@@ -54,6 +54,17 @@ const rtl = (value: string) => documentSchema.text(value);
 
 const br = () => node('hard_break', null);
 
+const at = (current: EditorState, value: string) => {
+  let found = -1;
+  current.doc.descendants((node, pos) => {
+    if (found < 0 && node.type.name === 'paragraph' && node.textContent === value) found = pos;
+  });
+  return found + 1;
+};
+
+const blank = (splitPartIndex: number, children: Node[]) =>
+  node('paragraph', { dataId: 'blank', splitPartIndex }, children);
+
 describe('paragraph numbering', () => {
   it('DOCE-NUMBERING-6.1 numbers a split paragraph on its blank first part when another part has text', () => {
     installFakeCanvas();
@@ -90,8 +101,6 @@ describe('paragraph numbering', () => {
     const tail = split?.tail[0]?.node;
     if (!split || !tail) throw new Error('The paragraph splits at a hard break');
     expect([split.head.node.textContent, tail.textContent]).toEqual(['', 'אבגדה']);
-    const blank = (splitPartIndex: number, children: Node[]) =>
-      node('paragraph', { dataId: 'blank', splitPartIndex }, children);
     const pages = pagesDocument(
       [
         page([split.head.node]),
@@ -258,13 +267,6 @@ describe('paragraph numbering', () => {
     const plugin = state.plugins[0];
     const numbers = (current: EditorState) =>
       (plugin?.getState(current) as DecorationSet).find().map((each) => each.from);
-    const at = (current: EditorState, value: string) => {
-      let found = -1;
-      current.doc.descendants((node, pos) => {
-        if (found < 0 && node.type.name === 'paragraph' && node.textContent === value) found = pos;
-      });
-      return found + 1;
-    };
     const typed = state.apply(state.tr.insertText('ne', at(state, 'One')));
     expect(plugin?.getState(typed)).not.toBe(plugin?.getState(state));
     expect(numbers(typed)).toEqual(numbers(state));
