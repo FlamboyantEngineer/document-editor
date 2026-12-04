@@ -3,6 +3,7 @@ import type { TemplateFile } from '../model/format/template-format.js';
 import type { GlossaryEntry } from '../model/glossary.js';
 import { sliceCodeLines } from '../model/linked-code.js';
 import type { ReferenceTargetBaseline } from '../model/reference-format.js';
+import type { Writable } from '../utils/writable.js';
 import type {
   AssetAdapter,
   CodeSourceAdapter,
@@ -184,35 +185,33 @@ function createMemoryScripts(
   produce: NonNullable<MemoryHostOptions['scripts']>,
   { scriptVocabulary, standardScriptVocabulary, checkScript, scriptInputsKey }: MemoryHostOptions,
 ): ScriptRunnerAdapter {
-  return {
+  const run: ScriptRunnerAdapter['run'] = (request) => {
+    try {
+      const content = produce(request);
+      const { blockId, source, document } = request;
+      const provenance = scriptInputsKey
+        ? { inputs: scriptInputsKey({ blockId, source, document }) }
+        : null;
+      return Promise.resolve({ ok: true, value: { content, provenance } });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return Promise.resolve({ ok: false, error: { kind: 'unavailable', message } });
+    }
+  };
+  const scripts: Writable<ScriptRunnerAdapter> = {
     vocabulary: scriptVocabulary,
     standardVocabulary: standardScriptVocabulary,
-    ...(checkScript
-      ? {
-          check: (source: string, _signal?: AbortSignal, context?: ScriptCheckContext) =>
-            Promise.resolve({ ok: true, value: checkScript(source, context) }),
-        }
-      : {}),
-    ...(scriptInputsKey
-      ? {
-          inputsKey: (request: Omit<ScriptRunRequest, 'purpose'>) =>
-            Promise.resolve({ ok: true, value: scriptInputsKey(request) }),
-        }
-      : {}),
-    run: (request) => {
-      try {
-        const content = produce(request);
-        const { blockId, source, document } = request;
-        const provenance = scriptInputsKey
-          ? { inputs: scriptInputsKey({ blockId, source, document }) }
-          : null;
-        return Promise.resolve({ ok: true, value: { content, provenance } });
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        return Promise.resolve({ ok: false, error: { kind: 'unavailable', message } });
-      }
-    },
+    run,
   };
+  if (checkScript) {
+    scripts.check = (source: string, _signal?: AbortSignal, context?: ScriptCheckContext) =>
+      Promise.resolve({ ok: true, value: checkScript(source, context) });
+  }
+  if (scriptInputsKey) {
+    scripts.inputsKey = (request: Omit<ScriptRunRequest, 'purpose'>) =>
+      Promise.resolve({ ok: true, value: scriptInputsKey(request) });
+  }
+  return scripts;
 }
 
 /** An in-memory host, with the controls a lab or test changes it through while it runs. */
@@ -237,21 +236,22 @@ function withFaults(
   },
   faulty: ReturnType<typeof createMemorySessionParts>['faulty'],
 ) {
+  const faultyVersions: Writable<VersionStoreAdapter> = {
+    ...versions,
+    list: faulty('versions.list', versions.list),
+    load: faulty('versions.load', versions.load),
+  };
+  if (versions.loadSnapshot) {
+    faultyVersions.loadSnapshot = faulty('versions.load', versions.loadSnapshot);
+  }
+  if (versions.create) faultyVersions.create = faulty('versions.create', versions.create);
   return {
     documents: {
       ...documents,
       load: faulty('documents.load', documents.load),
       save: faulty('documents.save', documents.save),
     },
-    versions: {
-      ...versions,
-      list: faulty('versions.list', versions.list),
-      load: faulty('versions.load', versions.load),
-      ...(versions.loadSnapshot
-        ? { loadSnapshot: faulty('versions.load', versions.loadSnapshot) }
-        : {}),
-      ...(versions.create ? { create: faulty('versions.create', versions.create) } : {}),
-    },
+    versions: faultyVersions,
     templates: { ...templates, load: faulty('templates.load', templates.load) },
     drafts: { ...drafts, put: faulty('drafts.put', drafts.put) },
   };

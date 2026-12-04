@@ -5,7 +5,7 @@
 // any menu, or a menu of its own, and arranges them.
 
 import { FitWidthGlyph, TableGlyph } from '@flamboyantengineer/ui-components/core';
-import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
+import type { MenuEntry, MenuItemEntry } from '@flamboyantengineer/ui-components/menu';
 import { findNextZoomLevel } from '@flamboyantengineer/ui-components/zoom-control';
 import {
   insertTable,
@@ -20,7 +20,12 @@ import { exportEntries } from './document-menu.js';
 import type { EditorZoom } from './document-status-bar.js';
 import type { EditorContext } from './editor-context.js';
 import type { FigurePasteOptions } from './figure-paste.js';
-import { markEntries, MOVED_TO_INSERT, unavailable } from './menu-entries.js';
+import {
+  type EntryAvailability,
+  markEntries,
+  MOVED_TO_INSERT,
+  unavailable,
+} from './menu-entries.js';
 import { alignMenuIcons } from './menu-icons.js';
 import { markupEntries, modeEntries, type ShellFeatures } from './mode-controls.js';
 import { symbolEntry } from './symbol-dialog.js';
@@ -74,32 +79,20 @@ const separator = (id: string): MenuEntry => ({ type: 'separator', id });
 function entryOf(item: ToolbarItem, context: EditorContext): MenuEntry[] {
   if (item.kind === 'custom') return [];
   const { enabled, reason } = itemAvailability(item, context);
-  const disabled = {
+  const disabled: EntryAvailability = {
     isDisabled: !enabled,
     focusableWhenDisabled: reason !== undefined,
-    ...(reason === undefined ? {} : { description: reason }),
   };
+  if (reason !== undefined) disabled.description = reason;
+  const entry: MenuItemEntry = { id: item.id, label: item.label, ...disabled };
+  if (item.icon) entry.icon = item.icon;
   if (item.kind === 'menu') {
-    return [
-      {
-        id: item.id,
-        label: item.label,
-        ...disabled,
-        ...(item.icon ? { icon: item.icon } : {}),
-        items: item.entries(context),
-      },
-    ];
+    entry.items = item.entries(context);
+    return [entry];
   }
-  return [
-    {
-      id: item.id,
-      label: item.label,
-      ...disabled,
-      ...(item.icon ? { icon: item.icon } : {}),
-      ...(item.shortcut ? { shortcut: item.shortcut } : {}),
-      onAction: () => item.run(context),
-    },
-  ];
+  if (item.shortcut) entry.shortcut = item.shortcut;
+  entry.onAction = () => item.run(context);
+  return [entry];
 }
 
 // The toolbar's items in a group, by its id.

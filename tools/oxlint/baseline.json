@@ -1440,14 +1440,10 @@
   "src/components/document-editor/math-field-loader.tsx": {
     "anti-slop(no-unknown-parameters)": 1
   },
-  "src/components/document-editor/menu-entries.ts": {
-    "quality(no-conditional-empty-object-spread)": 1
-  },
   "src/components/document-editor/menubar-menus.test.ts": {
     "unicorn(prefer-dom-node-append)": 1
   },
   "src/components/document-editor/menubar-menus.ts": {
-    "quality(no-conditional-empty-object-spread)": 4,
     "typescript(no-unsafe-type-assertion)": 2
   },
   "src/components/document-editor/mode-controls.tsx": {
@@ -2861,7 +2857,6 @@
   },
   "src/host/memory-host.ts": {
     "quality(no-array-filter-map)": 1,
-    "quality(no-conditional-empty-object-spread)": 4,
     "unicorn(consistent-function-scoping)": 1
   },
   "src/host/memory-session.ts": {
@@ -2942,8 +2937,7 @@
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/import/docx/docx-tables.ts": {
-    "quality(no-conditional-empty-object-spread)": 4,
-    "quality(no-unsafe-dictionary-type)": 2,
+    "quality(no-unsafe-dictionary-type)": 1,
     "unicorn(prefer-native-coercion-functions)": 1
   },
   "src/import/docx/read-docx-shapes.test.ts": {

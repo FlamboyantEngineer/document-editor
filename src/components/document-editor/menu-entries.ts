@@ -2,19 +2,26 @@
 // Format offers beside the toolbar's.
 
 import { CodeGlyph } from '@flamboyantengineer/ui-components/core';
-import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
+import type { MenuEntry, MenuItemEntry } from '@flamboyantengineer/ui-components/menu';
 import { toggleMark } from 'prosemirror-commands';
 import { clearFormatting, shortcutLabel, shortcutsOf } from '../../engine/index.js';
 import { type EditorContext, unavailableReason } from './editor-context.js';
 
+/** Whether a menu entry is disabled, and why. */
+export type EntryAvailability = Pick<
+  MenuItemEntry,
+  'isDisabled' | 'focusableWhenDisabled' | 'description'
+>;
+
 /** Whether an entry is disabled, and why when the writer cannot change the document there. */
-export function unavailable(context: EditorContext, disabled: boolean) {
+export function unavailable(context: EditorContext, disabled: boolean): EntryAvailability {
   const reason = disabled ? unavailableReason(context) : undefined;
-  return {
+  const availability: EntryAvailability = {
     isDisabled: disabled,
     focusableWhenDisabled: reason !== undefined,
-    ...(reason === undefined ? {} : { description: reason }),
   };
+  if (reason !== undefined) availability.description = reason;
+  return availability;
 }
 
 /**
