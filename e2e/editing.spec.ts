@@ -180,7 +180,7 @@ test.describe('editing lab', () => {
     await expect(item.locator('strong')).toHaveText('bold');
   });
 
-  test('DOCE-EDITING-7.2 makes a typed checklist item, ticks it from its box and adds a clear one on Enter', async ({
+  test('DOCE-EDITING-7.2 DOCE-SCHEMA-3.12 makes a typed checklist item, ticks it from its box and adds a clear one on Enter', async ({
     lab,
     page,
   }) => {
@@ -191,8 +191,12 @@ test.describe('editing lab', () => {
     await page.keyboard.type('[ ] Pack the tent');
     const item = page.locator('.lab-pages li[data-checked]', { hasText: 'Pack the tent' });
     await expect(item).toHaveAttribute('data-checked', 'false');
-    await item.locator('.de-task-box').click();
+    // The box is a checkbox to assistive technology, its state the item's.
+    const box = item.getByRole('checkbox', { name: 'Done' });
+    await expect(box).not.toBeChecked();
+    await box.click();
     await expect(item).toHaveAttribute('data-checked', 'true');
+    await expect(box).toBeChecked();
     await page.keyboard.press('End');
     await page.keyboard.press('Enter');
     await page.keyboard.type('Fill the bottles');
@@ -200,6 +204,7 @@ test.describe('editing lab', () => {
     await expect(next).toHaveAttribute('data-checked', 'false');
     await page.keyboard.press('ControlOrMeta+Enter');
     await expect(next).toHaveAttribute('data-checked', 'true');
+    await expect(next.getByRole('checkbox', { name: 'Done' })).toBeChecked();
   });
 
   test('DOCE-PAGINATION-7.15 types with a mark turned on at the caret, and without it once off', async ({

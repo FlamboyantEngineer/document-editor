@@ -1,9 +1,15 @@
-import { DOMParser, type Node } from 'prosemirror-model';
+import { within } from '@testing-library/react';
+import { DOMParser, DOMSerializer, type Node } from 'prosemirror-model';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it } from 'vitest';
 import { documentSchema, findNode } from '../../test/document-markup.js';
-import { readDocumentFile, type StoredNode, writeDocumentFile } from '../model/index.js';
+import {
+  createDocumentSchema,
+  readDocumentFile,
+  type StoredNode,
+  writeDocumentFile,
+} from '../model/index.js';
 import { isInChecklist, toggleChecklist, toggleItemChecked } from './checklists.js';
 import { copiedText } from './clipboard-text.js';
 import { createDocumentEditing } from './index.js';
@@ -90,8 +96,26 @@ describe('checklist items', () => {
     );
     expect(ticked?.querySelector(':scope > .de-task-content > p')?.textContent).toBe('Tent');
     expect(plain?.hasAttribute('data-checked')).toBe(false);
+    // The box is a checkbox to assistive technology, its state the item's.
+    const box = within(view.dom).getByRole('checkbox', { name: 'Done' });
+    expect(box).toBe(ticked?.querySelector(':scope > .de-task-box'));
+    expect(box).toBeChecked();
     const stored = writeDocumentFile(view.state.doc).sections[0]?.content[0];
     expect(stored?.content?.map((entry) => entry.attrs?.checked)).toEqual([true, undefined]);
+  });
+
+  it('DOCE-SCHEMA-3.12 names the box as the host chooses and keeps its state with the item', () => {
+    const schema = createDocumentSchema({ schema: { checklistBoxLabel: 'Erledigt' } });
+    const paragraph = schema.nodes.paragraph?.create();
+    const rendered = DOMSerializer.fromSchema(schema).serializeNode(
+      schema.nodes.list_item?.create({ checked: false }, paragraph) ?? schema.text('x'),
+    ) as HTMLElement;
+    expect(within(rendered).getByRole('checkbox', { name: 'Erledigt' })).not.toBeChecked();
+
+    const view = viewOf([bullets(item('Tent', false))], 'Tent');
+    expect(within(view.dom).getByRole('checkbox', { name: 'Done' })).not.toBeChecked();
+    toggleItemChecked(view.state, view.dispatch);
+    expect(within(view.dom).getByRole('checkbox', { name: 'Done' })).toBeChecked();
   });
 
   it('DOCE-SCHEMA-3.12 reads checklist items from markup and from a pasted checkbox', () => {

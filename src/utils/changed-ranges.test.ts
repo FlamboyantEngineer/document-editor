@@ -1,3 +1,4 @@
+import type { Node } from 'prosemirror-model';
 import { EditorState, type Transaction } from 'prosemirror-state';
 import {
   AddMarkStep,
@@ -46,6 +47,42 @@ describe('changedNodes', () => {
       return node.type.name !== 'page_content';
     });
     expect(visited).toEqual(['page_section', 'page', 'page_content']);
+  });
+
+  it('DOCE-LABS-2.3 visits the nodes walking each range from the start would, in one walk', () => {
+    // Each range walked with `nodesBetween`, a node seen again keeping its first answer.
+    const perRange = (tr: Transaction, descend: (node: Node) => boolean) => {
+      const seen = new Map<number, boolean>();
+      for (const { from, to } of changedRanges([tr])) {
+        const start = Math.max(0, Math.min(from, tr.doc.content.size));
+        const end = Math.min(tr.doc.content.size, Math.max(to, start + 1));
+        tr.doc.nodesBetween(start, end, (node, pos) => {
+          const known = seen.get(pos);
+          if (known !== undefined) return known;
+          seen.set(pos, descend(node));
+          return descend(node);
+        });
+      }
+      return [...seen.keys()].sort((a, b) => a - b);
+    };
+    const prunes = [
+      () => true,
+      (node: Node) => !node.isTextblock,
+      (node: Node) => node.type.name !== 'page_content',
+    ];
+    for (let seed = 1; seed <= 60; seed += 1) {
+      const random = randomOf(seed);
+      const tr = stateOf(12).tr;
+      for (let step = 0; step < 1 + Math.floor(random() * 10); step += 1) randomEdit(tr, random);
+      for (const descend of prunes) {
+        const walked: number[] = [];
+        changedNodes(tr.doc, [tr], (node, pos) => {
+          walked.push(pos);
+          return descend(node);
+        });
+        expect(walked, `seed ${String(seed)}`).toEqual(perRange(tr, descend));
+      }
+    }
   });
 });
 
@@ -148,6 +185,8 @@ function randomEdit(tr: Transaction, random: () => number) {
     () => tr.setNodeMarkup(at, undefined, { dataId: null }),
     () => tr.setNodeAttribute(at, 'dataId', null),
     () => tr.split(at + 2),
+    // A block replaced by a copy of its own size, as a layout patches a changed block.
+    () => tr.replaceWith(at + 1, at + 3, documentSchema.text(tr.doc.textBetween(at + 1, at + 3))),
   ];
   edits[Math.floor(random() * edits.length)]?.();
 }
@@ -185,6 +224,20 @@ describe('changedRanges for the list joins and the comment anchors', () => {
     mapped.mockClear();
     joinPositions([tr]);
     anchorRanges(tr);
+    expect(mapped.mock.calls.length).toBeGreaterThan(200 * 200);
+  });
+
+  it('DOCE-EDITING-2.2 DOCE-COMMENTS-1.8 maps a layout of N same-size patches from the last about N times', () => {
+    const state = stateOf(200);
+    const tr = state.tr;
+    for (const pos of paragraphs(state).reverse()) {
+      tr.replaceWith(pos + 1, pos + 3, documentSchema.text(tr.doc.textBetween(pos + 1, pos + 3)));
+    }
+    const mapped = vi.spyOn(StepMap.prototype as unknown as { _map: () => number }, '_map');
+    const ranges = changedRanges([tr], stepSpan);
+    expect(mapped.mock.calls.length).toBeLessThanOrEqual(2 * 200);
+    mapped.mockClear();
+    expect(ranges).toEqual(anchorRanges(tr));
     expect(mapped.mock.calls.length).toBeGreaterThan(200 * 200);
   });
 });
