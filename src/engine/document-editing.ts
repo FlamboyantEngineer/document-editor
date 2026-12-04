@@ -28,7 +28,7 @@ import { createCommentAnchors } from './comment-anchors.js';
 import { createCommentDraft } from './comment-draft.js';
 import { createCustomStyles } from './custom-styles.js';
 import { createDeleteInPlace, deleteAcrossHomes } from './delete-in-place.js';
-import { createEditLock, type EditLockOptions } from './edit-lock.js';
+import { anyLock, createEditLock, type EditLockOptions } from './edit-lock.js';
 import {
   changeParagraphLevel,
   deleteEmptyListItem,
@@ -59,7 +59,7 @@ import { SUGGESTED_BREAK_SIGNS_PLUGIN } from './suggested-break-marks.js';
 import { createSuggestionRefusal } from './suggestion-refusal.js';
 import { createTableWidth } from './table-width.js';
 import { createTableEditing } from './tables.js';
-import { anyLock, lockedTemplateSections } from './template-sync.js';
+import { lockedTemplateSections } from './template-sync.js';
 import { includeAppended } from './transaction-kind.js';
 import { createTypingRules, type TypingRulesOptions } from './typing-rules.js';
 import { VARIABLE_TOKENS_PLUGIN } from './variable-tokens.js';
