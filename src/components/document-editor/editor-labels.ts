@@ -47,6 +47,8 @@ export interface DocumentEditorLabels
   readonly contextMenu: string;
   /** Names the floating toolbar over selected text. */
   readonly selectionToolbar: string;
+  /** Names the card under a link, with its address and Open, Edit and Remove. */
+  readonly linkCard: string;
   /** Names the menu `/` opens in the text. */
   readonly slashMenu: string;
   /** Shown in a typed menu while nothing matches what was typed. */
@@ -209,6 +211,7 @@ export const DEFAULT_EDITOR_LABELS: DocumentEditorLabels = {
   pageBreak: 'Page break',
   contextMenu: 'Document actions',
   selectionToolbar: 'Selection formatting',
+  linkCard: 'Link',
   slashMenu: 'Insert',
   noMatches: 'No matches',
   insertBlock: 'Insert block',

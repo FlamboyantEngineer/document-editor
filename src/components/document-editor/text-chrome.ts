@@ -6,8 +6,14 @@ import type { SelectionToolbarOptions } from './selection-toolbar.js';
 import type { SlashMenuOptions } from './slash-menu.js';
 import type { PlaceholderOptions } from './writing-decorations.js';
 
-/** The editor's props for the chrome it shows in the text, each off by default. */
+/** The editor's props for the chrome it shows in the text, each off by default but the link card. */
 export interface TextChromeProps {
+  /**
+   * Shows a card under a link while the caret is in it or the pointer rests on it, in an edited
+   * document: its address, with Open, Edit and Remove. Alt+F10 moves focus into it. Defaults to
+   * true.
+   */
+  linkCard?: boolean | undefined;
   /**
    * Shows a toolbar floating over selected text, with the character formats, the link and a
    * comment, and the host's items when given as options. Alt+F10 moves focus into it. Defaults to

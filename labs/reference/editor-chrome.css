@@ -1152,6 +1152,25 @@
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
 }
 
+/* The card under a link: the toolbar's look, with the address in a muted line kept short. */
+.de-document-editor__link-card {
+  padding: 2px 4px;
+  border: 1px solid var(--ref-border, #d0d7de);
+  border-radius: 6px;
+  background: var(--ref-raised, #fff);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+}
+
+.de-document-editor__link-card-address {
+  max-width: 18rem;
+  padding: 0 6px;
+  overflow: hidden;
+  color: var(--ref-muted);
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* The slash menu takes the base library's completion list; the editor keeps it a readable width. */
 .de-document-editor__slash-menu {
   min-width: 14rem;
