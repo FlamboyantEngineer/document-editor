@@ -2,6 +2,7 @@
 // (DOCE-COLLAB-7.2).
 
 import type { Node } from 'prosemirror-model';
+import { requireDefined } from '../utils/value-guards.js';
 
 // The textblock that holds the whole of a stretch of a document, if one does, found by search over
 // one walk of the document's textblocks.
@@ -21,11 +22,13 @@ export function textblocksOf(content: Node): {
     let [low, high] = [0, starts.length];
     while (low < high) {
       const middle = (low + high) >> 1;
-      if ((starts[middle] as number) <= from) low = middle + 1;
+      if (requireDefined(starts[middle], 'starts[middle]') <= from) low = middle + 1;
       else high = middle;
     }
     const block = blocks[low - 1];
-    return block && to <= (starts[low - 1] as number) + block.content.size ? block : null;
+    return block && to <= requireDefined(starts[low - 1], 'starts[low - 1]') + block.content.size
+      ? block
+      : null;
   };
   return { blocks, holder };
 }

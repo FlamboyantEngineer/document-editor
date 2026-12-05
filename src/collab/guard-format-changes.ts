@@ -16,6 +16,7 @@ import {
   recordedMarkOf,
   sameRecorded,
 } from '../engine/format-change-marks.js';
+import { requireDefined } from '../utils/value-guards.js';
 import type { GuardPermissions } from './guard-comments.js';
 
 /** Who changes a run, and what they may do. */
@@ -102,14 +103,16 @@ function isRecordedRightly(record: Mark, run: Run, options: FormatChangeOptions)
     return false;
   if (
     !mayPropose(record, options) &&
-    overOf(record).some((id) => !overOf(was as Mark).includes(id))
+    overOf(record).some((id) => !overOf(requireDefined(was, 'was')).includes(id))
   )
     return false;
   return [...changedTypesOf(record, run.after)].every((type) => {
     if (claims(run.before, was, type))
       return (
-        sameRecorded(recordedMarkOf(record, type), recordedMarkOf(was as Mark, type)) ||
-        isRelinked(record, { type, run }, options)
+        sameRecorded(
+          recordedMarkOf(record, type),
+          recordedMarkOf(requireDefined(was, 'was'), type),
+        ) || isRelinked(record, { type, run }, options)
       );
     return (
       mayPropose(record, options) &&

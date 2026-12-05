@@ -3,6 +3,7 @@
 // would walk the room's text once per anchor; this index answers the same positions by search.
 
 import { findRootTypeKey, type Item, type Type } from '@y/y';
+import { requireDefined } from '../utils/value-guards.js';
 
 /** Relative positions in one shared type, answered as Yjs answers them. */
 export interface ItemIndex {
@@ -46,11 +47,13 @@ export function indexItems(type: Type): ItemIndex {
     let high = starts.length;
     while (low < high) {
       const mid = (low + high) >>> 1;
-      if ((starts[mid] as number) <= index) low = mid + 1;
+      if (requireDefined(starts[mid], 'starts[mid]') <= index) low = mid + 1;
       else high = mid;
     }
     const item = live[low - 1];
-    return item && index < (starts[low - 1] as number) + item.length ? item : null;
+    return item && index < requireDefined(starts[low - 1], 'starts[low - 1]') + item.length
+      ? item
+      : null;
   };
   return {
     toRelativeJSON(index, assoc) {
@@ -59,7 +62,7 @@ export function indexItems(type: Type): ItemIndex {
       const unit = assoc < 0 ? index - 1 : index;
       const item = holding(unit);
       if (item) {
-        const clock = item.id.clock + unit - (before.get(item) as number);
+        const clock = item.id.clock + unit - requireDefined(before.get(item), 'before.get(item)');
         return { ...named, item: { client: item.id.client, clock }, assoc };
       }
       if (assoc < 0 && last) {
