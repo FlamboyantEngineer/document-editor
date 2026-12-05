@@ -12,7 +12,13 @@ import {
   type DocumentRead,
   type DocumentReadOptions,
 } from './document-format.js';
-import { allowedChildren, isRead, isRecord, readContent } from './document-format-nodes.js';
+import {
+  allowedChildren,
+  childrenIn,
+  isRead,
+  isRecord,
+  readContent,
+} from './document-format-nodes.js';
 import {
   formatError,
   type Located,
@@ -63,7 +69,8 @@ export function readStoredParts(
     footnotes: [],
     footnoteIds: createFootnoteIds(content, reservedIds),
   };
-  const blocks = readContent(content, { path, context }, false).filter(isRead);
+  const at = { path, context };
+  const blocks = readContent(childrenIn({ content }, at), at, false).filter(isRead);
   return { blocks, footnotes: context.footnotes };
 }
 
@@ -79,7 +86,8 @@ function readSection(stored: unknown, at: Located): ProseMirrorNode | null {
     return null;
   }
   const context: ReadContext = { ...at.context, footnotes: [] };
-  const blocks = readContent(stored.content, { context, path: `${at.path}.content` }, false);
+  const contentAt = { context, path: `${at.path}.content` };
+  const blocks = readContent(childrenIn(stored, contentAt), contentAt, false);
   const { schema } = context;
   const node = (name: string, content?: ProseMirrorNode[]) =>
     schemaNode(schema, name).create(null, content);

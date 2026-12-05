@@ -3,10 +3,17 @@
 // as the rest of the document is.
 
 import type { Mark, NodeType, Schema } from 'prosemirror-model';
-import { isFields, isString } from '../../utils/value-guards.js';
-import { STORED_MARK_TYPES, STORED_NODE_TYPES } from './document-format.js';
+import { type Fields, isFields, isString } from '../../utils/value-guards.js';
+import { STORED_MARK_TYPES, STORED_NODE_TYPES, type StoredMark } from './document-format.js';
 
 type Attrs = Record<string, unknown>;
+
+/** A stored node or mark: a record that names its type. */
+export type StoredTyped = Fields & { readonly type: string };
+
+/** Whether a stored value is a record that names its type, as a node or a mark is stored. */
+export const isStoredTyped = (value: unknown): value is StoredTyped =>
+  isFields(value) && isString(value.type);
 
 /** A node type and attributes in either form, stored or the schema's. */
 interface NodeShape {
@@ -14,62 +21,46 @@ interface NodeShape {
   readonly attrs?: Attrs | undefined;
 }
 
-const isRecord = (value: unknown): value is Attrs => isFields(value);
-
-/** The marks a format change replaced, each as `writeMark` stores it. */
-export function writeRecordedMarks(
-  value: unknown,
-  schema: Schema,
-  writeMark: (mark: Mark) => unknown,
-): unknown {
-  if (!Array.isArray(value)) return value;
-  return value.map((each: unknown) => {
-    const type = isRecord(each) && isString(each.type) ? schema.marks[each.type] : null;
-    return type && isRecord(each)
-      ? writeMark(type.create(isRecord(each.attrs) ? each.attrs : null))
-      : each;
-  });
-}
-
 const SCHEMA_MARK_NAMES = new Map(
   Object.entries(STORED_MARK_TYPES).map(([name, mapping]) => [mapping.type, name]),
 );
 
-/** The mark types a format change changes, by their stored names. */
-export function writeChangedTypes(value: unknown): unknown {
-  return Array.isArray(value)
-    ? value.map((name: unknown) =>
-        isString(name) ? (STORED_MARK_TYPES[name]?.type ?? name) : name,
-      )
-    : value;
-}
-
-// The stored mark types a format change changes, by the schema's names.
-const readChangedTypes = (value: unknown): unknown =>
-  Array.isArray(value)
-    ? value.map((name: unknown) => (isString(name) ? (SCHEMA_MARK_NAMES.get(name) ?? name) : name))
-    : value;
-
-/** The stored marks a format change replaced, read back by `readMark`; unknown ones are left out. */
-function readRecordedMarks(
-  value: unknown,
-  readMark: (stored: unknown) => Mark | null,
-): NodeShape[] {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((stored: unknown) => {
-    const mark = readMark(stored);
-    return mark ? [{ type: mark.type.name, attrs: mark.attrs }] : [];
-  });
+/**
+ * A mark's attributes with the format records they hold in their stored form: the marks a format
+ * change replaced, each as `writeMark` stores it, and the mark types it changes by their stored
+ * names. A record that is not a list is left as it is.
+ */
+export function writeMarkRecords(
+  attrs: Attrs,
+  schema: Schema,
+  writeMark: (mark: Mark) => StoredMark,
+): void {
+  const { before, changed } = attrs;
+  if (before && Array.isArray(before)) {
+    const marks: readonly unknown[] = before;
+    attrs.before = marks.map((each) => {
+      const type = isStoredTyped(each) ? schema.marks[each.type] : null;
+      return type && isFields(each)
+        ? writeMark(type.create(isFields(each.attrs) ? each.attrs : null))
+        : each;
+    });
+  }
+  if (changed && Array.isArray(changed)) {
+    const names: readonly unknown[] = changed;
+    attrs.changed = names.map((name) =>
+      isString(name) ? (STORED_MARK_TYPES[name]?.type ?? name) : name,
+    );
+  }
 }
 
 /** A block's format record with its type and attributes converted by `convert`. */
 export function convertBlockRecord(
-  value: unknown,
+  record: Fields,
   convert: (shape: NodeShape) => NodeShape | null,
-): unknown {
-  if (!isRecord(value) || !isString(value.type)) return value;
-  const shape = convert({ type: value.type, attrs: isRecord(value.attrs) ? value.attrs : {} });
-  return shape ? { ...value, type: shape.type, attrs: shape.attrs ?? {} } : value;
+): Fields {
+  if (!isString(record.type)) return record;
+  const shape = convert({ type: record.type, attrs: isFields(record.attrs) ? record.attrs : {} });
+  return shape ? { ...record, type: shape.type, attrs: shape.attrs ?? {} } : record;
 }
 
 const SCHEMA_NODE_NAMES = new Map(
@@ -78,16 +69,31 @@ const SCHEMA_NODE_NAMES = new Map(
 
 /** How `readFormatRecords` reads what a record holds. */
 interface RecordReaders {
-  readonly readMark: (stored: unknown) => Mark | null;
-  readonly readAttrs: (type: NodeType, stored: unknown) => Attrs;
+  /** A stored mark, or null for a value that is not a record naming its type. */
+  readonly readMark: (stored: StoredTyped | null) => Mark | null;
+  readonly readAttrs: (type: NodeType, stored: Attrs | undefined) => Attrs;
 }
 
 /** A stored node's or mark's attributes with the format records they hold read back. */
 export function readFormatRecords(attrs: Attrs, schema: Schema, readers: RecordReaders): Attrs {
-  if (attrs.before) attrs.before = readRecordedMarks(attrs.before, readers.readMark);
-  if (attrs.changed) attrs.changed = readChangedTypes(attrs.changed);
-  if (attrs.suggestionFormat) {
-    attrs.suggestionFormat = convertBlockRecord(attrs.suggestionFormat, (shape) => {
+  const { before, changed, suggestionFormat } = attrs;
+  // The stored marks a format change replaced, read back by `readMark`; unknown ones are left out.
+  if (before) {
+    const marks: readonly unknown[] = Array.isArray(before) ? before : [];
+    attrs.before = marks.flatMap((stored) => {
+      const mark = readers.readMark(isStoredTyped(stored) ? stored : null);
+      return mark ? [{ type: mark.type.name, attrs: mark.attrs }] : [];
+    });
+  }
+  // The stored mark types a format change changes, by the schema's names.
+  if (changed && Array.isArray(changed)) {
+    const names: readonly unknown[] = changed;
+    attrs.changed = names.map((name) =>
+      isString(name) ? (SCHEMA_MARK_NAMES.get(name) ?? name) : name,
+    );
+  }
+  if (suggestionFormat && isFields(suggestionFormat)) {
+    attrs.suggestionFormat = convertBlockRecord(suggestionFormat, (shape) => {
       const name = SCHEMA_NODE_NAMES.get(shape.type) ?? shape.type;
       const type = schema.nodes[name];
       return type ? { type: name, attrs: readers.readAttrs(type, shape.attrs) } : null;
