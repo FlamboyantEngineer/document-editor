@@ -8,7 +8,7 @@ import { Type } from '@y/y';
 import { $modifyOp, $retainOp } from 'lib0/delta';
 import type { Node, Schema } from 'prosemirror-model';
 import { COLUMN_ATTR, columnOfCell, columnsOf } from '../model/table-columns.js';
-import { isString, type JsonValue } from '../utils/value-guards.js';
+import { isString, type JsonValue, requireDefined } from '../utils/value-guards.js';
 import { type AnyDelta, deltaToNode } from './delta.js';
 import { tablesOf } from './table-diff.js';
 
@@ -155,7 +155,10 @@ export function replayTable(replay: TableReplay, change: AnyDelta): void {
     if (at !== null && attrKeys(value).length > 0) replay.row(at, value);
   }
   for (const edit of edits.cells) {
-    const at = positionOf(replay.table(), replay.at, edit) as number;
+    const at = requireDefined(
+      positionOf(replay.table(), replay.at, edit),
+      'positionOf(replay.table(), replay.at, edit)',
+    );
     replay.cell(at, edit.change, edit.shared);
   }
 }

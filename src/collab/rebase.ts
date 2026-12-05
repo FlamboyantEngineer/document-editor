@@ -19,7 +19,7 @@ import {
 } from 'prosemirror-transform';
 import { assignElementIds } from '../engine/element-ids.js';
 import { addMarkInOrder, overlapsItself } from '../model/schema/mark-order.js';
-import { isString } from '../utils/value-guards.js';
+import { isString, requireDefined } from '../utils/value-guards.js';
 import { besideById } from './rebase-beside.js';
 import {
   deletesMore,
@@ -128,8 +128,8 @@ export function rebaseSteps(tr: Transform, { base, local, shared }: Rebase): Reb
     doc = applied.doc;
   }
   const mapping = new Mapping();
-  for (let index = local.length - 1; index >= 0; index -= 1) {
-    const inverted = (local[index] as Step).invert(docs[index] as Node);
+  for (const [index, step] of [...local.entries()].reverse()) {
+    const inverted = step.invert(requireDefined(docs[index], 'docs[index]'));
     // One map for each local step, as the mirrors below count them; a mark's steps map nothing.
     for (const each of inOrder(tr.doc, inverted)) if (tr.maybeStep(each).failed) return null;
     mapping.appendMap(inverted.getMap());
@@ -147,7 +147,7 @@ export function rebaseSteps(tr: Transform, { base, local, shared }: Rebase): Reb
     const mirror = local.length - 1 - index;
     const through = mapping.slice(mirror + 1);
     const mapped = step.map(through);
-    const origin = docs[index] as Node;
+    const origin = requireDefined(docs[index], 'docs[index]');
     const placed = placing(tr, step, { mapped, origin, through, spans, own });
     if (placed === 'gone') return;
     let applied = 0;
@@ -308,8 +308,8 @@ function refit(
     return null;
   }
   const added = tr.steps.slice(at);
-  if (added.length === 1)
-    appendRefitted(mapping, { made: added[0] as Step, slice: step.slice, mirror });
+  const [made] = added;
+  if (made && added.length === 1) appendRefitted(mapping, { made, slice: step.slice, mirror });
   else for (const each of added) mapping.appendMap(each.getMap());
   return added.length > 0 ? added : null;
 }

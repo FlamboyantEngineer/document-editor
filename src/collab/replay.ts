@@ -8,7 +8,7 @@ import * as delta from 'lib0/delta';
 import { Fragment, type Node, type Schema, Slice } from 'prosemirror-model';
 import { ReplaceStep, type Transform } from 'prosemirror-transform';
 import { diffFragments } from '../utils/fragment-diff.js';
-import { isObject } from '../utils/value-guards.js';
+import { isObject, requireDefined } from '../utils/value-guards.js';
 import {
   type AnyDelta,
   contentToDelta,
@@ -238,7 +238,7 @@ function changeRuns(change: AnyDelta) {
   const runs: { retain: number; ops: NonNullable<ChildOp>[] }[] = [{ retain: 0, ops: [] }];
   for (let op = change.children.start; op !== null; op = op.next) {
     if (delta.$retainOp.check(op)) runs.push({ retain: op.retain, ops: [] });
-    else (runs.at(-1) as { ops: NonNullable<ChildOp>[] }).ops.push(op);
+    else requireDefined(runs.at(-1), 'runs.at(-1)').ops.push(op);
   }
   return runs;
 }

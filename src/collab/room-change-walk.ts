@@ -6,7 +6,7 @@
 import type { Mark, Node } from 'prosemirror-model';
 import { UNTRACKED_MARKS } from '../engine/format-change-marks.js';
 import { breakOf, type SuggestedBreak } from '../engine/suggested-breaks.js';
-import { isString } from '../utils/value-guards.js';
+import { isString, requireDefined } from '../utils/value-guards.js';
 import { readOncePerNode } from './node-readings.js';
 import {
   entryFootnote,
@@ -341,7 +341,7 @@ function readTextRun(tally: Tally, gone: readonly Node[], come: readonly Node[])
 // of the same types, as one text when it is all text blocks, and is replaced otherwise.
 function readRun(tally: Tally, gone: readonly Node[], come: readonly Node[]): void {
   if (gone.length === come.length && gone.every((node, index) => node.type === come[index]?.type))
-    gone.forEach((node, index) => readNode(tally, node, come[index] as Node));
+    gone.forEach((node, index) => readNode(tally, node, requireDefined(come[index], 'come')));
   else if (!readTextRun(tally, gone, come)) {
     for (const node of gone) readGoneBlock(tally, node);
     for (const node of come) readInserted(tally, node);
@@ -359,7 +359,7 @@ function readChildren(tally: Tally, a: readonly Node[], b: readonly Node[]): voi
   let from = 0;
   let to = 0;
   for (let index = 0; index < gone.length; index += 1) {
-    const node = gone[index] as Node;
+    const node = requireDefined(gone[index], 'gone[index]');
     const match = come.findIndex((other, at) => at >= to && isSameElement(node, other));
     if (match < 0) continue;
     readRun(tally, gone.slice(from, index), come.slice(to, match));
@@ -367,7 +367,7 @@ function readChildren(tally: Tally, a: readonly Node[], b: readonly Node[]): voi
     let [joined, parted] = [unpaired(gone, index, come), unpaired(come, match, gone)];
     const run = [gone.slice(index, index + 1 + joined), come.slice(match, match + 1 + parted)];
     if (joined + parted === 0 || !readTextRun(tally, run[0] ?? [], run[1] ?? [])) {
-      readNode(tally, node, come[match] as Node);
+      readNode(tally, node, requireDefined(come[match], 'come[match]'));
       [joined, parted] = [0, 0];
     }
     index += joined;

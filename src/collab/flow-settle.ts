@@ -8,7 +8,7 @@ import type { Type } from '@y/y';
 import { $deleteOp, $modifyOp, $retainOp, create as createDelta } from 'lib0/delta';
 import type { NodeType, Schema } from 'prosemirror-model';
 import { derivedId } from '../model/element-id.js';
-import { isString } from '../utils/value-guards.js';
+import { isString, requireDefined } from '../utils/value-guards.js';
 import type { AnyDelta } from './delta.js';
 import {
   type BlockShape,
@@ -51,7 +51,7 @@ function namedShape(schema: Schema, block: Type): BlockShape {
   const id: unknown = block.getAttr('dataId');
   return {
     wrappers: wrappersOf({ [IN_KEY]: block.getAttr(IN_KEY) }),
-    type: schema.nodes[typeName] as NodeType,
+    type: requireDefined(schema.nodes[typeName], 'schema.nodes[typeName]'),
     id: isString(id) ? id : '',
   };
 }
@@ -63,7 +63,7 @@ const sameWrappers = (a: readonly Wrapper[], b: readonly Wrapper[]) =>
 // block names, as a later group of a wrapper's blocks reads with an id of its own.
 function settleShapes(schema: Schema, type: Type): void {
   const blocks = flowBlocksOf(schema, type).filter((block) => block.type !== null);
-  const named = blocks.map((block) => namedShape(schema, block.type as Type));
+  const named = blocks.map((block) => namedShape(schema, requireDefined(block.type, 'block.type')));
   // A flow with no wrappers reads as it is named; one with a block of a type the schema lacks is
   // not read at all.
   if (named.every((shape) => shape.wrappers.length === 0)) return;
@@ -71,7 +71,7 @@ function settleShapes(schema: Schema, type: Type): void {
   const change = createDelta();
   let at = 0;
   readShapes(schema, named).forEach((read, index) => {
-    const shape = named[index] as BlockShape;
+    const shape = requireDefined(named[index], 'named[index]');
     const attrs = createDelta();
     if (sameWrappers(read.wrappers, shape.wrappers)) {
       // The block reads in the wrappers it names.
@@ -80,7 +80,7 @@ function settleShapes(schema: Schema, type: Type): void {
     if (read.type !== shape.type) attrs.setAttr(TYPE_KEY, read.type.name);
     const done = attrs.done();
     if (done.isEmpty()) return;
-    const { start } = blocks[index] as { start: number };
+    const { start } = requireDefined(blocks[index], 'blocks[index]');
     change.retain(start - at).modify(done);
     at = start + 1;
   });

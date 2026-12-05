@@ -2,6 +2,7 @@
 // one element, and which read as one text with a block a join or split changes.
 
 import type { Node } from 'prosemirror-model';
+import { requireDefined } from '../utils/value-guards.js';
 
 const idOf = (node: Node): unknown => node.attrs.dataId ?? null;
 
@@ -15,11 +16,16 @@ const splitOf = (node: Node, kind: string): unknown =>
 // How many blocks right before a join's copy are, struck by that join, the blocks that stood right
 // after its copy before the change, in their order.
 function takenBefore(order: readonly Node[], at: number, after: readonly Node[]): number {
-  const split = splitOf(order[at] as Node, 'insertion');
+  const split = splitOf(requireDefined(order[at], 'order[at]'), 'insertion');
   const struck = (node: Node | undefined) => node && splitOf(node, 'deletion') === split;
   for (let taken = Math.min(at, after.length); taken > 0; taken -= 1) {
     const run = order.slice(at - taken, at);
-    if (run.every((node, index) => struck(node) && isSameElement(after[index] as Node, node)))
+    if (
+      run.every(
+        (node, index) =>
+          struck(node) && isSameElement(requireDefined(after[index], 'after[index]'), node),
+      )
+    )
       return taken;
   }
   return 0;
@@ -34,7 +40,7 @@ function takenBefore(order: readonly Node[], at: number, after: readonly Node[])
 export function inJoinOrder(gone: readonly Node[], come: readonly Node[]): readonly Node[] {
   const order = [...come];
   for (let at = 0; at < order.length; at += 1) {
-    const copy = order[at] as Node;
+    const copy = requireDefined(order[at], 'order[at]');
     if (splitOf(copy, 'insertion') === undefined) continue;
     const was = gone.findIndex((node) => isSameElement(node, copy));
     const taken = was < 0 ? 0 : takenBefore(order, at, gone.slice(was + 1));
@@ -58,10 +64,10 @@ export function alignsAsText(node: Node): boolean {
  * it as one text, their text is followed from block to block.
  */
 export function unpaired(nodes: readonly Node[], at: number, others: readonly Node[]): number {
-  if (!alignsAsText(nodes[at] as Node)) return 0;
+  if (!alignsAsText(requireDefined(nodes[at], 'nodes[at]'))) return 0;
   let count = 0;
   for (let next = at + 1; next < nodes.length; next += 1) {
-    const node = nodes[next] as Node;
+    const node = requireDefined(nodes[next], 'nodes[next]');
     if (!alignsAsText(node) || others.some((other) => isSameElement(node, other))) break;
     count += 1;
   }

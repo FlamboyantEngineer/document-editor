@@ -13,7 +13,7 @@ import {
 } from 'lib0/delta';
 import type { Fragment, Mark, Node, NodeType, Schema } from 'prosemirror-model';
 import { derivedId } from '../model/element-id.js';
-import { isObject, isString } from '../utils/value-guards.js';
+import { isObject, isString, requireDefined } from '../utils/value-guards.js';
 import type { AnyDelta } from './delta.js';
 import { placedInWrappers, wrapperKey } from './flow-wrappers.js';
 import { IN_KEY, isWrapper, MARKER, TYPE_KEY, type Wrapper } from './room-layout.js';
@@ -142,7 +142,10 @@ function markerPiece(schema: Schema, value: AnyDelta): TextPiece {
  * its own, with no attributes but an id made from its first unit, the same for every reader.
  */
 function orphanPiece(reader: FlowReader, index: number): TextPiece {
-  const paragraph = reader.schema.nodes['paragraph'] as NodeType;
+  const paragraph = requireDefined(
+    reader.schema.nodes['paragraph'],
+    'reader.schema.nodes["paragraph"]',
+  );
   const unit = reader.unit(index);
   return {
     type: paragraph,
@@ -250,7 +253,7 @@ export function readShapes(
     block.wrappers.forEach((wrapper, depth) => {
       const previous = before.raw[depth];
       open ||= !previous || wrapperKey(previous) !== wrapperKey(wrapper);
-      const first = (blocks[index] as BlockShape).id;
+      const first = requireDefined(blocks[index], 'blocks[index]').id;
       const attrs = open ? groupAttrs(wrapper, first, seen) : before.read[depth]?.attrs;
       read.push({ type: wrapper.type, attrs: attrs ?? wrapper.attrs });
     });
@@ -267,7 +270,7 @@ function readPieces(schema: Schema, pieces: readonly Piece[]): Piece[] {
     id: idOfPiece(piece),
   }));
   return readShapes(schema, blocks).map(({ wrappers, type }, index) => {
-    const piece = pieces[index] as Piece;
+    const piece = requireDefined(pieces[index], 'pieces[index]');
     return 'node' in piece ? { ...piece, wrappers } : { ...piece, wrappers, type };
   });
 }
@@ -281,7 +284,7 @@ function build(schema: Schema, pieces: readonly Piece[], depth: number): Node[] 
   const nodes: Node[] = [];
   let index = 0;
   while (index < pieces.length) {
-    const piece = pieces[index] as Piece;
+    const piece = requireDefined(pieces[index], 'pieces[index]');
     const wrapper = piece.wrappers[depth];
     if (!wrapper) {
       nodes.push(nodeOfPiece(piece));
@@ -291,7 +294,7 @@ function build(schema: Schema, pieces: readonly Piece[], depth: number): Node[] 
     const key = wrapperKey(wrapper);
     let end = index + 1;
     while (end < pieces.length) {
-      const next = (pieces[end] as Piece).wrappers[depth];
+      const next = requireDefined(pieces[end], 'pieces[end]').wrappers[depth];
       if (!next || wrapperKey(next) !== key) break;
       end += 1;
     }
@@ -313,7 +316,10 @@ export function readFlow(value: AnyDelta, reader: FlowReader): Node[] {
   const nodes = build(reader.schema, readPieces(reader.schema, piecesOf(value, reader)), 0);
   const { type, id } = reader.container;
   if (nodes.length > 0 || type.contentMatch.validEnd) return nodes;
-  const paragraph = reader.schema.nodes['paragraph'] as NodeType;
+  const paragraph = requireDefined(
+    reader.schema.nodes['paragraph'],
+    'reader.schema.nodes["paragraph"]',
+  );
   return [paragraph.create(id ? { dataId: derivedId(`${id}:${MARKER}`) } : {})];
 }
 

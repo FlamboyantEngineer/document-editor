@@ -11,7 +11,7 @@ import type { Mark, Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import type { RefusedReading } from '../collab/refused-content.js';
 import { suggestTransaction } from '../engine/suggestions.js';
-import { isString } from '../utils/value-guards.js';
+import { isString, requireDefined } from '../utils/value-guards.js';
 import { mapRoomText } from './room-text-map.js';
 
 const SUGGESTION_MARKS = new Set(['insertion', 'deletion']);
@@ -48,8 +48,8 @@ const samePiece = (a: Piece | undefined, b: Piece | undefined) =>
   Boolean(a && b) &&
   a?.char === b?.char &&
   (a?.char === null
-    ? a.node.eq(b?.node as ProseMirrorNode)
-    : a?.node.sameMarkup(b?.node as ProseMirrorNode));
+    ? a.node.eq(requireDefined(b?.node, 'b?.node'))
+    : a?.node.sameMarkup(requireDefined(b?.node, 'b?.node')));
 
 /** How a piece of refused text is written again: as the writer's suggestion, or as typed. */
 type Restore = { readonly suggested: true; readonly id: string } | { readonly suggested: false };

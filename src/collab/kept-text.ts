@@ -7,6 +7,7 @@
 
 import type { Node, Slice } from 'prosemirror-model';
 import { ReplaceStep, StepMap } from 'prosemirror-transform';
+import { requireDefined } from '../utils/value-guards.js';
 import { tableMatches } from './common-units.js';
 
 // The furthest two runs of units may differ for a match to be looked for: past it, the change is
@@ -58,7 +59,7 @@ function unitsOf(node: Node): Units {
 type Round = { readonly edits: number; readonly reach: Int32Array };
 
 const reachOf = (round: Round, diagonal: number): number =>
-  round.reach[diagonal + round.edits] as number;
+  requireDefined(round.reach[diagonal + round.edits], 'round.reach[diagonal + round.edits]');
 
 // Whether the script reaching `diagonal` in a round comes down from the diagonal above it (an
 // insertion) rather than across from the one below (a deletion).
@@ -105,7 +106,7 @@ function shortestMatches(a: readonly string[], b: readonly string[]): [number, n
   let x = a.length;
   let y = b.length;
   for (let edits = rounds.length - 1; edits > 0; edits -= 1) {
-    const previous = rounds[edits - 1] as Round;
+    const previous = requireDefined(rounds[edits - 1], 'rounds[edits - 1]');
     const diagonal = x - y;
     const down = isDown(previous, diagonal, edits);
     const before = down ? diagonal + 1 : diagonal - 1;
@@ -159,7 +160,7 @@ function isKept(run: readonly [number, number][], a: Units, b: Units): boolean {
   if (!first) return false;
   if (run.length >= MIN_RUN || run.some(([x]) => a.keys[x]?.startsWith('n'))) return true;
   const whole = (units: Units, at: number) =>
-    units.sizes[units.blocks[at] as number] === run.length;
+    units.sizes[requireDefined(units.blocks[at], 'units.blocks[at]')] === run.length;
   return whole(a, first[0]) && whole(b, first[1]);
 }
 
@@ -247,8 +248,8 @@ function keptTextMap(
     if (removed > 0 || added > 0) ranges.push(from + oldAt + start, removed, added);
   };
   for (const [index, other] of pairs) {
-    const oldUnit = a.offsets[index] as number;
-    const newUnit = b.offsets[other] as number;
+    const oldUnit = requireDefined(a.offsets[index], 'a.offsets[index]');
+    const newUnit = requireDefined(b.offsets[other], 'b.offsets[other]');
     gap(oldUnit, newUnit);
     oldAt = oldUnit + 1;
     newAt = newUnit + 1;

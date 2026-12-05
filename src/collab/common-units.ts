@@ -1,3 +1,4 @@
+import { requireDefined } from '../utils/value-guards.js';
 // The units two runs share when they differ by too many edits for Myers' search, as when another
 // writer deleted most of a long flow and kept a few words in it (DOCE-COLLAB-4.8): read from the
 // table of longest common subsequences, whose size is the product of the two lengths, so a long run
@@ -18,7 +19,8 @@ export function tableMatches(
   if ((a.length + 1) * columns > MAX_CELLS) return null;
   // The length of the longest common subsequence of the two runs' ends from each pair of indexes.
   const table = new Uint32Array((a.length + 1) * columns);
-  const at = (x: number, y: number): number => table[x * columns + y] as number;
+  const at = (x: number, y: number): number =>
+    requireDefined(table[x * columns + y], 'table[x * columns + y]');
   for (let x = a.length - 1; x >= 0; x -= 1)
     for (let y = b.length - 1; y >= 0; y -= 1)
       table[x * columns + y] =
