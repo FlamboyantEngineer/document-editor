@@ -1,5 +1,6 @@
 // The comment store the host keeps a document's threads in, and the records it keeps.
 
+import type { Fields } from '../utils/value-guards.js';
 import type { HostResult } from './adapters.js';
 
 /** One comment of a thread: the opening comment or a reply. */
@@ -34,7 +35,7 @@ export interface CommentEntry {
 }
 
 /** Plain values a host keeps with a thread or a comment, which the editor never reads. */
-export type CommentMeta = Readonly<Record<string, unknown>>;
+export type CommentMeta = Fields;
 
 /** A stretch of a thread's text: offsets inside the text block with this element id. */
 export interface CommentTargetRange {

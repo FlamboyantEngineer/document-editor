@@ -1,21 +1,17 @@
 // What ProseMirror keeps of a view and of a decoration set and does not type: the view's reader of
-// its DOM (`domObserver`), and the set's own constructor. The pages reach them where ProseMirror
-// gives no public way; each is checked where it is reached instead of asserted.
+// its DOM (`domObserver`, declared with the view's other internals in utils/dom-selection.ts), and
+// the set's own constructor. The pages reach them where ProseMirror gives no public way.
 
 import { type Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
-import { isFunction, isObject } from '../utils/value-guards.js';
 
 /**
  * Runs a method of a view's DOM reader: `flush` reads the DOM's changes now, `setCurSelection`
  * takes the browser's selection as the one the view wrote. Nothing when the view has no reader.
  */
 export function runDomObserver(view: EditorView, method: 'flush' | 'setCurSelection'): void {
-  const observer = 'domObserver' in view ? view.domObserver : undefined;
-  if (!isObject(observer)) return;
-  const flush = 'flush' in observer ? observer.flush : undefined;
-  const select = 'setCurSelection' in observer ? observer.setCurSelection : undefined;
-  const run = method === 'flush' ? flush : select;
-  if (isFunction(run)) run.call(observer);
+  const observer = view.domObserver;
+  if (method === 'flush') observer?.flush();
+  else observer?.setCurSelection();
 }
 
 /**

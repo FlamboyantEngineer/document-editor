@@ -7,10 +7,11 @@
 // compared.
 
 import type { Doc, Transaction, Type, YEvent } from '@y/y';
+import type { DeltaConf } from 'lib0/delta';
 import type { Node, Schema } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
 import { COMMENTS_TYPE, META_TYPE } from './convert.js';
-import { type AnyDelta, CONTENT_TYPE, readContent } from './delta.js';
+import { CONTENT_TYPE, deepChangeOf, readContent } from './delta.js';
 import { replayChange } from './replay.js';
 import {
   type ContentChange,
@@ -96,17 +97,16 @@ export function watchRoomChanges(doc: Doc, { schema }: RoomChangeOptions): RoomC
 
   // The content after the change, replayed on the content before it as the binding replays it, and
   // what the change did between the two.
-  const observer = (event: YEvent<never>, transaction: Transaction) => {
+  const observer = content.observeDeep((event: YEvent<DeltaConf>, transaction: Transaction) => {
     const held = before;
     before = readable(() => {
       if (!held) return readContent(schema, content);
       const tr = new Transform(held);
-      replayChange({ tr, schema, at: -1, shared: content }, event.deltaDeep as unknown as AnyDelta);
+      replayChange({ tr, schema, at: -1, shared: content }, deepChangeOf(event));
       return tr.doc;
     });
     changes.set(transaction, held && before ? readContentChange(held, before) : UNREAD);
-  };
-  content.observeDeep(observer as never);
+  });
 
   return {
     classify(transaction, actor) {
@@ -121,7 +121,7 @@ export function watchRoomChanges(doc: Doc, { schema }: RoomChangeOptions): RoomC
       return { needs, outside };
     },
     destroy() {
-      content.unobserveDeep(observer as never);
+      content.unobserveDeep(observer);
     },
   };
 }

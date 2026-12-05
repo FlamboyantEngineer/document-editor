@@ -6,7 +6,7 @@
 // without it is left. The shared document is read rather than the editor's, since the editor fills
 // a shape the schema refuses as it replays it.
 
-import { ContentType, type Transaction, type Type } from '@y/y';
+import { ContentType, type Transaction, Type } from '@y/y';
 import { create as createDelta, type DeltaBuilderAny } from 'lib0/delta';
 import type { NodeType, Schema } from 'prosemirror-model';
 import { isFlowContainer } from './room-layout.js';
@@ -90,7 +90,8 @@ export function emptyContainerDeletions({
     deletions.set(deletion.parent, indexes.add(deletion.index));
   };
   for (const changed of transaction.changed.keys()) {
-    const type = changed as Type;
+    if (!(changed instanceof Type)) continue;
+    const type = changed;
     if (type._item?.deleted) continue;
     if (isEmptyRefused(schema, type)) repair(type);
     for (const child of childTypes(type))

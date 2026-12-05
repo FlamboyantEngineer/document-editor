@@ -19,6 +19,7 @@ import { tablesOf } from '../collab/table-diff.js';
 import { createCollabUndo } from '../collab/undo.js';
 import { createPresence } from '../engine/presence.js';
 import { markRemote } from '../engine/transaction-kind.js';
+import type { RoomOrigin } from '../host/session-adapters.js';
 import type { TemplatePin } from '../model/format/template-format.js';
 import { isFields, isString } from '../utils/value-guards.js';
 
@@ -72,7 +73,7 @@ interface RoomBindingOptions {
   scope?: RoomScope | undefined;
   fieldKey?: string | undefined;
   schema: Schema;
-  isRemoteOrigin: (origin: unknown) => boolean;
+  isRemoteOrigin: (origin: RoomOrigin) => boolean;
   /** Whether the reader may change the content directly, so their editor repairs others' changes. */
   mayEdit?: (() => boolean) | undefined;
   /** The room's awareness, a `@y/protocols` awareness, when the connection has one. */

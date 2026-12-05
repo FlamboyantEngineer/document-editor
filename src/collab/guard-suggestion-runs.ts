@@ -59,7 +59,9 @@ export function laysOthersSuggestion(
   options: { author: string | null; inserted: IdSet; positions: () => GuardPositions },
 ): boolean {
   const byId = new Map(
-    anchors.filter((anchor) => anchor.author !== options.author).map((each) => [each.id, each]),
+    anchors.flatMap((anchor) =>
+      anchor.author === options.author ? [] : [[anchor.id, anchor] as const],
+    ),
   );
   if (byId.size === 0) return false;
   const { positions } = options;

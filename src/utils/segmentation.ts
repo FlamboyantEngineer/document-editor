@@ -30,14 +30,17 @@ export const SEGMENTATION_CORPUS: readonly string[] = [
   '\r\n​⁠­﻿',
 ];
 
+// Per text, the UTF-16 offsets where each grapheme and each word starts.
+interface SegmentBoundaries {
+  readonly graphemes: number[][];
+  readonly words: number[][];
+}
+
 /**
  * Each text's grapheme and word boundaries under `locale`. Kept free of anything outside it, so a
  * browser test can run this very function in the page.
  */
-export function segmentBoundaries(
-  texts: readonly string[],
-  locale: string,
-): { graphemes: number[][]; words: number[][] } {
+export function segmentBoundaries(texts: readonly string[], locale: string): SegmentBoundaries {
   const at = (granularity: 'grapheme' | 'word') => {
     const segmenter = new Intl.Segmenter(locale, { granularity });
     return texts.map((text) => [...segmenter.segment(text)].map((part) => part.index));

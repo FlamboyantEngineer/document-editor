@@ -6,6 +6,7 @@
 // snapshot takes them off again without knowing the features that drew them.
 
 import { Decoration, type DecorationAttrs, type EditorView } from 'prosemirror-view';
+import { isFields, isString } from './value-guards.js';
 
 /** The hook every view-only decoration puts on the element it draws or decorates. */
 export const VIEW_ONLY_ATTRIBUTE = 'data-de-view-only';
@@ -38,7 +39,7 @@ function hookValue({ attributes, classes }: ViewOnlyHooks): string {
   return [...attributes, ...classes.map((name) => `.${name}`)].join(' ');
 }
 
-function viewOnlyParts(attrs: DecorationAttrs, spec: object | undefined) {
+function viewOnlyParts<S>(attrs: DecorationAttrs, spec: S | undefined) {
   const hooks = hooksOf(attrs);
   return {
     attrs: { ...attrs, [VIEW_ONLY_ATTRIBUTE]: hookValue(hooks) },
@@ -50,7 +51,7 @@ function viewOnlyParts(attrs: DecorationAttrs, spec: object | undefined) {
 export function viewOnlyInline(
   { from, to }: DecorationRange,
   attrs: DecorationAttrs,
-  spec?: object,
+  spec?: Parameters<typeof Decoration.inline>[3],
 ): Decoration {
   const parts = viewOnlyParts(attrs, spec);
   return Decoration.inline(from, to, parts.attrs, parts.spec);
@@ -60,7 +61,7 @@ export function viewOnlyInline(
 export function viewOnlyNode(
   { from, to }: DecorationRange,
   attrs: DecorationAttrs,
-  spec?: object,
+  spec?: Parameters<typeof Decoration.node>[3],
 ): Decoration {
   const parts = viewOnlyParts(attrs, spec);
   return Decoration.node(from, to, parts.attrs, parts.spec);
@@ -80,8 +81,16 @@ export function viewOnlyWidget(
   return Decoration.widget(pos, draw, spec);
 }
 
+const isNames = (value: unknown): value is readonly string[] =>
+  Array.isArray(value) && value.every(isString);
+
+// Whether a spec's value is the hooks a view-only decoration recorded.
+const isViewOnlyHooks = (value: unknown): value is ViewOnlyHooks =>
+  isFields(value) && isNames(value.attributes) && isNames(value.classes);
+
 /** The hooks a decoration adds when it is view-only, or null. */
 export function viewOnlyHooksOf(decoration: Decoration): ViewOnlyHooks | null {
-  const spec = decoration.spec as Record<string, ViewOnlyHooks | undefined>;
-  return spec[VIEW_ONLY_SPEC] ?? null;
+  const spec: unknown = decoration.spec;
+  const hooks = isFields(spec) ? spec[VIEW_ONLY_SPEC] : undefined;
+  return isViewOnlyHooks(hooks) ? hooks : null;
 }

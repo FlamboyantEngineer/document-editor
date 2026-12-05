@@ -4,7 +4,7 @@ import type { HostResult } from './adapters.js';
 import type { ExportRequest } from './export-adapters.js';
 import { type ExportedFile, pdfExport } from './pdf-export.js';
 
-const CONTENT = { formatVersion: 1, sections: [] } as unknown as DocumentFile;
+const CONTENT: DocumentFile = { formatVersion: 1, sections: [] };
 const PDF = new Uint8Array([37, 80, 68, 70]);
 const DONE: HostResult<void> = { ok: true, value: undefined };
 

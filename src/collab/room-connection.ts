@@ -1,7 +1,12 @@
 // A room provider, such as collaboration-tools' `createRoomProvider`, as the room connection a
 // host's collaboration adapter returns (`RoomConnection`), with no dependency on its package.
 
-import type { RoomConnection, RoomReload, RoomState } from '../host/session-adapters.js';
+import type {
+  RoomConnection,
+  RoomOrigin,
+  RoomReload,
+  RoomState,
+} from '../host/session-adapters.js';
 
 /** What the session reads from a room provider; collaboration-tools' provider has it all. */
 export interface RoomProviderLike<Doc, Awareness> {
@@ -12,14 +17,17 @@ export interface RoomProviderLike<Doc, Awareness> {
   whenStored(): Promise<boolean>;
   getUnconfirmedUpdates(): Uint8Array[];
   onReload(listener: (reload: RoomReload<Doc>) => void): () => void;
-  isRemoteOrigin(origin: unknown): boolean;
+  isRemoteOrigin(origin: RoomOrigin): boolean;
   destroy(): void;
 }
 
+// What a call does until it is given its work.
+const nothing = (): void => undefined;
+
 // Resolves once the provider first syncs; rejects once it is refused or closed first.
 function firstSync(provider: RoomProviderLike<unknown, unknown>) {
-  let stop: () => void = () => undefined;
-  let close: () => void = () => undefined;
+  let stop: () => void = nothing;
+  let close: () => void = nothing;
   const wait = new Promise<void>((resolve, reject) => {
     close = () => reject(new Error('The connection was closed.'));
     const settle = (state: RoomState) => {

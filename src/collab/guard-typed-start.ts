@@ -4,6 +4,7 @@
 // grows it there (DOCE-COLLAB-7.2).
 
 import type { Node } from 'prosemirror-model';
+import type { RelativeJSON } from './guard-items.js';
 import type { GuardPositions } from './guard-positions.js';
 
 /**
@@ -12,7 +13,7 @@ import type { GuardPositions } from './guard-positions.js';
  */
 export function startsAtTyped(
   { content, positions }: { content: Node; positions: GuardPositions },
-  { start, from, to }: { start: unknown; from: number; to: number },
+  { start, from, to }: { start: RelativeJSON | null; from: number; to: number },
   actor: string | null,
 ): boolean {
   if (actor === null) return false;

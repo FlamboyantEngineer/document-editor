@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { DocumentFile } from '../model/index.js';
+import { isMissing, isString } from '../utils/value-guards.js';
 import { FULL_CAPABILITIES, READ_ONLY_CAPABILITIES } from './capabilities.js';
 import type { CommentThread } from './comment-adapters.js';
 import { createMemoryHost } from './memory-host.js';
@@ -446,7 +447,7 @@ describe('createMemoryHost', () => {
     ]);
     expect(
       current?.ok &&
-        current.value.map((each) => (typeof each === 'object' && each ? each.numbering : each)),
+        current.value.map((each) => (isMissing(each) || isString(each) ? each : each.numbering)),
     ).toEqual(['SPEC-1', null]);
   });
 
@@ -487,7 +488,7 @@ describe('createMemoryHost', () => {
     ]);
     expect(
       resolved?.ok &&
-        resolved.value.map((each) => (typeof each === 'object' && each ? each.target : each)),
+        resolved.value.map((each) => (isMissing(each) || isString(each) ? each : each.target)),
     ).toEqual([heading, 'broken']);
   });
 

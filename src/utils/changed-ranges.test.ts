@@ -14,6 +14,13 @@ import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile } from '../model/index.js';
 import { changedNodes, changedRanges, replacedEnds, stepSpan } from './changed-ranges.js';
 
+// ProseMirror's internal mapping of one position, which both `map` and `mapResult` run.
+declare module 'prosemirror-transform' {
+  interface StepMap {
+    _map(pos: number, assoc: number, simple: boolean): number;
+  }
+}
+
 const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
 
 function stateOf(count: number) {
@@ -217,7 +224,7 @@ describe('changedRanges for the list joins and the comment anchors', () => {
     const state = stateOf(200);
     const tr = state.tr;
     for (const pos of paragraphs(state)) tr.setNodeMarkup(pos, undefined, { dataId: null });
-    const mapped = vi.spyOn(StepMap.prototype as unknown as { _map: () => number }, '_map');
+    const mapped = vi.spyOn(StepMap.prototype, '_map');
     replacedEnds([tr]);
     changedRanges([tr], stepSpan);
     // One map of each step's own span; none through the later steps, which move nothing.
@@ -234,7 +241,7 @@ describe('changedRanges for the list joins and the comment anchors', () => {
     for (const pos of paragraphs(state).reverse()) {
       tr.replaceWith(pos + 1, pos + 3, documentSchema.text(tr.doc.textBetween(pos + 1, pos + 3)));
     }
-    const mapped = vi.spyOn(StepMap.prototype as unknown as { _map: () => number }, '_map');
+    const mapped = vi.spyOn(StepMap.prototype, '_map');
     const ranges = changedRanges([tr], stepSpan);
     expect(mapped.mock.calls.length).toBeLessThanOrEqual(2 * 200);
     mapped.mockClear();

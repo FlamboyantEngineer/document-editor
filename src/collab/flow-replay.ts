@@ -7,6 +7,7 @@
 import type { Type } from '@y/y';
 import {
   $deleteOp,
+  $deltaAny,
   $insertOp,
   $modifyOp,
   $retainOp,
@@ -52,7 +53,7 @@ interface FlowReplay {
 const isStructural = (inserted: readonly unknown[], schema: Schema): boolean =>
   inserted.some((child) => {
     if (isString(child)) return false;
-    const name = String((child as AnyDelta).name);
+    const name = $deltaAny.check(child) ? String(child.name) : '';
     return name === MARKER || schema.nodes[name]?.isInline !== true;
   });
 
@@ -166,7 +167,7 @@ function splitRetain(
 function blockChange({ block, ops }: Touch): AnyDelta {
   if (!block.node.isTextblock) {
     const [{ op } = { op: null }] = ops;
-    return (op as { value: AnyDelta } | null)?.value ?? createDelta().done();
+    return op && $modifyOp.check(op) ? op.value : createDelta().done();
   }
   const change = createDelta();
   let at = block.start + Number(block.marker);
@@ -180,7 +181,7 @@ function blockChange({ block, ops }: Touch): AnyDelta {
       change.delete(op.delete);
       at += op.delete;
     } else if ($textOp.check(op)) change.insert(op.insert, op.format ?? undefined);
-    else if ($insertOp.check(op)) change.insert(op.insert as never, op.format ?? undefined);
+    else if ($insertOp.check(op)) change.insert(op.insert, op.format ?? undefined);
     else if ($modifyOp.check(op)) {
       change.modify(op.value);
       at += 1;
