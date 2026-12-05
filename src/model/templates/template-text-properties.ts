@@ -24,7 +24,9 @@ import {
 import type { ResolvedContentsList } from './template-settings.js';
 
 /** Custom property names and values. */
-export type CustomProperties = Record<string, string>;
+export interface CustomProperties {
+  [name: string]: string;
+}
 
 /** The fonts a host serves itself, by the family name a template uses. */
 export type FontStacks = Readonly<Record<string, string>>;

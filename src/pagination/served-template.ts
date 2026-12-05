@@ -5,8 +5,8 @@ import type { FontFiles } from '../host/font-files.js';
 import type { TemplateFile } from '../model/index.js';
 import { firstFamily, splitFontFamilies } from '../model/templates/template-css-values.js';
 import { familyKey, isGenericFamily } from '../utils/font-keys.js';
-import { isString } from '../utils/value-guards.js';
 import type { Writable } from '../utils/writable.js';
+import { replaceFonts } from './font-settings.js';
 
 // The editor's drawn templates keep their resolved source for cross-document layout comparisons.
 const portableTemplates = new WeakMap<TemplateFile, TemplateFile>();
@@ -16,17 +16,6 @@ export const PAGE_GENERICS: readonly string[] = ['serif', 'sans-serif', 'monospa
 
 // A served family name as a token in a CSS font stack, preserving a comma in the name.
 const fontToken = (family: string) => (family.includes(',') ? `"${family}"` : family);
-
-function replaceFonts(value: unknown, replace: (stack: string) => string): unknown {
-  if (Array.isArray(value)) return value.map((item) => replaceFonts(item, replace));
-  if (!value || typeof value !== 'object') return value;
-  return Object.fromEntries(
-    Object.entries(value).map(([key, child]) => [
-      key,
-      key === 'font' && isString(child) ? replace(child) : replaceFonts(child, replace),
-    ]),
-  );
-}
 
 function renameStack(stack: string, rename: (font: string) => string): string {
   return splitFontFamilies(stack)
@@ -42,7 +31,7 @@ export function renameTemplateFonts(
   template: TemplateFile,
   rename: (font: string) => string,
 ): TemplateFile {
-  return replaceFonts(template, (stack) => renameStack(stack, rename)) as TemplateFile;
+  return replaceFonts(template, (stack) => renameStack(stack, rename));
 }
 
 /** The resolved template before the editor assigned local aliases to its font families. */
@@ -87,12 +76,18 @@ function withoutRefusedFamilies(
   return usable < 0 ? '' : remaining.slice(usable).join(', ');
 }
 
+/** A template whose stacks name served families, and the families it asked for that none serves. */
+interface ServedTemplate {
+  readonly template: TemplateFile;
+  readonly unserved: readonly string[];
+}
+
 /** Resolves template fonts against the supplied files and, for a viewer, excludes refused families. */
 export function resolveServedTemplate(
   template: TemplateFile,
   files: FontFiles | null,
   refused?: ReadonlySet<string>,
-): { readonly template: TemplateFile; readonly unserved: readonly string[] } {
+): ServedTemplate {
   const supplied = files?.faces ?? [];
   const faces = refused
     ? supplied.filter((face) => !refused.has(familyKey(face.family)))
@@ -100,9 +95,7 @@ export function resolveServedTemplate(
   const first = faces[0];
   if (!first && refused?.size) {
     return {
-      template: replaceFonts(template, (stack) =>
-        withoutRefusedFamilies(stack, refused),
-      ) as TemplateFile,
+      template: replaceFonts(template, (stack) => withoutRefusedFamilies(stack, refused)),
       unserved: [],
     };
   }
@@ -134,7 +127,7 @@ export function resolveServedTemplate(
     if (!family && !requested) return resolved;
     unserved.add(requested);
     return fallback;
-  }) as TemplateFile;
+  });
   const defaultFont = (key: string) => {
     const family = generics[key];
     return family && served.has(familyKey(family)) ? fontToken(family) : fallback;

@@ -95,3 +95,15 @@ export function resolveObjectNumbering(
   const depth = Math.max(0, numbering.config.levels.length - 1);
   return { ...numbering, restartLevel: depth >= 1 && depth <= 6 ? depth : null };
 }
+
+/** Each numbered object kind's numbering, resolved from the scope's styles. */
+export function resolveObjectNumberings(
+  styles: TemplateStyles,
+): Record<NumberedObjectKind, ObjectNumbering> {
+  return {
+    figure: resolveObjectNumbering(styles, 'figure'),
+    table: resolveObjectNumbering(styles, 'table'),
+    codeBlock: resolveObjectNumbering(styles, 'codeBlock'),
+    equation: resolveObjectNumbering(styles, 'equation'),
+  };
+}

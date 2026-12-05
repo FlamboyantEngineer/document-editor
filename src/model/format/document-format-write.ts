@@ -25,6 +25,7 @@ import {
 import { copyAttribute } from './document-format-attrs.js';
 import { convertBlockRecord, writeMarkRecords } from './format-records.js';
 import { withHolderSuggestion } from './stored-holder-suggestion.js';
+import { isStoredNode } from './stored-node-shape.js';
 import type { RegionSettings, TemplatePin } from './template-format.js';
 
 type Attrs = Writable<Fields>;
@@ -46,12 +47,13 @@ function sameValue<V>(left: V, right: V): boolean {
   return left === right || JSON.stringify(left) === JSON.stringify(right);
 }
 
-function storedValue(name: string, value: unknown): unknown {
-  if (name !== 'referenceBaseline' || !isString(value)) return copyAttribute(value);
+// Stores a reference's baseline under its stored name as the record its JSON holds.
+function storeBaseline(stored: Attrs, at: string, value: string): void {
   try {
-    return JSON.parse(value) as unknown;
+    const parsed: unknown = JSON.parse(value);
+    stored[at] = parsed;
   } catch {
-    return value;
+    stored[at] = value;
   }
 }
 
@@ -65,7 +67,8 @@ function writeAttrs(
   for (const [name, value] of Object.entries(attrs)) {
     const storedName = storedAttrName(mapping, name, spec);
     if (!storedName || sameValue(value, defaults[name]?.default)) continue;
-    stored[storedName] = storedValue(name, value);
+    if (name === 'referenceBaseline' && isString(value)) storeBaseline(stored, storedName, value);
+    else stored[storedName] = copyAttribute(value);
   }
   return Object.keys(stored).length ? stored : undefined;
 }
@@ -93,9 +96,16 @@ function writeChildren(node: ProseMirrorNode, context: WriteContext): StoredCont
 const writeMarks = (node: ProseMirrorNode) =>
   node.marks.length ? { marks: node.marks.map(writeMark) } : {};
 
+// A kept node's stored node, as the lenient read kept it.
+function keptNode(node: ProseMirrorNode): StoredNode {
+  const stored: unknown = node.attrs.stored;
+  if (!isStoredNode(stored)) throw new TypeError(`A ${node.type.name} keeps no stored node.`);
+  return cloneJson(stored);
+}
+
 function writeNode(node: ProseMirrorNode, context: WriteContext): StoredNode {
   if (node.isText) return { type: 'text', text: node.text ?? '', ...writeMarks(node) };
-  if (KEPT_TYPES.has(node.type.name)) return cloneJson(node.attrs.stored as StoredNode);
+  if (KEPT_TYPES.has(node.type.name)) return keptNode(node);
   if (CAPTION_HOLDER_TYPES.has(node.type.name)) return writeHolder(node, context);
   return { ...writeElement(node, context), ...writeMarks(node) };
 }
@@ -219,7 +229,7 @@ export function writeDocumentFile(
   const write = (
     blocks: ProseMirrorNode[],
     section: ProseMirrorNode | null,
-    footnotes = new Map(),
+    footnotes = new Map<string, ProseMirrorNode>(),
   ) => {
     const context: WriteContext = { footnotes };
     const content = joinFragments(blocks, fragmentRules).map((block) => writeNode(block, context));

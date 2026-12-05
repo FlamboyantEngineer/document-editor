@@ -107,7 +107,7 @@ export function extensionRecord(
   return Object.fromEntries(Object.entries(record).filter(([, entry]) => entry !== false));
 }
 
-function missingPaths(reference: unknown, value: unknown, path: string): string[] {
+function missingPaths<R, V>(reference: R, value: V, path: string): string[] {
   if (value === null || value === undefined) return [path];
   // A list's settings are its own entries': one shorter than the reference misses none past its end.
   if (Array.isArray(reference) && Array.isArray(value)) {

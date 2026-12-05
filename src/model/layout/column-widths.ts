@@ -26,8 +26,7 @@ export function fitColumns(
   const fitted = [...widths];
   let excess = sum(fitted) - max;
   const grown = fitted
-    .map((width, index) => ({ index, growth: width - (before[index] ?? width) }))
-    .filter(({ growth }) => growth > 0)
+    .flatMap((width, index) => (width - (before[index] ?? width) > 0 ? [{ index }] : []))
     .sort((a, b) => (fitted[b.index] ?? 0) - (fitted[a.index] ?? 0));
   for (const { index } of grown) {
     if (excess <= 0) break;

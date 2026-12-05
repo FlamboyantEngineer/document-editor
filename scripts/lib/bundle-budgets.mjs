@@ -39,14 +39,18 @@ export function chunksOf(compilation) {
  * @returns {{ requests: string[], files: string[] }[]}
  */
 export function loadsOf(compilation) {
-  return [...compilation.chunkGroups]
-    .filter((group) => !group.isInitial())
-    .map((group) => ({
-      requests: [...new Set(group.origins.flatMap((origin) => origin.request ?? []))],
-      files: group.chunks
-        .flatMap((chunk) => [...chunk.files])
-        .filter((file) => file.endsWith('.js')),
-    }));
+  return [...compilation.chunkGroups].flatMap((group) =>
+    group.isInitial()
+      ? []
+      : [
+          {
+            requests: [...new Set(group.origins.flatMap((origin) => origin.request ?? []))],
+            files: group.chunks
+              .flatMap((chunk) => [...chunk.files])
+              .filter((file) => file.endsWith('.js')),
+          },
+        ],
+  );
 }
 
 /**

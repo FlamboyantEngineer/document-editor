@@ -13,6 +13,10 @@ type CopyInsets = ReadonlyMap<number, { readonly left: number; readonly right: n
 
 const deletedCopyBarsKey = new PluginKey<CopyInsets>('deletedCopyBars');
 
+// The insets measured from the drawn copies, by the transaction that carries them to the plugin's
+// state.
+const measuredInsets = new WeakMap<Transaction, CopyInsets>();
+
 // The blocks of the copies that carry a bar: each copy that is a text block, and each one in one.
 const BARRED_COPIES =
   '[data-diff-deleted-block][data-diff-change], [data-diff-deleted-block] [data-diff-change]';
@@ -80,7 +84,7 @@ export function deletedCopyBars(take: (set: (tr: Transaction) => Transaction) =>
     state: {
       init: () => new Map(),
       apply(tr, insets) {
-        const measured = tr.getMeta(deletedCopyBarsKey) as CopyInsets | undefined;
+        const measured = measuredInsets.get(tr);
         if (measured) return measured;
         if (!tr.docChanged || !insets.size) return insets;
         const mapped = new Map<number, { left: number; right: number }>();
@@ -104,7 +108,11 @@ export function deletedCopyBars(take: (set: (tr: Transaction) => Transaction) =>
           if (view.isDestroyed) return;
           const insets = measure(view);
           const kept = deletedCopyBarsKey.getState(view.state) ?? new Map();
-          if (!sameInsets(insets, kept)) take((tr) => tr.setMeta(deletedCopyBarsKey, insets));
+          if (!sameInsets(insets, kept))
+            take((tr) => {
+              measuredInsets.set(tr, insets);
+              return tr.setMeta(deletedCopyBarsKey, true);
+            });
         });
       };
       place();

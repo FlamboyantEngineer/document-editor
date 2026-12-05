@@ -6,9 +6,11 @@ import type { EditorState } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import { reservedValueTree, valueWordTree } from '../document/print-lines.js';
 import { printNodes, type PrintTree } from '../document/print-tree.js';
+import { specValue } from '../engine/decoration-spec.js';
 import { type LineMark, valueWordBreaks } from '../layout-engine/line-marks.js';
-import type { ValueBoxAt } from '../layout-engine/line-table.js';
-import { isString } from '../utils/value-guards.js';
+import { isLineTable, type ValueBoxAt } from '../layout-engine/line-table.js';
+import { isBoolean, isNumber, isString } from '../utils/value-guards.js';
+import { decorationSpec, setParts } from './decoration-parts.js';
 import { forcedLinesKey } from './forced-lines.js';
 import { forcedRegionsKey } from './forced-regions.js';
 import type { DrawnLines } from './text-engine-types.js';
@@ -29,21 +31,17 @@ function slotAt(slots: Map<number, Slot>, at: number): Slot {
   return slot;
 }
 
-// The internal layout of the sets `makeSet` builds: local decorations, then triples of a child
-// node's start, end and set. Kept child sets keep their reserved rows as well.
-interface SetParts {
-  readonly local: readonly Decoration[];
-  readonly children: readonly (number | DecorationSet)[];
-}
+const isDrawnLines = (value: unknown): value is DrawnLines =>
+  isLineTable(value) && 'justify' in value && isBoolean(value.justify);
 
 function boxesOf(set: DecorationSet): Slots {
   if (set === DecorationSet.empty) return noBoxes;
   const kept = bySet.get(set);
   if (kept) return kept;
-  const { local, children } = set as unknown as SetParts;
+  const { local, children } = setParts(set);
   const result = new Map<number, Slot>();
   for (const block of local) {
-    const table = (block.spec as { forcedLines?: DrawnLines }).forcedLines;
+    const table = specValue(block, 'forcedLines', isDrawnLines);
     if (!table) continue;
     for (const box of table.valueBoxes ?? [])
       slotAt(result, block.from + 1 + box.at).rows.push(box);
@@ -52,8 +50,9 @@ function boxesOf(set: DecorationSet): Slots {
         slotAt(result, block.from + 1 + mark.from).splits.push(mark);
   }
   for (let index = 0; index < children.length; index += 3) {
-    const start = children[index] as number;
-    const child = children[index + 2] as DecorationSet;
+    const start = children[index];
+    const child = children[index + 2];
+    if (!isNumber(start) || !(child instanceof DecorationSet)) continue;
     for (const [at, slot] of boxesOf(child)) result.set(start + 1 + at, slot);
   }
   bySet.set(set, result);
@@ -64,6 +63,13 @@ interface VariableWord {
   readonly key: string;
   readonly side: number;
   readonly text: string;
+}
+
+// The word of a variable a widget draws, as its spec names it; none for another widget.
+function variableWord(widget: Decoration | undefined): VariableWord | undefined {
+  if (!widget) return undefined;
+  const { key, side, text } = decorationSpec(widget);
+  return isString(key) && isNumber(side) && isString(text) ? { key, side, text } : undefined;
 }
 
 interface Changes {
@@ -85,8 +91,8 @@ function drawnWidget(at: number, tree: PrintTree, spec: { key: string; side: num
 function wordsAt(set: DecorationSet, at: number): Map<number, Decoration> {
   const words = new Map<number, Decoration>();
   for (const widget of set.find(at, at)) {
-    const spec = widget.spec as VariableWord;
-    if (widget.from === at && isString(spec.text)) words.set(spec.side, widget);
+    const spec = variableWord(widget);
+    if (widget.from === at && spec) words.set(spec.side, widget);
   }
   return words;
 }
@@ -102,9 +108,9 @@ function reserveRows(
       const widget = words.get(word);
       if (widget) band.push(widget);
     }
-    const first = band[0]?.spec as VariableWord | undefined;
+    const first = variableWord(band[0]);
     if (!first || band.length !== (through - side) / 2 + 1) continue;
-    const text = band.map((word) => (word.spec as VariableWord).text).join('');
+    const text = band.map((word) => variableWord(word)?.text ?? '').join('');
     const tree = reservedValueTree(text, width);
     const key = `${first.key}|reserved:${String(through)}:${width.toFixed(3)}:${text}`;
     for (const widget of band) changes.old.push(widget);
@@ -124,7 +130,8 @@ function splitWords(
   for (const [side, marks] of bySide) {
     const widget = words.get(side);
     if (!widget) continue;
-    const word = widget.spec as VariableWord;
+    const word = variableWord(widget);
+    if (!word) continue;
     const cuts = marks.map((mark) => `${String(mark.split)}:${mark.class}:${mark.style ?? ''}`);
     const key = `${word.key}|split:${cuts.join(',')}`;
     changes.old.push(widget);

@@ -5,6 +5,7 @@
 // Their content's own height is the layout's to find; this reads only what the settings fix. Each
 // scope's text settings then keep their bounds within that room (`textBoundProblems`).
 
+import { isFields } from '../../utils/value-guards.js';
 import { BASE_TEMPLATE } from '../templates/base-template.js';
 import { lengthToCssPx, PAGE_SIZE_DIMENSIONS } from '../templates/template-css-values.js';
 import type { PageSettings, TemplateFile, TemplateSection } from './template-format.js';
@@ -115,9 +116,9 @@ export function pageRoomErrors(template: TemplateFile, parent?: TemplateFile): s
   const own = scopeProblems(resolved, null);
   const reported = new Set(own.map(keyOf));
   // A section that is not one is the section checks' to report.
-  const sections = (resolved.sections ?? ([] as unknown[])).flatMap((section, index) =>
-    section && typeof section === 'object'
-      ? scopeProblems(resolved, section as TemplateSection)
+  const sections = (resolved.sections ?? []).flatMap((section, index) =>
+    isFields(section)
+      ? scopeProblems(resolved, section)
           .filter((problem) => !reported.has(keyOf(problem)))
           .map(({ path, message }) => `template.sections[${String(index)}].${path} ${message}`)
       : [],

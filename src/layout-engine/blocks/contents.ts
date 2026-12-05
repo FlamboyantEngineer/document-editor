@@ -5,7 +5,7 @@
 // numbers the layout itself comes to (DOCE-PAGINATION-10.11).
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import type { LayoutBlock, RowsMeasurement } from '../../model/index.js';
+import type { LayoutBlock } from '../../model/index.js';
 import { lengthToCssPx } from '../../model/templates/template-css-values.js';
 import type { ResolvedContentsList } from '../../model/templates/template-settings.js';
 import type { Writable } from '../../utils/writable.js';
@@ -19,13 +19,6 @@ interface ContentsRowLayout {
   readonly top: number;
   readonly bottom: number;
   readonly starts: readonly number[];
-}
-
-/** A list's rows as the pages draw them, with where the title's or empty message's lines start. */
-export interface ContentsMeasurement extends RowsMeasurement {
-  readonly rows: readonly ContentsRowLayout[];
-  readonly title?: readonly number[];
-  readonly empty?: readonly number[];
 }
 
 /** The digits a page box keeps room for by default, up to page 999. */

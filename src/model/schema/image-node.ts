@@ -6,6 +6,7 @@
 
 import type { Node as ProseMirrorNode, NodeSpec } from 'prosemirror-model';
 import { nodes as basicNodes } from 'prosemirror-schema-basic';
+import { isHTMLElement } from '../../utils/is-element.js';
 import type { Fields } from '../../utils/value-guards.js';
 import {
   type DomAttributes,
@@ -31,7 +32,7 @@ const templateImageAttrs = {
 };
 
 /** The template file an image's attributes or `templateFile:<file>:<snapshot>` address name. */
-function readTemplateFile(dom: HTMLImageElement) {
+function readTemplateFile(dom: HTMLElement) {
   const match = /^templateFile:([^:]+):(.+)$/.exec(dom.getAttribute('src') || '');
   const fileId =
     dom.getAttribute('data-template-file-id') ||
@@ -43,7 +44,7 @@ function readTemplateFile(dom: HTMLImageElement) {
 }
 
 /** An image's size, from a template image's own attributes, then the image's size. */
-function readTemplateSize(dom: HTMLImageElement, axis: 'width' | 'height'): string | number {
+function readTemplateSize(dom: HTMLElement, axis: 'width' | 'height'): string | number {
   const value =
     dom.getAttribute(`data-template-image-${axis}`) ||
     dom.getAttribute(axis) ||
@@ -53,7 +54,7 @@ function readTemplateSize(dom: HTMLImageElement, axis: 'width' | 'height'): stri
 }
 
 // An image read from markup, or false for one with no size, which has no place in a document.
-function readImageAttrs(dom: HTMLImageElement, options: ResolvedSchemaOptions) {
+function readImageAttrs(dom: HTMLElement, options: ResolvedSchemaOptions) {
   const file = readTemplateFile(dom);
   const width = readTemplateSize(dom, 'width');
   const height = readTemplateSize(dom, 'height');
@@ -195,9 +196,9 @@ export function createImageNode(options: ResolvedSchemaOptions): NodeSpec {
       getAttrs(element: HTMLElement) {
         const image =
           element.tagName.toLowerCase() === 'img'
-            ? (element as HTMLImageElement)
-            : element.querySelector<HTMLImageElement>('img[src], img[data-template-file-id]');
-        return image ? readImageAttrs(image, options) : false;
+            ? element
+            : element.querySelector('img[src], img[data-template-file-id]');
+        return isHTMLElement(image) ? readImageAttrs(image, options) : false;
       },
     })),
     toDOM(node: ProseMirrorNode) {

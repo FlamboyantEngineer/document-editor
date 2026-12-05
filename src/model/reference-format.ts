@@ -106,17 +106,25 @@ export function readReferenceBaseline(value: unknown): ReferenceBaseline | null 
   }
   if (!isFields(data)) return null;
   const record = data;
-  if (record.version !== 1 || !isString(record.documentId)) return null;
-  if (!hasStringKeys(record, ['numbering', 'title', 'revisionLabel', 'defaultLabel'])) return null;
+  const { version, documentId, numbering, title, revisionLabel, defaultLabel, target } = record;
+  if (version !== 1 || !isString(documentId)) return null;
+  if (!isString(numbering) || !isString(title)) return null;
+  if (!isString(revisionLabel) || !isString(defaultLabel)) return null;
   const optionalText = ['revisionId', 'revisionRootId', 'bibliographyLabel'];
   if (optionalText.some((key) => record[key] !== undefined && !isString(record[key]))) return null;
-  const { target } = record;
   if (!isMissing(target) && !isTargetBaseline(target)) return null;
-  return {
-    ...(record as unknown as ReferenceBaseline),
+  const baseline: ReferenceBaseline = {
+    ...record,
+    version,
+    documentId,
+    numbering,
+    title,
+    revisionLabel,
+    defaultLabel,
     revision: normalizeStructuredRevision(record.revision),
     target: isTargetBaseline(target) ? target : null,
   };
+  return baseline;
 }
 
 /** Why a reference format is not valid, or null when it is. */

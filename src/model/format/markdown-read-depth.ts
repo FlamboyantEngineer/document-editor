@@ -41,7 +41,7 @@ export function flattenDeepNesting(blocks: StoredNode[], warnings: ImportWarning
       warnings.add('content-left-out', 'nesting');
       return flatBlocks(child);
     });
-    (parent as { content: StoredNode[] }).content = content;
+    parent.content = content;
     for (const child of content)
       if (FLATTENED.has(child.type)) stack.push({ parent: child, depth: depth + 1 });
   }

@@ -23,10 +23,16 @@ export function isGlossaryEntryId(value: string): boolean {
   return /^[a-zA-Z0-9-]{1,64}$/.test(value);
 }
 
-export function normalizeGlossaryInput(input: { abbreviation?: unknown; expansion?: unknown }): {
+/** A glossary entry's abbreviation and its expansion. */
+interface GlossaryText {
   abbreviation: string;
   expansion: string;
-} {
+}
+
+export function normalizeGlossaryInput(input: {
+  abbreviation?: unknown;
+  expansion?: unknown;
+}): GlossaryText {
   const abbreviation = isString(input.abbreviation) ? input.abbreviation.trim() : '';
   const expansion = isString(input.expansion) ? input.expansion.trim() : '';
   if (!abbreviation || abbreviation.length > 32)
@@ -64,10 +70,7 @@ export function compareAbbreviations(
   );
 }
 
-export function prefillAbbreviation(selection: string): {
-  abbreviation: string;
-  expansion: string;
-} {
+export function prefillAbbreviation(selection: string): GlossaryText {
   const text = selection.trim();
   const full = /^(.+?)\s+\(([^()\s]+)\)$/.exec(text);
   if (full?.[1] && full[2]) return { abbreviation: full[2], expansion: full[1] };

@@ -3,21 +3,15 @@
 // view, which compares sets by identity, skips the page.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import { type Decoration, DecorationSet } from 'prosemirror-view';
+import { DecorationSet } from 'prosemirror-view';
 import {
   type DocumentPage,
   documentPages,
   type PagedSection,
 } from '../model/pagination/document-pages.js';
+import { makeSet } from './view-internals.js';
 
-type DecorationSetConstructor = new (
-  local: readonly Decoration[],
-  children: readonly (number | DecorationSet)[],
-) => DecorationSet;
-// The set's own constructor, which ProseMirror keeps internal: local decorations, then each
-// child's start, end and set. Building a container's set from its children's kept sets is what
-// lets the view skip every unchanged block.
-export const makeSet = DecorationSet as unknown as DecorationSetConstructor;
+export { makeSet };
 
 /** A paged document's set, from each page's set (`setOf`), placed in the page's section. */
 export function pagesSet(
@@ -30,7 +24,7 @@ export function pagesSet(
   const close = () => {
     if (section && pages.length) {
       const { pos, node } = section;
-      sections.push(pos, pos + node.nodeSize, new makeSet([], pages));
+      sections.push(pos, pos + node.nodeSize, makeSet([], pages));
     }
     pages = [];
   };
@@ -42,5 +36,5 @@ export function pagesSet(
     if (set !== DecorationSet.empty) pages.push(offset, offset + page.node.nodeSize, set);
   }
   close();
-  return sections.length ? new makeSet([], sections) : DecorationSet.empty;
+  return sections.length ? makeSet([], sections) : DecorationSet.empty;
 }

@@ -20,7 +20,7 @@ function hiddenChrome(page: ProseMirrorNode): DecorationSet {
     if (REPEATED.has(region.type.name))
       decorations.push(Decoration.node(offset, offset + region.nodeSize, HIDDEN));
   });
-  return new makeSet(decorations, []);
+  return makeSet(decorations, []);
 }
 
 const keptOrMade = (node: ProseMirrorNode, make: (node: ProseMirrorNode) => DecorationSet) => {

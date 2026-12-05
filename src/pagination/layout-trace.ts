@@ -24,13 +24,15 @@ const KEYS = {
   passes: 'ps',
 } as const;
 
+const SHORT_KEYS: ReadonlyMap<string, string> = new Map(Object.entries(KEYS));
+
 type TraceValues = Partial<Record<keyof typeof KEYS, number | string>>;
 
 /** The line of an event and its values, under their short keys. */
 export function traceLine(event: string, values: TraceValues = {}): string {
   const pairs = Object.entries(values).map(([key, value]) => {
     const shown = isNumber(value) && !Number.isInteger(value) ? value.toFixed(3) : value;
-    return `${KEYS[key as keyof typeof KEYS]}=${String(shown)}`;
+    return `${SHORT_KEYS.get(key) ?? key}=${String(shown)}`;
   });
   return [event, ...pairs].join(' ');
 }

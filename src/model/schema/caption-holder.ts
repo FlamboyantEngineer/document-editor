@@ -4,7 +4,8 @@
 // whole; the object keeps its id and settings, and the stored format stores the object alone, with
 // its caption first.
 
-import type { Fragment, NodeSpec, Schema } from 'prosemirror-model';
+import { Fragment, type NodeSpec, type Schema } from 'prosemirror-model';
+import { isHTMLElement } from '../../utils/is-element.js';
 import { type Fields, isString } from '../../utils/value-guards.js';
 import {
   DATA_CONTRIBUTOR_ATTR,
@@ -88,7 +89,8 @@ export function captionHolder(options: CaptionHolderOptions): NodeSpec {
         tag: alone.tag,
         priority: 60,
         getAttrs: (dom) => (dom.parentElement?.classList.contains(className) ? false : null),
-        getContent: (dom, schema) => alone.content(dom as HTMLElement, schema),
+        getContent: (dom, schema) =>
+          isHTMLElement(dom) ? alone.content(dom, schema) : Fragment.empty,
       },
     ],
     toDOM: (node) => ['div', { class: className, ...write(node.attrs) }, 0],
