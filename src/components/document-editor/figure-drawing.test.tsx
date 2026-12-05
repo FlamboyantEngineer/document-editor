@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import type { Attrs } from 'prosemirror-model';
 import { EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
@@ -34,17 +35,20 @@ function editorView(figure?: StoredNode) {
 }
 
 const figuresOf = (view: EditorView) => {
-  const found: Record<string, unknown>[] = [];
+  const found: Attrs[] = [];
   view.state.doc.descendants((node) => {
     if (node.type.name === 'figure') found.push(node.attrs);
   });
   return found;
 };
 
+// Ends no editing: none started yet.
+const notStarted = () => {};
+
 // A diagram editor the test drives: each save, then the end of the editing.
 function hostEditor() {
   let options: DiagramEditOptions | undefined;
-  let finish: (diagram: StoredDiagram | null) => void = () => {};
+  let finish: (diagram: StoredDiagram | null) => void = notStarted;
   let signal: AbortSignal | undefined;
   const edit = vi.fn<DiagramAdapter['edit']>((_diagram, abort, given) => {
     options = given;

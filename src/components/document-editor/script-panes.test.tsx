@@ -81,13 +81,16 @@ describe('previewScript', () => {
     view.destroy();
   });
 
-  it.each([
+  it.each<[string, StoredContent]>([
     ['a node the document does not have', [{ type: 'chart' }]],
     ['text outside a block', [{ type: 'text', text: 'Loose' }]],
-    ['something that is no content', { rows: 3 }],
+    [
+      'a block holding what it cannot',
+      [{ type: 'table', content: [{ type: 'text', text: 'Cell' }] }],
+    ],
   ])('DOCE-EDITOR-4.9 says the output cannot be shown when it is %s', async (_, output) => {
     const view = editorView();
-    const runner = producing(output as unknown as StoredContent);
+    const runner = producing(output);
     const preview = await previewScript(view, runner, {
       source: 'chart()',
       at: 0,

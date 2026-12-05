@@ -99,7 +99,7 @@ describe('SettingRow', () => {
   it('DOCE-TEMPLATE-EDITOR-1.11 shows why a reference format is not valid', () => {
     const format = {
       ...setting('formats.internal-figure', 'Format', { type: 'text' }),
-      check: (value: unknown) => (value === '{{bad}}' ? 'Use only known tokens.' : null),
+      check: (value: JsonValue) => (value === '{{bad}}' ? 'Use only known tokens.' : null),
     };
     render(
       <SettingRow

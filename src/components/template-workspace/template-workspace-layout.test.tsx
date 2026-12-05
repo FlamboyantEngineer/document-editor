@@ -1,7 +1,7 @@
 import { createMemoryStorage, UiProvider } from '@flamboyantengineer/ui-components/core';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { installEditorDom } from '../../../test/editor-dom.js';
 import {
@@ -38,6 +38,42 @@ async function tabMenu(user: User, name: string, action: string) {
 installEditorDom();
 
 let route: (id: string | null, revision?: string | null) => void = () => undefined;
+
+// A host's own view, such as a list of its fields, with its tab after the scope tabs.
+function HostWithFields() {
+  const [isFields, setFields] = useState(false);
+  return (
+    <TemplateWorkspace
+      store={storeOf(LETTER)}
+      defaultTemplateId="letter"
+      renderPreview={() => <p>Pages</p>}
+      renderLayout={(parts) => (
+        <>
+          <header aria-label="Host band">
+            {parts.tabs}
+            <button type="button" aria-pressed={isFields} onClick={() => setFields(!isFields)}>
+              Fields
+            </button>
+            {isFields ? null : parts.toolbar}
+          </header>
+          {parts.panel(
+            isFields ? (
+              <>
+                <main aria-label="Host fields">Field list</main>
+                <aside aria-label="Host properties">Field properties</aside>
+              </>
+            ) : (
+              <>
+                <main>{parts.preview}</main>
+                <aside aria-label="Host properties">{parts.properties}</aside>
+              </>
+            ),
+          )}
+        </>
+      )}
+    />
+  );
+}
 
 describe('TemplateWorkspace layout', () => {
   it(
@@ -168,7 +204,9 @@ describe('TemplateWorkspace layout', () => {
           id: 'report',
           revision: null,
         });
-        route = (id, revision = null) => setAt({ id, revision });
+        useEffect(() => {
+          route = (id, revision = null) => setAt({ id, revision });
+        });
         return (
           <TemplateWorkspace
             store={store}
@@ -323,46 +361,7 @@ describe('TemplateWorkspace layout', () => {
     'DOCE-TEMPLATE-EDITOR-3.15 lets a host put a view of its own beside the scope tabs, in place of the preview and properties',
     async () => {
       const user = userEvent.setup();
-      // A host's own view, such as a list of its fields, with its tab after the scope tabs.
-      function Host() {
-        const [isFields, setFields] = useState(false);
-        return (
-          <TemplateWorkspace
-            store={storeOf(LETTER)}
-            defaultTemplateId="letter"
-            renderPreview={() => <p>Pages</p>}
-            renderLayout={(parts) => (
-              <>
-                <header aria-label="Host band">
-                  {parts.tabs}
-                  <button
-                    type="button"
-                    aria-pressed={isFields}
-                    onClick={() => setFields(!isFields)}
-                  >
-                    Fields
-                  </button>
-                  {isFields ? null : parts.toolbar}
-                </header>
-                {parts.panel(
-                  isFields ? (
-                    <>
-                      <main aria-label="Host fields">Field list</main>
-                      <aside aria-label="Host properties">Field properties</aside>
-                    </>
-                  ) : (
-                    <>
-                      <main>{parts.preview}</main>
-                      <aside aria-label="Host properties">{parts.properties}</aside>
-                    </>
-                  ),
-                )}
-              </>
-            )}
-          />
-        );
-      }
-      render(<Host />);
+      render(<HostWithFields />);
       await screen.findByRole('tab', { name: 'Document' }, LOADED);
       expect(screen.getByText('Pages')).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Fields' }));
