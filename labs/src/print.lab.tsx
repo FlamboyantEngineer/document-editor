@@ -27,6 +27,7 @@ import {
   type StoredNode,
   type TemplateFile,
 } from '../../src/model/index.js';
+import { ChoiceSelect } from './choice-select.js';
 import { chapter, text } from './lab-document.js';
 import { markReadyWhenSettled } from './lab-ready.js';
 import { LAB_FONTS } from './served-fonts.js';
@@ -154,16 +155,7 @@ function Lab() {
         </label>
         <label>
           Suggestions in print{' '}
-          <select
-            value={markup}
-            onChange={(event) => setMarkup(event.currentTarget.value as PreviewMarkup)}
-          >
-            {MARKUPS.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
+          <ChoiceSelect value={markup} choices={MARKUPS} onChange={setMarkup} />
         </label>
         <button type="button" onClick={() => void preview()}>
           Make a print preview

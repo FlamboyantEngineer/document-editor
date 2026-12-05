@@ -9,6 +9,7 @@
 import { DOMSerializer } from 'prosemirror-model';
 import type { NodeViewConstructor } from 'prosemirror-view';
 import { createHooks } from '../../utils/hooks.js';
+import { isFunction } from '../../utils/value-guards.js';
 import { observeCanvasSize } from './canvas-page-size.js';
 
 /** How the paged view paints its pages: as HTML (`dom`), or into a canvas each (`html-canvas`). */
@@ -40,23 +41,29 @@ const MAX_AREA = 67_108_864;
 // The attribute that makes a canvas lay its content out: `content="drawable"` in the API as
 // Chromium 156 (behind its switch) and 157 have it, `layoutsubtree` in earlier builds.
 const DRAWABLE: readonly (readonly [string, string, (canvas: HTMLCanvasElement) => boolean])[] = [
-  ['content', 'drawable', (canvas) => (canvas as { content?: string }).content === 'drawable'],
-  ['layoutsubtree', '', (canvas) => (canvas as { layoutSubtree?: boolean }).layoutSubtree === true],
+  ['content', 'drawable', (canvas) => 'content' in canvas && canvas.content === 'drawable'],
+  ['layoutsubtree', '', (canvas) => 'layoutSubtree' in canvas && canvas.layoutSubtree === true],
 ];
+
+// Whether a canvas has the API that paints its content, and a context that can draw an element.
+const isDrawableCanvas = (canvas: HTMLCanvasElement): canvas is DrawableCanvas =>
+  'requestPaint' in canvas && isFunction(canvas.requestPaint);
+const isDrawableContext = (context: CanvasRenderingContext2D): context is DrawableContext =>
+  'drawElementImage' in context && isFunction(context.drawElementImage);
 
 // A canvas that can paint its content in the view's document, or null where the API is missing.
 function drawingIn(owner: Document): Drawing | null {
-  const canvas = owner.createElement('canvas') as DrawableCanvas;
+  const canvas = owner.createElement('canvas');
   const drawable = DRAWABLE.find(([name, value, reflects]) => {
     canvas.setAttribute(name, value);
     if (reflects(canvas)) return true;
     canvas.removeAttribute(name);
     return false;
   });
-  if (!drawable || typeof canvas.requestPaint !== 'function') return null;
+  if (!drawable || !isDrawableCanvas(canvas)) return null;
   try {
-    const context = canvas.getContext('2d') as DrawableContext | null;
-    return context && typeof context.drawElementImage === 'function' ? { canvas, context } : null;
+    const context = canvas.getContext('2d');
+    return context && isDrawableContext(context) ? { canvas, context } : null;
   } catch {
     return null;
   }

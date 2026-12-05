@@ -1,6 +1,12 @@
 import type { Page } from '@playwright/test';
 import { expect, type LabFixture, test } from './fixtures.js';
 
+declare global {
+  interface Window {
+    releaseHeld: () => void;
+  }
+}
+
 const content = (page: Page) => page.locator('.de-document-editor__content');
 const pages = (page: Page) => content(page).locator('.pm-page');
 const blocks = (page: Page, index: number) =>
@@ -91,7 +97,7 @@ async function holdQueuedTasks(page: Page) {
 
 const releaseHeld = (page: Page) =>
   page.evaluate(() => {
-    (window as unknown as { releaseHeld: () => void }).releaseHeld();
+    window.releaseHeld();
   });
 
 test.describe('caret keys across pages', () => {

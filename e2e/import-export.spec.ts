@@ -63,6 +63,11 @@ test.describe('import and export', () => {
   });
 });
 
+const readSample = async (page: Page) => {
+  await page.getByRole('button', { name: 'Read the sample Word document' }).click();
+  await expect(report(page)).toContainText('The sample Word document:');
+};
+
 test.describe('import options and template documents', () => {
   type Stored = {
     sections: {
@@ -76,10 +81,6 @@ test.describe('import options and template documents', () => {
   };
   const section = (file: Stored, name: string) =>
     file.sections.find((each) => each.name === name)?.content ?? [];
-  const readSample = async (page: Page) => {
-    await page.getByRole('button', { name: 'Read the sample Word document' }).click();
-    await expect(report(page)).toContainText('The sample Word document:');
-  };
 
   test('DOCE-LABS-3.4 DOCE-IMPORT-2.1 DOCE-IMPORT-2.10 DOCE-IMPORT-2.15 DOCE-IMPORT-3.5 DOCE-IMPORT-3.6 reads typed captions and appendices and leaves out a title the cover shows', async ({
     lab,

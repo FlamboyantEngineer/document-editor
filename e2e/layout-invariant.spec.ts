@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Page, TestInfo } from '@playwright/test';
 import {
-  REGRESSION_DOCUMENTS,
+  REGRESSION_DOCUMENT_NAMES,
   type RegressionDocumentName,
 } from '../labs/src/regression/regression-documents.js';
 import type { RegressionProbe } from '../labs/src/regression/regression-probe.js';
@@ -33,7 +33,7 @@ declare global {
   }
 }
 
-const NAMES = Object.keys(REGRESSION_DOCUMENTS) as RegressionDocumentName[];
+const NAMES = REGRESSION_DOCUMENT_NAMES;
 
 // Every zoom a browser or the status bar offers at a device pixel ratio of 1 (the
 // `chromium-invariant` project); the ends and the middle at ratios 1.25 and 2; 100 percent at the

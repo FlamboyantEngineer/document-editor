@@ -2,6 +2,12 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures.js';
 import { holdPress } from './held-press.js';
 
+declare global {
+  interface Window {
+    commentFrames: { seen: number; without: number };
+  }
+}
+
 const content = (page: Page) => page.locator('.de-document-editor__content');
 const margin = (page: Page) => page.getByRole('list', { name: 'Comments' });
 // A card of the margin, not one of the comments listed inside it.
@@ -877,9 +883,7 @@ test('DOCE-COMMENTS-3.7 paints no frame with the margin and without the document
   });
   await lab.open('comments');
   await expect(content(page)).toContainText('operator console');
-  const frames = await page.evaluate(
-    () => (window as unknown as { commentFrames: { seen: number; without: number } }).commentFrames,
-  );
+  const frames = await page.evaluate(() => window.commentFrames);
   expect(frames.seen).toBeGreaterThan(0);
   expect(frames.without).toBe(0);
 });

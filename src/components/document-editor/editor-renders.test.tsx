@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { EditorState, TextSelection } from 'prosemirror-state';
-import { useEffect, useState } from 'react';
+import { type RefObject, useEffect, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
@@ -55,7 +55,7 @@ const initial = () =>
     plugins: createDocumentEditing(documentSchema),
   });
 
-const moving: { current: (at: number) => void } = { current: () => undefined };
+const moving: RefObject<(at: number) => void> = { current: () => undefined };
 
 function Editor() {
   const [state, setState] = useState(initial);

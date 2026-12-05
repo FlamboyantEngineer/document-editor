@@ -98,19 +98,20 @@ export function scriptCompletions(
   if (dot < 0) {
     return {
       from: caret - written.length,
-      options: vocabulary
-        .filter((entry) => !entry.name.includes('.'))
-        .map((entry) => completionOf(entry, entry.name)),
+      options: vocabulary.flatMap((entry) =>
+        entry.name.includes('.') ? [] : [completionOf(entry, entry.name)],
+      ),
     };
   }
   const object = written.slice(0, dot + 1);
   return {
     from: caret - (written.length - dot - 1),
-    options: vocabulary
-      .filter(
-        (entry) => entry.name.startsWith(object) && !entry.name.slice(object.length).includes('.'),
-      )
-      .map((entry) => completionOf(entry, entry.name.slice(object.length))),
+    options: vocabulary.flatMap((entry) => {
+      const member = entry.name.slice(object.length);
+      return entry.name.startsWith(object) && !member.includes('.')
+        ? [completionOf(entry, member)]
+        : [];
+    }),
   };
 }
 

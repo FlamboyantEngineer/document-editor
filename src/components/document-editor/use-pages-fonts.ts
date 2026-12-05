@@ -195,6 +195,12 @@ function useSettledTemplateFonts(
   return settledFor?.template === template && settledFor.fonts === served;
 }
 
+// The pages' text layout state, and the template in the families the host serves.
+interface PagesTextLayout {
+  readonly text: PagesFontsState;
+  readonly template: TemplateFile;
+}
+
 /**
  * Loads the pages' served fonts while the page layout lays its text out with the engine, and gives
  * the template the pages are drawn and laid out in.
@@ -202,7 +208,7 @@ function useSettledTemplateFonts(
 function usePagesFonts(
   props: PagesFontsProps,
   measureIn: RefObject<HTMLElement | null>,
-): { readonly text: PagesFontsState; readonly template: TemplateFile } {
+): PagesTextLayout {
   const asked = (props.layout ?? 'page') === 'page';
   const [reason, setReason] = useState<BrowserLayoutReason | null>(null);
   const [drawn, setDrawn] = useState(NONE);

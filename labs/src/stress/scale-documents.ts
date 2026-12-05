@@ -47,13 +47,14 @@ const item = (text: string, nested?: StoredNode): StoredNode => ({
 
 const sentence = (at: number) => blockText(at).split('. ')[0] ?? '';
 
+const nested = (at: number): StoredNode => ({
+  type: 'bulletList',
+  content: [item(sentence(at)), item(sentence(at + 1))],
+});
+
 // A short list of two to eight items, ordered or not by its index, every third with a nested list
 // of two items in its second item; each item's text is one sentence.
 function shortList(index: number): StoredNode {
-  const nested = (at: number): StoredNode => ({
-    type: 'bulletList',
-    content: [item(sentence(at)), item(sentence(at + 1))],
-  });
   const count = 2 + (index % 7);
   return {
     type: index % 2 === 0 ? 'orderedList' : 'bulletList',

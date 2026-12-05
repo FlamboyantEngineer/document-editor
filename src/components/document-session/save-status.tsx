@@ -62,7 +62,8 @@ export interface SessionLoadingProps {
 // The session phases before the one a session is in, which are over once it reaches it.
 function phasesBefore(load: SessionLoadPhase): readonly LoadPhase[] {
   if (load === 'ready') return ['connecting', 'loading', 'syncing'];
-  const at = LOAD_PHASES.indexOf(load as LoadPhase);
+  const phases: readonly string[] = LOAD_PHASES;
+  const at = phases.indexOf(load);
   return at < 0 ? [] : LOAD_PHASES.slice(0, at);
 }
 

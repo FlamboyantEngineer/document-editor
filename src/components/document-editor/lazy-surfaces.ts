@@ -2,6 +2,8 @@
 // (DOCE-ENTRY-2.2), and the way a host warms them ahead of that, such as once the editor is ready
 // and the browser is idle.
 
+import { keysOf } from '../keys-of.js';
+
 /** How each surface that loads on first use loads. */
 export const SURFACE_LOADERS = {
   figure: () => import('./figure-dialog.js'),
@@ -21,7 +23,7 @@ export type LazyEditorSurface = keyof typeof SURFACE_LOADERS;
  * A surface already loaded costs nothing; one that fails to load loads again when it opens.
  */
 export async function preloadEditorSurfaces(
-  names: readonly LazyEditorSurface[] = Object.keys(SURFACE_LOADERS) as LazyEditorSurface[],
+  names: readonly LazyEditorSurface[] = keysOf(SURFACE_LOADERS),
 ): Promise<void> {
   await Promise.allSettled(names.map((name) => SURFACE_LOADERS[name]()));
 }

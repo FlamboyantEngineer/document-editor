@@ -34,10 +34,10 @@ interface WorkspaceAssembly {
     reset: number;
     onChange: (state: TemplateDraftState) => void;
   };
-  readonly save: () => Promise<unknown>;
+  readonly save: () => Promise<void>;
   readonly saveError: { id?: string; parent?: string };
   readonly idInput: Ref<HTMLInputElement>;
-  readonly onRestore: (revision: string) => Promise<unknown>;
+  readonly onRestore: (revision: string) => Promise<void>;
   /** Opens the side panel on the template's properties. */
   readonly onShowSettings: () => void;
 }

@@ -11,6 +11,12 @@ import {
 import { expect, test, waitForLab } from './fixtures.js';
 import { loadWrappedLinkedCode } from './wrapped-linked-code.js';
 
+declare global {
+  interface Window {
+    seenClicks: boolean[];
+  }
+}
+
 // The read-only viewer (specs/PAGINATION.md DOCE-PAGINATION-13.6): the pages' layout drawn without
 // the editor shows every page the engine computed, each forced block on the engine's lines, draws
 // only the pages near the viewport, numbers a page drawn on its own on from the pages before, and
@@ -515,9 +521,7 @@ test.describe('the read-only viewer', () => {
     for (const modifier of ['Control', 'Meta', 'Shift', 'Alt'] as const)
       await link.click({ modifiers: [modifier] });
     await link.click({ button: 'middle' });
-    expect(
-      await page.evaluate(() => (window as unknown as { seenClicks: boolean[] }).seenClicks),
-    ).toEqual([false, false, false, false]);
+    expect(await page.evaluate(() => window.seenClicks)).toEqual([false, false, false, false]);
     await expect(page.locator(SHEETS).nth(at)).not.toHaveAttribute('data-drawn');
     expect(await page.evaluate(() => document.scrollingElement?.scrollTop ?? 0)).toBe(top);
     await page.getByRole('link', { name: 'Half' }).click();

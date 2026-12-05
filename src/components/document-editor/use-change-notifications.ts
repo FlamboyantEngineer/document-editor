@@ -14,6 +14,7 @@ import {
   versionChanges,
 } from '../../engine/index.js';
 import type { TemplateFile } from '../../model/index.js';
+import { isElement } from '../../utils/is-element.js';
 import { useChangeLines } from './change-lines-measure.js';
 import type { DocumentMarkup } from './editor-context.js';
 import { type DocumentEditorNotifications, useSelectionNotification } from './use-host-events.js';
@@ -62,7 +63,7 @@ function measureBars(view: EditorView, scale: number): ChangeBar[] {
   const bars: ChangeBar[] = [];
   for (const [pos, lines] of changeLinesOf(view.state)) {
     const block = view.nodeDOM(pos);
-    const placed = block?.nodeType === 1 ? placeOf(block as Element, pages, scale) : null;
+    const placed = isElement(block) ? placeOf(block, pages, scale) : null;
     if (!placed) continue;
     for (const line of lines) {
       bars.push({

@@ -25,7 +25,7 @@ import type { IdentityAdapter } from '../../host/index.js';
 import { type TemplateFile, templatePageMetrics } from '../../model/index.js';
 import { createHooks } from '../../utils/hooks.js';
 import { sameFields } from '../../utils/same-fields.js';
-import { isString } from '../../utils/value-guards.js';
+import { type Fields, isObject, isString } from '../../utils/value-guards.js';
 import { SharedCommentThreadsContext } from '../document-comments/document-comments.js';
 import { type EditorContext, useEditorPart } from '../document-editor/document-editor.js';
 import { builtInPane } from './built-in-panes.js';
@@ -213,26 +213,24 @@ function pageRoom(
 }
 
 const selectRoom = ({ layout, zoom }: EditorContext) => ({ layout, zoom });
-const plain = (value: object) =>
-  Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype;
+function isPlain<V>(value: V): value is V & Fields {
+  return (
+    isObject(value) && (Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype)
+  );
+}
 
 // Whether two values say the same to the panel: equal, or arrays or plain objects whose items say
 // the same, a host's pane or properties written inline giving new ones with the same content.
 // Functions and elements are compared as they are: a new one draws what it gives again.
 function sameValue<V>(a: V, b: V, depth = 0): boolean {
   if (Object.is(a, b)) return true;
-  if (depth > 3 || typeof a !== 'object' || typeof b !== 'object' || !a || !b) return false;
-  if (Array.isArray(a) !== Array.isArray(b)) return false;
-  if (!plain(a) || !plain(b) || '$$typeof' in a) return false;
-  const keys = Object.keys(a);
-  const other = b as Record<string, unknown>;
+  if (depth > 3 || !isPlain(a) || !isPlain(b)) return false;
+  if (Array.isArray(a) !== Array.isArray(b) || '$$typeof' in a) return false;
+  const entries = Object.entries(a);
+  const other = new Map(Object.entries(b));
   return (
-    keys.length === Object.keys(b).length &&
-    keys.every(
-      (key) =>
-        Object.hasOwn(other, key) &&
-        sameValue((a as Record<string, unknown>)[key], other[key], depth + 1),
-    )
+    entries.length === other.size &&
+    entries.every(([key, value]) => other.has(key) && sameValue(value, other.get(key), depth + 1))
   );
 }
 
@@ -245,16 +243,21 @@ const CALLBACKS = new Set<string>([
   'onAuthorshipChange',
 ]);
 
-const samePanelProps = (a: PanelShellProps, b: PanelShellProps) =>
-  a.latest === b.latest &&
-  Object.keys(a.props).length === Object.keys(b.props).length &&
-  Object.entries(a.props).every(([key, value]) => {
-    if (!Object.hasOwn(b.props, key)) return false;
-    const other = b.props[key as keyof DocumentSidePanelProps];
-    return CALLBACKS.has(key)
-      ? (value === undefined) === (other === undefined)
-      : sameValue(value, other);
-  });
+function samePanelProps(a: PanelShellProps, b: PanelShellProps): boolean {
+  if (a.latest !== b.latest) return false;
+  const given = Object.entries(a.props);
+  const kept = new Map(Object.entries(b.props));
+  return (
+    given.length === kept.size &&
+    given.every(([key, value]) => {
+      if (!kept.has(key)) return false;
+      const other: unknown = kept.get(key);
+      return CALLBACKS.has(key)
+        ? (value === undefined) === (other === undefined)
+        : sameValue(value, other);
+    })
+  );
+}
 
 interface PanelShellProps {
   readonly props: DocumentSidePanelProps;

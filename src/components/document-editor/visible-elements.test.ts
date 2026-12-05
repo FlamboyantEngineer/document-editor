@@ -1,4 +1,3 @@
-import type { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   measureViewport,
@@ -35,7 +34,7 @@ function pagedView({ scroll = 0, frame }: { scroll?: number; frame?: HTMLElement
     dom.append(element);
   }
   (frame ?? document.body).append(dom);
-  return { dom } as unknown as EditorView;
+  return { dom };
 }
 
 afterEach(() => {
@@ -63,7 +62,7 @@ describe('measureViewport', () => {
   it('DOCE-EDITOR-5.4 reports no page before the document is laid out on pages', () => {
     const dom = document.createElement('div');
     document.body.append(dom);
-    expect(measureViewport({ dom } as unknown as EditorView)).toEqual({ page: null, pages: [] });
+    expect(measureViewport({ dom })).toEqual({ page: null, pages: [] });
   });
 });
 
@@ -83,7 +82,7 @@ describe('measureVisibleElements', () => {
     placeAt(dom, 0, 200);
     dom.append(paragraph);
     document.body.append(dom);
-    expect(measureVisibleElements({ dom } as unknown as EditorView)).toEqual([
+    expect(measureVisibleElements({ dom })).toEqual([
       { elementId: 'only', rects: [new DOMRect(0, 10, 600, 20)], pages: [0] },
     ]);
   });
@@ -111,7 +110,7 @@ describe('measureVisiblePages', () => {
     const dom = document.createElement('div');
     placeAt(dom, 0, 200);
     document.body.append(dom);
-    const [box] = measureVisiblePages({ dom } as unknown as EditorView);
+    const [box] = measureVisiblePages({ dom });
     expect(box).toEqual({
       page: 0,
       sheet: new DOMRect(0, 0, 600, 200),

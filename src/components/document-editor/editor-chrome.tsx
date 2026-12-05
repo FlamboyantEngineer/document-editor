@@ -153,7 +153,7 @@ function TopChrome({
           features={features}
           options={props.menubar === true ? NO_MENUBAR_OPTIONS : props.menubar}
           menus={menubarMenus}
-          toolbarItems={typeof props.toolbar === 'object' ? props.toolbar.items : undefined}
+          toolbarItems={props.toolbar && props.toolbar !== true ? props.toolbar.items : undefined}
         />
       ) : null}
       {props.toolbar ? (
@@ -242,7 +242,9 @@ export function EditorContextMenu({
       scriptRunner={props.scriptRunner}
       suggesting={editable && (props.suggesting ?? false)}
       images={figurePasteOptions(props, labels)}
-      options={typeof props.contextMenu === 'object' ? props.contextMenu : NO_MENU_OPTIONS}
+      options={
+        props.contextMenu && props.contextMenu !== true ? props.contextMenu : NO_MENU_OPTIONS
+      }
       shown={contextOptionsOf(props, { labels, openDialog })}
     />
   );

@@ -213,7 +213,7 @@ export function SuggestionCard({
   /** Whether the reader may accept the suggestion, and reject it. */
   canDecide: { readonly accept: boolean; readonly reject: boolean };
   onDecide: (accept: boolean) => void;
-  onReply: (text: string) => Promise<unknown>;
+  onReply: (text: string) => Promise<StoredThread | null>;
 }) {
   const { canComment, labels, comments } = context;
   return (

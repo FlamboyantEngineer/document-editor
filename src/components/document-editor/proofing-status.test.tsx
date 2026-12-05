@@ -31,7 +31,10 @@ const stateWith = (proofer: ProoferAdapter) =>
   });
 
 // Types at the document's end from outside the editor, once the harness is drawn.
-const typing: { atEnd: (text: string) => void } = { atEnd: () => undefined };
+interface Typing {
+  atEnd: (text: string) => void;
+}
+const typing: Typing = { atEnd: () => undefined };
 
 function Harness({
   proofer,

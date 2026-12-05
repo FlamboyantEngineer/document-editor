@@ -7,8 +7,9 @@ import { Combobox } from '@flamboyantengineer/ui-components/combobox';
 import { isComposingKey } from '@flamboyantengineer/ui-components/core';
 import { SelectField } from '@flamboyantengineer/ui-components/select-field';
 import { TextField } from '@flamboyantengineer/ui-components/text-field';
-import { type CSSProperties, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { isString } from '../../utils/value-guards.js';
+import type { MeasuredStyle } from '../measured-style.js';
 import { NUMBERING_OPTIONS } from './numbering-presets.js';
 import type { ControlProps } from './setting-controls.js';
 import { useCommitOnLeave, useTemplateDraft, useTextDraft } from './setting-drafts.js';
@@ -173,8 +174,7 @@ export function NumberingControl(props: ControlProps) {
 }
 
 // A font's name drawn in that font, through the reference stylesheet.
-const inFont = (font: string): CSSProperties =>
-  ({ '--de-font-option': JSON.stringify(font) }) as CSSProperties;
+const inFont = (font: string): MeasuredStyle => ({ '--de-font-option': JSON.stringify(font) });
 
 /** A font, picked from those offered, each drawn in its own font; picking commits it at once. */
 export function FontControl(props: ControlProps) {

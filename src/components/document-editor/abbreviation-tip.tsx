@@ -4,10 +4,11 @@
 
 import { NodeSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { type CSSProperties, memo, useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { getComposedActiveElement } from '../../utils/composed-focus.js';
 import { createHooks } from '../../utils/hooks.js';
 import { isElement } from '../../utils/is-element.js';
+import type { MeasuredStyle } from '../measured-style.js';
 import type { EditorContext } from './editor-context.js';
 import { useEditorPart } from './editor-store.js';
 
@@ -79,10 +80,10 @@ export const AbbreviationTip = memo(function AbbreviationTip({
     };
   }, [view, state]);
   if (!tip) return null;
-  const style = {
+  const style: MeasuredStyle = {
     '--de-abbreviation-tip-x': `${String(tip.x)}px`,
     '--de-abbreviation-tip-y': `${String(tip.y)}px`,
-  } as CSSProperties;
+  };
   return (
     <div {...hooks.slot('abbreviation-tip')} role="tooltip" style={style}>
       {tip.text}

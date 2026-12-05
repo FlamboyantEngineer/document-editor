@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { toggleMark } from 'prosemirror-commands';
 import { EditorState, TextSelection } from 'prosemirror-state';
-import { createRef, memo, type ReactNode, useEffect, useState } from 'react';
+import { createRef, memo, type ReactNode, type RefObject, useEffect, useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
@@ -68,7 +68,7 @@ function startOf(state: EditorState, text: string): number {
 const URGENT = { urgent: true };
 
 // How a test moves the selection of the editor drawn last to a text, from outside it.
-const moving: { current: (text: string) => void } = { current: () => undefined };
+const moving: RefObject<(text: string) => void> = { current: () => undefined };
 
 // An editor whose host holds its state, moved from outside through `moving`.
 function useMovingEditor() {
@@ -115,6 +115,20 @@ const closed = () => 'closed';
 function Outside() {
   const value = useDocumentEditorState(() => 'inside');
   return <output aria-label="Value">{String(value)}</output>;
+}
+
+function Bold() {
+  return <output aria-label="Bold">{useDocumentEditorState(bold)}</output>;
+}
+
+function Toggle() {
+  const [open, setOpen] = useState(true);
+  const value = useDocumentEditorState(open ? bold : closed);
+  return (
+    <button type="button" onClick={() => setOpen(!open)}>
+      {value}
+    </button>
+  );
 }
 
 describe('the editor state for a host component', () => {
@@ -316,18 +330,6 @@ describe('the editor state for a host component', () => {
 
   it('DOCE-EDITOR-4.20 reads the editor shown last when a part returns to a selector it read before', async () => {
     const user = userEvent.setup();
-    function Toggle() {
-      const [open, setOpen] = useState(true);
-      const value = useDocumentEditorState(open ? bold : closed);
-      return (
-        <button type="button" onClick={() => setOpen(!open)}>
-          {value}
-        </button>
-      );
-    }
-    function Bold() {
-      return <output aria-label="Bold">{useDocumentEditorState(bold)}</output>;
-    }
     function Editor() {
       const editor = useMovingEditor();
       return (

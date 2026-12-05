@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import {
-  REGRESSION_DOCUMENTS,
+  REGRESSION_DOCUMENT_NAMES,
   type RegressionDocumentName,
 } from '../labs/src/regression/regression-documents.js';
 import type { RegressionProbe } from '../labs/src/regression/regression-probe.js';
@@ -22,7 +22,7 @@ declare global {
   }
 }
 
-const NAMES = Object.keys(REGRESSION_DOCUMENTS) as RegressionDocumentName[];
+const NAMES = REGRESSION_DOCUMENT_NAMES;
 
 // The zooms of the one-result invariant (DOCE-LABS-8.1) other than 100 percent.
 const ZOOMS = [50, 67, 75, 90, 110, 125, 133, 150, 175, 200] as const;

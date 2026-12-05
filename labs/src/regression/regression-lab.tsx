@@ -27,13 +27,14 @@ import {
   readDocumentFile,
   type TemplateFile,
 } from '../../../src/model/index.js';
+import { requireDefined } from '../../../src/utils/value-guards.js';
 import { markReadyWhenSettled } from '../lab-ready.js';
 import { COUSINE_FONTS, FLAKY_LAB_FONTS, LAB_FONTS, SLOW_LAB_FONTS } from '../served-fonts.js';
 import { useStressProbe } from '../stress/stress-probe.js';
 import { HOST_RULES, HOST_VIEWS } from './host-quote-view.js';
 import { REGRESSION_CODE } from './regression-code.js';
 import {
-  REGRESSION_DOCUMENTS,
+  REGRESSION_DOCUMENT_NAMES,
   regressionDocument,
   type RegressionDocumentName,
   resolveRegressionTemplate,
@@ -41,7 +42,7 @@ import {
 import { type LabFonts, type ShowViewer, useRegressionProbe } from './regression-probe.js';
 import { RELATIVE_SIZES, withRelativeSizes } from './relative-sizes.js';
 
-const NAMES = Object.keys(REGRESSION_DOCUMENTS) as RegressionDocumentName[];
+const NAMES = REGRESSION_DOCUMENT_NAMES;
 
 const isName = (value: string | null): value is RegressionDocumentName =>
   NAMES.some((name) => name === value);
@@ -49,7 +50,7 @@ const isName = (value: string | null): value is RegressionDocumentName =>
 // The document shown on load: the one the query names, or the first.
 function initialName(): RegressionDocumentName {
   const asked = new URLSearchParams(window.location.search).get('document');
-  return isName(asked) ? asked : (NAMES[0] as RegressionDocumentName);
+  return isName(asked) ? asked : requireDefined(NAMES[0], 'a regression document');
 }
 
 // The layout the query names: pages, or the web layout (`layout=web`).

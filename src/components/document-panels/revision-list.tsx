@@ -66,10 +66,9 @@ function useRevisionList(props: RevisionListProps) {
   ];
   const known = new Set(all.map((version) => version.id));
   const selected = new Set([...(props.selectedKeys ?? [])].filter((key) => known.has(key)));
+  const matches = (item: RevisionItem) =>
+    (!namedOnly || Boolean(item.label?.trim())) && (!person || item.person?.name.trim() === person);
   const visible = versions.flatMap((version) => {
-    const matches = (item: RevisionItem) =>
-      (!namedOnly || Boolean(item.label?.trim())) &&
-      (!person || item.person?.name.trim() === person);
     const children = (version.children ?? []).filter(matches);
     return [
       ...(matches(version) ? [{ version, nested: false }] : []),
@@ -86,11 +85,12 @@ function useRevisionList(props: RevisionListProps) {
     onSelectionChange(new Set([...kept, ...added].slice(-2)));
   };
   const compare = () => {
-    const ordered = all
-      .filter((version) => selected.has(version.id))
-      .map((version) => version.id)
+    const [later, earlier, ...more] = all
+      .flatMap((version) => (selected.has(version.id) ? [version.id] : []))
       .reverse();
-    if (ordered.length === 2) props.onCompare?.(ordered as [Key, Key]);
+    if (later !== undefined && earlier !== undefined && more.length === 0) {
+      props.onCompare?.([later, earlier]);
+    }
   };
   const toggle = (key: Key) =>
     setExpanded((previous) => {

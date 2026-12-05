@@ -11,10 +11,11 @@ import {
   insertTable,
   selectDocumentContent,
   setTextblockType,
-  type ShortcutId,
   shortcutLabel,
   shortcutsOf,
 } from '../../engine/index.js';
+import { keysOf } from '../keys-of.js';
+import { HEADING_LEVELS, headingShortcut } from './block-styles.js';
 import { clipboardEntries } from './clipboard-entries.js';
 import { exportEntries } from './document-menu.js';
 import type { EditorZoom } from './document-status-bar.js';
@@ -226,10 +227,10 @@ function formatEntries(context: EditorContext, features: MenubarFeatures): MenuE
         ]
       : []),
     ...(heading
-      ? [1, 2, 3, 4, 5, 6].map((level) => ({
+      ? HEADING_LEVELS.map((level) => ({
           id: `heading-${String(level)}`,
           label: labels.heading(level),
-          shortcut: shortcutLabel(shortcuts, `heading-${String(level)}` as ShortcutId),
+          shortcut: shortcutLabel(shortcuts, headingShortcut(level)),
           onAction: () => context.run(setTextblockType(heading, { level })),
         }))
       : []),
@@ -317,10 +318,10 @@ export function menubarMenus(
     format: labels.menuFormat,
     tools: labels.menuTools,
   };
-  const menus: DocumentMenu[] = Object.entries(BUILT_IN_MENUS).map(([id, build]) => ({
+  const menus: DocumentMenu[] = keysOf(BUILT_IN_MENUS).map((id) => ({
     id,
-    label: label[id as keyof typeof label],
-    entries: (shown) => build(shown, features),
+    label: label[id],
+    entries: (shown) => BUILT_IN_MENUS[id](shown, features),
   }));
   for (const item of options.items ?? []) {
     const index = menus.findIndex((menu) => menu.id === item.menu);

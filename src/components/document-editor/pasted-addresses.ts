@@ -46,14 +46,11 @@ const isSized = (tag: string) =>
   }) !== null;
 
 const unsizedTags = (html: string) =>
-  [...html.matchAll(imageTag)]
-    .map(([tag]) => tag)
-    .filter(
-      (tag) =>
-        isAddress(attributeOf(tag, 'src') ?? '') &&
-        !isSized(tag) &&
-        !attributeOf(tag, 'data-latex'),
-    );
+  [...html.matchAll(imageTag)].flatMap(([tag]) =>
+    isAddress(attributeOf(tag, 'src') ?? '') && !isSized(tag) && !attributeOf(tag, 'data-latex')
+      ? [tag]
+      : [],
+  );
 
 /** Whether pasted HTML holds an image that is only an address and states no size. */
 export function hasUnsizedAddresses(html: string): boolean {

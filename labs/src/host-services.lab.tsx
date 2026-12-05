@@ -41,6 +41,7 @@ import {
   resolveTemplateFile,
   type TemplateFile,
 } from '../../src/model/index.js';
+import { ChoiceSelect } from './choice-select.js';
 import {
   combineSources,
   createDataService,
@@ -393,15 +394,16 @@ function Lab() {
           <legend>Fonts and view</legend>
           <label>
             Fonts{' '}
-            <select
+            <ChoiceSelect
               value={fontBehaviour}
-              onChange={(event) => setFontBehaviour(event.currentTarget.value as FontBehaviour)}
-            >
-              <option value="load">Load at once</option>
-              <option value="slow">Load in 2 seconds</option>
-              <option value="late">Load in 8 seconds</option>
-              <option value="fail">Fail to load</option>
-            </select>
+              choices={[
+                ['load', 'Load at once'],
+                ['slow', 'Load in 2 seconds'],
+                ['late', 'Load in 8 seconds'],
+                ['fail', 'Fail to load'],
+              ]}
+              onChange={setFontBehaviour}
+            />
           </label>{' '}
           <label>
             Font timeout{' '}

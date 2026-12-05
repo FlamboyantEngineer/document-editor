@@ -13,7 +13,12 @@ import {
 import { visitSelectedNodes } from '../../engine/selected-nodes.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 
-const HEADING_LEVELS = [1, 2, 3, 4, 5, 6] as const;
+/** The heading levels, as the style menus offer them. */
+export const HEADING_LEVELS = [1, 2, 3, 4, 5, 6] as const;
+
+/** The shortcut that makes a block a heading of `level`. */
+export const headingShortcut = (level: (typeof HEADING_LEVELS)[number]): ShortcutId =>
+  `heading-${level}`;
 
 /**
  * The text style of the block holding the selection, or the one every block it covers shares:
@@ -71,7 +76,7 @@ export function blockStyles(
           ...HEADING_LEVELS.map((level) => ({
             id: `heading-${String(level)}`,
             label: labels.heading(level),
-            shortcut: shortcutLabel(shortcuts, `heading-${String(level)}` as ShortcutId),
+            shortcut: shortcutLabel(shortcuts, headingShortcut(level)),
             command: setTextblockType(heading, { level }),
           })),
         ]

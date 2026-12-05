@@ -22,7 +22,7 @@ export async function fileImageSize(
   const own = imageSizeOf(bytes);
   const urls = ownerDocument.defaultView?.URL;
   // A document that makes no object addresses decodes no file.
-  if (own || typeof urls?.createObjectURL !== 'function') return own;
+  if (own || !urls || !('createObjectURL' in urls)) return own;
   const url = urls.createObjectURL(file);
   try {
     return await decodedSize(url, ownerDocument);

@@ -7,6 +7,7 @@ import {
   createRef,
   type Dispatch,
   type Ref,
+  type RefObject,
   type SetStateAction,
   useEffect,
   useState,
@@ -338,7 +339,7 @@ describe('DocumentEditor', () => {
   });
 
   it('DOCE-EDITOR-1.7 sets the text style chosen on the state shown', async () => {
-    const held: { current: EditorState | null } = { current: null };
+    const held: RefObject<EditorState | null> = { current: null };
     function Shown() {
       const [state, setState] = useState(initial);
       useEffect(() => {
@@ -560,7 +561,7 @@ describe('DocumentEditor', () => {
 
   it('DOCE-PAGINATION-7.19 gives the host the element ids the pages gave a new block', async () => {
     const handle = createRef<DocumentEditorHandle>();
-    const held: { current: EditorState | null } = { current: null };
+    const held: RefObject<EditorState | null> = { current: null };
     function Shown() {
       const [state, setState] = useState(initial);
       useEffect(() => {
@@ -592,7 +593,7 @@ describe('DocumentEditor', () => {
 
   it('DOCE-EDITOR-1.8 DOCE-PAGINATION-7.19 keeps each key typed as a suggestion before the host renders', async () => {
     const handle = createRef<DocumentEditorHandle>();
-    const held: { current: EditorState | null } = { current: null };
+    const held: RefObject<EditorState | null> = { current: null };
     function Shown() {
       const [state, setState] = useState(initial);
       useEffect(() => {

@@ -13,6 +13,7 @@ import {
   type ShortcutTable,
   undoCommand,
 } from '../../engine/index.js';
+import { keysOf } from '../keys-of.js';
 import { type DocumentMenuFeatures, documentMenuItem, saveItem } from './document-menu.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 import { checklistItems, commandItem, listItems, markItems } from './format-items.js';
@@ -151,7 +152,7 @@ export function builtInToolbarGroups(
   options: BuiltInGroupsOptions,
 ): ToolbarGroup[] {
   const items = itemsByGroup(schema, labels, options);
-  return (Object.keys(TOOLBAR_GROUPS) as (keyof typeof TOOLBAR_GROUPS)[]).map((id) => ({
+  return keysOf(TOOLBAR_GROUPS).map((id) => ({
     id,
     label: labels.toolbarGroups[id],
     divided: !UNDIVIDED.has(id),

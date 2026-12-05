@@ -13,7 +13,6 @@ import { DragHandleGlyph, useResizeObserver } from '@flamboyantengineer/ui-compo
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import {
-  type CSSProperties,
   memo,
   type PointerEvent,
   useCallback,
@@ -31,6 +30,7 @@ import {
   type TableLine,
 } from '../../engine/index.js';
 import { createHooks } from '../../utils/hooks.js';
+import type { MeasuredStyle } from '../measured-style.js';
 import type { EditorContext } from './editor-context.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 import { useEditorPart } from './editor-store.js';
@@ -63,7 +63,7 @@ interface GripProps {
 
 const hooks = createHooks('table-handles', ['grip', 'drop-indicator']);
 
-const placed = (box: Box) => boxProperties(box) as CSSProperties;
+const placed = (box: Box): MeasuredStyle => boxProperties(box);
 
 // Whether two measures of a table are the same, so the grips are not drawn again for nothing.
 const sameGeometry = (one: TableGeometry | null, other: TableGeometry | null) =>

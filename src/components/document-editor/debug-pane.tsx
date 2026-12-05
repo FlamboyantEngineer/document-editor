@@ -2,8 +2,9 @@
 
 import { ResizeHandle } from '@flamboyantengineer/ui-components/split-view';
 import type { EditorView } from 'prosemirror-view';
-import { type CSSProperties, lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { createHooks } from '../../utils/hooks.js';
+import type { MeasuredStyle } from '../measured-style.js';
 import type { DebuggingLabels } from './debugging-labels.js';
 import type { DocumentEditorDebug } from './document-editor.js';
 import { useEditorPages } from './editor-store.js';
@@ -41,7 +42,9 @@ interface DebugPaneProps {
  */
 export function DebugPane({ shown, view, labels }: DebugPaneProps) {
   const [width, setWidth] = useState<number>(PANE_WIDTH.initial);
-  const style = shown ? ({ '--de-debug-width': `${String(width)}px` } as CSSProperties) : undefined;
+  const style: MeasuredStyle | undefined = shown
+    ? { '--de-debug-width': `${String(width)}px` }
+    : undefined;
   return (
     <>
       {shown ? (

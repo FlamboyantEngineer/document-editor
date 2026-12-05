@@ -9,6 +9,7 @@
 import type { Schema } from 'prosemirror-model';
 import type { Command, EditorState } from 'prosemirror-state';
 import { useState } from 'react';
+import { keysOf } from '../../src/components/keys-of.js';
 import {
   createElementId,
   insertTemplateSection,
@@ -71,7 +72,7 @@ export function ReadOptionControls({
 }) {
   return (
     <div>
-      {(Object.keys(OPTION_LABELS) as (keyof typeof OPTION_LABELS)[]).map((key) => (
+      {keysOf(OPTION_LABELS).map((key) => (
         <label key={key}>
           <input
             type="checkbox"

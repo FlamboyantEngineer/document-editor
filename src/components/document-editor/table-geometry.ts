@@ -5,6 +5,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { TableMap } from 'prosemirror-tables';
 import type { EditorView } from 'prosemirror-view';
 import type { TableAxis } from '../../engine/index.js';
+import { isHTMLElement } from '../../utils/is-element.js';
 
 /** A box in pixels, relative to the handles' layer. */
 export interface Box {
@@ -31,6 +32,10 @@ const relative = (rect: Rect, origin: Rect): Box => ({
 });
 
 const isElement = (node: Node | null): node is HTMLElement => node?.nodeType === 1;
+
+// Whether an element is an HTML table, of whichever window drew it.
+const isTable = (element: Element): element is HTMLTableElement =>
+  element.localName === 'table' && isHTMLElement(element);
 
 // The horizontal extent of a column: a cell of its own, or its share of a cell spanning it.
 function columnRect(
@@ -92,7 +97,8 @@ function rowBoxes(
   origin: Rect,
 ): Box[] | null {
   const drawn = new Map<number, Box>();
-  for (const row of Array.from((table as HTMLTableElement).rows)) {
+  if (!isTable(table)) return null;
+  for (const row of Array.from(table.rows)) {
     const index = rowIndexOf(view, pos, row);
     if (index !== null && !drawn.has(index)) {
       drawn.set(index, relative(row.getBoundingClientRect(), origin));
@@ -176,7 +182,7 @@ export function gapBox(geometry: TableGeometry, axis: TableAxis, gap: number): B
 }
 
 /** A box as the measured properties a handle or the drop indicator is placed by. */
-export function boxProperties(box: Box): Record<string, string> {
+export function boxProperties(box: Box) {
   return {
     '--de-table-handles-top': `${String(Math.round(box.top))}px`,
     '--de-table-handles-left': `${String(Math.round(box.left))}px`,

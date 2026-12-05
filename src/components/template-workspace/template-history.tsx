@@ -21,7 +21,7 @@ interface TemplateHistoryProps {
   /** Who saved a version, from the author id the store gives it. Defaults to the id as a name. */
   readonly personOf?: ((author: string) => AvatarIdentity | undefined) | undefined;
   /** Restores a version by revision, once unsaved changes are saved or discarded. */
-  readonly onRestore: (revision: string) => Promise<unknown>;
+  readonly onRestore: (revision: string) => Promise<void>;
 }
 
 // The template's versions, listed again after each save.

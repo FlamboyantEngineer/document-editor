@@ -28,6 +28,13 @@ type CardOptions = Pick<
   | 'onActivityShown'
 >;
 
+/** The cards' context, the threads as listed, and the comment opened. */
+interface CardContextState {
+  readonly context: CardContext;
+  readonly listed: ListedThreads;
+  readonly opened: OpenedComment | null;
+}
+
 /**
  * The context the cards read, with mentions of the people the host's identity finds, and what
  * decides which threads and suggestions show; `shared.labels` is the same object while the labels
@@ -36,7 +43,7 @@ type CardOptions = Pick<
 export function useCardContext(
   props: CardOptions,
   shared: Pick<CardContext, 'comments' | 'canComment' | 'labels' | 'scope'>,
-): { context: CardContext; listed: ListedThreads; opened: OpenedComment | null } {
+): CardContextState {
   const mentions = useCommentMentions(props.identity, props.mentions);
   const me = props.identity.currentPerson().id;
   const { documentId, format, mentionCard, audience, commentActions, threadPermissions } = props;
