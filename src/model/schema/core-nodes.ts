@@ -23,14 +23,15 @@ const HEADING_LEVELS = [1, 2, 3, 4, 5, 6];
 // its class. Markup pasted from a page carries that page's classes, which the host's stylesheet
 // could act on, to hide the block or lay it over the page, so a class is a style only when it is
 // one name a custom style may have.
-function styleName(value: unknown): string {
+function styleName(value: string | null): string {
   const name = isString(value) ? value.trim() : '';
   return CUSTOM_STYLE_NAME.test(name) ? name : '';
 }
 
 // The class a block in a style writes.
 function styleClass(node: ProseMirrorNode): Record<string, string> {
-  const name = styleName(node.attrs.className);
+  const className: unknown = node.attrs.className;
+  const name = styleName(isString(className) ? className : null);
   return name ? { class: name } : {};
 }
 
@@ -136,21 +137,21 @@ const doc: NodeSpec = {
   attrs: {
     language: {
       default: null,
-      validate: (value: unknown) => {
+      validate: (value) => {
         if (value !== null && canonicalLanguage(value) !== value)
           throw new RangeError('A document language is a canonical language tag');
       },
     },
     direction: {
       default: null,
-      validate: (value: unknown) => {
+      validate: (value) => {
         if (value !== null && !isTextDirection(value))
           throw new RangeError('A document direction is ltr or rtl');
       },
     },
     values: {
       default: null,
-      validate: (value: unknown) => {
+      validate: (value) => {
         if (value !== null && !isDocumentValues(value))
           throw new RangeError("A document's values are a record of texts");
       },

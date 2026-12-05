@@ -55,7 +55,7 @@ const POINTS = new Map<string, number>([
 ]);
 
 /** A size in points, from a length in any absolute unit; null when it is not one. */
-export function toPoints(value: unknown): number | null {
+export function toPoints<V>(value: V): number | null {
   const match = /^(\d+(?:\.\d+)?)(pt|px|mm|cm|in)$/.exec(String(value ?? '').trim());
   const factor = match ? POINTS.get(match[2] ?? '') : undefined;
   // Rounded only past what a typed value holds, so 10.25pt and 0.125in keep their digits.
@@ -63,12 +63,13 @@ export function toPoints(value: unknown): number | null {
 }
 
 /** Whether a value is unset, so the field inherits. */
-export const isUnset = (value: unknown) => value === undefined || value === null;
+export const isUnset = <T,>(value: T | null | undefined): value is null | undefined =>
+  value === undefined || value === null;
 
 // Whether there is a value to show as inherited: an inherited empty value shows nothing.
-const hasNothing = (value: unknown) => isUnset(value) || value === '';
+const hasNothing = <V,>(value: V) => isUnset(value) || value === '';
 
-const shown = (value: unknown) =>
+const shown = <V,>(value: V) =>
   value === undefined || value === null ? '' : isString(value) ? value : String(value);
 
 /** What a field draws with. */
