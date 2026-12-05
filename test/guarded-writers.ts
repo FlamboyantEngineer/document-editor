@@ -11,6 +11,7 @@ import type { GuardPermissions } from '../src/collab/guard-comments.js';
 import { openRoomChangeGuard } from '../src/collab/room-change-guard.js';
 import { createCollabSync } from '../src/collab/sync.js';
 import { createCollabUndo } from '../src/collab/undo.js';
+import { keysOf } from '../src/components/keys-of.js';
 import { withElementIds } from '../src/engine/element-ids.js';
 import {
   createDocumentEditing,
@@ -22,7 +23,9 @@ import { suggestionRefusalOf } from '../src/engine/suggestion-refusal.js';
 import { isRemoteTransaction } from '../src/engine/transaction-kind.js';
 import { writerChange } from '../src/engine/writer-change.js';
 import { readDocumentFile, type StoredNode } from '../src/model/index.js';
+import { headlessView } from './collab-fixtures.js';
 import { documentSchema } from './document-markup.js';
+import { expectPresent } from './narrowing.js';
 
 /** A writer's rights in the room, and whether their editor suggests. */
 export interface WriterRights extends GuardPermissions {
@@ -119,7 +122,7 @@ function guardedRelay(seed: Doc, rights: Readonly<Record<string, GuardPermission
       doc.clientID = clientID;
       applyUpdate(doc, encodeStateAsUpdate(room), 'network');
       const peer = { name, doc, outbox: [] as Uint8Array[], cut: false };
-      doc.on('update', (update: Uint8Array, origin: unknown) => {
+      doc.on('update', (update, origin) => {
         if (origin !== 'network') peer.outbox.push(update);
       });
       peers.push(peer);
@@ -150,20 +153,21 @@ function writerOf(start: Node, doc: Doc, name: string, rights: WriterRights) {
     ],
   });
   // Plugin views that paint, such as code highlighting, read the view's document.
-  const view = {
-    dom: document.createElement('div'),
+  const dom = document.createElement('div');
+  const view = headlessView({
+    dom,
     get state() {
       return state;
     },
     dispatch: (tr: Transaction) => apply(tr),
-  };
+  });
   const views = state.plugins.flatMap((plugin) =>
-    plugin.spec.view ? [plugin.spec.view(view as never)] : [],
+    plugin.spec.view ? [plugin.spec.view(view)] : [],
   );
   const apply = (tr: Transaction) => {
     const previous = state;
     state = state.apply(tr);
-    for (const each of views) each.update?.(view as never, previous);
+    for (const each of views) each.update?.(view, previous);
   };
   const options = {
     suggesting: rights.suggesting ?? false,
@@ -173,13 +177,13 @@ function writerOf(start: Node, doc: Doc, name: string, rights: WriterRights) {
   const keys = documentKeys(documentSchema);
   // The view as the undo commands see it, committing through the dispatch body.
   const committing = () =>
-    ({
-      ...view,
+    headlessView({
+      dom,
       get state() {
         return state;
       },
       dispatch: (tr: Transaction) => writer.dispatch(tr),
-    }) as never;
+    });
   const writer: GuardedWriter = {
     get state() {
       return state;
@@ -197,9 +201,9 @@ function writerOf(start: Node, doc: Doc, name: string, rights: WriterRights) {
         const { from, to } = state.selection;
         const plain = () => state.tr.insertText(letter, from, to);
         // Typing rules change the document through the view, as the writer's typing does.
-        const typing = { ...view, state, dispatch: writer.dispatch, composing: false };
+        const typing = headlessView({ dom, state, dispatch: writer.dispatch, composing: false });
         const taken = state.plugins.some((plugin) =>
-          plugin.props.handleTextInput?.call(plugin, typing as never, from, to, letter, plain),
+          plugin.props.handleTextInput?.call(plugin, typing, from, to, letter, plain),
         );
         if (!taken) writer.dispatch(plain());
       }
@@ -219,6 +223,12 @@ function writerOf(start: Node, doc: Doc, name: string, rights: WriterRights) {
   };
   return { writer, flush: () => scheduled.splice(0).forEach((run) => run()) };
 }
+
+// Whether a record holds a value for each of the names.
+const hasEvery = <Name extends string, V>(
+  record: Partial<Record<Name, V>>,
+  names: readonly Name[],
+): record is Record<Name, V> => names.every((name) => record[name] !== undefined);
 
 /**
  * A guarded room holding `content`, with one writer for each entry of `rights`, and `sync`, which
@@ -240,7 +250,7 @@ export function guardedWriters<Name extends string>(
   const seed = new Doc();
   writeContent(seed.get(CONTENT_TYPE), start);
   const relay = guardedRelay(seed, rights);
-  const names = Object.keys(rights) as Name[];
+  const names = keysOf(rights);
   const made = names.map((name, index) =>
     writerOf(start, relay.join(name, index + 1), name, rights[name]),
   );
@@ -251,9 +261,11 @@ export function guardedWriters<Name extends string>(
     }
     for (const each of made) each.flush();
   };
-  const writers = Object.fromEntries(
-    names.map((name, index) => [name, made[index]?.writer]),
-  ) as Record<Name, GuardedWriter>;
+  const writers: Partial<Record<Name, GuardedWriter>> = {};
+  names.forEach((name, index) => {
+    writers[name] = expectPresent(made[index]).writer;
+  });
+  if (!hasEvery(writers, names)) throw new Error('A writer is missing.');
   return {
     writers,
     sync,

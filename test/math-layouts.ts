@@ -45,9 +45,14 @@ const unescape = (text: string) =>
     )
     .replaceAll('&amp;', '&');
 
+// The markup's outermost elements, before the math element is found among them.
+interface MathRoot {
+  children: (MathTree | string)[];
+}
+
 /** KaTeX's MathML markup as a math tree, without a DOM. */
 export function parseMathMarkup(markup: string): MathTree {
-  const root: { children: (MathTree | string)[] } = { children: [] };
+  const root: MathRoot = { children: [] };
   const open: { tag: string; attrs: Record<string, string>; children: (MathTree | string)[] }[] =
     [];
   const top = () => open.at(-1) ?? root;
@@ -60,10 +65,9 @@ export function parseMathMarkup(markup: string): MathTree {
       const element = {
         tag,
         attrs: Object.fromEntries(
-          [...(attrs ?? '').matchAll(ATTRIBUTE)].map(([, name, value]) => [
-            name,
-            unescape(value ?? ''),
-          ]),
+          [...(attrs ?? '').matchAll(ATTRIBUTE)].flatMap(([, name, value]) =>
+            name === undefined ? [] : [[name, unescape(value ?? '')] as const],
+          ),
         ),
         children: [] as (MathTree | string)[],
       };
@@ -87,7 +91,10 @@ export function katexTree(source: string, display: boolean): MathTree {
       strict: 'ignore',
     }),
   );
-  return tree.tag === 'math' ? tree : (tree.children.find((child) => !isString(child)) as MathTree);
+  if (tree.tag === 'math') return tree;
+  const math = tree.children.find((child): child is MathTree => !isString(child));
+  if (!math) throw new Error(`KaTeX typeset no math for ${source}`);
+  return math;
 }
 
 /** Every source inline and displayed. */

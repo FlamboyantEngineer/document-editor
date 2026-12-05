@@ -9,6 +9,7 @@ import {
 } from '../src/engine/suggestion-refusal.js';
 import { suggestTransaction } from '../src/engine/suggestions.js';
 import { readDocumentFile, type StoredNode } from '../src/model/index.js';
+import { isFields } from '../src/utils/value-guards.js';
 import { documentSchema } from './document-markup.js';
 
 export const paragraph = (value: string): StoredNode => ({
@@ -79,8 +80,8 @@ export const typing =
 // How a block's line starts: ¶+ or ¶- after a suggested paragraph break added or taken away, the
 // kind of a block suggested whole, or '-'.
 function blockLead(node: Node): string {
-  const pending = node.attrs.suggestionBreak as { change?: string } | null;
-  if (pending) return pending.change === 'insert' ? '¶+' : '¶-';
+  const pending: unknown = node.attrs.suggestionBreak;
+  if (isFields(pending)) return pending.change === 'insert' ? '¶+' : '¶-';
   return String(node.attrs.suggestionSplitKind ?? '-');
 }
 

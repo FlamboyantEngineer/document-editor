@@ -27,9 +27,43 @@ export interface CommitCounter {
 declare global {
   var commitCounter: CommitCounter | undefined;
 }
-const add = (record: Record<string, number>, name: string) => {
-  record[name] = (record[name] ?? 0) + 1;
-};
+// The parts of React's fibers the count reads. Tags and the performed-work flag are React's own
+// (ReactWorkTags, ReactFiberFlags), the same in every build since React 17.
+interface Fiber {
+  readonly tag: number;
+  /** A component's function or class, a memo, a forward ref or a context; a host's tag name. */
+  readonly type: Named | string | null;
+  readonly elementType: Named | string | null;
+  readonly flags: number;
+  readonly child: Fiber | null;
+  readonly sibling: Fiber | null;
+  readonly alternate: Fiber | null;
+  readonly memoizedProps: FiberProps | null;
+}
+
+// The props a fiber drew with: a context provider's value among them.
+interface FiberProps {
+  readonly value?: unknown;
+}
+interface Named {
+  readonly displayName?: string;
+  readonly name?: string;
+  readonly render?: Named;
+}
+interface Hook {
+  supportsFiber?: boolean;
+  renderers?: Map<number, unknown>;
+  inject?: (renderer: JsonValue) => number;
+  onCommitFiberRoot?: (id: number, root: { current: Fiber }, ...rest: unknown[]) => void;
+  onCommitFiberUnmount?: () => void;
+  onPostCommitFiberRoot?: () => void;
+  onScheduleFiberRoot?: () => void;
+  setStrictMode?: () => void;
+}
+
+declare global {
+  var __REACT_DEVTOOLS_GLOBAL_HOOK__: Hook | undefined;
+}
 
 /**
  * Installs the counter as the React DevTools hook, so it must run before React loads. Self-contained
@@ -37,51 +71,21 @@ const add = (record: Record<string, number>, name: string) => {
  * Where a hook is already installed (React DevTools), it keeps it and only counts beside it.
  */
 export function installCommitCounter(): void {
-  // The parts of React's fibers the count reads. Tags and the performed-work flag are React's own
-  // (ReactWorkTags, ReactFiberFlags), the same in every build since React 17.
-  interface Fiber {
-    readonly tag: number;
-    readonly type: unknown;
-    readonly elementType: unknown;
-    readonly flags: number;
-    readonly child: Fiber | null;
-    readonly sibling: Fiber | null;
-    readonly alternate: Fiber | null;
-    readonly memoizedProps: unknown;
-  }
-  interface Named {
-    readonly displayName?: string;
-    readonly name?: string;
-    readonly render?: Named;
-  }
-  interface Hook {
-    supportsFiber?: boolean;
-    renderers?: Map<number, unknown>;
-    inject?: (renderer: JsonValue) => number;
-    onCommitFiberRoot?: (id: number, root: { current: Fiber }, ...rest: unknown[]) => void;
-    onCommitFiberUnmount?: () => void;
-    onPostCommitFiberRoot?: () => void;
-    onScheduleFiberRoot?: () => void;
-    setStrictMode?: () => void;
-  }
   const FUNCTION = 0;
   const CLASS = 1;
   const CONTEXT_PROVIDER = 10;
   const FORWARD_REF = 11;
   const SIMPLE_MEMO = 15;
   const PERFORMED_WORK = 1;
-  const global = globalThis as unknown as {
-    __REACT_DEVTOOLS_GLOBAL_HOOK__?: Hook;
-    commitCounter?: CommitCounter;
-  };
+  const global = globalThis;
   if (global.commitCounter) return;
 
   // A memo component with its own comparison is two fibers, the memo and the function it wraps:
   // only the function is counted, so each component counts once.
   const nameOf = (fiber: Fiber): string | null => {
     if (![FUNCTION, CLASS, FORWARD_REF, SIMPLE_MEMO].includes(fiber.tag)) return null;
-    const outer = fiber.elementType as Named | null;
-    const inner = fiber.type as Named | null;
+    const outer = fiber.elementType instanceof Object ? fiber.elementType : null;
+    const inner = fiber.type instanceof Object ? fiber.type : null;
     return (
       outer?.displayName ??
       inner?.displayName ??
@@ -90,14 +94,17 @@ export function installCommitCounter(): void {
       (inner?.name || '(anonymous)')
     );
   };
-  const contextName = (fiber: Fiber) =>
-    (fiber.type as { displayName?: string } | null)?.displayName ?? '(context)';
 
   let counting = false;
   let counts = { commits: 0, drawn: {}, mounted: {}, contexts: {} };
+  // Counts one more of a name, in the counts being kept.
+  const add = (kind: 'drawn' | 'mounted' | 'contexts', name: string) => {
+    const record: Record<string, number> = counts[kind];
+    record[name] = (record[name] ?? 0) + 1;
+  };
   const visitMounted = (fiber: Fiber) => {
     const name = nameOf(fiber);
-    if (name) add(counts.mounted, name);
+    if (name) add('mounted', name);
     for (let child = fiber.child; child; child = child.sibling) visitMounted(child);
   };
   // A fiber this commit reached is new in it; a subtree React skipped keeps its children, flags
@@ -109,13 +116,13 @@ export function installCommitCounter(): void {
       return;
     }
     const name = nameOf(fiber);
-    if (name && fiber.flags & PERFORMED_WORK) add(counts.drawn, name);
+    if (name && fiber.flags & PERFORMED_WORK) add('drawn', name);
     if (
       fiber.tag === CONTEXT_PROVIDER &&
-      (fiber.memoizedProps as { value?: unknown } | null)?.value !==
-        (before.memoizedProps as { value?: unknown } | null)?.value
+      fiber.memoizedProps?.value !== before.memoizedProps?.value
     ) {
-      add(counts.contexts, contextName(fiber));
+      const context = fiber.type instanceof Object ? fiber.type.displayName : undefined;
+      add('contexts', context ?? '(context)');
     }
     if (fiber.child === before.child) return;
     for (let child = fiber.child; child; child = child.sibling) visit(child);

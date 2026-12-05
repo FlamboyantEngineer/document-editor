@@ -6,13 +6,15 @@ import { afterEach, vi } from 'vitest';
 
 // jsdom has no Web Animations; React Aria's selection indicators read running animations. Test
 // files that run in Node have no `Element` at all.
-if (typeof Element !== 'undefined' && typeof Element.prototype.getAnimations !== 'function') {
-  Element.prototype.getAnimations = () => [];
+if ('Element' in globalThis && !('getAnimations' in Element.prototype)) {
+  Object.assign(Element.prototype, { getAnimations: () => [] });
 }
 
 // jsdom has no compression streams; the font files' WOFF tables are inflated with Node's.
-globalThis.DecompressionStream ??= (await import('node:stream/web'))
-  .DecompressionStream as typeof DecompressionStream;
+if (!('DecompressionStream' in globalThis))
+  Object.assign(globalThis, {
+    DecompressionStream: (await import('node:stream/web')).DecompressionStream,
+  });
 
 // Vitest runs without globals, so Testing Library cannot register its own cleanup.
 afterEach(() => {

@@ -5,7 +5,9 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import type { ServedFace } from '../src/layout-engine/font-files/faces.js';
+import { isBoolean, isNumber, isString } from '../src/utils/value-guards.js';
 import { REFERENCE_FACES } from './font-files-reference.js';
+import { jsonListAt, jsonRecordAt, parseJson } from './json.js';
 
 const require = createRequire(import.meta.url);
 const packageDir = (name: string) => dirname(require.resolve(`${name}/package.json`));
@@ -33,17 +35,14 @@ const scriptFontsDir = join(import.meta.dirname, 'fixtures', 'fonts');
 
 /** The script fonts of test/fixtures/fonts/, each with its unicode-range. */
 export function scriptFaces(): ServedFace[] {
-  const listed = JSON.parse(readFileSync(join(scriptFontsDir, 'faces.json'), 'utf8')) as {
-    family: string;
-    weight: number;
-    italic: boolean;
-    file: string;
-    unicodeRange?: string;
-  }[];
-  return listed.map(({ file, ...face }) => ({
-    ...face,
-    bytes: bytesOf(join(scriptFontsDir, file)),
-  }));
+  const listed = jsonListAt(parseJson(readFileSync(join(scriptFontsDir, 'faces.json'), 'utf8')));
+  return listed.map((each) => {
+    const { family, weight, italic, file, unicodeRange } = jsonRecordAt(each);
+    if (!isString(family) || !isNumber(weight) || !isBoolean(italic) || !isString(file))
+      throw new TypeError('faces.json lists a face without its family, weight, style or file');
+    const face = { family, weight, italic, bytes: bytesOf(join(scriptFontsDir, file)) };
+    return isString(unicodeRange) ? { ...face, unicodeRange } : face;
+  });
 }
 
 /**

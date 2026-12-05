@@ -6,9 +6,13 @@ import type { FontsAdapter } from '../src/host/index.js';
 import { fontsourceFaces, harfBuzzWasm } from './font-files-node.js';
 
 // The family each generic keyword stands for.
-const GENERICS = { serif: 'Test Serif', 'sans-serif': 'Test Sans', monospace: 'Test Mono' };
+const GENERICS = new Map([
+  ['serif', 'Test Serif'],
+  ['sans-serif', 'Test Sans'],
+  ['monospace', 'Test Mono'],
+]);
 
-const named = (family: string) => GENERICS[family as keyof typeof GENERICS] ?? family;
+const named = (family: string) => GENERICS.get(family) ?? family;
 
 /** Serves Arimo's faces under each family asked for, and HarfBuzz to shape them. */
 export const TEST_FONTS: FontsAdapter = {
@@ -24,7 +28,7 @@ export const TEST_FONTS: FontsAdapter = {
             style: italic ? 'italic' : 'normal',
           })),
         ),
-        generics: GENERICS,
+        generics: Object.fromEntries(GENERICS),
       },
     }),
 };
