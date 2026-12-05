@@ -12,6 +12,7 @@ import {
   type TemplateFile,
   type TextSettings,
 } from '../model/index.js';
+import { stringOrNull } from './attr-values.js';
 import { documentSectionsKey } from './document-sections.js';
 import { visitSelectedNodes } from './selected-nodes.js';
 import { isInlineTextOnly } from './transaction-kind.js';
@@ -84,7 +85,7 @@ export function customStyleHooks(
 ): Map<number, CustomStyleHooks> {
   const found = new Map<number, CustomStyleHooks>();
   doc.forEach((section, offset) => {
-    const name = (section.attrs.sectionName as string | null) ?? null;
+    const name = stringOrNull(section.attrs.sectionName);
     section.descendants((node, pos) => {
       if (!STYLED.has(node.type.name)) return !node.isTextblock;
       const style = String(node.attrs.className ?? '');

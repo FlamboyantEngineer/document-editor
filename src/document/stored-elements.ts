@@ -2,14 +2,15 @@
 // element by its id, the citations and embeds it holds and the text each comment thread is
 // anchored to.
 
+import { stringOrNull } from '../engine/attr-values.js';
 import {
   type DocumentFile,
   EMBED_NODE,
+  type StoredMark,
   type StoredNode,
   type StoredSection,
 } from '../model/index.js';
 import { stableKey } from '../utils/stable-key.js';
-import { isString } from '../utils/value-guards.js';
 import { nextPath, storedElementId, storedMarkRuns, walkStoredFile } from './stored-walk.js';
 
 /** A stored element and where it is. */
@@ -37,7 +38,7 @@ export interface StoredCitation {
   /** The id of the element holding it. */
   readonly parentId: string | null;
   /** The mark's stored attributes, such as the recorded data of a target outside the document. */
-  readonly attrs: Readonly<Record<string, unknown>>;
+  readonly attrs: Readonly<NonNullable<StoredMark['attrs']>>;
 }
 
 /** An embed of a stored document: content the host keeps elsewhere, shown in the document. */
@@ -80,8 +81,6 @@ const THREAD_MARKS: readonly ThreadMarkType[] = [
   'formatChange',
 ];
 
-const stringOf = (value: unknown): string | null => (isString(value) ? value : null);
-
 /** The element of a stored document with an id, and where it is; null when none has it. */
 export function findStoredElement(file: DocumentFile, id: string): StoredElement | null {
   let found: StoredElement | null = null;
@@ -98,8 +97,8 @@ export function storedCitations(file: DocumentFile): StoredCitation[] {
   return storedMarkRuns(file, 'reference').map(({ mark, text, path, parentId }) => {
     const attrs = mark.attrs ?? {};
     return {
-      target: stringOf(attrs.target),
-      referenceType: stringOf(attrs.referenceType) ?? 'internal-heading',
+      target: stringOrNull(attrs.target),
+      referenceType: stringOrNull(attrs.referenceType) ?? 'internal-heading',
       broken: attrs.broken === true,
       text,
       path,
@@ -117,10 +116,10 @@ export function storedEmbeds(file: DocumentFile): StoredEmbed[] {
     const attrs = node.attrs ?? {};
     embeds.push({
       id: storedElementId(node),
-      kind: stringOf(attrs.kind) ?? '',
-      source: stringOf(attrs.source) ?? '',
-      snapshot: stringOf(attrs.snapshot),
-      label: stringOf(attrs.label) ?? '',
+      kind: stringOrNull(attrs.kind) ?? '',
+      source: stringOrNull(attrs.source) ?? '',
+      snapshot: stringOrNull(attrs.snapshot),
+      label: stringOrNull(attrs.label) ?? '',
       path,
       parentId,
     });
@@ -149,7 +148,7 @@ function coveringThreads(
   const here = new Map<ThreadQuote, Set<string>>();
   for (const type of THREAD_MARKS) {
     for (const mark of marks) {
-      const thread = mark.type === type ? stringOf(mark.attrs?.thread) : null;
+      const thread = mark.type === type ? stringOrNull(mark.attrs?.thread) : null;
       if (!thread) continue;
       const entry: ThreadQuote = found.get(thread) ?? {
         state: 'open',

@@ -124,15 +124,18 @@ export function joinDeletedMarks(
   return [...out, ...pending];
 }
 
+/** Whether a table row is read, and the suggestion mark its change carries. */
+interface RowChange {
+  read: boolean;
+  mark: StoredMark | null;
+}
+
 /**
  * Whether a row is read, and the suggestion mark its cells' content takes: a row deleted by an
  * accepted review is left out; a row inserted or deleted under a kept review is kept with its
  * change as a suggestion on its text.
  */
-export function rowChange(
-  tr: XmlElement,
-  review: Review,
-): { read: boolean; mark: StoredMark | null } {
+export function rowChange(tr: XmlElement, review: Review): RowChange {
   const change = changeOf(childElement(tr, 'w:trPr'));
   if (!change) return { read: true, mark: null };
   applied(review, 'table row');

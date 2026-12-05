@@ -180,7 +180,8 @@ export function isRefusedBy(lock: EditLockOptions, tr: Transaction): boolean {
 // The refused undo a transaction leaves: the one it reports, or none once a change the history
 // records gives it another to offer; a change kept out of the history leaves the same one on offer.
 function refusedAfter(tr: Transaction, value: EditLockState): EditLockState {
-  const reported = tr.getMeta(editLockKey) as HistoryDirection | undefined;
+  const meta: unknown = tr.getMeta(editLockKey);
+  const reported = meta === 'undo' || meta === 'redo' ? meta : undefined;
   const recorded = tr.docChanged && tr.getMeta('addToHistory') !== false;
   const refused = reported ?? (recorded ? null : value.refused);
   return refused === value.refused ? value : { ...value, refused };

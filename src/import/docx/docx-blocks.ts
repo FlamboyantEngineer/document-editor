@@ -255,13 +255,13 @@ function recordBreak(
   { pending, reading }: { pending: MarkBreak; reading: BlockReading },
 ): void {
   const first = pieces[0];
-  const before = assembly.out.at(-1);
+  const before = assembly.out.at(-1) ?? null;
   const recordable =
     first?.kind === 'block' &&
     TEXT_BLOCKS.has(first.node.type) &&
     !assembly.lists.length &&
-    isNode(before ?? null) &&
-    TEXT_BLOCKS.has((before as StoredNode).type);
+    isNode(before) &&
+    TEXT_BLOCKS.has(before.type);
   if (!recordable) {
     reading.warnings.add('review-change-applied', 'paragraph mark');
     return;

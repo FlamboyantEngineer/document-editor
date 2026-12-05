@@ -76,10 +76,34 @@ const onLayout = new WeakMap<ContentsState, WeakMap<PageMap, DecorationSet>>();
 
 type ContentsDecorations = (state: EditorState, map?: PageMap) => DecorationSet | null;
 
+// What a contents plugin answers for the views, the layout engine and print, beside its state.
+interface ContentsHooks {
+  readonly decorationsFor: ContentsDecorations;
+  readonly groups: GroupsOf;
+  readonly drawingOf: DrawingOf;
+  readonly listOf: ListOf;
+}
+
+// Each contents plugin's hooks, set when it is made.
+const pluginHooks = new WeakMap<Plugin<ContentsState>, ContentsHooks>();
+
+// The hooks of the state's contents plugin; none without one.
+function hooksOf(state: EditorState): ContentsHooks | undefined {
+  const plugin = contentsKey.get(state);
+  return plugin && pluginHooks.get(plugin);
+}
+
+const isInner = (value: ContentsState): value is InnerState => 'listing' in value;
+
+// The state a contents plugin keeps is always its inner state, from `stateOf`.
+function innerOf(value: ContentsState): InnerState {
+  if (!isInner(value)) throw new Error('A contents state is made by its plugin.');
+  return value;
+}
+
 /** The contents plugin's decorations with page numbers from the view that is drawing them. */
 export function contentsDecorations(state: EditorState, map: PageMap): DecorationSet | null {
-  const spec = contentsKey.get(state)?.spec as { decorationsFor?: ContentsDecorations } | undefined;
-  return spec?.decorationsFor?.(state, map) ?? null;
+  return hooksOf(state)?.decorationsFor(state, map) ?? null;
 }
 
 function pagedDecorations(
@@ -90,7 +114,7 @@ function pagedDecorations(
   const layouts = onLayout.get(value) ?? new WeakMap<PageMap, DecorationSet>();
   const cached = layouts.get(map);
   if (cached) return cached;
-  const { listing } = value as InnerState;
+  const { listing } = innerOf(value);
   const catalog = Object.fromEntries(
     Object.entries(listing.catalog).map(([key, entries]) => [
       key,
@@ -137,7 +161,7 @@ export function contentsCatalog(state: EditorState): DocumentCatalog | null {
  */
 export function contentsGroupsAt(state: EditorState, pos: number): ContentsGroup[] {
   const node = state.doc.nodeAt(pos);
-  const groups = (contentsKey.get(state)?.spec as { groups?: GroupsOf } | undefined)?.groups;
+  const groups = hooksOf(state)?.groups;
   return node?.type.name === 'toc_block' && groups ? groups(state, node) : [];
 }
 
@@ -152,7 +176,7 @@ export function contentsListOf(
   state: EditorState,
   node: ProseMirrorNode,
 ): ContentsList | undefined {
-  const listed = (contentsKey.get(state)?.spec as { listOf?: ListOf } | undefined)?.listOf;
+  const listed = hooksOf(state)?.listOf;
   return listed?.(state, node);
 }
 
@@ -223,8 +247,7 @@ export function printedContents(
   node: ProseMirrorNode,
   decorations: readonly Decoration[],
 ): PrintedContents | undefined {
-  const spec = contentsKey.get(state)?.spec as { drawingOf?: DrawingOf } | undefined;
-  return spec?.drawingOf?.(node, decorations);
+  return hooksOf(state)?.drawingOf(node, decorations);
 }
 
 /**
@@ -278,18 +301,8 @@ export function createContents({
     if (!value || !hasContents(state.doc)) return null;
     return pagedDecorations(state, { value, kinds }, map ?? pageMap(state));
   };
-  return new Plugin<ContentsState>({
+  const plugin = new Plugin<ContentsState>({
     key: contentsKey,
-    decorationsFor,
-    groups: ((state, node) => {
-      const value = contentsKey.getState(state);
-      return value ? listGroups(value, node, kinds) : [];
-    }) satisfies GroupsOf,
-    drawingOf: printedWith(drawingFor, kinds),
-    listOf: ((state, node) => {
-      const value = contentsKey.getState(state);
-      return value ? listOf(node, { catalog: value.catalog, kinds, look }) : undefined;
-    }) satisfies ListOf,
     state: {
       init: (_config, state) => stateOf({ doc: state.doc, template: template(), kinds, counter }),
       apply: (tr, value) => {
@@ -297,7 +310,7 @@ export function createContents({
           return stateOf({ doc: tr.doc, template: template(), kinds, counter });
         }
         if (!tr.docChanged) return value;
-        const from = { state: value as InnerState, tr };
+        const from = { state: innerOf(value), tr };
         return stateOf({ doc: tr.doc, template: template(), kinds, counter, from });
       },
     },
@@ -308,4 +321,17 @@ export function createContents({
       handleDOMEvents: { copy: copyRows },
     },
   });
+  pluginHooks.set(plugin, {
+    decorationsFor,
+    groups: (state, node) => {
+      const value = contentsKey.getState(state);
+      return value ? listGroups(value, node, kinds) : [];
+    },
+    drawingOf: printedWith(drawingFor, kinds),
+    listOf: (state, node) => {
+      const value = contentsKey.getState(state);
+      return value ? listOf(node, { catalog: value.catalog, kinds, look }) : undefined;
+    },
+  });
+  return plugin;
 }

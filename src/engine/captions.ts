@@ -3,7 +3,7 @@
 // number come from the template and the object's place. A figure's caption is its content, a
 // table's or a code block's the caption before it in its `table_figure` or `code_figure`.
 
-import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import type { Attrs, Node as ProseMirrorNode } from 'prosemirror-model';
 import { type Command, type EditorState, NodeSelection } from 'prosemirror-state';
 import { normalizeCaptionText } from '../model/index.js';
 import { CAPTION_HOLDER_TYPES } from '../model/schema/caption-content.js';
@@ -62,7 +62,7 @@ export function captionNodeAt(
 }
 
 // Changes the captioned object's attributes.
-function setCaptionAttrs(change: (node: ProseMirrorNode) => Record<string, unknown>): Command {
+function setCaptionAttrs(change: (node: ProseMirrorNode) => Attrs): Command {
   return (state, dispatch) => {
     const found = captionedAt(state);
     if (!found) return false;

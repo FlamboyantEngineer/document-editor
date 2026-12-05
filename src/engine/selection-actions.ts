@@ -76,6 +76,9 @@ const passageOf = (passages: readonly SelectionPassage[], change: SelectionActio
       change.from <= change.to,
   ) ?? null;
 
+const isOneAddress = (at: EditAddress | readonly EditAddress[]): at is EditAddress =>
+  !Array.isArray(at);
+
 /**
  * The batch of edits an answer makes to the passages it was asked about: each replacement and
  * comment by its range, expecting the text the passage held; the index of the first change that
@@ -100,7 +103,7 @@ export function selectionActionEdits(
   // In each element, later ranges first, so a replacement never moves the offsets of one before it.
   const elements = passages.map((passage) => passage.elementId);
   const rank = (edit: AutomationEdit) => {
-    const at = 'at' in edit && !Array.isArray(edit.at) ? (edit.at as EditAddress) : null;
+    const at = 'at' in edit && isOneAddress(edit.at) ? edit.at : null;
     return at ? [elements.indexOf(at.elementId), -(at.from ?? 0)] : [0, 0];
   };
   return edits.toSorted((a, b) => {

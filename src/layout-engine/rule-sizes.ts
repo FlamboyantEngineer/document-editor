@@ -12,7 +12,7 @@ import type {
   SizeText,
   SizeTextOptions,
 } from '../model/pagination/page-layout.js';
-import { isNumber, isString } from '../utils/value-guards.js';
+import { isFields, isNumber, isString } from '../utils/value-guards.js';
 import type { AtomSize } from './atoms.js';
 import type { TextLayout } from './text-layout.js';
 
@@ -58,13 +58,13 @@ export interface RuleSizes {
 const ruleOf = (rules: LayoutRules | undefined, node: ProseMirrorNode): LayoutRule | undefined =>
   rules && Object.hasOwn(rules, node.type.name) ? rules[node.type.name] : undefined;
 
-const usable = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isFinite(value) && value >= 0;
+const usable = <V>(value: V): value is V & number =>
+  isNumber(value) && Number.isFinite(value) && value >= 0;
 
 // Take the usable geometry out of the result before a host can change the object it returned.
-function readSize(value: unknown): RuleSize | null {
-  if (!value || typeof value !== 'object') return null;
-  const { height, width, baseline } = value as Record<string, unknown>;
+function readSize<V>(value: V): RuleSize | null {
+  if (!isFields(value)) return null;
+  const { height, width, baseline } = value;
   if (
     !usable(height) ||
     (width !== undefined && !usable(width)) ||
@@ -105,7 +105,7 @@ const keyOf = (width: number, scope: string | null, markup: SizeInput['markup'])
 // An id for each size function, so rules passed anew with the same functions keep their sizes.
 const sizeIds = new WeakMap<object, number>();
 let lastSizeId = 0;
-const idOf = (size: object) => {
+const idOf = <F extends object>(size: F) => {
   let id = sizeIds.get(size);
   if (id === undefined) {
     lastSizeId += 1;
@@ -173,26 +173,30 @@ function callRule(rule: LayoutRule, input: SizeInput, checked: Set<string>): Rul
 
 const latest = (failing: Map<unknown, string>) => [...failing.values()].at(-1) ?? '';
 
+// What a failing node's error is kept by: its element id, which an edit keeps, or the node itself.
+type ErrorKey = string | ProseMirrorNode;
+
+const errorKeyOf = (node: ProseMirrorNode): ErrorKey => {
+  const id: unknown = node.attrs.dataId;
+  return isString(id) && id ? id : node;
+};
+
 // The errors of the nodes whose rules fail, by type and by node: by its element id, which an edit
 // keeps, or by the node itself for one with none.
 function createRuleErrors() {
-  const byType = new Map<string, Map<unknown, string>>();
-  const keyOf = (node: ProseMirrorNode): unknown => {
-    const id: unknown = node.attrs.dataId;
-    return isString(id) && id ? id : node;
-  };
+  const byType = new Map<string, Map<ErrorKey, string>>();
   return {
     hasErrors: () => byType.size > 0,
     set(node: ProseMirrorNode, error: string) {
       const type = node.type.name;
-      const failing = byType.get(type) ?? new Map<unknown, string>();
-      failing.delete(keyOf(node));
-      failing.set(keyOf(node), error);
+      const failing = byType.get(type) ?? new Map<ErrorKey, string>();
+      failing.delete(errorKeyOf(node));
+      failing.set(errorKeyOf(node), error);
       byType.set(type, failing);
     },
     clear(node: ProseMirrorNode) {
       const failing = byType.get(node.type.name);
-      failing?.delete(keyOf(node));
+      failing?.delete(errorKeyOf(node));
       if (failing?.size === 0) byType.delete(node.type.name);
     },
     // Forgets the errors of the types no rule sizes now; a type's nodes still sized are asked again
@@ -207,7 +211,7 @@ function createRuleErrors() {
       if (byType.size === 0) return;
       const present = new Set<unknown>();
       doc.descendants((node) => {
-        if (byType.has(node.type.name)) present.add(keyOf(node));
+        if (byType.has(node.type.name)) present.add(errorKeyOf(node));
       });
       for (const [type, failing] of byType) {
         for (const key of Array.from(failing.keys())) if (!present.has(key)) failing.delete(key);

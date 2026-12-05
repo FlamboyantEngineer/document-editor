@@ -60,11 +60,11 @@ const STORED_NAMES: ReadonlyMap<string, string> = new Map(
 
 // Stored nodes whose first child is a caption, read into the caption type named, and the rest
 // into the node itself; a table and a code block are held with their caption by a holder.
-const CAPTION_TYPES: Readonly<Record<string, string>> = {
-  figure: 'figure_caption',
-  table: 'table_caption',
-  codeBlock: 'code_caption',
-};
+const CAPTION_TYPES: ReadonlyMap<string, string> = new Map([
+  ['figure', 'figure_caption'],
+  ['table', 'table_caption'],
+  ['codeBlock', 'code_caption'],
+]);
 
 const leftOut = (fitting: Fitting, detail: string) =>
   fitting.warnings.add('content-left-out', detail);
@@ -185,7 +185,7 @@ function fitChildren(
 
 // A captioned node: its caption fitted as its caption type's content, the rest as its own.
 function fitCaptioned(node: StoredNode, type: NodeType, fitting: Fitting): StoredNode | null {
-  const captionType = fitting.schema.nodes[CAPTION_TYPES[node.type] ?? ''];
+  const captionType = fitting.schema.nodes[CAPTION_TYPES.get(node.type) ?? ''];
   const [first, ...rest] = node.content ?? [];
   const hasCaption = first?.type === 'caption';
   const caption =
@@ -226,7 +226,7 @@ function fitNode(node: StoredNode, fitting: Fitting): StoredNode | null {
     return null;
   }
   if (type.name === 'math_inline' || type.name === 'math_display') return node;
-  if (Object.hasOwn(CAPTION_TYPES, node.type)) {
+  if (CAPTION_TYPES.has(node.type)) {
     const fitted = fitCaptioned(node, type, fitting);
     if (!fitted) leftOut(fitting, `empty ${node.type}`);
     return fitted;

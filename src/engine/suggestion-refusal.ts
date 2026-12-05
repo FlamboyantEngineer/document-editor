@@ -39,19 +39,25 @@ import { isRemoteTransaction, isSystemChange, isUndoOrRedo } from './transaction
  * A local change that another writer's change, arriving while it waited, left nowhere to go is
  * not made either (`merge`, DOCE-COLLAB-4.13).
  */
-export type SuggestionRefusalReason =
-  | 'structure'
-  | 'split'
-  | 'join'
-  | 'block'
-  | 'formatting'
-  | 'object'
-  | 'pending'
-  | 'other'
-  | 'othersFormatting'
-  | 'struck'
-  | 'othersSuggestion'
-  | 'merge';
+export type SuggestionRefusalReason = (typeof REFUSAL_REASONS)[number];
+
+const REFUSAL_REASONS = [
+  'structure',
+  'split',
+  'join',
+  'block',
+  'formatting',
+  'object',
+  'pending',
+  'other',
+  'othersFormatting',
+  'struck',
+  'othersSuggestion',
+  'merge',
+] as const;
+
+const isRefusalReason = (value: unknown): value is SuggestionRefusalReason =>
+  REFUSAL_REASONS.some((reason) => reason === value);
 
 /** The change suggest mode refused last, until the writer's next change. */
 export interface SuggestionRefusal {
@@ -286,8 +292,8 @@ export function createSuggestionRefusal(): Plugin<RefusalState> {
     state: {
       init: () => ({ reason: null, count: 0 }),
       apply(tr, current) {
-        const reason = tr.getMeta(refusalKey) as SuggestionRefusalReason | undefined;
-        if (reason) return { reason, count: current.count + 1 };
+        const reason: unknown = tr.getMeta(refusalKey);
+        if (isRefusalReason(reason)) return { reason, count: current.count + 1 };
         return tr.docChanged && current.reason ? { reason: null, count: current.count } : current;
       },
     },

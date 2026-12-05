@@ -57,7 +57,7 @@ function originalMarkers(scanned: Scan, context: FootnoteReconcileContext): Set<
   const counts = new Map<string, number>();
   for (const marker of scanned.markers) counts.set(marker.id, (counts.get(marker.id) ?? 0) + 1);
   const keep = new Set<Placed>();
-  const repeated = new Set([...counts].filter(([, count]) => count > 1).map(([id]) => id));
+  const repeated = new Set([...counts].flatMap(([id, count]) => (count > 1 ? [id] : [])));
   const old = repeated.size ? scan(context.before).markers : [];
   const mapping = new Mapping();
   for (const tr of context.transactions) mapping.appendMapping(tr.mapping);
@@ -128,7 +128,7 @@ function strandedEntries(
   );
   if (!unmarked.length) return new Set();
   const old = listFootnotes(before);
-  return new Set(unmarked.filter(([id]) => old.get(id)?.marker === null).map(([id]) => id));
+  return new Set(unmarked.flatMap(([id]) => (old.get(id)?.marker === null ? [id] : [])));
 }
 
 // A footnote area's entries: the first entry of each footnote cited in its section, in the order
@@ -158,6 +158,12 @@ function areaContent(
   return Fragment.from(listed);
 }
 
+/** Whether a reconcile changed the footnotes, and the bodies it kept by footnote id. */
+interface Reconciled {
+  readonly changed: boolean;
+  readonly kept: Map<string, Fragment>;
+}
+
 /**
  * Puts the footnotes back in order: an entry whose marker the changes took is removed and its text
  * kept, an entry with text that came without a marker stays where it is (DOCE-FOOTNOTES-1.9), a
@@ -167,10 +173,7 @@ function areaContent(
  * the entries in place keep their order. Returns whether it changed the document, and the text it
  * kept.
  */
-export function reconcileFootnotes(
-  tr: Transaction,
-  context: FootnoteReconcileContext,
-): { readonly changed: boolean; readonly kept: Map<string, Fragment> } {
+export function reconcileFootnotes(tr: Transaction, context: FootnoteReconcileContext): Reconciled {
   const scanned = scan(tr.doc);
   const ranked = rankMarkers(tr, scanned, context);
   const kept = new Map<string, Fragment>();

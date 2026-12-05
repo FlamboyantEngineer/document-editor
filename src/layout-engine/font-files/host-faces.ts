@@ -32,9 +32,9 @@ const APPLE_TRUE_TYPE = 0x74_72_75_65;
 const readable = new Set([WOFF, TRUE_TYPE, OPEN_TYPE, APPLE_TRUE_TYPE]);
 
 function bytesOf(face: FontFaceFile): Uint8Array<ArrayBuffer> | null {
-  const { bytes } = face as { bytes: unknown };
-  if (bytes instanceof Uint8Array) return bytes as Uint8Array<ArrayBuffer>;
+  const { bytes } = face;
   if (bytes instanceof ArrayBuffer) return new Uint8Array(bytes);
+  if (bytes instanceof Uint8Array) return bytes;
   return null;
 }
 

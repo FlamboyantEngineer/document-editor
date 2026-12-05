@@ -15,7 +15,7 @@ export interface StoredContributorsOptions {
   readonly since?: DocumentFile | undefined;
 }
 
-const authorOf = (value: { attrs?: Record<string, unknown> }): string | null => {
+const authorOf = (value: { attrs?: StoredNode['attrs'] }): string | null => {
   const author = value.attrs?.author;
   return isString(author) && author ? author : null;
 };

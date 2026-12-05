@@ -38,7 +38,7 @@ function fromSpec(spec: DOMOutputSpec, content: readonly PrintTree[]): PrintTree
   const { tag, attrs, children } = readOutputSpec(spec);
   const element: PrintElement = { tag, attrs: new Map(attrs), children: [] };
   for (const child of children) {
-    const trees = child === 0 ? content : fromSpec(child as DOMOutputSpec, content);
+    const trees = child === 0 ? content : fromSpec(child, content);
     for (const tree of trees) element.children.push(tree);
   }
   return [element];

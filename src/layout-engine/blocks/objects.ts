@@ -15,9 +15,15 @@ import { type BlockContext, type Laid, laid, notLaid } from './context.js';
 import { linkedCodeFigure } from './linked-code.js';
 import { continuedCaptionGrowth, layTextBlock } from './text-blocks.js';
 
-function sizeAttr(value: unknown): number {
+function sizeAttr<V>(value: V): number {
   const size = isString(value) ? Number(value) : value;
   return isNumber(size) && Number.isFinite(size) && size > 0 ? size : 0;
+}
+
+/** A figure's image box, in CSS pixels. */
+interface ImageBox {
+  readonly width: number;
+  readonly height: number;
 }
 
 /**
@@ -30,7 +36,7 @@ export function fixedImageBox(
   figure: ProseMirrorNode,
   available: number,
   tallest = Infinity,
-): { width: number; height: number } {
+): ImageBox {
   const width = sizeAttr(figure.attrs.width);
   const height = sizeAttr(figure.attrs.height);
   const fit = parseObjectLayout(figure.attrs.objectLayout) === 'fit-page-width';
@@ -183,6 +189,13 @@ export function layDisplayMath(context: BlockContext, node: ProseMirrorNode): La
   });
 }
 
+// The room a display equation keeps at its line's end, its tag's share, and whether it is numbered.
+interface EndRoom {
+  readonly room: number;
+  readonly tag: number;
+  readonly numbered: boolean;
+}
+
 // The room a display equation's line keeps at its end: its tag, then its automatic number, side
 // by side with an em between them, and an em before the equation, the em the scope's text size, not a
 // glyph's width; and how far the tag sits from the line's end, past the number and its em. Both 0
@@ -191,7 +204,7 @@ function endRoom(
   { options, place, metrics }: BlockContext,
   node: ProseMirrorNode,
   math: MathLayouts,
-): { room: number; tag: number; numbered: boolean } {
+): EndRoom {
   const width = (text: string) => options.text.textWidth(text, node, place.scope);
   const number = options.equationOf?.(node);
   const { em } = metrics;

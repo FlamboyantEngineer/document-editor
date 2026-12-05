@@ -2,7 +2,7 @@
 // (GSE)`, or short, `GSE`. They are inserted at the selection, switched between their forms,
 // refreshed from the glossary as its entries change, and turned back into plain text.
 
-import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import type { Attrs, Node as ProseMirrorNode } from 'prosemirror-model';
 import { type Command, type EditorState, NodeSelection } from 'prosemirror-state';
 import { abbreviationDisplayText } from '../model/index.js';
 import { inlineCommandSelection, inlineCommandTransaction } from './inline-command-selection.js';
@@ -144,7 +144,7 @@ export function refreshAbbreviations(
   const read = new Map<string, AbbreviationEntry[]>();
   for (const entry of asRead) read.set(entry.id, [...(read.get(entry.id) ?? []), entry]);
   return (state, dispatch) => {
-    const changes: { pos: number; attrs: Record<string, unknown> }[] = [];
+    const changes: { pos: number; attrs: Attrs }[] = [];
     state.doc.descendants((node, pos) => {
       if (node.type.name !== 'abbreviation_reference') return true;
       const entry = byId.get(String(node.attrs.entryId));

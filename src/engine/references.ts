@@ -4,7 +4,7 @@
 // when their target is gone, keeping their text. A reference is inserted, edited or removed at the
 // selection, and followed to its target.
 
-import type { Mark, Node as ProseMirrorNode } from 'prosemirror-model';
+import type { Attrs, Mark, Node as ProseMirrorNode } from 'prosemirror-model';
 import {
   type Command,
   type EditorState,
@@ -102,7 +102,7 @@ export type ReferenceSource =
       readonly attrs?: CitationAttrs | undefined;
     };
 
-function referenceAttrs(source: ReferenceSource): Record<string, unknown> {
+function referenceAttrs(source: ReferenceSource): Attrs {
   if (source.kind === 'internal') {
     return {
       refType: `internal-${source.target.kind}`,

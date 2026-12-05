@@ -14,13 +14,14 @@ import {
   type Step,
 } from 'prosemirror-transform';
 import { isEmbed } from '../model/index.js';
+import { stringOrNull } from './attr-values.js';
 
 // The attributes of a table, and of its cells, that present it rather than say what it holds.
 const TABLE_PRESENTATION = ['objectLayout', 'captionEnabled', 'tableBorderClass'];
 const CELL_PRESENTATION = ['colwidth', 'rowHeight', 'textAlign', 'verticalAlign'];
 
 const CELL_ROLES = new Set(['cell', 'header_cell']);
-const roleOf = (node: ProseMirrorNode): unknown => node.type.spec.tableRole;
+const roleOf = (node: ProseMirrorNode): string | null => stringOrNull(node.type.spec.tableRole);
 const isCell = (node: ProseMirrorNode) => CELL_ROLES.has(String(roleOf(node)));
 
 function presentationOf(node: ProseMirrorNode): readonly string[] {
@@ -119,7 +120,8 @@ function keepTable(before: ProseMirrorNode, after: ProseMirrorNode): ProseMirror
         return;
       }
       const attrs = { ...cell.attrs, ...pick(was, CELL_PRESENTATION) };
-      if (was.attrs.colspan !== cell.attrs.colspan) attrs.colwidth = cell.attrs.colwidth;
+      const colwidth: unknown = cell.attrs.colwidth;
+      if (was.attrs.colspan !== cell.attrs.colspan) attrs.colwidth = colwidth;
       cells.push(
         was.type.create(attrs, keepEmbeddedPresentation(was.content, cell.content), cell.marks),
       );

@@ -12,8 +12,14 @@ import {
   type NodeView,
   type NodeViewConstructor,
 } from 'prosemirror-view';
-import { documentSections, resolveFootnoteSettings, type TemplateFile } from '../model/index.js';
-import { isNumber, isString } from '../utils/value-guards.js';
+import {
+  documentSections,
+  type DomAttributes,
+  resolveFootnoteSettings,
+  type TemplateFile,
+} from '../model/index.js';
+import { isBoolean, isFields, isNumber, isString } from '../utils/value-guards.js';
+import { specValue, specValueIn } from './decoration-spec.js';
 import { idOf, markerRanks } from './footnote-model.js';
 import { isInlineTextOnly } from './transaction-kind.js';
 
@@ -87,7 +93,7 @@ const FOOTNOTE_DIGITS_CLASS = 'de-forced-lines__digits';
  * The attributes of the box a footnote number counted on its page is drawn in: one digit wide, as
  * the engine laid it out, with its digits counted for the stylesheet to compress (DOCE-PAGINATION-7.2).
  */
-export const footnoteDigitsAttrs = (text: string): Record<string, string> => ({
+export const footnoteDigitsAttrs = (text: string): DomAttributes => ({
   class: FOOTNOTE_DIGITS_CLASS,
   'data-digits': String(text.length),
 });
@@ -119,16 +125,12 @@ function numberDecorations(doc: ProseMirrorNode, numbering: FootnoteNumbering | 
 
 /** The number a footnote part's decorations give it, or null; for a host's own node view. */
 export function footnoteNumberOf(decorations: readonly Decoration[]): number | null {
-  for (const decoration of decorations) {
-    const number = (decoration.spec as Partial<NumberSpec>).footnoteNumber;
-    if (isNumber(number)) return number;
-  }
-  return null;
+  return specValueIn(decorations, 'footnoteNumber', isNumber);
 }
 
 // Whether a footnote part's number is counted on its page.
 const isOnPage = (decorations: readonly Decoration[]) =>
-  decorations.some((decoration) => (decoration.spec as Partial<NumberSpec>).footnoteOnPage);
+  decorations.some((decoration) => specValue(decoration, 'footnoteOnPage', isBoolean) === true);
 
 // Draws a number in its number element: as its text, or, counted on its page, in its box.
 function drawNumber(number: HTMLElement, text: string, onPage: boolean) {
@@ -226,6 +228,9 @@ export const footnoteNumbersKey = new PluginKey<FootnoteNumbersState>('footnote-
 /** What a transaction tells the footnote numbers. */
 export type FootnoteNumbersMeta = true | { readonly numbering: FootnoteNumbering | null };
 
+const isNumbersMeta = (value: unknown): value is FootnoteNumbersMeta =>
+  value === true || (isFields(value) && 'numbering' in value);
+
 /** Has the footnotes numbered again after a transaction, by a numbering from now on if given. */
 export function renumberFootnotes(
   tr: Transaction,
@@ -252,8 +257,9 @@ export function createFootnoteNumbers({
     state: {
       init: (_config, state) => ({ set: numberDecorations(state.doc, numbering()) }),
       apply(...[tr, value, , after]) {
-        const meta = tr.getMeta(footnoteNumbersKey) as FootnoteNumbersMeta | undefined;
-        const next = typeof meta === 'object' ? { ...value, numbering: meta.numbering } : value;
+        const given: unknown = tr.getMeta(footnoteNumbersKey);
+        const meta = isNumbersMeta(given) ? given : undefined;
+        const next = isFields(meta) ? { ...value, numbering: meta.numbering } : value;
         if (meta !== undefined || (tr.docChanged && !isInlineTextOnly(tr)))
           return { ...next, set: numberDecorations(after.doc, numberingOf(next)) };
         return tr.docChanged ? { ...next, set: value.set.map(tr.mapping, tr.doc) } : next;

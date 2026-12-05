@@ -17,6 +17,7 @@ import {
 } from 'prosemirror-state';
 import type { EditorProps, EditorView } from 'prosemirror-view';
 import { isElement, nodeOf } from '../utils/is-element.js';
+import { isFields, isNumber } from '../utils/value-guards.js';
 import { inlineCommandSelection } from './inline-command-selection.js';
 import { matchesShortcut, shortcutsOf } from './shortcuts.js';
 
@@ -30,6 +31,9 @@ export interface MathEditing {
 export interface MathInputState {
   readonly editing: number | null;
 }
+
+const isMathInputState = (value: unknown): value is MathInputState =>
+  isFields(value) && (value.editing === null || isNumber(value.editing));
 
 const MATH_TYPES = new Set(['math_inline', 'math_display']);
 
@@ -56,8 +60,8 @@ export function mathInputField(key: PluginKey<MathInputState>): StateField<MathI
   return {
     init: () => ({ editing: null }),
     apply(tr, value) {
-      const meta = tr.getMeta(key) as MathInputState | undefined;
-      if (meta) return meta;
+      const meta: unknown = tr.getMeta(key);
+      if (isMathInputState(meta)) return meta;
       if (value.editing === null || !tr.docChanged) return value;
       // A change of the math's own attributes, such as its element id, keeps it.
       const pos = tr.mapping.map(value.editing, -1);

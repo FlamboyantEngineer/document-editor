@@ -46,7 +46,7 @@ function joinsAround(doc: ProseMirrorNode, pos: number, found: Set<number>) {
 // Whether a step changes only the inline content of one textblock, as typing, deleting text or
 // formatting does: it moves no block, so it leaves no two lists side by side that were not before.
 function inlineOnly(step: Step, doc: ProseMirrorNode): boolean {
-  if (!(step instanceof ReplaceStep)) return !(step as { slice?: unknown }).slice;
+  if (!(step instanceof ReplaceStep)) return !('slice' in step && step.slice);
   const $from = doc.resolve(step.from);
   const inline = step.slice.openStart === 0 && step.slice.openEnd === 0;
   let blocks = false;

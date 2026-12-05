@@ -156,7 +156,7 @@ function scriptsOf(character: string): readonly string[] | null {
   if (scripts === undefined) {
     if (common.test(character)) scripts = null;
     else {
-      const listed = tests.filter(([, test]) => test.test(character)).map(([script]) => script);
+      const listed = tests.flatMap(([script, test]) => (test.test(character) ? [script] : []));
       scripts = listed.length ? listed : ['Zzzz'];
     }
     known.set(code, scripts);

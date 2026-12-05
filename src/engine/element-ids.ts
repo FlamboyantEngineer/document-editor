@@ -121,13 +121,14 @@ function freshAttrs(walk: Walk, node: ProseMirrorNode): ProseMirrorNode['attrs']
   }
   // A copy of a block suggested for insertion, as a split of it makes, stays its suggestion's
   // writer's.
-  const suggested = node.attrs.suggestionSplitKind === 'insertion' && node.attrs.dataAuthor;
+  const author: unknown = node.attrs.dataAuthor;
+  const session: unknown = node.attrs.dataAiSession;
+  const suggested = node.attrs.suggestionSplitKind === 'insertion' && author;
   return {
     ...node.attrs,
     dataId: walk.freshId(),
-    dataAuthor:
-      (copied && !suggested) || !node.attrs.dataAuthor ? walk.author : node.attrs.dataAuthor,
-    dataAiSession: copied ? null : node.attrs.dataAiSession,
+    dataAuthor: (copied && !suggested) || !author ? walk.author : author,
+    dataAiSession: copied ? null : session,
   };
 }
 

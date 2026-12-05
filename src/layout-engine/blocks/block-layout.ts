@@ -31,27 +31,27 @@ import type { BlockLayout, BlockLayoutOptions, BlockPlace } from './types.js';
 
 type Lay = (context: BlockContext, node: ProseMirrorNode) => Laid;
 
-const LAYS: Readonly<Record<string, Lay>> = {
-  paragraph: layTextBlock,
-  heading: layTextBlock,
-  code_block: layTextBlock,
-  bullet_list: layList,
-  ordered_list: layList,
-  blockquote: layQuote,
-  script_block: layPlainContainer,
-  embed: layPlainContainer,
-  layout_section: layLayoutSection,
-  table_figure: layTableFigure,
-  code_figure: layCodeFigure,
-  linked_code_block: layLinkedCode,
-  figure: layFigure,
-  math_display: layDisplayMath,
-  horizontal_rule: layRule,
-  page_break: (_context, node) => layPageBreak(node),
-  kept_block: (_context, node) => layKeptBlock(node),
-  dynamic_template: layTemplateBlock,
-  toc_block: layContents,
-};
+const LAYS = new Map<string, Lay>([
+  ['paragraph', layTextBlock],
+  ['heading', layTextBlock],
+  ['code_block', layTextBlock],
+  ['bullet_list', layList],
+  ['ordered_list', layList],
+  ['blockquote', layQuote],
+  ['script_block', layPlainContainer],
+  ['embed', layPlainContainer],
+  ['layout_section', layLayoutSection],
+  ['table_figure', layTableFigure],
+  ['code_figure', layCodeFigure],
+  ['linked_code_block', layLinkedCode],
+  ['figure', layFigure],
+  ['math_display', layDisplayMath],
+  ['horizontal_rule', layRule],
+  ['page_break', (_context, node) => layPageBreak(node)],
+  ['kept_block', (_context, node) => layKeptBlock(node)],
+  ['dynamic_template', layTemplateBlock],
+  ['toc_block', layContents],
+]);
 
 /** Creates block geometry over a text layout, an atom cache and the template's numbers. */
 export function createBlockLayout(options: BlockLayoutOptions): BlockLayout {
@@ -83,7 +83,7 @@ export function createBlockLayout(options: BlockLayoutOptions): BlockLayout {
     const height = options.ruleSizes?.block(node, place.width, place.scope ?? null);
     // A block its rule sizes, moved whole; one whose rule failed takes no room (DOCE-PAGINATION-14.1).
     if (isNumber(height)) return laid({ node, height, marginTop: 0, marginBottom: 0 });
-    const lay = Object.hasOwn(LAYS, node.type.name) ? LAYS[node.type.name] : undefined;
+    const lay = LAYS.get(node.type.name);
     if (!lay) return notLaid(node, `${node.type.name} is not laid out by the engine yet`);
     return lay(contextOf(place, parent), node);
   }

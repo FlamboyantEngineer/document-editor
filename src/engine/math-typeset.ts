@@ -3,6 +3,7 @@
 // same MathML (DOCE-PAGINATION-13.2).
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { isElement } from '../utils/is-element.js';
 
 /** A MathML element as data: its tag, its attributes and its content. */
 export interface MathTree {
@@ -26,7 +27,7 @@ export function mathTree(element: Element): MathTree {
   for (const { name, value } of element.attributes) attrs[name] = value;
   const children: (MathTree | string)[] = [];
   for (const child of element.childNodes) {
-    if (child.nodeType === 1) children.push(mathTree(child as Element));
+    if (isElement(child)) children.push(mathTree(child));
     else if (child.nodeType === 3) children.push(child.textContent ?? '');
   }
   return { tag: element.localName, attrs, children };

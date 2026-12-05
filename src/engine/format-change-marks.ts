@@ -3,7 +3,7 @@
 // would leave them.
 
 import type { Attrs, Mark, Node as ProseMirrorNode } from 'prosemirror-model';
-import type { JsonValue } from '../utils/value-guards.js';
+import { isFields, isString, type JsonValue } from '../utils/value-guards.js';
 
 /** A mark as a format change records it. */
 export interface RecordedMark {
@@ -23,14 +23,14 @@ export const UNTRACKED_MARKS = new Set([
 
 /** A run's formatting marks, as a format change records them. */
 export const formattingOf = (marks: readonly Mark[]): RecordedMark[] =>
-  marks
-    .filter((mark) => !UNTRACKED_MARKS.has(mark.type.name))
-    .map((mark) => ({ type: mark.type.name, attrs: mark.attrs }));
+  marks.flatMap((mark) =>
+    UNTRACKED_MARKS.has(mark.type.name) ? [] : [{ type: mark.type.name, attrs: mark.attrs }],
+  );
 
 // JSON with object keys sorted, so equal values read back in another order compare equal.
 const stable = (value: JsonValue): string =>
   JSON.stringify(value, (_key, each: JsonValue) =>
-    each && typeof each === 'object' && !Array.isArray(each)
+    isFields(each)
       ? Object.fromEntries(Object.entries(each).sort(([x], [y]) => x.localeCompare(y)))
       : each,
   );
@@ -46,8 +46,14 @@ function formattingByType(marks: readonly RecordedMark[]): Map<string, string> {
   return new Map(marks.map((mark) => [mark.type, stable(mark.attrs)]));
 }
 
-const recordedBefore = (record: Mark): RecordedMark[] =>
-  Array.isArray(record.attrs.before) ? (record.attrs.before as RecordedMark[]) : [];
+const isRecordedMark = (value: unknown): value is RecordedMark =>
+  isFields(value) && isString(value.type) && isFields(value.attrs);
+
+/** What a format change recorded before it: the marks it replaced. */
+export function recordedBefore(record: Mark): RecordedMark[] {
+  const before: unknown = record.attrs.before;
+  return Array.isArray(before) ? before.filter(isRecordedMark) : [];
+}
 
 const namedTypes = (record: Mark): readonly string[] | null =>
   Array.isArray(record.attrs.changed)

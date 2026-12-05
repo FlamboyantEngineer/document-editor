@@ -29,7 +29,7 @@ export function resolveVersionScope(doc: ProseMirrorNode, ids: readonly string[]
   const wanted = new Set(ids);
   const spans: VersionSpan[] = [];
   doc.descendants((node, pos) => {
-    const id = node.attrs.dataId;
+    const id: unknown = node.attrs.dataId;
     if (!isString(id) || !wanted.has(id)) return true;
     spans.push(headingSectionSpan(doc, pos) ?? { from: pos, to: pos + node.nodeSize });
     return node.type.name === 'heading';

@@ -4,7 +4,7 @@
 // having an update, which the writer takes. A paste filter brings in pasted embeds of a kind the
 // host does not embed as the content they hold.
 
-import { Fragment, type Node as ProseMirrorNode, type Schema } from 'prosemirror-model';
+import { type Attrs, Fragment, type Node as ProseMirrorNode, type Schema } from 'prosemirror-model';
 import {
   type Command,
   type EditorState,
@@ -109,12 +109,8 @@ export interface EmbedUpdateOptions {
 }
 
 // The change an update makes to an inline embed: its text and state.
-function updateInline(
-  node: ProseMirrorNode,
-  attrs: Record<string, unknown>,
-  read: Fragment,
-): Record<string, unknown> | null {
-  const next: Record<string, unknown> = { ...attrs, text: embeddedText(read) };
+function updateInline(node: ProseMirrorNode, attrs: Attrs, read: Fragment): Attrs | null {
+  const next: Attrs = { ...attrs, text: embeddedText(read) };
   const keys = ['snapshot', 'label', 'pinned', 'text'] as const;
   return keys.every((key) => node.attrs[key] === next[key]) ? null : next;
 }
@@ -137,11 +133,12 @@ export function applyEmbedUpdate(
     const node = state.doc.nodeAt(pos);
     const read = readLoaded(loaded, state.schema);
     if (!node || !isAnyEmbed(node) || !read) return false;
+    const kept: unknown = node.attrs.pinned;
     const attrs = {
       ...node.attrs,
       snapshot: loaded.snapshot,
       label: loaded.label,
-      pinned: pinned ?? node.attrs.pinned,
+      pinned: pinned ?? kept,
     };
     if (isInlineEmbed(node)) {
       const next = updateInline(node, attrs, read);

@@ -12,6 +12,7 @@ import {
 import type { Transform } from 'prosemirror-transform';
 import { storedValue } from '../model/index.js';
 import { isString } from '../utils/value-guards.js';
+import { stringOrNull } from './attr-values.js';
 import { identifyOutput, outputIds, sameOutputContent } from './script-output.js';
 
 /** The text a template block shows for a variable's key; empty for none. */
@@ -119,7 +120,8 @@ export function holdsOtherRender(
   rendered.forEach((child) => mine.set(child.attrs.dataId, child));
   let other = false;
   node.forEach((child) => {
-    if (other || !family.has(child.attrs.dataId as string)) return;
+    const id = stringOrNull(child.attrs.dataId);
+    if (other || id === null || !family.has(id)) return;
     const same = mine.get(child.attrs.dataId);
     other = !same || !sameOutputContent(Fragment.from(child), Fragment.from(same));
   });

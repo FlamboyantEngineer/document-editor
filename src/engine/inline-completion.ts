@@ -25,6 +25,12 @@ import { commentDraft } from './comment-draft.js';
 import { followChange, takesWriterAway } from './completion-follow.js';
 import { completionGhost } from './completion-ghost.js';
 import {
+  type CompletionMeta,
+  type CompletionState,
+  isCompletionMeta,
+  withMeta,
+} from './completion-meta.js';
+import {
   completionRequest,
   isCompletable,
   normalizeCompletion,
@@ -70,32 +76,19 @@ export interface InlineCompletionOptions {
   readonly normalize?: ((answer: string, request: CompletionContext) => string) | undefined;
 }
 
-interface CompletionState {
-  readonly enabled: boolean;
-  readonly availability: CompletionAvailability;
-  /** The caret position the provider is asked for, while it is. */
-  readonly asking: number | null;
-  readonly offer: InlineCompletion | null;
-  // How many edits and caret moves of the writer's own the state has taken: the view sees states,
-  // not the transactions between them, and asks after the writer's own typing only.
-  readonly own: number;
-}
-
-type CompletionMeta =
-  | { readonly offer: InlineCompletion }
-  | { readonly clear: true }
-  | { readonly asking: number }
-  | { readonly enabled: boolean }
-  | { readonly availability: CompletionAvailability };
-
 const AVAILABLE: CompletionAvailability = { available: true };
 
 const completionKey = new PluginKey<CompletionState>('inline-completion');
 
 const stateOf = (state: EditorState) => completionKey.getState(state);
 
-const optionsOf = (state: EditorState) =>
-  completionKey.get(state)?.spec.completion as InlineCompletionOptions | undefined;
+// Each completion plugin's options, set when it is made.
+const pluginOptions = new WeakMap<Plugin<CompletionState>, InlineCompletionOptions>();
+
+const optionsOf = (state: EditorState) => {
+  const plugin = completionKey.get(state);
+  return plugin && pluginOptions.get(plugin);
+};
 
 /** The completion offered now, or null. */
 export function inlineCompletion(state: EditorState): InlineCompletion | null {
@@ -180,23 +173,9 @@ export function setInlineCompletionEnabled(enabled: boolean): Command {
   };
 }
 
-function withMeta(value: CompletionState, meta: CompletionMeta): CompletionState {
-  if ('offer' in meta) return { ...value, asking: null, offer: meta.offer };
-  if ('clear' in meta) return { ...value, asking: null, offer: null };
-  if ('asking' in meta) return { ...value, asking: meta.asking, offer: null };
-  // A provider that cannot be asked any more takes its question and its offer with it.
-  if ('availability' in meta) {
-    const next = { ...value, availability: meta.availability };
-    return meta.availability.available ? next : { ...next, asking: null, offer: null };
-  }
-  return meta.enabled
-    ? { ...value, enabled: true }
-    : { ...value, enabled: false, asking: null, offer: null };
-}
-
 function apply(tr: Transaction, value: CompletionState, before: EditorState): CompletionState {
-  const meta = tr.getMeta(completionKey) as CompletionMeta | undefined;
-  if (meta) return withMeta(value, meta);
+  const meta: unknown = tr.getMeta(completionKey);
+  if (isCompletionMeta(meta)) return withMeta(value, meta);
   const busy = value.asking !== null || value.offer !== null;
   if (takesWriterAway(tr, before)) {
     const away = { ...value, own: value.own + 1 };
@@ -332,9 +311,8 @@ export function createInlineCompletion(options: InlineCompletionOptions): Plugin
   // Whether the key going down types text, so the edit that follows is typing.
   const keys = { typed: false };
   let shown: { offer: InlineCompletion; set: DecorationSet } | null = null;
-  return new Plugin<CompletionState>({
+  const plugin = new Plugin<CompletionState>({
     key: completionKey,
-    completion: options,
     state: {
       init: () => ({
         enabled: options.enabled ?? true,
@@ -365,4 +343,6 @@ export function createInlineCompletion(options: InlineCompletionOptions): Plugin
       },
     },
   });
+  pluginOptions.set(plugin, options);
+  return plugin;
 }

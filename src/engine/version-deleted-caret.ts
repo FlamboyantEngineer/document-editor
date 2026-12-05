@@ -7,14 +7,14 @@
 
 import { Selection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { isElement } from '../utils/is-element.js';
+import { isElement, nodeOf } from '../utils/is-element.js';
 
 const DELETED_BLOCK = '[data-diff-deleted-block]';
 
 // The element a press is on: its target, or the element holding the text it is on.
 function elementOf(target: EventTarget | null): Element | null {
   if (isElement(target)) return target;
-  const parent = (target as Node | null)?.parentNode;
+  const parent = nodeOf(target)?.parentNode;
   return isElement(parent) ? parent : null;
 }
 

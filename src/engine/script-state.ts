@@ -4,6 +4,7 @@
 
 import { type EditorState, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
+import { isFields } from '../utils/value-guards.js';
 import { viewOnlyWidget } from '../utils/view-only-decorations.js';
 import { listScriptBlocks, type ScriptBlockAt } from './script-output.js';
 
@@ -35,6 +36,12 @@ export type ScriptsMeta =
     }
   | { readonly outputs: ReadonlySet<string> }
   | { readonly stale: readonly string[] };
+
+const META_FIELDS = ['started', 'ended', 'outputs', 'stale'];
+
+/** What a script run sets on a transaction, read back; none for anything else. */
+export const isScriptsMeta = (value: unknown): value is ScriptsMeta =>
+  isFields(value) && META_FIELDS.some((field) => field in value);
 
 // The state after a run's news. Only the run's own blocks change.
 export function afterRun(value: ScriptsState, meta: ScriptsMeta | undefined): ScriptsState {

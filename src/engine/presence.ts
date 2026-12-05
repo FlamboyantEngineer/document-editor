@@ -9,6 +9,7 @@ import { type EditorState, Plugin, PluginKey, type Transaction } from 'prosemirr
 import { DecorationSet, type EditorView } from 'prosemirror-view';
 import { isCssColor } from '../model/schema/css-color.js';
 import type { DomAttributes } from '../model/schema/dom-attributes.js';
+import { isFields, isNumber, isString } from '../utils/value-guards.js';
 import { viewOnlyInline, viewOnlyWidget } from '../utils/view-only-decorations.js';
 import { createBodySelection } from './body-selection.js';
 import { addressResolver, type PresenceRange } from './presence-address.js';
@@ -53,6 +54,10 @@ export interface Peer {
   readonly activity?: PresenceActivity | undefined;
 }
 
+// The peers a host sets on a transaction (`setPresence`).
+const isPeers = (value: unknown): value is readonly Peer[] =>
+  Array.isArray(value) && value.every((peer) => isFields(peer) && isString(peer.id));
+
 /** A person as the editor shows them: with the colour slot no other person has, while it can. */
 export interface PlacedPeer extends Peer {
   readonly slot: number;
@@ -84,8 +89,8 @@ export function colorSlotCount(count: number | undefined): number {
 
 /** The count of colour slots a transaction sets, if it sets one. */
 export function colorSlotsSetBy(tr: Transaction): number | undefined {
-  const count = tr.getMeta(COLOR_SLOTS_META) as number | undefined;
-  return count === undefined ? undefined : colorSlotCount(count);
+  const count: unknown = tr.getMeta(COLOR_SLOTS_META);
+  return isNumber(count) ? colorSlotCount(count) : undefined;
 }
 
 /**
@@ -217,7 +222,8 @@ export function createPresence(): Plugin<PresenceState> {
     state: {
       init: () => ({ peers: [], slots: PRESENCE_COLOR_SLOTS, decorations: DecorationSet.empty }),
       apply(tr, value) {
-        const given = tr.getMeta(presenceKey) as readonly Peer[] | undefined;
+        const meta: unknown = tr.getMeta(presenceKey);
+        const given = isPeers(meta) ? meta : undefined;
         const slots = colorSlotsSetBy(tr) ?? value.slots;
         if (given || slots !== value.slots) {
           const peers = placePeers(given ? resolvePeers(tr.doc, given) : value.peers, slots);

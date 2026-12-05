@@ -4,6 +4,7 @@
 
 import type { Mark, MarkType, Node as ProseMirrorNode } from 'prosemirror-model';
 import { type Command, PluginKey, type Transaction } from 'prosemirror-state';
+import { isFields, isString } from '../utils/value-guards.js';
 import { keepAuthor } from './accepted-credit.js';
 import type { SuggestedFormat } from './format-change-marks.js';
 import { type BreakChange, breakOf, joinBreak, setBreak } from './suggested-breaks.js';
@@ -185,9 +186,13 @@ export interface SuggestionDecisionReport {
 
 const decisionKey = new PluginKey<SuggestionDecisionReport>('suggestion-decision');
 
+const isDecisionReport = (value: unknown): value is SuggestionDecisionReport =>
+  isFields(value) && isString(value.decision) && Array.isArray(value.suggestions);
+
 /** The decision a transaction made, when it decided suggestions (`decideSuggestions`). */
 export function suggestionDecisionOf(tr: Transaction): SuggestionDecisionReport | null {
-  return (tr.getMeta(decisionKey) as SuggestionDecisionReport | undefined) ?? null;
+  const report: unknown = tr.getMeta(decisionKey);
+  return isDecisionReport(report) ? report : null;
 }
 
 /** Which suggestions `decideSuggestions` decides, and how. */

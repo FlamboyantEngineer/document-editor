@@ -91,6 +91,12 @@ export function valueLines(value: string): ValueLine[] {
   return lines;
 }
 
+/** A variable's text as a line shows it, and whether it is the variable's value. */
+interface VariableText {
+  readonly text: string;
+  readonly value: boolean;
+}
+
 /**
  * The text a variable shows, and whether it is a value: without `variables` or `body`, as where no
  * page variables draw it (a footnote area), the text it holds. A value's line ends are line feeds.
@@ -102,7 +108,7 @@ export function variableText(
     variables?: ReadonlyMap<string, string> | undefined;
     body?: BodyVariables | undefined;
   },
-): { text: string; value: boolean } {
+): VariableText {
   const { key, variables, body } = at;
   if (!variables && !body) return { text: child.textContent, value: false };
   const text = withLineFeeds((variables ? variables.get(key) : body?.text(key)) ?? '');

@@ -4,6 +4,7 @@
 // broken where those lines wrap the code.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { stringOrNull } from '../engine/attr-values.js';
 import { type CodeTree, codeTrees, gutterTree, wrapsOfMarks } from '../engine/code-drawing.js';
 import {
   continuesCodeLine,
@@ -33,7 +34,7 @@ const printTrees = (trees: readonly CodeTree[]): PrintTree[] =>
 
 /** A code block's or linked code's text as its tokens, inside the marks of its lines. */
 export const codeContent = (node: ProseMirrorNode, block: PagesLayoutBlock): PrintTree[] =>
-  printTrees(codeTrees(codeOf(node), node.attrs.language, block.marks));
+  printTrees(codeTrees(codeOf(node), stringOrNull(node.attrs.language), block.marks));
 
 const childElement = (element: PrintElement, tag: string) =>
   element.children.find(

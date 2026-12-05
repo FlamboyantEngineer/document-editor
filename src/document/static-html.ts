@@ -23,6 +23,12 @@ interface Element {
 }
 type Child = Element | { readonly text: string };
 
+// A built element, and the element its content goes in.
+interface Built {
+  readonly dom: Child;
+  readonly content: Element | null;
+}
+
 // Text and attribute values are escaped as a browser's `innerHTML` writes them, no-break spaces too.
 const NBSP = { nbsp: true } as const;
 
@@ -30,7 +36,7 @@ const NBSP = { nbsp: true } as const;
  * Builds the element an output spec describes, returning it and the element its content goes in,
  * which `0` marks; null for a content hole the spec does not have.
  */
-function build(spec: DOMOutputSpec): { dom: Child; content: Element | null } {
+function build(spec: DOMOutputSpec): Built {
   if (isString(spec)) return { dom: { text: spec }, content: null };
   const { tag, attrs, children } = readOutputSpec(spec);
   const element: Element = { tag, attrs, children: [] };
@@ -40,7 +46,7 @@ function build(spec: DOMOutputSpec): { dom: Child; content: Element | null } {
       content = element;
       continue;
     }
-    const built = build(child as DOMOutputSpec);
+    const built = build(child);
     element.children.push(built.dom);
     content ??= built.content;
   }

@@ -4,7 +4,7 @@
 // from the DOM, and a size never changes once kept: a provisional size, given before what sizes the
 // atom is known, is never kept (DOCE-PAGINATION-12.13).
 
-import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import type { Attrs, Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Writable } from '../utils/writable.js';
 import { LAYOUT_UNITS_PER_PX } from './layout-units.js';
 import type { MathLayouts } from './math-atoms.js';
@@ -85,12 +85,10 @@ const INLINE_WIDTH = 0;
 // The atoms whose content the engine lays out as text, not part of their box: a figure's caption.
 const TEXT_CONTENT_ATOMS: ReadonlySet<string> = new Set(['figure']);
 
-function contentAttrs(node: ProseMirrorNode): Record<string, unknown> {
-  const attrs: Record<string, unknown> = {};
-  for (const [name, value] of Object.entries(node.attrs)) {
-    if (!IDENTITY_ATTRS.has(name)) attrs[name] = value;
-  }
-  return attrs;
+function contentAttrs(node: ProseMirrorNode): Attrs {
+  return Object.fromEntries(
+    Object.entries(node.attrs).filter(([name]) => !IDENTITY_ATTRS.has(name)),
+  );
 }
 
 /**

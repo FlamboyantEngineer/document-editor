@@ -6,6 +6,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { TableMap } from 'prosemirror-tables';
 import type { EditorView } from 'prosemirror-view';
 import { objectBoxOf } from '../pagination/object-boxes.js';
+import { isElement } from '../utils/is-element.js';
 import { DEFAULT_TABLE_CELL_MIN_WIDTH } from './tables.js';
 
 /** A table and where it is. */
@@ -34,8 +35,8 @@ function drawnWidths(view: EditorView, { table, pos, map }: TableAt): number[] {
       const offset = map.map[row * map.width + column] ?? 0;
       const cell = table.nodeAt(offset);
       if (Number(cell?.attrs.colspan) !== 1) continue;
-      const dom = view.nodeDOM(pos + 1 + offset) as Element | null;
-      const width = dom?.getBoundingClientRect?.().width ?? 0;
+      const dom = view.nodeDOM(pos + 1 + offset);
+      const width = isElement(dom) ? dom.getBoundingClientRect().width : 0;
       if (width > 0) return Math.round(width / pointerScale(view));
     }
     return DEFAULT_TABLE_CELL_MIN_WIDTH;

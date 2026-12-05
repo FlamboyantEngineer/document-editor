@@ -5,7 +5,7 @@
 // a script's output and what its run recorded are the document's own, so neither is drift, and
 // bringing a section back in line keeps them for each script the template still has.
 
-import { Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
+import { type Attrs, Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Command, Transaction } from 'prosemirror-state';
 import {
   type DocumentSection,
@@ -21,6 +21,7 @@ import {
 } from '../model/index.js';
 import { identityAttributesOf } from '../model/schema/element-attributes.js';
 import { readTemplateParts } from '../model/templates/template-content.js';
+import { stringOrNull } from './attr-values.js';
 import { footnotesOf, sectionOf } from './document-sections.js';
 import { type EditLockOptions, withRangeForm } from './edit-lock.js';
 import { assignElementIds } from './element-ids.js';
@@ -63,10 +64,21 @@ const SCRIPT = 'script_block';
 const SCRIPT_RUN = ['renderedAt', 'provenance', 'signatures'] as const;
 
 // A node's attributes as the template sets them: without its identity, such as its element id.
-function settledAttrs(node: ProseMirrorNode): Record<string, unknown> {
+function settledAttrs(node: ProseMirrorNode): Attrs {
   const identity = new Set<string>(identityAttributesOf(node.type).map(({ name }) => name));
   if (node.type.name === SCRIPT) for (const name of SCRIPT_RUN) identity.add(name);
   return Object.fromEntries(Object.entries(node.attrs).filter(([name]) => !identity.has(name)));
+}
+
+// What a node reads as: its type and settled attributes, a text's text and marks, a footnote
+// marker's body and another node's children.
+interface Fingerprint {
+  readonly type: string;
+  readonly attrs: Attrs;
+  readonly text?: string | undefined;
+  readonly marks?: readonly { readonly type: string; readonly attrs: Attrs }[];
+  readonly body?: readonly Fingerprint[];
+  readonly children?: readonly Fingerprint[];
 }
 
 // What a node reads as, for comparing content: its type, attributes, marks and text, and its
@@ -74,18 +86,23 @@ function settledAttrs(node: ProseMirrorNode): Record<string, unknown> {
 function fingerprintOf(
   node: ProseMirrorNode,
   notes: ReadonlyMap<string, ProseMirrorNode>,
-): unknown {
+): Fingerprint {
   const own = { type: node.type.name, attrs: settledAttrs(node) };
-  if (node.isText)
-    return { ...own, text: node.text, marks: node.marks.map((mark) => mark.toJSON()) };
+  if (node.isText) {
+    const marks = node.marks.map((mark) => ({ type: mark.type.name, attrs: mark.attrs }));
+    return { ...own, text: node.text, marks };
+  }
   if (node.type.name === SCRIPT) return own;
   if (node.type.name === 'footnote_reference') {
     const id = String(own.attrs.footnoteId);
-    delete own.attrs.footnoteId;
+    const attrs = Object.fromEntries(
+      Object.entries(own.attrs).filter(([name]) => name !== 'footnoteId'),
+    );
     const entry = notes.get(id);
-    return { ...own, body: entry?.children.map((child) => fingerprintOf(child, notes)) ?? [] };
+    const body = entry?.children.map((child) => fingerprintOf(child, notes)) ?? [];
+    return { ...own, attrs, body };
   }
-  const children: unknown[] = [];
+  const children: Fingerprint[] = [];
   node.forEach((child) => children.push(fingerprintOf(child, notes)));
   return { ...own, children };
 }
@@ -275,7 +292,7 @@ export function lockedTemplateSections(template: () => TemplateFile): EditLockOp
   // A section of the template's follows the template as it is now, whatever it stored when it was
   // made; any other section follows its own setting.
   const isLockedSection = (node: ProseMirrorNode) => {
-    const own = findTemplateSection(template(), node.attrs.sectionName as string | null);
+    const own = findTemplateSection(template(), stringOrNull(node.attrs.sectionName));
     return own ? own.editable === false : node.attrs.editable === false;
   };
   const isLocked = (doc: ProseMirrorNode, pos: number) => {

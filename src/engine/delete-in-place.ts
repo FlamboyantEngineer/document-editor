@@ -14,6 +14,7 @@ import {
   type Transaction,
 } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { stringOrNull } from './attr-values.js';
 
 // Nodes that only wrap blocks, which a home's running text passes through.
 const WRAPPERS: ReadonlySet<string> = new Set([
@@ -36,11 +37,17 @@ const isCell = (node: Node): boolean => {
   return role === 'cell' || role === 'header_cell';
 };
 
+// Where a home starts, and whether it is a box of its own.
+interface Home {
+  readonly at: number;
+  readonly box: boolean;
+}
+
 // The home of a position's text: where it starts, and whether it is a box of its own. The home is
 // the nearest node around the textblock, past any wrappers, that holds running text, a box when it
 // is a table's cell; or the textblock itself, a box too, when it stands in a node of its own kind,
 // as a caption in its figure or a footnote entry in its page's notes.
-function homeOf($pos: ResolvedPos): { at: number; box: boolean } {
+function homeOf($pos: ResolvedPos): Home {
   for (let depth = $pos.depth - 1; depth > 0; depth -= 1) {
     const node = $pos.node(depth);
     if (holdsText(node)) return { at: $pos.before(depth), box: isCell(node) };
@@ -71,8 +78,8 @@ function citedIn(doc: Node, from: number, to: number): Set<unknown> {
 }
 
 // The footnote a footnote entry holds the text of; undefined for any other node.
-const entryOf = (node: Node): unknown =>
-  node.type.name === 'footnote_entry' ? node.attrs['footnoteId'] : undefined;
+const entryOf = (node: Node): string | null =>
+  node.type.name === 'footnote_entry' ? stringOrNull(node.attrs['footnoteId']) : null;
 
 // Whether a text block of running text may go from among its siblings: one that is a box of its
 // own, as a caption, stays, and so does a block its parent cannot do without.
@@ -82,7 +89,8 @@ const fallsAway = (parent: Node, index: number): boolean =>
 // Makes a deletion in place again on a fresh transaction, deleting text alone.
 type Again = (tr: Transaction) => Transaction;
 
-const againKey = new PluginKey<Again>('delete-in-place-again');
+// How each deletion in place is made again deleting text alone, by its transaction.
+const agains = new WeakMap<Transaction, Again>();
 
 // Deletes a range without joining across it: the selected part of each textblock, and, unless it
 // deletes `textOnly`, each block it holds whole, except a table's cells and the footnote entries
@@ -122,7 +130,9 @@ function inPlace(
   then: Again,
 ): Transaction {
   const again: Again = (tr) => then(deleteInPlace(tr, range.from, range.to, true));
-  return then(deleteInPlace(state.tr, range.from, range.to)).setMeta(againKey, again);
+  const tr = then(deleteInPlace(state.tr, range.from, range.to));
+  agains.set(tr, again);
+  return tr;
 }
 
 /**
@@ -132,7 +142,7 @@ function inPlace(
  * change as it is.
  */
 export function suggestedInPlace(tr: Transaction, state: EditorState): Transaction {
-  const again = tr.getMeta(againKey) as Again | undefined;
+  const again = agains.get(tr);
   return again ? again(state.tr) : tr;
 }
 

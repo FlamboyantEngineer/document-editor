@@ -13,7 +13,7 @@ import {
   type Transaction,
 } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
-import { isString } from '../utils/value-guards.js';
+import { isFields, isString } from '../utils/value-guards.js';
 import {
   anchorCommentRanges,
   type AnchorOptions,
@@ -79,6 +79,10 @@ const draftKey = new PluginKey<CommentDraft | null>('comment-draft');
 
 type DraftMeta = { readonly start: CommentDraft } | { readonly clear: true };
 
+// What the draft's commands set on a transaction.
+const isDraftMeta = (value: unknown): value is DraftMeta =>
+  isFields(value) && (isFields(value.start) || value.clear === true);
+
 // The ranges a comment starts on: the selected text, or the caret's text block.
 function draftRanges(state: EditorState): CommentRange[] {
   const { empty, $from } = state.selection;
@@ -101,8 +105,8 @@ export function commentDraft(state: EditorState): CommentDraft | null {
 
 /** Whether a change starts a comment draft. */
 export function startsCommentDraft(tr: Transaction): boolean {
-  const meta = tr.getMeta(draftKey) as DraftMeta | undefined;
-  return meta !== undefined && 'start' in meta;
+  const meta: unknown = tr.getMeta(draftKey);
+  return isDraftMeta(meta) && 'start' in meta;
 }
 
 /**
@@ -148,7 +152,8 @@ export function commitCommentDraft(id: string, options: AnchorOptions = {}): Com
 }
 
 function apply(tr: Transaction, draft: CommentDraft | null): CommentDraft | null {
-  const meta = tr.getMeta(draftKey) as DraftMeta | undefined;
+  const given: unknown = tr.getMeta(draftKey);
+  const meta = isDraftMeta(given) ? given : undefined;
   if (meta && 'start' in meta) return meta.start;
   if (meta && 'clear' in meta) return null;
   if (!draft || !tr.docChanged) return draft;

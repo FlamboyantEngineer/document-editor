@@ -108,7 +108,7 @@ export function numberFootnotes(
   const pageOf = pageAt(doc);
   for (const { node, number, pos } of parts)
     numbers.set(footnoteKey(pageOf(pos), idOf(node) ?? ''), String(number));
-  const tooltip = doc.type.schema.nodes.footnote_reference?.spec.tooltipAttribute;
+  const tooltip: unknown = doc.type.schema.nodes.footnote_reference?.spec.tooltipAttribute;
   for (const { element, page } of pagedElements(trees)) {
     const number = numbers.get(footnoteKey(page, element.attrs.get('data-footnote-id') ?? ''));
     if (number === undefined) continue;

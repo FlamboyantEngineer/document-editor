@@ -4,6 +4,7 @@
 // the pages showed, and each section in its template scope, as the pages' view draws them.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { stringOrNull } from '../engine/attr-values.js';
 import { customStyleHooks } from '../engine/custom-styles.js';
 import { mathDrawingHooks, mathDrawingTrees } from '../engine/math-drawing.js';
 import { isMath, type MathTree } from '../engine/math-typeset.js';
@@ -65,7 +66,7 @@ interface PagesDrawing {
 
 // A section's hooks from its template section, as the sections plugin draws them on the pages.
 function sectionHooks(element: PrintElement, node: ProseMirrorNode, template: TemplateFile) {
-  const name = (node.attrs.sectionName as string | null | undefined) ?? null;
+  const name = stringOrNull(node.attrs.sectionName);
   const section = name ? findTemplateSection(template, name) : null;
   if (!section) return;
   const properties = Object.entries(templateProperties(template, { section }));
@@ -128,7 +129,7 @@ function mathHooks(
 
 // A node a host rule sized, drawn in the box it was laid out at (DOCE-PAGINATION-14.2).
 function objectHooks(element: PrintElement, box: PagesLayoutObject) {
-  const { class: hook, ...hooks } = objectBoxHooks(box);
+  const { class: hook = '', ...hooks } = objectBoxHooks(box);
   const own = element.attrs.get('class');
   element.attrs.set('class', own ? `${own} ${hook}` : hook);
   setHooks(element, hooks);
@@ -231,7 +232,7 @@ function pageSheetRules(doc: ProseMirrorNode, template: TemplateFile): string {
   const rules = [`@page { size: ${String(width)}px ${String(height)}px; margin: 0; }`];
   doc.forEach((node, _offset, index) => {
     if (node.type.name !== 'page_section') return;
-    const scope = findTemplateSection(template, node.attrs.sectionName as string | null);
+    const scope = findTemplateSection(template, stringOrNull(node.attrs.sectionName));
     const { width, height } = templatePageMetrics(template, scope);
     const size = `${String(width)}px ${String(height)}px`;
     if (!sizes.includes(size)) {

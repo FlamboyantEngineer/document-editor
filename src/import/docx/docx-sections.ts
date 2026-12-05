@@ -17,12 +17,17 @@ const TWIPS_PER_PIXEL = 15;
 
 const points = (twips: string | undefined) => `${String(Number(twips ?? 0) / TWIPS_PER_POINT)}pt`;
 
+// Whether a name is one of the page sizes a template may name.
+const isPageSizeName = (name: string): name is PageSizeName =>
+  Object.hasOwn(PAGE_SIZE_DIMENSIONS, name);
+
 // The named page size within a few pixels of a portrait width and height, or null.
 function sizeName(width: number, height: number): PageSizeName | null {
   for (const [name, size] of Object.entries(PAGE_SIZE_DIMENSIONS)) {
     const across = Number.parseFloat(lengthToCssPx(size.width) ?? '');
     const down = Number.parseFloat(lengthToCssPx(size.height) ?? '');
-    if (Math.abs(across - width) <= 4 && Math.abs(down - height) <= 4) return name as PageSizeName;
+    const near = Math.abs(across - width) <= 4 && Math.abs(down - height) <= 4;
+    if (near && isPageSizeName(name)) return name;
   }
   return null;
 }
@@ -51,11 +56,14 @@ export function readSectionPage(sectPr: XmlElement | null): ImportedPage | null 
   return name ? { size: name, ...page } : page;
 }
 
-/** The relationship ids of a section's default header and footer parts, when it sets them. */
-export function sectionRegionIds(sectPr: XmlElement | null): {
+/** The relationship ids of a section's default header and footer. */
+interface SectionRegionIds {
   header: string | null;
   footer: string | null;
-} {
+}
+
+/** The relationship ids of a section's default header and footer parts, when it sets them. */
+export function sectionRegionIds(sectPr: XmlElement | null): SectionRegionIds {
   const reference = (name: string) =>
     childElements(sectPr, name).find(
       (element) => (element.attrs['w:type'] ?? 'default') === 'default',

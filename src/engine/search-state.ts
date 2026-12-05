@@ -7,6 +7,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { PluginKey, type Transaction } from 'prosemirror-state';
 import { DecorationSet } from 'prosemirror-view';
 import { noteRedrawn } from '../utils/decoration-changes.js';
+import { isFields, isNumber } from '../utils/value-guards.js';
 import { viewOnlyInline } from '../utils/view-only-decorations.js';
 import { drawnOf, isMarked, mapDrawn, markMatches, marksAll } from './search-drawn.js';
 import {
@@ -66,6 +67,10 @@ export type SearchMeta =
   | { readonly drawn: DocumentRange }
   // A replacement was made: the search goes on with the first match starting at or after `after`.
   | { readonly after: number };
+
+const META_FIELDS = ['query', 'current', 'hidden', 'drawn', 'after'];
+const isSearchMeta = (value: unknown): value is SearchMeta =>
+  isFields(value) && META_FIELDS.some((field) => field in value);
 
 /** The find bar's search plugin. */
 export const searchKey = new PluginKey<SearchState>('search');
@@ -187,7 +192,8 @@ function moved({ scope, tr, current }: Moving, value: SearchFields) {
 
 // The state after a transaction that sets the search or moves it, or null for one that does not.
 function applyMeta(scope: SearchScope, tr: Transaction, value: SearchFields): SearchFields | null {
-  const meta = tr.getMeta(searchKeys[scope]) as SearchMeta | undefined;
+  const given: unknown = tr.getMeta(searchKeys[scope]);
+  const meta = isSearchMeta(given) ? given : undefined;
   const { doc } = tr;
   if (!meta || 'after' in meta) return null;
   if ('hidden' in meta) return { ...value, hidden: true };
@@ -206,7 +212,8 @@ function applyMeta(scope: SearchScope, tr: Transaction, value: SearchFields): Se
 // replacement holds, nor the match before it.
 function applyChange(scope: SearchScope, tr: Transaction, value: SearchFields): SearchFields {
   if (!tr.docChanged || !value.query) return value;
-  const replaced = tr.getMeta(searchKeys[scope]) as { readonly after: number } | undefined;
+  const meta: unknown = tr.getMeta(searchKeys[scope]);
+  const replaced = isFields(meta) && isNumber(meta.after) ? { after: meta.after } : undefined;
   const near = matchAt(value.list, value.current)?.from;
   const start = replaced ? replaced.after : near === undefined ? 0 : tr.mapping.map(near);
   const next = { ...value, drawn: mapDrawn(value.drawn, tr) };

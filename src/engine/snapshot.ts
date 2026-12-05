@@ -13,7 +13,9 @@ import {
   templateProperties,
 } from '../model/index.js';
 import type { CitationHref } from '../model/schema/reference-mark.js';
+import { stringOrNull } from './attr-values.js';
 import { copyCodeHighlights } from './code-highlighting.js';
+import { isHtmlElement } from './html-elements.js';
 import { allowSnapshotMarkup } from './print-allow-list.js';
 import { prepareSnapshotImages, type ResolveImage } from './print-images.js';
 import { addPrintLinks, elementNumbers, PRINT_LINK_ATTRIBUTE } from './print-links.js';
@@ -77,7 +79,7 @@ function sectionSheets(view: EditorView, template: TemplateFile) {
   const sections: number[] = [];
   view.state.doc.forEach((node) => {
     if (node.type.name !== 'page_section') return;
-    const scope = findTemplateSection(template, node.attrs.sectionName as string | null);
+    const scope = findTemplateSection(template, stringOrNull(node.attrs.sectionName));
     const size = sheetSize(templatePageMetrics(template, scope));
     if (!sizes.includes(size)) sizes.push(size);
     sections.push(sizes.indexOf(size));
@@ -111,7 +113,8 @@ function copyPages(
   view: EditorView,
   options: SnapshotOptions & { readonly markup: SnapshotMarkup },
 ): HTMLElement {
-  const copy = view.dom.cloneNode(true) as HTMLElement;
+  const copy = view.dom.cloneNode(true);
+  if (!isHtmlElement(copy)) throw new Error('A copy of the pages is an element.');
   copyCodeHighlights(view, copy);
   // A page painted into a canvas (DOCE-EDITOR-1.9) is copied as its HTML, without the canvas.
   for (const wrapper of copy.querySelectorAll('.de-document-editor__canvas-page')) {
@@ -138,15 +141,22 @@ function languageAttribute(view: EditorView, template: TemplateFile): string {
   return ` lang="${escapeHtml(documentLanguage(doc, template))}" dir="${direction}"`;
 }
 
+// A root attribute the snapshot keeps: a data hook that is not the view's or the snapshot's own.
+const keepsRootAttribute = (name: string) =>
+  name.startsWith('data-') &&
+  !isViewStateAttribute(name) &&
+  name !== 'data-markup' &&
+  name !== 'data-print';
+
 // The editor root's hooks around the pages, so stylesheets scoped to the editor style them too,
 // without the ones that describe the view; the snapshot is read, never edited, shows the markup
 // it was made with, and is marked as print (`data-print`) for a stylesheet's print overrides.
 function rootTag(view: EditorView, markup: SnapshotMarkup): string {
   const root = view.dom.closest(`.${ROOT_CLASS}`);
   const data = [...(root?.attributes ?? [])]
-    .filter(({ name }) => name.startsWith('data-') && !isViewStateAttribute(name))
-    .filter(({ name }) => name !== 'data-markup' && name !== 'data-print')
-    .map(({ name, value }) => ` ${name}="${escapeHtml(value)}"`)
+    .flatMap(({ name, value }) =>
+      keepsRootAttribute(name) ? [` ${name}="${escapeHtml(value)}"`] : [],
+    )
     .join('');
   const hooks = `data-mode="reading" data-markup="${markup}" data-print="true"`;
   return `<div class="${ROOT_CLASS}" ${hooks}${data}>`;

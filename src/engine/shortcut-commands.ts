@@ -15,7 +15,8 @@ import {
   wrapInListAndJoin,
 } from './editing-commands.js';
 import { insertFootnote } from './footnotes.js';
-import type { ShortcutId, ShortcutTable } from './shortcuts.js';
+import type { KeyCommands } from './key-commands.js';
+import { isShortcutId, type ShortcutId, type ShortcutTable } from './shortcuts.js';
 import { insertTable } from './tables.js';
 import { redoCommand, undoCommand } from './undo-commands.js';
 
@@ -45,12 +46,21 @@ function markCommands(schema: Schema): Partial<Record<ShortcutId, Command>> {
   return commands;
 }
 
+// Each heading level, with the action that makes a block a heading of it.
+const HEADINGS = [
+  [1, 'heading-1'],
+  [2, 'heading-2'],
+  [3, 'heading-3'],
+  [4, 'heading-4'],
+  [5, 'heading-5'],
+  [6, 'heading-6'],
+] as const;
+
 function blockCommands(schema: Schema): Partial<Record<ShortcutId, Command>> {
   const commands: Partial<Record<ShortcutId, Command>> = {};
   const { heading, paragraph, bullet_list: bullets, ordered_list: ordered } = schema.nodes;
   if (heading) {
-    for (const level of [1, 2, 3, 4, 5, 6] as const)
-      commands[`heading-${String(level)}` as ShortcutId] = setTextblockType(heading, { level });
+    for (const [level, id] of HEADINGS) commands[id] = setTextblockType(heading, { level });
   }
   if (paragraph) commands.paragraph = setTextblockType(paragraph);
   if (bullets) commands['bullet-list'] = wrapInListAndJoin(bullets);
@@ -77,10 +87,10 @@ function shortcutCommands(schema: Schema): Partial<Record<ShortcutId, Command>> 
 }
 
 /** Each key of the table's document actions bound to its command. */
-export function boundKeys(schema: Schema, table: ShortcutTable): Record<string, Command> {
-  const keys: Record<string, Command> = {};
+export function boundKeys(schema: Schema, table: ShortcutTable): KeyCommands {
+  const keys: KeyCommands = {};
   for (const [id, command] of Object.entries(shortcutCommands(schema))) {
-    for (const key of table[id as ShortcutId]) keys[key] = command;
+    if (isShortcutId(id)) for (const key of table[id]) keys[key] = command;
   }
   return keys;
 }

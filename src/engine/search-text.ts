@@ -46,7 +46,7 @@ function pattern(query: string, { caseSensitive, wholeWord }: SearchOptions): Re
 }
 
 // The text a node's DOM spec writes, such as a mention's `@` and label or a marker's number.
-function specText(spec: unknown): string {
+function specText<S>(spec: S): string {
   if (isString(spec)) return spec;
   if (!Array.isArray(spec)) return '';
   return spec.slice(1).map(specText).join('');

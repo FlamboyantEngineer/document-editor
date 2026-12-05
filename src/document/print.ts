@@ -7,6 +7,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
+import { stringOrNull } from '../engine/attr-values.js';
 import { elementNumbers } from '../engine/print-links.js';
 import { storedValues } from '../model/document-values.js';
 import {
@@ -57,7 +58,7 @@ function sheetRules(doc: ProseMirrorNode, template: TemplateFile): string {
   let index = 0;
   doc.forEach((node) => {
     if (node.type.name !== 'page_section') return;
-    const scope = findTemplateSection(template, node.attrs.sectionName as string | null);
+    const scope = findTemplateSection(template, stringOrNull(node.attrs.sectionName));
     const { width, height, margins } = templatePageMetrics(template, scope);
     const margin = [margins.top, margins.right, margins.bottom, margins.left]
       .map((value) => `${String(value)}px`)

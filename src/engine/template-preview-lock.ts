@@ -44,8 +44,8 @@ export function templatePreviewLockOf({
 }: TemplatePreviewScope): (doc: ProseMirrorNode, pos: number) => boolean {
   const owned = new Set(
     (template.sections ?? []).flatMap((section) =>
-      REGIONS.filter((kind) => section[kind] && section[kind].inherit !== true).map((kind) =>
-        regionKey(section.name, kind),
+      REGIONS.flatMap((kind) =>
+        section[kind] && section[kind].inherit !== true ? [regionKey(section.name, kind)] : [],
       ),
     ),
   );
@@ -53,8 +53,8 @@ export function templatePreviewLockOf({
   // the pages of the sections that set none of their own.
   const inheriting = new Set(
     (template.sections ?? []).flatMap((section) =>
-      REGIONS.filter((kind) => section[kind]?.inherit === true).map((kind) =>
-        regionKey(section.name, kind),
+      REGIONS.flatMap((kind) =>
+        section[kind]?.inherit === true ? [regionKey(section.name, kind)] : [],
       ),
     ),
   );

@@ -5,6 +5,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type Command, TextSelection, type Transaction } from 'prosemirror-state';
 import { CellSelection, findTable, selectionCell, splitCell, TableMap } from 'prosemirror-tables';
+import { numbersOrNull } from './attr-values.js';
 import type { TableAxis } from './tables.js';
 
 // The cell the split runs on: the one holding the caret or the one cell selected.
@@ -40,13 +41,13 @@ function halves(width: number | undefined): [number, number] | [null, null] {
 function splitAcross(tr: Transaction, target: SplitTarget): number {
   const { tablePos, table, map, offset, cell } = target;
   const column = map.findCell(offset).left;
-  const [left, right] = halves((cell.attrs.colwidth as number[] | null)?.[0]);
+  const [left, right] = halves(numbersOrNull(cell.attrs.colwidth)?.[0]);
   const spanned = new Set<number>();
   for (let row = 0; row < map.height; row += 1) spanned.add(map.map[row * map.width + column] ?? 0);
   for (const each of spanned) {
     const other = table.nodeAt(each);
     if (!other || each === offset) continue;
-    const widths = other.attrs.colwidth as number[] | null;
+    const widths = numbersOrNull(other.attrs.colwidth);
     const at = column - map.findCell(each).left;
     const colwidth =
       widths && left !== null

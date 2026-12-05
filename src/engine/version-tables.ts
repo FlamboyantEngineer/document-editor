@@ -54,8 +54,10 @@ export function tableText(blocks: readonly TableBlock[]): string {
     lines.set(row, [...(lines.get(row) ?? []), text]);
   }
   return [...lines.values()]
-    .map((cells) => cells.join(CELL_SEPARATOR))
-    .filter((line) => line.replaceAll(CELL_SEPARATOR, '').trim())
+    .flatMap((cells) => {
+      const line = cells.join(CELL_SEPARATOR);
+      return line.replaceAll(CELL_SEPARATOR, '').trim() ? [line] : [];
+    })
     .join('\n');
 }
 

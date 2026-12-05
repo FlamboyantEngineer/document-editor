@@ -47,8 +47,7 @@ async function waitForPrintReadiness(): Promise<Readiness> {
   const fonts = new Map<string, Set<string>>();
   for (const element of [document.body, ...document.body.querySelectorAll('*')]) {
     const text = [...element.childNodes]
-      .filter((child) => child.nodeType === Node.TEXT_NODE)
-      .map((child) => child.textContent)
+      .flatMap((child) => (child.nodeType === Node.TEXT_NODE ? [child.textContent] : []))
       .join('');
     if (!text) continue;
     const style = getComputedStyle(element);

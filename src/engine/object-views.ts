@@ -102,6 +102,9 @@ function sameTableColumns(previous: ProseMirrorNode, next: ProseMirrorNode): boo
   return widths.length === latest.length && widths.every((width, index) => width === latest[index]);
 }
 
+const isTable = <V>(value: V): value is V & HTMLTableElement =>
+  isElement(value) && value.tagName === 'TABLE';
+
 // Updates the sizing drawn outside the rows, which must keep their DOM for the caret.
 function updateTableColumns(table: HTMLTableElement, sized: HTMLTableElement): void {
   table.style.width = sized.style.width;
@@ -128,14 +131,8 @@ function tableView(node: ProseMirrorNode, view: EditorView): NodeView {
         return false;
       if (!sameTableColumns(current, next)) {
         const { dom: sized } = DOMSerializer.renderSpec(owner, toDOM(next));
-        if (
-          !isElement(dom) ||
-          dom.tagName !== 'TABLE' ||
-          !isElement(sized) ||
-          sized.tagName !== 'TABLE'
-        )
-          return false;
-        updateTableColumns(dom as HTMLTableElement, sized as HTMLTableElement);
+        if (!isTable(dom) || !isTable(sized)) return false;
+        updateTableColumns(dom, sized);
       }
       current = next;
       return true;
@@ -267,6 +264,9 @@ export interface ObjectViewsOptions {
 
 const objectViewsKey = new PluginKey('object-views');
 
+// Which code each object views plugin numbers, set when it is made.
+const drawnNumbers = new WeakMap<Plugin, LineNumbers>();
+
 /**
  * Which code an editor state's object views draw with line numbers (`createObjectViews`); none
  * when the state has no object views. A layout that sizes code without the DOM reads it, since the
@@ -274,8 +274,7 @@ const objectViewsKey = new PluginKey('object-views');
  */
 export function codeLineNumbers(state: EditorState): LineNumbers {
   const plugin = state.plugins.find((each) => each.spec.key === objectViewsKey);
-  const numbered = (plugin?.spec as { lineNumbers?: LineNumbers } | undefined)?.lineNumbers;
-  return numbered ?? 'none';
+  return (plugin && drawnNumbers.get(plugin)) ?? 'none';
 }
 
 /**
@@ -305,9 +304,8 @@ export function createObjectViews({
     linked_code_block: linked,
   };
   if (numbered === 'all') nodeViews.code_block = code;
-  return new Plugin({
+  const plugin = new Plugin({
     key: objectViewsKey,
-    lineNumbers: numbered,
     view: paintCodeHighlights,
     props: {
       handleDOMEvents: { mousedown: codePress },
@@ -317,4 +315,6 @@ export function createObjectViews({
       nodeViews,
     },
   });
+  drawnNumbers.set(plugin, numbered);
+  return plugin;
 }

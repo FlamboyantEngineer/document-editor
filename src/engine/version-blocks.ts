@@ -132,12 +132,12 @@ const attrsContent = (node: ReadNode) =>
 // A run's formatting by its marks; a link or a reference counts by its kind, its target aside.
 function marksFormat(marks: readonly Mark[]): string {
   return marks
-    .filter((mark) => !REVIEW_MARKS.has(mark.type.name))
-    .map((mark) =>
-      mark.type.name === 'link' || mark.type.name === 'reference'
-        ? mark.type.name
-        : `${mark.type.name}${JSON.stringify(mark.attrs)}`,
-    )
+    .flatMap((mark) => {
+      if (REVIEW_MARKS.has(mark.type.name)) return [];
+      return mark.type.name === 'link' || mark.type.name === 'reference'
+        ? [mark.type.name]
+        : [`${mark.type.name}${JSON.stringify(mark.attrs)}`];
+    })
     .join(',');
 }
 
@@ -259,7 +259,7 @@ export function readVersionBlock(
       objectValues.push(JSON.stringify(attrsOf(inline, true)) + attrsContent(inline));
       objectNodes.push(child);
       const note: unknown = child.attrs.footnoteId;
-      objects.push(child.type.name === FOOTNOTE_MARKER && typeof note === 'string' ? note : null);
+      objects.push(child.type.name === FOOTNOTE_MARKER && isString(note) ? note : null);
     }
     if (isGeneratedRun(child)) {
       values.push(value);

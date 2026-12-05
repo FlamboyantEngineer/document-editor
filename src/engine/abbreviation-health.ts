@@ -44,6 +44,9 @@ const keyOf = (abbreviation: string) => abbreviation.trim().toLowerCase();
 /** Each entry the glossary was asked for, by id: as it gave it, or null when it has none. */
 export type GlossaryAnswer = ReadonlyMap<string, ResolvedGlossaryEntry | null>;
 
+// The glossary's answer, as `answerGlossary` sets it on a transaction.
+const isGlossaryAnswer = (value: unknown): value is GlossaryAnswer => value instanceof Map;
+
 /**
  * The document's abbreviations whose entry, as the glossary answered, is missing or archived, or
  * reads the same abbreviation, ignoring case, as another entry the document cites. An entry the
@@ -146,7 +149,8 @@ export function createAbbreviationHealth({
     state: {
       init: (_config, state) => healthOf(state.doc, new Map()),
       apply(tr, value) {
-        const answered = tr.getMeta(healthKey) as GlossaryAnswer | undefined;
+        const meta: unknown = tr.getMeta(healthKey);
+        const answered = isGlossaryAnswer(meta) ? meta : undefined;
         if (!answered && !tr.docChanged) return value;
         const answer = answered ? new Map([...value.answer, ...answered]) : value.answer;
         return healthOf(tr.doc, answer);

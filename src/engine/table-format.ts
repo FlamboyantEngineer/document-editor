@@ -17,7 +17,10 @@ import { Transform } from 'prosemirror-transform';
 import type { EditorView } from 'prosemirror-view';
 import { fillColumns } from '../model/layout/column-widths.js';
 import { rowBoxOf } from '../pagination/object-boxes.js';
+import { isElement } from '../utils/is-element.js';
+import { isNumber } from '../utils/value-guards.js';
 import type { Writable } from '../utils/writable.js';
+import { numbersOrNull } from './attr-values.js';
 import { applyHeaders, headerKey, selectedLines, tableHeaders } from './table-headers.js';
 import { MIN_ROW_HEIGHT } from './table-pointer.js';
 import { writeColumnWidths } from './table-resize.js';
@@ -76,7 +79,7 @@ function columnWidths(table: ProseMirrorNode): number[] | null {
   if (!first) return null;
   for (let index = 0; index < first.childCount; index += 1) {
     const cell = first.child(index);
-    const colwidth = cell.attrs.colwidth as number[] | null;
+    const colwidth = numbersOrNull(cell.attrs.colwidth);
     const span = Number(cell.attrs.colspan) || 1;
     if (!colwidth || colwidth.length !== span || colwidth.some((width) => !width)) return null;
     widths.push(...colwidth);
@@ -145,10 +148,10 @@ function rowHeights(state: EditorState, view: EditorView | undefined): number[] 
   const pos = found.start;
   found.node.forEach((row, offset, index) => {
     if (index < rows.from || index >= rows.to) return;
-    const set = row.firstChild?.attrs.rowHeight as number | null | undefined;
-    const dom = view?.nodeDOM(pos + offset) as Element | null | undefined;
-    const laidOut = dom?.getBoundingClientRect?.().height ?? 0;
-    heights.push(set || Math.round(laidOut));
+    const set: unknown = row.firstChild?.attrs.rowHeight;
+    const dom = view?.nodeDOM(pos + offset);
+    const laidOut = isElement(dom) ? dom.getBoundingClientRect().height : 0;
+    heights.push((isNumber(set) && set) || Math.round(laidOut));
   });
   return heights;
 }

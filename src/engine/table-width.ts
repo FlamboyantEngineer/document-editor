@@ -7,6 +7,7 @@ import { Plugin, PluginKey, type Transaction } from 'prosemirror-state';
 import { Mapping } from 'prosemirror-transform';
 import { fitColumns } from '../model/layout/column-widths.js';
 import { changedNodes } from '../utils/changed-ranges.js';
+import { numbersOrNull, stringOrNull } from './attr-values.js';
 import { writeColumnWidths } from './table-resize.js';
 import { isRemoteTransaction } from './transaction-kind.js';
 
@@ -18,7 +19,7 @@ function widthsOf(table: ProseMirrorNode): number[] | null {
   const row = table.firstChild;
   if (!row) return null;
   for (let index = 0; index < row.childCount; index += 1) {
-    const colwidth = row.child(index).attrs.colwidth as number[] | null;
+    const colwidth = numbersOrNull(row.child(index).attrs.colwidth);
     if (!colwidth?.length || colwidth.some((width) => !width)) return null;
     widths.push(...colwidth);
   }
@@ -47,9 +48,7 @@ export function createTableWidth({
       const tr = after.tr;
       changedNodes(after.doc, transactions, (node, pos) => {
         if (node.type.spec.tableRole !== 'table') return !node.isTextblock;
-        const max = maxWidth(
-          (after.doc.resolve(pos).node(1).attrs.sectionName as string | null) ?? null,
-        );
+        const max = maxWidth(stringOrNull(after.doc.resolve(pos).node(1).attrs.sectionName));
         if (!(max > 0)) return false;
         const widths = widthsOf(node);
         const total = widths?.reduce((sum, width) => sum + width, 0) ?? 0;

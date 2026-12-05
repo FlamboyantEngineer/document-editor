@@ -77,6 +77,10 @@ export type ShortcutId = keyof typeof DEFAULT_SHORTCUTS;
 /** The keys of every action, by its id. */
 export type ShortcutTable = Readonly<Record<ShortcutId, readonly string[]>>;
 
+/** Whether a name is one of the table's actions. */
+export const isShortcutId = (name: string): name is ShortcutId =>
+  Object.hasOwn(DEFAULT_SHORTCUTS, name);
+
 /** A host's remapping: an action's keys in place of the library's, none to leave it unbound. */
 export type ShortcutOverrides = Readonly<
   Partial<Record<ShortcutId, string | readonly string[] | null>>
@@ -120,12 +124,12 @@ export function resolveShortcuts(
   overrides: ShortcutOverrides = {},
   platform: ShortcutPlatform = getShortcutPlatform(),
 ): ShortcutTable {
-  const table: Record<string, readonly string[]> = { ...platformShortcuts(platform) };
+  const table: Record<ShortcutId, readonly string[]> = { ...platformShortcuts(platform) };
   for (const [id, keys] of Object.entries(overrides)) {
-    if (keys === undefined) continue;
+    if (keys === undefined || !isShortcutId(id)) continue;
     table[id] = keys === null ? [] : isString(keys) ? [keys] : keys;
   }
-  return table as ShortcutTable;
+  return table;
 }
 
 /**

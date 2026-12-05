@@ -66,23 +66,26 @@ export interface ImportWarning {
   readonly group: ImportWarningGroup;
 }
 
-const GROUPS: Readonly<Partial<Record<ImportWarningCode, ImportWarningGroup>>> = {
-  'formatting-left-out': 'skipped',
-  'contents-skipped': 'skipped',
-  'header-footer-skipped': 'skipped',
-  'section-layout-skipped': 'skipped',
-  'caption-numbered': 'applied',
-  'title-applied': 'applied',
-  'heading-numbering-applied': 'applied',
-  'table-style-applied': 'applied',
-};
+const GROUPS: ReadonlyMap<string, ImportWarningGroup> = new Map<
+  ImportWarningCode,
+  ImportWarningGroup
+>([
+  ['formatting-left-out', 'skipped'],
+  ['contents-skipped', 'skipped'],
+  ['header-footer-skipped', 'skipped'],
+  ['section-layout-skipped', 'skipped'],
+  ['caption-numbered', 'applied'],
+  ['title-applied', 'applied'],
+  ['heading-numbering-applied', 'applied'],
+  ['table-style-applied', 'applied'],
+]);
 
 /**
  * The report group a warning code belongs to; a code no group names, such as a host's own, is
  * content not imported, so a loss is never shown as a deliberate skip.
  */
 export function importWarningGroup(code: string): ImportWarningGroup {
-  return GROUPS[code as ImportWarningCode] ?? 'not-imported';
+  return GROUPS.get(code) ?? 'not-imported';
 }
 
 /** Gathers warnings, one per code and detail, counting repeats. */

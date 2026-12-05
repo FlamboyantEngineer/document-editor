@@ -1,7 +1,13 @@
 // Pasting paragraphs while suggesting (DOCE-SUGGESTIONS-1.12): more than one paragraph pasted into
 // text is suggested as a split is, the pasted paragraphs between the halves, rather than refused.
 
-import type { Fragment, Node as ProseMirrorNode, ResolvedPos, Slice } from 'prosemirror-model';
+import type {
+  Attrs,
+  Fragment,
+  Node as ProseMirrorNode,
+  ResolvedPos,
+  Slice,
+} from 'prosemirror-model';
 import { canSplit } from 'prosemirror-transform';
 import { isMissing, requireDefined } from '../utils/value-guards.js';
 import { noteCopiedStep } from './provenance.js';
@@ -234,7 +240,7 @@ function breakBlockAttrs(
     suggestionSplitKind: null,
     suggestionSplitId: null,
     suggestionBreak: breakRecord('insert', id, author),
-  } satisfies Record<string, unknown>;
+  } satisfies Attrs;
   if ('suggestionFormat' in attrs) attrs.suggestionFormat = null;
   return attrs;
 }

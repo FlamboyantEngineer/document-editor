@@ -8,7 +8,7 @@
 
 import { isHistoryTransaction } from 'prosemirror-history';
 import type { Fragment, Node as ProseMirrorNode } from 'prosemirror-model';
-import type { Transaction } from 'prosemirror-state';
+import { Transaction } from 'prosemirror-state';
 import { ReplaceStep, type Step } from 'prosemirror-transform';
 
 /** Marks a change that came from elsewhere, such as a collaborator's; out of the history. */
@@ -62,8 +62,8 @@ export function includeAppended(
   isRemote: (tr: Transaction) => boolean,
 ): (tr: Transaction) => boolean {
   return (tr) => {
-    const root = tr.getMeta('appendedTransaction') as Transaction | undefined;
-    return isRemote(tr) || (root !== undefined && isRemote(root));
+    const root: unknown = tr.getMeta('appendedTransaction');
+    return isRemote(tr) || (root instanceof Transaction && isRemote(root));
   };
 }
 

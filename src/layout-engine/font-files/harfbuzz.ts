@@ -108,12 +108,17 @@ const FEATURE_BYTES = 16;
 const FEATURE_SLOTS = 16;
 const WASM_PAGE = 65_536;
 
+/** The module's heap, once it exists. */
+interface Heap {
+  memory?: WebAssembly.Memory;
+}
+
 /**
  * The module's request to grow its heap to `size` bytes: 1 once grown, 0 when the memory cannot
  * grow (past its maximum, or the runtime refuses), so the module's allocation fails instead of an
  * exception unwinding through it.
  */
-export function heapResizer(heap: { memory?: WebAssembly.Memory }) {
+export function heapResizer(heap: Heap) {
   return (size: number) => {
     const { memory } = heap;
     if (!memory) return 0;
@@ -129,7 +134,7 @@ export function heapResizer(heap: { memory?: WebAssembly.Memory }) {
 /** Instantiates HarfBuzz from the bytes of harfbuzzjs's `harfbuzz.wasm`. */
 export async function createHarfBuzz(wasm: FontShaper): Promise<HarfBuzz> {
   // Filled once the module exists; the module asks to grow its heap only while it runs.
-  const heap: { memory?: WebAssembly.Memory } = {};
+  const heap: Heap = {};
   const env = {
     _emscripten_runtime_keepalive_clear: () => undefined,
     _abort_js: () => {
@@ -187,6 +192,12 @@ function cString(native: Exports, { u8 }: HeapViews, text: string): Pointer {
   return pointer;
 }
 
+// A shaping's features on the heap: where the array is, and how many it holds.
+interface FeatureList {
+  readonly pointer: Pointer;
+  readonly count: number;
+}
+
 // The features of a shaping, written into one shared array on the heap, rewritten when the list
 // changes, and moved to a larger array for a longer list, so no feature is dropped.
 function createFeatures(native: Exports, views: HeapViews) {
@@ -195,7 +206,7 @@ function createFeatures(native: Exports, views: HeapViews) {
   let written = '';
   let count = 0;
   return {
-    write(list: readonly string[]): { pointer: Pointer; count: number } {
+    write(list: readonly string[]): FeatureList {
       const key = list.join(',');
       if (key === written) return { pointer, count };
       if (list.length > slots) {

@@ -22,7 +22,8 @@ import {
 } from 'prosemirror-transform';
 import { identityAttributesOf } from '../model/schema/element-attributes.js';
 import { addMarkInOrder } from '../model/schema/mark-order.js';
-import { isNumber, isString } from '../utils/value-guards.js';
+import { isFields, isNumber, isString } from '../utils/value-guards.js';
+import { stringOrNull } from './attr-values.js';
 import { decideFormatChange } from './format-change-decisions.js';
 import {
   cannotRecordFormatting,
@@ -50,6 +51,9 @@ export interface BlockFormatRecord {
   readonly type: string;
   readonly attrs: Attrs;
 }
+
+const isBlockFormatRecord = (value: unknown): value is BlockFormatRecord =>
+  isFields(value) && isString(value.id) && isString(value.type);
 
 // Block attributes the pagination sets: layout, not formatting.
 const layoutAttrs = new Set(['orphanedListContinuation', 'continuationPlaceholder']);
@@ -95,9 +99,7 @@ export function blockBeforeFormatChange(
 /** A block's format record, when it has one. */
 export function blockFormatOf(node: ProseMirrorNode): BlockFormatRecord | null {
   const record: unknown = node.attrs.suggestionFormat;
-  if (!record || typeof record !== 'object') return null;
-  const { id, type } = record as Partial<BlockFormatRecord>;
-  return isString(id) && isString(type) ? (record as BlockFormatRecord) : null;
+  return isBlockFormatRecord(record) ? record : null;
 }
 
 // Whether a run or block is the writer's own suggested insertion, whose formatting is its own.
@@ -152,10 +154,12 @@ function ownRecord(
   if (!recorded.size) return null;
   const before = recordedList(run.now, recorded, schema);
   const over = overFor(own, run.marks, recorded.keys());
+  const ownId: unknown = own?.attrs.dataId;
+  const ownThread: unknown = own?.attrs.commentId;
   return formatChange.create({
-    dataId: own ? own.attrs.dataId : id,
+    dataId: own ? ownId : id,
     dataAuthor: suggesting.author,
-    commentId: own?.attrs.commentId ?? null,
+    commentId: ownThread ?? null,
     before,
     changed: [...recorded.keys()].sort(),
     over: over.size ? [...over].sort() : null,
@@ -258,7 +262,7 @@ export function suggestFormatting(
   }
   return false;
 }
-const text = (value: unknown) => (isString(value) && value ? value : null);
+const text = <V>(value: V): string | null => (isString(value) && value ? value : null);
 
 /** A node's format change parts: its run's format change marks, and its block record. */
 export function formatPartsOf(node: ProseMirrorNode) {
@@ -313,7 +317,7 @@ export function decideFormatting(
     const record = formatChangesOf(tr.doc.nodeAt(pos)?.marks ?? []).find(
       (mark) =>
         ![...decided].some((each) => each.attrs.dataId === mark.attrs.dataId) &&
-        chosen(mark.attrs.dataId as string | null, mark.attrs.commentId as string | null),
+        chosen(stringOrNull(mark.attrs.dataId), stringOrNull(mark.attrs.commentId)),
     );
     if (!record) return;
     decided.add(record);

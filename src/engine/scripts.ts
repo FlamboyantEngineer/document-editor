@@ -33,6 +33,7 @@ import { currentScriptOutputs, findStaleScripts } from './script-staleness.js';
 import {
   afterRun,
   EMPTY_SCRIPTS_STATE,
+  isScriptsMeta,
   scriptDecorations,
   scriptsKey,
   type ScriptsMeta,
@@ -318,7 +319,10 @@ export function createScripts({
     key: scriptsKey,
     state: {
       init: () => EMPTY_SCRIPTS_STATE,
-      apply: (tr, value) => afterRun(value, tr.getMeta(scriptsKey) as ScriptsMeta | undefined),
+      apply: (tr, value) => {
+        const meta: unknown = tr.getMeta(scriptsKey);
+        return afterRun(value, isScriptsMeta(meta) ? meta : undefined);
+      },
     },
     // The writer's own changes may not edit an output; a run's, an undo's and a redo's may.
     filterTransaction: (tr) =>
