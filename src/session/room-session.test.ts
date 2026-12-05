@@ -17,6 +17,7 @@ import { listPeers } from '../engine/presence.js';
 import { undoCommand } from '../engine/undo-commands.js';
 import { FULL_CAPABILITIES, READ_ONLY_CAPABILITIES } from '../host/capabilities.js';
 import { createMemoryHost, type MemoryHostOptions } from '../host/memory-host.js';
+import type { CollaborationAdapter } from '../host/session-adapters.js';
 import type { DocumentFile } from '../model/format/document-format.js';
 import { createDocumentSession, type DocumentSession } from './document-session.js';
 import { createDocumentVersions } from './versions.js';
@@ -196,6 +197,32 @@ describe('createDocumentSession in room mode', () => {
     expect(await refused.ready).toBe(false);
     expect(refused.status.get()).toMatchObject({ load: 'failed', error: { kind: 'denied' } });
     expect(refused.document.get()).toBeNull();
+  });
+
+  it('DOCE-SESSION-3.2 refuses a connection whose document is not a shared document', async () => {
+    const rooms = roomsFor().adapter('ada');
+    let closed = false;
+    const adapter: CollaborationAdapter = {
+      connect: async (documentId, options) => {
+        const connected = await rooms.connect(documentId, options);
+        if (!connected.ok) return connected;
+        const close = () => {
+          closed = true;
+          connected.value.close();
+        };
+        return { ok: true, value: { ...connected.value, doc: { content: [] }, close } };
+      },
+    };
+    const session = createDocumentSession({
+      host: { ...createMemoryHost(), collaboration: adapter },
+      documentId: 'doc',
+      mode: 'room',
+    });
+    sessions.push(session);
+    expect(await session.ready).toBe(false);
+    expect(session.status.get()).toMatchObject({ load: 'failed', error: { kind: 'unavailable' } });
+    expect(session.document.get()).toBeNull();
+    expect(closed).toBe(true);
   });
 
   it('DOCE-SESSION-3.2 fails to open a room whose document its schema cannot read', async () => {

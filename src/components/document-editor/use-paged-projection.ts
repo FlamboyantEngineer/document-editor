@@ -156,9 +156,15 @@ function hostCommit(
 // the engine's view holds the state before its own transactions.
 function onHostState(view: EditorView, host: EditorState): EditorView {
   return new Proxy(view, {
-    get: (target, key) => (key === 'state' ? host : Reflect.get(target, key)),
+    get: (target, key) => {
+      if (key === 'state') return host;
+      return isViewKey(target, key) ? target[key] : undefined;
+    },
   });
 }
+
+// Whether a property name is one a view has, its own or its class's.
+const isViewKey = (view: EditorView, key: string | symbol): key is keyof EditorView => key in view;
 
 // Where canonical transactions go and what they are shown with: the projection, the host's
 // latest state, and the engine's view as a view of the canonical state.
@@ -297,6 +303,20 @@ export function usePagedView(
 }
 
 type ViewProps = NonNullable<RichTextEngineEvents['props']>;
+type DomEventHandlers = NonNullable<ViewProps['handleDOMEvents']>;
+
+// The DOM event handlers, each seeing the canonical view.
+function canonicalEvents(
+  handlers: DomEventHandlers,
+  canonical: (view: EditorView) => EditorView,
+): DomEventHandlers {
+  const events: DomEventHandlers = {};
+  for (const name of Object.keys(handlers)) {
+    const handler = handlers[name];
+    if (handler) events[name] = (view: EditorView, event: Event) => handler(canonical(view), event);
+  }
+  return events;
+}
 
 /**
  * The editor's own view props over a projection: their handlers see the canonical view, so the
@@ -319,16 +339,7 @@ export function canonicalViewProps(
       handleDrop: (view, ...rest) => handleDrop(canonical(view), ...rest),
     }),
     ...(handleDOMEvents && {
-      handleDOMEvents: Object.fromEntries(
-        Object.entries(handleDOMEvents).map(([name, handler]) => [
-          name,
-          (view: EditorView, event: Event) =>
-            (handler as (view: EditorView, event: Event) => boolean | undefined)(
-              canonical(view),
-              event,
-            ),
-        ]),
-      ),
+      handleDOMEvents: canonicalEvents(handleDOMEvents, canonical),
     }),
   };
 }

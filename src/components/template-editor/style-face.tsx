@@ -19,7 +19,7 @@ import {
   PropertyStripCell,
 } from '@flamboyantengineer/ui-components/property-panel';
 import { SegmentedChoice } from '@flamboyantengineer/ui-components/segmented-choice';
-import { isBoolean, isNumber, isString } from '../../utils/value-guards.js';
+import { isBoolean, isNumber, isString, type JsonValue } from '../../utils/value-guards.js';
 import { Field, type StyleScope, styleValue } from './style-fields.js';
 
 // A face toggle that cycles inherited, on, off and inherited again; while inherited it shows the
@@ -36,8 +36,8 @@ function FaceToggle({
   name: string;
   label: string;
   icon: IconSource;
-  read: (value: unknown) => boolean | null;
-  write: (on: boolean) => unknown;
+  read: (value: JsonValue | undefined) => boolean | null;
+  write: (on: boolean) => JsonValue;
 }) {
   const value = styleValue(scope, [name]);
   const own = read(value.own);
@@ -57,8 +57,8 @@ function FaceToggle({
   );
 }
 
-const asFlag = (value: unknown) => (isBoolean(value) ? value : null);
-const asBold = (value: unknown) => (isNumber(value) ? value >= 600 : null);
+const asFlag = (value: JsonValue | undefined) => (isBoolean(value) ? value : null);
+const asBold = (value: JsonValue | undefined) => (isNumber(value) ? value >= 600 : null);
 
 /** The weight and slant toggles, and the underline one unless left out. */
 export function FaceToggles({

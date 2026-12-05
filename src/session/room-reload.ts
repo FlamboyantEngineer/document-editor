@@ -1,3 +1,4 @@
+import type { Doc } from '@y/y';
 import type { EditorState } from 'prosemirror-state';
 import type { HostError, SavedState } from '../host/adapters.js';
 import type { EditorCapabilities } from '../host/capabilities.js';
@@ -17,7 +18,7 @@ interface ReloadingRoom {
   room: OpenedRoom;
   binding: RoomBinding;
   previous: SessionDocument;
-  reload: RoomReload;
+  reload: RoomReload<Doc>;
 }
 
 const isCurrentReload = ({ run, room, binding }: ReloadingRoom) =>
@@ -134,7 +135,7 @@ function followReloadTemplate(context: ReloadingRoom) {
 }
 
 /** Rebinds a refused change's replacement content and template together (DOCE-SESSION-3.11). */
-export function reloadRoom(run: RoomRun, room: OpenedRoom, reload: RoomReload) {
+export function reloadRoom(run: RoomRun, room: OpenedRoom, reload: RoomReload<Doc>) {
   const previous = run.stores.document.get();
   if (run.signal.aborted || run.current.room !== room || !previous) return;
   run.current.stopPin();
@@ -142,7 +143,7 @@ export function reloadRoom(run: RoomRun, room: OpenedRoom, reload: RoomReload) {
   const binding = room.rebind(reload.doc);
   room.binding = binding;
   // Read now, while the previous document still holds the refused text; written once shown.
-  const refused = binding.refused(reload.previous, reload.refused);
+  const refused = binding.refused(reload);
   if (refused) room.refusedTyping.pending.push(refused);
   void run.drafts.start(room, null);
   followReloadTemplate({ run, room, binding, previous, reload });

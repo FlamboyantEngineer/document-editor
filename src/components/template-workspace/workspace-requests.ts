@@ -70,11 +70,26 @@ function settle(core: WorkspaceCore, saved: Saved, isCurrent: () => boolean) {
   core.setProblem(null);
 }
 
-export function report(core: Pick<WorkspaceCore, 'setProblem'>, error: unknown) {
+export function report<E>(core: Pick<WorkspaceCore, 'setProblem'>, error: E) {
   core.setProblem({
     kind: 'failed',
     message: error instanceof Error ? error.message : String(error),
   });
+}
+
+// A version's template; a failed load is reported and rethrown while it is current, and null once
+// the reader moved on.
+async function versionTemplate<T>(
+  core: WorkspaceCore,
+  request: Promise<HostResult<{ template: T }>>,
+  isCurrent: () => boolean,
+): Promise<T | null> {
+  try {
+    return (await reported(core, request, isCurrent)).template;
+  } catch (error) {
+    if (isCurrent()) throw error;
+    return null;
+  }
 }
 
 // The value of a store request; a failure is reported while its template is open, and rethrown.
@@ -210,12 +225,7 @@ export function workspaceRequests(core: WorkspaceCore) {
       const navigation = core.beginNavigation();
       const sameTemplate = opened.tag();
       const isCurrent = () => !navigation.aborted && sameTemplate();
-      const { template } = await reported(core, store.load(id, { revision }), isCurrent).catch(
-        (error: unknown) => {
-          if (isCurrent()) throw error;
-          return { template: null };
-        },
-      );
+      const template = await versionTemplate(core, store.load(id, { revision }), isCurrent);
       if (!template || !isCurrent()) return;
       opened.update((open) => open && { ...open, draft: { ...template, id } });
       clear(core);

@@ -28,6 +28,7 @@ import {
   samePin,
 } from './open-document.js';
 import { createPendingEdits } from './pending-edits.js';
+import { storePause } from './room-pause.js';
 import { followSession, withCapabilities } from './session-follow.js';
 import type { SessionStatus } from './status.js';
 import { createStoreRefresh } from './store-refresh.js';
@@ -194,24 +195,11 @@ function commitState(
 ) {
   const shown = document.get();
   if (!shown) return;
-  const state = typeof update === 'function' ? update(shown.state) : update;
+  const state = update instanceof EditorState ? update : update(shown.state);
   if (state === shown.state) return;
   document.set({ ...shown, state });
   if (state.doc !== shown.state.doc) saving?.changed(state.doc, shown.pin);
 }
-
-// A stored document has no live connection to leave: stepping away keeps what is unsaved
-// (DOCE-SESSION-3.10).
-const storePause = (
-  session: () => DocumentSession,
-  signal: AbortSignal,
-): Pick<DocumentSession, 'suspend' | 'resume'> => ({
-  suspend: () =>
-    session()
-      .flush()
-      .then(() => undefined),
-  resume: () => Promise.resolve(!signal.aborted),
-});
 
 interface StoreLoad {
   signal: AbortSignal;
@@ -299,7 +287,11 @@ export function createStoreSession(options: DocumentSessionOptions): DocumentSes
     get author() {
       return options.host.identity.currentPerson().id;
     },
-    ...{ status, document, conflicts, connection: stores.connection, reloads: stores.reloads },
+    status,
+    document,
+    conflicts,
+    connection: stores.connection,
+    reloads: stores.reloads,
     ready: controller.signal.aborted
       ? Promise.resolve(false)
       : loadStore({ ...options, schema }, stores, {

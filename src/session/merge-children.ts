@@ -11,7 +11,7 @@ const textblockContainers = new Set(['column', 'tableCell', 'tableHeader']);
 
 /** Rebuilds a container after merging its children, keeping the required document structure. */
 export function withMergedChildren(
-  value: StoredNode | StoredSection,
+  value: StoredNode | Omit<StoredNode, 'content'> | Omit<StoredSection, 'content'>,
   children: StoredNode[],
 ): StoredNode | StoredSection | null {
   if (!('type' in value)) return { ...value, content: children };

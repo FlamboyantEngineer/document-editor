@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
+import type { JsonValue } from '../../utils/value-guards.js';
 import { SettingControl } from './setting-controls.js';
 import { TemplateDrafts, useTemplateDraft, useTextDraft } from './setting-drafts.js';
 import { setting, type SettingKind } from './template-settings.js';
@@ -16,9 +17,9 @@ function KindField({
   validity = [],
 }: {
   kind: SettingKind;
-  start?: unknown;
-  inherited?: unknown;
-  changes: unknown[];
+  start?: JsonValue | undefined;
+  inherited?: JsonValue | undefined;
+  changes: JsonValue[];
   validity?: string[];
 }) {
   const [value, setValue] = useState(start);
@@ -42,7 +43,7 @@ function KindField({
 describe('lengths', () => {
   it('DOCE-TEMPLATE-EDITOR-1.13 reads a number alone as pixels, on Enter', async () => {
     const user = userEvent.setup();
-    const changes: unknown[] = [];
+    const changes: JsonValue[] = [];
     render(<KindField kind={{ type: 'length' }} changes={changes} />);
     const field = screen.getByRole('textbox', { name: 'Value' });
     await user.type(field, '24');
@@ -58,7 +59,7 @@ describe('lengths', () => {
 
   it('DOCE-TEMPLATE-EDITOR-1.13 says why a typed length is not one, never commits it, and reports it until reverted', async () => {
     const user = userEvent.setup();
-    const changes: unknown[] = [];
+    const changes: JsonValue[] = [];
     const validity: string[] = [];
     render(
       <KindField kind={{ type: 'length' }} start="6pt" changes={changes} validity={validity} />,
@@ -83,7 +84,7 @@ describe('lengths', () => {
 describe('numbers', () => {
   it('DOCE-TEMPLATE-EDITOR-1.13 keeps a size in points as typed, past hundredths and past 400', async () => {
     const user = userEvent.setup();
-    const changes: unknown[] = [];
+    const changes: JsonValue[] = [];
     render(<KindField kind={{ type: 'points' }} changes={changes} />);
     const field = screen.getByRole('textbox', { name: 'Value' });
     await user.type(field, '10.25');
@@ -96,7 +97,7 @@ describe('numbers', () => {
 
   it('DOCE-TEMPLATE-EDITOR-1.13 keeps a decimal as typed and takes no number below its least', async () => {
     const user = userEvent.setup();
-    const changes: unknown[] = [];
+    const changes: JsonValue[] = [];
     render(<KindField kind={{ type: 'number', min: 0 }} start={1.5} changes={changes} />);
     const field = screen.getByRole('textbox', { name: 'Value' });
     await user.clear(field);
@@ -113,7 +114,7 @@ describe('numbers', () => {
 describe('yes or no', () => {
   it('DOCE-TEMPLATE-EDITOR-1.13 is a switch captioned with what it inherits, then on, off and inherited again', async () => {
     const user = userEvent.setup();
-    const changes: unknown[] = [];
+    const changes: JsonValue[] = [];
     render(<KindField kind={{ type: 'boolean' }} inherited={true} changes={changes} />);
     const toggle = screen.getByRole('switch', { name: 'Value' });
     expect(screen.getByText('Inherited: On')).toBeInTheDocument();
