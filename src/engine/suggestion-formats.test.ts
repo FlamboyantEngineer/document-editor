@@ -54,7 +54,9 @@ const word = (state: EditorState) => {
   return select(state, from, from + 'blue'.length);
 };
 const formatsBy = (state: EditorState) =>
-  Object.fromEntries(listSuggestions(state.doc).map((each) => [each.author, each.formats]));
+  Object.fromEntries(
+    listSuggestions(state.doc).map(({ author, formats }) => [String(author), formats] as const),
+  );
 
 describe('what a formatting suggestion changes', () => {
   it('DOCE-COMMENTS-2.49 names each type a format change adds or removes, beside and over another writer’s', () => {

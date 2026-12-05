@@ -165,9 +165,7 @@ export function bindRoom(doc: Doc, options: RoomBindingOptions): RoomBinding {
       });
     },
     refused: (reload) =>
-      readRefused(reload.previous, reload.refused, (other) =>
-        readContent(schema, resolveRoomScope(other, scope).content),
-      ),
+      readRefused(reload, (other) => readContent(schema, resolveRoomScope(other, scope).content)),
     plugins: [
       ...presencePlugins({
         ...options,

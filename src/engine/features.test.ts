@@ -16,7 +16,9 @@ const TEMPLATE: TemplateFile = { formatVersion: 1, id: 'sample' };
  * made without a key `plugin$`, so the count is left out.
  */
 const keysOf = (plugins: readonly Plugin[]) =>
-  plugins.map((plugin) => stringOrNull(Object.getOwnPropertyDescriptor(plugin, 'key')?.value)?.replace(/\$\d*$/, ''));
+  plugins.map((plugin) =>
+    stringOrNull(Object.getOwnPropertyDescriptor(plugin, 'key')?.value)?.replace(/\$\d*$/, ''),
+  );
 
 const EDITING_KEYS = [
   'history',

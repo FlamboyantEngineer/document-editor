@@ -180,10 +180,11 @@ describe('portable comment targets', () => {
     expect(typed && commentAnchors(typed)[0]?.text).toBe('blue sky Gamma');
     const plugin = expectPresent(typed?.plugins[0]);
     const set = typed && plugin.props.decorations?.call(plugin, typed);
-    expect((set instanceof DecorationSet ? set.find() : undefined)?.map((each) => typed?.doc.textBetween(each.from, each.to))).toEqual([
-      'blue sky',
-      'Gamma',
-    ]);
+    expect(
+      (set instanceof DecorationSet ? set.find() : undefined)?.map((each) =>
+        typed?.doc.textBetween(each.from, each.to),
+      ),
+    ).toEqual(['blue sky', 'Gamma']);
     // A mark anchoring the thread takes over from its placed anchor.
     const marked = typed && run(typed, reanchorThread('t1', TARGET));
     expect(marked && commentAnchors(marked)).toHaveLength(1);

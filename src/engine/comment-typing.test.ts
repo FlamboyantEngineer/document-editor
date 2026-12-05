@@ -182,8 +182,8 @@ describe('typing over commented text', () => {
     expect(covers()).toEqual([{ from: at, to: at + 1 }]);
     run(view, setCommentState('t1', 'deleted'));
     expect(listCommentAnchors(view.state.doc)).toEqual([]);
-    expect(view.state.doc.nodeAt(at)?.marks.map((mark) => mark.attrs.commentState)).toEqual([
-      'deleted',
+    expect(view.state.doc.nodeAt(at)?.marks.map((mark) => mark.attrs)).toMatchObject([
+      { commentState: 'deleted' },
     ]);
     run(view, setCommentState('t1', 'open'));
     run(view, removeCommentAnchor('t1'));

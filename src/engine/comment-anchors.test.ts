@@ -149,7 +149,11 @@ describe('comment anchor index', () => {
     const plugin = expectPresent(state.plugins[0]);
     const decorations = (at: number) => {
       const set = plugin.props.decorations?.call(plugin, caret(at));
-      return (set instanceof DecorationSet ? set.find() : []).map((each) => [each.from, each.to, decorationAttrs(each)]);
+      return (set instanceof DecorationSet ? set.find() : []).map((each) => [
+        each.from,
+        each.to,
+        decorationAttrs(each),
+      ]);
     };
     const two = positionOf(doc, 'two');
     expect(decorations(two + 1)).toEqual([[two, two + 3, { 'data-comment-active': 'true' }]]);

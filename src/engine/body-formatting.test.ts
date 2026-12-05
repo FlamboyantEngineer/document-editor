@@ -159,8 +159,8 @@ describe('DOCE-EDITING-2.6 formatting selected page bodies', () => {
     for (const check of [true, false]) {
       const after = run(start, check ? toggleChecklist(bullets) : wrapInListAndJoin(bullets));
       expect(bodies(after).map((node) => node.type.name)).toEqual(['bullet_list', 'bullet_list']);
-      expect(bodies(after).map((node) => node.child(0).attrs.checked)).toEqual(
-        check ? [false, false] : [null, null],
+      expect(bodies(after).map((node) => node.child(0).attrs)).toMatchObject(
+        check ? [{ checked: false }, { checked: false }] : [{ checked: null }, { checked: null }],
       );
       expect(chrome(after)).toEqual(chrome(start));
       if (check) {
