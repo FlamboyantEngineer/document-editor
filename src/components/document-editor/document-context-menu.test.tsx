@@ -14,7 +14,7 @@ import { createSectionTextSelection } from '../../engine/section-text-selection.
 import { readDocumentFile, type TemplateFile } from '../../model/index.js';
 import { readDomSelection } from '../../utils/dom-selection.js';
 import { isFunction } from '../../utils/value-guards.js';
-import type { ContextMenuProvider } from './context-providers.js';
+import type { ContextMenuProvider, DocumentContextMenuOptions } from './context-providers.js';
 import type { ContextTarget } from './context-target.js';
 import { EditorModal, type HostDialogProps } from './dialog-parts.js';
 import { DocumentEditor, type DocumentEditorProps } from './document-editor.js';
@@ -276,11 +276,11 @@ describe('DocumentContextMenu', () => {
   it('DOCE-EDITOR-3.4 ends a script block’s menu with adding a paragraph before or after it, then deleting it', async () => {
     const user = userEvent.setup();
     const handleRef = createRef<DocumentEditorHandle>();
-    const arrange = vi.fn((groups: readonly { id: string }[], target: { kind: string }) => {
+    const arrange = vi.fn<NonNullable<DocumentContextMenuOptions['arrange']>>((groups, target) => {
       expect(target.kind).toBe('script');
       return groups;
     });
-    render(<Harness handleRef={handleRef} contextMenu={{ arrange: arrange as never }} />);
+    render(<Harness handleRef={handleRef} contextMenu={{ arrange }} />);
     await user.click(screen.getByRole('textbox', { name: 'Report' }));
     act(() => {
       handleRef.current?.run((state, dispatch) => {
@@ -503,18 +503,19 @@ function textAt(state: EditorState, text: string) {
   return at;
 }
 
-// A document of one table, the caret in its first body cell.
+// A stored table cell of one paragraph of text.
+const tableCell = (text: string) => ({
+  type: 'tableCell',
+  content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+});
+
 // A table, or one an embed holds, with the caret in a body cell.
 function tableState(embedded = false) {
-  const cell = (text: string) => ({
-    type: 'tableCell',
-    content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
-  });
   const table = {
     type: 'table',
     content: [
-      { type: 'tableRow', content: [cell('Part'), cell('Count')] },
-      { type: 'tableRow', content: [cell('Pump'), cell('2')] },
+      { type: 'tableRow', content: [tableCell('Part'), tableCell('Count')] },
+      { type: 'tableRow', content: [tableCell('Pump'), tableCell('2')] },
     ],
   };
   const attrs = { id: 'e0000001', kind: 'data-set', source: 'set-7', label: 'Set 7' };
