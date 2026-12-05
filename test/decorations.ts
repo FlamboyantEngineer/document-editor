@@ -1,6 +1,6 @@
+import { Node as ProseMirrorNode } from 'prosemirror-model';
 // What a decoration draws, read for tests from ProseMirror's internal decoration type: the
 // attributes of an inline or node decoration and the element a widget's `toDOM` makes.
-
 import type { Decoration } from 'prosemirror-view';
 import type { DomAttributes } from '../src/model/index.js';
 import { isFields, isFunction, isString } from '../src/utils/value-guards.js';
@@ -36,3 +36,7 @@ export function widgetElement<V>(decoration: Decoration, view: V): Element {
   if (!isDrawWidget(toDOM)) throw new Error('expected a widget decoration');
   return expectInstance(toDOM(view), Element);
 }
+
+/** Whether a decoration's spec value is a document node, such as a deleted block a widget draws. */
+export const isProseMirrorNode = (value: unknown): value is ProseMirrorNode =>
+  value instanceof ProseMirrorNode;

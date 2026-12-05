@@ -1,9 +1,11 @@
 import { EditorState, type Plugin } from 'prosemirror-state';
 import { DecorationSet } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
-import { decorationAttrs } from '../../test/decorations.js';
+import { decorationAttrs, decorationAttrsIfAny } from '../../test/decorations.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
+import { specValue } from './decoration-spec.js';
 import { markDerived, markRemote, markSystemChange } from './transaction-kind.js';
 import {
   createVersionChanges,
@@ -106,11 +108,8 @@ function shownBy(state: EditorState) {
   const set = plugin?.props.decorations?.call(plugin, state);
   const decorations = set instanceof DecorationSet ? set.find() : [];
   const marks = decorations.map((decoration) => {
-    const { type, spec } = decoration as unknown as {
-      type: { attrs?: Record<string, string> };
-      spec: { key?: string };
-    };
-    return `${String(decoration.from)}-${String(decoration.to)} ${JSON.stringify(type.attrs ?? spec.key)}`;
+    const shown = decorationAttrsIfAny(decoration) ?? specValue(decoration, 'key', isString);
+    return `${String(decoration.from)}-${String(decoration.to)} ${JSON.stringify(shown)}`;
   });
   return { changes: versionChanges(state), decorations: marks.sort() };
 }

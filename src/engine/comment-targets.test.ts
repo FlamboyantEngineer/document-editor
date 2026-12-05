@@ -1,6 +1,6 @@
 import type { Node } from 'prosemirror-model';
 import { type Command, EditorState, TextSelection } from 'prosemirror-state';
-import type { DecorationSet } from 'prosemirror-view';
+import { DecorationSet } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { expectPresent } from '../../test/narrowing.js';
@@ -179,8 +179,8 @@ describe('portable comment targets', () => {
     const typed = placed?.apply(placed.tr.insertText('Very ', positionOf(placed.doc, 'Alpha')));
     expect(typed && commentAnchors(typed)[0]?.text).toBe('blue sky Gamma');
     const plugin = expectPresent(typed?.plugins[0]);
-    const set = typed && (plugin.props.decorations?.call(plugin, typed) as DecorationSet | null);
-    expect(set?.find().map((each) => typed?.doc.textBetween(each.from, each.to))).toEqual([
+    const set = typed && plugin.props.decorations?.call(plugin, typed);
+    expect((set instanceof DecorationSet ? set.find() : undefined)?.map((each) => typed?.doc.textBetween(each.from, each.to))).toEqual([
       'blue sky',
       'Gamma',
     ]);
