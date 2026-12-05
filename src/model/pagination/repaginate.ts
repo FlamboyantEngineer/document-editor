@@ -9,7 +9,7 @@ import { FRAGMENT_RULES, type FragmentRules } from './fragments.js';
 import { invertPageJoin } from './page-moves.js';
 import { joinSectionPages } from './page-transform.js';
 
-function sameValue(left: unknown, right: unknown): boolean {
+function sameValue<V>(left: V, right: V): boolean {
   if (left === right) return true;
   if (!left || !right || typeof left !== 'object' || typeof right !== 'object') return false;
   return JSON.stringify(left) === JSON.stringify(right);

@@ -58,7 +58,7 @@ function canonical(value: unknown): string {
   return `{${entries.map(([key, each]) => `${JSON.stringify(key)}:${canonical(each)}`).join(',')}}`;
 }
 
-const sameValue = (a: unknown, b: unknown): boolean => canonical(a) === canonical(b);
+const sameValue = <V>(a: V, b: V): boolean => canonical(a) === canonical(b);
 
 // The item holding a client's clock, when the document has it as an item.
 function itemAt(doc: Doc, client: number, clock: number): Item | null {

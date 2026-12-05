@@ -7,7 +7,7 @@
 import { isString } from '../../../utils/value-guards.js';
 import { SIGNATURE_DRAWING } from '../../pagination/signature-size.js';
 import { type ImageSize, imageSizeOf, wholeSize } from '../../schema/image-size.js';
-import { type SignatureVector, signatureSvgMarkup } from '../../signature-vector.js';
+import { signatureSvgMarkup,type SignatureVector } from '../../signature-vector.js';
 import type { StoredNode } from '../document-format.js';
 import { assetAddress } from '../writer-values.js';
 import { escapeXml } from './word-xml.js';
