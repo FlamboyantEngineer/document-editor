@@ -1,4 +1,5 @@
 import type { Mark } from 'prosemirror-model';
+import { isString } from '../utils/value-guards.js';
 import {
   canChangeFormatChanges,
   type FormatChangeOptions,
@@ -45,7 +46,10 @@ function hasAuthenticAdditions(
 
 const named = (marks: readonly Mark[], name: string) =>
   marks.find((mark) => mark.type.name === name);
-const sessionOf = (mark: Mark): unknown => mark.attrs.dataAiSession || null;
+const sessionOf = (mark: Mark): string | null => {
+  const session: unknown = mark.attrs.dataAiSession;
+  return isString(session) && session !== '' ? session : null;
+};
 
 // What accepting an insertion may do to its text's contributor: leave it, name the suggester where
 // none is named, or credit generated text (a contributor naming a session) to the writer who

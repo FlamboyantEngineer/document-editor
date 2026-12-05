@@ -1,4 +1,4 @@
-import type { Doc, IdSet, Transaction } from '@y/y';
+import { type Doc, type IdSet, type Transaction, Type } from '@y/y';
 import type { Node, Schema } from 'prosemirror-model';
 import { hasGuardAnchors } from './guard-anchors.js';
 import { checkReading } from './guard-check.js';
@@ -12,10 +12,16 @@ import { createGuardDecisions, type TakenSuggestions } from './guard-decisions.j
 import { hasElementIdFault } from './guard-element-ids.js';
 import type { GuardPositions } from './guard-positions.js';
 import { hasGuardedShape } from './guard-shape.js';
-import { type GuardSnapshot, readGuardRecords, watchGuardSnapshots } from './guard-snapshots.js';
+import {
+  type GuardReplay,
+  type GuardSnapshot,
+  readGuardRecords,
+  watchGuardSnapshots,
+} from './guard-snapshots.js';
 import { laysOthersSuggestion } from './guard-suggestion-runs.js';
 import { typesWithoutMerging } from './guard-taken-typing.js';
 import { withdrawsOwnTextMeanwhile } from './guard-withdrawals.js';
+import { replayChange } from './replay.js';
 import { resolveRoomScope, type RoomScope } from './room-scope.js';
 
 /** Authoritative server admission attached to a candidate already applied to the server's shadow. */
@@ -158,15 +164,35 @@ function allowedChange(
   return isCrossedCommentChange(comments) ? 'conflict' : false;
 }
 
+// Whether every shared type a transaction changed lies in one of the `allowed` top-level types.
+function changesOnly(transaction: Transaction, allowed: ReadonlySet<Type>): boolean {
+  for (const changed of transaction.changed.keys()) {
+    if (!(changed instanceof Type)) return false;
+    let root = changed;
+    while (root.parent instanceof Type) root = root.parent;
+    if (!allowed.has(root)) return false;
+  }
+  return true;
+}
+
 /** Validates candidates on a persistent server-owned shadow before broadcast or persistence. */
 export function openRoomChangeGuard(shadow: Doc, options: RoomChangeGuardOptions): RoomChangeGuard {
+  return openGuardWith(shadow, options, replayChange);
+}
+
+/** `openRoomChangeGuard`, its kept readings replayed by `replay`. */
+export function openGuardWith(
+  shadow: Doc,
+  options: RoomChangeGuardOptions,
+  replay: GuardReplay,
+): RoomChangeGuard {
   const scopes = (options.scopes ?? [options.scope]).map((scope) =>
     resolveRoomScope(shadow, scope),
   );
   const allowed = new Set(scopes.flatMap((scope) => [scope.content, scope.meta, scope.comments]));
   const empty = options.schema.topNodeType.createAndFill();
   if (!empty) throw new Error('The schema cannot create a neutral document.');
-  const snapshots = watchGuardSnapshots(shadow, { scopes, schema: options.schema });
+  const snapshots = watchGuardSnapshots(shadow, { scopes, schema: options.schema, replay });
   // What each writer's admitted changes took away, which they may bring back (DOCE-COLLAB-7.7).
   const decisions = createGuardDecisions();
   let destroyed = false;
@@ -174,32 +200,30 @@ export function openRoomChangeGuard(shadow: Doc, options: RoomChangeGuardOptions
     check(change) {
       if (destroyed) return false;
       try {
-        for (let root of change.transaction.changed.keys()) {
-          while (root.parent) root = root.parent;
-          if (!allowed.has(root)) return false;
-        }
+        if (!changesOnly(change.transaction, allowed)) return false;
         if (!hasGuardedShape(change.transaction, { scopes, schema: options.schema })) return false;
         const before = snapshots.before(change.transaction);
         if (!before) return false;
         const permissions = options.permissions(change.actor, change.capabilities);
         const author = options.authorOf ? options.authorOf(change.actor) : change.actor.id;
-        const answers = before.map((snapshot) =>
-          checkSnapshot(snapshot, {
-            snapshots,
-            empty,
-            actor: change.actor.id,
-            author,
-            permissions,
-            taken: decisions.takenBy(change.actor.id),
-            inserted: change.transaction.insertSet,
-          }),
+        const answers = new Set(
+          before.map((snapshot) =>
+            checkSnapshot(snapshot, {
+              snapshots,
+              empty,
+              actor: change.actor.id,
+              author,
+              permissions,
+              taken: decisions.takenBy(change.actor.id),
+              inserted: change.transaction.insertSet,
+            }),
+          ),
         );
         // Typing beside one's own text while another writer's change takes it away, or inside text
         // another writer suggests deleting meanwhile, does not merge; the writer had the right to it
         // (DOCE-COLLAB-7.4).
-        if (answers.includes(false))
-          return typesWithoutMerging(change.transaction) ? 'conflict' : false;
-        if (answers.includes('conflict')) return 'conflict';
+        if (answers.has(false)) return typesWithoutMerging(change.transaction) ? 'conflict' : false;
+        if (answers.has('conflict')) return 'conflict';
         for (const snapshot of before) {
           const after = snapshots.content(snapshot.scope) ?? empty;
           decisions.record(change.actor.id, { before: snapshot.content ?? empty, after, author });

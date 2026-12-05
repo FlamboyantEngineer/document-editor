@@ -2,7 +2,7 @@
 // (DOCE-COLLAB-6.6, DOCE-SUGGESTIONS-1.5): a footnote is suggested by its marker, and its entry
 // follows the marker, so the entry comes with a marker suggested in the change and goes with one.
 
-import type { Node } from 'prosemirror-model';
+import type { Attrs, Node } from 'prosemirror-model';
 import { isString } from '../utils/value-guards.js';
 import { readOncePerNode } from './node-readings.js';
 
@@ -20,7 +20,7 @@ const footnoteIdOf = (node: Node): string | null => {
 // The attributes of the insertion a marker is in: its own mark, or the nearest block around it
 // suggested as an insertion whole, as a table another writer typed a footnote into, whose
 // withdrawal or rejection takes the marker, and so its entry, with it.
-function insertionOf(doc: Node, node: Node, pos: number): Readonly<Record<string, unknown>> | null {
+function insertionOf(doc: Node, node: Node, pos: number): Attrs | null {
   const mark = node.marks.find((each) => each.type.name === 'insertion');
   if (mark) return mark.attrs;
   const $pos = doc.resolve(pos);

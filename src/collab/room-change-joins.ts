@@ -2,16 +2,23 @@
 // one element, and which read as one text with a block a join or split changes.
 
 import type { Node } from 'prosemirror-model';
-import { requireDefined } from '../utils/value-guards.js';
+import { isString, requireDefined } from '../utils/value-guards.js';
 
-const idOf = (node: Node): unknown => node.attrs.dataId ?? null;
+const idOf = (node: Node): string | null => {
+  const id: unknown = node.attrs.dataId;
+  return isString(id) ? id : null;
+};
 
 /** Whether two blocks are one element: of one type, with one element id. */
 export const isSameElement = (a: Node, b: Node): boolean =>
   a.type === b.type && idOf(a) !== null && idOf(a) === idOf(b);
 
-const splitOf = (node: Node, kind: string): unknown =>
-  node.attrs.suggestionSplitKind === kind ? node.attrs.suggestionSplitId : undefined;
+// The split id of a block suggested as `kind`: null where it names none; undefined for another block.
+function splitOf(node: Node, kind: string): string | null | undefined {
+  if (node.attrs.suggestionSplitKind !== kind) return undefined;
+  const id: unknown = node.attrs.suggestionSplitId;
+  return isString(id) ? id : null;
+}
 
 // How many blocks right before a join's copy are, struck by that join, the blocks that stood right
 // after its copy before the change, in their order.

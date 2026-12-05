@@ -8,7 +8,7 @@ import {
   Type,
 } from '@y/y';
 import { $insertOp, $textOp } from 'lib0/delta';
-import type { NodeType, Schema } from 'prosemirror-model';
+import type { Attrs, NodeType, Schema } from 'prosemirror-model';
 import { FRAGMENT_RULES } from '../model/pagination/fragments.js';
 import { COLUMN_ATTR, COLUMNS_ATTR } from '../model/table-columns.js';
 import { type Fields, isFields, isObject, isString } from '../utils/value-guards.js';
@@ -70,18 +70,18 @@ function hasKnownSplit(type: Type): boolean {
 // continued from an earlier page, a continued container's placeholder, and a later part's caption
 // text. A room holds the document whole, so each holds its whole value there; another would draw a
 // block as a part of one, or a caption with text that is not its own.
-const WHOLE_ANY: Readonly<Record<string, unknown>> = {
+const WHOLE_ANY: Readonly<Attrs> = {
   splitPartIndex: null,
   orphanedListContinuation: false,
   continuationPlaceholder: false,
 };
-const WHOLE_OWN = new Map<string, Readonly<Record<string, unknown>>>([
+const WHOLE_OWN = new Map<string, Readonly<Attrs>>([
   ['table_caption', { continuedText: null }],
   ['code_caption', { continuedText: null }],
 ]);
 
 /** Each attribute only the pages set on a node type, with its value when the node is whole. */
-export function wholeValuesOf(name: string): Readonly<Record<string, unknown>> {
+export function wholeValuesOf(name: string): Readonly<Attrs> {
   return { ...WHOLE_ANY, ...FRAGMENT_RULES[name]?.whole, ...WHOLE_OWN.get(name) };
 }
 
@@ -294,11 +294,12 @@ export function hasGuardedShape(
   });
   if (unplaced) return false;
   for (const type of transaction.changed.keys()) {
+    if (!(type instanceof Type)) continue;
     let root = type;
-    while (root.parent) root = root.parent;
+    while (root.parent instanceof Type) root = root.parent;
     const scope = options.scopes.find((candidate) => candidate.content === root);
     // A type the change deleted holds nothing any more: a deleted marker keeps no attribute.
-    if (type._item?.deleted) continue;
+    if (type._item instanceof Item && type._item.deleted) continue;
     if (scope && !hasKnownContent(type, { schema: options.schema, root, fresh })) return false;
   }
   return placedCells(transaction).every((cell) => isPlacedCell(cell, transaction));
