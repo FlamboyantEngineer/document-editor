@@ -135,7 +135,7 @@ export function bindRoom(shared: unknown, options: RoomBindingOptions): RoomBind
       doc.transact(() => {
         if (held) {
           const tables = tablesOf(scope.content);
-          scope.content.applyDelta(diffNodes(held, state.doc, { tables }) as never);
+          scope.content.applyDelta(diffNodes(held, state.doc, { tables }));
         } else writeContent(scope.content, state.doc);
       });
     },
@@ -158,9 +158,7 @@ export function bindRoom(shared: unknown, options: RoomBindingOptions): RoomBind
       doc.transact(() => {
         meta.setAttr(TEMPLATE_ATTR, pin as never);
         if (held && moved && !moved.eq(held)) {
-          scope.content.applyDelta(
-            diffNodes(held, moved, { tables: tablesOf(scope.content) }) as never,
-          );
+          scope.content.applyDelta(diffNodes(held, moved, { tables: tablesOf(scope.content) }));
         }
       }, origin);
     },

@@ -84,7 +84,7 @@ function settleShapes(schema: Schema, type: Type): void {
     change.retain(start - at).modify(done);
     at = start + 1;
   });
-  if (at > 0) type.applyDelta(change.done() as never);
+  if (at > 0) type.applyDelta(change.done());
 }
 
 function settleFlow(schema: Schema, type: Type, node: NodeType): void {
@@ -92,7 +92,7 @@ function settleFlow(schema: Schema, type: Type, node: NodeType): void {
     const change = createDelta();
     if (at > 0) change.retain(at);
     change.insert([marker]);
-    type.applyDelta(change.done() as never);
+    type.applyDelta(change.done());
   }
   settleShapes(schema, type);
 }
