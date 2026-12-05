@@ -32,7 +32,7 @@ export { type DocumentFormatError, isDocumentFormatError } from './document-form
 type Attrs = Record<string, unknown>;
 
 // A pin is absent, or an id with an optional revision.
-function checkTemplatePin(pin: unknown): void {
+function checkTemplatePin({ template: pin }: Attrs): void {
   if (pin === null || pin === undefined) return;
   const valid =
     isRecord(pin) &&
@@ -80,8 +80,9 @@ function schemaNode(schema: Schema, name: string): NodeType {
   return type;
 }
 
-function readSection(stored: unknown, at: Located): ProseMirrorNode | null {
-  if (!isRecord(stored)) {
+// A stored section; null, reported, for a value that is not a record.
+function readSection(stored: Attrs | null, at: Located): ProseMirrorNode | null {
+  if (!stored) {
     report(at, 'a section must be an object');
     return null;
   }
@@ -112,13 +113,13 @@ const FILE_KEYS = new Set([
   'sections',
 ]);
 const SECTION_KEYS = new Set(['id', 'name', 'editable', 'header', 'footer', 'content']);
-const region = (value: unknown) =>
+const isRegion = (value: unknown): value is Attrs =>
   isRecord(value) && (isMissing(value.content) || Array.isArray(value.content));
 
 // A section's settings as its node's attributes; under a lenient policy, a setting of the wrong
 // kind, or one the format does not know, is left out and listed.
 function readSectionAttrs(stored: Attrs, at: Located): Attrs {
-  const setting = (key: string, valid: (value: unknown) => boolean) => {
+  const setting = <T>(key: string, valid: (value: unknown) => value is T): T | null => {
     const value = stored[key];
     if (value === undefined || value === null) return null;
     if (valid(value)) return value;
@@ -129,28 +130,31 @@ function readSectionAttrs(stored: Attrs, at: Located): Attrs {
     if (!SECTION_KEYS.has(key))
       report({ ...at, path: `${at.path}.${key}` }, `unknown setting ${key}`);
   return {
-    dataId: setting('id', (value) => isString(value)),
-    sectionName: setting('name', (value) => isString(value)) || null,
-    editable: setting('editable', (value) => isBoolean(value)) ?? true,
-    pageHeader: cloneJson(setting('header', region)),
-    pageFooter: cloneJson(setting('footer', region)),
+    dataId: setting('id', isString),
+    sectionName: setting('name', isString) || null,
+    editable: setting('editable', isBoolean) ?? true,
+    pageHeader: cloneJson(setting('header', isRegion)),
+    pageFooter: cloneJson(setting('footer', isRegion)),
   };
 }
 
 // What a stored document keeps beside its content, as its top node's attributes (DOCE-FORMAT-1.7);
 // under a lenient policy, a value of the wrong kind is left out and listed.
 function readDocumentAttrs(file: Attrs, context: ReadContext): Attrs {
-  const setting = <T>(key: string, read: (value: unknown) => T | null) => {
-    const value = file[key];
-    if (value === undefined || value === null) return null;
-    const kept = read(value);
+  const setting = <T>(key: string, read: (fields: Attrs) => T | null) => {
+    if (isMissing(file[key])) return null;
+    const kept = read(file);
     if (kept === null) report({ context, path: key }, `${key} has the wrong kind of value`);
     return kept;
   };
   return {
-    language: setting('language', canonicalLanguage),
-    direction: setting('direction', (value) => (isTextDirection(value) ? value : null)),
-    values: setting('values', (value) => (isDocumentValues(value) ? cloneJson(value) : null)),
+    language: setting('language', ({ language }) => canonicalLanguage(language)),
+    direction: setting('direction', ({ direction }) =>
+      isTextDirection(direction) ? direction : null,
+    ),
+    values: setting('values', ({ values }) =>
+      isDocumentValues(values) ? cloneJson(values) : null,
+    ),
   };
 }
 
@@ -168,7 +172,7 @@ export function readDocumentFile(
   if (file.formatVersion !== DOCUMENT_FORMAT_VERSION) {
     throw formatError('formatVersion', `must be ${String(DOCUMENT_FORMAT_VERSION)}`);
   }
-  checkTemplatePin(file.template);
+  checkTemplatePin(file);
   if (!Array.isArray(file.sections)) throw formatError('sections', 'must be an array');
   const context: ReadContext = {
     schema,
@@ -180,7 +184,12 @@ export function readDocumentFile(
   for (const key of Object.keys(file))
     if (!FILE_KEYS.has(key)) report({ context, path: key }, `unknown key ${key}`);
   const sections = file.sections
-    .map((section, index) => readSection(section, { context, path: `sections[${String(index)}]` }))
+    .map((section, index) =>
+      readSection(isRecord(section) ? section : null, {
+        context,
+        path: `sections[${String(index)}]`,
+      }),
+    )
     .filter((section): section is ProseMirrorNode => section !== null);
   // Overlapping marks of one type read in canonical order, as the editor and a shared room keep them.
   const attrs = readDocumentAttrs(file, context);
