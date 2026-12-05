@@ -13,7 +13,7 @@ import type {
   CommentThread,
   HostResult,
 } from '../host/index.js';
-import { isObject, type JsonValue } from '../utils/value-guards.js';
+import { type Fields, isFields, isObject, type JsonValue } from '../utils/value-guards.js';
 import {
   entryOf,
   keyOf,
@@ -24,7 +24,6 @@ import {
   type ThreadFieldKind,
 } from './comment-records.js';
 import { checkCommentChanges, type GuardPermissions } from './guard-comments.js';
-import { fieldsOf } from './guard-records.js';
 import { readGuardRecords } from './guard-snapshots.js';
 import { resolveRoomScope, type RoomScope } from './room-scope.js';
 
@@ -98,13 +97,18 @@ function fieldChanges(
     if (!has(threadId)) return Promise.resolve(missing<CommentThread>(threadId));
     return Promise.resolve(write(changes) ? found(threadId) : denied);
   };
+  // The record a key holds; no fields where it holds none.
+  const recordUnder = (key: string): Fields => {
+    const stored: unknown = type.getAttr(key);
+    return isFields(stored) ? stored : {};
+  };
   const state = (threadId: string, value: CommentThread['state']) =>
     field(threadId, 'state', { state: value, by: me(), at: stamp() });
   // The state record a decision found, as it was, or open by the reader for a decision that kept
   // none; nothing while somebody opened or resolved the thread since the decision.
   const restoredState = (threadId: string): RecordChange[] => {
-    const decision = fieldsOf(type.getAttr(keyOf(['decision', threadId])));
-    const current = fieldsOf(type.getAttr(keyOf(['state', threadId])));
+    const decision = recordUnder(keyOf(['decision', threadId]));
+    const current = recordUnder(keyOf(['state', threadId]));
     const left =
       current.state === 'resolved' && current.by === decision.by && current.at === decision.at;
     if (!left) return [];
@@ -270,7 +274,8 @@ function entryChanges({
     entryId: string,
   ): { key: string; entry: CommentEntry } | { refused: HostResult<CommentThread> } => {
     const key = keyOf(['entry', threadId, entryId]);
-    const entry = entryOf(entryId, type.getAttr(key));
+    const stored: unknown = type.getAttr(key);
+    const entry = entryOf(entryId, isFields(stored) ? stored : undefined);
     const thread = found(threadId);
     if (!entry || entry.deletedAt || !thread.ok || !has(threadId))
       return { refused: missing<CommentThread>(entryId) };

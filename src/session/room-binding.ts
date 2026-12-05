@@ -20,7 +20,7 @@ import { createCollabUndo } from '../collab/undo.js';
 import { createPresence } from '../engine/presence.js';
 import { markRemote } from '../engine/transaction-kind.js';
 import type { TemplatePin } from '../model/format/template-format.js';
-import { isString } from '../utils/value-guards.js';
+import { isFields, isString } from '../utils/value-guards.js';
 
 const TEMPLATE_ATTR = 'template';
 
@@ -61,10 +61,11 @@ export interface RoomBinding {
   refused(previous: unknown, refused: unknown): RefusedReading | null;
 }
 
-const asPin = (value: unknown): TemplatePin | null =>
-  value && typeof value === 'object' && isString((value as TemplatePin).id)
-    ? (value as TemplatePin)
-    : null;
+// Whether a stored value is a template pin: a template's id, with its revision or none.
+const isPin = (value: unknown): value is TemplatePin =>
+  isFields(value) &&
+  isString(value.id) &&
+  (value.revision === undefined || value.revision === null || isString(value.revision));
 
 /** How a session binds to its room. */
 interface RoomBindingOptions {
@@ -104,6 +105,10 @@ export function bindRoom(shared: unknown, options: RoomBindingOptions): RoomBind
   const meta = scope.meta;
   const origin = { session: 'template' };
   const content = () => readContent(schema, scope.content);
+  const pinHeld = (): TemplatePin | null => {
+    const value: unknown = meta.getAttr(TEMPLATE_ATTR);
+    return isPin(value) ? value : null;
+  };
   // Once the editor stopped on content the schema cannot read, the session neither reads the
   // room's content nor writes over it.
   let unreadable = false;
@@ -151,7 +156,7 @@ export function bindRoom(shared: unknown, options: RoomBindingOptions): RoomBind
       createCollabSync({ doc, scope, isRemoteOrigin, onUnreadable, mayEdit }),
       createCollabUndo(),
     ],
-    pin: () => asPin(meta.getAttr(TEMPLATE_ATTR)),
+    pin: pinHeld,
     setPin: (pin, move) => {
       const held = move && !unreadable ? content() : null;
       const moved = held && move ? move(held) : null;
@@ -165,7 +170,7 @@ export function bindRoom(shared: unknown, options: RoomBindingOptions): RoomBind
     followPin: (onPin) => {
       let following = true;
       const observer = (_event: unknown, tr: Transaction) => {
-        if (tr.origin !== origin) onPin(asPin(meta.getAttr(TEMPLATE_ATTR)));
+        if (tr.origin !== origin) onPin(pinHeld());
       };
       meta.observe(observer);
       return () => {

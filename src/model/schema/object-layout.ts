@@ -30,7 +30,7 @@ export function objectLayoutStyle(value: unknown): { marginLeft?: string; margin
   };
 }
 
-export function objectLayoutCss(value: unknown): string {
+export function objectLayoutCss(value: string | null): string {
   const style = objectLayoutStyle(value);
   return isMissing(style.marginLeft)
     ? ''

@@ -26,5 +26,5 @@ export const resolveLength = (value: unknown, base: number): number | null =>
   toPixels(lengthParts(value, false), base);
 
 /** A font size in CSS pixels, a percentage of the size around it too; null for none. */
-export const resolveSize = (value: unknown, base: number): number | null =>
+export const resolveSize = (value: string | null | undefined, base: number): number | null =>
   toPixels(lengthParts(value, true), base);

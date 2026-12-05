@@ -6,7 +6,7 @@ import type { LinkedSpreadsheetCapture } from './linked-spreadsheet.js';
 type Rows = LinkedSpreadsheetCapture['table']['rows'];
 type Cell = Rows[number][number];
 
-const optional = (value: unknown, type: 'boolean' | 'string') =>
+const optional = (value: boolean | undefined | string, type: 'boolean' | 'string') =>
   value === undefined || typeof value === type;
 
 function checkCell(cell: Cell): void {

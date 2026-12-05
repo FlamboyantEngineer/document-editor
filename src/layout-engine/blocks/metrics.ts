@@ -132,7 +132,7 @@ function objectNumbers(
 function regionNumbers(template: TemplateFile, section: TemplateSection | null, em: number) {
   const footnotes = resolveFootnoteSettings(template, section);
   const size = resolveSize(footnotes.text.size, em) ?? DEFAULT_FOOTNOTE_SIZE;
-  const inArea = (length: unknown) => pixels(length, '0px', size);
+  const inArea = (length: string) => pixels(length, '0px', size);
   const { height, margins } = templatePageMetrics(template, section);
   const maxHeight = regionMaxHeight(height - margins.top - margins.bottom);
   const region = (name: 'header' | 'footer'): RegionMetrics => ({

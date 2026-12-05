@@ -12,7 +12,7 @@ import {
   Type,
 } from '@y/y';
 import type { Node } from 'prosemirror-model';
-import { isNumber, isObject } from '../utils/value-guards.js';
+import { type Fields, isFields, isNumber } from '../utils/value-guards.js';
 import {
   flowChildAt,
   type FlowIndex,
@@ -132,12 +132,15 @@ interface SharedRoot {
  * A position in `doc`, the document the shared type holds, as a relative position in JSON; null
  * when the type does not hold the document's structure there.
  */
-export function toRelativeJSON({ type: root }: SharedRoot, doc: Node, pos: number): unknown {
+export function toRelativeJSON({ type: root }: SharedRoot, doc: Node, pos: number): Fields | null {
   const found = toFlowTypeIndex(root, doc, pos);
   if (!found) return null;
   const { type, index } = found;
   const assoc = 'assoc' in found ? found.assoc : 0;
-  return relativePositionToJSON(createRelativePositionFromTypeIndex(type, index, assoc));
+  const json: unknown = relativePositionToJSON(
+    createRelativePositionFromTypeIndex(type, index, assoc),
+  );
+  return isFields(json) ? json : null;
 }
 
 /**
@@ -147,9 +150,9 @@ export function toRelativeJSON({ type: root }: SharedRoot, doc: Node, pos: numbe
 export function fromRelativeJSON(
   { type: root }: SharedRoot,
   doc: Node,
-  json: unknown,
+  json: Fields | null | undefined,
 ): number | null {
-  if (!isObject(json)) return null;
+  if (!json) return null;
   const ydoc = root.doc;
   if (!ydoc) return null;
   let absolute: ReturnType<typeof createAbsolutePositionFromRelativePosition>;

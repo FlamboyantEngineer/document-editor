@@ -41,7 +41,7 @@ const TITLE_AFTER = 8;
 const GROUP_BEFORE = 6;
 const LIST_AFTER = '12px';
 
-const pixels = (length: unknown, fallback = '0px'): number =>
+const pixels = (length: string | null | undefined, fallback = '0px'): number =>
   Number.parseFloat(lengthToCssPx(length) ?? lengthToCssPx(fallback) ?? '0') || 0;
 
 /** The page text a row is laid out with: its digits' room, whatever its page reads. */

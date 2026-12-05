@@ -8,7 +8,7 @@ export type CaptionPlacement = 'above' | 'below';
 
 /** A stored placement, or the fallback for anything else. */
 export function resolveCaptionPlacement(
-  value: unknown,
+  value: string | null | undefined,
   fallback: CaptionPlacement = 'above',
 ): CaptionPlacement {
   return value === 'above' || value === 'below' ? value : fallback;

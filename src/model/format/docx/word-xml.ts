@@ -31,13 +31,13 @@ function pixels(length: unknown): number | null {
 }
 
 /** A length in twentieths of a point, as Word writes spacing and indents; null when unreadable. */
-export function toTwips(length: unknown): number | null {
+export function toTwips(length: string | undefined | null): number | null {
   const value = pixels(length);
   return value === null ? null : Math.round(value * 15);
 }
 
 /** A length in half points, as Word writes font sizes; null when unreadable. */
-export function toHalfPoints(length: unknown): number | null {
+export function toHalfPoints(length: string | null | undefined): number | null {
   const value = pixels(length);
   return value === null ? null : Math.round(value * 1.5);
 }
@@ -82,7 +82,7 @@ const GENERIC_FONTS = new Map<string, string>([
 ]);
 
 /** The font family Word uses for a template font: its first family, a generic one named. */
-export function toWordFont(font: unknown): string | null {
+export function toWordFont(font: string | null | undefined): string | null {
   if (!isString(font)) return null;
   const first = font.split(',')[0]?.replaceAll(/["']/g, '').trim() ?? '';
   if (!first) return null;

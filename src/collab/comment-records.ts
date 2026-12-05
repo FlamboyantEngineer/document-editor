@@ -15,7 +15,7 @@ import type {
   CommentTargetRange,
   CommentThread,
 } from '../host/index.js';
-import { isFields, isNumber, isString } from '../utils/value-guards.js';
+import { type Fields, isFields, isNumber, isString } from '../utils/value-guards.js';
 
 /** A field of a thread that changes after it starts, kept apart from the thread's record. */
 export type ThreadFieldKind = 'state' | 'decision' | 'quote' | 'target' | 'change';
@@ -28,8 +28,6 @@ export type RecordKey =
   | readonly ['thread' | ThreadFieldKind | 'removed', string]
   | readonly ['entry', string, string]
   | readonly ['reaction', string, string, string, string];
-
-type Fields = Record<string, unknown>;
 
 const keyLengths = new Map<string, number>([
   ['thread', 2],
@@ -64,133 +62,145 @@ function plain<T extends object>(record: T): T {
   return Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined)) as T;
 }
 
-const fieldsOf = (value: unknown): Fields | null => (isFields(value) ? value : null);
-
 // Yjs keeps attributes by reference. Detach values crossing the room boundary.
 export const roomRecord = <T extends object>(record: T): T => plain(structuredClone(record));
 
-function metaOf(value: unknown) {
-  const fields = fieldsOf(value);
-  return fields ? structuredClone(fields) : undefined;
+// A record's `meta` field, detached from the record.
+function metaIn({ meta }: Fields) {
+  return isFields(meta) ? structuredClone(meta) : undefined;
 }
 
-const textOf = (value: unknown): string | undefined => (isString(value) ? value : undefined);
+// A record's field that holds text; undefined where it holds anything else.
+function textIn(fields: Fields, name: string): string | undefined {
+  const value = fields[name];
+  return isString(value) ? value : undefined;
+}
 
-function rangeOf(value: unknown): CommentTargetRange | null {
-  const { element, start, end, text } = fieldsOf(value) ?? {};
+/** The record a map of records holds under `name`; undefined where it holds something else. */
+export function recordAt(records: ReadonlyMap<string, unknown>, name: string): Fields | undefined {
+  const value = records.get(name);
+  return isFields(value) ? value : undefined;
+}
+
+function rangeOf({ element, start, end, text }: Fields): CommentTargetRange | null {
   if (!isString(element) || !isString(text)) return null;
   if (!isNumber(start) || !isNumber(end)) return null;
   return { element, start, end, text };
 }
 
-// A stored value that may be absent (undefined), cleared (null) or a record of its kind, read by
+// A record's field that may be absent (undefined), cleared (null) or a record of its kind, read by
 // `read`; one that is none of these counts as absent.
-function optional<T>(value: unknown, read: (fields: Fields) => T | null): T | null | undefined {
+function optional<T>(
+  fields: Fields,
+  name: string,
+  read: (record: Fields) => T | null,
+): T | null | undefined {
+  const value = fields[name];
   if (value === null) return null;
-  const fields = fieldsOf(value);
-  return (fields && read(fields)) ?? undefined;
+  return isFields(value) ? (read(value) ?? undefined) : undefined;
 }
 
 function targetOf({ ranges, quote }: Fields): CommentTarget | null {
   if (!Array.isArray(ranges) || !isString(quote)) return null;
-  const read = ranges.map(rangeOf);
+  const records = ranges.filter(isFields);
+  if (records.length !== ranges.length) return null;
+  const read = records.map(rangeOf);
   return read.every((range) => range !== null) ? { ranges: read, quote } : null;
 }
 
-function changeOf({ kind, inserted, deleted }: Fields): CommentChange | null {
-  if (!changeKinds.has(kind)) return null;
+function changeOf(fields: Fields): CommentChange | null {
+  if (!changeKinds.has(fields.kind)) return null;
   return plain({
-    kind: kind as CommentChange['kind'],
-    inserted: textOf(inserted),
-    deleted: textOf(deleted),
+    kind: fields.kind as CommentChange['kind'],
+    inserted: textIn(fields, 'inserted'),
+    deleted: textIn(fields, 'deleted'),
   });
 }
 
 // The state record a decision found: null where the thread's record held it, absent if unreadable.
-function stateBeforeOf(value: unknown): CommentStateBefore | null | undefined {
-  if (value === null) return null;
-  const fields = fieldsOf(value);
-  if (!fields || (fields.state !== 'open' && fields.state !== 'resolved')) return undefined;
+function stateBeforeIn({ before }: Fields): CommentStateBefore | null | undefined {
+  if (before === null) return null;
+  if (!isFields(before) || (before.state !== 'open' && before.state !== 'resolved'))
+    return undefined;
   return plain<CommentStateBefore>({
-    state: fields.state,
-    by: textOf(fields.by),
-    at: textOf(fields.at),
+    state: before.state,
+    by: textIn(before, 'by'),
+    at: textIn(before, 'at'),
   });
 }
 
 function decisionOf(fields: Fields): CommentDecision | null {
-  const { decision, suggestion, by, at, dependsOn } = fields;
+  const { decision, suggestion, by, at } = fields;
   if (decision !== 'accept' && decision !== 'reject') return null;
   if (!isString(suggestion) || !isString(by) || !isString(at)) return null;
-  const before = stateBeforeOf(fields.before);
   return plain<CommentDecision>({
     decision,
     suggestion,
     by,
     at,
-    dependsOn: textOf(dependsOn),
-    before,
+    dependsOn: textIn(fields, 'dependsOn'),
+    before: stateBeforeIn(fields),
   });
 }
 
 // The thread a record under a thread's key holds: the thread its key names, whatever id the record
-// gives, with what it quotes; null for a value that is not such a record.
-function threadOf(id: string, value: unknown): CommentThread | null {
-  const fields = fieldsOf(value);
-  if (!fields || !isString(fields.quote)) return null;
+// gives, with what it quotes; null for a record without a quote.
+function threadOf(id: string, fields: Fields): CommentThread | null {
+  if (!isString(fields.quote)) return null;
   return plain<CommentThread>({
     id,
     state: fields.state === 'resolved' ? 'resolved' : 'open',
     quote: fields.quote,
-    suggestion: textOf(fields.suggestion) ?? null,
+    suggestion: textIn(fields, 'suggestion') ?? null,
     entries: [],
     scope: fields.scope === 'text' || fields.scope === 'document' ? fields.scope : undefined,
-    target: optional(fields.target, targetOf),
-    author: textOf(fields.author),
-    createdAt: textOf(fields.createdAt),
-    updatedAt: textOf(fields.updatedAt),
-    resolvedBy: textOf(fields.resolvedBy),
-    resolvedAt: textOf(fields.resolvedAt),
-    change: optional(fields.change, changeOf),
-    decision: optional(fields.decision, decisionOf),
+    target: optional(fields, 'target', targetOf),
+    author: textIn(fields, 'author'),
+    createdAt: textIn(fields, 'createdAt'),
+    updatedAt: textIn(fields, 'updatedAt'),
+    resolvedBy: textIn(fields, 'resolvedBy'),
+    resolvedAt: textIn(fields, 'resolvedAt'),
+    change: optional(fields, 'change', changeOf),
+    decision: optional(fields, 'decision', decisionOf),
     automatic: fields.automatic === true ? true : undefined,
-    agent: textOf(fields.agent),
-    meta: metaOf(fields.meta),
+    agent: textIn(fields, 'agent'),
+    meta: metaIn(fields),
   });
 }
 
-/** The comment a record under a comment's key holds; null for a value that is not such a record. */
-export function entryOf(id: string, value: unknown): CommentEntry | null {
-  const { author, text, createdAt, editedAt, agent, meta, deletedBy, deletedAt } =
-    fieldsOf(value) ?? {};
+/** The comment a record under a comment's key holds; null where there is no such record. */
+export function entryOf(id: string, fields: Fields | undefined): CommentEntry | null {
+  if (!fields) return null;
+  const { author, text, createdAt } = fields;
   if (!isString(author) || !isString(text) || !isString(createdAt)) return null;
   return plain<CommentEntry>({
     id,
     author,
     text,
     createdAt,
-    editedAt: textOf(editedAt),
-    agent: textOf(agent),
-    meta: metaOf(meta),
-    deletedBy: textOf(deletedBy),
-    deletedAt: textOf(deletedAt),
+    editedAt: textIn(fields, 'editedAt'),
+    agent: textIn(fields, 'agent'),
+    meta: metaIn(fields),
+    deletedBy: textIn(fields, 'deletedBy'),
+    deletedAt: textIn(fields, 'deletedAt'),
   });
 }
 
 // A thread changed at `at`, when that is later than its record says.
-function touch(thread: CommentThread, at: unknown): void {
-  if (isString(at) && at > (thread.updatedAt ?? '')) thread.updatedAt = at;
+function touch(thread: CommentThread, at: string | undefined): void {
+  if (at !== undefined && at > (thread.updatedAt ?? '')) thread.updatedAt = at;
 }
 
 // Sets a thread's field from the record kept apart for it, which says when it was set; a record
 // that does not hold the field leaves the thread as its own record has it.
 const fieldReaders: Record<ThreadFieldKind, (thread: CommentThread, fields: Fields) => void> = {
-  state(thread, { state, by, at }) {
+  state(thread, fields) {
+    const { state } = fields;
     if (state !== 'open' && state !== 'resolved') return;
     thread.state = state;
-    thread.resolvedBy = state === 'resolved' ? textOf(by) : undefined;
-    thread.resolvedAt = state === 'resolved' ? textOf(at) : undefined;
-    touch(thread, at);
+    thread.resolvedBy = state === 'resolved' ? textIn(fields, 'by') : undefined;
+    thread.resolvedAt = state === 'resolved' ? textIn(fields, 'at') : undefined;
+    touch(thread, textIn(fields, 'at'));
   },
   decision(thread, fields) {
     const decision = decisionOf(fields);
@@ -198,37 +208,45 @@ const fieldReaders: Record<ThreadFieldKind, (thread: CommentThread, fields: Fiel
     thread.decision = decision;
     touch(thread, decision.at);
   },
-  quote(thread, { value, at }) {
-    if (!isString(value)) return;
-    thread.quote = value;
-    touch(thread, at);
+  quote(thread, fields) {
+    if (!isString(fields.value)) return;
+    thread.quote = fields.value;
+    touch(thread, textIn(fields, 'at'));
   },
-  target(thread, { value, at }) {
-    const target = optional(value, targetOf);
+  target(thread, fields) {
+    const target = optional(fields, 'value', targetOf);
     if (target === undefined) return;
     thread.target = target;
-    touch(thread, at);
+    touch(thread, textIn(fields, 'at'));
   },
-  change(thread, { value, at }) {
-    const change = optional(value, changeOf);
+  change(thread, fields) {
+    const change = optional(fields, 'value', changeOf);
     if (change === undefined) return;
     thread.change = change;
-    touch(thread, at);
+    touch(thread, textIn(fields, 'at'));
   },
 };
 
 const isFieldKind = (kind: RecordKey[0]): kind is ThreadFieldKind =>
   Object.hasOwn(fieldReaders, kind);
 
-type Stored = readonly [key: RecordKey, value: unknown];
+// A record by its key; null where the key holds a value that is not a record.
+type Stored = readonly [key: RecordKey, record: Fields | null];
 
 function recordsOf(type: Type): Stored[] {
   const records: Stored[] = [];
-  type.forEachAttr((value: unknown, name: string | number) => {
+  type.forEachAttr((value, name) => {
     const key = parseKey(String(name));
-    if (key) records.push([key, value]);
+    if (key) records.push([key, isFields(value) ? value : null]);
   });
   return records;
+}
+
+function readRecords(records: ReadonlyMap<string, unknown>): Stored[] {
+  return [...records.keys()].flatMap((name) => {
+    const key = parseKey(name);
+    return key ? [[key, recordAt(records, name) ?? null] as const] : [];
+  });
 }
 
 // The threads by id, each as its record has it with the fields set since; a deleted thread, which
@@ -236,20 +254,19 @@ function recordsOf(type: Type): Stored[] {
 function threadsOf(records: readonly Stored[]): Map<string, CommentThread> {
   const threads = new Map<string, CommentThread>();
   for (const [key, value] of records) {
-    const thread = key[0] === 'thread' ? threadOf(key[1], value) : null;
+    const thread = key[0] === 'thread' && value ? threadOf(key[1], value) : null;
     if (thread) threads.set(thread.id, thread);
   }
-  for (const [[kind, id], value] of records) {
+  for (const [[kind, id], fields] of records) {
     const thread = threads.get(id);
-    const fields = fieldsOf(value);
     if (thread && fields && isFieldKind(kind)) fieldReaders[kind](thread, fields);
   }
   for (const [[kind, id], value] of records) {
     const thread = kind === 'removed' ? threads.get(id) : undefined;
     if (!thread) continue;
-    const { by, at } = fieldsOf(value) ?? {};
+    const fields = value ?? {};
     Object.assign(thread, { state: 'deleted', resolvedBy: undefined, resolvedAt: undefined });
-    Object.assign(thread, { deletedBy: textOf(by), deletedAt: textOf(at) });
+    Object.assign(thread, { deletedBy: textIn(fields, 'by'), deletedAt: textIn(fields, 'at') });
   }
   return threads;
 }
@@ -258,7 +275,7 @@ function threadsOf(records: readonly Stored[]): Map<string, CommentThread> {
 function entriesOf(records: readonly Stored[]): Map<string, Map<string, CommentEntry>> {
   const entries = new Map<string, Map<string, CommentEntry>>();
   for (const [key, value] of records) {
-    const entry = key[0] === 'entry' ? entryOf(key[2], value) : null;
+    const entry = key[0] === 'entry' ? entryOf(key[2], value ?? undefined) : null;
     if (!entry) continue;
     const ofThread = entries.get(key[1]) ?? new Map<string, CommentEntry>();
     entries.set(key[1], ofThread.set(entry.id, entry));
@@ -273,12 +290,7 @@ export function readRoomThreads(type: Type): CommentThread[] {
 
 /** Every thread records by attribute name hold, as `readRoomThreads` reads them. */
 export function readRecordThreads(records: ReadonlyMap<string, unknown>): CommentThread[] {
-  return threadsFrom(
-    [...records].flatMap(([name, value]) => {
-      const key = parseKey(name);
-      return key ? [[key, value] as const] : [];
-    }),
-  );
+  return threadsFrom(readRecords(records));
 }
 
 // Collect people per target and emoji before sorting each list once.

@@ -17,7 +17,7 @@ import {
 } from '../engine/presence.js';
 import { isLocalEdit, isRemoteTransaction } from '../engine/transaction-kind.js';
 import { isCssColor } from '../model/schema/css-color.js';
-import { isObject, isString } from '../utils/value-guards.js';
+import { type Fields, isFields, isString } from '../utils/value-guards.js';
 import type { Writable } from '../utils/writable.js';
 import { activityOf, followReader, type PlacementGate } from './presence-activity.js';
 import { fromRelativeJSON, toRelativeJSON } from './relative-positions.js';
@@ -30,7 +30,7 @@ export interface AwarenessChanges {
   readonly removed: readonly number[];
 }
 
-type AwarenessListener = (changes: AwarenessChanges, origin: unknown) => void;
+type AwarenessListener = (changes: AwarenessChanges) => void;
 
 /**
  * The part of a Yjs awareness that presence uses, such as a collaboration-tools room provider's
@@ -80,8 +80,15 @@ interface PublishedState {
   activity?: PresenceActivity;
 }
 
+// A peer's published cursor: the relative positions of its head and anchor, each a record or none.
+type PeerCursor = Readonly<Record<'anchor' | 'head', Fields | null> & { body: boolean }>;
+
 const STATUSES: readonly PresenceStatus[] = ['active', 'idle', 'away'];
 const ACTIVITIES: readonly PresenceActivity[] = ['editing', 'reviewing', 'viewing'];
+const isStatus = (value: unknown): value is PresenceStatus =>
+  STATUSES.some((status) => status === value);
+const isActivity = (value: unknown): value is PresenceActivity =>
+  ACTIVITIES.some((activity) => activity === value);
 
 // Counts the reader's own input and the changes from the shared document, so the plugin view can
 // tell them apart from the mapping of selections, and keeps the kind of the reader's latest input.
@@ -101,9 +108,7 @@ const emailAddress = /^[^\s@]{1,128}@[^\s@]{1,253}$/;
 
 // The person an awareness state names. Any participant writes it, so a colour is kept only when
 // it is a plain colour, which the carets write into a style, and a picture only by such an address.
-function userOf(value: unknown): PresenceUser | null {
-  if (!isObject(value)) return null;
-  const { id, name, avatar, color, email } = value as Record<string, unknown>;
+function userOf({ id, name, avatar, color, email }: Fields): PresenceUser | null {
   if (!isString(id) || !isString(name)) return null;
   const presenceUser: Writable<PresenceUser> = { id, name };
   if (isString(avatar) && pictureAddress.test(avatar)) presenceUser.avatar = avatar;
@@ -114,18 +119,28 @@ function userOf(value: unknown): PresenceUser | null {
 
 function authenticatedUser(
   state: Record<string, unknown>,
-  published: unknown,
+  presentation: PresenceUser | null,
 ): PresenceUser | null {
-  const presentation = userOf(published);
   if (!Object.hasOwn(state, 'actor')) return presentation;
   const actor = state.actor;
-  if (!isObject(actor)) return null;
-  const { id, name } = actor as Record<string, unknown>;
+  if (!isFields(actor)) return null;
+  const { id, name } = actor;
   if (!isString(id) || !id) return null;
   return { ...presentation, id, name: isString(name) ? name : id };
 }
 
-function peerSelection(cursor: PublishedState['cursor'], at: (json: unknown) => number | null) {
+// The cursor a peer published; none for a value that is not a cursor's record.
+function cursorIn({ cursor }: Fields): PeerCursor | null {
+  if (!isFields(cursor)) return null;
+  const { anchor, head } = cursor;
+  return {
+    anchor: isFields(anchor) ? anchor : null,
+    head: isFields(head) ? head : null,
+    body: cursor.body === true,
+  };
+}
+
+function peerSelection(cursor: PeerCursor | null, at: (json: Fields | null) => number | null) {
   const head = cursor ? at(cursor.head) : null;
   if (cursor?.body === true) return { head, anchor: head, bodySelection: true };
   const anchor = cursor && head !== null ? (at(cursor.anchor) ?? head) : null;
@@ -139,21 +154,18 @@ export function readAwarenessPeers(
   field?: string,
 ): Peer[] {
   const sync = getCollabSync(state);
-  const at = (json: unknown) => (sync ? fromRelativeJSON(sync, state.doc, json) : null);
+  const at = (json: Fields | null) => (sync ? fromRelativeJSON(sync, state.doc, json) : null);
   const peers: Peer[] = [];
   for (const [client, value] of awareness.getStates()) {
     if (client === awareness.clientID) continue;
-    const published = (field ? value[field] : value) as PublishedState | undefined;
-    if (!published) continue;
-    const user = authenticatedUser(value, published.user);
+    const held = field ? value[field] : value;
+    if (!held) continue;
+    const published = isFields(held) ? held : {};
+    const user = authenticatedUser(value, isFields(published.user) ? userOf(published.user) : null);
     if (!user) continue;
-    const status = STATUSES.includes(published.status as PresenceStatus)
-      ? published.status
-      : undefined;
-    const activity = ACTIVITIES.includes(published.activity as PresenceActivity)
-      ? published.activity
-      : undefined;
-    const peer: Writable<Peer> = { ...user, ...peerSelection(published.cursor, at) };
+    const status = isStatus(published.status) ? published.status : undefined;
+    const activity = isActivity(published.activity) ? published.activity : undefined;
+    const peer: Writable<Peer> = { ...user, ...peerSelection(cursorIn(published), at) };
     if (status) peer.status = status;
     if (activity) peer.activity = activity;
     peers.push(peer);
@@ -201,7 +213,7 @@ function createPublisher(options: AwarenessPresenceOptions) {
     awareness.setLocalStateField('status', 'active');
     awareness.setLocalStateField('activity', 'viewing');
   }
-  return (key: keyof PublishedState, value: unknown) => {
+  return <K extends keyof PublishedState>(key: K, value: PublishedState[K]) => {
     Object.assign(local, { [key]: value });
     if (options.field) awareness.setLocalStateField(options.field, { ...local });
     else awareness.setLocalStateField(key, value);

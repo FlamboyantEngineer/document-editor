@@ -1,10 +1,16 @@
 import type { EditorCapabilities } from '../host/capabilities.js';
 import { mayChangeComment } from '../host/comment-rules.js';
 import type { CommentThread } from '../host/index.js';
-import { isString } from '../utils/value-guards.js';
-import { entryOf, parseKey, readRecordThreads, type RecordKey } from './comment-records.js';
+import { type Fields, isFields, isMissing, isString } from '../utils/value-guards.js';
 import {
-  fieldsOf as fields,
+  entryOf,
+  parseKey,
+  readRecordThreads,
+  recordAt,
+  type RecordKey,
+} from './comment-records.js';
+import {
+  fieldsAt,
   hasConsistentRecords,
   isDiscussionField,
   isInitialThread,
@@ -32,20 +38,21 @@ interface CommentGuardOptions {
   permissions: GuardPermissions;
 }
 
-const equal = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const equal = <V>(a: V, b: V) => JSON.stringify(a) === JSON.stringify(b);
 const nameOf = (kind: string, thread: string) => JSON.stringify([kind, thread]);
 
 function ownsThread(thread: string, options: CommentGuardOptions): boolean {
-  const record =
-    options.before.get(nameOf('thread', thread)) ?? options.after.get(nameOf('thread', thread));
-  return options.permissions.manageComments === true || fields(record).author === options.actor;
+  const name = nameOf('thread', thread);
+  const records = isMissing(options.before.get(name)) ? options.after : options.before;
+  return (
+    options.permissions.manageComments === true || fieldsAt(records, name).author === options.actor
+  );
 }
 
 // Whether a record keeps the assistant and the host's meta it had: only a writer the host lets
 // label records (`labelAgents`) sets or changes them.
-function keepsLabels(previous: unknown, next: unknown, options: CommentGuardOptions): boolean {
+function keepsLabels(was: Fields, now: Fields, options: CommentGuardOptions): boolean {
   if (options.permissions.labelAgents === true) return true;
-  const [was, now] = [fields(previous), fields(next)];
   return equal(was.agent, now.agent) && equal(was.meta, now.meta);
 }
 
@@ -68,10 +75,9 @@ function threadBefore(thread: string, options: CommentGuardOptions): CommentThre
 // its comments stay as they are.
 function checkRemoval(thread: string, options: CommentGuardOptions): boolean {
   const name = nameOf('removed', thread);
-  const next = options.after.get(name);
   return (
     options.before.get(name) === undefined &&
-    fields(next).by === options.actor &&
+    fieldsAt(options.after, name).by === options.actor &&
     options.after.has(nameOf('thread', thread)) &&
     ownsThread(thread, options)
   );
@@ -86,10 +92,10 @@ function checkEntry(
 ): boolean {
   const { before, after, actor, permissions } = options;
   const name = JSON.stringify(key);
-  const previous = entryOf(key[2], before.get(name));
-  const current = entryOf(key[2], after.get(name));
+  const previous = entryOf(key[2], recordAt(before, name));
+  const current = entryOf(key[2], recordAt(after, name));
   if (!current || !after.has(nameOf('thread', key[1])) || isDeleted(after, key[1])) return false;
-  if (!keepsLabels(before.get(name), after.get(name), options)) return false;
+  if (!keepsLabels(fieldsAt(before, name), fieldsAt(after, name), options)) return false;
   if (!previous) return current.author === actor && current.deletedAt === undefined;
   const thread = threadBefore(key[1], options);
   const moderates = permissions.manageComments === true;
@@ -112,35 +118,33 @@ function checkThread(key: RecordKey, options: CommentGuardOptions): boolean {
   if (was !== undefined) return false;
   if (isDeleted(before, key[1]) || isDeleted(after, key[1])) return false;
   return (
-    fields(next).author === actor &&
-    keepsLabels(undefined, next, options) &&
-    isString(fields(next).createdAt) &&
-    isString(fields(next).quote) &&
+    fieldsAt(after, name).author === actor &&
+    keepsLabels({}, fieldsAt(after, name), options) &&
+    isString(fieldsAt(after, name).createdAt) &&
+    isString(fieldsAt(after, name).quote) &&
     isInitialThread(next)
   );
 }
 
 function checkOwnedField(key: RecordKey, options: CommentGuardOptions): boolean {
   const { before, after, actor } = options;
-  const next = after.get(JSON.stringify(key));
+  const name = JSON.stringify(key);
+  const next = after.get(name);
   if (key[0] === 'removed') return checkRemoval(key[1], options);
   if (!after.has(nameOf('thread', key[1])) || isDeleted(after, key[1])) return false;
   if (next !== undefined && !isDiscussionField(key[0], next)) return false;
-  if (key[0] === 'state') return next === undefined || fields(next).by === actor;
+  if (key[0] === 'state') return next === undefined || fieldsAt(after, name).by === actor;
   if (key[0] === 'decision')
     return (
-      options.permissions.decide &&
-      (next === undefined
-        ? fields(before.get(JSON.stringify(key))).by === actor
-        : fields(next).by === actor)
+      options.permissions.decide && fieldsAt(next === undefined ? before : after, name).by === actor
     );
-  return ownsThread(key[1], options) && (next === undefined || isString(fields(next).at));
+  return ownsThread(key[1], options) && (next === undefined || isString(fieldsAt(after, name).at));
 }
 
 // Whether a target or quote record says where a thread's text is: a target with its text's ranges,
 // or a quote, not one taken away or emptied.
-const placesThread = (kind: string, record: unknown) =>
-  isDiscussionField(kind, record) && (kind === 'quote' || fields(record).value !== null);
+const placesThread = (kind: string, record: Fields) =>
+  isDiscussionField(kind, record) && (kind === 'quote' || record.value !== null);
 
 // A thread's target and quote say where its text is in the document, and a writer who may change
 // that text moves it: their editor writes them again for any thread, whoever started it, while the
@@ -155,6 +159,7 @@ function checkPlacement(key: RecordKey, options: CommentGuardOptions): boolean {
     next !== undefined &&
     after.has(nameOf('thread', key[1])) &&
     !isDeleted(after, key[1]) &&
+    isFields(next) &&
     placesThread(key[0], next)
   )
     return true;
@@ -173,12 +178,12 @@ function checkReaction(
   const entryName = JSON.stringify(['entry', key[1], key[2]]);
   const entry = after.get(entryName);
   if (key[2] && entry === undefined) return next === undefined;
-  if (key[2] && fields(entry).deletedAt !== undefined)
+  const deletion = fieldsAt(after, entryName);
+  if (key[2] && deletion.deletedAt !== undefined)
     return (
       next === undefined &&
       (key[4] === actor ||
-        (fields(entry).deletedBy === actor &&
-          fields(before.get(entryName)).deletedAt === undefined))
+        (deletion.deletedBy === actor && fieldsAt(before, entryName).deletedAt === undefined))
     );
   return key[4] === actor && (next === true || next === undefined);
 }
@@ -192,7 +197,7 @@ const changesDecision = (thread: string, { before, after }: CommentGuardOptions)
 // editor keeps none.
 function keepsStateFound(thread: string, { before, after }: CommentGuardOptions): boolean {
   const decision = after.get(nameOf('decision', thread));
-  const found = fields(decision).before;
+  const found = fieldsAt(after, nameOf('decision', thread)).before;
   if (decision === undefined || found === undefined) return true;
   return equal(found, before.get(nameOf('state', thread)) ?? null);
 }
@@ -204,29 +209,28 @@ function keepsStateFound(thread: string, { before, after }: CommentGuardOptions)
 function isDecisionState(key: RecordKey, options: CommentGuardOptions): boolean {
   if (key[0] !== 'state' || !options.permissions.decide) return false;
   const decisionName = nameOf('decision', key[1]);
-  const decision = options.after.get(decisionName);
-  const before = options.before.get(decisionName);
-  const next = options.after.get(JSON.stringify(key));
-  const state = fields(next);
-  if (decision !== undefined) {
+  const name = JSON.stringify(key);
+  const next = options.after.get(name);
+  const state = fieldsAt(options.after, name);
+  if (options.after.get(decisionName) !== undefined) {
     return (
-      fields(decision).by === options.actor &&
+      fieldsAt(options.after, decisionName).by === options.actor &&
       state.by === options.actor &&
       state.state === 'resolved'
     );
   }
-  if (fields(before).by !== options.actor) return false;
-  const found = fields(before).before;
+  const before = fieldsAt(options.before, decisionName);
+  if (before.by !== options.actor) return false;
+  const found = before.before;
   if (found === undefined) return state.by === options.actor && state.state === 'open';
   return (
-    isLeftByDecision(options.before.get(JSON.stringify(key)), fields(before)) &&
+    isLeftByDecision(fieldsAt(options.before, name), before) &&
     (found === null ? next === undefined : equal(next, found))
   );
 }
 
 // Whether a thread's state is still the one its decision left: resolved by the decider, then.
-function isLeftByDecision(record: unknown, decision: Record<string, unknown>): boolean {
-  const state = fields(record);
+function isLeftByDecision(state: Fields, decision: Fields): boolean {
   return state.state === 'resolved' && state.by === decision.by && state.at === decision.at;
 }
 
@@ -286,7 +290,7 @@ function readingBeforeCrossing(options: CommentGuardOptions): CommentGuardOption
     } else if (
       key?.[0] === 'thread' &&
       !equal(value, next) &&
-      fields(next).author === options.actor
+      fieldsAt(options.after, name).author === options.actor
     ) {
       before.delete(name);
       crossed = true;

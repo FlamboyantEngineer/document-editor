@@ -61,7 +61,7 @@ export function defaultBlockNumberProperties(): ReadonlyArray<{
 }
 
 /** A stated length, or null when it is not one the engine reads: a number with an absolute unit or em. */
-export function parseBlockLength(text: unknown): BlockLength | null {
+export function parseBlockLength(text: string | null | undefined | number): BlockLength | null {
   if (!isString(text)) return null;
   const match = /^(\d+(?:\.\d+)?|\.\d+)(px|pt|pc|in|cm|mm|q|em)$/i.exec(text.trim());
   const unit = match?.[2]?.toLowerCase();

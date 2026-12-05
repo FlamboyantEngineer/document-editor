@@ -15,7 +15,7 @@ import {
 } from './fonts.js';
 
 export const px = (value: number) => `${String(value)}px`;
-const length = (value: unknown) => Number.parseFloat(lengthToCssPx(value) ?? '0');
+const length = (value: string | undefined | null) => Number.parseFloat(lengthToCssPx(value) ?? '0');
 
 export interface Typography {
   readonly family: string;
