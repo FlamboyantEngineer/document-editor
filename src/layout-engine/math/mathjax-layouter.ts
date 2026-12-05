@@ -20,43 +20,43 @@ import {
 } from '../math-atoms.js';
 
 // The dash patterns MathJax's stylesheet gives a table's dashed and dotted lines, as attributes.
-const LINE_STYLES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  'mjx-dashed': { 'stroke-dasharray': '140' },
-  'mjx-dotted': { 'stroke-linecap': 'round', 'stroke-dasharray': '0,140' },
-};
+const LINE_STYLES = new Map<string, Readonly<Record<string, string>>>([
+  ['mjx-dashed', { 'stroke-dasharray': '140' }],
+  ['mjx-dotted', { 'stroke-linecap': 'round', 'stroke-dasharray': '0,140' }],
+]);
 
 // The font's glyph ranges MathJax loads as an equation needs them, as static imports so a bundler
 // keeps each as a chunk of its own.
-const RANGES: Readonly<Record<string, () => Promise<unknown>>> = {
-  'accents-other': () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/accents-other.js'),
-  accents: () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/accents.js'),
-  arrows: () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/arrows.js'),
-  calligraphic: () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/calligraphic.js'),
-  cyrillic: () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/cyrillic.js'),
-  dingbats: () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/dingbats.js'),
-  'double-struck': () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/double-struck.js'),
-  enclosed: () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/enclosed.js'),
-  fraktur: () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/fraktur.js'),
-  greek: () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/greek.js'),
-  'latin-b': () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/latin-b.js'),
-  'latin-bi': () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/latin-bi.js'),
-  'latin-i': () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/latin-i.js'),
-  latin: () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/latin.js'),
-  math: () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/math.js'),
-  monospace: () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/monospace.js'),
-  phonetics: () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/phonetics.js'),
-  'sans-serif': () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/sans-serif.js'),
-  script: () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/script.js'),
-  shapes: () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/shapes.js'),
-  stretchy: () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/stretchy.js'),
-  'symbols-other': () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/symbols-other.js'),
-  symbols: () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/symbols.js'),
-  upright: () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/upright.js'),
-  variants: () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/variants.js'),
-};
+const RANGES = new Map<string, () => Promise<unknown>>([
+  ['accents-other', () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/accents-other.js')],
+  ['accents', () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/accents.js')],
+  ['arrows', () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/arrows.js')],
+  ['calligraphic', () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/calligraphic.js')],
+  ['cyrillic', () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/cyrillic.js')],
+  ['dingbats', () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/dingbats.js')],
+  ['double-struck', () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/double-struck.js')],
+  ['enclosed', () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/enclosed.js')],
+  ['fraktur', () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/fraktur.js')],
+  ['greek', () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/greek.js')],
+  ['latin-b', () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/latin-b.js')],
+  ['latin-bi', () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/latin-bi.js')],
+  ['latin-i', () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/latin-i.js')],
+  ['latin', () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/latin.js')],
+  ['math', () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/math.js')],
+  ['monospace', () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/monospace.js')],
+  ['phonetics', () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/phonetics.js')],
+  ['sans-serif', () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/sans-serif.js')],
+  ['script', () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/script.js')],
+  ['shapes', () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/shapes.js')],
+  ['stretchy', () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/stretchy.js')],
+  ['symbols-other', () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/symbols-other.js')],
+  ['symbols', () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/symbols.js')],
+  ['upright', () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/upright.js')],
+  ['variants', () => import('@mathjax/mathjax-stix2-font/js/svg/dynamic/variants.js')],
+]);
 
 async function loadRange(name: string): Promise<void> {
-  const load = RANGES[name];
+  const load = RANGES.get(name);
   if (!load) throw new Error(`No math glyph range ${name}`);
   await load();
 }
@@ -154,7 +154,7 @@ function drawingOf(node: LiteNode, missing: string[]): MathTree | null {
     if (MATH_DRAWING_ATTRIBUTES.has(name) && isString(value)) attrs[name] = value;
   }
   for (const name of String(node.attributes?.class ?? '').split(/\s+/u))
-    Object.assign(attrs, LINE_STYLES[name]);
+    Object.assign(attrs, LINE_STYLES.get(name));
   // Glyphs reach past the boxes MathJax nests them in, as its stylesheet lets them.
   if (node.kind === 'svg') attrs.overflow = 'visible';
   const children = (node.children ?? []).flatMap((child) => drawingOf(child, missing) ?? []);

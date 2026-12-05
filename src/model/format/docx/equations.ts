@@ -15,7 +15,11 @@ interface Reading {
 }
 
 // Characters LaTeX draws as other characters in an equation.
-const CHARACTERS: Readonly<Record<string, string>> = { '-': '−', "'": '′', '~': ' ' };
+const CHARACTERS = new Map<string, string>([
+  ['-', '−'],
+  ["'", '′'],
+  ['~', ' '],
+]);
 
 // The next group's source as written, or the next token's.
 function rawGroup(reading: Reading): string {
@@ -47,7 +51,7 @@ function atom(parser: EquationParser): MathPiece[] {
     return inner;
   }
   if (token.kind === 'char') {
-    return [{ text: CHARACTERS[token.source] ?? token.source, style: parser.style }];
+    return [{ text: CHARACTERS.get(token.source) ?? token.source, style: parser.style }];
   }
   // A closing brace or cell break out of place stands for nothing.
   return [];

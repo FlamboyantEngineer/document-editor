@@ -179,13 +179,13 @@ export function formatReference(input: FormatReferenceInput): string {
     input.formats && Object.hasOwn(input.formats, key) ? input.formats[key] : undefined;
   const fallback = input.fallback ?? baseline.defaultLabel;
   if (!isString(format) || !format.trim() || referenceFormatError(format)) return fallback;
-  const values: Record<string, string> = {
-    'ref.numbering': target?.numbering ?? baseline.numbering,
-    'ref.title': target?.title ?? baseline.title,
-    'ref.revision': input.includeRevision ? baseline.revisionLabel : '',
-    'doc.numbering': baseline.numbering,
-    'doc.title': baseline.title,
-  };
-  const text = format.replaceAll(FORMAT_TOKEN_PATTERN, (_, key: string) => values[key] ?? '');
+  const values = new Map<string, string>([
+    ['ref.numbering', target?.numbering ?? baseline.numbering],
+    ['ref.title', target?.title ?? baseline.title],
+    ['ref.revision', input.includeRevision ? baseline.revisionLabel : ''],
+    ['doc.numbering', baseline.numbering],
+    ['doc.title', baseline.title],
+  ]);
+  const text = format.replaceAll(FORMAT_TOKEN_PATTERN, (_, key: string) => values.get(key) ?? '');
   return text.trim() || fallback;
 }

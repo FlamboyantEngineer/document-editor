@@ -1,12 +1,12 @@
 // Keyboard choice of a list of contents' entries (DOCE-CONTENTS-2.4): one entry of a list is in the
 // tab order, the arrow keys, Home and End move the focus between them, and Enter or Space chooses one.
 
-const ENTRY_MOVES: Readonly<Record<string, (entries: number, at: number) => number>> = {
-  ArrowDown: (entries, at) => Math.min(entries - 1, at + 1),
-  ArrowUp: (_entries, at) => Math.max(0, at - 1),
-  Home: () => 0,
-  End: (entries) => entries - 1,
-};
+const ENTRY_MOVES = new Map<string, (entries: number, at: number) => number>([
+  ['ArrowDown', (entries, at) => Math.min(entries - 1, at + 1)],
+  ['ArrowUp', (_entries, at) => Math.max(0, at - 1)],
+  ['Home', () => 0],
+  ['End', (entries) => entries - 1],
+]);
 
 /**
  * Enter or Space chooses an entry; the arrow keys, Home and End move the focus between a list's
@@ -18,7 +18,7 @@ function onEntryKey(event: KeyboardEvent, row: HTMLElement, choose: Choose | nul
     choose();
     return;
   }
-  const move = ENTRY_MOVES[event.key];
+  const move = ENTRY_MOVES.get(event.key);
   const list = row.parentElement;
   if (!move || !list) return;
   event.preventDefault();

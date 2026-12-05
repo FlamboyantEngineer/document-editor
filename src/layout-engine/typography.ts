@@ -263,18 +263,18 @@ function ownTypography(
     // The code box's padding is the template's, as the stylesheet draws it (DOCE-PAGINATION-10.9).
     return { ...code, font, padding: blockMetrics(template, scope ?? null).code.padding };
   }
-  const kind = CAPTION_KINDS[node.type.name];
+  const kind = CAPTION_KINDS.get(node.type.name);
   // The stylesheet draws a code caption at the left of its box, whatever its alignment.
   const left = kind === 'codeBlock' ? { alignment: null } : {};
   return kind ? captionBlock({ ...styles[kind]?.caption, ...left }, styles, context) : null;
 }
 
 /** The object settings each caption reads its fonts and alignment from. */
-const CAPTION_KINDS: Readonly<Record<string, 'figure' | 'table' | 'codeBlock'>> = {
-  figure_caption: 'figure',
-  table_caption: 'table',
-  code_caption: 'codeBlock',
-};
+const CAPTION_KINDS = new Map<string, 'figure' | 'table' | 'codeBlock'>([
+  ['figure_caption', 'figure'],
+  ['table_caption', 'table'],
+  ['code_caption', 'codeBlock'],
+]);
 
 type CaptionSettingsOf = NonNullable<NonNullable<TemplateStyles['table']>['caption']>;
 
@@ -320,7 +320,7 @@ export function captionLabelFont(
     scope,
   }: TypographySource & { readonly scope?: string | null | undefined },
 ): FontStyle | null {
-  const kind = CAPTION_KINDS[node.type.name];
+  const kind = CAPTION_KINDS.get(node.type.name);
   if (!kind) return null;
   const styles = scopeStyles(template, scope);
   const base = scopeFonts(styles, fontStacks).paragraph.size;

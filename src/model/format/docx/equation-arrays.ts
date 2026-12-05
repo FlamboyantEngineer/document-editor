@@ -56,16 +56,16 @@ function matrixXml(rows: readonly MathPiece[][][], justification: string): strin
   return wrap('m', body, properties);
 }
 
-const MATRIX_ENDS: Readonly<Record<string, readonly [string, string]>> = {
-  pmatrix: ['(', ')'],
-  bmatrix: ['[', ']'],
-  Bmatrix: ['{', '}'],
-  vmatrix: ['|', '|'],
-  Vmatrix: ['‖', '‖'],
-  cases: ['{', ''],
-  dcases: ['{', ''],
-  rcases: ['', '}'],
-};
+const MATRIX_ENDS = new Map<string, readonly [string, string]>([
+  ['pmatrix', ['(', ')']],
+  ['bmatrix', ['[', ']']],
+  ['Bmatrix', ['{', '}']],
+  ['vmatrix', ['|', '|']],
+  ['Vmatrix', ['‖', '‖']],
+  ['cases', ['{', '']],
+  ['dcases', ['{', '']],
+  ['rcases', ['', '}']],
+]);
 const ARRAYS = new Set(['aligned', 'align', 'gathered', 'gather', 'split', 'eqnarray']);
 const WITH_SPECIFICATION = new Set(['array', 'subarray', 'alignedat', 'alignat']);
 
@@ -76,6 +76,6 @@ export const environment: Command = (parser) => {
   const rows = rowsOf(parser, true);
   if (ARRAYS.has(name) || name.startsWith('align')) return piece(equationArray(rows));
   const matrix = matrixXml(rows, name.endsWith('cases') ? 'left' : 'center');
-  const [begin, end] = MATRIX_ENDS[name] ?? [];
+  const [begin, end] = MATRIX_ENDS.get(name) ?? [];
   return piece(begin === undefined ? matrix : delimitedXml([matrix], { begin, end: end ?? '' }));
 };

@@ -70,18 +70,18 @@ export async function refuseMacros(
 }
 
 /** Where Word puts each main part, which the reader requires. */
-const STANDARD_PARTS: Readonly<Record<string, string>> = {
-  officeDocument: 'word/document.xml',
-  styles: 'word/styles.xml',
-  numbering: 'word/numbering.xml',
-  footnotes: 'word/footnotes.xml',
-  endnotes: 'word/endnotes.xml',
-  comments: 'word/comments.xml',
-};
+const STANDARD_PARTS = new Map<string, string>([
+  ['officeDocument', 'word/document.xml'],
+  ['styles', 'word/styles.xml'],
+  ['numbering', 'word/numbering.xml'],
+  ['footnotes', 'word/footnotes.xml'],
+  ['endnotes', 'word/endnotes.xml'],
+  ['comments', 'word/comments.xml'],
+]);
 
 /** Refuses a main part, by the kind of relationship that names it, that is not where Word puts it. */
 export function refuseNonStandardPart(kind: string, path: string): void {
-  const standard = STANDARD_PARTS[kind];
+  const standard = STANDARD_PARTS.get(kind);
   if (standard && path !== standard)
     throw importError('refused', `The document's ${kind} part is not at ${standard}.`);
 }

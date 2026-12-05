@@ -27,13 +27,13 @@ interface References {
 }
 
 // The kind of reference a cross-reference to a block is, by the block's type.
-const TARGET_KINDS: Readonly<Record<string, string>> = {
-  heading: 'heading',
-  figure: 'figure',
-  table: 'table',
-  codeBlock: 'codeblock',
-  mathBlock: 'equation',
-};
+const TARGET_KINDS = new Map<string, string>([
+  ['heading', 'heading'],
+  ['figure', 'figure'],
+  ['table', 'table'],
+  ['codeBlock', 'codeblock'],
+  ['mathBlock', 'equation'],
+]);
 
 // Each node of a stored document, footnotes, headers and footers included, in order.
 function eachNode(sections: readonly StoredSection[], visit: (node: StoredNode) => void): void {
@@ -63,7 +63,7 @@ export function resolveReferences(
     );
     if (!reference) return;
     const block = bookmarks.get(String(reference.attrs?.target).slice(BOOKMARK_TARGET.length));
-    const kind = block ? TARGET_KINDS[block.type] : undefined;
+    const kind = block ? TARGET_KINDS.get(block.type) : undefined;
     if (!block || !kind) {
       node.marks = node.marks?.filter((mark) => mark !== reference);
       if (!node.marks?.length) delete node.marks;

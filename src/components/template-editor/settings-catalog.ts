@@ -74,13 +74,13 @@ const PARAGRAPH_LEVELS: TemplateSettingCard[] = LEVELS.map((index) => ({
 }));
 
 // What a reference's target is called, by its kind.
-const TARGETS: Readonly<Record<string, string>> = {
-  heading: 'headings',
-  figure: 'figures',
-  table: 'tables',
-  codeblock: 'code blocks',
-  equation: 'equations',
-};
+const TARGETS = new Map<string, string>([
+  ['heading', 'headings'],
+  ['figure', 'figures'],
+  ['table', 'tables'],
+  ['codeblock', 'code blocks'],
+  ['equation', 'equations'],
+]);
 
 /** A host's reference type besides other documents, with what its targets are in. */
 export interface TemplateReferenceType {
@@ -98,13 +98,13 @@ const OTHER_DOCUMENTS: TemplateReferenceType = {
 // What a reference format key reads as: its target, and where it is.
 function referenceTitle(key: string, types: readonly TemplateReferenceType[]): string {
   const [, internal] = /^internal-(.+)$/.exec(key) ?? [];
-  if (internal) return `To ${TARGETS[internal] ?? internal}`;
+  if (internal) return `To ${TARGETS.get(internal) ?? internal}`;
   const { type, label } =
     [...types]
       .sort((one, other) => other.type.length - one.type.length)
       .find((entry) => key === entry.type || key.startsWith(`${entry.type}-`)) ?? OTHER_DOCUMENTS;
   const kind = key.slice(type.length + 1);
-  return kind ? `To ${TARGETS[kind] ?? kind} in ${label}` : `To ${label}`;
+  return kind ? `To ${TARGETS.get(kind) ?? kind} in ${label}` : `To ${label}`;
 }
 
 // What a reference format may use, said under the first format.

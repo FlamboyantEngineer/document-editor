@@ -54,12 +54,12 @@ const PASTE_PLAIN = key({ key: 'V', code: 'KeyV', ctrlKey: true, shiftKey: true 
 
 // A paste of formatted content with its plain text beside it, as the browser hands it over.
 function pasteOf(text: string) {
-  const data: Record<string, string> = {
-    'text/plain': text,
-    'text/html': `<p><em>${text}</em></p>`,
-  };
+  const data = new Map<string, string>([
+    ['text/plain', text],
+    ['text/html', `<p><em>${text}</em></p>`],
+  ]);
   return {
-    clipboardData: { files: [], getData: (type: string) => data[type] ?? '' },
+    clipboardData: { files: [], getData: (type: string) => data.get(type) ?? '' },
     preventDefault: vi.fn(),
   } as unknown as ClipboardEvent;
 }

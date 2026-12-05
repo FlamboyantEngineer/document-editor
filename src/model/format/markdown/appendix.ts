@@ -125,11 +125,11 @@ const hasText = (node: StoredNode): boolean =>
   isString(node.text) || (node.content ?? []).some(hasText);
 
 // Which part of a change a suggestion's mark or block kind adds to.
-const FIELDS: Readonly<Record<string, 'inserted' | 'deleted' | 'formatted'>> = {
-  insertion: 'inserted',
-  deletion: 'deleted',
-  formatChange: 'formatted',
-};
+const FIELDS = new Map<string, 'inserted' | 'deleted' | 'formatted'>([
+  ['insertion', 'inserted'],
+  ['deletion', 'deleted'],
+  ['formatChange', 'formatted'],
+]);
 
 // One node's part of a suggestion: the suggestion's key, the part of its change it adds to, the
 // text it adds and the author it names.
@@ -144,7 +144,7 @@ interface Part {
 // named by its type.
 function blockPart(node: StoredNode): Part | null {
   const key = text(node.attrs?.suggestionId);
-  const field = FIELDS[text(node.attrs?.suggestionKind)];
+  const field = FIELDS.get(text(node.attrs?.suggestionKind));
   if (!key || !field || hasText(node)) return null;
   const alt = text(node.attrs?.alt);
   return {
@@ -158,7 +158,7 @@ function blockPart(node: StoredNode): Part | null {
 // The parts of the suggestions a node's marks carry; a mark with neither id nor thread is its own.
 const markParts = (node: StoredNode, unnamed: string): Part[] =>
   (node.marks ?? []).flatMap((mark) => {
-    const field = FIELDS[mark.type];
+    const field = FIELDS.get(mark.type);
     if (!field) return [];
     const key = text(mark.attrs?.id) || text(mark.attrs?.thread) || unnamed;
     return [{ key, field, value: plainText(node), author: mark.attrs?.author }];

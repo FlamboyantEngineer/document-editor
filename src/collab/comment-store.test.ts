@@ -20,10 +20,10 @@ const writeRules: RoomWriteRules = {
   required: { content: 'write-content', meta: 'write-meta', comments: 'write-comments' },
   otherwise: 'write-outside-layout',
 };
-const CAPABILITIES: Record<string, string[]> = {
-  editor: ['write-content', 'write-meta', 'write-comments'],
-  commenter: ['write-comments'],
-};
+const CAPABILITIES = new Map<string, string[]>([
+  ['editor', ['write-content', 'write-meta', 'write-comments']],
+  ['commenter', ['write-comments']],
+]);
 
 const providers: RoomProvider[] = [];
 let closeServer: (() => Promise<void>) | null = null;
@@ -59,7 +59,7 @@ function openRoom() {
             ok: true,
             actor: { id: token ?? 'reader' },
             access: 'read-write',
-            capabilities: CAPABILITIES[token ?? ''] ?? [],
+            capabilities: CAPABILITIES.get(token ?? '') ?? [],
           }),
       },
       persistence: createMemoryPersistence(),

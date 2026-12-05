@@ -26,18 +26,18 @@ export interface WordLevel {
   readonly indent?: { readonly left: number; readonly hanging: number } | undefined;
 }
 
-const WORD_FORMATS: Readonly<Record<string, string>> = {
-  decimal: 'decimal',
-  'lower-alpha': 'lowerLetter',
-  'upper-alpha': 'upperLetter',
-  'lower-roman': 'lowerRoman',
-  'upper-roman': 'upperRoman',
-};
+const WORD_FORMATS = new Map<string, string>([
+  ['decimal', 'decimal'],
+  ['lower-alpha', 'lowerLetter'],
+  ['upper-alpha', 'upperLetter'],
+  ['lower-roman', 'lowerRoman'],
+  ['upper-roman', 'upperRoman'],
+]);
 
 const NONE: WordLevel = { format: 'none', text: '' };
 
 function wordFormat(token: string | undefined): string {
-  return WORD_FORMATS[resolveCounterStyleToken(token ?? '1')] ?? 'decimal';
+  return WORD_FORMATS.get(resolveCounterStyleToken(token ?? '1')) ?? 'decimal';
 }
 
 /** What a level prints besides its level numbers. */
@@ -125,11 +125,11 @@ export function paragraphLevels(
   });
 }
 
-const BULLETS: Readonly<Record<string, string>> = {
-  disc: '•',
-  circle: '◦',
-  square: '▪',
-};
+const BULLETS = new Map<string, string>([
+  ['disc', '•'],
+  ['circle', '◦'],
+  ['square', '▪'],
+]);
 
 const NESTED_LEVELS = 9;
 
@@ -142,7 +142,7 @@ export function listIndent(list: ListSettings | null | undefined, depth: number)
 /** A bulleted list's nine levels, each with the template's bullet. */
 export function bulletLevels(list: ListSettings | null | undefined): WordLevel[] {
   const bullet = list?.bullet ?? 'disc';
-  const text = bullet === 'none' ? '' : (BULLETS[bullet] ?? bullet);
+  const text = bullet === 'none' ? '' : (BULLETS.get(bullet) ?? bullet);
   return Array.from({ length: NESTED_LEVELS }, (_, depth) => ({
     format: text ? 'bullet' : 'none',
     text,

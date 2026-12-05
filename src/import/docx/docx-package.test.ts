@@ -6,15 +6,13 @@ import { openPackage } from './docx-package.js';
 
 describe('the parts of a package', () => {
   it('DOCE-IMPORT-2.1 reads each part once, however often it is asked for', async () => {
-    const files: Readonly<Record<string, string>> = {
-      'word/header1.xml': '<w:hdr><w:p/></w:hdr>',
-    };
+    const files = new Map<string, string>([['word/header1.xml', '<w:hdr><w:p/></w:hdr>']]);
     const reads: string[] = [];
     const archive: ZipArchive = {
-      paths: Object.keys(files),
+      paths: [...files.keys()],
       read: (path) => {
         reads.push(path);
-        const text = files[path];
+        const text = files.get(path);
         return Promise.resolve(text === undefined ? null : new TextEncoder().encode(text));
       },
     };

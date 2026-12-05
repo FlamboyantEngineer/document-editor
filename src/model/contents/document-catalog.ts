@@ -43,13 +43,13 @@ export { isStructuralHeading } from './structural-heading.js';
 /** The node types each numbered object kind numbers. */
 const CONTENT: ReadonlySet<RegionKind> = new Set(['content']);
 
-const OBJECT_TYPES: Readonly<Record<string, NumberedObjectKind>> = {
-  figure: 'figure',
-  table: 'table',
-  code_block: 'codeBlock',
-  linked_code_block: 'codeBlock',
-  math_display: 'equation',
-};
+const OBJECT_TYPES = new Map<string, NumberedObjectKind>([
+  ['figure', 'figure'],
+  ['table', 'table'],
+  ['code_block', 'codeBlock'],
+  ['linked_code_block', 'codeBlock'],
+  ['math_display', 'equation'],
+]);
 
 interface Scope {
   readonly headings: readonly ResolvedNumbering[];
@@ -125,7 +125,7 @@ function countHeading(node: ProseMirrorNode, counting: Counting): string {
 // Counts an object the template numbers, as the stylesheet counts it (a table, figure or code block
 // only with its caption shown), and gives the number it shows, or null for a node the template does not number.
 function countObject(node: ProseMirrorNode, counting: Counting): string | null {
-  const kind = OBJECT_TYPES[node.type.name];
+  const kind = OBJECT_TYPES.get(node.type.name);
   if (!kind) return null;
   if (node.attrs.captionEnabled === false) return '';
   counting.objects[kind] += 1;

@@ -31,13 +31,13 @@ function roomCapabilities({ edit, suggest, decide, comment }: EditorCapabilities
   return capabilities;
 }
 
-const READERS: Record<string, EditorCapabilities> = {
-  editor: FULL_CAPABILITIES,
-  suggester: { ...READ_ONLY_CAPABILITIES, suggest: true, comment: true },
-  commenter: { ...READ_ONLY_CAPABILITIES, comment: true },
-  decider: { ...READ_ONLY_CAPABILITIES, decide: true },
-  reader: READ_ONLY_CAPABILITIES,
-};
+const READERS = new Map<string, EditorCapabilities>([
+  ['editor', FULL_CAPABILITIES],
+  ['suggester', { ...READ_ONLY_CAPABILITIES, suggest: true, comment: true }],
+  ['commenter', { ...READ_ONLY_CAPABILITIES, comment: true }],
+  ['decider', { ...READ_ONLY_CAPABILITIES, decide: true }],
+  ['reader', READ_ONLY_CAPABILITIES],
+]);
 
 const providers: RoomProvider[] = [];
 let closeServer: (() => Promise<void>) | null = null;
@@ -55,7 +55,7 @@ function openRoom() {
       auth: {
         admit: ({ token }) => {
           const id = token ?? 'reader';
-          const capabilities = roomCapabilities(READERS[id] ?? READ_ONLY_CAPABILITIES);
+          const capabilities = roomCapabilities(READERS.get(id) ?? READ_ONLY_CAPABILITIES);
           return Promise.resolve({
             ok: true,
             actor: { id },

@@ -136,43 +136,58 @@ const retype = (editor: HeadlessEditor, word: string, name: string, attrs: objec
     });
   });
 
-const EDITS: Record<string, { run: Edit; adds?: boolean; removes?: readonly string[] }> = {
-  'type before beta': {
-    run: (editor, tag) =>
-      apply(editor, (doc) => editor.state.tr.insertText(`${tag} `, at(doc, 'beta'))),
-    adds: true,
-  },
-  'type at the end': {
-    run: (editor, tag) =>
-      apply(editor, (doc) => editor.state.tr.insertText(` ${tag}`, at(doc, 'delta', true))),
-    adds: true,
-  },
-  'delete gamma': {
-    run: (editor) =>
-      apply(editor, (doc) => editor.state.tr.delete(at(doc, 'gamma'), at(doc, 'gamma ', true))),
-    removes: ['gamma'],
-  },
-  'bold beta': {
-    run: (editor) =>
-      apply(editor, (doc) =>
-        editor.state.tr.addMark(
-          at(doc, 'beta'),
-          at(doc, 'beta', true),
-          documentSchema.mark('strong'),
+const EDITS = new Map<string, { run: Edit; adds?: boolean; removes?: readonly string[] }>([
+  [
+    'type before beta',
+    {
+      run: (editor, tag) =>
+        apply(editor, (doc) => editor.state.tr.insertText(`${tag} `, at(doc, 'beta'))),
+      adds: true,
+    },
+  ],
+  [
+    'type at the end',
+    {
+      run: (editor, tag) =>
+        apply(editor, (doc) => editor.state.tr.insertText(` ${tag}`, at(doc, 'delta', true))),
+      adds: true,
+    },
+  ],
+  [
+    'delete gamma',
+    {
+      run: (editor) =>
+        apply(editor, (doc) => editor.state.tr.delete(at(doc, 'gamma'), at(doc, 'gamma ', true))),
+      removes: ['gamma'],
+    },
+  ],
+  [
+    'bold beta',
+    {
+      run: (editor) =>
+        apply(editor, (doc) =>
+          editor.state.tr.addMark(
+            at(doc, 'beta'),
+            at(doc, 'beta', true),
+            documentSchema.mark('strong'),
+          ),
         ),
-      ),
-  },
-  'Enter before gamma': { run: (editor, tag) => split(editor, 'gamma', `${tag}000001`) },
-  'Enter before beta': { run: (editor, tag) => split(editor, 'beta', `${tag}000002`) },
-  'join into the paragraph above': { run: (editor) => join(editor, 'alpha') },
-  'join the paragraph below': { run: (editor) => join(editor, 'omega') },
-  'make it a heading': { run: (editor) => retype(editor, 'alpha', 'heading', { level: 1 }) },
-  'delete three..beta': {
-    run: (editor) =>
-      apply(editor, (doc) => editor.state.tr.delete(at(doc, 'three'), at(doc, 'beta'))),
-    removes: ['three', 'four', 'alpha'],
-  },
-};
+    },
+  ],
+  ['Enter before gamma', { run: (editor, tag) => split(editor, 'gamma', `${tag}000001`) }],
+  ['Enter before beta', { run: (editor, tag) => split(editor, 'beta', `${tag}000002`) }],
+  ['join into the paragraph above', { run: (editor) => join(editor, 'alpha') }],
+  ['join the paragraph below', { run: (editor) => join(editor, 'omega') }],
+  ['make it a heading', { run: (editor) => retype(editor, 'alpha', 'heading', { level: 1 }) }],
+  [
+    'delete three..beta',
+    {
+      run: (editor) =>
+        apply(editor, (doc) => editor.state.tr.delete(at(doc, 'three'), at(doc, 'beta'))),
+      removes: ['three', 'four', 'alpha'],
+    },
+  ],
+]);
 
 // How often each word stands in the text of the textblocks, blocks kept apart; a join runs two
 // words together, so words are found inside the text rather than between spaces.
@@ -190,9 +205,9 @@ function faults(room: Room, edits: readonly string[]): string[] {
   const found: string[] = [];
   const shared = expectPresent(sharedDocument(room.relay.room));
   if (!room.ada.state.doc.eq(shared) || !room.grace.state.doc.eq(shared)) found.push('differs');
-  const removed = new Set(edits.flatMap((name) => EDITS[name]?.removes ?? []));
+  const removed = new Set(edits.flatMap((name) => EDITS.get(name)?.removes ?? []));
   const added = edits.flatMap((name, index) =>
-    EDITS[name]?.adds ? [expectPresent(['ADA', 'GRACE'][index])] : [],
+    EDITS.get(name)?.adds ? [expectPresent(['ADA', 'GRACE'][index])] : [],
   );
   for (const word of [...WORDS, ...added]) {
     const count = wordCount(shared, word);
@@ -209,13 +224,13 @@ function play([first, second]: readonly [string, string], timing: Timing): strin
   const { relay, ada, grace } = room;
   if (timing === 'Grace waits') {
     // Ada's change reaches Grace's shared document while her editor has not applied it yet.
-    EDITS[first]?.run(ada, 'ADA');
+    EDITS.get(first)?.run(ada, 'ADA');
     relay.send(ada.doc);
     relay.receive(grace.doc);
-    EDITS[second]?.run(grace, 'GRACE');
+    EDITS.get(second)?.run(grace, 'GRACE');
   } else {
-    EDITS[first]?.run(ada, 'ADA');
-    EDITS[second]?.run(grace, 'GRACE');
+    EDITS.get(first)?.run(ada, 'ADA');
+    EDITS.get(second)?.run(grace, 'GRACE');
     const order = timing === 'at once, Ada first' ? [ada, grace] : [grace, ada];
     for (const editor of order) relay.send(editor.doc);
   }
@@ -225,7 +240,7 @@ function play([first, second]: readonly [string, string], timing: Timing): strin
 
 // Every pair of edits, at every timing, and what is wrong after each.
 function matrixFaults(): string[] {
-  const names = Object.keys(EDITS);
+  const names = [...EDITS.keys()];
   const timings: Timing[] = ['at once, Ada first', 'at once, Grace first', 'Grace waits'];
   const failures: string[] = [];
   for (const timing of timings) {
@@ -251,8 +266,8 @@ describe('changes that move text, made at once (DOCE-COLLAB-4.8, DOCE-COLLAB-4.9
     const room = openRoom(PARAGRAPHS);
     const { relay, ada, grace } = room;
     // Ada types while offline; Grace joins that paragraph into the one above, and the room has it.
-    EDITS['type before beta']?.run(ada, 'ADA');
-    EDITS['join into the paragraph above']?.run(grace, 'GRACE');
+    EDITS.get('type before beta')?.run(ada, 'ADA');
+    EDITS.get('join into the paragraph above')?.run(grace, 'GRACE');
     relay.send(grace.doc);
     // Back online, Ada first takes what the room holds, then sends what it has not confirmed.
     relay.receive(ada.doc);
@@ -318,7 +333,7 @@ describe('changes made one after the other (DOCE-COLLAB-4.9)', () => {
   it('repairs nothing when a writer types, letter by letter, into a paragraph joined before', () => {
     for (const edit of ['join into the paragraph above', 'make it a heading']) {
       const room = openRoom(PARAGRAPHS);
-      EDITS[edit]?.run(room.ada, 'ADA');
+      EDITS.get(edit)?.run(room.ada, 'ADA');
       settle(room);
       for (const letter of 'GRACE ') {
         const pos = at(room.grace.state.doc, 'gamma');
@@ -419,7 +434,7 @@ describe('element ids after a rebase (DOCE-COLLAB-4.9)', () => {
   it('gives a fresh id to a block a waiting split made in text another writer joined', () => {
     const room = openRoom(PARAGRAPHS);
     const { relay, ada, grace } = room;
-    EDITS['join into the paragraph above']?.run(ada, 'ADA');
+    EDITS.get('join into the paragraph above')?.run(ada, 'ADA');
     relay.send(ada.doc);
     relay.receive(grace.doc);
     // As the editor splits: the new block copies the old one's attributes, then takes its own id
@@ -643,7 +658,7 @@ describe('repairs by what the reader may do (DOCE-COLLAB-4.9, 4.10, 4.11)', () =
       if (!proposal) throw new Error('No suggestion.');
       return proposal;
     });
-    EDITS['join into the paragraph above']?.run(ada, 'ADA');
+    EDITS.get('join into the paragraph above')?.run(ada, 'ADA');
     relay.send(ada.doc);
     relay.receive(grace.doc);
     room.settleAll();

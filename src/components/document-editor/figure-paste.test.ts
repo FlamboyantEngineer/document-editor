@@ -28,9 +28,9 @@ function editorView(paragraphs: readonly string[] = []) {
 // A paste carrying the given files, and the HTML an application writes beside them, as the
 // clipboard hands them to the view's handler.
 function pasteOf(files: File[], html = '') {
-  const data: Record<string, string> = { 'text/html': html };
+  const data = new Map<string, string>([['text/html', html]]);
   return {
-    clipboardData: { files, getData: (type: string) => data[type] ?? '' },
+    clipboardData: { files, getData: (type: string) => data.get(type) ?? '' },
     preventDefault: vi.fn(),
   } as unknown as ClipboardEvent;
 }
@@ -39,9 +39,12 @@ const picture = (name: string) => pngFile(name);
 
 // A paste of HTML, with its RTF flavour, as the clipboard hands it to the view's handler.
 function htmlPasteOf(html: string, rtf = '') {
-  const data: Record<string, string> = { 'text/html': html, 'text/rtf': rtf };
+  const data = new Map<string, string>([
+    ['text/html', html],
+    ['text/rtf', rtf],
+  ]);
   return {
-    clipboardData: { files: [], getData: (type: string) => data[type] ?? '' },
+    clipboardData: { files: [], getData: (type: string) => data.get(type) ?? '' },
     preventDefault: vi.fn(),
   } as unknown as ClipboardEvent;
 }

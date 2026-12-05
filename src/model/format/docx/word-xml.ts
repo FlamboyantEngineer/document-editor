@@ -71,20 +71,20 @@ export function toWordColor(color: unknown): string | null {
   return full.toUpperCase();
 }
 
-const GENERIC_FONTS: Readonly<Record<string, string>> = {
-  serif: 'Times New Roman',
-  'sans-serif': 'Arial',
-  monospace: 'Courier New',
-  'ui-serif': 'Times New Roman',
-  'ui-sans-serif': 'Arial',
-  'ui-monospace': 'Courier New',
-  'system-ui': 'Arial',
-};
+const GENERIC_FONTS = new Map<string, string>([
+  ['serif', 'Times New Roman'],
+  ['sans-serif', 'Arial'],
+  ['monospace', 'Courier New'],
+  ['ui-serif', 'Times New Roman'],
+  ['ui-sans-serif', 'Arial'],
+  ['ui-monospace', 'Courier New'],
+  ['system-ui', 'Arial'],
+]);
 
 /** The font family Word uses for a template font: its first family, a generic one named. */
 export function toWordFont(font: unknown): string | null {
   if (!isString(font)) return null;
   const first = font.split(',')[0]?.replaceAll(/["']/g, '').trim() ?? '';
   if (!first) return null;
-  return GENERIC_FONTS[first.toLowerCase()] ?? first;
+  return GENERIC_FONTS.get(first.toLowerCase()) ?? first;
 }

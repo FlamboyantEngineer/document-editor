@@ -30,11 +30,11 @@ const contentsEntryStyle = (key: string, level: number): string =>
   key === 'toc' ? `TOC${String(Math.max(1, Math.min(6, level)))}` : 'TableofFigures';
 
 // The caption style each list of captioned objects is built from by Word, by its name.
-const CAPTION_STYLE_NAMES: Readonly<Record<string, string>> = {
-  figures: 'caption',
-  tables: 'Table Caption',
-  codeBlocks: 'Code Caption',
-};
+const CAPTION_STYLE_NAMES = new Map<string, string>([
+  ['figures', 'caption'],
+  ['tables', 'Table Caption'],
+  ['codeBlocks', 'Code Caption'],
+]);
 
 const text = (value: unknown) => (isString(value) ? value : '');
 
@@ -42,7 +42,7 @@ const text = (value: unknown) => (isString(value) ? value : '');
 // or the caption style a list of objects lists; none for a list Word cannot build.
 function instructionOf(key: string, depth: number): string | null {
   if (key === 'toc') return ` TOC \\o "1-${String(depth)}" \\h \\z \\u `;
-  const caption = CAPTION_STYLE_NAMES[key];
+  const caption = CAPTION_STYLE_NAMES.get(key);
   return caption ? ` TOC \\h \\z \\t "${caption},1" ` : null;
 }
 

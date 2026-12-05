@@ -46,18 +46,18 @@ export interface SettingRowProps {
 }
 
 // Points in each unit a size may be written in.
-const POINTS: Readonly<Record<string, number>> = {
-  pt: 1,
-  px: 0.75,
-  mm: 72 / 25.4,
-  cm: 72 / 2.54,
-  in: 72,
-};
+const POINTS = new Map<string, number>([
+  ['pt', 1],
+  ['px', 0.75],
+  ['mm', 72 / 25.4],
+  ['cm', 72 / 2.54],
+  ['in', 72],
+]);
 
 /** A size in points, from a length in any absolute unit; null when it is not one. */
 export function toPoints(value: unknown): number | null {
   const match = /^(\d+(?:\.\d+)?)(pt|px|mm|cm|in)$/.exec(String(value ?? '').trim());
-  const factor = match ? POINTS[match[2] ?? ''] : undefined;
+  const factor = match ? POINTS.get(match[2] ?? '') : undefined;
   // Rounded only past what a typed value holds, so 10.25pt and 0.125in keep their digits.
   return match && factor ? Number((Number(match[1]) * factor).toPrecision(12)) : null;
 }
@@ -112,10 +112,10 @@ function SelectControl(props: ControlProps) {
 }
 
 // The glyphs of the choices that have one, by the choice's id.
-const CHOICE_GLYPHS: Readonly<Record<string, typeof PagePortraitGlyph>> = {
-  portrait: PagePortraitGlyph,
-  landscape: PageLandscapeGlyph,
-};
+const CHOICE_GLYPHS = new Map<string, typeof PagePortraitGlyph>([
+  ['portrait', PagePortraitGlyph],
+  ['landscape', PageLandscapeGlyph],
+]);
 
 // A choice among a few, as segments: the inherited one shows picked until one is.
 function ChoiceControl({ setting, value, onChange, common, placeholder }: ControlProps) {
@@ -126,7 +126,7 @@ function ChoiceControl({ setting, value, onChange, common, placeholder }: Contro
       size="sm"
       isDisabled={common.isDisabled}
       options={optionsOf(setting).map(({ id, label }) => {
-        const icon = CHOICE_GLYPHS[id];
+        const icon = CHOICE_GLYPHS.get(id);
         return icon ? { value: id, label, icon } : { value: id, label };
       })}
       value={own ?? placeholder ?? null}

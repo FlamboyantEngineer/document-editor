@@ -47,17 +47,17 @@ function viewOnlyHooks(view: EditorView, copy: Element) {
 export type SnapshotMarkup = 'all' | 'final' | 'original';
 
 // The markup a snapshot takes from the editor's: its simple markup prints as if accepted.
-const EDITOR_MARKUP: Readonly<Record<string, SnapshotMarkup>> = {
-  all: 'all',
-  simple: 'final',
-  final: 'final',
-  original: 'original',
-};
+const EDITOR_MARKUP = new Map<string, SnapshotMarkup>([
+  ['all', 'all'],
+  ['simple', 'final'],
+  ['final', 'final'],
+  ['original', 'original'],
+]);
 
 /** The markup a snapshot of the view shows by default: the editor's own. */
 export function editorMarkup(view: EditorView): SnapshotMarkup {
   const root = view.dom.closest('[data-markup]');
-  return EDITOR_MARKUP[root?.getAttribute('data-markup') ?? ''] ?? 'all';
+  return EDITOR_MARKUP.get(root?.getAttribute('data-markup') ?? '') ?? 'all';
 }
 
 /**

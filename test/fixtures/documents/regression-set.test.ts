@@ -107,25 +107,25 @@ describe('regression set', () => {
 });
 
 // What each document is in the set for: the node types, marks or cell spans it must hold.
-const HOLDS: Record<string, { nodes?: string[]; marks?: string[]; spans?: boolean }> = {
-  'caption-numbering': { nodes: ['figure', 'table', 'codeBlock', 'mathBlock', 'contents'] },
-  'code-block-stress': { nodes: ['codeBlock', 'linkedCode'] },
-  'comments-and-suggestions': { marks: ['comment', 'insertion', 'deletion'] },
-  'contents-lists': { nodes: ['contents', 'figure', 'table'] },
-  'cross-references': { marks: ['reference'] },
-  'footnote-heavy': { nodes: ['footnote'] },
-  'footnotes-in-structures': { nodes: ['footnote', 'blockquote', 'listItem', 'tableCell'] },
-  'inline-images': { nodes: ['image'] },
-  'list-split-stress': { nodes: ['orderedList', 'bulletList'] },
-  'long-mixed': { nodes: ['contents', 'figure', 'footnote', 'pageBreak', 'table', 'codeBlock'] },
-  math: { nodes: ['math', 'mathBlock'] },
-  'page-breaks-and-rules': { nodes: ['pageBreak', 'rule'] },
-  'people-and-abbreviations': { nodes: ['abbreviation', 'mention', 'signature'] },
-  'roman-numbering-coverage': { nodes: ['orderedList', 'contents', 'figure', 'table'] },
-  'table-long-repeated-header': { nodes: ['tableHeader'] },
-  'table-merged-cells': { nodes: ['tableHeader'], spans: true },
-  'template-blocks-and-variables': { nodes: ['templateBlock', 'variable'] },
-};
+const HOLDS = new Map<string, { nodes?: string[]; marks?: string[]; spans?: boolean }>([
+  ['caption-numbering', { nodes: ['figure', 'table', 'codeBlock', 'mathBlock', 'contents'] }],
+  ['code-block-stress', { nodes: ['codeBlock', 'linkedCode'] }],
+  ['comments-and-suggestions', { marks: ['comment', 'insertion', 'deletion'] }],
+  ['contents-lists', { nodes: ['contents', 'figure', 'table'] }],
+  ['cross-references', { marks: ['reference'] }],
+  ['footnote-heavy', { nodes: ['footnote'] }],
+  ['footnotes-in-structures', { nodes: ['footnote', 'blockquote', 'listItem', 'tableCell'] }],
+  ['inline-images', { nodes: ['image'] }],
+  ['list-split-stress', { nodes: ['orderedList', 'bulletList'] }],
+  ['long-mixed', { nodes: ['contents', 'figure', 'footnote', 'pageBreak', 'table', 'codeBlock'] }],
+  ['math', { nodes: ['math', 'mathBlock'] }],
+  ['page-breaks-and-rules', { nodes: ['pageBreak', 'rule'] }],
+  ['people-and-abbreviations', { nodes: ['abbreviation', 'mention', 'signature'] }],
+  ['roman-numbering-coverage', { nodes: ['orderedList', 'contents', 'figure', 'table'] }],
+  ['table-long-repeated-header', { nodes: ['tableHeader'] }],
+  ['table-merged-cells', { nodes: ['tableHeader'], spans: true }],
+  ['template-blocks-and-variables', { nodes: ['templateBlock', 'variable'] }],
+]);
 
 // The node types and mark types a stored document holds, and whether a cell spans others.
 function contentsOf(file: DocumentFile) {
@@ -146,18 +146,15 @@ function contentsOf(file: DocumentFile) {
 }
 
 describe('regression set contents', () => {
-  it.each(Object.entries(HOLDS))(
-    'DOCE-LABS-4.1 %s holds what it is in the set for',
-    (name, holds) => {
-      const document = documents.find((each) => each.name === name);
-      expect(document, name).toBeDefined();
-      if (!document) return;
-      const found = contentsOf(document.file);
-      for (const type of holds.nodes ?? []) expect(found.nodes, type).toContain(type);
-      for (const type of holds.marks ?? []) expect(found.marks, type).toContain(type);
-      if (holds.spans) expect(found.spans).toBe(true);
-    },
-  );
+  it.each([...HOLDS])('DOCE-LABS-4.1 %s holds what it is in the set for', (name, holds) => {
+    const document = documents.find((each) => each.name === name);
+    expect(document, name).toBeDefined();
+    if (!document) return;
+    const found = contentsOf(document.file);
+    for (const type of holds.nodes ?? []) expect(found.nodes, type).toContain(type);
+    for (const type of holds.marks ?? []) expect(found.marks, type).toContain(type);
+    if (holds.spans) expect(found.spans).toBe(true);
+  });
 
   it('DOCE-LABS-4.1 lists every document and template of the set in its README, with its template', () => {
     const readme = readFileSync(join(here, 'README.md'), 'utf8');

@@ -76,14 +76,14 @@ const WHOLE_ANY: Readonly<Record<string, unknown>> = {
   orphanedListContinuation: false,
   continuationPlaceholder: false,
 };
-const WHOLE_OWN: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
-  table_caption: { continuedText: null },
-  code_caption: { continuedText: null },
-};
+const WHOLE_OWN = new Map<string, Readonly<Record<string, unknown>>>([
+  ['table_caption', { continuedText: null }],
+  ['code_caption', { continuedText: null }],
+]);
 
 /** Each attribute only the pages set on a node type, with its value when the node is whole. */
 export function wholeValuesOf(name: string): Readonly<Record<string, unknown>> {
-  return { ...WHOLE_ANY, ...FRAGMENT_RULES[name]?.whole, ...WHOLE_OWN[name] };
+  return { ...WHOLE_ANY, ...FRAGMENT_RULES[name]?.whole, ...WHOLE_OWN.get(name) };
 }
 
 // Whether a stored value is the whole value: unset, the value itself, or null for false.

@@ -15,13 +15,13 @@ import type { Rows } from './template-rows.js';
 import { settingAt } from './template-settings.js';
 
 // Millimetres in each unit a margin may be written in.
-const MILLIMETRES: Readonly<Record<string, number>> = {
-  mm: 1,
-  cm: 10,
-  in: 25.4,
-  pt: 25.4 / 72,
-  px: 25.4 / 96,
-};
+const MILLIMETRES = new Map<string, number>([
+  ['mm', 1],
+  ['cm', 10],
+  ['in', 25.4],
+  ['pt', 25.4 / 72],
+  ['px', 25.4 / 96],
+]);
 
 /**
  * A length in the unit given, with every digit it holds, so 0.125in stays 0.125, rounded only past
@@ -29,10 +29,10 @@ const MILLIMETRES: Readonly<Record<string, number>> = {
  */
 function lengthIn(value: unknown, unit: 'mm' | 'in' | 'pt' | 'px'): number | null {
   const match = /^(\d+(?:\.\d+)?)(mm|cm|in|pt|px)$/.exec(String(value ?? '').trim());
-  const factor = match ? MILLIMETRES[match[2] ?? ''] : undefined;
+  const factor = match ? MILLIMETRES.get(match[2] ?? '') : undefined;
   if (!match || !factor) return null;
   const millimetres = Number(match[1]) * factor;
-  return Number((millimetres / (MILLIMETRES[unit] ?? 1)).toPrecision(12));
+  return Number((millimetres / (MILLIMETRES.get(unit) ?? 1)).toPrecision(12));
 }
 
 /** The unit a page size's margins are written in: millimetres for A and B sizes, else inches. */

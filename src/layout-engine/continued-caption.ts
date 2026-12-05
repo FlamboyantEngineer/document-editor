@@ -10,10 +10,10 @@ import { findTemplateSection } from '../model/templates/template-sections.js';
 import { isString } from '../utils/value-guards.js';
 
 /** The template settings each repeated caption's suffix is read from. */
-const SUFFIX_KINDS: Readonly<Record<string, 'table' | 'codeBlock'>> = {
-  table_caption: 'table',
-  code_caption: 'codeBlock',
-};
+const SUFFIX_KINDS = new Map<string, 'table' | 'codeBlock'>([
+  ['table_caption', 'table'],
+  ['code_caption', 'codeBlock'],
+]);
 
 interface CaptionSource {
   readonly template: TemplateFile;
@@ -26,7 +26,7 @@ interface CaptionSource {
  * figure's caption, which no split repeats.
  */
 function captionContinuedSuffix(node: ProseMirrorNode, source: CaptionSource): string {
-  const kind = SUFFIX_KINDS[node.type.name];
+  const kind = SUFFIX_KINDS.get(node.type.name);
   if (!kind) return '';
   const { template, scope } = source;
   const section = scope ? findTemplateSection(template, scope) : null;

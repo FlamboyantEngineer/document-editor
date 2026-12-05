@@ -37,13 +37,13 @@ import {
 import type { TemplatePreview } from './template-workspace-types.js';
 
 // The toolbar's groups a template's own content keeps, each with the items it keeps.
-const TOOLBAR_KEEPS: Readonly<Record<string, readonly string[]>> = {
-  history: ['undo', 'redo'],
-  'block-style': ['block-style'],
-  marks: ['bold', 'italic', 'underline', 'strikethrough', 'code', 'superscript', 'subscript'],
-  lists: ['bullet-list', 'numbered-list'],
-  insert: ['insert-table', 'page-break', 'variable', 'script', 'symbol', 'image-asset'],
-};
+const TOOLBAR_KEEPS = new Map<string, readonly string[]>([
+  ['history', ['undo', 'redo']],
+  ['block-style', ['block-style']],
+  ['marks', ['bold', 'italic', 'underline', 'strikethrough', 'code', 'superscript', 'subscript']],
+  ['lists', ['bullet-list', 'numbered-list']],
+  ['insert', ['insert-table', 'page-break', 'variable', 'script', 'symbol', 'image-asset']],
+]);
 
 /**
  * The toolbar of a template's own content (`toolbar` of the document editor): undo and redo, the
@@ -53,7 +53,7 @@ const TOOLBAR_KEEPS: Readonly<Record<string, readonly string[]>> = {
 export const TEMPLATE_PREVIEW_TOOLBAR: DocumentToolbarOptions = {
   arrange: (groups) =>
     groups.flatMap((group) => {
-      const keeps = TOOLBAR_KEEPS[group.id];
+      const keeps = TOOLBAR_KEEPS.get(group.id);
       return keeps ? [{ ...group, items: group.items.filter(({ id }) => keeps.includes(id)) }] : [];
     }),
 };

@@ -34,19 +34,19 @@ export interface RegionAt extends DocumentRegion {
   readonly depth: number;
 }
 
-const REGION_KINDS: Readonly<Record<string, RegionKind>> = {
-  page_header: 'header',
-  page_content: 'content',
-  page_footnotes: 'footnotes',
-  page_footer: 'footer',
-};
+const REGION_KINDS = new Map<string, RegionKind>([
+  ['page_header', 'header'],
+  ['page_content', 'content'],
+  ['page_footnotes', 'footnotes'],
+  ['page_footer', 'footer'],
+]);
 
 const SECTION = 'page_section';
 const PAGE = 'page';
 
 /** The kind of region a node is, or null for a node that is not a region. */
 export function regionKind(node: ProseMirrorNode): RegionKind | null {
-  return REGION_KINDS[node.type.name] ?? null;
+  return REGION_KINDS.get(node.type.name) ?? null;
 }
 
 /** Whether a node is a section. */

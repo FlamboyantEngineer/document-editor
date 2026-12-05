@@ -37,12 +37,12 @@ const THREAD = 'c0ffee01';
 const WRITER: GuardPermissions = { edit: true, suggest: true, comment: true, decide: true };
 const SUGGESTER: GuardPermissions = { edit: false, suggest: true, comment: true, decide: false };
 const COMMENTER: GuardPermissions = { edit: false, suggest: false, comment: true, decide: false };
-const RIGHTS: Record<string, GuardPermissions> = {
-  grace: WRITER,
-  ada: WRITER,
-  sam: SUGGESTER,
-  cleo: COMMENTER,
-};
+const RIGHTS = new Map<string, GuardPermissions>([
+  ['grace', WRITER],
+  ['ada', WRITER],
+  ['sam', SUGGESTER],
+  ['cleo', COMMENTER],
+]);
 
 // Grace's thread on "operator", stored with its target as her editor described it.
 const graceThread: CommentThread = {
@@ -122,7 +122,12 @@ function openGuardedRoom() {
             openRoomChangeGuard(shadow, {
               schema,
               permissions: (actor) =>
-                RIGHTS[actor.id] ?? { edit: false, suggest: false, comment: false, decide: false },
+                RIGHTS.get(actor.id) ?? {
+                  edit: false,
+                  suggest: false,
+                  comment: false,
+                  decide: false,
+                },
             }),
         }),
       },
@@ -150,7 +155,7 @@ function openGuardedRoom() {
       doc: provider.doc,
       identity,
       createId: () => `${name}-${String((ids += 1))}`,
-      permissions: () => RIGHTS[name] ?? WRITER,
+      permissions: () => RIGHTS.get(name) ?? WRITER,
     });
     return { provider, store, ...editing(provider) };
   };

@@ -61,25 +61,25 @@ export interface ContextTarget {
   readonly embed: { readonly pos: number; readonly node: ProseMirrorNode } | null;
 }
 
-const OBJECT_KINDS: Readonly<Record<string, ContextKind>> = {
-  figure: 'figure',
-  code_block: 'code',
-  linked_code_block: 'code',
-  math_display: 'math',
-  toc_block: 'contents',
-  script_block: 'script',
-};
+const OBJECT_KINDS = new Map<string, ContextKind>([
+  ['figure', 'figure'],
+  ['code_block', 'code'],
+  ['linked_code_block', 'code'],
+  ['math_display', 'math'],
+  ['toc_block', 'contents'],
+  ['script_block', 'script'],
+]);
 
-const INLINE_KINDS: Readonly<Record<string, ContextKind>> = {
-  footnote_reference: 'footnote',
-  math_inline: 'math',
-  embed_inline: 'embed',
-};
+const INLINE_KINDS = new Map<string, ContextKind>([
+  ['footnote_reference', 'footnote'],
+  ['math_inline', 'math'],
+  ['embed_inline', 'embed'],
+]);
 
-const MARK_KINDS: Readonly<Record<string, ContextKind>> = {
-  link: 'link',
-  reference: 'reference',
-};
+const MARK_KINDS = new Map<string, ContextKind>([
+  ['link', 'link'],
+  ['reference', 'reference'],
+]);
 
 function tableCellAt(state: EditorState, pos: number) {
   const $pos = state.doc.resolve(pos);
@@ -116,12 +116,12 @@ function placeAt(state: EditorState, pos: number) {
   const { doc, selection } = state;
   const atom = doc.nodeAt(pos);
   if (atom && atom.isInline && !atom.isText) {
-    return { node: atom, nodePos: pos, kind: INLINE_KINDS[atom.type.name] ?? atom.type.name };
+    return { node: atom, nodePos: pos, kind: INLINE_KINDS.get(atom.type.name) ?? atom.type.name };
   }
   const object = objectBlockAt(selection);
   const objectNode = object === null ? null : doc.nodeAt(object);
-  if (object !== null && objectNode && OBJECT_KINDS[objectNode.type.name]) {
-    return { node: objectNode, nodePos: object, kind: OBJECT_KINDS[objectNode.type.name] };
+  if (object !== null && objectNode && OBJECT_KINDS.get(objectNode.type.name)) {
+    return { node: objectNode, nodePos: object, kind: OBJECT_KINDS.get(objectNode.type.name) };
   }
   const $pos = doc.resolve(pos);
   const depth = $pos.depth;
@@ -142,7 +142,7 @@ export function resolveContextTarget(
   const marks = state.doc.resolve(at).marks();
   const tableCell = tableCellAt(state, at);
   const place = placeAt(state, at);
-  const markKind = marks.map((mark) => MARK_KINDS[mark.type.name]).find(Boolean);
+  const markKind = marks.map((mark) => MARK_KINDS.get(mark.type.name)).find(Boolean);
   const kind = place.kind ?? markKind ?? (tableCell ? 'table-cell' : 'text');
   const issue = proofingIssueAt(state, at);
   return {

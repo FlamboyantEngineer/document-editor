@@ -20,12 +20,12 @@ export interface ParagraphExtras {
   readonly outlineLevel?: number | undefined;
 }
 
-const JUSTIFICATION: Readonly<Record<string, string>> = {
-  left: 'left',
-  center: 'center',
-  right: 'right',
-  justify: 'both',
-};
+const JUSTIFICATION = new Map<string, string>([
+  ['left', 'left'],
+  ['center', 'center'],
+  ['right', 'right'],
+  ['justify', 'both'],
+]);
 
 const toggle = (name: string, on: boolean | null | undefined) =>
   isBoolean(on) ? `<w:${name}${on ? '' : ' w:val="0"'}/>` : '';
@@ -72,7 +72,7 @@ export function paragraphProperties(
 ): string {
   const shading = toWordColor(extras.shading);
   const indent = toTwips(extras.indent);
-  const justification = JUSTIFICATION[text?.alignment ?? ''];
+  const justification = JUSTIFICATION.get(text?.alignment ?? '');
   return [
     extras.keepNext ? '<w:keepNext/>' : '',
     extras.numbering ?? '',

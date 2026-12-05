@@ -40,7 +40,11 @@ import { openRoomChangeGuard } from './room-change-guard.js';
 
 const WRITER: GuardPermissions = { edit: true, suggest: true, comment: true, decide: true };
 const DECIDER: GuardPermissions = { edit: false, suggest: false, comment: true, decide: true };
-const RIGHTS: Record<string, GuardPermissions> = { ada: WRITER, grace: WRITER, dora: DECIDER };
+const RIGHTS = new Map<string, GuardPermissions>([
+  ['ada', WRITER],
+  ['grace', WRITER],
+  ['dora', DECIDER],
+]);
 const TEXT = 'The operator acknowledges each alarm.';
 const NEXT = 'The panel shows every fault.';
 
@@ -92,7 +96,12 @@ function openGuardedRoom() {
             openRoomChangeGuard(shadow, {
               schema,
               permissions: (actor) =>
-                RIGHTS[actor.id] ?? { edit: false, suggest: false, comment: false, decide: false },
+                RIGHTS.get(actor.id) ?? {
+                  edit: false,
+                  suggest: false,
+                  comment: false,
+                  decide: false,
+                },
             }),
         }),
       },
@@ -288,7 +297,7 @@ describe('DOCE-COLLAB-7.7 what a writer may bring back', () => {
         before: decided,
         after,
         actor,
-        permissions: RIGHTS[actor] ?? DECIDER,
+        permissions: RIGHTS.get(actor) ?? DECIDER,
         taken: decisions.takenBy(actor),
       });
     expect(bringBack('grace')).toBe(false);

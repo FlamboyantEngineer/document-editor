@@ -11,17 +11,17 @@ import { assetAddress } from '../writer-values.js';
 import { codeSpan, escapeText, linkAddress, linkTitle, mathText } from './escape.js';
 import { text, type Writing } from './writing.js';
 
-const MARKS: Readonly<Record<string, readonly [string, string]>> = {
-  bold: ['**', '**'],
-  italic: ['*', '*'],
-  strike: ['~~', '~~'],
-  underline: ['<u>', '</u>'],
-  superscript: ['<sup>', '</sup>'],
-  subscript: ['<sub>', '</sub>'],
-};
+const MARKS = new Map<string, readonly [string, string]>([
+  ['bold', ['**', '**']],
+  ['italic', ['*', '*']],
+  ['strike', ['~~', '~~']],
+  ['underline', ['<u>', '</u>']],
+  ['superscript', ['<sup>', '</sup>']],
+  ['subscript', ['<sub>', '</sub>']],
+]);
 
 // The formats a suggested format change changes.
-const FORMATS = new Set([...Object.keys(MARKS), 'code']);
+const FORMATS = new Set([...MARKS.keys(), 'code']);
 
 // Code or math as a table's cell holds it: a pipe there ends the cell unless it is escaped.
 const inCell = (value: string, writing: Writing) =>
@@ -47,7 +47,7 @@ function markedText(node: StoredNode, writing: Writing): string {
   if (!core) return lead;
   let value = isCode ? codeSpan(inCell(core, writing)) : escapeText(core);
   for (const mark of marks) {
-    const wrap = MARKS[mark.type];
+    const wrap = MARKS.get(mark.type);
     if (wrap) value = `${wrap[0]}${value}${wrap[1]}`;
   }
   return `${lead}${linked(value, marks, writing)}${trail}`;

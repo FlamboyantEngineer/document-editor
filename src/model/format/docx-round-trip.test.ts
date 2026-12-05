@@ -32,26 +32,26 @@ const documents = readdirSync(root)
   }));
 
 /** The documents that do not round-trip block for block, and why. */
-const GAPS: Readonly<Record<string, string>> = {
-  'block-numbers': 'columns are written as their blocks, linked code as code',
-  blockquotes: 'quotes nested in quotes are written flat',
-  'caption-numbering': 'lists of contents, figures and display math',
-  'code-block-stress': 'linked code is written as code',
-  columns: 'columns are written as their blocks',
-  'contents-lists': 'lists of contents are written as a field or left out',
-  'cross-references': 'display math is written as a paragraph',
-  'custom-styles-in-containers': 'columns are written as their blocks',
-  figures: 'a figure with no address is written as its alternative text',
-  'linked-code': 'linked code is written as code',
-  'long-mixed': 'lists of contents, figures and display math',
-  math: 'display math is written as a paragraph',
-  'nested-lists-continued': 'a list in a quote is written after it',
-  'oversized-blocks': 'code in a quote is written after it',
-  'roman-and-alpha-numbering': 'lists of contents are written as a field',
-  'roman-numbering-coverage': 'lists of contents, figures and display math',
-  scripts: 'scripts are written as their output',
-  'template-blocks-and-variables': 'template blocks are written as their content',
-};
+const GAPS = new Map<string, string>([
+  ['block-numbers', 'columns are written as their blocks, linked code as code'],
+  ['blockquotes', 'quotes nested in quotes are written flat'],
+  ['caption-numbering', 'lists of contents, figures and display math'],
+  ['code-block-stress', 'linked code is written as code'],
+  ['columns', 'columns are written as their blocks'],
+  ['contents-lists', 'lists of contents are written as a field or left out'],
+  ['cross-references', 'display math is written as a paragraph'],
+  ['custom-styles-in-containers', 'columns are written as their blocks'],
+  ['figures', 'a figure with no address is written as its alternative text'],
+  ['linked-code', 'linked code is written as code'],
+  ['long-mixed', 'lists of contents, figures and display math'],
+  ['math', 'display math is written as a paragraph'],
+  ['nested-lists-continued', 'a list in a quote is written after it'],
+  ['oversized-blocks', 'code in a quote is written after it'],
+  ['roman-and-alpha-numbering', 'lists of contents are written as a field'],
+  ['roman-numbering-coverage', 'lists of contents, figures and display math'],
+  ['scripts', 'scripts are written as their output'],
+  ['template-blocks-and-variables', 'template blocks are written as their content'],
+]);
 
 function templateOf(file: DocumentFile): TemplateFile {
   const own = templates.get(file.template?.id ?? '');
@@ -104,7 +104,7 @@ describe.each(documents)(
       );
       const written = read.file.sections.map((section) => shapes(section.content));
       const stored = file.sections.map((section) => shapes(section.content));
-      if (GAPS[name]) expect(written).not.toEqual(stored);
+      if (GAPS.get(name)) expect(written).not.toEqual(stored);
       else expect(written).toEqual(stored);
       read.file.sections.forEach((section, index) => {
         const original = file.sections[index]?.content ?? [];

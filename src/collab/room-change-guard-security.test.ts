@@ -3317,36 +3317,50 @@ describe('DOCE-SUGGESTIONS-4.6 DOCE-COLLAB-7.2 two writers’ formatting in a gu
     ).toBe(false);
   });
 
-  const raw: Record<string, (state: EditorState) => EditorState> = {
-    'removes it, keeping the bold': (state) => {
-      const { from, to } = word(state.doc);
-      return formatChange ? state.apply(state.tr.removeMark(from, to, formatChange)) : state;
-    },
-    'unbolds it and drops it': (state) => {
-      const { from, to } = word(state.doc);
-      if (!formatChange || !strong) return state;
-      return state.apply(state.tr.removeMark(from, to, formatChange).removeMark(from, to, strong));
-    },
-    'takes it over under the writer’s name': (state) => {
-      const { from, to } = word(state.doc);
-      const graces = formatChange?.isInSet(state.doc.nodeAt(from)?.marks ?? []);
-      if (!formatChange || !graces) return state;
-      const taken = formatChange.create({ ...graces.attrs, dataAuthor: 'writer' });
-      return state.apply(state.tr.removeMark(from, to, graces).addMark(from, to, taken));
-    },
-    'unbolds it in a format change of the writer’s own beside it, over nothing': (state) => {
-      const { from, to } = word(state.doc);
-      if (!formatChange || !strong) return state;
-      const own = formatChange.create({
-        dataId: 'f0000002',
-        dataAuthor: 'writer',
-        before: [{ type: 'strong', attrs: {} }],
-        changed: ['strong'],
-      });
-      return state.apply(state.tr.removeMark(from, to, strong).addMark(from, to, own));
-    },
-  };
-  for (const [name, action] of Object.entries(raw)) {
+  const raw = new Map<string, (state: EditorState) => EditorState>([
+    [
+      'removes it, keeping the bold',
+      (state) => {
+        const { from, to } = word(state.doc);
+        return formatChange ? state.apply(state.tr.removeMark(from, to, formatChange)) : state;
+      },
+    ],
+    [
+      'unbolds it and drops it',
+      (state) => {
+        const { from, to } = word(state.doc);
+        if (!formatChange || !strong) return state;
+        return state.apply(
+          state.tr.removeMark(from, to, formatChange).removeMark(from, to, strong),
+        );
+      },
+    ],
+    [
+      'takes it over under the writer’s name',
+      (state) => {
+        const { from, to } = word(state.doc);
+        const graces = formatChange?.isInSet(state.doc.nodeAt(from)?.marks ?? []);
+        if (!formatChange || !graces) return state;
+        const taken = formatChange.create({ ...graces.attrs, dataAuthor: 'writer' });
+        return state.apply(state.tr.removeMark(from, to, graces).addMark(from, to, taken));
+      },
+    ],
+    [
+      'unbolds it in a format change of the writer’s own beside it, over nothing',
+      (state) => {
+        const { from, to } = word(state.doc);
+        if (!formatChange || !strong) return state;
+        const own = formatChange.create({
+          dataId: 'f0000002',
+          dataAuthor: 'writer',
+          before: [{ type: 'strong', attrs: {} }],
+          changed: ['strong'],
+        });
+        return state.apply(state.tr.removeMark(from, to, strong).addMark(from, to, own));
+      },
+    ],
+  ]);
+  for (const [name, action] of raw) {
     it(`refuses a suggest-only writer’s change that ${name}`, async () => {
       const room = await setup({ seeded });
       try {

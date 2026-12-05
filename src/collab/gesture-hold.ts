@@ -17,20 +17,20 @@ const GESTURE_HOLD_LIMIT = 10_000;
 
 type Gesture = 'composition' | 'pointer' | 'drag';
 
-const STARTS: Readonly<Record<string, Gesture>> = {
-  compositionstart: 'composition',
-  pointerdown: 'pointer',
-  dragstart: 'drag',
-};
+const STARTS = new Map<string, Gesture>([
+  ['compositionstart', 'composition'],
+  ['pointerdown', 'pointer'],
+  ['dragstart', 'drag'],
+]);
 
 // The events that end a gesture, on the view's content or anywhere in its document.
-const ENDS: Readonly<Record<string, Gesture>> = {
-  compositionend: 'composition',
-  pointerup: 'pointer',
-  pointercancel: 'pointer',
-  dragend: 'drag',
-  drop: 'drag',
-};
+const ENDS = new Map<string, Gesture>([
+  ['compositionend', 'composition'],
+  ['pointerup', 'pointer'],
+  ['pointercancel', 'pointer'],
+  ['dragend', 'drag'],
+  ['drop', 'drag'],
+]);
 
 /** Follows the gestures on a view, calling `onRelease` once the last one has ended. */
 export function holdDuringGestures(
@@ -63,25 +63,25 @@ export function holdDuringGestures(
     else if (since !== null && active.size === 0) timers?.setTimeout(settle, 20);
   };
   const start = (event: Event) => {
-    const gesture = STARTS[event.type];
+    const gesture = STARTS.get(event.type);
     if (!gesture) return;
     if (active.size === 0) since = Date.now();
     active.add(gesture);
     timers?.setTimeout(settle, limitMs);
   };
   const end = (event: Event) => {
-    const gesture = ENDS[event.type];
+    const gesture = ENDS.get(event.type);
     if (!gesture || !active.delete(gesture) || active.size > 0) return;
     timers?.setTimeout(settle, 0);
   };
-  for (const type of Object.keys(STARTS)) view.dom.addEventListener(type, start, true);
-  for (const type of Object.keys(ENDS)) owner.addEventListener(type, end, true);
+  for (const type of STARTS.keys()) view.dom.addEventListener(type, start, true);
+  for (const type of ENDS.keys()) owner.addEventListener(type, end, true);
   return {
     held,
     destroy() {
       destroyed = true;
-      for (const type of Object.keys(STARTS)) view.dom.removeEventListener(type, start, true);
-      for (const type of Object.keys(ENDS)) owner.removeEventListener(type, end, true);
+      for (const type of STARTS.keys()) view.dom.removeEventListener(type, start, true);
+      for (const type of ENDS.keys()) owner.removeEventListener(type, end, true);
     },
   };
 }
