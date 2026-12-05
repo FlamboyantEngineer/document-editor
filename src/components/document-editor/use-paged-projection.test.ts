@@ -1,12 +1,11 @@
 import type { RichTextEngineCommit } from '@flamboyantengineer/ui-components/rich-text-editor';
 import { renderHook } from '@testing-library/react';
 import { EditorState, TextSelection, type Transaction } from 'prosemirror-state';
-import type { EditorView } from 'prosemirror-view';
+import { EditorView } from 'prosemirror-view';
 import { type ReactNode, useEffect } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
-import type { PagedProjection } from '../../pagination/index.js';
-import { type PagedEditor, usePagedEditor, usePagedView } from './use-paged-projection.js';
+import { type PagedPages, usePagedEditor, usePagedView } from './use-paged-projection.js';
 
 const { doc, paragraph } = {
   doc: documentSchema.nodes.doc,
@@ -20,12 +19,22 @@ function stateOf(text: string) {
 }
 
 // The pages of a projection, its host states handed to it as the editor hands them.
-const pagedOf = (projection: unknown) =>
-  ({
-    projection,
-    onState: () => () => undefined,
-    update: (state: EditorState) => (projection as PagedProjection).update(state),
-  }) as unknown as PagedEditor;
+interface FakeProjection {
+  readonly state: EditorState;
+  readonly update: (state: EditorState) => void;
+  readonly canonicalView?: (view: EditorView) => EditorView;
+}
+const pagedOf = ({
+  state,
+  update,
+  canonicalView = (view) => view,
+}: FakeProjection): PagedPages => ({
+  projection: { state, canonicalView },
+  update,
+});
+
+// A view of a state, as the engine mounts one.
+const viewOf = (state: EditorState) => new EditorView(null, { state });
 
 // A dispatch body that commits every transaction as it is.
 const commitAll = (_tr: Transaction, _view: EditorView, commit: { applyDefault(): void }) =>
@@ -45,20 +54,22 @@ describe('usePagedEditor', () => {
     const tr = selected.tr.setMeta('addToHistory', false);
     const after = selected.apply(tr);
     const update = vi.fn();
-    const projection = { state: after, update } as unknown as PagedProjection;
+    const projection = { state: after, update };
     const onStateChange = vi.fn();
     const { result } = renderHook(() =>
       usePagedEditor({
         state: drawn,
         onStateChange,
-        body: (_tr, _view, _commit) => onStateChange(),
+        body: () => {
+          onStateChange();
+        },
         events: {},
       }),
     );
     result.current.targetRef.current = {
       paged: pagedOf(projection),
       host: drawn,
-      view: {} as EditorView,
+      view: viewOf(drawn),
     };
     result.current.onCanonical(tr, { from: selected, to: after });
     expect(update).toHaveBeenCalledWith(selected);
@@ -77,11 +88,11 @@ describe('usePagedEditor', () => {
       usePagedEditor({ state: from, onStateChange, body, events: {} }),
     );
     const update = vi.fn();
-    const projection = { state: made.to, update } as unknown as PagedProjection;
+    const projection = { state: made.to, update };
     result.current.targetRef.current = {
       paged: pagedOf(projection),
       host: from,
-      view: {} as EditorView,
+      view: viewOf(from),
     };
     const taken = result.current.onCanonical(tr, made);
     expect(taken?.state.doc.textContent).toBe('yCheck the unit');
@@ -90,7 +101,7 @@ describe('usePagedEditor', () => {
     const plain = renderHook(() =>
       usePagedEditor({ state: from, onStateChange: vi.fn(), body: commitAll, events: {} }),
     ).result.current;
-    plain.targetRef.current = { paged: pagedOf(projection), host: from, view: {} as EditorView };
+    plain.targetRef.current = { paged: pagedOf(projection), host: from, view: viewOf(from) };
     expect(plain.onCanonical(tr, made)).toBeUndefined();
   });
 
@@ -114,11 +125,11 @@ describe('usePagedEditor', () => {
         events: {},
       }),
     );
-    const projection = { state: made.to, update: vi.fn() } as unknown as PagedProjection;
+    const projection = { state: made.to, update: vi.fn() };
     result.current.targetRef.current = {
       paged: pagedOf(projection),
       host: drawn,
-      view: {} as EditorView,
+      view: viewOf(drawn),
     };
     const taken = result.current.onCanonical(tr, made);
     expect(seen[0]).toBe(from);
@@ -145,7 +156,7 @@ describe('usePagedView', () => {
         events: {},
       }),
     ).result.current;
-    const view = {} as EditorView;
+    const view = viewOf(opened);
     const projection = { state: opened, update: vi.fn(), canonicalView: () => view };
     function Frame({ children }: { children: ReactNode }) {
       usePagedView(pagedOf(projection), view, {
@@ -177,13 +188,13 @@ describe('usePagedView', () => {
     const editor = renderHook(() =>
       usePagedEditor({ state: opened, onStateChange, body: commitAll, events: {} }),
     ).result.current;
-    editor.targetRef.current = { paged, host, view: {} as EditorView };
+    editor.targetRef.current = { paged, host, view: viewOf(host) };
     // A caret the pages sent after a key, then Mod-Home's caret, both committed by the host.
     editor.onCanonical(opened.tr.setSelection(TextSelection.create(opened.doc, 12)));
     const keyed = host;
     editor.onCanonical(keyed.tr.setSelection(TextSelection.create(keyed.doc, 1)));
     const homed = host;
-    const view = { state: opened } as unknown as EditorView;
+    const view = viewOf(opened);
     const { rerender } = renderHook(
       ({ state }) =>
         usePagedView(paged, view, { state, targetRef: editor.targetRef, own: editor.own }),
@@ -200,7 +211,10 @@ describe('usePagedView while the host has not taken a commit', () => {
   it('DOCE-PAGINATION-7.25 shows a host state of its own on the pages with the caret the pages have sent', () => {
     const opened = stateOf('alpha beta gamma');
     const moved = opened.apply(opened.tr.setSelection(TextSelection.create(opened.doc, 7)));
-    const update = vi.fn();
+    const shownStates: EditorState[] = [];
+    const update = (state: EditorState) => {
+      shownStates.push(state);
+    };
     const projection = { state: moved, update, canonicalView: (view: EditorView) => view };
     const paged = pagedOf(projection);
     // The host queues the pages' commit and renders a state of its own made before it runs.
@@ -216,15 +230,15 @@ describe('usePagedView while the host has not taken a commit', () => {
     editor.targetRef.current = {
       paged,
       host: opened,
-      view: {} as EditorView,
+      view: viewOf(opened),
     };
     editor.onCanonical(opened.tr.setSelection(TextSelection.create(opened.doc, 7)));
     const own = opened.apply(opened.tr.setMeta('addToHistory', false));
-    const view = { state: moved } as unknown as EditorView;
+    const view = viewOf(moved);
     renderHook(() =>
       usePagedView(paged, view, { state: own, targetRef: editor.targetRef, own: editor.own }),
     );
-    const shown = update.mock.calls.at(-1)?.[0] as EditorState | undefined;
+    const shown = shownStates.at(-1);
     expect(shown?.doc).toBe(own.doc);
     expect(shown?.selection.head).toBe(7);
   });
