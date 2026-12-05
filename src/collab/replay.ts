@@ -8,7 +8,7 @@ import * as delta from 'lib0/delta';
 import { Fragment, type Node, type Schema, Slice } from 'prosemirror-model';
 import { ReplaceStep, type Transform } from 'prosemirror-transform';
 import { diffFragments } from '../utils/fragment-diff.js';
-import { isObject, requireDefined } from '../utils/value-guards.js';
+import { isFields, isObject, requireDefined } from '../utils/value-guards.js';
 import {
   type AnyDelta,
   contentToDelta,
@@ -93,7 +93,8 @@ function snap(content: Fragment, pos: number, forward: boolean): number {
 // without keys is the attribute's default, null. Entries are rebuilt rather than assigned, so a key
 // such as `__proto__` is a key like any other.
 function replayKey(tr: Transform, name: { attr: string; key: string }, value: unknown): void {
-  const held = Object.entries((tr.doc.attrs[name.attr] as Record<string, unknown> | null) ?? {});
+  const stored: unknown = tr.doc.attrs[name.attr];
+  const held = Object.entries(isFields(stored) ? stored : {});
   const entries = held.flatMap(([key, text]) =>
     key !== name.key ? [[key, text] as const] : value === undefined ? [] : [[key, value] as const],
   );

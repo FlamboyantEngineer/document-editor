@@ -142,7 +142,7 @@ function splitRetain(
   },
 ): void {
   const { op } = at;
-  const format = (op as { format?: Record<string, unknown> | null }).format ?? undefined;
+  const format = 'format' in op ? (op.format ?? undefined) : undefined;
   let unit = at.unit;
   const end = at.unit + at.count;
   while (unit < end) {
