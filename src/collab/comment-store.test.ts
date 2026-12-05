@@ -12,6 +12,7 @@ import { connectToServer } from '@flamboyantengineer/collaboration-tools/testing
 import { applyUpdate, Doc, encodeStateAsUpdate, encodeStateVector } from '@y/y';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type CommentThread, createMemoryHost } from '../host/index.js';
+import type { JsonValue } from '../utils/value-guards.js';
 import { readRoomThreads } from './comment-records.js';
 import { createRoomCommentStore } from './comment-store.js';
 
@@ -256,13 +257,13 @@ function writers() {
   return { first, second, exchange, ada: storeOf(first, 'ada'), bea: storeOf(second, 'bea') };
 }
 
-const attribute = (doc: Doc, key: readonly string[], record: unknown) =>
+const attribute = (doc: Doc, key: readonly string[], record: JsonValue) =>
   doc.get('comments').setAttr(JSON.stringify(key), record);
 
 // The names of the attributes the room keeps.
 function attributeNames(doc: Doc): string[] {
   const names: string[] = [];
-  doc.get('comments').forEachAttr((_value: unknown, name: string | number) => {
+  doc.get('comments').forEachAttr((_value, name: string | number) => {
     names.push(String(name));
   });
   return names.sort();

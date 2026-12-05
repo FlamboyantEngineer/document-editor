@@ -94,7 +94,11 @@ function movedRun(): ReplaceStep {
   const [first, second, list] = [0, 1, 2].map((index) => container.child(index));
   const lifted = list?.firstChild?.firstChild;
   const blockquote = expectPresent(schema.nodes['blockquote']);
-  const content = Fragment.from([blockquote.create(null, first), second, lifted] as Node[]);
+  const content = Fragment.from([
+    blockquote.create(null, expectPresent(first)),
+    expectPresent(second),
+    expectPresent(lifted),
+  ]);
   const step = keptTextStep(
     container,
     { from: one, to, removed: MOVED.slice(one, to).content },
@@ -195,7 +199,7 @@ describe('a local deletion across blocks that no longer applies (DOCE-COLLAB-4.1
         ],
       },
     ],
-  } as unknown as DocumentFile);
+  });
 
   it('DOCE-COLLAB-4.13 DOCE-COLLAB-6.10 deletes its text again where the other writer quoted the block it joined', () => {
     const local = new Transform(BEFORE).delete(
@@ -310,7 +314,7 @@ describe('a local deletion from the first block of a flow, keeping typing inside
         ],
       },
     ],
-  } as unknown as DocumentFile);
+  });
 
   it('DOCE-COLLAB-4.13 DOCE-COLLAB-6.10 opens the blocks its range opened once, on the same page', () => {
     // As the editor deletes from the start of the first block to the start of a nested item: the

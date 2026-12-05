@@ -26,6 +26,7 @@ import { expectPresent } from '../../test/narrowing.js';
 import { createDynamicTemplates } from '../engine/dynamic-templates.js';
 import { createElementIds } from '../engine/element-ids.js';
 import type { DocumentFile } from '../model/index.js';
+import { type Fields, isFields } from '../utils/value-guards.js';
 import { updateRoomDocument } from './convert.js';
 
 const FILE: DocumentFile = {
@@ -104,6 +105,19 @@ function roomOf(file: DocumentFile = FILE) {
 const setName = (editor: HeadlessEditor, name: string) =>
   editor.dispatch(editor.state.tr.setDocAttribute('values', { 'document.name': name }));
 
+// The texts a document stores for its values, as stored.
+function valuesOf(doc: ProseMirrorNode | null | undefined): Fields {
+  const values: unknown = doc?.attrs.values;
+  if (!isFields(values)) throw new Error('The document stores no values.');
+  return values;
+}
+
+// Gives an editor's view DOM of another document, as an editor in another window has.
+function ownedBy(view: EditorView, owner: Document): EditorView {
+  Object.defineProperty(view, 'dom', { value: owner.createElement('div') });
+  return view;
+}
+
 describe('template blocks in a room', () => {
   it.each([
     ['the same text', 'Notes', 'Notes'],
@@ -122,9 +136,7 @@ describe('template blocks in a room', () => {
       expect(shown(ada.state.doc)).toEqual([first]);
       expect(shown(grace.state.doc)).toEqual([second]);
       await deliver();
-      const kept = String(
-        (sharedDocument(relay.room)?.attrs.values as Record<string, string>)['document.name'],
-      );
+      const kept = String(valuesOf(sharedDocument(relay.room))['document.name']);
       for (const editor of [ada, grace, reader]) {
         expect(shown(editor.state.doc)).toEqual([kept]);
         expect(sharedDocument(editor.doc)?.toJSON()).toEqual(editor.state.doc.toJSON());
@@ -162,9 +174,7 @@ describe('template blocks in a room', () => {
       // Grace's changes reach the room, and she is gone before anyone answers them.
       grace.destroy();
       await deliver();
-      const kept = String(
-        (sharedDocument(relay.room)?.attrs.values as Record<string, string>)['document.name'],
-      );
+      const kept = String(valuesOf(sharedDocument(relay.room))['document.name']);
       for (const doc of [ada.state.doc, reader.state.doc, sharedDocument(relay.room)])
         expect(shown(doc)).toEqual([kept]);
       expect(unsettled).not.toHaveBeenCalled();
@@ -245,18 +255,18 @@ describe('template blocks in a room', () => {
         return parsed;
       }
     }
-    const otherOwner = {
-      defaultView: { DOMParser: OtherParser },
-      implementation: document.implementation,
-    } as unknown as Document;
+    // A document of another window, whose parser is the other one.
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const otherOwner = expectPresent(frame.contentDocument);
+    Object.defineProperty(expectPresent(otherOwner.defaultView), 'DOMParser', {
+      value: OtherParser,
+    });
     const unsettled = vi.fn();
     const own = createDynamicTemplates({ onUnsettled: unsettled });
     const other = new Plugin({
       ...own.spec,
-      view: (view: EditorView) =>
-        own.spec.view?.(
-          Object.create(view, { dom: { value: { ownerDocument: otherOwner } } }) as EditorView,
-        ) ?? {},
+      view: (view: EditorView) => own.spec.view?.(ownedBy(view, otherOwner)) ?? {},
     });
     const bob = join(2, 'bob', true, other);
     await deliver();
@@ -354,7 +364,7 @@ describe('template blocks in a room', () => {
         await settle();
       }
       await deliver(12);
-      const values = sharedDocument(relay.room)?.attrs.values as Record<string, string>;
+      const values = valuesOf(sharedDocument(relay.room));
       for (const editor of [...writers, reader])
         expect(shown(editor.state.doc)).toEqual([values['document.name']]);
       expect(unsettled).not.toHaveBeenCalled();

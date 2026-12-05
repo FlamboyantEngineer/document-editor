@@ -69,14 +69,15 @@ function prepareUpdates(doc: Doc): Uint8Array[] {
   });
 }
 
-it.each([
+it.for([
   { paragraphs: 200, proposals: 0, medianBudget: 5 },
   { paragraphs: 1000, proposals: 0, medianBudget: 12 },
   { paragraphs: 3000, proposals: 0, medianBudget: 35 },
   { paragraphs: 1000, proposals: 500, medianBudget: 20 },
 ])(
   'DOCE-COLLAB-7.2 checks semantic shadow and live follow at $paragraphs paragraphs and $proposals proposals',
-  async ({ paragraphs, proposals, medianBudget }) => {
+  { timeout: 30_000 },
+  async ({ paragraphs, proposals, medianBudget }, { annotate }) => {
     // The budget is the reference runner's, scaled by the calibration timed before the room is set
     // up, whose garbage the setup collects, and right after the frames (DOCE-COLLAB-7.2).
     const readings = [calibrate()];
@@ -168,7 +169,8 @@ it.each([
       samples.sort((a, b) => a - b);
       const median = samples[10];
       const p95 = samples[19];
-      console.info(
+      // The readings go to the job log as a notice of this case.
+      await annotate(
         JSON.stringify({
           paragraphs,
           proposals,
@@ -199,5 +201,4 @@ it.each([
   },
   // The calibration readings alone take about two and a half seconds on a slow runner, before the
   // room opens: the default five seconds is a harness limit there, not a budget.
-  30_000,
 );

@@ -94,7 +94,7 @@ const TABLE = {
       ],
     },
   ],
-} as unknown as DocumentFile;
+} satisfies DocumentFile;
 
 describe('relative positions', () => {
   it('DOCE-COLLAB-1.5 DOCE-COLLAB-6.10 names a caret inside a template variable that follows text', () => {

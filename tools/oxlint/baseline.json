@@ -418,88 +418,25 @@
   "labs/src/version-cases.ts": {
     "quality(no-known-value-widening)": 1
   },
-  "src/collab/comment-seed.test.ts": {
-    "typescript(no-unsafe-type-assertion)": 2
-  },
-  "src/collab/comment-store.test.ts": {
-    "anti-slop(no-unknown-parameters)": 2
-  },
-  "src/collab/comment-upkeep-guard.test.ts": {
-    "anti-slop(no-unknown-parameters)": 2,
-    "unicorn(consistent-function-scoping)": 1
-  },
-  "src/collab/concurrent-moves.test.ts": {
-    "anti-slop(no-unknown-parameters)": 1,
-    "quality(no-object-parameters)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
-  },
   "src/collab/convert.test.ts": {
-    "anti-slop(no-runtime-typeof)": 2,
-    "typescript(no-unsafe-type-assertion)": 4
-  },
-  "src/collab/document-values-room.test.ts": {
-    "quality(no-known-value-widening)": 1,
-    "typescript(no-unsafe-return)": 1,
-    "typescript(no-unsafe-type-assertion)": 3
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "src/collab/flow-diff.test.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 4,
-    "unicorn(consistent-function-scoping)": 1
-  },
-  "src/collab/flow-held-deletions.test.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 2,
-    "unicorn(consistent-function-scoping)": 5
-  },
-  "src/collab/flow-ids.test.ts": {
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/collab/flow-order.test.ts": {
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/collab/flow-replay.test.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 3
-  },
-  "src/collab/flow.test.ts": {
-    "typescript(no-unsafe-type-assertion)": 4
-  },
-  "src/collab/guard-check.test.ts": {
-    "quality(no-chained-type-assertions)": 2,
-    "typescript(no-unsafe-type-assertion)": 2
-  },
-  "src/collab/guard-honest-writers.test.ts": {
     "typescript(no-unsafe-type-assertion)": 1
   },
-  "src/collab/guard-items.test.ts": {
-    "anti-slop(no-unknown-parameters)": 1,
-    "quality(no-unknown-returns)": 1,
-    "typescript(no-unsafe-type-assertion)": 1,
-    "unicorn(prefer-structured-clone)": 1
-  },
-  "src/collab/guard-kept-placements.test.ts": {
-    "quality(no-chained-type-assertions)": 2,
-    "typescript(no-unsafe-type-assertion)": 2
-  },
-  "src/collab/rebase-after-gap.test.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 2
-  },
-  "src/collab/rebase-deleted-again.test.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 2
+  "src/collab/flow.test.ts": {
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "src/collab/rebase-footnotes.test.ts": {
-    "quality(no-chained-type-assertions)": 2,
-    "typescript(no-unsafe-type-assertion)": 2
-  },
-  "src/collab/rebase-mark-order.test.ts": {
+    "quality(no-chained-type-assertions)": 1,
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/collab/rebase-remarkup.test.ts": {
-    "quality(no-chained-type-assertions)": 3,
-    "typescript(no-unsafe-type-assertion)": 4
+    "quality(no-chained-type-assertions)": 1,
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "src/collab/rebase-rows.test.ts": {
     "quality(no-chained-type-assertions)": 1,
@@ -508,38 +445,7 @@
   "src/collab/refused-content.ts": {
     "anti-slop(no-unknown-parameters)": 2
   },
-  "src/collab/relative-positions.test.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/collab/room-change-guard-perf.test.ts": {
-    "eslint(no-console)": 1
-  },
-  "src/collab/room-change-guard-security.test.ts": {
-    "anti-slop(no-runtime-typeof)": 1,
-    "anti-slop(no-unknown-parameters)": 1,
-    "quality(no-chained-type-assertions)": 1,
-    "quality(no-unsafe-dictionary-type)": 9,
-    "typescript(no-unsafe-return)": 2,
-    "typescript(no-unsafe-type-assertion)": 9,
-    "unicorn(consistent-function-scoping)": 11
-  },
-  "src/collab/room-change-guard.test.ts": {
-    "eslint(no-console)": 1
-  },
   "src/collab/room-scope.test.ts": {
-    "anti-slop(no-unknown-parameters)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/collab/stale-restores-room.test.ts": {
-    "quality(no-unsafe-dictionary-type)": 2,
-    "unicorn(consistent-function-scoping)": 1
-  },
-  "src/collab/stale-restores.test.ts": {
-    "quality(no-unsafe-dictionary-type)": 1,
-    "typescript(no-unsafe-type-assertion)": 5
-  },
-  "src/collab/suggested-split-format-room.test.ts": {
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/collab/sync-convergence.test.ts": {
@@ -547,31 +453,6 @@
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/collab/sync-text-fuzz.test.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/collab/sync.test.ts": {
-    "anti-slop(no-unknown-parameters)": 5,
-    "typescript(no-unsafe-type-assertion)": 2
-  },
-  "src/collab/table-columns-room-guard.test.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "quality(no-unsafe-dictionary-type)": 1,
-    "typescript(no-unsafe-return)": 1,
-    "typescript(no-unsafe-type-assertion)": 5
-  },
-  "src/collab/table-columns-room.test.ts": {
-    "typescript(no-unsafe-type-assertion)": 4
-  },
-  "src/collab/template-blocks-room.test.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 5
-  },
-  "src/collab/undo-kept-tables.test.ts": {
-    "quality(no-chained-type-assertions)": 2,
-    "typescript(no-unsafe-type-assertion)": 2
-  },
-  "src/collab/yjs-pending.test.ts": {
     "quality(no-chained-type-assertions)": 1,
     "typescript(no-unsafe-type-assertion)": 1
   },
@@ -1446,10 +1327,6 @@
   },
   "src/session/versions.ts": {
     "quality(no-known-value-widening)": 1
-  },
-  "src/utils/dom-selection.test.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
   },
   "test/bundle-budgets.test.ts": {
     "typescript(no-unsafe-call)": 10,

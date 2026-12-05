@@ -2,6 +2,7 @@
 import { Doc } from '@y/y';
 import { describe, expect, it } from 'vitest';
 import { type CommentThread, createMemoryHost } from '../host/index.js';
+import { isFields } from '../utils/value-guards.js';
 import { readRoomComments, writeRoomComments } from './comment-seed.js';
 import { createRoomCommentStore } from './comment-store.js';
 import { createRoomScope } from './room-scope.js';
@@ -100,10 +101,16 @@ describe('room comment seeds', () => {
       writeRoomComments(doc, [seed]);
       const snapshot = readRoomComments(doc)[0];
       if (!snapshot) throw new Error('Missing thread.');
-      const thread = side === 'input' ? threadMeta : (snapshot.meta as typeof threadMeta);
-      const entry = side === 'input' ? entryMeta : (snapshot.entries[0]?.meta as typeof entryMeta);
-      thread.review.state = 'changed';
-      entry.source.push('changed');
+      if (side === 'input') {
+        threadMeta.review.state = 'changed';
+        entryMeta.source.push('changed');
+      } else {
+        const review: unknown = snapshot.meta?.review;
+        const source: unknown = snapshot.entries[0]?.meta?.source;
+        if (!isFields(review) || !Array.isArray(source)) throw new Error('Missing metadata.');
+        Reflect.set(review, 'state', 'changed');
+        source.push('changed');
+      }
       expect(readRoomComments(doc)).toMatchObject([
         { meta: { review: { state: 'pending' } }, entries: [{ meta: { source: ['external'] } }] },
       ]);

@@ -13,15 +13,15 @@ import {
   Item,
   iterateStructsByIdSet,
   type Transaction,
-  type Type,
+  Type,
 } from '@y/y';
 import { create as createDelta } from 'lib0/delta';
 import { Fragment, type Node, Slice } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import { readFixture } from '../../test/collab-fixtures.js';
 import { documentSchema as schema } from '../../test/document-markup.js';
-import { expectPresent } from '../../test/narrowing.js';
-import type { DocumentFile } from '../model/index.js';
+import { expectInstance, expectPresent } from '../../test/narrowing.js';
+import type { DocumentFile, StoredNode } from '../model/index.js';
 import { isString } from '../utils/value-guards.js';
 import { readContent, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
@@ -49,8 +49,10 @@ const item = (id: string, words: string, inner = 'p' + id.slice(1)) => ({
   attrs: { id },
   content: [paragraph(inner, words)],
 });
-const file = (content: unknown[]): DocumentFile =>
-  ({ formatVersion: 1, sections: [{ name: null, content }] }) as DocumentFile;
+const file = (content: StoredNode[]): DocumentFile => ({
+  formatVersion: 1,
+  sections: [{ name: null, content }],
+});
 
 // The room of a document in the flowing layout, its content type, and a second client synced to it.
 function room(doc: Node) {
@@ -70,7 +72,10 @@ function sync(...docs: Doc[]) {
   for (const from of docs)
     for (const to of docs) if (from !== to) applyUpdate(to, encodeStateAsUpdate(from));
 }
-const below = (type: Type, index: number) => type.get(index) as Type;
+const below = (type: Type, index: number): Type => {
+  const child: unknown = type.get(index);
+  return expectInstance(child, Type);
+};
 
 // The section body's flow: the content's section, its page, then the page's content.
 function bodyOf(doc: Doc): Type {
@@ -147,10 +152,7 @@ describe('the flowing room layout', () => {
         { type: 'blockquote', attrs: { id: 'b0000002' }, content: [paragraph('a0000001', 'Q')] },
       ]),
     );
-    const body = bodyOf(room(doc).ada).toDelta({ deep: true }).toJSON() as {
-      children: { insert: unknown }[];
-    };
-    const names = JSON.stringify(body);
+    const names = JSON.stringify(bodyOf(room(doc).ada).toDelta({ deep: true }).toJSON());
     expect(names).not.toContain('"name":"bullet_list"');
     expect(names).not.toContain('"name":"blockquote"');
     const [first] = flowBlocksOf(schema, bodyOf(room(doc).ada));

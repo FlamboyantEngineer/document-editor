@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { guardedWriters, textAt, type WriterRights } from '../../test/guarded-writers.js';
 import { listSuggestions, rejectSuggestion } from '../engine/suggestion-decisions.js';
 import type { StoredNode } from '../model/index.js';
+import { isFields } from '../utils/value-guards.js';
 
 const SUGGESTER: WriterRights = {
   edit: false,
@@ -45,8 +46,9 @@ function blocksOf(doc: Node | null | undefined) {
   const blocks: string[] = [];
   doc?.descendants((node) => {
     if (!node.isTextblock) return true;
-    const format = node.attrs.suggestionFormat as { author?: string } | null;
-    blocks.push(`${node.type.name}${format ? `+${format.author}` : ''}:${node.textContent}`);
+    const format: unknown = node.attrs.suggestionFormat;
+    const author = isFields(format) ? `+${String(format.author)}` : '';
+    blocks.push(`${node.type.name}${author}:${node.textContent}`);
     return false;
   });
   return blocks;

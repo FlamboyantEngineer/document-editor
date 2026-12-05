@@ -653,19 +653,13 @@ describe('DOCE-COLLAB-7.2 Enter right after another writer’s pending format ch
 // Grace takes back "promptly", which she suggested, while lin suggests deleting it or ada accepts
 // it; the other change reaches the room first, so grace's withdrawal would take lin's suggestion
 // away, or delete accepted text, which she may not do: an honest change that no longer merges.
-const withdrawn = (
-  other: 'lin' | 'ada',
-  meanwhile: (writers: Record<'lin' | 'ada', GuardedWriter>) => void,
-) => {
-  const opened = room({
-    [other]: other === 'lin' ? SUGGESTER : EDITOR,
-    grace: SUGGESTER,
-  } as Record<'lin' | 'ada' | 'grace', WriterRights>);
-  const { grace } = opened.writers;
+const withdrawn = (other: 'lin' | 'ada', meanwhile: (writer: GuardedWriter) => void) => {
+  const opened = room({ [other]: other === 'lin' ? SUGGESTER : EDITOR, grace: SUGGESTER });
+  const grace = expectPresent(opened.writers.grace);
   grace.select(textAt(grace.state.doc, 'gamma'));
   grace.type('promptly ');
   opened.sync();
-  meanwhile(opened.writers);
+  meanwhile(expectPresent(opened.writers[other]));
   const at = textAt(grace.state.doc, 'promptly');
   grace.select(at, at + 'promptly'.length);
   grace.key('Backspace');
@@ -679,7 +673,7 @@ describe('DOCE-COLLAB-7.4 withdrawing one’s own text while another writer’s 
       refused,
       conflicted,
       room: shared,
-    } = withdrawn('lin', ({ lin }) => {
+    } = withdrawn('lin', (lin) => {
       const at = textAt(lin.state.doc, 'promptly');
       lin.select(at, at + 'promptly'.length);
       lin.key('Backspace');
@@ -696,7 +690,7 @@ describe('DOCE-COLLAB-7.4 withdrawing one’s own text while another writer’s 
       refused,
       conflicted,
       room: shared,
-    } = withdrawn('ada', ({ ada }) => {
+    } = withdrawn('ada', (ada) => {
       const [suggestion] = listSuggestions(ada.state.doc);
       ada.run(acceptSuggestion(String(suggestion?.id)));
     });

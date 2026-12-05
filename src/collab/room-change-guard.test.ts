@@ -341,7 +341,9 @@ describe('room change guard', () => {
     room.handle.release();
   });
 
-  it('DOCE-COLLAB-6.7 sorts each keystroke of a 1,000-paragraph room without copying the room', async () => {
+  it('DOCE-COLLAB-6.7 sorts each keystroke of a 1,000-paragraph room without copying the room', async ({
+    annotate,
+  }) => {
     const room = await serveRoom(1000);
     const editor = joinAs(room, 'editor');
     await settle();
@@ -357,7 +359,7 @@ describe('room change guard', () => {
     const perKeystrokeMs = (performance.now() - started) / 50;
     readings.push(calibrate());
     const budgetMs = 10 * runnerFactor(readings);
-    console.info(
+    await annotate(
       JSON.stringify({
         perKeystrokeMs,
         calibrationMs: roundedReadings(readings),
