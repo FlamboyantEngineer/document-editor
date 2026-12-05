@@ -5,6 +5,7 @@ import { isString } from '../utils/value-guards.js';
 import { endsBeforeBreak, endsInSameBlock } from './guard-anchor-ends.js';
 import { breakReading, holdsBreak, sameBlocks } from './guard-break-reading.js';
 import type { GuardPermissions } from './guard-comments.js';
+import type { RelativeJSON } from './guard-items.js';
 import { guardPositionsOf, type KeptGuardPositions } from './guard-kept-positions.js';
 import { mayChangeOthersSuggestions } from './guard-others.js';
 import type { GuardPositions } from './guard-positions.js';
@@ -16,16 +17,16 @@ import type { RoomScope } from './room-scope.js';
 export interface GuardAnchor {
   readonly id: string;
   readonly author: string | null;
-  readonly from: unknown;
-  readonly to: unknown;
+  readonly from: RelativeJSON | null;
+  readonly to: RelativeJSON | null;
   /** Each stretch of inline content the suggestion's marks cover, from its first to its last unit. */
   readonly runs: readonly GuardRun[];
 }
 
 /** A stretch of inline content, its start sticking to its first unit and its end to its last. */
 interface GuardRun {
-  readonly from: unknown;
-  readonly to: unknown;
+  readonly from: RelativeJSON | null;
+  readonly to: RelativeJSON | null;
 }
 
 // The suggestions of a reading, listed once: a capture lists the reading the check before it read

@@ -20,8 +20,11 @@ const SUGGESTED_TEXT: ReadonlySet<string> = new Set(['insertion', 'deletion']);
 /** The suggestions a character's marks put it under, by kind and id. */
 export function suggestionKey(marks: readonly Mark[]): string {
   return marks
-    .filter((mark) => SUGGESTED_TEXT.has(mark.type.name))
-    .map((mark) => `${mark.type.name}:${String(mark.attrs['dataId'])}`)
+    .flatMap((mark) =>
+      SUGGESTED_TEXT.has(mark.type.name)
+        ? [`${mark.type.name}:${String(mark.attrs['dataId'])}`]
+        : [],
+    )
     .join(',');
 }
 

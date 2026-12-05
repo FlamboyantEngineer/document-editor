@@ -6,6 +6,7 @@
 import { Mark, type Node } from 'prosemirror-model';
 import { ReplaceStep, replaceStep, type Step } from 'prosemirror-transform';
 import { clearIdentityAttrs } from '../model/schema/element-attributes.js';
+import { isObject } from '../utils/value-guards.js';
 
 /** A position in each of two documents: the one before the step, and the one after it. */
 type Pair = readonly [number, number];
@@ -66,8 +67,8 @@ export function diffSpan({ before, after }: Docs): Span | null {
 }
 
 /** Whether two attribute values are the same. */
-export const sameValue = (a: unknown, b: unknown) =>
-  a === b || (typeof a === 'object' && JSON.stringify(a) === JSON.stringify(b));
+export const sameValue = <V>(a: V, b: V) =>
+  a === b || (isObject(a) && JSON.stringify(a) === JSON.stringify(b));
 
 // Whether two nodes are the same but for which element each block is and who wrote it, which an
 // undo leaves as it is.

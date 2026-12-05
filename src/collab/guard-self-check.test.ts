@@ -12,34 +12,30 @@ import {
   encodeStateAsUpdate,
   encodeStateVector,
   type Transaction,
-  type Type,
+  Type,
 } from '@y/y';
 import { EditorState } from 'prosemirror-state';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema as schema } from '../../test/document-markup.js';
+import { expectInstance } from '../../test/narrowing.js';
 import type { DocumentFile } from '../model/index.js';
 import { documentToYjs } from './convert.js';
 import { readContent } from './delta.js';
 import { diffNodes } from './diff.js';
-import type * as Replay from './replay.js';
-import { openRoomChangeGuard } from './room-change-guard.js';
+import type { GuardReplay } from './guard-snapshots.js';
+import { replayChange } from './replay.js';
+import { openGuardWith, openRoomChangeGuard } from './room-change-guard.js';
 
-const skip = vi.hoisted(() => ({ next: false }));
+const skip = { next: false };
 
-vi.mock('./replay.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof Replay>();
-  return {
-    ...actual,
-    replayChange: (...args: Parameters<typeof actual.replayChange>) => {
-      // Lets a test make the guard's kept reading miss one change, as a replay defect would.
-      if (skip.next) {
-        skip.next = false;
-        return;
-      }
-      actual.replayChange(...args);
-    },
-  };
-});
+// Replays as the guard does, but misses the one change a test asks it to, as a replay defect would.
+const replayMissing: GuardReplay = (...args) => {
+  if (skip.next) {
+    skip.next = false;
+    return;
+  }
+  replayChange(...args);
+};
 
 const file = (text: string): DocumentFile => ({
   formatVersion: 1,
@@ -78,10 +74,11 @@ function edit(doc: Doc, action: (state: EditorState) => EditorState) {
 }
 
 const open = (shadow: Doc) =>
-  openRoomChangeGuard(shadow, {
-    schema,
-    permissions: () => ({ edit: true, suggest: true, comment: true, decide: true }),
-  });
+  openGuardWith(
+    shadow,
+    { schema, permissions: () => ({ edit: true, suggest: true, comment: true, decide: true }) },
+    replayMissing,
+  );
 
 describe('DOCE-COLLAB-7.3 guard self-check', () => {
   it('verifies its kept reading against the shadow read from scratch after every change', () => {
@@ -270,7 +267,10 @@ async function suggestedRoom() {
   return shadow;
 }
 
-const below = (type: Type, index: number) => type.get(index) as Type;
+const below = (type: Type, index: number) => {
+  const child: unknown = type.get(index);
+  return expectInstance(child, Type);
+};
 
 describe('a guard whose kept reading the room no longer matches', () => {
   it('DOCE-COLLAB-7.3 takes later transactions without throwing while the room holds what its schema cannot read', async () => {
@@ -297,10 +297,11 @@ describe('a guard whose kept reading the room no longer matches', () => {
     const shadow = await suggestedRoom();
     // A writer who may not decide, for whom the guard keeps carol's suggestion where it was; one
     // who may also decide may move it (DOCE-COLLAB-7.2).
-    const guard = openRoomChangeGuard(shadow, {
-      schema,
-      permissions: () => ({ edit: true, suggest: true, comment: true, decide: false }),
-    });
+    const guard = openGuardWith(
+      shadow,
+      { schema, permissions: () => ({ edit: true, suggest: true, comment: true, decide: false }) },
+      replayMissing,
+    );
     const answers: unknown[] = [];
     const listen = (transaction: Transaction) =>
       answers.push(guard.check({ transaction, actor: { id: 'dave' }, capabilities: new Set() }));

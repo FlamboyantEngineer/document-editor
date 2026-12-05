@@ -6,6 +6,7 @@
 
 import { isString } from '../../utils/value-guards.js';
 import type { BlockNumberSettings, TemplateStyles } from '../format/template-format.js';
+import type { CustomProperties } from './template-text-properties.js';
 
 /** A length the template states: in CSS pixels, or in the block's font size. */
 type BlockLength = { readonly px: number } | { readonly em: number };
@@ -82,20 +83,32 @@ export function blockPixels(length: BlockLength, em: number): number {
  */
 export function templateBlockNumbers(styles: TemplateStyles): BlockNumbers {
   const stated = styles.blocks ?? {};
-  const read = Object.entries(blockNumberList).map(([name, [, fallback]]) => [
-    name,
-    parseBlockLength(stated[name as BlockNumberName]) ?? fallback,
-  ]);
-  return Object.freeze(Object.fromEntries(read) as Record<BlockNumberName, BlockLength>);
+  const read = (name: BlockNumberName) =>
+    parseBlockLength(stated[name]) ?? blockNumberList[name][1];
+  return Object.freeze({
+    quoteIndent: read('quoteIndent'),
+    quoteSpacing: read('quoteSpacing'),
+    ruleHeight: read('ruleHeight'),
+    ruleSpacing: read('ruleSpacing'),
+    codePadding: read('codePadding'),
+    codeCaptionGap: read('codeCaptionGap'),
+    codeCaptionRule: read('codeCaptionRule'),
+    tableCaptionPadding: read('tableCaptionPadding'),
+    equationSpacing: read('equationSpacing'),
+    columnsGap: read('columnsGap'),
+    columnsAfter: read('columnsAfter'),
+    columnPadding: read('columnPadding'),
+    columnBorder: read('columnBorder'),
+  });
 }
 
 /** The custom properties that give a scope's stylesheet the block numbers the engine lays out with. */
-export function blockNumberProperties(styles: TemplateStyles): Record<string, string> {
-  const numbers = templateBlockNumbers(styles);
-  return Object.fromEntries(
-    Object.entries(blockNumberList).map(([name, [property]]) => [
-      property,
-      blockLengthText(numbers[name as BlockNumberName]),
-    ]),
+export function blockNumberProperties(styles: TemplateStyles): CustomProperties {
+  const numbers: ReadonlyMap<string, BlockLength> = new Map(
+    Object.entries(templateBlockNumbers(styles)),
   );
+  const properties: CustomProperties = {};
+  for (const [name, [property, fallback]] of Object.entries(blockNumberList))
+    properties[property] = blockLengthText(numbers.get(name) ?? fallback);
+  return properties;
 }

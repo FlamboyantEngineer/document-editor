@@ -15,7 +15,7 @@ import {
   readCellId,
   type TableColumns,
 } from '../model/table-columns.js';
-import { requireDefined } from '../utils/value-guards.js';
+import { isNumber, requireDefined } from '../utils/value-guards.js';
 import { MARKER } from './room-layout.js';
 
 /** The cells a row holds in one column, and the rows and columns they span as read. */
@@ -170,14 +170,16 @@ export function readPieces(
 // with.
 /** Cells of one column in one row, read as the one cell the room reads them as. */
 export function mergedCell(cells: readonly Node[]): Node {
-  const [first] = cells as [Node, ...Node[]];
+  const [first] = cells;
+  if (!first) throw new RangeError('A merged cell needs a cell.');
   if (cells.length === 1) return first;
   const content = Fragment.fromArray(readBlocks(cells).map(({ block }) => block));
   return first.type.create(first.attrs, content, first.marks);
 }
 
 function placedCell(placement: Placement): Node {
-  const [first] = placement.cells as [Node, ...Node[]];
+  const [first] = placement.cells;
+  if (!first) throw new RangeError('A placement needs a cell.');
   const colspan = spanOf(first, 'colspan');
   const rowspan = spanOf(first, 'rowspan');
   if (
@@ -198,18 +200,29 @@ function placedCell(placement: Placement): Node {
 }
 
 // The width a column's cells give it: the first cell that starts in it and spans it alone.
-function widthOf(owners: readonly (Placement | null)[][], column: number): unknown {
+function widthOf(
+  owners: readonly (Placement | null)[][],
+  column: number,
+): readonly number[] | null {
   for (const row of owners) {
     const owner = row[column];
     const cell = owner?.column === column && owner.colspan === 1 ? owner.cells[0] : undefined;
-    if (cell && cell.attrs.colwidth) return cell.attrs.colwidth;
+    const widths: unknown = cell?.attrs.colwidth;
+    if (isWidths(widths)) return widths;
   }
   return null;
 }
 
+// Whether a cell's `colwidth` holds widths, one per column it spans.
+const isWidths = (value: unknown): value is readonly number[] =>
+  Array.isArray(value) && value.every(isNumber);
+
 // The empty cell a row reads with where it holds none of a column: a header cell in a row of
 // header cells, with the column's width.
-function emptyCell(row: Node, { id, width }: { id: string; width: unknown }): Node | null {
+function emptyCell(
+  row: Node,
+  { id, width }: { id: string; width: readonly number[] | null },
+): Node | null {
   const schema = row.type.schema;
   const headers =
     row.childCount > 0 && row.children.every((cell) => cell.type.name === 'table_header');

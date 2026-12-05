@@ -24,11 +24,17 @@ interface StyleScope {
 export const TEMPLATE_STYLES: ScopedStyles = { styles: [], ids: new Map() };
 
 // The settings over others, leaving what they do not set.
-function over<T extends object>(under: T | null | undefined, own: T | null | undefined): T {
-  const set = Object.entries(own ?? {}).filter(
-    ([, value]) => value !== null && value !== undefined,
-  );
-  return { ...(under ?? {}), ...Object.fromEntries(set) } as T;
+function over<T extends object>(under: T, own: T | null | undefined): T {
+  const merged = { ...under, ...own };
+  // A setting the own settings leave null or undefined keeps the one beneath, or none.
+  for (const key of Object.keys(own ?? {})) {
+    const value: unknown = Object.getOwnPropertyDescriptor(merged, key)?.value;
+    if (value !== null && value !== undefined) continue;
+    const kept = Object.getOwnPropertyDescriptor(under, key);
+    if (kept) Object.defineProperty(merged, key, kept);
+    else Reflect.deleteProperty(merged, key);
+  }
+  return merged;
 }
 
 interface Flat {

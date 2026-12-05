@@ -9,6 +9,8 @@ import { Transform } from 'prosemirror-transform';
 import type { EditorView } from 'prosemirror-view';
 import { markChangeNotMerged } from '../engine/suggestion-refusal.js';
 import { markRemote, markSystemChange, ROOM_HISTORY_META } from '../engine/transaction-kind.js';
+import type { RoomOrigin } from '../host/session-adapters.js';
+import { transactionMeta } from '../utils/transaction-meta.js';
 import { freshRepeatedIds, rebasedPart, rebaseSteps } from './rebase.js';
 import type { BindingSource, CollabChangeKind } from './sync-binding.js';
 
@@ -16,7 +18,7 @@ import type { BindingSource, CollabChangeKind } from './sync-binding.js';
 export interface Waiting {
   /** The shared document's changes since `confirmed`, as steps. */
   readonly tr: Transform;
-  readonly origins: unknown[];
+  readonly origins: RoomOrigin[];
   kind: CollabChangeKind;
 }
 
@@ -24,7 +26,7 @@ export interface Waiting {
 export function addWaiting(
   waiting: Waiting | null,
   synced: Node,
-  change: { kind: CollabChangeKind; from: unknown; replay: (tr: Transform) => void },
+  change: { kind: CollabChangeKind; from: RoomOrigin; replay: (tr: Transform) => void },
 ): Waiting {
   const next = waiting ?? { tr: new Transform(synced), origins: [], kind: change.kind };
   next.kind = strongest(next.kind, change.kind);
@@ -45,11 +47,11 @@ interface CollabRebase {
   readonly again: number;
 }
 
-const REBASE_META = 'collab-rebase';
+const rebaseMeta = transactionMeta<CollabRebase>('collab-rebase');
 
 /** How a transaction from the shared document moved the local steps after its changes, if it did. */
 export const readCollabRebase = (tr: Transaction): CollabRebase | null =>
-  (tr.getMeta(REBASE_META) as CollabRebase | undefined) ?? null;
+  rebaseMeta.get(tr) ?? null;
 
 const strongest = (a: CollabChangeKind, b: CollabChangeKind): CollabChangeKind =>
   a === 'remote' || b === 'remote'
@@ -86,7 +88,7 @@ function bring(
       shared: shared.length,
       again: rebased.steps.length,
     };
-    tr.setMeta(REBASE_META, rebase satisfies CollabRebase);
+    rebaseMeta.set(tr, rebase);
     freshRepeatedIds(tr, waiting.kind === 'undo' ? state.doc : waiting.tr.doc);
     tr.setSelection(state.selection.map(tr.doc, rebased.mapping));
     const steps = [...rebased.steps, ...tr.steps.slice(count)];
@@ -99,7 +101,7 @@ function bring(
 }
 
 // The kind of change a Yjs transaction origin makes.
-export function kindOf(from: unknown, source: BindingSource): CollabChangeKind {
+export function kindOf(from: RoomOrigin, source: BindingSource): CollabChangeKind {
   if (from instanceof UndoManager) return 'undo';
   return source.isRemoteOrigin(from) ? 'remote' : 'system';
 }

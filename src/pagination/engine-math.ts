@@ -4,8 +4,10 @@
 // pages' layout, so every renderer draws the equation at the box the pages were laid out with.
 
 import { PluginKey } from 'prosemirror-state';
+import { specValue } from '../engine/decoration-spec.js';
 import { mathDrawingHooks, type MathDrawingSpec } from '../engine/math-drawing.js';
 import { isMath } from '../engine/math-typeset.js';
+import { isFields, isNumber } from '../utils/value-guards.js';
 import {
   placementsPlugin,
   type PlacementsSource,
@@ -33,6 +35,10 @@ export const engineMath = (source: PlacementsSource) =>
     placed: (engine) => engine?.mathVersion() ?? 0,
   });
 
+// A math node's placement as the engine's decorations hand it on (`MathDrawingSpec`).
+const isPlacedMath = (value: unknown): value is MathDrawingSpec['mathDrawing'] =>
+  isFields(value) && isFields(value.box) && isNumber(value.end);
+
 /** The engine's placement of each math node of a pages' state, by position. */
 export function placedMath(
   state: Parameters<typeof engineMathKey.getState>[0],
@@ -40,8 +46,8 @@ export function placedMath(
   const set = engineMathKey.getState(state)?.decorations;
   const placed = new Map<number, MathDrawingSpec['mathDrawing']>();
   for (const decoration of set?.find() ?? []) {
-    const spec = decoration.spec as Partial<MathDrawingSpec>;
-    if (spec.mathDrawing) placed.set(decoration.from, spec.mathDrawing);
+    const drawing = specValue(decoration, 'mathDrawing', isPlacedMath);
+    if (drawing) placed.set(decoration.from, drawing);
   }
   return placed;
 }

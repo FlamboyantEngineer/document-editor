@@ -3,7 +3,7 @@
 // a change may express the same edit in several ways, as marking the next equal character and
 // inserting a plain one after it for a character typed before its twin.
 
-import type { Mark, Node } from 'prosemirror-model';
+import type { Attrs, Mark, Node } from 'prosemirror-model';
 import { UNTRACKED_MARKS } from '../engine/format-change-marks.js';
 import { breakOf, type SuggestedBreak } from '../engine/suggested-breaks.js';
 import { isString, requireDefined } from '../utils/value-guards.js';
@@ -61,6 +61,8 @@ interface Writers {
   readonly after: ReadonlyMap<string, string | null>;
 }
 
+const NO_FOOTNOTES: FootnoteSuggestions = { come: new Map(), gone: new Map() };
+
 // What a change records as it is read. `writers` names the writer of each suggested deletion by its
 // id, from its marks, for a block deleted whole that holds none of its own: a suggestion that goes
 // by the marks before the change, one that comes by the marks after it, so a change cannot claim
@@ -77,7 +79,7 @@ function createTally(
     inspectMarks: inspection.marks ?? (() => undefined),
     inspectNode: inspection.nodes ?? (() => undefined),
     inspectInserted: inspection.inserted ?? (() => undefined),
-    footnotes: footnotes ?? { come: new Map<string, string | null>(), gone: new Map() },
+    footnotes: footnotes ?? NO_FOOTNOTES,
     writers,
     need(permission: RoomChangePermission | null) {
       if (permission) needs.add(permission);
@@ -102,7 +104,7 @@ const hasMark = (marks: readonly Mark[], names: ReadonlySet<string>): boolean =>
 
 const sameValue = <V>(a: V, b: V): boolean => JSON.stringify(a) === JSON.stringify(b);
 
-const authorOf = (attrs: Readonly<Record<string, unknown>>): string | null =>
+const authorOf = (attrs: Attrs): string | null =>
   isString(attrs.dataAuthor) ? attrs.dataAuthor : null;
 
 // The writer of a block's suggestion: the block's own author for a suggested insertion; for a

@@ -3,10 +3,10 @@
 // insertion brings.
 
 import { create as createDelta, type InsertOp, type TextOp } from 'lib0/delta';
-import type { Mark, MarkType, Node, Schema } from 'prosemirror-model';
+import type { Fragment, Mark, MarkType, Node, Schema } from 'prosemirror-model';
 import type { Transform } from 'prosemirror-transform';
 import { addMarkInOrder } from '../model/schema/mark-order.js';
-import { isFields } from '../utils/value-guards.js';
+import { type Fields, isFields } from '../utils/value-guards.js';
 import { deltaToFragment } from './delta.js';
 
 // Where a unit of the shared text falls in a node's inline content, which counts an inline node as
@@ -27,12 +27,22 @@ const KEY_SEPARATOR = '--';
 
 // A mark of a format key's type, or null where the shared text's attributes do not make one; the
 // comparison after the walk puts such a run right.
-function markOf(type: MarkType, attrs: () => unknown): Mark | null {
-  const value = attrs();
+function markOf(type: MarkType, attrs: Fields | null): Mark | null {
   try {
-    return type.create(isFields(value) ? value : null);
+    return type.create(attrs);
   } catch {
     return null;
+  }
+}
+
+// The attributes a format key holds after its separator: null where they are not fields, undefined
+// where they are not JSON.
+function keyAttrs(key: string, separator: number): Fields | null | undefined {
+  try {
+    const parsed: unknown = JSON.parse(key.slice(separator + KEY_SEPARATOR.length));
+    return isFields(parsed) ? parsed : null;
+  } catch {
+    return undefined;
   }
 }
 
@@ -41,7 +51,7 @@ function markOf(type: MarkType, attrs: () => unknown): Mark | null {
 export function replayFormat(
   place: { readonly tr: Transform; readonly schema: Schema },
   range: { from: number; to: number },
-  format: unknown,
+  format: Fields | null | undefined,
 ): void {
   const { tr, schema } = place;
   if (format === null) {
@@ -53,12 +63,13 @@ export function replayFormat(
     const type = schema.marks[separator === -1 ? key : key.slice(0, separator)];
     if (!type) continue;
     if (value !== null && value !== undefined) {
-      const mark = markOf(type, () => value);
+      const mark = markOf(type, isFields(value) ? value : null);
       if (mark) addMarkInOrder(tr, range, mark);
     } else if (separator === -1) {
       tr.removeMark(range.from, range.to, type);
     } else {
-      const mark = markOf(type, () => JSON.parse(key.slice(separator + KEY_SEPARATOR.length)));
+      const attrs = keyAttrs(key, separator);
+      const mark = attrs === undefined ? null : markOf(type, attrs);
       if (mark) tr.removeMark(range.from, range.to, mark);
     }
   }
@@ -67,6 +78,41 @@ export function replayFormat(
 // The content an insertion of the shared text brings, and how many units it holds.
 export function insertedContent(schema: Schema, op: TextOp | InsertOp<unknown>) {
   const inserted = createDelta();
-  inserted.insert(op.insert as never, op.format);
+  inserted.insert(op.insert, op.format);
   return { content: deltaToFragment(schema, inserted.done()), units: op.insert.length };
+}
+
+// A position inside inline content moved out of any inline node with content, such as a template
+// variable, to its start or end, so the replaced range cuts only text.
+export function snap(content: Fragment, pos: number, forward: boolean): number {
+  let offset = 0;
+  for (let index = 0; index < content.childCount; index += 1) {
+    const child = content.child(index);
+    const end = offset + child.nodeSize;
+    if (pos > offset && pos < end) {
+      if (child.isText) return pos;
+      return forward ? end : offset;
+    }
+    if (end > pos) break;
+    offset = end;
+  }
+  return pos;
+}
+
+// One key of a top node's record attribute set or, without a value, taken away; a record left
+// without keys is the attribute's default, null. Entries are rebuilt rather than assigned, so a key
+// such as `__proto__` is a key like any other.
+export function replayKey<V>(
+  tr: Transform,
+  name: { attr: string; key: string },
+  value: V | undefined,
+): void {
+  const stored: unknown = tr.doc.attrs[name.attr];
+  const held = Object.entries(isFields(stored) ? stored : {});
+  const entries = held.flatMap(([key, text]) =>
+    key !== name.key ? [[key, text] as const] : value === undefined ? [] : [[key, value] as const],
+  );
+  if (value !== undefined && !held.some(([key]) => key === name.key))
+    entries.push([name.key, value]);
+  tr.setDocAttribute(name.attr, entries.length > 0 ? Object.fromEntries(entries) : null);
 }

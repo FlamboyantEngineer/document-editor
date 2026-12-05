@@ -13,7 +13,7 @@
 // its content, and the writer's previous change's closer looks just like it (DOCE-COLLAB-4.14).
 import {
   ContentFormat,
-  type Doc,
+  Doc,
   findIndexSS,
   type IdSet,
   Item as YItem,
@@ -22,7 +22,14 @@ import {
   Type,
 } from '@y/y';
 import { create as createDelta, type DeltaBuilderAny } from 'lib0/delta';
-import { isFields, isString, requireDefined } from '../utils/value-guards.js';
+import {
+  isBoolean,
+  isFields,
+  isNumber,
+  isObject,
+  isString,
+  requireDefined,
+} from '../utils/value-guards.js';
 
 export type Item = InstanceType<typeof YItem>;
 
@@ -32,25 +39,29 @@ export interface StaleRestore {
   readonly type: Type;
   readonly key: string;
   /** The format the run takes: what preceded the operation that wrote the restore. */
-  readonly value: unknown;
+  readonly value: FormatValue;
   readonly from: number;
   readonly to: number;
 }
 
+// A format marker's value: a mark's attributes or a plain value, or null where it closes the run.
+type FormatValue = object | string | number | boolean | null;
+
 interface Format {
   readonly key: string;
-  readonly value: unknown;
+  readonly value: FormatValue;
 }
 
 function formatOf(item: Item | null | undefined): Format | null {
   const content = item?.content;
-  return content instanceof ContentFormat && isString(content.key)
-    ? { key: content.key, value: content.value ?? null }
-    : null;
+  if (!(content instanceof ContentFormat) || !isString(content.key)) return null;
+  const value: unknown = content.value;
+  const known = isObject(value) || isString(value) || isNumber(value) || isBoolean(value);
+  return { key: content.key, value: known ? value : null };
 }
 
 // One canonical form of a format value, so values written by different peers compare equal.
-function canonical(value: unknown): string {
+function canonical<V>(value: V): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
   if (!isFields(value)) return JSON.stringify(value ?? null);
   const entries = Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
@@ -64,7 +75,7 @@ function itemAt(doc: Doc, client: number, clock: number): Item | null {
   const structs = doc.store.clients.get(client);
   if (!structs || clock < 0) return null;
   try {
-    const struct = structs[findIndexSS(structs, clock)];
+    const struct: unknown = structs[findIndexSS(structs, clock)];
     return struct instanceof YItem ? struct : null;
   } catch {
     return null;
@@ -163,7 +174,7 @@ function openersOf(doc: Doc, restore: Item, order: Order): Item[] | null {
 }
 
 // The value of a format key in effect just before an item: the nearest live marker of the key.
-function valueBefore(order: Order, at: number, key: string): unknown {
+function valueBefore(order: Order, at: number, key: string): FormatValue {
   for (let index = at - 1; index >= 0; index -= 1) {
     const item = order.items[index];
     const format = item && !item.deleted ? formatOf(item) : null;
@@ -195,7 +206,7 @@ function runAfter(
 }
 
 // The format a restore an insertion wrote gives back: the one before the insertion's openers.
-function insertedRun(doc: Doc, marker: Item, order: Order): { value: unknown } | null {
+function insertedRun(doc: Doc, marker: Item, order: Order): { value: FormatValue } | null {
   const key = formatOf(marker)?.key;
   const openers = openersOf(doc, marker, order);
   if (!openers?.some((opener) => formatOf(opener)?.key === key)) return null;
@@ -212,7 +223,7 @@ function removedRun(
   order: Order,
   at: number,
   { format, removed }: { format: Format; removed: (item: Item) => boolean },
-): { value: unknown } | null {
+): { value: FormatValue } | null {
   for (let index = at - 1; index >= 0; index -= 1) {
     const item = requireDefined(order.items[index], 'order.items[index]');
     const each = formatOf(item);
@@ -236,6 +247,7 @@ function heldMarker(transaction: Transaction, { id }: Item): boolean {
 
 // The stale restores of one shared type after a transaction.
 function staleIn(transaction: Transaction, type: Type): StaleRestore[] {
+  if (!(transaction.doc instanceof Doc)) return [];
   const doc = transaction.doc;
   const order = orderOf(type);
   const removed = (item: Item) => transaction.deleteSet.has(item.id.client, item.id.clock);

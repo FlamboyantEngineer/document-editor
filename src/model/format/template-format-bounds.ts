@@ -4,9 +4,9 @@
 // than that room. Lengths in `em` are read of the scope's paragraph size; the bounds are generous,
 // so only a value that leaves a page unreadable breaks one.
 
-import { type Fields, isNumber, isString } from '../../utils/value-guards.js';
+import { type Fields, isFields, isNumber, isString } from '../../utils/value-guards.js';
 import { lengthToCssPx } from '../templates/template-css-values.js';
-import { type SettingShape, TEMPLATE_SHAPE } from './template-format-shape.js';
+import { type SettingShape, TEMPLATE_FIELDS } from './template-format-shape.js';
 
 /** The room a scope's pages leave for text, in pixels; null across or down for a size unknown. */
 export interface TextRoom {
@@ -48,8 +48,7 @@ const INDENTS: ReadonlySet<string> = new Set([
 
 type LooseRecord = Fields;
 
-const isRecord = (value: unknown): value is LooseRecord =>
-  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const isRecord = <V>(value: V): value is V & LooseRecord => isFields(value);
 
 /** The least width of text across for a paragraph size. */
 export const leastTextWidth = (text: number) => (LEAST_CHARACTERS * text) / 2;
@@ -75,13 +74,20 @@ interface Leaf {
   readonly siblings: LooseRecord;
 }
 
+// A record of settings or a list of them: what holds settings.
+type Holder = LooseRecord | readonly unknown[];
+
+const isHolder = (value: unknown): value is Holder => isRecord(value) || Array.isArray(value);
+
 // Each setting a value holds of a kind its shape names, with its path.
-function leavesOf(shape: SettingShape, value: unknown, path: string): Leaf[] {
+function leavesOf(shape: SettingShape, value: Holder, path: string): Leaf[] {
   if (isString(shape) || 'oneOf' in shape) return [];
   if ('list' in shape) {
-    return Array.isArray(value)
-      ? value.flatMap((entry, index) => leavesOf(shape.list, entry, `${path}[${String(index)}]`))
-      : [];
+    return isRecord(value)
+      ? []
+      : value.flatMap((entry, index) =>
+          isHolder(entry) ? leavesOf(shape.list, entry, `${path}[${String(index)}]`) : [],
+        );
   }
   if (!isRecord(value)) return [];
   const innerOf = (key: string) =>
@@ -94,9 +100,8 @@ function leavesOf(shape: SettingShape, value: unknown, path: string): Leaf[] {
     const inner = innerOf(key);
     if (inner === undefined || entry === null || entry === undefined) return [];
     const at = `${path}.${key}`;
-    return isString(inner)
-      ? [{ path: at, key, kind: inner, value: entry, siblings: value }]
-      : leavesOf(inner, entry, at);
+    if (isString(inner)) return [{ path: at, key, kind: inner, value: entry, siblings: value }];
+    return isHolder(entry) ? leavesOf(inner, entry, at) : [];
   });
 }
 
@@ -145,7 +150,7 @@ function leafProblem(leaf: Leaf, room: TextRoom): string | null {
   return null;
 }
 
-const SCOPE_SHAPE = (TEMPLATE_SHAPE as { object: Readonly<Record<string, SettingShape>> }).object;
+const SCOPE_SHAPE = TEMPLATE_FIELDS;
 
 /**
  * The bounds a scope's resolved styles and footnote settings break on pages that leave `room` for
@@ -156,8 +161,12 @@ export function textBoundProblems(
   room: TextRoom,
 ): BoundProblem[] {
   const leaves = [
-    ...(SCOPE_SHAPE.styles ? leavesOf(SCOPE_SHAPE.styles, scope.styles, 'styles') : []),
-    ...(SCOPE_SHAPE.footnotes ? leavesOf(SCOPE_SHAPE.footnotes, scope.footnotes, 'footnotes') : []),
+    ...(SCOPE_SHAPE.styles && isHolder(scope.styles)
+      ? leavesOf(SCOPE_SHAPE.styles, scope.styles, 'styles')
+      : []),
+    ...(SCOPE_SHAPE.footnotes && isHolder(scope.footnotes)
+      ? leavesOf(SCOPE_SHAPE.footnotes, scope.footnotes, 'footnotes')
+      : []),
   ];
   return leaves.flatMap((leaf) => {
     const message = leafProblem(leaf, room);

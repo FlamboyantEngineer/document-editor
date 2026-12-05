@@ -147,8 +147,10 @@ export function layoutInputs(input: {
 
 /** The one key of a layout's inputs: equal for equal inputs, in any runtime; 64 bits of hash. */
 export function layoutInputsKey(inputs: LayoutInputs): string {
-  const names = Object.keys(inputs).sort() as (keyof LayoutInputs)[];
-  const text = names.map((name) => `${name}=${inputs[name]}`).join('\n');
+  const text = Object.entries(inputs)
+    .sort(([one], [other]) => (one < other ? -1 : one > other ? 1 : 0))
+    .map(([name, value]) => `${name}=${value}`)
+    .join('\n');
   return `${String(LAYOUT_KEY_VERSION)}-${hashText(text)}${hashText(text, 0x05_0c_5d_1f)}`;
 }
 

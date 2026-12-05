@@ -13,7 +13,7 @@ import type {
   NodeType,
   TagParseRule,
 } from 'prosemirror-model';
-import { isFields } from '../../utils/value-guards.js';
+import { type Fields, isFields } from '../../utils/value-guards.js';
 import {
   appendContributorAttrs,
   CONTINUATION_PLACEHOLDER_ATTR,
@@ -163,11 +163,12 @@ function elementAttrSpecs(name: string): NonNullable<NodeSpec['attrs']> {
   return specs;
 }
 
-// A JSON attribute's value, or null when it is missing or not JSON.
-function readJsonAttr(value: string | null): unknown {
+// A JSON attribute's record, or null when it is missing or not a JSON record.
+function readJsonAttr(value: string | null): Fields | null {
   if (!value) return null;
   try {
-    return JSON.parse(value) as unknown;
+    const parsed: unknown = JSON.parse(value);
+    return isFields(parsed) ? parsed : null;
   } catch {
     return null;
   }
@@ -232,6 +233,14 @@ function writeElementAttrs(node: ProseMirrorNode, attrs: DomAttributes): DomAttr
   return attrs;
 }
 
+// A spec's attributes as the DOM gets them: each set one as text, a null or undefined one left out.
+function domAttributesOf(fields: Fields): DomAttributes {
+  const attrs: DomAttributes = {};
+  for (const [name, value] of Object.entries(fields))
+    if (value !== null && value !== undefined) attrs[name] = String(value);
+  return attrs;
+}
+
 /** Renders a node as its own spec does, with the element attributes on its element. */
 export function withElementOutput(
   node: ProseMirrorNode,
@@ -240,11 +249,13 @@ export function withElementOutput(
 ): DOMOutputSpec {
   const output = render(node);
   if (!Array.isArray(output)) return output;
-  const [tag, second, ...rest] = output as readonly unknown[];
+  const [tag, ...after]: readonly unknown[] = output;
+  const [second] = after;
   const hasAttrs = isFields(second);
-  const attrs = write(node, hasAttrs ? { ...(second as DomAttributes) } : {});
-  const children = hasAttrs ? rest : output.slice(1);
-  return [String(tag), attrs, ...children] as DOMOutputSpec;
+  const attrs = write(node, hasAttrs ? domAttributesOf(second) : {});
+  const children = hasAttrs ? after.slice(1) : after;
+  const spec: DOMOutputSpec = [String(tag), attrs, ...children];
+  return spec;
 }
 
 /** A node spec that carries, reads and writes the element attributes beside its own. */

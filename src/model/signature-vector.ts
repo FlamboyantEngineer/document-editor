@@ -2,7 +2,7 @@
 // path definitions. Raw SVG markup is never stored, so a signature cannot carry script, links or
 // styling; parsing reads geometry only and fails closed on anything else. Server-safe.
 
-import { type Fields, isFields } from '../utils/value-guards.js';
+import { type Fields, isFields, isNumber } from '../utils/value-guards.js';
 
 /** One stroke or filled region; paint resolves to `currentColor` when rendered. */
 export interface SignaturePath {
@@ -48,8 +48,8 @@ const fail = (reason: string): Failure => ({ ok: false, reason });
 const isFailure = <V>(value: V | Failure): value is Failure =>
   typeof value === 'object' && value !== null && 'ok' in value;
 
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value);
+function isFiniteNumber<V>(value: V): value is V & number {
+  return isNumber(value) && Number.isFinite(value);
 }
 
 /** Whether a value is path data: non-empty, within bounds, starting with a moveto. */
@@ -66,7 +66,16 @@ export function validateSignaturePathData(value: unknown): value is string {
 
 function readMatrix({ transform: value }: Fields): SignatureMatrix | null {
   if (!Array.isArray(value) || value.length !== 6) return null;
-  return value.every(isFiniteNumber) ? (value as SignatureMatrix) : null;
+  const items: readonly unknown[] = value;
+  const [a, b, c, d, e, f] = items;
+  return isFiniteNumber(a) &&
+    isFiniteNumber(b) &&
+    isFiniteNumber(c) &&
+    isFiniteNumber(d) &&
+    isFiniteNumber(e) &&
+    isFiniteNumber(f)
+    ? [a, b, c, d, e, f]
+    : null;
 }
 
 function isIdentity([a, b, c, d, e, f]: SignatureMatrix): boolean {

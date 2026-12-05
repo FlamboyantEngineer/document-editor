@@ -8,6 +8,7 @@ import { isString } from '../../../utils/value-guards.js';
 import { type ContentsLabels, contentsLabels } from '../../contents/contents-labels.js';
 import {
   type CatalogEntry,
+  type ContentsKind,
   DEFAULT_CONTENTS_KINDS,
   type DocumentCatalog,
 } from '../../contents/document-catalog.js';
@@ -58,6 +59,9 @@ interface Row {
   readonly heading?: string | undefined;
 }
 
+// The default kinds of list, by key.
+const KINDS: ReadonlyMap<string, ContentsKind> = new Map(Object.entries(DEFAULT_CONTENTS_KINDS));
+
 // The rows a list shows: its kind's entries down to its depth, in the groups it shows, each group
 // under its heading where its labels name one, as the editor lists them.
 function rowsOf(
@@ -66,7 +70,7 @@ function rowsOf(
   contents: WordContents,
 ): Row[] {
   const { key, depth } = list;
-  const grouping = DEFAULT_CONTENTS_KINDS[key as keyof typeof DEFAULT_CONTENTS_KINDS];
+  const grouped = KINDS.get(key)?.group !== undefined;
   const labels = contentsLabels(key, contents.labels);
   const shown = shownGroups(node);
   const rows: Row[] = [];
@@ -74,9 +78,9 @@ function rowsOf(
   for (const entry of contents.catalog[key] ?? []) {
     if (entry.level > depth) continue;
     const group = entry.group ?? '';
-    if ('group' in grouping && shown && !shown.has(group)) continue;
+    if (grouped && shown && !shown.has(group)) continue;
     const heading = labels.groups?.[group];
-    if ('group' in grouping && group !== current && heading) rows.push({ entry, heading });
+    if (grouped && group !== current && heading) rows.push({ entry, heading });
     current = group;
     rows.push({ entry });
   }
@@ -90,9 +94,8 @@ function rowParagraph(row: Row, key: string, writing: Writing): string {
   if (row.heading !== undefined) {
     return paragraph(run(row.heading, '<w:b/><w:bCs/>'), styled(style));
   }
-  const kind = DEFAULT_CONTENTS_KINDS[key as keyof typeof DEFAULT_CONTENTS_KINDS];
   // A table of contents' number stands a space before its text, as in its own column in the editor.
-  const separator = 'separator' in kind ? kind.separator : ' ';
+  const separator = KINDS.get(key)?.separator ?? ' ';
   const shown =
     entry.number && entry.text
       ? `${entry.number}${separator}${entry.text}`

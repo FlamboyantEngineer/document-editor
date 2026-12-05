@@ -5,40 +5,36 @@ import { parseKey, recordAt, type RecordKey } from './comment-records.js';
 export const fieldsAt = (records: ReadonlyMap<string, unknown>, name: string): Fields =>
   recordAt(records, name) ?? {};
 
-const recordFields: Readonly<Record<string, readonly string[]>> = {
-  thread: [
-    'id',
-    'quote',
-    'suggestion',
-    'state',
-    'author',
-    'createdAt',
-    'updatedAt',
-    'scope',
-    'target',
-    'change',
-    'automatic',
-    'agent',
-    'meta',
+const recordFields = new Map<string, readonly string[]>([
+  [
+    'thread',
+    [
+      'id',
+      'quote',
+      'suggestion',
+      'state',
+      'author',
+      'createdAt',
+      'updatedAt',
+      'scope',
+      'target',
+      'change',
+      'automatic',
+      'agent',
+      'meta',
+    ],
   ],
-  entry: [
-    'id',
-    'author',
-    'text',
-    'createdAt',
-    'editedAt',
-    'agent',
-    'meta',
-    'deletedBy',
-    'deletedAt',
+  [
+    'entry',
+    ['id', 'author', 'text', 'createdAt', 'editedAt', 'agent', 'meta', 'deletedBy', 'deletedAt'],
   ],
-  removed: ['by', 'at'],
-  state: ['state', 'by', 'at'],
-  decision: ['decision', 'suggestion', 'by', 'at', 'dependsOn', 'before'],
-  quote: ['value', 'at'],
-  target: ['value', 'at'],
-  change: ['value', 'at'],
-};
+  ['removed', ['by', 'at']],
+  ['state', ['state', 'by', 'at']],
+  ['decision', ['decision', 'suggestion', 'by', 'at', 'dependsOn', 'before']],
+  ['quote', ['value', 'at']],
+  ['target', ['value', 'at']],
+  ['change', ['value', 'at']],
+]);
 const hasOnly = (value: unknown, names: readonly string[]): value is Fields =>
   isFields(value) && Object.keys(value).every((key) => names.includes(key));
 
@@ -77,7 +73,7 @@ function isChange(value: unknown): value is Fields | null {
 // A state record: open or resolved, by whom and when.
 function isStateRecord(record: unknown): record is Fields {
   return (
-    hasOnly(record, recordFields.state ?? []) &&
+    hasOnly(record, recordFields.get('state') ?? []) &&
     isString(record.at) &&
     (record.state === 'open' || record.state === 'resolved') &&
     isString(record.by)
@@ -128,7 +124,7 @@ export function hasConsistentRecords(records: ReadonlyMap<string, unknown>): boo
       ? hasRecordIdentity(key, value)
       : key[0] !== 'thread' && key[0] !== 'entry';
     if (!identified) return false;
-    const allowed = recordFields[kind];
+    const allowed = recordFields.get(kind);
     if (allowed && !hasOnly(value, allowed)) return false;
     if (kind === 'removed' && !isRemoval(value)) return false;
     if (!records.has(JSON.stringify(['thread', thread]))) return false;

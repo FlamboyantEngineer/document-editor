@@ -15,13 +15,14 @@ import {
   formatChange,
   markFormat,
   nodeToDelta,
+  type SharedFields,
   storedAttrs,
 } from './delta.js';
 import { IN_KEY, isWrapper, type Wrapper } from './room-layout.js';
 import { matchKept, type MatchUnit, suggestionKey } from './suggested-match.js';
 
 type Builder = DeltaBuilderAny;
-type Format = Record<string, unknown>;
+type Format = SharedFields;
 
 /** Where two blocks start in the contents of their flow containers, when known. */
 export interface FlowPlaces {
@@ -217,7 +218,7 @@ function appendBlock(change: Builder, at: { a: Entry; b: Entry; differ: FlowDiff
 // A block's own change, its attributes with its content: a delta's `append` takes only the
 // content, which would leave an attribute the change sets or removes out of the room.
 function appendWhole(change: Builder, own: AnyDelta): void {
-  for (const op of own.attrs as Iterable<{ key: string; value?: unknown }>) {
+  for (const op of own.attrs) {
     if ($setAttrOp.check(op)) change.setAttr(op.key, op.value);
     else if ($deleteAttrOp.check(op)) change.deleteAttr(op.key);
   }

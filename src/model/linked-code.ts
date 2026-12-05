@@ -12,8 +12,14 @@ export function parseCodeLines(url: string): { readonly from: number; readonly t
   return from > 0 && to >= from ? { from, to } : null;
 }
 
+/** Source lines, and the number of the first. */
+interface CodeSlice {
+  code: string;
+  startLine: number;
+}
+
 /** The lines of a source text a URL's fragment names, all of it without one. */
-export function sliceCodeLines(source: string, url: string): { code: string; startLine: number } {
+export function sliceCodeLines(source: string, url: string): CodeSlice {
   const lines = parseCodeLines(url);
   if (!lines) return { code: source, startLine: 1 };
   return {

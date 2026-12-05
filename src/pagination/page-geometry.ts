@@ -4,6 +4,7 @@
 
 import type { EditorView } from 'prosemirror-view';
 import { documentPages } from '../model/pagination/document-pages.js';
+import { isHTMLElement } from '../utils/is-element.js';
 
 /** A page's box as a view drew it, relative to the top left of the view's element. */
 export interface PageBox {
@@ -19,7 +20,7 @@ export interface PageBox {
 export function pageElements(view: EditorView): (HTMLElement | null)[] {
   return documentPages(view.state.doc).map(({ pos }) => {
     const dom = view.nodeDOM(pos);
-    return dom && dom.nodeType === 1 ? (dom as HTMLElement) : null;
+    return isHTMLElement(dom) ? dom : null;
   });
 }
 

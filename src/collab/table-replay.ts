@@ -168,7 +168,10 @@ const shapeOf = (table: Node): string =>
   JSON.stringify([
     columnsOf(table),
     table.children.map((row) =>
-      row.children.map((cell) => [columnOfCell(cell), cell.attrs.colspan, cell.attrs.rowspan]),
+      row.children.map((cell) => {
+        const spans: unknown[] = [cell.attrs.colspan, cell.attrs.rowspan];
+        return [columnOfCell(cell), ...spans];
+      }),
     ),
   ]);
 

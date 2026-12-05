@@ -16,6 +16,7 @@ import type { DocumentFile } from '../model/index.js';
 import { readContent, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import { unitAt } from './flow.js';
+import type { RelativeJSON } from './guard-items.js';
 import { createGuardPositions } from './guard-positions.js';
 
 const file: DocumentFile = {
@@ -62,7 +63,7 @@ const file: DocumentFile = {
 };
 
 // The character a relative position names, when it names one.
-function characterOf(value: unknown, doc: Doc): string | null {
+function characterOf(value: RelativeJSON | null, doc: Doc): string | null {
   const absolute = createAbsolutePositionFromRelativePosition(
     createRelativePositionFromJSON(value),
     doc,
@@ -97,7 +98,7 @@ describe('guard positions', () => {
       ]),
     );
     const positions = createGuardPositions(type, content);
-    const anchors: { pos: number; relative: unknown }[] = [];
+    const anchors: { pos: number; relative: RelativeJSON | null }[] = [];
     for (let pos = 0; pos <= content.content.size; pos++) {
       const relative = positions.toRelativeJSON(pos);
       expect(positions.isAt(relative, pos)).toBe(true);

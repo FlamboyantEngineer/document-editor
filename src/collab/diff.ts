@@ -175,8 +175,9 @@ function longestIncreasing(
     let high = tails.length;
     while (low < high) {
       const middle = (low + high) >> 1;
-      if (requireDefined(pairs[tails[middle] as number], 'pairs[tails[middle] as number]')[1] < atB)
-        low = middle + 1;
+      const pair = pairs[tails[middle] ?? -1];
+      if (pair === undefined) throw new RangeError('A tail names no pair.');
+      if (pair[1] < atB) low = middle + 1;
       else high = middle;
     }
     previous[index] = low > 0 ? requireDefined(tails[low - 1], 'tails[low - 1]') : -1;

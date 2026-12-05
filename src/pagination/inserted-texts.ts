@@ -10,6 +10,7 @@ import { type Decoration, DecorationSet } from 'prosemirror-view';
 import { insertedKey, type InsertedText } from '../layout-engine/inserted-text.js';
 import { isNumber, isString } from '../utils/value-guards.js';
 import type { Writable } from '../utils/writable.js';
+import { decorationSpec } from './decoration-parts.js';
 
 /** What a widget drawing an inserted word has in its spec. */
 interface InsertedSpec {
@@ -57,7 +58,7 @@ export function holdInsertedTexts() {
 const drawsInserted = (spec: InsertedSpec) => isString(spec.insertedText);
 
 // Whether a widget shows in a markup that shows suggestions as decided: not a suggestion's sign.
-const showsDecided = (widget: Decoration) => (widget.spec as InsertedSpec).insertedMarkup !== 'all';
+const showsDecided = (widget: Decoration) => decorationSpec(widget).insertedMarkup !== 'all';
 
 // The widgets found in a set, kept by the set: a plugin whose set is unchanged is not read again.
 const found = new WeakMap<DecorationSet, Decoration[]>();
@@ -95,7 +96,7 @@ function topLevelBlock($pos: ResolvedPos): { node: ProseMirrorNode; start: numbe
 
 // The widgets of one inserted text, ordered by their sides at the anchor.
 function groupedWords(offset: number, words: readonly Decoration[]): InsertedText {
-  const specs = words.map((word) => word.spec as InsertedSpec);
+  const specs = words.map(decorationSpec);
   const sides = specs.map((spec) => (isNumber(spec.side) ? spec.side : 0));
   const order = sides.map((_, index) => index).sort((a, b) => (sides[a] ?? 0) - (sides[b] ?? 0));
   const alone = specs[0]?.alone;
@@ -146,7 +147,7 @@ function collectWords(doc: ProseMirrorNode, widgets: readonly Decoration[]): Ins
       if (block) outside.set(block.node, block.start);
       continue;
     }
-    const spec = widget.spec as InsertedSpec;
+    const spec = decorationSpec(widget);
     const key = `${String(pos)}|${String(spec.insertedGroup ?? spec.alone ?? '')}`;
     const start = $pos.start();
     const group = groups.get(key) ?? { node: $pos.parent, start, offset: pos - start, words: [] };

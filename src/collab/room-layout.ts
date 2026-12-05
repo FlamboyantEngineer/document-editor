@@ -3,6 +3,7 @@
 // attribute of its marker.
 
 import type { NodeType } from 'prosemirror-model';
+import type { Fields } from '../utils/value-guards.js';
 
 /** The name of a marker, the shared type that starts each textblock of a flow. */
 export const MARKER = '¶';
@@ -16,7 +17,7 @@ export const IN_KEY = '#in';
 /** A wrapper a block in a flow sits in: its node type and stored attributes. */
 export interface Wrapper {
   readonly type: string;
-  readonly attrs: Readonly<Record<string, unknown>>;
+  readonly attrs: Fields;
 }
 
 // Nodes that only wrap blocks, held as an attribute of each block they wrap rather than as a type.

@@ -16,6 +16,11 @@ export function resolveCaptionPlacement(
 
 const CAPTIONED_KINDS = ['table', 'figure', 'codeBlock'] as const;
 
+/** CSS custom properties by name, each with its value. */
+interface CssVariables {
+  [name: string]: string;
+}
+
 /**
  * The placement custom properties of a template's object styles. Figures default to captions
  * below, tables and code blocks to above. Without defaults, only the kinds a style sets are given.
@@ -23,8 +28,8 @@ const CAPTIONED_KINDS = ['table', 'figure', 'codeBlock'] as const;
 export function buildCaptionPlacementVariables(
   styles: TemplateStyles | null | undefined,
   defaults = true,
-): Record<string, string> {
-  const variables: Record<string, string> = {};
+): CssVariables {
+  const variables: CssVariables = {};
   for (const kind of CAPTIONED_KINDS) {
     const placement = styles?.[kind]?.caption?.placement;
     if (!defaults && !placement) continue;

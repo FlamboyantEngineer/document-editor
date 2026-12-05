@@ -3,6 +3,7 @@
 // change (DOCE-COLLAB-6.10, DOCE-COLLAB-7.2).
 
 import type { Node } from 'prosemirror-model';
+import type { RelativeJSON } from './guard-items.js';
 import type { GuardPositions } from './guard-positions.js';
 
 // The content of the textblock that ends right before a position between blocks, if any.
@@ -27,7 +28,7 @@ function textblockBefore(content: Node, pos: number): { from: number; to: number
 export function endsInSameBlock(
   content: Node,
   positions: GuardPositions,
-  end: { value: unknown; pos: number },
+  end: { value: RelativeJSON | null; pos: number },
 ): boolean {
   const block = textblockBefore(content, end.pos);
   return block !== null && positions.isBetween(end.value, block);
@@ -52,7 +53,7 @@ function textblockAfter(content: Node, pos: number): { from: number; to: number 
 export function endsBeforeBreak(
   content: Node,
   positions: GuardPositions,
-  end: { value: unknown; pos: number },
+  end: { value: RelativeJSON | null; pos: number },
 ): boolean {
   const $end = content.resolve(end.pos);
   if (!$end.parent.isTextblock || $end.parentOffset !== $end.parent.content.size) return false;

@@ -9,8 +9,9 @@ import type { EditorState } from 'prosemirror-state';
 import { Decoration, type DecorationSet, type EditorView } from 'prosemirror-view';
 import type { ReservedBox } from '../layout-engine/reserved-boxes.js';
 import { sectionScope } from '../model/pagination/document-pages.js';
-import { isElement } from '../utils/is-element.js';
+import { isDomNode, isElement } from '../utils/is-element.js';
 import { isFunction, isString } from '../utils/value-guards.js';
+import { decorationKind, decorationSpec } from './decoration-parts.js';
 import { forcedLinesKey } from './forced-lines.js';
 import type { PagesTextEngine } from './text-engine-types.js';
 
@@ -58,23 +59,19 @@ export function drawReservedText(
 
 type ToDom = (view: EditorView, getPos: () => number | undefined) => Node;
 
-// What ProseMirror keeps of a widget and does not type: how it draws its element.
-interface WidgetParts {
-  readonly type: { readonly toDOM?: unknown };
-}
-
 const insertedWord = (spec: { insertedText?: unknown }) => isString(spec.insertedText);
 
 // An inserted word's widget drawn again with its reserved clusters in boxes: its element keeps
 // its text, the clusters inside spans of it, and the widget's key names the boxes.
 function reservedWidget(widget: Decoration, boxes: readonly ReservedBox[]): Decoration | null {
-  const toDOM = (widget as unknown as WidgetParts).type.toDOM;
-  if (!isFunction(toDOM)) return null;
-  const spec = widget.spec as { insertedText: string; key?: unknown };
+  const toDOM = decorationKind(widget)?.toDOM;
+  const spec = decorationSpec(widget);
   const word = spec.insertedText;
+  if (!isFunction(toDOM) || !isString(word)) return null;
   const token = boxes.map((box) => `${String(box.from)}:${box.width.toFixed(3)}`).join(',');
   const draw: ToDom = (view, getPos) => {
-    const element = (toDOM as ToDom)(view, getPos);
+    const element: unknown = toDOM.call(undefined, view, getPos);
+    if (!isDomNode(element)) throw new TypeError('A widget drew no node.');
     if (isElement(element) && element.textContent === word)
       element.replaceChildren(...drawReservedText(element.ownerDocument, word, boxes));
     return element;
@@ -95,7 +92,8 @@ export function withReservedWords(state: EditorState, set: DecorationSet): Decor
   const old: Decoration[] = [];
   const made: Decoration[] = [];
   for (const widget of set.find(undefined, undefined, insertedWord)) {
-    const word = (widget.spec as { insertedText: string }).insertedText;
+    const word = decorationSpec(widget).insertedText;
+    if (!isString(word)) continue;
     const boxes = insertedReservedBoxes(state, widget.from, word);
     const redrawn = boxes.length ? reservedWidget(widget, boxes) : null;
     if (!redrawn) continue;

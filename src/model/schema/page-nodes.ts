@@ -10,6 +10,7 @@ import {
   type NodeType,
   type Schema,
 } from 'prosemirror-model';
+import { isElement, isHTMLElement } from '../../utils/is-element.js';
 import { type Fields, isFields } from '../../utils/value-guards.js';
 import {
   appendPageRegionEditableAttrs,
@@ -69,7 +70,7 @@ const childWithClass = (dom: Element, name: string) =>
 function readRegionNode(type: NodeType, dom: Element | null, schema: Schema): ProseMirrorNode {
   if (!dom) return type.createAndFill() ?? type.create();
   const rule = type.spec.parseDOM?.[0];
-  const attrs = rule?.getAttrs?.(dom as HTMLElement) || null;
+  const attrs = (isHTMLElement(dom) && rule?.getAttrs?.(dom)) || null;
   return DOMParser.fromSchema(schema).parse(dom, { topNode: type.create(attrs) });
 }
 
@@ -94,7 +95,8 @@ function readPage(schema: Schema, regions: (name: string) => Element | null): Pr
 // A section's pages; a section that holds its blocks directly, with no pages, reads as one page
 // whose content they are, its footnote area kept apart.
 function readSectionContent(dom: Node, schema: Schema): Fragment {
-  const section = dom as HTMLElement;
+  if (!isElement(dom)) return Fragment.empty;
+  const section = dom;
   const pages = [...section.children].filter((child) => child.classList.contains('pm-page'));
   if (pages.length) {
     return Fragment.from(
@@ -107,7 +109,8 @@ function readSectionContent(dom: Node, schema: Schema): Fragment {
       ),
     );
   }
-  const content = section.cloneNode(true) as HTMLElement;
+  const content = section.cloneNode(true);
+  if (!isElement(content)) return Fragment.empty;
   const footnotes = childWithClass(content, 'pm-page-footnotes');
   footnotes?.remove();
   return Fragment.from(

@@ -13,13 +13,13 @@ import {
 } from 'lib0/delta';
 import type { Fragment, Mark, Node, NodeType, Schema } from 'prosemirror-model';
 import { derivedId } from '../model/element-id.js';
-import { isObject, isString, requireDefined } from '../utils/value-guards.js';
-import type { AnyDelta } from './delta.js';
+import { isFields, isString, requireDefined } from '../utils/value-guards.js';
+import { type AnyDelta, childDeltas, type SharedFields } from './delta.js';
 import { placedInWrappers, wrapperKey } from './flow-wrappers.js';
 import { IN_KEY, isWrapper, MARKER, TYPE_KEY, type Wrapper } from './room-layout.js';
 
 type Builder = DeltaBuilderAny;
-type Format = Record<string, unknown>;
+type Format = SharedFields;
 
 /** One unit of a shared type: an item and the unit's offset in it. */
 interface SharedUnit {
@@ -117,10 +117,7 @@ function attrsOf(value: AnyDelta): Format {
 }
 
 const isWrapperValue = (value: unknown): value is Wrapper =>
-  isObject(value) &&
-  typeof (value as Wrapper).type === 'string' &&
-  typeof (value as Wrapper).attrs === 'object' &&
-  (value as Wrapper).attrs !== null;
+  isFields(value) && isString(value.type) && isFields(value.attrs);
 
 /** The wrappers a block of a flow sits in, from its `#in` attribute. */
 export function wrappersOf(attrs: Format): readonly Wrapper[] {
@@ -197,7 +194,7 @@ function piecesOf(value: AnyDelta, reader: FlowReader): Piece[] {
       index += op.insert.length;
     } else if ($insertOp.check(op)) {
       const marks = reader.marks(op.format);
-      for (const child of op.insert as AnyDelta[]) {
+      for (const child of childDeltas(op.insert)) {
         collector.embedded(child, { index, marks });
         index += 1;
       }
@@ -234,6 +231,12 @@ function groupAttrs(wrapper: Wrapper, first: string, seen: Set<string>): Format 
   return own === id ? wrapper.attrs : { ...wrapper.attrs, dataId: own };
 }
 
+// A block's wrappers as its flow names them (`raw`) and as they read (`read`).
+interface BlockWrappers {
+  readonly raw: readonly Wrapper[];
+  readonly read: readonly Wrapper[];
+}
+
 /**
  * The wrappers and type each block of a flow reads with: placed where its wrappers can hold it
  * (`placedInWrappers`), each group of blocks in a row in one wrapper with the attributes that
@@ -245,7 +248,7 @@ export function readShapes(
   blocks: readonly BlockShape[],
 ): { readonly wrappers: readonly Wrapper[]; readonly type: NodeType }[] {
   const seen = new Set<string>();
-  let before: { raw: readonly Wrapper[]; read: readonly Wrapper[] } = { raw: [], read: [] };
+  let before: BlockWrappers = { raw: [], read: [] };
   return placedInWrappers(schema, blocks).map((block, index) => {
     const read: Wrapper[] = [];
     let open = false;

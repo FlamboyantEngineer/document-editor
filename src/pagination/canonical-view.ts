@@ -60,19 +60,29 @@ function mappedMethods(view: EditorView, source: CanonicalViewSource) {
   };
 }
 
+type MappedMethods = ReturnType<typeof mappedMethods>;
+
+const isMappedMethod = (key: string | symbol, methods: MappedMethods): key is keyof MappedMethods =>
+  Object.hasOwn(methods, key);
+
+// Whether a view has a member, its own or its class's, by that name.
+const isViewMember = (key: string | symbol, view: EditorView): key is keyof EditorView =>
+  key in view;
+
 /**
  * The projection's view as a view of the canonical state: `state` is the canonical state,
  * `dispatch` goes to the canonical dispatch, and `coordsAtPos`, `domAtPos`, `nodeDOM`, `posAtDOM`
  * and `posAtCoords` take and give canonical positions.
  */
 export function canonicalView(view: EditorView, source: CanonicalViewSource): EditorView {
-  const methods: Record<PropertyKey, unknown> = mappedMethods(view, source);
+  const methods = mappedMethods(view, source);
   const canonical = new Proxy(view, {
     get(target, key) {
       if (key === 'state') return source.canonical();
-      if (Object.hasOwn(methods, key)) return methods[key];
-      const value: unknown = Reflect.get(target, key, target);
-      return isFunction(value) ? (value as () => unknown).bind(target) : value;
+      if (isMappedMethod(key, methods)) return methods[key];
+      if (!isViewMember(key, target)) return undefined;
+      const value = target[key];
+      return isFunction(value) ? value.bind(target) : value;
     },
   });
   bindPageMaps(canonical, (state) => pageMap(state, view));

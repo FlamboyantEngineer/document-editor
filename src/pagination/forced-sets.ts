@@ -207,12 +207,10 @@ export function blockSet(
   const decorations = [...shown, ...own];
   const children = inside.flatMap((widgets, start) => {
     const end = atoms.get(start);
-    return widgets && end !== undefined ? [start, end, new makeSet(widgets, [])] : [];
+    return widgets && end !== undefined ? [start, end, makeSet(widgets, [])] : [];
   });
   const set =
-    decorations.length || children.length
-      ? new makeSet(decorations, children)
-      : DecorationSet.empty;
+    decorations.length || children.length ? makeSet(decorations, children) : DecorationSet.empty;
   builder.blocks.set(node, { key, set });
   return set;
 }
@@ -298,8 +296,7 @@ export function containerSet(
   const key = keys.join(';');
   const kept = builder.nested.get(container);
   if (kept?.scope === scope && kept.key === key) return kept;
-  const set =
-    locals.length || children.length ? new makeSet(locals, children) : DecorationSet.empty;
+  const set = locals.length || children.length ? makeSet(locals, children) : DecorationSet.empty;
   const made = { scope, key, set };
   builder.nested.set(container, made);
   return made;

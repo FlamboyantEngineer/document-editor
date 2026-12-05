@@ -11,11 +11,21 @@ import type { PaginationStats } from './pagination-stats.js';
 /** Marks the transactions that move a projection onto new pages. */
 export const paginationKey = new PluginKey<boolean>('pagination');
 
-// What the layouts had done, on the transaction a layout moves the editor with.
-const statsKey = new PluginKey<PaginationStats>('pagination-stats');
+// What the layouts had done and the regions a layout cut off, on the transaction a layout moves
+// the editor with.
+const laidKey = new PluginKey('pagination-laid');
 
-// The regions a layout cut off, on the transaction it moves the editor with.
-const clippedKey = new PluginKey<readonly PageRegionName[]>('pagination-clipped');
+interface LaidMark {
+  readonly stats: PaginationStats;
+  readonly clipped: readonly PageRegionName[];
+}
+
+// The marks of the transactions a layout moved the editor with, by transaction.
+const laidMarks = new WeakMap<Transaction, LaidMark>();
+
+function laidMark(tr: Transaction): LaidMark | null {
+  return laidMarks.get(tr) ?? null;
+}
 
 const NONE_CLIPPED: readonly PageRegionName[] = [];
 
@@ -44,11 +54,8 @@ export function markLayout(
   },
 ): Transaction {
   laidOut.set(tr.doc, laid.metrics);
-  return tr
-    .setMeta(statsKey, laid.stats)
-    .setMeta(clippedKey, laid.clipped ?? NONE_CLIPPED)
-    .setMeta(paginationKey, true)
-    .setMeta('addToHistory', false);
+  laidMarks.set(tr, { stats: laid.stats, clipped: laid.clipped ?? NONE_CLIPPED });
+  return tr.setMeta(laidKey, true).setMeta(paginationKey, true).setMeta('addToHistory', false);
 }
 
 /** Whether a transaction moved the editor onto new pages, rather than changing its content. */
@@ -61,7 +68,7 @@ export function isPaginationTransaction(tr: Transaction): boolean {
  * onto new pages; null for any other transaction.
  */
 export function layoutStats(tr: Transaction): PaginationStats | null {
-  return (tr.getMeta(statsKey) as PaginationStats | undefined) ?? null;
+  return laidMark(tr)?.stats ?? null;
 }
 
 /**
@@ -70,5 +77,5 @@ export function layoutStats(tr: Transaction): PaginationStats | null {
  * other transaction.
  */
 export function clippedRegions(tr: Transaction): readonly PageRegionName[] | null {
-  return (tr.getMeta(clippedKey) as readonly PageRegionName[] | undefined) ?? null;
+  return laidMark(tr)?.clipped ?? null;
 }

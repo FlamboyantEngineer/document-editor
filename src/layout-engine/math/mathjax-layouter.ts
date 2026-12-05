@@ -220,7 +220,8 @@ async function createConverter(loads: MathJaxLoads): Promise<Converter | null> {
   const convert = document.convert.bind(document);
   document.convert = (markup, options) => {
     waitForFont();
-    return convert(markup, options);
+    const converted: unknown = convert(markup, options);
+    return converted;
   };
   return {
     convert: (markup, display) => liteNodeOf(document.convert(markup, options(display))),

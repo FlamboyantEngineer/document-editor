@@ -5,7 +5,7 @@
 
 import { create as createDelta, type DeltaBuilderAny } from 'lib0/delta';
 import { type Fragment, Mark, type Node } from 'prosemirror-model';
-import { type AnyDelta, contentToDelta, markFormat } from './delta.js';
+import { type AnyDelta, contentToDelta, markFormat, type SharedFields } from './delta.js';
 import type { ChangedRange } from './step-ranges.js';
 
 type Builder = DeltaBuilderAny;
@@ -75,10 +75,10 @@ function unitsOf(content: Fragment): number {
 }
 
 // What changes one run's formatting into another's: the marks it gains, and those it loses as null.
-function formatChange(was: readonly Mark[], is: readonly Mark[]): Record<string, unknown> {
+function formatChange(was: readonly Mark[], is: readonly Mark[]): SharedFields {
   const before = markFormat(was) ?? {};
   const after = markFormat(is) ?? {};
-  const change: Record<string, unknown> = {};
+  const change: SharedFields = {};
   for (const [key, attrs] of Object.entries(after)) {
     if (!(key in before) || JSON.stringify(before[key]) !== JSON.stringify(attrs))
       change[key] = attrs;

@@ -1,4 +1,4 @@
-import { isString, type JsonValue } from '../utils/value-guards.js';
+import { isString } from '../utils/value-guards.js';
 import type { EmbedContent, EmbedSource, EmbedSourceAdapter, HostResult } from './adapters.js';
 import { buildLinkedSpreadsheetTable } from './linked-spreadsheet-table.js';
 
@@ -88,18 +88,20 @@ export function createLinkedSpreadsheetEmbed(
   };
 }
 
+// Whether a part of a selection key is text, never empty.
+const isKeyPart = (part: unknown): part is string => isString(part) && part.length > 0;
+
+// Whether a value is a selection key: the workbook's id, the sheet's and the range.
+const isSelectionKey = (value: unknown): value is readonly [string, string, string] =>
+  Array.isArray(value) && value.length === 3 && value.every(isKeyPart);
+
 /** Reads the opaque selection key carried by a spreadsheet embed. */
 export function readLinkedSpreadsheetSource(embed: EmbedSource): LinkedSpreadsheetSource | null {
   if (embed.kind !== 'spreadsheet') return null;
   try {
     const value: unknown = JSON.parse(embed.source);
-    if (
-      !Array.isArray(value) ||
-      value.length !== 3 ||
-      !value.every((part: JsonValue) => isString(part) && part.length > 0)
-    )
-      return null;
-    const [id, sheetId, range] = value as [string, string, string];
+    if (!isSelectionKey(value)) return null;
+    const [id, sheetId, range] = value;
     return { id, sheetId, range };
   } catch {
     return null;

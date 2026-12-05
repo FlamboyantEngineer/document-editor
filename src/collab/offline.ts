@@ -11,6 +11,7 @@ import type {
   DraftsAdapter,
   LifecycleAdapter,
   RoomConnection,
+  RoomOrigin,
 } from '../host/session-adapters.js';
 import type { DocumentFile } from '../model/format/document-format.js';
 import { readDocumentFile } from '../model/format/document-format-convert.js';
@@ -42,8 +43,7 @@ export function readRoomGeneration(doc: Doc): string | null {
 
 /** Whether Yjs holds updates it could not integrate yet (DOCE-COLLAB-4.6). */
 function hasPending(doc: Doc): boolean {
-  const store = doc.store as unknown as { pendingStructs: unknown; pendingDs: unknown };
-  return store.pendingStructs !== null || store.pendingDs !== null;
+  return doc.store.pendingStructs !== null || doc.store.pendingDs !== null;
 }
 
 /**
@@ -53,10 +53,11 @@ function hasPending(doc: Doc): boolean {
  * hand them to the connection (`unconfirmedUpdates`) so it sends them again, one by one. Returns false when the
  * state could not be integrated whole.
  */
-export function restoreRoomDraft(doc: Doc, draft: RoomDraft, origin?: unknown): boolean {
-  const updates = [draft.state, ...draft.unconfirmed].filter(
-    (update) => update.length > 0,
-  ) as Uint8Array<ArrayBuffer>[];
+export function restoreRoomDraft(doc: Doc, draft: RoomDraft, origin?: RoomOrigin): boolean {
+  // Copied into buffers of their own, as Yjs merges them.
+  const updates = [draft.state, ...draft.unconfirmed].flatMap((update) =>
+    update.length > 0 ? [new Uint8Array(update)] : [],
+  );
   // Merged, the updates are one complete update in causal order, whatever order they hold.
   applyUpdate(doc, mergeUpdates(updates), origin);
   if (hasPending(doc)) applyUpdate(doc, encodeStateAsUpdate(doc), origin);

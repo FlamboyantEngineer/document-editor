@@ -45,7 +45,15 @@ export function keptWidths(language: string | undefined): typeof textWidth {
 const DESIGN_SIZE = 2048;
 
 /** Where font metrics come from: a Canvas-shaped context, the font files' measurer included. */
-export type MetricsContext = () => Pick<OffscreenCanvasRenderingContext2D, 'font' | 'measureText'>;
+export type MetricsContext = () => MetricsCanvas;
+
+/** The part of a Canvas context struts are measured with: a font's bounding box, where it has one. */
+interface MetricsCanvas {
+  font: string;
+  measureText(
+    text: string,
+  ): Partial<Pick<TextMetrics, 'fontBoundingBoxAscent' | 'fontBoundingBoxDescent'>>;
+}
 
 /** Where a line's struts are measured, and at which device pixel ratio they are rounded. */
 interface StrutSource {
@@ -60,9 +68,9 @@ interface StrutSource {
 /** Gives a font's strut at a leading; the fonts' metrics are kept. */
 type StrutOf = (font: string, size: number, leading: number) => Strut;
 
-function canvasContext() {
+function canvasContext(): MetricsCanvas {
   const context = new OffscreenCanvas(1, 1).getContext('2d');
-  return context ?? { font: '', measureText: () => ({}) as TextMetrics };
+  return context ?? { font: '', measureText: () => ({}) };
 }
 
 /**
@@ -83,7 +91,7 @@ export function createStruts({
     const measuring = context();
     measuring.font = key;
     const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } =
-      measuring.measureText('x') as Partial<TextMetrics>;
+      measuring.measureText('x');
     const units =
       isNumber(ascent) && isNumber(descent)
         ? { ascent: ascent / DESIGN_SIZE, descent: descent / DESIGN_SIZE }
