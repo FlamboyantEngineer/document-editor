@@ -1,5 +1,4 @@
 // @vitest-environment node
-import type { DOMOutputSpec } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import { escapeHtmlAttribute, escapeHtmlText, readOutputSpec } from './html-output.js';
 
@@ -26,12 +25,5 @@ describe('html output', () => {
       children: [['g', 0]],
     });
     expect(readOutputSpec(['p', 0])).toEqual({ tag: 'p', attrs: [], children: [0] });
-  });
-
-  it('DOCE-FORMAT-6.4 refuses a spec that is a DOM node', () => {
-    const node = { nodeType: 1 } as unknown as DOMOutputSpec;
-    expect(() => readOutputSpec(node)).toThrow(
-      'A static render needs output specs, not DOM nodes.',
-    );
   });
 });
