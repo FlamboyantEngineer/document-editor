@@ -4,6 +4,7 @@
 
 import type { Doc } from '@y/y';
 import type { Node as ProseMirrorNode, Schema } from 'prosemirror-model';
+import type { AwarenessPresenceOptions } from '../collab/awareness.js';
 import type { RefusedReading } from '../collab/refused-content.js';
 import type { EditorHost, HostError, HostResult } from '../host/adapters.js';
 import type { EditorCapabilities } from '../host/capabilities.js';
@@ -101,12 +102,14 @@ export async function openRoom(
     signal,
     skipDraft = false,
     fieldKey,
+    reader,
   }: {
     documentId: string;
     schema: Schema;
     signal: AbortSignal;
     skipDraft?: boolean;
-    fieldKey?: string;
+    fieldKey?: string | undefined;
+    reader?: Pick<AwarenessPresenceOptions, 'isReader' | 'placed'> | undefined;
   },
   onConnected: () => void,
 ): Promise<HostResult<OpenedRoom>> {
@@ -141,7 +144,7 @@ export async function openRoom(
       isRemoteOrigin: (origin) => connection.isRemoteOrigin(origin),
       mayEdit: () => capabilities.edit,
       awareness: connection.awareness,
-      presence: { user: presenceUser(host), lifecycle: host.lifecycle },
+      presence: { ...reader, user: presenceUser(host), lifecycle: host.lifecycle },
       onUnreadable: (error) => unreadable.set(roomFailure(error)),
     });
   const binding = rebind(connection.doc);

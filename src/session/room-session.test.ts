@@ -10,7 +10,6 @@ import { expectPresent } from '../../test/narrowing.js';
 import { positionOf } from '../../test/projection-fixtures.js';
 import { createSessionRooms, type SessionRooms } from '../../test/session-rooms.js';
 import { readContent } from '../collab/delta.js';
-import type * as Activity from '../collab/presence-activity.js';
 import { createRoomScope } from '../collab/room-scope.js';
 import { selectBody } from '../engine/editing-commands.js';
 import { listPeers } from '../engine/presence.js';
@@ -21,21 +20,6 @@ import type { CollaborationAdapter } from '../host/session-adapters.js';
 import type { DocumentFile } from '../model/format/document-format.js';
 import { createDocumentSession, type DocumentSession } from './document-session.js';
 import { createDocumentVersions } from './versions.js';
-// Counts the test's own events as the reader's and, unless a test says otherwise, takes the reader
-// as placed in the content from the start.
-const reader = vi.hoisted(() => ({ placed: true }));
-
-vi.mock('../collab/presence-activity.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof Activity>();
-  return {
-    ...actual,
-    followReader: (...[view, gate, handlers]: Parameters<typeof actual.followReader>) => {
-      if (reader.placed) gate.placed = true;
-      return actual.followReader(view, gate, { ...handlers, isReader: () => true });
-    },
-  };
-});
-
 const DOCUMENT: DocumentFile = {
   formatVersion: 1,
   sections: [
@@ -76,6 +60,8 @@ function openAs(person: string, options: MemoryHostOptions = {}) {
     host: { ...host, collaboration: rooms?.adapter(person) },
     documentId: 'doc',
     mode: 'room',
+    // The test's own events count as the reader's, placed in the content from the start.
+    presence: { isReader: () => true, placed: true },
   });
   sessions.push(session);
   return session;

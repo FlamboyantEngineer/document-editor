@@ -3,6 +3,7 @@
 
 import type { Node as ProseMirrorNode, Schema } from 'prosemirror-model';
 import type { EditorState, Plugin } from 'prosemirror-state';
+import type { AwarenessPresenceOptions } from '../collab/awareness.js';
 import type { ConnectionGate, ConnectionPhase } from '../collab/connection.js';
 import type { EditorHost, SavedState } from '../host/adapters.js';
 import type { EditingMode, EditorCapabilities } from '../host/capabilities.js';
@@ -64,6 +65,11 @@ export interface DocumentSessionOptions {
    * and the editor took the room's content again; room mode only (DOCE-SESSION-3.11).
    */
   onRoomReload?: ((reload: RoomReloadNotice) => void) | undefined;
+  /**
+   * How the room's presence tells the reader's own input (`isReader`), and whether their caret is
+   * shared from the start (`placed`); room mode only (DOCE-SESSION-3.9).
+   */
+  presence?: Pick<AwarenessPresenceOptions, 'isReader' | 'placed'> | undefined;
 }
 
 /**

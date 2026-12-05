@@ -156,9 +156,9 @@ async function loadRoom(run: RoomRun, how: RoomOpening = FIRST_OPENING): Promise
   const { host, documentId, schema } = options;
   const { status } = stores;
   const syncing = () => status.set({ ...status.get(), load: 'syncing' });
-  const opened = await hostResult(() =>
-    openRoom(host, { documentId, schema, signal, skipDraft, fieldKey: options.fieldKey }, syncing),
-  );
+  const { fieldKey, presence: reader } = options;
+  const connecting = { documentId, schema, signal, skipDraft, fieldKey, reader };
+  const opened = await hostResult(() => openRoom(host, connecting, syncing));
   const opening = { ...options, stores, signal };
   let read = opened.ok ? await readRoom(opened.value, opening) : opened;
   // The connection can replace its document again before the completed read is published.

@@ -154,7 +154,7 @@ Verification: `src/session/room-session.test.ts`
 
 ### DOCE-SESSION-3.9 - Presence in the room
 
-A room-mode session's editor state shall run the presence plugins on the room's awareness (`createPresence`, `createAwarenessPresence`, DOCE-COLLAB-1.5), with the reader as the host's identity names them and the host's page lifecycle, so each reader sees the others' carets and selections.
+A room-mode session's editor state shall run the presence plugins on the room's awareness (`createPresence`, `createAwarenessPresence`, DOCE-COLLAB-1.5), with the reader as the host's identity names them and the host's page lifecycle, so each reader sees the others' carets and selections. The session's `presence` option passes `isReader` and `placed` on to it.
 
 Implementation: `src/session/room-binding.ts`, `src/session/room-open.ts`
 Verification: `src/session/room-session.test.ts`

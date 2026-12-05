@@ -14,7 +14,7 @@ import { type Fields, isFields, type JsonValue } from '../utils/value-guards.js'
 import {
   type AwarenessChanges,
   type AwarenessPresenceOptions,
-  awarenessPresenceWith,
+  createAwarenessPresence,
   type PresenceAwareness,
 } from './awareness.js';
 
@@ -112,7 +112,7 @@ function joinEditor(
     doc,
     plugins: [
       createPresence(),
-      awarenessPresenceWith({ awareness, user, ...options }, readerInput()),
+      createAwarenessPresence({ awareness, user, ...options, ...readerInput() }),
     ],
   });
   editors.push(editor);
@@ -424,7 +424,7 @@ it('DOCE-COLLAB-7.1 keeps field cursors and disposal independent in one awarenes
     scope: first,
     plugins: [
       createPresence(),
-      awarenessPresenceWith({ awareness, user, field: first.presence }, readerInput()),
+      createAwarenessPresence({ awareness, user, field: first.presence, ...readerInput() }),
     ],
   });
   const b = headlessEditor(readFixture(FILE), {
@@ -432,7 +432,7 @@ it('DOCE-COLLAB-7.1 keeps field cursors and disposal independent in one awarenes
     scope: second,
     plugins: [
       createPresence(),
-      awarenessPresenceWith({ awareness, user, field: second.presence }, readerInput()),
+      createAwarenessPresence({ awareness, user, field: second.presence, ...readerInput() }),
     ],
   });
   editors.push(a, b);
