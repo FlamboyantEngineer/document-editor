@@ -2,6 +2,7 @@ import type { Node } from 'prosemirror-model';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it } from 'vitest';
+import { clipboardEvent, dataTransfer } from '../../test/clipboard-events.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { createDocumentEditing, type DocumentEditingOptions } from './index.js';
@@ -59,7 +60,7 @@ const press = (view: EditorView, key: string) =>
 
 // Pastes plain text as the clipboard gives it.
 function paste(view: EditorView, text: string): boolean {
-  const event = { clipboardData: { getData: () => text } } as unknown as ClipboardEvent;
+  const event = clipboardEvent('paste', dataTransfer({ data: { 'text/plain': text } }));
   const slice = view.state.doc.slice(0, 0);
   return Boolean(view.someProp('handlePaste', (handle) => handle(view, event, slice)));
 }

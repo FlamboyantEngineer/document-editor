@@ -36,12 +36,8 @@ export function dataTransfer({ files = [], data = {} }: TransferContent = {}): D
 export const clipboardEvent = (type: string, transfer: DataTransfer | null = dataTransfer()) =>
   Object.assign(new Event(type, { bubbles: true, cancelable: true }), { clipboardData: transfer });
 
-/** A cancelable drag event of `type` (`drop`, `dragover`) at a point, carrying `transfer`. */
-export const dragEvent = (
-  type: string,
-  transfer: DataTransfer | null,
-  { clientX = 0, clientY = 0 }: { clientX?: number; clientY?: number } = {},
-) =>
-  Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, clientX, clientY }), {
+/** A cancelable drag event of `type` (`drop`, `dragover`), as a mouse event, carrying `transfer`. */
+export const dragEvent = (type: string, transfer: DataTransfer | null, init: MouseEventInit = {}) =>
+  Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, ...init }), {
     dataTransfer: transfer,
   });

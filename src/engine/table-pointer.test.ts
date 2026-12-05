@@ -59,8 +59,10 @@ function clickOn(
   kind: 'handleClick' | 'handleDoubleClick',
   clientX = 0,
 ) {
-  const event = { button: 0, target, clientX, ctrlKey: false, metaKey: false, shiftKey: false };
-  return pointer.props[kind]?.call(pointer, view, 0, event as unknown as MouseEvent) ?? false;
+  // The event as the view hands it over, from its target.
+  const event = new MouseEvent('click', { button: 0, clientX });
+  Object.defineProperty(event, 'target', { value: target });
+  return pointer.props[kind]?.call(pointer, view, 0, event) ?? false;
 }
 
 const paragraphIn = (view: EditorView, text: string) =>
