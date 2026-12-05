@@ -151,7 +151,7 @@ function readText(stored: Attrs, at: Located): ProseMirrorNode | null {
 }
 
 /** A stored child: a record naming its type, or null for any other value. */
-export type StoredChild = StoredTyped | null;
+type StoredChild = StoredTyped | null;
 
 /** A record's stored children; none, reported at `at`, where its content is not a list. */
 export function childrenIn({ content }: Attrs, at: Located): StoredChild[] {

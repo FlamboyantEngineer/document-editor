@@ -1318,7 +1318,7 @@
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/components/template-editor/setting-controls.tsx": {
-    "anti-slop(no-unknown-parameters)": 5
+    "anti-slop(no-unknown-parameters)": 1
   },
   "src/components/template-editor/setting-row.test.tsx": {
     "anti-slop(no-unknown-parameters)": 1
@@ -1544,7 +1544,7 @@
   },
   "src/engine/automation.ts": {
     "quality(no-object-parameters)": 1,
-    "quality(no-unsafe-dictionary-type)": 4,
+    "quality(no-unsafe-dictionary-type)": 3,
     "typescript(no-unsafe-type-assertion)": 3
   },
   "src/engine/block-keys.test.ts": {
@@ -2429,16 +2429,13 @@
   },
   "src/model/format/document-format-attrs.ts": {
     "anti-slop(no-runtime-typeof)": 2,
-    "anti-slop(no-unknown-parameters)": 4,
-    "quality(no-unknown-returns)": 1,
-    "quality(no-unsafe-dictionary-type)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
+    "quality(no-unsafe-dictionary-type)": 1
   },
   "src/model/format/document-format-convert.test.ts": {
     "quality(no-unsafe-dictionary-type)": 1
   },
   "src/model/format/document-format-convert.ts": {
-    "anti-slop(no-unknown-parameters)": 8,
+    "anti-slop(no-unknown-parameters)": 3,
     "quality(no-known-value-widening)": 2,
     "quality(no-unsafe-dictionary-type)": 1
   },
@@ -2447,17 +2444,15 @@
     "quality(no-unsafe-dictionary-type)": 2
   },
   "src/model/format/document-format-nodes.ts": {
-    "anti-slop(no-unknown-parameters)": 6,
     "quality(no-known-value-widening)": 2,
-    "quality(no-unsafe-dictionary-type)": 1,
-    "typescript(no-unsafe-type-assertion)": 2
+    "quality(no-unsafe-dictionary-type)": 1
   },
   "src/model/format/document-format-write.ts": {
     "anti-slop(no-unknown-parameters)": 1,
     "quality(no-unknown-returns)": 1,
     "quality(no-unsafe-dictionary-type)": 1,
     "typescript(no-unsafe-assignment)": 1,
-    "typescript(no-unsafe-type-assertion)": 4
+    "typescript(no-unsafe-type-assertion)": 3
   },
   "src/model/format/document-format.test.ts": {
     "anti-slop(no-unknown-parameters)": 1,
@@ -2465,7 +2460,7 @@
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/model/format/document-format.ts": {
-    "quality(no-unsafe-dictionary-type)": 3
+    "quality(no-unsafe-dictionary-type)": 2
   },
   "src/model/format/docx-regression.test.ts": {
     "quality(no-array-filter-map)": 1,
@@ -2521,8 +2516,6 @@
     "anti-slop(no-unknown-parameters)": 2
   },
   "src/model/format/format-records.ts": {
-    "anti-slop(no-unknown-parameters)": 12,
-    "quality(no-unknown-returns)": 5,
     "quality(no-unsafe-dictionary-type)": 1
   },
   "src/model/format/format-upgrade.ts": {
@@ -2594,8 +2587,7 @@
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/model/format/stored-holder-suggestion.ts": {
-    "anti-slop(no-unknown-parameters)": 1,
-    "quality(no-known-value-widening)": 3,
+    "quality(no-known-value-widening)": 2,
     "quality(no-unsafe-dictionary-type)": 1
   },
   "src/model/format/template-format-bounds.ts": {
@@ -2705,11 +2697,9 @@
     "quality(no-unsafe-dictionary-type)": 1
   },
   "src/model/reference-format.ts": {
-    "anti-slop(no-runtime-typeof)": 3,
-    "anti-slop(no-unknown-parameters)": 6,
+    "anti-slop(no-unknown-parameters)": 5,
     "quality(no-chained-type-assertions)": 1,
-    "quality(no-unsafe-dictionary-type)": 4,
-    "typescript(no-unsafe-type-assertion)": 5
+    "typescript(no-unsafe-type-assertion)": 1
   },
   "src/model/schema/caption-holder.ts": {
     "quality(no-unsafe-dictionary-type)": 1,
@@ -2727,7 +2717,6 @@
     "typescript(no-unsafe-type-assertion)": 2
   },
   "src/model/schema/core-nodes.ts": {
-    "anti-slop(no-unknown-parameters)": 4,
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/model/schema/document-schema-node.test.ts": {
@@ -2815,7 +2804,6 @@
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/model/schema/table-nodes.ts": {
-    "anti-slop(no-unknown-parameters)": 4,
     "quality(no-chained-type-assertions)": 2,
     "quality(no-known-value-widening)": 1,
     "quality(no-unsafe-dictionary-type)": 1,
