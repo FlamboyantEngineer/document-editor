@@ -1,7 +1,20 @@
-import { isObject } from './value-guards.js';
-// Whether something is a DOM element, of whichever window made it: `instanceof Element` holds only
-// for elements of the window whose `Element` it names.
+// Whether something is a DOM node or element, of whichever window made it: `instanceof Element`
+// holds only for elements of the window whose `Element` it names.
+
+/** Whether a value, such as an event's target, is a DOM node. */
+const isNode = <V>(value: V): value is V & Node =>
+  typeof value === 'object' &&
+  value !== null &&
+  'nodeType' in value &&
+  typeof value.nodeType === 'number';
 
 /** Whether a value, such as an event's target, is an element. */
-export const isElement = (value: unknown): value is Element =>
-  isObject(value) && (value as Node).nodeType === 1;
+export const isElement = <V>(value: V): value is V & Element =>
+  isNode(value) && value.nodeType === 1;
+
+/** The node an event's target is, or null when it is no node (a window, a worker). */
+export const nodeOf = (target: EventTarget | null): Node | null => (isNode(target) ? target : null);
+
+/** The element an event's target is, or null when it is no element. */
+export const elementOf = (target: EventTarget | null): Element | null =>
+  isElement(target) ? target : null;
