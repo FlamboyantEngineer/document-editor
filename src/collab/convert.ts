@@ -3,7 +3,7 @@
 // docs/collaboration.md: the canonical state in `content`, the stored format version and template
 // pin in `meta`, the threads in `comments`.
 
-import { applyUpdate, Doc, encodeStateAsUpdate } from '@y/y';
+import { applyUpdate, Doc, encodeStateAsUpdate, type Type } from '@y/y';
 import { Fragment, type Node as ProseMirrorNode, type Schema } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 import { withElementIds } from '../engine/element-ids.js';
@@ -20,6 +20,7 @@ import {
 import type { TemplateFile, TemplatePin } from '../model/format/template-format.js';
 import { setPageRegions } from '../model/templates/page-regions.js';
 import { stableKey } from '../utils/stable-key.js';
+import { isFields, isString } from '../utils/value-guards.js';
 import { readContent, writeContent } from './delta.js';
 import { diffNodes } from './diff.js';
 import { resolveRoomScope, type RoomScope } from './room-scope.js';
@@ -125,8 +126,15 @@ function withTemplateRegions(
   return setPageRegions(EditorState.create({ doc: node }).tr, template).doc;
 }
 
+// Whether a room's meta holds a template pin as a stored document writes one.
+const isTemplatePin = (value: unknown): value is TemplatePin =>
+  isFields(value) &&
+  isString(value.id) &&
+  (value.revision === undefined || value.revision === null || isString(value.revision));
+
 // Refuses a room of another format version than the library reads and writes.
-function checkFormatVersion(version: unknown): void {
+function checkFormatVersion(meta: Type): void {
+  const version: unknown = meta.getAttr(FORMAT_VERSION_KEY);
   if (version !== undefined && version !== DOCUMENT_FORMAT_VERSION) {
     throw new Error(
       `The room holds format version ${String(version)}, not ${String(DOCUMENT_FORMAT_VERSION)}.`,
@@ -167,7 +175,7 @@ export function updateRoomDocument(doc: Doc, file: DocumentFile, options: RoomUp
   const read = readDocumentFile(file, options.schema, { unknown: options.unknown });
   const node = withElementIds(read.doc, { newId: options.newId });
   const meta = resolveRoomScope(doc, options.scope).meta;
-  checkFormatVersion(meta.getAttr(FORMAT_VERSION_KEY));
+  checkFormatVersion(meta);
   const template = file.template ?? null;
   const samePin = stableKey(meta.getAttr(TEMPLATE_KEY) ?? null) === stableKey(template);
   doc.transact(() => {
@@ -191,9 +199,10 @@ export function readRoomDocument(doc: Doc, options: RoomReadOptions): DocumentFi
   const node = readContent(options.schema, resolveRoomScope(doc, options.scope).content);
   if (!node) return null;
   const meta = resolveRoomScope(doc, options.scope).meta;
-  checkFormatVersion(meta.getAttr(FORMAT_VERSION_KEY));
+  checkFormatVersion(meta);
   node.check();
-  const template = (meta.getAttr(TEMPLATE_KEY) ?? null) as TemplatePin | null;
+  const pin: unknown = meta.getAttr(TEMPLATE_KEY);
+  const template = isTemplatePin(pin) ? pin : null;
   return writeDocumentFile(node, { template, fragmentRules: options.fragmentRules });
 }
 

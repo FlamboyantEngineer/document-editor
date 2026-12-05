@@ -41,8 +41,14 @@ export function scrollerOf(element: Element): Element | null {
   return ownerDocument.scrollingElement;
 }
 
+// A span of the window, top to bottom, in pixels from its top.
+interface WindowSpan {
+  readonly top: number;
+  readonly bottom: number;
+}
+
 /** The part of the window, top to bottom, that a scroller shows. */
-export function frameOf(scroller: Element): { top: number; bottom: number } {
+export function frameOf(scroller: Element): WindowSpan {
   const owner = scroller.ownerDocument;
   if (scroller === owner.scrollingElement) {
     return { top: 0, bottom: owner.defaultView?.innerHeight ?? scroller.clientHeight };

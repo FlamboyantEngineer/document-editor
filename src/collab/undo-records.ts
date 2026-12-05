@@ -28,13 +28,15 @@ interface UndoRecord {
   readonly own: number[];
 }
 
-const RECORD = 'collab-undo-steps';
 // Stack items past the last ones lose their steps and are reverted by their items alone, and steps
 // older than the newest ones are forgotten, so the log stays bounded.
 const KEPT_ITEMS = 100;
 const KEPT_STEPS = 10_000;
 
-const recordOf = (item: StackItem) => item.meta.get(RECORD) as UndoRecord | undefined;
+// Each stack item's record, kept beside the item rather than in its untyped metadata.
+const records = new WeakMap<StackItem, UndoRecord>();
+
+const recordOf = (item: StackItem) => records.get(item);
 
 // Forgets the records past the last kept items and the steps no record needs.
 function prune(log: StepLog, manager: UndoManager | null): void {
@@ -44,7 +46,7 @@ function prune(log: StepLog, manager: UndoManager | null): void {
   items.forEach((item, index) => {
     const first = recordOf(item)?.own[0];
     if (first === undefined) return;
-    if (index < items.length - KEPT_ITEMS || first < oldest) item.meta.delete(RECORD);
+    if (index < items.length - KEPT_ITEMS || first < oldest) records.delete(item);
     else needed = Math.min(needed, first);
   });
   log.forget(needed);
@@ -63,7 +65,7 @@ export function createUndoRecords(
   };
   const attach = (item: StackItem, own: number[]) => {
     const record = recordOf(item);
-    if (!record) item.meta.set(RECORD, { generation: log.generation, own });
+    if (!record) records.set(item, { generation: log.generation, own });
     else if (record.generation === log.generation) record.own.push(...own);
   };
   return {

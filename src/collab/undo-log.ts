@@ -5,7 +5,7 @@
 // that was only tried, never shown, leaves no trace.
 
 import { type Attrs, Mark, type Node, type NodeType, type Slice } from 'prosemirror-model';
-import type { Transaction } from 'prosemirror-state';
+import { Transaction } from 'prosemirror-state';
 import {
   AddMarkStep,
   AttrStep,
@@ -26,6 +26,7 @@ import {
   COLUMNS_ATTR,
   columnsOf,
 } from '../model/table-columns.js';
+import { transactionMeta } from '../utils/transaction-meta.js';
 import { readCollabChange } from './sync.js';
 import { readCollabRebase } from './sync-bring.js';
 import { narrowInverse } from './undo-narrow.js';
@@ -162,8 +163,9 @@ function isLeafIdentityStep(step: ReplaceStep, before: Node): boolean {
 function isIdentityStep(step: Step, before: Node): boolean {
   if (step instanceof AttrStep) {
     const node = before.nodeAt(step.pos);
+    const value: unknown = step.value;
     return (
-      !!node && differsInIdentity(node.type, node.attrs, { ...node.attrs, [step.attr]: step.value })
+      !!node && differsInIdentity(node.type, node.attrs, { ...node.attrs, [step.attr]: value })
     );
   }
   if (step instanceof ReplaceStep) return isLeafIdentityStep(step, before);
@@ -197,8 +199,8 @@ function isStructural(step: Step, before: Node): boolean {
 
 // Whose the steps of a transaction a plugin appended are: its root's.
 function localKind(tr: Transaction): LoggedKind {
-  const root = tr.getMeta('appendedTransaction') as Transaction | undefined;
-  const source = root ?? tr;
+  const root: unknown = tr.getMeta('appendedTransaction');
+  const source = root instanceof Transaction ? root : tr;
   if (readCollabChange(source)) return 'derived';
   return source.getMeta(DERIVED_META) === true || isReviewOnlyChange(source) ? 'derived' : 'own';
 }
@@ -227,14 +229,14 @@ function revertedSteps(tr: Transaction): boolean[] {
   );
 }
 
-const MIRRORS_META = 'collab-undo-mirrors';
+const mirrorsMeta = transactionMeta<readonly (number | null)[]>('collab-undo-mirrors');
 
 /**
  * Marks an undo made as steps with the number of the logged step each of its steps takes back,
  * null for one that takes back none alone, so later undos map through the pair as through nothing.
  */
 export const markMirrors = (tr: Transaction, mirrors: readonly (number | null)[]): Transaction =>
-  tr.setMeta(MIRRORS_META, mirrors);
+  mirrorsMeta.set(tr, mirrors);
 
 // The columns a step changes a table's record of, each with its key before; null for a step that
 // changes none.
@@ -289,7 +291,7 @@ export function linkTransaction(tr: Transaction, parent: LogLink): LogLink {
   if (!tr.docChanged) return parent;
   const kinds = kindsOf(tr);
   const reverted = revertedSteps(tr);
-  const mirrors = (tr.getMeta(MIRRORS_META) as readonly (number | null)[] | undefined) ?? [];
+  const mirrors = mirrorsMeta.get(tr) ?? [];
   const steps = tr.steps.map((step, index) =>
     logStep(
       step,

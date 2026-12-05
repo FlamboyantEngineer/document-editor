@@ -68,6 +68,13 @@ export interface RoomState {
 }
 
 /**
+ * Who made a change to a shared document, as Yjs records it on the change's transaction: the
+ * editor's own origin, its undo manager, a room provider or a host's own. Origins are compared by
+ * identity; an origin of another kind reads as null.
+ */
+export type RoomOrigin = WeakKey | string | number | null;
+
+/**
  * A document's shared room, connected. `Doc` is a Y.Doc of `@y/y` and `Awareness` its awareness;
  * the library's `./collab` entry names them, so the host contract never loads the realtime library.
  */
@@ -86,7 +93,7 @@ export interface RoomConnection<Doc = unknown, Awareness = unknown> {
    */
   whenStored(): Promise<boolean>;
   /** Whether a change with this origin came from the room rather than from this editor. */
-  isRemoteOrigin(origin: unknown): boolean;
+  isRemoteOrigin(origin: RoomOrigin): boolean;
   /** The local changes the room has not confirmed, one update for each, oldest first. */
   unconfirmedUpdates(): Uint8Array[];
   /**

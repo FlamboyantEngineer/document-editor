@@ -130,12 +130,11 @@ function createMemoryGlossary(initial: readonly GlossaryEntry[], now: () => Date
     search: (query) =>
       Promise.resolve({
         ok: true,
-        value: [...entries.values()]
-          .filter(
-            (entry) =>
-              !entry.archivedAt && matchesQuery(query, entry.abbreviation, entry.expansion),
-          )
-          .map(copy),
+        value: [...entries.values()].flatMap((entry) =>
+          !entry.archivedAt && matchesQuery(query, entry.abbreviation, entry.expansion)
+            ? [copy(entry)]
+            : [],
+        ),
       }),
     create: ({ abbreviation, expansion }) => {
       const taken = [...entries.values()].some(

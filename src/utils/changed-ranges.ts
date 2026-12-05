@@ -11,7 +11,7 @@ import {
   type Step,
   type StepMap,
 } from 'prosemirror-transform';
-import { requireDefined } from './value-guards.js';
+import { isNumber, requireDefined } from './value-guards.js';
 
 /** A range of a document, from one position to another. */
 export interface ChangedRange {
@@ -48,7 +48,9 @@ export function stepSpan(step: Step): ChangedRange[] {
 function stepRanges(step: Step): ChangedRange[] {
   const ranges = replacedRanges(step);
   if (ranges.length > 0) return ranges;
-  const { from, to, pos } = step as Partial<Record<'from' | 'to' | 'pos', number>>;
+  const from = 'from' in step && isNumber(step.from) ? step.from : undefined;
+  const to = 'to' in step && isNumber(step.to) ? step.to : undefined;
+  const pos = 'pos' in step && isNumber(step.pos) ? step.pos : undefined;
   if (from !== undefined && to !== undefined) return [{ from, to }];
   return pos === undefined ? [] : [{ from: pos, to: pos + 1 }];
 }

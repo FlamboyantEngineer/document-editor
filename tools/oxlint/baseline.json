@@ -418,28 +418,11 @@
   "labs/src/version-cases.ts": {
     "quality(no-known-value-widening)": 1
   },
-  "src/collab/awareness.test.ts": {
-    "anti-slop(no-module-mocking)": 1,
-    "import(no-namespace)": 1,
-    "quality(no-unsafe-dictionary-type)": 2,
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/collab/awareness.ts": {
-    "anti-slop(no-unknown-parameters)": 1,
-    "quality(no-unsafe-dictionary-type)": 2
-  },
-  "src/collab/comment-records.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 3
-  },
   "src/collab/comment-seed.test.ts": {
     "typescript(no-unsafe-type-assertion)": 2
   },
   "src/collab/comment-store.test.ts": {
     "anti-slop(no-unknown-parameters)": 2
-  },
-  "src/collab/comment-store.ts": {
-    "quality(no-object-parameters)": 1
   },
   "src/collab/comment-upkeep-guard.test.ts": {
     "anti-slop(no-unknown-parameters)": 2,
@@ -454,20 +437,6 @@
     "anti-slop(no-runtime-typeof)": 2,
     "typescript(no-unsafe-type-assertion)": 4
   },
-  "src/collab/convert.ts": {
-    "anti-slop(no-unknown-parameters)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/collab/delta.ts": {
-    "anti-slop(no-runtime-typeof)": 1,
-    "anti-slop(no-unknown-parameters)": 3,
-    "quality(no-known-value-widening)": 2,
-    "quality(no-unsafe-dictionary-type)": 1,
-    "typescript(no-unsafe-type-assertion)": 2
-  },
-  "src/collab/diff.ts": {
-    "typescript(no-unsafe-type-assertion)": 1
-  },
   "src/collab/document-values-room.test.ts": {
     "quality(no-known-value-widening)": 1,
     "typescript(no-unsafe-return)": 1,
@@ -477,10 +446,6 @@
     "quality(no-chained-type-assertions)": 1,
     "typescript(no-unsafe-type-assertion)": 4,
     "unicorn(consistent-function-scoping)": 1
-  },
-  "src/collab/flow-diff.ts": {
-    "quality(no-unsafe-dictionary-type)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
   },
   "src/collab/flow-held-deletions.test.ts": {
     "quality(no-chained-type-assertions)": 1,
@@ -497,34 +462,12 @@
     "quality(no-chained-type-assertions)": 1,
     "typescript(no-unsafe-type-assertion)": 3
   },
-  "src/collab/flow-replay.ts": {
-    "typescript(no-unsafe-type-assertion)": 3
-  },
-  "src/collab/flow-settle.ts": {
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/collab/flow-wrappers.ts": {
-    "typescript(no-unsafe-type-assertion)": 1
-  },
   "src/collab/flow.test.ts": {
-    "typescript(no-unsafe-type-assertion)": 4
-  },
-  "src/collab/flow.ts": {
-    "quality(no-known-value-widening)": 4,
-    "quality(no-unsafe-dictionary-type)": 2,
     "typescript(no-unsafe-type-assertion)": 4
   },
   "src/collab/guard-check.test.ts": {
     "quality(no-chained-type-assertions)": 2,
     "typescript(no-unsafe-type-assertion)": 2
-  },
-  "src/collab/guard-check.ts": {
-    "quality(no-unknown-returns)": 1,
-    "quality(no-unsafe-dictionary-type)": 1
-  },
-  "src/collab/guard-format.ts": {
-    "anti-slop(no-unknown-parameters)": 2,
-    "quality(no-unsafe-dictionary-type)": 1
   },
   "src/collab/guard-honest-writers.test.ts": {
     "typescript(no-unsafe-type-assertion)": 1
@@ -532,74 +475,11 @@
   "src/collab/guard-items.test.ts": {
     "anti-slop(no-unknown-parameters)": 1,
     "quality(no-unknown-returns)": 1,
-    "typescript(no-unsafe-type-assertion)": 2,
+    "typescript(no-unsafe-type-assertion)": 1,
     "unicorn(prefer-structured-clone)": 1
-  },
-  "src/collab/guard-items.ts": {
-    "quality(no-known-value-widening)": 2,
-    "quality(no-unknown-returns)": 1,
-    "quality(no-unsafe-dictionary-type)": 1
   },
   "src/collab/guard-kept-placements.test.ts": {
     "quality(no-chained-type-assertions)": 2,
-    "typescript(no-unsafe-type-assertion)": 2
-  },
-  "src/collab/guard-marks.ts": {
-    "quality(no-unknown-returns)": 1
-  },
-  "src/collab/guard-positions.test.ts": {
-    "anti-slop(no-unknown-parameters)": 1
-  },
-  "src/collab/guard-positions.ts": {
-    "anti-slop(no-unknown-parameters)": 3,
-    "import(no-namespace)": 2,
-    "quality(no-known-value-widening)": 1,
-    "quality(no-unknown-returns)": 1,
-    "typescript(no-unsafe-assignment)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/collab/guard-records.ts": {
-    "quality(no-known-value-widening)": 1
-  },
-  "src/collab/guard-self-check.test.ts": {
-    "anti-slop(no-module-mocking)": 1,
-    "import(no-namespace)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/collab/guard-shape.ts": {
-    "quality(no-known-value-widening)": 2,
-    "quality(no-unsafe-dictionary-type)": 3,
-    "typescript(no-unsafe-argument)": 1,
-    "typescript(no-unsafe-assignment)": 3,
-    "typescript(no-unsafe-member-access)": 3
-  },
-  "src/collab/guard-snapshots.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 4
-  },
-  "src/collab/guard-suggestion-runs.ts": {
-    "quality(no-array-filter-map)": 1
-  },
-  "src/collab/guard-textblocks.ts": {
-    "quality(no-known-value-widening)": 1
-  },
-  "src/collab/history-sends.ts": {
-    "quality(no-object-parameters)": 3,
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/collab/inherited-deletions.ts": {
-    "typescript(no-unsafe-argument)": 1,
-    "typescript(no-unsafe-call)": 1,
-    "typescript(no-unsafe-member-access)": 2,
-    "typescript(no-unsafe-type-assertion)": 2
-  },
-  "src/collab/inline-change.ts": {
-    "quality(no-known-value-widening)": 1,
-    "quality(no-unsafe-dictionary-type)": 2
-  },
-  "src/collab/offline.ts": {
-    "anti-slop(no-unknown-parameters)": 1,
-    "quality(no-chained-type-assertions)": 1,
     "typescript(no-unsafe-type-assertion)": 2
   },
   "src/collab/rebase-after-gap.test.ts": {
@@ -609,10 +489,6 @@
   "src/collab/rebase-deleted-again.test.ts": {
     "quality(no-chained-type-assertions)": 1,
     "typescript(no-unsafe-type-assertion)": 2
-  },
-  "src/collab/rebase-flow.ts": {
-    "quality(no-array-filter-map)": 2,
-    "typescript(no-unsafe-type-assertion)": 1
   },
   "src/collab/rebase-footnotes.test.ts": {
     "quality(no-chained-type-assertions)": 2,
@@ -636,26 +512,6 @@
     "quality(no-chained-type-assertions)": 1,
     "typescript(no-unsafe-type-assertion)": 1
   },
-  "src/collab/relative-positions.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "quality(no-known-value-widening)": 3,
-    "typescript(no-unsafe-assignment)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/collab/replay-steps.ts": {
-    "anti-slop(no-unknown-parameters)": 1,
-    "quality(no-unknown-returns)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/collab/replay.ts": {
-    "anti-slop(no-unknown-parameters)": 1,
-    "import(no-namespace)": 2,
-    "typescript(no-unsafe-assignment)": 1,
-    "typescript(no-unsafe-type-assertion)": 2
-  },
-  "src/collab/room-change-footnotes.ts": {
-    "quality(no-unsafe-dictionary-type)": 1
-  },
   "src/collab/room-change-guard-perf.test.ts": {
     "eslint(no-console)": 1
   },
@@ -671,41 +527,8 @@
   "src/collab/room-change-guard.test.ts": {
     "eslint(no-console)": 1
   },
-  "src/collab/room-change-guard.ts": {
-    "typescript(no-unsafe-argument)": 1,
-    "typescript(no-unsafe-assignment)": 1,
-    "typescript(no-unsafe-member-access)": 2,
-    "unicorn(prefer-set-has)": 1
-  },
-  "src/collab/room-change-joins.ts": {
-    "quality(no-unknown-returns)": 2
-  },
-  "src/collab/room-change-walk.ts": {
-    "quality(no-unsafe-dictionary-type)": 1,
-    "typescript(no-unsafe-argument)": 1
-  },
-  "src/collab/room-changes.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unnecessary-type-assertion)": 1,
-    "typescript(no-unsafe-type-assertion)": 3
-  },
-  "src/collab/room-connection.ts": {
-    "anti-slop(no-unknown-parameters)": 1,
-    "unicorn(consistent-function-scoping)": 2
-  },
-  "src/collab/room-layout.ts": {
-    "quality(no-unsafe-dictionary-type)": 1
-  },
   "src/collab/room-scope.test.ts": {
     "anti-slop(no-unknown-parameters)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/collab/room-scope.ts": {
-    "typescript(no-unsafe-call)": 1,
-    "typescript(no-unsafe-member-access)": 2,
-    "typescript(no-unsafe-return)": 1
-  },
-  "src/collab/shape-repair.ts": {
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/collab/stale-restores-room.test.ts": {
@@ -716,29 +539,7 @@
     "quality(no-unsafe-dictionary-type)": 1,
     "typescript(no-unsafe-type-assertion)": 5
   },
-  "src/collab/stale-restores.ts": {
-    "anti-slop(no-unknown-parameters)": 1,
-    "quality(no-known-value-widening)": 1,
-    "quality(no-unknown-returns)": 1,
-    "typescript(no-unsafe-argument)": 1,
-    "typescript(no-unsafe-assignment)": 2
-  },
-  "src/collab/suggested-match.ts": {
-    "quality(no-array-filter-map)": 1
-  },
   "src/collab/suggested-split-format-room.test.ts": {
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/collab/sync-binding.ts": {
-    "anti-slop(no-unknown-parameters)": 4,
-    "quality(no-chained-type-assertions)": 1,
-    "quality(no-object-parameters)": 1,
-    "typescript(no-unnecessary-type-assertion)": 1,
-    "typescript(no-unsafe-assignment)": 1,
-    "typescript(no-unsafe-type-assertion)": 4
-  },
-  "src/collab/sync-bring.ts": {
-    "anti-slop(no-unknown-parameters)": 1,
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/collab/sync-convergence.test.ts": {
@@ -753,10 +554,6 @@
     "anti-slop(no-unknown-parameters)": 5,
     "typescript(no-unsafe-type-assertion)": 2
   },
-  "src/collab/sync.ts": {
-    "anti-slop(no-unknown-parameters)": 3,
-    "typescript(no-unsafe-type-assertion)": 1
-  },
   "src/collab/table-columns-room-guard.test.ts": {
     "quality(no-chained-type-assertions)": 1,
     "quality(no-unsafe-dictionary-type)": 1,
@@ -766,44 +563,13 @@
   "src/collab/table-columns-room.test.ts": {
     "typescript(no-unsafe-type-assertion)": 4
   },
-  "src/collab/table-diff.ts": {
-    "quality(no-known-value-widening)": 1,
-    "quality(no-unsafe-dictionary-type)": 1
-  },
-  "src/collab/table-read.ts": {
-    "quality(no-known-value-widening)": 1,
-    "quality(no-unknown-returns)": 1,
-    "typescript(no-unsafe-type-assertion)": 2
-  },
-  "src/collab/table-replay.ts": {
-    "typescript(no-unsafe-return)": 1
-  },
   "src/collab/template-blocks-room.test.ts": {
     "quality(no-chained-type-assertions)": 1,
     "typescript(no-unsafe-type-assertion)": 5
   },
-  "src/collab/undo-inverse.ts": {
-    "quality(no-array-filter-map)": 1
-  },
   "src/collab/undo-kept-tables.test.ts": {
     "quality(no-chained-type-assertions)": 2,
     "typescript(no-unsafe-type-assertion)": 2
-  },
-  "src/collab/undo-log.ts": {
-    "typescript(no-unsafe-assignment)": 1,
-    "typescript(no-unsafe-type-assertion)": 2
-  },
-  "src/collab/undo-narrow.ts": {
-    "anti-slop(no-runtime-typeof)": 1,
-    "anti-slop(no-unknown-parameters)": 2
-  },
-  "src/collab/undo-records.ts": {
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/collab/undo-tables.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "quality(no-known-value-widening)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
   },
   "src/collab/yjs-pending.test.ts": {
     "quality(no-chained-type-assertions)": 1,
@@ -1266,39 +1032,6 @@
     "quality(no-known-value-widening)": 1,
     "typescript(no-unsafe-type-assertion)": 1
   },
-  "src/host/browser-print.test.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "quality(no-reflect-get)": 1,
-    "typescript(no-unsafe-type-assertion)": 2
-  },
-  "src/host/comment-adapters.ts": {
-    "quality(no-unsafe-dictionary-type)": 1
-  },
-  "src/host/linked-spreadsheet-table.ts": {
-    "anti-slop(no-runtime-typeof)": 1,
-    "typescript(no-unsafe-assignment)": 1
-  },
-  "src/host/linked-spreadsheet.test.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 2,
-    "unicorn(no-useless-spread)": 1
-  },
-  "src/host/linked-spreadsheet.ts": {
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/host/memory-host.test.ts": {
-    "anti-slop(no-runtime-typeof)": 2
-  },
-  "src/host/memory-host.ts": {
-    "quality(no-array-filter-map)": 1
-  },
-  "src/host/pdf-export.test.ts": {
-    "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/host/session-adapters.ts": {
-    "anti-slop(no-unknown-parameters)": 1
-  },
   "src/import/json-size.test.ts": {
     "anti-slop(no-unknown-parameters)": 1
   },
@@ -1667,7 +1400,7 @@
     "unicorn(consistent-function-scoping)": 1
   },
   "src/session/room-binding.ts": {
-    "anti-slop(no-unknown-parameters)": 7,
+    "anti-slop(no-unknown-parameters)": 6,
     "typescript(no-unsafe-type-assertion)": 3
   },
   "src/session/room-drafts.ts": {
@@ -1714,36 +1447,8 @@
   "src/session/versions.ts": {
     "quality(no-known-value-widening)": 1
   },
-  "src/utils/changed-ranges.test.ts": {
-    "quality(no-chained-type-assertions)": 2,
-    "typescript(no-unsafe-type-assertion)": 2
-  },
-  "src/utils/changed-ranges.ts": {
-    "typescript(no-unsafe-type-assertion)": 1
-  },
   "src/utils/dom-selection.test.ts": {
     "quality(no-chained-type-assertions)": 1,
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/utils/dom-selection.ts": {
-    "quality(no-chained-type-assertions)": 5,
-    "typescript(no-unsafe-type-assertion)": 5
-  },
-  "src/utils/same-fields.ts": {
-    "typescript(no-unsafe-type-assertion)": 1
-  },
-  "src/utils/scroll-frame.ts": {
-    "quality(no-known-value-widening)": 2
-  },
-  "src/utils/segmentation.ts": {
-    "quality(no-known-value-widening)": 1
-  },
-  "src/utils/stable-key.ts": {
-    "anti-slop(no-runtime-typeof)": 1,
-    "anti-slop(no-unknown-parameters)": 2
-  },
-  "src/utils/view-only-decorations.ts": {
-    "quality(no-object-parameters)": 3,
     "typescript(no-unsafe-type-assertion)": 1
   },
   "test/bundle-budgets.test.ts": {

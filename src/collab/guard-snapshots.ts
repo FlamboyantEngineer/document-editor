@@ -1,8 +1,9 @@
 import type { Doc, Transaction, Type, YEvent } from '@y/y';
+import type { DeltaConf } from 'lib0/delta';
 import type { Node, Schema } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
 import { type JsonValue, requireDefined } from '../utils/value-guards.js';
-import { type AnyDelta, readContent } from './delta.js';
+import { type AnyDelta, deepChangeOf, readContent } from './delta.js';
 import { captureGuardAnchors, createGuardAnchorCache, type GuardAnchor } from './guard-anchors.js';
 import { checkReading } from './guard-check.js';
 import { guardPositionsOf } from './guard-kept-positions.js';
@@ -25,12 +26,15 @@ export function readGuardRecords(type: Type): Map<string, unknown> {
   return result;
 }
 
+/** How a guard replays a change of the shared content on the reading it keeps (`replayChange`). */
+export type GuardReplay = typeof replayChange;
+
 // Replays a change of a scope's shared content on the reading it held, strictly or fitted to the
 // schema.
-function replayOn(scope: RoomScope, schema: Schema) {
+function replayOn(scope: RoomScope, { schema, replay }: { schema: Schema; replay: GuardReplay }) {
   return (held: Node, delta: AnyDelta, strict: boolean): Node => {
     const tr = new Transform(held);
-    replayChange({ tr, schema, at: -1, strict, shared: scope.content }, delta);
+    replay({ tr, schema, at: -1, strict, shared: scope.content }, delta);
     return tr.doc;
   };
 }
@@ -54,9 +58,10 @@ function fittedReading(
 /** Keeps parsed content incrementally while the server owns and rolls back the shadow document. */
 export function watchGuardSnapshots(
   doc: Doc,
-  options: { scopes: readonly RoomScope[]; schema: Schema },
+  options: { scopes: readonly RoomScope[]; schema: Schema; replay?: GuardReplay | undefined },
 ) {
   const before = new WeakMap<Transaction, readonly GuardSnapshot[]>();
+  const replayWith = options.replay ?? replayChange;
   const content = new Map<RoomScope, Node | null>();
   const invalid = new Set<RoomScope>();
   // What an editor would show of a change the strict replay refused: the reading fitted to the
@@ -66,19 +71,19 @@ export function watchGuardSnapshots(
   const restores = new Map(
     options.scopes.map((scope) => [scope, watchStaleRestores(scope, options.schema)] as const),
   );
-  const repaired = <T extends Node | null | undefined>(scope: RoomScope, reading: T): T =>
-    (restores.get(scope)?.read(reading) ?? reading) as T;
+  const repaired = (scope: RoomScope, reading: Node | null | undefined) =>
+    restores.get(scope)?.read(reading) ?? reading;
   const stops = options.scopes.map((scope) => {
     content.set(scope, readContent(options.schema, scope.content));
-    const replay = replayOn(scope, options.schema);
+    const replay = replayOn(scope, { schema: options.schema, replay: replayWith });
     const fit = (held: Node | null | undefined, delta: AnyDelta) => {
       const reading = held && fittedReading(replay, held, delta);
       if (reading) fitted.set(scope, reading);
     };
-    const observer = (event: YEvent<never>) => {
+    const observer = (event: YEvent<DeltaConf>) => {
       restores.get(scope)?.note(event.transaction);
       const held = content.get(scope);
-      const delta = event.deltaDeep as unknown as AnyDelta;
+      const delta = deepChangeOf(event);
       try {
         content.set(
           scope,
@@ -89,14 +94,14 @@ export function watchGuardSnapshots(
         fit(held, delta);
       }
     };
-    scope.content.observeDeep(observer as never);
-    return () => scope.content.unobserveDeep(observer as never);
+    scope.content.observeDeep(observer);
+    return () => scope.content.unobserveDeep(observer);
   });
   // The anchors each scope's last capture placed, which the next keeps where nothing moved them.
   const caches = new Map(options.scopes.map((scope) => [scope, createGuardAnchorCache()]));
   const capture = (scope: RoomScope): GuardSnapshot => ({
     scope,
-    content: repaired(scope, content.get(scope) ?? null),
+    content: repaired(scope, content.get(scope)) ?? null,
     // A reading the replay could not keep matches the shared content no more: its anchors cannot
     // be placed, and the change is judged on the fitted reading or refused (DOCE-COLLAB-7.4).
     anchors: invalid.has(scope)

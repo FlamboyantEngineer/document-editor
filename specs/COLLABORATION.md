@@ -40,14 +40,14 @@ A writer using Select All in the body (DOCE-EDITING-2.6) shall publish the optio
 
 For a partial selection whose endpoints lie in distinct page bodies, the receiving editor shall highlight only the selected portions of the bodies and keep the caret at the writer’s head.
 
-Implementation: `src/collab/awareness.ts`, `src/collab/relative-positions.ts`, `src/engine/presence.ts`
+Implementation: `src/collab/awareness.ts`, `src/collab/awareness-peer.ts`, `src/collab/relative-positions.ts`, `src/engine/presence.ts`
 Verification: `src/collab/awareness.test.ts`, `e2e/presence.spec.ts`, `src/collab/relative-positions.test.ts`
 
 ### DOCE-COLLAB-1.6 - Status and activity
 
 Each person shall be `active`, `idle` after `idleAfter` without input of their own (two minutes by default), or `away` while their page is hidden (the host's lifecycle), and active again on their next input, a wheel or touch scroll over the editor, or when the page shows again. Each person's latest activity (`activity`, `PresenceActivity`) shall be `editing` after a change to the content, `reviewing` after a suggestion, a decision on one or a change to a comment's anchor, and `viewing` after a selection or a scroll, `viewing` until then; a change from elsewhere is no activity. Peers carry it (`Peer.activity`) for their avatars and cards (DOCE-COLLAB-1.3). An idle or away peer's caret and selection shall carry `data-presence-status`, and a caret shall be drawn again when its peer's status, name or colour changes, also while it stays where it is.
 
-Implementation: `src/collab/awareness.ts`, `src/engine/presence.ts`, `labs/reference/editor-chrome.css`
+Implementation: `src/collab/awareness.ts`, `src/collab/awareness-peer.ts`, `src/engine/presence.ts`, `labs/reference/editor-chrome.css`
 Verification: `src/collab/awareness.test.ts`, `src/engine/presence.test.ts`, `e2e/session-room.spec.ts`
 
 ### DOCE-COLLAB-1.7 - Presence by element address

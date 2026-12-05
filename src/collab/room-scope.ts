@@ -1,4 +1,4 @@
-import type { Doc, Type } from '@y/y';
+import { Doc, type Type } from '@y/y';
 
 /** Independent document fields sharing one room and transport. */
 export interface RoomScope {
@@ -26,7 +26,8 @@ export function createRoomScope(doc: Doc, key?: string): RoomScope {
 }
 
 function nameOf(type: Type, expected: string): string {
-  if (!type.doc) throw new Error('A field handle must be attached to a shared document.');
+  if (!(type.doc instanceof Doc))
+    throw new Error('A field handle must be attached to a shared document.');
   if (type.doc.share.get(expected) === type) return expected;
   // A host can provide top-level handles with names of its own.
   for (const [name, shared] of type.doc.share) if (shared === type) return name;

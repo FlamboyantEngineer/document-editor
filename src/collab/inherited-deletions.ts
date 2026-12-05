@@ -8,6 +8,7 @@
 import {
   ContentFormat,
   ContentString,
+  Doc,
   Item as YItem,
   iterateStructsByIdSet,
   type Transaction,
@@ -31,8 +32,8 @@ interface InheritedDeletion {
 const isDeletionKey = (key: string) => key.startsWith('deletion--');
 
 function formatOf(item: Item): { key: string; value: unknown } | null {
-  const content = item.content as { key?: unknown; value?: unknown };
-  return item.content instanceof ContentFormat && isString(content.key)
+  const { content } = item;
+  return content instanceof ContentFormat && isString(content.key)
     ? { key: content.key, value: content.value ?? null }
     : null;
 }
@@ -165,8 +166,9 @@ function inheritedIn({ transaction, takes, moved }: Reading, type: Type) {
     if (format && format.value === null) open.delete(format.key);
     else if (format) open.set(format.key, item);
     const units = item.countable && !item.deleted ? item.length : 0;
-    const typed = units > 0 && item.content instanceof ContentString && written(item);
-    const text = typed ? (item.content as InstanceType<typeof ContentString>).str : '';
+    const { content } = item;
+    const typed = units > 0 && content instanceof ContentString && written(item);
+    const text = typed ? content.str : '';
     const keys = typed ? [...open].filter(([key, marker]) => takenFrom(key, marker, item)) : [];
     for (const [key] of keys) addRun(runs, { type, key, from: unit, to: unit + units, text });
     unit += units;
@@ -212,6 +214,7 @@ function withdrawInherited(runs: readonly InheritedDeletion[]): void {
  * deletion before it reached its writer, in one transaction of origin `by`.
  */
 export function withdrawInheritedAfter(transaction: Transaction, { by }: { by: object }): void {
+  if (!(transaction.doc instanceof Doc)) return;
   const inherited = inheritedDeletions(transaction, transaction.doc.clientID);
   if (inherited.length === 0) return;
   transaction.doc.transact(() => withdrawInherited(inherited), by);

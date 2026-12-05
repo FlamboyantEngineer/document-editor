@@ -3,16 +3,19 @@
 // only: a node found valid stays valid, as nodes cannot change, and every node whose content
 // changed is new, its whole content checked.
 
-import { type Attrs, Mark, type Node } from 'prosemirror-model';
+import { type AttributeSpec, type Attrs, Mark, type Node } from 'prosemirror-model';
 
 const valid = new WeakSet<Node>();
 
 // Attributes as `Node.check` reads them: each one the type defines, with a value its validator
 // takes, which creating a node or mark of the type with them runs.
 function checkAttrs(
-  { spec, name }: { spec: { attrs?: Record<string, unknown> | undefined }; name: string },
+  {
+    spec,
+    name,
+  }: { spec: { attrs?: Readonly<Record<string, AttributeSpec>> | undefined }; name: string },
   attrs: Attrs,
-  create: () => unknown,
+  create: () => void,
 ): void {
   for (const attr of Object.keys(attrs))
     if (!spec.attrs || !(attr in spec.attrs))

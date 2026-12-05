@@ -1,13 +1,13 @@
 import { tableFromRows } from '../document/stored-table.js';
 import type { StoredNode } from '../model/format/document-format.js';
-import { isNumber, isObject, isString } from '../utils/value-guards.js';
+import { isBoolean, isNumber, isObject, isString } from '../utils/value-guards.js';
 import type { LinkedSpreadsheetCapture } from './linked-spreadsheet.js';
 
 type Rows = LinkedSpreadsheetCapture['table']['rows'];
 type Cell = Rows[number][number];
 
-const optional = (value: boolean | undefined | string, type: 'boolean' | 'string') =>
-  value === undefined || typeof value === type;
+// Whether a host's array is one: checked without narrowing it, so its entries keep their type.
+const isArray = <V>(value: V): boolean => Array.isArray(value);
 
 function checkCell(cell: Cell): void {
   if (
@@ -15,8 +15,12 @@ function checkCell(cell: Cell): void {
     !isString(cell.text) ||
     !isNumber(cell.colspan) ||
     !isNumber(cell.rowspan) ||
-    !(['bold', 'italic', 'strike'] as const).every((key) => optional(cell[key], 'boolean')) ||
-    !(['color', 'background'] as const).every((key) => optional(cell[key], 'string'))
+    !(['bold', 'italic', 'strike'] as const).every(
+      (key) => cell[key] === undefined || isBoolean(cell[key]),
+    ) ||
+    !(['color', 'background'] as const).every(
+      (key) => cell[key] === undefined || isString(cell[key]),
+    )
   )
     throw new TypeError('Invalid linked spreadsheet cell.');
 }
@@ -45,13 +49,14 @@ function rowWidth(cells: readonly Cell[], limit: number): number {
 }
 
 function checkCaptureRows(rows: Rows): void {
-  if (!Array.isArray(rows) || rows.length < 1 || rows.length > 50_000)
+  if (!isArray(rows) || rows.length < 1 || rows.length > 50_000)
     throw new TypeError('A linked spreadsheet needs a bounded table.');
   const first = rows[0];
-  if (!Array.isArray(first)) throw new TypeError('Invalid linked spreadsheet row.');
+  if (first === undefined || !isArray(first))
+    throw new TypeError('Invalid linked spreadsheet row.');
   const width = rowWidth(first, Math.min(16_384, Math.floor(50_000 / rows.length)));
   for (const cells of rows) {
-    if (!Array.isArray(cells)) throw new TypeError('Invalid linked spreadsheet row.');
+    if (!isArray(cells)) throw new TypeError('Invalid linked spreadsheet row.');
     rowWidth(cells, width);
   }
 }

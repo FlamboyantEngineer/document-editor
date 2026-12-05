@@ -136,6 +136,7 @@ export type {
   LifecycleEvent,
   RoomConnection,
   RoomConnectOptions,
+  RoomOrigin,
   RoomState,
 } from './session-adapters.js';
 export type { WordListProoferOptions } from './word-list-proofer.js';

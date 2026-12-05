@@ -3,14 +3,25 @@
 // them: a change of formatting comes back as mark steps, and text as the insertions and deletions
 // its writer made (DOCE-COLLAB-4.13).
 
-import type * as Y from '@y/y';
-import * as delta from 'lib0/delta';
+import { Type } from '@y/y';
+import {
+  $deleteOp,
+  $insertOp,
+  $modifyOp,
+  $retainOp,
+  $setAttrOp,
+  $textOp,
+  clone as cloneDelta,
+  type DeltaAny,
+  type DeltaBuilderAny,
+} from 'lib0/delta';
 import { Fragment, type Node, type Schema, Slice } from 'prosemirror-model';
 import { ReplaceStep, type Transform } from 'prosemirror-transform';
 import { diffFragments } from '../utils/fragment-diff.js';
-import { isFields, isObject, requireDefined } from '../utils/value-guards.js';
+import { requireDefined } from '../utils/value-guards.js';
 import {
   type AnyDelta,
+  childDeltas,
   contentToDelta,
   deltaToFragment,
   deltaToNode,
@@ -19,7 +30,7 @@ import {
 } from './delta.js';
 import { replayFlow } from './flow-replay.js';
 import { keptTextStep } from './kept-text.js';
-import { insertedContent, positionOfUnit, replayFormat } from './replay-steps.js';
+import { insertedContent, positionOfUnit, replayFormat, replayKey, snap } from './replay-steps.js';
 import { isFlowContainer } from './room-layout.js';
 import { tablesOf } from './table-diff.js';
 import { readTable, replayTable, tablePosition } from './table-replay.js';
@@ -33,7 +44,7 @@ interface Place {
   readonly schema: Schema;
   readonly at: number;
   readonly strict?: boolean | undefined;
-  readonly shared?: Y.Type | undefined;
+  readonly shared?: Type | undefined;
   /**
    * Whether text a replacement kept keeps its place however much else it changed, for an editor's
    * positions; a room's guard maps none and skips the cost.
@@ -42,9 +53,9 @@ interface Place {
 }
 
 // The shared type of a container's child at `index`, when the container's own is known.
-function sharedChild(shared: Y.Type | undefined, index: number): Y.Type | undefined {
+function sharedChild(shared: Type | undefined, index: number): Type | undefined {
   const child: unknown = shared?.get(index);
-  return isObject(child) && 'toDelta' in child ? (child as Y.Type) : undefined;
+  return child instanceof Type ? child : undefined;
 }
 
 // The inline content a change gives a node. Yjs reports a format change on an inline embed, such
@@ -54,7 +65,7 @@ function changedInline(place: Place, node: Node, change: AnyDelta): Fragment {
   if (place.shared) {
     return deltaToFragment(place.schema, place.shared.toDelta({ deep: true }));
   }
-  const next = delta.clone(contentToDelta(node.content)) as delta.DeltaBuilderAny;
+  const next = cloneDelta(contentToDelta(node.content)) as DeltaBuilderAny;
   next.apply(change, { final: true });
   return deltaToFragment(place.schema, next.done());
 }
@@ -72,40 +83,9 @@ const nodeAt = ({ tr, at }: Place): Node => {
   return node;
 };
 
-// A position inside inline content moved out of any inline node with content, such as a template
-// variable, to its start or end, so the replaced range cuts only text.
-function snap(content: Fragment, pos: number, forward: boolean): number {
-  let offset = 0;
-  for (let index = 0; index < content.childCount; index += 1) {
-    const child = content.child(index);
-    const end = offset + child.nodeSize;
-    if (pos > offset && pos < end) {
-      if (child.isText) return pos;
-      return forward ? end : offset;
-    }
-    if (end > pos) break;
-    offset = end;
-  }
-  return pos;
-}
-
-// One key of a top node's record attribute set or, without a value, taken away; a record left
-// without keys is the attribute's default, null. Entries are rebuilt rather than assigned, so a key
-// such as `__proto__` is a key like any other.
-function replayKey(tr: Transform, name: { attr: string; key: string }, value: unknown): void {
-  const stored: unknown = tr.doc.attrs[name.attr];
-  const held = Object.entries(isFields(stored) ? stored : {});
-  const entries = held.flatMap(([key, text]) =>
-    key !== name.key ? [[key, text] as const] : value === undefined ? [] : [[key, value] as const],
-  );
-  if (value !== undefined && !held.some(([key]) => key === name.key))
-    entries.push([name.key, value]);
-  tr.setDocAttribute(name.attr, entries.length > 0 ? Object.fromEntries(entries) : null);
-}
-
 function replayAttrs(place: Place, change: AnyDelta): void {
   for (const op of change.attrs) {
-    const set = delta.$setAttrOp.check(op);
+    const set = $setAttrOp.check(op);
     const key = String(op.key);
     // A record held whole is read as nothing (DOCE-COLLAB-6.9), so it is replayed as nothing.
     if (place.at < 0 && isWholeRecordAttr(key)) continue;
@@ -114,7 +94,7 @@ function replayAttrs(place: Place, change: AnyDelta): void {
       replayKey(place.tr, keyed, set ? op.value : undefined);
       continue;
     }
-    const value = set ? op.value : nodeAt(place).type.spec.attrs?.[key]?.default;
+    const value: unknown = set ? op.value : nodeAt(place).type.spec.attrs?.[key]?.default;
     if (place.at < 0) place.tr.setDocAttribute(key, value);
     else place.tr.setNodeAttribute(place.at, key, value);
   }
@@ -128,18 +108,18 @@ function replayInlineOps(place: Place, change: AnyDelta): void {
   for (let op = change.children.start; op !== null; op = op.next) {
     const node = nodeAt(place);
     const from = start + positionOfUnit(node, unit);
-    if (delta.$retainOp.check(op)) {
+    if ($retainOp.check(op)) {
       unit += op.retain;
       if (op.format !== undefined) {
         replayFormat(place, { from, to: start + positionOfUnit(node, unit) }, op.format);
       }
-    } else if (delta.$deleteOp.check(op)) {
+    } else if ($deleteOp.check(op)) {
       replaceRange(
         place,
         { from, to: start + positionOfUnit(node, unit + op.delete) },
         Slice.empty,
       );
-    } else if (delta.$textOp.check(op) || delta.$insertOp.check(op)) {
+    } else if ($textOp.check(op) || $insertOp.check(op)) {
       const { content, units } = insertedContent(place.schema, op);
       replaceRange(place, { from, to: from }, new Slice(content, 0, 0));
       unit += units;
@@ -190,15 +170,15 @@ function replayBlocks(place: Place, change: AnyDelta): void {
     inserted = [];
   };
   for (let op = change.children.start; op !== null; op = op.next) {
-    if (delta.$deleteOp.check(op)) {
+    if ($deleteOp.check(op)) {
       deleted += op.delete;
-    } else if (delta.$insertOp.check(op)) {
-      inserted.push(...(op.insert as AnyDelta[]).map((child) => deltaToNode(schema, child)));
+    } else if ($insertOp.check(op)) {
+      inserted.push(...childDeltas(op.insert).map((child) => deltaToNode(schema, child)));
     } else {
       replace();
-      if (delta.$retainOp.check(op)) {
+      if ($retainOp.check(op)) {
         advance(op.retain);
-      } else if (delta.$modifyOp.check(op)) {
+      } else if ($modifyOp.check(op)) {
         const shared = sharedChild(place.shared, index);
         replayChange({ ...place, at: pos, shared }, op.value as AnyDelta);
         container = nodeAt(place);
@@ -231,13 +211,13 @@ function replaceRun(
   replaceKeepingText(place, { from: run.pos, to }, slice);
 }
 
-type ChildOp = delta.DeltaAny['children']['start'];
+type ChildOp = DeltaAny['children']['start'];
 
 // The ops of a change of a container's children, as runs of changed children between retains.
 function changeRuns(change: AnyDelta) {
   const runs: { retain: number; ops: NonNullable<ChildOp>[] }[] = [{ retain: 0, ops: [] }];
   for (let op = change.children.start; op !== null; op = op.next) {
-    if (delta.$retainOp.check(op)) runs.push({ retain: op.retain, ops: [] });
+    if ($retainOp.check(op)) runs.push({ retain: op.retain, ops: [] });
     else requireDefined(runs.at(-1), 'runs.at(-1)').ops.push(op);
   }
   return runs;
@@ -256,7 +236,7 @@ function replayBlocksKeepingText(place: Place, change: AnyDelta): void {
   };
   for (const { retain, ops } of changeRuns(change)) {
     advance(retain);
-    if (ops.every((op) => delta.$modifyOp.check(op))) {
+    if (ops.every((op) => $modifyOp.check(op))) {
       for (const op of ops) {
         const shared = sharedChild(place.shared, index);
         replayChange({ ...place, at: pos, shared }, op.value as AnyDelta);
@@ -267,9 +247,9 @@ function replayBlocksKeepingText(place: Place, change: AnyDelta): void {
     let removed = 0;
     let added = 0;
     for (const op of ops) {
-      if (delta.$deleteOp.check(op)) removed += op.delete;
-      else if (delta.$insertOp.check(op)) added += (op.insert as unknown[]).length;
-      else if (delta.$modifyOp.check(op)) {
+      if ($deleteOp.check(op)) removed += op.delete;
+      else if ($insertOp.check(op)) added += (op.insert as unknown[]).length;
+      else if ($modifyOp.check(op)) {
         removed += 1;
         added += 1;
       } else throw new Error('A shared document holds text in block content.');
@@ -307,7 +287,7 @@ function replayFlowOf(place: Place, node: Node, change: AnyDelta): void {
 }
 
 // A change of a table (DOCE-TABLES-1.8): its cells' content in place, or its rows read again.
-function replayTableOf(place: Place, shared: Y.Type, change: AnyDelta): void {
+function replayTableOf(place: Place, shared: Type, change: AnyDelta): void {
   replayTable(
     {
       schema: place.schema,
@@ -338,7 +318,7 @@ function rereadTable(place: Place, table: Node): void {
  * after a writer's own change left them otherwise (`misreadTables`).
  */
 export function rereadTables(
-  { tr, schema, root }: { tr: Transform; schema: Schema; root: Y.Type },
+  { tr, schema, root }: { tr: Transform; schema: Schema; root: Type },
   ids: readonly string[],
 ): void {
   const tables = tablesOf(root);

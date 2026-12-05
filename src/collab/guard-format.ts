@@ -1,5 +1,5 @@
 import type { Mark, Schema } from 'prosemirror-model';
-import { isFields, isString } from '../utils/value-guards.js';
+import { type Fields, isFields, isString } from '../utils/value-guards.js';
 
 const review = new Set([
   'insertion',
@@ -10,12 +10,20 @@ const review = new Set([
   'reference',
 ]);
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return isFields(value);
+// A mark as a format change records it: its type and attributes.
+interface RecordedMark {
+  readonly type: string;
+  readonly attrs: Fields;
 }
 
-function isRecordedMark(value: unknown, schema: Schema): boolean {
-  if (!isRecord(value) || !isString(value.type) || !isRecord(value.attrs)) return false;
+// A block's formatting a suggestion records, with who suggested it.
+interface GuardFormatRecord extends RecordedMark {
+  readonly id: string;
+  readonly author: string;
+}
+
+function isRecordedMark(value: unknown, schema: Schema): value is RecordedMark {
+  if (!isFields(value) || !isString(value.type) || !isFields(value.attrs)) return false;
   if (Object.keys(value).some((key) => key !== 'type' && key !== 'attrs') || review.has(value.type))
     return false;
   const type = schema.marks[value.type];
@@ -26,8 +34,8 @@ function isRecordedMark(value: unknown, schema: Schema): boolean {
 }
 
 /** Embedded formatting records obey the same declared schema as the content they can restore. */
-export function isGuardFormatRecord(value: unknown, schema: Schema): boolean {
-  if (!isRecord(value) || !isString(value.type) || !isRecord(value.attrs)) return false;
+export function isGuardFormatRecord(value: unknown, schema: Schema): value is GuardFormatRecord {
+  if (!isFields(value) || !isString(value.type) || !isFields(value.attrs)) return false;
   if (!isString(value.id) || !value.id || !isString(value.author) || !value.author) return false;
   const type = schema.nodes[value.type];
   return (

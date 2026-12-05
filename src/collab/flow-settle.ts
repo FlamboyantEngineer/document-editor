@@ -4,7 +4,7 @@
 // names. A writer's change is read from the editor, which holds those blocks as the reader reads
 // them, so the flow must hold them so too before the change goes in.
 
-import type { Type } from '@y/y';
+import { ContentType, type Type } from '@y/y';
 import { $deleteOp, $modifyOp, $retainOp, create as createDelta } from 'lib0/delta';
 import type { NodeType, Schema } from 'prosemirror-model';
 import { derivedId } from '../model/element-id.js';
@@ -100,8 +100,8 @@ function settleFlow(schema: Schema, type: Type, node: NodeType): void {
 // The shared type a modify op at `index` of `type` changes.
 function childAt(type: Type, index: number): Type | null {
   const unit = unitAt(type, index);
-  const content = unit?.item.content as { type?: Type } | undefined;
-  return content?.type ?? null;
+  const content = unit?.item.content;
+  return content instanceof ContentType ? content.type : null;
 }
 
 /**

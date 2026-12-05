@@ -16,9 +16,9 @@ import {
   setPeers,
 } from '../engine/presence.js';
 import { isLocalEdit, isRemoteTransaction } from '../engine/transaction-kind.js';
-import { isCssColor } from '../model/schema/css-color.js';
-import { type Fields, isFields, isString } from '../utils/value-guards.js';
+import { type Fields, isFields } from '../utils/value-guards.js';
 import type { Writable } from '../utils/writable.js';
+import { authenticatedUser, cursorIn, peerSelection, userOf } from './awareness-peer.js';
 import { activityOf, followReader, type PlacementGate } from './presence-activity.js';
 import { fromRelativeJSON, toRelativeJSON } from './relative-positions.js';
 import { getCollabSync, readCollabChange } from './sync.js';
@@ -38,8 +38,10 @@ type AwarenessListener = (changes: AwarenessChanges) => void;
  */
 export interface PresenceAwareness {
   readonly clientID: number;
-  getStates(): Map<number, Record<string, unknown>>;
-  setLocalStateField(field: string, value: unknown): void;
+  /** Each client's published state, each field still to be read. */
+  getStates(): Map<number, Fields>;
+  /** Publishes one field of the reader's state: a field of `PresenceState`, or all of them. */
+  setLocalStateField(field: string, value: PresenceValue): void;
   on(event: 'change', listener: AwarenessListener): void;
   off(event: 'change', listener: AwarenessListener): void;
 }
@@ -72,6 +74,9 @@ export interface AwarenessPresenceOptions {
   schedule?: ((run: () => void) => void) | undefined;
 }
 
+/** A value presence publishes under one field: the whole state, or one of its fields. */
+type PresenceValue = PublishedState | PublishedState[keyof PublishedState] | null;
+
 /** The awareness fields presence publishes. */
 interface PublishedState {
   user?: PresenceUser;
@@ -81,7 +86,6 @@ interface PublishedState {
 }
 
 // A peer's published cursor: the relative positions of its head and anchor, each a record or none.
-type PeerCursor = Readonly<Record<'anchor' | 'head', Fields | null> & { body: boolean }>;
 
 const STATUSES: readonly PresenceStatus[] = ['active', 'idle', 'away'];
 const ACTIVITIES: readonly PresenceActivity[] = ['editing', 'reviewing', 'viewing'];
@@ -99,53 +103,6 @@ interface Activity {
 }
 
 const activityKey = new PluginKey<Activity>('awareness-presence');
-
-// A picture's address a reader's browser may load: over http(s), or an image given inline.
-const pictureAddress = /^(?:https?:\/\/|data:image\/)/i;
-
-// An email address as a card shows it: one line of plain text.
-const emailAddress = /^[^\s@]{1,128}@[^\s@]{1,253}$/;
-
-// The person an awareness state names. Any participant writes it, so a colour is kept only when
-// it is a plain colour, which the carets write into a style, and a picture only by such an address.
-function userOf({ id, name, avatar, color, email }: Fields): PresenceUser | null {
-  if (!isString(id) || !isString(name)) return null;
-  const presenceUser: Writable<PresenceUser> = { id, name };
-  if (isString(avatar) && pictureAddress.test(avatar)) presenceUser.avatar = avatar;
-  if (isCssColor(color)) presenceUser.color = color;
-  if (isString(email) && emailAddress.test(email)) presenceUser.email = email;
-  return presenceUser;
-}
-
-function authenticatedUser(
-  state: Record<string, unknown>,
-  presentation: PresenceUser | null,
-): PresenceUser | null {
-  if (!Object.hasOwn(state, 'actor')) return presentation;
-  const actor = state.actor;
-  if (!isFields(actor)) return null;
-  const { id, name } = actor;
-  if (!isString(id) || !id) return null;
-  return { ...presentation, id, name: isString(name) ? name : id };
-}
-
-// The cursor a peer published; none for a value that is not a cursor's record.
-function cursorIn({ cursor }: Fields): PeerCursor | null {
-  if (!isFields(cursor)) return null;
-  const { anchor, head } = cursor;
-  return {
-    anchor: isFields(anchor) ? anchor : null,
-    head: isFields(head) ? head : null,
-    body: cursor.body === true,
-  };
-}
-
-function peerSelection(cursor: PeerCursor | null, at: (json: Fields | null) => number | null) {
-  const head = cursor ? at(cursor.head) : null;
-  if (cursor?.body === true) return { head, anchor: head, bodySelection: true };
-  const anchor = cursor && head !== null ? (at(cursor.anchor) ?? head) : null;
-  return { head, anchor };
-}
 
 /** The other people in the awareness, with their selections as positions in `state`'s document. */
 export function readAwarenessPeers(
@@ -278,7 +235,11 @@ function createRefresh(view: EditorView, options: AwarenessPresenceOptions, live
 }
 
 /** The plugin view that publishes the reader and draws the others. */
-function presenceView(view: EditorView, options: AwarenessPresenceOptions, gate: PlacementGate) {
+function presenceView(
+  view: EditorView,
+  options: AwarenessPresenceOptions,
+  { gate, isReader }: { gate: PlacementGate; isReader: ReaderInput['isReader'] },
+) {
   const { awareness, idleAfter = 120_000 } = options;
   const publishField = createPublisher(options);
   const schedule = options.schedule ?? ((run: () => void) => queueMicrotask(run));
@@ -306,6 +267,7 @@ function presenceView(view: EditorView, options: AwarenessPresenceOptions, gate:
   const stopReader = followReader(view, gate, {
     onPlaced: () => void view.dom.ownerDocument.defaultView?.setTimeout(publish, 0),
     onScroll: () => status.input('viewing'),
+    isReader,
   });
   publish();
   // The sync plugin's view, made after this one, fills an empty shared type without a transaction:
@@ -355,9 +317,25 @@ function presenceView(view: EditorView, options: AwarenessPresenceOptions, gate:
  * run (`createPresence`), along with the sync plugin (`createCollabSync`).
  */
 export function createAwarenessPresence(options: AwarenessPresenceOptions): Plugin<Activity> {
+  return awarenessPresenceWith(options, {});
+}
+
+/** How presence tells the reader's own input from what code does. */
+interface ReaderInput {
+  /** Whether an event is the reader's; by default, one the browser reports as theirs. */
+  readonly isReader?: ((event: Event) => boolean) | undefined;
+  /** Whether the reader starts placed in the content; by default not. */
+  readonly placed?: boolean | undefined;
+}
+
+/** `createAwarenessPresence`, telling the reader's input as `input` says. */
+export function awarenessPresenceWith(
+  options: AwarenessPresenceOptions,
+  input: ReaderInput,
+): Plugin<Activity> {
   // Kept by the plugin, so a reader who placed themselves stays placed when the layout makes a new
   // view or the connection comes back; a new session makes a new plugin.
-  const gate: PlacementGate = { placed: false };
+  const gate: PlacementGate = { placed: input.placed ?? false };
   return new Plugin<Activity>({
     key: activityKey,
     // Kept out of the state the paged layout lays out from, and out of any second view, which would
@@ -374,6 +352,6 @@ export function createAwarenessPresence(options: AwarenessPresenceOptions): Plug
         return input ? { ...value, local: value.local + 1, kind: activityOf(tr) } : value;
       },
     },
-    view: (view) => presenceView(view, options, gate),
+    view: (view) => presenceView(view, options, { gate, isReader: input.isReader }),
   });
 }
