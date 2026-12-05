@@ -1,9 +1,10 @@
-import type { Node } from 'prosemirror-model';
+import type { Attrs, Node } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
-import { type DecorationSet, EditorView } from 'prosemirror-view';
+import { DecorationSet, EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import { installFakeCanvas } from '../../test/canvas-fixtures.js';
 import { documentSchema } from '../../test/document-markup.js';
+import { expectInstance } from '../../test/narrowing.js';
 import { node, page, pagesDocument } from '../../test/pages-fixtures.js';
 import { createTextLayout, lineTableMeasurement } from '../layout-engine/text-layout.js';
 import {
@@ -65,6 +66,12 @@ const at = (current: EditorState, value: string) => {
 const blank = (splitPartIndex: number, children: Node[]) =>
   node('paragraph', { dataId: 'blank', splitPartIndex }, children);
 
+const attributedNode = (name: string, attrs: Attrs | null, content?: Node[]) => {
+  const type = documentSchema.nodes[name];
+  if (!type) throw new Error(name);
+  return type.create(attrs, content);
+};
+
 describe('paragraph numbering', () => {
   it('DOCE-NUMBERING-6.1 numbers a split paragraph on its blank first part when another part has text', () => {
     installFakeCanvas();
@@ -121,22 +128,17 @@ describe('paragraph numbering', () => {
   });
 
   it("DOCE-NUMBERING-6.1 gives a paragraph's later part on the pages its first part's text position and no number, counting nothing again", () => {
-    const node = (name: string, attrs: Record<string, unknown> | null, content?: Node[]) => {
-      const type = documentSchema.nodes[name];
-      if (!type) throw new Error(name);
-      return type.create(attrs, content);
-    };
-    const part = (value: string, attrs: Record<string, unknown>) =>
-      node('paragraph', attrs, [documentSchema.text(value)]);
+    const part = (value: string, attrs: Attrs) =>
+      attributedNode('paragraph', attrs, [documentSchema.text(value)]);
     const page = (blocks: Node[]) =>
-      node('page', null, [
-        node('page_header', null),
-        node('page_content', null, blocks),
-        node('page_footnotes', null, []),
-        node('page_footer', null),
+      attributedNode('page', null, [
+        attributedNode('page_header', null),
+        attributedNode('page_content', null, blocks),
+        attributedNode('page_footnotes', null, []),
+        attributedNode('page_footer', null),
       ]);
-    const pages = node('doc', null, [
-      node('page_section', { sectionName: 'body' }, [
+    const pages = attributedNode('doc', null, [
+      attributedNode('page_section', { sectionName: 'body' }, [
         page([part('one', { dataId: 'p1', splitPartIndex: 0 })]),
         page([part('more', { dataId: 'p1', splitPartIndex: 1 }), part('two', { dataId: 'p2' })]),
       ]),
@@ -266,7 +268,9 @@ describe('paragraph numbering', () => {
     });
     const plugin = state.plugins[0];
     const numbers = (current: EditorState) =>
-      (plugin?.getState(current) as DecorationSet).find().map((each) => each.from);
+      expectInstance<unknown, DecorationSet>(plugin?.getState(current), DecorationSet)
+        .find()
+        .map((each) => each.from);
     const typed = state.apply(state.tr.insertText('ne', at(state, 'One')));
     expect(plugin?.getState(typed)).not.toBe(plugin?.getState(state));
     expect(numbers(typed)).toEqual(numbers(state));

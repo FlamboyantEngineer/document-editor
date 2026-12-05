@@ -1,7 +1,11 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
+import { decorationAttrsIfAny, widgetElement } from '../../test/decorations.js';
 import { documentSchema } from '../../test/document-markup.js';
+import { expectInstance, expectPresent } from '../../test/narrowing.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
+import { specValue } from './decoration-spec.js';
 import { compareVersions } from './version-compare.js';
 import { versionChangeDecorations } from './version-decorations.js';
 
@@ -24,16 +28,12 @@ function drawn(older: ProseMirrorNode, newer: ProseMirrorNode, display: 'markup'
   const changes = compareVersions(older, newer);
   return versionChangeDecorations(newer, changes, display)
     .find()
-    .filter((decoration) => (decoration.spec as Struck).insertedText === undefined)
+    .filter((decoration) => specValue(decoration, 'insertedText', isString) === undefined)
     .map((decoration) => {
-      const { attrs } = (decoration as unknown as { type: { attrs?: object } }).type;
+      const attrs = decorationAttrsIfAny(decoration);
       const node = newer.nodeAt(decoration.from);
       return `${node?.isText ? 'text' : String(node?.type.name)} ${JSON.stringify(attrs ?? null)}`;
     });
-}
-
-interface Struck {
-  readonly insertedText?: string;
 }
 
 // The deleted words drawn in markup, each as its element's deletion, object and text.
@@ -41,11 +41,9 @@ function struck(older: ProseMirrorNode, newer: ProseMirrorNode) {
   const changes = compareVersions(older, newer);
   return versionChangeDecorations(newer, changes, 'markup')
     .find()
-    .filter((decoration) => (decoration.spec as Struck).insertedText !== undefined)
+    .filter((decoration) => specValue(decoration, 'insertedText', isString) !== undefined)
     .map((decoration) => {
-      const { toDOM } = (decoration as unknown as { type: { toDOM: (view: unknown) => Element } })
-        .type;
-      const element = toDOM({ dom: { ownerDocument: document } });
+      const element = widgetElement(decoration, { dom: { ownerDocument: document } });
       const object = element.getAttribute('data-diff-object') ?? '-';
       return `${element.tagName.toLowerCase()} ${object} ${String(element.textContent)}`;
     });
@@ -138,15 +136,16 @@ describe('objects in a comparison', () => {
       paragraph('a0000001', text('One'), note('n0000001', 'First.'), text(' two')),
     );
     const changes = compareVersions(older, newer);
-    const widget = versionChangeDecorations(newer, changes, 'markup')
-      .find()
-      .find((decoration) => (decoration.spec as { insertedText?: string }).insertedText === '￼');
-    expect((widget?.spec as { key?: string }).key).toMatch(/\|2\|Second\.$/);
-    const element = (
-      widget as unknown as { type: { toDOM: (view: unknown) => HTMLElement } }
-    ).type.toDOM({
-      dom: { ownerDocument: document },
-    });
+    const widget = expectPresent(
+      versionChangeDecorations(newer, changes, 'markup')
+        .find()
+        .find((decoration) => specValue(decoration, 'insertedText', isString) === '￼'),
+    );
+    expect(specValue(widget, 'key', isString)).toMatch(/\|2\|Second\.$/);
+    const element = expectInstance(
+      widgetElement(widget, { dom: { ownerDocument: document } }),
+      HTMLElement,
+    );
     expect([element.title, element.getAttribute('data-diff-footnote-number')]).toEqual([
       'Second.',
       '2',

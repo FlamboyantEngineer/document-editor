@@ -10,7 +10,7 @@ const states = (file: Parameters<typeof threadAnchors>[0]) =>
 
 describe('updateStoredThreads', () => {
   it('DOCE-FORMAT-9.11 resolves and reopens threads in a stored document', () => {
-    expect(typeof document).toBe('undefined');
+    expect('document' in globalThis).toBe(false);
     const file = readRegressionDocument('comments-and-suggestions');
     const { file: changed, changed: ids } = updateStoredThreads(file, {
       schema,

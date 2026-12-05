@@ -1,6 +1,7 @@
 import { EditorState, type Plugin } from 'prosemirror-state';
 import { DecorationSet } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
+import { decorationAttrs } from '../../test/decorations.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { markDerived, markRemote, markSystemChange } from './transaction-kind.js';
@@ -154,6 +155,8 @@ const row = (id: string, a: string, b: string): StoredNode => ({
 });
 const plugin = () => createVersionChanges({ previous: () => longer, scope: () => ['h0000002'] });
 
+const olderVersionChanges = () => createVersionChanges({ previous: () => older });
+
 describe('typing while changes show', () => {
   it('DOCE-VERSIONS-2.5 compares only the blocks typed in, and reads the older version once', () => {
     const whole = vi.mocked(compareWithOlder);
@@ -234,8 +237,10 @@ describe('typing while changes show', () => {
     const many = Array.from({ length: 9 }, (_, index) =>
       node('paragraph', `b000000${String(index)}`, `Item ${String(index)}`),
     );
-    const plugin = () => createVersionChanges({ previous: () => older });
-    let state = stateWith(plugin(), read(node('paragraph', 'a0000001', 'Alpha'), loose, ...many));
+    let state = stateWith(
+      olderVersionChanges(),
+      read(node('paragraph', 'a0000001', 'Alpha'), loose, ...many),
+    );
     whole.mockClear();
     // A block without an element id pairs by its text, so its version is compared whole.
     state = state.apply(state.tr.insertText('New ', inside(state, 'Loose')));
@@ -247,7 +252,7 @@ describe('typing while changes show', () => {
     }
     state = state.apply(tr);
     expect(whole).toHaveBeenCalledTimes(2);
-    expect(shownBy(state)).toEqual(shownBy(stateWith(plugin(), state.doc)));
+    expect(shownBy(state)).toEqual(shownBy(stateWith(olderVersionChanges(), state.doc)));
   });
 });
 
@@ -285,12 +290,7 @@ function versionChangesDecorations(state: EditorState): Record<string, string>[]
   const plugin = state.plugins[0];
   const set = plugin?.props.decorations?.call(plugin, state);
   if (!(set instanceof DecorationSet)) return [];
-  return set
-    .find()
-    .map(
-      (decoration) =>
-        (decoration as unknown as { type: { attrs: Record<string, string> } }).type.attrs,
-    );
+  return set.find().map((decoration) => decorationAttrs(decoration));
 }
 
 const cited = (label: string) =>

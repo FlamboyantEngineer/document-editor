@@ -12,6 +12,8 @@ import {
   text,
   textPos,
 } from '../../test/footnote-fixtures.js';
+import { isString } from '../utils/value-guards.js';
+import { specValue } from './decoration-spec.js';
 import { insertFootnote } from './footnotes.js';
 import { createSuggestedFootnoteEntries } from './suggested-footnote-entries.js';
 import { acceptAllSuggestions, rejectAllSuggestions } from './suggestion-decisions.js';
@@ -110,7 +112,7 @@ const marked = (state: EditorState) => {
   const set = plugin?.getState(state) as DecorationSet | undefined;
   return (set?.find() ?? []).map((decoration) => {
     const node = state.doc.nodeAt(decoration.from);
-    const change = (decoration.spec as { footnoteSuggestion?: string }).footnoteSuggestion;
+    const change = specValue(decoration, 'footnoteSuggestion', isString);
     return `${String(node?.attrs.footnoteId)}:${change ?? ''}`;
   });
 };
@@ -118,15 +120,15 @@ const marked = (state: EditorState) => {
 const start = () =>
   withEntries(footnoteState([paragraph(text('One'), note('n1', 'First'), text(' and two.'))]));
 
-describe('the entry of a suggested marker', () => {
-  const deleteMarker: Command = (state, dispatch) => {
-    const pos = textPos(state, ' and', 0) - 1;
-    dispatch?.(state.tr.delete(pos, pos + 1));
-    return true;
-  };
+const deleteMarkerCommand: Command = (state, dispatch) => {
+  const pos = textPos(state, ' and', 0) - 1;
+  dispatch?.(state.tr.delete(pos, pos + 1));
+  return true;
+};
 
+describe('the entry of a suggested marker', () => {
   it('DOCE-FOOTNOTES-1.8 marks the entry of a marker suggested for deletion, until it is decided', () => {
-    const state = suggest(start(), deleteMarker);
+    const state = suggest(start(), deleteMarkerCommand);
     expect(markerMarks(state)).toEqual(['deletion']);
     expect(marked(state)).toEqual(['n1:deletion']);
     const typed = runCommand(caretAt(state, 'First', 5), (each, dispatch) => {

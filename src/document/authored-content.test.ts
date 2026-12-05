@@ -40,7 +40,7 @@ const withRegions = (content: StoredNode[]): DocumentFile => ({
 
 describe('authoredContent', () => {
   it('DOCE-FORMAT-9.12 is the same when only discussion and authorship change', () => {
-    expect(typeof document).toBe('undefined');
+    expect('document' in globalThis).toBe(false);
     const plain = fileOf(paragraph('a0000001', [text('A commented phrase.')]));
     const discussed = fileOf(
       paragraph(

@@ -1,12 +1,15 @@
 import { Node } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 import { describe, expect, it, vi } from 'vitest';
+import { decorationAttrs } from '../../test/decorations.js';
 import { documentSchema } from '../../test/document-markup.js';
-import { expectInstance } from '../../test/narrowing.js';
+import { expectInstance, expectPresent } from '../../test/narrowing.js';
 import { STRUCTURE_EDITS } from '../../test/structure-edits.js';
 import { readDocumentFile } from '../model/index.js';
 import { isString } from '../utils/value-guards.js';
+import { stringOrNull } from './attr-values.js';
 import {
+  authorshipKey,
   createAuthorship,
   documentAuthors,
   hasUnattributedText,
@@ -58,9 +61,8 @@ describe('authorship', () => {
     expect(isAuthorshipShown(state)).toBe(false);
     showAuthorship(true)(state, (tr) => (state = state.apply(tr)));
     expect(isAuthorshipShown(state)).toBe(true);
-    type Found = { spec: unknown; type: { attrs: Record<string, string> } };
-    const found = state.plugins[0]?.getState(state) as { decorations: { find: () => Found[] } };
-    const marked = found.decorations.find().map((each) => each.type.attrs);
+    const found = expectPresent(authorshipKey.getState(state));
+    const marked = found.decorations.find().map(decorationAttrs);
     expect(marked).toHaveLength(3);
     // Only the text with the agent's session reads as generated.
     expect(marked.map((attrs) => attrs['data-author-source'] ?? null)).toEqual([
@@ -95,7 +97,7 @@ const whole = (node: Node) => {
     if (!block.isTextblock) return true;
     block.forEach((run) => {
       const mark = run.marks.find((each) => each.type.name === 'insertion');
-      const author = (mark?.attrs.dataAuthor as string | undefined) ?? block.attrs.dataAuthor;
+      const author = stringOrNull(mark?.attrs.dataAuthor) ?? block.attrs.dataAuthor;
       if (isString(author) && author) {
         characters.set(author, (characters.get(author) ?? 0) + run.nodeSize);
       } else unknown = true;

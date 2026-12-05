@@ -4,7 +4,7 @@ import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { appendElement } from '../../test/elements.js';
-import { expectPresent } from '../../test/narrowing.js';
+import { expectInstance, expectPresent } from '../../test/narrowing.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { createEditLock } from './edit-lock.js';
 import { createTablePointer } from './table-pointer.js';
@@ -73,7 +73,9 @@ describe('clicks in cells', () => {
     expect(clickOn(view, cellElement(view, 'Valve'), 'handleClick')).toBe(true);
     const { selection } = view.state;
     expect(selection).toBeInstanceOf(CellSelection);
-    expect((selection as CellSelection).$anchorCell.nodeAfter?.textContent).toBe('Valve');
+    expect(expectInstance(selection, CellSelection).$anchorCell.nodeAfter?.textContent).toBe(
+      'Valve',
+    );
     view.destroy();
   });
 
@@ -85,7 +87,9 @@ describe('clicks in cells', () => {
       DOMRect.fromRect({ x: 100, y: 0, width: 100, height: 20 });
     expect(clickOn(view, paragraphIn(view, 'Pump'), 'handleClick', 150)).toBe(false);
     expect(clickOn(view, paragraphIn(view, 'Pump'), 'handleClick', 196)).toBe(true);
-    expect((view.state.selection as CellSelection).$anchorCell.nodeAfter?.textContent).toBe('Pump');
+    expect(
+      expectInstance(view.state.selection, CellSelection).$anchorCell.nodeAfter?.textContent,
+    ).toBe('Pump');
     view.destroy();
   });
 
@@ -104,7 +108,7 @@ describe('clicks in cells', () => {
     const { selection } = view.state;
     expect(selection).toBeInstanceOf(CellSelection);
     let cells = 0;
-    (selection as CellSelection).forEachCell(() => (cells += 1));
+    expectInstance(selection, CellSelection).forEachCell(() => (cells += 1));
     expect(cells).toBe(4);
     view.destroy();
   });

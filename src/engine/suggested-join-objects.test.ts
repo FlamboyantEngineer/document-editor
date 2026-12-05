@@ -3,7 +3,7 @@ import { EditorState, type Transaction } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
-import { isString } from '../utils/value-guards.js';
+import { isFields, isString } from '../utils/value-guards.js';
 import {
   acceptAllSuggestions,
   acceptSuggestion,
@@ -82,8 +82,9 @@ function shape(doc: ProseMirrorNode): string[] {
     if (['page_section', 'page', 'page_content'].includes(node.type.name)) return true;
     if (node.type.name.startsWith('page_')) return false;
     const kind: unknown = node.attrs.suggestionSplitKind;
-    const pending = node.attrs.suggestionBreak as { change: string } | null;
-    const lead = pending ? (pending.change === 'insert' ? '¶+' : '¶-') : '';
+    const pending: unknown = node.attrs.suggestionBreak;
+    const change = isFields(pending) ? pending.change : null;
+    const lead = change ? (change === 'insert' ? '¶+' : '¶-') : '';
     const name = isString(kind) ? `${node.type.name}[${kind}]` : node.type.name + lead;
     shown.push(node.isTextblock ? `${name} ${node.textContent}` : name);
     return !node.isTextblock && !kind;
@@ -111,6 +112,9 @@ const OBJECTS: readonly (readonly [string, StoredNode, string, string])[] = [
   ['a table', table, 'table_figure[deletion]', 'Cell'],
 ];
 const change = (tr: Transaction) => tr.delete(at(tr.doc, 'alarm', 6), at(tr.doc, 'after', 6));
+
+const deleteStartToFinish = (tr: Transaction) =>
+  tr.delete(at(tr.doc, 'Start'), at(tr.doc, 'Finish', 'Finish'.length));
 
 describe('A join across objects while suggesting', () => {
   it.each(OBJECTS)(
@@ -145,9 +149,7 @@ describe('A join across objects while suggesting', () => {
       table,
       paragraph('Finish'),
     ]);
-    const change = (tr: Transaction) =>
-      tr.delete(at(tr.doc, 'Start'), at(tr.doc, 'Finish', 'Finish'.length));
-    const after = suggest(state, change);
+    const after = suggest(state, deleteStartToFinish);
     if (!after) throw new Error('The deletion should be suggested.');
     expect(shape(after.doc)).toEqual([
       'paragraph Start',
@@ -167,7 +169,9 @@ describe('A join across objects while suggesting', () => {
     ]);
     expect(listSuggestions(after.doc)).toHaveLength(1);
     expect(shape(decided(after, acceptAllSuggestions).doc)).toEqual(['paragraph ']);
-    expect(shape(decided(after, acceptAllSuggestions).doc)).toEqual(direct(state, change));
+    expect(shape(decided(after, acceptAllSuggestions).doc)).toEqual(
+      direct(state, deleteStartToFinish),
+    );
     expect(decided(after, rejectAllSuggestions).doc.eq(state.doc)).toBe(true);
   });
 

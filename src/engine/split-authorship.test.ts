@@ -4,13 +4,17 @@ import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { expectPresent } from '../../test/narrowing.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
+import { stringOrNull } from './attr-values.js';
 import { documentAuthors } from './authorship.js';
 import { createDocumentEditing, documentKeys } from './document-editing.js';
 
 const read = (...content: StoredNode[]) =>
   readDocumentFile({ formatVersion: 1, sections: [{ name: null, content }] }, documentSchema).doc;
 
-const paragraph = (attrs: Record<string, unknown>, ...content: StoredNode[]): StoredNode => ({
+const paragraph = (
+  attrs: NonNullable<StoredNode['attrs']>,
+  ...content: StoredNode[]
+): StoredNode => ({
   type: 'paragraph',
   attrs,
   content,
@@ -45,10 +49,10 @@ function writers(state: EditorState) {
   const runs: string[] = [];
   state.doc.descendants((node) => {
     if (!node.isTextblock) return true;
-    const block = node.attrs.dataAuthor as string | null;
+    const block = stringOrNull(node.attrs.dataAuthor);
     node.forEach((child) => {
       const mark = child.marks.find((each) => each.type.name === 'contributor');
-      runs.push(`${child.text ?? ''}:${(mark?.attrs.dataAuthor as string | undefined) ?? block}`);
+      runs.push(`${child.text ?? ''}:${stringOrNull(mark?.attrs.dataAuthor) ?? block}`);
     });
     return false;
   });

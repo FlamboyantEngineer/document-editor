@@ -1,6 +1,7 @@
 import { EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import { DecorationSet } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
+import { decorationAttrs } from '../../test/decorations.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile } from '../model/index.js';
 import {
@@ -39,10 +40,7 @@ function marks(state: EditorState) {
     .map((mark) => ({
       from: mark.from,
       to: mark.to,
-      current:
-        (mark as unknown as { type: { attrs: Record<string, string> } }).type.attrs[
-          SEARCH_MATCH_ATTR
-        ] === 'current',
+      current: decorationAttrs(mark)[SEARCH_MATCH_ATTR] === 'current',
     }))
     .sort((one, other) => one.from - other.from);
 }

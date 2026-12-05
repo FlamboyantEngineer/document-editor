@@ -3,7 +3,7 @@ import type { Node } from 'prosemirror-model';
 import { EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
-import { expectPresent } from '../../test/narrowing.js';
+import { expectInstance, expectPresent } from '../../test/narrowing.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { createDocumentEditing, documentKeys } from './document-editing.js';
 
@@ -244,7 +244,9 @@ describe('Backspace and Delete in each text block', () => {
     ] as const) {
       let next = press(stateAt(doc, at), name);
       expect(next.selection).toBeInstanceOf(NodeSelection);
-      expect((next.selection as NodeSelection).node.type.name).toBe('footnote_reference');
+      expect(expectInstance(next.selection, NodeSelection).node.type.name).toBe(
+        'footnote_reference',
+      );
       expect(next.doc.eq(doc)).toBe(true);
       next = press(next, name);
       expect(next.doc.textBetween(0, next.doc.content.size)).toBe('BodyAfter');

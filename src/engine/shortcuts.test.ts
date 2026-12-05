@@ -8,6 +8,7 @@ import { createDocumentEditing, documentKeys } from './document-editing.js';
 import {
   DEFAULT_SHORTCUTS,
   formatShortcut,
+  isShortcutId,
   matchesShortcut,
   platformShortcuts,
   resolveShortcuts,
@@ -118,7 +119,7 @@ describe('the shortcut table', () => {
     'DOCE-EDITOR-6.34 runs no shortcut for a character typed through AltGr: $name',
     ({ init }) => {
       const event = press(init);
-      const ids = Object.keys(DEFAULT_SHORTCUTS) as ShortcutId[];
+      const ids = Object.keys(DEFAULT_SHORTCUTS).filter(isShortcutId);
       expect(ids.filter((id) => matchesShortcut(DEFAULT_SHORTCUTS, id, event))).toEqual([]);
       // Nor a host's key on the same physical key.
       const letter = init.code.slice(-1).toLowerCase();

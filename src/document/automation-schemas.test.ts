@@ -8,66 +8,70 @@ import {
   resolveTemplateFile,
   type TemplateFile,
 } from '../model/index.js';
-import { isBoolean, isFields, isNumber, isString } from '../utils/value-guards.js';
+import { type Fields, isBoolean, isFields, isNumber, isString } from '../utils/value-guards.js';
 import { applyStoredEdits, describeDocument } from './automation.js';
 import { AUTOMATION_SCHEMAS } from './automation-schemas.js';
 
 // The JSON Schema keywords the schemas use, and the checks below make of them. A schema using any
 // other keyword fails the first test, so no keyword goes unchecked.
-type Schema = Readonly<Record<string, unknown>>;
+type Schema = Fields;
 
 const ANNOTATIONS = new Set(['$schema', 'title', 'description', '$defs']);
 
-const TYPES: Readonly<Record<string, (value: unknown) => boolean>> = {
-  object: (value) => isFields(value),
-  array: Array.isArray,
-  string: (value) => isString(value),
-  integer: Number.isInteger,
-  boolean: (value) => isBoolean(value),
-  null: (value) => value === null,
-};
+const TYPES = new Map<string, <V>(value: V) => boolean>([
+  ['object', (value) => isFields(value)],
+  ['array', (value) => Array.isArray(value)],
+  ['string', (value) => isString(value)],
+  ['integer', (value) => Number.isInteger(value)],
+  ['boolean', (value) => isBoolean(value)],
+  ['null', (value) => value === null],
+]);
+const isObjectValue = <V>(value: V) => isFields(value);
 
-type Check = (value: unknown, keyword: unknown, schema: Schema, root: Schema) => boolean;
+type Check = <V, K>(value: V, keyword: K, schema: Schema, root: Schema) => boolean;
 
-const asSchemas = (value: unknown) => value as readonly Schema[];
-const asRecord = (value: unknown) => value as Readonly<Record<string, unknown>>;
+const asSchemas = <V>(value: V): Schema[] => (Array.isArray(value) ? value.filter(isFields) : []);
+const asRecord = <V>(value: V): Fields => (isFields(value) ? value : {});
 
 const KEYWORDS = new Map<string, Check>([
   [
     'type',
     (value, type) =>
-      (Array.isArray(type) ? type : [type]).some((name: string) => TYPES[name]?.(value) === true),
+      (Array.isArray(type) ? type : [type]).some(
+        (name) => isString(name) && TYPES.get(name)?.(value) === true,
+      ),
   ],
-  ['const', (value, constant) => value === constant],
-  ['enum', (value, values) => (values as readonly unknown[]).includes(value)],
+  ['const', (value, constant) => Object.is(value, constant)],
+  ['enum', (value, values) => Array.isArray(values) && values.includes(value)],
   ['minimum', (value, minimum) => !isNumber(value) || value >= Number(minimum)],
   ['minItems', (value, min) => !Array.isArray(value) || value.length >= Number(min)],
   [
     'required',
     (value, names) =>
-      !TYPES.object?.(value) || (names as string[]).every((name) => name in asRecord(value)),
+      !isObjectValue(value) ||
+      (Array.isArray(names) && names.every((name) => isString(name) && name in asRecord(value))),
   ],
   [
     'properties',
     (value, properties, _, root) =>
-      !TYPES.object?.(value) ||
+      !isObjectValue(value) ||
       Object.entries(asRecord(value)).every(
         ([name, each]) =>
           !(name in asRecord(properties)) ||
-          valid(each, asRecord(properties)[name] as Schema, root),
+          valid(each, asRecord(asRecord(properties)[name]), root),
       ),
   ],
   [
     'additionalProperties',
     (value, allowed, schema) =>
       allowed !== false ||
-      !TYPES.object?.(value) ||
+      !isObjectValue(value) ||
       Object.keys(asRecord(value)).every((name) => name in asRecord(schema.properties ?? {})),
   ],
   [
     'items',
     (value, items, _, root) =>
-      !Array.isArray(value) || value.every((each) => valid(each, items as Schema, root)),
+      !Array.isArray(value) || value.every((each) => valid(each, asRecord(items), root)),
   ],
   [
     'oneOf',
@@ -82,12 +86,12 @@ const KEYWORDS = new Map<string, Check>([
     '$ref',
     (value, ref, _, root) => {
       const name = String(ref).replace('#/$defs/', '');
-      return valid(value, asRecord(root.$defs)[name] as Schema, root);
+      return valid(value, asRecord(asRecord(root.$defs)[name]), root);
     },
   ],
 ]);
 
-function valid(value: unknown, schema: Schema, root: Schema = schema): boolean {
+function valid<V>(value: V, schema: Schema, root: Schema = schema): boolean {
   return Object.entries(schema).every(
     ([keyword, argument]) =>
       ANNOTATIONS.has(keyword) || KEYWORDS.get(keyword)?.(value, argument, schema, root) === true,
@@ -106,7 +110,7 @@ function keywords(schema: Schema, found = new Set<string>()): Set<string> {
           : keyword === 'oneOf' || keyword === 'anyOf'
             ? asSchemas(argument)
             : [];
-    for (const each of nested) keywords(each as Schema, found);
+    for (const each of nested) keywords(asRecord(each), found);
   }
   return found;
 }

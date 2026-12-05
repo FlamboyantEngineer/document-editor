@@ -1,6 +1,8 @@
 import { type Command, EditorState, TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
+import { decorationAttrs } from '../../test/decorations.js';
 import { documentSchema } from '../../test/document-markup.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { BASE_TEMPLATE, readDocumentFile, type TemplateFile } from '../model/index.js';
 import {
   createCustomStyles,
@@ -55,8 +57,7 @@ describe('custom styles', () => {
     expect(customStyleAt(state)).toBe('note');
     const decorations = customStylesKey.getState(state)?.find() ?? [];
     expect(decorations).toHaveLength(1);
-    const attrs = (decorations[0] as unknown as { type: { attrs: Record<string, string> } }).type
-      .attrs;
+    const attrs = decorationAttrs(expectPresent(decorations[0]));
     expect(attrs['data-custom-style']).toBe('note');
     expect(attrs.style).toContain('--doc-custom-font-size: 9pt');
     expect(attrs.style).toContain('--doc-custom-font-style: italic');

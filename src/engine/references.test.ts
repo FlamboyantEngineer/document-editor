@@ -72,10 +72,10 @@ function run(state: EditorState, command: Command): EditorState {
 }
 
 const referenceTexts = (state: EditorState) =>
-  listReferences(state.doc).map((each) => ({
-    text: state.doc.textBetween(each.from, each.to),
-    broken: each.mark.attrs.broken as boolean,
-  }));
+  listReferences(state.doc).map((each) => {
+    const broken: unknown = each.mark.attrs.broken;
+    return { text: state.doc.textBetween(each.from, each.to), broken };
+  });
 
 describe('references', () => {
   it('DOCE-REFERENCES-1.1 lists the targets with their numbers and labels', () => {

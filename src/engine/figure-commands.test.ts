@@ -1,3 +1,4 @@
+import type { Attrs } from 'prosemirror-model';
 import { EditorState, NodeSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
@@ -6,7 +7,7 @@ import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { pinFigureSnapshot, setFigureSize } from './figure-commands.js';
 
 // A document of one figure with the attributes given, the figure selected.
-function figureState(attrs: Record<string, unknown>) {
+function figureState(attrs: Attrs) {
   const content: StoredNode[] = [
     {
       type: 'figure',

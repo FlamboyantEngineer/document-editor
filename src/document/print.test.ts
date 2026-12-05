@@ -71,7 +71,7 @@ const pageOf = (options?: PrintPageOptions) => renderPrintPage(FILE, BASE_TEMPLA
 
 describe('renderPrintPage', () => {
   it('DOCE-EDITOR-6.27 renders a stored document as a standalone page with no DOM', () => {
-    expect(typeof document).toBe('undefined');
+    expect('document' in globalThis).toBe(false);
     const view = pageOf({
       title: 'Notes & plans',
       stylesheets: ['https://example.test/document.css'],
@@ -88,7 +88,7 @@ describe('renderPrintPage', () => {
     expect(view).toContain('See ');
     expect(view).toContain(' &lt;b&gt;raw&lt;/b&gt;');
     expect(view).not.toContain('contenteditable');
-    expect(typeof document).toBe('undefined');
+    expect('document' in globalThis).toBe(false);
   });
 
   it('DOCE-EDITOR-6.27 DOCE-PAGINATION-2.2 marks the first and last block of each section as the pages do', () => {

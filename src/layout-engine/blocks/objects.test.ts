@@ -1,4 +1,4 @@
-import type { Node } from 'prosemirror-model';
+import type { Attrs, Node } from 'prosemirror-model';
 import { describe, expect, it, vi } from 'vitest';
 import {
   blockBuilders,
@@ -22,7 +22,7 @@ function blockOf(geometry: BlockGeometry): LayoutBlock {
   return geometry.block;
 }
 
-const figure = (attrs: Record<string, unknown>, length = 0) =>
+const figure = (attrs: Attrs, length = 0) =>
   node('figure', { src: 'https://example.org/a.png', ...attrs }, [
     caption('figure_caption', length),
   ]);

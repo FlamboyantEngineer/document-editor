@@ -9,7 +9,7 @@ const schema = documentSchema;
 
 describe('stored-file readers with a template', () => {
   it('DOCE-FORMAT-9.4 lists the targets a reference may cite, numbered by the template', () => {
-    expect(typeof document).toBe('undefined');
+    expect('document' in globalThis).toBe(false);
     const targets = documentTargets(readRegressionDocument('cross-references'), {
       schema,
       template: readRegressionTemplate('regression-base'),

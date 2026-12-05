@@ -1,6 +1,6 @@
 import { Node } from 'prosemirror-model';
 import { EditorState, type Plugin } from 'prosemirror-state';
-import type { DecorationSet } from 'prosemirror-view';
+import { DecorationSet } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { expectInstance } from '../../test/narrowing.js';
@@ -10,7 +10,9 @@ import {
   type StoredNode,
   type TemplateFile,
 } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
 import { createCustomStyles } from './custom-styles.js';
+import { specValue } from './decoration-spec.js';
 import { createDocumentSections } from './document-sections.js';
 import { createDynamicTemplates } from './dynamic-templates.js';
 import { createParagraphNumbering } from './paragraph-numbering.js';
@@ -118,8 +120,14 @@ describe('keystroke hot path', () => {
     const fresh = EditorState.create({ doc: next.doc, plugins: PLUGINS() });
     // The plugins whose state follows the document; a template block's is the document itself.
     for (const plugin of fresh.plugins.filter((each) => each.spec.state)) {
-      const kept = (plugin.getState(next) as DecorationSet).find();
-      const built = (plugin.getState(fresh) as DecorationSet).find();
+      const kept = expectInstance<unknown, DecorationSet>(
+        plugin.getState(next),
+        DecorationSet,
+      ).find();
+      const built = expectInstance<unknown, DecorationSet>(
+        plugin.getState(fresh),
+        DecorationSet,
+      ).find();
       expect(kept.map((each) => [each.from, each.to])).toEqual(
         built.map((each) => [each.from, each.to]),
       );
@@ -136,10 +144,10 @@ describe('keystroke hot path', () => {
     const state = EditorState.create({ doc: DOC, plugins: PLUGINS() });
     const sections = state.plugins[1];
     const placeholders = (current: EditorState) =>
-      (sections?.getState(current) as DecorationSet)
+      expectInstance<unknown, DecorationSet>(sections?.getState(current), DecorationSet)
         .find()
         .filter((decoration) =>
-          String((decoration.spec as { key?: string }).key).startsWith('placeholder'),
+          String(specValue(decoration, 'key', isString)).startsWith('placeholder'),
         );
     const appendix = DOC.child(0).nodeSize;
     let blockAt = -1;

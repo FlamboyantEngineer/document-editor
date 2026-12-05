@@ -67,10 +67,16 @@ describe('DOCE-EDITING-2.6 formatting selected page bodies', () => {
     const href = 'https://example.org/';
     const linked = run(start, setLink(href));
     expect(linkAt(linked)).toBe(href);
-    expect(bodies(linked).map((node) => node.child(0).marks[0]?.attrs.href)).toEqual([href, href]);
+    expect(bodies(linked).map((node) => node.child(0).marks[0]?.attrs)).toMatchObject([
+      { href },
+      { href },
+    ]);
     expect(run(linked, setLink('')).doc.eq(start.doc)).toBe(true);
     const custom = run(start, setCustomStyle('highlight'));
-    expect(bodies(custom).map((node) => node.attrs.className)).toEqual(['highlight', 'highlight']);
+    expect(bodies(custom).map((node) => node.attrs)).toMatchObject([
+      { className: 'highlight' },
+      { className: 'highlight' },
+    ]);
     const level = run(
       custom,
       changeParagraphLevel(1, () => ({
@@ -78,7 +84,10 @@ describe('DOCE-EDITING-2.6 formatting selected page bodies', () => {
         styles: { paragraph: { numbering: { format: '1.1' } } },
       })),
     );
-    expect(bodies(level).map((node) => node.attrs.paragraphLevel)).toEqual([2, 2]);
+    expect(bodies(level).map((node) => node.attrs)).toMatchObject([
+      { paragraphLevel: 2 },
+      { paragraphLevel: 2 },
+    ]);
     expect(chrome(level)).toEqual(chrome(start));
   });
 
@@ -157,7 +166,10 @@ describe('DOCE-EDITING-2.6 formatting selected page bodies', () => {
       if (check) {
         expect(isInChecklist(after)).toBe(true);
         const plain = run(after, toggleChecklist(bullets));
-        expect(bodies(plain).map((node) => node.child(0).attrs.checked)).toEqual([null, null]);
+        expect(bodies(plain).map((node) => node.child(0).attrs)).toMatchObject([
+          { checked: null },
+          { checked: null },
+        ]);
         expect(chrome(plain)).toEqual(chrome(start));
       }
     }
@@ -173,7 +185,10 @@ describe('DOCE-EDITING-2.6 formatting selected page bodies', () => {
       start.tr.replaceWith(first.$from.pos, first.$to.pos, bullets.create(null, item)),
     );
     const next = run(mixed, toggleChecklist(bullets));
-    expect(bodies(next).map((node) => node.child(0).attrs.checked)).toEqual([true, false]);
+    expect(bodies(next).map((node) => node.child(0).attrs)).toMatchObject([
+      { checked: true },
+      { checked: false },
+    ]);
     expect(chrome(next)).toEqual(chrome(start));
   });
 

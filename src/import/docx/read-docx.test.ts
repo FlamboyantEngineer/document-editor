@@ -86,9 +86,12 @@ const cell = (span: string) =>
 
 const ids = (result: Read) => result.comments.map((thread) => thread.id);
 
+const gridTable = (grid: string, span: string) =>
+  `<w:tbl><w:tblGrid>${grid}</w:tblGrid><w:tr>${cell(span)}</w:tr></w:tbl>`;
+
 describe('reading word processing documents', () => {
   it('DOCE-IMPORT-2.1 reads deflated and stored archives in Node without DOM globals', async () => {
-    expect(typeof document).toBe('undefined');
+    expect('document' in globalThis).toBe(false);
     const deflated = await read({ body: paragraph(run('Hello')) });
     const stored = await read({ body: paragraph(run('Hello')), stored: true });
     expect(blocks(deflated)).toEqual([para(text('Hello'))]);
@@ -480,13 +483,11 @@ describe('reading word processing documents', () => {
 
   it('DOCE-IMPORT-2.4 keeps a column span within the grid and the editor’s limit', async () => {
     const schema = createDocumentSchema();
-    const table = (grid: string, span: string) =>
-      `<w:tbl><w:tblGrid>${grid}</w:tblGrid><w:tr>${cell(span)}</w:tr></w:tbl>`;
     const result = await read({
       body: [
-        table('<w:gridCol w:w="1500"/><w:gridCol w:w="1500"/><w:gridCol w:w="1500"/>', '5000'),
-        table('', '5000'),
-        table('', 'many'),
+        gridTable('<w:gridCol w:w="1500"/><w:gridCol w:w="1500"/><w:gridCol w:w="1500"/>', '5000'),
+        gridTable('', '5000'),
+        gridTable('', 'many'),
       ].join(''),
     });
     expect(

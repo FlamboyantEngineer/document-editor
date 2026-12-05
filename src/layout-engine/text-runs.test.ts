@@ -1,4 +1,4 @@
-import { Mark, type Node as ProseMirrorNode } from 'prosemirror-model';
+import { type Attrs, Mark, type Node as ProseMirrorNode } from 'prosemirror-model';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { installFakeCanvas } from '../../test/canvas-fixtures.js';
 import { documentSchema } from '../../test/document-markup.js';
@@ -95,7 +95,7 @@ describe('inserted words in the engine’s runs', () => {
   });
 });
 
-const mark = (name: string, attrs?: Record<string, unknown>) => {
+const mark = (name: string, attrs?: Attrs) => {
   const made = documentSchema.marks[name]?.create(attrs);
   if (!made) throw new Error(`schema has no ${name} mark`);
   return made;

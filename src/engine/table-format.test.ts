@@ -1,4 +1,4 @@
-import type { Node } from 'prosemirror-model';
+import type { Attrs, Node } from 'prosemirror-model';
 import { type Command, EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
 import { CellSelection } from 'prosemirror-tables';
 import { describe, expect, it } from 'vitest';
@@ -18,7 +18,7 @@ import { toggleHeaderLines } from './table-headers.js';
 import { MIN_ROW_HEIGHT, selectCellTo, setRowHeight } from './table-pointer.js';
 import { createTableWidth, fitColumns } from './table-width.js';
 
-const cell = (value: string, attrs: Record<string, unknown> = {}): StoredNode => ({
+const cell = (value: string, attrs: NonNullable<StoredNode['attrs']> = {}): StoredNode => ({
   type: 'tableCell',
   attrs,
   content: [{ type: 'paragraph', content: [{ type: 'text', text: value }] }],
@@ -60,7 +60,7 @@ function run(state: EditorState, command: Command): EditorState {
 }
 
 const cells = (state: EditorState) => {
-  const found: Record<string, unknown>[] = [];
+  const found: Attrs[] = [];
   state.doc.descendants((node) => {
     if (node.type.name === 'table_cell') found.push(node.attrs);
   });
@@ -95,7 +95,12 @@ describe('table formatting', () => {
 
   it('DOCE-TABLES-3.2 gives the columns equal widths, keeping the table width', () => {
     const state = run(stateAt(grid(), 'A2'), distributeColumns);
-    expect(cells(state).map((attrs) => attrs.colwidth)).toEqual([[200], [200], [200], [200]]);
+    expect(cells(state)).toMatchObject([
+      { colwidth: [200] },
+      { colwidth: [200] },
+      { colwidth: [200] },
+      { colwidth: [200] },
+    ]);
     expect(distributeColumns(state)).toBe(false);
   });
 
@@ -110,7 +115,12 @@ describe('table formatting', () => {
       ),
     );
     const state = run(stateAt(doc, 'A'), distributeColumns);
-    expect(cells(state).map((attrs) => attrs.colwidth)).toEqual([[134], [134, 133], [134], [133]]);
+    expect(cells(state)).toMatchObject([
+      { colwidth: [134] },
+      { colwidth: [134, 133] },
+      { colwidth: [134] },
+      { colwidth: [133] },
+    ]);
     expect(distributeColumns(state)).toBe(false);
   });
 
@@ -123,10 +133,24 @@ describe('table formatting', () => {
       ),
     );
     let state = run(selectCells(stateAt(tall, 'A1'), 'A1', 'B2'), distributeRows);
-    expect(cells(state).map((attrs) => attrs.rowHeight)).toEqual([30, 30, 30, 30, 90, 90]);
+    expect(cells(state)).toMatchObject([
+      { rowHeight: 30 },
+      { rowHeight: 30 },
+      { rowHeight: 30 },
+      { rowHeight: 30 },
+      { rowHeight: 90 },
+      { rowHeight: 90 },
+    ]);
     expect(distributeRows(selectCells(state, 'A1', 'B2'))).toBe(false);
     state = run(stateAt(state.doc, 'B3'), distributeRows);
-    expect(cells(state).map((attrs) => attrs.rowHeight)).toEqual([50, 50, 50, 50, 50, 50]);
+    expect(cells(state)).toMatchObject([
+      { rowHeight: 50 },
+      { rowHeight: 50 },
+      { rowHeight: 50 },
+      { rowHeight: 50 },
+      { rowHeight: 50 },
+      { rowHeight: 50 },
+    ]);
     expect(distributeRows(state)).toBe(false);
     // Without a height set or laid out, there is nothing to share.
     expect(distributeRows(stateAt(grid(), 'A1'))).toBe(false);
@@ -207,13 +231,18 @@ describe('tables under the pointer', () => {
       if (node.type.name === 'table' && table < 0) table = pos;
     });
     state = run(state, setRowHeight(table, 1, 48));
-    expect(cells(state).map((attrs) => attrs.rowHeight)).toEqual([null, null, 48, 48]);
+    expect(cells(state)).toMatchObject([
+      { rowHeight: null },
+      { rowHeight: null },
+      { rowHeight: 48 },
+      { rowHeight: 48 },
+    ]);
     state = run(state, setRowHeight(table, 0, 4));
-    expect(cells(state).map((attrs) => attrs.rowHeight)).toEqual([
-      MIN_ROW_HEIGHT,
-      MIN_ROW_HEIGHT,
-      48,
-      48,
+    expect(cells(state)).toMatchObject([
+      { rowHeight: MIN_ROW_HEIGHT },
+      { rowHeight: MIN_ROW_HEIGHT },
+      { rowHeight: 48 },
+      { rowHeight: 48 },
     ]);
     expect(setRowHeight(table, 9, 20)(state)).toBe(false);
   });
@@ -234,7 +263,12 @@ describe('tables under the pointer', () => {
     state = state.apply(
       state.tr.setNodeMarkup(cellPos, undefined, { ...cell?.attrs, colwidth: [500] }),
     );
-    expect(cells(state).map((attrs) => attrs.colwidth)).toEqual([[100], [350], [100], [350]]);
+    expect(cells(state)).toMatchObject([
+      { colwidth: [100] },
+      { colwidth: [350] },
+      { colwidth: [100] },
+      { colwidth: [350] },
+    ]);
   });
 
   it('DOCE-TABLES-3.7 narrows the column a cell beside one spanning rows sits in', () => {
@@ -253,7 +287,11 @@ describe('tables under the pointer', () => {
       state.tr.setNodeMarkup(cellPos, undefined, { ...b1?.attrs, colwidth: [500] }),
     );
     // B2 starts in the second column: it takes that column's width, not the first's.
-    expect(cells(state).map((attrs) => attrs.colwidth)).toEqual([[100], [350], [350]]);
+    expect(cells(state)).toMatchObject([
+      { colwidth: [100] },
+      { colwidth: [350] },
+      { colwidth: [350] },
+    ]);
   });
 });
 

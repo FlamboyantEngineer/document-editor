@@ -311,7 +311,7 @@ describe('documentSnapshot', () => {
     around?.style.setProperty('color', 'rgb(1, 2, 3)');
     around?.setAttribute('lang', 'fr');
     const snapshot = parse(documentSnapshot(view, { template: sectioned }));
-    const root = snapshot.body.firstElementChild as HTMLElement | null;
+    const root = snapshot.body.firstElementChild;
     expect(root?.getAttribute('style')).toBeNull();
     // It carries the document's language, here its template's, never the page's.
     expect(snapshot.language).toBe('en');

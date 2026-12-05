@@ -1,5 +1,6 @@
 import { EditorState } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
+import { decorationAttrs } from '../../test/decorations.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile } from '../model/index.js';
 import { authorshipKey, createAuthorship, documentAuthors, showAuthorship } from './authorship.js';
@@ -50,14 +51,7 @@ const peers: Peer[] = WRITERS.map((id) => ({ id, name: id, anchor: 1, head: 1 })
 const authorSlots = (state: EditorState) => {
   const shown = run(state, showAuthorship(true)).next;
   const decorations = authorshipKey.getState(shown)?.decorations.find() ?? [];
-  return new Set(
-    decorations.map(
-      (each) =>
-        (each as unknown as { type: { attrs: Record<string, string> } }).type.attrs[
-          'data-author-slot'
-        ],
-    ),
-  );
+  return new Set(decorations.map((each) => decorationAttrs(each)['data-author-slot']));
 };
 
 describe('colour slots', () => {

@@ -18,7 +18,7 @@ const paragraph = (id: string): StoredNode => ({
 
 describe('storedOutline', () => {
   it('DOCE-FORMAT-9.13 lists the headings of a stored document with the elements each heads', () => {
-    expect(typeof document).toBe('undefined');
+    expect('document' in globalThis).toBe(false);
     const file: DocumentFile = {
       formatVersion: 1,
       sections: [

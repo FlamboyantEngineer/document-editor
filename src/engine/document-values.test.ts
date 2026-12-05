@@ -46,13 +46,13 @@ function documentOf(values?: Record<string, string>, language?: string) {
   return setPageRegions(EditorState.create({ doc }).tr, TEMPLATE).doc;
 }
 
-const HOST = {
-  'document.name': 'Interface notes',
-  'document.title': 'Timing',
-  'document.owner': 'Ada',
-};
+const HOST = new Map([
+  ['document.name', 'Interface notes'],
+  ['document.title', 'Timing'],
+  ['document.owner', 'Ada'],
+]);
 const source = {
-  value: (key: string) => HOST[key as keyof typeof HOST],
+  value: (key: string) => HOST.get(key),
   now: () => new Date(2026, 10, 26),
   template: TEMPLATE,
 };
@@ -72,7 +72,7 @@ describe('document values', () => {
     let next = state;
     expect(refreshDocumentValues(source)(state, (tr) => (next = state.apply(tr)))).toBe(true);
     expect(storedValues(next.doc)).toEqual({
-      ...HOST,
+      ...Object.fromEntries(HOST),
       'date.current': '26 November 2026',
     });
     // Up to date, it changes nothing.

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 describe('the import entry', () => {
   it('DOCE-IMPORT-1.1 loads and composes a document without DOM globals', async () => {
-    expect(typeof document).toBe('undefined');
+    expect('document' in globalThis).toBe(false);
     const entry = await import('./index.js');
     const file = entry.composeDocumentFile(
       [{ type: 'paragraph', content: [{ type: 'text', text: 'Imported' }] }],
@@ -31,6 +31,6 @@ describe('the import entry', () => {
       xmlDepth: 256,
       outputBytes: 10 * 1024 * 1024,
     });
-    expect(typeof window).toBe('undefined');
+    expect('window' in globalThis).toBe(false);
   });
 });

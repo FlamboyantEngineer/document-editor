@@ -1,3 +1,4 @@
+import type { Attrs } from 'prosemirror-model';
 import { EditorState, type Plugin, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -15,7 +16,7 @@ import { markRemote } from './transaction-kind.js';
 
 installEditorDom();
 
-const cell = (value: string, attrs: Record<string, unknown> = {}): StoredNode => ({
+const cell = (value: string, attrs: NonNullable<StoredNode['attrs']> = {}): StoredNode => ({
   type: 'tableCell',
   attrs,
   content: [{ type: 'paragraph', content: [{ type: 'text', text: value }] }],
@@ -121,12 +122,13 @@ describe('column resize', () => {
     expect(setColumnWidths(tablePos, [120, 180, 90])(state, (tr) => (next = state.apply(tr)))).toBe(
       true,
     );
-    const widths: Record<string, unknown> = {};
+    const widths = new Map<string, unknown>();
     next.doc.descendants((node) => {
-      if (node.type.name === 'table_cell') widths[node.textContent] = node.attrs.colwidth;
+      const width: unknown = node.attrs.colwidth;
+      if (node.type.name === 'table_cell') widths.set(node.textContent, width);
       return node.type.name !== 'table_cell';
     });
-    expect(widths).toEqual({
+    expect(Object.fromEntries(widths)).toEqual({
       A1: [120],
       B1: [180],
       C1: [90],
@@ -140,7 +142,7 @@ describe('column resize', () => {
 
 // A view of a paragraph and a table of two columns, every element laid out 100 pixels wide, with
 // the pointer finding the cell that holds a text.
-function tableView(attrs: Record<string, unknown> = {}, plugins: Plugin[] = []) {
+function tableView(attrs: Attrs = {}, plugins: Plugin[] = []) {
   const content: StoredNode[] = [
     { type: 'paragraph', content: [{ type: 'text', text: 'Parts' }] },
     {

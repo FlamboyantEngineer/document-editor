@@ -68,6 +68,9 @@ const styled = (text: string, style: string, ilvl?: number) =>
     `<w:pStyle w:val="${style}"/>${ilvl === undefined ? '' : `<w:numPr><w:ilvl w:val="${String(ilvl)}"/></w:numPr>`}`,
   );
 
+const styleDefinition = (id: string, name: string, type = 'paragraph', extra = '') =>
+  `<w:style w:type="${type}" w:styleId="${id}"><w:name w:val="${name}"/>${extra}</w:style>`;
+
 describe('shapes of Word markup the reader takes in', () => {
   it('DOCE-IMPORT-2.4 leaves out a table with no cell, with a warning, and the document reads', async () => {
     const result = await read(
@@ -595,9 +598,6 @@ describe('shapes of Word markup the reader takes in', () => {
   });
 
   describe('files from other word processors', () => {
-    const styled = (id: string, name: string, type = 'paragraph', extra = '') =>
-      `<w:style w:type="${type}" w:styleId="${id}"><w:name w:val="${name}"/>${extra}</w:style>`;
-
     it('DOCE-IMPORT-2.2 reads raised and lowered text in a size of its own as superscript and subscript', async () => {
       const result = await read(
         paragraph(
@@ -626,14 +626,19 @@ describe('shapes of Word markup the reader takes in', () => {
     it('DOCE-IMPORT-2.2 reads code set through a character style in a monospace font', async () => {
       const result = await read({
         styles:
-          styled(
+          styleDefinition(
             'SourceText',
             'Source Text',
             'character',
             '<w:rPr><w:rFonts w:ascii="Liberation Mono"/></w:rPr>',
           ) +
-          styled('LocalCode', 'Local code', 'character', '<w:basedOn w:val="SourceText"/>') +
-          styled(
+          styleDefinition(
+            'LocalCode',
+            'Local code',
+            'character',
+            '<w:basedOn w:val="SourceText"/>',
+          ) +
+          styleDefinition(
             'Fancy',
             'Fancy',
             'character',
@@ -658,12 +663,12 @@ describe('shapes of Word markup the reader takes in', () => {
     it('DOCE-IMPORT-2.2 reads the quote, code, rule and text styles other word processors name', async () => {
       const result = await read({
         styles: [
-          styled('Quotations', 'Quotations'),
-          styled('BlockQuotation', 'Block Quotation'),
-          styled('PreformattedText', 'Preformatted Text'),
-          styled('HorizontalLine', 'Horizontal Line'),
-          styled('TextBody', 'Text Body'),
-          styled('Contents1', 'Contents 1'),
+          styleDefinition('Quotations', 'Quotations'),
+          styleDefinition('BlockQuotation', 'Block Quotation'),
+          styleDefinition('PreformattedText', 'Preformatted Text'),
+          styleDefinition('HorizontalLine', 'Horizontal Line'),
+          styleDefinition('TextBody', 'Text Body'),
+          styleDefinition('Contents1', 'Contents 1'),
         ].join(''),
         body: [
           paragraph(run('Quoted'), '<w:pStyle w:val="Quotations"/>'),
@@ -690,8 +695,13 @@ describe('shapes of Word markup the reader takes in', () => {
     it('DOCE-IMPORT-2.2 keeps the level of a paragraph style based on a paragraph level', async () => {
       const result = await read({
         styles:
-          styled('ParagraphLevel2', 'Paragraph Level 2') +
-          styled('Scoped2', 'Scoped level 2', 'paragraph', '<w:basedOn w:val="ParagraphLevel2"/>'),
+          styleDefinition('ParagraphLevel2', 'Paragraph Level 2') +
+          styleDefinition(
+            'Scoped2',
+            'Scoped level 2',
+            'paragraph',
+            '<w:basedOn w:val="ParagraphLevel2"/>',
+          ),
         body: paragraph(run('Deeper'), '<w:pStyle w:val="Scoped2"/>'),
       });
       expect(blocks(result)).toEqual([

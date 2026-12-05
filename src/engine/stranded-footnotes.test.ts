@@ -46,7 +46,8 @@ function footnotesOf(doc: Node | null) {
 // the first: the join replaces the paragraph's text without Ada's marker.
 function strandedNote() {
   const room = editingRoom(start(), ['ada', 'grace']);
-  const [ada, grace] = room.readers as [HeadlessEditor, HeadlessEditor];
+  const ada = expectPresent(room.readers[0]);
+  const grace = expectPresent(room.readers[1]);
   caretAt(ada, 'acknowledges');
   runOn(ada, insertFootnote());
   ada.dispatch(ada.state.tr.insertText('Ada note text'));

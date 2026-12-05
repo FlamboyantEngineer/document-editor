@@ -1,4 +1,4 @@
-import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import type { Attrs, Node as ProseMirrorNode } from 'prosemirror-model';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { installFakeCanvas } from '../../test/canvas-fixtures.js';
 import { documentSchema } from '../../test/document-markup.js';
@@ -7,13 +7,13 @@ import { textWidth } from './metrics.js';
 import { createTextLayout, type TextLayoutOptions } from './text-layout.js';
 import { fontString } from './typography.js';
 
-const mark = (name: string, attrs?: Record<string, unknown>) => {
+const mark = (name: string, attrs?: Attrs) => {
   const made = documentSchema.marks[name]?.create(attrs);
   if (!made) throw new Error(`schema has no ${name} mark`);
   return made;
 };
 
-function create(type: string, children: ProseMirrorNode[], attrs?: Record<string, unknown>) {
+function create(type: string, children: ProseMirrorNode[], attrs?: Attrs) {
   const node = documentSchema.nodes[type]?.create(attrs ?? null, children);
   if (!node) throw new Error(`schema has no ${type}`);
   return node;
@@ -157,6 +157,8 @@ const plain = (text: string) => documentSchema.text(text);
 
 const width = (label: string) => laid(create('table_caption', []), {}, label).lines[0]?.width ?? 0;
 
+const plainText = (text: string) => documentSchema.text(text);
+
 describe('line widths', () => {
   it('DOCE-PAGINATION-9.4 counts the spaces that end a block, as before a hard break', () => {
     for (const align of ['left', 'center', 'right'] as const) {
@@ -171,11 +173,10 @@ describe('line widths', () => {
   });
 
   it('DOCE-PAGINATION-9.4 counts the spaces that end a block across elements in other fonts', () => {
-    const plain = (text: string) => documentSchema.text(text);
     for (const children of [
-      [bold('word '), plain(' ')],
-      [plain('word '), bold(' ')],
-      [plain('word '), italic('  ')],
+      [bold('word '), plainText(' ')],
+      [plainText('word '), bold(' ')],
+      [plainText('word '), italic('  ')],
     ]) {
       const { ending, broken } = atEnd(children);
       expect(ending).toEqual(broken);
@@ -183,23 +184,27 @@ describe('line widths', () => {
   });
 
   it('DOCE-PAGINATION-9.4 counts the tabs that end a block, as before a hard break', () => {
-    const plain = (text: string) => documentSchema.text(text);
     const mention = create('mention', [], { userId: 'u1', label: 'A' });
     for (const [children, width] of [
-      [[plain('abc \t\t ')], 400],
-      [[plain('abc\tdef\t')], 400],
-      [[plain('abc '), bold('\t '), plain('\t')], 400],
-      [[plain('abc\t')], 20],
-      [[plain('abcdef\t')], 25],
+      [[plainText('abc \t\t ')], 400],
+      [[plainText('abc\tdef\t')], 400],
+      [[plainText('abc '), bold('\t '), plainText('\t')], 400],
+      [[plainText('abc\t')], 20],
+      [[plainText('abcdef\t')], 25],
       [[code('abc\t')], 400],
-      [[plain('abc'), code('\t')], 400],
-      [[mention, plain('\t')], 400],
+      [[plainText('abc'), code('\t')], 400],
+      [[mention, plainText('\t')], 400],
     ] as const) {
       const { ending, broken } = atEnd([...children], { width });
       expect(ending).toEqual(broken);
     }
     // The fake Canvas' 3px space places the first tab stop at 24px.
-    expect(atEnd([plain('abc\t')], { width: 60, align: 'left' }).ending).toEqual([0, 24, 0, 'end']);
+    expect(atEnd([plainText('abc\t')], { width: 60, align: 'left' }).ending).toEqual([
+      0,
+      24,
+      0,
+      'end',
+    ]);
   });
 
   it('DOCE-PAGINATION-9.1 counts the spaces a label ends an empty caption with', () => {

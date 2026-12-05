@@ -1,6 +1,7 @@
 import type { Node } from 'prosemirror-model';
 import { type Command, EditorState, TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
+import { decorationAttrs } from '../../test/decorations.js';
 import { documentSchema } from '../../test/document-markup.js';
 import { note, text } from '../../test/footnote-fixtures.js';
 import { expectPresent } from '../../test/narrowing.js';
@@ -11,6 +12,8 @@ import {
   type TemplateFile,
   writeDocumentFile,
 } from '../model/index.js';
+import { isString } from '../utils/value-guards.js';
+import { specValue } from './decoration-spec.js';
 import {
   createDocumentSections,
   documentSectionsKey,
@@ -99,7 +102,7 @@ const headers = (value: EditorState) => {
 
 const widgets = (current: EditorState) =>
   (documentSectionsKey.getState(current)?.find() ?? []).filter((decoration) =>
-    String((decoration.spec as { key?: string }).key ?? '').startsWith('placeholder'),
+    String(specValue(decoration, 'key', isString) ?? '').startsWith('placeholder'),
   );
 
 const height = (style = '') => Number(/--doc-page-height: ([\d.]+)px/.exec(style)?.[1]);
@@ -120,10 +123,7 @@ describe('section scopes', () => {
     const set = expectPresent(documentSectionsKey.getState(state));
     const found = set.find();
     expect(found).toHaveLength(2);
-    const attrs = found.map(
-      (decoration) =>
-        (decoration as unknown as { type: { attrs: Record<string, string> } }).type.attrs,
-    );
+    const attrs = found.map((decoration) => decorationAttrs(decoration));
     expect(attrs[0]?.contenteditable).toBe('false');
     expect(attrs[1]?.['data-numbering']).toBe('restart');
     expect(attrs[1]?.style).toMatch(/--doc-page-width: [\d.]+px/);

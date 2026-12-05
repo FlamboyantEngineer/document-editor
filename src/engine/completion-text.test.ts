@@ -17,7 +17,7 @@ function stateAt(content: StoredNode[], value: string, offset: number): EditorSt
   return EditorState.create({ doc, selection: TextSelection.create(doc, pos) });
 }
 
-const paragraph = (text: string, attrs?: Record<string, unknown>): StoredNode => {
+const paragraph = (text: string, attrs?: NonNullable<StoredNode['attrs']>): StoredNode => {
   const node: StoredNode = { type: 'paragraph' };
   if (attrs) node.attrs = attrs;
   node.content = [{ type: 'text', text }];
