@@ -4,6 +4,7 @@ import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type HeadlessEditor, headlessEditor, readFixture } from '../../test/collab-fixtures.js';
+import { appendElement } from '../../test/elements.js';
 import { documentWithRegions } from '../../test/pages-fixtures.js';
 import { selectBody } from '../engine/editing-commands.js';
 import { createPresence, listPeers, presenceKey } from '../engine/presence.js';
@@ -369,7 +370,7 @@ describe('awareness presence', () => {
       vi.advanceTimersByTime(1500);
       await settle();
       expect(listPeers(b.state)[0]?.status).toBe('idle');
-      const elsewhere = document.body.appendChild(document.createElement('aside'));
+      const elsewhere = appendElement(document.body, 'aside');
       elsewhere.dispatchEvent(new WheelEvent('wheel', { bubbles: true }));
       elsewhere.remove();
       await settle();
