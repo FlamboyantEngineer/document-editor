@@ -140,7 +140,7 @@ describe('DOCE-PAGINATION-12.8 document font registrations', () => {
     expect(shared.drawnFamily('Reading')).toBe('Reading');
     expect(alias).not.toBe('Reading');
     const files = (family: string) =>
-      [...faces].filter((face) => face.family === family).map((face) => face.bytes);
+      [...faces].flatMap((face) => (face.family === family ? [face.bytes] : []));
     expect(files('Reading')).toEqual([first.bytes, last.bytes]);
     expect(files(alias)).toEqual([last.bytes, first.bytes]);
     original.release();
