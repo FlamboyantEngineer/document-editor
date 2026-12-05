@@ -2,8 +2,8 @@ import * as Y from '@y/y';
 import * as delta from 'lib0/delta';
 import type { Node } from 'prosemirror-model';
 import { COLUMN_ATTR, columnOfCell } from '../model/table-columns.js';
-import { isNumber, isObject } from '../utils/value-guards.js';
-import { type AnyDelta, deltaToNode } from './delta.js';
+import { type Fields, isFields, isNumber, requireDefined } from '../utils/value-guards.js';
+import { deltaToNode } from './delta.js';
 import { flowBlocksOf, unitAt } from './flow.js';
 import { indexItems, type ItemIndex } from './guard-items.js';
 import { isFlowContainer, isWrapper } from './room-layout.js';
@@ -52,7 +52,7 @@ function lastBefore<T>(
 
 function childrenOf(type: Y.Type): Y.Type[] {
   const children: Y.Type[] = [];
-  const value = type.toDelta() as unknown as AnyDelta;
+  const value = type.toDelta();
   for (let op = value.children.start; op !== null; op = op.next) {
     if (!delta.$insertOp.check(op)) continue;
     for (const child of op.insert as unknown[]) {
@@ -64,7 +64,7 @@ function childrenOf(type: Y.Type): Y.Type[] {
 }
 
 // A tree place: a node's children are its shared type's, where inline text counts a character each.
-function treeSegments(node: Node): { segments: Segment[]; ySize: number } {
+function treeSegments(node: Node) {
   const segments: Segment[] = [];
   let ySize = 0;
   node.forEach((child, offset) => {
@@ -102,17 +102,18 @@ function rowNested({ node, type, start }: Visit): Nested[] | null {
   node.forEach((cell, offset) => {
     const shared = byColumn.get(columnOfCell(cell)) ?? [];
     const at = start + offset + 1;
-    if (shared.length === 1) nested.push({ node: cell, type: shared[0] as Y.Type, start: at });
+    const [only] = shared;
+    if (only && shared.length === 1) nested.push({ node: cell, type: only, start: at });
     if (shared.length < 2) return;
     const read = shared.map((each) =>
-      deltaToNode(cell.type.schema, each.toDelta({ deep: true }) as unknown as AnyDelta, {
+      deltaToNode(cell.type.schema, each.toDelta({ deep: true }), {
         shared: () => each,
       }),
     );
     readPieces(read, at).forEach((piece, index) =>
       nested.push({
         node: cell.type.create(cell.attrs, piece.blocks),
-        type: shared[piece.cell] as Y.Type,
+        type: requireDefined(shared[piece.cell], 'the piece cell'),
         start: piece.start,
         own: piece.own,
         continues: index > 0,
@@ -224,25 +225,24 @@ type Named = { place: Place | undefined; index: number };
 
 // The index a relative position names, found from a flow's item index when it can be, and from Yjs
 // otherwise.
-function resolveNamed(doc: Y.Doc, byType: ReadonlyMap<Y.Type, Place>, value: object): Named | null {
-  const id = (value as { item?: { client?: unknown; clock?: unknown } }).item;
-  if (id && isNumber(id.client) && isNumber(id.clock)) {
+function resolveNamed(doc: Y.Doc, byType: ReadonlyMap<Y.Type, Place>, value: Fields): Named | null {
+  const { item: id, assoc } = value;
+  if (isFields(id) && isNumber(id.client) && isNumber(id.clock)) {
     if (doc.store.getClock(id.client) <= id.clock) return null;
     const item = doc.store.getItem(Y.createID(id.client, id.clock));
-    const place = item instanceof Y.Item ? byType.get(item.parent as Y.Type) : undefined;
-    const assoc = (value as { assoc?: unknown }).assoc;
-    const index = place?.items?.indexOf(
-      item as Y.Item,
-      id.clock - item.id.clock,
-      isNumber(assoc) ? assoc : 0,
-    );
-    if (index !== undefined) return { place, index };
+    if (item instanceof Y.Item && item.parent instanceof Y.Type) {
+      const place = byType.get(item.parent);
+      const at = isNumber(assoc) ? assoc : 0;
+      const index = place?.items?.indexOf(item, id.clock - item.id.clock, at);
+      if (place && index !== undefined) return { place, index };
+    }
   }
   const absolute = Y.createAbsolutePositionFromRelativePosition(
     Y.createRelativePositionFromJSON(value),
     doc,
   );
-  return absolute && { place: byType.get(absolute.type as Y.Type), index: absolute.index };
+  const place = absolute?.type instanceof Y.Type ? byType.get(absolute.type) : undefined;
+  return absolute && { place, index: absolute.index };
 }
 
 // The place of a position and its index in that place's shared type, or null outside the document.
@@ -279,14 +279,14 @@ export function createGuardPositions(root: Y.Type, doc: Node) {
   const { ordered, byType } = buildPlaces(root, doc);
   const indexAt = (pos: number, assoc = 0) => placeIndexAt(ordered, { pos, assoc, doc });
   // The index a relative position names, read once for each position.
-  const resolved = new WeakMap<object, Named | null>();
-  const named = (value: object) => {
+  const resolved = new WeakMap<Fields, Named | null>();
+  const named = (value: Fields) => {
     if (!resolved.has(value)) resolved.set(value, resolveNamed(root.doc as Y.Doc, byType, value));
     return resolved.get(value) ?? null;
   };
   // The place a relative position in JSON names, or null where it names none.
   const placeOf = (value: unknown) => {
-    if (!root.doc || !isObject(value)) return null;
+    if (!root.doc || !isFields(value)) return null;
     try {
       return named(value) ?? null;
     } catch {
@@ -307,10 +307,9 @@ export function createGuardPositions(root: Y.Type, doc: Node) {
     /** Whether the unit at `pos` lies in a stretch the relative positions `from` and `to` name. */
     isWithin(pos: number, { from, to }: { from: unknown; to: unknown }): boolean {
       const found = indexAt(pos);
-      if (!found || !root.doc || [from, to].some((each) => typeof each !== 'object' || !each))
-        return false;
+      if (!found || !root.doc || !isFields(from) || !isFields(to)) return false;
       try {
-        const [start, end] = [named(from as object), named(to as object)];
+        const [start, end] = [named(from), named(to)];
         return (
           start?.place === found.place &&
           end?.place === found.place &&
@@ -323,8 +322,11 @@ export function createGuardPositions(root: Y.Type, doc: Node) {
     },
     /** The item and offset of the unit at `pos`, as a Yjs id; null past its shared type's units. */
     idAt(pos: number): { client: number; clock: number } | null {
-      const relative = toRelativeJSON(pos) as { item?: { client: number; clock: number } };
-      return relative?.item ?? null;
+      const relative = toRelativeJSON(pos);
+      const item = isFields(relative) ? relative.item : undefined;
+      return isFields(item) && isNumber(item.client) && isNumber(item.clock)
+        ? { client: item.client, clock: item.clock }
+        : null;
     },
     /** Whether a relative position in JSON names a place from that of `from` to that of `to`. */
     isBetween(value: unknown, { from, to }: { from: number; to: number }): boolean {
@@ -340,7 +342,7 @@ export function createGuardPositions(root: Y.Type, doc: Node) {
     },
     /** Whether a relative position in JSON names the place of `pos` in the shared content. */
     isAt(value: unknown, pos: number): boolean {
-      const assoc = (value as { assoc?: unknown } | null)?.assoc;
+      const assoc = isFields(value) ? value.assoc : undefined;
       const [absolute, found] = [placeOf(value), indexAt(pos, isNumber(assoc) ? assoc : 0)];
       return (
         !!absolute && !!found && absolute.place === found.place && absolute.index === found.index

@@ -12,7 +12,7 @@ import type { NodeType, Schema } from 'prosemirror-model';
 import { FRAGMENT_RULES } from '../model/pagination/fragments.js';
 import { COLUMN_ATTR, COLUMNS_ATTR } from '../model/table-columns.js';
 import { type Fields, isFields, isObject, isString } from '../utils/value-guards.js';
-import { type AnyDelta, isWholeRecordAttr, keyedAttrOf } from './delta.js';
+import { isWholeRecordAttr, keyedAttrOf } from './delta.js';
 import { isGuardFormatRecord, isGuardProposalMark } from './guard-format.js';
 import { IN_KEY, isWrapper, MARKER, TYPE_KEY } from './room-layout.js';
 import type { RoomScope } from './room-scope.js';
@@ -182,7 +182,7 @@ function hasKnownAttrs(type: Type, node: NodeType, options: ShapeOptions): boole
 
 // Whether a type the change inserted, or the root, holds known content, read whole.
 function hasKnownChildren(type: Type, options: ShapeOptions): boolean {
-  const value = type.toDelta() as unknown as AnyDelta;
+  const value = type.toDelta();
   for (let op = value.children.start; op !== null; op = op.next) {
     if (!$insertOp.check(op) && !$textOp.check(op)) return false;
     if (!hasKnownFormats(op.format, options.schema)) return false;
@@ -199,7 +199,11 @@ function hasKnownContent(type: Type, options: ShapeOptions): boolean {
   const node = nodeTypeOf(type, options);
   if (!node || !hasKnownAttrs(type, node, options)) return false;
   const { fresh } = options;
-  if (fresh && type._item && !fresh.get(type._item.parent as Type)?.includes(type._item))
+  if (
+    fresh &&
+    type._item &&
+    (!(type._item.parent instanceof Type) || !fresh.get(type._item.parent)?.includes(type._item))
+  )
     return (fresh.get(type) ?? []).every((item) => isKnownItem(item, options));
   return hasKnownChildren(type, options);
 }
@@ -258,8 +262,12 @@ function placedCells(transaction: Transaction): Type[] {
     if (!(struct instanceof Item) || struct.deleted) return;
     if (struct.content instanceof ContentType && isCell(struct.content.type))
       cells.push(struct.content.type);
-    else if (struct.parentSub === COLUMN_ATTR && isCell(struct.parent as Type))
-      cells.push(struct.parent as Type);
+    else if (
+      struct.parentSub === COLUMN_ATTR &&
+      struct.parent instanceof Type &&
+      isCell(struct.parent)
+    )
+      cells.push(struct.parent);
   });
   return cells;
 }
@@ -271,14 +279,20 @@ export function hasGuardedShape(
 ): boolean {
   if (!options.scopes.every(hasKnownMetadata)) return false;
   const fresh = new Map<Type, Item[]>();
+  // An item without a type to hold it cannot be read: the change is refused.
+  let unplaced = false;
   iterateStructsByIdSet(transaction, transaction.insertSet, (struct) => {
     // An attribute is an item too; the type's attributes are read whole.
     if (!(struct instanceof Item) || struct.deleted || struct.parentSub !== null) return;
-    const parent = struct.parent as Type;
-    const items = fresh.get(parent);
+    if (!(struct.parent instanceof Type)) {
+      unplaced = true;
+      return;
+    }
+    const items = fresh.get(struct.parent);
     if (items) items.push(struct);
-    else fresh.set(parent, [struct]);
+    else fresh.set(struct.parent, [struct]);
   });
+  if (unplaced) return false;
   for (const type of transaction.changed.keys()) {
     let root = type;
     while (root.parent) root = root.parent;

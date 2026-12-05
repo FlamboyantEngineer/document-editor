@@ -8,7 +8,7 @@ import * as delta from 'lib0/delta';
 import { Fragment, type Node, type Schema, Slice } from 'prosemirror-model';
 import { ReplaceStep, type Transform } from 'prosemirror-transform';
 import { diffFragments } from '../utils/fragment-diff.js';
-import { isObject, requireDefined } from '../utils/value-guards.js';
+import { isFields, isObject, requireDefined } from '../utils/value-guards.js';
 import {
   type AnyDelta,
   contentToDelta,
@@ -23,8 +23,6 @@ import { insertedContent, positionOfUnit, replayFormat } from './replay-steps.js
 import { isFlowContainer } from './room-layout.js';
 import { tablesOf } from './table-diff.js';
 import { readTable, replayTable, tablePosition } from './table-replay.js';
-
-type AttrOp = { key: string; value?: unknown };
 
 // Where a replay works: the transform, and the node at `at` (-1 for the document). A strict
 // replay, as a guard's, places content exactly as the shared document holds it, and throws where
@@ -95,7 +93,8 @@ function snap(content: Fragment, pos: number, forward: boolean): number {
 // without keys is the attribute's default, null. Entries are rebuilt rather than assigned, so a key
 // such as `__proto__` is a key like any other.
 function replayKey(tr: Transform, name: { attr: string; key: string }, value: unknown): void {
-  const held = Object.entries((tr.doc.attrs[name.attr] as Record<string, unknown> | null) ?? {});
+  const stored: unknown = tr.doc.attrs[name.attr];
+  const held = Object.entries(isFields(stored) ? stored : {});
   const entries = held.flatMap(([key, text]) =>
     key !== name.key ? [[key, text] as const] : value === undefined ? [] : [[key, value] as const],
   );
@@ -105,18 +104,19 @@ function replayKey(tr: Transform, name: { attr: string; key: string }, value: un
 }
 
 function replayAttrs(place: Place, change: AnyDelta): void {
-  for (const op of change.attrs as Iterable<AttrOp>) {
+  for (const op of change.attrs) {
     const set = delta.$setAttrOp.check(op);
+    const key = String(op.key);
     // A record held whole is read as nothing (DOCE-COLLAB-6.9), so it is replayed as nothing.
-    if (place.at < 0 && isWholeRecordAttr(op.key)) continue;
-    const keyed = place.at < 0 ? keyedAttrOf(op.key) : null;
+    if (place.at < 0 && isWholeRecordAttr(key)) continue;
+    const keyed = place.at < 0 ? keyedAttrOf(key) : null;
     if (keyed) {
       replayKey(place.tr, keyed, set ? op.value : undefined);
       continue;
     }
-    const value = set ? op.value : nodeAt(place).type.spec.attrs?.[op.key]?.default;
-    if (place.at < 0) place.tr.setDocAttribute(op.key, value);
-    else place.tr.setNodeAttribute(place.at, op.key, value);
+    const value = set ? op.value : nodeAt(place).type.spec.attrs?.[key]?.default;
+    if (place.at < 0) place.tr.setDocAttribute(key, value);
+    else place.tr.setNodeAttribute(place.at, key, value);
   }
 }
 
@@ -224,7 +224,7 @@ function replaceRun(
   for (let count = 0; count < run.added; count += 1) {
     const shared = sharedChild(place.shared, run.index + count);
     if (!shared) throw new Error('The shared document lost a block it replaced.');
-    const value = shared.toDelta({ deep: true }) as unknown as AnyDelta;
+    const value = shared.toDelta({ deep: true });
     added.push(deltaToNode(place.schema, value, { shared: () => shared }));
   }
   const slice = new Slice(Fragment.from(added), 0, 0);
