@@ -84,10 +84,10 @@ export function captionParagraph(node: StoredNode, kind: CaptionKind, writing: W
 }
 
 /** The sides each table rule draws, as stored on the table (`border`). */
-const RULED_SIDES: Readonly<Record<string, readonly string[]>> = {
-  'table-border-none': [],
-  'table-border-horizontal': ['top', 'bottom', 'insideH'],
-};
+const RULED_SIDES = new Map<string, readonly string[]>([
+  ['table-border-none', []],
+  ['table-border-horizontal', ['top', 'bottom', 'insideH']],
+]);
 
 const SIDES = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'] as const;
 
@@ -100,7 +100,7 @@ function tableBorders(node: StoredNode, writing: Writing): string {
   // A border's width is in eighths of a point, from a quarter point.
   const size = Math.max(2, Math.round((width / 20) * 8));
   const color = toWordColor(border?.color) ?? '334155';
-  const drawn = RULED_SIDES[rule] ?? SIDES;
+  const drawn = RULED_SIDES.get(rule) ?? SIDES;
   const side = (name: string) =>
     drawn.includes(name)
       ? `<w:${name} w:val="single" w:sz="${String(size)}" w:space="0" w:color="${color}"/>`
@@ -137,14 +137,17 @@ interface Placing {
   readonly merged: Map<number, { columns: number; remaining: number }>;
 }
 
-const VERTICAL: Readonly<Record<string, string>> = {
-  top: 'top',
-  middle: 'center',
-  bottom: 'bottom',
-};
+const VERTICAL = new Map<string, string>([
+  ['top', 'top'],
+  ['middle', 'center'],
+  ['bottom', 'bottom'],
+]);
 
 /** The alignments a cell sets on its paragraphs; left is the paragraphs' own. */
-const ACROSS: Readonly<Record<string, string>> = { center: 'center', right: 'right' };
+const ACROSS = new Map<string, string>([
+  ['center', 'center'],
+  ['right', 'right'],
+]);
 
 // A cell's properties: its width, spans, background and vertical alignment, in the middle when
 // it sets none, as in the editor.
@@ -155,7 +158,7 @@ function cellProperties(cell: StoredNode, column: number, placing: Placing): str
   const fill =
     toWordColor(cell.attrs?.background) ??
     (header ? toWordColor(placing.writing.counting.styles.table?.header?.background) : null);
-  const vertical = VERTICAL[text(cell.attrs?.verticalAlign) || 'middle'];
+  const vertical = VERTICAL.get(text(cell.attrs?.verticalAlign) || 'middle');
   return [
     cellWidth(placing.grid, column, columns),
     columns > 1 ? `<w:gridSpan w:val="${String(columns)}"/>` : '',
@@ -174,7 +177,7 @@ function cellBlocks(cell: StoredNode, column: number, placing: Placing): string 
     .reduce((sum, value) => sum + value, 0);
   const writing = { ...placing.writing, paragraphStyle, textWidth: width || undefined };
   let body = placing.blocks(cell.content, writing) || paragraph('', '', paragraphStyle);
-  const across = ACROSS[text(cell.attrs?.align)];
+  const across = ACROSS.get(text(cell.attrs?.align));
   if (across) body = alignParagraphs(body, across);
   const color = toWordColor(cell.attrs?.color);
   return color ? colorRuns(body, color) : body;

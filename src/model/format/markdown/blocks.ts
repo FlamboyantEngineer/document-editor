@@ -68,29 +68,40 @@ const paragraphOf = (node: StoredNode, writing: Writing) =>
 
 // The writers of the blocks a document holds, by stored type; a block of another type writes its
 // content's blocks, and one without content is left out.
-const BLOCKS: Readonly<Record<string, (node: StoredNode, writing: Writing) => string | null>> = {
-  paragraph: paragraphOf,
-  heading: (node, writing) => {
-    const level = Math.min(6, Math.max(1, Number(node.attrs?.level) || 1));
-    const content = inlines(node.content, { ...writing, inHeading: true });
-    return `${'#'.repeat(level)} ${escapeHeadingEnd(content)}`;
-  },
-  blockquote: (node, writing) =>
-    prefixed(blocks(node.content, writing).join('\n\n'), ['> ', '> ', '>']),
-  codeBlock: (node, writing) =>
-    captioned(
-      fenced(inlineText(storedBodyOf(node)), node.attrs?.language),
-      captionLine(node, writing),
-    ),
-  linkedCode: (node) => fenced(text(node.attrs?.code), node.attrs?.language),
-  mathBlock: (node) => `$$\n${storedMathSource(node)}\n$$`,
-  table: (node, writing) => tableOf(node, writing, blocks),
-  figure: figureOf,
-  rule: () => '---',
-  pageBreak: () => null,
-  contents: (node, writing) =>
-    node.attrs?.kind === 'abbreviations' ? abbreviationTable(writing.abbreviations()) : null,
-};
+const BLOCKS = new Map<string, (node: StoredNode, writing: Writing) => string | null>([
+  ['paragraph', paragraphOf],
+  [
+    'heading',
+    (node, writing) => {
+      const level = Math.min(6, Math.max(1, Number(node.attrs?.level) || 1));
+      const content = inlines(node.content, { ...writing, inHeading: true });
+      return `${'#'.repeat(level)} ${escapeHeadingEnd(content)}`;
+    },
+  ],
+  [
+    'blockquote',
+    (node, writing) => prefixed(blocks(node.content, writing).join('\n\n'), ['> ', '> ', '>']),
+  ],
+  [
+    'codeBlock',
+    (node, writing) =>
+      captioned(
+        fenced(inlineText(storedBodyOf(node)), node.attrs?.language),
+        captionLine(node, writing),
+      ),
+  ],
+  ['linkedCode', (node) => fenced(text(node.attrs?.code), node.attrs?.language)],
+  ['mathBlock', (node) => `$$\n${storedMathSource(node)}\n$$`],
+  ['table', (node, writing) => tableOf(node, writing, blocks)],
+  ['figure', figureOf],
+  ['rule', () => '---'],
+  ['pageBreak', () => null],
+  [
+    'contents',
+    (node, writing) =>
+      node.attrs?.kind === 'abbreviations' ? abbreviationTable(writing.abbreviations()) : null,
+  ],
+]);
 
 /** A run of blocks, keeping adjacent lists separate by alternating their marker. */
 export function blocks(content: readonly StoredNode[] | undefined, writing: Writing): string[] {
@@ -99,7 +110,7 @@ export function blocks(content: readonly StoredNode[] | undefined, writing: Writ
   for (const node of keptContent(content, writing.suggestions)) {
     const list = node.type === 'bulletList' || node.type === 'orderedList';
     const alternate: boolean = list && previousList === node.type;
-    const write = BLOCKS[node.type];
+    const write = BLOCKS.get(node.type);
     const block = list
       ? listOf(node, writing, alternate)
       : write

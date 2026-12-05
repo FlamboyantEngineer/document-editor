@@ -32,15 +32,15 @@ const blockNumberList = {
   columnBorder: ['--de-column-border', { px: 1 }],
 } as const satisfies Record<BlockNumberName, readonly [string, BlockLength]>;
 
-const pxPerUnit: Readonly<Record<string, number>> = {
-  px: 1,
-  pt: 96 / 72,
-  pc: 16,
-  in: 96,
-  cm: 96 / 2.54,
-  mm: 96 / 25.4,
-  q: 96 / 101.6,
-};
+const pxPerUnit = new Map<string, number>([
+  ['px', 1],
+  ['pt', 96 / 72],
+  ['pc', 16],
+  ['in', 96],
+  ['cm', 96 / 2.54],
+  ['mm', 96 / 25.4],
+  ['q', 96 / 101.6],
+]);
 
 // A length as the stylesheet is given it: an `em` length in the scope's paragraph size, as the
 // engine counts it, not in the font size of the box it is drawn on, such as code's.
@@ -68,7 +68,7 @@ export function parseBlockLength(text: unknown): BlockLength | null {
   if (!match || !unit) return null;
   const amount = Number(match[1]);
   if (unit === 'em') return { em: amount };
-  return { px: amount * (pxPerUnit[unit] ?? 1) };
+  return { px: amount * (pxPerUnit.get(unit) ?? 1) };
 }
 
 /** A stated length in CSS pixels, at a block font size of `em`. */

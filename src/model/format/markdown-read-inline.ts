@@ -38,11 +38,11 @@ const HTML_MARKS: ReadonlyMap<string, StoredMark> = new Map([
   ['code', { type: 'code' }],
 ]);
 
-const FORMATS: Readonly<Record<string, StoredMark>> = {
-  em_open: { type: 'italic' },
-  strong_open: { type: 'bold' },
-  s_open: { type: 'strike' },
-};
+const FORMATS = new Map<string, StoredMark>([
+  ['em_open', { type: 'italic' }],
+  ['strong_open', { type: 'bold' }],
+  ['s_open', { type: 'strike' }],
+]);
 
 const TAG = /^<(\/?)([a-zA-Z][\w-]*)[^>]*>$/;
 
@@ -187,7 +187,7 @@ export function readInline(
   let current = marks;
   const out: StoredNode[] = [];
   tokens.forEach((token, index) => {
-    const format = FORMATS[token.type];
+    const format = FORMATS.get(token.type);
     const tagMark = HTML_MARKS.get(tagOf(token)?.name ?? '');
     const closing = pairs.get(index);
     if (format || token.type === 'link_open' || (tagMark && closing !== undefined)) {

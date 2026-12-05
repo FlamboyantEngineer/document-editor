@@ -608,7 +608,7 @@ describe('script blocks', () => {
 
   it('DOCE-HOST-1.11 DOCE-OBJECTS-4.2 renders what a host macro returns, and reports a failing or refused macro, keeping the output', async () => {
     // The host's own catalog, reached only through its runner: one macro it allows, one it refuses.
-    const catalog: Record<string, () => string> = { reviewers: () => 'Ada, Grace' };
+    const catalog = new Map<string, () => string>([['reviewers', () => 'Ada, Grace']]);
     const allowed = new Set(['reviewers']);
     let fails = false;
     const host = createMemoryHost({
@@ -616,7 +616,7 @@ describe('script blocks', () => {
         const name = /^macro\("(\w+)"\)$/.exec(source)?.[1] ?? '';
         if (!allowed.has(name)) throw new Error(`Macro ${name} is not allowed`);
         if (fails) throw new Error(`Macro ${name} failed`);
-        const text = catalog[name]?.() ?? '';
+        const text = catalog.get(name)?.() ?? '';
         return [{ type: 'paragraph', content: [{ type: 'text', text }] }];
       },
     });

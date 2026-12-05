@@ -34,18 +34,18 @@ const unknown = (): never => {
 };
 
 // Characters LaTeX gives a meaning of its own, written so they stand for themselves.
-const ESCAPES: Readonly<Record<string, string>> = {
-  '\\': String.raw`\backslash `,
-  '{': String.raw`\{`,
-  '}': String.raw`\}`,
-  '#': String.raw`\#`,
-  $: String.raw`\$`,
-  '%': String.raw`\%`,
-  '&': String.raw`\&`,
-  _: String.raw`\_`,
-  '^': String.raw`\hat{}`,
-  '~': String.raw`\sim `,
-};
+const ESCAPES = new Map<string, string>([
+  ['\\', String.raw`\backslash `],
+  ['{', String.raw`\{`],
+  ['}', String.raw`\}`],
+  ['#', String.raw`\#`],
+  ['$', String.raw`\$`],
+  ['%', String.raw`\%`],
+  ['&', String.raw`\&`],
+  ['_', String.raw`\_`],
+  ['^', String.raw`\hat{}`],
+  ['~', String.raw`\sim `],
+]);
 
 // A mathematical letter or digit (U+1D400 to U+1D7FF) as its plain form, which LaTeX styles itself.
 const plainLetter = (character: string) => {
@@ -87,7 +87,7 @@ function runLatex(run: XmlElement): string {
   const latex = join(
     Array.from(text).map((character) => {
       const plain = plainLetter(character);
-      return MATH_SYMBOLS[plain] ?? ESCAPES[plain] ?? (/\s/.test(plain) ? '' : plain);
+      return MATH_SYMBOLS[plain] ?? ESCAPES.get(plain) ?? (/\s/.test(plain) ? '' : plain);
     }),
   );
   const style = childValue(rPr, 'm:sty', 'm:val');

@@ -158,15 +158,15 @@ export interface ObjectLabels {
   readonly layout: string;
 }
 
-const CONTENTS_KINDS: Readonly<Record<string, string>> = {
-  toc: 'Table of contents',
-  figures: 'List of figures',
-  tables: 'List of tables',
-  codeBlocks: 'List of code',
-  equations: 'List of equations',
-  references: 'List of references',
-  abbreviations: 'List of abbreviations',
-};
+const CONTENTS_KINDS = new Map<string, string>([
+  ['toc', 'Table of contents'],
+  ['figures', 'List of figures'],
+  ['tables', 'List of tables'],
+  ['codeBlocks', 'List of code'],
+  ['equations', 'List of equations'],
+  ['references', 'List of references'],
+  ['abbreviations', 'List of abbreviations'],
+]);
 
 const CODE_STATUS = {
   loading: 'Loading the code…',
@@ -262,7 +262,7 @@ export const DEFAULT_OBJECT_LABELS: ObjectLabels = {
   alignRight: 'Right',
   alignFit: 'Page width',
   contents: 'List of contents',
-  contentsKind: (kind) => CONTENTS_KINDS[kind] ?? kind,
+  contentsKind: (kind) => CONTENTS_KINDS.get(kind) ?? kind,
   contentsDepth: 'Depth',
   contentsGroups: 'Reference types',
   depthLevel: (depth) => (depth === 1 ? 'Heading 1' : `Headings 1 to ${String(depth)}`),

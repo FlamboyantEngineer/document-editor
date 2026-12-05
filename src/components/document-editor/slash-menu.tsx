@@ -69,12 +69,12 @@ export interface SlashMenuOptions {
 }
 
 // The text styles with a glyph of their own; the others draw the text style glyph.
-const STYLE_ICONS: Readonly<Record<string, IconSource>> = {
-  paragraph: ParagraphGlyph,
-  'heading-1': Heading1Glyph,
-  'heading-2': Heading2Glyph,
-  'heading-3': Heading3Glyph,
-};
+const STYLE_ICONS = new Map<string, IconSource>([
+  ['paragraph', ParagraphGlyph],
+  ['heading-1', Heading1Glyph],
+  ['heading-2', Heading2Glyph],
+  ['heading-3', Heading3Glyph],
+]);
 
 const TABLE: Parameters<typeof insertTable>[0] = { rows: 3, columns: 3 };
 
@@ -129,7 +129,7 @@ function builtInSlashItems(
   }).map(({ id, label, command }): SlashMenuItem => ({
     id,
     label,
-    icon: STYLE_ICONS[id] ?? FontSizeGlyph,
+    icon: STYLE_ICONS.get(id) ?? FontSizeGlyph,
     group: names.text,
     run: (current) => current.run(command),
     isEnabled: (current) => current.canRun(command),

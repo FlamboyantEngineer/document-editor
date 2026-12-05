@@ -32,40 +32,65 @@ type Check = (value: unknown, keyword: unknown, schema: Schema, root: Schema) =>
 const asSchemas = (value: unknown) => value as readonly Schema[];
 const asRecord = (value: unknown) => value as Readonly<Record<string, unknown>>;
 
-const KEYWORDS: Readonly<Record<string, Check>> = {
-  type: (value, type) =>
-    (Array.isArray(type) ? type : [type]).some((name: string) => TYPES[name]?.(value) === true),
-  const: (value, constant) => value === constant,
-  enum: (value, values) => (values as readonly unknown[]).includes(value),
-  minimum: (value, minimum) => !isNumber(value) || value >= Number(minimum),
-  minItems: (value, min) => !Array.isArray(value) || value.length >= Number(min),
-  required: (value, names) =>
-    !TYPES.object?.(value) || (names as string[]).every((name) => name in asRecord(value)),
-  properties: (value, properties, _, root) =>
-    !TYPES.object?.(value) ||
-    Object.entries(asRecord(value)).every(
-      ([name, each]) =>
-        !(name in asRecord(properties)) || valid(each, asRecord(properties)[name] as Schema, root),
-    ),
-  additionalProperties: (value, allowed, schema) =>
-    allowed !== false ||
-    !TYPES.object?.(value) ||
-    Object.keys(asRecord(value)).every((name) => name in asRecord(schema.properties ?? {})),
-  items: (value, items, _, root) =>
-    !Array.isArray(value) || value.every((each) => valid(each, items as Schema, root)),
-  oneOf: (value, schemas, _, root) =>
-    asSchemas(schemas).filter((each) => valid(value, each, root)).length === 1,
-  anyOf: (value, schemas, _, root) => asSchemas(schemas).some((each) => valid(value, each, root)),
-  $ref: (value, ref, _, root) => {
-    const name = String(ref).replace('#/$defs/', '');
-    return valid(value, asRecord(root.$defs)[name] as Schema, root);
-  },
-};
+const KEYWORDS = new Map<string, Check>([
+  [
+    'type',
+    (value, type) =>
+      (Array.isArray(type) ? type : [type]).some((name: string) => TYPES[name]?.(value) === true),
+  ],
+  ['const', (value, constant) => value === constant],
+  ['enum', (value, values) => (values as readonly unknown[]).includes(value)],
+  ['minimum', (value, minimum) => !isNumber(value) || value >= Number(minimum)],
+  ['minItems', (value, min) => !Array.isArray(value) || value.length >= Number(min)],
+  [
+    'required',
+    (value, names) =>
+      !TYPES.object?.(value) || (names as string[]).every((name) => name in asRecord(value)),
+  ],
+  [
+    'properties',
+    (value, properties, _, root) =>
+      !TYPES.object?.(value) ||
+      Object.entries(asRecord(value)).every(
+        ([name, each]) =>
+          !(name in asRecord(properties)) ||
+          valid(each, asRecord(properties)[name] as Schema, root),
+      ),
+  ],
+  [
+    'additionalProperties',
+    (value, allowed, schema) =>
+      allowed !== false ||
+      !TYPES.object?.(value) ||
+      Object.keys(asRecord(value)).every((name) => name in asRecord(schema.properties ?? {})),
+  ],
+  [
+    'items',
+    (value, items, _, root) =>
+      !Array.isArray(value) || value.every((each) => valid(each, items as Schema, root)),
+  ],
+  [
+    'oneOf',
+    (value, schemas, _, root) =>
+      asSchemas(schemas).filter((each) => valid(value, each, root)).length === 1,
+  ],
+  [
+    'anyOf',
+    (value, schemas, _, root) => asSchemas(schemas).some((each) => valid(value, each, root)),
+  ],
+  [
+    '$ref',
+    (value, ref, _, root) => {
+      const name = String(ref).replace('#/$defs/', '');
+      return valid(value, asRecord(root.$defs)[name] as Schema, root);
+    },
+  ],
+]);
 
 function valid(value: unknown, schema: Schema, root: Schema = schema): boolean {
   return Object.entries(schema).every(
     ([keyword, argument]) =>
-      ANNOTATIONS.has(keyword) || KEYWORDS[keyword]?.(value, argument, schema, root) === true,
+      ANNOTATIONS.has(keyword) || KEYWORDS.get(keyword)?.(value, argument, schema, root) === true,
   );
 }
 
@@ -118,7 +143,7 @@ const SAMPLE_EDITS = [
 
 describe('automation schemas', () => {
   it('DOCE-AUTOMATION-4.5 uses only the keywords the samples are checked with', () => {
-    const known = new Set([...ANNOTATIONS, ...Object.keys(KEYWORDS)]);
+    const known = new Set([...ANNOTATIONS, ...KEYWORDS.keys()]);
     for (const each of Object.values(AUTOMATION_SCHEMAS)) {
       expect([...keywords(each)].filter((keyword) => !known.has(keyword))).toEqual([]);
     }

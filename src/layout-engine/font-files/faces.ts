@@ -57,12 +57,12 @@ interface Entry {
   readonly covers: (codePoint: number) => boolean;
 }
 
-const keywordWeights: Record<string, number> = {
-  normal: 400,
-  bold: 700,
-  lighter: 100,
-  bolder: 900,
-};
+const keywordWeights = new Map<string, number>([
+  ['normal', 400],
+  ['bold', 700],
+  ['lighter', 100],
+  ['bolder', 900],
+]);
 const sizeAndFamilies = /(?:^|\s)([\d.]+)px(?:\/\S+)?\s+(.+)$/u;
 
 /** A `unicode-range` descriptor as a test of a code point. */
@@ -88,7 +88,7 @@ export function parseFont(font: string): FontRequest | null {
   for (const word of head) {
     if (word === 'italic' || word === 'oblique') italic = true;
     else if (/^\d+$/u.test(word)) weight = Number(word);
-    else if (word in keywordWeights) weight = keywordWeights[word] ?? weight;
+    else if (keywordWeights.has(word)) weight = keywordWeights.get(word) ?? weight;
   }
   const families = splitFontFamilies(list);
   const pixels = Number(size);

@@ -93,15 +93,15 @@ const partsOf = (name: string) => {
 };
 
 // How the base library's shortcut notation names a modifier: Ctrl is Cmd on a Mac.
-const SHOWN_MODIFIERS: Readonly<Record<string, string>> = {
-  Mod: 'Ctrl',
-  Ctrl: 'Ctrl',
-  Control: 'Ctrl',
-  Cmd: 'Meta',
-  Meta: 'Meta',
-  Alt: 'Alt',
-  Shift: 'Shift',
-};
+const SHOWN_MODIFIERS = new Map<string, string>([
+  ['Mod', 'Ctrl'],
+  ['Ctrl', 'Ctrl'],
+  ['Control', 'Ctrl'],
+  ['Cmd', 'Meta'],
+  ['Meta', 'Meta'],
+  ['Alt', 'Alt'],
+  ['Shift', 'Shift'],
+]);
 
 // The order the notation lists modifiers in.
 const MODIFIER_ORDER = ['Ctrl', 'Meta', 'Alt', 'Shift'];
@@ -158,7 +158,7 @@ export function shortcutsOf(state: EditorState): ShortcutTable {
 export function formatShortcut(name: string): string {
   const { key, modifiers } = partsOf(name);
   const shown = MODIFIER_ORDER.filter((modifier) =>
-    [...modifiers].some((each) => SHOWN_MODIFIERS[each] === modifier),
+    [...modifiers].some((each) => SHOWN_MODIFIERS.get(each) === modifier),
   );
   return [...shown, key.length === 1 ? key.toUpperCase() : key].join('+');
 }

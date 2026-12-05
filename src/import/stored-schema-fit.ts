@@ -124,14 +124,14 @@ function allowedMarks(node: StoredNode, parent: NodeType, fitting: Fitting): Sto
 }
 
 // Stored nodes held, with their caption, by a holder in the schema: their parent takes the holder.
-const HOLDERS: Readonly<Record<string, string>> = {
-  table: 'table_figure',
-  codeBlock: 'code_figure',
-};
+const HOLDERS = new Map<string, string>([
+  ['table', 'table_figure'],
+  ['codeBlock', 'code_figure'],
+]);
 
 // The schema type a stored node takes the place of in its parent.
 const placedType = (node: StoredNode, fitting: Fitting): NodeType | undefined => {
-  const holder = HOLDERS[node.type];
+  const holder = HOLDERS.get(node.type);
   return holder ? fitting.schema.nodes[holder] : fitting.types.get(node.type);
 };
 

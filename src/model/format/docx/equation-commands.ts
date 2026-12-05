@@ -133,14 +133,14 @@ const ACCENT_CHARACTERS: Readonly<Record<string, string>> = Object.fromEntries(
     .reverse()
     .map(([character, latex]) => [latex.slice(1), character]),
 );
-const ACCENT_ALIASES: Readonly<Record<string, string>> = {
-  widehat: 'hat',
-  widetilde: 'tilde',
-  overrightarrow: 'vec',
-};
+const ACCENT_ALIASES = new Map<string, string>([
+  ['widehat', 'hat'],
+  ['widetilde', 'tilde'],
+  ['overrightarrow', 'vec'],
+]);
 
 const accent: Command = (parser, name) => {
-  const character = ACCENT_CHARACTERS[ACCENT_ALIASES[name] ?? name] ?? '̂';
+  const character = ACCENT_CHARACTERS[ACCENT_ALIASES.get(name) ?? name] ?? '̂';
   return piece(wrap('acc', arg('e', argument(parser)), val('chr', character)));
 };
 
@@ -203,23 +203,23 @@ const operatorName: Command = (parser) => {
   return functionPieces(parser, parser.raw().trim(), starred);
 };
 
-const FONTS: Readonly<Record<string, MathRunStyle>> = {
-  mathrm: { sty: 'p' },
-  mathup: { sty: 'p' },
-  mathbf: { sty: 'b' },
-  mathit: { sty: 'i' },
-  boldsymbol: { sty: 'bi' },
-  bm: { sty: 'bi' },
-  mathbb: { scr: 'double-struck' },
-  mathcal: { scr: 'script' },
-  mathscr: { scr: 'script' },
-  mathfrak: { scr: 'fraktur' },
-  mathsf: { scr: 'sans-serif' },
-  mathtt: { scr: 'monospace' },
-  mathnormal: {},
-};
+const FONTS = new Map<string, MathRunStyle>([
+  ['mathrm', { sty: 'p' }],
+  ['mathup', { sty: 'p' }],
+  ['mathbf', { sty: 'b' }],
+  ['mathit', { sty: 'i' }],
+  ['boldsymbol', { sty: 'bi' }],
+  ['bm', { sty: 'bi' }],
+  ['mathbb', { scr: 'double-struck' }],
+  ['mathcal', { scr: 'script' }],
+  ['mathscr', { scr: 'script' }],
+  ['mathfrak', { scr: 'fraktur' }],
+  ['mathsf', { scr: 'sans-serif' }],
+  ['mathtt', { scr: 'monospace' }],
+  ['mathnormal', {}],
+]);
 
-const font: Command = (parser, name) => parser.inStyle(FONTS[name] ?? {}).group();
+const font: Command = (parser, name) => parser.inStyle(FONTS.get(name) ?? {}).group();
 
 const text: Command = (parser) => {
   const source = parser
@@ -229,26 +229,26 @@ const text: Command = (parser) => {
   return source ? [{ text: source, style: { nor: true } }] : [];
 };
 
-const NEGATED: Readonly<Record<string, string>> = {
-  '=': '≠',
-  '∈': '∉',
-  '<': '≮',
-  '>': '≯',
-  '≤': '≰',
-  '≥': '≱',
-  '⊂': '⊄',
-  '⊆': '⊈',
-  '≡': '≢',
-  '∼': '≁',
-  '≈': '≉',
-  '∃': '∄',
-};
+const NEGATED = new Map<string, string>([
+  ['=', '≠'],
+  ['∈', '∉'],
+  ['<', '≮'],
+  ['>', '≯'],
+  ['≤', '≰'],
+  ['≥', '≱'],
+  ['⊂', '⊄'],
+  ['⊆', '⊈'],
+  ['≡', '≢'],
+  ['∼', '≁'],
+  ['≈', '≉'],
+  ['∃', '∄'],
+]);
 
 const negated: Command = (parser) => {
   const pieces = parser.group();
   const [first] = pieces;
   if (pieces.length !== 1 || !first || !('text' in first)) return pieces;
-  return [{ text: NEGATED[first.text] ?? `${first.text}̸`, style: first.style }];
+  return [{ text: NEGATED.get(first.text) ?? `${first.text}̸`, style: first.style }];
 };
 
 const nothing: Command = () => [];
@@ -263,8 +263,8 @@ const COMMANDS: Readonly<Record<string, Command>> = {
     functionPieces(parser, name, LIMIT_FUNCTIONS.has(name)),
   ),
   ...each(Object.keys(OPERATOR_CHARACTERS), nary),
-  ...each([...Object.keys(ACCENT_CHARACTERS), ...Object.keys(ACCENT_ALIASES)], accent),
-  ...each(Object.keys(FONTS), font),
+  ...each([...Object.keys(ACCENT_CHARACTERS), ...ACCENT_ALIASES.keys()], accent),
+  ...each([...FONTS.keys()], font),
   ...each(['frac', 'dfrac', 'tfrac', 'cfrac'], fraction),
   ...each(['binom', 'dbinom', 'tbinom'], binomial),
   ...each(['big', 'Big', 'bigg', 'Bigg', 'bigl', 'bigr', 'Bigl', 'Bigr'], sizedDelimiter),

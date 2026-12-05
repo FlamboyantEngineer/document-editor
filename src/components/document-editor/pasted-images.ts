@@ -57,16 +57,16 @@ export function hasPastedText(html: string): boolean {
   return (body.textContent ?? '').trim() !== '';
 }
 
-const extensions: Readonly<Record<string, string>> = {
-  'image/png': 'png',
-  'image/jpeg': 'jpg',
-  'image/gif': 'gif',
-  'image/webp': 'webp',
-  'image/svg+xml': 'svg',
-};
+const extensions = new Map<string, string>([
+  ['image/png', 'png'],
+  ['image/jpeg', 'jpg'],
+  ['image/gif', 'gif'],
+  ['image/webp', 'webp'],
+  ['image/svg+xml', 'svg'],
+]);
 
 const fileOf = (bytes: BlobPart, type: string, index: number) =>
-  new File([bytes], `image-${String(index + 1)}.${extensions[type] ?? 'img'}`, { type });
+  new File([bytes], `image-${String(index + 1)}.${extensions.get(type) ?? 'img'}`, { type });
 
 function decodeDataUri(src: string, index: number): File | null {
   const match = /^data:([^;,]+)((?:;[^;,]*)*),(.*)$/is.exec(src);

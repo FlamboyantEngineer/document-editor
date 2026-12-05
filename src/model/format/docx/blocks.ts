@@ -60,14 +60,17 @@ function mathOf(node: StoredNode, writing: Writing): string {
 }
 
 // Where a figure's layout aligns it and its caption, as Word's justification; none at the start.
-const FIGURE_ALIGNMENT: Readonly<Record<string, string>> = { center: 'center', right: 'right' };
+const FIGURE_ALIGNMENT = new Map<string, string>([
+  ['center', 'center'],
+  ['right', 'right'],
+]);
 
 // A figure as its picture, standing where its layout puts it at its size, or across the text's
 // width when it fills it, with its caption aligned beside it.
 function figureOf(node: StoredNode, writing: Writing): string {
   const settings = writing.counting.styles.figure?.caption;
   const layout = text(node.attrs?.layout);
-  const across = FIGURE_ALIGNMENT[layout];
+  const across = FIGURE_ALIGNMENT.get(layout);
   const written = captionParagraph(node, 'figure', writing);
   const caption = across ? alignParagraphs(written, across) : written;
   const picture = pictureRun(node, writing, { fill: layout === 'fit-page-width' });
@@ -76,33 +79,38 @@ function figureOf(node: StoredNode, writing: Writing): string {
   return settings?.placement === 'above' ? caption + figure : figure + caption;
 }
 
-const BLOCKS: Readonly<Record<string, (node: StoredNode, writing: Writing) => string>> = {
-  paragraph: writeParagraph,
-  heading: writeHeading,
-  bulletList: (node, writing) => writeList(node, writing, { blocks: writeBlocks, depth: 0 }),
-  orderedList: (node, writing) => writeList(node, writing, { blocks: writeBlocks, depth: 0 }),
-  blockquote: quoteOf,
-  codeBlock: (node, writing) => codeOf(inlineText(storedBodyOf(node)), node, writing),
-  linkedCode: (node, writing) => codeOf(text(node.attrs?.code), node, writing),
-  mathBlock: mathOf,
-  table: (node, writing) => writeTable(node, writing, writeBlocks),
-  figure: figureOf,
-  pageBreak: (_node, writing) =>
-    paragraph('<w:r><w:br w:type="page"/></w:r>', '', writing.paragraphStyle),
-  rule: (_node, writing) =>
-    paragraph(
-      '',
-      '<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="auto"/></w:pBdr>',
-      writing.paragraphStyle,
-    ),
-  contents: writeContents,
-};
+const BLOCKS = new Map<string, (node: StoredNode, writing: Writing) => string>([
+  ['paragraph', writeParagraph],
+  ['heading', writeHeading],
+  ['bulletList', (node, writing) => writeList(node, writing, { blocks: writeBlocks, depth: 0 })],
+  ['orderedList', (node, writing) => writeList(node, writing, { blocks: writeBlocks, depth: 0 })],
+  ['blockquote', quoteOf],
+  ['codeBlock', (node, writing) => codeOf(inlineText(storedBodyOf(node)), node, writing)],
+  ['linkedCode', (node, writing) => codeOf(text(node.attrs?.code), node, writing)],
+  ['mathBlock', mathOf],
+  ['table', (node, writing) => writeTable(node, writing, writeBlocks)],
+  ['figure', figureOf],
+  [
+    'pageBreak',
+    (_node, writing) => paragraph('<w:r><w:br w:type="page"/></w:r>', '', writing.paragraphStyle),
+  ],
+  [
+    'rule',
+    (_node, writing) =>
+      paragraph(
+        '',
+        '<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="auto"/></w:pBdr>',
+        writing.paragraphStyle,
+      ),
+  ],
+  ['contents', writeContents],
+]);
 
 /** Blocks as Word's body content, leaving out what the suggestions leave out. */
 export function writeBlocks(content: readonly StoredNode[] | undefined, writing: Writing): string {
   return keptContent(content, writing.suggestions)
     .map((node) => {
-      const write = BLOCKS[node.type];
+      const write = BLOCKS.get(node.type);
       if (write) return withBookmark(write(node, writing), node, writing.bookmarks);
       // A container the writer does not know is written as its content; one with none is reported.
       if (!node.content) writing.leftOut({ type: node.type, reason: 'unknown' });

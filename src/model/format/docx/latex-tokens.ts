@@ -11,13 +11,13 @@ export type LatexToken =
 
 type PlainKind = 'char' | 'space' | 'open' | 'close' | 'sup' | 'sub' | 'cell';
 
-const KINDS: Readonly<Record<string, PlainKind>> = {
-  '{': 'open',
-  '}': 'close',
-  '^': 'sup',
-  _: 'sub',
-  '&': 'cell',
-};
+const KINDS = new Map<string, PlainKind>([
+  ['{', 'open'],
+  ['}', 'close'],
+  ['^', 'sup'],
+  ['_', 'sub'],
+  ['&', 'cell'],
+]);
 
 const LETTER = /^[a-zA-Z]$/;
 
@@ -36,7 +36,7 @@ export function latexTokens(latex: string): LatexToken[] {
       tokens.push({ kind: 'command', name: source.slice(1), source });
       at = end;
     } else {
-      tokens.push({ kind: /\s/.test(char) ? 'space' : (KINDS[char] ?? 'char'), source: char });
+      tokens.push({ kind: /\s/.test(char) ? 'space' : (KINDS.get(char) ?? 'char'), source: char });
       at += 1;
     }
   }

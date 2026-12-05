@@ -186,10 +186,13 @@ describe('comment anchors', () => {
   it('DOCE-COMMENTS-1.7 gives the same document whichever thread is anchored first', () => {
     const state = selected('Alpha', 'Gamma');
     // Each thread's anchor keeps its own element id, whoever anchors it.
-    const ids: Record<string, string> = { t1: 'a0000001', t2: 'a0000002' };
+    const ids = new Map<string, string>([
+      ['t1', 'a0000001'],
+      ['t2', 'a0000002'],
+    ]);
     const anchor = (first: string, second: string) => {
-      const once = run(state, addCommentAnchor(first, { newId: () => ids[first] ?? '' }));
-      return once && run(once, addCommentAnchor(second, { newId: () => ids[second] ?? '' }));
+      const once = run(state, addCommentAnchor(first, { newId: () => ids.get(first) ?? '' }));
+      return once && run(once, addCommentAnchor(second, { newId: () => ids.get(second) ?? '' }));
     };
     const ab = anchor('t1', 't2');
     const ba = anchor('t2', 't1');

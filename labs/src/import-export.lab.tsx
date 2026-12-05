@@ -170,7 +170,10 @@ const SAMPLE_THREADS: CommentThread[] = [
   },
 ];
 
-const PEOPLE: Record<string, string> = { grace: 'Grace Hopper', ada: 'Ada Lovelace' };
+const PEOPLE = new Map<string, string>([
+  ['grace', 'Grace Hopper'],
+  ['ada', 'Ada Lovelace'],
+]);
 
 function stateOf(file: DocumentFile): EditorState {
   return EditorState.create({
@@ -351,7 +354,7 @@ function Lab() {
       frontMatter: frontMatter ? { author: 'Ada Lovelace', status: 'Draft' } : null,
       threads: withComments ? opened.threads : [],
       suggestionList: listSuggestions,
-      person: (id) => PEOPLE[id],
+      person: (id) => PEOPLE.get(id),
     });
   const word = () =>
     writeDocx(current(), {
@@ -359,7 +362,7 @@ function Lab() {
       suggestions,
       values,
       comments: withComments
-        ? { threads: opened.threads, authorName: (id) => PEOPLE[id] ?? null }
+        ? { threads: opened.threads, authorName: (id) => PEOPLE.get(id) ?? null }
         : undefined,
     });
 

@@ -20,21 +20,21 @@ const pixels = (emu: string | undefined) => {
 };
 
 // CSS pixels in a VML length's unit; the units a shape's style gives its size in.
-const VML_UNITS: Readonly<Record<string, number>> = {
-  px: 1,
-  pt: 96 / 72,
-  in: 96,
-  cm: 96 / 2.54,
-  mm: 96 / 25.4,
-  pc: 16,
-  emu: 1 / EMU_PER_PIXEL,
-};
+const VML_UNITS = new Map<string, number>([
+  ['px', 1],
+  ['pt', 96 / 72],
+  ['in', 96],
+  ['cm', 96 / 2.54],
+  ['mm', 96 / 25.4],
+  ['pc', 16],
+  ['emu', 1 / EMU_PER_PIXEL],
+]);
 
 // A side of a VML shape's style (`width:120pt`) in whole pixels, or null, as for a unit with no
 // pixel size such as a percentage. A side with no unit is in pixels.
 function styleSide(style: string, side: 'width' | 'height'): number | null {
   const match = new RegExp(`(?:^|;)\\s*${side}\\s*:\\s*([\\d.]+)\\s*([^;\\s]*)`, 'i').exec(style);
-  const scale = VML_UNITS[(match?.[2] || 'px').toLowerCase()];
+  const scale = VML_UNITS.get((match?.[2] || 'px').toLowerCase());
   const value = match && scale ? Math.round(Number(match[1]) * scale) : 0;
   return Number.isFinite(value) && value > 0 ? value : null;
 }

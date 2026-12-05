@@ -56,7 +56,7 @@ const DRAWN_BARS = [
   '[data-diff-deletion]:not([data-diff-change])',
 ].join(', ');
 
-const BLOCK_KINDS: Readonly<Record<string, string>> = { move: 'modification' };
+const BLOCK_KINDS = new Map<string, string>([['move', 'modification']]);
 
 // A drawn bar's kind, which orders bars sharing an overview pixel as the bars on a line are.
 function barKind(element: Element): string {
@@ -64,7 +64,7 @@ function barKind(element: Element): string {
     element.getAttribute('data-diff-line') ??
     element.getAttribute('data-diff-change') ??
     'deletion';
-  return BLOCK_KINDS[kind] ?? kind;
+  return BLOCK_KINDS.get(kind) ?? kind;
 }
 
 // The colour a bar is drawn in, as the page shows it, or null where it is not drawn.

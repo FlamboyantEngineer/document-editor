@@ -22,11 +22,11 @@ const warning = (code: string, detail: string, count: number) => ({
 const documents = join(import.meta.dirname, '../../../test/fixtures/documents');
 
 // Documents whose Markdown the writer cannot give back exactly, and why.
-const LOSSY: Readonly<Record<string, string>> = {
-  'inline-images.json': 'the writer leaves inline images out, leaving the spaces around them',
-  'table-rich-cells.json': "the writer puts a cell's code block and nested table on one line",
-  'inline-geometry.json': "the writer puts a cell's code block on one line",
-};
+const LOSSY = new Map<string, string>([
+  ['inline-images.json', 'the writer leaves inline images out, leaving the spaces around them'],
+  ['table-rich-cells.json', "the writer puts a cell's code block and nested table on one line"],
+  ['inline-geometry.json', "the writer puts a cell's code block on one line"],
+]);
 
 // Spaces at line ends, where the writer leaves the ones around content it does not write.
 const trimmed = (markdown: string) => markdown.replaceAll(/ +$/gm, '');
@@ -391,7 +391,7 @@ describe('reading Markdown', () => {
       const written = writeMarkdown(file);
       const read = readMarkdown(written);
       const again = writeMarkdown(read.file);
-      if (LOSSY[name]) expect(writeMarkdown(readMarkdown(again).file), name).toBe(again);
+      if (LOSSY.get(name)) expect(writeMarkdown(readMarkdown(again).file), name).toBe(again);
       else expect(trimmed(again), name).toBe(trimmed(written));
       expect(() => readDocumentFile(read.file, schema), name).not.toThrow();
     }
