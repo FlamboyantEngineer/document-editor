@@ -205,7 +205,9 @@ const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 
 function isAllowedAddress(name: string, value: string): boolean {
   // Browsers ignore control characters and spaces inside a scheme, as in `java\tscript:`.
-  const address = [...value].filter((character) => character > ' ').join('');
+  const address = Array.from(value)
+    .filter((character) => character > ' ')
+    .join('');
   if (!SCHEME.test(address)) return true;
   return (name === 'href' ? LINK_ADDRESS : IMAGE_ADDRESS).test(address);
 }
@@ -221,7 +223,7 @@ export function isAllowedAttribute(name: string, value: string): boolean {
 }
 
 function cleanAttributes(element: Element) {
-  for (const { name, value } of [...element.attributes]) {
+  for (const { name, value } of Array.from(element.attributes)) {
     if (!isAllowedAttribute(name, value)) element.removeAttribute(name);
   }
 }
@@ -232,7 +234,7 @@ function cleanAttributes(element: Element) {
  * every attribute off the list goes, as do event handlers and links or images with other schemes.
  */
 export function allowSnapshotMarkup(copy: Element): void {
-  for (const element of [...copy.querySelectorAll('*')]) {
+  for (const element of Array.from(copy.querySelectorAll('*'))) {
     const name = element.localName.toLowerCase();
     if (SNAPSHOT_DROPPED.has(name)) element.remove();
   }

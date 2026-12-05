@@ -64,7 +64,7 @@ export async function createFontFileMeasurer({
   const faceSet = createFaceSet(harfBuzz, await unpacked(faces), generics);
   const listeners = new Set<(code: number) => void>();
   const tell = (code: number) => {
-    for (const listener of [...listeners]) listener(code);
+    for (const listener of Array.from(listeners)) listener(code);
   };
   const problems = createMeasureProblems(tell);
   const reserve = reserveUnserved(faceSet);

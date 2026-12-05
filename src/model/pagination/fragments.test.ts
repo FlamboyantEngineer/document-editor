@@ -28,9 +28,11 @@ const quote = (index: number, text: string) =>
 
 const fragment = (index: number, text: string) =>
   node('table_figure', { splitPartIndex: index }, [
-    node('table_caption', index ? { continuedText: 'Totals' } : null, [
-      ...(index ? [] : [documentSchema.text('Totals')]),
-    ]),
+    node(
+      'table_caption',
+      index ? { continuedText: 'Totals' } : null,
+      index ? [] : [documentSchema.text('Totals')],
+    ),
     node('table', { dataId: 't1', splitPartIndex: index }, [
       row('table_header', 'Name'),
       row('table_cell', text),

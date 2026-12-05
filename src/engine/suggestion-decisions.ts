@@ -104,8 +104,17 @@ function buildIndex(doc: ProseMirrorNode): SuggestionIndex {
       Object.freeze({ change, type: node.type.name, text: shown(node) }),
     );
     suggestions.push({
-      ...{ id, author, thread, from, to, inserted, deleted, formatted },
-      ...{ formats, objects, breaks },
+      id,
+      author,
+      thread,
+      from,
+      to,
+      inserted,
+      deleted,
+      formatted,
+      formats,
+      objects,
+      breaks,
     });
     for (const key of entry.keys) ofKey.set(key, id);
     keysOf.set(id, entry.keys);

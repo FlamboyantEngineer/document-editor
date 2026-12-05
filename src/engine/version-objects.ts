@@ -88,7 +88,7 @@ export function objectEdits(change: VersionChange, doc: ProseMirrorNode): Object
       }
       return;
     }
-    [...segment.text].forEach((character, offset) => {
+    Array.from(segment.text).forEach((character, offset) => {
       const object = find(change.positions[index + offset]);
       if (!object) return;
       const counted = tally(object);

@@ -141,7 +141,7 @@ function useDebouncedQuery(
   }, [draft, owner]);
   return {
     typed: draft?.query ?? null,
-    type(query: string) {
+    type: (query: string) => {
       // An emptied box is searched at once.
       if (query) setDraft({ owner, query, sent: false });
       else hold(query, search(query));

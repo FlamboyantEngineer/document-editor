@@ -214,9 +214,9 @@ function widthSource(measurer: FontFileMeasurer) {
     renew() {
       forgetWidths(current);
       current = make();
-      for (const listener of [...listeners]) listener();
+      for (const listener of Array.from(listeners)) listener();
     },
-    watch(listener: () => void) {
+    watch: (listener: () => void) => {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },

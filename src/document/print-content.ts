@@ -266,7 +266,7 @@ export function allow(trees: readonly PrintTree[], markup: PrintMarkup): PrintTr
     if (kept === 'drop') return [];
     const children = allow(tree.children, markup);
     if (kept === 'unwrap') return children;
-    for (const [name, value] of [...tree.attrs]) {
+    for (const [name, value] of Array.from(tree.attrs)) {
       if (!isAllowedAttribute(name, value)) tree.attrs.delete(name);
     }
     tree.children = children;

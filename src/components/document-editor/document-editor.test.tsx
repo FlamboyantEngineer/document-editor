@@ -307,7 +307,7 @@ describe('DocumentEditor', () => {
       const [state, setState] = useState(initial);
       useEffect(() => {
         held.current = state;
-      });
+      }, [state]);
       return (
         <>
           <button
@@ -545,7 +545,7 @@ describe('DocumentEditor', () => {
       const [state, setState] = useState(initial);
       useEffect(() => {
         held.current = state;
-      });
+      }, [state]);
       return (
         <DocumentEditor
           state={state}
@@ -577,7 +577,7 @@ describe('DocumentEditor', () => {
       const [state, setState] = useState(initial);
       useEffect(() => {
         held.current = state;
-      });
+      }, [state]);
       return (
         <DocumentEditor
           state={state}

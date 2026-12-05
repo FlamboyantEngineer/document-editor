@@ -232,7 +232,7 @@ function itemize(characters: readonly string[]) {
 
 /** The script runs of a text, with its numbers left to right inside a right-to-left run. */
 export function scriptRuns(text: string): ScriptRun[] {
-  const characters = [...text];
+  const characters = Array.from(text);
   const { runOf, resolved } = itemize(characters);
   const numbers = new Set<number>();
   for (const match of text.matchAll(number))

@@ -43,7 +43,7 @@ export function useLayoutMarkup(
     const editors = () => layoutMarkup(latest.current.markup);
     return {
       now: () => taken.current?.markup ?? editors(),
-      inMarkup<T>(wanted: SuggestionMarkup, take: (available: boolean) => T): T {
+      inMarkup: <T>(wanted: SuggestionMarkup, take: (available: boolean) => T): T => {
         const runner = active.current;
         const current = taken.current;
         if (current) return take(current.markup === wanted && current.available);

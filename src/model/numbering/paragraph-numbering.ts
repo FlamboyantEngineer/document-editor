@@ -86,7 +86,10 @@ function characterWidth(character: string): number {
  * widths of the font's zero (`ch`), and a gap after it.
  */
 export function paragraphNumberWidth(label: string): string {
-  const width = [...label].reduce((total, character) => total + characterWidth(character), 1);
+  const width = Array.from(label).reduce(
+    (total, character) => total + characterWidth(character),
+    1,
+  );
   // Rounded up to a tenth, past the sum's floating point error.
   return `${String(Math.ceil(width * 10 - 1e-9) / 10)}ch`;
 }

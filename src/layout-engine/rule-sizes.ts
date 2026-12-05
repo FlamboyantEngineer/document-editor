@@ -198,7 +198,7 @@ function createRuleErrors() {
     // Forgets the errors of the types no rule sizes now; a type's nodes still sized are asked again
     // under the new rules, which keeps or clears each one's error.
     keepSized(rules: LayoutRules | undefined) {
-      for (const type of [...byType.keys()]) {
+      for (const type of Array.from(byType.keys())) {
         if (!(rules && Object.hasOwn(rules, type) && rules[type]?.size)) byType.delete(type);
       }
     },
@@ -210,7 +210,7 @@ function createRuleErrors() {
         if (byType.has(node.type.name)) present.add(keyOf(node));
       });
       for (const [type, failing] of byType) {
-        for (const key of [...failing.keys()]) if (!present.has(key)) failing.delete(key);
+        for (const key of Array.from(failing.keys())) if (!present.has(key)) failing.delete(key);
         if (failing.size === 0) byType.delete(type);
       }
     },

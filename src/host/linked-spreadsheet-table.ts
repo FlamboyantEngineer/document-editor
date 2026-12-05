@@ -23,8 +23,14 @@ function checkCell(cell: Cell): void {
 
 // Only what the document keeps of a cell, whatever else the capture carries.
 const keptCell = ({ text, colspan, rowspan, bold, italic, strike, color, background }: Cell) => ({
-  ...{ text, colspan, rowspan },
-  ...{ bold, italic, strike, color, background },
+  text,
+  colspan,
+  rowspan,
+  bold,
+  italic,
+  strike,
+  color,
+  background,
 });
 
 function rowWidth(cells: readonly Cell[], limit: number): number {

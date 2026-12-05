@@ -55,7 +55,7 @@ export function isTemplateBullet(value: unknown): boolean {
   return (
     isString(value) &&
     value.trim() !== '' &&
-    [...value].length <= BULLET_MAX_LENGTH &&
+    Array.from(value).length <= BULLET_MAX_LENGTH &&
     !NAME_DISALLOWED.test(value)
   );
 }

@@ -106,7 +106,7 @@ describe('DOCE-PAGINATION-12.12 equations laid out and drawn by MathJax', () => 
     } finally {
       mathjax.asyncLoad = previousLoad;
       mathjax.asyncIsSynchronous = asyncIsSynchronous;
-      for (const handler of [...mathjax.handlers]) {
+      for (const handler of Array.from(mathjax.handlers)) {
         if (!handlers.includes(handler)) mathjax.handlers.unregister(handler.item);
       }
       mathjax.handlers.unregister(host);

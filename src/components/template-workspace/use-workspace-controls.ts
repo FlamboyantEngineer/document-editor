@@ -38,7 +38,7 @@ export function useRoute(props: TemplateWorkspaceProps, workspace: TemplateWorks
   const latest = useRef({ props, workspace, confirmLeave });
   useEffect(() => {
     latest.current = { props, workspace, confirmLeave };
-  });
+  }, [props, workspace, confirmLeave]);
   const { templateId, revision, store } = props;
   const previousStore = useRef(store);
   useEffect(() => {

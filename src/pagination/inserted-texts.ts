@@ -42,7 +42,7 @@ export function holdInsertedTexts() {
   let current = NO_INSERTED;
   return {
     current: () => current,
-    with<Result>(inserted: InsertedTexts, lay: () => Result): Result {
+    with: <Result>(inserted: InsertedTexts, lay: () => Result): Result => {
       const previous = current;
       current = inserted;
       try {

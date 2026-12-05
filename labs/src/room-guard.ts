@@ -73,7 +73,7 @@ export function createRoomLog() {
   const add = (text: string) => {
     entries = [...entries, { id: next, text }];
     next += 1;
-    for (const listener of [...listeners]) listener();
+    for (const listener of Array.from(listeners)) listener();
   };
   return {
     add,

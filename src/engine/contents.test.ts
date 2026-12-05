@@ -255,7 +255,7 @@ describe('contents on each keystroke', () => {
       return found;
     };
     const first = builds();
-    for (const [index, letter] of [...'Wide '].entries()) {
+    for (const [index, letter] of Array.from('Wide ').entries()) {
       state = state.apply(state.tr.insertText(letter, at('heading') + index));
       state = state.apply(state.tr.insertText(letter, at('paragraph')));
       expect(builds()).toBe(first);

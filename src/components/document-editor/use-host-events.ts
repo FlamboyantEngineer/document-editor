@@ -265,7 +265,7 @@ export function useLayoutReady(onLayoutReady: (() => void) | undefined) {
   const latest = useRef(onLayoutReady);
   useEffect(() => {
     latest.current = onLayoutReady;
-  });
+  }, [onLayoutReady]);
   return useMemo(() => {
     const signal = () => {
       if (ready.current) return;

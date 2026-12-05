@@ -47,7 +47,7 @@ function Harness({
       setState((current) =>
         current.apply(current.tr.insertText(text, current.doc.content.size - 2)),
       );
-  });
+  }, []);
   return (
     <DocumentEditor
       state={state}

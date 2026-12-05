@@ -36,7 +36,7 @@ export function useFirstLayout(
   const latest = useRef(onLayoutFailed);
   useEffect(() => {
     latest.current = onLayoutFailed;
-  });
+  }, [onLayoutFailed]);
   useEffect(() => {
     if (first === 'failed') {
       latest.current?.();

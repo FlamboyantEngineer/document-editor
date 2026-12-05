@@ -222,7 +222,7 @@ export function usePagedEditor(options: PagedEditorOptions) {
   const targetRef = useRef<PagedTarget>({ paged: null, host: options.state, view: null });
   useEffect(() => {
     latestRef.current = options;
-  });
+  }, [options]);
   return useMemo(() => {
     const own: OwnHostStates = { order: new WeakMap(), sent: 0, taken: 0 };
     // The host draws the keys that waited for the page in one render (DOCE-EDITOR-1.11).
@@ -238,10 +238,10 @@ export function usePagedEditor(options: PagedEditorOptions) {
     return {
       targetRef,
       own,
-      onCanonical(
+      onCanonical: (
         tr: Transaction,
         made: CanonicalChange | null = null,
-      ): CanonicalTaken | undefined {
+      ): CanonicalTaken | undefined => {
         const { view, host: held } = targetRef.current;
         if (!view) return undefined;
         const { body, events, onStateChange: send } = latestRef.current;
@@ -257,7 +257,7 @@ export function usePagedEditor(options: PagedEditorOptions) {
         if (!host.committed()) resync(made);
         return host.taken();
       },
-      onLayout(tr: Transaction) {
+      onLayout: (tr: Transaction) => {
         const { view } = targetRef.current;
         if (view) latestRef.current.events.onTransaction?.(tr, view);
       },

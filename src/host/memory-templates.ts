@@ -87,7 +87,7 @@ export function createMemoryTemplates(
     revisions.push(saved);
     removed.delete(template.id);
     byId.set(template.id, revisions);
-    for (const listener of [...(listeners.get(template.id) ?? [])]) listener(stateOf(saved));
+    for (const listener of Array.from(listeners.get(template.id) ?? [])) listener(stateOf(saved));
     return stateOf(saved);
   };
   for (const template of initial) record(template);

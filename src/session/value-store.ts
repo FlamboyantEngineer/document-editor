@@ -27,7 +27,7 @@ export function createValueStore<T>(
     set: (next) => {
       if (Object.is(next, value)) return;
       value = next;
-      for (const listener of [...listeners]) {
+      for (const listener of Array.from(listeners)) {
         try {
           listener(value);
         } catch (error) {

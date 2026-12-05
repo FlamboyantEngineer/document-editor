@@ -84,7 +84,7 @@ function mountView(element: HTMLElement, props: DirectEditorProps) {
   const showToSelectionRead = hideFromSelectionRead(view.dom);
   return {
     view,
-    destroy() {
+    destroy: () => {
       showToSelectionRead();
       view.destroy();
     },

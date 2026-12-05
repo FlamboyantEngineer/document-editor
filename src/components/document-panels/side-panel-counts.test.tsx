@@ -78,7 +78,7 @@ function Editor({ end }: { end: 'properties' | 'contributors' }) {
   const [state, setState] = useState(initial);
   useEffect(() => {
     change.current = (edit) => setState(edit);
-  });
+  }, []);
   return (
     <DocumentEditor
       state={state}

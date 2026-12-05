@@ -85,7 +85,7 @@ function runLatex(run: XmlElement): string {
   const rPr = childElement(run, 'm:rPr');
   if (childElement(rPr, 'm:nor')) return `\\text{${textMode(text)}}`;
   const latex = join(
-    [...text].map((character) => {
+    Array.from(text).map((character) => {
       const plain = plainLetter(character);
       return MATH_SYMBOLS[plain] ?? ESCAPES[plain] ?? (/\s/.test(plain) ? '' : plain);
     }),

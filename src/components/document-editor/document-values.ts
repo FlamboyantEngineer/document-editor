@@ -47,7 +47,7 @@ export function useDocumentValues(view: EditorView | null, options: DocumentValu
   const latest = useRef(options);
   useEffect(() => {
     latest.current = options;
-  });
+  }, [options]);
   const { enabled, variables, plugins, values } = options;
   useEffect(() => {
     if (!view || !enabled) return;

@@ -86,7 +86,7 @@ describe('DOCE-PAGINATION-12.4 reserved boxes of plain text', () => {
     const { reserve } = await measurer();
     const full: ReserveCluster = (cluster, font) => reserve(cluster, font);
     const pieces = [
-      ...'abc xyz.,',
+      ...Array.from('abc xyz.,'),
       '\t',
       '\n',
       '\r',

@@ -50,7 +50,7 @@ export function standInMathLayouter(options: StandInOptions = {}) {
       calls.push({ text, display, size });
       if (holds(tree, options.refuse ?? [])) return null;
       const width = text.length * size * 0.5;
-      const missing = [...text].filter((character) => options.missing?.includes(character));
+      const missing = Array.from(text).filter((character) => options.missing?.includes(character));
       return {
         width,
         ascent: 0.7 * size,

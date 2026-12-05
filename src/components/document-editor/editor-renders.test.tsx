@@ -64,7 +64,7 @@ function Editor() {
       setState((current) =>
         current.apply(current.tr.setSelection(TextSelection.create(current.doc, at))),
       );
-  });
+  }, []);
   return (
     <DocumentEditor
       state={state}

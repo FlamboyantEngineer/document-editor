@@ -79,7 +79,7 @@ function useEditorTelemetry(telemetry: TelemetryAdapter | undefined) {
   }>({ started: 0, laidOut: false, edited: null, stats: null, pass: { cause: 'open', number: 0 } });
   useEffect(() => {
     latest.current = telemetry;
-  });
+  }, [telemetry]);
   useEffect(() => {
     marks.current.started = globalThis.performance.now();
   }, []);

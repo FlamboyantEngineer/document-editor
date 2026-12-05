@@ -165,7 +165,7 @@ function useRevealedPanes(
   const latest = useRef({ paneIds, select, expand });
   useEffect(() => {
     latest.current = { paneIds, select, expand };
-  });
+  }, [paneIds, select, expand]);
   useEffect(
     () =>
       panes?.add({

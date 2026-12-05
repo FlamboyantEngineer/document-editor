@@ -56,7 +56,7 @@ export function useDocumentSession(options: DocumentSessionOptions): DocumentSes
   const latest = useRef(options);
   useEffect(() => {
     latest.current = options;
-  });
+  }, [options]);
   const { host, documentId, mode } = options;
   useEffect(() => {
     const opened = createDocumentSession({ ...latest.current, host, documentId, mode });

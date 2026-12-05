@@ -203,7 +203,7 @@ function useMenuInputs(props: DocumentContextMenuProps) {
   const clipboardTargetRef = useRef<object>({});
   useEffect(() => {
     latestRef.current = props;
-  });
+  }, [props]);
   // A new target whenever the host's document or its configuration changes, as the editor shows
   // each state, without drawing the menu; transactions that only update plugin metadata keep it.
   useLayoutEffect(() => {

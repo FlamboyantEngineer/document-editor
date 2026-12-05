@@ -202,7 +202,7 @@ export const TableHandles = memo(function TableHandles({ view, labels }: TableHa
   const { drag, begin, wasDragged } = useTableDrag({ view, layer, geometry, target, onMoved });
   useEffect(() => {
     heldRef.current = isOpen || drag !== null;
-  });
+  }, [isOpen, drag]);
 
   const open = (axis: TableAxis, element: HTMLElement) => {
     if (wasDragged() || !view || !target) return;

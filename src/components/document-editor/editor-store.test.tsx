@@ -80,7 +80,7 @@ function useMovingEditor() {
           current.tr.setSelection(TextSelection.create(current.doc, startOf(current, text) + 1)),
         ),
       );
-  });
+  }, []);
   return { state, setState };
 }
 

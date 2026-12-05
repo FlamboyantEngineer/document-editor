@@ -21,7 +21,7 @@ const ignorable = {
 const CONTROL = /^\p{Cc}+$/u;
 
 function codePointsOf(cluster: string) {
-  return [...cluster].flatMap((character) =>
+  return Array.from(cluster).flatMap((character) =>
     ignorable.test(character) ? [] : [character.codePointAt(0) ?? 0],
   );
 }
@@ -37,7 +37,9 @@ function hasGlyph({ face, covers }: MatchedFace, code: number) {
 function drawsCluster(matched: MatchedFace, cluster: string, codes: readonly number[]) {
   if (codes.every((code) => hasGlyph(matched, code))) return true;
   if (!codes.every((code) => matched.covers(code))) return false;
-  const visible = [...cluster].filter((character) => !ignorable.test(character)).join('');
+  const visible = Array.from(cluster)
+    .filter((character) => !ignorable.test(character))
+    .join('');
   const run = matched.face.shape(visible, { features: [], language: null });
   return run.glyphs.length > 0 && run.glyphs.every((glyph) => glyph !== 0);
 }

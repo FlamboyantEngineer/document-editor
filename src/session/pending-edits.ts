@@ -28,7 +28,7 @@ export function createPendingEdits(): PendingEdits {
       };
     },
     commit: () => {
-      for (const commit of [...commits]) commit();
+      for (const commit of Array.from(commits)) commit();
     },
   };
 }

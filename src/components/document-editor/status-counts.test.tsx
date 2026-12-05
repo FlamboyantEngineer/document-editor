@@ -60,7 +60,7 @@ function Editor() {
   const [state, setState] = useState(initial);
   useEffect(() => {
     change.current = (edit) => setState(edit);
-  });
+  }, []);
   return (
     <DocumentEditor
       state={state}
