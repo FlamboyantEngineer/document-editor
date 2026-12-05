@@ -2,7 +2,13 @@ import type { EditorCapabilities } from '../host/capabilities.js';
 import { mayChangeComment } from '../host/comment-rules.js';
 import type { CommentThread } from '../host/index.js';
 import { isString } from '../utils/value-guards.js';
-import { entryOf, parseKey, readRecordThreads, type RecordKey } from './comment-records.js';
+import {
+  entryOf,
+  parseKey,
+  readRecordThreads,
+  recordAt,
+  type RecordKey,
+} from './comment-records.js';
 import {
   fieldsOf as fields,
   hasConsistentRecords,
@@ -86,8 +92,8 @@ function checkEntry(
 ): boolean {
   const { before, after, actor, permissions } = options;
   const name = JSON.stringify(key);
-  const previous = entryOf(key[2], before.get(name));
-  const current = entryOf(key[2], after.get(name));
+  const previous = entryOf(key[2], recordAt(before, name));
+  const current = entryOf(key[2], recordAt(after, name));
   if (!current || !after.has(nameOf('thread', key[1])) || isDeleted(after, key[1])) return false;
   if (!keepsLabels(before.get(name), after.get(name), options)) return false;
   if (!previous) return current.author === actor && current.deletedAt === undefined;

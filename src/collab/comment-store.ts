@@ -13,7 +13,7 @@ import type {
   CommentThread,
   HostResult,
 } from '../host/index.js';
-import { isObject, type JsonValue } from '../utils/value-guards.js';
+import { isFields, isObject, type JsonValue } from '../utils/value-guards.js';
 import {
   entryOf,
   keyOf,
@@ -270,7 +270,8 @@ function entryChanges({
     entryId: string,
   ): { key: string; entry: CommentEntry } | { refused: HostResult<CommentThread> } => {
     const key = keyOf(['entry', threadId, entryId]);
-    const entry = entryOf(entryId, type.getAttr(key));
+    const stored: unknown = type.getAttr(key);
+    const entry = entryOf(entryId, isFields(stored) ? stored : undefined);
     const thread = found(threadId);
     if (!entry || entry.deletedAt || !thread.ok || !has(threadId))
       return { refused: missing<CommentThread>(entryId) };
