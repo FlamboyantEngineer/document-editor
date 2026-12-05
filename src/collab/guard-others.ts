@@ -91,7 +91,7 @@ export function holdsOthersSuggestion(doc: Node, mark: Mark): boolean {
 // with its id, in reading order across blocks, so a suggestion split by Enter stays one run, and an
 // inline object without the mark, such as a footnote marker inserted in it, does not split it; and
 // how much text they hold.
-function extentOf(doc: Node, id: string): { runs: number; size: number } {
+function extentOf(doc: Node, id: string) {
   let runs = 0;
   let size = 0;
   let inside = false;

@@ -64,7 +64,7 @@ function childrenOf(type: Y.Type): Y.Type[] {
 }
 
 // A tree place: a node's children are its shared type's, where inline text counts a character each.
-function treeSegments(node: Node): { segments: Segment[]; ySize: number } {
+function treeSegments(node: Node) {
   const segments: Segment[] = [];
   let ySize = 0;
   node.forEach((child, offset) => {
