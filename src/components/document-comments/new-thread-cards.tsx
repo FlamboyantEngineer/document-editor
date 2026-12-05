@@ -23,7 +23,7 @@ export function PendingCard({
   /** The text it is started on; none for a thread on the whole document. */
   quote?: string | undefined;
   context: CardContext;
-  onSubmit: (text: string) => Promise<unknown>;
+  onSubmit: (text: string) => Promise<void>;
   onCancel: () => void;
 }) {
   const composer = useFocusOnMount();

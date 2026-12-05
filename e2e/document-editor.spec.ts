@@ -1,6 +1,14 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures.js';
 
+declare global {
+  interface Window {
+    layoutStates: string[];
+    calls: { intoView: number };
+    seen: { escapes: number };
+  }
+}
+
 const editor = (page: Page) => page.locator('.de-document-editor');
 const pages = (page: Page) => page.locator('.de-document-editor__content .pm-page');
 const heading = (page: Page, text: string) =>
@@ -1226,9 +1234,7 @@ test.describe('document editor lab', () => {
     for (let line = 0; line < 30; line += 1) await page.keyboard.press('Enter');
     await expect(editor(page)).toHaveAttribute('data-layout-state', 'settled');
     await expect.poll(() => pages(page).count()).toBeGreaterThan(before);
-    const seen = await page.evaluate(
-      () => (window as unknown as { layoutStates: string[] }).layoutStates,
-    );
+    const seen = await page.evaluate(() => window.layoutStates);
     expect(seen).toContain('pending');
     expect(seen.at(-1)).toBe('settled');
     await page.getByLabel('Web layout').check();
@@ -1285,9 +1291,7 @@ test.describe('document editor lab', () => {
           }),
       )
       .toBeLessThan(80);
-    expect(
-      await page.evaluate(() => (window as unknown as { calls: { intoView: number } }).calls),
-    ).toEqual({ intoView: 0 });
+    expect(await page.evaluate(() => window.calls)).toEqual({ intoView: 0 });
     await status.getByRole('button', { name: 'Web view' }).click();
     await expect(editor(page)).toHaveAttribute('data-layout', 'web');
     await status.getByRole('button', { name: 'Page view' }).click();
@@ -1317,9 +1321,7 @@ test.describe('document editor lab', () => {
     // Closing the field by Escape commits nothing as it loses focus.
     await page.waitForTimeout(600);
     expect(await viewport.evaluate((element) => element.scrollTop)).toBe(before);
-    expect(
-      await page.evaluate(() => (window as unknown as { seen: { escapes: number } }).seen.escapes),
-    ).toBe(0);
+    expect(await page.evaluate(() => window.seen.escapes)).toBe(0);
   });
 
   test('DOCE-EDITOR-5.3 leaves the page field by Tab, going to the typed page, focus back on the status', async ({

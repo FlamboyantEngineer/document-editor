@@ -8,19 +8,12 @@ import { useResizeObserver } from '@flamboyantengineer/ui-components/core';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type EditorState, NodeSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import {
-  type CSSProperties,
-  type FocusEvent,
-  memo,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import { type FocusEvent, memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { cancelMathEditing, commitMathEditing, mathEditingAt } from '../../engine/index.js';
 import type { FeedbackAdapter } from '../../host/index.js';
 import { createHooks } from '../../utils/hooks.js';
 import { isFunction, isString } from '../../utils/value-guards.js';
+import type { MeasuredStyle } from '../measured-style.js';
 import type { EditorContext } from './editor-context.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 import { useEditorPart } from './editor-store.js';
@@ -109,13 +102,12 @@ const hooks = createHooks('object-editors', ['field']);
 
 const isElement = (node: Node | null | undefined): node is HTMLElement => node?.nodeType === 1;
 
-const boxProperties = (box: Box) =>
-  ({
-    '--de-object-editors-top': `${String(Math.round(box.top))}px`,
-    '--de-object-editors-left': `${String(Math.round(box.left))}px`,
-    '--de-object-editors-width': `${String(Math.round(box.width))}px`,
-    '--de-object-editors-height': `${String(Math.round(box.height))}px`,
-  }) as CSSProperties;
+const boxProperties = (box: Box): MeasuredStyle => ({
+  '--de-object-editors-top': `${String(Math.round(box.top))}px`,
+  '--de-object-editors-left': `${String(Math.round(box.left))}px`,
+  '--de-object-editors-width': `${String(Math.round(box.width))}px`,
+  '--de-object-editors-height': `${String(Math.round(box.height))}px`,
+});
 
 // The box the field goes over, relative to the layer: the math's.
 function measure(view: EditorView, pos: number, layer: HTMLElement): Box | null {

@@ -20,7 +20,7 @@ export interface WriterValues {
   readonly asset?: ((asset: WriterAsset) => string | null | undefined) | undefined;
 }
 
-const text = (value: unknown) => (isString(value) ? value : '');
+const text = <V>(value: V): string => (isString(value) ? value : '');
 
 /**
  * A stored variable's value: the host's, else the text the document stored when its variables were

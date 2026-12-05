@@ -40,6 +40,7 @@ import {
   writeMarkdown,
 } from '../../src/model/index.js';
 import { isFunction } from '../../src/utils/value-guards.js';
+import { ChoiceSelect } from './choice-select.js';
 import {
   DEFAULT_READ_OPTIONS,
   ReadOptionControls,
@@ -473,21 +474,26 @@ function Lab() {
           <legend>Export</legend>
           <label>
             Part to export{' '}
-            <select value={part} onChange={(event) => setPart(event.currentTarget.value as Part)}>
-              <option value="whole">The whole document</option>
-              <option value="body">The body section</option>
-              <option value="appendix">The appendix section</option>
-            </select>
+            <ChoiceSelect
+              value={part}
+              choices={[
+                ['whole', 'The whole document'],
+                ['body', 'The body section'],
+                ['appendix', 'The appendix section'],
+              ]}
+              onChange={setPart}
+            />
           </label>{' '}
           <label>
             Suggestions in the export{' '}
-            <select
+            <ChoiceSelect
               value={suggestions}
-              onChange={(event) => setSuggestions(event.currentTarget.value as SuggestionsMode)}
-            >
-              <option value="accepted">As if accepted</option>
-              <option value="rejected">As if rejected</option>
-            </select>
+              choices={[
+                ['accepted', 'As if accepted'],
+                ['rejected', 'As if rejected'],
+              ]}
+              onChange={setSuggestions}
+            />
           </label>{' '}
           <label>
             Title <input value={title} onChange={(event) => setTitle(event.currentTarget.value)} />

@@ -1,6 +1,12 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.js';
 
+declare global {
+  interface Window {
+    keptSheets: Element[];
+  }
+}
+
 const content = (page: Page) => page.locator('.de-document-editor__content');
 const margin = (page: Page) => page.getByRole('list', { name: 'Comments' });
 
@@ -271,7 +277,7 @@ test.describe('full editor lab', () => {
     await expect(content(page).locator('[data-author-slot]')).toHaveCount(0);
     await expect(content(page).locator('[data-author-source]')).toHaveCount(0);
     const same = await sheets.evaluateAll((all) => {
-      const before = (window as unknown as { keptSheets: Element[] }).keptSheets;
+      const before = window.keptSheets;
       return all.filter((sheet) => before.includes(sheet)).length;
     });
     expect(same).toBe(kept);

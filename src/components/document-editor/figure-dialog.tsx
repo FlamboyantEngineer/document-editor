@@ -23,7 +23,7 @@ import type {
 } from '../../host/index.js';
 import { captionTextOf } from '../../model/schema/caption-content.js';
 import type { ImageSize } from '../../model/schema/image-size.js';
-import { isNumber, isString } from '../../utils/value-guards.js';
+import { type Fields, isNumber, isString } from '../../utils/value-guards.js';
 import type { Writable } from '../../utils/writable.js';
 import { applying, type DialogProps, EditorModal, selectedNode, titleOf } from './dialog-parts.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
@@ -48,25 +48,32 @@ import { runCommand } from './table-actions.js';
 
 type FigureType = 'image' | 'diagram';
 
+// The layouts the dialog offers, and a figure's stored layout as one of them: `fit-page-width` is
+// the stored name of `fit`.
+const OBJECT_LAYOUTS = ['center', 'fit', 'left', 'right'] as const;
+function objectLayoutOf<V>(stored: V): FigureSource['objectLayout'] {
+  if (stored === 'fit-page-width') return 'fit';
+  if (stored === null) return null;
+  return OBJECT_LAYOUTS.find((layout) => layout === stored);
+}
+
 // What the figure dialog edits, from the figure selected or empty.
 function figureFields(node: ProseMirrorNode | null, figureType: FigureType) {
-  const attrs = (node?.attrs ?? {}) as Record<string, unknown>;
+  const attrs: Fields = node?.attrs ?? {};
   const text = (name: string) => (isString(attrs[name]) ? attrs[name] : '');
   const side = (name: string) => (isNumber(attrs[name]) ? attrs[name] : null);
   const asset: FigureAsset | null = text('fileAssetId')
     ? { fileAssetId: text('fileAssetId'), snapshotId: text('snapshotId') }
     : null;
   return {
-    figureType: node ? (attrs.figureType === 'diagram' ? 'diagram' : 'image') : figureType,
+    figureType: node ? (attrs['figureType'] === 'diagram' ? 'diagram' : 'image') : figureType,
     src: text('src'),
     asset,
     alt: text('alt') === 'figure' ? '' : text('alt'),
     caption: node ? captionTextOf(node) : '',
     width: side('width'),
     height: side('height'),
-    objectLayout: (attrs.objectLayout === 'fit-page-width'
-      ? 'fit'
-      : attrs.objectLayout) as FigureSource['objectLayout'],
+    objectLayout: objectLayoutOf(attrs['objectLayout']),
     locked: true,
     /** The image's natural size, once known: an upload's from its bytes, an address's once read. */
     natural: null as ImageSize | null,

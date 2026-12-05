@@ -1,6 +1,12 @@
 import type { Page } from '@playwright/test';
 import { expect, test, waitForLab } from './fixtures.js';
 
+declare global {
+  interface Window {
+    prevented: boolean[];
+  }
+}
+
 const content = (page: Page) => page.locator('.de-document-editor__content');
 
 // The middle of the first occurrence of a word in the document, scrolled into view.
@@ -93,7 +99,7 @@ test('DOCE-EDITOR-6.34 leaves AltGr characters to the browser and runs no shortc
   }
   // The browser got every key to type, and nothing opened or changed the document.
   await expect
-    .poll(() => page.evaluate(() => (window as unknown as { prevented: boolean[] }).prevented))
+    .poll(() => page.evaluate(() => window.prevented))
     .toEqual(ALT_GRAPH_CHARACTERS.map(() => false));
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('textbox', { name: /comment/i })).toHaveCount(0);

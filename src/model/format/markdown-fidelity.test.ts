@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
+import type { Fields } from '../../utils/value-guards.js';
 import { storedCaption } from '../schema/caption-content.js';
 import type { StoredNode } from './document-format.js';
 import { type MarkdownOptions, writeMarkdown } from './markdown.js';
@@ -12,7 +13,7 @@ const text = (value: string, ...marks: string[]): StoredNode => {
 const paragraph = (...content: StoredNode[]): StoredNode => ({ type: 'paragraph', content });
 const written = (content: StoredNode[], options?: MarkdownOptions) =>
   writeMarkdown({ formatVersion: 1, sections: [{ name: null, content }] }, options);
-const cell = (value: string, attrs?: Record<string, unknown>): StoredNode => {
+const cell = (value: string, attrs?: Fields): StoredNode => {
   const node: StoredNode = { type: 'tableCell' };
   if (attrs) node.attrs = attrs;
   node.content = [paragraph(text(value))];

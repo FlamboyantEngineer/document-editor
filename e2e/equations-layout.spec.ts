@@ -134,6 +134,8 @@ const expectSpacing = async (view: Page, root: string) => {
   expect(tagged?.numberGap).toBeGreaterThan(0);
 };
 
+const equation = (source: string): Stored => ({ type: 'mathBlock', attrs: { source } });
+
 test.describe('equations on the engine’s lines', () => {
   test('DOCE-PAGINATION-12.9 DOCE-PAGINATION-12.12 reserves equation boxes when the MathJax chunk fails', async ({
     page,
@@ -310,7 +312,6 @@ test.describe('equations on the engine’s lines', () => {
   }) => {
     await page.setViewportSize(ROOMY);
     const wide = Array.from({ length: 42 }, () => 'x').join('+');
-    const equation = (source: string): Stored => ({ type: 'mathBlock', attrs: { source } });
     await load(
       page,
       documentOf(

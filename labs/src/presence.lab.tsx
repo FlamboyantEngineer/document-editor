@@ -36,6 +36,7 @@ import {
   readDocumentFile,
   resolveTemplateFile,
 } from '../../src/model/index.js';
+import { ChoiceSelect } from './choice-select.js';
 import { heading, text } from './lab-document.js';
 import { markReadyWhenSettled } from './lab-ready.js';
 import { PresenceByAddress } from './presence-by-address.js';
@@ -262,19 +263,19 @@ function Lab() {
           </label>
           <label>
             Access{' '}
-            <select
+            <ChoiceSelect
               value={graceAccess}
-              onChange={(event) => {
-                const value = event.target.value as Access;
+              choices={[
+                ['read-write', 'Read and write'],
+                ['read-only', 'Read only'],
+                ['refused', 'Refused'],
+              ]}
+              onChange={(value) => {
                 access.grace = value;
                 setGraceAccess(value);
                 reopen();
               }}
-            >
-              <option value="read-write">Read and write</option>
-              <option value="read-only">Read only</option>
-              <option value="refused">Refused</option>
-            </select>
+            />
           </label>
           <label>
             <input

@@ -8,6 +8,7 @@
 
 import type { EditorView } from 'prosemirror-view';
 import { beforeDomSelectionRead } from '../utils/dom-selection.js';
+import { isElement } from '../utils/is-element.js';
 
 /** Keeps a view's caret on the browser's side of its forced line starts. */
 interface ForcedCaret {
@@ -37,7 +38,7 @@ function textAfter(node: Text, block: Element): Text | null {
     filter.SHOW_ELEMENT | filter.SHOW_TEXT,
     (each) => {
       if (isText(each)) return filter.FILTER_ACCEPT;
-      return (each as Element).matches(EDITING_BOUNDARY)
+      return isElement(each) && each.matches(EDITING_BOUNDARY)
         ? filter.FILTER_REJECT
         : filter.FILTER_SKIP;
     },

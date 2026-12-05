@@ -14,12 +14,14 @@ import {
   type TemplateFile,
   writeDocumentFile,
 } from '../model/index.js';
+import type { Fields } from '../utils/value-guards.js';
+import { decorationAttrs } from './decoration-parts.js';
 import { forcedLinesKey } from './forced-lines.js';
 import { layoutSettled, pagesLayout } from './pages-layout.js';
 import { createPagesTextEngine } from './text-engine.js';
 
 const text = (value: string) => documentSchema.text(value);
-const paragraph = (value: string, attrs: Record<string, unknown> = {}) =>
+const paragraph = (value: string, attrs: Fields = {}) =>
   node('paragraph', attrs, value ? [text(value)] : []);
 
 // The forced lines' decorations of a block, by offset in its content.
@@ -29,7 +31,7 @@ function decorationsOf(state: ReturnType<typeof pagesState>, pos: number) {
   return (set?.find(pos + 1, pos + size - 1) ?? [])
     .filter((each) => each.from > pos)
     .map((each) => {
-      const attrs = (each as unknown as { type: { attrs: Record<string, string> } }).type.attrs;
+      const attrs = decorationAttrs(each);
       return { from: each.from - pos - 1, to: each.to - pos - 1, ...attrs };
     });
 }

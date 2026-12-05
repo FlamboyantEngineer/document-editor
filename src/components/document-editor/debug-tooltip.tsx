@@ -3,10 +3,11 @@
 // three decimals, at its top-right corner. Only what the debugging marks on the pages has one.
 
 import type { EditorView } from 'prosemirror-view';
-import { type CSSProperties, memo, useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { debugLength } from '../../pagination/index.js';
 import { createHooks } from '../../utils/hooks.js';
 import { isElement, nodeOf } from '../../utils/is-element.js';
+import type { MeasuredStyle } from '../measured-style.js';
 import type { DebuggingLabels } from './debugging-labels.js';
 
 const hooks = createHooks('document-editor', ['debug-tip']);
@@ -92,10 +93,10 @@ export const DebugTooltip = memo(function DebugTooltip({
     };
   }, [view, isShown, scale]);
   if (!tip || !isShown) return null;
-  const style = {
+  const style: MeasuredStyle = {
     '--de-debug-tip-x': `${String(tip.x)}px`,
     '--de-debug-tip-y': `${String(tip.y)}px`,
-  } as CSSProperties;
+  };
   return (
     <div {...hooks.slot('debug-tip')} role="tooltip" style={style}>
       <span>{tip.type}</span>

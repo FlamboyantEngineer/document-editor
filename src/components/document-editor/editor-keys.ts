@@ -81,18 +81,19 @@ export function editorKeys({
         ]
       : []),
     ...(copyLink ? [['copy-link', copyLink] as const] : []),
-    ...dialogs
-      .filter(([, , can]) => can)
-      .map(
-        ([id, dialog, , before]) =>
-          [
-            id,
-            () => {
-              if (before) run(before);
-              onDialog?.(dialog);
-            },
-          ] as const,
-      ),
+    ...dialogs.flatMap(([id, dialog, can, before]) =>
+      can
+        ? [
+            [
+              id,
+              () => {
+                if (before) run(before);
+                onDialog?.(dialog);
+              },
+            ] as const,
+          ]
+        : [],
+    ),
   ];
 }
 

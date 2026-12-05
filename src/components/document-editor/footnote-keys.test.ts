@@ -1,4 +1,3 @@
-import type { EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import { caretAt, footnoteState, note, paragraph, text } from '../../../test/footnote-fixtures.js';
 import { DEFAULT_EDITOR_LABELS } from './editor-labels.js';
@@ -17,7 +16,7 @@ function press(init: KeyboardEventInit) {
 
 function refuse(where: 'note' | 'body', event: KeyboardEvent) {
   const notices: { tone: string; text: string }[] = [];
-  const view = { state: stateIn(where) } as unknown as EditorView;
+  const view = { state: stateIn(where) };
   const taken = refuseInFootnote(view, event, {
     labels: DEFAULT_EDITOR_LABELS,
     feedback: { notify: (notice) => notices.push(notice) },

@@ -256,9 +256,9 @@ const withoutGroup: Command = (parser) => (parser.raw(), []);
 const withoutDelimiter: Command = (parser) => (parser.take(), []);
 
 const each = (names: readonly string[], command: Command) =>
-  Object.fromEntries(names.map((name) => [name, command]));
+  names.map((name): [string, Command] => [name, command]);
 
-const COMMANDS: Readonly<Record<string, Command>> = {
+const COMMANDS = new Map<string, Command>([
   ...each([...MATH_FUNCTIONS], (parser, name) =>
     functionPieces(parser, name, LIMIT_FUNCTIONS.has(name)),
   ),
@@ -276,25 +276,25 @@ const COMMANDS: Readonly<Record<string, Command>> = {
   ...each(['limits', 'nolimits', 'nonumber', 'notag'], nothing),
   ...each(['label', 'tag', 'end'], withoutGroup),
   ...each(['right', 'middle'], withoutDelimiter),
-  genfrac: generalFraction,
-  sqrt: root,
-  left: leftRight,
-  overline: bar(true),
-  underline: bar(false),
-  underset: limit(false),
-  overset: limit(true),
-  stackrel: limit(true),
-  underbrace: brace(false),
-  overbrace: brace(true),
-  boxed: box('borderBox'),
-  operatorname: operatorName,
-  not: negated,
-  begin: environment,
-};
+  ['genfrac', generalFraction],
+  ['sqrt', root],
+  ['left', leftRight],
+  ['overline', bar(true)],
+  ['underline', bar(false)],
+  ['underset', limit(false)],
+  ['overset', limit(true)],
+  ['stackrel', limit(true)],
+  ['underbrace', brace(false)],
+  ['overbrace', brace(true)],
+  ['boxed', box('borderBox')],
+  ['operatorname', operatorName],
+  ['not', negated],
+  ['begin', environment],
+]);
 
 /** A command's pieces: its structure, its character, or its source, plain, when it is unknown. */
 export function commandPieces(parser: EquationParser, token: CommandToken): MathPiece[] {
-  const command = Object.hasOwn(COMMANDS, token.name) ? COMMANDS[token.name] : undefined;
+  const command = COMMANDS.get(token.name);
   if (command) return command(parser, token.name);
   const character = commandCharacter(token.name);
   if (character !== undefined) return character ? [{ text: character, style: parser.style }] : [];

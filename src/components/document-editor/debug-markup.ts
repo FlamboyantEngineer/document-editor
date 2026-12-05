@@ -1,6 +1,8 @@
 // The markup of the pages as the layout debugging shows it: each element on its own line, indented
 // by its depth, with its attributes, and each run of text on its own line, escaped.
 
+import { isElement } from '../../utils/is-element.js';
+
 // Elements that take no closing tag.
 const VOID_ELEMENTS = new Set([
   'area',
@@ -44,8 +46,8 @@ function writeNode(node: Node, depth: number, lines: string[]): void {
     if (text.trim()) lines.push(indent + escapeText(text));
     return;
   }
-  if (node.nodeType !== 1) return;
-  const element = node as Element;
+  if (!isElement(node)) return;
+  const element = node;
   const name = element.tagName.toLowerCase();
   if (VOID_ELEMENTS.has(name)) {
     lines.push(indent + openTag(element));

@@ -20,4 +20,4 @@ export interface Writing {
 }
 
 /** A stored value as text: a string as it is, anything else as none. */
-export const text = (value: unknown): string => (isString(value) ? value : '');
+export const text = <V>(value: V): string => (isString(value) ? value : '');

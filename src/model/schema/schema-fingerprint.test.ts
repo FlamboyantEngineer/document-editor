@@ -11,14 +11,21 @@ import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { expectJsonSnapshot } from '../../../test/json-snapshot.js';
 import { expectPresent } from '../../../test/narrowing.js';
-import { isBoolean, isFunction, isMissing, isNumber, isString } from '../../utils/value-guards.js';
+import {
+  type Fields,
+  isBoolean,
+  isFunction,
+  isMissing,
+  isNumber,
+  isString,
+} from '../../utils/value-guards.js';
 import { createDocumentSchema, DOCUMENT_MARK_ORDER, DOCUMENT_NODE_ORDER } from '../index.js';
 
 // The schema's fingerprint: everything about each type that decides how stored and pasted
 // documents read and write. A change to it is a change to the stored contract (DOCE-FORMAT-7.1).
 
 /** A parse rule as data: its fields, with functions reduced to whether they are present. */
-function parseRuleFingerprint(rule: ParseRule): Record<string, unknown> {
+function parseRuleFingerprint(rule: ParseRule): Fields {
   return Object.fromEntries(
     Object.entries(rule)
       .filter(([, value]) => value !== undefined)
@@ -55,7 +62,7 @@ function isValid(attr: AttrSpec, value: unknown): boolean {
  * Samples for attributes whose kind a generic sample does not meet: a cell's alignments and a
  * figure's or an image's size are written only as values of their kind.
  */
-const SAMPLES: Readonly<Record<string, unknown>> = {
+const SAMPLES: Fields = {
   colwidth: [120],
   textAlign: 'center',
   verticalAlign: 'top',
@@ -194,7 +201,7 @@ describe('schema fingerprint', () => {
 
   it('DOCE-FORMAT-7.1 changes when an attribute default, a parse tag or the markup changes', () => {
     const base = schemaFingerprint(documentSchema);
-    const refined = (refine: (spec: Record<string, unknown>) => Record<string, unknown>) =>
+    const refined = (refine: (spec: Fields) => Fields) =>
       schemaFingerprint(
         createDocumentSchema({
           extensions: [

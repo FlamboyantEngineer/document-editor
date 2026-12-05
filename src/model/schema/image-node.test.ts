@@ -5,6 +5,7 @@ import {
   parseMarkup,
   writeMarkup,
 } from '../../../test/document-markup.js';
+import type { Fields } from '../../utils/value-guards.js';
 import {
   BASE_TEMPLATE,
   createDocumentSchema,
@@ -16,7 +17,7 @@ import {
   writeDocumentFile,
 } from '../index.js';
 
-const image = (attrs: Record<string, unknown>): StoredNode => ({ type: 'image', attrs });
+const image = (attrs: Fields): StoredNode => ({ type: 'image', attrs });
 const paragraph = (...content: StoredNode[]): StoredNode => ({ type: 'paragraph', content });
 
 const read = (schema = documentSchema, ...content: StoredNode[]) =>

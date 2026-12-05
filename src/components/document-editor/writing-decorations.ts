@@ -249,7 +249,11 @@ export function useWritingDecorations(
   const document = isString(placeholder) ? placeholder : placeholder?.document;
   const emptyLine = isString(placeholder) ? undefined : placeholder?.emptyLine;
   const insert =
-    editable && typeof props.slashMenu === 'object' && props.slashMenu.emptyLineButton === true;
+    editable &&
+    props.slashMenu !== undefined &&
+    props.slashMenu !== true &&
+    props.slashMenu !== false &&
+    props.slashMenu.emptyLineButton === true;
   // Sections are added only while the writer edits the document, not while suggesting.
   const template = editable && !props.suggesting ? props.template : undefined;
   const { insertBlock, addSection } = labels;

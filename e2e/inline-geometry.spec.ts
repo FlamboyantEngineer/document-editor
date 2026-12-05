@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import type { DocumentFile } from '../src/model/index.js';
+import type { DocumentFile, StoredNode, TemplateFile } from '../src/model/index.js';
 import { expect, test, waitForLab } from './fixtures.js';
 
 // Inline geometry on the engine's lines (specs/PAGINATION.md DOCE-PAGINATION-9.3, 9.6, 11.2,
@@ -26,15 +26,18 @@ async function open(page: Page) {
 // left out: their caption line is drawn below the height packed in both modes (Q4, finding V2).
 const offPlan = (page: Page) =>
   page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('.pm-page-content > [data-debug-height]')]
-      .filter((block) => block.dataset.debugType !== 'code_figure')
-      .map((block) => ({
-        type: block.dataset.debugType,
-        id: block.dataset.id,
-        planned: Number(block.dataset.debugHeight),
-        drawn: Math.round(block.getBoundingClientRect().height * 1000) / 1000,
-      }))
-      .filter((block) => Math.abs(block.drawn - block.planned) > 0.5),
+    [...document.querySelectorAll<HTMLElement>('.pm-page-content > [data-debug-height]')].flatMap(
+      (block) => {
+        if (block.dataset.debugType === 'code_figure') return [];
+        const read = {
+          type: block.dataset.debugType,
+          id: block.dataset.id,
+          planned: Number(block.dataset.debugHeight),
+          drawn: Math.round(block.getBoundingClientRect().height * 1000) / 1000,
+        };
+        return Math.abs(read.drawn - read.planned) > 0.5 ? [read] : [];
+      },
+    ),
   );
 
 // Each heading on one line: where its number starts (its first-line indent), and the room left
@@ -73,7 +76,7 @@ const cell = (text: string) => ({
   content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
 });
 
-const fonts = (lineHeight: number) => ({
+const fonts = (lineHeight: number): TemplateFile => ({
   formatVersion: 1,
   id: 'mixed-fonts',
   page: { size: 'A5', orientation: 'portrait' },
@@ -102,6 +105,24 @@ async function compare(page: Page) {
   await page.evaluate(() => window.regressionLab.drawAllLines(true));
 }
 
+const variable = (key: string) => ({ type: 'variable', attrs: { key } });
+
+const line = (...content: StoredNode[]): StoredNode => ({ type: 'paragraph', content });
+
+const words = (value: string): StoredNode => ({ type: 'text', text: value });
+
+// An inline embed of a cell, showing its text.
+const embed = (text: string): StoredNode => ({
+  type: 'embed_inline',
+  attrs: { kind: 'cell', source: 'book!B2', text },
+});
+
+const code = (text: string): StoredNode => ({
+  type: 'text',
+  text,
+  marks: [{ type: 'code' }],
+});
+
 test.describe('inline geometry on the engine’s lines', () => {
   test('DOCE-PAGINATION-9.3 DOCE-PAGINATION-9.6 DOCE-PAGINATION-13.1 draws each block at the height the engine gave it', async ({
     page,
@@ -120,28 +141,29 @@ test.describe('inline geometry on the engine’s lines', () => {
     // Each piece of inline code wrapped over lines starts after its padding, as the engine lays it
     // out: the code alone in the paragraph and the bold code alike.
     const starts = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLElement>('.de-forced-lines code')]
-        .filter((code) => code.getClientRects().length > 1)
-        .map((code) => {
-          const block = code.closest<HTMLElement>('.de-forced-lines');
-          const padding = Number.parseFloat(getComputedStyle(code).paddingInlineStart);
-          const left = block?.getBoundingClientRect().left ?? 0;
-          const range = document.createRange();
-          range.selectNodeContents(code);
-          // Where each line's text of the code starts, its first line left out.
-          const starts = new Map<number, number>();
-          for (const rect of range.getClientRects()) {
-            if (rect.width === 0) continue;
-            const top = Math.round(rect.top);
-            starts.set(top, Math.min(starts.get(top) ?? Infinity, rect.left));
-          }
-          const later = [...starts.values()].slice(1);
-          return {
+      [...document.querySelectorAll<HTMLElement>('.de-forced-lines code')].flatMap((code) => {
+        if (code.getClientRects().length <= 1) return [];
+        const block = code.closest<HTMLElement>('.de-forced-lines');
+        const padding = Number.parseFloat(getComputedStyle(code).paddingInlineStart);
+        const left = block?.getBoundingClientRect().left ?? 0;
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        // Where each line's text of the code starts, its first line left out.
+        const starts = new Map<number, number>();
+        for (const rect of range.getClientRects()) {
+          if (rect.width === 0) continue;
+          const top = Math.round(rect.top);
+          starts.set(top, Math.min(starts.get(top) ?? Infinity, rect.left));
+        }
+        const later = [...starts.values()].slice(1);
+        return [
+          {
             inBlock: code.parentElement === block,
             clone: getComputedStyle(code).boxDecorationBreak,
             padded: later.length > 0 && later.every((at) => Math.abs(at - left - padding) < 0.5),
-          };
-        }),
+          },
+        ];
+      }),
     );
     expect(starts.filter(({ inBlock }) => inBlock).length).toBeGreaterThan(0);
     expect(starts.filter(({ inBlock }) => !inBlock).length).toBeGreaterThan(0);
@@ -251,7 +273,8 @@ test.describe('inline geometry on the engine’s lines', () => {
         // Each ideograph is a text node of its own, in its box.
         const texts: Text[] = [];
         const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-        for (let text = walker.nextNode(); text; text = walker.nextNode()) texts.push(text as Text);
+        for (let text = walker.nextNode(); text; text = walker.nextNode())
+          if (text instanceof Text) texts.push(text);
         const first = texts.find((text) => text.data.startsWith('雨'));
         const second = texts.find((text) => text.data.startsWith('量'));
         if (!first || !second) throw new Error('no ideographs to delete');
@@ -301,7 +324,7 @@ test.describe('inline geometry on the engine’s lines', () => {
     }) => {
       await page.goto('regression.html?document=minimal-paragraph&layout=page&compare=markup');
       await waitForLab(page);
-      const file = {
+      const file: DocumentFile = {
         formatVersion: 1,
         sections: [
           {
@@ -317,7 +340,7 @@ test.describe('inline geometry on the engine’s lines', () => {
             ],
           },
         ],
-      } as DocumentFile;
+      };
       await page.evaluate((stored) => {
         window.regressionLab.load(stored);
       }, file);
@@ -350,9 +373,6 @@ test.describe('inline geometry on the engine’s lines', () => {
   });
   test.describe('inline embeds', () => {
     type Stored = DocumentFile['sections'][number]['content'][number];
-    const embed = (text: string) =>
-      ({ type: 'embed_inline', attrs: { kind: 'cell', source: 'book!B2', text } }) as Stored;
-    const words = (value: string) => ({ type: 'text', text: value }) as Stored;
     // A paragraph with an embed mid-line, and a long one with an embed after every few words, so
     // some end a wrapped line and the next words start the line after.
     const content: Stored[] = [
@@ -367,14 +387,14 @@ test.describe('inline geometry on the engine’s lines', () => {
           embed(`Q${String((at % 4) + 1)} total`),
         ]).flat(),
       },
-    ] as Stored[];
+    ];
 
     test('DOCE-PAGINATION-9.5 draws an inline embed’s stored text on the engine’s lines, whole, mid-line and at a line’s end', async ({
       page,
     }) => {
       await page.goto('regression.html?document=minimal-paragraph&debug');
       await waitForLab(page);
-      const file = { formatVersion: 1, sections: [{ name: null, content }] } as DocumentFile;
+      const file: DocumentFile = { formatVersion: 1, sections: [{ name: null, content }] };
       await page.evaluate((stored) => window.regressionLab.load(stored), file);
       await page.waitForFunction(() => window.regressionLab.layout() !== null);
       await page.evaluate(() => window.regressionLab.drawAllLines(true));
@@ -420,12 +440,10 @@ test.describe('inline geometry on the engine’s lines', () => {
       viewBox: { width: 200, height: 80 },
       paths: [{ d: 'M 10 10 L 190 70', fill: false, strokeWidth: 2 }],
     };
-    const signature = (label: string, signed: boolean) =>
-      ({
-        type: 'signature',
-        attrs: signed ? { person: 'u1', label, vector } : { person: 'u1', label },
-      }) as Stored;
-    const words = (value: string) => ({ type: 'text', text: value }) as Stored;
+    const signature = (label: string, signed: boolean): Stored => ({
+      type: 'signature',
+      attrs: signed ? { person: 'u1', label, vector } : { person: 'u1', label },
+    });
     const content = [
       {
         type: 'paragraph',
@@ -435,10 +453,10 @@ test.describe('inline geometry on the engine’s lines', () => {
         type: 'paragraph',
         content: [words('To sign: '), signature('A reviewer with a long name to sign', false)],
       },
-    ] as Stored[];
+    ];
     await page.goto('regression.html?document=minimal-paragraph&debug');
     await waitForLab(page);
-    const file = { formatVersion: 1, sections: [{ name: null, content }] } as DocumentFile;
+    const file: DocumentFile = { formatVersion: 1, sections: [{ name: null, content }] };
     await page.evaluate((stored) => window.regressionLab.load(stored), file);
     await page.waitForFunction(() => window.regressionLab.layout() !== null);
     await page.evaluate(() => window.regressionLab.drawAllLines(true));
@@ -474,8 +492,7 @@ test.describe('inline geometry on the engine’s lines', () => {
   }) => {
     await open(page);
     const words = 'The keepers note each reading with its units and the counts of the beds';
-    const code = (text: string) => ({ type: 'text', text, marks: [{ type: 'code' }] });
-    const mixed = (id: string, extra: Record<string, unknown>[]) => ({
+    const mixed = (id: string, extra: StoredNode[]): StoredNode => ({
       type: 'paragraph',
       attrs: { id },
       content: [
@@ -489,7 +506,7 @@ test.describe('inline geometry on the engine’s lines', () => {
         { type: 'text', text: ` ${words}.` },
       ],
     });
-    const file = {
+    const file: DocumentFile = {
       formatVersion: 1,
       template: { id: 'mixed-fonts' },
       sections: [
@@ -510,7 +527,7 @@ test.describe('inline geometry on the engine’s lines', () => {
     for (const lineHeight of [1, 1.15, 1.5]) {
       await page.evaluate(
         ([stored, template]) => {
-          window.regressionLab.load(stored as DocumentFile, template as never);
+          window.regressionLab.load(stored, template);
         },
         [file, fonts(lineHeight)] as const,
       );
@@ -537,7 +554,7 @@ test.describe('inline geometry on the engine’s lines', () => {
   }) => {
     await page.goto('regression.html?document=minimal-paragraph&debug');
     await waitForLab(page);
-    const file = {
+    const file: DocumentFile = {
       formatVersion: 1,
       template: { id: 'unserved-numbers' },
       sections: [
@@ -557,7 +574,7 @@ test.describe('inline geometry on the engine’s lines', () => {
         },
       ],
     };
-    const template = {
+    const template: TemplateFile = {
       formatVersion: 1,
       id: 'unserved-numbers',
       page: { size: 'A5', orientation: 'portrait' },
@@ -569,7 +586,7 @@ test.describe('inline geometry on the engine’s lines', () => {
     };
     await page.evaluate(
       ([stored, own]) => {
-        window.regressionLab.load(stored as DocumentFile, own as never);
+        window.regressionLab.load(stored, own);
       },
       [file, template] as const,
     );
@@ -589,7 +606,7 @@ test.describe('inline geometry on the engine’s lines', () => {
         let first: Text | null = null;
         for (let node = walker.nextNode(); node; node = walker.nextNode())
           if (!label.contains(node) && node.textContent) {
-            first = node as Text;
+            if (node instanceof Text) first = node;
             break;
           }
         if (!first) return null;
@@ -622,10 +639,8 @@ test.describe('inline geometry on the engine’s lines', () => {
     await waitForLab(page);
     const title =
       'A very long document title that a writer gave the report, with  two spaces, to see where it wraps';
-    const variable = { type: 'variable', attrs: { key: 'document.title' } };
-    const words = (value: string) => ({ type: 'text', text: value });
-    const line = (...content: unknown[]) => ({ type: 'paragraph', content });
-    const file = {
+    const variable: StoredNode = { type: 'variable', attrs: { key: 'document.title' } };
+    const file: DocumentFile = {
       formatVersion: 1,
       template: { id: 'long-values' },
       values: { 'document.title': title, 'document.owner': 'Line one\nLine two' },
@@ -643,7 +658,7 @@ test.describe('inline geometry on the engine’s lines', () => {
         },
       ],
     };
-    const template = {
+    const template: TemplateFile = {
       formatVersion: 1,
       id: 'long-values',
       page: { size: 'A6', orientation: 'portrait' },
@@ -652,7 +667,7 @@ test.describe('inline geometry on the engine’s lines', () => {
     };
     await page.evaluate(
       ([stored, own]) => {
-        window.regressionLab.load(stored as DocumentFile, own as never);
+        window.regressionLab.load(stored, own);
       },
       [file, template] as const,
     );
@@ -703,8 +718,7 @@ test.describe('inline geometry on the engine’s lines', () => {
     await waitForLab(page);
     const title =
       'A very long document title that a writer gave the report so that it runs over several lines of the page';
-    const words = (value: string) => ({ type: 'text', text: value });
-    const file = {
+    const file: DocumentFile = {
       formatVersion: 1,
       template: { id: 'justified-values' },
       values: { 'document.title': title },
@@ -724,7 +738,7 @@ test.describe('inline geometry on the engine’s lines', () => {
         },
       ],
     };
-    const template = {
+    const template: TemplateFile = {
       formatVersion: 1,
       id: 'justified-values',
       page: { size: 'A6', orientation: 'portrait' },
@@ -733,7 +747,7 @@ test.describe('inline geometry on the engine’s lines', () => {
     };
     await page.evaluate(
       ([stored, own]) => {
-        window.regressionLab.load(stored as DocumentFile, own as never);
+        window.regressionLab.load(stored, own);
       },
       [file, template] as const,
     );
@@ -784,12 +798,9 @@ test.describe('inline geometry on the engine’s lines', () => {
   }) => {
     await page.goto('regression.html?document=minimal-paragraph&debug');
     await waitForLab(page);
-    const words = (text: string) => ({ type: 'text', text });
-    const variable = (key: string) => ({ type: 'variable', attrs: { key } });
-    const line = (...content: unknown[]) => ({ type: 'paragraph', content });
     const title = variable('document.title');
     const owner = variable('document.owner');
-    const file = {
+    const file: DocumentFile = {
       formatVersion: 1,
       template: { id: 'reserved-values' },
       values: { 'document.title': 'alpha\nאב  ב\nomega', 'document.owner': 'abc  אב  def' },
@@ -803,7 +814,7 @@ test.describe('inline geometry on the engine’s lines', () => {
         },
       ],
     };
-    const template = {
+    const template: TemplateFile = {
       formatVersion: 1,
       id: 'reserved-values',
       page: { size: 'A6', orientation: 'portrait' },
@@ -811,10 +822,10 @@ test.describe('inline geometry on the engine’s lines', () => {
       header: { content: [line(title)] },
       sections: [{ name: 'body', label: 'Body', required: true }],
     };
-    await page.evaluate(
-      ([stored, own]) => window.regressionLab.load(stored as DocumentFile, own as never),
-      [file, template] as const,
-    );
+    await page.evaluate(([stored, own]) => window.regressionLab.load(stored, own), [
+      file,
+      template,
+    ] as const);
     await drawLoaded(page, '.pm-page-header [data-template-variable]');
     expect(await page.evaluate(() => window.regressionLab.wrappedLines())).toEqual([]);
     expect(await offPlan(page)).toEqual([]);
@@ -878,7 +889,7 @@ test.describe('inline geometry on the engine’s lines', () => {
         { type: 'text', text: ' here.' },
       ],
     }));
-    const file = { formatVersion: 1, sections: [{ name: null, content }] } as DocumentFile;
+    const file: DocumentFile = { formatVersion: 1, sections: [{ name: null, content }] };
     await page.evaluate((stored) => window.regressionLab.load(stored), file);
     await drawLoaded(page, '.pm-page-content span[data-embed-kind]');
     const widths = await page.evaluate(() =>

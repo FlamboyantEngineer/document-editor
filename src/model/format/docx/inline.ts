@@ -25,7 +25,7 @@ const MARK_PROPERTIES: readonly (readonly [string, string])[] = [
   ['subscript', '<w:vertAlign w:val="subscript"/>'],
 ];
 
-const text = (value: unknown) => (isString(value) ? value : '');
+const text = <V>(value: V): string => (isString(value) ? value : '');
 
 // Text as a run's content: a tab and a line break in it as Word's own, which the editor shows as
 // such, and the rest as text.
@@ -96,17 +96,17 @@ function textRun(node: StoredNode, writing: Writing): string {
 const field = (instruction: string, shown: string) =>
   `<w:fldSimple w:instr=" ${instruction} ">${run(shown)}</w:fldSimple>`;
 
-const PAGE_FIELDS: Readonly<Record<string, string>> = {
-  'page.current': 'PAGE',
-  'page.total': 'NUMPAGES',
-};
+const PAGE_FIELDS = new Map([
+  ['page.current', 'PAGE'],
+  ['page.total', 'NUMPAGES'],
+]);
 
 // A variable: a page field for the page's number and count, else its value in a content control
 // tagged with its key, so a reader finds the variable again; empty with no value, as the editor
 // shows it.
 function variableRun(node: StoredNode, writing: Writing): string {
   const key = text(node.attrs?.key);
-  const page = Object.hasOwn(PAGE_FIELDS, key) ? PAGE_FIELDS[key] : undefined;
+  const page = PAGE_FIELDS.get(key);
   if (page) return field(page, '1');
   const tag = `<w:sdtPr><w:tag w:val="${escapeXml(`variable:${key}`)}"/></w:sdtPr>`;
   const value = variableValue(node, writing.values, writing.storedValues) ?? '';

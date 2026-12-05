@@ -20,7 +20,7 @@ import { repairVariableTokens, VARIABLE_TOKENS_REPAIR } from '../../engine/varia
 import type { TemplatePartChange } from '../../model/index.js';
 import { isPaginationTransaction } from '../../pagination/index.js';
 import { readDomSelection } from '../../utils/dom-selection.js';
-import { isObject } from '../../utils/value-guards.js';
+import { type Fields, isFields, isObject } from '../../utils/value-guards.js';
 import type { ChangeBar } from './use-change-notifications.js';
 
 /** What the editor tells its host. */
@@ -146,20 +146,23 @@ function createHeldProps<Props extends { state: EditorState }>() {
 
 // Whether the props are those held, apart from the state: each the same, or a plain object or an
 // array a host writes anew on each render with the same members, such as `debug={{ blocks: true }}`.
-function sameHostProps(held: object, props: object): boolean {
+function sameHostProps<Props extends { state: EditorState }>(
+  held: HostProps<Props>,
+  props: Props,
+): boolean {
   const given = Object.entries(props).filter(([name]) => name !== 'state');
-  const kept = held as Record<string, unknown>;
+  const kept = new Map(Object.entries(held));
   return (
-    given.length === Object.keys(held).length &&
-    given.every(([name, value]) => name in kept && sameProp(kept[name], value))
+    given.length === kept.size &&
+    given.every(([name, value]) => kept.has(name) && sameProp(kept.get(name), value))
   );
 }
 
-const isPlain = (value: unknown): value is Record<string, unknown> =>
+const isPlain = <V>(value: V): value is V & Fields =>
   isObject(value) && (Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype);
 
 // One prop against the one held: the same, or the same members one level down.
-function sameProp(held: unknown, given: unknown): boolean {
+function sameProp<V>(held: V, given: V): boolean {
   if (Object.is(held, given)) return true;
   if (!isPlain(held) || !isPlain(given) || Array.isArray(held) !== Array.isArray(given)) {
     return false;
@@ -189,9 +192,11 @@ export function useSelectionNotification(
   }, [state, onSelectionChange]);
 }
 
-// The view's pointer press, which ProseMirror keeps internal.
-interface PressedView {
-  readonly input?: { readonly mouseDown?: unknown };
+// Whether the view holds a pointer press, which ProseMirror keeps internal.
+function pointerPressed(view: EditorView): boolean {
+  if (!('input' in view)) return false;
+  const { input } = view;
+  return isFields(input) && Boolean(input['mouseDown']);
 }
 
 // Tells the host once the click that moved focus has placed the caret and the view has read it:
@@ -206,7 +211,7 @@ function afterClick(view: EditorView, notify: () => void) {
       readDomSelection(view);
       notify();
     }, 0);
-  if ((view as unknown as PressedView).input?.mouseDown) {
+  if (pointerPressed(view)) {
     owner.addEventListener('mouseup', later, { once: true });
   } else later();
 }
@@ -243,7 +248,7 @@ export function useElementIdRepair(
 ) {
   const { plugins } = state;
   const enabled = Boolean(repair);
-  const author = typeof repair === 'object' ? (repair.author ?? null) : null;
+  const author = repair && repair !== true ? (repair.author ?? null) : null;
   useEffect(() => {
     // A layout switch destroys the pages' view before this effect sees the next one.
     if (!view || view.isDestroyed || !enabled) return;

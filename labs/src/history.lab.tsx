@@ -24,6 +24,7 @@ import type {
   DocumentVersions,
   DocumentVersionsOptions,
 } from '../../src/session/index.js';
+import { ChoiceSelect } from './choice-select.js';
 import { heading, text } from './lab-document.js';
 import { markReadyWhenSettled } from './lab-ready.js';
 import { LAB_FONTS } from './served-fonts.js';
@@ -114,16 +115,15 @@ function HostControls({
       </label>{' '}
       <label>
         Before a named version{' '}
-        <select
+        <ChoiceSelect
           value={options.beforeVersion}
-          onChange={(event) =>
-            onChange({ ...options, beforeVersion: event.target.value as BeforeVersion })
-          }
-        >
-          <option value="save">Save it as named</option>
-          <option value="sign">Add the reviewer to its name</option>
-          <option value="refuse">Save none</option>
-        </select>
+          choices={[
+            ['save', 'Save it as named'],
+            ['sign', 'Add the reviewer to its name'],
+            ['refuse', 'Save none'],
+          ]}
+          onChange={(choice) => onChange({ ...options, beforeVersion: choice })}
+        />
       </label>
     </fieldset>
   );
@@ -147,13 +147,14 @@ function Settings({
       <legend>Reader</legend>
       <label>
         Markup{' '}
-        <select
+        <ChoiceSelect
           value={settings.markup}
-          onChange={(event) => onChange({ ...settings, markup: event.target.value as Markup })}
-        >
-          <option value="all">All markup</option>
-          <option value="final">Final</option>
-        </select>
+          choices={[
+            ['all', 'All markup'],
+            ['final', 'Final'],
+          ]}
+          onChange={(choice) => onChange({ ...settings, markup: choice })}
+        />
       </label>{' '}
       <label>
         <input

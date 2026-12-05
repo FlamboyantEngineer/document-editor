@@ -7,6 +7,7 @@ import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
 import type { Schema } from 'prosemirror-model';
 import type { ReactNode } from 'react';
 import { shortcutsOf, type ShortcutTable } from '../../engine/index.js';
+import { keysOf } from '../keys-of.js';
 import { type EditorContext, unavailableReason } from './editor-context.js';
 import { inFootnote } from './footnote-keys.js';
 
@@ -109,7 +110,7 @@ const OPTIONAL_TOOLBAR_ITEMS = { link: 'marks', checklist: 'lists' } as const;
 export type OptionalToolbarItem = keyof typeof OPTIONAL_TOOLBAR_ITEMS;
 
 /** Every optional item, as the menubar and the slash menu offer them. */
-export const ALL_OPTIONAL = Object.keys(OPTIONAL_TOOLBAR_ITEMS) as readonly OptionalToolbarItem[];
+export const ALL_OPTIONAL = keysOf(OPTIONAL_TOOLBAR_ITEMS);
 
 /** What happens to a toolbar too wide for its row: it wraps onto more rows, or scrolls. */
 export type ToolbarOverflow = 'wrap' | 'scroll';

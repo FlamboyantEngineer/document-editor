@@ -22,9 +22,10 @@ const WORDS =
   'the controller reports each fault within one second and keeps a record of every report so ' +
   'that an operator can review the sequence of events after the fact';
 
+const report = (fill: string) => text(`Report ${fill} `);
+
 // A narrow page whose header and footer show `Report`, letters and the page's number.
 function template(letters: { header: string; footer: string }): TemplateFile {
-  const report = (fill: string) => text(`Report ${fill} `);
   return {
     formatVersion: 1,
     id: 'region-page-numbers',

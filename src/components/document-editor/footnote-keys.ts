@@ -32,7 +32,7 @@ export function inFootnote(state: EditorState): boolean {
  * host's `feedback` that it cannot go there; false for any other key, or outside a footnote.
  */
 export function refuseInFootnote(
-  view: EditorView,
+  view: Pick<EditorView, 'state'>,
   event: KeyboardEvent,
   { labels, feedback }: { labels: DocumentEditorLabels; feedback: FeedbackAdapter | undefined },
 ): boolean {

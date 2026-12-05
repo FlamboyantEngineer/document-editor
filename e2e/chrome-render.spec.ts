@@ -8,6 +8,13 @@ import {
 } from './budgets.js';
 import { expect, test } from './fixtures.js';
 
+declare global {
+  interface Window {
+    anchorReads: { outside: number; inside: number };
+    firstChildReads: { reads: number };
+  }
+}
+
 // React's work per key around the pages (specs/LABS.md DOCE-LABS-2.8), counted, not timed, so it
 // holds on any machine: on the scale lab's 300 pages with its toolbar and status bar, and with a
 // host's chrome (menubar, find bar, two side panels). The ceilings are the counts `dev` measured;
@@ -206,9 +213,7 @@ test('DOCE-COMMENTS-3.7 measures no anchor outside the block a letter is typed i
     await page.waitForTimeout(100);
     heights.push(await height());
   }
-  const reads = await page.evaluate(
-    () => (window as unknown as { anchorReads: { outside: number; inside: number } }).anchorReads,
-  );
+  const reads = await page.evaluate(() => window.anchorReads);
   test.info().annotations.push({
     type: 'anchors read over 10 letters',
     description: `${String(reads.outside)} outside the typed block, ${String(reads.inside)} inside`,
@@ -249,7 +254,7 @@ test("DOCE-EDITOR-1.10 reads none of the document's nodes in a commit while the 
   );
   const { commits, after } = await page.evaluate(() => ({
     commits: window.commitCounter?.stop().commits ?? 0,
-    after: (window as unknown as { firstChildReads: { reads: number } }).firstChildReads.reads,
+    after: window.firstChildReads.reads,
   }));
   expect(commits).toBeGreaterThan(0);
   expect(after).toBe(0);

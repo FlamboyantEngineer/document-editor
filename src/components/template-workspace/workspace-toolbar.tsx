@@ -53,7 +53,7 @@ interface WorkspaceToolbarProps {
   /** Whether a settings field holds a draft it has not committed yet, which a save takes along. */
   readonly hasDraft: boolean;
   /** Saves the open template, rejecting when it was not saved. */
-  readonly onSave: () => Promise<unknown>;
+  readonly onSave: () => Promise<void>;
   readonly saveAsFields?: SaveAsFields | undefined;
 }
 

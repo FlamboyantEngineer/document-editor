@@ -37,7 +37,7 @@ export function objectLayoutCss(value: string | null): string {
     : `margin-left:${style.marginLeft};margin-right:${style.marginRight}`;
 }
 
-function storedColumnWidth(value: unknown): number {
+function storedColumnWidth<V>(value: V): number {
   const width = Number(value);
   return Number.isFinite(width) && width > 0 ? width : 0;
 }

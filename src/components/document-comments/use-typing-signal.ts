@@ -9,6 +9,12 @@ export const TYPING_IDLE_MS = 4000;
 
 type SetTyping = (threadId: string, isTyping: boolean) => void;
 
+/** Tells the store as the reader types in a composer, and stops telling it. */
+interface TypingSignal {
+  readonly onChange: (value: string) => void;
+  readonly stop: () => void;
+}
+
 /**
  * Tells `setTyping` when the reader starts and stops writing in a thread's composer: the composer's
  * `onChange`, and `stop` for its submit. Without a store that takes it or a thread, it does nothing.
@@ -17,7 +23,7 @@ export function useTypingSignal(
   setTyping: SetTyping | null,
   threadId: string | undefined,
   composer: RefObject<HTMLElement | null>,
-): { onChange: (value: string) => void; stop: () => void } {
+): TypingSignal {
   // The latest way to tell the store, which a thread's actions may make again on each render.
   const tell = useRef(setTyping);
   useEffect(() => {

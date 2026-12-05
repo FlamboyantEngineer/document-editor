@@ -11,7 +11,7 @@ import type { Writing } from './writing.js';
 /** Writes a run of blocks as Markdown, one string for each block written. */
 type BlocksWriter = (content: readonly StoredNode[] | undefined, writing: Writing) => string[];
 
-const span = (value: unknown) => (isNumber(value) && value > 1 ? Math.floor(value) : 1);
+const span = <V>(value: V): number => (isNumber(value) && value > 1 ? Math.floor(value) : 1);
 
 // The table's rows as a grid of cell texts, with a merged cell's other places empty.
 function grid(node: StoredNode, writing: Writing, blocks: BlocksWriter): string[][] {

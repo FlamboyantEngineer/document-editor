@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Fields } from '../../utils/value-guards.js';
 import type { StoredNode } from './document-format.js';
 import { isLeftOut, keptContent, writtenFormats } from './left-out.js';
 import { assetAddress, variableText } from './writer-values.js';
@@ -75,7 +76,7 @@ describe('writer values', () => {
     expect(assetAddress({ type: 'figure' }, { asset })).toBe('');
   });
 });
-const change = (id: string, before: StoredNode['marks'], extra: Record<string, unknown>) => ({
+const change = (id: string, before: StoredNode['marks'], extra: Fields) => ({
   type: 'formatChange',
   attrs: { id, author: id, before, ...extra },
 });

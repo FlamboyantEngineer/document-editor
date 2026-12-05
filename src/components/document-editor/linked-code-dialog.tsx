@@ -3,6 +3,7 @@
 
 import { CodeBlock } from '@flamboyantengineer/ui-components/code-block';
 import { TextField } from '@flamboyantengineer/ui-components/text-field';
+import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import { useEffect, useMemo, useState } from 'react';
 import { codeTokenizerOf, setLinkedCode } from '../../engine/index.js';
@@ -56,13 +57,18 @@ function codeMessages(code: CodeState, labels: DialogProps['labels']) {
   return {};
 }
 
+// The language a linked code block names, if any.
+function storedLanguageOf(node: ProseMirrorNode | null): string | undefined {
+  const language: unknown = node?.attrs['language'];
+  return isString(language) ? language : undefined;
+}
+
 // The linked code to insert, once the address resolved.
-function linkedCode(url: string, code: ResolvedCode | null, language: unknown) {
+function linkedCode(url: string, code: ResolvedCode | null, language: string | undefined) {
   return setLinkedCode({
     url: url.trim(),
     code: code?.code ?? '',
-    language:
-      code?.language ?? codeLanguageOfUrl(url) ?? (isString(language) ? language : undefined),
+    language: code?.language ?? codeLanguageOfUrl(url) ?? language,
     startLine: code?.startLine,
   });
 }
@@ -118,7 +124,7 @@ export function LinkedCodeDialog({
       {...codeMessages(code, labels)}
       primaryAction={applying(view, {
         label: node ? labels.applyAction : labels.insertAction,
-        command: linkedCode(url, ready, node?.attrs.language),
+        command: linkedCode(url, ready, storedLanguageOf(node)),
         isDisabled: !ready,
       })}
     >

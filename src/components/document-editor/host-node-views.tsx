@@ -96,14 +96,17 @@ function outsideContent(content: HTMLElement | null) {
     mutation.type !== 'selection' && !(content && content.contains(mutation.target));
 }
 
+/** The node views the editor takes for the host's components, and the portals they render into. */
+interface HostNodeViewsState {
+  readonly nodeViews: Readonly<Record<string, NodeViewConstructor>>;
+  readonly portals: ReactNode;
+}
+
 /**
  * The host's React node views as a plain view's node views, and the portals that draw them, to
  * render in the editor's tree.
  */
-export function useHostNodeViews(views: HostNodeViews | undefined): {
-  readonly nodeViews: Readonly<Record<string, NodeViewConstructor>>;
-  readonly portals: ReactNode;
-} {
+export function useHostNodeViews(views: HostNodeViews | undefined): HostNodeViewsState {
   // ProseMirror redraws its document when a constructor changes, so retain equal view maps.
   const given = views ?? NO_VIEWS;
   const [kept, keep] = useState(given);

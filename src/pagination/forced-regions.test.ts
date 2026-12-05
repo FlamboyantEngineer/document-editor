@@ -1,9 +1,10 @@
 import type { Node } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
-import type { Decoration, DecorationSet } from 'prosemirror-view';
+import { type Decoration, DecorationSet } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { node, page, pagesDocument, stubEngine } from '../../test/pages-fixtures.js';
+import { decorationAttrs } from './decoration-parts.js';
 import { forcedLines } from './forced-lines.js';
 import { forcedRegions } from './forced-regions.js';
 import { createPageVariables } from './page-variables.js';
@@ -58,10 +59,9 @@ function stateWith(doc: Node, engine: PagesTextEngine) {
 // The forced regions' decorations' attributes.
 function regionAttrs(state: EditorState) {
   const plugin = state.plugins[1];
-  const set = plugin?.props.decorations?.call(plugin, state) as DecorationSet | undefined;
-  return (set?.find() ?? []).map(
-    (each: Decoration) =>
-      (each as unknown as { type: { attrs: Record<string, string> } }).type.attrs,
+  const set = plugin?.props.decorations?.call(plugin, state);
+  return (set instanceof DecorationSet ? set.find() : []).map(
+    (each: Decoration) => decorationAttrs(each) ?? {},
   );
 }
 

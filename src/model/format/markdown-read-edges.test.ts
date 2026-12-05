@@ -30,6 +30,15 @@ const read = (markdown: string) => {
   return performance.now() - start;
 };
 
+const times = (small: string, large: string) => {
+  const best = { small: Infinity, large: Infinity };
+  for (let run = 0; run < 5; run += 1) {
+    best.large = Math.min(best.large, read(large));
+    best.small = Math.min(best.small, read(small));
+  }
+  return best;
+};
+
 describe('reading Markdown edge cases', () => {
   it('DOCE-IMPORT-4.4 reads a single paragraph with more inline runs than a call can take', () => {
     const count = 75_000;
@@ -143,14 +152,6 @@ describe('reading Markdown edge cases', () => {
   });
 
   it('DOCE-IMPORT-4.4 reads unclosed emphasis, links, math, tags and variables, emphasis runs and wide tables in time that grows with the text', () => {
-    const times = (small: string, large: string) => {
-      const best = { small: Infinity, large: Infinity };
-      for (let run = 0; run < 5; run += 1) {
-        best.large = Math.min(best.large, read(large));
-        best.small = Math.min(best.small, read(small));
-      }
-      return best;
-    };
     // Sixteen times the text: about sixteen to twenty times the time, where rescanning to the end
     // gives 256. The wide margin keeps a slow or busy runner from failing a linear reader.
     const grows = (label: string, small: string, large: string) => {

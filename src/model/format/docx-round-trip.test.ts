@@ -9,6 +9,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readDocx } from '../../import/index.js';
+import type { Fields } from '../../utils/value-guards.js';
 import type { DocumentFile, StoredNode } from './document-format.js';
 import { writeDocx } from './docx.js';
 import { keptContent } from './left-out.js';
@@ -166,7 +167,7 @@ const paragraphWith = (text: string): StoredNode => ({
   content: [{ type: 'text', text }],
 });
 
-const cellWith = (text: string, attrs?: Record<string, unknown>): StoredNode => ({
+const cellWith = (text: string, attrs?: Fields): StoredNode => ({
   type: 'tableCell',
   attrs,
   content: [paragraphWith(text)],

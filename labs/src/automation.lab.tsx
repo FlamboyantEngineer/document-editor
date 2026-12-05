@@ -54,6 +54,7 @@ import {
 import { isString } from '../../src/utils/value-guards.js';
 import { RenderTools } from './automation-render.js';
 import { StoredTools } from './automation-stored.js';
+import { ChoiceSelect } from './choice-select.js';
 import { chapter, text } from './lab-document.js';
 import { markReadyWhenSettled } from './lab-ready.js';
 import { checkLabScript, LAB_SCRIPT_VOCABULARY, runLabScript } from './lab-scripts.js';
@@ -490,24 +491,26 @@ function Lab() {
           <legend>Agent</legend>
           <label>
             Actor{' '}
-            <select
+            <ChoiceSelect
               value={actor}
-              onChange={(event) => setActor(event.currentTarget.value as Actor['kind'])}
-            >
-              <option value="agent">Agent</option>
-              <option value="human">Person</option>
-              <option value="system">System</option>
-            </select>
+              choices={[
+                ['agent', 'Agent'],
+                ['human', 'Person'],
+                ['system', 'System'],
+              ]}
+              onChange={(choice) => setActor(choice)}
+            />
           </label>{' '}
           <label>
             Edits{' '}
-            <select
+            <ChoiceSelect
               value={mode}
-              onChange={(event) => setMode(event.currentTarget.value as 'direct' | 'suggest')}
-            >
-              <option value="suggest">As suggestions</option>
-              <option value="direct">Directly</option>
-            </select>
+              choices={[
+                ['suggest', 'As suggestions'],
+                ['direct', 'Directly'],
+              ]}
+              onChange={(choice) => setMode(choice)}
+            />
           </label>{' '}
           <label>
             Example batch{' '}
@@ -559,13 +562,14 @@ function Lab() {
           </button>{' '}
           <label>
             Suggestions count as{' '}
-            <select
+            <ChoiceSelect
               value={counted}
-              onChange={(event) => setCounted(event.currentTarget.value as 'accepted' | 'rejected')}
-            >
-              <option value="accepted">Accepted</option>
-              <option value="rejected">Rejected</option>
-            </select>
+              choices={[
+                ['accepted', 'Accepted'],
+                ['rejected', 'Rejected'],
+              ]}
+              onChange={(choice) => setCounted(choice)}
+            />
           </label>{' '}
           <label>
             <input

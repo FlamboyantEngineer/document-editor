@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { checkStaleScripts, runScripts, scriptBlockAt, scriptsState } from '../../engine/index.js';
 import type { ScriptRunnerAdapter } from '../../host/index.js';
 import type { TemplatePin } from '../../model/index.js';
+import { isString } from '../../utils/value-guards.js';
 import type { ObjectDialog } from './editor-context.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 
@@ -95,7 +96,8 @@ export function scriptEntries(view: EditorView, options: ScriptEntriesOptions): 
   const { labels, openDialog, scriptRunner: runner } = options;
   const found = scriptBlockAt(view.state);
   if (!found || !runner) return [];
-  const id = found.node.attrs.dataId as string | undefined;
+  const stored: unknown = found.node.attrs['dataId'];
+  const id = isString(stored) ? stored : undefined;
   const editing = disabled(options.suggesting ? labels.reasonSuggesting : null);
   const waiting = disabled(scriptsWaitReason(view, options));
   return [

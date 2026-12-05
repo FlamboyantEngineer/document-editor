@@ -2,7 +2,7 @@ import { Fragment, type Mark, type Node } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
-import { expectPresent } from '../../../test/narrowing.js';
+import { expectInstance, expectPresent } from '../../../test/narrowing.js';
 import {
   addMarkInOrder,
   compareMarks,
@@ -48,7 +48,7 @@ const copied = (count: number) => {
   const append = vi.spyOn(Fragment.prototype, 'append');
   const ordered = orderDocumentMarks(doc);
   const childVisits = append.mock.contexts.reduce<number>(
-    (sum, fragment) => sum + (fragment as Fragment).childCount,
+    (sum, fragment) => sum + expectInstance(fragment, Fragment).childCount,
     0,
   );
   append.mockRestore();

@@ -173,18 +173,17 @@ function groupsTogether(items: readonly SlashMenuItem[]): SlashMenuItem[] {
 
 // The options matching the query, best first and each group's together, as the list shows them.
 function matching(items: readonly SlashMenuItem[], query: string, context: EditorContext) {
-  const found = items
-    .filter((item) => item.isEnabled?.(context) ?? true)
-    .map((item) => {
-      const scores = [item.label, ...(item.keywords ?? [])]
-        .map((word) => (query ? scoreOf(word, query) : 0))
-        .filter((score): score is number => score !== null);
-      return { item, score: scores.length > 0 ? Math.min(...scores) : null };
-    })
-    .filter((each): each is { item: SlashMenuItem; score: number } => each.score !== null)
-    .sort((a, b) => a.score - b.score)
-    .map(({ item }) => item);
-  return groupsTogether(found);
+  const found: { item: SlashMenuItem; score: number }[] = [];
+  for (const item of items) {
+    if (!(item.isEnabled?.(context) ?? true)) continue;
+    const scores = [item.label, ...(item.keywords ?? [])].flatMap((word) => {
+      const score = query ? scoreOf(word, query) : 0;
+      return score === null ? [] : [score];
+    });
+    if (scores.length > 0) found.push({ item, score: Math.min(...scores) });
+  }
+  found.sort((a, b) => a.score - b.score);
+  return groupsTogether(found.map(({ item }) => item));
 }
 
 const SLASH = { char: '/' } as const;

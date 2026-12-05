@@ -7,6 +7,7 @@
 
 import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { isFields, isFunction } from '../../utils/value-guards.js';
 
 // The browser's report of input waiting for the page, where it has one.
 interface Scheduling {
@@ -17,15 +18,14 @@ interface Scheduling {
 export function inputWaits(view: EditorView): boolean {
   // A view stands in without an element, as a test's may.
   const { dom } = view as { dom?: Element };
-  const navigator = dom?.ownerDocument.defaultView?.navigator as
-    { scheduling?: Scheduling } | undefined;
-  return navigator?.scheduling?.isInputPending?.() === true;
+  const navigator = dom?.ownerDocument.defaultView?.navigator;
+  const scheduling = navigator && 'scheduling' in navigator ? navigator.scheduling : undefined;
+  return isScheduling(scheduling) && scheduling.isInputPending?.() === true;
 }
 
-// The view's state, which ProseMirror sets as it draws one.
-interface StateHolder {
-  state: EditorState;
-}
+// Whether a navigator's scheduling is one this reads: an object, with `isInputPending` callable.
+const isScheduling = (value: unknown): value is Scheduling =>
+  isFields(value) && (value['isInputPending'] === undefined || isFunction(value['isInputPending']));
 
 // The events after which the view's drawing must be its state's: all but a typed character.
 const DRAWING_EVENTS = [
@@ -71,7 +71,7 @@ export function createHeldKeys(drawLatest: (view: EditorView) => void): HeldKeys
   return {
     hold(view, state) {
       drawn ??= view.state;
-      (view as unknown as StateHolder).state = state;
+      view.state = state;
       const owner = view.dom.ownerDocument.defaultView;
       if (timer || !owner) return;
       timer = owner.setTimeout(() => {
@@ -82,7 +82,7 @@ export function createHeldKeys(drawLatest: (view: EditorView) => void): HeldKeys
     release(view) {
       const was = drawn;
       drawn = null;
-      if (was) (view as unknown as StateHolder).state = was;
+      if (was) view.state = was;
       return was;
     },
     watch(view) {

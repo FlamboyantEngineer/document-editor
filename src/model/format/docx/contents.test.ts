@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { readZipParts } from '../../../../test/docx-parts.js';
+import type { Fields } from '../../../utils/value-guards.js';
 import type { DocumentFile, StoredNode } from '../document-format.js';
 import { type DocxOptions, writeDocx } from '../docx.js';
 import type { LeftOutNode } from '../left-out.js';
@@ -11,7 +12,7 @@ const heading = (id: string, level: number, value: string): StoredNode => ({
   attrs: { id, level },
   content: [text(value)],
 });
-const contents = (attrs: Record<string, unknown>): StoredNode => ({ type: 'contents', attrs });
+const contents = (attrs: Fields): StoredNode => ({ type: 'contents', attrs });
 const figure = (id: string, caption: string): StoredNode => ({
   type: 'figure',
   attrs: { id, alt: caption, width: 10, height: 10 },

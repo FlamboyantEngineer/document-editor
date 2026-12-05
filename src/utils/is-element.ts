@@ -18,3 +18,7 @@ export const nodeOf = (target: EventTarget | null): Node | null => (isNode(targe
 /** The element an event's target is, or null when it is no element. */
 export const elementOf = (target: EventTarget | null): Element | null =>
   isElement(target) ? target : null;
+
+/** Whether a value, such as an event's target or a view's node, is an HTML element. */
+export const isHTMLElement = <V>(value: V): value is V & HTMLElement =>
+  isElement(value) && value.namespaceURI === 'http://www.w3.org/1999/xhtml';

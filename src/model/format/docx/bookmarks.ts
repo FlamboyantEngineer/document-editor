@@ -14,7 +14,7 @@ export interface Bookmarks {
   readonly written: string[];
 }
 
-const text = (value: unknown) => (isString(value) ? value : '');
+const text = <V>(value: V): string => (isString(value) ? value : '');
 
 /**
  * The bookmark name of an element id: Word's hidden bookmarks start with `_`, and a name holds

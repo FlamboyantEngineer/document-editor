@@ -12,6 +12,7 @@
 // that opener. A format change's restore is found only by the second: its opener stands apart from
 // its content, and the writer's previous change's closer looks just like it (DOCE-COLLAB-4.14).
 import {
+  ContentFormat,
   type Doc,
   findIndexSS,
   type IdSet,
@@ -21,7 +22,7 @@ import {
   Type,
 } from '@y/y';
 import { create as createDelta, type DeltaBuilderAny } from 'lib0/delta';
-import { isString, requireDefined } from '../utils/value-guards.js';
+import { isFields, isString, requireDefined } from '../utils/value-guards.js';
 
 export type Item = InstanceType<typeof YItem>;
 
@@ -42,19 +43,17 @@ interface Format {
 }
 
 function formatOf(item: Item | null | undefined): Format | null {
-  const content = item?.content as { key?: unknown; value?: unknown } | undefined;
-  return item && item.content.getRef() === 6 && isString(content?.key)
+  const content = item?.content;
+  return content instanceof ContentFormat && isString(content.key)
     ? { key: content.key, value: content.value ?? null }
     : null;
 }
 
 // One canonical form of a format value, so values written by different peers compare equal.
 function canonical(value: unknown): string {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value ?? null);
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
-  const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) =>
-    a < b ? -1 : a > b ? 1 : 0,
-  );
+  if (!isFields(value)) return JSON.stringify(value ?? null);
+  const entries = Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   return `{${entries.map(([key, each]) => `${JSON.stringify(key)}:${canonical(each)}`).join(',')}}`;
 }
 
@@ -109,7 +108,7 @@ function opensContent(doc: Doc, marker: Item): boolean {
 }
 
 /** The items of a shared type in order, each with its index. */
-function orderOf(type: Type): { items: Item[]; index: Map<Item, number> } {
+function orderOf(type: Type) {
   const items: Item[] = [];
   const index = new Map<Item, number>();
   for (let item = type._start; item !== null; item = item.right) {

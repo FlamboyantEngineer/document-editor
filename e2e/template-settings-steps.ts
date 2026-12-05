@@ -316,6 +316,14 @@ async function typeIn(field: Locator, text: string) {
   await field.press('Enter');
 }
 
+// An object left empty goes too, as the editor leaves it out.
+const isGone = (entry: unknown) =>
+  entry === '' ||
+  (typeof entry === 'object' &&
+    entry !== null &&
+    !Array.isArray(entry) &&
+    !Object.keys(entry).length);
+
 /**
  * A template without its empty texts, and the objects they leave empty: an emptied field
  * inherits, so a template written field by field holds none.
@@ -323,13 +331,6 @@ async function typeIn(field: Locator, text: string) {
 export function withoutEmptyText(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(withoutEmptyText);
   if (typeof value !== 'object' || value === null) return value;
-  // An object left empty goes too, as the editor leaves it out.
-  const isGone = (entry: unknown) =>
-    entry === '' ||
-    (typeof entry === 'object' &&
-      entry !== null &&
-      !Array.isArray(entry) &&
-      !Object.keys(entry).length);
   return Object.fromEntries(
     Object.entries(value)
       .map(([key, entry]) => [key, withoutEmptyText(entry)] as const)

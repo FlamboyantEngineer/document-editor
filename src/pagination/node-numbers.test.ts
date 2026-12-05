@@ -33,6 +33,9 @@ const valued = (title: string | null) =>
 const cited = (...ids: string[]) =>
   documentOf([{ type: 'paragraph', content: [text('One'), ...ids.map(note)] }]);
 
+const citedInOrder = (order: readonly string[]) =>
+  documentOf([{ type: 'paragraph', content: [text('One'), ...order.map(note)] }]);
+
 describe('holdNodeNumbers', () => {
   it('DOCE-PAGINATION-10.7 numbers footnotes in the order they are first cited', () => {
     const doc = documentOf([
@@ -80,10 +83,8 @@ describe('holdNodeNumbers', () => {
       footnotes: { ...BASE_TEMPLATE.footnotes, numbering: 'page' as const },
     };
     const ids = Array.from({ length: 12 }, (_, index) => `n${String(index + 1)}`);
-    const cited = (order: readonly string[]) =>
-      documentOf([{ type: 'paragraph', content: [text('One'), ...order.map(note)] }]);
     const numbers = holdNodeNumbers(template);
-    const doc = cited(ids);
+    const doc = citedInOrder(ids);
     numbers.number(doc);
     const { footnoteOf, keyOf } = numbers.current();
     const laid: (string | undefined)[] = [];
@@ -96,7 +97,7 @@ describe('holdNodeNumbers', () => {
     const key = keyOf(block(doc));
     // Renumbering the footnotes changes no width the engine lays out.
     const version = numbers.version();
-    const renumbered = cited([...ids].reverse());
+    const renumbered = citedInOrder([...ids].reverse());
     numbers.number(renumbered);
     expect(numbers.version()).toBe(version);
     expect(numbers.current().keyOf(block(renumbered))).toBe(key);

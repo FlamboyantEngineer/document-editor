@@ -1,6 +1,12 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.js';
 
+declare global {
+  interface Window {
+    marked?: Element;
+  }
+}
+
 const SCROLLER = '.de-document-editor__viewport .ui-scroll-region__viewport';
 const scroller = (page: Page) => page.locator(SCROLLER).first();
 
@@ -15,7 +21,7 @@ const markMiddle = (page: Page) =>
       for (const at of [y + distance, y - distance]) {
         const block = document.elementFromPoint(x, at)?.closest('p, li, h1, h2, h3');
         if (block) {
-          (window as { marked?: Element }).marked = block;
+          window.marked = block;
           return true;
         }
       }
@@ -27,7 +33,7 @@ const markMiddle = (page: Page) =>
 const markedTop = (page: Page) =>
   page.evaluate((selector) => {
     const frame = document.querySelector(selector)?.getBoundingClientRect();
-    const marked = (window as { marked?: Element }).marked;
+    const marked = window.marked;
     return frame && marked?.isConnected
       ? marked.getBoundingClientRect().top - frame.top
       : Number.NaN;
@@ -118,7 +124,7 @@ test.describe("the reader's place", () => {
     });
     await expect.poll(() => markMiddle(page)).toBe(true);
     const spot = await page.evaluate(() => {
-      const box = (window as { marked?: Element }).marked?.getBoundingClientRect() ?? new DOMRect();
+      const box = window.marked?.getBoundingClientRect() ?? new DOMRect();
       return { x: box.left + 20, y: box.top + 8 };
     });
     await page.mouse.click(spot.x, spot.y);

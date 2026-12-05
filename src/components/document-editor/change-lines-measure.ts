@@ -9,6 +9,7 @@ import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { useEffect, useState } from 'react';
 import {
+  CHANGE_LINE_KINDS,
   type ChangeInsets,
   changeInsetsKeyOf,
   changeInsetsOf,
@@ -24,6 +25,7 @@ import {
 } from '../../engine/index.js';
 import { findTemplateSection, sectionAt, type TemplateFile } from '../../model/index.js';
 import { readDomSelection } from '../../utils/dom-selection.js';
+import { isElement } from '../../utils/is-element.js';
 import { measureChangeInsets } from './change-bar-insets.js';
 import type { DocumentMarkup } from './editor-context.js';
 
@@ -39,7 +41,7 @@ const SUGGESTED = 'ins[data-id], del[data-id]';
 const isDrawn = (node: Node) => Boolean(node.parentElement?.closest('.de-change-lines'));
 
 // The boxes of the block's text and of the words marked in it, as the view lays them out.
-function textBoxes(block: HTMLElement, marks: string): DOMRect[] {
+function textBoxes(block: Element, marks: string): DOMRect[] {
   const owner = block.ownerDocument;
   const boxes: DOMRect[] = [];
   const walker = owner.createTreeWalker(block, NodeFilter.SHOW_TEXT);
@@ -68,7 +70,7 @@ function markedBoxes(marked: Element): DOMRect[] {
 }
 
 // The block's lines, top to bottom, each reaching halfway to the next so the bars meet.
-function lineBands(block: HTMLElement, marks: string): Band[] {
+function lineBands(block: Element, marks: string): Band[] {
   const outer = block.getBoundingClientRect();
   const lines: Band[] = [];
   for (const box of textBoxes(block, marks).sort((one, other) => one.top - other.top)) {
@@ -109,7 +111,8 @@ const MARKED_WITH_SUGGESTIONS = `${MARKED}, ${SUGGESTED}`;
 
 const kindOf = (marked: Element): ChangeLineKind => {
   if (marked.hasAttribute('data-diff-block')) return 'deletion';
-  return (marked.getAttribute('data-diff-line') as ChangeLineKind | null) ?? 'suggestion';
+  const kind = marked.getAttribute('data-diff-line');
+  return CHANGE_LINE_KINDS.find((each) => each === kind) ?? 'suggestion';
 };
 
 // The change bar setting of each kind of line.
@@ -144,7 +147,7 @@ export function shownChangesAt(template: TemplateFile, $pos: ResolvedPos): Shown
 
 // The kind of change on each line: the strongest shown kind marked on it, at least the block's own.
 function lineKinds(
-  block: HTMLElement,
+  block: Element,
   bands: readonly Band[],
   { shown, marks }: { shown: ShownChange; marks: string },
 ): (ChangeLineKind | null)[] {
@@ -170,7 +173,7 @@ function lineKinds(
  * changes are all of kinds not `shown` has none.
  */
 export function measureBlockLines(
-  block: HTMLElement,
+  block: Element,
   {
     scale,
     shown = SHOW_ALL,
@@ -195,8 +198,8 @@ export function measureBlockLines(
 
 // The text blocks to measure: each whose text a comparison changed and, in the change bars
 // markup, each holding a pending suggestion's text, by position.
-function blocksToMeasure(view: EditorView, suggestions: boolean): Map<number, HTMLElement> {
-  const blocks = new Map<number, HTMLElement>();
+function blocksToMeasure(view: EditorView, suggestions: boolean): Map<number, Element> {
+  const blocks = new Map<number, Element>();
   const { doc } = view.state;
   for (const block of view.dom.querySelectorAll<HTMLElement>('[data-diff-lines]')) {
     const pos = view.posAtDOM(block, 0) - 1;
@@ -209,9 +212,15 @@ function blocksToMeasure(view: EditorView, suggestions: boolean): Map<number, HT
     if (!$pos.parent.isTextblock || $pos.depth === 0) continue;
     const pos = $pos.before();
     const block = view.nodeDOM(pos);
-    if (!blocks.has(pos) && block?.nodeType === 1) blocks.set(pos, block as HTMLElement);
+    if (!blocks.has(pos) && isElement(block)) blocks.set(pos, block);
   }
   return blocks;
+}
+
+// The changed lines measured, by block, and where each barred block sits in its page's content.
+interface MeasuredChanges {
+  readonly lines: ChangeLines;
+  readonly insets: ChangeInsets;
 }
 
 /**
@@ -226,7 +235,7 @@ function measureChangeLines(
     readonly template?: TemplateFile | undefined;
     readonly suggestions: boolean;
   },
-): { lines: ChangeLines; insets: ChangeInsets } {
+): MeasuredChanges {
   const { scale, template, suggestions } = options;
   const lines = new Map<number, readonly ChangeLine[]>();
   const { doc } = view.state;
@@ -240,7 +249,7 @@ function measureChangeLines(
 
 const NOTHING = { lines: new Map(), insets: new Map() } as const;
 
-const drawnKeyOf = ({ lines, insets }: { lines: ChangeLines; insets: ChangeInsets }) =>
+const drawnKeyOf = ({ lines, insets }: MeasuredChanges) =>
   `${changeLinesKeyOf(lines)}#${changeInsetsKeyOf(insets)}`;
 
 // A count that grows each time the view's box changes size, which reflows its lines: once laid out

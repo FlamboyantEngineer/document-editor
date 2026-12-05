@@ -31,6 +31,7 @@ import { paragraphNumberingIndentationStyle } from '../model/numbering/paragraph
 import { documentPages } from '../model/pagination/document-pages.js';
 import { isNumber, isString } from '../utils/value-guards.js';
 import type { Writable } from '../utils/writable.js';
+import { decorationSpec } from './decoration-parts.js';
 import { engineNumbersKey } from './engine-numbers.js';
 import { forcedLinesKey } from './forced-lines.js';
 import { pagesForcedBlocks } from './forced-regions.js';
@@ -95,7 +96,7 @@ function drawnVariables(state: EditorState): PagesLayoutVariable[] {
   if (!set) return [];
   const words = new Map<number, { side: number; text: string }[]>();
   for (const decoration of set.find()) {
-    const { text, side } = decoration.spec as { text?: unknown; side?: unknown };
+    const { text, side } = decorationSpec(decoration);
     if (!isString(text)) continue;
     const own = words.get(decoration.from) ?? [];
     own.push({ side: isNumber(side) ? side : 0, text });
@@ -115,7 +116,7 @@ function drawnNumbers(state: EditorState): PagesLayoutNumber[] {
   const set = engineNumbersKey.getState(state);
   if (!set) return [];
   return set.find().flatMap((decoration) => {
-    const { number, heading } = decoration.spec as { number?: unknown; heading?: unknown };
+    const { number, heading } = decorationSpec(decoration);
     return isString(number) ? [{ pos: decoration.from, number, heading: heading === true }] : [];
   });
 }

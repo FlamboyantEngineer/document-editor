@@ -103,9 +103,11 @@ export function planSuggestionThreads(
   const plan: SuggestionThreadPlan = { start: [], update: [], recreate: [], remove: [] };
   for (const suggestion of suggestions) classify(suggestion, options, plan);
   const gone = options.gone ?? new Set();
-  plan.remove = [...options.threads.values()]
-    .filter((thread) => isLeftBehind(thread, options.me, gone))
-    .map((thread) => thread.id);
+  const remove: string[] = [];
+  for (const thread of options.threads.values()) {
+    if (isLeftBehind(thread, options.me, gone)) remove.push(thread.id);
+  }
+  plan.remove = remove;
   return plan;
 }
 

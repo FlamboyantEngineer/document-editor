@@ -18,14 +18,14 @@ import {
   type TextMeasurement,
 } from '../model/index.js';
 import { splitTableFigureWith } from '../model/pagination/table-split.js';
-import { isString } from '../utils/value-guards.js';
+import { type Fields, isString } from '../utils/value-guards.js';
 import { footnoteCopies } from './footnote-positions.js';
 import { routeDomChange } from './projection-input.js';
 import { createProjectionMap, type ProjectionMap } from './projection-map.js';
 import { mirrorChange } from './projection-mirror.js';
 import { canonicalSelection, nearAfter, projectionSelection } from './selection-mirror.js';
 
-type Attrs = Record<string, unknown>;
+type Attrs = Fields;
 
 function random(seed: number) {
   let state = seed >>> 0;

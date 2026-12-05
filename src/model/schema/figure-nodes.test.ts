@@ -8,6 +8,7 @@ import {
   writeMarkup,
 } from '../../../test/document-markup.js';
 import { expectInstance } from '../../../test/narrowing.js';
+import type { Fields } from '../../utils/value-guards.js';
 import { createDocumentSchema } from '../index.js';
 import { createFigure } from './caption-content.js';
 
@@ -26,6 +27,19 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+// A figure as the document holds it, with its caption.
+const writtenFigure = (attrs: Fields) => {
+  const figure = createFigure(documentSchema, { src: 'a.png', ...attrs });
+  if (!figure) throw new Error('The schema has figures');
+  const dom = expectInstance(
+    DOMSerializer.fromSchema(documentSchema).serializeNode(figure),
+    HTMLElement,
+  );
+  // Only an element in the document has a computed style, as in a browser.
+  document.body.append(dom);
+  return dom;
+};
+
 describe('figure nodes', () => {
   it('DOCE-SCHEMA-3.3 keeps an addressed image figure with its caption, size and alignment', () => {
     const html = `<figure data-object-layout="center" data-figure-width="320" data-figure-height="200" data-figure-src="https://example.com/a.png" data-figure-type="image"><span class="doc-figure-image" style="display: block; width: 320px; max-width: 100%; aspect-ratio: 320 / 200; overflow: hidden; margin-left: auto; margin-right: auto;" contenteditable="false"><img src="https://example.com/a.png" alt="Chart" loading="lazy" decoding="async" style="display: block; width: 100%; height: 100%; object-fit: contain;" width="320" height="200"></span>${CAPTION}</figure>`;
@@ -42,25 +56,13 @@ describe('figure nodes', () => {
   });
 
   it('DOCE-SCHEMA-3.3 DOCE-SCHEMA-3.14 takes only a positive size, which every figure has', () => {
-    // A figure as the document holds it, with its caption.
-    const written = (attrs: Record<string, unknown>) => {
-      const figure = createFigure(documentSchema, { src: 'a.png', ...attrs });
-      if (!figure) throw new Error('The schema has figures');
-      const dom = expectInstance(
-        DOMSerializer.fromSchema(documentSchema).serializeNode(figure),
-        HTMLElement,
-      );
-      // Only an element in the document has a computed style, as in a browser.
-      document.body.append(dom);
-      return dom;
-    };
     // A figure without a size, or with text that is not one, cannot be made.
-    expect(() => written({})).toThrow(RangeError);
-    expect(() => written({ width: '1px;position:fixed;inset:0', height: -5 })).toThrow(
+    expect(() => writtenFigure({})).toThrow(RangeError);
+    expect(() => writtenFigure({ width: '1px;position:fixed;inset:0', height: -5 })).toThrow(
       /positive number of pixels/,
     );
     // The frame holds the size whether or not the image loads, and the image fills it.
-    const shown = written({ width: 320, height: 200 });
+    const shown = writtenFigure({ width: 320, height: 200 });
     expect(shown.querySelector('.doc-figure-image')).toHaveStyle({
       width: '320px',
       maxWidth: '100%',

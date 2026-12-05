@@ -48,7 +48,7 @@ export function replayFormat(
     tr.removeMark(range.from, range.to);
     return;
   }
-  for (const [key, value] of Object.entries(format as Record<string, unknown>)) {
+  for (const [key, value] of Object.entries(format ?? {})) {
     const separator = key.indexOf(KEY_SEPARATOR);
     const type = schema.marks[separator === -1 ? key : key.slice(0, separator)];
     if (!type) continue;

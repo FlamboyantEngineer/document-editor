@@ -1,5 +1,4 @@
 import { renderHook } from '@testing-library/react';
-import type { EditorView } from 'prosemirror-view';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { appendElement } from '../../../test/elements.js';
 import { useDocumentPlace } from './document-place.js';
@@ -69,7 +68,7 @@ function documentIn(width: number) {
         800 * frame.zoom,
       );
   }
-  const view = { dom } as unknown as EditorView;
+  const view = { dom };
   return { view, scroller, frame };
 }
 

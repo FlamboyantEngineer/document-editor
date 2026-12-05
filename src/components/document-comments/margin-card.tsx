@@ -2,10 +2,11 @@
 // hundreds of threads redraws the cards the caret moves between, not every card
 // (DOCE-COMMENTS-3.7). The panel's cards are compared the same way.
 
-import { type CSSProperties, memo, type RefObject, useLayoutEffect, useMemo, useRef } from 'react';
+import { memo, type RefObject, useLayoutEffect, useMemo, useRef } from 'react';
 import type { SuggestionPolicy } from '../../engine/index.js';
 import type { CommentThread } from '../../host/index.js';
 import { getComposedActiveElement } from '../../utils/composed-focus.js';
+import type { MeasuredStyle } from '../measured-style.js';
 import { useFocusHandOver } from './card-focus.js';
 import { hooks } from './comment-cards.js';
 import { type CardActions, type CommentItem, renderCommentCard } from './comment-items.js';
@@ -56,12 +57,17 @@ export const MarginCard = memo(function MarginCard({ item, offset = 0, actions }
         if (focusReplyOnPress(event) === 'missed') replyOnActive();
       }}
       {...hooks.slot('card')}
-      style={{ '--de-comment-offset': `${String(offset)}px` } as CSSProperties}
+      style={cardOffset(offset)}
     >
       {renderCommentCard(item, actions)}
     </div>
   );
 }, isSameCard);
+
+// The card's offset down the margin, as its measured property.
+const cardOffset = (offset: number): MeasuredStyle => ({
+  '--de-comment-offset': `${String(offset)}px`,
+});
 
 /**
  * A press on an inactive card itself focuses its reply box once the press has made it the active

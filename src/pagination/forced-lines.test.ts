@@ -12,6 +12,8 @@ import type { ContentsDrawn } from '../layout-engine/blocks/types.js';
 import type { TextLine } from '../layout-engine/line-table.js';
 import type { ParagraphNumber } from '../layout-engine/numbers.js';
 import { BASE_TEMPLATE } from '../model/templates/base-template.js';
+import { type Fields, isNumber, isString } from '../utils/value-guards.js';
+import { decorationAttrs, decorationKind, decorationSpec } from './decoration-parts.js';
 import { continuingParts } from './forced-blocks.js';
 import { forcedLines, forcedLinesKey } from './forced-lines.js';
 import { insertedTexts } from './inserted-texts.js';
@@ -22,13 +24,13 @@ import { createPagesTextEngine } from './text-engine.js';
 import type { DrawnLines, PagesTextEngine } from './text-engine-types.js';
 import { pageTextLines } from './text-lines.js';
 
-const create = (name: string, attrs: Record<string, unknown> | null, content?: Node[]) => {
+const create = (name: string, attrs: Fields | null, content?: Node[]) => {
   const type = documentSchema.nodes[name];
   if (!type) throw new Error(name);
   return type.create(attrs, content);
 };
 
-const paragraph = (text: string, attrs: Record<string, unknown> = {}) =>
+const paragraph = (text: string, attrs: Fields = {}) =>
   create('paragraph', attrs, text ? [documentSchema.text(text)] : []);
 
 const page = (blocks: Node[]) =>
@@ -156,7 +158,7 @@ function drawn(state: EditorState) {
   return decorations(state)
     .find()
     .map((each: Decoration) => {
-      const attrs = (each as unknown as { type: { attrs: Record<string, string> } }).type.attrs;
+      const attrs = decorationAttrs(each);
       const found: Record<string, string | number> = { from: each.from, to: each.to, ...attrs };
       return found;
     });
@@ -200,8 +202,10 @@ function stateWithWords(doc: Node, read: () => { pos: number; side: number }) {
   const breaks = (on: EditorState) => {
     const set = forced.props.decorations?.call(forced, on);
     return (set instanceof DecorationSet ? set.find() : []).flatMap((each) => {
-      const { key, side } = each.spec as { key?: string; side?: number };
-      return key?.startsWith('de-forced-lines__break|') ? [{ pos: each.from, side }] : [];
+      const { key, side } = decorationSpec(each);
+      return isString(key) && key.startsWith('de-forced-lines__break|')
+        ? [{ pos: each.from, side: isNumber(side) ? side : undefined }]
+        : [];
     });
   };
   return { engine, state, breaks };
@@ -228,7 +232,7 @@ const directions = (current: EditorState) =>
 const otherDecoration = (on: EditorState) => {
   const pos = positionOf(on.doc, 'Other');
   const found = decorations(on).find(pos, pos + 7)[0];
-  return (found as unknown as { type: unknown } | undefined)?.type;
+  return found && decorationKind(found);
 };
 
 const lineCountOf = (on: EditorState, text: string) => {
@@ -272,6 +276,9 @@ const quote = (part: number, child: Node) =>
 
 const heading = (text: string) => create('heading', { level: 1 }, [documentSchema.text(text)]);
 
+const quoteOfQ = (part: number, child: Node) =>
+  create('blockquote', { dataId: 'q', splitPartIndex: part }, [child]);
+
 describe('forcedLines', () => {
   it('DOCE-PAGINATION-11.2 marks each top-level paragraph and ends each wrapped line', () => {
     const doc = pagesDoc([[paragraph('aaaaaaaaaabbbbbbbbbbcc', { dataId: 'p1' })]]);
@@ -298,8 +305,10 @@ describe('forcedLines', () => {
     const ends = decorations(state)
       .find()
       .flatMap((each) => {
-        const { key, side } = each.spec as { key?: string; side?: number };
-        return key?.startsWith('de-forced-lines__end|') ? [[each.from, each.to, side]] : [];
+        const { key, side } = decorationSpec(each);
+        return isString(key) && key.startsWith('de-forced-lines__end|')
+          ? [[each.from, each.to, side]]
+          : [];
       });
     expect(ends).toEqual([[at + 6, at + 6, -1]]);
     // The mention itself takes no hook: a line feed inside an inline box would grow it.
@@ -395,7 +404,7 @@ describe('forcedLines', () => {
     const state = EditorState.create({ doc, plugins: [plugin, words] });
     const set = plugin.props.decorations?.call(plugin, state);
     const attrs = (set instanceof DecorationSet ? set.find() : []).map(
-      (each) => (each as unknown as { type: { attrs?: Record<string, string> } }).type.attrs ?? {},
+      (each) => decorationAttrs(each) ?? {},
     );
     // The table is laid out with the cell's deleted word, and the cell's paragraph drawn on its lines.
     expect(containers.at(-1)).toBe(1);
@@ -564,8 +573,7 @@ describe('forcedLines', () => {
 
   it("DOCE-PAGINATION-11.2 marks each paragraph in a list's items, but not a continuation's placeholder", () => {
     const placeholder = create('paragraph', { continuationPlaceholder: true });
-    const item = (attrs: Record<string, unknown>, blocks: Node[]) =>
-      create('list_item', attrs, blocks);
+    const item = (attrs: Fields, blocks: Node[]) => create('list_item', attrs, blocks);
     const list = create('bullet_list', null, [
       item({ orphanedListContinuation: true, splitPartIndex: 1 }, [
         placeholder,
@@ -700,7 +708,7 @@ describe('forcedLines', () => {
 
   it('DOCE-PAGINATION-11.2 leaves out the captions the pages do not show', () => {
     const cell = () => create('table_cell', null, [paragraph('gg')]);
-    const table = (attrs: Record<string, unknown> | null) =>
+    const table = (attrs: Fields | null) =>
       create('table', attrs, [create('table_row', null, [cell()])]);
     const off = create('table_figure', null, [
       create('table_caption', null, [documentSchema.text('ff')]),
@@ -790,11 +798,7 @@ describe('forcedLines', () => {
     const code = linkedCodeFigure(linked)?.code;
     const atom = decorations(state)
       .find()
-      .find(
-        (each) =>
-          (each.spec as { forcedLines?: unknown }).forcedLines !== undefined &&
-          each.to - each.from === 1,
-      );
+      .find((each) => decorationSpec(each).forcedLines !== undefined && each.to - each.from === 1);
     expect(atom?.spec).toEqual({ forcedLines: code && engine.lines(code, { scope: 'Body' }) });
     const [page] = pageTextLines(state);
     expect(page?.blocks.map(({ elementId, nested }) => ({ elementId, nested }))).toEqual([
@@ -1012,8 +1016,6 @@ describe('forcedLines', () => {
     const quoteTail = paragraph('ii', { dataId: 'p2', splitPartIndex: 1 });
     const inColumn = paragraph('jjjj kkkk', { dataId: 'p3', splitPartIndex: 0 });
     const columnTail = paragraph('ll', { dataId: 'p3', splitPartIndex: 1 });
-    const quote = (part: number, child: Node) =>
-      create('blockquote', { dataId: 'q1', splitPartIndex: part }, [child]);
     const section = (part: number, child: Node) =>
       create('layout_section', { preset: 'halves', splitPartIndex: part }, [
         create('layout_column', null, [child]),
@@ -1044,8 +1046,6 @@ describe('forcedLines', () => {
     const tail = paragraph('ee ff', { dataId: 'p1', splitPartIndex: 1 });
     const inQuote = paragraph('gggg hhhh', { dataId: 'p2', splitPartIndex: 0 });
     const quoteTail = paragraph('ii', { dataId: 'p2', splitPartIndex: 1 });
-    const quote = (part: number, child: Node) =>
-      create('blockquote', { dataId: 'q1', splitPartIndex: part }, [child]);
     const doc = pagesDoc([
       [head, quote(0, inQuote)],
       [tail, quote(1, quoteTail)],
@@ -1074,9 +1074,7 @@ describe('forcedLines', () => {
   it('DOCE-PAGINATION-3.7 tracks continued lines separately in two views of a shared page', () => {
     const head = paragraph('head', { dataId: 'p', splitPartIndex: 0 });
     const tail = paragraph('tail', { dataId: 'p', splitPartIndex: 1 });
-    const quote = (part: number, child: Node) =>
-      create('blockquote', { dataId: 'q', splitPartIndex: part }, [child]);
-    const doc = pagesDoc([[quote(0, head)], [quote(1, tail)]]);
+    const doc = pagesDoc([[quoteOfQ(0, head)], [quoteOfQ(1, tail)]]);
     const { engine, calls } = stubEngine();
     const state = stateWith(doc, engine);
     const edit = state.tr.insertText('new ', positionOf(doc, 'tail') + 1);
@@ -1192,8 +1190,8 @@ describe('forcedLines', () => {
     const state = stateWith(doc, engine);
     const kept = (on: EditorState) => {
       const at = positionOf(on.doc, 'second');
-      const first = decorations(on).find(at, at + 8)[0] as unknown as { type: unknown } | undefined;
-      return first?.type;
+      const first = decorations(on).find(at, at + 8)[0];
+      return first && decorationKind(first);
     };
     const before = kept(state);
     calls.length = 0;
@@ -1395,6 +1393,9 @@ describe('forcedLines', () => {
 const row = (cellType: string, text: string, id: string) =>
   create('table_row', null, [create(cellType, null, [paragraph(text, { dataId: id })])]);
 
+const quotedLine = (text: string, splitPartIndex: number) =>
+  create('blockquote', null, [paragraph(text, { dataId: 'quoted', splitPartIndex })]);
+
 describe('pageTextLines', () => {
   it('DOCE-PAGINATION-11.3 gives each page its blocks, with lines at their offsets in the whole block', () => {
     const head = paragraph('aaaaaaaaaabbbbbbbbbb', { dataId: 'p1' });
@@ -1465,9 +1466,11 @@ describe('pageTextLines', () => {
   });
 
   it('DOCE-PAGINATION-11.3 extends a nested fragment only from the preceding part', () => {
-    const quote = (text: string, splitPartIndex: number) =>
-      create('blockquote', null, [paragraph(text, { dataId: 'quoted', splitPartIndex })]);
-    const doc = pagesDoc([[quote('first', 0)], [quote('third', 2)], [quote('fourth', 3)]]);
+    const doc = pagesDoc([
+      [quotedLine('first', 0)],
+      [quotedLine('third', 2)],
+      [quotedLine('fourth', 3)],
+    ]);
     const blocks = pageTextLines(stateWith(doc, stubEngine().engine)).flatMap(
       (page) => page.blocks,
     );

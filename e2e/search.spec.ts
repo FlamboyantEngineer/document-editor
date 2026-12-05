@@ -1,6 +1,12 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures.js';
 
+declare global {
+  interface Window {
+    shownQueries?: string[];
+  }
+}
+
 const content = (page: Page) => page.locator('.de-document-editor__content');
 const matches = (page: Page) => content(page).locator('[data-search-match]');
 
@@ -183,9 +189,7 @@ test.describe('find bar and search pane', () => {
     await paneBox.fill('Power');
     await expect(content(page).locator('[data-search-result]').first()).toHaveText('Power');
     await expect(paneBox).toHaveValue('Power');
-    expect(await page.evaluate(() => (window as { shownQueries?: string[] }).shownQueries)).toEqual(
-      ['Maintenance', 'Power'],
-    );
+    expect(await page.evaluate(() => window.shownQueries)).toEqual(['Maintenance', 'Power']);
   });
 
   test('DOCE-SEARCH-2.2 seeds the find bar with the selection and opens at the replacement with Mod-H', async ({

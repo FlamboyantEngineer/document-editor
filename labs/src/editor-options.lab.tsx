@@ -36,6 +36,7 @@ import {
   readDocumentFile,
   resolveTemplateFile,
 } from '../../src/model/index.js';
+import { ChoiceSelect } from './choice-select.js';
 import { failNextDialogLoad, startDialogNetwork } from './dialog-network.js';
 import {
   assetsTime,
@@ -197,14 +198,15 @@ function Lab() {
           <legend>Editing</legend>
           <label>
             Content limit{' '}
-            <select
+            <ChoiceSelect
               value={choices.limit}
-              onChange={(event) => choose({ limit: event.currentTarget.value as LimitChoice })}
-            >
-              <option value="none">None</option>
-              <option value="words">5 words more than now</option>
-              <option value="characters">30 characters more than now</option>
-            </select>
+              choices={[
+                ['none', 'None'],
+                ['words', '5 words more than now'],
+                ['characters', '30 characters more than now'],
+              ]}
+              onChange={(choice) => choose({ limit: choice })}
+            />
           </label>{' '}
           <button type="button" onClick={addCollaboratorText}>
             Add a collaborator&apos;s paragraph

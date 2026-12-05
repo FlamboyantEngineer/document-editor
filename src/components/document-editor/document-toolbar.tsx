@@ -268,9 +268,10 @@ function useShownGroups(groups: readonly ToolbarGroup[]) {
   const visible = useEditorPart(select) ?? '';
   return useMemo(() => {
     let index = 0;
-    return groups
-      .map((group) => ({ ...group, items: group.items.filter(() => visible[index++] === '1') }))
-      .filter((group) => group.items.length > 0);
+    return groups.flatMap((group) => {
+      const items = group.items.filter(() => visible[index++] === '1');
+      return items.length > 0 ? [{ ...group, items }] : [];
+    });
   }, [groups, visible]);
 }
 

@@ -1,3 +1,4 @@
+import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { type EditorState, NodeSelection } from 'prosemirror-state';
@@ -5,6 +6,7 @@ import { EditorView } from 'prosemirror-view';
 import { createRef, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { installEditorDom } from '../../../test/editor-dom.js';
+import { isMenuItem } from '../../../test/menu-entries.js';
 import { expectPresent } from '../../../test/narrowing.js';
 import {
   scriptState,
@@ -32,9 +34,11 @@ function viewOf(scripts: readonly TestScript[]) {
   return view;
 }
 
-type Entry = { id: unknown; isDisabled?: boolean; description?: unknown; onAction?: () => void };
-const press = (entries: readonly unknown[], id: string) =>
-  (entries as Entry[]).find((each) => each.id === id)?.onAction?.();
+const press = (entries: readonly MenuEntry[], id: string) =>
+  entries
+    .filter(isMenuItem)
+    .find((each) => each.id === id)
+    ?.onAction?.();
 
 describe('scriptEntries', () => {
   it('DOCE-EDITOR-4.8 runs the script block selected, or every script', async () => {
@@ -77,7 +81,7 @@ describe('scriptEntries', () => {
       openDialog: vi.fn(),
       scriptRunner: { run },
       suggesting: true,
-    }) as Entry[];
+    }).filter(isMenuItem);
     expect(entries.map((each) => each.id)).toEqual([
       'edit-script',
       'run-script',
@@ -219,18 +223,18 @@ describe('a run of the scripts in the editor', () => {
     );
     await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(1));
     const waiting = scriptEntries(shown, { labels, openDialog: vi.fn(), scriptRunner: { run } });
-    expect((waiting as Entry[]).map((each) => [each.id, each.isDisabled ?? false])).toEqual([
+    expect(waiting.filter(isMenuItem).map((each) => [each.id, each.isDisabled ?? false])).toEqual([
       ['edit-script', false],
       ['run-script', true],
       ['run-all-scripts', true],
     ]);
-    expect((waiting as Entry[])[1]?.description).toBe(labels.reasonScriptsRunning);
+    expect(waiting.filter(isMenuItem)[1]?.description).toBe(labels.reasonScriptsRunning);
     release();
     await vi.waitFor(() =>
       expect(
-        (
-          scriptEntries(shown, { labels, openDialog: null, scriptRunner: { run } }) as Entry[]
-        ).every((each) => !each.isDisabled),
+        scriptEntries(shown, { labels, openDialog: null, scriptRunner: { run } })
+          .filter(isMenuItem)
+          .every((each) => !each.isDisabled),
       ).toBe(true),
     );
   });
@@ -311,7 +315,7 @@ describe('a run of the scripts in the editor', () => {
       labels: replaced,
       openDialog: vi.fn(),
       scriptRunner: counting(),
-    }) as (Entry & { label?: unknown })[];
+    }).filter(isMenuItem);
     expect(entries.map((each) => each.label)).toEqual([
       'Edit...',
       labels.runScript,

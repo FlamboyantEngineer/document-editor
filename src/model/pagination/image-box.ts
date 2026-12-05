@@ -5,7 +5,7 @@
 
 import type { RuleSize, SizeInput } from './page-layout.js';
 
-const side = (value: unknown) => {
+const side = <V>(value: V): number => {
   const size = Number(value);
   return Number.isFinite(size) && size > 0 ? size : 0;
 };

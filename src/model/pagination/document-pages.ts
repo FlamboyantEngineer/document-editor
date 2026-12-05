@@ -3,10 +3,13 @@
 // page node then costs an unchanged page one lookup.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { isString } from '../../utils/value-guards.js';
 
 /** The template section a page section is laid out in (`sectionName`); null for the template's own. */
-export const sectionScope = (section: ProseMirrorNode) =>
-  (section.attrs.sectionName as string | null | undefined) ?? null;
+export function sectionScope(section: ProseMirrorNode): string | null {
+  const name: unknown = section.attrs.sectionName;
+  return isString(name) ? name : null;
+}
 
 /** A page section of a paged document. */
 export interface PagedSection {

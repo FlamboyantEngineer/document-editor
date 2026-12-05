@@ -457,19 +457,19 @@ test.describe('split-paragraph repagination matrix', () => {
   }
 });
 
-test.describe('caret across a re-layout', () => {
-  // The page holding the browser's caret, and the text before it in its text node.
-  const caretOf = (page: Page) =>
-    page.evaluate(() => {
-      const selection = getSelection();
-      const node = selection?.anchorNode ?? null;
-      const shown = node instanceof Element ? node : (node?.parentElement ?? null);
-      const pages = [...document.querySelectorAll('.pm-page')];
-      const on = shown?.closest('.pm-page') ?? null;
-      const before = node?.textContent?.slice(0, selection?.anchorOffset ?? 0) ?? '';
-      return { page: on ? pages.indexOf(on) : -1, before };
-    });
+// The page holding the browser's caret, and the text before it in its text node.
+const caretOf = (page: Page) =>
+  page.evaluate(() => {
+    const selection = getSelection();
+    const node = selection?.anchorNode ?? null;
+    const shown = node instanceof Element ? node : (node?.parentElement ?? null);
+    const pages = [...document.querySelectorAll('.pm-page')];
+    const on = shown?.closest('.pm-page') ?? null;
+    const before = node?.textContent?.slice(0, selection?.anchorOffset ?? 0) ?? '';
+    return { page: on ? pages.indexOf(on) : -1, before };
+  });
 
+test.describe('caret across a re-layout', () => {
   test("DOCE-PAGINATION-7.17 DOCE-EDITOR-1.4 keeps the caret in a continuation's text as the pages are laid out again", async ({
     page,
   }) => {
@@ -535,16 +535,22 @@ test.describe('host views on the projection', () => {
   });
 });
 
+const read = () =>
+  [...document.querySelectorAll('.pm-page-content td > p')].map(
+    (paragraph) => getComputedStyle(paragraph).color,
+  );
+
+const cell = (value: string, attrs: Record<string, unknown> = {}) => ({
+  type: 'tableCell',
+  attrs,
+  content: [{ type: 'paragraph', content: [{ type: 'text', text: value }] }],
+});
+
 test.describe('cell colours', () => {
   test("DOCE-SCHEMA-3.5 colours a cell's paragraphs with the cell's text colour, on the pages and in print", async ({
     page,
   }) => {
     await openDocument(page, 'minimal-paragraph');
-    const cell = (value: string, attrs: Record<string, unknown> = {}) => ({
-      type: 'tableCell',
-      attrs,
-      content: [{ type: 'paragraph', content: [{ type: 'text', text: value }] }],
-    });
     const file = {
       formatVersion: 1,
       sections: [
@@ -567,10 +573,6 @@ test.describe('cell colours', () => {
     await page.evaluate((stored) => window.regressionLab.load(stored), file);
     await waitForLab(page);
     await settle(page);
-    const read = () =>
-      [...document.querySelectorAll('.pm-page-content td > p')].map(
-        (paragraph) => getComputedStyle(paragraph).color,
-      );
     const [red, plain] = await page.evaluate(read);
     expect(red).toBe('rgb(204, 0, 0)');
     expect(plain).not.toBe(red);
@@ -586,6 +588,11 @@ test.describe('cell colours', () => {
   });
 });
 
+const paragraph = (text: string) => ({
+  type: 'paragraph',
+  content: [{ type: 'text', text }],
+});
+
 test.describe('figures taller than the page', () => {
   test('DOCE-PAGINATION-10.4 draws a figure taller than the page within its page, caption and footer included, on the pages and in both prints', async ({
     page,
@@ -593,10 +600,6 @@ test.describe('figures taller than the page', () => {
     await openDocument(page, 'minimal-paragraph');
     const pixel =
       'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
-    const paragraph = (text: string) => ({
-      type: 'paragraph',
-      content: [{ type: 'text', text }],
-    });
     const file = {
       formatVersion: 1,
       sections: [
@@ -691,6 +694,8 @@ test.describe('unserved characters', () => {
   });
 });
 
+const text = (value: string) => ({ type: 'text', text: value });
+
 test.describe('list split stress', () => {
   test('DOCE-LABS-4.3 DOCE-PAGINATION-4.1 splits a long ordered list between items, each item once', async ({
     page,
@@ -718,7 +723,6 @@ test.describe('list split stress', () => {
     page,
   }) => {
     await openDocument(page, 'minimal-paragraph');
-    const text = (value: string) => ({ type: 'text', text: value });
     const item = (value: string, ...nested: StoredNode[]) => ({
       type: 'listItem',
       content: [{ type: 'paragraph', content: [text(value)] }, ...nested],
@@ -901,14 +905,14 @@ test.describe('short lists at scale', () => {
   });
 });
 
-test.describe('table fragment stress', () => {
-  const tableFragments = async (page: Page, name: RegressionDocumentName) => {
-    await openDocument(page, name);
-    const pages = await pagesOf(page);
-    expectPagesHoldContent(pages);
-    return pages.flatMap((each) => each.tables).filter(({ bodyRows }) => bodyRows.length > 0);
-  };
+const tableFragments = async (page: Page, name: RegressionDocumentName) => {
+  await openDocument(page, name);
+  const pages = await pagesOf(page);
+  expectPagesHoldContent(pages);
+  return pages.flatMap((each) => each.tables).filter(({ bodyRows }) => bodyRows.length > 0);
+};
 
+test.describe('table fragment stress', () => {
   for (const { name, rows, header } of [
     { name: 'table-long-repeated-header', rows: 150, header: 'every' },
     { name: 'table-long-single-header', rows: 150, header: 'first' },
@@ -1422,6 +1426,22 @@ test.describe('footnote stress', () => {
   });
 });
 
+const each = (kind: string, labels: readonly string[]) =>
+  labels.map((label) => (kind === 'Eq.' ? `(Eq. ${label})` : `${kind} ${label}`));
+
+// Each level's counter, the levels below it starting again under a new heading.
+const numbered = (
+  headings: readonly HeadingRead[],
+  label: (counts: readonly number[], level: number) => string,
+) => {
+  const counts = [0, 0, 0];
+  return headings.map(({ level }) => {
+    counts[level - 1] = (counts[level - 1] ?? 0) + 1;
+    counts.fill(0, level);
+    return label(counts, level);
+  });
+};
+
 test.describe('mixed geometry', () => {
   // A5 portrait, US Legal portrait and A4 landscape at 96 pixels to the inch.
   const SIZES = { cover: [559, 794], body: [816, 1344], appendix: [1123, 794] } as const;
@@ -1484,18 +1504,6 @@ test.describe('mixed geometry', () => {
     expectPagesHoldContent(pages);
     const headingsOf = (section: string) =>
       pages.filter((each) => each.section === section).flatMap((each) => each.headings);
-    // Each level's counter, the levels below it starting again under a new heading.
-    const numbered = (
-      headings: readonly HeadingRead[],
-      label: (counts: readonly number[], level: number) => string,
-    ) => {
-      const counts = [0, 0, 0];
-      return headings.map(({ level }) => {
-        counts[level - 1] = (counts[level - 1] ?? 0) + 1;
-        counts.fill(0, level);
-        return label(counts, level);
-      });
-    };
     const front = headingsOf('front_matter');
     expect(front.map(({ label }) => label)).toEqual(
       numbered(front, ([chapter = 0, part = 0], level) =>
@@ -1589,8 +1597,6 @@ test.describe('mixed geometry', () => {
         ),
       );
     };
-    const each = (kind: string, labels: readonly string[]) =>
-      labels.map((label) => (kind === 'Eq.' ? `(Eq. ${label})` : `${kind} ${label}`));
     const roman = ['I-1', 'I-2', 'II-1', 'II-2', 'III-1', 'III-2', 'I.i'];
     expect(await numbers('roman-numbering-coverage')).toMatchObject({
       figures: each('Figure', roman),

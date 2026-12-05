@@ -5,7 +5,7 @@
 // elements, and every number is the one the engine laid the pages out with, whichever pages are
 // drawn.
 
-import { type CSSProperties, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import type { PagesLayout } from '../../document/pages-layout.js';
 import {
   drawLayoutPages,
@@ -19,6 +19,7 @@ import { createHooks } from '../../utils/hooks.js';
 import { isElement } from '../../utils/is-element.js';
 import { followLinkClick } from '../../utils/link-opening.js';
 import { isFunction } from '../../utils/value-guards.js';
+import { customPropertiesStyle } from '../measured-style.js';
 import { watchNearbySheets } from './nearby-sheets.js';
 import { useViewerFonts } from './use-viewer-fonts.js';
 
@@ -64,13 +65,10 @@ function sameFields<T extends object>(one: T | undefined, other: T | undefined):
   if (one === other) return true;
   if (!one || !other) return false;
   const fields = Object.entries(one);
+  const others = new Map(Object.entries(other));
   return (
-    fields.length === Object.keys(other).length &&
-    fields.every(
-      ([key, value]) =>
-        Object.prototype.propertyIsEnumerable.call(other, key) &&
-        Object.is((other as Record<string, unknown>)[key], value),
-    )
+    fields.length === others.size &&
+    fields.every(([key, value]) => others.has(key) && Object.is(others.get(key), value))
   );
 }
 
@@ -296,7 +294,10 @@ export function DocumentViewer(props: DocumentViewerProps) {
     () => drawLayoutPages(layout, drawnTemplate, options),
     [layout, drawnTemplate, options],
   );
-  const style = useMemo(() => templateProperties(drawing.template) as CSSProperties, [drawing]);
+  const style = useMemo(
+    () => customPropertiesStyle(templateProperties(drawing.template)),
+    [drawing],
+  );
   useEffect(() => {
     const element = content.current;
     return element ? mountViewerPages(element, drawing, overscan) : undefined;

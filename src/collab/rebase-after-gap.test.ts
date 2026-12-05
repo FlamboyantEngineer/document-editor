@@ -68,7 +68,7 @@ function sharedChange(before: Node, after: Node): Step {
 
 // The writer's steps from `base`: Backspace on a selection from the heading into the quote's
 // paragraph, as the editing plugins make it.
-function writerSteps(base: Node): { steps: Step[]; doc: Node } {
+function writerSteps(base: Node) {
   let state = EditorState.create({ doc: base, plugins: createDocumentEditing(documentSchema) });
   const steps: Step[] = [];
   const apply = (tr: Transaction) => {

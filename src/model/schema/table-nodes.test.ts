@@ -2,6 +2,7 @@ import { DOMSerializer } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import { documentSchema, findNode, parseMarkup, roundTrip } from '../../../test/document-markup.js';
 import { expectInstance } from '../../../test/narrowing.js';
+import type { Fields } from '../../utils/value-guards.js';
 
 const cell = (tag: 'td' | 'th', text: string, extra = '') =>
   `<${tag} colspan="1" rowspan="1" data-text-align="left" data-vertical-align="middle" style="text-align: left; vertical-align: middle;"${extra}><p>${text}</p></${tag}>`;
@@ -54,7 +55,7 @@ describe('table nodes', () => {
     const pasted =
       '<table><tr><td data-text-align="left; position: fixed; inset: 0" data-vertical-align="top; position: fixed">A</td>' +
       '<td style="text-align: justify; vertical-align: bottom">B</td></tr></table>';
-    const cells: Record<string, unknown>[] = [];
+    const cells: Fields[] = [];
     parseMarkup(pasted).descendants((node) => {
       if (node.type.name === 'table_cell') cells.push(node.attrs);
     });
@@ -109,8 +110,10 @@ describe('table nodes', () => {
     if (!table || !row || !cell || !paragraph) throw new Error('The schema has tables');
     const sized = (width: number | null) =>
       cell.create({ colwidth: width ? [width] : null }, paragraph.create());
-    const render = (...cells: ReturnType<typeof sized>[]) =>
-      table.spec.toDOM?.(table.create(null, [row.create(null, cells)])) as readonly unknown[];
+    const render = (...cells: ReturnType<typeof sized>[]): readonly unknown[] => {
+      const output = table.spec.toDOM?.(table.create(null, [row.create(null, cells)]));
+      return Array.isArray(output) ? output : [];
+    };
     const [, attrs, columns] = render(sized(100), sized(300));
     expect(attrs).toMatchObject({
       'data-table-columns': 'fixed',

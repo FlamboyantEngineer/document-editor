@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import {
-  REGRESSION_DOCUMENTS,
+  REGRESSION_DOCUMENT_NAMES,
   type RegressionDocumentName,
 } from '../labs/src/regression/regression-documents.js';
 import type { RegressionProbe } from '../labs/src/regression/regression-probe.js';
@@ -19,7 +19,7 @@ declare global {
   }
 }
 
-const NAMES = Object.keys(REGRESSION_DOCUMENTS) as RegressionDocumentName[];
+const NAMES = REGRESSION_DOCUMENT_NAMES;
 
 // With the layout debugging, whose page room the overflow check reads (DOCE-LABS-8.10), unless
 // `plain`: its height labels take the place of generated numbers.
@@ -562,17 +562,17 @@ const lineInsets = (page: Page, selector: string, last = false) =>
         .map(([, line]) => ({ before: line.left - left, after: right - line.right }));
     }, last);
 
+const settle = (page: Page) =>
+  page.evaluate(async () => {
+    await new Promise((resolve) => {
+      setTimeout(resolve, 100);
+    });
+    return window.stressLab.whenSettled();
+  });
+
 // Editing on the engine's lines: what the forced-lines spike showed on its own lab (DOCE-LABS-6.1,
 // withdrawn), shown on the editor's pages.
 test.describe('editing on the engine lines', () => {
-  const settle = (page: Page) =>
-    page.evaluate(async () => {
-      await new Promise((resolve) => {
-        setTimeout(resolve, 100);
-      });
-      return window.stressLab.whenSettled();
-    });
-
   async function expectOnLines(page: Page) {
     await settle(page);
     const laid = await readLines(page);

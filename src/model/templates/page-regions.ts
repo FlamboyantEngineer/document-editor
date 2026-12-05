@@ -10,8 +10,10 @@ import {
   type Schema,
 } from 'prosemirror-model';
 import type { Transform } from 'prosemirror-transform';
+import { isObject } from '../../utils/value-guards.js';
 import type { RegionSettings, TemplateFile } from '../format/template-format.js';
 import { resolveSectionRegion } from '../format/template-format-resolve.js';
+import { sectionScope } from '../pagination/document-pages.js';
 import { readTemplateContent } from './template-content.js';
 import { findTemplateSection } from './template-sections.js';
 
@@ -30,7 +32,7 @@ interface RegionTarget {
 // A document section's own region, as stored (DOCE-FORMAT-1.6), or null.
 function ownRegion(section: ProseMirrorNode, region: 'header' | 'footer'): RegionSettings | null {
   const own: unknown = section.attrs[region === 'header' ? 'pageHeader' : 'pageFooter'];
-  return own && typeof own === 'object' ? own : null;
+  return isObject(own) ? own : null;
 }
 
 // A region's content as its page region holds it, or null when the region cannot hold it: content
@@ -50,7 +52,7 @@ type RegionContents = Record<RegionName, Fragment | null>;
 function regionContents(template: TemplateFile, schema: Schema) {
   const known = new Map<string | null, RegionContents>();
   return (section: ProseMirrorNode): RegionContents => {
-    const sectionName = (section.attrs.sectionName as string | null) ?? null;
+    const sectionName = sectionScope(section);
     const own = { header: ownRegion(section, 'header'), footer: ownRegion(section, 'footer') };
     const shared = !own.header && !own.footer;
     const cached = shared ? known.get(sectionName) : undefined;
@@ -76,7 +78,7 @@ function regionContents(template: TemplateFile, schema: Schema) {
 // Whether a section shows the document's own region: neither the document section nor its
 // template section sets one, so an edit of the document's region stands over it too.
 function inherits(template: TemplateFile, section: ProseMirrorNode, region: 'header' | 'footer') {
-  const sectionName = (section.attrs.sectionName as string | null) ?? null;
+  const sectionName = sectionScope(section);
   if (sectionName === null || ownRegion(section, region)) return false;
   const own = findTemplateSection(template, sectionName)?.[region];
   return !own || own.inherit === true;
@@ -121,7 +123,7 @@ export function setPageRegions<T extends Transform>(
       page.forEach((node, regionOffset) => {
         const name = node.type.name;
         if (!isRegion(name)) return;
-        const sectionName = (section.attrs.sectionName as string | null) ?? null;
+        const sectionName = sectionScope(section);
         // A region keeps what it holds when it cannot hold its content: building it would throw
         // in the transaction that sets the regions, and no edit could be made.
         const content =

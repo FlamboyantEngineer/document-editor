@@ -8,7 +8,7 @@ import { copyMath, copyMathImage } from '@flamboyantengineer/ui-components/math-
 import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
 import { NodeSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { isElement } from '../../utils/is-element.js';
+import { isHTMLElement } from '../../utils/is-element.js';
 import type { DocumentEditorLabels } from './editor-labels.js';
 
 const MATH_TYPES = new Set(['math_inline', 'math_display']);
@@ -34,9 +34,11 @@ function naturalSize(element: HTMLElement, drawing: SVGSVGElement) {
 }
 
 // Runs a copy without letting a refused clipboard surface.
-const run = (copy: () => Promise<unknown>) => () => {
-  copy().catch(() => undefined);
-};
+const run =
+  <T>(copy: () => Promise<T>) =>
+  () => {
+    copy().catch(() => undefined);
+  };
 
 /** Copy equation, Copy equation's LaTeX and Copy equation as image, at math; none elsewhere. */
 export function mathCopyEntries(view: EditorView, labels: DocumentEditorLabels): MenuEntry[] {
@@ -44,7 +46,7 @@ export function mathCopyEntries(view: EditorView, labels: DocumentEditorLabels):
   if (!math) return [];
   const source = math.node.textContent;
   const dom = view.nodeDOM(math.pos);
-  const element = isElement(dom) ? (dom as HTMLElement) : null;
+  const element = isHTMLElement(dom) ? dom : null;
   const typeset = element?.querySelector('math') ?? null;
   const drawing = element?.querySelector<SVGSVGElement>('svg.de-math__drawing') ?? null;
   return [
