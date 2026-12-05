@@ -8,7 +8,14 @@ import {
   resolveTemplateFile,
   type TemplateFile,
 } from '../model/index.js';
-import { type Fields, isBoolean, isFields, isJsonValue, isNumber, isString } from '../utils/value-guards.js';
+import {
+  type Fields,
+  isBoolean,
+  isFields,
+  isJsonValue,
+  isNumber,
+  isString,
+} from '../utils/value-guards.js';
 import { applyStoredEdits, describeDocument } from './automation.js';
 import { AUTOMATION_SCHEMAS } from './automation-schemas.js';
 
