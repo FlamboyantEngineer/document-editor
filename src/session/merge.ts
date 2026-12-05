@@ -206,6 +206,7 @@ function mergeOwn(base: unknown, mine: unknown, theirs: unknown): unknown {
   if (same(mine, theirs) || same(base, theirs)) return mine;
   return same(base, mine) ? theirs : undefined;
 }
+const read = (nodes: readonly StoredNode[]) => nodes.map(nodeElement);
 
 function mergeChildren(
   lists: {
@@ -215,7 +216,6 @@ function mergeChildren(
   },
   context: MergeContext,
 ): StoredNode[] {
-  const read = (nodes: readonly StoredNode[]) => nodes.map(nodeElement);
   const merged = mergeElements(
     { base: read(lists.base), mine: read(lists.mine), theirs: read(lists.theirs) },
     context,
@@ -250,6 +250,8 @@ function mergeElements(
 
 // One side's change of a value from the base: the reader's when they changed it, else the store's.
 const mergedValue = <T>(base: T, mine: T, theirs: T): T => (same(base, mine) ? theirs : mine);
+const ownText = (file: DocumentFile, key: string) =>
+  file.values && Object.hasOwn(file.values, key) ? file.values[key] : undefined;
 
 // The document's language and direction, merged as the pin is, and its texts, merged key by key, so two
 // writers who refreshed different variables keep both texts (DOCE-FORMAT-1.7).
@@ -261,8 +263,6 @@ function mergedSettings({ base, mine, theirs }: MergeInput): Partial<DocumentFil
     theirs.direction ?? null,
   );
   const keys = new Set([base, mine, theirs].flatMap((file) => Object.keys(file.values ?? {})));
-  const ownText = (file: DocumentFile, key: string) =>
-    file.values && Object.hasOwn(file.values, key) ? file.values[key] : undefined;
   const values = Object.fromEntries<string>(
     [...keys].flatMap((key) => {
       const text = mergedValue(ownText(base, key), ownText(mine, key), ownText(theirs, key));

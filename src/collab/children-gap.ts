@@ -81,13 +81,13 @@ function appendLib0Gap(change: Builder, gap: ChildrenGap): void {
   const left = toA - fromA - passed(between);
   if (left > 0) change.retain(left);
 }
+const keys = (content: Fragment, from: number, to: number) =>
+  Array.from({ length: to - from }, (_, index) => pairKey(content.child(from + index)));
 
 /** Appends to `change` the delta that turns the children of a gap in `a` into those in `b`. */
 export function appendChildrenGap(change: Builder, gap: ChildrenGap): void {
   const { a, b, fromA, toA, fromB, toB } = gap;
   if (toA === fromA && toB === fromB) return;
-  const keys = (content: Fragment, from: number, to: number) =>
-    Array.from({ length: to - from }, (_, index) => pairKey(content.child(from + index)));
   const pairs = sameParts(gap)
     ? Array.from({ length: toA - fromA }, (_, index) => [index, index] as const)
     : matchUnits(keys(a, fromA, toA), keys(b, fromB, toB));

@@ -71,6 +71,13 @@ function contentNeeds(change: ContentChange, { author }: RoomChangeActor, into: 
   change.proposed.forEach((each) => into.add(isOwn(each) ? 'suggest' : 'edit'));
   change.withdrawn.forEach((each) => into.add(isOwn(each) ? 'suggest' : 'decide'));
 }
+function readable<T>(read: () => T): T | null {
+  try {
+    return read();
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Watches a room's Yjs document so each update can be sorted into the permissions it needs, before
@@ -86,14 +93,6 @@ export function watchRoomChanges(doc: Doc, { schema }: RoomChangeOptions): RoomC
   const meta = doc.get(META_TYPE);
   const changes = new WeakMap<Transaction, ContentChange>();
   let before: Node | null = readable(() => readContent(schema, content));
-
-  function readable<T>(read: () => T): T | null {
-    try {
-      return read();
-    } catch {
-      return null;
-    }
-  }
 
   // The content after the change, replayed on the content before it as the binding replays it, and
   // what the change did between the two.

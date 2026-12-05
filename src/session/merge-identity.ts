@@ -124,6 +124,10 @@ function shareIdentity(versions: readonly (StoredNode | undefined)[], fresh: () 
     node.attrs = shared;
   }
 }
+const byId = (side: readonly StoredNode[]) =>
+  new Map(side.map((node) => [elementIdOf(node), node]));
+
+const below = (node: StoredNode | undefined) => (node ? childElements(node) : []);
 
 // Gives the blocks the base holds without an id, in one list of siblings and below, the identity
 // of the block each side holds in their place. A side's block the base holds elsewhere is that
@@ -139,11 +143,8 @@ function identifySiblings(siblings: Siblings, context: Identifying): void {
       shareIdentity([block, mine.get(block), theirs.get(block)], context.fresh);
     }
   }
-  const byId = (side: readonly StoredNode[]) =>
-    new Map(side.map((node) => [elementIdOf(node), node]));
   const mine = byId(siblings.mine);
   const theirs = byId(siblings.theirs);
-  const below = (node: StoredNode | undefined) => (node ? childElements(node) : []);
   for (const block of siblings.base) {
     const id = elementIdOf(block);
     identifySiblings(
