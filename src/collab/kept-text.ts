@@ -58,8 +58,12 @@ function unitsOf(node: Node): Units {
 // script of `edits` edits reaches, as the walk back reads it.
 type Round = { readonly edits: number; readonly reach: Int32Array };
 
-const reachOf = (round: Round, diagonal: number): number =>
-  requireDefined(round.reach[diagonal + round.edits], 'round.reach[diagonal + round.edits]');
+function reachOf(round: Round, diagonal: number): number {
+  const reach = round.reach[diagonal + round.edits];
+  if (reach === undefined)
+    throw new RangeError(`Diagonal ${diagonal} is out of round ${round.edits}.`);
+  return reach;
+}
 
 // Whether the script reaching `diagonal` in a round comes down from the diagonal above it (an
 // insertion) rather than across from the one below (a deletion).
