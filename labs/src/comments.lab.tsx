@@ -88,10 +88,10 @@ const HOST = createMemoryHost({
     },
   },
 });
+const line = (value: string) => ({ type: 'paragraph', content: [text(value)] });
 
 function initialState(): EditorState {
   const schema = createDocumentSchema();
-  const line = (value: string) => ({ type: 'paragraph', content: [text(value)] });
   const doc = readDocumentFile(
     {
       formatVersion: 1,

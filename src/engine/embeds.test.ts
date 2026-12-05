@@ -150,6 +150,7 @@ describe('embed nodes', () => {
     expect(textOf(embedOf(next).node)).toBe('One');
   });
 });
+const bold = (value: string): StoredNode => ({ ...text(value), marks: [{ type: 'strong' }] });
 
 describe('embed lock', () => {
   it('DOCE-EMBEDS-2.1 refuses the writer’s changes to what an embedded table holds', () => {
@@ -178,7 +179,6 @@ describe('embed lock', () => {
   });
 
   it('DOCE-EMBEDS-2.1 refuses a mark taken off across a whole embed, which would change what it holds', () => {
-    const bold = (value: string): StoredNode => ({ ...text(value), marks: [{ type: 'strong' }] });
     const state = stateWith([
       { type: 'paragraph', content: [bold('Before')] },
       embedded('r1', [{ type: 'paragraph', content: [bold('Total 42')] }]),

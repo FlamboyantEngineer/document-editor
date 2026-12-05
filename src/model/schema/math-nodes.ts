@@ -23,13 +23,13 @@ function mathMLRule(display: boolean): TagParseRule {
     getContent: (dom, schema) => Fragment.from(schema.text(texOf(dom as HTMLElement))),
   };
 }
+const latexOf = (dom: HTMLElement) => dom.getAttribute('data-latex')?.trim() ?? '';
 
 /**
  * An image of math that carries its LaTeX (`data-latex`, as a copied math image does), pasted back
  * as math: display math when `data-math-display` says `display`, inline math otherwise.
  */
 function mathImageRule(display: boolean): TagParseRule {
-  const latexOf = (dom: HTMLElement) => dom.getAttribute('data-latex')?.trim() ?? '';
   return {
     tag: 'img[data-latex]',
     // Ahead of the image node's rule for any image (priority 60).

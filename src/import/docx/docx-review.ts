@@ -151,12 +151,12 @@ export function withChange(nodes: readonly StoredNode[], mark: StoredMark): Stor
     return node.content ? { ...node, content: withChange(node.content, mark) } : node;
   });
 }
+const count = (parent: XmlElement | null, properties: string, change: string) =>
+  childElements(childElement(parent, properties), change).length;
 
 // The changes of formatting a paragraph's or a table's own properties record: a paragraph's and
 // its runs', or a table's, its rows' and its cells' (whose paragraphs report their own).
 function formatChanges(element: XmlElement): number {
-  const count = (parent: XmlElement | null, properties: string, change: string) =>
-    childElements(childElement(parent, properties), change).length;
   if (element.name === 'w:p') {
     const runs = findElements(element, 'w:rPr').filter((rPr) => childElement(rPr, 'w:rPrChange'));
     return count(element, 'w:pPr', 'w:pPrChange') + runs.length;

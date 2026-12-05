@@ -31,21 +31,21 @@ interface Fitting {
 }
 
 let defaultFitting: Omit<Fitting, 'warnings'> | null = null;
+const typed = <T>(
+  mappings: Readonly<Record<string, { type: string }>>,
+  of: (name: string) => T | undefined,
+) =>
+  new Map(
+    Object.entries(mappings).flatMap(([name, mapping]) => {
+      const type = of(name);
+      return type ? [[mapping.type, type] as const] : [];
+    }),
+  );
 
 // The default schema and its stored names, made once.
 function schemaFitting(): Omit<Fitting, 'warnings'> {
   if (defaultFitting) return defaultFitting;
   const schema = createDocumentSchema();
-  const typed = <T>(
-    mappings: Readonly<Record<string, { type: string }>>,
-    of: (name: string) => T | undefined,
-  ) =>
-    new Map(
-      Object.entries(mappings).flatMap(([name, mapping]) => {
-        const type = of(name);
-        return type ? [[mapping.type, type] as const] : [];
-      }),
-    );
   defaultFitting = {
     schema,
     types: typed(STORED_NODE_TYPES, (name) => schema.nodes[name]),

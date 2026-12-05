@@ -13,10 +13,10 @@ const readJson = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'
 export function readRegressionDocument(name: string): DocumentFile {
   return readJson(join(documents, `${name}.json`)) as DocumentFile;
 }
+const load = (each: string) =>
+  readJson(join(documents, 'templates', `${each}.json`)) as TemplateFile;
 
 /** A template of the regression set, by its id, resolved with the parents it inherits. */
 export function readRegressionTemplate(id: string): TemplateFile {
-  const load = (each: string) =>
-    readJson(join(documents, 'templates', `${each}.json`)) as TemplateFile;
   return resolveTemplateFile(load(id), { loadTemplate: load });
 }

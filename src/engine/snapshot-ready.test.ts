@@ -6,13 +6,13 @@ import { documentSchema } from '../../test/document-markup.js';
 import { mount } from '../../test/projection-fixtures.js';
 import { BASE_TEMPLATE, readDocumentFile } from '../model/index.js';
 import { documentSnapshotWhenReady } from './snapshot-ready.js';
+const figure = (src: string) => ({
+  type: 'figure',
+  attrs: { src, alt: 'Chart', width: 40, height: 30 },
+});
 
 // A page with two figures showing the same image and one showing another.
 function figuresView() {
-  const figure = (src: string) => ({
-    type: 'figure',
-    attrs: { src, alt: 'Chart', width: 40, height: 30 },
-  });
   const stored = {
     formatVersion: 1,
     sections: [{ name: null, content: [figure('a.png'), figure('a.png'), figure('b.png')] }],

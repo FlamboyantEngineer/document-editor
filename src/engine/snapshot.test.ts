@@ -55,6 +55,7 @@ function snapshotView(rootData: Record<string, string>) {
   const plugin = createPageVariables();
   return new EditorView(root, { state: EditorState.create({ doc: valued, plugins: [plugin] }) });
 }
+const paragraph = (value: string): StoredNode => ({ type: 'paragraph', content: [text(value)] });
 
 // A sectioned document: a portrait body, a landscape appendix, more body and a letter section,
 // inside an editor root with the given hooks.
@@ -66,7 +67,6 @@ function sectionedView(rootData: Record<string, string> = {}) {
       { name: 'letter', label: 'Letter', page: { size: 'US Letter' } },
     ],
   };
-  const paragraph = (value: string): StoredNode => ({ type: 'paragraph', content: [text(value)] });
   const stored = {
     formatVersion: 1,
     sections: [

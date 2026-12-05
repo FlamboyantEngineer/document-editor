@@ -87,10 +87,10 @@ const emptyCell: Change = (state, writer) => {
   const tr = state.tr.delete(...range);
   return tr.insert(tr.mapping.map(writer === 'ada' ? block[0] : block[1]), moved);
 };
+const below = (type: Type, index: number) => type.get(index) as Type;
 
 // The room's body: the document, its first section, then the section's body.
 function bodyOf(doc: Doc): Type {
-  const below = (type: Type, index: number) => type.get(index) as Type;
   return below(below(below(doc.get('content'), 0), 0), 1);
 }
 

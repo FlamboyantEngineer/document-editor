@@ -180,14 +180,13 @@ describe('section scopes', () => {
     expect(transactions.at(-1)?.getMeta('addToHistory')).toBe(false);
   });
 });
+const doc = () =>
+  read(
+    { name: 'cover', content: [paragraph('Cover')] },
+    { name: null, content: [paragraph('One'), paragraph('Two'), paragraph('Three')] },
+  );
 
 describe('section commands', () => {
-  const doc = () =>
-    read(
-      { name: 'cover', content: [paragraph('Cover')] },
-      { name: null, content: [paragraph('One'), paragraph('Two'), paragraph('Three')] },
-    );
-
   it('DOCE-SECTIONS-2.1 starts a section after the caret’s block, with the blocks after it', () => {
     const next = run(stateAt(doc(), 'Two'), insertDocumentSection(TEMPLATE, 'appendix'));
     expect(next && outline(next.doc)).toEqual(['cover:Cover', '-:One,Two', 'appendix:Three']);

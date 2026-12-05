@@ -110,13 +110,13 @@ const OBJECTS: readonly (readonly [string, StoredNode, string, string])[] = [
   ['a code block', code, 'code_figure[deletion]', 'Setup'],
   ['a table', table, 'table_figure[deletion]', 'Cell'],
 ];
+const change = (tr: Transaction) => tr.delete(at(tr.doc, 'alarm', 6), at(tr.doc, 'after', 6));
 
 describe('A join across objects while suggesting', () => {
   it.each(OBJECTS)(
     'DOCE-SUGGESTIONS-1.14 suggests deleting %s between two paragraphs, from the middle of one into the other',
     (_name, object, struck, words) => {
       const state = stateOf([paragraph('The alarm sounds'), object, paragraph('Text after it')]);
-      const change = (tr: Transaction) => tr.delete(at(tr.doc, 'alarm', 6), at(tr.doc, 'after', 6));
       const after = suggest(state, change);
       if (!after) throw new Error('The deletion should be suggested.');
       expect(shape(after.doc)).toEqual([

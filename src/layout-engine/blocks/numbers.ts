@@ -83,6 +83,8 @@ const keptNumbers = new WeakMap<
   ProseMirrorNode,
   { readonly template: TemplateFile; readonly numbers: CaptionNumbers }
 >();
+const labelled = (number: string, caption: ProseMirrorNode) =>
+  number + (hasText(caption) ? LABEL_SEPARATOR : '');
 
 function numbersOf(doc: ProseMirrorNode, template: TemplateFile): CaptionNumbers {
   const labels = captionLabels(doc, template);
@@ -101,8 +103,6 @@ function numbersOf(doc: ProseMirrorNode, template: TemplateFile): CaptionNumbers
     const repeated = repeatedCaptionOf(caption);
     return repeated ? numberOf(repeated) : undefined;
   };
-  const labelled = (number: string, caption: ProseMirrorNode) =>
-    number + (hasText(caption) ? LABEL_SEPARATOR : '');
   return {
     labelOf(caption, shown = caption) {
       const number = numberOf(caption);

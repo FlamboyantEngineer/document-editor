@@ -63,6 +63,11 @@ const paragraph = (value: string): StoredNode => ({
   type: 'paragraph',
   content: [text(value)],
 });
+const linked = (href: string): StoredNode => ({
+  type: 'text',
+  text: 'here',
+  marks: [{ type: 'link', attrs: { href } }],
+});
 
 describe('writeDocx', () => {
   it('DOCE-FORMAT-5.14 writes the math a stored document holds as Word equations', () => {
@@ -308,11 +313,6 @@ describe('writeDocx', () => {
   });
 
   it('DOCE-FORMAT-5.2 gives a link in a footnote a relationship of the footnotes part', () => {
-    const linked = (href: string): StoredNode => ({
-      type: 'text',
-      text: 'here',
-      marks: [{ type: 'link', attrs: { href } }],
-    });
     const note: StoredNode = {
       type: 'footnote',
       attrs: { id: 'n1' },

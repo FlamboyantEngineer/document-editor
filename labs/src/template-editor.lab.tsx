@@ -77,6 +77,7 @@ const PROOFER = createWordListProofer({
 
 // The template the plugins read, which the lab keeps up with the editor's.
 const current = { template: resolve(OWN) };
+const template = () => current.template;
 
 function initialState(file?: DocumentFile): EditorState {
   const schema = createDocumentSchema();
@@ -84,7 +85,6 @@ function initialState(file?: DocumentFile): EditorState {
     file = sampleDocument(['Scope', 'Interfaces', 'Timing']);
     file.sections[0]?.content.unshift({ type: 'contents', attrs: { kind: 'toc', depth: 2 } });
   }
-  const template = () => current.template;
   return EditorState.create({
     doc: withElementIds(readDocumentFile(file, schema).doc),
     plugins: [

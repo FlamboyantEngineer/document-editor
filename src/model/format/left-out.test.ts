@@ -13,6 +13,7 @@ const deletedText: StoredNode = { type: 'text', text: 'old', marks: [{ type: 'de
 const plain: StoredNode = { type: 'paragraph' };
 
 const breakOf = (change: string) => ({ change, id: 'b1', author: 'ada' });
+const text = (value: string): StoredNode => ({ type: 'text', text: value });
 
 describe('isLeftOut', () => {
   it('DOCE-FORMAT-5.3 leaves out suggested deletions when accepted and insertions when rejected', () => {
@@ -35,7 +36,6 @@ describe('isLeftOut', () => {
   });
 
   it('DOCE-FORMAT-5.3 DOCE-SUGGESTIONS-1.4 writes a block whose suggested break goes joined into the one before', () => {
-    const text = (value: string): StoredNode => ({ type: 'text', text: value });
     const head: StoredNode = { type: 'heading', attrs: { level: 2 }, content: [text('Head ')] };
     const added: StoredNode = {
       type: 'paragraph',
@@ -75,12 +75,12 @@ describe('writer values', () => {
     expect(assetAddress({ type: 'figure' }, { asset })).toBe('');
   });
 });
+const change = (id: string, before: StoredNode['marks'], extra: Record<string, unknown>) => ({
+  type: 'formatChange',
+  attrs: { id, author: id, before, ...extra },
+});
 
 describe('writtenFormats', () => {
-  const change = (id: string, before: StoredNode['marks'], extra: Record<string, unknown>) => ({
-    type: 'formatChange',
-    attrs: { id, author: id, before, ...extra },
-  });
   it('DOCE-SUGGESTIONS-4.6 writes each type as its oldest format change recorded it when rejected', () => {
     // Grace bolded the text, Ada unbolded it over her and made it italic.
     const text: StoredNode = {

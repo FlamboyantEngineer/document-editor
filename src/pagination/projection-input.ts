@@ -288,6 +288,7 @@ interface KeyRouting {
   /** The canonical plugins' own keys, after the host's and before Enter, Backspace and Delete. */
   delegate?: ((event: KeyboardEvent) => boolean) | undefined;
 }
+const keep = () => false;
 
 /**
  * The projection's key handler: arrows cross a page break inside a split block by a character;
@@ -301,7 +302,6 @@ export function projectionKeys(routing: KeyRouting) {
       routing.run(command);
   const across = (direction: -1 | 1, extend: boolean) => () =>
     routing.across({ direction, extend });
-  const keep = () => false;
   const arrows = keydownHandler({
     ArrowLeft: across(-1, false),
     ArrowRight: across(1, false),

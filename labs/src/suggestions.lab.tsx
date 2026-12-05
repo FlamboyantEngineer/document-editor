@@ -36,10 +36,10 @@ const TEMPLATE = resolveTemplateFile(BASE_TEMPLATE, {
 });
 
 const WRITERS = ['Writer', 'Reviewer'] as const;
+const line = (value: string) => ({ type: 'paragraph', content: [text(value)] });
 
 function initialState(): EditorState {
   const schema = createDocumentSchema();
-  const line = (value: string) => ({ type: 'paragraph', content: [text(value)] });
   const doc = readDocumentFile(
     {
       formatVersion: 1,

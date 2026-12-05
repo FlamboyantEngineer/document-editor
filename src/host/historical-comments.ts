@@ -1,5 +1,10 @@
 import type { HostResult } from './adapters.js';
 import type { CommentStoreAdapter, CommentThread } from './comment-adapters.js';
+const denied = (): Promise<HostResult<never>> =>
+  Promise.resolve({
+    ok: false,
+    error: { kind: 'denied', message: 'Historical discussion is read-only.' },
+  });
 
 /** Adapts captured discussion to existing comment providers without any live reads or writes. */
 export function createHistoricalComments(
@@ -7,11 +12,6 @@ export function createHistoricalComments(
   threads: readonly CommentThread[],
 ): CommentStoreAdapter {
   const captured = structuredClone(threads);
-  const denied = (): Promise<HostResult<never>> =>
-    Promise.resolve({
-      ok: false,
-      error: { kind: 'denied', message: 'Historical discussion is read-only.' },
-    });
   return {
     list: (id) =>
       Promise.resolve(

@@ -139,6 +139,13 @@ describe('footnote room', () => {
     real.destroy();
   });
 });
+// A footer whose count takes two lines at 9 pages and one at 10, as a font whose `10` is
+// narrower than its `9` can: 9 pages' tall footers make 10 pages, 10 pages' short ones 9.
+const regionRoom: RegionRoomBy = (texts) => {
+  const total = texts?.get('page.total');
+  const height = total === '9' ? 2 * LINE : LINE;
+  return { height, gap: 0, children: [] };
+};
 
 describe('headers and footers showing page numbers', () => {
   beforeEach(() => {
@@ -309,13 +316,6 @@ describe('headers and footers showing page numbers', () => {
   });
 
   it('DOCE-PAGINATION-11.10 leaves room for both counts when the page count flips between two', () => {
-    // A footer whose count takes two lines at 9 pages and one at 10, as a font whose `10` is
-    // narrower than its `9` can: 9 pages' tall footers make 10 pages, 10 pages' short ones 9.
-    const regionRoom: RegionRoomBy = (texts) => {
-      const total = texts?.get('page.total');
-      const height = total === '9' ? 2 * LINE : LINE;
-      return { height, gap: 0, children: [] };
-    };
     const template = templateWith({ footer: [line(variable('page.total'))] });
     const memory = createLayoutMemory();
     const pages = layOut(template, 76, 280, { regionRoom, memory });
@@ -415,6 +415,7 @@ function random(seed: number) {
     return value / 2_147_483_648;
   };
 }
+const words = (count: number) => Array.from({ length: count }, () => 'word').join(' ');
 
 describe('pages after an edit that adds a page', () => {
   beforeEach(() => {
@@ -423,7 +424,6 @@ describe('pages after an edit that adds a page', () => {
 
   it('DOCE-PAGINATION-5.5 reuses the later pages once one starts where an old page did, whatever its index', () => {
     const lengths = random(5);
-    const words = (count: number) => Array.from({ length: count }, () => 'word').join(' ');
     // A page break after every fortieth paragraph, where the pages after an edit start again
     // where they did.
     const content = Array.from({ length: 400 }, (_, index): StoredNode[] => [
@@ -637,15 +637,14 @@ describe('code longer than a page', () => {
     expect(drawn).toEqual([height, height]);
   });
 });
+const inserted = (node: StoredNode): StoredNode => ({
+  ...node,
+  marks: [{ type: 'insertion', attrs: { id: 's0000001', author: 'other' } }],
+});
 
 describe('footnotes a markup hides', () => {
   beforeEach(() => {
     installFakeCanvas();
-  });
-
-  const inserted = (node: StoredNode): StoredNode => ({
-    ...node,
-    marks: [{ type: 'insertion', attrs: { id: 's0000001', author: 'other' } }],
   });
 
   // The footnote room of each page, laid out in a markup, and the entries the pages hold.

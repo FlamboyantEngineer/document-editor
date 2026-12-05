@@ -126,6 +126,10 @@ const nested = (part: number | null, ...children: Node[]) => {
 };
 
 const label = () => row('table_header', 'Label');
+const quote = (part: number | null, child: Node) =>
+  create('blockquote', { dataId: 'quote', splitPartIndex: part }, [child]);
+
+const body = (text: string) => row('table_cell', text);
 
 describe('page projection', () => {
   it('DOCE-PAGINATION-6.1 joins each section onto one page by steps that map its text', () => {
@@ -175,8 +179,6 @@ describe('page projection', () => {
     (kind) => {
       const figure = (part: number | null, text: string, id: string | null = 'object') =>
         captionedFigure(kind, part, text, id);
-      const quote = (part: number | null, child: Node) =>
-        create('blockquote', { dataId: 'quote', splitPartIndex: part }, [child]);
       const after = paragraph(null, 'Text after the figure');
       const heading = quote(0, figure(0, 'First'));
       const middle = quote(1, figure(1, 'Second'));
@@ -280,7 +282,6 @@ describe('page projection', () => {
   ])(
     'DOCE-PAGINATION-1.4 keeps an authored header-shaped row with repeats $repeat and shared node $shared',
     ({ repeat, shared }) => {
-      const body = (text: string) => row('table_cell', text);
       const quote = (part: number | null, rows: Node[]) => {
         const attrs = { splitPartIndex: part };
         const continuedText = repeat && part !== null && part > 0 ? '' : null;

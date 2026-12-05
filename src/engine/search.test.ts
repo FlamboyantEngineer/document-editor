@@ -60,6 +60,14 @@ function run(state: EditorState, command: Command): EditorState {
 const textOf = (state: EditorState) => state.doc.textBetween(0, state.doc.content.size, '|');
 const selected = (state: EditorState) =>
   state.doc.textBetween(state.selection.from, state.selection.to);
+const marks = (each: EditorState) =>
+  (searchKey.getState(each)?.decorations.find() ?? []).map((decoration) => [
+    decoration.from,
+    decoration.to,
+    (decoration as unknown as { type: { attrs: Record<string, string> } }).type.attrs[
+      SEARCH_MATCH_ATTR
+    ],
+  ]);
 
 describe('search', () => {
   it.each([replaceMatch, replaceAllMatches])(
@@ -280,14 +288,6 @@ describe('search', () => {
     const found = searchState(typed);
     expect(found?.matches).toEqual(searchState(fresh)?.matches);
     expect(found?.matches).toHaveLength(4);
-    const marks = (each: EditorState) =>
-      (searchKey.getState(each)?.decorations.find() ?? []).map((decoration) => [
-        decoration.from,
-        decoration.to,
-        (decoration as unknown as { type: { attrs: Record<string, string> } }).type.attrs[
-          SEARCH_MATCH_ATTR
-        ],
-      ]);
     expect(marks(typed).map(([from, to]) => [from, to])).toEqual(
       found?.matches.map((match) => [match.from, match.to]),
     );

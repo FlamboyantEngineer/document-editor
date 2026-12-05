@@ -143,10 +143,9 @@ const keyed = () => ({
     Promise.resolve({ ok: true, value: 'k1' }),
   ),
 });
+const report = () => screen.getByRole('textbox', { name: 'Report' });
 
 describe('a document as it opens', () => {
-  const report = () => screen.getByRole('textbox', { name: 'Report' });
-
   it('DOCE-EDITOR-4.8 DOCE-OBJECTS-4.2 runs no script, its stored policy of running on opening aside, through each switch of layout', async () => {
     const scriptRunner = counting();
     const { rerender } = render(<Harness scriptRunner={scriptRunner} />);

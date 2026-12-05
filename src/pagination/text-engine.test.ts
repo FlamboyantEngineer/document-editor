@@ -301,6 +301,10 @@ describe('createPagesTextEngine', () => {
     style.removeProperty('--de-quote-spacing');
   });
 });
+const engine = () =>
+  createPagesTextEngine({
+    template: BASE_TEMPLATE,
+  });
 
 describe('the engine on page regions', () => {
   const schema = createDocumentSchema();
@@ -310,10 +314,6 @@ describe('the engine on page regions', () => {
     return found;
   };
   const text = (value: string) => schema.text(value);
-  const engine = () =>
-    createPagesTextEngine({
-      template: BASE_TEMPLATE,
-    });
 
   it('DOCE-PAGINATION-11.10 lays a header out with its gap, keeps it by node, and refuses a block', () => {
     const pages = engine();

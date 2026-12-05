@@ -89,6 +89,7 @@ function uploadInput(): HTMLInputElement {
 }
 
 const choose = () => screen.queryByRole('button', { name: 'Choose an image…' });
+const file = (name: string) => pngFile(`${name}.png`);
 
 // Each case renders the dialog's fields and lists, which a busy runner takes seconds to draw.
 describe('FigureDialog', { timeout: 15_000 }, () => {
@@ -110,7 +111,6 @@ describe('FigureDialog', { timeout: 15_000 }, () => {
           assets={{ ...ASSETS, upload }}
         />,
       );
-      const file = (name: string) => pngFile(`${name}.png`);
       await user.upload(uploadInput(), file('older'));
       let source = { fileAssetId: 'newer', src: '' };
       if (choice === 'upload') {

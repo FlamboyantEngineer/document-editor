@@ -31,6 +31,11 @@ function shown(doc: ProseMirrorNode, read: (node: ProseMirrorNode) => string | u
 }
 
 const measure = (from: number, to: number) => ({ height: (to - from) * 10, lines: 1 });
+const figure = (captionEnabled: boolean): StoredNode => ({
+  type: 'figure',
+  attrs: { src: 'https://example.org/a.png', captionEnabled, width: 40, height: 30 },
+  content: [{ type: 'caption', content: [text('A view')] }],
+});
 
 describe('caption labels', () => {
   it('DOCE-PAGINATION-10.7 labels each shown caption as its counter would, by kind and heading', () => {
@@ -49,11 +54,6 @@ describe('caption labels', () => {
   });
 
   it('DOCE-PAGINATION-10.7 gives a hidden caption no label and counts it out', () => {
-    const figure = (captionEnabled: boolean): StoredNode => ({
-      type: 'figure',
-      attrs: { src: 'https://example.org/a.png', captionEnabled, width: 40, height: 30 },
-      content: [{ type: 'caption', content: [text('A view')] }],
-    });
     const doc = documentOf([figure(true), figure(false), figure(true)]);
     const captions = shown(doc, (node) =>
       node.type.name === 'figure_caption' ? node.textContent : undefined,

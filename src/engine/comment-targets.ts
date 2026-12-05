@@ -177,15 +177,15 @@ function blocksById(doc: ProseMirrorNode) {
 
 // A letter or a digit of any script, which a word is made of.
 const wordCharacter = /[\p{L}\p{N}\p{M}]/u;
+const joins = (inside: string | undefined, outside: string | undefined) =>
+  inside !== undefined &&
+  outside !== undefined &&
+  wordCharacter.test(inside) &&
+  wordCharacter.test(outside);
 
 // Whether a text found in a block's text at an offset stands as whole words there: where the text
 // begins or ends with a letter, the block's text does not go on with another.
 function isWholeWords(text: string, value: string, at: number): boolean {
-  const joins = (inside: string | undefined, outside: string | undefined) =>
-    inside !== undefined &&
-    outside !== undefined &&
-    wordCharacter.test(inside) &&
-    wordCharacter.test(outside);
   return !joins(value.at(0), text[at - 1]) && !joins(value.at(-1), text[at + value.length]);
 }
 

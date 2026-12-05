@@ -38,9 +38,9 @@ const DOC = readDocumentFile(
   },
   documentSchema,
 ).doc;
+const template = () => BASE_TEMPLATE;
 
 function editorOf(doc: Node): EditorState {
-  const template = () => BASE_TEMPLATE;
   return EditorState.create({
     doc,
     plugins: [

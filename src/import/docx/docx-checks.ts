@@ -46,6 +46,9 @@ export function packageElements(
 
 const namesMacroType = (elements: XmlElement[], attribute: string) =>
   elements.some((element) => MACRO_TYPE.test(element.attrs[attribute] ?? ''));
+const refuse = () => {
+  throw importError('refused', 'The document holds macros.');
+};
 
 /**
  * Refuses a package with macros: a part named `vbaProject` or `vbaData`, a macro-enabled or VBA
@@ -55,9 +58,6 @@ export async function refuseMacros(
   paths: readonly string[],
   read: (path: string) => Promise<XmlElement | null>,
 ): Promise<void> {
-  const refuse = () => {
-    throw importError('refused', 'The document holds macros.');
-  };
   if (paths.some((path) => MACRO_PART.test(path))) refuse();
   const types = await read('[Content_Types].xml');
   const defaults = packageElements(types, 'Types', 'Default');

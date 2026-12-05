@@ -57,6 +57,7 @@ function regionOf(
   const resolved = resolveSectionRegion({ [region]: inherited }, { [region]: own }, region);
   return resolved?.content ?? [];
 }
+const twips = (length: string | null) => toTwips(length) ?? 0;
 
 // The room a region with content takes at least, its height and its space to the body, as the
 // editor reserves it (its height from the template section, whatever the section's own region).
@@ -65,7 +66,6 @@ function reservedOf(
   scope: TemplateSection | null,
   region: 'header' | 'footer',
 ): RegionRoom {
-  const twips = (length: string | null) => toTwips(length) ?? 0;
   return {
     height: twips(resolveRegionHeight(template, scope, region)),
     gap: twips(resolveRegionSpacing(template, scope, region)),

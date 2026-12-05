@@ -153,18 +153,18 @@ export interface TemplateImageRef {
 const IMAGE_TYPES: ReadonlySet<string> = new Set(['image', 'figure']);
 
 const text = (value: unknown) => (isString(value) ? value.trim() : '');
+const regions = function* (
+  path: string,
+  owner: { header?: RegionSettings | null; footer?: RegionSettings | null },
+) {
+  for (const region of ['header', 'footer'] as const) {
+    const content = owner[region]?.content;
+    if (content) yield [`${path}.${region}.content`, content] as const;
+  }
+};
 
 // Each piece of content a template holds, with the path validation names it by.
 function* contentsOf(template: TemplateFile): Generator<readonly [string, StoredContent]> {
-  const regions = function* (
-    path: string,
-    owner: { header?: RegionSettings | null; footer?: RegionSettings | null },
-  ) {
-    for (const region of ['header', 'footer'] as const) {
-      const content = owner[region]?.content;
-      if (content) yield [`${path}.${region}.content`, content] as const;
-    }
-  };
   yield* regions('template', template);
   for (const [index, section] of (template.sections ?? []).entries()) {
     if (!section) continue;

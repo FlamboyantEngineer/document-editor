@@ -25,10 +25,10 @@ const clipboardItem = (flavours: Record<string, BlobPart>) => ({
   types: Object.keys(flavours),
   getType: (type: string) => Promise.resolve(new Blob([flavours[type] ?? ''], { type })),
 });
+const refused = () => Promise.reject(new Error('The clipboard may not be read.'));
 
 // Puts items on the clipboard the menu reads; `refused` is a clipboard the browser will not read.
 function stubClipboard(items: readonly ReturnType<typeof clipboardItem>[] | 'refused', text = '') {
-  const refused = () => Promise.reject(new Error('The clipboard may not be read.'));
   setClipboard(
     items === 'refused'
       ? { read: refused, readText: refused }

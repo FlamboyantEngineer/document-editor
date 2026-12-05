@@ -186,11 +186,11 @@ function textDecorations(
   // In markup, a replaced run's deleted text shows too.
   if (markup) replacedText(change, { doc, edits }, decorations);
 }
+const line = (element: HTMLElement) => element.setAttribute(LINE_ATTR, 'deletion');
 
 // What a changed object was, struck before it as a replaced word's text is: an equation's older
 // text, or the older object drawn as the document draws it.
 function previousObject({ from, previous }: ChangeLineMark): Decoration[] {
-  const line = (element: HTMLElement) => element.setAttribute(LINE_ATTR, 'deletion');
   if (isString(previous)) {
     const key = `del-object-${String(from)}-${previous}`;
     return deletedWords({ pos: from, texts: [previous], key, own: true, mark: line });

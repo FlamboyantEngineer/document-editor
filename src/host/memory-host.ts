@@ -118,6 +118,7 @@ function createMemoryAssets(): AssetAdapter {
 
 const same = (text: string, other: string) =>
   text.trim().toLowerCase() === other.trim().toLowerCase();
+const copy = (entry: GlossaryEntry): GlossaryEntry => ({ ...entry });
 
 /**
  * Keeps a glossary in memory: entries found by their abbreviation or expansion, added with ids, an
@@ -125,7 +126,6 @@ const same = (text: string, other: string) =>
  */
 function createMemoryGlossary(initial: readonly GlossaryEntry[], now: () => Date): GlossaryAdapter {
   const entries = new Map(initial.map((entry) => [entry.id, { ...entry }]));
-  const copy = (entry: GlossaryEntry): GlossaryEntry => ({ ...entry });
   return {
     search: (query) =>
       Promise.resolve({

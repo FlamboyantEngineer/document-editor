@@ -10,14 +10,14 @@ function isSettled(): boolean {
     editors.every((editor) => editor.getAttribute('data-layout-state') === 'settled')
   );
 }
+const mark = () => {
+  if (!isSettled()) return false;
+  document.documentElement.dataset.labReady = 'true';
+  return true;
+};
 
 /** Marks the lab ready (`data-lab-ready`) once every document editor on the page has settled. */
 export function markReadyWhenSettled(): void {
-  const mark = () => {
-    if (!isSettled()) return false;
-    document.documentElement.dataset.labReady = 'true';
-    return true;
-  };
   if (mark()) return;
   const observer = new MutationObserver(() => {
     if (mark()) observer.disconnect();

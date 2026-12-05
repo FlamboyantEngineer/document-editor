@@ -87,6 +87,8 @@ const splitting: LayoutRules = {
           },
   },
 };
+const pageHeight = (blocks: readonly LayoutBlock[]) =>
+  blocks.some((entry) => 'footnote' in entry) ? 60 : 100;
 
 describe('page layout', () => {
   it('DOCE-PAGINATION-2.1 fills each page in order with the blocks that fit', () => {
@@ -256,8 +258,6 @@ describe('page layout', () => {
 
   it('DOCE-PAGINATION-2.6 asks the page height for the blocks that would be on the page', () => {
     const noted = { ...paragraph(40), footnote: true };
-    const pageHeight = (blocks: readonly LayoutBlock[]) =>
-      blocks.some((entry) => 'footnote' in entry) ? 60 : 100;
     expect(heights(layoutPages([paragraph(40), noted, paragraph(40)], { pageHeight }))).toEqual([
       [40],
       [40],

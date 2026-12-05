@@ -66,10 +66,10 @@ describe('layout validation', () => {
     view.destroy();
   });
 });
+const pageOf = (element: HTMLElement) => element.closest('.pm-page');
 
 // Pages one under another, 5,000 pixels apart, each 400 tall with its last block 450 below its top.
 function drawPagesApart() {
-  const pageOf = (element: HTMLElement) => element.closest('.pm-page');
   const rect = (element: HTMLElement) => {
     const sheet = pageOf(element);
     const all = [...element.ownerDocument.querySelectorAll('.pm-page')];

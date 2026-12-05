@@ -106,6 +106,7 @@ describe('layout section commands', () => {
     expect(removeLayoutSection(stateAt(read(paragraph('Plain')), 'Plain'))).toBe(false);
   });
 });
+const block = (text: string) => documentSchema.node('paragraph', null, documentSchema.text(text));
 
 describe('layout sections plugin', () => {
   it('DOCE-LAYOUT-2.5 keeps local edits in sections, and leaves remote ones as they are', () => {
@@ -115,8 +116,6 @@ describe('layout sections plugin', () => {
     const at = state.doc.child(0).child(0).child(1);
     // Past the text, its paragraph, its column and its section: the page content's end.
     const end = positionOf(state.doc, 'A') + 1 + 3;
-    const block = (text: string) =>
-      documentSchema.node('paragraph', null, documentSchema.text(text));
     const local = state.applyTransaction(state.tr.insert(end, block('L'))).state;
     expect(outline(local)).toEqual(['single[A]', 'single[L]']);
     const tr = state.tr.insert(end, block('R'));

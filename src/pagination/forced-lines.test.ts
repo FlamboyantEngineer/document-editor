@@ -257,6 +257,20 @@ const lineOf = (from: number, to: number, left = 0): TextLine => ({
   height: 20,
   end: 'wrap',
 });
+const item = (text: string, part: number) =>
+  create('bullet_list', null, [
+    create('list_item', null, [paragraph(text, { dataId: 'p1', splitPartIndex: part })]),
+  ]);
+
+const code = (id: string, part: number, text: string, continued = false) =>
+  create('code_block', { dataId: id, splitPartIndex: part, codeLineContinued: continued }, [
+    documentSchema.text(text),
+  ]);
+
+const quote = (part: number, child: Node) =>
+  create('blockquote', { dataId: 'q1', splitPartIndex: part }, [child]);
+
+const heading = (text: string) => create('heading', { level: 1 }, [documentSchema.text(text)]);
 
 describe('forcedLines', () => {
   it('DOCE-PAGINATION-11.2 marks each top-level paragraph and ends each wrapped line', () => {
@@ -427,10 +441,6 @@ describe('forcedLines', () => {
   });
 
   it('DOCE-PAGINATION-9.12 draws the parts of a split paragraph in a list in the document direction', () => {
-    const item = (text: string, part: number) =>
-      create('bullet_list', null, [
-        create('list_item', null, [paragraph(text, { dataId: 'p1', splitPartIndex: part })]),
-      ]);
     // A right-to-left document whose text is Latin.
     const doc = pagesDoc([[item('hello world', 0)], [item('world again', 1)]]);
     const state = stateWith(
@@ -817,10 +827,6 @@ describe('forcedLines', () => {
   });
 
   it('DOCE-PAGINATION-11.2 continues a code part’s last line only where the split cut that line', () => {
-    const code = (id: string, part: number, text: string, continued = false) =>
-      create('code_block', { dataId: id, splitPartIndex: part, codeLineContinued: continued }, [
-        documentSchema.text(text),
-      ]);
     const doc = pagesDoc([
       [code('c1', 0, 'one'), code('c2', 0, 'three')],
       [code('c1', 1, 'two'), code('c2', 1, 'four', true)],
@@ -938,8 +944,6 @@ describe('forcedLines', () => {
   it('DOCE-PAGINATION-11.2 justifies and hyphenates the last line of a part inside a quote that another part continues', () => {
     const head = paragraph('aaaa bbbb cccc dd\u00ad', { dataId: 'p1', splitPartIndex: 0 });
     const tail = paragraph('ee ff', { dataId: 'p1', splitPartIndex: 1 });
-    const quote = (part: number, child: Node) =>
-      create('blockquote', { dataId: 'q1', splitPartIndex: part }, [child]);
     const doc = pagesDoc([[quote(0, head)], [quote(1, tail)]]);
     const state = stateWith(doc, stubEngine({ justify: true }).engine);
     const at = positionOf(doc, head.textContent);
@@ -1343,7 +1347,6 @@ describe('forcedLines', () => {
   });
 
   it('DOCE-PAGINATION-11.2 draws a heading again when its number moves to another heading', () => {
-    const heading = (text: string) => create('heading', { level: 1 }, [documentSchema.text(text)]);
     // The engine numbers the headings in order, as the template does.
     const engine: PagesTextEngine = {
       ...stubEngine().engine,
@@ -1389,6 +1392,8 @@ describe('forcedLines', () => {
     expect(decorations(loaded).find()).toHaveLength(1);
   });
 });
+const row = (cellType: string, text: string, id: string) =>
+  create('table_row', null, [create(cellType, null, [paragraph(text, { dataId: id })])]);
 
 describe('pageTextLines', () => {
   it('DOCE-PAGINATION-11.3 gives each page its blocks, with lines at their offsets in the whole block', () => {
@@ -1439,8 +1444,6 @@ describe('pageTextLines', () => {
   });
 
   it('DOCE-PAGINATION-11.3 reads the repeated table header from the start on each page', () => {
-    const row = (cellType: string, text: string, id: string) =>
-      create('table_row', null, [create(cellType, null, [paragraph(text, { dataId: id })])]);
     const header = row('table_header', 'Column', 'header');
     const table = (part: number, text: string) =>
       create('table', { splitPartIndex: part, projectedHeaderRows: part === 0 ? null : 1 }, [
@@ -1548,37 +1551,36 @@ function mounted(doc: Node, engine: PagesTextEngine) {
   view = new EditorView(document.createElement('div'), { state });
   return view;
 }
+// An IntersectionObserver the test drives: `show` reports which observed elements are near.
+function stubObserver() {
+  const observers: FakeObserver[] = [];
+  class FakeObserver {
+    readonly observed = new Set<Element>();
+    constructor(
+      readonly report: (entries: { target: Element; isIntersecting: boolean }[]) => void,
+    ) {
+      observers.push(this);
+    }
+    observe(element: Element) {
+      this.observed.add(element);
+    }
+    unobserve(element: Element) {
+      this.observed.delete(element);
+    }
+    disconnect() {
+      this.observed.clear();
+    }
+  }
+  vi.stubGlobal('IntersectionObserver', FakeObserver);
+  return (near: (element: Element) => boolean) => {
+    for (const observer of observers)
+      observer.report(
+        [...observer.observed].map((target) => ({ target, isIntersecting: near(target) })),
+      );
+  };
+}
 
 describe('forced lines on the pages near the screen', () => {
-  // An IntersectionObserver the test drives: `show` reports which observed elements are near.
-  function stubObserver() {
-    const observers: FakeObserver[] = [];
-    class FakeObserver {
-      readonly observed = new Set<Element>();
-      constructor(
-        readonly report: (entries: { target: Element; isIntersecting: boolean }[]) => void,
-      ) {
-        observers.push(this);
-      }
-      observe(element: Element) {
-        this.observed.add(element);
-      }
-      unobserve(element: Element) {
-        this.observed.delete(element);
-      }
-      disconnect() {
-        this.observed.clear();
-      }
-    }
-    vi.stubGlobal('IntersectionObserver', FakeObserver);
-    return (near: (element: Element) => boolean) => {
-      for (const observer of observers)
-        observer.report(
-          [...observer.observed].map((target) => ({ target, isIntersecting: near(target) })),
-        );
-    };
-  }
-
   it('DOCE-PAGINATION-11.6 draws forced lines on the pages near the screen and the caret page only', () => {
     const show = stubObserver();
     const doc = pagesDoc([[paragraph('first')], [paragraph('second')], [paragraph('third')]]);

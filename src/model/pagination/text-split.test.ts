@@ -55,6 +55,14 @@ function codeBlock(text: string): LayoutBlock {
 }
 
 const texts = (nodes: (Node | undefined)[]) => nodes.map((node) => node?.textContent);
+const plan = (fitting: number, minimumTrailingLines?: number) =>
+  planParagraphSplit({
+    text: words(10),
+    height: 50,
+    fitting,
+    measurement: lineMeasurement(words(10)),
+    minimumTrailingLines,
+  });
 
 describe('text splits', () => {
   it('DOCE-PAGINATION-3.1 splits a paragraph after the last word that fits', () => {
@@ -158,14 +166,6 @@ describe('text splits', () => {
   });
 
   it('DOCE-PAGINATION-3.2 keeps at least two lines in each paragraph fragment', () => {
-    const plan = (fitting: number, minimumTrailingLines?: number) =>
-      planParagraphSplit({
-        text: words(10),
-        height: 50,
-        fitting,
-        measurement: lineMeasurement(words(10)),
-        minimumTrailingLines,
-      });
     expect(plan(42)).toMatchObject({ end: 24, headHeight: 30 });
     expect(plan(32, 3)).toMatchObject({ end: 16, headHeight: 20 });
     expect(plan(12)).toBeNull();

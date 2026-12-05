@@ -152,6 +152,7 @@ const row = (id: string, a: string, b: string): StoredNode => ({
     content: [node('paragraph', `p${id}${String(index)}`, value)],
   })),
 });
+const plugin = () => createVersionChanges({ previous: () => longer, scope: () => ['h0000002'] });
 
 describe('typing while changes show', () => {
   it('DOCE-VERSIONS-2.5 compares only the blocks typed in, and reads the older version once', () => {
@@ -219,8 +220,6 @@ describe('typing while changes show', () => {
 
   it('DOCE-VERSIONS-2.6 shows after typing in the scope what comparing the versions shows', () => {
     const whole = vi.mocked(compareWithOlder);
-    const plugin = () =>
-      createVersionChanges({ previous: () => longer, scope: () => ['h0000002'] });
     let state = stateWith(plugin(), reordered);
     whole.mockClear();
     state = typeIn(state, ['Beta two', 'Detail', 'Gamma']);

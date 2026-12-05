@@ -30,6 +30,9 @@ const pagedOf = (projection: unknown) =>
 // A dispatch body that commits every transaction as it is.
 const commitAll = (_tr: Transaction, _view: EditorView, commit: { applyDefault(): void }) =>
   commit.applyDefault();
+// As suggesting rewrites typed text: another transaction on the same state.
+const body = (_tr: Transaction, view: EditorView, commit: RichTextEngineCommit) =>
+  commit.applyDefault(view.state.tr.insertText('y', 1));
 
 describe('usePagedEditor', () => {
   it('DOCE-PAGINATION-7.17 takes a transaction the host did not commit back to the state before it, not the state React last drew', () => {
@@ -70,9 +73,6 @@ describe('usePagedEditor', () => {
     const onStateChange = (next: (state: EditorState) => EditorState) => {
       host = next(host);
     };
-    // As suggesting rewrites typed text: another transaction on the same state.
-    const body = (_tr: Transaction, view: EditorView, commit: RichTextEngineCommit) =>
-      commit.applyDefault(view.state.tr.insertText('y', 1));
     const { result } = renderHook(() =>
       usePagedEditor({ state: from, onStateChange, body, events: {} }),
     );

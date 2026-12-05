@@ -9,10 +9,10 @@ import { selectBody } from '../engine/editing-commands.js';
 import { createEmptySectionRemoval } from '../engine/section-insertion.js';
 import { isSectionTextSelection } from '../engine/section-text-selection.js';
 import { canonicalSelection, projectionSelection } from './selection-mirror.js';
+const paragraph = (text: string) =>
+  documentSchema.node('paragraph', null, documentSchema.text(text));
 
 function section(name: string, body: string[]): ProseMirrorNode {
-  const paragraph = (text: string) =>
-    documentSchema.node('paragraph', null, documentSchema.text(text));
   const page = documentSchema.node('page', null, [
     documentSchema.node('page_header', null, paragraph(`${name} header`)),
     documentSchema.node('page_content', null, body.map(paragraph)),

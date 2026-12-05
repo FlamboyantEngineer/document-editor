@@ -209,6 +209,8 @@ interface Converter {
   convertLoading(markup: string, display: boolean): Promise<LiteNode>;
   isRetry(error: unknown): boolean;
 }
+// Sizes are read in ems, so the em and ex given here only set the attributes left out.
+const options = (display: boolean) => ({ display, em: 16, ex: 8, containerWidth: 1_000_000 });
 
 async function createConverter(loads: MathJaxLoads): Promise<Converter | null> {
   const modules = await loads.mathJax().catch(() => null);
@@ -227,8 +229,6 @@ async function createConverter(loads: MathJaxLoads): Promise<Converter | null> {
     waitForFont();
     return convert(markup, options);
   };
-  // Sizes are read in ems, so the em and ex given here only set the attributes left out.
-  const options = (display: boolean) => ({ display, em: 16, ex: 8, containerWidth: 1_000_000 });
   return {
     convert: (markup, display) => document.convert(markup, options(display)) as LiteNode,
     convertLoading: async (markup, display) =>
@@ -274,11 +274,11 @@ export const MATHJAX_KEY = `mathjax-${MATHJAX_RELEASE}-stix2-MathJaxStix2`;
 
 /** The key of a layouter whose MathJax could not load, which leaves math in the reserved box. */
 const UNLOADED_KEY = 'reserved-math';
+const cacheKey = (markup: string, display: boolean) => `${display ? 'D' : 'I'}${markup}`;
 
 // Lays equations out with a loaded converter, keeping each layout.
 function convertingWith(converter: Converter) {
   const laid = keptLayouts();
-  const cacheKey = (markup: string, display: boolean) => `${display ? 'D' : 'I'}${markup}`;
   const keep = (markup: string, display: boolean, container: LiteNode) => {
     const layout = emLayout(container);
     laid.set(cacheKey(markup, display), layout);

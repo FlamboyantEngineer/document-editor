@@ -14,10 +14,10 @@ import { createPagesTextEngine } from './text-engine.js';
 
 installEditorDom();
 afterEach(() => document.body.replaceChildren());
+const region = (kind: string, html: string) =>
+  `<div class="pm-page-${kind}" data-pm-page-${kind}="true">${html}</div>`;
 
 function section(name: string, body: string, notes = ''): string {
-  const region = (kind: string, html: string) =>
-    `<div class="pm-page-${kind}" data-pm-page-${kind}="true">${html}</div>`;
   return (
     `<div class="pm-section" data-section-name="${name}"><div class="pm-page">` +
     region('header', `<p>${name} header</p>`) +

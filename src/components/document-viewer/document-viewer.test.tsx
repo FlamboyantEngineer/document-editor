@@ -134,6 +134,31 @@ const served = (bytes: Uint8Array<ArrayBuffer>) => ({
   ...tenPages(1),
   fonts: { faces: [{ family: 'Arial', weight: 400, style: 'normal' as const, bytes }] },
 });
+const href = () => null;
+
+const family = (root: Element | null, field = 'paragraph') =>
+  root instanceof HTMLElement ? root.style.getPropertyValue(`--doc-${field}-font-family`) : null;
+
+// The viewer on page 0 of ten, a link on it to the anchor given, and what scrolled into view.
+function linkOnFirstPage(href: string, layout = tenPages()) {
+  vi.stubGlobal('IntersectionObserver', FakeObserver);
+  const scrolled: string[] = [];
+  Object.defineProperty(Element.prototype, 'scrollIntoView', {
+    configurable: true,
+    value(this: Element) {
+      scrolled.push(this.id);
+    },
+  });
+  const { container } = render(
+    <DocumentViewer layout={layout} template={BASE_TEMPLATE} overscan={0} />,
+  );
+  showInView([0]);
+  const link = document.createElement('a');
+  link.setAttribute('href', href);
+  link.textContent = 'Go there';
+  sheets(container)[0]?.append(link);
+  return { container, scrolled, link: screen.getByRole('link', { name: 'Go there' }) };
+}
 
 describe('DocumentViewer', () => {
   it('DOCE-PAGINATION-13.6 shows every page sheet and draws the ones in view with their neighbours', () => {
@@ -292,7 +317,6 @@ describe('DocumentViewer', () => {
   it('DOCE-PAGINATION-13.6 keeps its drawn pages when given options of the same fields again', () => {
     vi.stubGlobal('IntersectionObserver', FakeObserver);
     const layout = tenPages();
-    const href = () => null;
     const { container, rerender } = render(
       <DocumentViewer layout={layout} template={BASE_TEMPLATE} options={{ citationHref: href }} />,
     );
@@ -521,10 +545,6 @@ describe('DocumentViewer', () => {
       ...BASE_TEMPLATE,
       styles: { ...BASE_TEMPLATE.styles, heading1: { font: 'Unserved Heading' } },
     };
-    const family = (root: Element | null, field = 'paragraph') =>
-      root instanceof HTMLElement
-        ? root.style.getPropertyValue(`--doc-${field}-font-family`)
-        : null;
     const { container: inFirst, unmount: unmountFirst } = render(
       <DocumentViewer layout={arimo} template={template} label="First" />,
     );
@@ -726,27 +746,6 @@ describe('DocumentViewer', () => {
     expect(drawn(container)).toEqual([0]);
     Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
   });
-
-  // The viewer on page 0 of ten, a link on it to the anchor given, and what scrolled into view.
-  function linkOnFirstPage(href: string, layout = tenPages()) {
-    vi.stubGlobal('IntersectionObserver', FakeObserver);
-    const scrolled: string[] = [];
-    Object.defineProperty(Element.prototype, 'scrollIntoView', {
-      configurable: true,
-      value(this: Element) {
-        scrolled.push(this.id);
-      },
-    });
-    const { container } = render(
-      <DocumentViewer layout={layout} template={BASE_TEMPLATE} overscan={0} />,
-    );
-    showInView([0]);
-    const link = document.createElement('a');
-    link.setAttribute('href', href);
-    link.textContent = 'Go there';
-    sheets(container)[0]?.append(link);
-    return { container, scrolled, link: screen.getByRole('link', { name: 'Go there' }) };
-  }
 
   afterEach(() => {
     Reflect.deleteProperty(Element.prototype, 'scrollIntoView');

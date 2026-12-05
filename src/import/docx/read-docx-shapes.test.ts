@@ -57,6 +57,16 @@ const item = (text: string, numId: string, ilvl = 0) =>
     run(text),
     `<w:numPr><w:ilvl w:val="${String(ilvl)}"/><w:numId w:val="${numId}"/></w:numPr>`,
   );
+const cell = (text: string) => `<w:tc>${paragraph(run(text))}</w:tc>`;
+
+const row = (text: string, change = '') =>
+  `<w:tr>${change ? `<w:trPr>${change}</w:trPr>` : ''}<w:tc>${paragraph(run(text))}</w:tc></w:tr>`;
+
+const styled = (text: string, style: string, ilvl?: number) =>
+  paragraph(
+    run(text),
+    `<w:pStyle w:val="${style}"/>${ilvl === undefined ? '' : `<w:numPr><w:ilvl w:val="${String(ilvl)}"/></w:numPr>`}`,
+  );
 
 describe('shapes of Word markup the reader takes in', () => {
   it('DOCE-IMPORT-2.4 leaves out a table with no cell, with a warning, and the document reads', async () => {
@@ -75,7 +85,6 @@ describe('shapes of Word markup the reader takes in', () => {
   });
 
   it('DOCE-IMPORT-2.4 reads rows and cells wrapped in content controls and custom markup', async () => {
-    const cell = (text: string) => `<w:tc>${paragraph(run(text))}</w:tc>`;
     const result = await read(
       `<w:tbl><w:tblGrid><w:gridCol w:w="1500"/><w:gridCol w:w="1500"/></w:tblGrid>${[
         `<w:tr>${cell('a')}${cell('b')}</w:tr>`,
@@ -138,8 +147,6 @@ describe('shapes of Word markup the reader takes in', () => {
     const ann = 'w:id="9" w:author="Ann"';
     const markDeleted = (text: string, properties = '') =>
       `<w:p><w:pPr>${properties}<w:rPr><w:del ${ann}/></w:rPr></w:pPr>${run(text)}</w:p>`;
-    const row = (text: string, change = '') =>
-      `<w:tr>${change ? `<w:trPr>${change}</w:trPr>` : ''}<w:tc>${paragraph(run(text))}</w:tc></w:tr>`;
     const body = [
       markDeleted('Joined ', '<w:pStyle w:val="Quote"/>'),
       paragraph(run('to the next.')),
@@ -290,11 +297,6 @@ describe('shapes of Word markup the reader takes in', () => {
           `<w:style w:type="paragraph" w:styleId="${id ?? ''}"><w:name w:val="${name ?? ''}"/><w:pPr><w:numPr><w:numId w:val="${numId ?? ''}"/></w:numPr></w:pPr></w:style>`,
       )
       .join('');
-    const styled = (text: string, style: string, ilvl?: number) =>
-      paragraph(
-        run(text),
-        `<w:pStyle w:val="${style}"/>${ilvl === undefined ? '' : `<w:numPr><w:ilvl w:val="${String(ilvl)}"/></w:numPr>`}`,
-      );
     interface ListShape {
       type: string | undefined;
       start: unknown;

@@ -54,6 +54,50 @@ function bothDrawings(doc: Node, engine = stubEngine(), template: TemplateFile =
 
 const directions = (root: ParentNode) =>
   [...root.querySelectorAll<HTMLElement>('p.de-forced-lines')].map((each) => each.dir);
+const hooks = (each: HTMLElement) => [each.className, each.dataset.lines];
+
+const math = (latex: string) => node('math_inline', null, [documentSchema.text(latex)]);
+
+// Each end and the element before it, a node's tag.
+const ends = (root: ParentNode) =>
+  [...root.querySelectorAll('p .de-forced-lines__end')].map((end) => [
+    end.previousElementSibling?.tagName,
+    end.childNodes.length,
+  ]);
+
+const numbers = (pre: Element | undefined) =>
+  [...(pre?.querySelectorAll('.de-code-gutter__number') ?? [])].map((each) => each.textContent);
+
+const gutters = (root: ParentNode) =>
+  [...root.querySelectorAll<HTMLElement>('pre')].map((pre) => ({
+    digits: pre.style.getPropertyValue('--de-code-gutter-digits'),
+    number: pre.querySelector('.de-code-gutter__number')?.textContent,
+    wraps: pre.querySelectorAll('.de-code-gutter__text br').length,
+  }));
+
+const variable = (key: string) => node('template_variable', { variableKey: key });
+
+const details = (root: ParentNode) => {
+  const block = root.querySelector('p[data-id=p1]');
+  const value = block?.querySelector('[data-template-variable]');
+  const box = value?.querySelector<HTMLElement>('.de-forced-lines__reserved');
+  return {
+    indent: value?.previousElementSibling?.getAttribute('style'),
+    rowIndents: [...(value?.querySelectorAll('.de-forced-lines__indent') ?? [])].map((indent) =>
+      indent.getAttribute('style'),
+    ),
+    value: value?.textContent,
+    width: box?.style.getPropertyValue('--de-reserved-width'),
+    reserved: box?.textContent,
+    feed: box?.nextSibling?.textContent,
+  };
+};
+
+const drawn = (root: ParentNode) =>
+  [...(root.querySelector('p [data-template-variable]')?.children ?? [])].map((each) => [
+    each.className.replace(' ProseMirror-widget', '').replace('ProseMirror-widget', ''),
+    each.textContent,
+  ]);
 
 describe('renderLayoutPrintPage', () => {
   it('DOCE-PAGINATION-13.3 draws each forced block on its lines as the pages view draws it', () => {
@@ -69,7 +113,6 @@ describe('renderLayoutPrintPage', () => {
     const drawn = [...view.querySelectorAll('p')];
     const static_ = [...printed.querySelectorAll('p')];
     expect(static_.map((each) => each.innerHTML)).toEqual(drawn.map((each) => each.innerHTML));
-    const hooks = (each: HTMLElement) => [each.className, each.dataset.lines];
     expect(static_.map(hooks)).toEqual(drawn.map(hooks));
     // A mark runs across a line end inside it: one element, its last character in the end hook.
     expect(static_[0]?.querySelectorAll('strong')).toHaveLength(1);
@@ -77,7 +120,6 @@ describe('renderLayoutPrintPage', () => {
   });
 
   it('DOCE-PAGINATION-13.3 draws math as the pages typeset it, and the line end after it', () => {
-    const math = (latex: string) => node('math_inline', null, [documentSchema.text(latex)]);
     const display = node('math_display', null, [documentSchema.text('y')]);
     const doc = pagesDocument([
       page([
@@ -137,12 +179,6 @@ describe('renderLayoutPrintPage', () => {
     const content = atoms.flatMap((atom) => [text('aaaaaa'), atom]);
     const doc = pagesDocument([page([paragraph(content, { dataId: 'p1' })])]);
     const { view, printed } = bothDrawings(doc, stubEngine({ perLine: 7 }));
-    // Each end and the element before it, a node's tag.
-    const ends = (root: ParentNode) =>
-      [...root.querySelectorAll('p .de-forced-lines__end')].map((end) => [
-        end.previousElementSibling?.tagName,
-        end.childNodes.length,
-      ]);
     expect(ends(view)).toEqual([
       ['SPAN', 0],
       ['IMG', 0],
@@ -350,8 +386,6 @@ describe('renderLayoutPrintPage', () => {
       expect(pre?.querySelectorAll('code .de-code-token').length).toBeGreaterThan(0);
       expect(pre?.querySelectorAll('code .de-forced-lines__end').length).toBeGreaterThan(0);
     }
-    const numbers = (pre: Element | undefined) =>
-      [...(pre?.querySelectorAll('.de-code-gutter__number') ?? [])].map((each) => each.textContent);
     expect(numbers(code)).toEqual(['9', '10']);
     // Linked code's last line feed starts no line, and its text is drawn from its attributes.
     expect(numbers(linked)).toEqual(['999']);
@@ -382,12 +416,6 @@ describe('renderLayoutPrintPage', () => {
     if (!layout) throw new Error('no layout');
     const print = (snapshot: typeof layout) =>
       new DOMParser().parseFromString(renderLayoutPrintPage(snapshot, BASE_TEMPLATE), 'text/html');
-    const gutters = (root: ParentNode) =>
-      [...root.querySelectorAll<HTMLElement>('pre')].map((pre) => ({
-        digits: pre.style.getPropertyValue('--de-code-gutter-digits'),
-        number: pre.querySelector('.de-code-gutter__number')?.textContent,
-        wraps: pre.querySelectorAll('.de-code-gutter__text br').length,
-      }));
     expect(gutters(view.dom)).toEqual([
       { digits: '4', number: '998', wraps: 1 },
       { digits: '4', number: '998', wraps: 1 },
@@ -403,7 +431,6 @@ describe('renderLayoutPrintPage', () => {
   });
 
   it('DOCE-PAGINATION-11.13 draws a page variable in the text in its box, with its line end, as the view does', () => {
-    const variable = (key: string) => node('template_variable', { variableKey: key });
     const doc = pagesDocument([
       page([
         paragraph([text('Page '), variable('page.current'), text(' of '), variable('page.total')], {
@@ -454,21 +481,6 @@ describe('renderLayoutPrintPage', () => {
       valueBoxes: [{ at: 1, side: 2, through: 4, width: 42 }],
     });
     const { view, printed } = bothDrawings(doc, engine);
-    const details = (root: ParentNode) => {
-      const block = root.querySelector('p[data-id=p1]');
-      const value = block?.querySelector('[data-template-variable]');
-      const box = value?.querySelector<HTMLElement>('.de-forced-lines__reserved');
-      return {
-        indent: value?.previousElementSibling?.getAttribute('style'),
-        rowIndents: [...(value?.querySelectorAll('.de-forced-lines__indent') ?? [])].map((indent) =>
-          indent.getAttribute('style'),
-        ),
-        value: value?.textContent,
-        width: box?.style.getPropertyValue('--de-reserved-width'),
-        reserved: box?.textContent,
-        feed: box?.nextSibling?.textContent,
-      };
-    };
     expect(details(view)).toEqual({
       indent: '--de-line-indent: 35.000px',
       rowIndents: ['--de-line-indent: 29.000px', '--de-line-indent: 35.000px'],
@@ -502,11 +514,6 @@ describe('renderLayoutPrintPage', () => {
       justify: false,
     });
     const { view, printed } = bothDrawings(doc, engine);
-    const drawn = (root: ParentNode) =>
-      [...(root.querySelector('p [data-template-variable]')?.children ?? [])].map((each) => [
-        each.className.replace(' ProseMirror-widget', '').replace('ProseMirror-widget', ''),
-        each.textContent,
-      ]);
     expect(drawn(view)).toEqual([
       ['', 'aaaa '],
       ['de-forced-lines__break', ''],
@@ -745,6 +752,28 @@ describe('drawLayoutPages', () => {
     }
   });
 });
+const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html');
+
+const line = (from: number, to: number, left = 0): TextLine => ({
+  from,
+  to,
+  width: 10,
+  left,
+  top: 0,
+  height: 20,
+  end: 'wrap',
+});
+
+const parts = (root: ParentNode) =>
+  [...root.querySelectorAll('.doc-caption-text > [class^="de-forced-lines__"]')].map((each) => [
+    each.className.replace(' ProseMirror-widget', ''),
+    each.innerHTML,
+  ]);
+
+const label = (root: ParentNode) => {
+  const found = root.querySelector('h1 > .de-forced-lines__label');
+  return [found?.getAttribute('aria-hidden'), found?.innerHTML];
+};
 
 describe("the engine's numbers in static pages", () => {
   it('DOCE-PAGINATION-13.7 draws paragraph numbers and measured indents in print and individually drawn pages', () => {
@@ -791,7 +820,6 @@ describe("the engine's numbers in static pages", () => {
       views.push(view);
       const layout = pagesLayout(state);
       if (!layout) throw new Error('no layout');
-      const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html');
       const printed = parse(renderLayoutPrintPage(layout, template));
       const viewed = drawLayoutPages(layout, template).sections[0]?.pages[1];
       if (!viewed) throw new Error('no second page');
@@ -840,15 +868,6 @@ describe("the engine's numbers in static pages", () => {
         node('table_row', null, [node('table_cell', null, [paragraph([text('gg')])])]),
       ]),
     ]);
-    const line = (from: number, to: number, left = 0): TextLine => ({
-      from,
-      to,
-      width: 10,
-      left,
-      top: 0,
-      height: 20,
-      end: 'wrap',
-    });
     const shown = new Map<Node, DrawnLines>([
       [
         later,
@@ -877,11 +896,6 @@ describe("the engine's numbers in static pages", () => {
     const own = engine.nestedLines.bind(engine);
     engine.nestedLines = (container, scope) => new Map([...own(container, scope), ...shown]);
     const { view, printed } = bothDrawings(pagesDocument([page([code, table])]), engine);
-    const parts = (root: ParentNode) =>
-      [...root.querySelectorAll('.doc-caption-text > [class^="de-forced-lines__"]')].map((each) => [
-        each.className.replace(' ProseMirror-widget', ''),
-        each.innerHTML,
-      ]);
     expect(parts(printed)).toEqual(parts(view));
     expect(parts(printed)).toEqual([
       ['de-forced-lines__text', 'Listing<span class="de-forced-lines__end"> </span>(continued)'],
@@ -906,10 +920,6 @@ describe("the engine's numbers in static pages", () => {
       return table && { ...table, label: '第1 ', prefixReserved: [{ from: 0, to: 1, width: 24 }] };
     };
     const { view, printed } = bothDrawings(doc, engine);
-    const label = (root: ParentNode) => {
-      const found = root.querySelector('h1 > .de-forced-lines__label');
-      return [found?.getAttribute('aria-hidden'), found?.innerHTML];
-    };
     expect(label(printed)).toEqual(label(view));
     expect(label(printed)).toEqual([
       'true',
@@ -996,11 +1006,11 @@ describe('served faces in static pages', () => {
     expect(layout && renderLayoutPrintPage(layout, BASE_TEMPLATE)).not.toContain('@font-face');
   });
 });
+const marker = (id: string) => node('footnote_reference', { footnoteId: id });
 
 // Two pages as a table's repeated header row draws them: a note cited before the table on the first
 // page, and the header's note cited on both, its entry on each page.
 function repeatedHeaderNotes() {
-  const marker = (id: string) => node('footnote_reference', { footnoteId: id });
   const entry = (id: string) => node('footnote_entry', { footnoteId: id }, [text(`Note ${id}.`)]);
   const notesPage = (blocks: Node[], ids: string[], pageNumber: number) =>
     node('page', null, [
@@ -1021,31 +1031,32 @@ function repeatedHeaderNotes() {
     notesPage([paragraph([text('Header'), marker('head')], { dataId: 'h1' })], ['head'], 2),
   ]);
 }
+const drawnNotes = (footnoteNumbering: 'document' | 'page') => {
+  const layout = pagesLayout(pagesState(repeatedHeaderNotes(), stubEngine()), {
+    footnoteNumbering,
+  });
+  if (!layout) throw new Error('no layout');
+  const printed = new DOMParser().parseFromString(
+    renderLayoutPrintPage(layout, BASE_TEMPLATE),
+    'text/html',
+  );
+  return [...printed.querySelectorAll('.pm-page')].map((sheet) => ({
+    markers: [...sheet.querySelectorAll('sup.footnote-reference')].map((each) => ({
+      number: each.textContent,
+      id: each.id,
+      href: each.querySelector('a')?.getAttribute('href'),
+    })),
+    entries: [...sheet.querySelectorAll('.pm-footnote-entry')].map((each) => ({
+      number: each.querySelector('.pm-footnote-entry-number')?.textContent,
+      id: each.id,
+      href: each.querySelector('.pm-footnote-entry-number > a')?.getAttribute('href'),
+    })),
+  }));
+};
+
+const notes = (anchors: readonly string[] = []) => anchors.filter((id) => id.startsWith('fn'));
 
 describe('footnotes drawn on more than one page', () => {
-  const drawnNotes = (footnoteNumbering: 'document' | 'page') => {
-    const layout = pagesLayout(pagesState(repeatedHeaderNotes(), stubEngine()), {
-      footnoteNumbering,
-    });
-    if (!layout) throw new Error('no layout');
-    const printed = new DOMParser().parseFromString(
-      renderLayoutPrintPage(layout, BASE_TEMPLATE),
-      'text/html',
-    );
-    return [...printed.querySelectorAll('.pm-page')].map((sheet) => ({
-      markers: [...sheet.querySelectorAll('sup.footnote-reference')].map((each) => ({
-        number: each.textContent,
-        id: each.id,
-        href: each.querySelector('a')?.getAttribute('href'),
-      })),
-      entries: [...sheet.querySelectorAll('.pm-footnote-entry')].map((each) => ({
-        number: each.querySelector('.pm-footnote-entry-number')?.textContent,
-        id: each.id,
-        href: each.querySelector('.pm-footnote-entry-number > a')?.getAttribute('href'),
-      })),
-    }));
-  };
-
   it('DOCE-PAGINATION-13.11 numbers a repeated header’s note by the page each occurrence is on', () => {
     const [first, second] = drawnNotes('page');
     expect(first?.markers.map((each) => each.number)).toEqual(['1', '2']);
@@ -1091,7 +1102,6 @@ describe('footnotes drawn on more than one page', () => {
     });
     if (!layout) throw new Error('no layout');
     const [section] = drawLayoutPages(layout, BASE_TEMPLATE).sections;
-    const notes = (anchors: readonly string[] = []) => anchors.filter((id) => id.startsWith('fn'));
     expect(notes(section?.pages[0]?.anchors)).toEqual([
       'fnref-before',
       'fnref-head',
@@ -1108,6 +1118,18 @@ describe('footnotes drawn on more than one page', () => {
     }
   });
 });
+// A drawn list's elements with their hooks and text, links taken out.
+const shape = (list: Element | null) =>
+  [...(list?.querySelectorAll('*') ?? [])]
+    .filter((element) => element.tagName !== 'A' || element.hasAttribute('target'))
+    .map((element) => ({
+      tag: element.tagName,
+      className: element.className,
+      level: element.getAttribute('data-level'),
+      target: element.getAttribute('data-target'),
+      style: element.getAttribute('style'),
+      text: element.textContent,
+    }));
 
 describe('lists of contents drawn from the layout', () => {
   // A list of contents before two headings, the pages laid out with the contents plugin, and the
@@ -1130,18 +1152,6 @@ describe('lists of contents drawn from the layout', () => {
     return { view: view.dom, layout };
   }
   const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html');
-  // A drawn list's elements with their hooks and text, links taken out.
-  const shape = (list: Element | null) =>
-    [...(list?.querySelectorAll('*') ?? [])]
-      .filter((element) => element.tagName !== 'A' || element.hasAttribute('target'))
-      .map((element) => ({
-        tag: element.tagName,
-        className: element.className,
-        level: element.getAttribute('data-level'),
-        target: element.getAttribute('data-target'),
-        style: element.getAttribute('style'),
-        text: element.textContent,
-      }));
 
   it('DOCE-PAGINATION-13.14 holds each list with its rows and the lines the engine laid them on', () => {
     const drawn: ContentsDrawn = { pageWidths: [24], rows: [[0], [0, 8]], title: [0] };

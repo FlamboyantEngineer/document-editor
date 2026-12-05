@@ -85,11 +85,11 @@ function KeptCount() {
     <output aria-label="Times the store kept unsaved changes">{`${String(count)} kept`}</output>
   );
 }
+const key = (documentId: string, mode: DocumentDraft['mode']) =>
+  `offline-lab:${mode}:${documentId}`;
 
 /** Drafts in the tab's session storage, which survives a reload. */
 function createSessionStorageDrafts(): DraftsAdapter {
-  const key = (documentId: string, mode: DocumentDraft['mode']) =>
-    `offline-lab:${mode}:${documentId}`;
   return {
     get: (documentId, mode) => {
       const stored = sessionStorage.getItem(key(documentId, mode));

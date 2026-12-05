@@ -179,10 +179,10 @@ function typedWithStoredMarks(
   source.dispatch(tr.scrollIntoView());
   return true;
 }
+const plain = (char: string | undefined) => (char === '\u00a0' ? ' ' : char);
 
 // How many characters two texts start with alike, a no-break space matching a space.
 function sharedStart(was: string, typed: string): number {
-  const plain = (char: string | undefined) => (char === '\u00a0' ? ' ' : char);
   let index = 0;
   while (index < was.length && index < typed.length && plain(was[index]) === plain(typed[index]))
     index += 1;

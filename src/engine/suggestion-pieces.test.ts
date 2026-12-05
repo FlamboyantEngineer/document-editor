@@ -45,12 +45,12 @@ async function readWhole(doc: ProseMirrorNode) {
   const fresh = await import('./suggestion-decisions.js');
   return fresh.listSuggestions(doc);
 }
+const suggested = (index: number) =>
+  paragraph(`Part ${String(index)}`, inserted(`p${String(index)}`, `writer${String(index % 3)}`));
 
 // Blocks with parts of suggestions spread through the document, one of them wrapped in a quote by
 // the edits, so each edit keeps some parts before it and moves some after it.
 function suggestedDocument() {
-  const suggested = (index: number) =>
-    paragraph(`Part ${String(index)}`, inserted(`p${String(index)}`, `writer${String(index % 3)}`));
   const blocks = Array.from({ length: 40 }, (_, index) =>
     index % 4 === 3 ? suggested(index) : paragraph(`Block ${String(index)}`),
   );

@@ -56,6 +56,7 @@ const signed = (reverse: boolean): ScriptRunnerAdapter => ({
       },
     }),
 });
+const table = () => buildScriptTable([['First', 'Second']], { widths: [100, 130] });
 
 describe('runStoredScripts', () => {
   it('DOCE-OBJECTS-4.4 runs a stored document’s scripts with no DOM and writes their outputs', async () => {
@@ -145,7 +146,6 @@ describe('runStoredScripts', () => {
   });
 
   it('DOCE-OBJECTS-4.4 keeps the timestamp for equivalent tables with new width arrays', async () => {
-    const table = () => buildScriptTable([['First', 'Second']], { widths: [100, 130] });
     const first = await runStoredScripts(withSources(['one']), {
       schema,
       runner: runnerOf({ one: [table()] }).runner,

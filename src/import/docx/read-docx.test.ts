@@ -81,6 +81,10 @@ const field = (instruction: string, shown: string) =>
 
 const tc = (merge: string, value: string) =>
   `<w:tc><w:tcPr>${merge}</w:tcPr>${paragraph(run(value))}</w:tc>`;
+const cell = (span: string) =>
+  `<w:tc><w:tcPr><w:gridSpan w:val="${span}"/></w:tcPr>${paragraph(run('x'))}</w:tc>`;
+
+const ids = (result: Read) => result.comments.map((thread) => thread.id);
 
 describe('reading word processing documents', () => {
   it('DOCE-IMPORT-2.1 reads deflated and stored archives in Node without DOM globals', async () => {
@@ -476,8 +480,6 @@ describe('reading word processing documents', () => {
 
   it('DOCE-IMPORT-2.4 keeps a column span within the grid and the editor’s limit', async () => {
     const schema = createDocumentSchema();
-    const cell = (span: string) =>
-      `<w:tc><w:tcPr><w:gridSpan w:val="${span}"/></w:tcPr>${paragraph(run('x'))}</w:tc>`;
     const table = (grid: string, span: string) =>
       `<w:tbl><w:tblGrid>${grid}</w:tblGrid><w:tr>${cell(span)}</w:tr></w:tbl>`;
     const result = await read({
@@ -709,7 +711,6 @@ describe('reading word processing documents', () => {
       read(COMMENTS, { review: 'keep' }),
       read(COMMENTS, { review: 'keep' }),
     ]);
-    const ids = (result: Read) => result.comments.map((thread) => thread.id);
     expect(ids(first)).toHaveLength(2);
     expect(ids(first).every((id) => /^comment-[a-f0-9]{8}$/.test(id))).toBe(true);
     expect(ids(first).filter((id) => ids(second).includes(id))).toEqual([]);

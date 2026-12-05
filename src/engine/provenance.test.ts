@@ -134,6 +134,8 @@ describe('contributor marks', () => {
     expect(runs(state.applyTransaction(laidOut).state.doc).join()).not.toContain('bea');
   });
 });
+const paragraph = (id: string, ...content: Node[]) =>
+  documentSchema.node('paragraph', { id }, content);
 
 // A paragraph holding an assistant's pending insertion, which carries its contributor mark, and a
 // paragraph after it, in Bea's editor.
@@ -144,8 +146,6 @@ function withAssistantInsertion() {
     contributor.create({ dataAuthor: 'agent', dataAiSession: 's1' }),
     insertion.create({ dataId: 'b0000001', dataAuthor: 'agent' }),
   ];
-  const paragraph = (id: string, ...content: Node[]) =>
-    documentSchema.node('paragraph', { id }, content);
   const doc = documentSchema.node('doc', null, [
     paragraph(
       'aaaa0001',

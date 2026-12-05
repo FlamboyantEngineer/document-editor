@@ -71,10 +71,10 @@ function captionFlat(
   const color = flatten(style, captions).text.color ?? template.text.color;
   return { ...flat, text: { ...flat.text, color } };
 }
+const byId = (list: readonly ParagraphStyle[]) => new Map(list.map((style) => [style.id, style]));
 
 /** The paragraph styles a template section changes, under its prefix; none when it changes none. */
 export function scopeStyles(template: TemplateFile, scope: StyleScope): ScopedStyles {
-  const byId = (list: readonly ParagraphStyle[]) => new Map(list.map((style) => [style.id, style]));
   const inherited = byId(paragraphStyleList(template, template.styles ?? {}));
   const own = byId(paragraphStyleList(template, scope.styles));
   const styles: ParagraphStyle[] = [];

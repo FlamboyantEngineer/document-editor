@@ -51,6 +51,14 @@ const typesIn = (slice: Slice) => {
 
 const row = (cell: string, text: string) =>
   create('table_row', null, [create(cell, null, [paragraph(text)])]);
+const part = (index: number, text: string) =>
+  create('table_figure', { splitPartIndex: index }, [
+    create('table_caption', index ? { continuedText: 'Totals' } : null, index ? [] : 'Totals'),
+    create('table', { dataId: 't1', splitPartIndex: index, projectedHeaderRows: index || null }, [
+      row('table_header', 'Name'),
+      row('table_cell', text),
+    ]),
+  ]);
 
 describe('a slice of pages', () => {
   it('DOCE-PAGINATION-7.11 takes a slice that crosses pages as the blocks of their content', () => {
@@ -83,15 +91,6 @@ describe('a slice of pages', () => {
   });
 
   it('DOCE-PAGINATION-1.4 keeps a pasted split table header once, which HTML gives no count', () => {
-    const part = (index: number, text: string) =>
-      create('table_figure', { splitPartIndex: index }, [
-        create('table_caption', index ? { continuedText: 'Totals' } : null, index ? [] : 'Totals'),
-        create(
-          'table',
-          { dataId: 't1', splitPartIndex: index, projectedHeaderRows: index || null },
-          [row('table_header', 'Name'), row('table_cell', text)],
-        ),
-      ]);
     const pages = paged(page([part(0, 'One')]), page([part(1, 'Two')]));
     const html = document.createElement('div');
     html.append(DOMSerializer.fromSchema(documentSchema).serializeFragment(pages.content));

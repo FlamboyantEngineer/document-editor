@@ -32,6 +32,7 @@ const block = (id: string, content: string) =>
 
 // A failing node without an element id, edited so it sizes well: the old node is gone.
 const plain = (content: string) => schema.node('paragraph', null, schema.text(content));
+const size = () => ({ height: 10 });
 
 describe('rule sizes', () => {
   it('DOCE-PAGINATION-14.1 keeps a node’s error while another node of its type sizes well', () => {
@@ -144,7 +145,6 @@ describe('rule sizes', () => {
   });
 
   it('DOCE-PAGINATION-14.1 keeps rule revisions unambiguous even with separator text', () => {
-    const size = () => ({ height: 10 });
     const heading = { size, sizeKey: 'second' };
     const separate = ruleSizesKey({ paragraph: { size, sizeKey: 'first' }, heading });
     const joined = ruleSizesKey({
