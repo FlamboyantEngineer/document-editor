@@ -5,6 +5,7 @@ import { documentSchema } from '../../test/document-markup.js';
 import { installEditorDom } from '../../test/editor-dom.js';
 import { appendElement } from '../../test/elements.js';
 import { baseEngine, engineHeld } from '../../test/engine-plugin.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { BASE_TEMPLATE } from '../model/templates/base-template.js';
 import { sectionContentWidth } from '../pagination/content-width.js';
@@ -81,7 +82,7 @@ function positionOf(state: EditorState, type: string): number {
 }
 
 const cellElement = (view: EditorView, text: string) =>
-  [...view.dom.querySelectorAll('td')].find((each) => each.textContent === text) as HTMLElement;
+  expectPresent([...view.dom.querySelectorAll('td')].find((each) => each.textContent === text));
 
 function cellAttrs(state: EditorState, name: 'colwidth' | 'rowHeight'): unknown[] {
   const values: unknown[] = [];

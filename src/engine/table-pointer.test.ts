@@ -4,6 +4,7 @@ import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { appendElement } from '../../test/elements.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { createEditLock } from './edit-lock.js';
 import { createTablePointer } from './table-pointer.js';
@@ -36,7 +37,7 @@ function tableView(locked = false) {
 }
 
 const cellElement = (view: EditorView, text: string) =>
-  [...view.dom.querySelectorAll('td')].find((each) => each.textContent === text) as HTMLElement;
+  expectPresent([...view.dom.querySelectorAll('td')].find((each) => each.textContent === text));
 
 // The position before the table.
 function tableAt(view: EditorView): number {
@@ -63,7 +64,7 @@ function clickOn(
 }
 
 const paragraphIn = (view: EditorView, text: string) =>
-  cellElement(view, text).querySelector('p') as HTMLElement;
+  expectPresent(cellElement(view, text).querySelector('p'));
 
 describe('clicks in cells', () => {
   it('DOCE-TABLES-3.11 selects a cell clicked in its padding, and leaves a click on its text', () => {
@@ -110,7 +111,9 @@ describe('clicks in cells', () => {
 
   it('DOCE-TABLES-3.11 keeps the caret in an empty cell', () => {
     const view = tableView();
-    const empty = [...view.dom.querySelectorAll('td')].find((each) => !each.textContent) as Element;
+    const empty = expectPresent(
+      [...view.dom.querySelectorAll('td')].find((each) => !each.textContent),
+    );
     expect(clickOn(view, empty, 'handleClick')).toBe(false);
     expect(clickOn(view, empty, 'handleDoubleClick')).toBe(false);
     view.destroy();

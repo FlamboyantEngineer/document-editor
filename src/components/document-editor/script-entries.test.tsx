@@ -5,6 +5,7 @@ import { EditorView } from 'prosemirror-view';
 import { createRef, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { installEditorDom } from '../../../test/editor-dom.js';
+import { expectPresent } from '../../../test/narrowing.js';
 import {
   scriptState,
   type TestScript,
@@ -293,7 +294,7 @@ describe('a run of the scripts in the editor', () => {
       'count is not defined',
     );
     expect(report).toHaveTextContent('Shown before');
-    await user.click(within(failed.closest('[data-banner]') as HTMLElement).getByRole('button'));
+    await user.click(within(expectPresent(failed.closest('[data-banner]'))).getByRole('button'));
     expect(
       screen.queryByText(labels.scriptFailed('count is not defined', 1)),
     ).not.toBeInTheDocument();

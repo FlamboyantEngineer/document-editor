@@ -5,9 +5,10 @@ import { createRef } from 'react';
 import { describe, expect, it } from 'vitest';
 import { Harness, host, seen, thread } from '../../../test/comment-fixtures.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
+import { expectPresent } from '../../../test/narrowing.js';
 import { acceptSuggestion, listCommentAnchors, markRemote } from '../../engine/index.js';
 import { createHistoricalComments } from '../../host/historical-comments.js';
-import { type CommentStoreAdapter, createMemoryHost, type EditorHost } from '../../host/index.js';
+import { createMemoryHost, type EditorHost } from '../../host/index.js';
 import type { DocumentEditorHandle } from '../document-editor/editor-handle.js';
 
 installEditorDom();
@@ -93,7 +94,7 @@ describe('Comments in review states', () => {
   it('DOCE-COMMENTS-2.15 keeps a refused thread’s text in its composer, saying why, until it is kept', async () => {
     const user = userEvent.setup();
     const live = host();
-    const store = live.comments as CommentStoreAdapter;
+    const store = expectPresent(live.comments);
     let refuse = true;
     const flaky: EditorHost = {
       ...live,

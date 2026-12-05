@@ -1,5 +1,6 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
+import { expectPresent } from '../../../test/narrowing.js';
 import { readRegressionDocument, readRegressionTemplate } from '../../../test/stored-fixtures.js';
 import { readDocumentFile, type StoredNode } from '../../model/index.js';
 import { splitCode } from '../../model/pagination/code-split.js';
@@ -85,7 +86,7 @@ describe('caption labels', () => {
     );
     const later = split?.tail[0]?.node.firstChild;
     if (!later) throw new Error('no later part');
-    expect(numbers.labelOf(later)).toBe(numbers.labelOf(figure.firstChild as ProseMirrorNode));
+    expect(numbers.labelOf(later)).toBe(numbers.labelOf(expectPresent(figure.firstChild)));
     expect(numbers.labelOf(later)).toBe('Code Block 1 - ');
     // A part split again from a later part repeats that part's caption, with its text.
     const tail = split?.tail[0];

@@ -4,6 +4,7 @@ import { createRef } from 'react';
 import { describe, expect, it } from 'vitest';
 import { Harness, host, seen } from '../../../test/comment-fixtures.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
+import { expectPresent } from '../../../test/narrowing.js';
 import { commentDraft } from '../../engine/index.js';
 import type { DocumentEditorHandle } from '../document-editor/editor-handle.js';
 
@@ -30,7 +31,7 @@ describe('Opening comment cards', () => {
     await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(2));
     expect(within(list).queryByText('Is blue right?')).not.toBeInTheDocument();
     const [first] = within(list).getAllByRole('button', { expanded: false });
-    await userEvent.setup().click(first as HTMLElement);
+    await userEvent.setup().click(expectPresent(first));
     expect(await within(list).findByText('Is blue right?')).toBeInTheDocument();
   });
 
@@ -73,7 +74,7 @@ describe('Opening comment cards', () => {
     render(<Harness host={host()} select="gamma" options={markers} />);
     await waitFor(() => expect(within(margin()).getAllByRole('listitem')).toHaveLength(3));
     const offer = within(margin()).getAllByRole('button', { expanded: false })[1];
-    await user.click(offer as HTMLElement);
+    await user.click(expectPresent(offer));
     expect(
       await within(margin()).findByRole('textbox', { name: 'Add a comment' }),
     ).toBeInTheDocument();

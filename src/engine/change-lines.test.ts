@@ -2,6 +2,7 @@ import { EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { expectInstance } from '../../test/narrowing.js';
 import { readDocumentFile } from '../model/index.js';
 import {
   changeInsetsOf,
@@ -76,7 +77,7 @@ describe('change lines', () => {
       setChangeLines(state.tr, new Map(), new Map([[two, { left: 24, right: 0 }]])),
     );
     const view = new EditorView(document.createElement('div'), { state });
-    const block = view.nodeDOM(blockOf(view.state, 'Two')) as HTMLElement;
+    const block = expectInstance(view.nodeDOM(blockOf(view.state, 'Two')), HTMLElement);
     expect(block.style.getPropertyValue('--de-change-bar-inset-left')).toBe('24px');
     expect(block.style.getPropertyValue('--de-change-bar-inset-right')).toBe('0px');
     view.dispatch(view.state.tr.insertText('First ', blockOf(view.state, 'One') + 1));

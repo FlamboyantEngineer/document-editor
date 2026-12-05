@@ -1,6 +1,7 @@
 import { type Command, EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { expectInstance } from '../../test/narrowing.js';
 import {
   BASE_TEMPLATE,
   readDocumentFile,
@@ -172,7 +173,7 @@ describe('references', () => {
   });
 });
 
-const selected = (state: EditorState) => (state.selection as NodeSelection).node;
+const selected = (state: EditorState) => expectInstance(state.selection, NodeSelection).node;
 
 describe('abbreviations', () => {
   const entry = { id: 'g1', abbreviation: 'GSE', expansion: 'Ground support equipment' };

@@ -3,6 +3,7 @@ import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
+import { expectPresent } from '../../../test/narrowing.js';
 import { createEditLock, createProofing, listProofingIssues } from '../../engine/index.js';
 import { createWordListProofer } from '../../host/index.js';
 import { readDocumentFile } from '../../model/index.js';
@@ -130,7 +131,7 @@ describe('proofing entries', () => {
       { labels, editable: true },
     );
     expect(menu?.type !== 'section' && menu?.type !== 'separator' && menu?.label).toBe('Writing');
-    expect(JSON.stringify(shape([menu as MenuEntry]))).toContain('Skip');
+    expect(JSON.stringify(shape([expectPresent(menu)]))).toContain('Skip');
   });
 
   it('DOCE-PROOFING-3.2 puts the localized Delete label on empty suggestions', async () => {

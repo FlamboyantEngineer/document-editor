@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
+import { expectPresent } from '../../../test/narrowing.js';
 import { FULL_CAPABILITIES } from '../../host/capabilities.js';
 import { createMemoryHost } from '../../host/memory-host.js';
 import type { DocumentFile } from '../../model/format/document-format.js';
@@ -171,7 +172,7 @@ describe('DocumentHistory', () => {
     render(<Host versions={versions} />);
     const user = userEvent.setup();
     await user.click(await row(/Draft/));
-    await user.click(screen.getAllByRole('row')[0] as HTMLElement);
+    await user.click(expectPresent(screen.getAllByRole('row')[0]));
     await waitFor(() => expect(screen.getByRole('button', { name: /compare/i })).toBeEnabled());
     await user.click(screen.getByRole('button', { name: /compare/i }));
     expect(await screen.findByText('Compared Two')).toBeVisible();
@@ -251,7 +252,7 @@ describe('DocumentHistory', () => {
     );
     await row(/Draft/);
     const [first] = screen.getAllByRole('row');
-    await user.click(within(first as HTMLElement).getByRole('button', { name: 'Version actions' }));
+    await user.click(within(expectPresent(first)).getByRole('button', { name: 'Version actions' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Branch' }));
     expect(asked).toEqual(['rev-3 true']);
   });

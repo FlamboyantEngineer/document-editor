@@ -3,6 +3,7 @@ import type { Mark, Node } from 'prosemirror-model';
 import { type Command, EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema, parseMarkup } from '../../test/document-markup.js';
+import { expectPresent } from '../../test/narrowing.js';
 import {
   createDocumentSchema,
   type IdentityAttribute,
@@ -88,7 +89,7 @@ const block = (doc: Node) => doc.nodeAt(positionOf(doc, 'Alpha') - 1);
 
 describe('tracked formatting', () => {
   it('DOCE-SUGGESTIONS-4.1 suggests bolding text, accepted or rejected like text', () => {
-    const bold = suggest(selectText(start(), 'blue'), toggleMark(strong as never));
+    const bold = suggest(selectText(start(), 'blue'), toggleMark(expectPresent(strong)));
     expect(runs(bold.doc)).toEqual(['Alpha ', 'blue<strong,format>', ' gamma']);
     expect(listSuggestions(bold.doc)).toEqual([
       expect.objectContaining({ author: 'writer', formatted: true, inserted: '', deleted: '' }),
@@ -98,8 +99,8 @@ describe('tracked formatting', () => {
   });
 
   it('DOCE-SUGGESTIONS-4.1 drops the suggestion when the formatting is changed back', () => {
-    const bold = suggest(selectText(start(), 'blue'), toggleMark(strong as never));
-    const back = suggest(selectText(bold, 'blue'), toggleMark(strong as never));
+    const bold = suggest(selectText(start(), 'blue'), toggleMark(expectPresent(strong)));
+    const back = suggest(selectText(bold, 'blue'), toggleMark(expectPresent(strong)));
     expect(runs(back.doc)).toEqual(['Alpha blue gamma']);
     expect(listSuggestions(back.doc)).toEqual([]);
   });
@@ -111,7 +112,7 @@ describe('tracked formatting', () => {
     });
     const plain = suggest(
       selectText(EditorState.create({ doc }), 'Bold'),
-      toggleMark(strong as never),
+      toggleMark(expectPresent(strong)),
     );
     expect(runs(plain.doc)).toEqual(['Bold<format>']);
     expect(runs(apply(plain, rejectAllSuggestions).doc)).toEqual(['Bold<strong>']);
@@ -121,7 +122,7 @@ describe('tracked formatting', () => {
     const heading = documentSchema.nodes.heading;
     const changed = suggest(
       selectText(start(), 'blue'),
-      setBlockType(heading as never, { level: 2 }),
+      setBlockType(expectPresent(heading), { level: 2 }),
     );
     expect(block(changed.doc)?.type.name).toBe('heading');
     expect(block(changed.doc)?.attrs.suggestionFormat).toEqual(
@@ -138,10 +139,10 @@ describe('tracked formatting', () => {
 
   it('DOCE-SUGGESTIONS-4.4 stores format changes by their stored names and reads them back', () => {
     const heading = documentSchema.nodes.heading;
-    const bold = suggest(selectText(start(), 'blue'), toggleMark(strong as never));
+    const bold = suggest(selectText(start(), 'blue'), toggleMark(expectPresent(strong)));
     const changed = suggest(
       selectText(bold, 'Alpha'),
-      setBlockType(heading as never, { level: 2 }),
+      setBlockType(expectPresent(heading), { level: 2 }),
     );
     const file = writeDocumentFile(changed.doc);
     const [stored] = file.sections[0]?.content ?? [];
@@ -216,7 +217,7 @@ describe('tracked formatting', () => {
         return true;
       },
     );
-    const own = suggest(selectText(typed, '!'), toggleMark(strong as never));
+    const own = suggest(selectText(typed, '!'), toggleMark(expectPresent(strong)));
     expect(runs(own.doc)).toEqual(['Alpha blue gamma', '!<strong,insertion>']);
     const state = selectText(start(), 'blue');
     const system = markSystemChange(
@@ -235,7 +236,11 @@ describe('tracked formatting', () => {
         return true;
       },
     );
-    const bolded = suggest(selectText(typed, 'delta'), toggleMark(strong as never), 'reviewer');
+    const bolded = suggest(
+      selectText(typed, 'delta'),
+      toggleMark(expectPresent(strong)),
+      'reviewer',
+    );
     const [insertion, format] = listSuggestions(bolded.doc);
     expect(format).toEqual(expect.objectContaining({ author: 'reviewer', formatted: true }));
     const tr = bolded.tr;
@@ -293,7 +298,7 @@ const records = (doc: Node) => {
 const graceBold = () =>
   suggest(
     selectText(EditorState.create({ doc: read(paragraph('Alpha blue gamma')) }), 'blue'),
-    toggleMark(strong as never),
+    toggleMark(expectPresent(strong)),
     'grace',
   );
 
@@ -301,7 +306,7 @@ describe("two writers' formatting", () => {
   const { em } = documentSchema.marks;
 
   it('DOCE-SUGGESTIONS-4.6 records italic over another writer’s suggested bold beside it, each decided by itself', () => {
-    const both = suggest(selectText(graceBold(), 'blue'), toggleMark(em as never), 'ada');
+    const both = suggest(selectText(graceBold(), 'blue'), toggleMark(expectPresent(em)), 'ada');
     expect(runs(both.doc)).toEqual(['Alpha ', 'blue<em,strong,format,format>', ' gamma']);
     expect(records(both.doc)).toEqual(['blue: grace["strong"] ada["em"]']);
     expect(listSuggestions(both.doc).map((each) => [each.author, each.formatted])).toEqual([
@@ -334,7 +339,7 @@ describe("two writers' formatting", () => {
     const half = state.apply(
       state.tr.setSelection(TextSelection.create(state.doc, from, from + 6)),
     );
-    const both = suggest(half, toggleMark(em as never), 'ada');
+    const both = suggest(half, toggleMark(expectPresent(em)), 'ada');
     expect(records(both.doc)).toEqual([
       'bl: grace["strong"]',
       'ue: grace["strong"] ada["em"]',
@@ -350,7 +355,7 @@ describe("two writers' formatting", () => {
   });
 
   it('DOCE-SUGGESTIONS-4.6 records unbolding another writer’s suggested bold over it, each decided by itself', () => {
-    const over = suggest(selectText(graceBold(), 'blue'), toggleMark(strong as never), 'ada');
+    const over = suggest(selectText(graceBold(), 'blue'), toggleMark(expectPresent(strong)), 'ada');
     expect(runs(over.doc)).toEqual(['Alpha ', 'blue<format,format>', ' gamma']);
     expect(records(over.doc)).toEqual(['blue: grace["strong"] ada["strong"]']);
     const ada = formatChanges(over.doc).find((mark) => mark.attrs.dataAuthor === 'ada');
@@ -379,8 +384,8 @@ describe("two writers' formatting", () => {
   });
 
   it('DOCE-SUGGESTIONS-4.6 relinks a third writer’s change when the one under it is rejected', () => {
-    const ada = suggest(selectText(graceBold(), 'blue'), toggleMark(strong as never), 'ada');
-    const bob = suggest(selectText(ada, 'blue'), toggleMark(strong as never), 'bob');
+    const ada = suggest(selectText(graceBold(), 'blue'), toggleMark(expectPresent(strong)), 'ada');
+    const bob = suggest(selectText(ada, 'blue'), toggleMark(expectPresent(strong)), 'bob');
     expect(records(bob.doc)).toEqual(['blue: grace["strong"] ada["strong"] bob["strong"]']);
     // Without Ada's unbolding, Bob's bold changes nothing over Grace's, so it goes.
     expect(records(decide(bob, 'reject', 'ada'))).toEqual(['blue: grace["strong"]']);
@@ -391,29 +396,29 @@ describe("two writers' formatting", () => {
   });
 
   it('DOCE-SUGGESTIONS-4.6 refuses changing a type where the writer’s own change lies under another writer’s', () => {
-    const over = suggest(selectText(graceBold(), 'blue'), toggleMark(strong as never), 'ada');
-    expect(refusal(selectText(over, 'blue'), toggleMark(strong as never), 'grace')).toBe(
+    const over = suggest(selectText(graceBold(), 'blue'), toggleMark(expectPresent(strong)), 'ada');
+    expect(refusal(selectText(over, 'blue'), toggleMark(expectPresent(strong)), 'grace')).toBe(
       'othersFormatting',
     );
     // A type nobody else changed is still Grace's to add to her own change.
-    expect(refusal(selectText(over, 'blue'), toggleMark(em as never), 'grace')).toBeNull();
+    expect(refusal(selectText(over, 'blue'), toggleMark(expectPresent(em)), 'grace')).toBeNull();
   });
 
   it('DOCE-SUGGESTIONS-4.6 refuses a change over another writer’s suggested block formatting', () => {
     const heading = documentSchema.nodes.heading;
     const graces = suggest(
       selectText(EditorState.create({ doc: read(paragraph('Alpha blue gamma')) }), 'blue'),
-      setBlockType(heading as never, { level: 2 }),
+      setBlockType(expectPresent(heading), { level: 2 }),
       'grace',
     );
     const state = selectText(graces, 'blue');
-    expect(refusal(state, setBlockType(heading as never, { level: 3 }), 'ada')).toBe(
+    expect(refusal(state, setBlockType(expectPresent(heading), { level: 3 }), 'ada')).toBe(
       'othersFormatting',
     );
     const block = graces.doc.nodeAt(positionOf(graces.doc, 'Alpha') - 1);
     expect(block?.attrs.suggestionFormat).toEqual(expect.objectContaining({ author: 'grace' }));
     // Text formatting inside the block is still recorded beside it.
-    expect(refusal(state, toggleMark(em as never), 'ada')).toBeNull();
+    expect(refusal(state, toggleMark(expectPresent(em)), 'ada')).toBeNull();
   });
 
   it('DOCE-SUGGESTIONS-4.6 reads a stored format change that names no types as changing what its record holds otherwise', () => {
@@ -431,15 +436,15 @@ describe("two writers' formatting", () => {
       ],
     });
     const state = selectText(EditorState.create({ doc }), 'Bold');
-    expect(refusal(state, toggleMark(em as never), 'ada')).toBe('othersFormatting');
+    expect(refusal(state, toggleMark(expectPresent(em)), 'ada')).toBe('othersFormatting');
     expect(runs(apply(state, rejectAllSuggestions).doc)).toEqual(['Bold']);
-    const own = suggest(state, toggleMark(em as never), 'grace');
+    const own = suggest(state, toggleMark(expectPresent(em)), 'grace');
     expect(records(own.doc)).toEqual(['Bold: grace["em","strong"]']);
     expect(runs(apply(own, rejectAllSuggestions).doc)).toEqual(['Bold']);
   });
 
   it('DOCE-SUGGESTIONS-4.4 DOCE-SUGGESTIONS-4.6 stores each writer’s format change with its types and reads them back', () => {
-    const both = suggest(selectText(graceBold(), 'blue'), toggleMark(em as never), 'ada');
+    const both = suggest(selectText(graceBold(), 'blue'), toggleMark(expectPresent(em)), 'ada');
     const stored = writeDocumentFile(both.doc);
     expect(JSON.stringify(stored)).toContain('"changed":["italic"]');
     expect(readDocumentFile(stored, documentSchema).doc.eq(both.doc)).toBe(true);
@@ -459,7 +464,7 @@ describe("two writers' formatting", () => {
       },
       'grace',
     );
-    const bolded = suggest(selectText(typed, 'new'), toggleMark(strong as never), 'lin');
+    const bolded = suggest(selectText(typed, 'new'), toggleMark(expectPresent(strong)), 'lin');
     expect(
       listSuggestions(bolded.doc)
         .map(({ author }) => author)

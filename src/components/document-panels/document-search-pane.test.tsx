@@ -6,6 +6,7 @@ import { createRef, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
+import { expectPresent } from '../../../test/narrowing.js';
 import { createDocumentEditing, createSearch, searchState } from '../../engine/index.js';
 import { readDocumentFile, type TemplateFile } from '../../model/index.js';
 import { DocumentEditor } from '../document-editor/document-editor.js';
@@ -181,7 +182,7 @@ describe('DocumentSearchPane', () => {
     act(() => {
       vi.advanceTimersByTime(300);
     });
-    await user.click(screen.getAllByRole('option')[2] as HTMLElement);
+    await user.click(expectPresent(screen.getAllByRole('option')[2]));
     const view = handleRef.current?.view();
     expect(view && searchState(view.state, 'pane')?.current).toBe(2);
     expect(view?.state.selection.from).toBe(caret);

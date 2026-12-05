@@ -2,6 +2,7 @@ import { Node } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { expectInstance } from '../../test/narrowing.js';
 import { STRUCTURE_EDITS } from '../../test/structure-edits.js';
 import { readDocumentFile } from '../model/index.js';
 import { isString } from '../utils/value-guards.js';
@@ -125,7 +126,9 @@ describe('writers kept by block', () => {
     const looked = vi.spyOn(WeakMap.prototype, 'get');
     const authors = documentAuthors(typed);
     // Only the typed block is read; of the other blocks, none is looked up.
-    expect(walked.mock.contexts.map((node) => (node as Node).type.name)).toEqual(['paragraph']);
+    expect(walked.mock.contexts.map((node) => expectInstance(node, Node).type.name)).toEqual([
+      'paragraph',
+    ]);
     const blocks = looked.mock.calls
       .map(([key]) => key)
       .filter((key): key is Node => key instanceof Node && key.type.name === 'paragraph');

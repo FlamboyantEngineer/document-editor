@@ -3,6 +3,7 @@ import { userEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Harness, thread } from '../../../test/comment-fixtures.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
+import { expectPresent } from '../../../test/narrowing.js';
 import { type CommentStoreAdapter, createMemoryHost } from '../../host/index.js';
 import { TYPING_IDLE_MS } from './use-typing-signal.js';
 
@@ -15,7 +16,7 @@ function typingHost() {
     comments: { threads: { doc: [thread('open', 'open', 'Is blue right?')] } },
   });
   const setTyping = vi.fn<NonNullable<CommentStoreAdapter['setTyping']>>();
-  const store = host.comments as CommentStoreAdapter;
+  const store = expectPresent(host.comments);
   return { host: { ...host, comments: { ...store, setTyping } }, setTyping };
 }
 

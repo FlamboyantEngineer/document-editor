@@ -1,8 +1,9 @@
 import { Node } from 'prosemirror-model';
-import { EditorState, type Plugin, TextSelection, type Transaction } from 'prosemirror-state';
+import { EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import type { DecorationSet } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { activeCommentThread, commentAnchors, createCommentAnchors } from './comment-anchors.js';
 import { anchorCommentRanges, listCommentAnchors, setCommentState } from './comments.js';
@@ -144,7 +145,7 @@ describe('comment anchor index', () => {
     expect(activeCommentThread(caret(positionOf(doc, 'two') + 1))).toBe('inner');
     expect(activeCommentThread(caret(positionOf(doc, 'three') + 1))).toBe('outer');
     expect(activeCommentThread(caret(positionOf(doc, 'four') + 1))).toBeNull();
-    const plugin = state.plugins[0] as Plugin;
+    const plugin = expectPresent(state.plugins[0]);
     const decorations = (at: number) => {
       const set = plugin.props.decorations?.call(plugin, caret(at)) as DecorationSet | null;
       return (set?.find() ?? []).map((each) => [

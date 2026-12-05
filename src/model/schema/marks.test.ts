@@ -1,6 +1,7 @@
 import { DOMSerializer } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import { documentSchema, parseMarkup, roundTrip } from '../../../test/document-markup.js';
+import { expectInstance } from '../../../test/narrowing.js';
 import { safeHref } from './dom-attributes.js';
 
 function marksOf(html: string): string[] {
@@ -67,7 +68,10 @@ describe('marks', () => {
     const paragraph = documentSchema.node('paragraph', null, [
       documentSchema.text('site', link ? [link] : []),
     ]);
-    const dom = DOMSerializer.fromSchema(documentSchema).serializeNode(paragraph) as HTMLElement;
+    const dom = expectInstance(
+      DOMSerializer.fromSchema(documentSchema).serializeNode(paragraph),
+      HTMLElement,
+    );
     expect(dom.querySelector('a')?.hasAttribute('href')).toBe(false);
     expect(dom).toHaveTextContent('site');
   });

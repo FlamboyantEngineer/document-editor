@@ -3,6 +3,7 @@ import { type Command, EditorState, NodeSelection, TextSelection } from 'prosemi
 import { CellSelection } from 'prosemirror-tables';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { expectInstance } from '../../test/narrowing.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { storedCaption } from '../model/schema/caption-content.js';
 import { captionedAt, captionNodeAt, setCaption, toggleCaption } from './captions.js';
@@ -195,7 +196,7 @@ describe('tables under the pointer', () => {
     expect(state.selection).toBeInstanceOf(CellSelection);
     state = run(state, selectCellTo(cellOf('B2')));
     let count = 0;
-    (state.selection as CellSelection).forEachCell(() => (count += 1));
+    expectInstance(state.selection, CellSelection).forEachCell(() => (count += 1));
     expect(count).toBe(4);
   });
 

@@ -21,6 +21,7 @@ import { type CollabSyncOptions, createCollabSync } from '../src/collab/index.js
 import { getCollabSync } from '../src/collab/sync.js';
 import { type DocumentFile, readDocumentFile } from '../src/model/index.js';
 import { documentSchema } from './document-markup.js';
+import { expectPresent } from './narrowing.js';
 
 /** An editor without a DOM: its state, what it dispatched, and its plugin views. */
 export interface HeadlessEditor {
@@ -160,7 +161,7 @@ interface RelayPeer {
   readonly unconfirmed: ReturnType<typeof trackUnconfirmed>;
 }
 const take = (queue: Uint8Array[], count: number, apply: (update: Uint8Array) => void) => {
-  for (let n = 0; n < count && queue.length > 0; n += 1) apply(queue.shift() as Uint8Array);
+  for (let n = 0; n < count && queue.length > 0; n += 1) apply(expectPresent(queue.shift()));
 };
 
 /**
@@ -176,7 +177,7 @@ export function createRelayRoom(seed: Doc, { echo = false }: { echo?: boolean } 
   room.on('update', (update: Uint8Array, origin: unknown) => {
     for (const peer of peers) if (echo || peer !== origin) peer.fromRoom.push(update);
   });
-  const peerOf = (doc: Doc) => peers.find((peer) => peer.doc === doc) as RelayPeer;
+  const peerOf = (doc: Doc) => expectPresent(peers.find((peer) => peer.doc === doc));
   const send = (peer: RelayPeer, count = Infinity) =>
     take(peer.toRoom, count, (update) => applyUpdate(room, update, peer));
   const receive = (peer: RelayPeer, count = Infinity) =>

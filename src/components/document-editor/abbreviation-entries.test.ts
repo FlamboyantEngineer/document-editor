@@ -3,6 +3,7 @@ import { EditorState, NodeSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
+import { expectInstance } from '../../../test/narrowing.js';
 import { createAbbreviationHealth, recordGlossaryEntries } from '../../engine/index.js';
 import { readDocumentFile, type StoredNode } from '../../model/index.js';
 import { abbreviationEntries } from './abbreviation-entries.js';
@@ -79,7 +80,7 @@ describe('abbreviation entries', () => {
     item(entries, 'relink-abbreviation')?.onAction?.();
     expect(openDialog).toHaveBeenCalledWith({ kind: 'abbreviation' });
     item(entries, 'use-abbreviation-g2')?.onAction?.();
-    const selected = view.state.selection as NodeSelection;
+    const selected = expectInstance(view.state.selection, NodeSelection);
     expect(selected.node.attrs).toMatchObject({
       entryId: 'g2',
       abbr: 'gse',

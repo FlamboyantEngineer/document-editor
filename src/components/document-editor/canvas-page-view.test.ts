@@ -1,6 +1,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorView, NodeView } from 'prosemirror-view';
 import { afterEach, describe, expect, it } from 'vitest';
+import { expectInstance } from '../../../test/narrowing.js';
 import { createDocumentSchema } from '../../model/index.js';
 import { canvasPageView } from './canvas-page-view.js';
 
@@ -80,7 +81,7 @@ describe('canvasPageView', () => {
   it('DOCE-EDITOR-1.9 holds the page in a canvas and paints it at the canvas’s pixel size', () => {
     const api = installApi();
     const shown = mountPage();
-    const canvas = shown.dom.firstElementChild as HTMLCanvasElement;
+    const canvas = expectInstance(shown.dom.firstElementChild, HTMLCanvasElement);
     expect(shown.dom).toHaveClass('de-document-editor__canvas-page');
     expect(canvas).toHaveClass('de-document-editor__canvas');
     expect(canvas).toHaveAttribute('content', 'drawable');
@@ -97,7 +98,7 @@ describe('canvasPageView', () => {
   it('DOCE-EDITOR-1.9 rounds the bitmap to the pixels the canvas’s edges snap to', () => {
     const api = installApi();
     const shown = mountPage();
-    const canvas = shown.dom.firstElementChild as HTMLCanvasElement;
+    const canvas = expectInstance(shown.dom.firstElementChild, HTMLCanvasElement);
     // From 10.4 to 803.9 CSS pixels: 10 to 804 on the pixel grid, 794 pixels wide.
     canvas.getBoundingClientRect = () => new DOMRect(10.4, 20, 793.5, 100.2);
     canvas.dispatchEvent(new Event('paint'));
@@ -108,7 +109,7 @@ describe('canvasPageView', () => {
   it('DOCE-EDITOR-1.9 puts the page back in the DOM when it holds media the canvas leaves out', () => {
     const api = installApi();
     const shown = mountPage();
-    const canvas = shown.dom.firstElementChild as HTMLCanvasElement;
+    const canvas = expectInstance(shown.dom.firstElementChild, HTMLCanvasElement);
     const image = document.createElement('img');
     image.src = 'https://media.example/picture.png';
     canvas.querySelector('.pm-page')?.append(image);
@@ -122,7 +123,7 @@ describe('canvasPageView', () => {
   it('DOCE-EDITOR-1.9 puts the page back in the DOM when a canvas that large cannot be made', () => {
     const api = installApi();
     const shown = mountPage();
-    const canvas = shown.dom.firstElementChild as HTMLCanvasElement;
+    const canvas = expectInstance(shown.dom.firstElementChild, HTMLCanvasElement);
     paint(canvas, 800, 20_000);
     expect(api.drawn).toEqual([]);
     expect(shown.dom.firstElementChild).toHaveClass('pm-page');
@@ -140,7 +141,7 @@ describe('canvasPageView', () => {
       };
     } as unknown as typeof originalContext;
     const shown = mountPage();
-    paint(shown.dom.firstElementChild as HTMLCanvasElement, 794, 1123);
+    paint(expectInstance(shown.dom.firstElementChild, HTMLCanvasElement), 794, 1123);
     expect(shown.dom.firstElementChild).toHaveClass('pm-page');
     expect(shown.dom.firstElementChild).toHaveAttribute('data-canvas-fallback', 'paint');
     expect(shown.dom.firstElementChild).not.toHaveAttribute('drawable');
@@ -149,8 +150,8 @@ describe('canvasPageView', () => {
   it('DOCE-EDITOR-1.9 leaves painting to itself and edits in the page to the view', () => {
     installApi();
     const shown = mountPage();
-    const canvas = shown.dom.firstElementChild as HTMLCanvasElement;
-    const page = canvas.firstElementChild as HTMLElement;
+    const canvas = expectInstance(shown.dom.firstElementChild, HTMLCanvasElement);
+    const page = expectInstance(canvas.firstElementChild, HTMLElement);
     expect(shown.ignoreMutation?.(record('attributes', canvas))).toBe(true);
     expect(shown.ignoreMutation?.(record('attributes', page))).toBe(true);
     expect(shown.ignoreMutation?.(record('childList', page))).toBe(false);
@@ -161,7 +162,7 @@ describe('canvasPageView', () => {
   it('DOCE-EDITOR-1.9 gives the bitmap back and stops painting once destroyed', () => {
     const api = installApi();
     const shown = mountPage();
-    const canvas = shown.dom.firstElementChild as HTMLCanvasElement;
+    const canvas = expectInstance(shown.dom.firstElementChild, HTMLCanvasElement);
     paint(canvas, 794, 1123);
     shown.destroy?.();
     expect([canvas.width, canvas.height]).toEqual([0, 0]);

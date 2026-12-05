@@ -2,6 +2,7 @@ import { Fragment, type Node } from 'prosemirror-model';
 import { type Command, EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { expectInstance } from '../../test/narrowing.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import {
   addCommentAnchor,
@@ -69,7 +70,7 @@ const copied = (count: number) => {
   const append = vi.spyOn(Fragment.prototype, 'append');
   const result = reviewChangeOf(tr);
   const childVisits = append.mock.contexts.reduce<number>(
-    (sum, fragment) => sum + (fragment as Fragment).childCount,
+    (sum, fragment) => sum + expectInstance(fragment, Fragment).childCount,
     0,
   );
   append.mockRestore();

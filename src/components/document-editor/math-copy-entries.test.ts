@@ -3,6 +3,7 @@ import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { documentSchema, findNode, parseMarkup } from '../../../test/document-markup.js';
 import { appendElement } from '../../../test/elements.js';
+import { expectInstance } from '../../../test/narrowing.js';
 import { readDocumentFile } from '../../model/index.js';
 import { CONTEXT_MENU_GROUPS, contextGroups } from './context-entries.js';
 import { resolveContextTarget } from './context-target.js';
@@ -71,7 +72,7 @@ function setUp({ drawn }: { drawn: boolean }) {
     state: state.apply(state.tr.setSelection(NodeSelection.create(doc, mathPos))),
   });
   view = shown;
-  const dom = shown.nodeDOM(mathPos) as HTMLElement;
+  const dom = expectInstance(shown.nodeDOM(mathPos), HTMLElement);
   if (drawn) {
     dom.style.setProperty('--de-math-scale', '0.5');
     const drawing = document.createElementNS(SVG, 'svg');

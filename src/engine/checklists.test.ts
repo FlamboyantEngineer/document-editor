@@ -4,6 +4,7 @@ import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it } from 'vitest';
 import { documentSchema, findNode } from '../../test/document-markup.js';
+import { expectInstance } from '../../test/narrowing.js';
 import {
   createDocumentSchema,
   readDocumentFile,
@@ -108,9 +109,12 @@ describe('checklist items', () => {
   it('DOCE-SCHEMA-3.12 names the box as the host chooses and keeps its state with the item', () => {
     const schema = createDocumentSchema({ schema: { checklistBoxLabel: 'Erledigt' } });
     const paragraph = schema.nodes.paragraph?.create();
-    const rendered = DOMSerializer.fromSchema(schema).serializeNode(
-      schema.nodes.list_item?.create({ checked: false }, paragraph) ?? schema.text('x'),
-    ) as HTMLElement;
+    const rendered = expectInstance(
+      DOMSerializer.fromSchema(schema).serializeNode(
+        schema.nodes.list_item?.create({ checked: false }, paragraph) ?? schema.text('x'),
+      ),
+      HTMLElement,
+    );
     expect(within(rendered).getByRole('checkbox', { name: 'Erledigt' })).not.toBeChecked();
 
     const view = viewOf([bullets(item('Tent', false))], 'Tent');

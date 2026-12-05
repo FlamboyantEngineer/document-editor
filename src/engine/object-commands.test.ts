@@ -7,6 +7,7 @@ import {
 } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { expectInstance } from '../../test/narrowing.js';
 import { parseCodeLines, readDocumentFile, type StoredNode } from '../model/index.js';
 import { insertCodeBlock } from './code-commands.js';
 import { setContentsDepth } from './contents-commands.js';
@@ -142,7 +143,7 @@ describe('object commands', () => {
       setLinkedCode({ url: 'https://example.com/a.ts#L3-L5', code: 'x\ny\nz', startLine: 3 }),
     );
     expect(state.selection).toBeInstanceOf(NodeSelection);
-    expect((state.selection as NodeSelection).node.attrs).toMatchObject({
+    expect(expectInstance(state.selection, NodeSelection).node.attrs).toMatchObject({
       startLine: 3,
       code: 'x\ny\nz',
     });
@@ -153,13 +154,13 @@ describe('object commands', () => {
 
   it('DOCE-OBJECTS-1.3 inserts, edits, converts and removes math', () => {
     let state = run(select(stateOf(paragraph('Energy is ')), 'is ', 3), insertMath('E=mc^2'));
-    expect((state.selection as NodeSelection).node.type.name).toBe('math_inline');
+    expect(expectInstance(state.selection, NodeSelection).node.type.name).toBe('math_inline');
     state = run(state, setMathSource('E = mc^2'));
     state = state.apply(
       state.tr.setSelection(NodeSelection.create(state.doc, find(state, 'E = mc^2') - 1)),
     );
     state = run(state, convertMath);
-    expect((state.selection as NodeSelection).node.type.name).toBe('math_display');
+    expect(expectInstance(state.selection, NodeSelection).node.type.name).toBe('math_display');
     state = run(state, setMathSource(''));
     expect(state.doc.textBetween(0, state.doc.content.size)).not.toContain('mc^2');
     expect(insertMath('  ')(state)).toBe(false);
@@ -187,7 +188,7 @@ describe('object commands', () => {
       atStart(stateOf(paragraph(''))),
       setFigure({ src: 'https://example.com/a.png', alt: 'A', width: 320, height: 160 }),
     );
-    const figure = () => (state.selection as NodeSelection).node;
+    const figure = () => expectInstance(state.selection, NodeSelection).node;
     expect(figure().attrs).toMatchObject({ figureType: 'image', alt: 'A', width: 320 });
     state = run(state, setFigure({ width: 200, height: 100 }));
     expect(figure().attrs).toMatchObject({ width: 200, height: 100, alt: 'A' });
@@ -206,7 +207,7 @@ describe('object commands', () => {
         height: 200,
       }),
     );
-    const figure = () => (state.selection as NodeSelection).node;
+    const figure = () => expectInstance(state.selection, NodeSelection).node;
     state = run(state, setFigure({ caption: 'Flow', objectLayout: 'right' }));
     expect(figure().attrs).toMatchObject({
       figureType: 'diagram',
@@ -229,14 +230,16 @@ describe('object commands', () => {
       if (node.type.name === 'figure') sources.push(node.attrs.src);
     });
     expect(sources).toEqual(['https://example.com/a.png', 'https://example.com/b.png']);
-    expect((state.selection as NodeSelection).node.attrs.src).toBe('https://example.com/b.png');
+    expect(expectInstance(state.selection, NodeSelection).node.attrs.src).toBe(
+      'https://example.com/b.png',
+    );
   });
 
   it('DOCE-OBJECTS-1.5 inserts a list of contents, sets its depth, and types a symbol', () => {
     let state = run(select(stateOf(paragraph('Intro')), 'Intro'), insertContents('figures'));
-    expect((state.selection as NodeSelection).node.attrs.tocType).toBe('figures');
+    expect(expectInstance(state.selection, NodeSelection).node.attrs.tocType).toBe('figures');
     state = run(state, setContentsDepth(2));
-    expect((state.selection as NodeSelection).node.attrs.minLevel).toBe(2);
+    expect(expectInstance(state.selection, NodeSelection).node.attrs.minLevel).toBe(2);
     state = run(select(stateOf(paragraph('ab')), 'b'), insertCharacter('Ω'));
     expect(state.doc.textBetween(0, state.doc.content.size)).toBe('aΩb');
   });

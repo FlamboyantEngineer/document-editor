@@ -3,6 +3,7 @@ import { createRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { Harness, host, seen, text, thread } from '../../../test/comment-fixtures.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
+import { expectPresent } from '../../../test/narrowing.js';
 import { listSuggestions, suggestTransaction } from '../../engine/index.js';
 import { type CommentStoreAdapter, createMemoryHost } from '../../host/index.js';
 import type { SessionStatus } from '../../session/status.js';
@@ -181,7 +182,7 @@ describe('Suggestion threads kept', () => {
 
   it('DOCE-COMMENTS-2.21 asks the store once for a burst of suggested typing, not once a character', async () => {
     const store = storeWith([]);
-    const comments = store.comments as CommentStoreAdapter;
+    const comments = expectPresent(store.comments);
     const calls: string[] = [];
     const counted: CommentStoreAdapter = {
       ...comments,

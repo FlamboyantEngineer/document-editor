@@ -1,6 +1,7 @@
 import { DOMSerializer } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import { documentSchema, roundTrip } from '../../../test/document-markup.js';
+import { expectInstance } from '../../../test/narrowing.js';
 
 describe('core nodes', () => {
   it('DOCE-TEMPLATES-7.1 keeps a block style that is one custom style name', () => {
@@ -18,7 +19,10 @@ describe('core nodes', () => {
     for (const name of ['paragraph', 'heading'] as const) {
       const block = documentSchema.nodes[name]?.create({ className: 'hidden fixed inset-0' });
       if (!block) throw new Error('The schema has paragraphs and headings');
-      const dom = DOMSerializer.fromSchema(documentSchema).serializeNode(block) as HTMLElement;
+      const dom = expectInstance(
+        DOMSerializer.fromSchema(documentSchema).serializeNode(block),
+        HTMLElement,
+      );
       expect(dom).not.toHaveAttribute('class');
     }
   });

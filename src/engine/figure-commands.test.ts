@@ -1,6 +1,7 @@
 import { EditorState, NodeSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { expectInstance } from '../../test/narrowing.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { pinFigureSnapshot, setFigureSize } from './figure-commands.js';
 
@@ -25,7 +26,7 @@ function figureState(attrs: Record<string, unknown>) {
   return state.apply(state.tr.setSelection(NodeSelection.create(doc, pos)));
 }
 
-const figureOf = (state: EditorState) => (state.selection as NodeSelection).node.attrs;
+const figureOf = (state: EditorState) => expectInstance(state.selection, NodeSelection).node.attrs;
 
 describe('setFigureSize', () => {
   it('DOCE-OBJECTS-1.11 sets the size of the figure selected and leaves the fit to the page', () => {

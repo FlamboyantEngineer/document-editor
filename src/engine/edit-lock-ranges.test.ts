@@ -2,6 +2,7 @@ import type { Node } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { readDocumentFile, type StoredNode, type TemplateFile } from '../model/index.js';
 import { anyLock, createEditLock, isEditRangeLocked } from './edit-lock.js';
 import { lockedTemplateSections } from './template-sync.js';
@@ -91,7 +92,7 @@ describe('edit lock over a range', () => {
   it.each(Object.keys(locks))(
     'DOCE-EDITING-4.1 DOCE-EDITING-4.2 answers a range as asking each of its positions would, for %s',
     (name) => {
-      const isLocked = locks[name] as Lock;
+      const isLocked = expectPresent(locks[name]);
       const random = generator(name.length * 7919);
       let locked = 0;
       let open = 0;

@@ -10,6 +10,7 @@ import {
 import { DecorationSet, EditorView } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { expectInstance } from '../../test/narrowing.js';
 import {
   BASE_TEMPLATE,
   readDocumentFile,
@@ -277,7 +278,7 @@ describe('search', () => {
     const descendants = vi.spyOn(Node.prototype, 'descendants');
     const typed = state.apply(state.tr.insertText('lo', typedAt).insertText('g', typedAt + 2));
     const walked = descendants.mock.contexts.filter(
-      (node) => (node as Node).type.name === 'doc',
+      (node) => expectInstance(node, Node).type.name === 'doc',
     ).length;
     descendants.mockRestore();
     expect(walked).toBe(0);

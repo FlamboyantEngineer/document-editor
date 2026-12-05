@@ -57,7 +57,7 @@ const replacer = (_key: string, value: unknown) =>
   value instanceof Uint8Array ? { bytes: [...value] } : value;
 const reviver = (_key: string, value: unknown) =>
   value && typeof value === 'object' && 'bytes' in value && Array.isArray(value.bytes)
-    ? new Uint8Array(value.bytes as number[])
+    ? new Uint8Array(value.bytes)
     : value;
 
 // How many store drafts this page kept, shown beside the store's controls.

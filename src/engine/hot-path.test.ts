@@ -3,6 +3,7 @@ import { EditorState, type Plugin } from 'prosemirror-state';
 import type { DecorationSet } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { expectInstance } from '../../test/narrowing.js';
 import {
   BASE_TEMPLATE,
   readDocumentFile,
@@ -84,7 +85,7 @@ function walksDuring(state: EditorState, change: (state: EditorState) => EditorS
   const forEach = vi.spyOn(Node.prototype, 'forEach');
   const next = change(state);
   const count = [...descendants.mock.contexts, ...forEach.mock.contexts].filter((node) =>
-    walked(node as Node),
+    walked(expectInstance(node, Node)),
   ).length;
   descendants.mockRestore();
   forEach.mockRestore();
@@ -166,9 +167,9 @@ describe('keystroke hot path', () => {
     // Reading a version walks its descendants.
     const descendants = vi.spyOn(Node.prototype, 'descendants');
     const next = state.apply(state.tr.insertText('x', at));
-    expect(descendants.mock.contexts.filter((node) => (node as Node).type.name === 'doc')).toEqual(
-      [],
-    );
+    expect(
+      descendants.mock.contexts.filter((node) => expectInstance(node, Node).type.name === 'doc'),
+    ).toEqual([]);
     expect(versionChanges(next).map((change) => change.text)).toEqual([
       'Plxain text',
       'Noted twice',

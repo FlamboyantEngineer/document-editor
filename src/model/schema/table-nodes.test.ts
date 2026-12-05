@@ -1,6 +1,7 @@
 import { DOMSerializer } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import { documentSchema, findNode, parseMarkup, roundTrip } from '../../../test/document-markup.js';
+import { expectInstance } from '../../../test/narrowing.js';
 
 const cell = (tag: 'td' | 'th', text: string, extra = '') =>
   `<${tag} colspan="1" rowspan="1" data-text-align="left" data-vertical-align="middle" style="text-align: left; vertical-align: middle;"${extra}><p>${text}</p></${tag}>`;
@@ -66,7 +67,10 @@ describe('table nodes', () => {
       { textAlign: 'right; position: fixed; inset: 0', verticalAlign: 'top; z-index: 9999' },
       paragraph.create(),
     );
-    const dom = DOMSerializer.fromSchema(documentSchema).serializeNode(stored) as HTMLElement;
+    const dom = expectInstance(
+      DOMSerializer.fromSchema(documentSchema).serializeNode(stored),
+      HTMLElement,
+    );
     // Only an element in the document has a computed style, as in a browser.
     document.body.append(dom);
     expect(dom).toHaveStyle({ textAlign: 'left', verticalAlign: 'middle' });

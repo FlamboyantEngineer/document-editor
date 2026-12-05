@@ -4,6 +4,7 @@ import { EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { expectInstance } from '../../test/narrowing.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { insertedTexts, NO_INSERTED } from '../pagination/inserted-texts.js';
 import { applySuggestionMarkup } from './print-view.js';
@@ -94,7 +95,7 @@ describe('the paragraph sign of a suggested break', () => {
   it('DOCE-SUGGESTIONS-1.4 prints the sign only in the markup showing every suggestion', () => {
     const view = viewWith('delete');
     for (const markup of ['all', 'final', 'original'] as const) {
-      const copy = view.dom.cloneNode(true) as Element;
+      const copy = expectInstance(view.dom.cloneNode(true), Element);
       applySuggestionMarkup(copy, markup);
       expect(copy.querySelector('p')?.textContent).toBe(markup === 'all' ? 'one¶' : 'one');
     }

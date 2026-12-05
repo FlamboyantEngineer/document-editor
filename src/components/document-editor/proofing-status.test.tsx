@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
+import { expectInstance } from '../../../test/narrowing.js';
 import { createDocumentEditing, createProofing } from '../../engine/index.js';
 import type { ProoferAdapter } from '../../host/index.js';
 import { readDocumentFile, type TemplateFile } from '../../model/index.js';
@@ -195,7 +196,7 @@ describe('proofing status', () => {
     const button = status(container);
     expect(button).toHaveAttribute('aria-disabled', 'true');
     // Disabled, but it stays focusable so its tooltip can say why.
-    (button as HTMLElement).focus();
+    expectInstance(button, HTMLElement).focus();
     expect(button).toHaveFocus();
   });
 

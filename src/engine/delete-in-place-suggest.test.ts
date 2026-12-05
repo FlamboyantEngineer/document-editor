@@ -6,6 +6,7 @@ import { type Command, EditorState, TextSelection, type Transaction } from 'pros
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import tableSimple from '../../test/fixtures/documents/table-simple.json' with { type: 'json' };
+import { expectPresent } from '../../test/narrowing.js';
 import { type DocumentFile, readDocumentFile, type StoredNode } from '../model/index.js';
 import { createDocumentEditing, documentKeys } from './document-editing.js';
 import { insertTable } from './tables.js';
@@ -76,7 +77,7 @@ describe('a deletion across homes made by a writer who suggests (DOCE-EDITING-2.
     // pending table, which stands between them.
     const doc = grace.state.doc;
     grace.select(positionOf(doc, 'Be', true), positionOf(doc, 'rainfall'));
-    grace.run(keys['Backspace'] as Command);
+    grace.run(expectPresent(keys['Backspace']));
     expect(tablesOf(grace.state.doc)).toBe(tables + 1);
     expect(grace.state.doc.textBetween(0, grace.state.doc.content.size, ' ')).toContain(
       'Before the table',

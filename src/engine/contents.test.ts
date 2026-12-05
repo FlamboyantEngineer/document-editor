@@ -3,6 +3,7 @@ import { DecorationSet, EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { appendElement } from '../../test/elements.js';
+import { expectInstance } from '../../test/narrowing.js';
 import {
   BASE_TEMPLATE,
   readDocumentFile,
@@ -59,7 +60,7 @@ describe('lists of contents under a template', () => {
     const view = render(TEMPLATE);
     expect(view.querySelector('.de-contents__title')?.textContent).toBe('Outline');
     const leaders = [...view.querySelectorAll('.de-contents__leader')].map((leader) =>
-      (leader as HTMLElement).dataset.leader?.charAt(0),
+      expectInstance(leader, HTMLElement).dataset.leader?.charAt(0),
     );
     expect(leaders).toEqual(['.', '-']);
   });

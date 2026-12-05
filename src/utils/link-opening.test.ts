@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { expectInstance } from '../../test/narrowing.js';
 import { followLinkClick, type LinkClick, openableAddress, openLink } from './link-opening.js';
 
 // A link in a holder element, clicked with the given init.
@@ -10,7 +11,7 @@ function clickOn(href: string, init: MouseEventInit = {}) {
   holder.append(link);
   document.body.append(holder);
   const event = new MouseEvent('click', { bubbles: true, cancelable: true, ...init });
-  return { holder, link, event, target: link.firstChild as Element };
+  return { holder, link, event, target: expectInstance(link.firstChild, Element) };
 }
 
 // Follows the click as the holder's capturing listener does, then dispatches it.

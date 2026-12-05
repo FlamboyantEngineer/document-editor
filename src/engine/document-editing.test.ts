@@ -2,6 +2,7 @@ import type { Node } from 'prosemirror-model';
 import { type Command, EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { expectPresent } from '../../test/narrowing.js';
 import {
   createDocumentKit,
   documentRegions,
@@ -431,7 +432,7 @@ describe('the editing extension', () => {
     const state = EditorState.create({ doc: read(paragraph('One'), paragraph('Two')) });
     const tr = repairElementIds(state);
     expect(tr?.getMeta('addToHistory')).toBe(false);
-    const repaired = state.apply(tr as Transaction);
+    const repaired = state.apply(expectPresent(tr));
     const ids: unknown[] = [];
     repaired.doc.descendants((node) => {
       if (node.type.name === 'paragraph') ids.push(node.attrs.dataId);

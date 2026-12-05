@@ -4,6 +4,7 @@ import { Transform } from 'prosemirror-transform';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { installFakeCanvas } from '../../test/canvas-fixtures.js';
 import { documentSchema } from '../../test/document-markup.js';
+import { expectPresent } from '../../test/narrowing.js';
 import type { SuggestionMarkup } from '../layout-engine/hidden-suggestions.js';
 import {
   BASE_TEMPLATE,
@@ -227,7 +228,8 @@ function positionsOf(doc: ProseMirrorNode, name: string): number[] {
 // One random edit: a letter typed, a heading inserted, a footnote marker added, a section renamed
 // or the markup switched.
 function randomEdit(state: EditorState, next: () => number, markup: { value: SuggestionMarkup }) {
-  const pick = <T>(items: readonly T[]): T => items[Math.floor(next() * items.length)] as T;
+  const pick = <T>(items: readonly T[]): T =>
+    expectPresent(items[Math.floor(next() * items.length)]);
   const kind = Math.floor(next() * 5);
   const paragraphs = positionsOf(state.doc, 'paragraph');
   const at = pick(paragraphs) + 1;
@@ -302,7 +304,7 @@ const twinOf = (node: ProseMirrorNode) => documentSchema.nodeFromJSON(node.toJSO
 
 const firstParagraph = (doc: ProseMirrorNode) => {
   const at = positionsOf(doc, 'paragraph')[0] ?? 0;
-  return doc.nodeAt(at) as ProseMirrorNode;
+  return expectPresent(doc.nodeAt(at));
 };
 
 describe('a typed paragraph laid out once', () => {
@@ -357,5 +359,5 @@ function laidOf(engine: PagesTextEngine, node: ProseMirrorNode, scope: string | 
 // The first block of a section holding one stored block.
 function firstOf(stored: StoredNode): ProseMirrorNode {
   const [content] = contentsOf(sectionsState([[stored]]).doc);
-  return content?.firstChild as ProseMirrorNode;
+  return expectPresent(content?.firstChild);
 }

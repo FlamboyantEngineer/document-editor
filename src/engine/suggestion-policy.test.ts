@@ -1,8 +1,9 @@
 import { EditorState } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
-import { listSuggestions, type Suggestion } from './suggestion-decisions.js';
+import { listSuggestions } from './suggestion-decisions.js';
 import {
   decideWithPolicy,
   suggestionPermissions,
@@ -38,7 +39,7 @@ const doc = readDocumentFile(
   },
   documentSchema,
 ).doc;
-const byId = (id: string) => listSuggestions(doc).find((each) => each.id === id) as Suggestion;
+const byId = (id: string) => expectPresent(listSuggestions(doc).find((each) => each.id === id));
 
 function decided(policy: SuggestionPolicy, decision: 'accept' | 'reject', id: string | null) {
   const state = EditorState.create({ doc });

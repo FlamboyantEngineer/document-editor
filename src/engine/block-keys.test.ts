@@ -1,8 +1,9 @@
 import { GapCursor } from 'prosemirror-gapcursor';
 import type { Node } from 'prosemirror-model';
-import { type Command, EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
+import { EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
 import { createDocumentEditing, documentKeys } from './document-editing.js';
 
@@ -69,7 +70,7 @@ function stateAt(doc: Node, at: number) {
 
 function press(state: EditorState, name: string): EditorState {
   let next = state;
-  const handled = (keys[name] as Command)(state, (tr) => (next = next.apply(tr)));
+  const handled = expectPresent(keys[name])(state, (tr) => (next = next.apply(tr)));
   expect(handled).toBe(true);
   return next;
 }
@@ -221,7 +222,7 @@ describe('Backspace and Delete in each text block', () => {
     ] as const) {
       const state = stateAt(doc, at);
       let next = state;
-      (keys[name] as Command)(state, (tr) => (next = next.apply(tr)));
+      expectPresent(keys[name])(state, (tr) => (next = next.apply(tr)));
       expect(outline(next.doc)).toEqual(['table_figure:AlphaBeta']);
       expect(next.doc.child(0).child(0).child(1).child(0).child(1).child(0).childCount).toBe(2);
     }

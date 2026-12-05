@@ -6,6 +6,7 @@ import { createRef, type Ref, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
+import { expectPresent } from '../../../test/narrowing.js';
 import { createDocumentEditing } from '../../engine/index.js';
 import { type CommentThread, createMemoryHost } from '../../host/index.js';
 import { FRAGMENT_RULES, readDocumentFile, type TemplateFile } from '../../model/index.js';
@@ -368,7 +369,7 @@ describe('DocumentContributors', () => {
     expect(rows[0]).toHaveAttribute('data-author-slot');
     expect(rows[0]).toHaveAttribute('data-kind', 'person');
     // The whole row opens the writer's card on hover.
-    await user.hover(within(rows[1] as HTMLElement).getByRole('button'));
+    await user.hover(within(expectPresent(rows[1])).getByRole('button'));
     expect(await screen.findByRole('dialog', { name: 'Grace Hopper' })).toBeInTheDocument();
     await user.click(within(pane).getByRole('switch', { name: 'Show who wrote what' }));
     expect(onAuthorshipChange).toHaveBeenCalledWith(true);

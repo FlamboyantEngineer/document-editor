@@ -5,6 +5,7 @@ import { createRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { Harness, host, PARAGRAPH, seen, text, thread } from '../../../test/comment-fixtures.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
+import { expectPresent } from '../../../test/narrowing.js';
 import { countCommits } from '../../../test/render-counts.js';
 import {
   clearCommentDraft,
@@ -189,7 +190,7 @@ describe('DocumentComments', () => {
       ).toHaveAttribute('data-comment-placed', 'true'),
     );
     // Resolving it changes the store only.
-    await user.click(screen.getAllByRole('button', { name: 'Resolve' }).at(-1) as HTMLElement);
+    await user.click(expectPresent(screen.getAllByRole('button', { name: 'Resolve' }).at(-1)));
     await waitFor(async () => {
       const after = await store.comments?.list('doc');
       expect(after?.ok && after.value.find((each) => each.id === started?.id)?.state).toBe(

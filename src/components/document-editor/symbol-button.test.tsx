@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
 import { EditorStoreScope } from '../../../test/editor-store-scope.js';
+import { expectInstance } from '../../../test/narrowing.js';
 import { createEditorContext } from './editor-context.js';
 import { DEFAULT_EDITOR_LABELS } from './editor-labels.js';
 import { SymbolButton } from './symbol-button.js';
@@ -57,7 +58,7 @@ describe('SymbolButton', () => {
     await user.click(screen.getByRole('button', { name: 'Symbol' }));
     expect(await screen.findByRole('grid', { name: 'Symbol' })).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: 'Symbol' })).toContainElement(
-      document.activeElement as HTMLElement,
+      expectInstance(document.activeElement, HTMLElement),
     );
   });
 

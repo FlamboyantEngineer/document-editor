@@ -5,6 +5,7 @@ import { createRef, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
+import { expectPresent } from '../../../test/narrowing.js';
 import { createDocumentEditing } from '../../engine/index.js';
 import { readDocumentFile, type TemplateFile } from '../../model/index.js';
 import { DocumentEditor, type DocumentEditorProps } from './document-editor.js';
@@ -93,7 +94,7 @@ function startOf(state: EditorState, text: string): number {
 const IN_LINK = startOf(initial(ADDRESS), 'sheet');
 const AFTER_LINK = startOf(initial(ADDRESS), 'ow');
 
-const button = (name: string) => within(card() as HTMLElement).getByRole('button', { name });
+const button = (name: string) => within(expectPresent(card())).getByRole('button', { name });
 
 describe('the link card', () => {
   it('DOCE-EDITOR-4.33 shows the address of the link at the caret, not of a selection', async () => {
@@ -104,7 +105,7 @@ describe('the link card', () => {
     const shown = await waitFor(() => {
       const found = card();
       expect(found).toBeInTheDocument();
-      return found as HTMLElement;
+      return expectPresent(found);
     });
     expect(shown).toHaveTextContent(ADDRESS);
     select(IN_LINK, IN_LINK + 2);
@@ -133,7 +134,7 @@ describe('the link card', () => {
     const { select } = await setup({}, '#somewhere');
     select(IN_LINK);
     await waitFor(() => expect(card()).toBeInTheDocument());
-    expect(within(card() as HTMLElement).getByRole('button', { name: 'Open link' })).toBeDisabled();
+    expect(within(expectPresent(card())).getByRole('button', { name: 'Open link' })).toBeDisabled();
   });
 
   it('DOCE-EDITOR-4.33 takes focus on Alt+F10 and hides on Escape until the caret leaves the link', async () => {

@@ -5,6 +5,7 @@ import { Activity, createRef, StrictMode, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
 import { installEditorDom } from '../../../test/editor-dom.js';
+import { expectPresent } from '../../../test/narrowing.js';
 import { TEST_FONTS } from '../../../test/served-fonts.js';
 import { createDocumentEditing, type ShortcutOverrides } from '../../engine/index.js';
 import type { DocumentExport, ExportRequest, FeedbackTone, HostResult } from '../../host/index.js';
@@ -341,10 +342,10 @@ describe('File > Print', () => {
     const items = await screen.findAllByRole('menuitem');
     const entry = items.find((item) => item.textContent.startsWith('Print…'));
     expect(entry).toHaveTextContent(/Ctrl\+P/);
-    expect(items.indexOf(entry as HTMLElement)).toBeLessThan(
+    expect(items.indexOf(expectPresent(entry))).toBeLessThan(
       items.findIndex((item) => item.textContent.startsWith('Export')),
     );
-    await user.click(entry as HTMLElement);
+    await user.click(expectPresent(entry));
     await waitFor(() => expect(print.requests).toHaveLength(1));
     expect(await print.requests[0]?.snapshot({ title: 'Notes' })).toContain('<title>Notes</title>');
     print.end({ ok: true, value: undefined });

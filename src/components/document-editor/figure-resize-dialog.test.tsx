@@ -4,6 +4,7 @@ import { EditorState, NodeSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
+import { expectInstance } from '../../../test/narrowing.js';
 import { readDocumentFile, type StoredNode } from '../../model/index.js';
 import { DEFAULT_EDITOR_LABELS } from './editor-labels.js';
 import { FigureResizeDialog } from './figure-resize-dialog.js';
@@ -31,7 +32,8 @@ function figureView(attrs: Record<string, unknown> = {}) {
   return view;
 }
 
-const figureAttrs = (view: EditorView) => (view.state.selection as NodeSelection).node.attrs;
+const figureAttrs = (view: EditorView) =>
+  expectInstance(view.state.selection, NodeSelection).node.attrs;
 
 // Types a number into a field as one paste, then leaves it.
 async function setNumber(user: ReturnType<typeof userEvent.setup>, name: string, value: string) {

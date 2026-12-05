@@ -7,6 +7,7 @@ import { TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import type { HeadlessEditor } from '../../test/collab-fixtures.js';
 import { editingRoom, runOn } from '../../test/editing-room-fixtures.js';
+import { expectPresent } from '../../test/narrowing.js';
 import { paragraph, positionOf, suggestingState } from '../../test/suggesting.js';
 import type { JsonValue } from '../utils/value-guards.js';
 import { insertFootnote } from './footnotes.js';
@@ -65,7 +66,8 @@ describe('an entry left without its marker', () => {
     const shared = room.shared();
     // The join deletes only the paragraph's marker, so Ada's marker stays.
     expect(footnotesOf(shared)).toEqual({ markers: [0], entries: ['0=Ada note text'] });
-    for (const reader of room.readers) expect(reader.state.doc.eq(shared as Node)).toBe(true);
+    for (const reader of room.readers)
+      expect(reader.state.doc.eq(expectPresent(shared))).toBe(true);
   });
 });
 
@@ -87,13 +89,14 @@ function doubledMarker(): Node {
 describe('two markers left for one footnote', () => {
   it('DOCE-FOOTNOTES-1.9 keeps both as the footnote’s markers, with one entry, after a writer’s next change', () => {
     const room = editingRoom(doubledMarker(), ['ada', 'grace']);
-    const grace = room.readers[1] as HeadlessEditor;
+    const grace = expectPresent(room.readers[1]);
     expect(footnotesOf(room.shared())).toEqual({ markers: [0, 0], entries: ['0=Note'] });
     caretAt(grace, 'within');
     runOn(grace, splitBlock);
     room.settle();
     const shared = room.shared();
     expect(footnotesOf(shared)).toEqual({ markers: [0, 0], entries: ['0=Note'] });
-    for (const reader of room.readers) expect(reader.state.doc.eq(shared as Node)).toBe(true);
+    for (const reader of room.readers)
+      expect(reader.state.doc.eq(expectPresent(shared))).toBe(true);
   });
 });
