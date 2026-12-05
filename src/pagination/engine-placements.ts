@@ -8,6 +8,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { Plugin, type PluginKey, type Transaction } from 'prosemirror-state';
 import { AddMarkStep, RemoveMarkStep, ReplaceStep } from 'prosemirror-transform';
 import { Decoration, DecorationSet } from 'prosemirror-view';
+import { requireDefined } from '../utils/value-guards.js';
 import type { PagesTextEngine } from './text-engine-types.js';
 
 /** A plugin's decorations, with the engine and counts they were read at. */
@@ -77,7 +78,7 @@ function keepsPlaced(tr: Transaction, index: number, holds: (n: ProseMirrorNode)
     inline &&= node.isInline && !holds(node);
     return inline;
   });
-  const doc = tr.docs[index] as ProseMirrorNode;
+  const doc = requireDefined(tr.docs[index], 'tr.docs[index]');
   return inline && doc.resolve(from).parent.isTextblock && !holdsPlaced(doc, [from, to], holds);
 }
 

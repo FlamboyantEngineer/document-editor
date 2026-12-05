@@ -7,6 +7,7 @@ import type { Decoration, EditorView } from 'prosemirror-view';
 import type { ContentsDrawn } from '../layout-engine/blocks/types.js';
 import type { ContentsLabels } from '../model/contents/contents-labels.js';
 import type { CatalogEntry, ContentsListProperties, CustomProperties } from '../model/index.js';
+import { isElement } from '../utils/is-element.js';
 import { isNumber, isString } from '../utils/value-guards.js';
 import { chooseEntryWith } from './contents-keys.js';
 
@@ -291,7 +292,7 @@ export function copyRows(view: EditorView, event: ClipboardEvent): boolean {
   const selection = view.dom.ownerDocument.getSelection();
   const range = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
   const start = range?.startContainer;
-  const element = start?.nodeType === 1 ? (start as Element) : start?.parentElement;
+  const element = isElement(start) ? start : start?.parentElement;
   if (!range || range.collapsed || !element?.closest('.de-contents') || !event.clipboardData) {
     return false;
   }

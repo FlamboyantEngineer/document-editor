@@ -1,3 +1,4 @@
+import { requireDefined } from '../utils/value-guards.js';
 // A common subsequence of two lists, as the pairs of indexes it matches: the longest one when the
 // lists are short. The common start and end are matched first, so a small change in a long list
 // compares only its middle. A middle too long for a table of every pair of its items is matched by
@@ -35,13 +36,16 @@ function sharedEnds<T>(a: readonly T[], b: readonly T[]): [number, number] {
 function lengths<T>(a: readonly T[], b: readonly T[]): Int32Array[] {
   const table = Array.from({ length: a.length + 1 }, () => new Int32Array(b.length + 1));
   for (let i = a.length - 1; i >= 0; i -= 1) {
-    const row = table[i] as Int32Array;
-    const below = table[i + 1] as Int32Array;
+    const row = requireDefined(table[i], 'table[i]');
+    const below = requireDefined(table[i + 1], 'table[i + 1]');
     for (let j = b.length - 1; j >= 0; j -= 1) {
       row[j] =
         a[i] === b[j]
-          ? (below[j + 1] as number) + 1
-          : Math.max(below[j] as number, row[j + 1] as number);
+          ? requireDefined(below[j + 1], 'below[j + 1]') + 1
+          : Math.max(
+              requireDefined(below[j], 'below[j]'),
+              requireDefined(row[j + 1], 'row[j + 1]'),
+            );
     }
   }
   return table;

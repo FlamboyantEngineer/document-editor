@@ -2,7 +2,7 @@
 // names none inherits the host's base template. The host loads each template from its own store; the
 // one walk is driven by a synchronous or an asynchronous loader.
 
-import { isString } from '../../utils/value-guards.js';
+import { isString, requireDefined } from '../../utils/value-guards.js';
 import { cloneJson } from '../clone-json.js';
 import type {
   RegionSettings,
@@ -162,7 +162,7 @@ function* resolutionWalk(
   const chain: TemplateFile[] = [template];
   const visited = new Set([template.id]);
   for (;;) {
-    const last = chain.at(-1) as TemplateFile;
+    const last = requireDefined(chain.at(-1), 'chain.at(-1)');
     const base = options.baseTemplateId ?? null;
     const parentId = last.parent || (base && last.id !== base ? base : null);
     if (!parentId || visited.has(parentId)) break;
@@ -171,10 +171,13 @@ function* resolutionWalk(
     if (!isTemplate(parent)) break;
     chain.push(parent);
   }
-  return chain.reduceRight<TemplateFile | null>(
-    (inherited, entry) => mergeTemplateFiles(inherited, entry),
-    null,
-  ) as TemplateFile;
+  return requireDefined(
+    chain.reduceRight<TemplateFile | null>(
+      (inherited, entry) => mergeTemplateFiles(inherited, entry),
+      null,
+    ),
+    'chain.reduceRight<TemplateFile | null>( (inherited, entry...',
+  );
 }
 
 /**

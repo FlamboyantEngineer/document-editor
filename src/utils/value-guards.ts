@@ -37,3 +37,12 @@ export type JsonValue =
 /** Whether a value is absent: `null` or `undefined`. */
 export const isMissing = <T>(value: T | null | undefined): value is null | undefined =>
   value === null || value === undefined;
+
+/**
+ * Gives back a value the caller's invariant says is there, such as an entry at an index it just
+ * counted, and throws, naming the value, when the invariant does not hold.
+ */
+export function requireDefined<T>(value: T, name: string): NonNullable<T> {
+  if (value === null || value === undefined) throw new Error(`Expected ${name} to be defined.`);
+  return value;
+}

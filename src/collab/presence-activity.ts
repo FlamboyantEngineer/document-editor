@@ -8,6 +8,7 @@ import { AddMarkStep, RemoveMarkStep, type Step } from 'prosemirror-transform';
 import type { EditorView } from 'prosemirror-view';
 import type { PresenceActivity } from '../engine/presence.js';
 import { suggestionsKey } from '../engine/suggestions.js';
+import { nodeOf } from '../utils/is-element.js';
 
 const COMMENT_MARK = 'comment_highlight';
 
@@ -61,7 +62,7 @@ export function followReader(
   // Over the editor: its content, or the margins and gaps around its pages.
   const scroll = (event: Event) => {
     const root = view.dom.closest('.de-document-editor') ?? view.dom;
-    if (isReader(event) && root.contains(event.target as Node | null)) onScroll();
+    if (isReader(event) && root.contains(nodeOf(event.target))) onScroll();
   };
   for (const type of PLACING) view.dom.addEventListener(type, place, { capture: true });
   for (const type of SCROLLING) {

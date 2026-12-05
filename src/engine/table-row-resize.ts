@@ -6,6 +6,7 @@ import { type EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import { cellAround, TableMap } from 'prosemirror-tables';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import { rowBoxOf } from '../pagination/object-boxes.js';
+import { elementOf } from '../utils/is-element.js';
 import {
   type BorderState,
   forgetBorderOnScroll,
@@ -46,7 +47,7 @@ function cellAbove(view: EditorView, below: number, element: Element): number {
  * pointer is near its bottom, or the cell above it in the same table when it is near its top.
  */
 function rowBorderAt(view: EditorView, event: MouseEvent): number {
-  const target = (event.target as Element | null)?.closest?.('td, th');
+  const target = elementOf(event.target)?.closest?.('td, th');
   if (!target || !view.dom.contains(target)) return -1;
   const { top, bottom } = target.getBoundingClientRect();
   const cell = cellOfElement(view, target);

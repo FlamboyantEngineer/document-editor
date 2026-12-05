@@ -24,7 +24,7 @@ import {
   type NamedColumns,
   namedColumns,
 } from '../model/table-columns.js';
-import { isString } from '../utils/value-guards.js';
+import { isString, requireDefined } from '../utils/value-guards.js';
 import { markContributors } from './provenance.js';
 import { attributeSplits } from './split-authorship.js';
 
@@ -171,7 +171,7 @@ function nameColumns(tr: Transform, newId: (() => string) | undefined): boolean 
     return true;
   });
   for (const { pos, change } of named) {
-    const held = columnsOf(tr.doc.nodeAt(pos) as ProseMirrorNode);
+    const held = columnsOf(requireDefined(tr.doc.nodeAt(pos), 'tr.doc.nodeAt(pos)'));
     if (Object.keys(columnChanges(held, change.columns)).length > 0)
       tr.setNodeAttribute(pos, COLUMNS_ATTR, change.columns);
     for (const cell of change.cells)

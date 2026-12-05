@@ -11,7 +11,7 @@ import type { DeltaBuilderAny } from 'lib0/delta';
 import { Fragment, type Node, type Schema } from 'prosemirror-model';
 import { columnOfCell } from '../model/table-columns.js';
 import { diffFragments } from '../utils/fragment-diff.js';
-import { isString } from '../utils/value-guards.js';
+import { isString, requireDefined } from '../utils/value-guards.js';
 import { type AnyDelta, deltaToNode, nodeToDelta } from './delta.js';
 import { mergedCell, type ReadBlock, readBlocks } from './table-read.js';
 
@@ -108,7 +108,7 @@ function cutParts(read: ReadBlock, block: Node): Node[] {
     at += part.size;
     const moved =
       !diff || at <= diff.start ? at : at >= diff.endA ? at + diff.endB - diff.endA : diff.start;
-    cuts.push(Math.max(cuts.at(-1) as number, moved));
+    cuts.push(Math.max(requireDefined(cuts.at(-1), 'cuts.at(-1)'), moved));
   }
   cuts.push(block.content.size);
   return read.parts.map((_, index) =>
@@ -147,7 +147,7 @@ function sharedOutChange(
       return;
     }
     cutParts(owner, own).forEach((piece, index) => {
-      const cell = owner.parts[index]?.cell as number;
+      const cell = requireDefined(owner.parts[index]?.cell, 'owner.parts[index]?.cell');
       parts[cell]?.push(piece);
       current = Math.max(current, cell);
     });
@@ -156,7 +156,7 @@ function sharedOutChange(
   return nodes.map((node, index) => {
     const attrs = index === 0 ? changedAttrs(a, b, node.attrs) : node.attrs;
     const content = readCells.has(index) ? Fragment.fromArray(parts[index] ?? []) : node.content;
-    const shared = cells[index] as Type;
+    const shared = requireDefined(cells[index], 'cells[index]');
     return change(node, node.type.create(attrs, content, node.marks), { shared });
   });
 }
@@ -176,18 +176,18 @@ function columnEdit(
     change,
   }: { room: ReturnType<typeof roomCells>; edits: RowEdits['edits']; change: CellChange },
 ): void {
-  const cells = held.map((at) => room.cells[at] as Type);
+  const cells = held.map((at) => requireDefined(room.cells[at], 'room.cells[at]'));
   if (cells.length > 1) {
     const { schema } = cell.node.type;
     sharedOutChange(schema, { a: was.node, b: cell.node, cells }, change).forEach((each, index) =>
-      edits.set(held[index] as number, each),
+      edits.set(requireDefined(held[index], 'held[index]'), each),
     );
     return;
   }
   // A merged cell's content is not where the editor's steps placed it.
-  const shared = cells[0] as Type;
+  const shared = requireDefined(cells[0], 'cells[0]');
   const at = was.merged || cell.merged ? { shared } : { shared, atA: was.index, atB: cell.index };
-  edits.set(held[0] as number, change(was.node, cell.node, at));
+  edits.set(requireDefined(held[0], 'held[0]'), change(was.node, cell.node, at));
 }
 
 // The edits a row's change makes on the room's row, by column.
@@ -210,7 +210,7 @@ function rowEdits(
       if (was && held.length) columnEdit({ was, cell, held }, { room, edits, change });
       else inserts.set(place, [...(inserts.get(place) ?? []), nodeToDelta(cell.node)]);
     }
-    if (held.length) place = Math.max(place, (held.at(-1) as number) + 1);
+    if (held.length) place = Math.max(place, requireDefined(held.at(-1), 'held.at(-1)') + 1);
   }
   return { edits, inserts };
 }

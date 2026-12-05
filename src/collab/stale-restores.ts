@@ -21,7 +21,7 @@ import {
   Type,
 } from '@y/y';
 import { create as createDelta, type DeltaBuilderAny } from 'lib0/delta';
-import { isString } from '../utils/value-guards.js';
+import { isString, requireDefined } from '../utils/value-guards.js';
 
 export type Item = InstanceType<typeof YItem>;
 
@@ -185,7 +185,7 @@ function runAfter(
   let units = 0;
   let passesRemoved = false;
   for (let index = at + 1; index < order.items.length; index += 1) {
-    const item = order.items[index] as Item;
+    const item = requireDefined(order.items[index], 'order.items[index]');
     if (formatOf(item)?.key === key) {
       if (!item.deleted) break;
       if (removed(item)) passesRemoved = true;
@@ -200,7 +200,7 @@ function insertedRun(doc: Doc, marker: Item, order: Order): { value: unknown } |
   const key = formatOf(marker)?.key;
   const openers = openersOf(doc, marker, order);
   if (!openers?.some((opener) => formatOf(opener)?.key === key)) return null;
-  const first = order.index.get(openers[0] as Item);
+  const first = order.index.get(requireDefined(openers[0], 'openers[0]'));
   return first === undefined || key === undefined
     ? null
     : { value: valueBefore(order, first, key) };
@@ -215,7 +215,7 @@ function removedRun(
   { format, removed }: { format: Format; removed: (item: Item) => boolean },
 ): { value: unknown } | null {
   for (let index = at - 1; index >= 0; index -= 1) {
-    const item = order.items[index] as Item;
+    const item = requireDefined(order.items[index], 'order.items[index]');
     const each = formatOf(item);
     if (each?.key !== format.key || !sameValue(each.value, format.value)) continue;
     if (!item.deleted) return null;
@@ -270,7 +270,8 @@ export function runOf(marker: Item): { from: number; to: number } | null {
   const at = order.index.get(marker);
   if (at === undefined) return null;
   let from = 0;
-  for (let index = 0; index < at; index += 1) from += unitsOf(order.items[index] as Item);
+  for (let index = 0; index < at; index += 1)
+    from += unitsOf(requireDefined(order.items[index], 'order.items[index]'));
   return { from, to: from + runAfter(order, at, { key: format.key, removed: () => false }).units };
 }
 

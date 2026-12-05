@@ -6,6 +6,7 @@
 
 import type { Type } from '@y/y';
 import type { Fragment, Node, Schema } from 'prosemirror-model';
+import { requireDefined } from '../utils/value-guards.js';
 import { flowBlocksOf } from './flow.js';
 import { readOncePerNode } from './node-readings.js';
 import { isWrapper, MARKER } from './room-layout.js';
@@ -97,7 +98,7 @@ export function blockAt(
   let found: Placed | null = null;
   while (low <= high) {
     const middle = (low + high) >> 1;
-    const block = blocks[middle] as Placed;
+    const block = requireDefined(blocks[middle], 'blocks[middle]');
     const starts = inserting ? block.start < unit : block.start <= unit;
     if (starts) {
       found = block;

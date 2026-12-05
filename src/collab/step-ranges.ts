@@ -4,6 +4,7 @@
 
 import type { Node } from 'prosemirror-model';
 import type { Step } from 'prosemirror-transform';
+import { requireDefined } from '../utils/value-guards.js';
 
 /** A range the steps replaced: `fromA`–`toA` before them, `fromB`–`toB` after them. */
 export interface ChangedRange {
@@ -39,8 +40,11 @@ function addStep(ranges: readonly ChangedRange[], step: readonly StepRange[], ma
   const merged: ChangedRange[] = [];
   let index = 0;
   for (const added of step) {
-    while (index < ranges.length && (ranges[index] as ChangedRange).toB < added.from) {
-      const kept = ranges[index] as ChangedRange;
+    while (
+      index < ranges.length &&
+      requireDefined(ranges[index], 'ranges[index]').toB < added.from
+    ) {
+      const kept = requireDefined(ranges[index], 'ranges[index]');
       merged.push({ ...kept, fromB: stepMap.map(kept.fromB, -1), toB: stepMap.map(kept.toB, 1) });
       index += 1;
     }
@@ -57,8 +61,11 @@ function addStep(ranges: readonly ChangedRange[], step: readonly StepRange[], ma
         toAfter = previous.toB;
       }
     }
-    while (index < ranges.length && (ranges[index] as ChangedRange).fromB <= added.to) {
-      const joined = ranges[index] as ChangedRange;
+    while (
+      index < ranges.length &&
+      requireDefined(ranges[index], 'ranges[index]').fromB <= added.to
+    ) {
+      const joined = requireDefined(ranges[index], 'ranges[index]');
       fromA = Math.min(fromA, joined.fromA);
       if (joined.fromB < added.from) fromAfter = stepMap.map(joined.fromB, -1);
       if (joined.toB > added.to) {
@@ -70,7 +77,7 @@ function addStep(ranges: readonly ChangedRange[], step: readonly StepRange[], ma
     merged.push({ fromA, toA, fromB: fromAfter, toB: toAfter });
   }
   for (; index < ranges.length; index += 1) {
-    const kept = ranges[index] as ChangedRange;
+    const kept = requireDefined(ranges[index], 'ranges[index]');
     merged.push({ ...kept, fromB: stepMap.map(kept.fromB, -1), toB: stepMap.map(kept.toB, 1) });
   }
   return merged;

@@ -67,7 +67,7 @@ export interface ScriptPreviewViews {
 }
 
 // The plugins that draw node views which every editor's layout adds itself, the preview's too.
-const LAYOUT_DRAWN = new Set<PluginKey>([contentsKey]);
+const LAYOUT_DRAWN = new Set<PluginKey | undefined>([contentsKey]);
 
 /**
  * The plugins of an editor's state that draw node views, for a preview drawn as it draws, but for
@@ -75,7 +75,7 @@ const LAYOUT_DRAWN = new Set<PluginKey>([contentsKey]);
  */
 export function drawingPlugins(state: EditorState): Plugin[] {
   return state.plugins.filter(
-    (plugin) => plugin.props.nodeViews && !LAYOUT_DRAWN.has(plugin.spec.key as PluginKey),
+    (plugin) => plugin.props.nodeViews && !LAYOUT_DRAWN.has(plugin.spec.key),
   );
 }
 

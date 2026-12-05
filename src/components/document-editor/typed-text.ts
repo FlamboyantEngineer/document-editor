@@ -7,6 +7,7 @@
 
 import type { EditorProps, EditorView } from 'prosemirror-view';
 import { readDomSelection } from '../../utils/dom-selection.js';
+import { isElement, nodeOf } from '../../utils/is-element.js';
 
 // The controls a host's node view may draw that take typing of their own.
 const CONTROLS = 'input, textarea, select, [contenteditable]';
@@ -17,8 +18,8 @@ const CONTROLS = 'input, textarea, select, [contenteditable]';
  */
 export function ownControlOf(target: EventTarget | null, root: HTMLElement): Element | null {
   // Read by node type, which holds for nodes of any window.
-  const node = target as Node | null;
-  const element = node?.nodeType === 1 ? (node as Element) : (node?.parentElement ?? null);
+  const node = nodeOf(target);
+  const element = isElement(node) ? node : (node?.parentElement ?? null);
   const control = element?.closest(CONTROLS);
   if (!control || control === root || !root.contains(control)) return null;
   return control.getAttribute('contenteditable') === 'false' ? null : control;

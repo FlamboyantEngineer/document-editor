@@ -7,7 +7,7 @@
 
 import { $deleteAttrOp, $setAttrOp, create as createDelta, type DeltaBuilderAny } from 'lib0/delta';
 import { type Fragment, Mark, type Node } from 'prosemirror-model';
-import { isString } from '../utils/value-guards.js';
+import { isString, requireDefined } from '../utils/value-guards.js';
 import {
   type AnyDelta,
   flowAttrs,
@@ -266,7 +266,11 @@ function appendMatched(
   };
   for (const [x, y] of pairs) {
     gap(x, y);
-    appendKept(change, { a: a[x] as Token, b: b[y] as Token, differ });
+    appendKept(change, {
+      a: requireDefined(a[x], 'a[x]'),
+      b: requireDefined(b[y], 'b[y]'),
+      differ,
+    });
     atA = x + 1;
     atB = y + 1;
   }
@@ -288,10 +292,13 @@ function appendPaired(
   differ: FlowDiffer,
 ): boolean {
   const { a, b } = runs;
-  if (a.length !== b.length || a.some((entry, index) => !sameBlock(entry, b[index] as Entry)))
+  if (
+    a.length !== b.length ||
+    a.some((entry, index) => !sameBlock(entry, requireDefined(b[index], 'b[index]')))
+  )
     return false;
   a.forEach((one, index) => {
-    const other = b[index] as Entry;
+    const other = requireDefined(b[index], 'b[index]');
     if (sameEntry(one, other)) change.retain(unitsOf(one));
     else if (!one.node.isTextblock) appendBlock(change, { a: one, b: other, differ });
     else {
@@ -316,13 +323,24 @@ export function appendFlowChange(
   const b = entriesOf(contents.b, [], { wrappers: [], key: '', pos: 0 });
   let start = 0;
   let units = 0;
-  while (start < a.length && start < b.length && sameEntry(a[start] as Entry, b[start] as Entry)) {
-    units += unitsOf(a[start] as Entry);
+  while (
+    start < a.length &&
+    start < b.length &&
+    sameEntry(requireDefined(a[start], 'a[start]'), requireDefined(b[start], 'b[start]'))
+  ) {
+    units += unitsOf(requireDefined(a[start], 'a[start]'));
     start += 1;
   }
   let endA = a.length;
   let endB = b.length;
-  while (endA > start && endB > start && sameEntry(a[endA - 1] as Entry, b[endB - 1] as Entry)) {
+  while (
+    endA > start &&
+    endB > start &&
+    sameEntry(
+      requireDefined(a[endA - 1], 'a[endA - 1]'),
+      requireDefined(b[endB - 1], 'b[endB - 1]'),
+    )
+  ) {
     endA -= 1;
     endB -= 1;
   }

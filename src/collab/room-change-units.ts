@@ -3,7 +3,7 @@
 // one text, as when deciding a suggested split joins two blocks' text into one.
 
 import { Mark, type Node } from 'prosemirror-model';
-import { isString } from '../utils/value-guards.js';
+import { isString, requireDefined } from '../utils/value-guards.js';
 import { storedInline } from './room-change-footnotes.js';
 
 /** One character of text, one inline node, or the start of a text block. */
@@ -81,9 +81,15 @@ function isEqualUnit(a: Unit, b: Unit): boolean {
 /** How many items match at the start of both lists, and then at their ends. */
 export function commonEnds<T>(a: readonly T[], b: readonly T[], same: (x: T, y: T) => boolean) {
   let start = 0;
-  while (start < a.length && start < b.length && same(a[start] as T, b[start] as T)) start += 1;
+  while (
+    start < a.length &&
+    start < b.length &&
+    same(requireDefined(a[start], 'a[start]'), requireDefined(b[start], 'b[start]'))
+  )
+    start += 1;
   let end = 0;
-  const left = (list: readonly T[]) => list[list.length - 1 - end] as T;
+  const left = (list: readonly T[]) =>
+    requireDefined(list[list.length - 1 - end], 'list[list.length - 1 - end]');
   while (end < a.length - start && end < b.length - start && same(left(a), left(b))) end += 1;
   return { start, end };
 }
@@ -114,8 +120,8 @@ function costTable([gone, come]: Runs, costs: UnitCosts, band: number) {
   const leave = (i: number, j: number) => at(i + 1, j) + (goneCost[i] ?? 0);
   const take = (i: number, j: number) => at(i, j + 1) + (comeCost[j] ?? 0);
   const keep = (i: number, j: number) => {
-    const a = gone[i] as Unit;
-    const b = come[j] as Unit;
+    const a = requireDefined(gone[i], 'gone[i]');
+    const b = requireDefined(come[j], 'come[j]');
     return isSameUnit(a, b) ? costs.kept(a, b) + at(i + 1, j + 1) : Infinity;
   };
   for (let i = gone.length; i >= 0; i -= 1)
@@ -143,11 +149,11 @@ function alignMiddle(runs: Runs, costs: UnitCosts, band: number): Alignment {
   let j = 0;
   while (i < gone.length && j < come.length) {
     if (keep(i, j) === at(i, j)) {
-      pairs.push([gone[i] as Unit, come[j] as Unit]);
+      pairs.push([requireDefined(gone[i], 'gone[i]'), requireDefined(come[j], 'come[j]')]);
       i += 1;
       j += 1;
-    } else if (leave(i, j) === at(i, j)) left.push(gone[i++] as Unit);
-    else right.push(come[j++] as Unit);
+    } else if (leave(i, j) === at(i, j)) left.push(requireDefined(gone[i++], 'gone[i++]'));
+    else right.push(requireDefined(come[j++], 'come[j++]'));
   }
   return { pairs, gone: [...left, ...gone.slice(i)], come: [...right, ...come.slice(j)] };
 }
@@ -185,7 +191,11 @@ function alignByScript(
       const from = fromDiagonal(at, d, k);
       let x = at(from) + (from === k - 1 ? 1 : 0);
       let y = x - k;
-      while (x < n && y < m && same(gone[x] as Unit, come[y] as Unit)) {
+      while (
+        x < n &&
+        y < m &&
+        same(requireDefined(gone[x], 'gone[x]'), requireDefined(come[y], 'come[y]'))
+      ) {
         x += 1;
         y += 1;
       }
@@ -209,17 +219,17 @@ function scriptOf(
   let y = come.length;
   for (let d = rounds.length - 1; d >= 0; d -= 1) {
     const k = x - y;
-    const from = d === 0 ? 0 : fromDiagonal(rounds[d] as Reach, d, k);
-    const fromX = d === 0 ? 0 : (rounds[d] as Reach)(from);
+    const from = d === 0 ? 0 : fromDiagonal(requireDefined(rounds[d], 'rounds[d]'), d, k);
+    const fromX = d === 0 ? 0 : requireDefined(rounds[d], 'rounds[d]')(from);
     const startX = d > 0 && from === k - 1 ? fromX + 1 : fromX;
     while (x > startX) {
       x -= 1;
       y -= 1;
-      pairs.push([gone[x] as Unit, come[y] as Unit]);
+      pairs.push([requireDefined(gone[x], 'gone[x]'), requireDefined(come[y], 'come[y]')]);
     }
     if (d === 0) break;
-    if (from === k - 1) left.push(gone[fromX] as Unit);
-    else right.push(come[fromX - from] as Unit);
+    if (from === k - 1) left.push(requireDefined(gone[fromX], 'gone[fromX]'));
+    else right.push(requireDefined(come[fromX - from], 'come[fromX - from]'));
     x = fromX;
     y = fromX - from;
   }

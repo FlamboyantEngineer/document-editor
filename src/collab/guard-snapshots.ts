@@ -1,14 +1,9 @@
 import type { Doc, Transaction, Type, YEvent } from '@y/y';
 import type { Node, Schema } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
-import type { JsonValue } from '../utils/value-guards.js';
+import { type JsonValue, requireDefined } from '../utils/value-guards.js';
 import { type AnyDelta, readContent } from './delta.js';
-import {
-  captureGuardAnchors,
-  createGuardAnchorCache,
-  type GuardAnchor,
-  type GuardAnchorCache,
-} from './guard-anchors.js';
+import { captureGuardAnchors, createGuardAnchorCache, type GuardAnchor } from './guard-anchors.js';
 import { checkReading } from './guard-check.js';
 import { guardPositionsOf } from './guard-kept-positions.js';
 import type { GuardPositions } from './guard-positions.js';
@@ -124,7 +119,7 @@ export function watchGuardSnapshots(
     before: (transaction: Transaction) => before.get(transaction),
     /** The positions of a reading of a scope in its shared content as it now is. */
     positions: (scope: RoomScope, reading: Node): GuardPositions =>
-      guardPositionsOf(scope.content, reading, caches.get(scope) as GuardAnchorCache),
+      guardPositionsOf(scope.content, reading, requireDefined(caches.get(scope), 'its cache')),
     content: (scope: RoomScope) =>
       invalid.has(scope) ? undefined : repaired(scope, content.get(scope)),
     /** The reading fitted to the schema of a change the strict replay refused, if one could be. */

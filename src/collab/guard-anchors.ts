@@ -77,7 +77,7 @@ function endAssociation(content: Node, suggestion: Suggestion): number {
  * the suggestions whose marks each textblock of that capture held; and the positions of the last
  * reading placed in the shared content, while the shared content stays as it was.
  */
-export interface GuardAnchorCache {
+interface GuardAnchorCache {
   readonly anchors: Map<string, { readonly block: Node; readonly anchor: GuardAnchor }>;
   blocks: Map<Node, readonly string[]>;
   positions: KeptGuardPositions;

@@ -7,7 +7,7 @@
 // that two changes made cross are cut: a cell spans no column another cell of its row starts in,
 // and a cell of a later row takes its place from a cell above that spans down to it.
 
-import { Fragment, type Node, type NodeType } from 'prosemirror-model';
+import { Fragment, type Node } from 'prosemirror-model';
 import { derivedId } from '../model/element-id.js';
 import {
   columnOfCell,
@@ -15,6 +15,7 @@ import {
   readCellId,
   type TableColumns,
 } from '../model/table-columns.js';
+import { requireDefined } from '../utils/value-guards.js';
 import { MARKER } from './room-layout.js';
 
 /** The cells a row holds in one column, and the rows and columns they span as read. */
@@ -65,13 +66,13 @@ function coveredSlots(placed: readonly Map<number, Placement>[], width: number) 
   const cut = (above: Placement, row: number) => {
     for (let at = row; at < above.row + above.rowspan; at += 1)
       for (let column = above.column; column < above.column + above.colspan; column += 1)
-        if (owners[at]?.[column] === above) (owners[at] as (Placement | null)[])[column] = null;
+        if (owners[at]?.[column] === above) requireDefined(owners[at], 'owners[at]')[column] = null;
     above.rowspan = row - above.row;
   };
   placed.forEach((byColumn, row) => {
     const starts = [...byColumn.keys()].sort((a, b) => a - b);
     starts.forEach((column, index) => {
-      const placement = byColumn.get(column) as Placement;
+      const placement = requireDefined(byColumn.get(column), 'byColumn.get(column)');
       const next = starts[index + 1] ?? width;
       placement.colspan = Math.min(placement.colspan, next - column);
       placement.rowspan = Math.min(placement.rowspan, placed.length - row);
@@ -81,7 +82,7 @@ function coveredSlots(placed: readonly Map<number, Placement>[], width: number) 
       }
       for (let at = row; at < row + placement.rowspan; at += 1)
         for (let each = column; each < column + placement.colspan; each += 1)
-          (owners[at] as (Placement | null)[])[each] = placement;
+          requireDefined(owners[at], 'owners[at]')[each] = placement;
     });
   });
   return owners;
@@ -212,7 +213,10 @@ function emptyCell(row: Node, { id, width }: { id: string; width: unknown }): No
   const schema = row.type.schema;
   const headers =
     row.childCount > 0 && row.children.every((cell) => cell.type.name === 'table_header');
-  const type = (headers ? schema.nodes['table_header'] : schema.nodes['table_cell']) as NodeType;
+  const type = requireDefined(
+    headers ? schema.nodes['table_header'] : schema.nodes['table_cell'],
+    '(headers ? schema.nodes["table_header"] : schema.nodes["t...',
+  );
   const rowId = String(row.attrs.dataId ?? '');
   const cellId = readCellId(rowId, id);
   const paragraph = schema.nodes['paragraph']?.create({ dataId: derivedId(`${cellId}:${MARKER}`) });
@@ -231,7 +235,7 @@ export function readTableRows(columns: TableColumns, rows: readonly Node[]): Nod
     const cells: Node[] = [];
     owners[at]?.forEach((owner, column) => {
       if (owner === null) {
-        const id = order[column] as string;
+        const id = requireDefined(order[column], 'order[column]');
         const cell = emptyCell(row, { id, width: widthOf(owners, column) });
         if (cell) cells.push(cell);
       } else if (owner.row === at && owner.column === column) cells.push(placedCell(owner));

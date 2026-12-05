@@ -12,10 +12,11 @@ import {
   type Transaction,
 } from 'prosemirror-state';
 import type { EditorProps } from 'prosemirror-view';
+import { isCaptionNode } from '../model/schema/caption-content.js';
+import { elementOf } from '../utils/is-element.js';
+import { captionedAt, captionNodeAt } from './captions.js';
 
 type ClickOn = Parameters<NonNullable<EditorProps['handleClickOn']>>;
-import { isCaptionNode } from '../model/schema/caption-content.js';
-import { captionedAt, captionNodeAt } from './captions.js';
 
 /** The caption holding the selection, with its position, or null. */
 function captionAtSelection(state: EditorState): { pos: number; node: ProseMirrorNode } | null {
@@ -71,7 +72,7 @@ export const selectAllInCaption: Command = (state, dispatch) => {
 
 /** A press on a figure's image selects the figure, which its caption's text would otherwise take. */
 export function selectFigureOnImage(...[view, , node, nodePos, event]: ClickOn): boolean {
-  const target = event.target as Element | null;
+  const target = elementOf(event.target);
   if (node.type.name !== 'figure' || target?.nodeName !== 'IMG') return false;
   view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, nodePos)));
   return true;

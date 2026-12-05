@@ -6,7 +6,7 @@
 // every reader, every unit stays where it is, and nothing is written.
 
 import type { NodeType, Schema } from 'prosemirror-model';
-import { isString } from '../utils/value-guards.js';
+import { isString, requireDefined } from '../utils/value-guards.js';
 import type { Wrapper } from './room-layout.js';
 
 /** A block of a flow as the wrappers see it: the wrappers it names and its type. */
@@ -27,7 +27,8 @@ function sharedDepth(before: readonly Wrapper[], wrappers: readonly Wrapper[]): 
   while (
     depth < before.length &&
     depth < wrappers.length &&
-    wrapperKey(before[depth] as Wrapper) === wrapperKey(wrappers[depth] as Wrapper)
+    wrapperKey(requireDefined(before[depth], 'before[depth]')) ===
+      wrapperKey(requireDefined(wrappers[depth], 'wrappers[depth]'))
   )
     depth += 1;
   return depth;
@@ -65,7 +66,10 @@ function placed(schema: Schema, block: WrappedBlock, before: readonly Wrapper[])
     const opened = sharedDepth(before, wrappers);
     const depth = misfit(schema, { wrappers, type }, opened);
     if (depth < 0) return { wrappers, type };
-    const holder = schema.nodes[(wrappers[depth] as Wrapper).type] as NodeType;
+    const holder = requireDefined(
+      schema.nodes[(wrappers[depth] as Wrapper).type],
+      'schema.nodes[(wrappers[depth] as Wrapper).type]',
+    );
     const fallback = holder.contentMatch.defaultType;
     if (depth + 1 < wrappers.length) wrappers = wrappers.slice(0, depth + 1);
     else if (depth >= opened && type.isTextblock && fallback?.isTextblock && type !== fallback)

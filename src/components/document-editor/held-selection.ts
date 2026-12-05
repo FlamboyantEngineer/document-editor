@@ -5,6 +5,7 @@
 import { type EditorState, NodeSelection } from 'prosemirror-state';
 import type { Decoration } from 'prosemirror-view';
 import { type FocusEvent, useMemo, useState } from 'react';
+import { elementOf } from '../../utils/is-element.js';
 import { viewOnlyInline, viewOnlyWidget } from '../../utils/view-only-decorations.js';
 
 /** The hook class of the text a held selection covers. */
@@ -39,7 +40,7 @@ export function heldSelectionDecorations(state: EditorState): Decoration[] {
 
 // The document's editable root an event's element is, or null.
 const editableRoot = (target: EventTarget | null): Element | null => {
-  const element = target as Element | null;
+  const element = elementOf(target);
   if (element?.getAttribute('contenteditable') !== 'true') return null;
   return element.parentElement?.closest('[contenteditable="true"]') ? null : element;
 };

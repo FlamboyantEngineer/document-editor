@@ -18,7 +18,7 @@ import {
   type RetainOp,
 } from 'lib0/delta';
 import { type Fragment, type Node, type Schema, Slice } from 'prosemirror-model';
-import { isString } from '../utils/value-guards.js';
+import { isString, requireDefined } from '../utils/value-guards.js';
 import { type AnyDelta, flowContentOf, nodeToDelta } from './delta.js';
 import {
   blockAt,
@@ -149,13 +149,16 @@ function splitRetain(
   let unit = at.unit;
   const end = at.unit + at.count;
   while (unit < end) {
-    const block = blockAt(blocks, unit, false) as Placed;
+    const block = requireDefined(blockAt(blocks, unit, false), 'blockAt(blocks, unit, false)');
     const from = inlineOffset(block, unit) < 0 ? unit + 1 : unit;
     const to = Math.min(end, block.start + block.units);
     if (to > from) {
-      const part = createDelta()
-        .retain(to - from, format)
-        .done().children.start as ChildOp;
+      const part = requireDefined(
+        createDelta()
+          .retain(to - from, format)
+          .done().children.start,
+        'createDelta() .retain(to - from, format) .done().children...',
+      );
       at.touch(block, from, part);
     }
     unit = to;

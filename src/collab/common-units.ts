@@ -18,7 +18,11 @@ export function tableMatches(
   if ((a.length + 1) * columns > MAX_CELLS) return null;
   // The length of the longest common subsequence of the two runs' ends from each pair of indexes.
   const table = new Uint32Array((a.length + 1) * columns);
-  const at = (x: number, y: number): number => table[x * columns + y] as number;
+  const at = (x: number, y: number): number => {
+    const length = table[x * columns + y];
+    if (length === undefined) throw new RangeError(`Cell ${x}, ${y} is out of the table.`);
+    return length;
+  };
   for (let x = a.length - 1; x >= 0; x -= 1)
     for (let y = b.length - 1; y >= 0; y -= 1)
       table[x * columns + y] =

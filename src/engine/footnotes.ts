@@ -12,7 +12,7 @@ import {
   type Transaction,
 } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
-import { isElement } from '../utils/is-element.js';
+import { elementOf, isElement } from '../utils/is-element.js';
 import type { Writable } from '../utils/writable.js';
 import { createElementId } from './element-ids.js';
 import {
@@ -192,10 +192,6 @@ export function deleteFootnote(id: string): Command {
     return true;
   };
 }
-
-// The element an event happened on, from any window, or null.
-const elementOf = (target: EventTarget | null): Element | null =>
-  target && (target as Node).nodeType === 1 ? (target as Element) : null;
 
 // Where the reader arrived, followed through layout and remote changes, and forgotten once the
 // writer moves on or edits.

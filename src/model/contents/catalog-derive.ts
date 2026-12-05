@@ -6,6 +6,7 @@
 
 import type { Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
 import { type Mapping, ReplaceStep, type Step } from 'prosemirror-transform';
+import { requireDefined } from '../../utils/value-guards.js';
 import { CAPTION_HOLDER_TYPES } from '../schema/caption-content.js';
 import {
   type CatalogEntry,
@@ -95,7 +96,7 @@ function retexted(
       continue;
     }
     if (kind.unique || kind.sort || kind.include?.(block) === false) return false;
-    const entry = entries[index] as CatalogEntry;
+    const entry = requireDefined(entries[index], 'entries[index]');
     const next = nodeEntry([key, kind], [block, pos, entry.number], entry.page);
     if (next.level !== entry.level) return false;
     entries[index] = next;

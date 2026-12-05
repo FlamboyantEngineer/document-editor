@@ -16,6 +16,7 @@ import {
   type Transaction,
 } from 'prosemirror-state';
 import type { EditorProps, EditorView } from 'prosemirror-view';
+import { isElement, nodeOf } from '../utils/is-element.js';
 import { inlineCommandSelection } from './inline-command-selection.js';
 import { matchesShortcut, shortcutsOf } from './shortcuts.js';
 
@@ -214,8 +215,8 @@ export function cancelMath(key: PluginKey<MathInputState>): Command {
 // A double click on math edits it in place, while the view is editable. It is read from the
 // double click itself, once the presses are over, so the field it shows keeps focus.
 function editClicked(key: PluginKey<MathInputState>, view: EditorView, event: MouseEvent) {
-  const target = event.target as Node | null;
-  const math = target?.nodeType === 1 ? (target as Element).closest('.de-math') : null;
+  const target = nodeOf(event.target);
+  const math = isElement(target) ? target.closest('.de-math') : null;
   if (!math || !view.editable || !view.dom.contains(math)) return false;
   const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
   const pos = at

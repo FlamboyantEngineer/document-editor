@@ -4,6 +4,7 @@
 
 import { create as createDelta } from 'lib0/delta';
 import type { Fragment, Mark, Node } from 'prosemirror-model';
+import { requireDefined } from '../utils/value-guards.js';
 import { type AnyDelta, contentToDelta, formatChange } from './delta.js';
 import { matchUnits } from './kept-text.js';
 
@@ -77,7 +78,7 @@ function withoutHeldDeletions(
 ): [number, number][] {
   if (!held) return pairs;
   return pairs.filter(([x, y]) =>
-    addedParts(a[x] as MatchUnit, b[y] as MatchUnit).every(
+    addedParts(requireDefined(a[x], 'a[x]'), requireDefined(b[y], 'b[y]')).every(
       (part) => !part.startsWith('deletion:') || !held().has(part),
     ),
   );
@@ -110,7 +111,9 @@ export function matchKept(
       ) ?? []
     )
       .map(([x, y]): [number, number] => [x + from[0], y + from[1]])
-      .filter(([x, y]) => !laysSuggestion(a[x] as MatchUnit, b[y] as MatchUnit));
+      .filter(
+        ([x, y]) => !laysSuggestion(requireDefined(a[x], 'a[x]'), requireDefined(b[y], 'b[y]')),
+      );
   const ends: [number, number] = [a.length, b.length];
   if (!first) return withoutHeldDeletions(plain([0, 0], ends), [a, b], held);
   const pairs: [number, number][] = [];
@@ -171,7 +174,7 @@ export function keptTextChange(
     gap(x, y);
     change.retain(
       1,
-      formatChange((was[x] as (typeof was)[0]).marks, (is[y] as (typeof is)[0]).marks),
+      formatChange(requireDefined(was[x], 'was[x]').marks, requireDefined(is[y], 'is[y]').marks),
     );
     [atA, atB] = [x + 1, y + 1];
   }

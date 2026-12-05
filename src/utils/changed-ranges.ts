@@ -11,6 +11,7 @@ import {
   type Step,
   type StepMap,
 } from 'prosemirror-transform';
+import { requireDefined } from './value-guards.js';
 
 /** A range of a document, from one position to another. */
 export interface ChangedRange {
@@ -94,7 +95,7 @@ function suffixReaches(moving: readonly { readonly map: StepMap }[]): Reach[] {
   const reaches: Reach[] = [];
   let next: Reach = { start: Infinity, end: -Infinity, sameSize: true };
   for (let index = moving.length - 1; index >= 0; index -= 1) {
-    const own = reachOf((moving[index] as { readonly map: StepMap }).map);
+    const own = reachOf(requireDefined(moving[index], 'moving[index]').map);
     next = {
       start: Math.min(own.start, next.start),
       end: Math.max(own.end, next.end),
@@ -111,7 +112,7 @@ function firstAfter(moving: readonly { readonly index: number }[], index: number
   let high = moving.length;
   while (low < high) {
     const middle = (low + high) >> 1;
-    if ((moving[middle] as { readonly index: number }).index <= index) low = middle + 1;
+    if (requireDefined(moving[middle], 'moving[middle]').index <= index) low = middle + 1;
     else high = middle;
   }
   return low;
@@ -144,7 +145,7 @@ export function changedRanges(
         return { from, to: Math.max(from, to) };
       }
       for (let at = first; at < moving.length; at += 1) {
-        const { map } = moving[at] as { readonly map: StepMap };
+        const { map } = requireDefined(moving[at], 'moving[at]');
         from = map.map(from, -1);
         to = map.map(to, 1);
       }
@@ -194,9 +195,11 @@ function visitOverlapping(
   for (let index = 0; index < node.childCount && first < ranges.length; index += 1) {
     const child = node.child(index);
     const end = pos + child.nodeSize;
-    while (first < ranges.length && (ranges[first] as ChangedRange).to <= pos) first += 1;
+    while (first < ranges.length && requireDefined(ranges[first], 'ranges[first]').to <= pos)
+      first += 1;
     let last = first;
-    while (last < ranges.length && (ranges[last] as ChangedRange).from < end) last += 1;
+    while (last < ranges.length && requireDefined(ranges[last], 'ranges[last]').from < end)
+      last += 1;
     if (last > first && visit(child, pos) && child.content.size > 0) {
       visitOverlapping({ node: child, start: pos + 1 }, ranges.slice(first, last), visit);
     }

@@ -8,7 +8,7 @@ import { create as createDelta, type DeltaBuilderAny, diff as diffDelta } from '
 import type { Fragment, Node } from 'prosemirror-model';
 import { columnsOf } from '../model/table-columns.js';
 import { diffFragments } from '../utils/fragment-diff.js';
-import { isString } from '../utils/value-guards.js';
+import { isString, requireDefined } from '../utils/value-guards.js';
 import { appendChildrenGap } from './children-gap.js';
 import { type AnyDelta, contentToDelta, deltaAttrs, nodeToDelta } from './delta.js';
 import { appendFlowChange, type FlowDiffer, type FlowPlaces } from './flow-diff.js';
@@ -175,15 +175,20 @@ function longestIncreasing(
     let high = tails.length;
     while (low < high) {
       const middle = (low + high) >> 1;
-      if ((pairs[tails[middle] as number] as readonly [number, number])[1] < atB) low = middle + 1;
+      if (requireDefined(pairs[tails[middle] as number], 'pairs[tails[middle] as number]')[1] < atB)
+        low = middle + 1;
       else high = middle;
     }
-    previous[index] = low > 0 ? (tails[low - 1] as number) : -1;
+    previous[index] = low > 0 ? requireDefined(tails[low - 1], 'tails[low - 1]') : -1;
     tails[low] = index;
   });
   const run: (readonly [number, number])[] = [];
-  for (let index = tails.at(-1) ?? -1; index >= 0; index = previous[index] as number) {
-    run.unshift(pairs[index] as readonly [number, number]);
+  for (
+    let index = tails.at(-1) ?? -1;
+    index >= 0;
+    index = requireDefined(previous[index], 'previous[index]')
+  ) {
+    run.unshift(requireDefined(pairs[index], 'pairs[index]'));
   }
   return run;
 }
@@ -244,7 +249,7 @@ function firstEndingFrom(ranges: readonly ChangedRange[], pos: number): number {
   let [low, high] = [0, ranges.length];
   while (low < high) {
     const middle = (low + high) >> 1;
-    if ((ranges[middle] as ChangedRange).toA < pos) low = middle + 1;
+    if (requireDefined(ranges[middle], 'ranges[middle]').toA < pos) low = middle + 1;
     else high = middle;
   }
   return low;
@@ -256,7 +261,7 @@ function stepsChanged(ranges: readonly ChangedRange[], side: 'a' | 'b', pos: num
   let [low, high] = [0, ranges.length];
   while (low < high) {
     const middle = (low + high) >> 1;
-    if ((ranges[middle] as ChangedRange)[to] <= pos) low = middle + 1;
+    if (requireDefined(ranges[middle], 'ranges[middle]')[to] <= pos) low = middle + 1;
     else high = middle;
   }
   const range = ranges[low];
@@ -268,7 +273,7 @@ function stepsChanged(ranges: readonly ChangedRange[], side: 'a' | 'b', pos: num
 function rangedInline(a: Fragment, b: Fragment, { ranges, a: atA, b: atB }: StepPlaces) {
   const inside: ChangedRange[] = [];
   for (let index = firstEndingFrom(ranges, atA); index < ranges.length; index += 1) {
-    const range = ranges[index] as ChangedRange;
+    const range = requireDefined(ranges[index], 'ranges[index]');
     if (range.fromA > atA + a.size) break;
     const fromA = range.fromA - atA;
     const fromB = range.fromB - atB;

@@ -3,7 +3,7 @@
 
 import type { Fragment, Node as ProseMirrorNode, ResolvedPos, Slice } from 'prosemirror-model';
 import { canSplit } from 'prosemirror-transform';
-import { isMissing } from '../utils/value-guards.js';
+import { isMissing, requireDefined } from '../utils/value-guards.js';
 import { noteCopiedStep } from './provenance.js';
 import { insertedBlock, isOwnInserted, isSplit, markBlocksInserted } from './suggested-blocks.js';
 import { breakRecord, ownBreakTyping } from './suggested-breaks.js';
@@ -43,7 +43,10 @@ function pasteAtEdge(
   const { tr } = suggesting;
   const id = suggesting.newId();
   const nodes = childrenOf(slice.content);
-  const joined = (atEnd ? nodes.shift() : nodes.pop()) as ProseMirrorNode;
+  const joined = requireDefined(
+    atEnd ? nodes.shift() : nodes.pop(),
+    '(atEnd ? nodes.shift() : nodes.pop())',
+  );
   const blocks = pastedBlocks(suggesting, nodes, id);
   if (!blocks) return null;
   const size = blocks.reduce((sum, node) => sum + node.nodeSize, 0);
@@ -84,8 +87,8 @@ function pasteInOwn(
   { slice, blocks }: { slice: Slice; blocks: readonly Block[] },
 ): number | null {
   const { tr } = suggesting;
-  const first = blocks[0] as Block;
-  const last = blocks.at(-1) as Block;
+  const first = requireDefined(blocks[0], 'blocks[0]');
+  const last = requireDefined(blocks.at(-1), 'blocks.at(-1)');
   const id = String(first.node.attrs.suggestionSplitId);
   const start = tr.steps.length;
   tr.replace(from, to, slice);
@@ -195,8 +198,8 @@ function pasteThroughBreak(suggesting: Suggesting, pos: number, slice: Slice): n
   const source = tr.doc.resolve(pos).parent;
   if (source.attrs.suggestionSplitKind || !isMissing(source.attrs.splitPartIndex)) return null;
   const nodes = childrenOf(slice.content);
-  const first = nodes.shift() as ProseMirrorNode;
-  const last = nodes.pop() as ProseMirrorNode;
+  const first = requireDefined(nodes.shift(), 'nodes.shift()');
+  const last = requireDefined(nodes.pop(), 'nodes.pop()');
   const id = suggesting.newId();
   const between = pastedBlocks(suggesting, nodes, id);
   if (!between || !('suggestionBreak' in source.attrs) || !('suggestionBreak' in last.attrs))
