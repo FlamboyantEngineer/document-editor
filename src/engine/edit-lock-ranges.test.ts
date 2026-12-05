@@ -19,7 +19,13 @@ function generator(seed: number) {
     return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
   };
   const below = (count: number) => Math.floor(next() * count);
-  return { below, pick: <T>(values: readonly T[]): T => expectPresent(values[below(values.length)]) };
+  // One of `values` at random, which may itself be null.
+  const pick = <T>(values: readonly T[]): T => {
+    const index = below(values.length);
+    for (const [at, value] of values.entries()) if (at === index) return value;
+    throw new RangeError('Nothing to pick from.');
+  };
+  return { below, pick };
 }
 
 const TEMPLATE: TemplateFile = {

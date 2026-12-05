@@ -1,6 +1,6 @@
 import { GapCursor } from 'prosemirror-gapcursor';
-import { type Command, EditorState, TextSelection, type Transaction } from 'prosemirror-state';
-import type { EditorView } from 'prosemirror-view';
+import { type Command, EditorState, TextSelection } from 'prosemirror-state';
+import { EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../test/document-markup.js';
 import { readDocumentFile, type StoredNode } from '../model/index.js';
@@ -184,10 +184,12 @@ describe('the shortcut table', () => {
     });
     const keymap = state.plugins.find((plugin) => plugin.spec.key === shortcutsKey);
     const ran: string[] = [];
-    const view = {
+    const view = new EditorView(null, {
       state,
-      dispatch: (tr: Transaction) => ran.push(tr.doc.child(0).type.name),
-    } as unknown as EditorView;
+      dispatchTransaction: (tr) => {
+        ran.push(tr.doc.child(0).type.name);
+      },
+    });
     const keyDown = (init: KeyboardEventInit) =>
       keymap?.props.handleKeyDown?.call(keymap, view, press(init)) ?? false;
     // Polish AltGr+C types ć; Ctrl+Alt+C is the code block.
