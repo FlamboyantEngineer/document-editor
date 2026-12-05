@@ -3,7 +3,6 @@ import { EditorState, TextSelection, type Transaction } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
-import type { PagedProjection } from '../../pagination/index.js';
 import { PagesView } from './pages-view.js';
 
 function stateOf(text: string) {
@@ -29,14 +28,8 @@ describe('PagesView', () => {
       get projection() {
         return latest;
       },
-      get state() {
-        return latest;
-      },
-      get map() {
-        return { canonical: latest.doc };
-      },
       receive: () => undefined,
-    } as unknown as PagedProjection;
+    };
     const views: EditorView[] = [];
     const props = {
       events: { afterCommit: (view: EditorView) => views.push(view) },
@@ -49,9 +42,7 @@ describe('PagesView', () => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     };
-    const { unmount } = render(
-      <PagesView paged={{ projection, onState, update: () => undefined }} {...props} />,
-    );
+    const { unmount } = render(<PagesView paged={{ projection, onState }} {...props} />);
     latest = second;
     // The pages are told of the first key's state after the second has reached the projection.
     for (const listener of listeners) listener(first);
@@ -79,16 +70,10 @@ function typedPages(text: string) {
     get projection() {
       return latest;
     },
-    get state() {
-      return latest;
-    },
-    get map() {
-      return { canonical: latest.doc };
-    },
     receive: (tr: Transaction) => {
       latest = latest.apply(tr);
     },
-  } as unknown as PagedProjection;
+  };
   const told = { views: [] as EditorView[], updates: [] as EditorState[] };
   const events = {
     afterCommit: (view: EditorView) => told.views.push(view),
@@ -96,7 +81,7 @@ function typedPages(text: string) {
   };
   const { unmount } = render(
     <PagesView
-      paged={{ projection, onState: () => () => undefined, update: () => undefined }}
+      paged={{ projection, onState: () => () => undefined }}
       events={events}
       viewProps={{}}
       attributes={{}}

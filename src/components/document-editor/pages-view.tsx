@@ -19,6 +19,11 @@ import { hideFromSelectionRead } from './selection-read.js';
 import { insertTypedText } from './typed-text.js';
 import type { PagedEditor } from './use-paged-projection.js';
 
+/** What the pages view reads of the projection: its latest state, what it receives, and its states as told. */
+type ShownPages = Pick<PagedEditor, 'onState'> & {
+  readonly projection: Pick<PagedEditor['projection'], 'projection' | 'receive'>;
+};
+
 type EngineEvents = Omit<RichTextEngineEvents, 'props' | 'dispatchTransaction'>;
 type ViewProps = NonNullable<RichTextEngineEvents['props']>;
 
@@ -33,7 +38,7 @@ interface PagesDrawing {
 /** What the pages view draws and tells. */
 interface PagesViewProps {
   /** The projection and the state of it to show. */
-  readonly paged: PagedEditor;
+  readonly paged: ShownPages;
   /** The engine's events, for the projection (`useProjectionEvents`). */
   readonly events: EngineEvents;
   /** The editor's view props, their handlers on the canonical view (`canonicalViewProps`). */
@@ -144,7 +149,7 @@ const CONTENT_CLASS = 'ui-rich-text-engine-content';
 // Shows each projection state the pages take as they take it, outside React, and the latest
 // when the pages start.
 function useShownStates(
-  paged: PagedEditor,
+  paged: ShownPages,
   {
     viewRef,
     show,
