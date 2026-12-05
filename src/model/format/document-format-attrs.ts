@@ -3,11 +3,11 @@
 // stored node without them cannot be read, and the reader says why (DOCE-FORMAT-1.5).
 
 import type { AttributeSpec, NodeType } from 'prosemirror-model';
-import { isString } from '../../utils/value-guards.js';
+import { type Fields, isString } from '../../utils/value-guards.js';
 import { cloneJson } from '../clone-json.js';
 import { STORED_NODE_TYPES, storedAttrName } from './document-format.js';
 
-type Attrs = Record<string, unknown>;
+type Attrs = Fields;
 
 /** A JSON attribute detached from its source, so serialized files and editor nodes own their data. */
 export const copyAttribute = <V>(value: V): V =>

@@ -11,10 +11,12 @@ import {
   type ImportWarning,
   type ImportWarnings,
 } from '../../import/import-warnings.js';
+import { isNumber } from '../../utils/value-guards.js';
 import { dataImageSize, type ImageSize, wholeSize } from '../schema/image-size.js';
 import { DOCUMENT_FORMAT_VERSION, type DocumentFile } from './document-format.js';
 import { readBlocks } from './markdown-read-blocks.js';
 import { flattenDeepNesting } from './markdown-read-depth.js';
+import { tokenMeta } from './markdown-read-inline.js';
 import { math } from './markdown-read-math.js';
 import { variables } from './markdown-read-variables.js';
 import { createSourceWarnings } from './markdown-read-warnings.js';
@@ -56,7 +58,7 @@ function firstNotes(state: StateCore): void {
   let dropping = 0;
   state.tokens = state.tokens.filter((token) => {
     if (token.type === 'footnote_reference_open') {
-      const label = String((token.meta as { label: string }).label);
+      const label = String(tokenMeta(token).label);
       if (dropping || seen.has(label)) dropping += 1;
       seen.add(label);
     }
@@ -74,7 +76,8 @@ function takeNotes(tokens: readonly Token[]) {
   for (const token of list < 0 ? [] : tokens.slice(list)) {
     if (token.type === 'footnote_open') {
       current = [];
-      notes.set((token.meta as { id: number }).id, current);
+      const { id } = tokenMeta(token);
+      if (isNumber(id)) notes.set(id, current);
     } else if (token.type === 'footnote_close') current = null;
     else current?.push(token);
   }

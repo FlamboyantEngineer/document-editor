@@ -1,10 +1,11 @@
 import { Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
+import type { Fields } from '../../utils/value-guards.js';
 import { BASE_TEMPLATE, catalogDocument, readDocumentFile, type StoredNode } from '../index.js';
 import { splitTextNode } from '../pagination/text-split.js';
 
-const cite = (value: string, attrs: Record<string, unknown>): StoredNode => ({
+const cite = (value: string, attrs: Fields): StoredNode => ({
   type: 'text',
   text: value,
   marks: [{ type: 'reference', attrs: { referenceType: 'external-document', ...attrs } }],

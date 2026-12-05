@@ -1,7 +1,8 @@
 // Element ids in a stored document, checked and assigned without the editor, so a server can
 // check a document it is given and give ids to one it builds, the way the editor does (DOCE-EDITING-1).
 
-import { isString } from '../../utils/value-guards.js';
+import { type Fields, isString } from '../../utils/value-guards.js';
+import type { Writable } from '../../utils/writable.js';
 import { cloneJson } from '../clone-json.js';
 import { ELEMENT_ID_PATTERN } from '../element-id.js';
 import type { DocumentFile, StoredMark, StoredNode } from './document-format.js';
@@ -81,7 +82,7 @@ export function assignStoredIds(
     let fresh = newId();
     while (taken.has(fresh)) fresh = newId();
     taken.add(fresh);
-    const attrs: Record<string, unknown> = { ...node.attrs, [idKey(node)]: fresh };
+    const attrs: Writable<Fields> = { ...node.attrs, [idKey(node)]: fresh };
     if (problem === 'repeated' || !attrs.author) attrs.author = author;
     if (problem === 'repeated') delete attrs.aiSession;
     if (attrs.author === null) delete attrs.author;
@@ -142,7 +143,7 @@ export function copyDocumentFile(
       for (const mark of references.get(old) ?? []) mark.attrs = { ...mark.attrs, target: fresh };
       references.delete(old);
     }
-    const attrs: Record<string, unknown> = { ...node.attrs, [key]: fresh, author };
+    const attrs: Writable<Fields> = { ...node.attrs, [key]: fresh, author };
     delete attrs.aiSession;
     if (author === null) delete attrs.author;
     node.attrs = attrs;

@@ -12,6 +12,7 @@ import {
   resolveFootnoteSettings,
   type SectionPages,
 } from '../model/index.js';
+import { sectionScope } from '../model/pagination/document-pages.js';
 import { isFunction } from '../utils/value-guards.js';
 import { hasBodyPageVariable } from './body-variables.js';
 import { type FootnoteArea, footnoteAreaHeight } from './footnote-area.js';
@@ -149,11 +150,17 @@ function fillKey(
   return [...head, ...entries].join('|');
 }
 
+/** A section laid out, and each of its pages' metrics. */
+interface SectionLaidOut {
+  result: IncrementalResult<PageKept>;
+  metrics: PageMetric[];
+}
+
 function layoutSection(
   fill: SectionFill,
   start: SectionStart & { readonly previous: SectionLayout<PageKept> | undefined },
   options: DocumentLayoutOptions,
-): { result: IncrementalResult<PageKept>; metrics: PageMetric[] } {
+): SectionLaidOut {
   const perPage = options.footnoteNumbering === 'page';
   const hidden = options.engine.hiddenSuggestion();
   const { area, regions } = fill;
@@ -215,7 +222,7 @@ function sectionFills(state: EditorState, options: DocumentLayoutOptions) {
     const { section, content, footnotes } = place;
     const height = options.pageHeight;
     const pageHeight = isFunction(height) ? height(section, index) : height;
-    const scope = (section.attrs.sectionName as string | null | undefined) ?? null;
+    const scope = sectionScope(section);
     const at = { scope, engine };
     const regions = sectionRegions(state, at, place);
     const before = laidSoFar();

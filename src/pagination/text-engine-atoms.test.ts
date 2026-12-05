@@ -8,6 +8,9 @@ const schema = createDocumentSchema();
 const equation = (id: string, latex: string) =>
   schema.node('math_display', { dataId: id }, [schema.text(latex)]);
 
+const drawnEquation = (id: string) =>
+  schema.node('math_display', { dataId: id }, [schema.text('a')]);
+
 describe('math places', () => {
   it('DOCE-PAGINATION-12.10 counts only the equations of the document laid out last as too small', () => {
     const laid = standInMathLayouter().layouter.layout(mathOf(['a', 'b', 'c', 'd']), true, 20);
@@ -49,12 +52,11 @@ describe('math places', () => {
     const laid = standInMathLayouter().layouter.layout(mathOf(['a']), true, 20);
     if (!laid) throw new Error('the stand-in refused');
     const at = placeMath({ math: laid }, 500);
-    const equation = (id: string) =>
-      schema.node('math_display', { dataId: id }, [schema.text('a')]);
     const places = mathPlaces();
-    for (let index = 0; index <= 4000; index += 1) places.record(equation(`m${String(index)}`), at);
+    for (let index = 0; index <= 4000; index += 1)
+      places.record(drawnEquation(`m${String(index)}`), at);
     const reading = places.reading(() => ({ laid: 0, refused: 0, reasons: new Map() }));
-    expect(reading.mathOf(equation('m0'))).toBeNull();
-    expect(reading.mathOf(equation('m4000'))).toBe(at);
+    expect(reading.mathOf(drawnEquation('m0'))).toBeNull();
+    expect(reading.mathOf(drawnEquation('m4000'))).toBe(at);
   });
 });

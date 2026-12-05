@@ -12,6 +12,7 @@ import {
   setPageRegions,
   type StoredNode,
 } from '../model/index.js';
+import { sectionScope } from '../model/pagination/document-pages.js';
 import type { SizeInput } from '../model/pagination/page-layout.js';
 import { createLayoutMemory, layoutDocument } from './layout-document.js';
 import { createPagesTextEngine } from './text-engine.js';
@@ -265,7 +266,7 @@ describe('the blocks kept without their keys', () => {
       state = randomEdit(state, next, markup);
       layoutDocument(state, { pageHeight: 300, engine, memory });
       state.doc.forEach((section) => {
-        const scope = (section.attrs.sectionName as string | null) ?? null;
+        const scope = sectionScope(section);
         section.descendants((content) => {
           if (content.type.name !== 'page_content') return true;
           const blocks = engine.measureContent(content, scope);

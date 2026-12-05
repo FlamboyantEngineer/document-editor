@@ -100,6 +100,11 @@ const abbreviation = (entry: string) => ({
   attrs: { entry, abbreviation: entry, expansion: entry, display: 'short' },
 });
 
+const entryAbbreviation = (entry: string, short: string, expansion: string): StoredNode => ({
+  type: 'abbreviation',
+  attrs: { entry, abbreviation: short, expansion },
+});
+
 describe('writeMarkdown', () => {
   it('DOCE-FORMAT-4.1 writes headings, formats, lists, code, tables, figures and footnotes', () => {
     expect(writeMarkdown(FILE)).toBe(
@@ -332,10 +337,6 @@ describe('writeMarkdown', () => {
   });
 
   it('DOCE-FORMAT-4.10 writes a list of abbreviations as a two-column table of those cited', () => {
-    const abbreviation = (entry: string, short: string, expansion: string): StoredNode => ({
-      type: 'abbreviation',
-      attrs: { entry, abbreviation: short, expansion },
-    });
     const file: DocumentFile = {
       formatVersion: 1,
       sections: [
@@ -345,11 +346,11 @@ describe('writeMarkdown', () => {
             { type: 'contents', attrs: { kind: 'abbreviations' } },
             { type: 'contents', attrs: { kind: 'headings' } },
             paragraph(
-              abbreviation('g2', 'PDU', 'Power distribution unit'),
+              entryAbbreviation('g2', 'PDU', 'Power distribution unit'),
               text(' and '),
-              abbreviation('g1', 'GSE', 'Ground | support'),
+              entryAbbreviation('g1', 'GSE', 'Ground | support'),
               text(' and '),
-              abbreviation('g2', 'PDU', 'Power distribution unit'),
+              entryAbbreviation('g2', 'PDU', 'Power distribution unit'),
             ),
           ],
         },

@@ -19,9 +19,9 @@ import type { Writing } from './writing.js';
 /** How a table writes the blocks of its cells. */
 type CellBlocks = (content: readonly StoredNode[] | undefined, writing: Writing) => string;
 
-const text = (value: unknown) => (isString(value) ? value : '');
+const text = <V>(value: V): string => (isString(value) ? value : '');
 
-const span = (value: unknown) => {
+const span = <V>(value: V): number => {
   const count = Number(value);
   return Number.isInteger(count) && count > 1 ? Math.min(count, 1000) : 1;
 };

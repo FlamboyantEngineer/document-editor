@@ -5,6 +5,7 @@
 // which page comes from the layout (`pageMap`).
 
 import type { Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
+import { sectionScope } from '../pagination/document-pages.js';
 
 /** A region of a section: its header, its content, its footnote area or its footer. */
 export type RegionKind = 'header' | 'content' | 'footnotes' | 'footer';
@@ -63,7 +64,7 @@ export function isStructureNode(node: ProseMirrorNode): boolean {
 }
 
 function sectionOf(node: ProseMirrorNode, pos: number, index: number): DocumentSection {
-  return { node, pos, index, name: (node.attrs.sectionName as string | null) ?? null };
+  return { node, pos, index, name: sectionScope(node) };
 }
 
 /** The document's sections in order. */

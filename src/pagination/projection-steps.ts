@@ -16,7 +16,7 @@ import {
 import { splitPartOf } from '../model/pagination/split-part.js';
 import { isTableHeaderCopy } from '../model/pagination/table-header-copies.js';
 import { leadingHeaderRows, projectedHeaderRows } from '../model/pagination/table-headers.js';
-import { isString } from '../utils/value-guards.js';
+import { isFields, isString } from '../utils/value-guards.js';
 import { footnoteAt, footnoteCopies } from './footnote-positions.js';
 import type { MapDirection } from './page-positions.js';
 import type { Mirrored, ProjectionMap } from './projection-map.js';
@@ -34,7 +34,7 @@ interface StepPlacement {
 type MarkStep = AddMarkStep | RemoveMarkStep;
 type RangeStep = ReplaceStep | MarkStep;
 
-const isMark = (step: unknown): step is MarkStep =>
+const isMark = (step: Step): step is MarkStep =>
   step instanceof AddMarkStep || step instanceof RemoveMarkStep;
 
 const isRangeStep = (step: Step): step is RangeStep => step instanceof ReplaceStep || isMark(step);
@@ -43,13 +43,15 @@ const isRangeStep = (step: Step): step is RangeStep => step instanceof ReplaceSt
 function marksOf(step: Step): readonly MarkStep[] | null {
   if (isMark(step)) return [step];
   if (!('steps' in step) || !Array.isArray(step.steps) || !step.steps.every(isMark)) return null;
-  const json = step.toJSON() as { readonly stepType: string };
-  return json.stepType === 'markSet' ? step.steps : null;
+  const json: unknown = step.toJSON();
+  return isFields(json) && json.stepType === 'markSet' ? step.steps : null;
 }
 
-// The fields a replace step keeps to itself.
-const replaceParts = (step: ReplaceStep) =>
-  step as unknown as { readonly slice: Slice; readonly structure: boolean };
+// The slice of a replace step, and whether it only joins structure, which it keeps to itself.
+const replaceParts = (step: ReplaceStep) => ({
+  slice: step.slice,
+  structure: 'structure' in step && step.structure === true,
+});
 
 // The step with its range moved to `from`..`to`.
 function placed(step: MarkStep, from: number, to: number): MarkStep;

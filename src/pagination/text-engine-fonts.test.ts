@@ -78,10 +78,8 @@ describe('engines with different fonts under one family', () => {
     // Made one after the other, each engine measures every kind after the other one has.
     const a = engineWith('arimo');
     const b = engineWith('cousine');
-    const interleaved = { arimo: {}, cousine: {} } as Record<
-      'arimo' | 'cousine',
-      Record<string, unknown>
-    >;
+    type Kinds = Partial<Record<'header' | 'footer' | 'body' | 'lines', number>>;
+    const interleaved: Record<'arimo' | 'cousine', Kinds> = { arimo: {}, cousine: {} };
     interleaved.cousine.header = b.measureRegion(header, null)?.height;
     interleaved.arimo.header = a.measureRegion(header, null)?.height;
     interleaved.cousine.footer = b.measureRegion(footer, null)?.height;

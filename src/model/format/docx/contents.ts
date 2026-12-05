@@ -36,7 +36,7 @@ const CAPTION_STYLE_NAMES = new Map<string, string>([
   ['codeBlocks', 'Code Caption'],
 ]);
 
-const text = (value: unknown) => (isString(value) ? value : '');
+const text = <V>(value: V): string => (isString(value) ? value : '');
 
 // The field instruction Word builds a list again by: the heading levels a table of contents shows,
 // or the caption style a list of objects lists; none for a list Word cannot build.

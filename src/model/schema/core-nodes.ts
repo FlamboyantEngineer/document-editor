@@ -89,7 +89,7 @@ function readChecked(dom: HTMLElement): boolean | null {
   // A task list pasted from a page: the item's own leading checkbox.
   const box = dom.firstElementChild;
   if (box?.tagName === 'INPUT' && box.getAttribute('type') === 'checkbox')
-    return box.hasAttribute('checked') || (box as HTMLInputElement).checked;
+    return box.hasAttribute('checked') || ('checked' in box && box.checked === true);
   return null;
 }
 

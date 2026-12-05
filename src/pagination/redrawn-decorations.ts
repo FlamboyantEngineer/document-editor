@@ -10,6 +10,7 @@ import type { Transaction } from 'prosemirror-state';
 import { Mapping } from 'prosemirror-transform';
 import { type Decoration, DecorationSet } from 'prosemirror-view';
 import { type DecorationChange, redrawnFrom } from '../utils/decoration-changes.js';
+import { decorationKind, decorationSpec, isInlineDecoration } from './decoration-parts.js';
 import type { ProjectionMap } from './projection-map.js';
 
 /** A canonical set, of a canonical document, as drawn on the pages of one projection map. */
@@ -120,7 +121,7 @@ function onCanonical(map: ProjectionMap, range: Range): Range | null {
 function distinct(decorations: readonly Decoration[]): Decoration[] {
   const seen = new Map<unknown, Set<string>>();
   return decorations.filter((decoration) => {
-    const { type } = decoration as unknown as { readonly type: unknown };
+    const type = decorationKind(decoration);
     const places = seen.get(type) ?? new Set<string>();
     const place = `${String(decoration.from)}:${String(decoration.to)}`;
     if (places.has(place)) return false;
@@ -131,8 +132,7 @@ function distinct(decorations: readonly Decoration[]): Decoration[] {
 
 // Only inline decorations that draw no deleted block are drawn again in place.
 const redrawable = (decoration: Decoration) =>
-  (decoration as unknown as { readonly inline: boolean }).inline &&
-  (decoration.spec as { deletedBlock?: unknown }).deletedBlock === undefined;
+  isInlineDecoration(decoration) && decorationSpec(decoration).deletedBlock === undefined;
 
 /** Where a set is drawn again: on the pages of a map, from a canonical document. */
 interface Redrawing {

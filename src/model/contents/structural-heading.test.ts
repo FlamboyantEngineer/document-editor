@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
+import type { Fields } from '../../utils/value-guards.js';
 import { readDocumentFile, type StoredNode } from '../index.js';
 import { isStructuralHeading } from './structural-heading.js';
 
-const heading = (value: string, attrs: Record<string, unknown> = {}): StoredNode => ({
+const heading = (value: string, attrs: Fields = {}): StoredNode => ({
   type: 'heading',
   attrs: { level: 1, ...attrs },
   content: [{ type: 'text', text: value }],

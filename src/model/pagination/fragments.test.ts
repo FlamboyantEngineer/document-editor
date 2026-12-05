@@ -1,11 +1,11 @@
 import type { Node } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
-import { isString } from '../../utils/value-guards.js';
+import { type Fields, isString } from '../../utils/value-guards.js';
 import { continuesFragment, FRAGMENT_RULES, isFragment, joinFragments } from '../index.js';
 import { splitContents } from './contents-split.js';
 
-type Attrs = Record<string, unknown>;
+type Attrs = Fields;
 
 function node(name: string, attrs: Attrs | null = null, content: Node[] | string = []): Node {
   const type = documentSchema.nodes[name];

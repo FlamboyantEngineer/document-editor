@@ -226,8 +226,8 @@ export function blockAttrs(
     prefixed = Boolean(prefix),
     dir,
   }: { prefix?: string | undefined; prefixed?: boolean; dir: string },
-): Record<string, string> {
-  const attrs: Record<string, string> = {
+): DecorationAttrs {
+  const attrs: DecorationAttrs = {
     class: 'de-forced-lines',
     'data-lines': String(table.lines.length),
     dir,

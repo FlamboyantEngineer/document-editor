@@ -1,4 +1,4 @@
-import { isString } from '../../utils/value-guards.js';
+import { type Fields, isFields, isObject, isString } from '../../utils/value-guards.js';
 // Footnote ids for a stored document read into the editor. The editor keeps a footnote's marker
 // and its text together by id, so a footnote stored without one, as an import composes it, or with
 // one an earlier footnote holds, is read with an id of its own: the first free one of the element
@@ -6,31 +6,31 @@ import { isString } from '../../utils/value-guards.js';
 
 /** The footnote ids a read has given out, and those its stored document holds. */
 export interface FootnoteIds {
-  /** The id a footnote stored with `stored` reads with. */
-  take(stored: unknown): string;
+  /** The id a footnote read with these attributes, its stored `footnoteId` among them, reads with. */
+  take(read: Fields): string;
 }
 
-const footnoteIdOf = (node: Record<string, unknown>): unknown =>
-  node.type === 'footnote' && node.attrs && typeof node.attrs === 'object'
-    ? (node.attrs as Record<string, unknown>).id
-    : undefined;
-
-// Every footnote id stored anywhere in `value`.
-function storedIds(value: unknown, into: Set<string>): Set<string> {
-  if (Array.isArray(value)) for (const each of value) storedIds(each, into);
-  else if (value && typeof value === 'object') {
-    const node = value as Record<string, unknown>;
-    const id = footnoteIdOf(node);
-    if (isString(id)) into.add(id);
-    storedIds(node.content, into);
-    storedIds(node.sections, into);
-  }
-  return into;
-}
+const footnoteIdOf = (node: Fields): string | undefined => {
+  if (node.type !== 'footnote' || !isObject(node.attrs) || !('id' in node.attrs)) return undefined;
+  return isString(node.attrs.id) ? node.attrs.id : undefined;
+};
 
 /** The footnote ids of a read of the stored `file`, or of stored content. */
 export function createFootnoteIds(file: unknown, reservedIds?: Iterable<string>): FootnoteIds {
-  const held = storedIds(file, new Set());
+  // Every footnote id stored anywhere in `file`: in its nodes' content and a document's sections.
+  const held = new Set<string>();
+  const pending: unknown[] = [file];
+  while (pending.length) {
+    const value = pending.pop();
+    if (Array.isArray(value)) {
+      const items: readonly unknown[] = value;
+      pending.push(...items);
+    } else if (isFields(value)) {
+      const id = footnoteIdOf(value);
+      if (id !== undefined) held.add(id);
+      pending.push(value.sections, value.content);
+    }
+  }
   let given: Set<string>;
   let next = 0;
   const fresh = () => {
@@ -42,7 +42,7 @@ export function createFootnoteIds(file: unknown, reservedIds?: Iterable<string>)
     return id;
   };
   return {
-    take(stored) {
+    take({ footnoteId: stored }) {
       given ??= new Set(reservedIds);
       const id = isString(stored) && stored && !given.has(stored) ? stored : fresh();
       given.add(id);

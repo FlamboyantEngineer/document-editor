@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { documentSchema } from '../../../test/document-markup.js';
+import type { Fields } from '../../utils/value-guards.js';
 import {
   type DocumentFile,
   readDocumentFile,
@@ -39,10 +40,7 @@ function storedNodes(): StoredNode[] {
 }
 
 /** The stored attribute names a schema type writes. */
-function storedAttrNames(
-  attrs: Readonly<Record<string, unknown>> | undefined,
-  mapping: StoredTypeMapping,
-): string[] {
+function storedAttrNames(attrs: Fields | undefined, mapping: StoredTypeMapping): string[] {
   return Object.keys(attrs ?? {})
     .map((name) => storedAttrName(mapping, name))
     .filter((name): name is string => name !== null);

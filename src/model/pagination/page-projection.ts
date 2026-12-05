@@ -4,7 +4,7 @@
 // page. The footnote numbers are not content: the view of the pages draws them.
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import { isString } from '../../utils/value-guards.js';
+import { type Fields, isString } from '../../utils/value-guards.js';
 
 /** The blocks on each of a section's pages, in order, as the page layout placed them. */
 export type SectionPages = readonly (readonly ProseMirrorNode[])[];
@@ -67,7 +67,7 @@ function citedFootnotes(blocks: readonly ProseMirrorNode[], hidden: string | nul
   return [...ids];
 }
 
-function withAttrs(node: ProseMirrorNode, attrs: Record<string, unknown>): ProseMirrorNode {
+function withAttrs(node: ProseMirrorNode, attrs: Fields): ProseMirrorNode {
   const changed = Object.entries(attrs).some(([name, value]) => node.attrs[name] !== value);
   return changed ? node.type.create({ ...node.attrs, ...attrs }, node.content, node.marks) : node;
 }

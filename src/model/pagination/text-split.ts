@@ -5,6 +5,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { countPrefix } from '../../utils/count-prefix.js';
+import type { Fields } from '../../utils/value-guards.js';
 import type { LayoutBlock, SplitBlock } from './page-layout.js';
 import { splitPartOf } from './split-part.js';
 import {
@@ -144,7 +145,7 @@ function planWordSplit(input: TextSplitInput): TextSplitPlan | null {
 export function splitTextNode(
   node: ProseMirrorNode,
   plan: TextSplitPlan,
-  attrs?: Readonly<Record<string, unknown>>,
+  attrs?: Fields,
 ): [ProseMirrorNode, ProseMirrorNode] {
   const part = splitPartOf(node) ?? 0;
   const head = node.type.create(

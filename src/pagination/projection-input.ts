@@ -52,7 +52,7 @@ interface RoutedEdit {
  */
 export function deleteCharacter(direction: -1 | 1): Command {
   return (state, dispatch) => {
-    const { $cursor } = state.selection as TextSelection;
+    const $cursor = state.selection instanceof TextSelection ? state.selection.$cursor : null;
     if (!$cursor) return false;
     const { pos } = $cursor;
     if (pos === (direction < 0 ? $cursor.start() : $cursor.end())) return false;
@@ -77,11 +77,17 @@ function atBreak(doc: ProseMirrorNode, pos: number): boolean {
   return false;
 }
 
+// The range a step replaces or marks, when it has one.
+function stepRange(step: Step): { readonly from: number; readonly to: number } | null {
+  const from = 'from' in step ? step.from : undefined;
+  const to = 'to' in step ? step.to : undefined;
+  return isNumber(from) && isNumber(to) ? { from, to } : null;
+}
+
 /** Whether a step's range starts or ends at a page break inside a split block. */
 export function touchesBreak(step: Step, doc: ProseMirrorNode): boolean {
-  const range = step as unknown as { from?: unknown; to?: unknown };
-  if (!isNumber(range.from) || !isNumber(range.to)) return false;
-  return atBreak(doc, range.from) || atBreak(doc, range.to);
+  const range = stepRange(step);
+  return range !== null && (atBreak(doc, range.from) || atBreak(doc, range.to));
 }
 
 // The node types that hold a page's regions, which an edit taken as the browser made it never
@@ -90,8 +96,8 @@ const PAGE_STRUCTURE = new Set(['doc', 'page_section', 'page']);
 
 // Whether a step's range lies inside one region of one page.
 function withinRegion(step: Step, doc: ProseMirrorNode): boolean {
-  const range = step as unknown as { from?: unknown; to?: unknown };
-  if (!isNumber(range.from) || !isNumber(range.to)) return false;
+  const range = stepRange(step);
+  if (!range) return false;
   const $from = doc.resolve(range.from);
   const shared = $from.node($from.sharedDepth(range.to));
   return !PAGE_STRUCTURE.has(shared.type.name);
@@ -210,7 +216,10 @@ const columnWidths = (node: ProseMirrorNode) => (node.attrs.colwidth as number[]
 
 // The column a resize on the projection changed, and its new width.
 function resizedColumn(tr: Transaction) {
-  const { from } = tr.steps[0] as ReplaceAroundStep;
+  // A resize sets the cell's attributes, a replacement around its content.
+  const step = tr.steps[0];
+  if (!(step instanceof ReplaceAroundStep)) return null;
+  const { from } = step;
   const before = tr.before.nodeAt(from);
   const after = tr.doc.nodeAt(from);
   const $cell = tr.doc.resolve(from);
@@ -257,7 +266,7 @@ export function routeColumnWidth(tr: Transaction, source: InputSource): Transact
     const widths = columnWidths(node);
     const colwidth = widths.length
       ? [...widths]
-      : Array<number>(node.attrs.colspan as number).fill(0);
+      : Array<number>(Number(node.attrs.colspan)).fill(0);
     colwidth[resized.column - tableMap.colCount(pos)] = resized.width;
     ctr.setNodeMarkup(start + pos, null, { ...node.attrs, colwidth });
   }

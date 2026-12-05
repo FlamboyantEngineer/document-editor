@@ -24,6 +24,9 @@ const lists = (...items: string[]) =>
 const item = (list: string, marker: string, text: string) =>
   `<p class="MsoListParagraph" style="mso-list:${list}"><span style="mso-list:Ignore">${marker}</span>${text}</p>`;
 
+const listItem = (list: string, marker: string, body: string) =>
+  `<p dir="rtl" lang="ar" style="color:red;mso-list:${list}"><span style="mso-list:Ignore">${marker}</span>${body}</p>`;
+
 describe('HTML interchange', () => {
   it('DOCE-FORMAT-6.1 writes a document as HTML and reads it back, inertly', () => {
     const doc = readHtml(
@@ -89,13 +92,11 @@ describe('HTML interchange', () => {
   });
 
   it('DOCE-FORMAT-6.2 preserves paragraph attributes, links and the visible start of Word list fragments', () => {
-    const item = (list: string, marker: string, body: string) =>
-      `<p dir="rtl" lang="ar" style="color:red;mso-list:${list}"><span style="mso-list:Ignore">${marker}</span>${body}</p>`;
     const word = [
-      item('l1 level1 lfo1', '6.', '<a href="#first"><em>First</em></a>'),
-      item('l1 level2 lfo1', '3)', 'Nested'),
-      item('l1 level1 lfo1', '7.', 'Next'),
-      item('l1 level1 lfo2', '1.', 'Restart'),
+      listItem('l1 level1 lfo1', '6.', '<a href="#first"><em>First</em></a>'),
+      listItem('l1 level2 lfo1', '3)', 'Nested'),
+      listItem('l1 level1 lfo1', '7.', 'Next'),
+      listItem('l1 level1 lfo2', '1.', 'Restart'),
     ].join('');
     const actual = document.createElement('div');
     actual.innerHTML = cleanWordHtml(word, document);

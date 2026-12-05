@@ -4,7 +4,7 @@
 
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type EditorState, Plugin, PluginKey } from 'prosemirror-state';
-import { type Decoration, DecorationSet } from 'prosemirror-view';
+import { type Decoration, type DecorationAttrs, DecorationSet } from 'prosemirror-view';
 import { viewOnlyNode } from '../utils/view-only-decorations.js';
 import { pageMetrics } from './layout-marks.js';
 import type { PageMetric } from './page-metric.js';
@@ -62,7 +62,7 @@ interface PagePlace {
 
 // A page's own attributes: its sheet, its regions' room, what its blocks take and what is left.
 function pageAttributes(metric: PageMetric, sheet: PageDebugSheet | null, ratio: number) {
-  const attributes: Record<string, string> = {
+  const attributes: DecorationAttrs = {
     'data-debug-used': debugLength(metric.used),
     'data-debug-stacked': debugLength(metric.stacked),
     'data-debug-free': debugLength(metric.available - metric.used),
@@ -90,7 +90,7 @@ function decorateBlocks(content: ProseMirrorNode, start: number, metric: PageMet
     if (height === undefined) return;
     const top = metric.tops[index] ?? 0;
     const from = start + offset;
-    const attributes: Record<string, string> = {
+    const attributes: DecorationAttrs = {
       'data-debug-type': block.type.name,
       'data-debug-height': debugLength(height),
       'data-debug-top': debugLength(top),

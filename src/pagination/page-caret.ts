@@ -4,14 +4,15 @@
 import { type Command, Selection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { addParagraphAfterEnding } from '../engine/object-exits.js';
+import { elementOf } from '../utils/is-element.js';
 import type { CanonicalPluginsSource } from './canonical-plugins.js';
 
 // The page content a press landed on itself, not on one of its blocks: the content's position.
 function contentPressed(view: EditorView, event: MouseEvent): number | null {
   const { target } = event;
   if (event.button !== 0 || event.detail > 1 || !target || target === view.dom) return null;
-  const element = target as Element;
-  if (element.nodeType !== 1 || !element.hasAttribute('data-pm-page-content')) return null;
+  const element = elementOf(target);
+  if (!element?.hasAttribute('data-pm-page-content')) return null;
   if (!view.dom.contains(element)) return null;
   let pos: number;
   try {

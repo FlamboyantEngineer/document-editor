@@ -5,6 +5,12 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { ObjectBox } from '../layout-engine/blocks/types.js';
 
 /** Writes down the object boxes a layout tells while `boxesOf` runs one. */
+/** What a layout laid out, and the object boxes told while it ran. */
+interface RecordedBoxes<Laid> {
+  laid: Laid;
+  boxes: ReadonlyMap<ProseMirrorNode, ObjectBox>;
+}
+
 export function createObjectRecorder() {
   let boxes: Map<ProseMirrorNode, ObjectBox> | null = null;
   return {
@@ -13,7 +19,7 @@ export function createObjectRecorder() {
       boxes?.set(node, box);
     },
     /** What `lay` laid out, and the boxes told while it did. */
-    boxesOf<Laid>(lay: () => Laid): { laid: Laid; boxes: ReadonlyMap<ProseMirrorNode, ObjectBox> } {
+    boxesOf<Laid>(lay: () => Laid): RecordedBoxes<Laid> {
       const found = new Map<ProseMirrorNode, ObjectBox>();
       const outer = boxes;
       boxes = found;

@@ -2,7 +2,7 @@
 // settings over the lists', each level's type over the entries' and its leader over the list's),
 // the entries of a host's keyed extension collection, and the settings a template leaves unset.
 
-import { isBoolean, isNumber } from '../../utils/value-guards.js';
+import { isBoolean, isFields, isNumber } from '../../utils/value-guards.js';
 import type {
   ContentsKindSettings,
   ContentsLeader,
@@ -41,9 +41,7 @@ export interface ResolvedContentsList {
 
 const LEVELS = 6;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
+const isRecord = isFields;
 const DEFAULT_LEADER = '.';
 
 // A level's type over the entries': only the size, weight and slant a level sets.

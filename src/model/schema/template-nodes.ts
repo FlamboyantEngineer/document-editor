@@ -3,6 +3,7 @@
 
 import type { RichTextExtension } from '@flamboyantengineer/ui-components/rich-text-editor/kit';
 import type { Node as ProseMirrorNode, NodeSpec } from 'prosemirror-model';
+import type { DomAttributes } from './dom-attributes.js';
 import { DOCUMENT_NODE_ORDER } from './node-order.js';
 
 // A template block holds what its markup rendered last, with the texts the document stored then,
@@ -31,7 +32,7 @@ const dynamicTemplate: NodeSpec = {
     },
   ],
   toDOM(node: ProseMirrorNode) {
-    const attrs: Record<string, string> = {
+    const attrs: DomAttributes = {
       'data-dynamic-template': 'true',
       'data-dynamic-template-html': String(node.attrs.templateHtml || ''),
       class: 'dynamic-template-block',

@@ -25,7 +25,7 @@ export function escapeXml(value: string): string {
 }
 
 // CSS pixels in a length, or null for one that is not an absolute length.
-function pixels(length: unknown): number | null {
+function pixels<V>(length: V): number | null {
   const css = lengthToCssPx(length);
   return css === null ? null : Number.parseFloat(css);
 }
@@ -51,7 +51,7 @@ const channel = (value: string) =>
  * A template's color as Word writes it, `1F2937`, from a hex color or an `rgb()` color of
  * numbers; null for anything else, which Word leaves to its default.
  */
-export function toWordColor(color: unknown): string | null {
+export function toWordColor<V>(color: V): string | null {
   if (!isString(color)) return null;
   const rgb = /^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)\s*(?:[,/][\s\d.%]*)?\)$/i.exec(color.trim());
   if (rgb)

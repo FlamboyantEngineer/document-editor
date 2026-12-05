@@ -3,7 +3,7 @@
 // the first problem; a lenient one drops or keeps what it cannot read and lists each problem.
 
 import type { Node as ProseMirrorNode, NodeType, Schema } from 'prosemirror-model';
-import { isBoolean, isMissing, isString } from '../../utils/value-guards.js';
+import { type Fields, isBoolean, isMissing, isString } from '../../utils/value-guards.js';
 import { cloneJson } from '../clone-json.js';
 import { canonicalLanguage, isDocumentValues, isTextDirection } from '../document-values.js';
 import { orderDocumentMarks } from '../schema/mark-order.js';
@@ -29,7 +29,7 @@ import { createFootnoteIds } from './stored-footnote-ids.js';
 
 export { type DocumentFormatError, isDocumentFormatError } from './document-format-read-context.js';
 
-type Attrs = Record<string, unknown>;
+type Attrs = Fields;
 
 // A pin is absent, or an id with an optional revision.
 function checkTemplatePin({ template: pin }: Attrs): void {

@@ -4,9 +4,10 @@
 
 import type { Mark, NodeType, Schema } from 'prosemirror-model';
 import { type Fields, isFields, isString } from '../../utils/value-guards.js';
+import type { Writable } from '../../utils/writable.js';
 import { STORED_MARK_TYPES, STORED_NODE_TYPES, type StoredMark } from './document-format.js';
 
-type Attrs = Record<string, unknown>;
+type Attrs = Writable<Fields>;
 
 /** A stored node or mark: a record that names its type. */
 export type StoredTyped = Fields & { readonly type: string };

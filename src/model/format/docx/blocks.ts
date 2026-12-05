@@ -22,7 +22,7 @@ import type { Writing } from './writing.js';
 // The base page's text width in twips, for blocks written where it is not known.
 const BASE_TEXT_WIDTH = 9026;
 
-const text = (value: unknown) => (isString(value) ? value : '');
+const text = <V>(value: V): string => (isString(value) ? value : '');
 
 // A quote: its blocks in the quote style, standing in on both sides by the template's indent, a
 // quote inside it by its own more, as the editor lays it out.

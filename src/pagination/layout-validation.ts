@@ -32,8 +32,14 @@ function bottomOf(element: Element): number {
     : Number.NEGATIVE_INFINITY;
 }
 
+/** How far a page's content reaches below its content box, and how many blocks its content holds. */
+interface PageReach {
+  readonly by: number;
+  readonly blocks: number;
+}
+
 // How far a page's regions and content blocks reach below its content box, on screen.
-function reach(page: HTMLElement): { readonly by: number; readonly blocks: number } {
+function reach(page: HTMLElement): PageReach {
   const style = page.ownerDocument.defaultView?.getComputedStyle(page);
   const bottom =
     page.getBoundingClientRect().bottom - px(style?.paddingBottom) - px(style?.borderBottomWidth);

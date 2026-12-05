@@ -24,7 +24,8 @@ type Side = -1 | 1;
 
 // A canonical position on the projection; the nearest one before it when it is gone there.
 function onPages(map: ProjectionMap, pos: number, side: Side = 1): number {
-  return map.toProjection(pos, side) ?? map.toProjection(pos, -side as Side) ?? 0;
+  const other: Side = side === 1 ? -1 : 1;
+  return map.toProjection(pos, side) ?? map.toProjection(pos, other) ?? 0;
 }
 
 // The DOM methods that take or give positions, on canonical positions.

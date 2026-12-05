@@ -3,10 +3,11 @@
 // upgrade gives back the file it was given; a file of a version with no step is left for the
 // reader to refuse.
 
+import type { Fields } from '../../utils/value-guards.js';
 import { DOCUMENT_FORMAT_VERSION } from './document-format.js';
 import { TEMPLATE_FORMAT_VERSION } from './template-format.js';
 
-type StoredFile = Record<string, unknown>;
+type StoredFile = Fields;
 
 /** A step from one format version to the next. */
 interface FormatUpgrade {

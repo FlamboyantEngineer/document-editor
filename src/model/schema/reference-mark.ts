@@ -4,7 +4,8 @@
 // resolving anything.
 
 import type { Mark, MarkSpec } from 'prosemirror-model';
-import { isString } from '../../utils/value-guards.js';
+import { type Fields, isString } from '../../utils/value-guards.js';
+import type { Writable } from '../../utils/writable.js';
 import {
   readReferenceBaseline,
   type ReferenceBaseline,
@@ -45,10 +46,7 @@ export type CitationHref = (citation: PrintedCitation) => string | null;
  * anchor, the target's element id; a citation of another document where the host says (`href`);
  * a broken one nowhere.
  */
-export function referencePrintHref(
-  attrs: Readonly<Record<string, unknown>>,
-  href?: CitationHref,
-): string | null {
+export function referencePrintHref(attrs: Fields, href?: CitationHref): string | null {
   if (attrs.broken === true) return null;
   const refType = isString(attrs.refType) ? attrs.refType : 'internal-heading';
   if (refType.startsWith('internal-')) {
@@ -59,8 +57,8 @@ export function referencePrintHref(
 }
 
 /** A rendered reference's stored attributes, as its element writes them. */
-export function readReferenceAttrs(dom: Element): Record<string, unknown> {
-  const attrs: Record<string, unknown> = {
+export function readReferenceAttrs(dom: Element): Fields {
+  const attrs: Writable<Fields> = {
     refType: dom.getAttribute('data-ref-type') || 'internal-heading',
     includeRevision: dom.getAttribute('data-include-revision') === 'true',
     broken: dom.getAttribute('data-broken') === 'true',

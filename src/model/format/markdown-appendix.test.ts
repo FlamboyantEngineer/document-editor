@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
+import type { Fields } from '../../utils/value-guards.js';
 import type { DocumentFile, StoredNode } from './document-format.js';
 import { type MarkdownThread, writeMarkdown } from './markdown.js';
 
@@ -9,7 +10,7 @@ const text = (value: string, ...marks: StoredNode['marks'] & object): StoredNode
   return node;
 };
 const paragraph = (...content: StoredNode[]): StoredNode => ({ type: 'paragraph', content });
-const mark = (type: string, attrs: Record<string, unknown>) => ({ type, attrs });
+const mark = (type: string, attrs: Fields) => ({ type, attrs });
 
 const FILE: DocumentFile = {
   formatVersion: 1,
