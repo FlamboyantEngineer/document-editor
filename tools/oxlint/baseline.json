@@ -807,7 +807,6 @@
     "quality(no-unknown-returns)": 2
   },
   "src/collab/room-change-walk.ts": {
-    "anti-slop(no-unknown-parameters)": 2,
     "quality(no-unsafe-dictionary-type)": 1,
     "typescript(no-unsafe-argument)": 1
   },
@@ -845,7 +844,7 @@
   },
   "src/collab/stale-restores.ts": {
     "anti-slop(no-runtime-typeof)": 1,
-    "anti-slop(no-unknown-parameters)": 3,
+    "anti-slop(no-unknown-parameters)": 1,
     "quality(no-known-value-widening)": 2,
     "quality(no-unknown-returns)": 1,
     "quality(no-unsafe-dictionary-type)": 1,
@@ -1272,7 +1271,6 @@
   },
   "src/components/document-panels/document-side-panel.tsx": {
     "anti-slop(no-runtime-typeof)": 2,
-    "anti-slop(no-unknown-parameters)": 2,
     "quality(no-object-parameters)": 1,
     "quality(no-unsafe-dictionary-type)": 2,
     "typescript(no-unsafe-type-assertion)": 3
@@ -2476,7 +2474,7 @@
     "typescript(no-unsafe-type-assertion)": 2
   },
   "src/model/format/document-format-write.ts": {
-    "anti-slop(no-unknown-parameters)": 3,
+    "anti-slop(no-unknown-parameters)": 1,
     "quality(no-unknown-returns)": 1,
     "quality(no-unsafe-dictionary-type)": 1,
     "typescript(no-unsafe-assignment)": 1,
@@ -2530,9 +2528,6 @@
   },
   "src/model/format/docx/pictures.test.ts": {
     "quality(no-unsafe-dictionary-type)": 2
-  },
-  "src/model/format/docx/pictures.ts": {
-    "anti-slop(no-unknown-parameters)": 1
   },
   "src/model/format/docx/section-styles.ts": {
     "typescript(no-unsafe-type-assertion)": 1
@@ -2646,9 +2641,6 @@
     "quality(no-unsafe-dictionary-type)": 1,
     "typescript(no-unsafe-type-assertion)": 3
   },
-  "src/model/format/template-format-values.ts": {
-    "anti-slop(no-unknown-parameters)": 9
-  },
   "src/model/format/template-format.test.ts": {
     "quality(no-unsafe-dictionary-type)": 2,
     "typescript(no-unsafe-type-assertion)": 1
@@ -2724,8 +2716,7 @@
     "quality(no-unsafe-dictionary-type)": 1
   },
   "src/model/pagination/repaginate.ts": {
-    "anti-slop(no-runtime-typeof)": 2,
-    "anti-slop(no-unknown-parameters)": 2
+    "anti-slop(no-runtime-typeof)": 2
   },
   "src/model/pagination/signature-size.test.ts": {
     "quality(no-unsafe-dictionary-type)": 1
@@ -2769,7 +2760,7 @@
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/model/schema/dom-attributes.ts": {
-    "anti-slop(no-unknown-parameters)": 7
+    "anti-slop(no-unknown-parameters)": 3
   },
   "src/model/schema/element-attributes.ts": {
     "anti-slop(no-runtime-typeof)": 1,
@@ -2857,9 +2848,6 @@
     "quality(no-known-value-widening)": 1
   },
   "src/model/signature-vector.ts": {
-    "anti-slop(no-unknown-parameters)": 8,
-    "quality(no-known-value-widening)": 1,
-    "quality(no-unsafe-dictionary-type)": 1,
     "typescript(no-unsafe-type-assertion)": 1
   },
   "src/model/stored-text.ts": {
@@ -3023,7 +3011,6 @@
   },
   "src/pagination/incremental-layout.ts": {
     "anti-slop(no-runtime-typeof)": 2,
-    "anti-slop(no-unknown-parameters)": 2,
     "quality(no-unsafe-dictionary-type)": 2,
     "typescript(no-unsafe-type-assertion)": 2
   },
